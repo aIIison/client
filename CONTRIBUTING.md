@@ -11,16 +11,22 @@ coding agents in parallel. The process below keeps that fast and conflict-free.
 5. Open a small PR that closes exactly one issue.
 
 ## Requirements
-- Windows, Visual Studio 2022 (Desktop C++ workload), CMake 3.24 or newer, PowerShell.
+- **Windows:** Visual Studio 2022 (Desktop C++ workload), CMake 3.24 or newer, PowerShell 7 (`pwsh`).
+- **Linux:** Clang (or GCC) with 32-bit multilib support, Ninja, CMake 3.24 or newer, PowerShell 7 (`pwsh`).
 - Portal 2 only for `needs-game` tasks. Most tasks are `headless`.
+- REA (Reverse Engineer Anything) for `needs-re` tasks.
 
 ## Build
-These scripts arrive with Wave 0 task 0.1.
+These scripts arrive with Wave 0 task 0.1 and work the same on both OSes.
 ```powershell
-./scripts/build.ps1
+pwsh scripts/build.ps1
 ctest --preset release
-./scripts/format.ps1 -Check
+pwsh scripts/format.ps1 -Check
 ```
+
+## Writing mods instead
+If what you want isn't something every speedrunner needs, it probably belongs in a mod, not in
+the client. The mod SDK and `docs/modding.md` arrive with Wave 1 task 1.7.
 
 ## Pull requests
 - One issue per PR, and stay inside the issue's declared scope.

@@ -1,8 +1,9 @@
 # P2SR Client: project plan
 
-P2SR Client is a speedrun-focused client for Portal 2. Challenge Mode first, fullgame supported.
-It replaces the stock front end with a fast, clean shell and ships the tools runners need,
-without being a launcher, an injector, or a server plugin.
+P2SR Client is a speedrun-focused client for Portal 2 on **Windows and Linux**. Challenge Mode
+first, fullgame supported. It replaces the stock front end with a fast, clean shell, ships the
+tools runners need, and makes the game **run as fast as it possibly can**, without being a
+launcher, an injector, or a server plugin.
 
 This document is the single source of truth for **what** gets built, **in what order**, and
 **how work is split** so many people, each with their own AI model, can build it in parallel
@@ -14,17 +15,24 @@ How to pick up and ship a task is in [AGENTS.md](../AGENTS.md) and [CONTRIBUTING
 ## 1. Product
 
 ### Goals
+- **Fast**: performance is a feature. Our own code costs close to nothing per frame, and we
+  ship p2boost's performance work on top, so the client is faster than the stock game.
 - **Instant**: boot straight into our menu. No intro videos, no menu background map, no workshop UI.
-- **Professional**: one design system, quiet HUD, no "cheat menu" look. See [mockups](mockups/).
+- **Both platforms**: Windows and Linux are both first-class. A feature isn't done until it
+  works on both.
+- **Professional**: one design system, quiet HUD, no "cheat menu" look. See the [mockups](mockups/).
 - **Runner-first**: CM chamber browser with PBs and WR gaps, instant restart, attempt history,
   PB ghost, auto demos, autosplits and load removal for fullgame.
 - **Honest**: a clear Run mode vs Practice mode. Run mode locks out anything not legal for runs
-  and says so on screen.
+  and says on screen exactly how legal the current setup is.
+- **Moddable**: out of the box the client has everything a speedrunner needs. Anyone can write
+  their own mods against a stable, documented API, use them, and distribute them, without
+  those mods ever being part of the client. See [section 4](#4-mods).
 
 ### Non-goals (for now)
 - Leaderboard submission or any timing that claims to replace SAR for verified runs.
   That needs verifier approval and comes after the client is solid.
-- Linux, other Source games, a launcher window.
+- Other Source games, a launcher window, the native D3D9 / OpenGL renderers.
 
 ### Mockups
 | Screen | Preview | Source |
@@ -40,52 +48,82 @@ are sample data.
 
 ## 2. Architecture
 
+### Platforms and renderer
+| | Windows | Linux |
+|---|---|---|
+| Game binary | `portal2.exe` (32-bit PE) | `portal2_linux` (32-bit ELF) |
+| Compiler | MSVC (VS 2022), Win32 | Clang or GCC, `-m32` |
+| Renderer | `-vulkan`: `shaderapivk.dll` → `dxvk_d3d9.dll` → `vulkan-1.dll` | `-vulkan`: chain to be confirmed with REA in task 0.7 |
+
+**Vulkan only.** Like p2boost, we target the `-vulkan` renderer on both platforms and nothing
+else. It is the faster path (p2boost measured it removing a native-D3D9 first-portal hitch), it
+exists on both OSes, and it means one render path to optimise and maintain. At startup the core
+checks the expected module chain. If the chain doesn't match, render features stay off and
+`p2sr_status` says why. The boot step adds `-vulkan` automatically.
+
+**One render backend.** The game talks to DXVK through the D3D9 API, so we hook the D3D9 device
+DXVK exposes (Present/Reset) and draw our UI through it. That is the same approach p2boost's
+gamma pass uses, so it is already proven on Windows. Task 0.7 confirms with REA that Linux
+exposes the same D3D9 interface. If it doesn't, task 1.2 falls back to hooking `vkQueuePresentKHR`
+and using RmlUi's Vulkan renderer on both platforms, still a single backend.
+
 ### How it loads
-`portal2.exe` is a thin wrapper that loads `bin/launcher.dll` and calls `LauncherMain`.
-We ship our own executable that does the same thing, with our core loaded first:
+The client is loaded **before the engine** on both platforms. There is no server plugin and no
+injector process.
 
 ```
-p2sr.exe
- ├─ 1. LoadLibrary( p2sr_core.dll )   installs early hooks before the engine exists
- ├─ 2. LoadLibrary( bin/launcher.dll )
- └─ 3. LauncherMain( ... )            engine boots with the client already inside
+Windows                                   Linux
+p2sr.exe                                  p2sr (wrapper)
+ ├─ LoadLibrary( p2sr_core.dll )           ├─ set LD_PRELOAD=p2sr_core.so
+ ├─ LoadLibrary( bin/launcher.dll )        └─ exec the original %command%
+ └─ LauncherMain( ... )                        (core initialises from its constructor,
+                                                before launcher.so loads)
 ```
 
-- Run via Steam launch options: `"<path>\p2sr.exe" %command%`, or directly with Steam running
-  (`steam_appid.txt` = `620`).
-- No server plugin, no injector process, no launcher window.
-- Fallback (later, optional): a proxy DLL that the game loads on its own.
-- The core DLL must **not** be called `client.dll` (that name belongs to the game).
-- Rendering goes through the D3D9 device either way: with the native renderer, and with
-  `-vulkan`, where DXVK still exposes D3D9 to the game. One Present/Reset hook covers both.
+- **Steam launch options:** `"<path>\p2sr.exe" %command%` on Windows, `<path>/p2sr %command%` on Linux.
+- **Windows:** our exe repeats what `portal2.exe` does before `LauncherMain`, with our core loaded first.
+- **Linux:** `LD_PRELOAD` from a wrapper is the standard, robust way to load first. It keeps
+  Valve's start script and the Steam Runtime environment intact. Task 1.6 confirms this works
+  inside the Steam Linux Runtime container. If it doesn't, the fallback is the Windows approach:
+  `dlopen` `launcher.so` and call `LauncherMain`.
+- The core library must **not** be called `client.dll` / `client.so`; those names belong to the game.
 
 ### Binaries
-| Target | Type | Purpose |
-|---|---|---|
-| `p2sr.exe` | 32-bit exe | Boot: resolve game dir, set DLL search path, load core, call `LauncherMain` |
-| `p2sr_core.dll` | 32-bit dll | Everything else |
-| `ui_sandbox.exe` | 32-bit exe (dev only) | Runs the RmlUi UI in a plain window with fake data. No game needed |
-| `p2sr_tests.exe` | 32-bit exe (dev only) | Unit tests for game-independent logic |
+| Target | Windows | Linux | Purpose |
+|---|---|---|---|
+| Boot | `p2sr.exe` | `p2sr` | Start the game with the core loaded first |
+| Core | `p2sr_core.dll` | `p2sr_core.so` | Everything else |
+| UI sandbox (dev) | `ui_sandbox.exe` | `ui_sandbox` | Run the RmlUi UI in a plain window with fake data. No game needed |
+| Tests (dev) | `p2sr_tests.exe` | `p2sr_tests` | Unit tests for game-independent logic |
 
 ### Source layout (mirrors p2boost)
 Every `src/` subfolder is an include directory, so includes are bare filenames
-(`#include "hook.h"`), exactly as in p2boost.
+(`#include "hook.h"`), exactly as in p2boost. Platform-specific code lives in files named
+`*_windows.cpp` / `*_linux.cpp` next to a shared header. Nothing outside `src/os/` uses
+`#ifdef _WIN32`.
 ```
 src/
-  boot/        p2sr.exe: game dir discovery, LauncherMain call, crash-safe startup
-  core/        dll entry, Client class, feature table, events, console output, config, version
-  memory/      hooks, patterns, VMT, modules, x86 helpers   (seeded from p2boost)
-  engine/      interfaces, SDK types, console, cvars, game context (seeded from p2boost)
-  platform/    D3D9 present/reset hook, window + raw input, file paths
-  ui/          RmlUi integration: D3D9 render backend, system/file interfaces, font loading
-  ui/theme/    RCSS design system (tokens, components), RML documents per screen
+  os/          the only OS-specific layer: module enumeration, memory protection, threads,
+               paths, dynamic loading, calling-convention aliases, asm thunks per compiler
+  boot/        p2sr.exe (Windows) and p2sr wrapper (Linux)
+  core/        library entry, Client class, feature table, events, console output, config, version
+  memory/      hooks, patterns, VMT, x86 helpers, PE and ELF image parsing (seeded from p2boost)
+  engine/      interfaces, SDK types, console, cvars, game context, game profiles per OS (seeded from p2boost)
+  platform/    renderer chain check, D3D9 (DXVK) present/reset hook, window and input
+  ui/          RmlUi integration: render backend, system/file interfaces, font loading
+  ui/theme/    RCSS design system (tokens, components)
+  ui/screens/  RML documents per screen
   data/        SQLite store (attempts, PBs, splits), config files, CM map table
   features/    timer/  cm/  demos/  hud/  practice/  fullgame/  menu/  settings/
-  fixes/       load-time and front-end trimming (skip videos, no bg map, mounts)
-tests/         unit tests (timer math, splits, store, demo header parsing, config)
+  fixes/       performance fixes (ported from p2boost)
+  frontend/    front-end trims: no intro, no background map, stock menu hidden, lean mounts
+  mods/        mod loader, manifest parsing, the C API implementation, mod manager backend
+sdk/           the public mod SDK: p2sr_mod.h (C API), docs, CMake helper for mod authors
+examples/mods/ example mods that double as API tests (content-only and native)
+tests/         unit tests, one file per area
 tools/ui_sandbox/   standalone UI host with fake data providers
-docs/          plan.md, style.md, contracts.md, mockups/
-scripts/       build.ps1, format.ps1, install.ps1, package.ps1, verify-build.ps1
+docs/          plan.md, style.md, contracts.md, re/ (reverse-engineering notes), mockups/
+scripts/       PowerShell 7 (pwsh) scripts that run on both OSes: build, format, package, install, bench
 third_party/   RmlUi, FreeType, SQLite (vendored, pinned)
 ```
 
@@ -97,19 +135,30 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
 - **`core/client.h`**: the `Client` class (p2boost's `Plugin` pattern). Every feature is a member
   object with `bool install( ... )`, idempotent `void remove( )`, `installed( )` and `set_enabled( )`.
   `install_features( )` wraps each call in `require( ok, "message" )`, so a failed feature stays
-  off and is listed by `p2sr_status` instead of crashing the game. A feature table (like
-  `fix_table.h`) records each feature's name, default and whether it is allowed in Run mode.
+  off and is listed by `p2sr_status` instead of crashing the game.
+- **`core/feature_table.h`**: one row per feature (like p2boost's `fix_table.h`): name, default,
+  help text, and a **run status**: `allowed`, `pending_approval` (e.g. performance fixes not yet
+  verified) or `practice_only`. The Run-mode badge is computed from this table.
 - **`core/events.h`**: typed game events with listeners as plain function pointers plus a
   `void* context` (p2boost's callback style): `map_loaded`, `level_start`, `level_end`,
   `cm_timer_start`, `cm_timer_stop`, `player_spawn`, `restart`, `demo_start`, `demo_stop`,
-  `mode_changed`, `frame`.
+  `mode_changed`, `frame`. Dispatching an event never allocates.
 - **`engine/game_state.h`**: read-only snapshot per tick: map, ticks, player pos/vel, inputs, paused/loading.
 - **`ui/ui.h`**: open/close a screen, bind a data model, push a toast, HUD layer access.
 - **`data/store.h`**: attempts, PBs, splits, sessions. Pure C++ API, SQLite hidden behind it.
 - **`core/config.h`**: typed settings with defaults, profiles (CM / Fullgame / Practice), change events.
+- **`os/os.h`** and **`os/abi.h`**: everything platform-specific the rest of the code needs,
+  behind one API, plus calling-convention aliases. Written by task 0.6, frozen when it lands.
+
+- **`sdk/p2sr_mod.h`**: the public mod API (section 4). Unlike the internal contracts above, this
+  one is a promise to people outside the project: versioned, append-only, never broken within
+  a major version.
 
 Anything a feature needs from the game goes through `engine/` and `core/events.h`.
 Features never sig-scan or hook on their own; they ask the engine layer for a new event or getter.
+Only `engine/`, `platform/`, `fixes/` and `frontend/` scan and hook. Each of those areas keeps its
+signatures in its own per-OS files (`<area>/signatures_windows.cpp`, `<area>/signatures_linux.cpp`),
+and `game::profile_t` (task 0.3) aggregates them, so parallel tasks never edit the same signature file.
 
 ### Third-party
 | Library | Why | License |
@@ -118,55 +167,189 @@ Features never sig-scan or hook on their own; they ask the engine layer for a ne
 | FreeType | font rendering for RmlUi | FTL |
 | SQLite | local run history | Public domain |
 
-Hooking, patterns and VMT code come from p2boost (same author, same license), not a new dependency.
+Hooking, patterns, VMT, console and performance fixes come from p2boost (same author, same
+license), not a new dependency.
 
 ---
 
-## 3. Delivery plan: waves
+## 3. Performance
+
+Performance is a requirement, not a polish step. Two parts:
+
+### 3.1 Our own cost stays near zero
+| Rule | Budget / check |
+|---|---|
+| No work when nothing is visible | Hidden UI and disabled features cost one branch per frame |
+| No allocation on the frame path | Event dispatch, HUD update and timer tick allocate nothing in steady state |
+| HUD rendering | Under 0.1 ms CPU per frame at 1080p with every HUD element on; redraw only on change |
+| UI documents | Built once and updated through data bindings, never rebuilt per frame |
+| Disk and SQLite | Never on the game thread; writes are queued to a worker |
+| Hooks | Only where needed, never in hot engine paths unless that hook is itself a performance fix |
+| Startup | Core init under 50 ms; no network on the startup path |
+
+Every PR that touches a per-frame path reports before/after numbers from `scripts/bench.ps1`
+(task 2.8). A regression needs a written reason, or it doesn't merge.
+
+### 3.2 The game itself runs faster
+p2boost's fixes (frame limiter overshoot, projected shadow cache, flashlight buckets, XInput
+throttle, occlusion skip, partner view, queued frames, shadow depth reuse, VGUI screen cache,
+multicore rendering, and the rest) are **ported into `src/fixes/`**. They keep p2boost's design:
+each fix is one class, one feature-table row, signature-checked and fail-closed. p2boost's
+`docs/technical.md` comes along as `docs/performance.md`.
+
+- **Windows first, then Linux.** The fixes are proven on Windows. Each one gets Linux signatures
+  through its own REA-backed task.
+- **Run legality is explicit.** p2boost is not yet approved for speedrun submissions, so every
+  ported fix is marked `pending_approval` in the feature table. The Run-mode badge says
+  "Performance fixes: not verified" whenever one is active, and a single
+  `p2sr_performance 0|1` switch turns them all off for a submission-safe run. Fixes move to
+  `allowed` one by one as verifiers approve them.
+- **Measured, not assumed.** p2boost's benchmark harness (`bench.ps1`) is ported to run on both
+  OSes. Any new fix comes with numbers, the same way p2boost's do.
+- **DXVK upgrade.** p2boost's tested DXVK replacement becomes an optional install step (Wave 4),
+  on both OSes where it applies.
+
+---
+
+## 4. Mods
+
+The client ships everything a speedrunner needs. Anything else (a joke HUD, a personal stat
+tracker, a community tool) can be a **mod**: written by anyone, loaded by the client, distributed
+however its author likes, never merged into the client.
+
+### Two kinds of mods
+| Kind | What it is | Can do | Risk |
+|---|---|---|---|
+| **Content mod** | A folder of RML/RCSS/fonts/images plus a manifest. No code | Themes, HUD layouts, new HUD elements and screens bound to data the client already exposes | None. Data only |
+| **Native mod** | A `.dll` / `.so` built against `sdk/p2sr_mod.h` | Everything a content mod can, plus its own logic: listen to events, read game state, register commands and settings, store data, publish values for HUD elements | Runs in-process, like any native plugin |
+
+### The mod API (`sdk/p2sr_mod.h`)
+- **A plain C API.** Mods may be built with a different compiler or compiler version than the
+  client (MSVC, Clang, GCC), so the boundary is a C ABI: plain structs and function pointers,
+  no C++ types, no exceptions, no allocation across the boundary. Thin C++ helpers for mod
+  authors can sit on top of it in the SDK.
+- **One entry point.** A mod exports `p2sr_mod_init( const p2sr_api_t* api, p2sr_mod_t* mod )`.
+  The client passes a versioned table of functions; the mod registers what it provides.
+- **Versioned and append-only.** `P2SR_API_VERSION` is `major.minor`. Within a major version,
+  functions are only ever appended and struct layouts never change. A mod built for 1.2 loads
+  on 1.5. A mod built for a newer minor or another major is refused with a clear message.
+- **What the API exposes** (v1):
+  - lifecycle: init, shutdown, per-frame (opt-in)
+  - every event in `core/events.h`, read-only `game_state`
+  - console commands and cvars, auto-prefixed with the mod id
+  - settings with descriptions, shown in the Settings screen under the mod's name
+  - UI: register RML documents and HUD elements, publish named values for data bindings, toasts
+  - storage: a per-mod key/value store and a per-mod data folder
+  - logging through `[p2sr:<mod id>]`
+- **What it doesn't expose:** hooks, signature scanning and raw engine interfaces. Mods that
+  need the game to do something new ask for it through an API issue, so the client stays the
+  one owner of every hook (the same rule internal features follow). Native code can still do
+  whatever it wants in-process; that is their call, and it shows up in run legality below.
+- **The client uses it too.** At least one first-party feature (the LiveSplit bridge, 3.8) is
+  built as a mod against the public API, so the API is proven by real use and can't rot.
+
+### Loading, managing, legality
+- Mods live in `<game>/p2sr/mods/<mod id>/` with a `mod.json` manifest: id, name, version,
+  author, API version, platforms, native library name per OS (if any), and the run status the
+  author claims (`practice_only` or `allowed`).
+- A **Mods screen** (inside Settings) lists every mod: enable/disable, load errors, version, author.
+- **Fail closed:** a mod with a bad manifest, wrong API version or missing binary for this OS
+  isn't loaded and shows why. A mod's failures never disable client features.
+- **Safe mode:** launch with `-p2sr_safe` to start with every mod disabled.
+- **Run legality:** content mods are always fine. Any enabled native mod turns the Run-mode
+  badge to "Unverified mods loaded" unless it's on a verifier-approved list (a later decision),
+  and a mod that declares itself `practice_only` is disabled in Run mode.
+- **Distribution is the author's business:** a mod is a folder or a zip. A mod index or browser
+  is a possible later feature, not part of this plan.
+
+### Decision for the maintainer
+The client is GPL-3.0. Without an explicit exception, closed or differently licensed mods that
+link against the API could be considered derivative works. To give mod authors real freedom,
+the plan is: **publish `sdk/` under MIT** and add a **GPL section 7 additional permission**
+that lets mods use the API under any license. This needs the maintainer's sign-off (task 1.7).
+
+---
+
+## 5. Reverse engineering
+
+All binary analysis of Portal 2 (engine, client, server, launcher, shaderapivk, DXVK, on both
+OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and the
+`reverse-engineer-anything` skill.
+
+- **Every signature, offset and vtable slot has a note.** `docs/re/<topic>.md` records the
+  module, the function, the signature for each OS, how it was found, and REA's evidence. A
+  signature added to `game_profile` without a matching note doesn't merge.
+- **Windows and Linux are compared in REA.** The Linux build has symbols in some modules, which
+  makes it the easiest place to name functions. REA's cross-binary compare then finds the
+  Windows counterparts, and the other way round.
+- **Evidence travels with the PR.** Export REA evidence bundles to `research/rea/` (gitignored)
+  and summarise them in the `docs/re/` note, so reviewers and other agents can check the claim
+  without redoing the work.
+- **Tasks that need RE carry the `needs-re` label.** Contributors whose agent has no REA access
+  pick other tasks.
+- **Clean sources only.** We never use leaked Valve code; see `AGENTS.md`.
+
+---
+
+## 6. Delivery plan: waves
 
 The work is split into **waves**. Everything inside a wave can run in parallel; a wave starts
 when the tasks it depends on are merged, not when the whole previous wave is done.
-Each task is a GitHub issue labelled `agent-ready` with its scope, contracts and acceptance criteria.
+Each task is a GitHub issue labelled `agent-ready` with its scope, contracts, OS coverage and
+acceptance criteria.
 
 ```
-Wave 0  Foundation (1 agent, serial)         ───────────────┐
+Wave 0  Foundation: skeleton · seed p2boost · contracts · vendor · tests · os layer · renderer RE
                                                              ▼
-Wave 1  Boot · Render+RmlUi · Engine bridge · Data · Theme   (5 agents in parallel)
+Wave 1  Boot (Win) · Boot (Linux) · Render+RmlUi · Engine bridge · Data · Theme · Mod API design
                                                              ▼
-Wave 2  Menu shell · Timer · Demos · HUD · Settings · Trims   (6 agents in parallel)
+Wave 2  Menu shell · Timer · Demos · HUD · Settings · Trims · Perf fixes (Win) · Bench harness ·
+        Mod loader
                                                              ▼
-Wave 3  CM browser · Attempts/PBs · Restart · Ghost · Practice · Fullgame · LiveSplit
+Wave 3  CM browser · Attempts/PBs · Restart · Ghost · Run/Practice · Practice tools ·
+        Fullgame · LiveSplit (as a mod) · Perf fixes (Linux signatures) · Mod SDK + examples
                                                              ▼
-Wave 4  HUD editor · Leaderboard lookup · Coop · Packaging · Polish
+Wave 4  HUD editor · Leaderboard lookup · Coop · DXVK upgrade · Packaging · Polish
 ```
 
-### Wave 0: Foundation (one agent, do this first, nothing else starts before it lands)
+### Wave 0: Foundation
+0.1 lands first; 0.2–0.5 and 0.7 then run in parallel; 0.6 follows 0.2 and 0.3. Until 0.6
+lands, the seeded `memory/` and `engine/` files build on Windows only (gated in their
+`sources.cmake`), so Linux CI stays green.
+
 | # | Task | Output |
 |---|---|---|
-| 0.1 | Repo skeleton | CMake 3.24 + presets (`vs2022-x86`), C++17, `/W4 /WX /permissive-`, static CRT, `scripts/*.ps1` (build, format, package, install), CI on `windows-2022` with format check, empty targets for all 4 binaries. Same shape as p2boost |
-| 0.2 | Seed from p2boost | `src/memory/` and `src/engine/` base copied in and building; unused p2boost-specific bits removed |
+| 0.1 | Repo skeleton | CMake 3.24 + presets `vs2022-x86` and `linux-x86` (Ninja, Clang `-m32`), C++17, warnings as errors on both compilers, static runtime (`/MT`, `-static-libstdc++ -static-libgcc`), per-area `sources.cmake`, pwsh 7 scripts, CI matrix (`windows-2022` + `ubuntu` with multilib), empty targets for all binaries |
+| 0.2 | Seed from p2boost | `src/memory/` and `src/engine/` copied in and building on Windows; p2boost-only bits removed |
 | 0.3 | Freeze contracts | Headers listed in section 2 with stub implementations + `docs/contracts.md` |
-| 0.4 | Vendor third-party | RmlUi + FreeType + SQLite in `third_party/`, building as static libs |
-| 0.5 | Test harness | `p2sr_tests.exe` with the same test style as p2boost, wired into CI |
+| 0.4 | Vendor third-party | RmlUi + FreeType + SQLite in `third_party/`, building as static libs on both OSes |
+| 0.5 | Test harness | `p2sr_tests` in p2boost's style, one file per area, run on both OSes in CI |
+| 0.6 | OS layer + Linux port of memory/ | `src/os/`: module enumeration (PE/ELF), memory protection, calling-convention aliases, per-compiler asm thunks; `memory/` tests pass on Linux |
+| 0.7 | Renderer and loader RE (REA) | `docs/re/renderer.md` and `docs/re/loader.md`: the Vulkan module chain and D3D9 device on both OSes, what `portal2.exe` does before `LauncherMain`, how the Linux start script and Steam Runtime launch the game |
 
-### Wave 1: Platform (5 parallel tracks)
-| # | Track | Needs game? | Done when |
+### Wave 1: Platform (7 parallel tracks)
+| # | Track | OS | Done when |
 |---|---|---|---|
-| 1.1 | **Boot exe**: find game dir, set DLL path, load core, call `LauncherMain`, pass through args, add `-novid` | yes | Game boots via `p2sr.exe`, core logs "loaded before engine" |
-| 1.2 | **Render + RmlUi backend**: D3D9 Present/Reset hook, RmlUi render interface for D3D9, input routing | yes (also in sandbox) | A test RML document draws over the game and in `ui_sandbox` |
-| 1.3 | **Engine bridge**: interfaces, game events from section 2, `game_state` snapshot | yes | Events fire with correct data in a CM run; logged in console |
-| 1.4 | **Data layer**: SQLite schema, `store.h` impl, config + profiles | no | Unit tests pass for insert/query PBs, attempts, splits |
-| 1.5 | **Design system**: RCSS tokens and components from the mockups (buttons, cards, toggles, tables, kbd hints, panels) | no (sandbox) | Component gallery in `ui_sandbox` matches mockups |
+| 1.1 | **Boot (Windows)**: find game dir, load core, call `LauncherMain`, add `-novid -vulkan` | Windows | Game boots via `p2sr.exe`, core logs "loaded before engine" |
+| 1.6 | **Boot (Linux)**: `LD_PRELOAD` wrapper (fallback: `dlopen` + `LauncherMain`), works in the Steam Runtime | Linux | Same, on Linux through Steam |
+| 1.2 | **Render + RmlUi backend**: renderer chain check, Present/Reset hook, RmlUi render interface, input routing | both | A test RML document draws over the game on both OSes and in `ui_sandbox` |
+| 1.3 | **Engine bridge**: game events from section 2 and the `game_state` snapshot, signatures for both OSes | both | Events fire with correct data in a CM run on both OSes |
+| 1.4 | **Data layer**: SQLite schema, `store.h` impl, config + profiles | both (headless) | Unit tests pass on both OSes |
+| 1.5 | **Design system**: RCSS tokens and components from the mockups | both (sandbox) | Component gallery in `ui_sandbox` matches the mockups |
+| 1.7 | **Mod API v1 design**: `sdk/p2sr_mod.h`, `mod.json` schema, versioning rules, `docs/modding.md`, licensing exception text for sign-off | both (headless) | Header compiles as C with MSVC, Clang and GCC; maintainer approves API and license |
 
-### Wave 2: Product shell (6 parallel tracks)
+### Wave 2: Product shell, performance and mods (9 parallel tracks)
 | # | Track | Depends on |
 |---|---|---|
-| 2.1 | **Main menu** screen + takeover of stock menu, no background map | 1.1, 1.2, 1.5 |
+| 2.1 | **Main menu** screen | 1.1, 1.2, 1.5 |
 | 2.2 | **Timer core**: CM IGT, splits, PB/gold comparison, pure logic + unit tests | 1.3, 1.4 |
 | 2.3 | **Demos**: auto record, naming, PB flagging, demo index in store | 1.3, 1.4 |
 | 2.4 | **HUD system**: HUD layer, element registry, timer/speed/inputs/status elements | 1.2, 1.5, 2.2 for timer element |
 | 2.5 | **Settings screen**: searchable settings with descriptions, profiles, bind editor | 1.4, 1.5 |
-| 2.6 | **Front-end trims**: skip intro, no workshop/puzzlemaker UI, mount trimming, fast-load preset | 1.1 |
+| 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no workshop/puzzlemaker UI, lean mounts | 1.1, 1.6 |
+| 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status, `p2sr_performance` switch | 0.6, 1.3 |
+| 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |
+| 2.9 | **Mod loader**: discover and validate mods, load native libraries, implement the v1 API over the internal contracts, safe mode, Mods screen backend | 1.7, 1.3, 1.4, 1.2 |
 
 ### Wave 3: Runner features
 | # | Track | Depends on |
@@ -175,35 +358,38 @@ Wave 4  HUD editor · Leaderboard lookup · Coop · Packaging · Polish
 | 3.2 | **Attempts & PBs**: attempt tracking, history graph data, session stats | 2.2, 1.4 |
 | 3.3 | **Instant restart** + auto-restart-when-behind | 2.2, 1.3 |
 | 3.4 | **PB ghost**: record positions per tick, replay as ghost | 2.2, 2.3 |
-| 3.5 | **Run/Practice mode** enforcement + legal badge | 1.3, core feature flags |
+| 3.5 | **Run/Practice mode** enforcement + legal badge from the feature table | 1.3, 0.3 |
 | 3.6 | **Practice tools**: savestates, bookmarks, trigger view, segment loops | 3.5 |
 | 3.7 | **Fullgame**: autosplitter, load removal, categories | 2.2, 1.3 |
-| 3.8 | **LiveSplit bridge** (server protocol) | 2.2 |
+| 3.8 | **LiveSplit bridge** (server protocol; LiveSplit One on Linux), built as a first-party mod on the public API | 2.2, 2.9 |
+| 3.9 | **Performance fixes on Linux**: Linux signatures for every ported fix, one REA note each | 2.7 |
+| 3.10 | **Mod SDK + examples**: SDK package with CMake helper, a content-only example (a HUD theme) and a native example (a custom HUD value), Mods screen UI | 2.9, 2.5 |
 
 ### Wave 4: Polish and release
 HUD drag-and-drop editor · CM leaderboard lookup (read-only) · coop timer sync ·
-installer/package script · update check · performance pass · docs.
+optional DXVK upgrade · installer/package for both OSes · update check · docs.
 
 ### Issue status
-Waves 0 to 2 are already filed as issues. Wave 3 and 4 issues get written once Wave 1 lands,
-so their specs can name real headers instead of guesses.
+Waves 0 to 2 are filed as issues. Wave 3 and 4 issues get written once Wave 1 lands, so their
+specs can name real headers instead of guesses.
 
 ### Critical path
-`0.x → 1.2 → 2.1 → 3.1` is the longest chain (render, menu, CM browser). Put the strongest
-agent/reviewer on 1.2. Everything off the critical path can slip without delaying a usable build.
+`0.1 → 0.7 → 1.2 → 2.1 → 3.1` is the longest chain (renderer RE, render, menu, CM browser). Put
+the strongest agent and reviewer on 0.7 and 1.2. Everything off the critical path can slip
+without delaying a usable build.
 
 ### Milestones
 | Milestone | Contents | Result |
 |---|---|---|
-| **M0 Foundation** | Wave 0 | Builds in CI, contracts frozen |
-| **M1 Boots** | Wave 1 | Game boots through `p2sr.exe` with our UI drawn |
-| **M2 Usable CM** | Wave 2 + 3.1–3.3 + 3.5 | Run CM from our menu with timer, PBs, restart, demos |
-| **M3 Feature complete** | rest of Wave 3 | Practice, fullgame, ghost, LiveSplit |
-| **M4 Release** | Wave 4 | Packaged, documented, ready for testers |
+| **M0 Foundation** | Wave 0 | Builds and tests in CI on both OSes, contracts frozen, renderer and loader understood |
+| **M1 Boots** | Wave 1 | Game boots through our boot binary with our UI drawn, on both OSes |
+| **M2 Usable CM** | Wave 2 + 3.1–3.3 + 3.5 | Run CM from our menu with timer, PBs, restart, demos, and p2boost's speed on Windows |
+| **M3 Feature complete** | rest of Wave 3 | Practice, fullgame, ghost, LiveSplit, full performance on Linux, mod SDK |
+| **M4 Release** | Wave 4 | Packaged for both OSes, documented, ready for testers |
 
 ---
 
-## 4. How the multi-agent workflow runs
+## 7. How the multi-agent workflow runs
 
 The goal is maximum parallelism with minimal merge pain. The rules that make that work:
 
@@ -219,12 +405,15 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
    area has its own `tests/test_<area>.cpp` already registered in `tests/test_main.cpp`.
 4. **Game-free where possible.** Logic lives behind pure C++ APIs with unit tests; UI is built in
    `ui_sandbox` with fake data. Issues are labelled `headless` (any machine, any agent) or
-   `needs-game` (Windows + Portal 2 to verify). Most of the work is `headless`.
-5. **Parallel locally with worktrees.** One person can run several agents at once:
+   `needs-game` (Portal 2 needed to verify). Most of the work is `headless`.
+5. **Both OSes, split when it helps.** Issues carry `os:both`, `os:windows` or `os:linux`. An
+   `os:both` engine task can deliver one OS and open a linked "port to <os>" issue, so a Windows
+   contributor and a Linux contributor can work at the same time.
+6. **Parallel locally with worktrees.** One person can run several agents at once:
    `git worktree add ../client-<issue> -b <issue>-<slug>` per agent.
-6. **Small PRs, fast merges.** A PR should be reviewable in minutes. CI (build + tests + format
-   check) must be green. Contract changes need a separate `contract` issue approved first.
-7. **Spec gaps become issues, not guesses.** If an agent finds the spec is missing something,
+7. **Small PRs, fast merges.** A PR should be reviewable in minutes. CI (format check, build and
+   tests on both OSes) must be green. Contract changes need a separate `contract` issue approved first.
+8. **Spec gaps become issues, not guesses.** If an agent finds the spec is missing something,
    it opens a `question` issue and keeps to its scope.
 
 ### Labels
@@ -234,19 +423,28 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
 | `blocked` | Waiting on another issue (linked in the body) |
 | `in-progress` | Claimed; assignee is working on it |
 | `headless` / `needs-game` | Whether verifying requires Portal 2 |
+| `os:both` / `os:windows` / `os:linux` | Which platforms the task covers |
+| `needs-re` | Needs reverse engineering with REA |
+| `performance` | Affects frame time; needs bench numbers in the PR |
 | `wave-0` … `wave-4` | Delivery wave |
-| `area:<name>` | boot, core, memory, engine, platform, ui, data, features, fixes, tooling, docs |
+| `area:<name>` | os, boot, core, memory, engine, platform, ui, data, features, fixes, frontend, mods, tooling, docs |
 | `contract` | Changes a frozen interface; needs approval before code |
 | `question` | Spec gap or decision needed |
 
 ---
 
-## 5. Risks
+## 8. Risks
 | Risk | Mitigation |
 |---|---|
-| Game update breaks patterns | Patterns centralised in `engine/`; features disable themselves cleanly when a lookup fails |
-| D3D9 hook instability | 1.2 owns all render hooks; others draw only through `ui/` |
+| Linux renderer chain differs from Windows | Task 0.7 confirms it with REA before render work starts; Vulkan-direct fallback planned |
+| `LD_PRELOAD` blocked or stripped by the Steam Runtime container | Task 1.6 tests inside the runtime; `dlopen` + `LauncherMain` fallback |
+| Game update breaks signatures | Signatures centralised in per-OS game profiles with `docs/re/` notes; features fail closed |
+| Linux and Windows drift apart | CI builds and tests both; `os:` labels; follow-up port issues are linked |
+| Performance fixes block run legality | `pending_approval` status, a clear badge, one switch to turn them off; approval tracked per fix |
+| Our own overhead creeps up | Per-frame budgets in section 3.1, bench numbers required on `performance` PRs |
+| Mod API breaks existing mods | C ABI, append-only within a major version, first-party mod and examples built in CI against it |
+| A native mod crashes or slows the game | Safe mode, per-mod enable/disable, mods excluded from bench baselines, badge shows mods are loaded |
+| GPL scares off mod authors | MIT SDK plus a GPL section 7 mod exception, signed off in task 1.7 |
 | Merge conflicts between agents | Frozen contracts + declared file scope + small PRs |
 | Spec drift across models | `AGENTS.md`, `style.md`, `contracts.md` are mandatory reading; CI format check |
-| Run legality | Run mode feature flags from day one; leaderboard claims are an explicit non-goal |
-| Leaked Valve source contamination | Forbidden outright (see `AGENTS.md`); only public SDK headers and our own reverse engineering |
+| Leaked Valve source contamination | Forbidden outright (see `AGENTS.md`); only public SDK headers, REA work and p2boost |

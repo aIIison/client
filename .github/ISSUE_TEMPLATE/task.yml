@@ -42,6 +42,16 @@ body:
         - needs-game (Portal 2 required)
     validations:
       required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS coverage
+      options:
+        - both
+        - windows (Linux port issue linked)
+        - linux (Windows port issue linked)
+    validations:
+      required: true
   - type: textarea
     id: steps
     attributes:

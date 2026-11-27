@@ -6,14 +6,15 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 
 ## Read first, every time
 1. [docs/plan.md](docs/plan.md): what we're building, the waves, the architecture.
-2. [docs/style.md](docs/style.md): code style. Matches p2boost exactly.
+2. [docs/style.md](docs/style.md): code style. Matches p2boost, plus cross-platform rules.
 3. `docs/contracts.md`: the frozen shared interfaces. It is written by task 0.3 and doesn't
    exist before Wave 0 lands.
 4. The GitHub issue you're working on. It is your spec.
 
 ## The loop
 1. **Pick** an open issue labelled `agent-ready` and not `blocked` or `in-progress`.
-   Prefer the lowest wave. If you have no Portal 2 install, pick one labelled `headless`.
+   Prefer the lowest wave. Filter by what you can verify: `headless` if you have no Portal 2,
+   `os:linux` / `os:windows` for your platform, and skip `needs-re` unless your agent has REA.
 2. **Claim** it: assign yourself and add `in-progress` (`gh issue edit <n> --add-assignee @me --add-label in-progress`).
 3. **Branch** from up-to-date `main`: `<issue-number>-<short-slug>`, e.g. `12-cm-timer-core`.
    Running several agents on one machine? Give each its own worktree:
@@ -21,29 +22,59 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 4. **Stay in scope.** Each issue lists the folders you may touch. Don't edit anything else.
    If you truly must, stop and comment on the issue first.
 5. **Build, test, format** before every push:
-   `scripts/build.ps1`, then `ctest --preset release`, then `scripts/format.ps1 -Check`.
+   `pwsh scripts/build.ps1`, then `ctest --preset release`, then `pwsh scripts/format.ps1 -Check`.
+   CI builds and tests on Windows **and** Linux; both must pass.
 6. **Open a PR** that says `Closes #<n>`, fills in the template, and stays small.
    One issue per PR.
-7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one.
-   If something needs the game and you couldn't run it, say so plainly. Never claim untested
-   behavior.
+7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one,
+   on which OS. If something needs the game and you couldn't run it, say so plainly. Never claim
+   untested behavior.
 
 ## Hard rules
 - **Frozen contracts.** Never change a header listed in `docs/contracts.md` inside a feature PR.
   Open an issue labelled `contract` describing the change and wait for approval.
+- **Windows and Linux.** No `#ifdef _WIN32` outside `src/os/`. No MSVC-only constructs outside
+  `src/os/`. Calling conventions come from `os/abi.h`. Signatures are added for both OSes, or
+  for one OS with a linked port issue labelled for the other.
+- **Performance.** Nothing on the per-frame path allocates, locks, touches disk or formats
+  strings that aren't shown. Disabled features cost nothing. PRs labelled `performance` include
+  before/after `scripts/bench.ps1` numbers.
+- **Vulkan only.** Render code targets the `-vulkan` renderer (DXVK) on both OSes. Don't add
+  native D3D9 or OpenGL renderer paths.
 - **No leaked Valve source.** Never copy from, paraphrase or consult leaked Source engine code
   (e.g. the 2018 CS:GO / 2020 TF2 leaks). Use only public SDK headers (Source SDK 2013, Alien Swarm
-  SDK), our own reverse engineering, and p2boost. A PR found using leaked code is reverted.
+  SDK), REA-based reverse engineering, and p2boost. A PR found using leaked code is reverted.
 - **SAR is reference only.** SourceAutoRecord is GPL-3.0 like us, but don't copy code from it.
   Learn from it, then write our own in our style.
-- **Features don't hook.** Signature scans and hooks live in `engine/` and `platform/` only.
-  A feature that needs something from the game asks for an event or getter there, through an issue.
+- **p2boost may be copied.** It is the same author's GPL-3.0 project and the intended source for
+  `memory/`, `engine/` and the performance fixes. Keep its code as close to the original as
+  possible and adapt it for Linux through `os/`.
+- **Features don't hook.** Signature scans and hooks live in `engine/`, `platform/`, `fixes/` and
+  `frontend/` only, each with its own per-OS signature files. A feature that needs something from the game asks for an event or getter there, through an issue.
+- **The mod API is a public promise.** `sdk/p2sr_mod.h` is append-only within a major version.
+  Never reorder, remove or change a published function or struct field. Mods get no hook or
+  signature-scan access through the API.
 - **Run mode is sacred.** Anything that changes gameplay (savestates, noclip, teleports,
-  timescale, trigger edits) must be marked not-allowed-in-Run-mode in the feature table.
+  timescale, trigger edits) is `practice_only` in the feature table. Anything not yet approved
+  by verifiers (e.g. performance fixes) is `pending_approval`.
 - **Fail closed.** If a signature isn't found, the feature stays off and reports why in
-  `p2sr_status`. It never crashes the game.
-- **No secrets, no binaries.** Don't commit game files, `.dem` files, builds, or anything from
-  your local Portal 2 install. Third-party code is vendored only through a dedicated issue.
+  `p2sr_status`. It never crashes the game. The same goes for a mod that fails to load.
+- **No secrets, no binaries.** Don't commit game files, `.dem` files, builds, REA evidence
+  bundles, or anything from your local Portal 2 install. Third-party code is vendored only
+  through a dedicated issue.
+
+## Reverse engineering: use REA
+All binary analysis of Portal 2 (engine, client, server, launcher, shaderapivk, DXVK, on both
+OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and the
+`reverse-engineer-anything` skill.
+- Tasks that need it are labelled `needs-re`. If your agent has no REA access, pick another task.
+- Every signature, offset and vtable slot you add gets a note in `docs/re/<topic>.md`: module,
+  function, the signature for each OS, how you found it, and a summary of REA's evidence.
+  A signature without a note doesn't merge.
+- Use the Linux binaries (which keep symbols in some modules) to name functions, then let REA's
+  cross-binary compare find the Windows counterpart, and the other way round.
+- Export REA evidence bundles to `research/rea/` (gitignored) so you can attach or share them
+  if a reviewer asks.
 
 ## When the spec is wrong or missing
 Don't guess and don't widen your scope. Comment on the issue, or open a new issue labelled
@@ -56,13 +87,14 @@ Use the **Task** issue template. A task is ready for an agent only when it state
 - **Consumes / provides**: which contracts it uses and which it implements.
 - **Acceptance criteria**: checkable, ideally by a unit test.
 - **Verification**: `headless` (unit tests, `ui_sandbox`) or `needs-game` (exact in-game steps).
+- **OS coverage**: `os:both`, `os:windows` or `os:linux`.
 - **Depends on**: linked issues. Keep `blocked` on it until they're merged.
 
 Two open tasks must never share a scope folder.
 
 ## Useful commands
 ```powershell
-gh issue list --label agent-ready --label headless --search "no:assignee"
+gh issue list --label agent-ready --label headless --search "no:assignee -label:blocked"
 gh issue edit <n> --add-assignee @me --add-label in-progress
 git worktree add ../client-<n> -b <n>-<slug>
 gh pr create --fill --body "Closes #<n>"

@@ -4,14 +4,15 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/status-planning-ff8a1f" alt="Status: planning">
-  <img src="https://img.shields.io/badge/platform-Windows-0d1117?logo=windows&logoColor=white" alt="Windows">
+  <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-0d1117" alt="Windows and Linux">
+  <img src="https://img.shields.io/badge/renderer-Vulkan%20(--vulkan)-ff8a1f" alt="Vulkan renderer">
   <img src="https://img.shields.io/badge/game-Portal%202-2ea8ff" alt="Portal 2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-6e7681" alt="GPL-3.0"></a>
 </p>
 
 <p align="center">
-  <b>A speedrun client for Portal 2.</b><br>
-  Challenge Mode first, fullgame too. Boots straight into a clean, fast shell with the tools runners actually use.
+  <b>A speedrun client for Portal 2 on Windows and Linux.</b><br>
+  Challenge Mode first, fullgame too. Boots straight into a clean, fast shell with the tools runners actually use, and makes the game itself run faster.
 </p>
 
 <p align="center">
@@ -32,9 +33,13 @@
 
 ## What it is
 
-- **Not a launcher, not a plugin.** `p2sr.exe` starts the game itself with the client already
-  loaded before the engine, so it can change things a plugin can't: no intro videos, no menu
-  background map, our own menu from the first frame.
+- **Not a launcher, not a plugin.** The client starts the game itself (`p2sr.exe` on Windows,
+  `p2sr` on Linux) with its core loaded before the engine, so it can change things a plugin
+  can't: no intro videos, no menu background map, our own menu from the first frame.
+- **Fast.** Our own code costs close to nothing per frame, and p2boost's performance fixes come
+  built in on the Vulkan renderer.
+- **Moddable.** Everything a speedrunner needs is included. Anything else can be a mod built on
+  a stable, versioned API, and you can use and share it without it ever being part of the client.
 - **Challenge Mode built in.** Chamber browser with your PB, the WR gap and attempt history,
   one-key instant restart, PB ghost, auto demos.
 - **Run mode and Practice mode.** Practice tools (savestates, triggers, segment loops) live in
@@ -50,7 +55,8 @@
 
 The work is split into waves of independent tasks so several people, each with their own AI
 model, can build it in parallel. Shared interfaces are frozen first, every task declares which
-folders it may touch, and most tasks can be done and tested without the game.
+folders it may touch and which OS it covers, and most tasks can be done and tested without the
+game. Reverse engineering is done with REA, and every signature comes with a written note.
 
 Start with [docs/plan.md](docs/plan.md), then [AGENTS.md](AGENTS.md).
 

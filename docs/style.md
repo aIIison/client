@@ -1,8 +1,10 @@
 # Code style
 
 P2SR Client follows **p2boost's** style exactly. New code should be indistinguishable from
-p2boost's. When this document and p2boost disagree, p2boost wins. When neither covers a case,
-match the code around you.
+p2boost's. When this document and p2boost disagree, p2boost wins, with one exception:
+p2boost is Windows-only and P2SR Client is not, so the [cross-platform rules](#cross-platform)
+below override p2boost wherever they conflict. When neither covers a case, match the code
+around you.
 
 `scripts/format.ps1` (clang-format, config in `.clang-format`) enforces the mechanical rules,
 and CI fails on any diff. Everything below the formatting section is convention, and reviewers
@@ -188,20 +190,69 @@ namespace p2sr {
 
 ---
 
+## Cross-platform
+P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`). The rules:
+
+- **One OS layer.** All OS-specific code lives in `src/os/`, with the shared declarations in a
+  header and implementations in `<name>_windows.cpp` / `<name>_linux.cpp`. The build picks the
+  file; there is no `#ifdef _WIN32` anywhere else. If another area needs something OS-specific,
+  it goes into `os/` through an issue.
+- **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
+  from DXVK-native's headers (vendored) on Linux, so D3D9-facing code itself has no `#ifdef`.
+- **Calling conventions** come from `os/abi.h` (`P2SR_THISCALL`, `P2SR_STDCALL`, `P2SR_CDECL`),
+  the one place macros are allowed besides build defines. Never write `__thiscall` directly.
+  On Linux, member functions use the cdecl-with-`this` ABI, so `P2SR_THISCALL` expands to nothing there.
+- **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,
+  SEH and `#pragma comment` each have a per-compiler version in `os/`, or a portable spelling
+  (`P2SR_FORCEINLINE`).
+- **Signatures are per OS.** Each hooking area (`engine/`, `platform/`, `fixes/`, `frontend/`)
+  keeps its signature struct in its own `signatures_windows.cpp` / `signatures_linux.cpp`, and
+  `game::profile_t` aggregates them. Every field is filled for both OSes, or explicitly marked
+  unavailable on one OS with a linked port issue. This is the second deliberate difference from
+  p2boost's single `game_profile.h`; it keeps parallel tasks out of each other's files.
+- **Paths and text.** Use `/` in code; `os/` converts. Strings are UTF-8 internally; the
+  Windows layer converts to and from UTF-16 at the API boundary.
+- **Both CIs must pass.** Warnings are errors on MSVC, Clang and GCC alike.
+
+---
+
 ## Build and scripts
-- CMake 3.24 or newer, C++17, MSVC (VS 2022), **Win32 only** (a 64-bit configure is a fatal error),
-  static CRT.
-- Flags `/W4 /WX /permissive- /Zc:__cplusplus /guard:cf`. Definitions
+- CMake 3.24 or newer, C++17, **32-bit only** (a 64-bit configure is a fatal error).
+  Presets: `vs2022-x86` (MSVC, Win32) and `linux-x86` (Ninja, Clang `-m32`).
+- Windows: `/W4 /WX /permissive- /Zc:__cplusplus /guard:cf`, static CRT, definitions
   `WIN32_LEAN_AND_MEAN NOMINMAX P2SR_VERSION="…"`.
+- Linux: `-Wall -Wextra -Werror -fvisibility=hidden`, `-static-libstdc++ -static-libgcc`
+  (the game's own runtime libraries must never clash with ours), `P2SR_VERSION="…"`.
 - List sources explicitly (no glob). Lowercase CMake commands, 2-space indent, `P2SR_` variables.
   One deliberate difference from p2boost: each `src/<area>/sources.cmake` lists that area's files,
   so parallel tasks never edit the same CMake file.
 - Third-party code is **vendored** in `third_party/` (no FetchContent, vcpkg or submodules), kept
   byte-exact through `.gitattributes`, and listed in `THIRD_PARTY_NOTICES.md`.
-- PowerShell scripts start with a `param( )` block, then `$ErrorActionPreference = 'Stop'` and
+- Scripts are PowerShell 7 (`pwsh`), so the same script runs on both OSes. They start with a
+  `param( )` block, then `$ErrorActionPreference = 'Stop'` and
   `$repo = Split-Path -Parent $PSScriptRoot`. Check `$LASTEXITCODE` after every native command.
-  Use `-LiteralPath`, 4-space indent, camelCase variables.
-- Files are UTF-8 without BOM, with a final newline.
+  Use `-LiteralPath`, `Join-Path` (never hard-coded `\`), 4-space indent, camelCase variables.
+- Files are UTF-8 without BOM, LF line endings (enforced by `.gitattributes`), with a final newline.
+
+## Mod API (`sdk/`)
+The public mod API is the one place we write C, not C++, because mods may use another compiler.
+- C99-compatible header that also compiles as C++; `extern "C"` guarded.
+- Same naming as the rest of the project, with a `p2sr_` prefix on everything public:
+  functions `p2sr_snake_case`, types `p2sr_thing_t`, constants `P2SR_UPPER_SNAKE` (the one
+  place upper-case constants are used, because C has no `constexpr`).
+- Every struct starts with a `uint32_t m_size` field so it can grow without breaking old mods.
+- New functions are appended to the end of the API table, never inserted. Nothing is removed
+  within a major version.
+- Every function and struct field has a `//` comment saying what it does, who owns memory,
+  and which thread may call it. This header is the documentation mod authors read first.
+
+## Performance
+- Know what runs per frame. On the frame path: no heap allocation, no locks the game thread can
+  wait on, no disk, no string formatting unless the output is visible.
+- Disabled means free: a feature that is off costs one relaxed atomic load.
+- Prefer fixed-size `std::array` and preallocated buffers over containers that grow.
+- PRs labelled `performance` include `scripts/bench.ps1` numbers (before and after), in
+  p2boost's format.
 
 ---
 

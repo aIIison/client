@@ -13,6 +13,9 @@ Closes #
 - [ ] `scripts/build.ps1` passes
 - [ ] `ctest --preset release` passes
 - [ ] `scripts/format.ps1 -Check` passes
+- [ ] Tested on: <!-- Windows / Linux / both / headless only -->
+- [ ] Per-frame code touched? If yes, `scripts/bench.ps1` before/after numbers are below
+- [ ] New signatures? If yes, each has a `docs/re/` note backed by REA
 
 ## Agent / model used
 <!-- Optional, e.g. "Claude Opus 5.5 via Claude Code". Helps reviewers. -->
