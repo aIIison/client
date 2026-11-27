@@ -1,0 +1,8 @@
+.tools/
+build/
+out/
+artifacts/
+*.user
+*.suo
+*.VC.db
+__pycache__/

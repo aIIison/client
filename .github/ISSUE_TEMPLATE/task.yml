@@ -1,0 +1,59 @@
+name: Task
+description: A self-contained unit of work one agent can pick up and finish in one PR.
+labels: [ "agent-ready" ]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One paragraph. What exists when this is done, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Exact folders and files this task may create or edit. Nothing else may change.
+      placeholder: |
+        - src/features/timer/
+        - tests/test_main.cpp (add tests only)
+    validations:
+      required: true
+  - type: textarea
+    id: contracts
+    attributes:
+      label: Consumes / provides
+      description: Which contracts (docs/contracts.md) this uses and which it implements.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable statements. Prefer ones a unit test can prove.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: dropdown
+    id: verification
+    attributes:
+      label: Verification
+      options:
+        - headless (unit tests / ui_sandbox)
+        - needs-game (Portal 2 required)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to verify
+      description: Exact commands, or in-game steps for needs-game tasks.
+  - type: textarea
+    id: depends
+    attributes:
+      label: Depends on
+      description: Linked issues that must be merged first. Keep the `blocked` label until they are.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Pointers to p2boost code to reuse, references, mockup screens.

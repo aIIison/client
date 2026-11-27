@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Challenge Mode browser</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0E0F11}
+a{color:#ECEDEF}a:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: #0E0F11; color: #ECEDEF; font-family: Inter, system-ui, sans-serif">
+
+  <header style="height: 88px; padding: 0 48px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; border-bottom: 1px solid rgba(255,255,255,0.06)">
+    <div style="display: flex; align-items: center; gap: 20px">
+      <a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 10px; border-radius: 10px; background: #15171B; border: 1px solid rgba(255,255,255,0.08); color: #C9CDD3; font-size: 14px; font-weight: 500; text-decoration: none">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        Menu
+      </a>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.015em">Challenge Mode</h1>
+        <span style="font-size: 14px; color: #9BA1AB">Chapter 1 · The Courtesy Call</span>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 14px">
+      <label style="position: relative; display: flex; align-items: center">
+        <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap">Search chambers</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 14px; color: #868C96"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M20 20l-4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+        <input type="search" placeholder="Search chambers" style="width: 300px; height: 44px; box-sizing: border-box; padding: 0 14px 0 42px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); background: #15171B; color: #ECEDEF; font-family: inherit; font-size: 14px; outline: none">
+      </label>
+      <div style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 10px; background: {{accentSoft}}; color: {{accent}}; font-size: 14px; font-weight: 600">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        Run mode · legal
+      </div>
+    </div>
+  </header>
+
+  <div style="height: 72px; padding: 0 48px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0">
+    <div role="tablist" aria-label="Chapter" style="display: flex; align-items: center; gap: 6px">
+      <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #868C96; margin-right: 10px">Chapter</span>
+      <sc-for list="{{chapters}}" as="ch" hint-placeholder-count="9">
+        <button type="button" role="tab" aria-selected="{{ch.selected}}" style="width: 44px; height: 40px; border-radius: 10px; border: 1px solid {{ch.border}}; background: {{ch.bg}}; color: {{ch.color}}; font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600; cursor: pointer">{{ch.n}}</button>
+      </sc-for>
+    </div>
+    <div style="display: flex; align-items: center; gap: 28px; font-size: 14px; color: #9BA1AB">
+      <span>Sum of PBs <span style="margin-left: 8px; font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600; color: #ECEDEF">{{sumText}}</span></span>
+      <span>Completed <span style="margin-left: 8px; font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600; color: #ECEDEF">{{doneText}}</span></span>
+    </div>
+  </div>
+
+  <main style="flex: 1; min-height: 0; padding: 0 48px; display: grid; grid-template-columns: minmax(0, 1fr) 540px; gap: 32px">
+
+    <section aria-label="Chambers" style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+      <div style="display: grid; grid-template-columns: 48px minmax(0, 1fr) 110px 110px 100px 100px; align-items: center; height: 36px; padding: 0 17px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #868C96">
+        <span>#</span><span>Chamber</span><span style="text-align: right">PB</span><span style="text-align: right">WR</span><span style="text-align: right">Gap</span><span style="text-align: right">Attempts</span>
+      </div>
+      <sc-for list="{{rows}}" as="row" hint-placeholder-count="9">
+        <button type="button" onClick="{{row.pick}}" aria-pressed="{{row.selected}}" style="display: grid; grid-template-columns: 48px minmax(0, 1fr) 110px 110px 100px 100px; align-items: center; width: 100%; height: 56px; padding: 0 16px; border-radius: 12px; border: 1px solid {{row.border}}; background: {{row.bg}}; color: #ECEDEF; font-family: inherit; text-align: left; cursor: pointer">
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #868C96">{{row.num}}</span>
+          <span style="font-size: 16px; font-weight: 500">{{row.name}}</span>
+          <span style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 600; color: {{row.pbColor}}">{{row.pbText}}</span>
+          <span style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #B4B9C1">{{row.wrText}}</span>
+          <span style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 15px; color: {{row.gapColor}}">{{row.gapText}}</span>
+          <span style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #B4B9C1">{{row.att}}</span>
+        </button>
+      </sc-for>
+    </section>
+
+    <aside aria-label="Chamber details" style="background: #15171B; border: 1px solid rgba(255,255,255,0.07); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 22px; min-height: 0; margin-bottom: 20px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #868C96">{{d.label}}</span>
+        <h2 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.015em">{{d.name}}</h2>
+      </div>
+
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; color: #868C96">Personal best</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 56px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: {{d.pbColor}}">{{d.pbText}}</span>
+        </div>
+        <div style="display: flex; gap: 24px; padding-bottom: 4px">
+          <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end"><span style="font-size: 13px; color: #868C96">WR</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600">{{d.wrText}}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end"><span style="font-size: 13px; color: #868C96">Gap</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600; color: {{d.gapColor}}">{{d.gapText}}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end"><span style="font-size: 13px; color: #868C96">Board rank</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600">{{d.rankText}}</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.07)">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <span style="font-size: 13px; color: #B4B9C1">Last 16 finished attempts</span>
+          <span style="font-size: 13px; color: #868C96">{{d.medianText}}</span>
+        </div>
+        <sc-if value="{{d.hasRuns}}" hint-placeholder-val="{{ true }}">
+          <div role="img" aria-label="Bar chart of recent attempt times, shorter bars are faster" style="height: 96px; display: flex; align-items: flex-end; gap: 6px">
+            <sc-for list="{{d.bars}}" as="bar" hint-placeholder-count="16">
+              <span style="flex: 1; height: {{bar.h}}px; border-radius: 4px; background: {{bar.bg}}"></span>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{d.noRuns}}" hint-placeholder-val="{{ false }}">
+          <div style="height: 96px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px dashed rgba(255,255,255,0.12); font-size: 14px; color: #868C96">No finished attempts yet</div>
+        </sc-if>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <sc-for list="{{toggles}}" as="t" hint-placeholder-count="3">
+          <button type="button" onClick="{{t.flip}}" aria-pressed="{{t.on}}" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; height: 48px; padding: 0 4px; border: 0; background: transparent; color: #ECEDEF; font-family: inherit; text-align: left; cursor: pointer">
+            <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 500">{{t.label}}</span><span style="font-size: 13px; color: #868C96">{{t.desc}}</span></span>
+            <span style="position: relative; width: 42px; height: 24px; border-radius: 12px; background: {{t.track}}; flex-shrink: 0"><span style="position: absolute; top: 3px; left: {{t.knob}}px; width: 18px; height: 18px; border-radius: 9px; background: #FFFFFF"></span></span>
+          </button>
+        </sc-for>
+      </div>
+
+      <div style="margin-top: auto; display: flex; gap: 10px">
+        <a href="Hud.dc.html" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 12px; height: 52px; border-radius: 12px; background: {{accent}}; color: #0B0C0E; font-size: 16px; font-weight: 600; text-decoration: none">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor"></path></svg>
+          Play
+          <kbd style="display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.25); font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600">Enter</kbd>
+        </a>
+        <button type="button" style="height: 52px; padding: 0 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: #1D2026; color: #ECEDEF; font-family: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Practice</button>
+        <button type="button" style="height: 52px; padding: 0 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: #1D2026; color: #ECEDEF; font-family: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Watch PB demo</button>
+      </div>
+    </aside>
+  </main>
+
+  <footer style="height: 56px; padding: 0 48px; display: flex; align-items: center; gap: 22px; border-top: 1px solid rgba(255,255,255,0.06); flex-shrink: 0; font-size: 13px; color: #9BA1AB">
+    <span style="display: inline-flex; align-items: center; gap: 8px"><kbd style="display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9CDD3">↑↓</kbd>Select chamber</span>
+    <span style="display: inline-flex; align-items: center; gap: 8px"><kbd style="display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9CDD3">←→</kbd>Chapter</span>
+    <span style="display: inline-flex; align-items: center; gap: 8px"><kbd style="display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9CDD3">Enter</kbd>Play</span>
+    <span style="display: inline-flex; align-items: center; gap: 8px"><kbd style="display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9CDD3">G</kbd>Toggle ghost</span>
+    <span style="display: inline-flex; align-items: center; gap: 8px"><kbd style="display: inline-flex; align-items: center; height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9CDD3">Esc</kbd>Back</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#5B9DFF","options":["#5B9DFF","#FF9A4D","#7FD1B9","#ECEDEF"]},"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  soft(hex, a) {
+    var h = String(hex || '#5B9DFF').replace('#', '');
+    if (h.length === 3) { h = h.split('').map(function (c) { return c + c; }).join(''); }
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  renderVals() {
+    var self = this;
+    var s = this.state || {};
+    var sel = s.sel ?? 1;
+    var accent = this.props.accent ?? '#5B9DFF';
+    var accentSoft = this.soft(accent, 0.12);
+    var accentLine = this.soft(accent, 0.35);
+    var orange = '#FF9A4D';
+
+    var chambers = [
+      { name: 'Container Ride', pb: 13.92, wr: 12.40, att: 84, rank: 211 },
+      { name: 'Portal Carousel', pb: 9.42, wr: 8.83, att: 211, rank: 142 },
+      { name: 'Portal Gun', pb: 7.15, wr: 6.88, att: 57, rank: 96 },
+      { name: 'Smooth Jazz', pb: 10.61, wr: 9.97, att: 133, rank: 178 },
+      { name: 'Cube Momentum', pb: 12.30, wr: 11.02, att: 96, rank: 240 },
+      { name: 'Future Starter', pb: 14.77, wr: 13.55, att: 40, rank: 305 },
+      { name: 'Secret Panel', pb: 8.04, wr: 7.60, att: 162, rank: 121 },
+      { name: 'Wakeup', pb: null, wr: 52.70, att: 0, rank: null },
+      { name: 'Incinerator', pb: 18.92, wr: 17.21, att: 22, rank: 266 }
+    ];
+
+    var rows = chambers.map(function (c, i) {
+      var on = i === sel;
+      return {
+        num: String(i + 1).padStart(2, '0'),
+        name: c.name,
+        pbText: c.pb != null ? c.pb.toFixed(2) : '—',
+        pbColor: c.pb != null ? '#ECEDEF' : '#868C96',
+        wrText: c.wr.toFixed(2),
+        gapText: c.pb != null ? '+' + (c.pb - c.wr).toFixed(2) : '—',
+        gapColor: c.pb != null ? orange : '#868C96',
+        att: String(c.att),
+        selected: on ? 'true' : 'false',
+        bg: on ? accentSoft : 'transparent',
+        border: on ? accentLine : 'transparent',
+        pick: function () { self.setState({ sel: i }); }
+      };
+    });
+
+    var sum = 0, done = 0;
+    chambers.forEach(function (c) { if (c.pb != null) { sum += c.pb; done += 1; } });
+    var mins = Math.floor(sum / 60);
+    var secs = (sum - mins * 60).toFixed(2).padStart(5, '0');
+
+    var c = chambers[sel];
+    var bars = [];
+    var times = [];
+    if (c.pb != null) {
+      for (var k = 0; k < 16; k++) {
+        var x = Math.sin((k + 1) * 12.9898 + (sel + 1) * 78.233) * 43758.5453;
+        var frac = x - Math.floor(x);
+        var t = k === 11 ? c.pb : c.pb + 0.08 + frac * 1.9;
+        times.push(t);
+      }
+      var maxT = c.pb + 2.0;
+      times.forEach(function (t, k) {
+        var h = 28 + ((t - c.pb) / (maxT - c.pb)) * 66;
+        bars.push({ h: Math.round(k === 11 ? 22 : h), bg: k === 11 ? accent : '#2C3038' });
+      });
+    }
+    var sorted = times.slice().sort(function (a, b) { return a - b; });
+    var median = sorted.length ? (sorted[7] + sorted[8]) / 2 : null;
+
+    var d = {
+      label: 'Chamber ' + String(sel + 1).padStart(2, '0') + ' · Chapter 1',
+      name: c.name,
+      pbText: c.pb != null ? c.pb.toFixed(2) : '—',
+      pbColor: c.pb != null ? '#ECEDEF' : '#868C96',
+      wrText: c.wr.toFixed(2),
+      gapText: c.pb != null ? '+' + (c.pb - c.wr).toFixed(2) : '—',
+      gapColor: c.pb != null ? orange : '#868C96',
+      rankText: c.rank != null ? '#' + c.rank : '—',
+      medianText: median != null ? 'Median ' + median.toFixed(2) + ' · highlighted bar is your PB' : 'Play the chamber to build history',
+      hasRuns: c.pb != null,
+      noRuns: c.pb == null,
+      bars: bars
+    };
+
+    var toggleDefs = [
+      { key: 'ghost', label: 'PB ghost', desc: 'Race a replay of your best run', def: true },
+      { key: 'autoReset', label: 'Auto-restart when behind', desc: 'Resets once you fall 0.50 behind PB pace', def: false },
+      { key: 'demo', label: 'Record demo', desc: 'Saves every attempt, keeps PBs forever', def: true }
+    ];
+    var toggles = toggleDefs.map(function (t) {
+      var on = s[t.key] ?? t.def;
+      return {
+        label: t.label,
+        desc: t.desc,
+        on: on ? 'true' : 'false',
+        track: on ? accent : '#2C3038',
+        knob: on ? 21 : 3,
+        flip: function () { var p = {}; p[t.key] = !on; self.setState(p); }
+      };
+    });
+
+    var chapters = [];
+    for (var n = 1; n <= 9; n++) {
+      var active = n === 1;
+      chapters.push({ n: String(n), selected: active ? 'true' : 'false', bg: active ? '#ECEDEF' : '#15171B', color: active ? '#0B0C0E' : '#B4B9C1', border: active ? '#ECEDEF' : 'rgba(255,255,255,0.08)' });
+    }
+
+    return {
+      accent: accent,
+      accentSoft: accentSoft,
+      rows: rows,
+      d: d,
+      toggles: toggles,
+      chapters: chapters,
+      sumText: mins + ':' + secs,
+      doneText: done + ' / ' + chambers.length
+    };
+  }
+}
+</script>
+</body>
+</html>

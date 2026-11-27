@@ -1,0 +1,18 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-27T12:00:00Z"},
+  "title": "P2SR Client Mockup",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1600, "h": 900, "title": "Main menu", "is_interactive": true},
+    "ChallengeMode.dc.html": {"x": 1680, "y": 0, "w": 1600, "h": 900, "title": "Challenge Mode browser", "is_interactive": true},
+    "Hud.dc.html": {"x": 3360, "y": 0, "w": 1600, "h": 900, "title": "In-run HUD"}
+  },
+  "order": ["Main.dc.html", "ChallengeMode.dc.html", "Hud.dc.html"],
+  "notes": {
+    "title": {"x": 0, "y": -300, "text": "P2SR client: look and feel", "kind": "title1", "maxW": 4960},
+    "sample": {"x": 0, "y": 1020, "w": 420, "text": "All times, ranks, attempt counts and session stats are sample data for the mockup, not real leaderboard numbers.", "fill": "orange"}
+  },
+  "designSystems": []
+}

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>In-run HUD</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0E0F11}
+a{color:#ECEDEF}a:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; background: #1E2125; color: #ECEDEF; font-family: Inter, system-ui, sans-serif">
+
+  <div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 1600px; height: 470px; background-color: #2A2E33; background-image: linear-gradient(#22262A 2px, transparent 2px), linear-gradient(90deg, #22262A 2px, transparent 2px); background-size: 120px 120px; background-position: -20px -10px"></div>
+  <div aria-hidden="true" style="position: absolute; left: -700px; top: 470px; width: 3000px; height: 1100px; transform-origin: top center; transform: perspective(700px) rotateX(60deg); background-color: #1A1D20; background-image: linear-gradient(rgba(255,255,255,0.07) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,0.07) 2px, transparent 2px); background-size: 120px 120px"></div>
+  <div aria-hidden="true" style="position: absolute; left: 755px; top: 250px; width: 90px; height: 220px; background: #121416; border: 3px solid #3A3F45; border-bottom: 0; box-sizing: border-box"></div>
+  <div aria-hidden="true" style="position: absolute; left: 330px; top: 170px; width: 104px; height: 184px; border-radius: 50%; border: 7px solid #4C9AFF; box-shadow: 0 0 36px rgba(76,154,255,0.55), inset 0 0 24px rgba(76,154,255,0.4); box-sizing: border-box"></div>
+  <div aria-hidden="true" style="position: absolute; left: 1170px; top: 170px; width: 104px; height: 184px; border-radius: 50%; border: 7px solid #FF9A4D; box-shadow: 0 0 36px rgba(255,154,77,0.55), inset 0 0 24px rgba(255,154,77,0.4); box-sizing: border-box"></div>
+  <div aria-hidden="true" style="position: absolute; left: 797px; top: 447px; width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.85)"></div>
+
+  <section aria-label="Timer and splits" style="position: absolute; left: 40px; top: 40px; width: 320px; box-sizing: border-box; padding: 18px 20px; border-radius: 14px; background: rgba(12,13,15,0.66); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <span style="font-size: 14px; font-weight: 500; color: #C9CDD3">Portal Carousel</span>
+      <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #C9CDD3; padding: 3px 7px; border-radius: 5px; background: rgba(255,255,255,0.08)">CM</span>
+    </div>
+    <div style="display: flex; align-items: baseline; justify-content: space-between">
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 56px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">7.31</span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600; color: {{accent}}">−0.14</span>
+    </div>
+    <div style="height: 1px; background: rgba(255,255,255,0.08)"></div>
+    <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+      <div style="display: flex; align-items: baseline; gap: 10px"><span style="flex: 1; color: #B4B9C1">Entry</span><span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">1.92</span><span style="width: 52px; text-align: right; font-family: 'JetBrains Mono', monospace; color: {{accent}}">−0.04</span></div>
+      <div style="display: flex; align-items: baseline; gap: 10px"><span style="flex: 1; color: #B4B9C1">Button</span><span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">4.87</span><span style="width: 52px; text-align: right; font-family: 'JetBrains Mono', monospace; color: {{accent}}">−0.14</span></div>
+      <div style="display: flex; align-items: baseline; gap: 10px"><span style="flex: 1; color: #ECEDEF; font-weight: 600">Exit</span><span style="font-family: 'JetBrains Mono', monospace; color: #9BA1AB">—</span><span style="width: 52px; text-align: right; font-family: 'JetBrains Mono', monospace; color: #9BA1AB">9.42</span></div>
+    </div>
+  </section>
+
+  <div style="position: absolute; right: 40px; top: 40px; display: flex; gap: 8px">
+    <span style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; background: rgba(12,13,15,0.66); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); font-size: 13px; font-weight: 600; color: {{accent}}">
+      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      Run · legal
+    </span>
+    <span style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; background: rgba(12,13,15,0.66); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); font-size: 13px; font-weight: 600; color: #ECEDEF">
+      <span style="width: 8px; height: 8px; border-radius: 4px; background: #FF5C5C"></span>
+      Recording demo
+    </span>
+  </div>
+
+  <section aria-label="Input display" style="position: absolute; left: 40px; bottom: 40px; padding: 14px; border-radius: 14px; background: rgba(12,13,15,0.66); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); display: flex; gap: 12px; align-items: flex-start">
+    <div style="display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600">
+      <span></span>
+      <span style="height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: {{accent}}; color: #0B0C0E">W</span>
+      <span></span>
+      <span style="height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); box-sizing: border-box; color: #C9CDD3">A</span>
+      <span style="height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); box-sizing: border-box; color: #C9CDD3">S</span>
+      <span style="height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: {{accent}}; color: #0B0C0E">D</span>
+      <span style="grid-column: span 3; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); box-sizing: border-box; color: #C9CDD3; font-size: 12px">Space</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600">
+      <span style="width: 52px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: {{accent}}; color: #0B0C0E">M1</span>
+      <span style="width: 52px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); box-sizing: border-box; color: #C9CDD3">M2</span>
+      <span style="width: 52px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); box-sizing: border-box; color: #C9CDD3">Duck</span>
+    </div>
+  </section>
+
+  <section aria-label="Speed" style="position: absolute; left: 640px; bottom: 40px; width: 320px; box-sizing: border-box; padding: 16px 20px; border-radius: 14px; background: rgba(12,13,15,0.66); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; align-items: center; gap: 10px">
+    <div style="display: flex; align-items: baseline; gap: 8px">
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 44px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums">318</span>
+      <span style="font-size: 14px; color: #9BA1AB">u/s</span>
+    </div>
+    <div style="width: 100%; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.1)"><div style="width: 64%; height: 4px; border-radius: 2px; background: {{accent}}"></div></div>
+    <div style="display: flex; gap: 18px; font-size: 13px; color: #B4B9C1">
+      <span>Horizontal <span style="font-family: 'JetBrains Mono', monospace; color: #ECEDEF">302</span></span>
+      <span>Vertical <span style="font-family: 'JetBrains Mono', monospace; color: #ECEDEF">96</span></span>
+    </div>
+  </section>
+
+  <section aria-label="Attempt info" style="position: absolute; right: 40px; bottom: 40px; padding: 16px 20px; border-radius: 14px; background: rgba(12,13,15,0.66); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 10px; min-width: 240px; box-sizing: border-box; font-size: 14px">
+    <div style="display: flex; justify-content: space-between; gap: 24px"><span style="color: #B4B9C1">Attempt</span><span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">212</span></div>
+    <div style="display: flex; justify-content: space-between; gap: 24px"><span style="color: #B4B9C1">Session best</span><span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">9.51</span></div>
+    <div style="display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 13px; color: #9BA1AB">
+      <kbd style="display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.16); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C9CDD3">R</kbd>
+      Instant restart
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#5B9DFF","options":["#5B9DFF","#FF9A4D","#7FD1B9","#ECEDEF"]},"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#5B9DFF' };
+  }
+}
+</script>
+</body>
+</html>

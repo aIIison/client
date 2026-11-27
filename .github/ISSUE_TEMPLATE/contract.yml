@@ -1,0 +1,30 @@
+name: Contract change
+description: Propose a change to a frozen shared interface (docs/contracts.md).
+labels: [ "contract" ]
+body:
+  - type: input
+    id: header
+    attributes:
+      label: Header
+      placeholder: src/core/events.h
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Proposed change
+      description: The exact declarations to add, change or remove.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: Which task needs it and why the current contract can't serve it.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Which existing code and open tasks this affects.
