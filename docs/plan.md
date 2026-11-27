@@ -29,9 +29,13 @@ How to pick up and ship a task is in [AGENTS.md](../AGENTS.md) and [CONTRIBUTING
   their own mods against a stable, documented API, use them, and distribute them, without
   those mods ever being part of the client. See [section 4](#4-mods).
 
+- **Connected**: the CM leaderboards live inside the client. See every chamber's board, your
+  rank and gap to WR, and watch any run on the board in-game with one click.
+  See [section 5](#5-leaderboards-and-watching-runs).
+
 ### Non-goals (for now)
-- Leaderboard submission or any timing that claims to replace SAR for verified runs.
-  That needs verifier approval and comes after the client is solid.
+- Submitting runs to the leaderboard, or any timing that claims to replace SAR for verified runs.
+  That needs verifier approval and comes after the client is solid (see section 5).
 - Other Source games, a launcher window, the native D3D9 / OpenGL renderers.
 
 ### Mockups
@@ -118,6 +122,7 @@ src/
   fixes/       performance fixes (ported from p2boost)
   frontend/    front-end trims: no intro, no background map, stock menu hidden, lean mounts
   mods/        mod loader, manifest parsing, the C API implementation, mod manager backend
+  leaderboard/ board client: JSON models, request queue, cache, demo downloads
 sdk/           the public mod SDK: p2sr_mod.h (C API), docs, CMake helper for mod authors
 examples/mods/ example mods that double as API tests (content-only and native)
 tests/         unit tests, one file per area
@@ -270,7 +275,52 @@ that lets mods use the API under any license. This needs the maintainer's sign-o
 
 ---
 
-## 5. Reverse engineering
+## 5. Leaderboards and watching runs
+
+### Sources
+| Board | Base | Status | Use |
+|---|---|---|---|
+| **New boards** | `https://preview.portal2.sr/api/v1` (moving to `board.portal2.sr` at launch) | Live JSON API (portal2-cm-boards-v2) | Primary source |
+| **Old boards** | `https://board.portal2.sr` | Live until retired | Fallback only, until the new boards launch |
+
+The base URL is a setting, not a constant, because the new boards change domain at launch.
+The new boards' server is the portal2-cm-boards-v2 project, which this project's maintainer also
+works on, so missing endpoints can be added there instead of worked around here.
+
+Endpoints the client reads (checked 2026-11-27):
+| Need | New boards (`/api/v1`) | Old boards |
+|---|---|---|
+| Chapters and maps | `GET /chapters`, `GET /chapter/{id}/maps`, `GET /maps` | built-in map table |
+| A chamber's board | `GET /map/sp/{steam_map_id}`, `GET /map/coop/{steam_map_id}`: rank, points, score (centiseconds), player name and avatar, `demo_id`, `youtube_id`, `autorender_id` | `GET /chamber/{id}/json` |
+| A player | `GET /profile/{profile_number}`, `GET /profile/scores/{profile_number}` | not used |
+| A run's demo | `GET /demos/{demo_id}/file` (`.dem`, attachment) | `GET /getDemo?id={changelog_id}` (redirects to the file) |
+| Auto-submit (later) | `POST /api-v2/{validate-user, current-pb, top-scores, auto-submit}` with the player's submit key (SAR-compatible) | same |
+
+### What the client does
+- **Boards in the CM browser.** The detail panel shows the live top of the board, the places
+  around you, your rank, and your gap to WR. These replace the sample numbers in the mockups.
+  "You" is the Steam ID the game is running as; reading boards needs no login.
+- **Watch any run.** Every board entry with a demo has a **Watch** button. The client downloads
+  the demo to a cache, plays it in-game with our playback controls (play/pause, seek, speed,
+  frame step, the runner's inputs on the HUD), and returns to the CM browser when it ends.
+- **Watch the video** opens the autorender or YouTube link in the browser when there is one.
+- **Race a board run (Wave 3+).** The PB ghost (3.4) also accepts a board demo, so you can race
+  the WR's ghost.
+- **Submit (Wave 4, gated).** Auto-submit through the boards' SAR-compatible `/api-v2` with the
+  player's submit key, only once verifiers approve the client for submissions.
+
+### Rules
+- **Never on the game thread.** Requests and downloads run on the network worker; results are
+  cached in the store with a time-to-live, so the CM browser opens instantly and works offline.
+- **Good citizen.** `User-Agent: P2SR-Client/<version>`, gzip, conditional requests, no
+  background polling faster than every few minutes, demo cache with a size limit.
+- **HTTP lives in `os/`.** WinHTTP on Windows, libcurl (from the Steam Runtime) on Linux,
+  behind `os/http.h`. No TLS or HTTP library gets vendored.
+- **Mods can read boards** through the mod API (read-only, cached).
+
+---
+
+## 6. Reverse engineering
 
 All binary analysis of Portal 2 (engine, client, server, launcher, shaderapivk, DXVK, on both
 OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and the
@@ -291,7 +341,7 @@ OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and
 
 ---
 
-## 6. Delivery plan: waves
+## 7. Delivery plan: waves
 
 The work is split into **waves**. Everything inside a wave can run in parallel; a wave starts
 when the tasks it depends on are merged, not when the whole previous wave is done.
@@ -304,10 +354,11 @@ Wave 0  Foundation: skeleton · seed p2boost · contracts · vendor · tests · 
 Wave 1  Boot (Win) · Boot (Linux) · Render+RmlUi · Engine bridge · Data · Theme · Mod API design
                                                              ▼
 Wave 2  Menu shell · Timer · Demos · HUD · Settings · Trims · Perf fixes (Win) · Bench harness ·
-        Mod loader
+        Mod loader · Leaderboard client
                                                              ▼
 Wave 3  CM browser · Attempts/PBs · Restart · Ghost · Run/Practice · Practice tools ·
-        Fullgame · LiveSplit (as a mod) · Perf fixes (Linux signatures) · Mod SDK + examples
+        Fullgame · LiveSplit (as a mod) · Perf fixes (Linux signatures) · Mod SDK + examples ·
+        Boards + watch runs
                                                              ▼
 Wave 4  HUD editor · Leaderboard lookup · Coop · DXVK upgrade · Packaging · Polish
 ```
@@ -338,7 +389,7 @@ lands, the seeded `memory/` and `engine/` files build on Windows only (gated in 
 | 1.5 | **Design system**: RCSS tokens and components from the mockups | both (sandbox) | Component gallery in `ui_sandbox` matches the mockups |
 | 1.7 | **Mod API v1 design**: `sdk/p2sr_mod.h`, `mod.json` schema, versioning rules, `docs/modding.md`, licensing exception text for sign-off | both (headless) | Header compiles as C with MSVC, Clang and GCC; maintainer approves API and license |
 
-### Wave 2: Product shell, performance and mods (9 parallel tracks)
+### Wave 2: Product shell, performance, mods and boards (10 parallel tracks)
 | # | Track | Depends on |
 |---|---|---|
 | 2.1 | **Main menu** screen | 1.1, 1.2, 1.5 |
@@ -350,6 +401,7 @@ lands, the seeded `memory/` and `engine/` files build on Windows only (gated in 
 | 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status, `p2sr_performance` switch | 0.6, 1.3 |
 | 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |
 | 2.9 | **Mod loader**: discover and validate mods, load native libraries, implement the v1 API over the internal contracts, safe mode, Mods screen backend | 1.7, 1.3, 1.4, 1.2 |
+| 2.10 | **Leaderboard client**: `os/http.h` (WinHTTP / libcurl), `src/leaderboard/` models for the new and old boards, worker queue, store cache with TTL, demo download cache; tested against recorded JSON | 0.6, 1.4 |
 
 ### Wave 3: Runner features
 | # | Track | Depends on |
@@ -364,10 +416,12 @@ lands, the seeded `memory/` and `engine/` files build on Windows only (gated in 
 | 3.8 | **LiveSplit bridge** (server protocol; LiveSplit One on Linux), built as a first-party mod on the public API | 2.2, 2.9 |
 | 3.9 | **Performance fixes on Linux**: Linux signatures for every ported fix, one REA note each | 2.7 |
 | 3.10 | **Mod SDK + examples**: SDK package with CMake helper, a content-only example (a HUD theme) and a native example (a custom HUD value), Mods screen UI | 2.9, 2.5 |
+| 3.11 | **Boards + watch runs**: board panel in the CM browser (top, around you, rank, WR gap), Watch button (download, `playdemo`, playback controls, return to browser), Watch video link | 2.10, 3.1, 2.3 |
 
 ### Wave 4: Polish and release
-HUD drag-and-drop editor · CM leaderboard lookup (read-only) · coop timer sync ·
-optional DXVK upgrade · installer/package for both OSes · update check · docs.
+HUD drag-and-drop editor · race a board run as a ghost · auto-submit (only after verifier
+approval) · coop timer sync · optional DXVK upgrade · installer/package for both OSes ·
+update check · docs.
 
 ### Issue status
 Waves 0 to 2 are filed as issues. Wave 3 and 4 issues get written once Wave 1 lands, so their
@@ -383,13 +437,13 @@ without delaying a usable build.
 |---|---|---|
 | **M0 Foundation** | Wave 0 | Builds and tests in CI on both OSes, contracts frozen, renderer and loader understood |
 | **M1 Boots** | Wave 1 | Game boots through our boot binary with our UI drawn, on both OSes |
-| **M2 Usable CM** | Wave 2 + 3.1–3.3 + 3.5 | Run CM from our menu with timer, PBs, restart, demos, and p2boost's speed on Windows |
+| **M2 Usable CM** | Wave 2 + 3.1–3.3 + 3.5 + 3.11 | Run CM from our menu with timer, PBs, restart, demos, live boards, watching runs, and p2boost's speed on Windows |
 | **M3 Feature complete** | rest of Wave 3 | Practice, fullgame, ghost, LiveSplit, full performance on Linux, mod SDK |
 | **M4 Release** | Wave 4 | Packaged for both OSes, documented, ready for testers |
 
 ---
 
-## 7. How the multi-agent workflow runs
+## 8. How the multi-agent workflow runs
 
 The goal is maximum parallelism with minimal merge pain. The rules that make that work:
 
@@ -427,13 +481,13 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
 | `needs-re` | Needs reverse engineering with REA |
 | `performance` | Affects frame time; needs bench numbers in the PR |
 | `wave-0` … `wave-4` | Delivery wave |
-| `area:<name>` | os, boot, core, memory, engine, platform, ui, data, features, fixes, frontend, mods, tooling, docs |
+| `area:<name>` | os, boot, core, memory, engine, platform, ui, data, features, fixes, frontend, mods, leaderboard, tooling, docs |
 | `contract` | Changes a frozen interface; needs approval before code |
 | `question` | Spec gap or decision needed |
 
 ---
 
-## 8. Risks
+## 9. Risks
 | Risk | Mitigation |
 |---|---|
 | Linux renderer chain differs from Windows | Task 0.7 confirms it with REA before render work starts; Vulkan-direct fallback planned |
@@ -445,6 +499,8 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
 | Mod API breaks existing mods | C ABI, append-only within a major version, first-party mod and examples built in CI against it |
 | A native mod crashes or slows the game | Safe mode, per-mod enable/disable, mods excluded from bench baselines, badge shows mods are loaded |
 | GPL scares off mod authors | MIT SDK plus a GPL section 7 mod exception, signed off in task 1.7 |
+| Board API changes or moves domain | Configurable base URL, models tested against recorded JSON, old-boards fallback; board changes coordinated in portal2-cm-boards-v2 |
+| Board unreachable | Cached results with TTL, offline-first CM browser, every network failure is a quiet "offline" state, never an error dialog |
 | Merge conflicts between agents | Frozen contracts + declared file scope + small PRs |
 | Spec drift across models | `AGENTS.md`, `style.md`, `contracts.md` are mandatory reading; CI format check |
 | Leaked Valve source contamination | Forbidden outright (see `AGENTS.md`); only public SDK headers, REA work and p2boost |

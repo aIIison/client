@@ -42,6 +42,8 @@
   a stable, versioned API, and you can use and share it without it ever being part of the client.
 - **Challenge Mode built in.** Chamber browser with your PB, the WR gap and attempt history,
   one-key instant restart, PB ghost, auto demos.
+- **Leaderboards inside.** Every chamber's board, your rank and gap to WR, and one click to
+  watch any run on the board in-game.
 - **Run mode and Practice mode.** Practice tools (savestates, triggers, segment loops) live in
   Practice mode. Run mode locks them out and says so on screen.
 - **Designed, not bolted on.** One design system across menus and HUD. See the [mockups](docs/mockups/).
