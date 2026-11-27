@@ -7,3 +7,4 @@ artifacts/
 *.VC.db
 __pycache__/
 research/rea/
+.claude/worktrees/
