@@ -1,0 +1,121 @@
+cmake_minimum_required(VERSION 3.24)
+project(p2sr_client VERSION 0.1.0 LANGUAGES C CXX)
+
+if(NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  message(FATAL_ERROR "P2SR Client targets Portal 2 on Windows and Linux")
+endif()
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  message(FATAL_ERROR "Portal 2 is 32-bit; use the vs2022-x86 or linux-x86 preset")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# every area lists its own files, so parallel tasks never edit the same CMake
+# file. The lists name both *_windows.cpp and *_linux.cpp files; the filter
+# below keeps the ones for the platform being built.
+set(P2SR_AREAS
+  os
+  boot
+  core
+  memory
+  engine
+  platform
+  ui
+  data
+  features
+  fixes
+  frontend
+  mods
+  leaderboard
+)
+
+set(P2SR_INCLUDE_DIRECTORIES)
+foreach(area IN LISTS P2SR_AREAS)
+  list(APPEND P2SR_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/src/${area}")
+endforeach()
+
+# P2SR_LIBRARY_SOURCES: everything the core library and the tests share.
+# P2SR_CORE_ENTRY_SOURCES: the core library's per-OS entry point only.
+# P2SR_BOOT_SOURCES: the boot executable.
+set(P2SR_LIBRARY_SOURCES)
+set(P2SR_CORE_ENTRY_SOURCES)
+set(P2SR_BOOT_SOURCES)
+foreach(area IN LISTS P2SR_AREAS)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/src/${area}/sources.cmake")
+endforeach()
+set(P2SR_UI_SANDBOX_SOURCES)
+include("${CMAKE_CURRENT_SOURCE_DIR}/tools/ui_sandbox/sources.cmake")
+
+if(WIN32)
+  set(P2SR_OTHER_OS_PATTERN "_linux\\.(cpp|c|S)$")
+else()
+  set(P2SR_OTHER_OS_PATTERN "_windows\\.(cpp|c|asm)$")
+endif()
+foreach(list_name P2SR_LIBRARY_SOURCES P2SR_CORE_ENTRY_SOURCES P2SR_BOOT_SOURCES P2SR_UI_SANDBOX_SOURCES)
+  list(FILTER ${list_name} EXCLUDE REGEX "${P2SR_OTHER_OS_PATTERN}")
+endforeach()
+
+# one place for the flags every first-party target uses.
+function(p2sr_configure_target target)
+  target_include_directories(${target} PRIVATE ${P2SR_INCLUDE_DIRECTORIES})
+  target_compile_definitions(${target} PRIVATE P2SR_VERSION="${PROJECT_VERSION}")
+  if(MSVC)
+    target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601)
+    target_compile_options(${target} PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8 /external:W0)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -fvisibility=hidden)
+    # the game ships its own runtime libraries; ours must never clash with them.
+    target_link_options(${target} PRIVATE -static-libstdc++ -static-libgcc)
+  endif()
+endfunction()
+
+# the static library holds every area so the tests can link it without the
+# game; the shared library adds only the per-OS entry point.
+add_library(p2sr_core_lib STATIC ${P2SR_LIBRARY_SOURCES})
+p2sr_configure_target(p2sr_core_lib)
+target_include_directories(p2sr_core_lib PUBLIC ${P2SR_INCLUDE_DIRECTORIES})
+if(MSVC)
+  target_compile_options(p2sr_core_lib PRIVATE /guard:cf)
+endif()
+
+add_library(p2sr_core SHARED ${P2SR_CORE_ENTRY_SOURCES})
+p2sr_configure_target(p2sr_core)
+target_link_libraries(p2sr_core PRIVATE p2sr_core_lib)
+set_target_properties(p2sr_core PROPERTIES OUTPUT_NAME p2sr_core PREFIX "")
+if(MSVC)
+  target_compile_options(p2sr_core PRIVATE /guard:cf)
+  target_link_options(p2sr_core PRIVATE /guard:cf /DEBUG:FULL)
+  set_target_properties(p2sr_core PROPERTIES
+    PDB_NAME p2sr_core
+    PDB_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/$<CONFIG>"
+  )
+else()
+  target_link_options(p2sr_core PRIVATE -Wl,--no-undefined)
+  target_link_libraries(p2sr_core PRIVATE ${CMAKE_DL_LIBS} pthread)
+endif()
+
+add_executable(p2sr ${P2SR_BOOT_SOURCES})
+p2sr_configure_target(p2sr)
+set_target_properties(p2sr PROPERTIES OUTPUT_NAME p2sr)
+if(MSVC)
+  # the boot executable starts a GUI game; it must not open a console window.
+  set_target_properties(p2sr PROPERTIES WIN32_EXECUTABLE ON)
+  target_compile_options(p2sr PRIVATE /guard:cf)
+  target_link_options(p2sr PRIVATE /guard:cf /DEBUG:FULL)
+else()
+  target_link_libraries(p2sr PRIVATE ${CMAKE_DL_LIBS})
+endif()
+
+add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
+p2sr_configure_target(ui_sandbox)
+target_link_libraries(ui_sandbox PRIVATE p2sr_core_lib)
+
+enable_testing()
+add_executable(p2sr_tests tests/test_main.cpp)
+p2sr_configure_target(p2sr_tests)
+target_link_libraries(p2sr_tests PRIVATE p2sr_core_lib)
+add_test(NAME p2sr_tests COMMAND p2sr_tests)

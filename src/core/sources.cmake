@@ -1,0 +1,11 @@
+# core/: library entry, Client, feature table, events, config, version.
+# list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
+list(APPEND P2SR_LIBRARY_SOURCES
+  src/core/version.cpp
+)
+
+# the shared library's entry point, one file per OS.
+list(APPEND P2SR_CORE_ENTRY_SOURCES
+  src/core/library_entry_windows.cpp
+  src/core/library_entry_linux.cpp
+)

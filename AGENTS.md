@@ -22,7 +22,8 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 4. **Stay in scope.** Each issue lists the folders you may touch. Don't edit anything else.
    If you truly must, stop and comment on the issue first.
 5. **Build, test, format** before every push:
-   `pwsh scripts/build.ps1`, then `ctest --preset release`, then `pwsh scripts/format.ps1 -Check`.
+   `pwsh scripts/build.ps1` (configures, builds and runs the tests for your OS), then
+   `pwsh scripts/format.ps1 -Check`.
    CI builds and tests on Windows **and** Linux; both must pass.
 6. **Open a PR** that says `Closes #<n>`, fills in the template, and stays small.
    One issue per PR.
