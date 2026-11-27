@@ -178,8 +178,10 @@ namespace p2sr {
 ---
 
 ## Tests
-- No framework. `tests/test_main.cpp` holds `bool test_xxx( )` functions in an anonymous
-  namespace that return `false` at the first failed check, plus a `test_t` table in `main`.
+- No framework. `bool test_xxx( )` functions in an anonymous namespace return `false` at the
+  first failed check. `tests/test_main.cpp` runs a `test_t` table.
+- One file per area (`tests/test_timer.cpp`, `tests/test_data.cpp`, …), each exposing its own
+  table, already registered in `test_main.cpp`. A task adds tests only to its own area's file.
 - Tests link the `p2sr_core` static library and never need the game.
 - Cover patch primitives, pattern shapes, ABI `sizeof` contracts, and every pure algorithm a
   feature exports (timer math, split deltas, store queries, demo header parsing).
@@ -192,6 +194,8 @@ namespace p2sr {
 - Flags `/W4 /WX /permissive- /Zc:__cplusplus /guard:cf`. Definitions
   `WIN32_LEAN_AND_MEAN NOMINMAX P2SR_VERSION="…"`.
 - List sources explicitly (no glob). Lowercase CMake commands, 2-space indent, `P2SR_` variables.
+  One deliberate difference from p2boost: each `src/<area>/sources.cmake` lists that area's files,
+  so parallel tasks never edit the same CMake file.
 - Third-party code is **vendored** in `third_party/` (no FetchContent, vcpkg or submodules), kept
   byte-exact through `.gitattributes`, and listed in `THIRD_PARTY_NOTICES.md`.
 - PowerShell scripts start with a `param( )` block, then `$ErrorActionPreference = 'Stop'` and

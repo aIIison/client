@@ -184,6 +184,10 @@ Wave 4  HUD editor · Leaderboard lookup · Coop · Packaging · Polish
 HUD drag-and-drop editor · CM leaderboard lookup (read-only) · coop timer sync ·
 installer/package script · update check · performance pass · docs.
 
+### Issue status
+Waves 0 to 2 are already filed as issues. Wave 3 and 4 issues get written once Wave 1 lands,
+so their specs can name real headers instead of guesses.
+
 ### Critical path
 `0.x → 1.2 → 2.1 → 3.1` is the longest chain (render, menu, CM browser). Put the strongest
 agent/reviewer on 1.2. Everything off the critical path can slip without delaying a usable build.
@@ -209,7 +213,10 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
    any model can pick one up cold using only the issue, `AGENTS.md`, `docs/style.md` and
    `docs/contracts.md`.
 3. **Declared file scope.** Every issue lists the folders it may touch. Two open issues never
-   share a folder. That is what prevents merge conflicts, not luck.
+   share a folder. That is what prevents merge conflicts, not luck. The two files every task
+   would otherwise touch are split up front by Wave 0: each `src/<area>/` has its own
+   `sources.cmake` (explicit file list, no glob) included by the root `CMakeLists.txt`, and each
+   area has its own `tests/test_<area>.cpp` already registered in `tests/test_main.cpp`.
 4. **Game-free where possible.** Logic lives behind pure C++ APIs with unit tests; UI is built in
    `ui_sandbox` with fake data. Issues are labelled `headless` (any machine, any agent) or
    `needs-game` (Windows + Portal 2 to verify). Most of the work is `headless`.
