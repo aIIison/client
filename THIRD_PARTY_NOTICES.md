@@ -2,6 +2,124 @@
 
 P2SR Client is licensed under the GNU General Public License v3.0 (see `LICENSE`).
 
-It does not bundle third-party code yet. Each vendored library (RmlUi, FreeType, SQLite,
-DXVK-native headers) adds its name, version, source URL and license text here in the
-issue that vendors it.
+It bundles the third-party code below, vendored unmodified from the official release archives
+into `third_party/` and built by `third_party/CMakeLists.txt`. Only the files needed to build
+are vendored: no tests, samples, documentation, CI files or upstream build systems. Every
+library is under a license compatible with GPL-3.0. The full license texts ship next to the code,
+in the files named in each section.
+
+| Library | Version | Folder | License |
+|---|---|---|---|
+| RmlUi | 6.3 | `third_party/rmlui/` | MIT |
+| FreeType | 2.15.0 | `third_party/freetype/` | FreeType License (FTL) |
+| SQLite | 3.54.1 | `third_party/sqlite/` | Public domain |
+| DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
+
+To update a library, download the new official archive, verify it the same way, replace the
+folder's files with the same selection, and update its section here.
+
+---
+
+## RmlUi 6.3
+
+- **Source:** https://github.com/mikke89/RmlUi/archive/refs/tags/6.3.tar.gz (tag `6.3`,
+  commit `ba95ffe8bfb6370efb2cdcca927eaad4710c5413`)
+- **SHA-256 of the archive:** `d977298bb6147610e5984d5db85ddf284020d655a8713913f6982074f1dbdede`
+- **Verified:** RmlUi publishes no checksum for its source archive. The commit id embedded in
+  the archive matches the commit the `6.3` tag points to on GitHub.
+- **Vendored:** `Include/RmlUi/{Config,Core,Debugger}`, `Include/RmlUi/{Core,Debugger}.h`,
+  `Source/Core` (including `Elements`, `Layout` and `FontEngineDefault`) and `Source/Debugger`,
+  without their `CMakeLists.txt` files. Not vendored: Lua bindings, the SVG and Lottie plugins,
+  backends, samples, tests and the CMake build.
+- **Built as:** static libraries `rmlui` (Core with the default FreeType font engine) and
+  `rmlui_debugger`.
+- **License:** MIT, `third_party/rmlui/LICENSE.txt`. RmlUi Core includes the MIT-licensed
+  robin_hood and itlib containers, `third_party/rmlui/Include/RmlUi/Core/Containers/LICENSE.txt`.
+  The debugger embeds the Courier Prime Code font under the SIL Open Font License 1.1,
+  `third_party/rmlui/Source/Debugger/LICENSE.txt`.
+
+## FreeType 2.15.0
+
+- **Source:** https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz
+- **SHA-256 of the archive:** `93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5`
+- **Verified:** the detached signature `freetype-2.15.0.tar.xz.sig` from the same folder is a
+  good signature by Werner Lemberg's release key, fingerprint
+  `E306 7470 7856 409F F194 8010 BE6C 3AAC 63AD 8E3F`.
+- **Vendored:** `include/` (the public and internal headers, without `include/dlg`), `src/base`
+  (the files the build below compiles or includes), and the `autofit`, `psnames`, `sfnt`,
+  `smooth` and `truetype` modules. `LICENSE.TXT`, `docs/FTL.TXT` and `docs/GPLv2.TXT` are kept
+  for the license. Nothing from `builds/`.
+- **Module choice:** RmlUi's font engine only opens faces, reads metrics, kerning, the OS/2
+  table and variable-font axes, and renders anti-aliased glyph bitmaps (grey or colour). That
+  needs the TrueType driver (`truetype`) with the SFNT table loader (`sfnt`) and glyph names
+  (`psnames`), the auto-hinter (`autofit`) and the anti-aliasing renderer (`smooth`), plus
+  `ftbbox`, `ftbitmap` and `ftmm` from `base`. These cover `.ttf`, `.ttc` and OpenType fonts
+  with TrueType outlines, including variable fonts, COLR/CPAL colour glyphs and
+  uncompressed embedded bitmaps (PNG-based colour bitmaps would need libpng, which isn't built).
+  Not built: CFF (`.otf` with PostScript outlines), Type 1, CID, BDF, PCF, PFR, Windows FNT,
+  the monochrome, SDF and SVG renderers, gzip/LZW/bzip2/Brotli decompression (so no WOFF/WOFF2)
+  and the cache subsystem. The fonts we ship must therefore be TrueType-outline fonts; if a
+  CFF `.otf` is ever needed, add `cff`, `psaux` and `pshinter`.
+- **Configuration:** our own `third_party/freetype/p2sr_config/p2sr_ftmodule.h` lists the
+  modules above, and `p2sr_ftoption.h` includes the stock `ftoption.h` unchanged and only turns
+  off the options those missing modules would serve (zlib, LZW, SVG), Mac resource-fork fonts
+  and the `FREETYPE_PROPERTIES` environment variable.
+- **License:** FreeType is dual-licensed; P2SR Client uses it under the FreeType License (FTL),
+  `third_party/freetype/docs/FTL.TXT` (see also `third_party/freetype/LICENSE.TXT`). As the FTL
+  asks:
+
+  Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org).
+  All rights reserved.
+
+## SQLite 3.54.1
+
+- **Source:** https://sqlite.org/2026/sqlite-amalgamation-3540100.zip
+  (`SQLITE_SOURCE_ID` `2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76`)
+- **SHA3-256 of the archive:** `92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30`,
+  matching the hash and size (2,990,966 bytes) published on https://sqlite.org/download.html
+- **SHA-256 of the archive:** `0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9`
+- **Vendored:** the amalgamation's `sqlite3.c` and `sqlite3.h`. Not vendored: the shell and
+  `sqlite3ext.h` (loadable extensions are compiled out).
+- **Built as:** static library `sqlite3` with `SQLITE_DQS=0`, `SQLITE_DEFAULT_MEMSTATUS=0`,
+  `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1`, `SQLITE_LIKE_DOESNT_MATCH_BLOBS`,
+  `SQLITE_OMIT_SHARED_CACHE`, `SQLITE_OMIT_DEPRECATED` and `SQLITE_OMIT_LOAD_EXTENSION`
+  (sqlite.org's recommended options that the amalgamation supports). Threading stays at the
+  default (serialized).
+- **License:** public domain. SQLite's authors disclaim copyright; the source carries this
+  blessing in place of a legal notice:
+
+  > May you do good and not evil.
+  > May you find forgiveness for yourself and forgive others.
+  > May you share freely, never taking more than you give.
+
+## DXVK-native headers (DXVK v3.0.2)
+
+Used on Linux only, through the `dxvk_native_headers` interface target, so that `<d3d9.h>`
+and the Windows types it needs resolve there the way the Windows SDK provides them on Windows.
+The target is empty on Windows. v3.0.2 is the version string found in the `bin/dxvk_d3d9.dll`
+of the Portal 2 install the task was done on.
+
+- **Source (DXVK):** https://github.com/doitsujin/dxvk/archive/refs/tags/v3.0.2.tar.gz (tag
+  `v3.0.2`, commit `6b20f622a77b87b2921fe5d2c1774d2f2ba3e9b7`)
+- **SHA-256 of the archive:** `03ad9dc888238f325af0ca5a74e2f6d2ade4492ad14017152758c614e2073e22`
+- **Source (D3D9 headers):** DXVK takes its DirectX headers from the `include/native/directx`
+  submodule, pinned at v3.0.2 to commit `9df86f2341616ef1888ae59919feaa6d4fad693d` of
+  https://github.com/misyltoad/mingw-directx-headers (formerly `Joshua-Ashton/mingw-directx-headers`),
+  a copy of the MinGW-w64 DirectX headers. GitHub's tag archive omits submodules, so the
+  headers come from
+  https://github.com/misyltoad/mingw-directx-headers/archive/9df86f2341616ef1888ae59919feaa6d4fad693d.tar.gz
+- **SHA-256 of the archive:** `9c1b8bbfd2d6c758fac4d93c2808a46bc1eee429fe656b4f21b29e02615aa8aa`
+- **Verified:** DXVK publishes no checksum for source archives. The commit ids embedded in both
+  archives match the `v3.0.2` tag and the submodule commit it pins.
+- **Vendored:** DXVK's `include/native/windows/*.h` (into `windows/`), and `d3d9.h`,
+  `d3d9types.h` and `d3d9caps.h` from the headers repository (into `directx/`). Nothing else from
+  DXVK: no other DirectX versions, no WSI headers, no sources.
+- **License:** the `windows/` headers are DXVK's, under the zlib/libpng license,
+  `third_party/dxvk_native_headers/LICENSE`. The three D3D9 headers come from Wine via
+  MinGW-w64 and are under the GNU LGPL 2.1 or later,
+  `third_party/dxvk_native_headers/directx/COPYING.LGPLv2.1` (the text published at
+  https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt, SHA-256
+  `20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95`), with MinGW-w64's licensing
+  notes in `third_party/dxvk_native_headers/directx/COPYING.MinGW-w64.txt`. LGPL-2.1-or-later is
+  compatible with GPL-3.0, and MinGW-w64 notes that these headers contain only data structure
+  definitions, short macros and short inline functions.

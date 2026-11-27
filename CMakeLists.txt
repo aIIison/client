@@ -73,6 +73,8 @@ function(p2sr_configure_target target)
   endif()
 endfunction()
 
+add_subdirectory(third_party)
+
 # the static library holds every area so the tests can link it without the
 # game; the shared library adds only the per-OS entry point.
 add_library(p2sr_core_lib STATIC ${P2SR_LIBRARY_SOURCES})
