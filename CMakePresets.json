@@ -1,0 +1,40 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "vs2022-x86",
+      "displayName": "Windows x86 (Visual Studio 2022)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build/vs2022-x86",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "linux-x86",
+      "displayName": "Linux x86 (Clang, -m32)",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build/linux-x86",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_C_FLAGS": "-m32",
+        "CMAKE_CXX_FLAGS": "-m32",
+        "CMAKE_EXE_LINKER_FLAGS": "-m32",
+        "CMAKE_SHARED_LINKER_FLAGS": "-m32"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "release", "configurePreset": "vs2022-x86", "configuration": "Release" },
+    { "name": "debug", "configurePreset": "vs2022-x86", "configuration": "Debug" },
+    { "name": "linux-release", "configurePreset": "linux-x86", "configuration": "Release" },
+    { "name": "linux-debug", "configurePreset": "linux-x86", "configuration": "Debug" }
+  ],
+  "testPresets": [
+    { "name": "release", "configurePreset": "vs2022-x86", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "debug", "configurePreset": "vs2022-x86", "configuration": "Debug", "output": { "outputOnFailure": true } },
+    { "name": "linux-release", "configurePreset": "linux-x86", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "linux-debug", "configurePreset": "linux-x86", "configuration": "Debug", "output": { "outputOnFailure": true } }
+  ]
+}

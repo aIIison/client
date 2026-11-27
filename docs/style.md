@@ -196,7 +196,9 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 - **One OS layer.** All OS-specific code lives in `src/os/`, with the shared declarations in a
   header and implementations in `<name>_windows.cpp` / `<name>_linux.cpp`. The build picks the
   file; there is no `#ifdef _WIN32` anywhere else. If another area needs something OS-specific,
-  it goes into `os/` through an issue.
+  it goes into `os/` through an issue. The only other per-OS files are the program entry
+  points (`boot/main_<os>.cpp`, `core/library_entry_<os>.cpp`) and the per-area signature
+  files (`<area>/signatures_<os>.cpp`).
 - **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
   from DXVK-native's headers (vendored) on Linux, so D3D9-facing code itself has no `#ifdef`.
 - **Calling conventions** come from `os/abi.h` (`P2SR_THISCALL`, `P2SR_STDCALL`, `P2SR_CDECL`),

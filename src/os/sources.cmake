@@ -1,0 +1,4 @@
+# os/: the only OS-specific layer (task 0.6).
+# list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
+list(APPEND P2SR_LIBRARY_SOURCES
+)
