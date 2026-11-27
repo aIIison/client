@@ -84,6 +84,8 @@ the same power with a much easier workflow.
 - Submitting runs to the leaderboard, or any timing that claims to replace SAR for verified runs.
   That needs verifier approval and comes after the client is solid (see section 5).
 - Other Source games, a launcher window, the native D3D9 / OpenGL renderers.
+- Portal 2 mods with their own client, such as Portal Stories: Mel. The client targets Portal 2
+  only for now; game profiles stay a struct so a mod profile can be added later.
 
 ### Mockups
 | Screen | Preview | Source |
