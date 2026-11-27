@@ -1,4 +1,4 @@
 * text=auto eol=lf
 *.png binary
-# Keep vendored third-party code exactly as published.
-third_party/** -whitespace
+# Keep vendored third-party code byte-exact as published (no EOL conversion).
+third_party/** -text -whitespace
