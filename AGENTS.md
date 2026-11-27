@@ -36,6 +36,10 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one,
    on which OS. If something needs the game and you couldn't run it, say so plainly. Never claim
    untested behavior.
+8. **Tell your human when there's something to try.** When your work (or a merge) makes
+   something new testable by hand, such as the game booting through `p2sr`, a screen in
+   `ui_sandbox` or a feature in game, tell them right away with exact steps: what to build or
+   download, the launch option, what to do and what they should see.
 
 ## Hard rules
 - **Frozen contracts.** Never change a header listed in `docs/contracts.md` inside a feature PR.

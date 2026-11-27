@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-27 · maintainer · Report testable progress
+**Decision:** whenever there is reasonable progress that can be tried by hand, the maintainer
+wants to hear about it so they can test it themselves.
+
+**Means:** AGENTS.md step 8: agents tell their human as soon as something new is testable,
+with exact steps (what to build or download, launch option, what to do, what to expect).
+
 ### 2026-11-27 · maintainer · Portal 2 only for now
 **Decision:** the client supports Portal 2 only for now, not Portal Stories: Mel or other mods
 with their own client.
