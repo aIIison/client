@@ -33,6 +33,53 @@ How to pick up and ship a task is in [AGENTS.md](../AGENTS.md) and [CONTRIBUTING
   rank and gap to WR, and watch any run on the board in-game with one click.
   See [section 5](#5-leaderboards-and-watching-runs).
 
+- **Coop**: single-player and coop, CM and fullgame. A client player plays with anyone,
+  including a partner on the stock game. See [Coop](#coop).
+- **Triggers**: mtriggers (custom split triggers) built in, easy to make in-game, with the
+  community's base set from srconfigs shipped and kept up to date. See [Triggers](#triggers-mtriggers).
+
+### Coop
+- **Every coop mode**: coop CM and coop fullgame, as host or as guest, splitscreen and online.
+- **Plays with the stock game.** A P2SR Client player must be able to host or join a partner
+  who runs the unmodified game (or SAR). So the client never changes anything a partner can
+  see on the network: no protocol changes, no extra network messages a stock game would choke
+  on, no server-side gameplay changes in Run mode, same game version and same content mounts.
+  Everything the client adds in coop is local.
+- **Host and guest.** As host, the client sees the server, so every timer and trigger works.
+  As a guest of a stock host, it works from what the game sends the client; any feature that
+  truly needs the server says so (shown in `p2sr_status` and the settings, never a silent wrong
+  time). Task 2.11 finds out with REA what a guest can see.
+- **Both on the client**: extra features (shared timer and splits, partner's PB comparison) only
+  turn on after both sides detect each other through a channel a stock partner ignores; task
+  2.11 picks the channel. Without it, each player times locally.
+
+### Triggers (mtriggers)
+SAR's custom categories ("mtriggers") split a chamber into segments: rules such as "entity X
+received input Y", "player entered this box", "map loaded", "CM flags touched". The client has
+the same power with a much easier workflow.
+- **Rules**: start, split and stop rules per map, of these kinds: load, entity input
+  (targetname + input), zone (box with center, size, angle), portal placed in a zone, CM flags,
+  and simple conditions (player in coop, category). This is a superset of SAR's
+  `sar_speedrun_cc_rule` kinds, so every existing mtrigger converts without loss.
+- **Our format**: one readable file per map (`<map>.triggers.json`) with named splits, so a
+  file is easy to review, diff and share. Pure logic in `features/triggers/` with unit tests,
+  driven by the engine bridge's `entity_input`, position and flags events.
+- **Making triggers in-game** (practice mode): an editor where you stand where a split should be
+  and press a key to drop a zone, drag its edges with the mouse, pick an entity input from a list
+  of the inputs that just fired, rename and reorder splits, and test the set immediately. Zones
+  and entity names are drawn in the world while editing. No console commands needed.
+- **The base set from srconfigs**: the community's mtriggers
+  ([p2sr/portal2-mtriggers](https://github.com/p2sr/portal2-mtriggers), a submodule of
+  [p2sr/srconfigs](https://github.com/p2sr/srconfigs), Unlicense) ship with the client,
+  converted to our format by an importer that reads `sar_speedrun_cc_*` files. The shipped set
+  is pinned to an upstream commit. An updater (worker thread, opt-out) fetches newer upstream
+  commits into `<user data>/triggers/base/` and converts them, so trigger fixes reach players
+  without a client release. Your own triggers and edits live in `<user data>/triggers/user/`
+  and override the base set per map, so an update never overwrites your work. A user set can be
+  exported back to SAR's cfg syntax for people who still use SAR.
+- **Legality**: triggers only time; they never change gameplay, so they're allowed in Run mode.
+  Split times from triggers are personal and are not used for board submissions.
+
 ### Non-goals (for now)
 - Submitting runs to the leaderboard, or any timing that claims to replace SAR for verified runs.
   That needs verifier approval and comes after the client is solid (see section 5).
@@ -141,7 +188,7 @@ src/
   ui/theme/    RCSS design system (tokens, components)
   ui/screens/  RML documents per screen
   data/        SQLite store (attempts, PBs, splits), config files, CM map table
-  features/    timer/  cm/  demos/  hud/  practice/  fullgame/  menu/  settings/
+  features/    timer/  cm/  demos/  hud/  practice/  fullgame/  coop/  triggers/  menu/  settings/
   fixes/       performance fixes (ported from p2boost)
   frontend/    front-end trims: no intro, no background map, stock menu hidden, lean mounts
   mods/        mod loader, manifest parsing, the C API implementation, mod manager backend
@@ -378,13 +425,13 @@ Wave 0  Foundation: skeleton · seed p2boost · contracts · vendor · tests · 
 Wave 1  Boot (Win) · Boot (Linux) · Render+RmlUi · Engine bridge · Data · Theme · Mod API design
                                                              ▼
 Wave 2  Menu shell · Timer · Demos · HUD · Settings · Trims · Perf fixes (Win) · Bench harness ·
-        Mod loader · Leaderboard client
+        Mod loader · Leaderboard client · Coop RE · Triggers core
                                                              ▼
 Wave 3  CM browser · Attempts/PBs · Restart · Ghost · Run/Practice · Practice tools ·
         Fullgame · LiveSplit (as a mod) · Perf fixes (Linux signatures) · Mod SDK + examples ·
-        Boards + watch runs
+        Boards + watch runs · Coop · Trigger editor + base set
                                                              ▼
-Wave 4  HUD editor · Leaderboard lookup · Coop · DXVK upgrade · Packaging · Polish
+Wave 4  HUD editor · Leaderboard lookup · DXVK upgrade · Packaging · Polish
 ```
 
 ### Wave 0: Foundation
@@ -414,7 +461,7 @@ lands, the seeded `memory/` and `engine/` files build on Windows only (gated in 
 | 1.8 | **Background game test runner** (#26): `scripts/game_test.ps1` starts the game through our boot binary off-screen and unfocused, never captures the mouse or keyboard, runs a scripted check via `-p2sr_test`, reads results from our log and closes the game | both | A smoke test (boot, load a CM map, quit) runs on both OSes while the user keeps using their desktop |
 | 1.7 | **Mod API v1 design**: `sdk/p2sr_mod.h`, `mod.json` schema, versioning rules, `docs/modding.md`, licensing exception text for sign-off | both (headless) | Header compiles as C with MSVC, Clang and GCC; maintainer approves API and license |
 
-### Wave 2: Product shell, performance, mods and boards (10 parallel tracks)
+### Wave 2: Product shell, performance, mods, boards, coop and triggers (12 parallel tracks)
 | # | Track | Depends on |
 |---|---|---|
 | 2.1 | **Main menu** screen | 1.1, 1.2, 1.5 |
@@ -426,6 +473,8 @@ lands, the seeded `memory/` and `engine/` files build on Windows only (gated in 
 | 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status, `p2sr_performance` switch | 0.6, 1.3 |
 | 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |
 | 2.9 | **Mod loader**: discover and validate mods, load native libraries, implement the v1 API over the internal contracts, safe mode, Mods screen backend | 1.7, 1.3, 1.4, 1.2 |
+| 2.11 | **Coop RE (REA)**: what a guest of a stock host can see (entity inputs, positions, CM timer, flags), how splitscreen and online coop differ, a detection channel between two client players that a stock game ignores; `docs/re/coop.md` | 0.7, 1.3 |
+| 2.12 | **Triggers core**: rule model, `<map>.triggers.json` format, matcher driven by engine events, importer and exporter for SAR's `sar_speedrun_cc_*` syntax, tested against the whole portal2-mtriggers set | 1.3, 1.4, 2.2 |
 | 2.10 | **Leaderboard client**: `os/http.h` (WinHTTP / libcurl), `src/leaderboard/` models for the new and old boards, worker queue, store cache with TTL, demo download cache; tested against recorded JSON | 0.6, 1.4 |
 
 ### Wave 3: Runner features
@@ -441,11 +490,13 @@ lands, the seeded `memory/` and `engine/` files build on Windows only (gated in 
 | 3.8 | **LiveSplit bridge** (server protocol; LiveSplit One on Linux), built as a first-party mod on the public API | 2.2, 2.9 |
 | 3.9 | **Performance fixes on Linux**: Linux signatures for every ported fix, one REA note each | 2.7 |
 | 3.10 | **Mod SDK + examples**: SDK package with CMake helper, a content-only example (a HUD theme) and a native example (a custom HUD value), Mods screen UI | 2.9, 2.5 |
+| 3.12 | **Coop**: coop CM and fullgame as host and guest, with a stock partner and with a client partner (shared timer and splits), splitscreen and online | 2.11, 2.2, 2.3 |
+| 3.13 | **Trigger editor + base set**: in-game editor (drop and drag zones, pick fired entity inputs, rename, reorder, test), world overlay, shipped base set pinned to a portal2-mtriggers commit, updater into user data, user overrides, Triggers screen in Settings | 2.12, 1.2, 2.5, 3.5 |
 | 3.11 | **Boards + watch runs**: board panel in the CM browser (top, around you, rank, WR gap), Watch button (download, `playdemo`, playback controls, return to browser), Watch video link | 2.10, 3.1, 2.3 |
 
 ### Wave 4: Polish and release
 HUD drag-and-drop editor · race a board run as a ghost · auto-submit (only after verifier
-approval) · coop timer sync · optional DXVK upgrade · installer/package for both OSes ·
+approval) · optional DXVK upgrade · installer/package for both OSes ·
 update check · docs.
 
 ### Issue status
@@ -512,7 +563,7 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
 | `needs-re` | Needs reverse engineering with REA |
 | `performance` | Affects frame time; needs bench numbers in the PR |
 | `wave-0` … `wave-4` | Delivery wave |
-| `area:<name>` | os, boot, core, memory, engine, platform, ui, data, features, fixes, frontend, mods, leaderboard, tooling, docs |
+| `area:<name>` | os, boot, core, memory, engine, platform, ui, data, features, fixes, frontend, mods, leaderboard, coop, triggers, tooling, docs |
 | `contract` | Changes a frozen interface; needs approval before code |
 | `question` | Spec gap or decision needed |
 

@@ -13,6 +13,18 @@ Don't edit or delete old entries. If a decision is reversed, add a new entry tha
 
 ---
 
+### 2026-11-27 · maintainer · Coop, playing with stock players, mtriggers with the srconfigs base set
+> also the client should support coop too, and someone on the p2sr client should be able to still play with someone who isnt on the client, and something like mtriggers which are in SAR should be in the client too, but obviously with an easier way to make them and the way they work etc, one thing is that the mtriggers from srconfigs which are basically the base mtriggers should be included with the client in some way but in a  way that they can be updated and stuff
+
+**Means:** coop (CM and fullgame, host and guest) is a goal, and the client must stay
+network-compatible with a partner on the stock game: everything it adds in coop is local
+(plan section 1, "Coop"). Mtriggers become built-in triggers with an in-game editor; the base
+set from p2sr/portal2-mtriggers (the srconfigs submodule, Unlicense) ships pinned to a commit and
+updates into the user data folder without overwriting the user's own triggers (plan section 1,
+"Triggers"). New tasks: 2.11 coop RE (#27), 2.12 triggers core (#28); 3.12 coop and 3.13 trigger
+editor and base set are in the plan and get issues with the rest of Wave 3. #3 and #8 gained the
+`entity_input`, `portal_placed` and `cm_flags` events and coop fields in `game_state`.
+
 ### 2026-11-27 · maintainer · The client never modifies game files
 > also the client shouldnt modify game files, everything should be outside of the game or done at runtime
 
