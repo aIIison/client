@@ -14,6 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-27 · maintainer · Summaries, not quotes
+**Decision:** this log records decisions as neutral summaries. Nobody's exact wording is
+copied into the repository, issues or PRs.
+
+**Means:** every earlier entry was rewritten as a summary; the entry format above says so.
+
+### 2026-11-27 · maintainer · Run CI only when necessary
+**Decision:** CI should run only when it adds information, to keep waits short and stay within
+GitHub's limits.
+
+**Means:** the workflow runs on non-draft PR pushes that change code or build files, on `v*`
+tags and on manual dispatch, not on every branch push, docs-only changes or merges to main.
+Packaging and artifact upload happen only on tags and manual runs. Agents build, test and
+format locally, iterate in draft PRs and push once (AGENTS.md step 6, plan section 8).
+
 ### 2026-11-27 · maintainer · Coop with stock players, built-in mtriggers
 **Decision:** the client supports coop, and a client player can play with a partner who doesn't
 use the client. SAR-style mtriggers are built in with a much easier way to make them, and the

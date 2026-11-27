@@ -28,7 +28,11 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
    `pwsh scripts/format.ps1 -Check`.
    CI builds and tests on Windows **and** Linux; both must pass.
 6. **Open a PR** that says `Closes #<n>`, fills in the template, and stays small.
-   One issue per PR.
+   One issue per PR. **Spend CI sparingly:** it runs only on non-draft PRs that touch code or
+   build files, so open the PR as a draft while you iterate, push your work in one go once the
+   local build, tests and format check pass, then mark it ready (`gh pr ready`). Don't push a
+   stream of tiny commits, re-run passing jobs, or poll CI in a loop; the Linux job is the only
+   thing local Windows checks can't cover, so wait for it once.
 7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one,
    on which OS. If something needs the game and you couldn't run it, say so plainly. Never claim
    untested behavior.
@@ -67,8 +71,9 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
   Everything happens at runtime, in memory, and the client's own files live in its own folder and
   the user data folder (plan section 2, "The game install is never modified").
 - **Write down what your human says.** Any instruction, preference or decision your human gives
-  you about the project goes into `docs/decisions.md` in your PR: date, who, their words (or a
-  faithful summary) and what it changes. Don't keep project rules only in your own memory.
+  you about the project goes into `docs/decisions.md` in your PR: date, who, a neutral summary
+  in your own words (never their exact wording) and what it changes. Don't keep project rules
+  only in your own memory.
 - **No secrets, no binaries.** Don't commit game files, `.dem` files, builds, REA evidence
   bundles, or anything from your local Portal 2 install. Third-party code is vendored only
   through a dedicated issue.

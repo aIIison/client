@@ -1,8 +1,20 @@
 name: Build
 
+# CI runs only when it can tell us something new (maintainer, 2026-11-27): once per
+# ready-for-review PR push that changes code or build files, on release tags, and on demand.
+# Draft PRs, docs-only changes and pushes to branches without a PR don't run it. Merges to
+# main don't rerun what the PR already proved.
 on:
-  push:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
+      - 'LICENSE'
+  push:
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -14,6 +26,7 @@ concurrency:
 
 jobs:
   windows:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # Portal 2 is an x86 VS 2022 target. windows-latest moved to the VS 2026
     # image in June 2026 and no longer provides CMake's VS 17 generator.
     runs-on: windows-2022
@@ -33,11 +46,14 @@ jobs:
         shell: pwsh
         run: ./scripts/build.ps1 -Configuration Release
 
+      # packages are only needed for tags and manual runs.
       - name: Package
+        if: github.event_name != 'pull_request'
         shell: pwsh
         run: ./scripts/package.ps1 -Configuration Release
 
       - name: Upload workflow artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v6
         with:
           name: p2sr-client-win32-${{ github.run_number }}
@@ -48,6 +64,7 @@ jobs:
           retention-days: 30
 
   linux:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -64,11 +81,14 @@ jobs:
         shell: pwsh
         run: ./scripts/build.ps1 -Configuration Release
 
+      # packages are only needed for tags and manual runs.
       - name: Package
+        if: github.event_name != 'pull_request'
         shell: pwsh
         run: ./scripts/package.ps1 -Configuration Release
 
       - name: Upload workflow artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v6
         with:
           name: p2sr-client-linux-x86-${{ github.run_number }}

@@ -1,34 +1,37 @@
-#include "version.h"
+#include "tests.h"
 
 #include <cstdio>
-#include <cstring>
 
-namespace {
-	// the version string comes from CMake and is never empty.
-	bool test_version( ) {
-		const char* value = p2sr::version( );
-		if( !value || !value[ 0 ] )
-			return false;
-
-		return std::strchr( value, '.' ) != nullptr;
-	}
-}
-
-// task 0.5 splits this into one table per area.
 int main( ) {
-	struct test_t {
-		const char* m_name;
-		bool ( *m_run )( );
-	};
-	constexpr test_t tests[]{
-	    { "version", test_version },
+	using namespace p2sr::tests;
+
+	// every area is registered here once; areas add tests in their own file.
+	constexpr test_table_t ( *areas[] )( ) noexcept {
+	    os_tests,
+	    memory_tests,
+	    engine_tests,
+	    core_tests,
+	    data_tests,
+	    config_tests,
+	    timer_tests,
+	    demos_tests,
+	    triggers_tests,
+	    coop_tests,
+	    ui_tests,
+	    mods_tests,
+	    fixes_tests,
+	    leaderboard_tests,
 	};
 
 	bool passed = true;
-	for( const test_t& test : tests ) {
-		const bool ok = test.m_run( );
-		std::printf( "%s=%s ", test.m_name, ok ? "ok" : "FAIL" );
-		passed = passed && ok;
+	for( const auto area : areas ) {
+		const test_table_t table = area( );
+		for( std::size_t i = 0; i < table.m_count; ++i ) {
+			const test_t& test = table.m_tests[ i ];
+			const bool    ok   = test.m_run( );
+			std::printf( "%s=%s ", test.m_name, ok ? "ok" : "FAIL" );
+			passed = passed && ok;
+		}
 	}
 	std::printf( "\n" );
 
