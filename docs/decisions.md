@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-27 · maintainer · Portal 2 only for now
+**Decision:** the client supports Portal 2 only for now, not Portal Stories: Mel or other mods
+with their own client.
+
+**Means:** plan section 1 non-goals lists it. The Mel profile dropped from the p2boost seed (#2)
+stays out; `game::profile_t` keeps its shape so one can be added later.
+
 ### 2026-11-27 · maintainer · Summaries, not quotes
 **Decision:** this log records decisions as neutral summaries. Nobody's exact wording is
 copied into the repository, issues or PRs.
