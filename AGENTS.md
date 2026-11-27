@@ -71,8 +71,9 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
   Everything happens at runtime, in memory, and the client's own files live in its own folder and
   the user data folder (plan section 2, "The game install is never modified").
 - **Write down what your human says.** Any instruction, preference or decision your human gives
-  you about the project goes into `docs/decisions.md` in your PR: date, who, their words (or a
-  faithful summary) and what it changes. Don't keep project rules only in your own memory.
+  you about the project goes into `docs/decisions.md` in your PR: date, who, a neutral summary
+  in your own words (never their exact wording) and what it changes. Don't keep project rules
+  only in your own memory.
 - **No secrets, no binaries.** Don't commit game files, `.dem` files, builds, REA evidence
   bundles, or anything from your local Portal 2 install. Third-party code is vendored only
   through a dedicated issue.
