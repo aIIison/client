@@ -39,7 +39,13 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 8. **Tell your human when there's something to try.** When your work (or a merge) makes
    something new testable by hand, such as the game booting through `p2sr`, a screen in
    `ui_sandbox` or a feature in game, tell them right away with exact steps: what to build or
-   download, the launch option, what to do and what they should see.
+   download, the launch option, what to do and what they should see. Then keep working; don't
+   wait for their reply.
+9. **Keep going on your own.** Your human is often away from the computer. Don't stop to ask
+   about things you can decide from the plan, the issue, the style guide or sensible defaults:
+   pick, note the choice in the PR, and continue. Only wait for an answer on something
+   critical: a contract change, a legality or licensing call, anything destructive or hard to
+   undo, or a real product decision the docs don't cover.
 
 ## Hard rules
 - **Frozen contracts.** Never change a header listed in `docs/contracts.md` inside a feature PR.

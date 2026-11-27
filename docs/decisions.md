@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-27 · maintainer · Work autonomously, wait only on critical decisions
+**Decision:** the maintainer is often away from the computer. Agents report testable progress
+but keep working without waiting for a reply, and only stop for input on critical decisions.
+
+**Means:** AGENTS.md steps 8 and 9: report, then continue; decide non-critical questions from
+the docs and sensible defaults and note the choice in the PR; wait only for contract changes,
+legality or licensing calls, destructive or hard-to-undo actions, and product decisions the
+docs don't cover.
+
 ### 2026-11-27 · maintainer · Report testable progress
 **Decision:** whenever there is reasonable progress that can be tried by hand, the maintainer
 wants to hear about it so they can test it themselves.
