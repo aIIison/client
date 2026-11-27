@@ -13,6 +13,14 @@ Don't edit or delete old entries. If a decision is reversed, add a new entry tha
 
 ---
 
+### 2026-11-27 · maintainer · Run CI only when necessary
+> also CI shouldnt be ran too much only when necessary since i dont want to wait on it too much and also dont wanna get limited by github
+
+**Means:** the workflow runs on non-draft PR pushes that change code or build files, on `v*`
+tags and on manual dispatch, not on every branch push, docs-only changes or merges to main.
+Packaging and artifact upload happen only on tags and manual runs. Agents build, test and
+format locally, iterate in draft PRs and push once (AGENTS.md step 6, plan section 8).
+
 ### 2026-11-27 · maintainer · Coop, playing with stock players, mtriggers with the srconfigs base set
 > also the client should support coop too, and someone on the p2sr client should be able to still play with someone who isnt on the client, and something like mtriggers which are in SAR should be in the client too, but obviously with an easier way to make them and the way they work etc, one thing is that the mtriggers from srconfigs which are basically the base mtriggers should be included with the client in some way but in a  way that they can be updated and stuff
 
