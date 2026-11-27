@@ -17,12 +17,17 @@ coding agents in parallel. The process below keeps that fast and conflict-free.
 - REA (Reverse Engineer Anything) for `needs-re` tasks.
 
 ## Build
-These scripts arrive with Wave 0 task 0.1 and work the same on both OSes.
+The scripts work the same on both OSes. `build.ps1` picks the preset for your OS
+(`vs2022-x86` or `linux-x86`), builds and runs the tests; pass `-Configuration Debug` for a
+debug build.
 ```powershell
 pwsh scripts/build.ps1
-ctest --preset release
 pwsh scripts/format.ps1 -Check
+pwsh scripts/install.ps1
 ```
+
+`install.ps1` copies the client into its own folder (never into the game) and prints the Steam
+launch option to set.
 
 ## Writing mods instead
 If what you want isn't something every speedrunner needs, it probably belongs in a mod, not in

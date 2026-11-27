@@ -10,8 +10,7 @@ Closes #
 ## Verification
 <!-- For each acceptance criterion: how you verified it. Say plainly if something needs the game and wasn't tested. -->
 
-- [ ] `scripts/build.ps1` passes
-- [ ] `ctest --preset release` passes
+- [ ] `scripts/build.ps1` passes (builds and runs the tests)
 - [ ] `scripts/format.ps1 -Check` passes
 - [ ] Tested on: <!-- Windows / Linux / both / headless only -->
 - [ ] Per-frame code touched? If yes, `scripts/bench.ps1` before/after numbers are below
