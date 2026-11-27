@@ -115,7 +115,25 @@ p2sr_configure_target(ui_sandbox)
 target_link_libraries(ui_sandbox PRIVATE p2sr_core_lib)
 
 enable_testing()
-add_executable(p2sr_tests tests/test_main.cpp)
+# one file per area, all listed up front, so a task adds tests without editing this list.
+add_executable(p2sr_tests
+  tests/test_main.cpp
+  tests/test_os.cpp
+  tests/test_memory.cpp
+  tests/test_engine.cpp
+  tests/test_core.cpp
+  tests/test_data.cpp
+  tests/test_config.cpp
+  tests/test_timer.cpp
+  tests/test_demos.cpp
+  tests/test_triggers.cpp
+  tests/test_coop.cpp
+  tests/test_ui.cpp
+  tests/test_mods.cpp
+  tests/test_fixes.cpp
+  tests/test_leaderboard.cpp
+)
+target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)
 target_link_libraries(p2sr_tests PRIVATE p2sr_core_lib)
 add_test(NAME p2sr_tests COMMAND p2sr_tests)
