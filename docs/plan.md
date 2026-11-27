@@ -91,6 +91,29 @@ p2sr.exe                                  p2sr (wrapper)
   inside the Steam Linux Runtime container. If it doesn't, the fallback is the Windows approach:
   `dlopen` `launcher.so` and call `LauncherMain`.
 - The core library must **not** be called `client.dll` / `client.so`; those names belong to the game.
+- **The client lives outside the game.** `p2sr` and `p2sr_core` sit in their own folder, not in
+  the Portal 2 install. The boot binary finds the game from the `%command%` Steam passes it, so
+  nothing has to be copied next to `portal2.exe`.
+
+### The game install is never modified
+The client never writes, replaces, renames or deletes anything in the Portal 2 install: no
+patched binaries, no swapped DLLs, no edited `.cfg`, `gameinfo.txt` or VPK files, no files of
+ours dropped into the game folders. Everything the client changes, it changes **at runtime, in
+memory**, and it is gone when the game closes. Uninstalling means removing the launch option.
+
+| What | Where |
+|---|---|
+| Binaries (`p2sr`, `p2sr_core`) | The client folder, wherever the user puts it. `scripts/install.ps1` defaults to `%LOCALAPPDATA%\Programs\P2SR Client` / `~/.local/share/p2sr-client` |
+| User data: config, SQLite store, logs | `%APPDATA%\P2SR Client` / `$XDG_DATA_HOME/p2sr-client` (`-p2sr_data <path>` overrides, for a portable setup) |
+| Mods | `<user data>/mods/<mod id>/` |
+| Recorded demos, downloaded demos, board cache | `<user data>/demos/`, `<user data>/cache/` |
+| Our UI, fonts, client config | The client folder or user data, mounted into the game at runtime as a search path |
+
+Things the game itself needs to see (our demos for `playdemo`, our UI assets) are reached by
+adding search paths or redirecting file paths at runtime, never by copying into the install.
+The game's own writes in normal play (its `config.cfg`, its screenshots) are the game's business;
+the client does not add to them. Tasks 1.1, 1.6 and 2.3 confirm the runtime mechanism (DLL
+search path, file-system search path, where `record` writes) with REA.
 
 ### Binaries
 | Target | Windows | Linux | Purpose |
@@ -211,8 +234,9 @@ each fix is one class, one feature-table row, signature-checked and fail-closed.
   `allowed` one by one as verifiers approve them.
 - **Measured, not assumed.** p2boost's benchmark harness (`bench.ps1`) is ported to run on both
   OSes. Any new fix comes with numbers, the same way p2boost's do.
-- **DXVK upgrade.** p2boost's tested DXVK replacement becomes an optional install step (Wave 4),
-  on both OSes where it applies.
+- **DXVK upgrade.** p2boost's tested DXVK build becomes an option (Wave 4) that the boot binary
+  loads from the client folder at runtime, before the game asks for its own copy. The game's
+  `bin/dxvk_d3d9.dll` is never replaced (see "The game install is never modified").
 
 ---
 
@@ -254,7 +278,7 @@ however its author likes, never merged into the client.
   built as a mod against the public API, so the API is proven by real use and can't rot.
 
 ### Loading, managing, legality
-- Mods live in `<game>/p2sr/mods/<mod id>/` with a `mod.json` manifest: id, name, version,
+- Mods live in `<user data>/mods/<mod id>/`, outside the game install, with a `mod.json` manifest: id, name, version,
   author, API version, platforms, native library name per OS (if any), and the run status the
   author claims (`practice_only` or `allowed`).
 - A **Mods screen** (inside Settings) lists every mod: enable/disable, load errors, version, author.
@@ -387,6 +411,7 @@ lands, the seeded `memory/` and `engine/` files build on Windows only (gated in 
 | 1.3 | **Engine bridge**: game events from section 2 and the `game_state` snapshot, signatures for both OSes | both | Events fire with correct data in a CM run on both OSes |
 | 1.4 | **Data layer**: SQLite schema, `store.h` impl, config + profiles | both (headless) | Unit tests pass on both OSes |
 | 1.5 | **Design system**: RCSS tokens and components from the mockups | both (sandbox) | Component gallery in `ui_sandbox` matches the mockups |
+| 1.8 | **Background game test runner** (#26): `scripts/game_test.ps1` starts the game through our boot binary off-screen and unfocused, never captures the mouse or keyboard, runs a scripted check via `-p2sr_test`, reads results from our log and closes the game | both | A smoke test (boot, load a CM map, quit) runs on both OSes while the user keeps using their desktop |
 | 1.7 | **Mod API v1 design**: `sdk/p2sr_mod.h`, `mod.json` schema, versioning rules, `docs/modding.md`, licensing exception text for sign-off | both (headless) | Header compiles as C with MSVC, Clang and GCC; maintainer approves API and license |
 
 ### Wave 2: Product shell, performance, mods and boards (10 parallel tracks)
@@ -469,6 +494,12 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
    tests on both OSes) must be green. Contract changes need a separate `contract` issue approved first.
 8. **Spec gaps become issues, not guesses.** If an agent finds the spec is missing something,
    it opens a `question` issue and keeps to its scope.
+9. **Everything the humans say is written down.** Every instruction, preference or decision a
+   maintainer or contributor gives their agent goes into [`docs/decisions.md`](decisions.md),
+   in the same PR, so every other contributor and agent works from the same rules.
+10. **Testing never gets in the user's way.** In-game tests run in the background: the game
+    starts off-screen or unfocused, never grabs the cursor or keyboard, and results come from
+    logs, not from driving the user's desktop. See AGENTS.md, "Testing in the game".
 
 ### Labels
 | Label | Meaning |

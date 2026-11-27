@@ -9,7 +9,9 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 2. [docs/style.md](docs/style.md): code style. Matches p2boost, plus cross-platform rules.
 3. `docs/contracts.md`: the frozen shared interfaces. It is written by task 0.3 and doesn't
    exist before Wave 0 lands.
-4. The GitHub issue you're working on. It is your spec.
+4. [docs/decisions.md](docs/decisions.md): everything the maintainers have asked for, newest
+   first. It overrides older wording anywhere else.
+5. The GitHub issue you're working on. It is your spec.
 
 ## The loop
 1. **Pick** an open issue labelled `agent-ready` and not `blocked` or `in-progress`.
@@ -60,9 +62,28 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
   by verifiers (e.g. performance fixes) is `pending_approval`.
 - **Fail closed.** If a signature isn't found, the feature stays off and reports why in
   `p2sr_status`. It never crashes the game. The same goes for a mod that fails to load.
+- **Never modify the game install.** The client, its scripts and you never write, replace or
+  delete anything in the Portal 2 folder: no copied builds, no swapped DLLs, no edited configs.
+  Everything happens at runtime, in memory, and the client's own files live in its own folder and
+  the user data folder (plan section 2, "The game install is never modified").
+- **Write down what your human says.** Any instruction, preference or decision your human gives
+  you about the project goes into `docs/decisions.md` in your PR: date, who, their words (or a
+  faithful summary) and what it changes. Don't keep project rules only in your own memory.
 - **No secrets, no binaries.** Don't commit game files, `.dem` files, builds, REA evidence
   bundles, or anything from your local Portal 2 install. Third-party code is vendored only
   through a dedicated issue.
+
+## Testing in the game
+The person running you is usually using the same computer. In-game testing must never get in
+their way.
+- Start the game through `scripts/game_test.ps1` (task 1.8) once it exists. Until then: windowed,
+  small, started without focus (`-windowed -noborder -w 640 -h 360 -novid`), never brought to the
+  front. On Linux, run it under a headless or nested compositor (e.g. `gamescope --backend headless`).
+- Never take the mouse or keyboard: no computer-use, input injection, focus stealing or cursor
+  capture on the user's desktop. Drive the game through console commands, `-p2sr_test` scripts
+  and the net console, and read results from logs (`-condebug`, our log), not screenshots of their screen.
+- Close the game you started when the test ends, and never close a game you didn't start.
+- If a check truly needs a human to look or play, stop and ask in the issue or chat instead.
 
 ## Reverse engineering: use REA
 All binary analysis of Portal 2 (engine, client, server, launcher, shaderapivk, DXVK, on both

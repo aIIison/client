@@ -21,8 +21,8 @@ foreach ($name in $boot, $core) {
 }
 if (-not $Output) { $Output = Join-Path $repo "out/p2sr-client-$platform.zip" }
 
-# stage the files exactly as they sit in the game root so the zip can be
-# extracted straight into it.
+# the zip is the whole client folder; it is extracted anywhere outside the
+# game install, never into it.
 $stage = Join-Path $repo '.tools/package-stage'
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null

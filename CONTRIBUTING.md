@@ -23,8 +23,11 @@ debug build.
 ```powershell
 pwsh scripts/build.ps1
 pwsh scripts/format.ps1 -Check
-pwsh scripts/install.ps1 -GameRoot "<Portal 2 folder>"
+pwsh scripts/install.ps1
 ```
+
+`install.ps1` copies the client into its own folder (never into the game) and prints the Steam
+launch option to set.
 
 ## Writing mods instead
 If what you want isn't something every speedrunner needs, it probably belongs in a mod, not in
