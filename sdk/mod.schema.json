@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aIIison/client/sdk/mod.schema.json",
+  "title": "P2SR Client mod manifest",
+  "description": "mod.json at the root of a mod folder (<user data>/mods/<id>/mod.json). Docs: docs/modding.md.",
+  "type": "object",
+  "required": ["id", "name", "version", "author", "api_version", "platforms", "run_status"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional link to this schema, for editors."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,31}$",
+      "description": "Unique id: 2 to 32 characters, lowercase letters, digits and underscores, starting with a letter. Must equal the mod's folder name. Prefixes the mod's commands, cvars and settings and names its data model in RML."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Display name in the Mods screen."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$",
+      "description": "The mod's own version, semantic versioning (major.minor.patch, optional -prerelease)."
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Who made it, shown in the Mods screen."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "One sentence about what the mod does."
+    },
+    "license": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "The mod's license, preferably an SPDX identifier such as MIT."
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri",
+      "description": "Where to get updates and report problems."
+    },
+    "api_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "description": "The mod API version the mod was built against, major.minor (P2SR_API_VERSION_MAJOR and _MINOR in sdk/p2sr_mod.h). The client loads it when the major matches and its own minor is equal or newer."
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["windows", "linux"] },
+      "description": "The OSes the mod works on. On any other OS the mod isn't loaded."
+    },
+    "run_status": {
+      "enum": ["allowed", "practice_only"],
+      "description": "What the author claims: allowed in runs, or practice only (disabled in Run mode). A native mod still turns the Run-mode badge to \"Unverified mods loaded\" unless verifiers approve it."
+    },
+    "native": {
+      "type": "object",
+      "description": "Only for native mods: the library to load on each OS, as a path relative to the mod folder. Every OS in platforms needs an entry. Leave out for a content mod.",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "windows": { "$ref": "#/$defs/relative_path", "description": "A 32-bit .dll." },
+        "linux": { "$ref": "#/$defs/relative_path", "description": "A 32-bit .so." }
+      }
+    },
+    "screens": {
+      "type": "array",
+      "description": "Full-window screens, listed in the Mods screen. Native mods may also register screens at runtime.",
+      "items": {
+        "type": "object",
+        "required": ["id", "document", "title"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/local_id" },
+          "document": { "$ref": "#/$defs/rml_path" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      }
+    },
+    "hud_elements": {
+      "type": "array",
+      "description": "Elements drawn over gameplay, movable and hideable in the HUD editor.",
+      "items": {
+        "type": "object",
+        "required": ["id", "document", "label"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/local_id" },
+          "document": { "$ref": "#/$defs/rml_path" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "x": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "Default left edge as a fraction of the screen width." },
+          "y": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "Default top edge as a fraction of the screen height." }
+        }
+      }
+    },
+    "stylesheets": {
+      "type": "array",
+      "description": "RCSS files applied after the client's theme to every client document, for themes. Later mods win.",
+      "items": {
+        "allOf": [
+          { "$ref": "#/$defs/relative_path" },
+          { "pattern": "\\.rcss$" }
+        ]
+      }
+    },
+    "fonts": {
+      "type": "array",
+      "description": "TrueType font files (.ttf) the mod's documents use. Fonts can also be declared with @font-face in a stylesheet.",
+      "items": {
+        "allOf": [
+          { "$ref": "#/$defs/relative_path" },
+          { "pattern": "\\.ttf$" }
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["native"], "properties": { "platforms": { "contains": { "const": "windows" } } } },
+      "then": { "properties": { "native": { "required": ["windows"] } } }
+    },
+    {
+      "if": { "required": ["native"], "properties": { "platforms": { "contains": { "const": "linux" } } } },
+      "then": { "properties": { "native": { "required": ["linux"] } } }
+    }
+  ],
+  "$defs": {
+    "relative_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!(.*/)?\\.\\.(/|$)).+$",
+      "description": "A path inside the mod folder: forward slashes, not absolute, no '..'."
+    },
+    "rml_path": {
+      "allOf": [
+        { "$ref": "#/$defs/relative_path" },
+        { "pattern": "\\.rml$" }
+      ]
+    },
+    "local_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$",
+      "description": "snake_case, unique within the mod."
+    }
+  }
+}
