@@ -9,7 +9,9 @@
 #include <RmlUi/Core/Input.h>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace p2sr::tests {
@@ -118,6 +120,74 @@ namespace p2sr::tests {
 			       rml_key( os::key_t::unknown ) == Rml::Input::KI_UNKNOWN;
 		}
 
+		// an SDL_Event's bytes: type at 0, window id at 8, then fields at
+		// their SDL2 offsets.
+		struct sdl_event_t {
+			std::uint8_t m_bytes[ 56 ]{ };
+
+			sdl_event_t( std::uint32_t type, std::uint32_t window ) {
+				std::memcpy( m_bytes, &type, 4 );
+				std::memcpy( m_bytes + 8, &window, 4 );
+			}
+
+			template < typename value_t >
+			sdl_event_t& set( std::size_t offset, value_t value ) {
+				std::memcpy( m_bytes + offset, &value, sizeof( value ) );
+				return *this;
+			}
+		};
+
+		bool test_sdl_keys( ) {
+			return os::key_from_sdl( 'a' ) == os::key_t::a && os::key_from_sdl( '7' ) == os::key_t::digit_7 && os::key_from_sdl( 27 ) == os::key_t::escape &&
+			       os::key_from_sdl( 0x4000003A ) == os::key_t::f1 && os::key_from_sdl( 0x40000045 ) == os::key_t::f12 && os::key_from_sdl( 0x40000052 ) == os::key_t::up &&
+			       os::key_from_sdl( 0x400000E5 ) == os::key_t::shift && os::key_from_sdl( 0x40000046 ) == os::key_t::unknown && os::key_from_sdl( 'A' ) == os::key_t::unknown;
+		}
+
+		bool test_sdl_events( ) {
+			os::input_event_t events[ 8 ]{ };
+
+			// key down 'q' with left shift and right control, for window 3.
+			sdl_event_t key( 0x300, 3 );
+			key.set< std::int32_t >( 20, 'q' ).set< std::uint16_t >( 24, 0x0081 );
+			if( os::decode_sdl_event( key.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_kind != os::input_kind_t::key_down || events[ 0 ].m_key != os::key_t::q ||
+			    events[ 0 ].m_modifiers != ( os::modifier_shift | os::modifier_control ) )
+				return false;
+
+			// another window's event is ignored; window 0 takes any.
+			if( os::decode_sdl_event( key.m_bytes, 4, events, 8 ) != 0 || os::decode_sdl_event( key.m_bytes, 0, events, 8 ) != 1 )
+				return false;
+
+			// right button at (12, 34) maps to button 1.
+			sdl_event_t click( 0x401, 3 );
+			click.set< std::uint8_t >( 16, 3 ).set< std::int32_t >( 20, 12 ).set< std::int32_t >( 24, 34 );
+			if( os::decode_sdl_event( click.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_kind != os::input_kind_t::mouse_down || events[ 0 ].m_button != 1 || events[ 0 ].m_x != 12 ||
+			    events[ 0 ].m_y != 34 )
+				return false;
+
+			// a flipped wheel turns around.
+			sdl_event_t wheel( 0x403, 3 );
+			wheel.set< std::int32_t >( 20, 2 ).set< std::uint32_t >( 24, 1 );
+			if( os::decode_sdl_event( wheel.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_wheel != -2.0f )
+				return false;
+
+			// 'a', U+00E9 and U+20AC in UTF-8 give three code points.
+			sdl_event_t text( 0x303, 3 );
+			const char  typed[]{ "a\xC3\xA9\xE2\x82\xAC" };
+			std::memcpy( text.m_bytes + 12, typed, sizeof( typed ) );
+			if( os::decode_sdl_event( text.m_bytes, 3, events, 8 ) != 3 || events[ 0 ].m_character != 'a' || events[ 1 ].m_character != 0xE9 || events[ 2 ].m_character != 0x20AC )
+				return false;
+
+			// focus lost counts; other window events and unknown kinds don't.
+			sdl_event_t focus( 0x200, 3 );
+			focus.set< std::uint8_t >( 12, 13 );
+			sdl_event_t moved( 0x200, 3 );
+			moved.set< std::uint8_t >( 12, 4 );
+			const sdl_event_t other( 0x700, 3 );
+
+			return os::decode_sdl_event( focus.m_bytes, 3, events, 8 ) == 1 && events[ 0 ].m_kind == os::input_kind_t::focus_lost && os::decode_sdl_event( moved.m_bytes, 3, events, 8 ) == 0 &&
+			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 && os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
+		}
+
 		bool test_dp_ratio( ) {
 			return ui_dp_ratio( 900 ) == 1.0f && ui_dp_ratio( 1080 ) == 1.2f && ui_dp_ratio( 0 ) == 1.0f;
 		}
@@ -166,6 +236,37 @@ namespace p2sr::tests {
 			       ui.set_hud_element_visible( "timer", false ) && !ui.bind_list( model, "rows", nullptr, 0, nullptr, 0, nullptr );
 		}
 
+		// bind_list checks the row layout before anything reaches RmlUi.
+		bool test_ui_lists( ) {
+			struct row_t {
+				char         m_name[ 24 ];
+				std::int32_t m_value;
+				bool         m_on;
+			};
+			const row_t       rows[ 2 ]{ { "first", 1, true }, { "second", 2, false } };
+			const std::size_t count = 2;
+
+			const ui_field_t fields[]{
+			    { "name", ui_value_t::text, offsetof( row_t, m_name ), sizeof( row_t::m_name ) },
+			    { "value", ui_value_t::integer, offsetof( row_t, m_value ), 0 },
+			    { "on", ui_value_t::toggle, offsetof( row_t, m_on ), 0 },
+			};
+			// a text field without a buffer, and one reaching past the row.
+			const ui_field_t no_buffer[]{ { "name", ui_value_t::text, 0, 0 } };
+			const ui_field_t past_end[]{ { "value", ui_value_t::integer, sizeof( row_t ) - 2, 0 } };
+
+			Ui               ui;
+			const ui_model_t model = ui.create_model( "list_test" );
+			const bool       valid = ui.bind_list( model, "rows", fields, 3, rows, sizeof( row_t ), &count );
+			const bool       rejected =
+			    !ui.bind_list( model, "a", no_buffer, 1, rows, sizeof( row_t ), &count ) && !ui.bind_list( model, "b", past_end, 1, rows, sizeof( row_t ), &count ) &&
+			    !ui.bind_list( model, "c", fields, 0, rows, sizeof( row_t ), &count ) && !ui.bind_list( model, "d", fields, 3, nullptr, sizeof( row_t ), &count ) &&
+			    !ui.bind_list( model, "e", fields, 3, rows, sizeof( row_t ), nullptr ) && !ui.bind_list( invalid_model, "f", fields, 3, rows, sizeof( row_t ), &count );
+			ui.destroy_model( model );
+
+			return valid && rejected;
+		}
+
 		bool test_render_states( ) {
 			for( int state = 0; state <= static_cast< int >( render_state_t::hook_failed ); ++state ) {
 				const char* text = render_state_text( static_cast< render_state_t >( state ) );
@@ -186,8 +287,11 @@ namespace p2sr::tests {
 		    { "ui projection", test_projection },
 		    { "ui colour", test_colour },
 		    { "ui keys", test_keys },
+		    { "ui sdl keys", test_sdl_keys },
+		    { "ui sdl events", test_sdl_events },
 		    { "ui dp ratio", test_dp_ratio },
 		    { "ui without device", test_ui_without_device },
+		    { "ui lists", test_ui_lists },
 		    { "ui render states", test_render_states },
 		};
 	}

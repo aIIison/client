@@ -1,0 +1,211 @@
+#include "window.h"
+
+#include <cstring>
+
+// SDL2's event layout, from its public, stable ABI (SDL_events.h): every
+// event starts with a 32-bit type and timestamp; the fields used below sit at
+// fixed offsets in each event kind.
+namespace p2sr::os {
+	namespace {
+		constexpr std::uint32_t sdl_window_event      = 0x200;
+		constexpr std::uint32_t sdl_key_down          = 0x300;
+		constexpr std::uint32_t sdl_key_up            = 0x301;
+		constexpr std::uint32_t sdl_text_input        = 0x303;
+		constexpr std::uint32_t sdl_mouse_motion      = 0x400;
+		constexpr std::uint32_t sdl_mouse_button_down = 0x401;
+		constexpr std::uint32_t sdl_mouse_button_up   = 0x402;
+		constexpr std::uint32_t sdl_mouse_wheel       = 0x403;
+
+		constexpr std::uint8_t  sdl_window_focus_lost = 13;
+		constexpr std::uint32_t sdl_wheel_flipped     = 1;
+
+		// SDLK_* values for keys that aren't characters: the scancode with bit 30 set.
+		constexpr std::int32_t sdl_scancode_key( std::int32_t scancode ) noexcept {
+			return scancode | ( 1 << 30 );
+		}
+
+		template < typename value_t >
+		value_t read( const std::uint8_t* bytes, std::size_t offset ) noexcept {
+			value_t value;
+			std::memcpy( &value, bytes + offset, sizeof( value ) );
+
+			return value;
+		}
+
+		std::uint32_t modifiers_from_sdl( std::uint16_t modifiers ) noexcept {
+			std::uint32_t result{ };
+			if( modifiers & 0x0003 )
+				result |= modifier_shift;
+			if( modifiers & 0x00C0 )
+				result |= modifier_control;
+			if( modifiers & 0x0300 )
+				result |= modifier_alt;
+
+			return result;
+		}
+
+		input_event_t blank( input_kind_t kind ) noexcept {
+			input_event_t event{ };
+			event.m_kind = kind;
+
+			return event;
+		}
+	}
+
+	key_t key_from_sdl( std::int32_t keycode ) noexcept {
+		if( keycode >= 'a' && keycode <= 'z' )
+			return static_cast< key_t >( static_cast< int >( key_t::a ) + ( keycode - 'a' ) );
+		if( keycode >= '0' && keycode <= '9' )
+			return static_cast< key_t >( static_cast< int >( key_t::digit_0 ) + ( keycode - '0' ) );
+		if( keycode >= sdl_scancode_key( 58 ) && keycode <= sdl_scancode_key( 69 ) )
+			return static_cast< key_t >( static_cast< int >( key_t::f1 ) + ( keycode - sdl_scancode_key( 58 ) ) );
+
+		switch( keycode ) {
+		case 8:
+			return key_t::backspace;
+		case 9:
+			return key_t::tab;
+		case 13:
+			return key_t::enter;
+		case 27:
+			return key_t::escape;
+		case 32:
+			return key_t::space;
+		case 127:
+			return key_t::delete_key;
+		case sdl_scancode_key( 73 ):
+			return key_t::insert;
+		case sdl_scancode_key( 74 ):
+			return key_t::home;
+		case sdl_scancode_key( 75 ):
+			return key_t::page_up;
+		case sdl_scancode_key( 77 ):
+			return key_t::end;
+		case sdl_scancode_key( 78 ):
+			return key_t::page_down;
+		case sdl_scancode_key( 79 ):
+			return key_t::right;
+		case sdl_scancode_key( 80 ):
+			return key_t::left;
+		case sdl_scancode_key( 81 ):
+			return key_t::down;
+		case sdl_scancode_key( 82 ):
+			return key_t::up;
+		case sdl_scancode_key( 224 ):
+		case sdl_scancode_key( 228 ):
+			return key_t::control;
+		case sdl_scancode_key( 225 ):
+		case sdl_scancode_key( 229 ):
+			return key_t::shift;
+		case sdl_scancode_key( 226 ):
+		case sdl_scancode_key( 230 ):
+			return key_t::alt;
+		default:
+			return key_t::unknown;
+		}
+	}
+
+	int decode_sdl_event( const void* event, std::uint32_t window_id, input_event_t* events, int capacity ) noexcept {
+		if( !event || !events || capacity <= 0 )
+			return 0;
+
+		const auto*         bytes = static_cast< const std::uint8_t* >( event );
+		const std::uint32_t type  = read< std::uint32_t >( bytes, 0 );
+		if( type != sdl_window_event && type != sdl_key_down && type != sdl_key_up && type != sdl_text_input && type != sdl_mouse_motion &&
+		    type != sdl_mouse_button_down && type != sdl_mouse_button_up && type != sdl_mouse_wheel )
+			return 0;
+
+		// every kind used here keeps its window id at offset 8.
+		if( window_id != 0 && read< std::uint32_t >( bytes, 8 ) != window_id )
+			return 0;
+
+		switch( type ) {
+		case sdl_window_event:
+			if( bytes[ 12 ] != sdl_window_focus_lost )
+				return 0;
+			events[ 0 ] = blank( input_kind_t::focus_lost );
+			return 1;
+
+		case sdl_key_down:
+		case sdl_key_up: {
+			// state at 12, repeat at 13, keysym.sym at 20, keysym.mod at 24.
+			input_event_t key = blank( type == sdl_key_down ? input_kind_t::key_down : input_kind_t::key_up );
+			key.m_key         = key_from_sdl( read< std::int32_t >( bytes, 20 ) );
+			key.m_modifiers   = modifiers_from_sdl( read< std::uint16_t >( bytes, 24 ) );
+			events[ 0 ]       = key;
+			return 1;
+		}
+
+		case sdl_text_input: {
+			// 32 bytes of NUL-terminated UTF-8 at 12.
+			const std::uint8_t* text  = bytes + 12;
+			int                 count = 0;
+			for( std::size_t index = 0; index < 32 && text[ index ] && count < capacity; ) {
+				const std::uint8_t lead   = text[ index ];
+				const std::size_t  length = lead < 0x80 ? 1 : ( lead >> 5 ) == 0x6 ? 2
+				                                          : ( lead >> 4 ) == 0xE   ? 3
+				                                          : ( lead >> 3 ) == 0x1E  ? 4
+				                                                                   : 0;
+				if( length == 0 || index + length > 32 )
+					break;
+
+				std::uint32_t code_point = length == 1 ? lead : lead & ( 0x7F >> length );
+				bool          valid      = true;
+				for( std::size_t next = 1; next < length; ++next ) {
+					const std::uint8_t part = text[ index + next ];
+					valid                   = valid && ( part & 0xC0 ) == 0x80;
+					code_point              = ( code_point << 6 ) | ( part & 0x3F );
+				}
+				if( !valid )
+					break;
+
+				input_event_t character = blank( input_kind_t::text );
+				character.m_character   = code_point;
+				events[ count++ ]       = character;
+				index += length;
+			}
+			return count;
+		}
+
+		case sdl_mouse_motion: {
+			// x at 20, y at 24.
+			input_event_t motion = blank( input_kind_t::mouse_move );
+			motion.m_x           = read< std::int32_t >( bytes, 20 );
+			motion.m_y           = read< std::int32_t >( bytes, 24 );
+			events[ 0 ]          = motion;
+			return 1;
+		}
+
+		case sdl_mouse_button_down:
+		case sdl_mouse_button_up: {
+			// button at 16 (1 left, 2 middle, 3 right), x at 20, y at 24.
+			const std::uint8_t button = bytes[ 16 ];
+			if( button < 1 || button > 3 )
+				return 0;
+
+			input_event_t click = blank( type == sdl_mouse_button_down ? input_kind_t::mouse_down : input_kind_t::mouse_up );
+			click.m_button      = button == 1 ? 0 : button == 3 ? 1
+			                                                    : 2;
+			click.m_x           = read< std::int32_t >( bytes, 20 );
+			click.m_y           = read< std::int32_t >( bytes, 24 );
+			events[ 0 ]         = click;
+			return 1;
+		}
+
+		case sdl_mouse_wheel: {
+			// y at 20 (positive away from the user), direction at 24.
+			const std::int32_t notches = read< std::int32_t >( bytes, 20 );
+			if( notches == 0 )
+				return 0;
+
+			input_event_t wheel = blank( input_kind_t::mouse_wheel );
+			wheel.m_wheel       = static_cast< float >( read< std::uint32_t >( bytes, 24 ) == sdl_wheel_flipped ? -notches : notches );
+			events[ 0 ]         = wheel;
+			return 1;
+		}
+
+		default:
+			return 0;
+		}
+	}
+}
