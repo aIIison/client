@@ -1,4 +1,7 @@
 # features/: timer, cm, demos, hud, practice, fullgame, menu, settings (waves 2 and 3).
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/features/settings/settings_keys.cpp
+  src/features/settings/settings_model.cpp
+  src/features/settings/settings_screen.cpp
 )

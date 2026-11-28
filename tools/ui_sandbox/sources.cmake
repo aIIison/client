@@ -3,4 +3,5 @@
 list(APPEND P2SR_UI_SANDBOX_SOURCES
   tools/ui_sandbox/main_windows.cpp
   tools/ui_sandbox/main_linux.cpp
+  tools/ui_sandbox/sample_settings.cpp
 )

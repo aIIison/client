@@ -3,7 +3,7 @@
 // game's own DXVK-native (bin/linux32/libdxvk_d3d9.so, loaded from the game
 // folder, never copied) and the SDL2 the game uses, from the Steam runtime.
 //
-//   ui_sandbox [document.rml] [--game <Portal 2 folder>] [--width W] [--height H]
+//   ui_sandbox [document.rml] [--settings] [--game <Portal 2 folder>] [--width W] [--height H]
 //              [--hidden] [--screenshot out.bmp]
 //
 // Without --game, $P2SR_GAME or Steam's default library is used. Run it like
@@ -12,6 +12,9 @@
 // --hidden never maps the window; --screenshot saves the back buffer after
 // half a second and exits.
 
+#include "config.h"
+#include "sample_settings.h"
+#include "settings/settings_screen.h"
 #include "ui.h"
 #include "ui_backend.h"
 #include "version.h"
@@ -66,6 +69,7 @@ namespace {
 		std::int32_t m_width{ 1600 };
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
+		bool         m_settings{ };
 	};
 
 	std::string executable_folder( ) {
@@ -82,6 +86,8 @@ namespace {
 			const std::string argument = arguments[ index ];
 			if( argument == "--hidden" )
 				options.m_hidden = true;
+			else if( argument == "--settings" )
+				options.m_settings = true;
 			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
@@ -205,8 +211,17 @@ int main( int count, char** arguments ) {
         { "on", ui_value_t::toggle, offsetof( sandbox_row_t, m_on ), 0 },
     };
 	host.bind_list( model, "rows", row_fields, 3, rows, sizeof( sandbox_row_t ), &row_count );
-	host.add_screen( "document", document.c_str( ) );
-	host.open( "document" );
+	// --settings: the settings screen over a fake config instead of a document.
+	Config                   config;
+	settings::SettingsScreen settings_screen( config, host );
+	if( options.m_settings ) {
+		sandbox::add_sample_settings( config );
+		if( !settings_screen.install( ) || !settings_screen.open( ) )
+			std::printf( "the settings screen couldn't start\n" );
+	} else {
+		host.add_screen( "document", document.c_str( ) );
+		host.open( "document" );
+	}
 	host.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
 
 	const auto start = std::chrono::steady_clock::now( );

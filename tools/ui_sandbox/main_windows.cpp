@@ -3,12 +3,16 @@
 // UiBackend and D3D9 render interface the game uses, on the system's D3D9
 // instead of DXVK.
 //
-//   ui_sandbox [document.rml] [--width W] [--height H] [--hidden] [--screenshot out.bmp]
+//   ui_sandbox [document.rml] [--settings] [--width W] [--height H] [--hidden] [--screenshot out.bmp]
 //
 // --hidden never shows the window; --screenshot renders a few frames, saves
 // the back buffer as a BMP and exits. Without a document it opens the UI test
-// document (ui/test/test.rml next to the executable).
+// document (ui/test/test.rml next to the executable). --settings opens the
+// settings screen over a fake config (sample_settings.cpp) instead.
 
+#include "config.h"
+#include "sample_settings.h"
+#include "settings/settings_screen.h"
 #include "ui.h"
 #include "ui_backend.h"
 #include "version.h"
@@ -39,6 +43,7 @@ namespace {
 		std::int32_t m_width{ 1600 };
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
+		bool         m_settings{ };
 	};
 
 	struct sandbox_t {
@@ -129,6 +134,8 @@ namespace {
 			const std::string argument = arguments[ index ];
 			if( argument == "--hidden" )
 				options.m_hidden = true;
+			else if( argument == "--settings" )
+				options.m_settings = true;
 			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--width" && index + 1 < count )
@@ -212,8 +219,17 @@ int main( int count, char** arguments ) {
         { "on", ui_value_t::toggle, offsetof( sandbox_row_t, m_on ), 0 },
     };
 	host.bind_list( model, "rows", row_fields, 3, rows, sizeof( sandbox_row_t ), &row_count );
-	host.add_screen( "document", document.c_str( ) );
-	host.open( "document" );
+	// --settings: the settings screen over a fake config instead of a document.
+	Config                   config;
+	settings::SettingsScreen settings_screen( config, host );
+	if( options.m_settings ) {
+		sandbox::add_sample_settings( config );
+		if( !settings_screen.install( ) || !settings_screen.open( ) )
+			std::printf( "the settings screen couldn't start\n" );
+	} else {
+		host.add_screen( "document", document.c_str( ) );
+		host.open( "document" );
+	}
 	host.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
 
 	if( !options.m_hidden )
