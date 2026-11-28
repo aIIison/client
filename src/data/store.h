@@ -1,0 +1,142 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace p2sr {
+
+	// fixed buffer sizes, so records copy to the worker without allocating.
+	inline constexpr std::size_t max_store_map{ 128 };
+	inline constexpr std::size_t max_store_category{ 64 };
+	inline constexpr std::size_t max_store_split_name{ 64 };
+	inline constexpr std::size_t max_store_path{ 260 };
+	inline constexpr std::size_t max_store_splits{ 64 };
+	inline constexpr std::size_t max_store_history{ 64 };
+
+	// times are game ticks, never wall clock; timestamps are UTC unix seconds.
+	// a time of -1 means none (no PB yet, no gold yet).
+	inline constexpr std::int32_t no_time{ -1 };
+
+	enum class attempt_result_t : std::uint8_t {
+		finished,  // the run reached its end
+		reset,     // restarted or abandoned before the end
+	};
+
+	// one split as the timer saw it. in an attempt and a PB, m_ticks is the
+	// cumulative time at the split; in golds it is the best segment.
+	struct split_t {
+		char         m_name[ max_store_split_name ];
+		std::int32_t m_ticks;
+	};
+
+	// one attempt, written once when it ends.
+	struct attempt_t {
+		char             m_map[ max_store_map ];            // map file name; for fullgame, the run's first map
+		char             m_category[ max_store_category ];  // "cm" for challenge mode, else the fullgame or trigger category
+		attempt_result_t m_result;
+		std::int32_t     m_ticks;                   // final time, or the time at the reset
+		std::int64_t     m_started_at;              // when the attempt started
+		bool             m_coop;                    // played in coop
+		bool             m_practice;                // played in practice mode; never a PB
+		char             m_demo[ max_store_path ];  // demo file relative to <user data>/demos/; empty when none
+	};
+
+	// per chamber (map and category): what the CM browser table and detail
+	// panel, the main menu and the HUD show. WR and board rank come from the
+	// leaderboard cache, not from here.
+	struct chamber_stats_t {
+		std::int32_t  m_pb_ticks;            // no_time without a finished run-mode attempt
+		std::uint32_t m_attempts;            // every attempt, finished or reset
+		std::uint32_t m_finished;            // finished attempts
+		std::int64_t  m_last_attempt_at;     // 0 when never played
+		std::uint32_t m_session_attempts;    // attempts in the current session
+		std::int32_t  m_session_best_ticks;  // no_time without a finished attempt this session
+	};
+
+	// the session the client started with (the main menu's "This session").
+	struct session_stats_t {
+		std::int64_t  m_started_at;
+		std::uint32_t m_attempts;
+		std::uint32_t m_pbs;           // new PBs set this session
+		std::int64_t  m_play_seconds;  // time spent in maps
+	};
+
+	// one PB, for the main menu's "Recent PBs".
+	struct pb_t {
+		char         m_map[ max_store_map ];
+		char         m_category[ max_store_category ];
+		std::int32_t m_ticks;
+		std::int32_t m_previous_ticks;  // no_time for a first PB
+		std::int64_t m_set_at;
+	};
+
+	// one recorded demo, for the demo index.
+	struct demo_t {
+		char         m_file[ max_store_path ];  // relative to <user data>/demos/
+		char         m_map[ max_store_map ];
+		std::int32_t m_ticks;
+		std::int64_t m_recorded_at;
+		bool         m_pb;  // kept forever, never pruned
+	};
+
+	// the run history: attempts, PBs, splits, sessions, the demo index, the
+	// leaderboard cache and each mod's key/value store. the database is hidden
+	// behind this class and every disk access runs on the store's worker
+	// thread: writes are queued, and reads come from an in-memory cache the
+	// worker keeps up to date, so the game thread never waits on disk. all
+	// functions may be called from the game thread unless they say otherwise.
+	class Store {
+	public:
+		~Store( );
+		Store( );
+		Store( const Store& )            = delete;
+		Store& operator=( const Store& ) = delete;
+
+		// open (and create or migrate) the store in the user data folder; the
+		// implementation picks the file name in it. false when the store can't
+		// be used: every write is then dropped and every read is empty.
+		bool open( const char* folder );
+
+		// finish queued writes and close.
+		void close( );
+
+		bool opened( ) const noexcept;
+
+		// bumped whenever cached results change, so a screen rebuilds only then.
+		std::uint32_t revision( ) const noexcept;
+
+		// writes, queued to the worker.
+		void begin_session( std::int64_t started_at );
+		void record_attempt( const attempt_t& attempt, const split_t* splits, std::size_t split_count );
+		void record_demo( const demo_t& demo );
+		void forget_demo( const char* file );
+
+		// reads from the cache. false or 0 when there is nothing.
+		bool        chamber( const char* map, const char* category, chamber_stats_t& stats ) const;
+		bool        session( session_stats_t& stats ) const;
+		std::size_t history( const char* map, const char* category, std::int32_t* ticks, std::size_t capacity ) const;  // last finished times, oldest first
+		std::size_t pb_splits( const char* map, const char* category, split_t* splits, std::size_t capacity ) const;
+		std::size_t gold_splits( const char* map, const char* category, split_t* splits, std::size_t capacity ) const;
+		std::size_t recent_pbs( pb_t* pbs, std::size_t capacity ) const;                  // newest first
+		std::size_t demos( const char* map, demo_t* demos, std::size_t capacity ) const;  // newest first; null map lists every map
+
+		// the leaderboard cache: raw responses by request key. reading may
+		// block, so it is for the network worker, never the game thread.
+		void cache_response( const char* key, const char* body, std::size_t size, std::int64_t fetched_at );
+		bool cached_response( const char* key, std::string& body, std::int64_t& fetched_at ) const;
+
+		// each mod's key/value namespace; a mod's values are cached when it loads.
+		void mod_set( const char* mod_id, const char* key, const char* value );
+		bool mod_get( const char* mod_id, const char* key, std::string& value ) const;
+
+	private:
+		// data/store.cpp: the implementing task owns this type, so the database
+		// never shows in this header.
+		struct impl_t;
+
+		std::unique_ptr< impl_t > m_impl;
+	};
+
+}

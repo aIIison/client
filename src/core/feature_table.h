@@ -1,0 +1,190 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+
+namespace p2sr {
+
+	// how legal a feature is for a run. the run-mode badge shows the strictest
+	// status among the features that are active.
+	enum class run_status_t : std::uint8_t {
+		allowed,           // fine in a run
+		pending_approval,  // timing-neutral, but not yet approved by verifiers
+		practice_only,     // changes gameplay; always off in run mode
+	};
+
+	// the mode the player chose. run mode turns every practice_only feature off.
+	enum class run_mode_t : std::uint8_t {
+		run,
+		practice,
+	};
+
+	// which part of the client a feature belongs to; p2sr_performance switches
+	// the whole performance group at once and the settings screen groups by it.
+	enum class feature_group_t : std::uint8_t {
+		client,
+		practice,
+		performance,
+		frontend,
+	};
+
+	// every switchable feature, controlled through p2sr_feature. a row is added
+	// here only through a contract issue, so parallel tasks never edit this list.
+	enum class feature_t {
+		// client
+		cm_timer,
+		autosplitter,
+		load_removal,
+		triggers,
+		auto_demos,
+		hud,
+		pb_ghost,
+		auto_restart,
+		coop_link,
+		leaderboards,
+
+		// practice
+		savestates,
+		teleports,
+		noclip,
+		timescale,
+		trigger_view,
+		segment_loops,
+		trigger_editor,
+
+		// performance, ported from p2boost
+		frame_limiter,
+		shadow_cache,
+		multicore,
+		flashlight_flush,
+		xinput_throttle,
+		occlusion_skip,
+		vgui_shadow_skip,
+		shadow_depth_reuse,
+		shadow_cull,
+		partner_view_fps,
+		shadow_depth_fps,
+		vgui_screen_fps,
+		frame_queue_depth,
+
+		// frontend
+		no_background_map,
+		hide_stock_menu,
+		hide_workshop,
+		lean_mounts,
+
+		count
+	};
+
+	struct feature_info_t {
+		const char*     m_name;
+		int             m_default;
+		int             m_maximum;
+		const char*     m_help;
+		run_status_t    m_run_status;
+		feature_group_t m_group;
+	};
+
+	inline constexpr feature_info_t feature_table[]{
+	    { "cm_timer", 1, 1, "time challenge mode runs from game ticks, with splits and comparisons", run_status_t::allowed, feature_group_t::client },
+	    { "autosplitter", 1, 1, "split fullgame runs automatically on map changes", run_status_t::allowed, feature_group_t::client },
+	    { "load_removal", 1, 1, "pause the fullgame timer while the game loads", run_status_t::allowed, feature_group_t::client },
+	    { "triggers", 1, 1, "split chambers with mtriggers (custom split triggers)", run_status_t::allowed, feature_group_t::client },
+	    { "auto_demos", 1, 1, "record every attempt to a demo and keep PB demos forever", run_status_t::allowed, feature_group_t::client },
+	    { "hud", 1, 1, "draw the in-run HUD: timer, splits, speed, inputs and status", run_status_t::allowed, feature_group_t::client },
+	    { "pb_ghost", 0, 1, "race a replay of your best run", run_status_t::allowed, feature_group_t::client },
+	    { "auto_restart", 0, 1, "restart the chamber once you fall behind PB pace", run_status_t::allowed, feature_group_t::client },
+	    { "coop_link", 1, 1, "share the timer and splits with a coop partner who also uses the client", run_status_t::allowed, feature_group_t::client },
+	    { "leaderboards", 1, 1, "show the challenge mode boards and download runs to watch", run_status_t::allowed, feature_group_t::client },
+
+	    { "savestates", 1, 1, "save and load the player's position and state", run_status_t::practice_only, feature_group_t::practice },
+	    { "teleports", 1, 1, "bookmark positions and teleport back to them", run_status_t::practice_only, feature_group_t::practice },
+	    { "noclip", 1, 1, "fly through walls", run_status_t::practice_only, feature_group_t::practice },
+	    { "timescale", 1, 1, "slow the game down or speed it up", run_status_t::practice_only, feature_group_t::practice },
+	    { "trigger_view", 1, 1, "draw triggers and split zones in the world", run_status_t::practice_only, feature_group_t::practice },
+	    { "segment_loops", 1, 1, "replay one segment of a chamber in a loop", run_status_t::practice_only, feature_group_t::practice },
+	    { "trigger_editor", 1, 1, "make and edit split triggers in-game", run_status_t::practice_only, feature_group_t::practice },
+
+	    { "frame_limiter", 1, 1, "carry fps_max deadline overshoot instead of dropping it", run_status_t::pending_approval, feature_group_t::performance },
+	    { "shadow_cache", 1, 1, "skip unchanged projected-light receiver rebuilds", run_status_t::pending_approval, feature_group_t::performance },
+	    { "multicore", 1, 1, "keep mat_queue_mode 2 (multicore rendering)", run_status_t::pending_approval, feature_group_t::performance },
+	    { "flashlight_flush", 1, 1, "flush flashlight surface buckets in O(used)", run_status_t::pending_approval, feature_group_t::performance },
+	    { "xinput_throttle", 1, 1, "re-probe empty controller slots once per second", run_status_t::pending_approval, feature_group_t::performance },
+	    { "occlusion_skip", 1, 1, "skip the occlusion pass on maps without occluders", run_status_t::pending_approval, feature_group_t::performance },
+	    { "vgui_shadow_skip", 1, 1, "keep in-world VGUI screens out of shadow-depth maps", run_status_t::pending_approval, feature_group_t::performance },
+	    { "shadow_depth_reuse", 1, 1, "reuse depth maps another view rendered this frame", run_status_t::pending_approval, feature_group_t::performance },
+	    { "shadow_cull", 1, 1, "skip depth maps whose light volume misses the view", run_status_t::pending_approval, feature_group_t::performance },
+	    { "partner_view_fps", 120, 1000, "co-op partner's view (+remote_view, or the split-screen player not in control) renders per second (0 = every frame)", run_status_t::pending_approval, feature_group_t::performance },
+	    { "shadow_depth_fps", 120, 1000, "also reuse shadow-depth maps across frames, refreshed this often (0 = off)", run_status_t::pending_approval, feature_group_t::performance },
+	    { "vgui_screen_fps", 0, 1000, "opt-in: in-world screens (lobby boards, signs) repaint at most this often and are drawn from a cached texture in between (0 = off); glowing or translucent screen art composites differently", run_status_t::pending_approval, feature_group_t::performance },
+	    { "frame_queue_depth", 2, 2, "frames the render thread may run behind the game (1 = the engine's one)", run_status_t::pending_approval, feature_group_t::performance },
+
+	    { "no_background_map", 1, 1, "skip the menu background map at startup and when returning to the menu", run_status_t::allowed, feature_group_t::frontend },
+	    { "hide_stock_menu", 1, 1, "hide the game's own main menu behind ours", run_status_t::allowed, feature_group_t::frontend },
+	    { "hide_workshop", 1, 1, "remove the workshop and puzzle maker entry points", run_status_t::allowed, feature_group_t::frontend },
+	    { "lean_mounts", 1, 1, "skip content mounts no official map needs, at runtime", run_status_t::pending_approval, feature_group_t::frontend },
+	};
+
+	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };
+	static_assert( std::size( feature_table ) == feature_count, "every feature needs a table entry" );
+
+	// one value per feature: 0 is off, anything else is on (or a rate for the
+	// rows whose maximum is above 1).
+	using feature_values_t = std::array< int, feature_count >;
+
+	// one flag per feature, e.g. whether its install succeeded.
+	using feature_flags_t = std::array< bool, feature_count >;
+
+	inline const feature_info_t& feature_info( feature_t which ) noexcept {
+		return feature_table[ static_cast< std::size_t >( which ) ];
+	}
+
+	inline feature_values_t default_features( ) noexcept {
+		feature_values_t values{ };
+		for( std::size_t index = 0; index < feature_count; ++index )
+			values[ index ] = feature_table[ index ].m_default;
+		return values;
+	}
+
+	// a feature acts only when it is switched on, installed, and allowed in the
+	// current mode.
+	inline bool feature_active( feature_t which, int value, bool available, run_mode_t mode ) noexcept {
+		if( !value || !available )
+			return false;
+
+		return mode == run_mode_t::practice || feature_info( which ).m_run_status != run_status_t::practice_only;
+	}
+
+	// the strictest run status among the active features; what the run-mode
+	// badge shows ("legal" when allowed).
+	inline run_status_t strictest_run_status( const feature_values_t& values, const feature_flags_t& available, run_mode_t mode ) noexcept {
+		run_status_t strictest = run_status_t::allowed;
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			const auto which = static_cast< feature_t >( index );
+			if( feature_active( which, values[ index ], available[ index ], mode ) && feature_table[ index ].m_run_status > strictest )
+				strictest = feature_table[ index ].m_run_status;
+		}
+
+		return strictest;
+	}
+
+	inline const char* run_status_name( run_status_t status ) noexcept {
+		switch( status ) {
+		case run_status_t::allowed:
+			return "allowed";
+		case run_status_t::pending_approval:
+			return "pending_approval";
+		case run_status_t::practice_only:
+			return "practice_only";
+		default:
+			return "unknown";
+		}
+	}
+
+	inline const char* run_mode_name( run_mode_t mode ) noexcept {
+		return mode == run_mode_t::practice ? "practice" : "run";
+	}
+
+}

@@ -1,6 +1,8 @@
 # core/: library entry, Client, feature table, events, config, version.
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/core/client.cpp
+  src/core/events.cpp
   src/core/version.cpp
 )
 

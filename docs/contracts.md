@@ -1,0 +1,218 @@
+# Core contracts
+
+These are the shared interfaces every parallel task codes against (plan section 2). They were
+frozen by task 0.3 (#3). **A header listed here changes only through an approved issue labelled
+`contract`**, never as part of a feature PR. Read this file before you code against any of them.
+
+The frozen part of a header is its **public surface**: types, enums, constants, free functions
+and public members. Classes that another task implements (`Config`, `Store`, `Ui`) keep their
+storage behind a private `impl_t` that the implementing task owns, so filling in the stub never
+needs a contract change. `os/os.h` and `os/abi.h` join this list when task 0.6 (#17) lands, and
+the public mod API `sdk/p2sr_mod.h` (#20) has its own, stricter rules (plan section 4).
+
+Rules that hold for every contract:
+- **Portable.** Every header here compiles on Windows (MSVC) and Linux (Clang, `-m32`) and
+  includes no platform, engine, RmlUi or SQLite headers.
+- **Game thread.** Unless a function says otherwise, call it on the game's main thread.
+- **No allocation on the frame path.** Event dispatch, game state reads, config reads and HUD
+  value updates never allocate.
+- **Plain data at the edges.** Event payloads and the game state are trivially copyable structs
+  with no `std` types, so the mod API (#20) can expose them to C.
+- **Fail closed.** A stub or a failed install returns a safe default (`false`, `0`, empty,
+  `invalid_*`) and never crashes.
+- **User data, never the game folder.** `Config` and `Store` take the user data folder from the
+  caller (`startup_t::m_user_data`); nothing is written into the Portal 2 install.
+
+| Header | What it is | Implemented by | Consumed by |
+|---|---|---|---|
+| `core/client.h` | the `Client` that owns every feature | 0.3 (#3); features add themselves | boot (#6, #19), every feature |
+| `core/feature_table.h` | feature rows, run status, run mode | 0.3 (#3) | `Client`, run/practice mode (3.5), settings (#15), fixes (#21), trims (#16), mod loader (#23) |
+| `core/events.h` | typed game events and the listener table | 0.3 (#3); fired by the engine bridge (#8) | timer (#12), demos (#13), HUD (#14), triggers (#28), coop (#27, 3.12), mod API (#20, #23) |
+| `engine/game_state.h` | the per-tick snapshot | engine bridge (#8) | timer (#12), HUD (#14), triggers (#28), ghost (3.4), mod API (#20) |
+| `engine/game_profile.h` | `game::profile_t`, aggregating each area's signatures | 0.3 (#3); each hooking area fills its own struct | engine (#8), platform (#7), fixes (#21), frontend (#16) |
+| `core/config.h` | typed settings, profiles, change listeners | data layer (#9), in `data/config.cpp` | settings screen (#15), HUD (#14), every feature, mod API (#20) |
+| `data/store.h` | attempts, PBs, splits, sessions, demo index, board cache, mod key/values | data layer (#9), in `data/store.cpp` | timer (#12), demos (#13), CM browser (3.1), attempts (3.2), main menu (#11), leaderboard (#24), mod API (#20) |
+| `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
+
+---
+
+## `core/client.h`
+
+The client, in p2boost's `Plugin` pattern without the server-plugin ABI: the core library is
+loaded before the engine by our own boot binary. There is one instance, `g_client`; tests make
+their own.
+
+- `bool startup( const startup_t& )`: `startup_t` carries the user data folder and safe mode.
+  Calls `install_features( )`, which wraps every install in `require( ok, "reason" )` or
+  `require( feature_t, ok, "reason" )`. A failure is recorded and the feature stays off; it
+  never stops the others. Returns false only without a user data folder.
+- `void shutdown( )`: removes features in an explicit, commented order (features first, then
+  the UI, then the store so queued writes land); safe to call twice. The destructor calls it.
+- Services: `events( )`, `config( )`, `store( )`, `ui( )`, and `game_state( )` (read-only).
+- Run mode: `mode( )`, `set_mode( run_mode_t )` reapplies every feature and fires `mode_changed`.
+- Features: `feature( )`, `set_feature( )` (bounded by the row's maximum; refuses to switch on a
+  feature that failed to install), `feature_available( )`, `feature_active( )`, `run_status( )`
+  (the strictest active status, what the Run-mode badge shows).
+- `print_status( print_fn_t, void* context )`: the text of `p2sr_status`, one line per call:
+  version, mode, run status, every feature row with its value and state, then every install
+  failure under `issues:`. The engine layer registers the console command and prints the lines
+  once the console is connected (#8, #17); tests read them directly.
+- `errors( )`: the install failures, in order.
+
+**Adding a feature to the client** is the one expected edit of `client.h`/`client.cpp` outside a
+contract issue, and it is append-only: the feature's member, one `require( feature_t::x, ... )`
+line in `install_features( )`, one `remove( )` line in `shutdown( )` at the place its
+dependencies demand (with a comment saying why), and one
+`m_x.set_enabled( feature_active( feature_t::x ) )` line in `apply_enabled_state( )`. Changing
+any existing public member is a contract change.
+
+## `core/feature_table.h`
+
+One row per switchable feature, like p2boost's `fix_table.h`:
+`enum class feature_t` plus `feature_table[]` with a `static_assert` that keeps them in sync.
+Each `feature_info_t` row holds the name (used by `p2sr_feature` and the settings), the default
+value, the maximum (1 for a switch, higher for a rate such as `partner_view_fps`), the help text,
+the **run status** and the group.
+
+- `run_status_t`: `allowed`, `pending_approval` (timing-neutral but not yet approved by
+  verifiers, e.g. every performance fix) or `practice_only` (changes gameplay; always off in
+  run mode).
+- `run_mode_t`: `run` or `practice`.
+- `feature_group_t`: `client`, `practice`, `performance` (what `p2sr_performance 0|1` switches),
+  `frontend`.
+- Free functions: `default_features( )`, `feature_info( )`, `feature_active( which, value,
+  available, mode )`, `strictest_run_status( values, available, mode )`, `run_status_name( )`,
+  `run_mode_name( )`.
+
+The table already has a row for every feature the plan names: the client features, the practice
+tools, p2boost's thirteen performance fixes (names, defaults, maxima and help copied from
+p2boost, all `pending_approval`) and the four front-end trims. A task implements its rows; it
+doesn't add or rename them. A new row needs a `contract` issue.
+
+## `core/events.h`
+
+Typed game events. `event_t` lists them, and each has a plain payload struct named
+`<event>_event_t` with a `static constexpr event_t type`:
+
+| Event | Payload | Fires when |
+|---|---|---|
+| `map_loaded` | map | a map finished loading |
+| `level_start` | map, tick | the player can move |
+| `level_end` | map, tick | map change, disconnect, quit to menu |
+| `cm_timer_start` | tick | the game's CM timer starts |
+| `cm_timer_stop` | tick, ticks counted, finished | the game's CM timer stops |
+| `player_spawn` | player, tick | a player spawns |
+| `restart` | map, tick | the level restarts (any way) |
+| `demo_start` | demo name, tick | any demo recording starts, ours or SAR's |
+| `demo_stop` | demo name, ticks recorded | it stops |
+| `mode_changed` | mode, previous | run/practice switch (fired by `Client`) |
+| `frame` | frame number, frame time, `const game_state_t*` | every frame, after the state refresh |
+| `entity_input` | target name, class name, input name, parameter, tick | an entity receives an input on the server (triggers, #28) |
+| `portal_placed` | player, portal (0 primary, 1 secondary), position, tick | a portal is placed |
+| `cm_flags` | player, tick | a player touches the CM end flags |
+
+Players are 0 for the local player (or splitscreen slot 0) and 1 for the partner (or slot 1).
+Strings and pointers in a payload are borrowed for the duration of the call.
+
+`Events` keeps listeners as a function pointer plus a `void* context` (p2boost's callback
+style) in fixed tables of `max_listeners` (32) per event:
+`add_listener< payload_t >( fn, context )`, `remove_listener< payload_t >( fn, context )`,
+`remove_listeners( context )`, `dispatch( payload )`. Adding, removing and dispatching never
+allocate; a listener may remove itself during dispatch. `available( event )` /
+`set_available( event, bool )` let the producer say which events it can fire this session: a
+coop guest of a stock host can't see server-only events, and a feature that needs one says so
+in `p2sr_status` instead of timing wrong. Events start unavailable until the engine bridge sets
+them.
+
+## `engine/game_state.h`
+
+`game_state_t`, the read-only snapshot the engine bridge fills once per tick: map (fixed
+buffer), tick, seconds per tick, loading, paused, challenge mode, demo recording and playback,
+whether the server is in this process, coop role (`none`, `host`, `guest`), splitscreen, the
+local player and the partner. Each `player_state_t` has position, velocity, angles, held
+buttons (`button_*` bits, the public SDK's `IN_*` values), analog movement, grounded, ducked,
+and `m_known`, false when the client can't see that player (e.g. a stock host never sends the
+partner's position). It is trivially copyable and standard layout (both `static_assert`ed). Read
+it through `Client::game_state( )` or the `frame` event.
+
+## `engine/game_profile.h`
+
+`game::profile_t` is the game's name plus one pointer per hooking area: `engine`, `platform`,
+`fixes`, `frontend`. Each area owns its struct and its values:
+
+| Area | Struct (owned by the area) | Values |
+|---|---|---|
+| engine | `engine/engine_signatures.h` | `engine/signatures_windows.cpp`, `engine/signatures_linux.cpp` |
+| platform | `platform/platform_signatures.h` | `platform/signatures_windows.cpp`, `platform/signatures_linux.cpp` |
+| fixes | `fixes/fixes_signatures.h` | `fixes/signatures_windows.cpp`, `fixes/signatures_linux.cpp` |
+| frontend | `frontend/frontend_signatures.h` | `frontend/signatures_windows.cpp`, `frontend/signatures_linux.cpp` |
+
+The area structs are **not** frozen: the area's own task adds fields to them. A null signature
+means unavailable on that OS, so whatever needs it stays off and says why. Every signature has a
+`docs/re/` note. `game::detect( modules )`, `game::active( )` and `game::portal2( )` are as in
+p2boost. Only Portal 2 ships (decisions log, 2026-11-27); another game would be one more
+`profile_t` pointing at its own area structs. The engine area currently holds the client module
+path and p2boost's `dxvk_device` signature, Windows only.
+
+## `core/config.h`
+
+Typed settings that carry their own description, so the settings screen (#15) and mods list
+them without hand-written rows.
+
+- `setting_info_t`: name, owner (`"client"` or a mod id), section, label, one-sentence
+  description, `setting_type_t` (`toggle`, `integer`, `decimal`, `text`, `key`), default,
+  minimum, maximum, default text, and whether it keeps one value per profile.
+- `config_profile_t`: `challenge_mode`, `fullgame`, `practice`.
+- `Config`: `load( folder )` (a missing or corrupt file keeps the defaults; values for settings
+  not added yet are applied when they are), `save( )` (written on a worker), `add( info )`,
+  `find( name )`, `count( )`, `info( id )`, typed getters `toggle` / `integer` / `decimal` /
+  `key` / `text`, typed setters that reject a wrong type or an out-of-range value instead of
+  clamping, `reset( id )`, `profile( )` / `set_profile( )`, and `add_listener` /
+  `remove_listener` (function pointer plus context, called after a value changes).
+
+Each feature adds its settings while it installs. The in-memory model is implemented now; the
+file format and the worker are task 1.4 (#9).
+
+## `data/store.h`
+
+The run history, with the database hidden. Writes are queued to the store's worker; reads come
+from an in-memory cache the worker keeps current, so the game thread never waits on disk.
+Records are fixed-size plain structs (`attempt_t`, `split_t`, `demo_t`, `pb_t`), so handing one
+to the worker never allocates. Times are game ticks; timestamps are UTC unix seconds; `no_time`
+(-1) means none.
+
+- Lifecycle: `open( folder )`, `close( )`, `opened( )`, `revision( )` (bumped when cached results
+  change, so a screen rebuilds only then).
+- Writes: `begin_session( )`, `record_attempt( attempt, splits, count )`, `record_demo( )`,
+  `forget_demo( )`.
+- Reads for the mockups: `chamber( map, category )` gives PB, attempts, finished, last attempt,
+  session attempts and session best (CM browser table and detail, main menu, HUD);
+  `history( ... )` the last finished times for the attempt bars; `pb_splits( )` and
+  `gold_splits( )` for the HUD; `session( )` and `recent_pbs( )` for the main menu; `demos( )`
+  for the demo index. WR and board rank come from the leaderboard cache.
+- Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
+  worker only.
+- Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.
+
+The stub never opens, so `p2sr_status` lists "run history unavailable" until task 1.4 (#9).
+
+## `ui/ui.h`
+
+The UI layer with RmlUi and the renderer behind it. Every call is on the game thread; bound
+values are read once per frame and only the ones marked dirty are pushed.
+
+- `available( )`: the backend is drawing; otherwise every call is a safe no-op.
+- Screens: `add_screen( id, document )`, `open( id )`, `close( id )`, `close_all( )`,
+  `showing( id )`. An open screen takes mouse and keyboard until it closes.
+- Data models: `create_model( name )`, `destroy_model( )`, `bind_toggle` / `bind_integer` /
+  `bind_decimal` / `bind_text` (pointers into the producer's own storage), `bind_list( name,
+  fields, rows, row_size, row_count )` for tables such as the chamber list and the attempt bars
+  (rows are plain structs described by `ui_field_t` offsets), `bind_event( name, fn, context )`,
+  `dirty( model, name )`, `dirty_all( model )`.
+- `toast( text, kind )`.
+- HUD layer: `add_hud_element( id, document )`, `remove_hud_element( )`,
+  `set_hud_element_visible( )`, `set_hud_element_position( id, x, y )` (fractions of the
+  screen), `set_hud_visible( )`, `hud_visible( )`. The HUD system (#14) owns the element
+  registry and saved positions on top of these.
+
+The stub reports `available( ) == false` until task 1.2 (#7).
