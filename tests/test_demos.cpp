@@ -153,12 +153,19 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			const bool coexist = !demos.recording( ) && recorder.m_starts == 4;
 
+			// switched off (auto_demos 0): nothing starts.
+			state.m_demo_recording = false;
+			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+			demos.set_enabled( false );
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			const bool disabled = !demos.recording( ) && recorder.m_starts == 4;
+
 			demos.remove( );
 			store.close( );
 			fs::remove_all( root, error );
-			if( !( ok && pruned && indexed && coexist ) )
-				std::printf( "  ok=%d pruned=%d indexed=%d (count %zu) coexist=%d\n", ok, pruned, indexed, count, coexist );
-			return ok && pruned && indexed && coexist;
+			if( !( ok && pruned && indexed && coexist && disabled ) )
+				std::printf( "  ok=%d pruned=%d indexed=%d (count %zu) coexist=%d disabled=%d\n", ok, pruned, indexed, count, coexist, disabled );
+			return ok && pruned && indexed && coexist && disabled;
 		}
 
 		constexpr test_t tests[]{

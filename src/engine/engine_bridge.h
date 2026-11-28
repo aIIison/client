@@ -63,6 +63,22 @@ namespace p2sr {
 		// status prints p2sr_status; it is called on the game thread.
 		bool install( Events& events, game_state_t& state, status_fn_t status, void* status_context );
 
+		// what `record` does, but to any path: `record` refuses ':' and '..',
+		// so it can only write inside the game folder, and the client keeps
+		// its demos outside it (#13). path has no extension; the recorder
+		// adds .dem. game thread only. false when the recorder isn't hooked,
+		// a demo records or plays already, or the client refuses (its reason
+		// goes to the console).
+		bool start_recording( const char* path );
+
+		// a folder the engine may write to: the file system only writes under a
+		// search path. added at the tail under the "P2SR_DEMOS" id, so the
+		// game's own files are always found first; removed with the hooks.
+		bool allow_writes_to( const char* folder );
+
+		// stops the current recording, whoever started it; nothing when none runs.
+		void stop_recording( );
+
 		// removes every hook and command; safe to call twice. the game's own
 		// shutdown already does this while its modules are still loaded.
 		void remove( );
@@ -196,6 +212,8 @@ namespace p2sr {
 		con_var_t*              m_forward_speed{ };
 		con_var_t*              m_side_speed{ };
 		void*                   m_demo_recorder{ };
+		sdk::IFileSystem*       m_file_system{ };
+		char                    m_demo_folder[ 260 ]{ };  // the search path start_recording added
 		std::ptrdiff_t          m_seconds_offset{ };
 		std::ptrdiff_t          m_sad_horn_offset{ };
 

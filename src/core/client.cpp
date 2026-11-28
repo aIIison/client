@@ -23,10 +23,34 @@ namespace p2sr {
 			return path + "/ui";
 		}
 
+		// non-PB demos kept by default; PBs are always kept.
+		constexpr const char* demos_keep_setting{ "demos_keep" };
+		constexpr double      demos_keep_default{ 100.0 };
+
 		// the engine bridge serves p2sr_status from the console.
 		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
 			static_cast< const Client* >( client )->print_status( print, context );
 		}
+	}
+
+	bool EngineDemoRecorder::start( const char* name ) {
+		if( !m_engine || !name || !name[ 0 ] )
+			return false;
+
+		std::error_code error;
+		std::filesystem::create_directories( std::filesystem::u8path( m_folder ), error );
+		// one kind of separator, the OS's own.
+		const std::string path = ( std::filesystem::u8path( m_folder ) / name ).make_preferred( ).u8string( );
+		return m_engine->start_recording( path.c_str( ) );
+	}
+
+	void EngineDemoRecorder::stop( ) {
+		if( m_engine )
+			m_engine->stop_recording( );
+	}
+
+	std::string EngineDemoRecorder::finished_path( const char* name ) {
+		return m_folder + "/" + ( name ? name : "" ) + ".dem";
 	}
 
 	Client::~Client( ) {
@@ -85,6 +109,21 @@ namespace p2sr {
 		// failed is only known later; it reports those itself.
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
 
+		// automatic demos record through the bridge; the files stay in the
+		// user data folder.
+		const std::string demo_folder = ( std::filesystem::u8path( m_user_data ) / "demos" ).u8string( );
+		setting_id_t      keep        = m_config.find( demos_keep_setting );
+		if( keep == invalid_setting )
+			keep = m_config.add( { demos_keep_setting, "client", "Demos", "Demos to keep", "How many demos that aren't personal bests are kept; 0 keeps them all.",
+			                       setting_type_t::integer, demos_keep_default, 0.0, 100000.0, nullptr, false } );
+		m_demo_recorder.connect( &m_engine, demo_folder + "/recording" );
+		demos::demos_sources_t demo_sources{ };
+		demo_sources.m_events   = &m_events;
+		demo_sources.m_store    = &m_store;
+		demo_sources.m_recorder = &m_demo_recorder;
+		demo_sources.m_folder   = demo_folder;
+		demo_sources.m_keep     = static_cast< std::size_t >( keep == invalid_setting ? demos_keep_default : m_config.integer( keep ) );
+		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
 		// front-end trims; on an OS without their values the rows just stay
 		// unavailable in p2sr_status.
 		if( HideWorkshop::supported( ) )
@@ -111,6 +150,9 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 
+		// a recording still running stops when the game disconnects; Demos
+		// moves what it has and its worker finishes.
+		m_demos.remove( );
 		m_hide_workshop.remove( );
 
 		// screens and HUD elements reference feature data models.
@@ -172,6 +214,7 @@ namespace p2sr {
 	// each feature member follows its row: one line per feature,
 	// m_x.set_enabled( feature_active( feature_t::x ) ).
 	void Client::apply_enabled_state( ) noexcept {
+		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		m_hide_workshop.set_enabled( feature_active( feature_t::hide_workshop ) );
 	}
 

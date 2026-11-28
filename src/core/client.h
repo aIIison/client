@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "demos/demos.h"
 #include "engine_bridge.h"
 #include "events.h"
 #include "feature_table.h"
@@ -19,6 +20,25 @@ namespace p2sr {
 	struct startup_t {
 		const char* m_user_data;  // the user data folder; never inside the game install
 		bool        m_safe_mode;  // -p2sr_safe: start with every mod disabled
+	};
+
+	// the demos feature's recorder: the engine bridge records into
+	// <user data>/demos/recording, outside the game folder, and Demos moves
+	// each finished file into <user data>/demos under its final name.
+	class EngineDemoRecorder final : public demos::DemoRecorder {
+	public:
+		void connect( EngineBridge* engine, const std::string& folder ) {
+			m_engine = engine;
+			m_folder = folder;
+		}
+
+		bool        start( const char* name ) override;
+		void        stop( ) override;
+		std::string finished_path( const char* name ) override;
+
+	private:
+		EngineBridge* m_engine{ };
+		std::string   m_folder;
 	};
 
 	// the client: owns every feature as a member, installs them at startup,
@@ -112,6 +132,8 @@ namespace p2sr {
 		Ui                         m_ui;
 		RenderHook                 m_render;
 		EngineBridge               m_engine;
+		EngineDemoRecorder         m_demo_recorder;
+		demos::Demos               m_demos;
 		HideWorkshop               m_hide_workshop;
 		game_state_t               m_game_state{ };
 		feature_values_t           m_features{ default_features( ) };

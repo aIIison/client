@@ -31,6 +31,9 @@ namespace p2sr {
 		using recorder_int_fn_t    = int( P2SR_THISCALL* )( void* self );
 		using recorder_bool_fn_t   = bool( P2SR_THISCALL* )( void* self );
 
+		// the search path id of the folder demos are recorded into.
+		constexpr const char* demo_path_id{ "P2SR_DEMOS" };
+
 		// Portal 2's default cl_forwardspeed and cl_sidespeed, used when the
 		// cvars can't be read.
 		constexpr float default_move_speed{ 175.0f };
@@ -400,6 +403,68 @@ namespace p2sr {
 		m_hooked[ static_cast< std::size_t >( event_t::demo_stop ) ]  = true;
 	}
 
+	bool EngineBridge::start_recording( const char* path ) {
+		if( !path || !path[ 0 ] || !m_demo_recorder || m_hooks_removed || !m_base_client )
+			return false;
+
+		// the checks and calls of the engine's DemoRecord, in its order
+		// (docs/re/engine_events.md). the start goes through the hooked slot,
+		// so demo_start fires as for any recording.
+		const auto is_recording = vfunc< recorder_bool_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_is_recording_slot ) );
+		if( is_recording( m_demo_recorder ) || ( m_engine_client && m_engine_client->IsPlayingDemo( ) ) )
+			return false;
+
+		// the folder the demo goes to has to be a search path first.
+		char              folder[ 260 ]{ };
+		const char*       slash  = std::strrchr( path, '/' );
+		const char*       back   = std::strrchr( path, '\\' );
+		const char*       last   = !slash || ( back && back > slash ) ? back : slash;
+		const std::size_t length = last ? static_cast< std::size_t >( last - path ) : 0;
+		if( length == 0 || length >= sizeof( folder ) )
+			return false;
+		std::memcpy( folder, path, length );
+		if( !allow_writes_to( folder ) )
+			return false;
+
+		char refusal[ 260 ]{ };
+		if( !m_base_client->CanRecordDemo( refusal, sizeof( refusal ) ) ) {
+			console_print( "[p2sr] demos: %s\n", refusal );
+			return false;
+		}
+
+		m_base_client->OnDemoRecordStart( path );
+		vfunc< start_recording_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_start_recording_slot ) )( m_demo_recorder, path, false );
+		return is_recording( m_demo_recorder );
+	}
+
+	bool EngineBridge::allow_writes_to( const char* folder ) {
+		if( std::strcmp( folder, m_demo_folder ) == 0 )
+			return true;
+
+		if( !m_file_system ) {
+			const Module file_system{ m_signatures->file_system_module };
+			m_file_system = file_system ? sdk::InterfaceFactory{ file_system }.get< sdk::IFileSystem >( ) : nullptr;
+			if( !m_file_system )
+				return false;
+		}
+
+		// one folder at a time: the previous one goes.
+		if( m_demo_folder[ 0 ] )
+			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
+		m_file_system->AddSearchPath( folder, demo_path_id, true );
+		std::snprintf( m_demo_folder, sizeof( m_demo_folder ), "%s", folder );
+		return true;
+	}
+
+	void EngineBridge::stop_recording( ) {
+		if( !m_demo_recorder || m_hooks_removed )
+			return;
+
+		const auto is_recording = vfunc< recorder_bool_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_is_recording_slot ) );
+		if( is_recording( m_demo_recorder ) )
+			vfunc< stop_recording_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_stop_recording_slot ) )( m_demo_recorder );
+	}
+
 	void EngineBridge::install_server( ) {
 		const Module&               server = m_modules.m_server;
 		const sdk::InterfaceFactory factory{ server };
@@ -478,6 +543,10 @@ namespace p2sr {
 		m_game_frame.remove( );
 		m_stop_recording.remove( );
 		m_start_recording.remove( );
+		if( m_file_system && m_demo_folder[ 0 ] )
+			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
+		m_demo_folder[ 0 ] = '\0';
+		m_file_system      = nullptr;
 		m_level_shutdown.remove( );
 		m_level_init_post_entity.remove( );
 		m_client_shutdown.remove( );

@@ -22,6 +22,7 @@ namespace p2sr::game {
 		const char* vulkan_module{ };
 		const char* vstdlib_module{ };
 		const char* tier0_module{ };
+		const char* file_system_module{ };
 
 		// tier0's colored console print has C++ linkage, so its export name is
 		// the compiler's mangling of ConColorMsg( const Color&, const char*, ... ).
