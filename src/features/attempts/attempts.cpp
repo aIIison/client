@@ -31,13 +31,13 @@ namespace p2sr::attempts {
 		const auto [ fastest, slowest ] = std::minmax_element( first, first + shown );
 
 		// the PB is the floor even when its attempt is older than the bars.
-		const std::int32_t floor = pb_ticks != no_time && pb_ticks < *fastest ? pb_ticks : *fastest;
-		const std::int32_t range = *slowest - floor;
+		const std::int32_t base  = pb_ticks != no_time && pb_ticks < *fastest ? pb_ticks : *fastest;
+		const std::int32_t range = *slowest - base;
 		bool               marked{ };
 		for( std::size_t index = 0; index < shown; ++index ) {
 			graph_bar_t& bar = graph.m_bars[ index ];
 			bar.m_ticks      = first[ index ];
-			bar.m_height     = range > 0 ? static_cast< float >( bar.m_ticks - floor ) / static_cast< float >( range ) : 0.0f;
+			bar.m_height     = range > 0 ? static_cast< float >( bar.m_ticks - base ) / static_cast< float >( range ) : 0.0f;
 
 			// a tie never beats the PB, so the oldest bar with its time is it.
 			bar.m_pb = !marked && bar.m_ticks == pb_ticks;
