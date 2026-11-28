@@ -1,0 +1,76 @@
+#pragma once
+
+#include "d3d9_api.h"
+
+#include <RmlUi/Core/RenderInterface.h>
+
+#include <cstdint>
+
+namespace p2sr {
+	// one vertex as the fixed-function pipeline reads it.
+	struct ui_vertex_t {
+		float    m_x;
+		float    m_y;
+		float    m_z;
+		D3DCOLOR m_colour;  // premultiplied ARGB
+		float    m_u;
+		float    m_v;
+	};
+
+	// RmlUi's premultiplied RGBA colour to D3D9's ARGB.
+	inline D3DCOLOR to_d3d_colour( std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t alpha ) noexcept {
+		return ( static_cast< D3DCOLOR >( alpha ) << 24 ) | ( static_cast< D3DCOLOR >( red ) << 16 ) | ( static_cast< D3DCOLOR >( green ) << 8 ) | blue;
+	}
+
+	// the orthographic projection for a target of width x height pixels, with
+	// D3D9's half-pixel offset, row-major as D3DMATRIX stores it.
+	D3DMATRIX ui_projection( float width, float height ) noexcept;
+
+	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the
+	// system's D3D9 in ui_sandbox. fixed-function only (DXVK supports it), so
+	// no shaders ship with the client. buffers and textures live in the
+	// managed pool and survive Reset; only the state block is recreated.
+	// every call is on the thread that presents.
+	class D3d9RenderInterface final : public Rml::RenderInterface {
+	public:
+		~D3d9RenderInterface( ) override;
+		D3d9RenderInterface( )                                         = default;
+		D3d9RenderInterface( const D3d9RenderInterface& )            = delete;
+		D3d9RenderInterface& operator=( const D3d9RenderInterface& ) = delete;
+
+		// the device to draw on. resources made for another device are
+		// released first.
+		void set_device( IDirect3DDevice9* device ) noexcept;
+
+		IDirect3DDevice9* device( ) const noexcept {
+			return m_device;
+		}
+
+		// save the game's state and set ours, drawing to the back buffer of
+		// width x height pixels. false when the device can't take a draw
+		// now; end_frame must not be called then.
+		bool begin_frame( std::int32_t width, std::int32_t height );
+		void end_frame( );
+
+		// before IDirect3DDevice9::Reset: drop default-pool objects.
+		void device_lost( ) noexcept;
+
+		// Rml::RenderInterface
+		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) override;
+		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation, Rml::TextureHandle texture ) override;
+		void                        ReleaseGeometry( Rml::CompiledGeometryHandle geometry ) override;
+		Rml::TextureHandle          LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) override;
+		Rml::TextureHandle          GenerateTexture( Rml::Span< const Rml::byte > source, Rml::Vector2i source_dimensions ) override;
+		void                        ReleaseTexture( Rml::TextureHandle texture ) override;
+		void                        EnableScissorRegion( bool enable ) override;
+		void                        SetScissorRegion( Rml::Rectanglei region ) override;
+
+	private:
+		IDirect3DDevice9*              m_device{ };
+		com_ptr< IDirect3DStateBlock9 > m_state_block;
+		com_ptr< IDirect3DSurface9 >    m_saved_target;
+		com_ptr< IDirect3DSurface9 >    m_saved_depth;
+		bool                            m_in_frame{ };
+		bool                            m_textured{ true };
+	};
+}

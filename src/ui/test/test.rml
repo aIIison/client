@@ -1,0 +1,72 @@
+<rml>
+<head>
+	<title>P2SR UI test</title>
+	<link type="text/rcss" href="../theme/theme.rcss"/>
+	<link type="text/rcss" href="../theme/components.rcss"/>
+	<!--
+		The render check for task 1.2: opened in the game with -p2sr_ui_test and
+		in ui_sandbox. It covers alpha (translucent panels over the game),
+		scissor (the clipped list on the right), both fonts and a texture.
+	-->
+	<style>
+		body {
+			background-color: transparent;
+		}
+
+		.test-panel {
+			position: absolute;
+			left: 40dp;
+			top: 40dp;
+			width: 420dp;
+		}
+
+		.test-clip {
+			position: absolute;
+			right: 40dp;
+			top: 40dp;
+			width: 260dp;
+			height: 140dp;
+			overflow: hidden;
+		}
+
+		.test-stripe {
+			height: 40dp;
+			margin-bottom: 8dp;
+			border-radius: 8dp;
+			background-color: #5B9DFF66;
+		}
+
+		.test-input {
+			position: absolute;
+			left: 40dp;
+			bottom: 40dp;
+			width: 420dp;
+		}
+	</style>
+</head>
+<body>
+	<div class="hud-panel test-panel" id="panel">
+		<div class="row spread"><span class="hud-title">P2SR Client UI test</span><span class="badge accent">RmlUi</span></div>
+		<div class="row spread" style="align-items: baseline;"><span class="hud-time">7.31</span><span class="hud-delta ahead">-0.14</span></div>
+		<div class="hud-divider"/>
+		<div class="row" style="gap: 8dp;"><div class="tag hud accent"><img src="../theme/icons/check.tga"/>Alpha, fonts, texture</div></div>
+	</div>
+
+	<div class="hud-panel test-clip" id="clip">
+		<div class="test-stripe"/>
+		<div class="test-stripe"/>
+		<div class="test-stripe"/>
+		<div class="test-stripe"/>
+		<div class="test-stripe"/>
+	</div>
+
+	<div class="card compact test-input">
+		<div class="eyebrow">Input</div>
+		<div class="row" style="gap: 10dp;">
+			<div class="button primary medium">Click me</div>
+			<div class="button secondary">Hover me</div>
+		</div>
+		<div class="hints"><span class="hint"><span class="kbd">Esc</span>Close (when the screen owns input)</span></div>
+	</div>
+</body>
+</rml>

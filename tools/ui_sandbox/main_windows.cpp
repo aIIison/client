@@ -1,0 +1,246 @@
+// ui_sandbox: runs the client's UI in a plain window with fake data, so
+// screens and HUD elements can be built without the game. It hosts the same
+// UiBackend and D3D9 render interface the game uses, on the system's D3D9
+// instead of DXVK.
+//
+//   ui_sandbox [document.rml] [--width W] [--height H] [--hidden] [--screenshot out.bmp]
+//
+// --hidden never shows the window; --screenshot renders a few frames, saves
+// the back buffer as a BMP and exits. Without a document it opens the UI test
+// document (ui/test/test.rml next to the executable).
+
+#include "ui.h"
+#include "ui_backend.h"
+#include "version.h"
+
+#include <Windows.h>
+#include <d3d9.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace {
+	using direct3d_create_fn_t = IDirect3D9*( WINAPI* )( UINT version );
+
+	struct options_t {
+		std::string  m_document;
+		std::string  m_screenshot;
+		std::int32_t m_width{ 1600 };
+		std::int32_t m_height{ 900 };
+		bool         m_hidden{ };
+	};
+
+	struct sandbox_t {
+		IDirect3DDevice9*     m_device{ };
+		D3DPRESENT_PARAMETERS m_parameters{ };
+		bool                  m_resized{ };
+		bool                  m_quit{ };
+	};
+
+	sandbox_t g_sandbox;
+
+	std::string executable_folder( ) {
+		char      path[ MAX_PATH ]{ };
+		const DWORD length = GetModuleFileNameA( nullptr, path, MAX_PATH );
+		std::string folder{ path, length };
+		const std::size_t slash = folder.find_last_of( "\\/" );
+		folder                  = slash == std::string::npos ? std::string{ "." } : folder.substr( 0, slash );
+		for( char& character : folder ) {
+			if( character == '\\' )
+				character = '/';
+		}
+
+		return folder;
+	}
+
+	LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
+		switch( message ) {
+		case WM_SIZE:
+			if( wparam != SIZE_MINIMIZED )
+				g_sandbox.m_resized = true;
+			return 0;
+		case WM_CLOSE:
+			g_sandbox.m_quit = true;
+			return 0;
+		default:
+			return DefWindowProcW( window, message, wparam, lparam );
+		}
+	}
+
+	// the back buffer as a 32-bit BMP, top row first.
+	bool save_screenshot( IDirect3DDevice9* device, const std::string& path ) {
+		IDirect3DSurface9* back_buffer{ };
+		if( FAILED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer ) ) )
+			return false;
+
+		D3DSURFACE_DESC description{ };
+		back_buffer->GetDesc( &description );
+		IDirect3DSurface9* copy{ };
+		bool               saved{ };
+		if( SUCCEEDED( device->CreateOffscreenPlainSurface( description.Width, description.Height, description.Format, D3DPOOL_SYSTEMMEM, &copy, nullptr ) ) &&
+		    SUCCEEDED( device->GetRenderTargetData( back_buffer, copy ) ) ) {
+			D3DLOCKED_RECT locked{ };
+			if( SUCCEEDED( copy->LockRect( &locked, nullptr, D3DLOCK_READONLY ) ) ) {
+				const std::int32_t width  = static_cast< std::int32_t >( description.Width );
+				const std::int32_t height = static_cast< std::int32_t >( description.Height );
+				BITMAPFILEHEADER   file{ };
+				BITMAPINFOHEADER   info{ };
+				info.biSize        = sizeof( info );
+				info.biWidth       = width;
+				info.biHeight      = -height;
+				info.biPlanes      = 1;
+				info.biBitCount    = 32;
+				info.biCompression = BI_RGB;
+				file.bfType        = 0x4D42;
+				file.bfOffBits     = sizeof( file ) + sizeof( info );
+				file.bfSize        = file.bfOffBits + static_cast< DWORD >( width * height * 4 );
+				if( FILE* out = std::fopen( path.c_str( ), "wb" ) ) {
+					std::fwrite( &file, sizeof( file ), 1, out );
+					std::fwrite( &info, sizeof( info ), 1, out );
+					for( std::int32_t y = 0; y < height; ++y )
+						std::fwrite( static_cast< const std::uint8_t* >( locked.pBits ) + static_cast< std::size_t >( y ) * locked.Pitch, 4, static_cast< std::size_t >( width ), out );
+					std::fclose( out );
+					saved = true;
+				}
+				copy->UnlockRect( );
+			}
+		}
+		if( copy )
+			copy->Release( );
+		back_buffer->Release( );
+
+		return saved;
+	}
+
+	options_t parse( int count, char** arguments ) {
+		options_t options;
+		for( int index = 1; index < count; ++index ) {
+			const std::string argument = arguments[ index ];
+			if( argument == "--hidden" )
+				options.m_hidden = true;
+			else if( argument == "--screenshot" && index + 1 < count )
+				options.m_screenshot = arguments[ ++index ];
+			else if( argument == "--width" && index + 1 < count )
+				options.m_width = std::atoi( arguments[ ++index ] );
+			else if( argument == "--height" && index + 1 < count )
+				options.m_height = std::atoi( arguments[ ++index ] );
+			else
+				options.m_document = argument;
+		}
+
+		return options;
+	}
+}
+
+int main( int count, char** arguments ) {
+	using namespace p2sr;
+	const options_t   options = parse( count, arguments );
+	const std::string ui      = executable_folder( ) + "/ui";
+	const std::string document = options.m_document.empty( ) ? std::string{ "test/test.rml" } : options.m_document;
+	std::printf( "ui_sandbox %s: %s\n", version( ), document.c_str( ) );
+
+	WNDCLASSW window_class{ };
+	window_class.lpfnWndProc   = window_procedure;
+	window_class.hInstance     = GetModuleHandleW( nullptr );
+	window_class.hCursor       = LoadCursorW( nullptr, MAKEINTRESOURCEW( 32512 ) );
+	window_class.lpszClassName = L"p2sr_ui_sandbox";
+	RegisterClassW( &window_class );
+
+	RECT frame{ 0, 0, options.m_width, options.m_height };
+	AdjustWindowRect( &frame, WS_OVERLAPPEDWINDOW, FALSE );
+	const HWND window = CreateWindowExW( 0, L"p2sr_ui_sandbox", L"P2SR UI sandbox", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, window_class.hInstance, nullptr );
+	if( !window )
+		return 1;
+
+	// the system's D3D9, loaded at run time so nothing links d3d9.lib.
+	const HMODULE d3d9   = LoadLibraryW( L"d3d9.dll" );
+	const auto    create = d3d9 ? reinterpret_cast< direct3d_create_fn_t >( GetProcAddress( d3d9, "Direct3DCreate9" ) ) : nullptr;
+	IDirect3D9*   direct3d = create ? create( D3D_SDK_VERSION ) : nullptr;
+	if( !direct3d ) {
+		std::printf( "no D3D9 on this system\n" );
+		return 1;
+	}
+
+	D3DPRESENT_PARAMETERS& parameters = g_sandbox.m_parameters;
+	parameters.Windowed               = TRUE;
+	parameters.SwapEffect             = D3DSWAPEFFECT_DISCARD;
+	parameters.BackBufferFormat       = D3DFMT_X8R8G8B8;
+	parameters.BackBufferWidth        = static_cast< UINT >( options.m_width );
+	parameters.BackBufferHeight       = static_cast< UINT >( options.m_height );
+	parameters.hDeviceWindow          = window;
+	parameters.PresentationInterval   = D3DPRESENT_INTERVAL_ONE;
+	if( FAILED( direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &parameters, &g_sandbox.m_device ) ) ) {
+		std::printf( "couldn't create a D3D9 device\n" );
+		direct3d->Release( );
+		return 1;
+	}
+
+	UiBackend& backend = UiBackend::instance( );
+	UiBackend::set_log_sink( []( const char* line ) {
+		std::fputs( line, stdout );
+	} );
+	if( !backend.attach( g_sandbox.m_device, options.m_hidden ? nullptr : window, ui.c_str( ) ) ) {
+		std::printf( "RmlUi couldn't start\n" );
+		return 1;
+	}
+
+	// fake data: a ticking timer any document can bind as {{ sandbox.time }}.
+	Ui         host;
+	char       time_text[ 16 ]{ "0.00" };
+	int        frames{ };
+	ui_model_t model = host.create_model( "sandbox" );
+	host.bind_text( model, "time", time_text, sizeof( time_text ) );
+	host.bind_integer( model, "frames", &frames );
+	host.add_screen( "document", document.c_str( ) );
+	host.open( "document" );
+	host.toast( "ui_sandbox: fake data model 'sandbox' (time, frames)", toast_t::info );
+
+	if( !options.m_hidden )
+		ShowWindow( window, SW_SHOWNORMAL );
+
+	const DWORD start = GetTickCount( );
+	while( !g_sandbox.m_quit ) {
+		MSG message{ };
+		while( PeekMessageW( &message, nullptr, 0, 0, PM_REMOVE ) ) {
+			TranslateMessage( &message );
+			DispatchMessageW( &message );
+		}
+
+		if( g_sandbox.m_resized ) {
+			g_sandbox.m_resized = false;
+			RECT client{ };
+			GetClientRect( window, &client );
+			if( client.right > 0 && client.bottom > 0 ) {
+				backend.device_lost( );
+				parameters.BackBufferWidth  = static_cast< UINT >( client.right );
+				parameters.BackBufferHeight = static_cast< UINT >( client.bottom );
+				g_sandbox.m_device->Reset( &parameters );
+			}
+		}
+
+		++frames;
+		std::snprintf( time_text, sizeof( time_text ), "%.2f", ( GetTickCount( ) - start ) / 1000.0 );
+		host.dirty( model, "time" );
+		host.dirty( model, "frames" );
+
+		g_sandbox.m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
+		backend.frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+
+		if( !options.m_screenshot.empty( ) && frames == 10 ) {
+			std::printf( save_screenshot( g_sandbox.m_device, options.m_screenshot ) ? "saved %s\n" : "couldn't save %s\n", options.m_screenshot.c_str( ) );
+			g_sandbox.m_quit = true;
+		}
+		g_sandbox.m_device->Present( nullptr, nullptr, nullptr, nullptr );
+	}
+
+	std::printf( "ui warnings: %u\n", backend.warnings( ) );
+	backend.detach( );
+	g_sandbox.m_device->Release( );
+	direct3d->Release( );
+	DestroyWindow( window );
+
+	return 0;
+}

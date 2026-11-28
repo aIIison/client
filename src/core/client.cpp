@@ -2,6 +2,7 @@
 
 #include "store_schema.h"
 #include "version.h"
+#include "os.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -10,6 +11,18 @@
 namespace p2sr {
 
 	Client g_client;
+
+	namespace {
+		// <the folder the core library is in>/ui: the documents and the theme.
+		std::string ui_folder( ) {
+			const std::uintptr_t base = os::module_containing( reinterpret_cast< const void* >( &ui_folder ) );
+			std::string          path = base ? os::module_path( base ) : std::string{ };
+			const std::size_t    slash = path.find_last_of( '/' );
+			path                       = slash == std::string::npos ? std::string{ "." } : path.substr( 0, slash );
+
+			return path + "/ui";
+		}
+	}
 
 	Client::~Client( ) {
 		shutdown( );
@@ -53,6 +66,14 @@ namespace p2sr {
 		std::string moved_to;
 		if( last_store_recovery( moved_to ) )
 			m_errors.emplace_back( "run history was damaged and moved to " + moved_to + "; a new one was started" );
+
+		// the UI draws through the game's D3D9 device once it exists; the
+		// documents live next to the core in ui/. whether the renderer chain
+		// is right is only known later, so the hook reports that itself.
+		std::error_code log_error;
+		std::filesystem::create_directories( std::filesystem::u8path( m_user_data ) / "logs", log_error );
+		const std::string ui_log = ( std::filesystem::u8path( m_user_data ) / "logs" / "ui.log" ).u8string( );
+		require( m_render.install( ui_folder( ).c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
 	}
 
 	void Client::require( bool installed, const char* error ) {
@@ -74,6 +95,10 @@ namespace p2sr {
 
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
+
+		// the render hook stops drawing and shuts RmlUi down before the
+		// store goes, and after every feature that owns a screen.
+		m_render.remove( );
 
 		// the store finishes its queued writes last, after every feature that
 		// records attempts or demos is removed.
@@ -152,12 +177,19 @@ namespace p2sr {
 			print( context, line );
 		}
 
-		if( m_errors.empty( ) )
+		// the render hook finds out late (after the engine loads) whether it
+		// can draw; its problem joins the install failures.
+		const char* render_problem = m_render.problem( );
+		if( m_errors.empty( ) && !render_problem )
 			return;
 
 		print( context, "[p2sr]   issues:" );
 		for( const std::string& error : m_errors ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", error.c_str( ) );
+			print( context, line );
+		}
+		if( render_problem ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", render_problem );
 			print( context, line );
 		}
 	}

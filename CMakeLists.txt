@@ -81,6 +81,9 @@ add_library(p2sr_core_lib STATIC ${P2SR_LIBRARY_SOURCES})
 p2sr_configure_target(p2sr_core_lib)
 # the store (src/data/) is the only user of SQLite.
 target_link_libraries(p2sr_core_lib PRIVATE sqlite3)
+# the UI (task 1.2): RmlUi, and DXVK-native's <d3d9.h> on Linux. public, so
+# ui_sandbox and the tests include the UI headers the same way.
+target_link_libraries(p2sr_core_lib PUBLIC rmlui dxvk_native_headers)
 target_include_directories(p2sr_core_lib PUBLIC ${P2SR_INCLUDE_DIRECTORIES})
 if(MSVC)
   target_compile_options(p2sr_core_lib PRIVATE /guard:cf)
@@ -117,6 +120,14 @@ endif()
 add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
 p2sr_configure_target(ui_sandbox)
 target_link_libraries(ui_sandbox PRIVATE p2sr_core_lib)
+
+# the UI's documents and theme sit next to the binaries in ui/, where the core
+# looks for them (Client: <core folder>/ui).
+add_custom_command(TARGET p2sr_core POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/theme" "$<TARGET_FILE_DIR:p2sr_core>/ui/theme"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/test" "$<TARGET_FILE_DIR:p2sr_core>/ui/test"
+  VERBATIM
+)
 
 enable_testing()
 # one file per area, all listed up front, so a task adds tests without editing this list.
