@@ -16,27 +16,27 @@ namespace p2sr::sdk {
 		static constexpr std::size_t active_split_screen_slot{ 127 };
 
 		void GetScreenSize( int& width, int& height ) {
-			using function_t = void( __thiscall* )( void*, int&, int& );
+			using function_t = void( P2SR_THISCALL* )( void*, int&, int& );
 			invoke< get_screen_size_slot, function_t >( width, height );
 		}
 
 		int GetMaxClients( ) {
-			using function_t = int( __thiscall* )( void* );
+			using function_t = int( P2SR_THISCALL* )( void* );
 			return invoke< get_max_clients_slot, function_t >( );
 		}
 
 		bool IsRecordingDemo( ) {
-			using function_t = bool( __thiscall* )( void* );
+			using function_t = bool( P2SR_THISCALL* )( void* );
 			return invoke< is_recording_demo_slot, function_t >( );
 		}
 
 		void ExecuteClientCmd( const char* command ) {
-			using function_t = void( __thiscall* )( void*, const char* );
+			using function_t = void( P2SR_THISCALL* )( void*, const char* );
 			invoke< execute_client_cmd_slot, function_t >( command );
 		}
 
 		int GetActiveSplitScreenPlayerSlot( ) {
-			using function_t = int( __thiscall* )( void* );
+			using function_t = int( P2SR_THISCALL* )( void* );
 			return invoke< active_split_screen_slot, function_t >( );
 		}
 

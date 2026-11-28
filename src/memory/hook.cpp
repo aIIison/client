@@ -1,9 +1,9 @@
 #include "hook.h"
 
 #include "address.h"
+#include "os.h"
 #include "x86.h"
 
-#include <Windows.h>
 #include <cstring>
 
 namespace p2sr {
@@ -16,26 +16,26 @@ namespace p2sr {
 		};
 
 		// write only while the caller still owns the expected bytes.
-		write_result_t write_bytes( void* address, const void* expected, const void* replacement, size_t size, DWORD protection ) {
-			DWORD old_protection{ };
-			if( !VirtualProtect( address, size, protection, &old_protection ) )
+		write_result_t write_bytes( void* address, const void* expected, const void* replacement, size_t size, os::protection_t protection ) {
+			os::protection_t old_protection{ };
+			if( !os::protect( address, size, protection, &old_protection ) )
 				return write_result_t::protection_failed;
 
 			write_result_t result{ write_result_t::mismatch };
 			if( std::memcmp( address, expected, size ) == 0 ) {
 				std::memcpy( address, replacement, size );
-				FlushInstructionCache( GetCurrentProcess( ), address, size );
+				os::flush_instruction_cache( address, size );
 				result = write_result_t::written;
 			}
 
-			DWORD ignored{ };
-			if( !VirtualProtect( address, size, old_protection, &ignored ) ) {
-				// keep ownership transactional when Windows cannot restore the page.
+			os::protection_t ignored{ };
+			if( !os::protect( address, size, old_protection, &ignored ) ) {
+				// keep ownership transactional when the OS cannot restore the page.
 				// a completed write is rolled back while the temporary access still holds.
 				if( result == write_result_t::written ) {
 					std::memcpy( address, expected, size );
-					FlushInstructionCache( GetCurrentProcess( ), address, size );
-					VirtualProtect( address, size, old_protection, &ignored );
+					os::flush_instruction_cache( address, size );
+					os::protect( address, size, old_protection, &ignored );
 				}
 
 				return write_result_t::protection_failed;
@@ -46,7 +46,7 @@ namespace p2sr {
 
 		// write one VMT entry with the same ownership rule.
 		write_result_t write_method( void** method, void* expected, void* replacement ) {
-			return write_bytes( method, &expected, &replacement, sizeof( replacement ), PAGE_READWRITE );
+			return write_bytes( method, &expected, &replacement, sizeof( replacement ), os::protection_t::read_write );
 		}
 
 	}
@@ -105,7 +105,7 @@ namespace p2sr {
 		if( m_patched.empty( ) )
 			return false;
 
-		m_installed = write_bytes( m_address, m_original.data( ), m_patched.data( ), m_patched.size( ), PAGE_EXECUTE_READWRITE ) == write_result_t::written;
+		m_installed = write_bytes( m_address, m_original.data( ), m_patched.data( ), m_patched.size( ), os::protection_t::read_write_execute ) == write_result_t::written;
 		if( !m_installed )
 			m_address = nullptr;
 
@@ -117,7 +117,7 @@ namespace p2sr {
 			return true;
 
 		// a later owner wins; never overwrite bytes changed after installation.
-		write_result_t result{ write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), PAGE_EXECUTE_READWRITE ) };
+		write_result_t result{ write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), os::protection_t::read_write_execute ) };
 		if( result == write_result_t::protection_failed )
 			return false;
 
@@ -138,7 +138,7 @@ namespace p2sr {
 		m_original = expected;
 		m_patched  = replacement;
 
-		m_installed = write_bytes( m_address, m_original.data( ), m_patched.data( ), m_patched.size( ), PAGE_EXECUTE_READWRITE ) == write_result_t::written;
+		m_installed = write_bytes( m_address, m_original.data( ), m_patched.data( ), m_patched.size( ), os::protection_t::read_write_execute ) == write_result_t::written;
 		if( !m_installed )
 			m_address = nullptr;
 
@@ -150,7 +150,7 @@ namespace p2sr {
 			return true;
 
 		// a later owner wins; never overwrite bytes changed after installation.
-		write_result_t result{ write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), PAGE_EXECUTE_READWRITE ) };
+		write_result_t result{ write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), os::protection_t::read_write_execute ) };
 		if( result == write_result_t::protection_failed )
 			return false;
 

@@ -1,8 +1,7 @@
 #pragma once
 
 #include "address.h"
-
-#include <Windows.h>
+#include "image.h"
 
 #include <algorithm>
 #include <cctype>
@@ -45,20 +44,9 @@ namespace p2sr::pattern {
 		return out;
 	}
 
-	// return the mapped size recorded by a loaded pe image.
+	// return the mapped size recorded by a loaded pe or elf image.
 	inline size_t image_size( Address module ) noexcept {
-		if( !module )
-			return 0;
-
-		const auto* dos = module.as< const IMAGE_DOS_HEADER* >( );
-		if( dos->e_magic != IMAGE_DOS_SIGNATURE )
-			return 0;
-
-		const auto* nt = module.add( dos->e_lfanew ).as< const IMAGE_NT_HEADERS32* >( );
-		if( nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC )
-			return 0;
-
-		return nt->OptionalHeader.SizeOfImage;
+		return image::size( module );
 	}
 
 	// find the first signature inside a validated memory range.
@@ -78,16 +66,37 @@ namespace p2sr::pattern {
 	// require exactly one match so a weak signature can never select a hook.
 	inline Address find_unique( Address module, const std::string& text ) {
 		// scanning the mapped image accounts for loader relocations wildcarded above.
-		const size_t  length    = image_size( module );
-		const bytes_t signature = parse( text );
-		const Address first     = find( module, length, signature );
-		if( !first )
+		// a pe image is mapped whole; an elf image only where its segments are,
+		// and the gaps between them may be unmapped, so each segment is scanned
+		// on its own.
+		image::sections_t ranges{ };
+		if( image::format( module ) == image::format_t::pe ) {
+			ranges.m_sections[ 0 ].m_base = module;
+			ranges.m_sections[ 0 ].m_size = image_size( module );
+			ranges.m_count                = 1;
+		} else if( !image::sections( module, ranges ) ) {
 			return { };
+		}
 
-		// a second match makes the signature ambiguous and therefore unusable.
-		const Address next      = first.add( 1 );
-		const size_t  remaining = length - static_cast< size_t >( next.as< std::uintptr_t >( ) - module.as< std::uintptr_t >( ) );
-		return find( next, remaining, signature ) ? Address{ } : first;
+		const bytes_t signature = parse( text );
+		Address       found{ };
+		for( std::size_t index = 0; index < ranges.m_count; ++index ) {
+			const Address start  = ranges.m_sections[ index ].m_base;
+			const size_t  length = ranges.m_sections[ index ].m_size;
+			const Address first  = find( start, length, signature );
+			if( !first )
+				continue;
+
+			// a second match makes the signature ambiguous and therefore unusable.
+			const Address next      = first.add( 1 );
+			const size_t  remaining = length - static_cast< size_t >( next.as< std::uintptr_t >( ) - start.as< std::uintptr_t >( ) );
+			if( found || find( next, remaining, signature ) )
+				return { };
+
+			found = first;
+		}
+
+		return found;
 	}
 
 }

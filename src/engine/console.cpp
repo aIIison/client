@@ -1,9 +1,12 @@
 #include "console.h"
 
+#include "abi.h"
+#include "engine_signatures.h"
 #include "module.h"
+#include "os.h"
 
-#include <Windows.h>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <mutex>
 #include <string>
@@ -29,17 +32,19 @@ namespace p2sr {
 		    { 255, 220, 120, 255 },  // yellow
 		};
 
-		using color_msg_fn_t = void( __cdecl* )( const color_t&, const char*, ... );
-		using msg_fn_t       = void( __cdecl* )( const char*, ... );
+		using color_msg_fn_t = void( P2SR_CDECL* )( const color_t&, const char*, ... );
+		using msg_fn_t       = void( P2SR_CDECL* )( const char*, ... );
 
+		// tier0's file name and ConColorMsg's mangled name differ per OS; Msg has
+		// C linkage on both.
 		color_msg_fn_t color_msg( ) {
-			static color_msg_fn_t fn = Module{ L"tier0.dll" }.export_function< color_msg_fn_t >(
-			    "?ConColorMsg@@YAXABVColor@@PBDZZ" );
+			static color_msg_fn_t fn = Module{ game::portal2_engine_signatures( ).tier0_module }.export_function< color_msg_fn_t >(
+			    game::portal2_engine_signatures( ).con_color_msg_export );
 			return fn;
 		}
 
 		msg_fn_t msg( ) {
-			static msg_fn_t fn = Module{ L"tier0.dll" }.export_function< msg_fn_t >( "Msg" );
+			static msg_fn_t fn = Module{ game::portal2_engine_signatures( ).tier0_module }.export_function< msg_fn_t >( "Msg" );
 			return fn;
 		}
 
@@ -52,17 +57,17 @@ namespace p2sr {
 			} else if( msg( ) ) {
 				msg( )( "%s", text );
 			}
-			OutputDebugStringA( text );
+			os::debug_print( text );
 		}
 
 		// tier0's console spew is not safe to call while the main thread prints,
 		// so text from worker threads waits here until the main thread drains it.
 		std::mutex                                             g_pending_mutex;
 		std::vector< std::pair< console_color, std::string > > g_pending;
-		DWORD                                                  g_main_thread{ };
+		std::uint32_t                                          g_main_thread{ };
 
 		bool on_main_thread( ) noexcept {
-			return g_main_thread == 0 || GetCurrentThreadId( ) == g_main_thread;
+			return g_main_thread == 0 || os::current_thread_id( ) == g_main_thread;
 		}
 
 		void emit( console_color color, const char* text ) {
@@ -78,7 +83,7 @@ namespace p2sr {
 	}
 
 	void console_set_main_thread( ) noexcept {
-		g_main_thread = GetCurrentThreadId( );
+		g_main_thread = os::current_thread_id( );
 	}
 
 	void console_flush( ) {
@@ -101,7 +106,7 @@ namespace p2sr {
 		char    buffer[ 4096 ];
 		va_list args;
 		va_start( args, format );
-		vsnprintf_s( buffer, sizeof( buffer ), _TRUNCATE, format, args );
+		std::vsnprintf( buffer, sizeof( buffer ), format, args );
 		va_end( args );
 		emit( console_color::normal, buffer );
 	}
@@ -110,7 +115,7 @@ namespace p2sr {
 		char    buffer[ 4096 ];
 		va_list args;
 		va_start( args, format );
-		vsnprintf_s( buffer, sizeof( buffer ), _TRUNCATE, format, args );
+		std::vsnprintf( buffer, sizeof( buffer ), format, args );
 		va_end( args );
 		emit( color, buffer );
 	}

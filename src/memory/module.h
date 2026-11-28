@@ -1,39 +1,42 @@
 #pragma once
 
 #include "address.h"
+#include "image.h"
+#include "os.h"
 #include "pattern.h"
-
-#include <Windows.h>
 
 #include <cstddef>
 #include <string>
 
 namespace p2sr {
 
-	// describes one image that is already mapped into the current process.
-	// Module never loads or unloads a DLL; Portal 2 remains its sole owner.
+	// describes one image that is already mapped into the current process:
+	// a PE image on Windows, an ELF executable or shared object on Linux.
+	// Module never loads or unloads a library; Portal 2 remains its sole owner.
 	class Module {
 	public:
 		Module( ) noexcept = default;
 
-		explicit Module( const wchar_t* name ) noexcept
-		    : Module{ name ? GetModuleHandleW( name ) : nullptr } {
+		// the loaded image with this file name, e.g. "engine.dll" or "engine.so".
+		explicit Module( const char* name ) noexcept
+		    : Module{ Address{ name ? os::find_module( name ) : 0 } } {
 		}
 
-		explicit Module( HMODULE handle ) noexcept
-		    : m_base{ handle }, m_size{ pattern::image_size( m_base ) } {
+		// the image whose headers are mapped at base.
+		explicit Module( Address base ) noexcept
+		    : m_base{ base }, m_size{ pattern::image_size( m_base ) } {
 		}
 
 		// find the image that owns one address without changing its reference count.
 		static Module containing( const void* address ) noexcept {
-			HMODULE handle{ };
-			if( !address || !GetModuleHandleExW( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast< const wchar_t* >( address ), &handle ) )
+			const std::uintptr_t base = os::module_containing( address );
+			if( !base )
 				return { };
 
-			return Module{ handle };
+			return Module{ Address{ base } };
 		}
 
-		// a valid image has both a mapped base and a readable PE image size.
+		// a valid image has both a mapped base and a readable PE or ELF image size.
 		explicit operator bool( ) const noexcept {
 			return m_base && m_size;
 		}
@@ -50,22 +53,23 @@ namespace p2sr {
 			return m_size;
 		}
 
-		HMODULE handle( ) const noexcept {
-			return m_base.as< HMODULE >( );
+		// the mapped sections (PE) or loaded segments (ELF), from the image's
+		// own headers. empty when the headers list more than image::max_sections.
+		image::sections_t sections( ) const noexcept {
+			image::sections_t out{ };
+			if( *this )
+				image::sections( m_base, out );
+
+			return out;
 		}
 
-		// return the loader's canonical path for fingerprint and identity checks.
-		std::wstring path( ) const {
+		// return the loader's canonical path (UTF-8, '/' separators) for
+		// fingerprint and identity checks.
+		std::string path( ) const {
 			if( !( *this ) )
 				return { };
 
-			std::wstring value( 32768, L'\0' );
-			const DWORD  length = GetModuleFileNameW( handle( ), value.data( ), static_cast< DWORD >( value.size( ) ) );
-			if( !length || length >= value.size( ) )
-				return { };
-
-			value.resize( length );
-			return value;
+			return os::module_path( m_base.as< std::uintptr_t >( ) );
 		}
 
 		// prove that a complete byte range belongs to this mapped image.
@@ -105,13 +109,18 @@ namespace p2sr {
 			const std::size_t     count    = m_size / sizeof( std::uintptr_t );
 			void**                found{ };
 			std::size_t           matches{ };
+			// one query covers a whole region of equal protection; on Linux a
+			// query reads /proc/self/maps, so it isn't repeated for every page.
+			std::uintptr_t readable_end{ };
 			for( std::size_t index = 0; index < count; ++index ) {
-				MEMORY_BASIC_INFORMATION information{ };
-				if( index % per_page == 0 &&
-				    ( !VirtualQuery( begin + index, &information, sizeof( information ) ) || information.State != MEM_COMMIT ||
-				      ( information.Protect & ( PAGE_NOACCESS | PAGE_GUARD ) ) ) ) {
-					index += per_page - 1;
-					continue;
+				const auto address = reinterpret_cast< std::uintptr_t >( begin + index );
+				if( index % per_page == 0 && address >= readable_end ) {
+					os::region_t region{ };
+					if( !os::query( begin + index, region ) || !os::readable( region.m_protection ) ) {
+						index += per_page - 1;
+						continue;
+					}
+					readable_end = region.m_base + region.m_size;
 				}
 				if( begin[ index ] == target ) {
 					found = reinterpret_cast< void** >( begin + index );
@@ -121,13 +130,13 @@ namespace p2sr {
 			return matches == 1 ? found : nullptr;
 		}
 
-		// resolve one exported symbol without repeating Win32 casts at call sites.
+		// resolve one exported symbol without repeating OS casts at call sites.
 		template < typename function_t >
 		function_t export_function( const char* name ) const noexcept {
 			if( !( *this ) || !name )
 				return nullptr;
 
-			return reinterpret_cast< function_t >( GetProcAddress( handle( ), name ) );
+			return reinterpret_cast< function_t >( os::module_export( m_base.as< std::uintptr_t >( ), name ) );
 		}
 
 	private:

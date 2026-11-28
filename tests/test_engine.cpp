@@ -1,9 +1,6 @@
 #include "tests.h"
 
-// the seeded engine/ code builds on Windows only until #17 ports it; see
-// src/engine/sources.cmake, which defines P2SR_ENGINE_TESTS.
-#if defined( P2SR_ENGINE_TESTS )
-
+#include "abi.h"
 #include "console_commands.h"
 #include "engine_signatures.h"
 #include "functor.h"
@@ -13,10 +10,13 @@
 #include "tier1.h"
 #include "vmt.h"
 
+#include <cstring>
+
 namespace p2sr::tests {
 	namespace {
 		// the interface slots and console ABI other areas rely on, and a base
-		// game profile whose signatures parse.
+		// game profile whose signatures parse. a null field is unavailable on
+		// this OS (Linux has none yet, #36), so only filled fields are checked.
 		bool test_interface_abi_contract( ) {
 			static_assert( sdk::IVEngineClient::get_screen_size_slot == 5 );
 			static_assert( sdk::IVEngineClient::get_max_clients_slot == 20 );
@@ -30,8 +30,24 @@ namespace p2sr::tests {
 			static_assert( sizeof( utl_list_node_t< int > ) == 8 );
 
 			const auto& portal2 = game::portal2( );
-			return portal2.name && portal2.name[ 0 ] && portal2.engine && portal2.platform && portal2.fixes && portal2.frontend &&
-			       portal2.engine->client_path && portal2.engine->client_path[ 0 ] && !pattern::parse( portal2.engine->dxvk_device ).empty( );
+			if( !portal2.name || !portal2.name[ 0 ] || !portal2.engine || !portal2.platform || !portal2.fixes || !portal2.frontend )
+				return false;
+
+			const game::engine_signatures_t& engine = *portal2.engine;
+			const char* const                names[]{ engine.engine_module, engine.input_system_module, engine.client_module,
+			                                          engine.material_system_module, engine.surface_module, engine.vgui_module,
+			                                          engine.shader_api_module, engine.dxvk_d3d9_module, engine.vulkan_module,
+			                                          engine.vstdlib_module, engine.tier0_module, engine.con_color_msg_export };
+			for( const char* name : names ) {
+				if( name && !name[ 0 ] )
+					return false;
+			}
+
+			// the client path uses '/' on every OS; os/ converts.
+			if( engine.client_path && ( !engine.client_path[ 0 ] || std::strchr( engine.client_path, '\\' ) ) )
+				return false;
+
+			return !engine.dxvk_device || !pattern::parse( engine.dxvk_device ).empty( );
 		}
 
 		// the engine drives a functor only through vtable slots 0 (AddRef),
@@ -50,8 +66,8 @@ namespace p2sr::tests {
 				int* m_runs;
 				int* m_destroyed;
 			};
-			using int_fn_t  = int( __thiscall* )( void* );
-			using void_fn_t = void( __thiscall* )( void* );
+			using int_fn_t  = int( P2SR_THISCALL* )( void* );
+			using void_fn_t = void( P2SR_THISCALL* )( void* );
 
 			int   runs = 0, destroyed = 0;
 			auto* probe = new probe_t( &runs, &destroyed );
@@ -73,14 +89,3 @@ namespace p2sr::tests {
 		return make_table( tests );
 	}
 }
-
-#else
-
-namespace p2sr::tests {
-	// engine tests go here, in this file only.
-	test_table_t engine_tests( ) noexcept {
-		return { };
-	}
-}
-
-#endif

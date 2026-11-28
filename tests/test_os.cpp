@@ -1,8 +1,246 @@
 #include "tests.h"
 
+#include "abi.h"
+#include "hook.h"
+#include "os.h"
+#include "vmt.h"
+
+#include <cstdint>
+#include <cstring>
+#include <string>
+
 namespace p2sr::tests {
-	// os tests go here, in this file only.
+
+	// the register thunk's dispatch has C linkage, so it lives outside the
+	// anonymous namespace below; P2SR_REGISTER_THUNK declares it.
+	P2SR_REGISTER_THUNK( os_test_register_thunk, os_test_register_dispatch )
+
+	namespace {
+		std::uintptr_t g_thunk_esp{ };
+		std::uintptr_t g_thunk_return{ };
+	}
+
+	extern "C" void P2SR_CDECL os_test_register_dispatch( os::registers_t* registers ) {
+		g_thunk_esp    = registers->m_esp;
+		g_thunk_return = *reinterpret_cast< const std::uintptr_t* >( registers->m_esp );
+
+		// the patched code sees this in eax once the thunk returns.
+		registers->m_eax = 0x2a2a2a2a;
+	}
+
+	namespace {
+
+		bool test_protection_flags( ) {
+			static_assert( os::readable( os::protection_t::read_execute ) && !os::readable( os::protection_t::execute ) );
+			static_assert( os::writable( os::protection_t::read_write ) && !os::writable( os::protection_t::read_execute ) );
+			static_assert( os::executable( os::protection_t::read_write_execute ) && !os::executable( os::protection_t::read ) );
+			return !os::readable( os::protection_t::none ) && !os::writable( os::protection_t::none ) && !os::executable( os::protection_t::none );
+		}
+
+		// the code and stack pages the test itself runs on.
+		bool test_query( ) {
+			os::region_t code{ };
+			if( !os::query( reinterpret_cast< const void* >( &test_query ), code ) || !os::executable( code.m_protection ) ||
+			    !os::readable( code.m_protection ) )
+				return false;
+
+			const int    local = 0;
+			os::region_t stack{ };
+			if( !os::query( &local, stack ) || !os::writable( stack.m_protection ) )
+				return false;
+
+			const auto address = reinterpret_cast< std::uintptr_t >( &local );
+			return address >= stack.m_base && address - stack.m_base < stack.m_size;
+		}
+
+		// allocate, protect, query and free one page; the old protection
+		// restores the page exactly.
+		bool test_protect_round_trip( ) {
+			const std::size_t page = os::page_size( );
+			if( !page || ( page & ( page - 1 ) ) )
+				return false;
+
+			auto* memory = static_cast< std::uint8_t* >( os::allocate_pages( page, os::protection_t::read_write ) );
+			if( !memory )
+				return false;
+
+			memory[ 0 ] = 0xc3;
+			os::protection_t old_protection{ };
+			os::protection_t restored{ };
+			os::region_t     region{ };
+			const bool       ok = os::protect( memory + 1, 1, os::protection_t::read, &old_protection ) &&
+			                old_protection == os::protection_t::read_write && os::query( memory, region ) &&
+			                region.m_protection == os::protection_t::read && region.m_base <= reinterpret_cast< std::uintptr_t >( memory ) &&
+			                os::protect( memory, page, old_protection, &restored ) && restored == os::protection_t::read &&
+			                os::query( memory + page - 1, region ) && region.m_protection == os::protection_t::read_write &&
+			                memory[ 0 ] == 0xc3;
+
+			os::flush_instruction_cache( memory, page );
+			os::free_pages( memory, page );
+			return ok && !os::protect( nullptr, 1, os::protection_t::read, nullptr ) && !os::allocate_pages( 0, os::protection_t::read );
+		}
+
+		// the running executable is found by name, by path and by address.
+		bool test_module_lookup( ) {
+			const std::string path = os::executable_path( );
+			if( path.empty( ) || path.find( '\\' ) != std::string::npos )
+				return false;
+
+			const std::uintptr_t self = os::module_containing( reinterpret_cast< const void* >( &test_module_lookup ) );
+			const std::string    name = path.substr( path.rfind( '/' ) + 1 );
+			if( !self || os::find_module( name.c_str( ) ) != self || os::find_module( path.c_str( ) ) != self || os::module_path( self ) != path )
+				return false;
+
+			struct context_t {
+				std::uintptr_t m_self;
+				std::size_t    m_count;
+				bool           m_found;
+				bool           m_named;
+			} context{ self, 0, false, true };
+			os::for_each_module(
+			    []( const os::module_info_t& module, void* data ) {
+				    auto& state = *static_cast< context_t* >( data );
+				    ++state.m_count;
+				    state.m_found = state.m_found || ( module.m_base == state.m_self && module.m_size > 0 );
+				    state.m_named = state.m_named && module.m_path;
+				    return true;
+			    },
+			    &context );
+
+			// returning false stops the walk.
+			std::size_t first_only{ };
+			os::for_each_module(
+			    []( const os::module_info_t&, void* data ) {
+				    ++*static_cast< std::size_t* >( data );
+				    return false;
+			    },
+			    &first_only );
+
+			return context.m_found && context.m_named && context.m_count > 1 && first_only == 1 && !os::find_module( "p2sr_no_such_module" ) &&
+			       !os::find_module( nullptr ) && !os::module_containing( nullptr );
+		}
+
+		// exactly one of these system libraries is loaded on each OS; its
+		// export resolves, and the executable doesn't answer for it. (a
+		// Windows export may forward to another DLL, so where the symbol
+		// lives isn't checked.)
+		bool test_exports_and_libraries( ) {
+			struct library_t {
+				const char* m_name;
+				const char* m_export;
+			};
+			constexpr library_t candidates[]{
+			    { "kernel32.dll", "GetCurrentProcessId" },
+			    { "libc.so.6", "getpid" },
+			};
+
+			std::size_t loaded{ };
+			for( const library_t& candidate : candidates ) {
+				const std::uintptr_t base = os::find_module( candidate.m_name );
+				if( !base )
+					continue;
+				++loaded;
+
+				void* const symbol = os::module_export( base, candidate.m_export );
+				if( !symbol || os::module_export( base, "p2sr_no_such_export" ) )
+					return false;
+
+				// the executable doesn't export the library's function itself.
+				const std::uintptr_t self = os::module_containing( reinterpret_cast< const void* >( &test_exports_and_libraries ) );
+				if( os::module_export( self, candidate.m_export ) )
+					return false;
+
+				// loading a library that is already loaded returns the same image.
+				void* const library = os::load_library( os::module_path( base ).c_str( ) );
+				if( !library )
+					return false;
+				const bool same = os::library_symbol( library, candidate.m_export ) == symbol;
+				os::free_library( library );
+				if( !same )
+					return false;
+			}
+
+			return loaded == 1 && !os::load_library( "p2sr_no_such_library" ) && !os::load_library( nullptr );
+		}
+
+		bool test_thread_id( ) {
+			const std::uint32_t id = os::current_thread_id( );
+			os::debug_print( "" );
+			return id != 0 && id == os::current_thread_id( );
+		}
+
+		// a class the compiler lays out with the OS's member-call ABI: this in
+		// ecx on MSVC, this as the first stack argument on GCC and Clang.
+		class adder_t {
+		public:
+			virtual int add( int value ) {
+				return m_base + value;
+			}
+
+			int m_base{ 10 };
+		};
+
+		using add_fn_t = int( P2SR_THISCALL* )( void*, int );
+
+		VmtHook  g_add_hook;
+		adder_t* g_add_self{ };
+
+		int P2SR_THISCALL_HOOK add_hook( void* self P2SR_EDX, int value ) {
+			g_add_self = static_cast< adder_t* >( self );
+			return g_add_hook.previous< add_fn_t >( )( self, value ) + 100;
+		}
+
+		// a VMT hook on a real compiler-made vtable: the callback convention
+		// from abi.h receives this and the argument on both OSes, and the
+		// vtable page (read-only data) is restored after the write.
+		bool test_member_hook_abi( ) {
+			static adder_t adder;
+			// read through a volatile pointer, so the compiler can't devirtualize.
+			adder_t* volatile pointer = &adder;
+			adder_t* const object     = pointer;
+
+			void** const slot = vmt_slot( object, 0 );
+			os::region_t before{ };
+			if( !slot || !os::query( slot, before ) || object->add( 5 ) != 15 )
+				return false;
+
+			if( !g_add_hook.install( slot, reinterpret_cast< void* >( &add_hook ) ) )
+				return false;
+
+			const int    hooked  = object->add( 5 );
+			const int    called  = vfunc< add_fn_t >( object, 0 )( object, 7 );
+			const bool   self    = g_add_self == object;
+			const bool   removed = g_add_hook.remove( );
+			os::region_t after{ };
+			return hooked == 115 && called == 117 && self && removed && object->add( 5 ) == 15 && os::query( slot, after ) &&
+			       after.m_protection == before.m_protection;
+		}
+
+		// the per-compiler register thunk saves every register, passes them to
+		// its dispatch function, and returns with the registers it changed.
+		bool test_register_thunk( ) {
+			using thunk_fn_t = int( P2SR_CDECL* )( );
+
+			g_thunk_esp     = 0;
+			g_thunk_return  = 0;
+			const int  eax  = reinterpret_cast< thunk_fn_t >( &os_test_register_thunk )( );
+			const auto self = os::module_containing( reinterpret_cast< const void* >( &test_register_thunk ) );
+			return eax == 0x2a2a2a2a && g_thunk_esp && os::module_containing( reinterpret_cast< const void* >( g_thunk_return ) ) == self;
+		}
+
+		constexpr test_t tests[]{
+		    { "protection_flags", test_protection_flags },
+		    { "query", test_query },
+		    { "protect_round_trip", test_protect_round_trip },
+		    { "module_lookup", test_module_lookup },
+		    { "exports_and_libraries", test_exports_and_libraries },
+		    { "thread_id", test_thread_id },
+		    { "member_hook_abi", test_member_hook_abi },
+		    { "register_thunk", test_register_thunk },
+		};
+	}
+
 	test_table_t os_tests( ) noexcept {
-		return { };
+		return make_table( tests );
 	}
 }

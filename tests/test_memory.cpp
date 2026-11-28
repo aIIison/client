@@ -1,27 +1,26 @@
 #include "tests.h"
 
-// the seeded memory/ code builds on Windows only until #17 ports it; see
-// src/memory/sources.cmake, which defines P2SR_MEMORY_TESTS.
-#if defined( P2SR_MEMORY_TESTS )
-
+#include "abi.h"
 #include "address.h"
 #include "hook.h"
+#include "image.h"
+#include "module.h"
+#include "os.h"
 #include "pattern.h"
 #include "stack.h"
 #include "x86.h"
 
-#include <Windows.h>
 #include <cstdint>
 #include <cstring>
 #include <vector>
 
 namespace p2sr::tests {
 	namespace {
-		volatile int                hook_marker = 0;
-		__declspec( noinline ) void original( ) {
+		volatile int       hook_marker = 0;
+		P2SR_NOINLINE void original( ) {
 			hook_marker = 1;
 		}
-		__declspec( noinline ) void replacement( ) {
+		P2SR_NOINLINE void replacement( ) {
 			hook_marker = 2;
 		}
 
@@ -63,9 +62,70 @@ namespace p2sr::tests {
 			if( displacement != 0x100 || call.call_target( ) != call.add( 0x105 ) )
 				return false;
 
+			// a target further away than a signed 32-bit distance, as between a
+			// Linux library and the executable, is reached by wrapping around.
+			const auto   far = x86::relative_call( Address{ std::uintptr_t{ 0xf7000000u } }, Address{ std::uintptr_t{ 0x56000000u } } );
+			std::int32_t wrapped{ };
+			if( far.size( ) != 5 )
+				return false;
+			std::memcpy( &wrapped, far.data( ) + 1, sizeof( wrapped ) );
+			if( static_cast< std::uint32_t >( wrapped ) != 0x5efffffbu )
+				return false;
+
 			// any other instruction at the site yields no target.
 			instruction[ 0 ] = 0xe9;
 			return !call.call_target( );
+		}
+
+		// a minimal mapped PE image: headers, one section, SizeOfImage bytes.
+		std::vector< std::uint8_t > make_pe_image( std::size_t size ) {
+			std::vector< std::uint8_t > image( size );
+			auto*                       dos = reinterpret_cast< image::pe_dos_header_t* >( image.data( ) );
+			dos->m_magic                    = image::pe_dos_magic;
+			dos->m_nt_headers               = sizeof( image::pe_dos_header_t );
+
+			auto* nt                          = reinterpret_cast< image::pe_nt_headers_t* >( image.data( ) + dos->m_nt_headers );
+			nt->m_signature                   = image::pe_nt_signature;
+			nt->m_file.m_section_count        = 1;
+			nt->m_file.m_optional_header_size = sizeof( image::pe_optional_header_t );
+			nt->m_optional.m_magic            = image::pe_optional_magic32;
+			nt->m_optional.m_image_size       = static_cast< std::uint32_t >( image.size( ) );
+
+			image::pe_section_header_t section{ };
+			std::memcpy( section.m_name, ".text\0\0\0", 8 );
+			section.m_virtual_address = 0x100;
+			section.m_virtual_size    = 0x80;
+			section.m_characteristics = image::pe_section_read | image::pe_section_execute;
+			std::memcpy( image.data( ) + dos->m_nt_headers + sizeof( image::pe_nt_headers_t ), &section, sizeof( section ) );
+			return image;
+		}
+
+		// a minimal mapped ELF image with two PT_LOAD segments and a gap
+		// between them, as ld.so leaves one between a code and a data segment.
+		std::vector< std::uint8_t > make_elf_image( ) {
+			std::vector< std::uint8_t > image( 512 );
+			image::elf_header_t         header{ };
+			std::memcpy( header.m_ident, image::elf_magic, sizeof( image::elf_magic ) );
+			header.m_ident[ 4 ]           = image::elf_class32;
+			header.m_program_headers      = sizeof( image::elf_header_t );
+			header.m_program_header_size  = sizeof( image::elf_program_header_t );
+			header.m_program_header_count = 3;
+			std::memcpy( image.data( ), &header, sizeof( header ) );
+
+			image::elf_program_header_t segments[ 3 ]{ };
+			segments[ 0 ].m_type            = image::elf_load;
+			segments[ 0 ].m_virtual_address = 0;
+			segments[ 0 ].m_memory_size     = 256;
+			segments[ 0 ].m_flags           = image::elf_read | image::elf_execute;
+			segments[ 1 ].m_type            = 6;  // PT_PHDR: not loaded on its own
+			segments[ 1 ].m_virtual_address = 52;
+			segments[ 1 ].m_memory_size     = sizeof( segments );
+			segments[ 2 ].m_type            = image::elf_load;
+			segments[ 2 ].m_virtual_address = 384;
+			segments[ 2 ].m_memory_size     = 128;
+			segments[ 2 ].m_flags           = image::elf_read | image::elf_write;
+			std::memcpy( image.data( ) + header.m_program_headers, segments, sizeof( segments ) );
+			return image;
 		}
 
 		bool test_pattern_scanner( ) {
@@ -78,14 +138,7 @@ namespace p2sr::tests {
 				return false;
 
 			// construct a minimal mapped PE image to exercise uniqueness checks.
-			std::vector< std::uint8_t > image( 512 );
-			auto*                       dos = reinterpret_cast< IMAGE_DOS_HEADER* >( image.data( ) );
-			dos->e_magic                    = IMAGE_DOS_SIGNATURE;
-			dos->e_lfanew                   = sizeof( IMAGE_DOS_HEADER );
-			auto* nt                        = reinterpret_cast< IMAGE_NT_HEADERS32* >( image.data( ) + dos->e_lfanew );
-			nt->Signature                   = IMAGE_NT_SIGNATURE;
-			nt->OptionalHeader.Magic        = IMAGE_NT_OPTIONAL_HDR32_MAGIC;
-			nt->OptionalHeader.SizeOfImage  = static_cast< DWORD >( image.size( ) );
+			std::vector< std::uint8_t > image = make_pe_image( 512 );
 
 			const std::uint8_t unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
 			std::memcpy( image.data( ) + 256, unique_bytes, sizeof( unique_bytes ) );
@@ -98,8 +151,101 @@ namespace p2sr::tests {
 			return !pattern::find_unique( base, "DE AD ? EF" );
 		}
 
+		// an ELF image is scanned per loaded segment, never in the gaps between
+		// them, and a match in each of two segments is still ambiguous.
+		bool test_elf_pattern_scanner( ) {
+			std::vector< std::uint8_t > image = make_elf_image( );
+			const Address               base{ image.data( ) };
+			if( pattern::image_size( base ) != 512 || image::format( base ) != image::format_t::elf )
+				return false;
+
+			const std::uint8_t unique_bytes[]{ 0xde, 0xad, 0x11, 0xef };
+			std::memcpy( image.data( ) + 300, unique_bytes, sizeof( unique_bytes ) );
+			if( pattern::find_unique( base, "DE AD ? EF" ) )
+				return false;  // the gap isn't mapped in a real image.
+
+			std::memcpy( image.data( ) + 200, unique_bytes, sizeof( unique_bytes ) );
+			if( pattern::find_unique( base, "DE AD ? EF" ) != base.add( 200 ) )
+				return false;
+
+			std::memcpy( image.data( ) + 400, unique_bytes, sizeof( unique_bytes ) );
+			return !pattern::find_unique( base, "DE AD ? EF" );
+		}
+
+		// sections come from the image's own headers in both formats.
+		bool test_image_sections( ) {
+			std::vector< std::uint8_t > pe = make_pe_image( 512 );
+			image::sections_t           sections{ };
+			if( !image::sections( Address{ pe.data( ) }, sections ) || sections.m_count != 1 )
+				return false;
+
+			const image::section_t& text = sections.m_sections[ 0 ];
+			if( std::strcmp( text.m_name, ".text" ) != 0 || text.m_base != Address{ pe.data( ) + 0x100 } || text.m_size != 0x80 ||
+			    text.m_protection != os::protection_t::read_execute )
+				return false;
+
+			std::vector< std::uint8_t > elf = make_elf_image( );
+			if( !image::sections( Address{ elf.data( ) }, sections ) || sections.m_count != 2 )
+				return false;
+
+			const image::section_t& code = sections.m_sections[ 0 ];
+			const image::section_t& data = sections.m_sections[ 1 ];
+			if( code.m_base != Address{ elf.data( ) } || code.m_size != 256 || code.m_protection != os::protection_t::read_execute ||
+			    data.m_base != Address{ elf.data( ) + 384 } || data.m_size != 128 || data.m_protection != os::protection_t::read_write )
+				return false;
+
+			// anything else is no image at all.
+			const std::uint8_t junk[ 64 ]{ };
+			return image::format( Address{ junk } ) == image::format_t::none && !image::size( Address{ junk } ) &&
+			       !image::sections( Address{ junk }, sections );
+		}
+
+		// Module reads the running executable the same way the OS reports it:
+		// a PE image on Windows, an ELF image on Linux.
+		bool test_module_self( ) {
+			const Module self = Module::containing( reinterpret_cast< const void* >( &test_module_self ) );
+			if( !self || !self.contains( Address{ reinterpret_cast< const void* >( &test_module_self ) } ) )
+				return false;
+
+			struct context_t {
+				std::uintptr_t m_base;
+				std::size_t    m_size;
+				bool           m_found;
+			} context{ self.base( ).as< std::uintptr_t >( ), 0, false };
+			os::for_each_module(
+			    []( const os::module_info_t& module, void* data ) {
+				    auto& state = *static_cast< context_t* >( data );
+				    if( module.m_base != state.m_base )
+					    return true;
+
+				    state.m_size  = module.m_size;
+				    state.m_found = true;
+				    return false;
+			    },
+			    &context );
+			if( !context.m_found || context.m_size != self.size( ) )
+				return false;
+
+			// the code of this test sits in exactly one executable section.
+			const image::sections_t sections = self.sections( );
+			std::size_t             holding{ };
+			for( std::size_t index = 0; index < sections.m_count; ++index ) {
+				const image::section_t& section = sections.m_sections[ index ];
+				const auto              address = reinterpret_cast< std::uintptr_t >( &test_module_self );
+				if( address >= section.m_base.as< std::uintptr_t >( ) && address - section.m_base.as< std::uintptr_t >( ) < section.m_size )
+					holding += os::executable( section.m_protection ) ? 1 : 100;
+			}
+			if( holding != 1 )
+				return false;
+
+			// the path is the executable's, with '/' separators on every OS.
+			const std::string path = self.path( );
+			return !path.empty( ) && path == os::executable_path( ) && path.find( '\\' ) == std::string::npos &&
+			       Module{ path.c_str( ) }.base( ) == self.base( );
+		}
+
 		bool test_call_site_patch( ) {
-			auto* memory = static_cast< unsigned char* >( VirtualAlloc( nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE ) );
+			auto* memory = static_cast< unsigned char* >( os::allocate_pages( 64, os::protection_t::read_write_execute ) );
 			if( !memory )
 				return false;
 			const std::vector< std::uint8_t > expected{ 0xff, 0x15, 1, 2, 3, 4 };
@@ -108,12 +254,12 @@ namespace p2sr::tests {
 			const bool    installed = patch.install( memory, expected, reinterpret_cast< void* >( &replacement ) );
 			const bool    encoded   = installed && memory[ 0 ] == 0xe8 && memory[ 5 ] == 0x90;
 			const bool    removed   = patch.remove( ) && std::memcmp( memory, expected.data( ), expected.size( ) ) == 0;
-			VirtualFree( memory, 0, MEM_RELEASE );
+			os::free_pages( memory, 64 );
 			return installed && encoded && removed;
 		}
 
 		bool test_call_site_chain( ) {
-			auto* memory = static_cast< unsigned char* >( VirtualAlloc( nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE ) );
+			auto* memory = static_cast< unsigned char* >( os::allocate_pages( 64, os::protection_t::read_write_execute ) );
 			if( !memory )
 				return false;
 			const std::vector< std::uint8_t > expected{ 0xff, 0x15, 1, 2, 3, 4 };
@@ -125,17 +271,70 @@ namespace p2sr::tests {
 			// a later owner must survive p2sr removal byte-for-byte.
 			std::memcpy( memory, later_owner, sizeof( later_owner ) );
 			const bool preserved = !patch.remove( ) && std::memcmp( memory, later_owner, sizeof( later_owner ) ) == 0;
-			VirtualFree( memory, 0, MEM_RELEASE );
+			os::free_pages( memory, 64 );
 			return installed && preserved;
+		}
+
+		// a patch on a read-only code page leaves the page as it found it.
+		bool test_byte_patch_protection( ) {
+			const std::size_t page   = os::page_size( );
+			auto*             memory = static_cast< unsigned char* >( os::allocate_pages( page, os::protection_t::read_write ) );
+			if( !memory )
+				return false;
+			const std::vector< std::uint8_t > expected{ 0x74, 0x10 };
+			const std::vector< std::uint8_t > patched{ 0xeb, 0x10 };
+			std::memcpy( memory, expected.data( ), expected.size( ) );
+
+			os::protection_t old_protection{ };
+			os::region_t     region{ };
+			bool             ok = os::protect( memory, page, os::protection_t::read_execute, &old_protection ) &&
+			          old_protection == os::protection_t::read_write;
+
+			BytePatch patch;
+			ok = ok && patch.install( memory, expected, patched ) && memory[ 0 ] == 0xeb && os::query( memory, region ) &&
+			     region.m_protection == os::protection_t::read_execute;
+			ok = ok && patch.remove( ) && memory[ 0 ] == 0x74 && os::query( memory, region ) &&
+			     region.m_protection == os::protection_t::read_execute;
+
+			os::free_pages( memory, page );
+			return ok;
+		}
+
+		// two slots inside this image's data. unique_slot walks every readable
+		// page of the image, so this also covers the unmapped and read-only
+		// parts between an ELF image's segments.
+		volatile std::uintptr_t g_first_slot{ };
+		volatile std::uintptr_t g_second_slot{ };
+
+		bool test_unique_slot( ) {
+			const Module self = Module::containing( reinterpret_cast< const void* >( &test_unique_slot ) );
+
+			// a value made at runtime, so no constant in the image repeats it.
+			const std::uintptr_t value = reinterpret_cast< std::uintptr_t >( &self ) ^ 0x5a17c0deu;
+			g_first_slot               = value;
+			g_second_slot              = 0;
+			void** const found         = self.unique_slot( Address{ value } );
+
+			// the same value in a second slot makes the slot ambiguous.
+			g_second_slot          = value;
+			void** const ambiguous = self.unique_slot( Address{ value } );
+			g_first_slot           = 0;
+			g_second_slot          = 0;
+			return found == reinterpret_cast< void** >( const_cast< std::uintptr_t* >( &g_first_slot ) ) && !ambiguous;
 		}
 
 		constexpr test_t tests[]{
 		    { "address", test_address_and_stack_frame },
 		    { "relative_call", test_relative_call_encoding },
 		    { "pattern", test_pattern_scanner },
+		    { "elf_pattern", test_elf_pattern_scanner },
+		    { "image_sections", test_image_sections },
+		    { "module_self", test_module_self },
 		    { "hook", test_hook_chain },
 		    { "callsite", test_call_site_patch },
 		    { "callsite_chain", test_call_site_chain },
+		    { "byte_patch_protection", test_byte_patch_protection },
+		    { "unique_slot", test_unique_slot },
 		};
 	}
 
@@ -143,14 +342,3 @@ namespace p2sr::tests {
 		return make_table( tests );
 	}
 }
-
-#else
-
-namespace p2sr::tests {
-	// memory tests go here, in this file only.
-	test_table_t memory_tests( ) noexcept {
-		return { };
-	}
-}
-
-#endif

@@ -17,12 +17,12 @@ namespace p2sr::sdk {
 		static constexpr std::size_t repaint_slot{ 4 };
 
 		void PaintTraverse( bool repaint, bool allow_force ) {
-			using function_t = void( __thiscall* )( void*, bool, bool );
+			using function_t = void( P2SR_THISCALL* )( void*, bool, bool );
 			invoke< paint_traverse_slot, function_t >( repaint, allow_force );
 		}
 
 		void Repaint( ) {
-			using function_t = void( __thiscall* )( void* );
+			using function_t = void( P2SR_THISCALL* )( void* );
 			invoke< repaint_slot, function_t >( );
 		}
 	};
@@ -33,7 +33,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t client_slot{ 39 };
 
 		IClientPanel* Client( ) {
-			using function_t = IClientPanel*(__thiscall*)( void* );
+			using function_t = IClientPanel*(P2SR_THISCALL*)( void* );
 			return invoke< client_slot, function_t >( );
 		}
 	};
@@ -56,44 +56,44 @@ namespace p2sr::sdk {
 		static constexpr std::size_t draw_panel_in_3d_space_slot{ 164 };
 
 		void DrawSetColor( int red, int green, int blue, int alpha ) {
-			using function_t = void( __thiscall* )( void*, int, int, int, int );
+			using function_t = void( P2SR_THISCALL* )( void*, int, int, int, int );
 			invoke< draw_set_color_slot, function_t >( red, green, blue, alpha );
 		}
 
 		void DrawSetTexture( int id ) {
-			using function_t = void( __thiscall* )( void*, int );
+			using function_t = void( P2SR_THISCALL* )( void*, int );
 			invoke< draw_set_texture_slot, function_t >( id );
 		}
 
 		int CreateNewTextureID( bool procedural ) {
-			using function_t = int( __thiscall* )( void*, bool );
+			using function_t = int( P2SR_THISCALL* )( void*, bool );
 			return invoke< create_new_texture_id_slot, function_t >( procedural );
 		}
 
 		// lay out a panel tree before it paints.
 		void SolveTraverse( VPanel* panel, bool force_apply_scheme ) {
-			using function_t = void( __thiscall* )( void*, void*, bool );
+			using function_t = void( P2SR_THISCALL* )( void*, void*, bool );
 			invoke< solve_traverse_slot, function_t >( panel, force_apply_scheme );
 		}
 
 		void DrawTexturedSubRect( int x0, int y0, int x1, int y1, float u0, float v0, float u1, float v1 ) {
-			using function_t = void( __thiscall* )( void*, int, int, int, int, float, float, float, float );
+			using function_t = void( P2SR_THISCALL* )( void*, int, int, int, int, float, float, float, float );
 			invoke< draw_textured_sub_rect_slot, function_t >( x0, y0, x1, y1, u0, v0, u1, v1 );
 		}
 
 		// IMatSystemSurface::DrawSetTextureMaterial.
 		void DrawSetTextureMaterial( int id, void* material ) {
-			using function_t = void( __thiscall* )( void*, int, void* );
+			using function_t = void( P2SR_THISCALL* )( void*, int, void* );
 			invoke< draw_set_texture_material_slot, function_t >( id, material );
 		}
 
 		int GetFontTall( unsigned long font ) {
-			using function_t = int( __thiscall* )( void*, unsigned long );
+			using function_t = int( P2SR_THISCALL* )( void*, unsigned long );
 			return invoke< get_font_tall_slot, function_t >( font );
 		}
 
 		glyph_metrics_t GetKernedCharWidth( unsigned long font, wchar_t character, wchar_t previous, wchar_t next ) {
-			using function_t = void( __thiscall* )( void*, unsigned long, wchar_t, wchar_t, wchar_t, float&, float&, float& );
+			using function_t = void( P2SR_THISCALL* )( void*, unsigned long, wchar_t, wchar_t, wchar_t, float&, float&, float& );
 
 			glyph_metrics_t result;
 			invoke< get_kerned_char_width_slot, function_t >( font, character, previous, next, result.advance, result.before, result.after );
@@ -101,7 +101,7 @@ namespace p2sr::sdk {
 		}
 
 		int DrawColoredText( unsigned long font, int x, int y, int red, int green, int blue, int alpha, const char* text ) {
-			using function_t = int( __cdecl* )( void*, unsigned long, int, int, int, int, int, int, const char*, ... );
+			using function_t = int( P2SR_CDECL* )( void*, unsigned long, int, int, int, int, int, int, const char*, ... );
 			auto target      = DrawColoredTextAddress( ).as< function_t >( );
 			return target( this, font, x, y, red, green, blue, alpha, "%s", text );
 		}
@@ -137,7 +137,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t get_font_slot{ 3 };
 
 		unsigned long GetFont( const char* name, bool proportional ) {
-			using function_t = unsigned long( __thiscall* )( void*, const char*, bool );
+			using function_t = unsigned long( P2SR_THISCALL* )( void*, const char*, bool );
 			return invoke< get_font_slot, function_t >( name, proportional );
 		}
 
@@ -153,7 +153,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t get_scheme_slot{ 8 };
 
 		IScheme* GetIScheme( unsigned long handle ) {
-			using function_t = IScheme*(__thiscall*)( void*, unsigned long );
+			using function_t = IScheme*(P2SR_THISCALL*)( void*, unsigned long );
 			return invoke< get_scheme_slot, function_t >( handle );
 		}
 

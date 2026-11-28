@@ -7,7 +7,7 @@ frozen by task 0.3 (#3). **A header listed here changes only through an approved
 The frozen part of a header is its **public surface**: types, enums, constants, free functions
 and public members. Classes that another task implements (`Config`, `Store`, `Ui`) keep their
 storage behind a private `impl_t` that the implementing task owns, so filling in the stub never
-needs a contract change. `os/os.h` and `os/abi.h` join this list when task 0.6 (#17) lands, and
+needs a contract change. `os/os.h` and `os/abi.h` joined this list with task 0.6 (#17), and
 the public mod API `sdk/p2sr_mod.h` (#20) has its own, stricter rules (plan section 4).
 
 Rules that hold for every contract:
@@ -33,6 +33,8 @@ Rules that hold for every contract:
 | `core/config.h` | typed settings, profiles, change listeners | data layer (#9), in `data/config.cpp` | settings screen (#15), HUD (#14), every feature, mod API (#20) |
 | `data/store.h` | attempts, PBs, splits, sessions, demo index, board cache, mod key/values | data layer (#9), in `data/store.cpp` | timer (#12), demos (#13), CM browser (3.1), attempts (3.2), main menu (#11), leaderboard (#24), mod API (#20) |
 | `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
+| `os/os.h` | pages, protection, modules, dynamic loading, paths, threads | 0.6 (#17), in `os/os_windows.cpp` and `os/os_linux.cpp` | `memory/`, `engine/`, boot (#6, #19), mod loader (#23), leaderboard (#24), every area that needs the OS |
+| `os/abi.h` | calling conventions, compiler attributes, the register thunk | 0.6 (#17) | every hook and engine call, `memory/`, `engine/`, `platform/`, `fixes/`, `frontend/` |
 
 ---
 
@@ -156,7 +158,9 @@ means unavailable on that OS, so whatever needs it stays off and says why. Every
 `docs/re/` note. `game::detect( modules )`, `game::active( )` and `game::portal2( )` are as in
 p2boost. Only Portal 2 ships (decisions log, 2026-11-27); another game would be one more
 `profile_t` pointing at its own area structs. The engine area currently holds the client module
-path and p2boost's `dxvk_device` signature, Windows only.
+path, the file names of the modules it looks up, tier0's mangled `ConColorMsg` export and
+p2boost's `dxvk_device` signature, Windows only; the Linux values wait for the Linux binaries
+(#36, #8).
 
 ## `core/config.h`
 
@@ -222,3 +226,56 @@ values are read once per frame and only the ones marked dirty are pushed.
   registry and saved positions on top of these.
 
 The stub reports `available( ) == false` until task 1.2 (#7).
+
+## `os/os.h`
+
+Everything platform-specific the rest of the client needs, in namespace `p2sr::os`. It is the
+only place a platform header is included; the build picks `os_windows.cpp` or `os_linux.cpp`.
+Strings are UTF-8 and paths use `/` on both OSes; the Windows side converts to UTF-16 and `\`
+at the API boundary. Functions that can fail return `false`, `0` or null and never throw.
+
+- Pages: `protection_t` (`none`, `read`, `read_write`, `execute`, `read_execute`,
+  `read_write_execute`; copy-on-write reports as writable, guard and unmapped pages as `none`)
+  with `readable( )`, `writable( )`, `executable( )`; `region_t` (base, size, protection);
+  `query( address, region )` (VirtualQuery, or `/proc/self/maps` on Linux: it reads a file, so
+  never per frame; an unmapped address yields the unmapped run around it);
+  `protect( address, size, protection, old )` (whole pages; fails without a change when the
+  pages differ, so `old` always restores them); `flush_instruction_cache( )`, `page_size( )`,
+  `allocate_pages( )` and `free_pages( )`.
+- Modules, never loading or unloading one and never changing its reference count:
+  `module_info_t` (base, size, path) and `for_each_module( fn, context )`;
+  `find_module( name )` by file name or full path; `module_containing( address )`;
+  `module_path( base )`; `module_export( base, name )`, a symbol of that module itself and
+  never one of its dependencies. The base is where the headers are mapped: the `HMODULE` of a
+  PE image, the first `PT_LOAD` segment of an ELF object; the size spans the whole image.
+- Libraries the client owns: `load_library( path )`, `free_library( )`, `library_symbol( )`.
+- `executable_path( )`, `current_thread_id( )` (never 0), `debug_print( text )` (the debugger
+  on Windows, stderr on Linux).
+
+Parsing a mapped image (PE or ELF headers, sections, pattern scans) is portable code in
+`memory/image.h` and `memory/pattern.h`, not part of this contract.
+
+## `os/abi.h`
+
+The calling conventions of 32-bit x86 on each OS, the one place macros are allowed besides build
+defines. On Windows the game is built with MSVC; on Linux with GCC, where every function is
+cdecl and a member function takes `this` as its first stack argument, so the conventions expand
+to nothing there.
+
+- `P2SR_THISCALL`: an engine member function called through a pointer
+  (`using fn_t = int( P2SR_THISCALL* )( void* self, int )`).
+- `P2SR_STDCALL`: COM (D3D9) and Win32; nothing on Linux, where DXVK-native's COM is cdecl.
+- `P2SR_CDECL`: free functions, varargs, console callbacks.
+- `P2SR_THISCALL_HOOK` and `P2SR_EDX`: a static callback that replaces a member function,
+  written `static int P2SR_THISCALL_HOOK Paint( void* self P2SR_EDX, int mode );`. On MSVC it
+  is `__fastcall` with an unused `edx` argument; on Linux a plain function. Chain to the
+  original through a `P2SR_THISCALL` pointer.
+- `P2SR_FORCEINLINE`, `P2SR_NOINLINE`, `P2SR_NAKED`.
+- `P2SR_REGISTER_THUNK( name, dispatch )` and `os::registers_t`: a naked thunk, written once per
+  compiler (MSVC `__asm`, GCC/Clang AT&T), for a patched call site with no usable calling
+  convention. It saves every general register, aligns the stack for GCC-built code, calls
+  `extern "C" void P2SR_CDECL dispatch( os::registers_t* )`, restores the registers (including
+  any the dispatch changed) and returns. Use it at namespace scope; the dispatch name must be
+  unique in the program.
+
+Any other compiler, or a non-x86 target, is a build error.
