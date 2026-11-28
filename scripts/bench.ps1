@@ -38,6 +38,9 @@ param(
     [string[]]$Compositor = @('gamescope', '--backend', 'headless', '-W', '640', '-H', '360', '--'),
     # How long to wait for a Portal 2 someone else started to close.
     [ValidateRange(0, 86400)][int]$WaitForGameSeconds = 1800,
+    # Leave server plugins that the user's configs load (plugin_load in
+    # autoexec.cfg) running instead of unloading them before measuring.
+    [switch]$KeepPlugins,
     [switch]$KeepGameOpen
 )
 
@@ -61,8 +64,8 @@ if (-not $GameRoot) {
 }
 $GameRoot = [IO.Path]::GetFullPath($GameRoot)
 if (-not $ClientDirectory) {
-    $preset = if ($IsLinux) { 'linux-x86' } else { 'vs2022-x86' }
-    $ClientDirectory = Join-Path $repo "build/$preset/Release"
+    $buildPreset = if ($IsLinux) { 'linux-x86' } else { 'vs2022-x86' }
+    $ClientDirectory = Join-Path $repo "build/$buildPreset/Release"
 }
 $ClientDirectory = [IO.Path]::GetFullPath($ClientDirectory)
 $bootPath = Join-Path $ClientDirectory $(if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' })
@@ -285,6 +288,29 @@ function Start-Session([string]$Target) {
     }
     Test-Foreground
 
+    # server plugins the user's own configs load (SAR, p2boost, ...) would run
+    # in both targets and hide what is measured, so they come out at runtime
+    # unless -KeepPlugins says otherwise. What was loaded is kept with the
+    # results.
+    $plugins = Invoke-Game @('plugin_print')
+    $loaded = @([regex]::Matches($plugins, '(?m)^\s*(\d+):\s*"?([^"\r\n]*)') |
+        ForEach-Object { [pscustomobject]@{ Index = [int]$_.Groups[1].Value; Name = $_.Groups[2].Value.Trim() } })
+    $script:pluginsSeen[$Target] = @($loaded.Name)
+    if ($loaded.Count -and -not $KeepPlugins) {
+        foreach ($plugin in @($loaded | Sort-Object Index -Descending)) {
+            Invoke-Game @("plugin_unload $($plugin.Index)") 30 | Out-Null
+        }
+        # some plugins (SAR) finish unloading a few frames later.
+        $deadline = (Get-Date).AddSeconds(15)
+        do {
+            [Threading.Thread]::Sleep(250)
+            $plugins = Invoke-Game @('plugin_print')
+        } while (($plugins -match '(?m)^\s*\d+:') -and (Get-Date) -lt $deadline)
+        if ($plugins -match '(?m)^\s*\d+:') {
+            throw "Server plugins are still loaded after plugin_unload: $plugins"
+        }
+    }
+
     # the client answers p2sr_status; the stock game must not, or it isn't stock.
     $status = Invoke-Game @('p2sr_status')
     $hasClient = $status -notmatch 'Unknown command'
@@ -367,6 +393,7 @@ function Invoke-Capture($Entry, [int]$Round) {
 }
 
 $script:clientStatus = ''
+$script:pluginsSeen = @{}
 try {
     if (-not $relaunch) {
         Start-Session $targets[0]
@@ -447,6 +474,13 @@ foreach ($entry in $variants) {
 [void]$summary.AppendLine()
 foreach ($entry in $variants) {
     [void]$summary.AppendLine("- ``$($entry.Name)`` ($($entry.Target)): ``$($entry.Commands -join '; ')``")
+}
+foreach ($target in $targets) {
+    $names = @($script:pluginsSeen[$target] | Where-Object { $_ })
+    if ($names.Count) {
+        $what = if ($KeepPlugins) { 'kept loaded' } else { 'unloaded before measuring' }
+        [void]$summary.AppendLine("- server plugins the game's configs loaded in ``$target``, $what`: $($names -join ', ')")
+    }
 }
 if ($script:foregroundTaken.Count) {
     [void]$summary.AppendLine()
