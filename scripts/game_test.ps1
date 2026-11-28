@@ -39,16 +39,16 @@ New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
 $log = Join-Path $data 'logs/test.log'
 $gameArgs = @('-p2sr_data', $data, '-p2sr_test', $scriptPath)
 
-$game = $null
+$started = $null
 $result = $null
 try {
     try {
-        $game = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job 'game-test'
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job 'game-test'
     } catch {
         Write-Error $_.Exception.Message
         exit 2
     }
-    Write-Host "started Portal 2 (pid $($game.Root)), hidden and muted"
+    Write-Host "started Portal 2 (pid $($started.Root)), hidden and muted"
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         if (Test-Path -LiteralPath $log) {
@@ -56,18 +56,18 @@ try {
             $final = $lines | Where-Object { $_ -match '\[p2sr\] test (PASS|FAIL)' } | Select-Object -Last 1
             if ($final) { $result = $final; break }
         }
-        $running = Test-BackgroundGameRunning $game
+        $running = Test-BackgroundGameRunning $started
         if (-not $running) { Start-Sleep -Milliseconds 500; if (-not $result -and (Test-Path -LiteralPath $log)) { $result = (Get-Content -LiteralPath $log | Select-Object -Last 1) }; break }
         Start-Sleep -Milliseconds 500
     }
 } finally {
     # only the game this script started, then its profile and data.
-    if ($onWindows -and $game) {
+    if ($onWindows -and $started) {
         # the game's own console log (-condebug) from the test profile, with -KeepData.
         $console = Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test/game-test/portal2/console.log'
         if ($KeepData -and (Test-Path -LiteralPath $console)) { Copy-Item -LiteralPath $console -Destination (Join-Path $data 'logs/console.log') }
     }
-    if ($game) { Stop-BackgroundGame $game }
+    if ($started) { Stop-BackgroundGame $started }
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host "  $_" } }
     if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue }
 }

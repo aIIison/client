@@ -31,6 +31,7 @@ using System.Threading;
 public static class GameLauncher {
 	static readonly string Root = Path.Combine(Path.GetTempPath(), "p2sr-test");
 	static readonly Dictionary<int, string> Jobs = new Dictionary<int, string>();
+	static readonly Dictionary<int, IntPtr> Desktops = new Dictionary<int, IntPtr>();
 
 	const string GameInfo =
 		"\"GameInfo\"\r\n{\r\n\tgame \t\t\"PORTAL 2\"\r\n\ttitle \t\t\"PORTAL 2\"\r\n\tGameData\t\"portal2.fgd\"\r\n\tgamelogo \t1\r\n\tSupportsDX8     0\r\n\r\n" +
@@ -41,6 +42,14 @@ public static class GameLauncher {
 	// %TEMP%\p2sr-test\<job>\portal2 and returns the game's process id; the
 	// game runs hidden, muted and unfocused until Finish.
 	public static int Launch(string game, string boot, string job, string[] gameArgs) {
+		return Launch(game, boot, job, gameArgs, false);
+	}
+
+	// ownDesktop: the game runs on a desktop of its own that is never switched
+	// to, instead of with its focus calls blocked. Nothing on it reaches the
+	// player, and there the game is the active window, so it doesn't throttle
+	// itself the way an unfocused Source game does (scripts/bench.ps1).
+	public static int Launch(string game, string boot, string job, string[] gameArgs, bool ownDesktop) {
 		game = Path.GetFullPath(game);
 		string profile = Path.Combine(Root, job, "portal2");
 		// never create a profile (and the folders above it) for something that isn't an install
@@ -57,8 +66,20 @@ public static class GameLauncher {
 		string commandLine = "\"" + Path.Combine(game, "portal2.exe") + "\" -game \"" + profile + "\" -allowmultiple -novid -condebug -windowed -w 1280 -h 720" + extra;
 
 		bool focusBlocked;
-		Process proc = Child.Start(Path.GetFullPath(boot), commandLine, game, out focusBlocked);
-		lock (Jobs) Jobs[proc.Id] = job;
+		IntPtr desktop = IntPtr.Zero;
+		string desktopName = null;
+		if (ownDesktop) {
+			desktopName = "p2sr-" + job + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+			desktop = Child.CreateDesktop(desktopName);
+		}
+		Process proc;
+		try {
+			proc = Child.Start(Path.GetFullPath(boot), commandLine, game, desktopName, out focusBlocked);
+		} catch {
+			Child.CloseDesktop(desktop);
+			throw;
+		}
+		lock (Jobs) { Jobs[proc.Id] = job; Desktops[proc.Id] = desktop; }
 		new Thread(() => Audio.MuteWhenReady(proc)) { IsBackground = true }.Start();
 		Child.LowerMemoryPriority(proc);
 		new Thread(() => Child.LowerGpuPriority(proc)) { IsBackground = true }.Start();
@@ -92,7 +113,12 @@ public static class GameLauncher {
 			}
 		}
 		string job;
-		lock (Jobs) { if (!Jobs.TryGetValue(pid, out job)) return true; Jobs.Remove(pid); }
+		IntPtr desktop;
+		lock (Jobs) {
+			if (!Jobs.TryGetValue(pid, out job)) return true;
+			Jobs.Remove(pid);
+			if (Desktops.TryGetValue(pid, out desktop)) { Desktops.Remove(pid); Child.CloseDesktop(desktop); }
+		}
 		bool removed = Delete(Path.Combine(Root, job));
 		try { if (!Directory.EnumerateFileSystemEntries(Root).GetEnumerator().MoveNext()) Directory.Delete(Root); }
 		catch (IOException) { } catch (UnauthorizedAccessException) { }
@@ -177,8 +203,24 @@ static class Child {
 	}
 	const int CREATE_NO_WINDOW = 0x08000000, CREATE_UNICODE_ENVIRONMENT = 0x400, BELOW_NORMAL_PRIORITY_CLASS = 0x4000;
 
-	public static Process Start(string exe, string args, string workingDir, out bool focusBlocked) {
-		var si = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)), flags = STARTF_USESHOWWINDOW, showWindow = SW_SHOWNOACTIVATE };
+	[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+	static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr attributes);
+	[DllImport("user32.dll", EntryPoint = "CloseDesktop")] static extern bool CloseDesktopHandle(IntPtr desktop);
+	const uint GENERIC_ALL = 0x10000000;
+
+	// a desktop in this window station that nobody switches to.
+	public static IntPtr CreateDesktop(string name) {
+		IntPtr desktop = CreateDesktopW(name, IntPtr.Zero, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
+		if (desktop == IntPtr.Zero) throw new Win32Exception();
+		return desktop;
+	}
+
+	public static void CloseDesktop(IntPtr desktop) { if (desktop != IntPtr.Zero) CloseDesktopHandle(desktop); }
+
+	// desktop: null for the player's desktop with the focus calls blocked, or
+	// the name of a desktop from CreateDesktop, where nothing needs blocking.
+	public static Process Start(string exe, string args, string workingDir, string desktop, out bool focusBlocked) {
+		var si = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)), desktop = desktop, flags = STARTF_USESHOWWINDOW, showWindow = SW_SHOWNOACTIVATE };
 		var env = new StringBuilder();
 		foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables()) {
 			string key = (string)e.Key;
@@ -192,10 +234,10 @@ static class Child {
 		try {
 			ProcessInformation pi;
 			if (!CreateProcess(exe, new StringBuilder("\"" + exe + "\" " + args), IntPtr.Zero, IntPtr.Zero, false,
-			                   CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS | NoFocus.DEBUG_ONLY_THIS_PROCESS,
+			                   CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS | (desktop == null ? NoFocus.DEBUG_ONLY_THIS_PROCESS : 0),
 			                   block, workingDir, ref si, out pi))
 				throw new Win32Exception();
-			focusBlocked = NoFocus.PatchAndDetach(pi.process, pi.processId);
+			focusBlocked = desktop == null && NoFocus.PatchAndDetach(pi.process, pi.processId);
 			try {
 				var proc = Process.GetProcessById(pi.processId);
 				IntPtr keep = proc.Handle; // opened now, so the exit code can be read later

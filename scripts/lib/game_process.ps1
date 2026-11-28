@@ -90,7 +90,10 @@ function Start-BackgroundGame {
         [Parameter(Mandatory)][string]$GameRoot,
         [string]$Boot = '',
         [string[]]$ArgumentList = @(),
-        [string]$Job = 'bench'
+        [string]$Job = 'bench',
+        # Windows: run on a desktop of its own instead of the user's, where the
+        # game is the active window and doesn't throttle itself (benchmarks).
+        [switch]$OwnDesktop
     )
     # what Steam sets for the game; without it the stock game outside Steam
     # asks Steam to start it again. The child inherits it.
@@ -101,7 +104,7 @@ function Start-BackgroundGame {
         # for the stock game is portal2.exe with its own path as one extra,
         # ignored argument.
         $program = if ($Boot) { $Boot } else { Join-Path $GameRoot 'portal2.exe' }
-        $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList)
+        $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList, [bool]$OwnDesktop)
         return [pscustomobject]@{ Id = $id; Root = $id }
     }
 

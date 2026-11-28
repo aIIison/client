@@ -300,7 +300,7 @@ function Start-Session([string]$Target) {
         $arguments += @('-p2sr_data', $userData)
     }
     Write-BenchLog ("starting $Target`: $(if ($boot) { $boot } else { 'stock' }) $($arguments -join ' ')").Replace($password, '<password>')
-    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments
+    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments -OwnDesktop
     $script:traceQpc = 0.0
     $script:gameTarget = $Target
     Connect-Netcon -Port $NetconPort -Password $password -Running { Test-BackgroundGameRunning $script:game }
@@ -366,10 +366,9 @@ function Start-Session([string]$Target) {
         throw "Map $Map did not load."
     }
 
-    # the game is never focused, so it must not sleep for being in the
-    # background. None of these is saved to the game's config.
+    # fps_max isn't saved to the game's config.
     Write-BenchLog 'map loaded'
-    Invoke-Game @("fps_max $FpsMax", 'engine_no_focus_sleep 0') | Out-Null
+    Invoke-Game @("fps_max $FpsMax") | Out-Null
     if ($Capture -eq 'client' -and -not (Test-GameCommand 'p2sr_trace')) {
         throw 'This client build has no p2sr_trace (the frame log of #69 and #72); use -Capture presentmon on Windows.'
     }
