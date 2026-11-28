@@ -54,7 +54,9 @@
 
 /* static TrueType instances, one file per weight the design uses (OFL,
    see fonts/). The variable versions render 500 and 600 like 400 through
-   RmlUi's FreeType build, so they aren't used. */
+   RmlUi's FreeType build, so they aren't used. RmlUi reads an @font-face
+   src relative to the UI folder (the parent of theme/), not to this
+   stylesheet, hence the theme/ prefix. */
 @font-face {
 	font-family: Inter;
 	font-weight: 400;

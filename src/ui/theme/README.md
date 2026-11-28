@@ -117,6 +117,9 @@ These differ from browsers and bite anyone porting CSS:
   `screen.rml` and `hud.rml`.
 - **The variable fonts render 500 and 600 like 400** with RmlUi's FreeType build, so the
   static instances are shipped instead.
+- **`@font-face` paths are relative to the UI folder**, the parent of `theme/`, not to the
+  stylesheet, so `theme.rcss` names `theme/fonts/...`. Everything else in RCSS and RML (links,
+  images, templates) is relative to the file that names it.
 - **Images are TGA.** RmlUi's backends decode uncompressed TGA without an extra library.
 
 ## Performance
