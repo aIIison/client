@@ -1,9 +1,12 @@
 #include "ui_image.h"
 #include "config.h"
 #include "render_d3d9.h"
+#include "menu/menu_model.h"
+#include "menu/menu_screen.h"
 #include "render_hook.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
+#include "store.h"
 #include "tests.h"
 #include "ui.h"
 #include "ui_backend.h"
@@ -12,6 +15,9 @@
 #include <RmlUi/Core/Input.h>
 
 #include <cmath>
+#include <system_error>
+#include <filesystem>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -411,6 +417,189 @@ namespace p2sr::tests {
 			return whole && decimal && std::fabs( config.decimal( scale ) - 0.5f ) < 1e-6f && !model.step( config.find( "demo_name" ), 1 );
 		}
 
+		bool menu_text( void ( *format )( std::int64_t, char*, std::size_t ), std::int64_t value, const char* expected ) {
+			char text[ 32 ]{ };
+			format( value, text, sizeof( text ) );
+			return std::strcmp( text, expected ) == 0;
+		}
+
+		bool test_menu_formats( ) {
+			char ticks[ 16 ]{ };
+			menu::format_ticks( 565, ticks, sizeof( ticks ) );
+			const bool time = std::strcmp( ticks, "9.42" ) == 0;
+			menu::format_ticks( 5708, ticks, sizeof( ticks ) );
+			const bool minutes = std::strcmp( ticks, "1:35.13" ) == 0;
+			menu::format_ticks( no_time, ticks, sizeof( ticks ) );
+
+			return time && minutes && std::strcmp( ticks, "-" ) == 0 && menu_text( menu::format_ago, 30, "just now" ) && menu_text( menu::format_ago, 150, "2 min ago" ) &&
+			       menu_text( menu::format_ago, 3 * 3600 + 5, "3 h ago" ) && menu_text( menu::format_ago, 90000, "yesterday" ) && menu_text( menu::format_ago, 5 * 86400, "5 days ago" ) &&
+			       menu_text( menu::format_play_time, 45, "45s" ) && menu_text( menu::format_play_time, 720, "12m" ) && menu_text( menu::format_play_time, 4320, "1h 12m" ) &&
+			       menu_text( menu::format_play_time, -5, "0s" );
+		}
+
+		// a store in a temp folder with a few attempts, read back after the
+		// worker wrote them.
+		struct menu_store_t {
+			std::filesystem::path m_path;
+			Store                 m_store;
+
+			menu_store_t( ) {
+				std::error_code error;
+				m_path = std::filesystem::temp_directory_path( error ) / ( "p2sr_test_menu_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
+				std::filesystem::create_directories( m_path, error );
+			}
+
+			~menu_store_t( ) {
+				m_store.close( );
+				std::error_code error;
+				std::filesystem::remove_all( m_path, error );
+			}
+
+			void record( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t at ) {
+				attempt_t attempt{ };
+				std::snprintf( attempt.m_map, sizeof( attempt.m_map ), "%s", map );
+				std::snprintf( attempt.m_category, sizeof( attempt.m_category ), "cm" );
+				attempt.m_result     = result;
+				attempt.m_ticks      = ticks;
+				attempt.m_started_at = at;
+				m_store.record_attempt( attempt, nullptr, 0 );
+			}
+
+			bool fill( ) {
+				const std::string folder = m_path.u8string( );
+				if( !m_store.open( folder.c_str( ) ) )
+					return false;
+				record( "sp_a1_intro4", attempt_result_t::finished, 640, 1000 );
+				record( "sp_a1_intro4", attempt_result_t::finished, 637, 1100 );
+				record( "sp_a1_intro2", attempt_result_t::reset, 300, 1200 );
+				record( "sp_a1_intro2", attempt_result_t::finished, 572, 1300 );
+				record( "sp_a1_intro2", attempt_result_t::finished, 565, 1400 );
+				m_store.close( );
+				return m_store.open( folder.c_str( ) );
+			}
+		};
+
+		bool test_menu_view( ) {
+			menu_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			// Portal Carousel: PB 9.42 over 3 attempts, against a WR of 8.83 (530 ticks).
+			menu::menu_view_t view{ };
+			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
+			const bool card = view.m_has_continue && std::strcmp( view.m_continue_name, "Portal Carousel" ) == 0 &&
+			                  std::strcmp( view.m_continue_detail, "Challenge Mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 && std::strcmp( view.m_pb, "9.42" ) == 0 &&
+			                  std::strcmp( view.m_world_record, "8.83" ) == 0 && std::strcmp( view.m_gap, "+0.59" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
+
+			// recent PBs, newest first, with what each one improved.
+			const bool recent = view.m_recent_count == 3 && std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_time, "9.42" ) == 0 &&
+			                    std::strcmp( view.m_recent[ 0 ].m_delta, "-0.11" ) == 0 && view.m_recent[ 1 ].m_delta[ 0 ] == '\0' && std::strcmp( view.m_recent[ 2 ].m_delta, "-0.05" ) == 0;
+
+			// nothing to continue, and no WR yet.
+			menu::build_view( store.m_store, "", 0, no_time, view );
+			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "-" ) == 0 && view.m_recent_count == 3;
+			menu::build_view( store.m_store, "sp_a1_intro2", 0, no_time, view );
+
+			return card && recent && empty && std::strcmp( view.m_world_record, "-" ) == 0 && std::strcmp( view.m_gap, "-" ) == 0;
+		}
+
+		// what the menu asked the client to do.
+		struct menu_actions_log_t {
+			std::string m_log;
+			run_mode_t  m_mode{ run_mode_t::run };
+			Events*     m_events{ };
+
+			menu::menu_actions_t actions( ) {
+				menu::menu_actions_t out{ };
+				out.m_context = this;
+				out.m_resume  = []( void* context, const char* map ) {
+                    static_cast< menu_actions_log_t* >( context )->m_log += std::string( "resume:" ) + map + " ";
+                    return true;
+				};
+				out.m_open = []( void* context, const char* screen ) {
+					static_cast< menu_actions_log_t* >( context )->m_log += std::string( "open:" ) + screen + " ";
+					return std::strcmp( screen, "settings" ) == 0;
+				};
+				out.m_set_mode = []( void* context, run_mode_t mode ) {
+					auto* log = static_cast< menu_actions_log_t* >( context );
+					log->m_log += mode == run_mode_t::practice ? "mode:practice " : "mode:run ";
+					const run_mode_t before = log->m_mode;
+					log->m_mode             = mode;
+					log->m_events->dispatch( mode_changed_event_t{ mode, before } );
+				};
+				out.m_quit = []( void* context ) {
+					static_cast< menu_actions_log_t* >( context )->m_log += "quit ";
+				};
+				return out;
+			}
+		};
+
+		// keyboard navigation, actions, the mode switch, remembering the last
+		// chamber and showing at the game's menu, without a device.
+		bool test_menu_screen( ) {
+			menu_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui                 ui;
+			Config             config;
+			Events             events;
+			menu_actions_log_t log;
+			log.m_events = &events;
+			menu::MenuScreen            screen;
+			menu::MenuScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_config  = &config;
+			sources.m_events  = &events;
+			sources.m_actions = log.actions( );
+			if( !screen.install( sources ) || config.find( menu::MenuScreen::last_chamber_setting ) == invalid_setting || screen.view( ).m_has_continue )
+				return false;
+
+			// a CM map loads, then the game returns to its menu: the menu shows
+			// and offers that chamber; a map that isn't CM isn't remembered.
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			events.dispatch( map_loaded_event_t{ "sp_a2_bts6" } );
+			game_state_t state{ };
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			const bool shown = screen.showing( ) && ui.showing( menu::MenuScreen::screen_id ) && screen.view( ).m_has_continue &&
+			                   std::strcmp( screen.view( ).m_continue_name, "Portal Carousel" ) == 0;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
+			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id );
+			state.m_map[ 0 ]  = '\0';
+			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+
+			// Up stops at the top, Down walks to Quit and stops, Right and Left
+			// reach the Continue card and come back.
+			screen.key( 91 );
+			const bool top = screen.focus( ) == menu::entry_t::challenge_mode;
+			for( int press = 0; press < 8; ++press )
+				screen.key( 93 );
+			const bool bottom = screen.focus( ) == menu::entry_t::quit;
+			screen.key( 92 );
+			const bool card = screen.focus( ) == menu::entry_t::resume;
+			screen.key( 93 );
+			const bool stays = screen.focus( ) == menu::entry_t::resume;
+			screen.key( 72 );  // Enter on the card resumes
+			screen.key( 90 );
+			const bool back = screen.focus( ) == menu::entry_t::challenge_mode;
+			screen.key( 72 );   // Challenge Mode: not there yet
+			screen.key( 107 );  // F1: settings
+			screen.key( 70 );   // Tab: practice
+			const bool practice = screen.mode( ) == run_mode_t::practice;
+			screen.key( 70 );
+			screen.activate( menu::entry_t::quit );
+
+			const std::string expected = "resume:sp_a1_intro2 open:challenge_mode open:settings mode:practice mode:run quit ";
+			if( log.m_log != expected )
+				std::printf( "  got: %s\n", log.m_log.c_str( ) );
+
+			screen.remove( );
+			return shown && hidden && top && bottom && card && stays && back && practice && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
+			       events.listener_count( event_t::frame ) == 0;
+		}
+
 		bool test_render_states( ) {
 			for( int state = 0; state <= static_cast< int >( render_state_t::hook_failed ); ++state ) {
 				const char* text = render_state_text( static_cast< render_state_t >( state ) );
@@ -442,6 +631,9 @@ namespace p2sr::tests {
 		    { "settings edits", test_settings_edits },
 		    { "settings profiles", test_settings_profiles },
 		    { "settings steps", test_settings_steps },
+		    { "menu formats", test_menu_formats },
+		    { "menu view", test_menu_view },
+		    { "menu screen", test_menu_screen },
 		    { "ui render states", test_render_states },
 		};
 	}

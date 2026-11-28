@@ -3,7 +3,7 @@
 // game's own DXVK-native (bin/linux32/libdxvk_d3d9.so, loaded from the game
 // folder, never copied) and the SDL2 the game uses, from the Steam runtime.
 //
-//   ui_sandbox [document.rml] [--settings] [--game <Portal 2 folder>] [--width W] [--height H]
+//   ui_sandbox [document.rml] [--settings | --menu] [--game <Portal 2 folder>] [--width W] [--height H]
 //              [--hidden] [--screenshot out.bmp]
 //
 // Without --game, $P2SR_GAME or Steam's default library is used. Run it like
@@ -13,6 +13,7 @@
 // half a second and exits.
 
 #include "config.h"
+#include "sample_menu.h"
 #include "sample_settings.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
@@ -70,6 +71,7 @@ namespace {
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
 		bool         m_settings{ };
+		bool         m_menu{ };
 	};
 
 	std::string executable_folder( ) {
@@ -88,6 +90,8 @@ namespace {
 				options.m_hidden = true;
 			else if( argument == "--settings" )
 				options.m_settings = true;
+			else if( argument == "--menu" )
+				options.m_menu = true;
 			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
@@ -214,7 +218,13 @@ int main( int count, char** arguments ) {
 	// --settings: the settings screen over a fake config instead of a document.
 	Config                   config;
 	settings::SettingsScreen settings_screen( config, host );
-	if( options.m_settings ) {
+	// --menu: the main menu over a sample store; F1 opens the settings screen.
+	sandbox::SampleMenu sample_menu( host, config, settings_screen );
+	if( options.m_menu ) {
+		sandbox::add_sample_settings( config );
+		if( !settings_screen.install( ) || !sample_menu.start( ) )
+			std::printf( "the main menu couldn't start\n" );
+	} else if( options.m_settings ) {
 		sandbox::add_sample_settings( config );
 		if( !settings_screen.install( ) || !settings_screen.open( ) )
 			std::printf( "the settings screen couldn't start\n" );

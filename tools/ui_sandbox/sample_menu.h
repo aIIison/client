@@ -1,0 +1,41 @@
+#pragma once
+
+#include "config.h"
+#include "events.h"
+#include "menu/menu_screen.h"
+#include "settings/settings_screen.h"
+#include "store.h"
+#include "ui.h"
+
+#include <string>
+
+// ui_sandbox --menu: the main menu over a throwaway store filled with sample
+// attempts (in a temp folder, deleted on exit) and the sample settings, with
+// actions that stand in for the client: Settings opens the settings screen,
+// the mode switch fires mode_changed, the rest say what they would do.
+namespace p2sr::sandbox {
+	class SampleMenu {
+	public:
+		SampleMenu( Ui& ui, Config& config, settings::SettingsScreen& settings );
+		~SampleMenu( );
+		SampleMenu( const SampleMenu& )            = delete;
+		SampleMenu& operator=( const SampleMenu& ) = delete;
+
+		bool start( );
+
+	private:
+		static bool resume( void* context, const char* map );
+		static bool open( void* context, const char* screen );
+		static void set_mode( void* context, run_mode_t mode );
+		static void quit( void* context );
+
+		Ui&                       m_ui;
+		Config&                   m_config;
+		settings::SettingsScreen& m_settings;
+		Store                     m_store;
+		Events                    m_events;
+		menu::MenuScreen          m_menu;
+		std::string               m_folder;
+		run_mode_t                m_mode{ run_mode_t::run };
+	};
+}
