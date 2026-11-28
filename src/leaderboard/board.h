@@ -1,0 +1,147 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace p2sr::leaderboard {
+	// fixed text sizes, terminating zero included; longer text is cut at a
+	// UTF-8 boundary.
+	inline constexpr std::size_t max_name{ 64 };
+	inline constexpr std::size_t max_profile{ 24 };    // a SteamID64 as text
+	inline constexpr std::size_t max_map_id{ 16 };     // a Steam map id as text, e.g. "47458"
+	inline constexpr std::size_t max_video_id{ 48 };   // youtube ids may carry "?start=23"
+	inline constexpr std::size_t max_timestamp{ 24 };  // "2026-06-12T17:42:44"
+
+	// which board an answer came from.
+	enum class source_t : std::uint8_t {
+		new_boards,  // preview.portal2.sr (api/v1), the default
+		old_boards,  // board.portal2.sr, the fallback
+	};
+
+	// a chapter of single player or coop challenge mode.
+	struct chapter_t {
+		std::int32_t m_id;
+		std::int32_t m_game_id;
+		bool         m_multiplayer;
+		char         m_name[ max_name ];
+	};
+
+	// a challenge mode map. m_steam_id is the id every board endpoint takes.
+	struct map_t {
+		std::int32_t m_id;  // the board's own id
+		std::int32_t m_chapter_id;
+		std::int32_t m_default_category;
+		bool         m_public;  // the board lists it publicly
+		char         m_steam_id[ max_map_id ];
+		char         m_lp_id[ max_map_id ];  // the least-portals board's map id; empty when none
+		char         m_name[ max_name ];
+	};
+
+	// one player of a board entry.
+	struct runner_t {
+		char         m_profile[ max_profile ];  // SteamID64
+		char         m_name[ max_name ];
+		std::int64_t m_demo_id;       // the new boards' demo id; 0 when none
+		std::int64_t m_changelog_id;  // the run's changelog id; the old boards' demo id
+		char         m_youtube_id[ max_video_id ];
+		char         m_autorender_id[ max_video_id ];
+	};
+
+	// one place on a map's board: a single player run, or a coop run with two
+	// runners.
+	struct board_entry_t {
+		std::int32_t m_score;         // centiseconds
+		std::int32_t m_rank;          // 1 is the world record; ties share a rank
+		float        m_points;        // board points for this place; 0 from the old boards
+		std::int32_t m_portals;       // portals placed; -1 when unknown
+		std::int32_t m_runner_count;  // 1 or 2
+		runner_t     m_runners[ 2 ];
+		char         m_timestamp[ max_timestamp ];  // UTC, ISO 8601 without zone
+	};
+
+	// a player's points and place on one of the profile's boards.
+	struct standing_t {
+		float        m_points;
+		std::int32_t m_score;  // the sum of their times, centiseconds
+		std::int32_t m_runs;   // maps with a time
+		std::int32_t m_place;  // place by points
+		std::int32_t m_score_place;
+	};
+
+	// a map and the player's rank on it.
+	struct map_rank_t {
+		char         m_map[ max_map_id ];
+		std::int32_t m_rank;
+	};
+
+	struct profile_t {
+		char                      m_profile[ max_profile ];
+		char                      m_name[ max_name ];
+		standing_t                m_single_player;
+		standing_t                m_coop;
+		standing_t                m_overall;
+		std::vector< map_rank_t > m_ranks;  // every map with a time, in the board's order
+	};
+
+	// --- URLs ---
+
+	// base is the board's address without a trailing slash, e.g.
+	// "https://preview.portal2.sr". map and profile ids are passed as they
+	// come from the board (digits only); anything else gives an empty URL.
+	std::string chapters_url( const char* base );
+	std::string chapter_maps_url( const char* base, std::int32_t chapter );
+	std::string maps_url( const char* base );
+	std::string sp_board_url( const char* base, const char* map );
+	std::string coop_board_url( const char* base, const char* map );
+	std::string profile_url( const char* base, const char* profile );
+	std::string demo_url( const char* base, std::int64_t demo_id );
+
+	// the old boards; base is e.g. "https://board.portal2.sr".
+	std::string old_chamber_url( const char* base, const char* map );
+	std::string old_demo_url( const char* base, std::int64_t changelog_id );
+
+	// --- parsing ---
+	// each takes a whole response body and replaces out. false (out empty)
+	// when the body isn't the expected JSON; entries missing a required field
+	// are skipped rather than failing the whole answer.
+
+	bool parse_chapters( const char* body, std::size_t size, std::vector< chapter_t >& out );
+	bool parse_chapter_maps( const char* body, std::size_t size, std::vector< std::string >& out );  // Steam map ids in board order
+	bool parse_maps( const char* body, std::size_t size, std::vector< map_t >& out );
+	bool parse_sp_board( const char* body, std::size_t size, std::vector< board_entry_t >& out );
+	bool parse_coop_board( const char* body, std::size_t size, std::vector< board_entry_t >& out );
+	bool parse_profile( const char* body, std::size_t size, profile_t& out );
+
+	// the old boards' /chamber/{id}/json, sorted by rank.
+	bool parse_old_chamber( const char* body, std::size_t size, std::vector< board_entry_t >& out );
+
+	// --- demos and cache ---
+
+	// every Source demo starts with this 8-byte magic.
+	inline constexpr char demo_magic[ 8 ]{ 'H', 'L', '2', 'D', 'E', 'M', 'O', '\0' };
+
+	// whether a download's first bytes are a demo's header.
+	bool demo_header_valid( const void* data, std::size_t size ) noexcept;
+
+	// whether a cached answer fetched at fetched_at (unix seconds) is still
+	// fresh at now for a time-to-live in seconds. a fetch from the future
+	// (clock changed) is stale.
+	bool cache_fresh( std::int64_t fetched_at, std::int64_t now, std::int64_t ttl ) noexcept;
+
+	// one file in the demo cache.
+	struct cached_file_t {
+		std::string   m_path;
+		std::uint64_t m_size;
+		std::int64_t  m_used;  // last use, any monotonic unit; older is smaller
+	};
+
+	// the files to delete, least recently used first, so the cache fits in
+	// limit bytes. keep is a path that must stay (the file just downloaded).
+	std::vector< std::string > files_to_evict( std::vector< cached_file_t > files, std::uint64_t limit, const std::string& keep );
+
+	// copy text into a fixed buffer, cut at a UTF-8 boundary, always
+	// zero-terminated.
+	void copy_text( char* out, std::size_t capacity, const std::string& text ) noexcept;
+}
