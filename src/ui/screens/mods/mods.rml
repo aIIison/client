@@ -1,0 +1,141 @@
+<rml>
+<head>
+	<title>Mods</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<!--
+		The Mods page in Settings (task 3.10). Every row comes from the mod
+		loader through the 'mods' data model (mods/mods_screen): state is 0
+		loaded, 1 off in Run mode, 2 off, 3 error. The navigation is Settings'
+		own (SettingsScreen::bind_navigation), bound into this model.
+	-->
+	<style>
+		.mods-heading {
+			display: flex;
+			flex-direction: row;
+			align-items: baseline;
+			flex: 1 1 auto;
+			gap: 16dp;
+		}
+
+		.mods-notice {
+			padding: 12dp 16dp;
+			border-radius: 12dp;
+			background-color: #15171B;
+			font-size: 14dp;
+			color: #B4B9C1;
+		}
+
+		.mods-empty {
+			padding: 24dp 4dp;
+			font-size: 15dp;
+			color: #9BA1AB;
+		}
+
+		.mod {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 24dp;
+			padding: 16dp 4dp;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.mod-text {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 auto;
+			gap: 4dp;
+			min-width: 0dp;
+		}
+
+		.mod-title .badge {
+			margin-left: 8dp;
+		}
+
+		.mod-version {
+			margin-left: 10dp;
+			font-family: "JetBrains Mono";
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		.mod-detail {
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+
+		.mod-detail.error {
+			color: #FF5C5C;
+		}
+
+		.mod-note {
+			font-size: 12dp;
+			color: #FF9A4D;
+		}
+
+		.mod-controls {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 20dp;
+			flex-shrink: 0;
+		}
+
+		.mod-state {
+			width: 150dp;
+			text-align: right;
+		}
+
+		.dot.waiting {
+			background-color: #FF9A4D;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="mods" data-event-keydown="key(ev.key_identifier)">
+	<div class="settings-page">
+		<div class="settings-nav">
+			<div class="settings-title">Settings</div>
+			<div class="menu-item" data-event-click="settings()">
+				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">{{ settings_status }}</div></div>
+			</div>
+			<div data-for="page : pages">
+				<div class="menu-item" data-class-selected="page.id == 'mods'" data-event-click="page(page.index)">
+					<div class="menu-text"><div class="menu-title">{{ page.label }}</div><div class="menu-subtitle">{{ page.subtitle }}</div></div>
+				</div>
+			</div>
+			<div class="hints" style="margin-top: auto;"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
+		</div>
+
+		<div class="settings-main">
+			<div class="settings-bar">
+				<div class="mods-heading"><span class="title-s text-strong">Mods</span><span class="status">{{ status }}</span></div>
+				<div class="button small" data-event-click="close()">Close</div>
+			</div>
+			<div class="mods-notice">{{ notice }}</div>
+
+			<div class="settings-list">
+				<div class="mods-empty" data-if="mods.size == 0">No mods yet. To add one, put its folder in {{ folder }}.</div>
+				<div data-for="mod : mods">
+					<div class="mod">
+						<div class="mod-text">
+							<div class="mod-title">
+								<span class="setting-label">{{ mod.name }}</span><span class="mod-version" data-if="mod.version != ''">{{ mod.version }}</span>
+								<span class="badge" data-if="mod.native">Native</span><span class="badge" data-if="!mod.native">Content</span>
+								<span class="badge behind" data-if="mod.practice_only">Practice only</span>
+							</div>
+							<div class="setting-description" data-if="mod.author != ''">by {{ mod.author }}</div>
+							<div class="mod-detail" data-if="mod.detail != ''" data-class-error="mod.state == 3">{{ mod.detail }}</div>
+							<div class="mod-note" data-if="mod.pending">{{ mod.note }}</div>
+						</div>
+						<div class="mod-controls">
+							<span class="status mod-state"><span class="dot" data-class-waiting="mod.state == 1" data-class-off="mod.state == 2" data-class-recording="mod.state == 3"/>{{ mod.state_name }}</span>
+							<div class="toggle" data-if="mod.switchable" data-class-on="mod.enabled" data-event-click="toggle(mod.index)"><div class="toggle-knob"/></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

@@ -249,6 +249,48 @@ namespace p2sr {
 			sources.m_actions = actions;
 			return client.m_menu.install( sources );
 		} );
+
+		// mods start last, so they see every client setting and HUD element
+		// already in place. a mod that fails is listed in p2sr_status and on
+		// the Mods page and turns no client feature off; -p2sr_safe loads
+		// none. mod commands and cvars wait for the engine's console (#91).
+		mods::mod_services_t mod_services{ };
+		mod_services.m_events    = &m_events;
+		mod_services.m_config    = &m_config;
+		mod_services.m_store     = m_store.opened( ) ? &m_store : nullptr;
+		mod_services.m_ui        = &m_ui;
+		mod_services.m_state     = &m_game_state;
+		mod_services.m_user_data = m_user_data.c_str( );
+		mod_services.m_mode      = m_mode;
+		mod_services.m_safe_mode = m_safe_mode;
+		mod_services.m_hud       = feature_available( feature_t::hud ) ? &m_hud.registry( ) : nullptr;
+		mod_services.m_log       = []( void*, const char* line ) {
+            console_print( "%s\n", line );
+		};
+		require( m_mods.start( mod_services ), "mods unavailable: the loader couldn't start" );
+		for( const mods::mod_status_t& mod : m_mods.status( ) ) {
+			if( mods::mod_state( mod ) == mods::mod_state_t::failed ) {
+				m_ui.toast( "A mod couldn't load; Settings > Mods says why", toast_t::warning );
+				break;
+			}
+		}
+
+		// the Mods page joins the settings screen's navigation.
+		if( feature_available( feature_t::settings_screen ) ) {
+			const std::string    mods_folder = m_user_data + "/mods";
+			mods::mods_sources_t mods_sources{ };
+			mods_sources.m_ui        = &m_ui;
+			mods_sources.m_config    = &m_config;
+			mods_sources.m_events    = &m_events;
+			mods_sources.m_settings  = &m_settings;
+			mods_sources.m_folder    = mods_folder.c_str( );
+			mods_sources.m_safe_mode = m_safe_mode;
+			mods_sources.m_context   = &m_mods;
+			mods_sources.m_status    = []( void* loader ) {
+                return static_cast< const mods::ModLoader* >( loader )->status( );
+			};
+			require( m_mods_screen.install( mods_sources ), "the Mods page couldn't start: the UI refused its document or data" );
+		}
 	}
 
 	void Client::require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) ) {
@@ -331,6 +373,12 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 		m_events.remove_listeners( this );
+
+		// mods next: they hold HUD elements in the HUD's registry, settings
+		// listeners and store writes, so they unload before any feature or
+		// service they use. their page goes with them.
+		m_mods_screen.remove( );
+		m_mods.stop( );
 
 		// the performance fixes hand mat_queue_mode back and take their
 		// patches out; no other feature depends on them.
@@ -417,6 +465,8 @@ namespace p2sr {
 			m_triggers.clear( );
 		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( settings::SettingsScreen::screen_id ) )
 			m_settings.close( );
+		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( mods::ModsScreen::screen_id ) )
+			m_mods_screen.close( );
 
 		// the menu's badge and status bar follow the features.
 		const char* menu_status[]{ "Auto demos", "Split triggers" };
@@ -499,6 +549,8 @@ namespace p2sr {
 			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %u sets at %.7s, %u updated this start", static_cast< unsigned >( base.m_sets ), base.m_commit.c_str( ),
 			               static_cast< unsigned >( base.m_updated ) );
 		print( context, line );
+
+		m_mods.print_status( print, context );
 
 		m_engine.print_status( print, context );
 

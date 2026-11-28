@@ -382,7 +382,7 @@ namespace p2sr::tests {
 
 			mods::ModLoader loader;
 			const bool      safe = loader.start( services ) && loader.status( ).size( ) == 1 && !loader.status( )[ 0 ].m_loaded &&
-			                  loader.status( )[ 0 ].m_error.find( "safe mode" ) != std::string::npos && console.m_commands.empty( ) && events.listener_count( event_t::frame ) == 0;
+			                  loader.status( )[ 0 ].m_off.find( "safe mode" ) != std::string::npos && console.m_commands.empty( ) && events.listener_count( event_t::frame ) == 0;
 			loader.stop( );
 
 			mods::ModLoader none;

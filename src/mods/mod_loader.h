@@ -5,6 +5,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
+#include "hud/hud.h"
 #include "mod_manifest.h"
 #include "store.h"
 #include "ui.h"
@@ -56,6 +57,10 @@ namespace p2sr::mods {
 		// one finished line for the console and the client log; any thread.
 		void ( *m_log )( void* context, const char* line );
 		void* m_log_context;
+
+		// the HUD's registry: mod HUD elements get the same visibility and
+		// position settings as the client's. null adds them to m_ui directly.
+		hud::HudRegistry* m_hud;
 	};
 
 	// one mod folder as the Mods screen lists it.
@@ -64,11 +69,40 @@ namespace p2sr::mods {
 		std::string m_name;
 		std::string m_version;
 		std::string m_author;
-		std::string m_error;   // why it isn't loaded; empty when loaded
+		std::string m_error;   // why it couldn't load; empty when loaded or off
 		bool        m_loaded;  // loaded and initialised
 		bool        m_native;  // runs code of its own
 		bool        m_active;  // loaded and allowed in the current mode
+
+		std::string  m_description;
+		std::string  m_off;                        // why it wasn't loaded without an error: switched off, or safe mode
+		setting_id_t m_switch{ invalid_setting };  // its switch in the config; invalid until the manifest names the mod
+		bool         m_practice_only;              // off in Run mode
+		bool         m_enabled;                    // the switch now: what the next start does
+		bool         m_enabled_at_start;           // the switch when this start read it
 	};
+
+	// what the Mods screen and p2sr_status show for a mod.
+	enum class mod_state_t : std::uint8_t {
+		loaded,
+		off_in_run,  // loaded, but practice only and the client is in Run mode
+		off,         // switched off, or safe mode
+		failed,      // m_error says why
+	};
+
+	mod_state_t mod_state( const mod_status_t& status ) noexcept;
+
+	// "loaded", "off in Run mode", "off" or "error".
+	const char* mod_state_name( mod_state_t state ) noexcept;
+
+	// the switch changed since this start read it: the change applies at the next start.
+	bool switch_pending( const mod_status_t& status ) noexcept;
+
+	// each mod's switch is the toggle "mods.<id>" in the config, on by default.
+	// The dotted name keeps it on the Mods page instead of the settings list
+	// (settings_model.h), and no mod setting can take it: those are "<id>_<name>".
+	// The existing one, or a new one labelled with the mod's name.
+	setting_id_t add_switch( Config& config, const std::string& id, const std::string& name );
 
 	class ModLoader {
 	public:
@@ -88,6 +122,19 @@ namespace p2sr::mods {
 
 		// any native mod is loaded: the run badge says "Unverified mods loaded".
 		bool unverified_loaded( ) const noexcept;
+
+		// started with -p2sr_safe: every mod stayed off.
+		bool safe_mode( ) const noexcept {
+			return m_services.m_safe_mode;
+		}
+
+		// a value a mod published (add_value), as text; false for an unknown
+		// mod or value. For tests and tools, never the frame path.
+		bool value_text( const char* mod, const char* name, std::string& text ) const;
+
+		// p2sr_status's mod lines: a summary, then one line per mod folder.
+		using print_fn_t = void ( * )( void* context, const char* line );
+		void print_status( print_fn_t print, void* context ) const;
 
 		// the table every mod gets.
 		const p2sr_api_t& api( ) const noexcept;

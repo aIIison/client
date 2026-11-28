@@ -2,56 +2,15 @@
 <head>
 	<title>Settings</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="settings.rcss"/>
 	<!--
 		The settings screen (task 2.5). Every row comes from the config's
 		metadata through the 'settings' data model (features/settings): kind 0
 		is an owner heading, 1 a section heading, 2 a setting; type is the
-		setting type (0 toggle, 1 integer, 2 decimal, 3 text, 4 key).
+		setting type (0 toggle, 1 integer, 2 decimal, 3 text, 4 key). The
+		navigation lists the pages after the settings (SettingsScreen::add_page).
 	-->
 	<style>
-		body {
-			background-color: #0E0F11;
-		}
-
-		.settings-page {
-			display: flex;
-			flex-direction: row;
-			flex: 1 1 auto;
-			padding: 48dp 64dp;
-			gap: 48dp;
-			box-sizing: border-box;
-			height: 100%;
-		}
-
-		.settings-nav {
-			display: flex;
-			flex-direction: column;
-			flex: 0 0 280dp;
-			gap: 8dp;
-		}
-
-		.settings-title {
-			font-size: 32dp;
-			font-weight: 700;
-			color: #FFFFFF;
-			margin-bottom: 24dp;
-		}
-
-		.settings-main {
-			display: flex;
-			flex-direction: column;
-			flex: 1 1 auto;
-			gap: 20dp;
-			min-width: 0dp;
-		}
-
-		.settings-bar {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 16dp;
-		}
-
 		.text-field {
 			width: 240dp;
 			height: 36dp;
@@ -71,12 +30,6 @@
 		.search {
 			flex: 1 1 auto;
 			width: auto;
-		}
-
-		.settings-list {
-			flex: 1 1 auto;
-			overflow-y: auto;
-			padding-right: 12dp;
 		}
 
 		.owner-heading {
@@ -146,9 +99,10 @@
 			<div class="menu-item selected">
 				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">{{ status }}</div></div>
 			</div>
-			<!-- the Mods page arrives with the mod loader (#23) and its screen (3.10). -->
-			<div class="menu-item disabled">
-				<div class="menu-text"><div class="menu-title">Mods</div><div class="menu-subtitle">Coming later</div></div>
+			<div data-for="page : pages">
+				<div class="menu-item" data-event-click="page(page.index)">
+					<div class="menu-text"><div class="menu-title">{{ page.label }}</div><div class="menu-subtitle">{{ page.subtitle }}</div></div>
+				</div>
 			</div>
 			<div class="hints" style="margin-top: auto;"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>

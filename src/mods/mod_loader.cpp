@@ -438,13 +438,28 @@ namespace p2sr::mods {
 			const std::string id = instance->prefixed( info->m_id );
 			if( std::find( instance->m_hud.begin( ), instance->m_hud.end( ), id ) != instance->m_hud.end( ) )
 				return P2SR_FALSE;
-			if( Ui* ui = services( instance ).m_ui ) {
-				if( !ui->add_hud_element( id.c_str( ), ( instance->m_folder + "/" + info->m_document ).c_str( ) ) )
+			const std::string document = instance->m_folder + "/" + info->m_document;
+			hud::HudRegistry* registry = services( instance ).m_hud;
+			Ui*               ui       = services( instance ).m_ui;
+			// the registry refuses an id longer than its settings allow; such
+			// an element still shows, without settings of its own.
+			if( !registry || !registry->add( { id, document, info->m_label ? info->m_label : id, info->m_x, info->m_y, true } ) ) {
+				if( ui && !ui->add_hud_element( id.c_str( ), document.c_str( ) ) )
 					return P2SR_FALSE;
-				ui->set_hud_element_position( id.c_str( ), info->m_x, info->m_y );
+				if( ui )
+					ui->set_hud_element_position( id.c_str( ), info->m_x, info->m_y );
 			}
 			instance->m_hud.push_back( id );
 			return P2SR_TRUE;
+		}
+
+		// out of the registry if it is there, else out of the UI.
+		static void drop_hud_element( instance_t* instance, const std::string& id ) {
+			hud::HudRegistry* registry = services( instance ).m_hud;
+			if( registry && registry->remove_element( id.c_str( ) ) )
+				return;
+			if( Ui* ui = services( instance ).m_ui )
+				ui->remove_hud_element( id.c_str( ) );
 		}
 
 		static void P2SR_CALL remove_hud_element( p2sr_mod_t* mod, const char* id ) {
@@ -456,8 +471,7 @@ namespace p2sr::mods {
 			if( std::find( hud.begin( ), hud.end( ), full ) == hud.end( ) )
 				return;
 			hud.erase( std::remove( hud.begin( ), hud.end( ), full ), hud.end( ) );
-			if( Ui* ui = services( instance ).m_ui )
-				ui->remove_hud_element( full.c_str( ) );
+			drop_hud_element( instance, full );
 		}
 
 		static p2sr_bool_t P2SR_CALL set_hud_element_visible( p2sr_mod_t* mod, const char* id, p2sr_bool_t visible ) {
@@ -852,15 +866,17 @@ namespace p2sr::mods {
 
 	void ModLoader::load( const std::string& folder_name ) {
 		mod_status_t failed{ };
-		failed.m_id              = folder_name;
-		const std::string folder = std::string( m_services.m_user_data ) + "/mods/" + folder_name;
-		const auto        fail   = [ & ]( const std::string& reason ) {
-            failed.m_error = reason;
-            m_failed.push_back( failed );
-            if( m_services.m_log ) {
-                const std::string line = "[p2sr] mod " + folder_name + " not loaded: " + reason;
-                m_services.m_log( m_services.m_log_context, line.c_str( ) );
-            }
+		failed.m_id               = folder_name;
+		const std::string folder  = std::string( m_services.m_user_data ) + "/mods/" + folder_name;
+		failed.m_enabled_at_start = true;
+		// an error, or a reason it stays off (error false); either way it is listed.
+		const auto fail = [ & ]( const std::string& reason, bool error = true ) {
+			( error ? failed.m_error : failed.m_off ) = reason;
+			m_failed.push_back( failed );
+			if( m_services.m_log ) {
+				const std::string line = "[p2sr] mod " + folder_name + " not loaded: " + reason;
+				m_services.m_log( m_services.m_log_context, line.c_str( ) );
+			}
 		};
 
 		std::string    text;
@@ -871,12 +887,20 @@ namespace p2sr::mods {
 		if( !parse_manifest( text.data( ), text.size( ), manifest, error ) )
 			return fail( error );
 
-		failed.m_name    = manifest.m_name;
-		failed.m_version = manifest.m_version;
-		failed.m_author  = manifest.m_author;
-		failed.m_native  = manifest.native( );
+		failed.m_name          = manifest.m_name;
+		failed.m_version       = manifest.m_version;
+		failed.m_author        = manifest.m_author;
+		failed.m_description   = manifest.m_description;
+		failed.m_native        = manifest.native( );
+		failed.m_practice_only = manifest.m_run_status == mod_run_status_t::practice_only;
 		if( manifest.m_id != folder_name )
 			return fail( "the folder must be named after the mod id (" + manifest.m_id + ")" );
+
+		// the Mods screen's switch; read once, so a change waits for the next start.
+		if( m_services.m_config ) {
+			failed.m_switch           = add_switch( *m_services.m_config, manifest.m_id, manifest.m_name );
+			failed.m_enabled_at_start = failed.m_switch == invalid_setting || m_services.m_config->toggle( failed.m_switch );
+		}
 		const std::uint32_t wanted = ( manifest.m_api_major << 16 ) | manifest.m_api_minor;
 		if( !P2SR_API_COMPATIBLE( P2SR_API_VERSION, wanted ) )
 			return fail( "made for mod API " + std::to_string( manifest.m_api_major ) + "." + std::to_string( manifest.m_api_minor ) + "; this client offers " +
@@ -884,7 +908,9 @@ namespace p2sr::mods {
 		if( !supports_platform( manifest ) )
 			return fail( std::string( "not made for " ) + current_platform( ) );
 		if( m_services.m_safe_mode )
-			return fail( "safe mode (-p2sr_safe) loads no mods" );
+			return fail( "safe mode (-p2sr_safe) loads no mods", false );
+		if( !failed.m_enabled_at_start )
+			return fail( "switched off in the Mods screen", false );
 
 		const std::string library_path = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
 		std::error_code   missing;
@@ -966,11 +992,11 @@ namespace p2sr::mods {
 		}
 		instance.m_commands.clear( );
 		instance.m_cvars.clear( );
+		for( const std::string& element : instance.m_hud )
+			api_access_t::drop_hud_element( &instance, element );
 		if( Ui* ui = m_services.m_ui ) {
 			for( const std::string& screen : instance.m_screens )
 				ui->close( screen.c_str( ) );
-			for( const std::string& element : instance.m_hud )
-				ui->remove_hud_element( element.c_str( ) );
 			if( instance.m_model != invalid_model )
 				ui->destroy_model( instance.m_model );
 		}
@@ -1008,6 +1034,10 @@ namespace p2sr::mods {
 			status.m_active     = allowed( *instance );
 			all.push_back( status );
 		}
+		for( mod_status_t& status : all ) {
+			const Config* config = m_services.m_config;
+			status.m_enabled     = status.m_switch == invalid_setting || !config ? status.m_enabled_at_start : config->toggle( status.m_switch );
+		}
 		std::sort( all.begin( ), all.end( ), []( const mod_status_t& left, const mod_status_t& right ) {
 			return left.m_id < right.m_id;
 		} );
@@ -1020,5 +1050,91 @@ namespace p2sr::mods {
 				return true;
 		}
 		return false;
+	}
+
+	bool ModLoader::value_text( const char* mod, const char* name, std::string& text ) const {
+		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
+			if( !mod || !name || instance->m_manifest.m_id != mod )
+				continue;
+			for( const instance_t::value_t& value : instance->m_values ) {
+				if( value.m_name != name )
+					continue;
+
+				switch( value.m_type ) {
+				case P2SR_VALUE_TOGGLE:
+					text = value.m_toggle ? "1" : "0";
+					break;
+				case P2SR_VALUE_INTEGER:
+					text = std::to_string( value.m_integer );
+					break;
+				case P2SR_VALUE_DECIMAL:
+					text = std::to_string( value.m_decimal );
+					break;
+				default:
+					text = value.m_text.data( );
+					break;
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void ModLoader::print_status( print_fn_t print, void* context ) const {
+		if( !print )
+			return;
+
+		const std::vector< mod_status_t > all = status( );
+		std::size_t                       loaded{ };
+		for( const mod_status_t& mod : all )
+			loaded += mod.m_loaded ? 1 : 0;
+
+		char line[ 512 ];
+		std::snprintf( line, sizeof( line ), "[p2sr]   mods: %u found, %u loaded%s%s", static_cast< unsigned >( all.size( ) ), static_cast< unsigned >( loaded ),
+		               m_services.m_safe_mode ? ", safe mode" : "", unverified_loaded( ) ? ", unverified mods loaded" : "" );
+		print( context, line );
+		for( const mod_status_t& mod : all ) {
+			const mod_state_t state  = mod_state( mod );
+			const std::string reason = state == mod_state_t::failed ? mod.m_error : state == mod_state_t::off ? mod.m_off
+			                                                                                                  : std::string( );
+			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s", mod.m_id.c_str( ), mod.m_version.empty( ) ? "-" : mod.m_version.c_str( ),
+			               mod.m_native ? "native" : "content", mod_state_name( state ), reason.empty( ) ? "" : ": ", reason.c_str( ),
+			               switch_pending( mod ) ? ( mod.m_enabled ? " (on from the next start)" : " (off from the next start)" ) : "" );
+			print( context, line );
+		}
+	}
+
+	mod_state_t mod_state( const mod_status_t& status ) noexcept {
+		if( status.m_loaded )
+			return status.m_active ? mod_state_t::loaded : mod_state_t::off_in_run;
+
+		return status.m_error.empty( ) ? mod_state_t::off : mod_state_t::failed;
+	}
+
+	const char* mod_state_name( mod_state_t state ) noexcept {
+		switch( state ) {
+		case mod_state_t::loaded:
+			return "loaded";
+		case mod_state_t::off_in_run:
+			return "off in Run mode";
+		case mod_state_t::off:
+			return "off";
+		default:
+			return "error";
+		}
+	}
+
+	bool switch_pending( const mod_status_t& status ) noexcept {
+		return status.m_switch != invalid_setting && status.m_enabled != status.m_enabled_at_start;
+	}
+
+	setting_id_t add_switch( Config& config, const std::string& id, const std::string& name ) {
+		const std::string  setting  = "mods." + id;
+		const setting_id_t existing = config.find( setting.c_str( ) );
+		if( existing != invalid_setting )
+			return existing;
+
+		return config.add( { keep_text( setting ), "client", "Mods", keep_text( name.empty( ) ? id : name ), "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0,
+		                     nullptr, false } );
 	}
 }

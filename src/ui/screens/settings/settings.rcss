@@ -1,0 +1,52 @@
+/* The layout every Settings page shares: the navigation on the left (the
+   settings list, then each page from SettingsScreen::add_page) and the
+   page's own content on the right. settings.rml and each page's document
+   (screens/mods/mods.rml) link it after the screen template. */
+body {
+	background-color: #0E0F11;
+}
+
+.settings-page {
+	display: flex;
+	flex-direction: row;
+	flex: 1 1 auto;
+	padding: 48dp 64dp;
+	gap: 48dp;
+	box-sizing: border-box;
+	height: 100%;
+}
+
+.settings-nav {
+	display: flex;
+	flex-direction: column;
+	flex: 0 0 280dp;
+	gap: 8dp;
+}
+
+.settings-title {
+	font-size: 32dp;
+	font-weight: 700;
+	color: #FFFFFF;
+	margin-bottom: 24dp;
+}
+
+.settings-main {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	gap: 20dp;
+	min-width: 0dp;
+}
+
+.settings-bar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16dp;
+}
+
+.settings-list {
+	flex: 1 1 auto;
+	overflow-y: auto;
+	padding-right: 12dp;
+}
