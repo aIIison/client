@@ -31,7 +31,7 @@ launch option to set.
 
 ## Writing mods instead
 If what you want isn't something every speedrunner needs, it probably belongs in a mod, not in
-the client. The mod SDK and `docs/modding.md` arrive with Wave 1 task 1.7.
+the client. Start with [docs/modding.md](docs/modding.md).
 
 ## Pull requests
 - One issue per PR, and stay inside the issue's declared scope.
@@ -43,6 +43,12 @@ the client. The mod SDK and `docs/modding.md` arrive with Wave 1 task 1.7.
 ## Changing shared interfaces
 Headers in `docs/contracts.md` are frozen. To change one, open an issue labelled `contract`
 explaining what and why, and wait for a maintainer to approve it before writing code.
+
+## License of contributions
+By contributing you agree that your work is licensed under the GPL-3.0 with the additional
+permission for mods at the end of [LICENSE](LICENSE), and that anything you add to `sdk/` is also
+under the MIT license in [sdk/LICENSE](sdk/LICENSE). See
+[docs/licensing-mods.md](docs/licensing-mods.md).
 
 ## Questions
 Open an issue labelled `question`.

@@ -672,3 +672,34 @@ may consider it more useful to permit linking proprietary applications with
 the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
+
+------------------------------------------------------------------------
+
+Additional permission under GNU GPL version 3 section 7
+
+The copyright holders of P2SR Client give you the following additional
+permission.
+
+"Mod API" means the files in the sdk/ directory of P2SR Client and the
+interfaces they describe: the function table, structures and constants
+of sdk/p2sr_mod.h, the mod.json manifest described by
+sdk/mod.schema.json, and the document, stylesheet, font and image formats
+P2SR Client loads from a mod folder.
+
+"Mod" means a work that interacts with P2SR Client only through the Mod
+API, and that contains no part of P2SR Client other than files from the
+sdk/ directory.
+
+You may create, use and distribute a Mod, in source or object form, under
+terms of your choice. A Mod is not a work based on P2SR Client merely
+because it uses the Mod API, or because P2SR Client loads and runs it in
+the same process. You must still follow the license of the sdk/ files
+you include in the Mod (the MIT license).
+
+This permission does not apply to P2SR Client itself or to any modified
+version of it, which remain under the GNU GPL version 3, and it does not
+apply to code copied from P2SR Client outside the sdk/ directory.
+
+If you modify P2SR Client, you may extend this permission to your
+version, but you are not obliged to do so. If you do not wish to, delete
+this permission from your version.

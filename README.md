@@ -64,4 +64,5 @@ Start with [docs/plan.md](docs/plan.md), then [AGENTS.md](AGENTS.md).
 
 ## License
 
-[GPL-3.0](LICENSE).
+[GPL-3.0](LICENSE), with an additional permission that lets mods use any license. The mod
+SDK in `sdk/` is also [MIT](sdk/LICENSE). See [docs/licensing-mods.md](docs/licensing-mods.md).

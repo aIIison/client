@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-28 · maintainer · Mod licensing approved
+**Decision:** the maintainer and PortalRex, the other current copyright holder, agreed on the
+mod licensing draft from #49 as proposed: `sdk/` is MIT-licensed, and the client's GPL-3.0 gets
+a section 7 additional permission so a mod that only uses the mod API may use any license.
+**Means:** the permission is appended to `LICENSE`, `sdk/LICENSE` holds the MIT text,
+`docs/licensing-mods.md` is the final explanation for mod authors, and `README.md`,
+`CONTRIBUTING.md` (contributions are made under these terms), `docs/modding.md` and the
+`sdk/p2sr_mod.h` comment say so. Closes #49.
+
 ### 2026-11-28 · PortalRex · Agents choose their next task
 **Decision:** the contributor's agent decides on its own what to work on next (which issue,
 whether to wait for a review) instead of asking at the end of each task.
