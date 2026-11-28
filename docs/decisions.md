@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-28 · PortalRex · Agents choose their next task
+**Decision:** the contributor's agent decides on its own what to work on next (which issue,
+whether to wait for a review) instead of asking at the end of each task.
+
+**Means:** AGENTS.md step 9 applies to choosing work too; the agent still stops for the
+critical decisions listed there.
+
+### 2026-11-27 · PortalRex · Agents open their own PRs
+**Decision:** the contributor's agent pushes its issue branch, opens the PR and marks it ready
+by itself once the local build, tests and format check pass, without asking for each one.
+
+**Means:** AGENTS.md steps 5 and 6 still decide when a PR is ready; only the per-PR approval
+step on the contributor's side goes away.
+
 ### 2026-11-27 · PortalRex · Hidden test launches of the game are allowed
 **Decision:** the contributor's agent may start its own copy of Portal 2 to check work in game,
 on Windows and under WSL, as long as that copy stays hidden, muted and unfocused beside any game
