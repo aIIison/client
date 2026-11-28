@@ -2,6 +2,7 @@
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demos.cpp
+  src/features/demos/engine_demo_recorder.cpp
   src/features/hud/hud.cpp
   src/features/menu/menu_model.cpp
   src/features/menu/menu_screen.cpp

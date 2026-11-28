@@ -1,0 +1,146 @@
+#include "sandbox_common.h"
+
+#include "os.h"
+#include "sample_settings.h"
+#include "ui_backend.h"
+#include "version.h"
+
+#include <cstdio>
+#include <cstdlib>
+
+namespace p2sr::sandbox {
+
+	options_t parse( int count, char** arguments ) {
+		options_t options;
+		for( int index = 1; index < count; ++index ) {
+			const std::string argument = arguments[ index ];
+			if( argument == "--hidden" )
+				options.m_hidden = true;
+			else if( argument == "--hud" )
+				options.m_hud = true;
+			else if( argument == "--settings" )
+				options.m_settings = true;
+			else if( argument == "--menu" )
+				options.m_menu = true;
+			else if( argument == "--screenshot" && index + 1 < count )
+				options.m_screenshot = arguments[ ++index ];
+			else if( argument == "--game" && index + 1 < count )
+				options.m_game = arguments[ ++index ];
+			else if( argument == "--width" && index + 1 < count )
+				options.m_width = std::atoi( arguments[ ++index ] );
+			else if( argument == "--height" && index + 1 < count )
+				options.m_height = std::atoi( arguments[ ++index ] );
+			else
+				options.m_document = argument;
+		}
+
+		// without a document, the UI test document (ui/test/test.rml).
+		if( options.m_document.empty( ) )
+			options.m_document = "test/test.rml";
+
+		return options;
+	}
+
+	Sandbox::Sandbox( const options_t& options )
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ) {
+		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
+	}
+
+	bool Sandbox::start( IDirect3DDevice9* device, void* window ) {
+		// the documents and the theme are copied next to the executable.
+		const std::string executable = os::executable_path( );
+		const std::size_t slash      = executable.find_last_of( '/' );
+		const std::string ui         = ( slash == std::string::npos ? std::string{ "." } : executable.substr( 0, slash ) ) + "/ui";
+
+		UiBackend& backend = UiBackend::instance( );
+		UiBackend::set_log_sink( []( const char* line ) {
+			std::fputs( line, stdout );
+		} );
+		if( !backend.attach( device, m_options.m_hidden ? nullptr : window, ui.c_str( ) ) ) {
+			std::printf( "RmlUi couldn't start\n" );
+			return false;
+		}
+
+		m_device = device;
+		m_model  = m_ui.create_model( "sandbox" );
+		m_ui.bind_text( m_model, "time", m_time, sizeof( m_time ) );
+		m_ui.bind_integer( m_model, "frames", &m_frames );
+		const ui_field_t row_fields[]{
+		    { "name", ui_value_t::text, offsetof( row_t, m_name ), sizeof( row_t::m_name ) },
+		    { "value", ui_value_t::integer, offsetof( row_t, m_value ), 0 },
+		    { "on", ui_value_t::toggle, offsetof( row_t, m_on ), 0 },
+		};
+		m_ui.bind_list( m_model, "rows", row_fields, 3, m_rows, sizeof( row_t ), &m_row_count );
+
+		if( m_options.m_hud ) {
+			if( !m_hud.start( ) )
+				std::printf( "the HUD couldn't start\n" );
+		} else if( m_options.m_menu ) {
+			add_sample_settings( m_config );
+			if( !m_settings.install( ) || !m_menu.start( ) )
+				std::printf( "the main menu couldn't start\n" );
+		} else if( m_options.m_settings ) {
+			add_sample_settings( m_config );
+			if( !m_settings.install( ) || !m_settings.open( ) )
+				std::printf( "the settings screen couldn't start\n" );
+		} else {
+			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
+			m_ui.open( "document" );
+		}
+		if( !m_options.m_hud )
+			m_ui.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
+
+		m_start = std::chrono::steady_clock::now( );
+		return true;
+	}
+
+	void Sandbox::resize( D3DPRESENT_PARAMETERS& parameters, std::int32_t width, std::int32_t height ) {
+		if( width <= 0 || height <= 0 )
+			return;
+
+		UiBackend::instance( ).device_lost( );
+		parameters.BackBufferWidth  = static_cast< UINT >( width );
+		parameters.BackBufferHeight = static_cast< UINT >( height );
+		m_device->Reset( &parameters );
+	}
+
+	bool Sandbox::frame( const D3DPRESENT_PARAMETERS& parameters ) {
+		const double seconds = std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
+		++m_frames;
+		std::snprintf( m_time, sizeof( m_time ), "%.2f", seconds );
+		m_ui.dirty( m_model, "time" );
+		m_ui.dirty( m_model, "frames" );
+
+		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
+		// --hud: the HUD's frame (its update and the UI's draw) is timed.
+		const auto drawn_from = std::chrono::steady_clock::now( );
+		if( m_options.m_hud )
+			m_hud.tick( );
+		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+		if( m_options.m_hud && m_frames > 5 ) {
+			m_hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
+			++m_hud_frames;
+		}
+
+		// fonts and images load on the first frames; half a second covers
+		// them even on a software Vulkan driver.
+		bool running = true;
+		if( !m_options.m_screenshot.empty( ) && seconds > 0.5 && m_frames >= 10 ) {
+			std::printf( save_back_buffer( m_device, m_options.m_screenshot.c_str( ) ) ? "saved %s\n" : "couldn't save %s\n", m_options.m_screenshot.c_str( ) );
+			running = false;
+		}
+		m_device->Present( nullptr, nullptr, nullptr, nullptr );
+
+		return running;
+	}
+
+	void Sandbox::stop( ) {
+		UiBackend& backend = UiBackend::instance( );
+		if( m_options.m_hud && m_hud_frames > 0 )
+			std::printf( "hud frame: %.1f us average over %llu frames (HUD update and UI draw)\n", m_hud_us / static_cast< double >( m_hud_frames ),
+			             static_cast< unsigned long long >( m_hud_frames ) );
+		std::printf( "ui warnings: %u\n", backend.warnings( ) );
+		backend.detach( );
+	}
+
+}

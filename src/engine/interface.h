@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "address.h"
+#include "vmt.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +17,7 @@ namespace p2sr::sdk {
 		// address is compared as an integer because Clang rejects a null test
 		// of this outright.
 		bool valid( ) const noexcept {
-			return reinterpret_cast< std::uintptr_t >( this ) != 0 && *reinterpret_cast< void* const* const* >( this );
+			return reinterpret_cast< std::uintptr_t >( this ) != 0 && methods( );
 		}
 
 	protected:
@@ -39,7 +40,7 @@ namespace p2sr::sdk {
 
 	private:
 		void** methods( ) const noexcept {
-			return *reinterpret_cast< void*** >( const_cast< Interface* >( this ) );
+			return vmt_of( const_cast< Interface* >( this ) );
 		}
 	};
 
