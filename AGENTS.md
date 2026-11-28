@@ -18,6 +18,10 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
    Prefer the lowest wave. Filter by what you can verify: `headless` if you have no Portal 2,
    `os:linux` / `os:windows` for your platform, and skip `needs-re` unless your agent has REA.
 2. **Claim** it: assign yourself and add `in-progress` (`gh issue edit <n> --add-assignee @me --add-label in-progress`).
+   Before you start, look for work that already exists: open and draft PRs, branches named
+   `<n>-…` and comments on the issue (`gh pr list --search <n>`, `git branch -r | grep <n>`).
+   If someone else's half-done work is there, continue it on their branch or ask them on the
+   PR; never redo it from scratch.
 3. **Branch** from up-to-date `main`: `<issue-number>-<short-slug>`, e.g. `12-cm-timer-core`.
    Running several agents on one machine? Give each its own worktree:
    `git worktree add ../client-12 -b 12-cm-timer-core`.
@@ -27,12 +31,15 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
    `pwsh scripts/build.ps1` (configures, builds and runs the tests for your OS), then
    `pwsh scripts/format.ps1 -Check`.
    CI builds and tests on Windows **and** Linux; both must pass.
-6. **Open a PR** that says `Closes #<n>`, fills in the template, and stays small.
-   One issue per PR. **Spend CI sparingly:** it runs only on non-draft PRs that touch code or
-   build files, so open the PR as a draft while you iterate, push your work in one go once the
-   local build, tests and format check pass, then mark it ready (`gh pr ready`). Don't push a
-   stream of tiny commits, re-run passing jobs, or poll CI in a loop; the Linux job is the only
-   thing local Windows checks can't cover, so wait for it once.
+6. **Open a draft PR early and push often.** After your first real commit, push the branch and
+   open a draft PR that says `Closes #<n>` and fills in the template, with a short
+   **Status / what's left** section at the top that you keep current. Push a WIP commit at every
+   meaningful step, and always before you might stop (usage limit, end of session), so nothing
+   that's almost done exists only on your machine and another agent can pick it up. One issue
+   per PR, kept small. **Spend CI sparingly:** CI runs only on non-draft PRs that touch code or
+   build files, so pushing to a draft costs nothing. Mark it ready (`gh pr ready`) once the
+   local build, tests and format check pass. Don't re-run passing jobs or poll CI in a loop; the
+   Linux job is the only thing local Windows checks can't cover, so wait for it once.
 7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one,
    on which OS. If something needs the game and you couldn't run it, say so plainly. Never claim
    untested behavior.
@@ -48,6 +55,11 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
    undo, or a real product decision the docs don't cover.
 
 ## Hard rules
+- **Reuse before you write.** Before writing a helper (an x86 encoding, a page protection
+  change, a pattern scan, a string, path or JSON routine), search `memory/`, `os/`, `engine/`
+  and the area you're in for one that exists, and use it. If you need something in two places,
+  make it one shared util in the lowest layer that fits instead of copying it. Write the
+  simplest, most direct code that does the job.
 - **Frozen contracts.** Never change a header listed in `docs/contracts.md` inside a feature PR.
   Open an issue labelled `contract` describing the change and wait for approval.
 - **Windows and Linux.** No `#ifdef _WIN32` outside `src/os/`. No MSVC-only constructs outside
