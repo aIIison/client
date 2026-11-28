@@ -1,7 +1,7 @@
 # Trigger fixtures
 
-Copied unchanged from [p2sr/portal2-mtriggers](https://github.com/p2sr/portal2-mtriggers) at
-commit `a3c59926a35e083271286e23db6c06e631f98f05`. That project is released under the [Unlicense](https://unlicense.org/)
+Copied from [p2sr/portal2-mtriggers](https://github.com/p2sr/portal2-mtriggers) at
+commit `a3c59926a35e083271286e23db6c06e631f98f05`, unchanged apart from line endings. That project is released under the [Unlicense](https://unlicense.org/)
 (public domain), so these copies carry no conditions.
 
 | File here | Upstream path | Covers |
