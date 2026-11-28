@@ -1,0 +1,341 @@
+#include "boot_launch.h"
+
+#include <cstring>
+
+namespace p2sr::boot {
+	namespace {
+		bool blank( char value ) noexcept {
+			return value == ' ' || value == '\t' || value == '\n' || value == '\r';
+		}
+
+		char lower( char value ) noexcept {
+			return value >= 'A' && value <= 'Z' ? static_cast< char >( value - 'A' + 'a' ) : value;
+		}
+
+		bool equal_without_case( const std::string& left, const char* right ) {
+			const std::size_t length = std::strlen( right );
+			if( left.size( ) != length )
+				return false;
+
+			for( std::size_t index = 0; index < length; ++index )
+				if( lower( left[ index ] ) != lower( right[ index ] ) )
+					return false;
+
+			return true;
+		}
+
+		std::size_t skip_blanks( const std::string& line, std::size_t position ) noexcept {
+			while( position < line.size( ) && blank( line[ position ] ) )
+				++position;
+
+			return position;
+		}
+
+		// the program name: up to the closing quote when it starts with one,
+		// else up to the first blank. backslashes are plain characters here.
+		argument_t read_program_name( const std::string& line, std::size_t position ) {
+			argument_t argument{ { }, position, position };
+			if( position < line.size( ) && line[ position ] == '"' ) {
+				const std::size_t close = line.find( '"', position + 1 );
+				const std::size_t end   = close == std::string::npos ? line.size( ) : close;
+				argument.m_value        = line.substr( position + 1, end - position - 1 );
+				argument.m_end          = close == std::string::npos ? end : end + 1;
+				return argument;
+			}
+
+			std::size_t end = position;
+			while( end < line.size( ) && !blank( line[ end ] ) )
+				++end;
+			argument.m_value = line.substr( position, end - position );
+			argument.m_end   = end;
+
+			return argument;
+		}
+
+		// one later argument: 2n backslashes before a quote give n backslashes
+		// and toggle quoting, 2n + 1 give n and a literal quote, and "" inside
+		// quotes is a literal quote.
+		argument_t read_argument( const std::string& line, std::size_t position ) {
+			argument_t argument{ { }, position, position };
+			bool       quoted = false;
+			while( position < line.size( ) ) {
+				const char value = line[ position ];
+				if( blank( value ) && !quoted )
+					break;
+
+				if( value == '\\' ) {
+					std::size_t backslashes = 0;
+					while( position < line.size( ) && line[ position ] == '\\' ) {
+						++backslashes;
+						++position;
+					}
+					if( position >= line.size( ) || line[ position ] != '"' ) {
+						argument.m_value.append( backslashes, '\\' );
+						continue;
+					}
+
+					argument.m_value.append( backslashes / 2, '\\' );
+					if( backslashes % 2 == 1 ) {
+						argument.m_value += '"';
+						++position;
+					}
+					continue;
+				}
+
+				if( value == '"' ) {
+					if( quoted && position + 1 < line.size( ) && line[ position + 1 ] == '"' ) {
+						argument.m_value += '"';
+						position += 2;
+						continue;
+					}
+					quoted = !quoted;
+					++position;
+					continue;
+				}
+
+				argument.m_value += value;
+				++position;
+			}
+			argument.m_end = position;
+
+			return argument;
+		}
+
+		std::vector< argument_t > split( const std::string& line, bool program_name ) {
+			std::vector< argument_t > arguments;
+			std::size_t               position = skip_blanks( line, 0 );
+			if( program_name && position < line.size( ) ) {
+				arguments.push_back( read_program_name( line, position ) );
+				position = skip_blanks( line, arguments.back( ).m_end );
+			}
+			while( position < line.size( ) ) {
+				arguments.push_back( read_argument( line, position ) );
+				position = skip_blanks( line, arguments.back( ).m_end );
+			}
+
+			return arguments;
+		}
+
+		std::string trim_end( std::string text ) {
+			while( !text.empty( ) && blank( text.back( ) ) )
+				text.pop_back( );
+
+			return text;
+		}
+
+		// one token of Valve's KeyValues text: a string or a brace.
+		enum class token_kind_t {
+			text,
+			open,
+			close
+		};
+
+		struct token_t {
+			token_kind_t m_kind;
+			std::string  m_text;
+		};
+
+		// the character a backslash escape in a KeyValues string stands for.
+		char unescape( char value ) noexcept {
+			if( value == 'n' )
+				return '\n';
+			if( value == 't' )
+				return '\t';
+
+			return value;
+		}
+
+		std::vector< token_t > tokenize_vdf( const std::string& source ) {
+			std::vector< token_t > tokens;
+			std::size_t            position = 0;
+			while( position < source.size( ) ) {
+				const char value = source[ position ];
+				if( blank( value ) ) {
+					++position;
+					continue;
+				}
+
+				// a // comment runs to the end of the line.
+				if( value == '/' && position + 1 < source.size( ) && source[ position + 1 ] == '/' ) {
+					while( position < source.size( ) && source[ position ] != '\n' )
+						++position;
+					continue;
+				}
+
+				if( value == '{' || value == '}' ) {
+					tokens.push_back( { value == '{' ? token_kind_t::open : token_kind_t::close, {} } );
+					++position;
+					continue;
+				}
+
+				std::string text;
+				if( value != '"' ) {
+					while( position < source.size( ) && !blank( source[ position ] ) && source[ position ] != '"' && source[ position ] != '{' && source[ position ] != '}' )
+						text += source[ position++ ];
+					tokens.push_back( { token_kind_t::text, text } );
+					continue;
+				}
+
+				// Steam escapes backslashes and quotes inside strings.
+				++position;
+				while( position < source.size( ) && source[ position ] != '"' ) {
+					if( source[ position ] == '\\' && position + 1 < source.size( ) ) {
+						text += unescape( source[ position + 1 ] );
+						position += 2;
+						continue;
+					}
+					text += source[ position++ ];
+				}
+				++position;
+				tokens.push_back( { token_kind_t::text, text } );
+			}
+
+			return tokens;
+		}
+
+		// calls visit( context, depth, key, value ) for every key with a string
+		// value; depth 1 is inside the root section.
+		using visit_fn_t = void ( * )( void* context, int depth, const std::string& key, const std::string& value );
+
+		void walk_vdf( const std::string& source, visit_fn_t visit, void* context ) {
+			const std::vector< token_t > tokens = tokenize_vdf( source );
+			int                          depth  = 0;
+			for( std::size_t index = 0; index < tokens.size( ); ++index ) {
+				const token_t& token = tokens[ index ];
+				if( token.m_kind == token_kind_t::close ) {
+					depth = depth > 0 ? depth - 1 : 0;
+					continue;
+				}
+				if( token.m_kind == token_kind_t::open ) {
+					++depth;
+					continue;
+				}
+				if( index + 1 >= tokens.size( ) )
+					break;
+
+				const token_t& next = tokens[ index + 1 ];
+				if( next.m_kind == token_kind_t::text ) {
+					visit( context, depth, token.m_text, next.m_text );
+					++index;
+				} else if( next.m_kind == token_kind_t::open ) {
+					++depth;
+					++index;
+				}
+			}
+		}
+
+		bool numeric( const std::string& text ) noexcept {
+			if( text.empty( ) )
+				return false;
+
+			for( const char value : text )
+				if( value < '0' || value > '9' )
+					return false;
+
+			return true;
+		}
+	}
+
+	std::vector< argument_t > split_command_line( const std::string& command_line ) {
+		return split( command_line, true );
+	}
+
+	std::vector< argument_t > split_arguments( const std::string& arguments ) {
+		return split( arguments, false );
+	}
+
+	bool is_game_executable( const std::string& path ) {
+		const std::size_t separator = path.find_last_of( "\\/" );
+		const std::string name      = separator == std::string::npos ? path : path.substr( separator + 1 );
+
+		return equal_without_case( name, game_executable_name );
+	}
+
+	std::string folder_of( const std::string& path ) {
+		const std::size_t separator = path.find_last_of( "\\/" );
+		if( separator == std::string::npos )
+			return { };
+
+		return path.substr( 0, separator );
+	}
+
+	launch_t parse_launch( const std::string& command_line ) {
+		const std::vector< argument_t > arguments = split_command_line( command_line );
+		launch_t                        launch{ };
+
+		// arguments[ 0 ] is p2sr.exe itself.
+		std::size_t first_game_argument = 1;
+		if( arguments.size( ) >= 2 && is_game_executable( arguments[ 1 ].m_value ) ) {
+			launch.m_game_executable = arguments[ 1 ].m_value;
+			first_game_argument      = 2;
+		}
+		if( arguments.size( ) > first_game_argument )
+			launch.m_game_arguments = trim_end( command_line.substr( arguments[ first_game_argument ].m_begin ) );
+
+		return launch;
+	}
+
+	bool has_switch( const std::string& arguments, const char* name ) {
+		for( const argument_t& argument : split_arguments( arguments ) )
+			if( equal_without_case( argument.m_value, name ) )
+				return true;
+
+		return false;
+	}
+
+	std::string with_default_switches( const std::string& arguments ) {
+		std::string result;
+		for( const char* name : default_switches ) {
+			if( has_switch( arguments, name ) )
+				continue;
+			if( !result.empty( ) )
+				result += ' ';
+			result += name;
+		}
+		if( !arguments.empty( ) ) {
+			if( !result.empty( ) )
+				result += ' ';
+			result += arguments;
+		}
+
+		return result;
+	}
+
+	std::string game_command_line( const std::string& game_executable, const std::string& arguments ) {
+		std::string       result   = "\"" + game_executable + "\"";
+		const std::string switches = with_default_switches( arguments );
+		if( !switches.empty( ) )
+			result += " " + switches;
+
+		return result;
+	}
+
+	std::vector< std::string > steam_library_folders( const std::string& library_folders ) {
+		std::vector< std::string > folders;
+		walk_vdf( library_folders, []( void* context, int depth, const std::string& key, const std::string& value ) {
+			auto& found = *static_cast< std::vector< std::string >* >( context );
+			// current format: "libraryfolders" { "0" { "path" "..." } };
+			// old format: "LibraryFolders" { "1" "..." }.
+			const bool current = depth == 2 && equal_without_case( key, "path" );
+			const bool old     = depth == 1 && numeric( key );
+			if( ( !current && !old ) || value.empty( ) )
+				return;
+
+			for( const std::string& folder : found )
+				if( folder == value )
+					return;
+			found.push_back( value ); }, &folders );
+
+		return folders;
+	}
+
+	std::string steam_install_dir( const std::string& manifest ) {
+		std::string install_dir;
+		walk_vdf( manifest, []( void* context, int depth, const std::string& key, const std::string& value ) {
+			auto& found = *static_cast< std::string* >( context );
+			if( depth == 1 && found.empty( ) && equal_without_case( key, "installdir" ) )
+				found = value; }, &install_dir );
+
+		return install_dir;
+	}
+}

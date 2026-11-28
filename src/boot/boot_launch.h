@@ -1,0 +1,89 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// the boot step's game-independent logic: reading the command line Steam
+// hands p2sr.exe, building the one the game sees, and reading Steam's library
+// files. it is portable and has no OS calls, so the tests run it directly.
+namespace p2sr::boot {
+	// the game's executable; Steam's %command% starts with its full path.
+	inline constexpr const char* game_executable_name = "portal2.exe";
+
+	// Portal 2's Steam app id.
+	inline constexpr const char* game_app_id = "620";
+
+	// the switches the boot step adds unless the user already set them:
+	// -novid skips the intro videos, -vulkan picks the only renderer we support.
+	inline constexpr const char* default_switches[]{ "-novid", "-vulkan" };
+
+	// one argument of a command line, unquoted, with where it sits in the line.
+	struct argument_t {
+		std::string m_value;
+		std::size_t m_begin;  // first character of the argument in the line
+		std::size_t m_end;    // one past its last character
+	};
+
+	// what Steam (or the user) asked p2sr.exe to start.
+	struct launch_t {
+		std::string m_game_executable;  // the portal2.exe path from %command%, or empty
+		std::string m_game_arguments;   // every argument after it, exactly as written
+	};
+
+	// splits a command line the way the MSVC runtime builds argv: the program
+	// name ends at the next quote or blank, later arguments follow the
+	// backslash and quote rules.
+	std::vector< argument_t > split_command_line( const std::string& command_line );
+
+	// splits arguments that don't start with a program name.
+	std::vector< argument_t > split_arguments( const std::string& arguments );
+
+	// the path's file name is portal2.exe, in any case.
+	bool is_game_executable( const std::string& path );
+
+	// the path without its last component and separator; empty without one.
+	std::string folder_of( const std::string& path );
+
+	// p2sr.exe's own command line, split into the game it should start and
+	// the arguments for it. without a portal2.exe path every argument is the
+	// game's, and the game is found through Steam instead.
+	launch_t parse_launch( const std::string& command_line );
+
+	// a switch is present, compared without case the way tier0 does.
+	bool has_switch( const std::string& arguments, const char* name );
+
+	// the game's arguments with every missing default switch put in front, so
+	// the user's own last argument still parses the way they wrote it.
+	std::string with_default_switches( const std::string& arguments );
+
+	// the command line the game sees: its own quoted path, then the arguments
+	// with the default switches.
+	std::string game_command_line( const std::string& game_executable, const std::string& arguments );
+
+	// the library folders listed in Steam's libraryfolders.vdf, both the
+	// current format ("path" keys) and the old one (numbered keys).
+	std::vector< std::string > steam_library_folders( const std::string& library_folders );
+
+	// the "installdir" of an appmanifest_<id>.acf; empty when it has none.
+	std::string steam_install_dir( const std::string& manifest );
+
+	// copies a module path into a caller's buffer the way GetModuleFileName
+	// does since Vista: the result is always terminated, and a path that
+	// doesn't fit is cut to size - 1 characters. returns the characters
+	// copied, or size when the path was cut, as the API does.
+	template < typename char_t >
+	std::uint32_t copy_module_path( const char_t* path, std::size_t length, char_t* buffer, std::uint32_t size, bool& truncated ) noexcept {
+		truncated = length >= size;
+		if( size == 0 || !buffer )
+			return 0;
+
+		const std::size_t count = truncated ? size - 1 : length;
+		for( std::size_t index = 0; index < count; ++index )
+			buffer[ index ] = path[ index ];
+		buffer[ count ] = 0;
+
+		return truncated ? size : static_cast< std::uint32_t >( count );
+	}
+}
