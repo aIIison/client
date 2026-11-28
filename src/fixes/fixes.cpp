@@ -119,8 +119,7 @@ namespace p2sr {
 			return;
 		}
 
-		const auto engine_factory = m_modules.m_engine.export_function< sdk::create_interface_fn_t >( "CreateInterface" );
-		m_interfaces.connect( engine_factory, m_modules );
+		m_interfaces.connect( m_modules );
 
 		// the performance commands: p2sr_performance is p2boost_enable,
 		// p2sr_feature p2boost_fix for every row, p2sr_trace p2boost_trace.

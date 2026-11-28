@@ -24,10 +24,10 @@ namespace p2sr {
 		m_core                                 = Module::containing( reinterpret_cast< const void* >( &find_dxvk_device ) );
 	}
 
-	void Portal2Interfaces::connect( sdk::create_interface_fn_t engine_factory, const portal2_modules_t& modules ) noexcept {
+	void Portal2Interfaces::connect( const portal2_modules_t& modules ) noexcept {
 		disconnect( );
 
-		const sdk::InterfaceFactory engine{ engine_factory };
+		const sdk::InterfaceFactory engine{ modules.m_engine };
 		const sdk::InterfaceFactory client{ modules.m_client };
 		const sdk::InterfaceFactory materials{ modules.m_material_system };
 		const sdk::InterfaceFactory surface{ modules.m_surface };

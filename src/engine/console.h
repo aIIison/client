@@ -1,5 +1,7 @@
 #pragma once
 
+#include "module.h"
+
 #include <cstdint>
 
 namespace p2sr {
@@ -21,10 +23,11 @@ namespace p2sr {
 	// prints with the whole message in one color and resets to normal afterwards.
 	void console_print_color( console_color color, const char* format, ... );
 
-	// text printed from any other thread is queued and printed by
-	// console_flush, because tier0's spew interleaves when two threads print.
-	// called at startup before any worker thread starts.
-	void console_set_main_thread( ) noexcept;
+	// print through tier0's spew from now on, and make the calling thread the
+	// main thread: text printed from any other thread is queued and printed
+	// by console_flush, because tier0's spew interleaves when two threads
+	// print. until then, text only goes to the debugger (os::debug_print).
+	void console_connect( const Module& tier0 ) noexcept;
 
 	// print queued worker-thread text; a no-op off the main thread.
 	void console_flush( );
