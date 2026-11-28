@@ -1,5 +1,6 @@
 #include "client.h"
 
+#include "clock.h"
 #include "cm_maps.h"
 #include "console.h"
 #include "store_schema.h"
@@ -93,6 +94,10 @@ namespace p2sr {
 		// write attempts while they install.
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
+		// one session per client start: the menu's "This session" and the
+		// chambers' session attempts and best count from here.
+		if( m_store.opened( ) )
+			m_store.begin_session( unix_time( ) );
 
 		// a damaged history file was moved aside and a fresh one started.
 		std::string moved_to;
