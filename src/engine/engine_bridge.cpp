@@ -14,16 +14,17 @@
 namespace p2sr {
 	EngineBridge* EngineBridge::m_instance{ };
 
-	std::atomic< EngineBridge::frame_stage_notify_fn_t > EngineBridge::m_original_frame_stage_notify{ };
-	std::atomic< EngineBridge::client_void_fn_t >        EngineBridge::m_original_client_shutdown{ };
-	std::atomic< EngineBridge::client_void_fn_t >        EngineBridge::m_original_level_init_post_entity{ };
-	std::atomic< EngineBridge::client_void_fn_t >        EngineBridge::m_original_level_shutdown{ };
-	std::atomic< EngineBridge::game_frame_fn_t >         EngineBridge::m_original_game_frame{ };
-	std::atomic< EngineBridge::start_recording_fn_t >    EngineBridge::m_original_start_recording{ };
-	std::atomic< EngineBridge::stop_recording_fn_t >     EngineBridge::m_original_stop_recording{ };
-	std::atomic< EngineBridge::accept_input_fn_t >       EngineBridge::m_original_accept_input{ };
-	std::atomic< EngineBridge::portal_placement_fn_t >   EngineBridge::m_original_portal_placement{ };
-	std::atomic< EngineBridge::end_touch_fn_t >          EngineBridge::m_original_end_touch{ };
+	std::atomic< EngineBridge::frame_stage_notify_fn_t >   EngineBridge::m_original_frame_stage_notify{ };
+	std::atomic< EngineBridge::client_void_fn_t >          EngineBridge::m_original_client_shutdown{ };
+	std::atomic< EngineBridge::client_void_fn_t >          EngineBridge::m_original_level_init_post_entity{ };
+	std::atomic< EngineBridge::client_void_fn_t >          EngineBridge::m_original_level_shutdown{ };
+	std::atomic< EngineBridge::game_frame_fn_t >           EngineBridge::m_original_game_frame{ };
+	std::atomic< EngineBridge::start_recording_fn_t >      EngineBridge::m_original_start_recording{ };
+	std::atomic< EngineBridge::stop_recording_fn_t >       EngineBridge::m_original_stop_recording{ };
+	std::atomic< EngineBridge::accept_input_fn_t >         EngineBridge::m_original_accept_input{ };
+	std::atomic< EngineBridge::accept_input_pointer_fn_t > EngineBridge::m_original_accept_input_pointer{ };
+	std::atomic< EngineBridge::portal_placement_fn_t >     EngineBridge::m_original_portal_placement{ };
+	std::atomic< EngineBridge::end_touch_fn_t >            EngineBridge::m_original_end_touch{ };
 
 	namespace {
 		using get_base_entity_fn_t = void*(P2SR_THISCALL*)( void* self );
@@ -371,8 +372,12 @@ namespace p2sr {
 	void EngineBridge::install_demo_recorder( ) {
 		const Address disconnect = m_modules.m_engine.find( m_signatures->client_state_disconnect );
 		const Address load       = disconnect ? disconnect.add( m_signatures->xref_client_state_disconnect_demo_recorder - 2 ) : Address{ };
-		void*         recorder   = load && load.at< std::uint16_t >( ) == 0x0d8b ? load.add( 2 ).to< Address >( ).to< void* >( ) : nullptr;
-		void**        methods    = vmt_of( recorder );
+		// `mov ecx, [imm32]` (8B 0D) on Windows, `mov eax, [imm32]` (A1) on
+		// Linux; either way the operand is the recorder pointer's address.
+		const Address operand  = disconnect ? disconnect.add( m_signatures->xref_client_state_disconnect_demo_recorder ) : Address{ };
+		const bool    loads    = ( load && load.at< std::uint16_t >( ) == 0x0d8b ) || ( operand && operand.add( -1 ).at< std::uint8_t >( ) == 0xa1 );
+		void*         recorder = loads ? operand.to< Address >( ).to< void* >( ) : nullptr;
+		void**        methods  = vmt_of( recorder );
 		if( !methods || !m_modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
 			add_problem( "engine bridge: the demo recorder wasn't found; demo_start and demo_stop are off" );
 			return;
@@ -418,8 +423,13 @@ namespace p2sr {
 		// detours install on the game thread, the only one that runs these
 		// functions, so their originals are set before any call reaches them.
 		const Address accept_input = server.find( m_signatures->accept_input );
-		if( accept_input && m_accept_input.install( accept_input.as< void* >( ), m_signatures->accept_input_prologue, reinterpret_cast< void* >( &AcceptInput ) ) ) {
-			m_original_accept_input.store( reinterpret_cast< accept_input_fn_t >( m_accept_input.trampoline( ) ), std::memory_order_release );
+		const bool    by_pointer   = m_signatures->accept_input_variant_by_pointer;
+		void*         hook         = by_pointer ? reinterpret_cast< void* >( &AcceptInputPointer ) : reinterpret_cast< void* >( &AcceptInput );
+		if( accept_input && m_accept_input.install( accept_input.as< void* >( ), m_signatures->accept_input_prologue, hook ) ) {
+			if( by_pointer )
+				m_original_accept_input_pointer.store( reinterpret_cast< accept_input_pointer_fn_t >( m_accept_input.trampoline( ) ), std::memory_order_release );
+			else
+				m_original_accept_input.store( reinterpret_cast< accept_input_fn_t >( m_accept_input.trampoline( ) ), std::memory_order_release );
 			m_hooked[ static_cast< std::size_t >( event_t::entity_input ) ] = true;
 		} else {
 			add_problem( "engine bridge: the server's AcceptInput wasn't found or couldn't be hooked; entity_input is off" );
@@ -525,7 +535,7 @@ namespace p2sr {
 			return nullptr;
 
 		void* unknown = read< void* >( edict, sdk::edict_unknown_offset );
-		return unknown ? vfunc< get_base_entity_fn_t >( unknown, sdk::server_unknown_get_base_entity_slot )( unknown ) : nullptr;
+		return unknown ? vfunc< get_base_entity_fn_t >( unknown, static_cast< std::ptrdiff_t >( m_signatures->server_unknown_get_base_entity_slot ) )( unknown ) : nullptr;
 	}
 
 	std::int32_t EngineBridge::player_number( const void* entity ) const noexcept {
@@ -765,6 +775,18 @@ namespace p2sr {
 
 	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value,
 	                                                   int output ) {
+		report_input( self, input, value );
+		return m_original_accept_input.load( std::memory_order_acquire )( self, input, activator, caller, value, output );
+	}
+
+	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInputPointer( void* self P2SR_EDX, const char* input, void* activator, void* caller,
+	                                                          const sdk::variant_t* value, int output ) {
+		if( value )
+			report_input( self, input, *value );
+		return m_original_accept_input_pointer.load( std::memory_order_acquire )( self, input, activator, caller, value, output );
+	}
+
+	void EngineBridge::report_input( void* self, const char* input, const sdk::variant_t& value ) {
 		// the input is reported before it runs, as the entity may remove itself.
 		// nothing is formatted while no one listens.
 		EngineBridge* bridge = m_instance;
@@ -777,8 +799,6 @@ namespace p2sr {
 			bridge->m_events->dispatch( entity_input_event_t{ target_name ? target_name : "", class_name ? class_name : "", input ? input : "",
 			                                                  parameter, bridge->current_tick( ) } );
 		}
-
-		return m_original_accept_input.load( std::memory_order_acquire )( self, input, activator, caller, value, output );
 	}
 
 	// the placement step credits the owner's portals placed statistic only

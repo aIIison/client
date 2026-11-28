@@ -19,9 +19,8 @@ REA couldn't open the `client.dll` copy: Ghidra's auto-analysis timed out three 
 (330 s each). The client facts below were checked by disassembling the copied file with a
 script and then seen working in the game. Their status says so.
 
-Linux: none of these have been looked up on Linux yet. The Linux signature file leaves every
-bridge field empty, so the bridge reports `unsupported` there and fires nothing. Port issue
-#36. Every "Signature (Linux)" below is "none yet, #36".
+Linux: every value below has a Linux counterpart, found in #61 and listed in [Linux](#linux)
+at the end, with the three places where Linux needs different code.
 
 ### How it was checked in the game
 
@@ -44,7 +43,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Used by:** `src/engine/engine_bridge.cpp: EngineBridge::watch`, #8. The first call
   installs everything else on the game thread. Stage 0 (`FRAME_START`) runs the per-frame work.
 - **Signature (Windows):** n/a, a vtable slot.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** n/a.
 - **How found:** already noted for the render hook. Each call fires once per frame per stage.
 - **Evidence:** in the game: `frame` events came at frame rate with a rising frame count.
@@ -61,7 +60,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   modules are still loaded. `LevelInitPostEntity` fires `map_loaded` and drives `level_start`
   and `restart`. `LevelShutdown` fires `level_end`.
 - **Signature (Windows):** n/a, vtable slots.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** n/a.
 - **How found:** the vtable read through the interface pointer from the copied file. The
   disassembly of each slot was compared with what the SDK says it does: slot 4 tears down,
@@ -83,7 +82,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   server isn't running (a coop guest, demo playback).
 - **Signature (Windows):** `55 8B EC 83 EC 24 A1 ? ? ? ? F3 0F 10 40 10 53 56`,
   `xref_client_hud_update_globals = 7`: the absolute address of the `CGlobalVarsBase*` global.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `client.dll` (byte scan of the copy).
 - **How found:** HudUpdate is slot 11 of `VClient016`. Its first load is the globals pointer;
   `+0x10` is the frame time in Portal 2's `CGlobalVarsBase` (see `server_globals` below).
@@ -121,7 +120,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   records both shifts.
 - **Used by:** `EngineBridge::on_frame`, `refresh_state`, `LevelInitPostEntity`.
 - **Signature (Windows):** n/a, vtable slots.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** n/a.
 - **How found:** REA string search for `VEngineClient015` (`ev_0271747fae0a`), its one xref
   at `0x1032df60` (`ev_7363cfbcd20c`), and the registration bytes (`ev_09049a39081a`) gave the
@@ -156,7 +155,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Recorder slots:** 1 `GetRecordingTick`, 2 `StartRecording`, 4 `IsRecording`,
   7 `StopRecording`. The order follows the public SDK `IDemoRecorder`
   (`GetDemoFile` 0 and so on). 7 is confirmed by the call above.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `engine.dll` (byte scan of the copy). The same signature is used by p2boost.
 - **How found:** reused from p2boost (copying it is allowed by AGENTS.md). Before use, the
   bridge checks that the recorder's vtable `methods[-1]` (its RTTI locator) is inside
@@ -179,7 +178,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Used by:** `EngineBridge::install_server`. `GameFrame` runs the per-tick work: player
   samples, `player_spawn`, the CM timer. `GetGlobalVars` gives the server's `CGlobalVars`.
 - **Signature (Windows):** n/a, interface slots. `server_module = "server.dll"`.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** n/a.
 - **How found:** public SDK `eiface.h` order. In REA the slot-4 body scales
   `gpGlobals->frametime` (`+0x10`), runs the entity think loop and ends with `ret 4` (one
@@ -200,7 +199,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   `src/engine/interfaces/server.h` has `static_assert`s on the offsets.
 - **Used by:** `refresh_state`, `on_game_frame`, `player_entity`.
 - **Signature (Windows):** n/a, a structure.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** n/a.
 - **How found:**
   - GameFrame scales `+0x10` (frametime) and tests `+0x18` (tickcount) (`ev_16e90b213dad`).
@@ -220,7 +219,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   `GetCollideable`, `GetNetworkable`, `GetBaseEntity`).
 - **Used by:** `EngineBridge::player_entity`. Player `n` is edict `n + 1`.
 - **Signature (Windows):** n/a.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** n/a.
 - **How found:** public SDK `edict.h` and `iserverunknown.h`.
 - **Evidence:** in the game: the player's position and ground flag in `frame` events matched
@@ -240,7 +239,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Signature (Windows):** `55 8B EC A1 ? ? ? ? 81 EC 44 01 00 00 83 78 30 00 53 8B 5D 10 56 57 8B F1 0F 84`.
   `accept_input_prologue = 8`: `push ebp / mov ebp, esp / mov eax, [imm32]`. That's three whole
   instructions; the absolute operand stays valid when moved to the trampoline.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `server.dll` (byte scan of the copy, then opened in REA).
 - **How found:**
   - The function compares each data-map input's name with the input string.
@@ -279,7 +278,7 @@ minute each. "Verified in game" below means the run printed the event or state d
     argument (`movzx ecx, byte [esi+0x504]`).
   - `portal_placed_position = 0x530`: the vector it passes to the virtual at vtable `+0x3b4`
     straight after a successful placement.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `server.dll` (byte scan, then opened in REA).
 - **How found:**
   - `IncrementPortalsPlaced` was found from the stats HUD format string
@@ -309,7 +308,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   `CmTimerTracker`).
 - **Signature (Windows):** `55 8B EC 83 EC 54 A1 ? ? ? ? F3 0F 10 40 0C 56 8B F1 F3 0F 10 8E ? ? ? ? F3 0F 5C 86`.
   `xref_update_seconds_taken_seconds = 23`: the `movss xmm1, [esi+disp32]` displacement, `0x164c`.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `server.dll` (byte scan, then opened in REA).
 - **How found:** the stats HUD string `Portals Placed: %d\nSteps Taken: %d\nTime: %d:%d`
   formats `+0x1644`, `+0x1648` and `+0x164c` (as minutes and seconds) (`ev_a3f164f8a54c`).
@@ -341,7 +340,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   tick. The hook goes through the handler's one vtable slot (`Module::unique_slot`).
 - **Signature (Windows):** `55 8B EC 83 EC 0C 56 57 8B 7D 08 8B 07 8B 90 54 01 00 00 8B F1 8B CF FF D2 84 C0 0F 84 ? ? ? ? 80 BE ? ? ? ? 00`.
   `xref_cm_end_touch_sad_horn = 35`: the `cmp byte [esi+disp32], 0` displacement, `0x4b2`.
-- **Signature (Linux):** none yet, #36.
+- **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `server.dll` (byte scan, then opened in REA). The vtable slot was found
   exactly once at run time (the bridge reported no problem).
 - **How found:** from the CM level-end routines (`ev_477716b813d3`, `ev_915b8f0d29fd`,
@@ -379,9 +378,9 @@ data description table, a name and offset per field, walked by script over the c
 `cl_sidespeed` to fill the `-1..1` fields of `player_state_t`.
 
 - **Used by:** `EngineBridge::sample_players`, `AcceptInput`.
-- **Signature (Linux):** none yet, #36.
-- **Confidence:** observed. **Risks:** a game update moving fields. Since #36 will need the
-  data-map walk again for Linux, the script approach is the check to repeat.
+- **Signature (Linux):** see [Linux](#linux) (#61).
+- **Confidence:** observed. **Risks:** a game update moving fields. The Linux values ([Linux](#linux)) came from
+  the same data-map walk, which is the check to repeat after an update.
 
 ## What the client sees as a coop guest (#27)
 
@@ -396,11 +395,155 @@ What a guest can fire from client-side data is #27's job.
 
 ## Linux
 
-Nothing for the bridge has been checked against the Linux binaries. `signatures_linux.cpp`
-leaves all the fields above empty, and `EngineBridge` then reports `unsupported` with no
-hooks. Port issue #36 needs:
+Task #61. Binaries from a native Linux Steam install of Portal 2 (inside WSL), copied out and
+opened with IDA (idalib). REA on this Windows host can't open 32-bit ELF files (see
+[loader.md](loader.md)).
 
-- the same interface slots in `engine.so`, `client.so` and `server.so`. Their symbols name
-  most of these functions, which makes them the easier side to start from;
-- the five signatures above;
-- the data-map offsets, which should be read again rather than assumed equal.
+| File | SHA-256 |
+|---|---|
+| `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` |
+| `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` |
+| `portal2/bin/linux32/server.so` | `cf5326a75931256500afc870af767c5a4bf2fc9e41ced337171e1e13cd96b6f0` |
+
+The modules are mostly stripped (a few hundred dynamic symbols, none for these functions),
+so everything was found the way the Windows notes describe: from strings, interface
+registrations and data maps. Three things differ from Windows and change code, not only
+values:
+
+- **Calling convention.** A `thiscall` method is cdecl with `this` as the first stack
+  argument (GCC), which is what `P2SR_THISCALL_HOOK` expands to on Linux.
+- **`AcceptInput`'s `variant_t` comes by hidden pointer.** The game's `variant_t` isn't
+  trivially copyable, so GCC passes its address: the function reads `[arg_10]`, `[arg_10+4]` …
+  `[arg_10+0x10]` field by field. The client's `sdk::variant_t` is trivially copyable, so a
+  hook declared by value would read the wrong stack slots. `accept_input_variant_by_pointer`
+  picks `AcceptInputPointer` instead.
+- **Entity virtual slots shift by one.** GCC puts a complete-object and a deleting destructor
+  where MSVC has one. So `IServerUnknown::GetBaseEntity` is slot 6 (`+0x18`, Windows 5), and
+  entity methods such as `IsPlayer` sit 4 bytes later (`+0x158` against `+0x154`). The
+  interfaces without a virtual destructor keep the Windows slots (all checked below).
+  `server_unknown_get_base_entity_slot` moved from a constant into `engine_signatures_t`.
+
+### Module names, `con_color_msg_export`, `client_path`, `dxvk_device`
+
+- `engine.so`, `inputsystem.so`, `materialsystem.so`, `vguimatsurface.so`, `vgui2.so`,
+  `shaderapivk.so`, `libdxvk_d3d9.so`, `libvstdlib.so`, `libtier0.so` in `bin/linux32/`;
+  `client.so` and `server.so` in `portal2/bin/linux32/`. The Vulkan loader is the system's
+  `libvulkan.so.1`.
+- `ConColorMsg`: `libtier0.so` exports `_Z11ConColorMsgRK5ColorPKcz` (`nm -D`).
+- `client_path`: `portal2/bin/linux32/client.so`. The game loads it as
+  `.../portal2/bin//linux32/client.so` (seen in the game through the module list), so
+  `game::detect` now collapses repeated `/` before comparing the end of the path. Without
+  that, no profile was active on Linux, and the render hook never looked for the device.
+- `dxvk_device`: the signature and the offset 5 from [renderer.md](renderer.md),
+  "Linux `dxvk_device`" (#46).
+- **Status:** module names and the export checked against the install (`ls`, `nm -D`).
+
+### `VClient016` slots (`client.so`)
+
+- Registered at `0x6db841` (factory `0x937240` returns the object `0x1905b20`). Its
+  constructor `0x93b8f0` stores the vtable `0x1219830`.
+- Slot 35 (`0x93c4d0`) switches on the frame stage, 0 to 6: `FrameStageNotify`. Slot 50
+  (`0x938050`) forwards to another object's `+0x94` or returns 1: `CanRecordDemo`. Slot 51 is
+  an empty `ret` (`OnDemoRecordStart`, empty in this build). 4, 6, 7 and 11 are at the same
+  indices; no destructor shift, as on Windows.
+- **Status:** static.
+
+### `client_hud_update` (Linux)
+
+- `VClient016` slot 11, `0x938ca0`. It loads the client's global variables
+  (`mov eax, [imm32]`) and reads their `+0x10`, like the Windows one.
+- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10`,
+  `xref_client_hud_update_globals = 10` (Windows 7). 1 match (IDA `find_bytes`).
+
+### `VEngineClient015` slots (`engine.so`)
+
+- Registered at `0x2577d4`; the vtable is `0x74e464`.
+- `ClientCmd_Unrestricted` is slot 108 here too. `client.so`'s `0xb50560` sends
+  `"joyadvancedupdate silent\n"` through `jmp [edx+0x1b0]`, as `client.dll` does.
+  `IsRecordingDemo` (slot 79, `0x38a4b0`) reads the demo recorder global, `IsPlayingDemo`
+  (78) is the slot before it, and `ClientCmd` (7) appends the command and a newline to the
+  command buffer. The order of the other slots the bridge calls is the same as Windows (no
+  virtual destructor in this interface).
+- **Status:** static for 7, 78, 79 and 108; the rest by order.
+
+### `client_state_disconnect` and the recorder slots (Linux)
+
+- `DemoRecord`, `0x397520` (by "Already recording."), shows the slots: `IsRecording`
+  `[vt+0x10]` (4), `StartRecording` `[vt+0x8]` (2), and the client's `CanRecordDemo` and
+  `OnDemoRecordStart` at `+0xc8` / `+0xcc`, all as on Windows. The recorder global is
+  `0xa8b5ec`.
+- `CClientState::Disconnect`, `0x528800`: the base `Disconnect`, the `[this+0x14]` test, the
+  static guard, then the demo player, then the recorder's `StopRecording` (`[vt+0x1c]`, 7),
+  the same structure as the Windows function.
+- **Signature (Linux):** `55 89 E5 56 8B 75 0C 53 8B 5D 08 83 EC 08 89 F0 0F B6 C0 50 53 E8 ? ? ? ? 83 C4 10 80 7B 14 00 74 0D 8D 65 F8 5B 5E 5D C3 8D B6 00 00 00 00 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 83 EC 08 8B 10 6A 00 50 FF 52 08 A1 ? ? ? ? 8B 10 89 04 24 FF 52 44 A1 ? ? ? ? 8B 10 89 04 24 FF 52 1C`.
+  `xref_client_state_disconnect_demo_recorder = 93`. 1 match.
+- **The load is `mov eax, [imm32]` (`A1`), not `mov ecx, [imm32]`.** No `8B 0D` load of
+  the recorder exists anywhere in `engine.so` (byte search), so the bridge and its test now
+  accept either. `GetRecordingTick` (1) is inferred from the same order.
+
+### `ServerGameDLL005` slot 4, `PlayerInfoManager002` slot 1, `GetBaseEntity` (`server.so`)
+
+- `ServerGameDLL005`: object `0x1297f98`, vtable `0xd8c868`. Slot 4 (`0x8050f0`) is the only
+  user of the `"CServerGameDLL::GameFrame"` profiling scope string: `GameFrame`.
+- `PlayerInfoManager002`: object `0x11dc4b8`, vtable `0xdd1900`. Slot 1 (`0x941280`) returns
+  the server's `gpGlobals`. Slot 0 (`GetPlayerInfo`, `0x941380`) reads the edict's
+  `IServerUnknown` at `+0xc` (the edict layout the bridge uses) and calls its `[vt+0x18]`, slot
+  6, to get the entity: `server_unknown_get_base_entity_slot = 6`.
+
+### `accept_input` (Linux)
+
+- `CBaseEntity::AcceptInput`, `0x7512a0`, the only user of both `"(%0.2f) input %s:
+  %s.%s(%s)\n"` and `"unhandled input: (%s) -> (%s,%s)\n"`.
+- **Signature (Linux):** `55 57 56 53 81 EC 4C 01 00 00 A1 ? ? ? ? 8B BC 24 64 01 00 00 8B 40 30 85 C0 0F 84`.
+  `accept_input_prologue = 10`: four pushes and `sub esp, 0x14c`, whole instructions with no
+  relative operands. 1 match.
+- Arguments: `this`, input, activator, caller, `variant_t*`, output ID (see above).
+
+### `portal_placement` (Linux)
+
+- `IncrementPortalsPlaced` is `0x99f810`, the one function that writes `player+0x165c`. Its
+  only caller is `0x590880`, the placement step, which re-arms the
+  `"CPortal_Base2D::TestRestingSurfaceThink"` think.
+- **Signature (Linux):** `55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01`.
+  `portal_placement_prologue = 7`. 1 match.
+- `portal_is_secondary = 0x51c`: the byte pushed to `IncrementPortalsPlaced`.
+  `portal_placed_position = 0x548`: the vector passed to the virtual at `+0x3b8` right after
+  (Windows `+0x3b4`, the destructor shift).
+
+### `cm_end_touch` (Linux)
+
+- `0x9c8070`, which plays `"ScriptedSequence.SadHorn"` three times. It calls the other
+  entity's `[vt+0x158]` (`IsPlayer`, Windows `+0x154`) and then tests the byte
+  `[this+0x4ca]`.
+- **Signature (Linux):** `56 53 83 EC 50 8B 74 24 60 8B 5C 24 5C 8B 06 56 FF 90 58 01 00 00 83 C4 10 84 C0 0F 84 ? ? ? ? 80 BB ? ? ? ? 00`.
+  `xref_cm_end_touch_sad_horn = 35`. 1 match.
+
+### `update_seconds_taken` and `player_portals_placed` (Linux)
+
+- The stats HUD string `"Portals Placed: %d\nSteps Taken: %d\nTime: %d:%d"` (`0x9a7550`)
+  reads `player+0x165c`, `+0x1660` and `+0x1664`: portals, steps, seconds.
+- `UpdateSecondsTaken`, `0x99fe10`, is the one function that stores `+0x1664`.
+- **Signature (Linux):** `55 57 56 53 83 EC 6C A1 ? ? ? ? 8B 9C 24 80 00 00 00 F3 0F 10 50 0C F3 0F 10 8B ? ? ? ? 0F 28 C2 F3 0F 58 C1 F3 0F 5C 83`.
+  `xref_update_seconds_taken_seconds = 28`. 1 match. `player_portals_placed = 0x165c`.
+
+### Entity and player offsets (Linux)
+
+From `server.so`'s data maps. Each entry is the field type, the name pointer, then the offset
+(`get_bytes` at the name pointer's xref):
+
+| Field | Linux | Windows | Data map entry | Cross-check |
+|---|---|---|---|---|
+| `entity_class_name` | `0x68` | `0x60` | `0x11a5720` | `GetDebugName` (`0x7470a0`) falls back to `+0x68` |
+| `entity_flags` | `0xd4` | `0xcc` | `0x11a6d60` | |
+| `entity_target_name` | `0xd8` | `0xd0` | `0x11a6260` | `GetDebugName` reads `+0xd8`; `AcceptInput`'s message reads `caller+0xd8` |
+| `entity_abs_velocity` | `0x174` | `0x16c` | `0x11a6760` | |
+| `entity_abs_origin` | `0x1d4` | `0x1cc` | `0x11a6a20` | |
+| `player_life_state` | `0x23d` | `0x229` | `0x11a5ee0` | |
+| `player_last_command` | `0xe24` | `0xe0c` | none | `GetLastUserCommand` |
+
+`player_last_command`: `CPlayerInfo` (vtable `0xdd1708`, stored at `player+0x1008`) answers
+`GetLastUserCommand` in `0x921660` (reached through the thunk `0x921790`). It copies
+`command_number` from `+0xe28`, `viewangles` from `+0xe30`, `forwardmove` from `+0xe3c` and
+`buttons` from `+0xe48`, so `m_LastCmd` starts at `0xe24`. The `CUserCmd` layout is the same.
+
+- **Confidence:** observed (static) for every value above. **Status:** in the game, see the PR.

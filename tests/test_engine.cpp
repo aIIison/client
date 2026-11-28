@@ -101,7 +101,11 @@ namespace p2sr::tests {
 			static_assert( sdk::IBaseClientDLL::frame_stage_notify_slot == 35 );
 			static_assert( sdk::IServerGameDLL::game_frame_slot == 4 );
 			static_assert( sdk::IPlayerInfoManager::get_global_vars_slot == 1 );
-			static_assert( sdk::server_unknown_get_base_entity_slot == 5 );
+			// MSVC: after IHandleEntity's three slots and GetCollideable and
+			// GetNetworkable; GCC adds a destructor pair in front.
+			const std::size_t base_entity = game::portal2_engine_signatures( ).server_unknown_get_base_entity_slot;
+			if( base_entity != 5 && base_entity != 6 )
+				return false;
 			static_assert( sizeof( sdk::variant_t ) == 20 );
 			static_assert( offsetof( sdk::variant_t, m_type ) == 16 );
 			static_assert( offsetof( sdk::server_globals_t, m_interval_per_tick ) == 0x1c );
@@ -125,7 +129,7 @@ namespace p2sr::tests {
 		}
 
 		// the shape of every bridge signature: a null one is unavailable on
-		// this OS (all of Linux, #36), and a filled one must be usable.
+		// this OS, and a filled one must be usable.
 		bool test_bridge_signatures( ) {
 			const game::engine_signatures_t& engine = *game::portal2( ).engine;
 			if( !signature_holds( engine.client_state_disconnect, engine.xref_client_state_disconnect_demo_recorder, 0 ) ||
@@ -136,11 +140,14 @@ namespace p2sr::tests {
 			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) )
 				return false;
 
-			// the recorder's load is `mov ecx, [imm32]` right before the operand.
+			// the recorder's load right before the operand: `mov ecx, [imm32]`
+			// (8B 0D, MSVC) or `mov eax, [imm32]` (A1, GCC).
 			if( engine.client_state_disconnect ) {
-				const pattern::bytes_t bytes = pattern::parse( engine.client_state_disconnect );
-				const auto             load  = static_cast< std::size_t >( engine.xref_client_state_disconnect_demo_recorder - 2 );
-				if( bytes[ load ].m_wildcard || bytes[ load ].m_value != 0x8b || bytes[ load + 1 ].m_value != 0x0d )
+				const pattern::bytes_t bytes   = pattern::parse( engine.client_state_disconnect );
+				const auto             operand = static_cast< std::size_t >( engine.xref_client_state_disconnect_demo_recorder );
+				const bool             mov_ecx = operand >= 2 && !bytes[ operand - 2 ].m_wildcard && bytes[ operand - 2 ].m_value == 0x8b && bytes[ operand - 1 ].m_value == 0x0d;
+				const bool             mov_eax = operand >= 1 && !bytes[ operand - 1 ].m_wildcard && bytes[ operand - 1 ].m_value == 0xa1;
+				if( !mov_ecx && !mov_eax )
 					return false;
 				const std::size_t slots[]{ engine.demo_recorder_get_recording_tick_slot, engine.demo_recorder_start_recording_slot,
 				                           engine.demo_recorder_is_recording_slot, engine.demo_recorder_stop_recording_slot };

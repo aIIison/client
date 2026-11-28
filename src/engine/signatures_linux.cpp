@@ -4,15 +4,65 @@ namespace p2sr::game {
 
 	namespace {
 
-		// Portal 2 on Linux. nothing is filled in yet: the module names, the
-		// ConColorMsg export, the client module path and the device signature
-		// need the Linux binaries (#36, #8), so every module lookup finds
-		// nothing and whatever needs one stays off. the engine bridge's
-		// signatures, slots and entity offsets (docs/re/engine_events.md) are
-		// unverified on Linux and stay null until #36, so p2sr_status lists
-		// every bridge piece as unavailable there.
+		// Portal 2 on Linux (the native build in bin/linux32 and
+		// portal2/bin/linux32). every value has a note in
+		// docs/re/engine_events.md ("Linux") or docs/re/renderer.md.
 		engine_signatures_t portal2_linux( ) noexcept {
-			return { };
+			engine_signatures_t signatures{ };
+			signatures.engine_module           = "engine.so";
+			signatures.input_system_module     = "inputsystem.so";
+			signatures.client_module           = "client.so";
+			signatures.material_system_module  = "materialsystem.so";
+			signatures.surface_module          = "vguimatsurface.so";
+			signatures.vgui_module             = "vgui2.so";
+			signatures.shader_api_module       = "shaderapivk.so";
+			signatures.dxvk_d3d9_module        = "libdxvk_d3d9.so";
+			signatures.vulkan_module           = "libvulkan.so.1";
+			signatures.vstdlib_module          = "libvstdlib.so";
+			signatures.tier0_module            = "libtier0.so";
+			signatures.con_color_msg_export    = "_Z11ConColorMsgRK5ColorPKcz";
+			signatures.client_path             = "portal2/bin/linux32/client.so";
+			signatures.dxvk_device             = "83 EC 08 89 2D ? ? ? ? 68 E1 0D 74 5E 53 E8";
+			signatures.xref_dxvk_device_global = 5;
+
+			// the engine bridge.
+			signatures.server_module = "server.so";
+
+			signatures.client_state_disconnect                    = "55 89 E5 56 8B 75 0C 53 8B 5D 08 83 EC 08 89 F0 0F B6 C0 50 53 E8 ? ? ? ? 83 C4 10 80 7B 14 00 74 0D 8D 65 F8 5B 5E 5D C3 8D B6 00 00 00 00 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 83 EC 08 8B 10 6A 00 50 FF 52 08 A1 ? ? ? ? 8B 10 89 04 24 FF 52 44 A1 ? ? ? ? 8B 10 89 04 24 FF 52 1C";
+			signatures.xref_client_state_disconnect_demo_recorder = 93;
+			signatures.demo_recorder_get_recording_tick_slot      = 1;
+			signatures.demo_recorder_start_recording_slot         = 2;
+			signatures.demo_recorder_is_recording_slot            = 4;
+			signatures.demo_recorder_stop_recording_slot          = 7;
+
+			signatures.client_hud_update              = "55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10";
+			signatures.xref_client_hud_update_globals = 10;
+
+			signatures.accept_input                        = "55 57 56 53 81 EC 4C 01 00 00 A1 ? ? ? ? 8B BC 24 64 01 00 00 8B 40 30 85 C0 0F 84";
+			signatures.accept_input_prologue               = 10;
+			signatures.accept_input_variant_by_pointer     = true;
+			signatures.server_unknown_get_base_entity_slot = 6;
+
+			signatures.portal_placement          = "55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01";
+			signatures.portal_placement_prologue = 7;
+
+			signatures.cm_end_touch               = "56 53 83 EC 50 8B 74 24 60 8B 5C 24 5C 8B 06 56 FF 90 58 01 00 00 83 C4 10 84 C0 0F 84 ? ? ? ? 80 BB ? ? ? ? 00";
+			signatures.xref_cm_end_touch_sad_horn = 35;
+
+			signatures.update_seconds_taken              = "55 57 56 53 83 EC 6C A1 ? ? ? ? 8B 9C 24 80 00 00 00 F3 0F 10 50 0C F3 0F 10 8B ? ? ? ? 0F 28 C2 F3 0F 58 C1 F3 0F 5C 83";
+			signatures.xref_update_seconds_taken_seconds = 28;
+
+			signatures.entity_class_name      = 0x68;
+			signatures.entity_flags           = 0xd4;
+			signatures.entity_target_name     = 0xd8;
+			signatures.entity_abs_velocity    = 0x174;
+			signatures.entity_abs_origin      = 0x1d4;
+			signatures.player_life_state      = 0x23d;
+			signatures.player_last_command    = 0xe24;
+			signatures.player_portals_placed  = 0x165c;
+			signatures.portal_is_secondary    = 0x51c;
+			signatures.portal_placed_position = 0x548;
+			return signatures;
 		}
 
 	}

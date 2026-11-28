@@ -92,30 +92,32 @@ namespace p2sr {
 		// the frame stage Source calls first in every frame (cdll_int.h).
 		static constexpr int frame_start{ 0 };
 
-		using frame_stage_notify_fn_t = void( P2SR_THISCALL* )( void* self, int stage );
-		using client_void_fn_t        = void( P2SR_THISCALL* )( void* self );
-		using game_frame_fn_t         = void( P2SR_THISCALL* )( void* self, bool simulating );
-		using start_recording_fn_t    = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
-		using stop_recording_fn_t     = void( P2SR_THISCALL* )( void* self );
-		using accept_input_fn_t       = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
-		using portal_placement_fn_t   = void( P2SR_THISCALL* )( void* self );
-		using end_touch_fn_t          = void( P2SR_THISCALL* )( void* self, void* other );
+		using frame_stage_notify_fn_t   = void( P2SR_THISCALL* )( void* self, int stage );
+		using client_void_fn_t          = void( P2SR_THISCALL* )( void* self );
+		using game_frame_fn_t           = void( P2SR_THISCALL* )( void* self, bool simulating );
+		using start_recording_fn_t      = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
+		using stop_recording_fn_t       = void( P2SR_THISCALL* )( void* self );
+		using accept_input_fn_t         = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
+		using accept_input_pointer_fn_t = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, const sdk::variant_t* value, int output );
+		using portal_placement_fn_t     = void( P2SR_THISCALL* )( void* self );
+		using end_touch_fn_t            = void( P2SR_THISCALL* )( void* self, void* other );
 
 		static EngineBridge* m_instance;
 
 		// the hooked functions' originals. they outlive remove( ): when
 		// another tool hooked on top of ours, our function stays in its chain
 		// and must keep forwarding.
-		static std::atomic< frame_stage_notify_fn_t > m_original_frame_stage_notify;
-		static std::atomic< client_void_fn_t >        m_original_client_shutdown;
-		static std::atomic< client_void_fn_t >        m_original_level_init_post_entity;
-		static std::atomic< client_void_fn_t >        m_original_level_shutdown;
-		static std::atomic< game_frame_fn_t >         m_original_game_frame;
-		static std::atomic< start_recording_fn_t >    m_original_start_recording;
-		static std::atomic< stop_recording_fn_t >     m_original_stop_recording;
-		static std::atomic< accept_input_fn_t >       m_original_accept_input;
-		static std::atomic< portal_placement_fn_t >   m_original_portal_placement;
-		static std::atomic< end_touch_fn_t >          m_original_end_touch;
+		static std::atomic< frame_stage_notify_fn_t >   m_original_frame_stage_notify;
+		static std::atomic< client_void_fn_t >          m_original_client_shutdown;
+		static std::atomic< client_void_fn_t >          m_original_level_init_post_entity;
+		static std::atomic< client_void_fn_t >          m_original_level_shutdown;
+		static std::atomic< game_frame_fn_t >           m_original_game_frame;
+		static std::atomic< start_recording_fn_t >      m_original_start_recording;
+		static std::atomic< stop_recording_fn_t >       m_original_stop_recording;
+		static std::atomic< accept_input_fn_t >         m_original_accept_input;
+		static std::atomic< accept_input_pointer_fn_t > m_original_accept_input_pointer;
+		static std::atomic< portal_placement_fn_t >     m_original_portal_placement;
+		static std::atomic< end_touch_fn_t >            m_original_end_touch;
 
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
 		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
@@ -125,6 +127,10 @@ namespace p2sr {
 		static int P2SR_THISCALL_HOOK  StartRecording( void* self P2SR_EDX, const char* name, bool continuously );
 		static void P2SR_THISCALL_HOOK StopRecording( void* self P2SR_EDX );
 		static bool P2SR_THISCALL_HOOK AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
+		// the same, for a game that passes variant_t by a hidden pointer (GCC).
+		static bool P2SR_THISCALL_HOOK AcceptInputPointer( void* self P2SR_EDX, const char* input, void* activator, void* caller, const sdk::variant_t* value,
+		                                                   int output );
+		static void                    report_input( void* self, const char* input, const sdk::variant_t& value );
 		static void P2SR_THISCALL_HOOK PortalPlacement( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
 

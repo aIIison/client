@@ -51,9 +51,8 @@ namespace p2sr::sdk {
 	inline constexpr std::size_t   edict_unknown_offset{ 12 };  // IServerUnknown* m_pUnk
 	inline constexpr std::uint32_t edict_free_flag{ 1u << 1 };  // FL_EDICT_FREE in m_fStateFlags
 
-	// IServerUnknown::GetBaseEntity, after IHandleEntity's three slots and
-	// GetCollideable and GetNetworkable.
-	inline constexpr std::size_t server_unknown_get_base_entity_slot{ 5 };
+	// IServerUnknown::GetBaseEntity's slot differs between compilers, so it
+	// is in engine_signatures_t (server_unknown_get_base_entity_slot).
 
 	// CUserCmd, the public SDK's layout (usercmd.h): a vtable, then
 	// command_number, tick_count, viewangles, forwardmove, sidemove, upmove

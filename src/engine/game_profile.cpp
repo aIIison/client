@@ -15,12 +15,19 @@ namespace p2sr::game {
 
 		// paths are UTF-8; only ASCII letters fold, which covers the game's own
 		// directory and file names.
+		// also collapses repeated '/': Linux Portal 2 loads its client module as
+		// ".../portal2/bin//linux32/client.so".
 		std::string lower( std::string value ) {
-			for( char& character : value ) {
+			std::string out;
+			out.reserve( value.size( ) );
+			for( char character : value ) {
 				if( character >= 'A' && character <= 'Z' )
 					character = static_cast< char >( character - 'A' + 'a' );
+				if( character == '/' && !out.empty( ) && out.back( ) == '/' )
+					continue;
+				out += character;
 			}
-			return value;
+			return out;
 		}
 
 		bool path_ends_with( const std::string& path, const char* suffix ) {
