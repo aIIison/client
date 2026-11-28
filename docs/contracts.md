@@ -87,7 +87,11 @@ the **run status** and the group.
 The table already has a row for every feature the plan names: the client features, the practice
 tools, p2boost's thirteen performance fixes (names, defaults, maxima and help copied from
 p2boost, all `pending_approval`) and the four front-end trims. A task implements its rows; it
-doesn't add or rename them. A new row needs a `contract` issue.
+doesn't rename them or change their run status, default or maximum: that needs a `contract`
+issue, and a run status change also needs the verifiers. **Appending** a new row (and its
+`feature_t` value) at the end of the table is allowed in a feature PR, like the `Client` edit
+below; say so in the PR. Two PRs that both append resolve the conflict by rebasing, never by
+reordering.
 
 ## `core/events.h`
 
