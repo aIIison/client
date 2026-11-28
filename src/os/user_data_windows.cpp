@@ -36,6 +36,17 @@ namespace p2sr::os {
 		return ok;
 	}
 
+	std::string environment_variable( const char* name ) {
+		const std::wstring wide_name = to_wide( name );
+		const DWORD        length    = GetEnvironmentVariableW( wide_name.c_str( ), nullptr, 0 );
+		if( length == 0 )
+			return { };
+
+		std::wstring value( length, L'\0' );
+		value.resize( GetEnvironmentVariableW( wide_name.c_str( ), value.data( ), length ) );
+		return to_utf8( value );
+	}
+
 	void set_environment_default( const char* name, const std::string& value ) {
 		const std::wstring wide_name = to_wide( name );
 		if( GetEnvironmentVariableW( wide_name.c_str( ), nullptr, 0 ) == 0 )

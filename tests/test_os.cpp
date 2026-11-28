@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "hook.h"
 #include "os.h"
+#include "user_data.h"
 #include "vmt.h"
 
 #include <cstdint>
@@ -228,6 +229,14 @@ namespace p2sr::tests {
 			return eax == 0x2a2a2a2a && g_thunk_esp && os::module_containing( reinterpret_cast< const void* >( g_thunk_return ) ) == self;
 		}
 
+		// a default is set once and never replaces a value already there.
+		bool test_environment_default( ) {
+			const char* const name = "P2SR_TEST_ENVIRONMENT_DEFAULT";
+			os::set_environment_default( name, "first" );
+			os::set_environment_default( name, "second" );
+			return os::environment_variable( name ) == "first" && os::environment_variable( "P2SR_TEST_NOT_SET_ANYWHERE" ).empty( );
+		}
+
 		constexpr test_t tests[]{
 		    { "protection_flags", test_protection_flags },
 		    { "query", test_query },
@@ -237,6 +246,7 @@ namespace p2sr::tests {
 		    { "thread_id", test_thread_id },
 		    { "member_hook_abi", test_member_hook_abi },
 		    { "register_thunk", test_register_thunk },
+		    { "environment_default", test_environment_default },
 		};
 	}
 
