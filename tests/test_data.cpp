@@ -1,38 +1,603 @@
+#include "cm_maps.h"
 #include "store.h"
+#include "store_schema.h"
 #include "tests.h"
 
+#include <sqlite3.h>
+
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <set>
 #include <string>
+#include <system_error>
 #include <type_traits>
 
 namespace p2sr::tests {
 	namespace {
-		// records are plain data, so the game thread can hand them to the
-		// worker by copy; until task 1.4 the stub store never opens and every
-		// read is empty.
-		bool test_store_stub( ) {
+		namespace fs = std::filesystem;
+
+		// a fresh folder under the system temp directory, removed with
+		// everything in it when the test ends.
+		class TempFolder {
+		public:
+			~TempFolder( ) {
+				std::error_code error;
+				fs::remove_all( m_path, error );
+			}
+
+			explicit TempFolder( const char* name ) {
+				static unsigned counter{ };
+				std::error_code error;
+				const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
+				m_path                = fs::temp_directory_path( error ) / ( "p2sr_test_" + std::string{ name } + "_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
+				fs::create_directories( m_path, error );
+				m_text = m_path.u8string( );
+			}
+
+			TempFolder( const TempFolder& )            = delete;
+			TempFolder& operator=( const TempFolder& ) = delete;
+
+			const char* path( ) const noexcept {
+				return m_text.c_str( );
+			}
+
+			std::string file( const char* name ) const {
+				return ( m_path / name ).u8string( );
+			}
+
+			// the files whose name starts with prefix.
+			std::size_t count( const char* prefix ) const {
+				std::size_t     found{ };
+				std::error_code error;
+				for( const fs::directory_entry& entry : fs::directory_iterator{ m_path, error } )
+					if( entry.path( ).filename( ).u8string( ).rfind( prefix, 0 ) == 0 )
+						++found;
+				return found;
+			}
+
+		private:
+			fs::path    m_path;
+			std::string m_text;
+		};
+
+		bool exec_sql( const std::string& path, const char* sql ) {
+			sqlite3* database{ };
+			bool     ok = sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr ) == SQLITE_OK &&
+			          sqlite3_exec( database, sql, nullptr, nullptr, nullptr ) == SQLITE_OK;
+			sqlite3_close_v2( database );
+			return ok;
+		}
+
+		std::string read_bytes( const std::string& path ) {
+			std::ifstream file{ fs::u8path( path ), std::ios::binary };
+			return { std::istreambuf_iterator< char >{ file }, std::istreambuf_iterator< char >{} };
+		}
+
+		// cached_response waits until every queued write has landed, which
+		// makes it the tests' barrier against the worker.
+		void flush( const Store& store ) {
+			std::string  body;
+			std::int64_t fetched_at{ };
+			store.cached_response( "flush", body, fetched_at );
+		}
+
+		attempt_t make_attempt( const char* map, const char* category, attempt_result_t result, std::int32_t ticks, std::int64_t started_at, bool practice ) {
+			attempt_t attempt{ };
+			std::snprintf( attempt.m_map, sizeof( attempt.m_map ), "%s", map );
+			std::snprintf( attempt.m_category, sizeof( attempt.m_category ), "%s", category );
+			attempt.m_result     = result;
+			attempt.m_ticks      = ticks;
+			attempt.m_started_at = started_at;
+			attempt.m_practice   = practice;
+			return attempt;
+		}
+
+		// an attempt with three splits a, b and exit; zero ticks means not reached.
+		void record( Store& store, attempt_result_t result, std::int32_t a, std::int32_t b, std::int32_t exit, std::int64_t started_at, bool practice = false ) {
+			const split_t splits[]{ { "a", a }, { "b", b }, { "exit", exit } };
+			std::size_t   count = 1;
+			std::int32_t  ticks = a;
+			if( b ) {
+				count = 2;
+				ticks = b;
+			}
+			if( exit ) {
+				count = 3;
+				ticks = exit;
+			}
+			store.record_attempt( make_attempt( "sp_a2_column_blocker", "cm", result, ticks, started_at, practice ), splits, count );
+		}
+
+		bool same_splits( const split_t* splits, std::size_t count, const char* const* names, const std::int32_t* ticks ) {
+			for( std::size_t index = 0; index < count; ++index )
+				if( std::strcmp( splits[ index ].m_name, names[ index ] ) != 0 || splits[ index ].m_ticks != ticks[ index ] )
+					return false;
+			return true;
+		}
+
+		// records are plain data, so the game thread hands them to the worker
+		// by copy; a store that isn't open drops writes and reads empty.
+		bool test_store_closed( ) {
 			static_assert( std::is_trivially_copyable_v< attempt_t > );
 			static_assert( std::is_trivially_copyable_v< split_t > );
 			static_assert( std::is_trivially_copyable_v< chamber_stats_t > );
 			static_assert( std::is_trivially_copyable_v< demo_t > );
+			static_assert( std::is_trivially_copyable_v< pb_t > );
 
 			Store store;
-			if( store.open( "p2sr_test_data" ) || store.opened( ) )
+			if( store.open( nullptr ) || store.open( "" ) || store.open( "p2sr_test_data_missing_folder" ) || store.opened( ) )
 				return false;
 
-			const attempt_t attempt{ "sp_a2_column_blocker", "cm", attempt_result_t::finished, 565, 0, false, false, "" };
+			const attempt_t attempt = make_attempt( "sp_a2_column_blocker", "cm", attempt_result_t::finished, 565, 0, false );
 			const split_t   split{ "exit", 565 };
 			store.record_attempt( attempt, &split, 1 );
+			store.mod_set( "test", "key", "value" );
+			store.close( );
 
 			chamber_stats_t stats{ };
 			std::int32_t    history[ max_store_history ]{ };
 			std::string     body;
 			std::int64_t    fetched_at{ };
-			return !store.chamber( "sp_a2_column_blocker", "cm", stats ) && store.history( "sp_a2_column_blocker", "cm", history, max_store_history ) == 0 &&
-			       !store.cached_response( "map/sp/1", body, fetched_at ) && !store.mod_get( "test", "key", body );
+			return !store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_pb_ticks == no_time && stats.m_session_best_ticks == no_time &&
+			       store.history( "sp_a2_column_blocker", "cm", history, max_store_history ) == 0 && !store.cached_response( "map/sp/1", body, fetched_at ) &&
+			       !store.mod_get( "test", "key", body );
+		}
+
+		// attempts become counts, history bars, PBs (run mode only), golds
+		// (best segments, from resets too) and session stats; all of it is
+		// rebuilt from disk on reopen except the session, which is per start.
+		bool test_store_history( ) {
+			TempFolder folder{ "history" };
+			{
+				Store store;
+				if( !store.open( folder.path( ) ) || !store.opened( ) || store_database_version( folder.file( store_file_name ).c_str( ) ) != store_schema_version )
+					return false;
+
+				const std::uint32_t revision = store.revision( );
+				store.begin_session( 1000 );
+				record( store, attempt_result_t::reset, 100, 250, 0, 1001 );
+				record( store, attempt_result_t::finished, 120, 300, 600, 1010 );
+				record( store, attempt_result_t::finished, 50, 100, 400, 1020, true );  // practice: counted, never timed
+				record( store, attempt_result_t::finished, 90, 260, 650, 1030 );
+				record( store, attempt_result_t::finished, 110, 250, 560, 1040 );
+				store.record_attempt( make_attempt( "sp_a2_column_blocker", "glitchless", attempt_result_t::finished, 900, 1050, false ), nullptr, 0 );
+				flush( store );
+				if( store.revision( ) == revision )
+					return false;
+
+				chamber_stats_t stats{ };
+				if( !store.chamber( "sp_a2_column_blocker", "cm", stats ) || stats.m_pb_ticks != 560 || stats.m_attempts != 5 || stats.m_finished != 4 ||
+				    stats.m_last_attempt_at != 1040 || stats.m_session_attempts != 5 || stats.m_session_best_ticks != 560 )
+					return false;
+
+				std::int32_t history[ max_store_history ]{ };
+				if( store.history( "sp_a2_column_blocker", "cm", history, max_store_history ) != 3 || history[ 0 ] != 600 || history[ 1 ] != 650 || history[ 2 ] != 560 )
+					return false;
+
+				split_t            splits[ max_store_splits ]{ };
+				const char* const  names[]{ "a", "b", "exit" };
+				const std::int32_t pb[]{ 110, 250, 560 };
+				const std::int32_t golds[]{ 90, 140, 300 };
+				if( store.pb_splits( "sp_a2_column_blocker", "cm", splits, max_store_splits ) != 3 || !same_splits( splits, 3, names, pb ) )
+					return false;
+				if( store.gold_splits( "sp_a2_column_blocker", "cm", splits, max_store_splits ) != 3 || !same_splits( splits, 3, names, golds ) )
+					return false;
+
+				session_stats_t session{ };
+				if( !store.session( session ) || session.m_started_at != 1000 || session.m_attempts != 6 || session.m_pbs != 3 ||
+				    session.m_play_seconds != ( 250 + 600 + 400 + 650 + 560 + 900 ) / 60 )
+					return false;
+
+				pb_t pbs[ 8 ]{ };
+				if( store.recent_pbs( pbs, 8 ) != 3 || std::strcmp( pbs[ 0 ].m_category, "glitchless" ) != 0 || pbs[ 1 ].m_ticks != 560 ||
+				    pbs[ 1 ].m_previous_ticks != 600 || pbs[ 2 ].m_ticks != 600 || pbs[ 2 ].m_previous_ticks != no_time || pbs[ 1 ].m_set_at != 1040 + 560 / 60 )
+					return false;
+
+				if( !store.chamber( "sp_a2_column_blocker", "glitchless", stats ) || stats.m_pb_ticks != 900 || store.chamber( "sp_a2_laser_intro", "cm", stats ) )
+					return false;
+			}
+
+			Store store;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			chamber_stats_t stats{ };
+			session_stats_t session{ };
+			if( !store.chamber( "sp_a2_column_blocker", "cm", stats ) || stats.m_pb_ticks != 560 || stats.m_attempts != 5 || stats.m_finished != 4 ||
+			    stats.m_last_attempt_at != 1040 || stats.m_session_attempts != 0 || stats.m_session_best_ticks != no_time || store.session( session ) )
+				return false;
+
+			std::int32_t       history[ max_store_history ]{ };
+			split_t            splits[ max_store_splits ]{ };
+			const char* const  names[]{ "a", "b", "exit" };
+			const std::int32_t pb[]{ 110, 250, 560 };
+			const std::int32_t golds[]{ 90, 140, 300 };
+			pb_t               pbs[ 8 ]{ };
+			if( store.history( "sp_a2_column_blocker", "cm", history, max_store_history ) != 3 || history[ 2 ] != 560 ||
+			    store.pb_splits( "sp_a2_column_blocker", "cm", splits, max_store_splits ) != 3 || !same_splits( splits, 3, names, pb ) ||
+			    store.gold_splits( "sp_a2_column_blocker", "cm", splits, max_store_splits ) != 3 || !same_splits( splits, 3, names, golds ) ||
+			    store.recent_pbs( pbs, 8 ) != 3 || pbs[ 1 ].m_previous_ticks != 600 )
+				return false;
+
+			// a new session starts its counts from zero; the PB stands.
+			store.begin_session( 2000 );
+			record( store, attempt_result_t::finished, 100, 300, 700, 2001 );
+			flush( store );
+			return store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_session_attempts == 1 && stats.m_session_best_ticks == 700 &&
+			       stats.m_pb_ticks == 560 && stats.m_attempts == 6 && store.session( session ) && session.m_started_at == 2000 && session.m_pbs == 0;
+		}
+
+		// the history keeps the newest max_store_history finished times, and a
+		// smaller buffer gets the newest ones, still oldest first.
+		bool test_store_history_window( ) {
+			TempFolder folder{ "window" };
+			for( int pass = 0; pass < 2; ++pass ) {
+				Store store;
+				if( !store.open( folder.path( ) ) )
+					return false;
+
+				if( pass == 0 ) {
+					for( std::int32_t index = 0; index < 70; ++index )
+						store.record_attempt( make_attempt( "sp_a1_intro3", "cm", attempt_result_t::finished, 1000 + index, index, false ), nullptr, 0 );
+					flush( store );
+				}
+
+				std::int32_t history[ max_store_history ]{ };
+				if( store.history( "sp_a1_intro3", "cm", history, max_store_history ) != max_store_history || history[ 0 ] != 1006 ||
+				    history[ max_store_history - 1 ] != 1069 )
+					return false;
+				if( store.history( "sp_a1_intro3", "cm", history, 3 ) != 3 || history[ 0 ] != 1067 || history[ 2 ] != 1069 )
+					return false;
+			}
+
+			return true;
+		}
+
+		// close( ) finishes everything queued before it returns, so a burst of
+		// writes right before shutdown is never lost.
+		bool test_store_flush_on_close( ) {
+			TempFolder folder{ "flush" };
+			{
+				Store store;
+				if( !store.open( folder.path( ) ) )
+					return false;
+
+				const split_t splits[]{ { "a", 10 }, { "exit", 20 } };
+				for( int index = 0; index < 300; ++index )
+					store.record_attempt( make_attempt( "mp_coop_doors", "cm", index % 2 ? attempt_result_t::finished : attempt_result_t::reset, 20 + index, index, false ),
+					                      splits, 2 );
+				store.close( );
+				store.close( );
+
+				// writes after close are dropped.
+				store.record_attempt( make_attempt( "mp_coop_doors", "cm", attempt_result_t::finished, 5, 0, false ), splits, 2 );
+			}
+
+			Store           store;
+			chamber_stats_t stats{ };
+			return store.open( folder.path( ) ) && store.chamber( "mp_coop_doors", "cm", stats ) && stats.m_attempts == 300 && stats.m_finished == 150 &&
+			       stats.m_pb_ticks == 21;
+		}
+
+		// a write is committed to disk once the worker has taken it, before
+		// close: another connection sees it while the first store is open, so
+		// an abrupt exit loses at most what was still queued.
+		bool test_store_committed_before_close( ) {
+			TempFolder folder{ "committed" };
+			Store      writer;
+			if( !writer.open( folder.path( ) ) )
+				return false;
+
+			writer.record_attempt( make_attempt( "sp_a4_finale4", "cm", attempt_result_t::finished, 3000, 1, false ), nullptr, 0 );
+			writer.mod_set( "timer_mod", "theme", "dark" );
+			flush( writer );
+
+			Store           reader;
+			chamber_stats_t stats{ };
+			std::string     value;
+			const bool      seen = reader.open( folder.path( ) ) && reader.chamber( "sp_a4_finale4", "cm", stats ) && stats.m_pb_ticks == 3000 &&
+			                  reader.mod_get( "timer_mod", "theme", value ) && value == "dark";
+			reader.close( );
+			writer.close( );
+			return seen;
+		}
+
+		// a store at an older schema version migrates forward and keeps its
+		// rows; a version beyond the newest can't be targeted.
+		bool test_store_migrations( ) {
+			TempFolder        folder{ "migrations" };
+			const std::string path = folder.file( store_file_name );
+			if( !migrate_store_database( path.c_str( ), 1 ) || store_database_version( path.c_str( ) ) != 1 || migrate_store_database( path.c_str( ), store_schema_version + 1 ) )
+				return false;
+
+			// a version 1 store has no demo index yet.
+			if( exec_sql( path, "select count( * ) from demos" ) )
+				return false;
+
+			if( !exec_sql( path, "insert into sessions ( id, started_at ) values ( 1, 100 );"
+			                     "insert into attempts ( id, session_id, map, category, result, ticks, started_at, coop, practice, demo ) "
+			                     "values ( 1, 1, 'sp_a2_bts1', 'cm', 0, 500, 100, 0, 0, '' );"
+			                     "insert into attempt_splits ( attempt_id, position, name, ticks ) values ( 1, 0, 'exit', 500 );"
+			                     "insert into pbs ( map, category, attempt_id, ticks, set_at ) values ( 'sp_a2_bts1', 'cm', 1, 500, 108 );"
+			                     "insert into pb_history ( map, category, ticks, previous_ticks, set_at, session_id ) values ( 'sp_a2_bts1', 'cm', 500, -1, 108, 1 );" ) )
+				return false;
+
+			{
+				Store store;
+				if( !store.open( folder.path( ) ) || store_database_version( path.c_str( ) ) != store_schema_version )
+					return false;
+
+				chamber_stats_t stats{ };
+				split_t         splits[ 4 ]{ };
+				if( !store.chamber( "sp_a2_bts1", "cm", stats ) || stats.m_pb_ticks != 500 || stats.m_attempts != 1 ||
+				    store.pb_splits( "sp_a2_bts1", "cm", splits, 4 ) != 1 || splits[ 0 ].m_ticks != 500 )
+					return false;
+
+				demo_t demo{ "sp_a2_bts1_pb.dem", "sp_a2_bts1", 500, 120, true };
+				store.record_demo( demo );
+				store.mod_set( "mod", "key", "value" );
+			}
+
+			Store       store;
+			demo_t      demos[ 2 ]{ };
+			std::string value;
+			return store.open( folder.path( ) ) && store.demos( nullptr, demos, 2 ) == 1 && demos[ 0 ].m_pb && store.mod_get( "mod", "key", value ) && value == "value";
+		}
+
+		// a store written by a newer client is left alone (not even switched
+		// to WAL), and the store stays closed rather than guessing its schema.
+		bool test_store_newer_schema( ) {
+			TempFolder        folder{ "newer" };
+			const std::string path = folder.file( store_file_name );
+			if( !exec_sql( path, "create table future ( x ); pragma user_version = 99;" ) )
+				return false;
+
+			Store store;
+			return !store.open( folder.path( ) ) && !store.opened( ) && store_database_version( path.c_str( ) ) == 99 && folder.count( "history.db.corrupt" ) == 0 &&
+			       folder.count( "history.db-wal" ) == 0;
+		}
+
+		// a file that isn't a database, or one cut short, is moved aside and
+		// reported, and a fresh store starts in its place.
+		bool test_store_corrupt( ) {
+			TempFolder        folder{ "corrupt" };
+			const std::string path = folder.file( store_file_name );
+			std::string       garbage;
+			for( int index = 0; index < 512; ++index )
+				garbage += "this is not a database. ";
+			{
+				std::ofstream file{ fs::u8path( path ), std::ios::binary };
+				file << garbage;
+			}
+
+			{
+				Store       store;
+				std::string moved_to;
+				if( !store.open( folder.path( ) ) || !last_store_recovery( moved_to ) || folder.count( "history.db.corrupt-" ) != 1 || read_bytes( moved_to ) != garbage )
+					return false;
+
+				store.record_attempt( make_attempt( "sp_a3_end", "cm", attempt_result_t::finished, 1200, 1, false ), nullptr, 0 );
+				store.begin_session( 5 );
+				for( int index = 0; index < 50; ++index )
+					store.record_attempt( make_attempt( "sp_a3_end", "cm", attempt_result_t::reset, 10 + index, index, false ), nullptr, 0 );
+				flush( store );
+
+				chamber_stats_t stats{ };
+				if( !store.chamber( "sp_a3_end", "cm", stats ) || stats.m_pb_ticks != 1200 || stats.m_attempts != 51 )
+					return false;
+			}
+
+			// keep the first pages (the schema) and drop the tables they
+			// point at.
+			std::error_code error;
+			fs::resize_file( fs::u8path( path ), 4096 * 2, error );
+			if( error )
+				return false;
+
+			Store           store;
+			chamber_stats_t stats{ };
+			return store.open( folder.path( ) ) && folder.count( "history.db.corrupt-" ) == 2 && !store.chamber( "sp_a3_end", "cm", stats ) &&
+			       store_database_version( path.c_str( ) ) == store_schema_version;
+		}
+
+		// the demo index: newest first, replaced by file name, forgotten on
+		// request, filtered by map.
+		bool test_store_demos( ) {
+			TempFolder folder{ "demos" };
+			for( int pass = 0; pass < 2; ++pass ) {
+				Store store;
+				if( !store.open( folder.path( ) ) )
+					return false;
+
+				if( pass == 0 ) {
+					store.record_demo( { "a_1.dem", "sp_a1_intro3", 500, 100, false } );
+					store.record_demo( { "b_1.dem", "sp_a1_intro4", 600, 300, false } );
+					store.record_demo( { "a_2.dem", "sp_a1_intro3", 450, 200, false } );
+					store.record_demo( { "a_1.dem", "sp_a1_intro3", 400, 400, true } );
+					store.record_demo( { "", "sp_a1_intro3", 1, 1, false } );
+					store.forget_demo( "b_1.dem" );
+					store.forget_demo( nullptr );
+					flush( store );
+				}
+
+				demo_t demos[ 4 ]{ };
+				if( store.demos( nullptr, demos, 4 ) != 2 || std::strcmp( demos[ 0 ].m_file, "a_1.dem" ) != 0 || !demos[ 0 ].m_pb || demos[ 0 ].m_ticks != 400 ||
+				    std::strcmp( demos[ 1 ].m_file, "a_2.dem" ) != 0 )
+					return false;
+				if( store.demos( "sp_a1_intro3", demos, 1 ) != 1 || store.demos( "sp_a1_intro4", demos, 4 ) != 0 || store.demos( nullptr, nullptr, 4 ) != 0 )
+					return false;
+			}
+
+			return true;
+		}
+
+		// leaderboard responses are raw bytes by key; ones older than the
+		// maximum age are dropped when the store opens.
+		bool test_store_board_cache( ) {
+			TempFolder         folder{ "board" };
+			const std::int64_t now = static_cast< std::int64_t >( std::time( nullptr ) );
+			const char         body[]{ 'a', 'b', '\0', 'c', 'd' };
+			{
+				Store store;
+				if( !store.open( folder.path( ) ) )
+					return false;
+
+				store.cache_response( "map/sp/47458", body, sizeof( body ), now );
+				store.cache_response( "old", "x", 1, now - board_cache_max_age - 10 );
+				store.cache_response( nullptr, "x", 1, now );
+
+				std::string  cached;
+				std::int64_t fetched_at{ };
+				if( !store.cached_response( "map/sp/47458", cached, fetched_at ) || cached != std::string( body, sizeof( body ) ) || fetched_at != now ||
+				    store.cached_response( "missing", cached, fetched_at ) || !cached.empty( ) || fetched_at != 0 )
+					return false;
+
+				store.cache_response( "map/sp/47458", "new", 3, now + 1 );
+				if( !store.cached_response( "map/sp/47458", cached, fetched_at ) || cached != "new" || fetched_at != now + 1 )
+					return false;
+			}
+
+			Store        store;
+			std::string  cached;
+			std::int64_t fetched_at{ };
+			if( !store.open( folder.path( ) ) || store.cached_response( "old", cached, fetched_at ) || !store.cached_response( "map/sp/47458", cached, fetched_at ) )
+				return false;
+
+			return board_cache_fresh( now - 10, now, board_cache_ttl ) && !board_cache_fresh( now - board_cache_ttl, now, board_cache_ttl ) &&
+			       !board_cache_fresh( now + 60, now, board_cache_ttl ) && !board_cache_fresh( 0, now, board_cache_ttl );
+		}
+
+		// each mod has its own namespace; a value is readable right after it
+		// is set, survives a reopen, and a null value removes it.
+		bool test_store_mod_values( ) {
+			TempFolder folder{ "mods" };
+			{
+				Store store;
+				if( !store.open( folder.path( ) ) )
+					return false;
+
+				const std::uint32_t revision = store.revision( );
+				std::string         value;
+				store.mod_set( "splits_plus", "layout", "compact" );
+				store.mod_set( "other_mod", "layout", "wide" );
+				store.mod_set( "splits_plus", "gone", "soon" );
+				store.mod_set( "splits_plus", "gone", nullptr );
+				store.mod_set( "", "layout", "x" );
+				store.mod_set( "splits_plus", nullptr, "x" );
+				if( !store.mod_get( "splits_plus", "layout", value ) || value != "compact" || !store.mod_get( "other_mod", "layout", value ) || value != "wide" ||
+				    store.mod_get( "splits_plus", "gone", value ) || store.revision( ) == revision )
+					return false;
+			}
+
+			Store       store;
+			std::string value;
+			return store.open( folder.path( ) ) && store.mod_get( "splits_plus", "layout", value ) && value == "compact" && store.mod_get( "other_mod", "layout", value ) &&
+			       value == "wide" && !store.mod_get( "splits_plus", "gone", value ) && !store.mod_get( nullptr, "layout", value );
+		}
+
+		// bad writes are dropped and bad reads are empty; nothing crashes.
+		bool test_store_bad_input( ) {
+			TempFolder folder{ "bad_input" };
+			Store      store;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			split_t splits[ 100 ]{ };
+			for( std::size_t index = 0; index < 100; ++index ) {
+				std::snprintf( splits[ index ].m_name, sizeof( splits[ index ].m_name ), "split %u", static_cast< unsigned >( index ) );
+				splits[ index ].m_ticks = static_cast< std::int32_t >( index + 1 );
+			}
+
+			store.record_attempt( make_attempt( "", "cm", attempt_result_t::finished, 10, 0, false ), nullptr, 0 );
+			store.record_attempt( make_attempt( "sp_a1_intro1", "", attempt_result_t::finished, 10, 0, false ), nullptr, 0 );
+			store.record_attempt( make_attempt( "sp_a1_intro1", "cm", attempt_result_t::finished, -5, 0, false ), nullptr, 0 );
+			store.record_attempt( make_attempt( "sp_a1_intro1", "cm", attempt_result_t::finished, 10, 0, false ), nullptr, 3 );
+			store.record_attempt( make_attempt( "sp_a1_intro1", "cm", attempt_result_t::finished, 100, 0, false ), splits, 100 );
+
+			// a full-width field without a terminator is cut, never overread.
+			attempt_t wide = make_attempt( "x", "cm", attempt_result_t::reset, 1, 0, false );
+			std::memset( wide.m_map, 'w', sizeof( wide.m_map ) );
+			store.record_attempt( wide, nullptr, 0 );
+			flush( store );
+
+			chamber_stats_t   stats{ };
+			split_t           read[ max_store_splits ]{ };
+			std::int32_t      ticks[ 4 ]{ };
+			const std::string wide_map( sizeof( wide.m_map ), 'w' );
+			return store.chamber( "sp_a1_intro1", "cm", stats ) && stats.m_attempts == 1 &&
+			       store.pb_splits( "sp_a1_intro1", "cm", read, max_store_splits ) == max_store_splits && read[ max_store_splits - 1 ].m_ticks == static_cast< std::int32_t >( max_store_splits ) &&
+			       store.chamber( wide_map.c_str( ), "cm", stats ) && !store.chamber( nullptr, "cm", stats ) && store.history( "sp_a1_intro1", "cm", nullptr, 4 ) == 0 &&
+			       store.history( "sp_a1_intro1", nullptr, ticks, 4 ) == 0 && store.recent_pbs( nullptr, 4 ) == 0;
+		}
+
+		// the official CM chambers: 60 single player and 48 coop, unique
+		// file names, the right chapter sizes, and the sum of PBs per chapter.
+		bool test_cm_maps( ) {
+			const std::size_t sp_chapters[]{ 9, 8, 9, 5, 4, 6, 4, 11, 4 };
+			const std::size_t coop_chapters[]{ 6, 8, 8, 9, 8, 9 };
+
+			std::set< std::string > files;
+			std::size_t             sp_counts[ 10 ]{ };
+			std::size_t             coop_counts[ 7 ]{ };
+			for( const cm_map_t& map : cm_maps ) {
+				if( !files.insert( map.m_file ).second || !map.m_name[ 0 ] || !cm_chapter_name( map.m_mode, map.m_chapter ) )
+					return false;
+
+				const bool coop = map.m_mode == cm_mode_t::coop;
+				if( coop != ( std::strncmp( map.m_file, "mp_coop_", 8 ) == 0 ) || map.m_chapter > ( coop ? 6 : 9 ) )
+					return false;
+				++( coop ? coop_counts : sp_counts )[ map.m_chapter ];
+			}
+
+			for( std::size_t chapter = 0; chapter < 9; ++chapter )
+				if( sp_counts[ chapter + 1 ] != sp_chapters[ chapter ] )
+					return false;
+			for( std::size_t chapter = 0; chapter < 6; ++chapter )
+				if( coop_counts[ chapter + 1 ] != coop_chapters[ chapter ] )
+					return false;
+
+			const cm_map_t* blocker = find_cm_map( "sp_a2_column_blocker" );
+			if( !blocker || std::strcmp( blocker->m_name, "Column Blocker" ) != 0 || blocker->m_chapter != 4 || find_cm_map( "sp_a2_bts6" ) ||
+			    find_cm_map( "mp_coop_lobby_3" ) || find_cm_map( nullptr ) || std::strcmp( cm_chapter_name( cm_mode_t::coop, 6 ), "Art Therapy" ) != 0 ||
+			    cm_chapter_name( cm_mode_t::single_player, 10 ) )
+				return false;
+
+			TempFolder folder{ "chapters" };
+			Store      store;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			store.record_attempt( make_attempt( "sp_a1_intro1", "cm", attempt_result_t::finished, 835, 1, false ), nullptr, 0 );
+			store.record_attempt( make_attempt( "sp_a2_intro", "cm", attempt_result_t::finished, 1135, 2, false ), nullptr, 0 );
+			store.record_attempt( make_attempt( "sp_a2_laser_intro", "cm", attempt_result_t::finished, 700, 3, false ), nullptr, 0 );
+			store.record_attempt( make_attempt( "sp_a1_intro2", "cm", attempt_result_t::reset, 100, 4, false ), nullptr, 0 );
+			flush( store );
+
+			chapter_sum_t sum{ };
+			return chapter_pb_sum( store, cm_mode_t::single_player, 1, "cm", sum ) && sum.m_ticks == 835 + 1135 && sum.m_with_pb == 2 && sum.m_chambers == 9 &&
+			       chapter_pb_sum( store, cm_mode_t::coop, 1, "cm", sum ) && sum.m_with_pb == 0 && sum.m_chambers == 6 &&
+			       !chapter_pb_sum( store, cm_mode_t::coop, 7, "cm", sum );
 		}
 
 		constexpr test_t tests[]{
-		    { "store_stub", test_store_stub },
+		    { "store_closed", test_store_closed },
+		    { "store_history", test_store_history },
+		    { "store_history_window", test_store_history_window },
+		    { "store_flush_on_close", test_store_flush_on_close },
+		    { "store_committed_before_close", test_store_committed_before_close },
+		    { "store_migrations", test_store_migrations },
+		    { "store_newer_schema", test_store_newer_schema },
+		    { "store_corrupt", test_store_corrupt },
+		    { "store_demos", test_store_demos },
+		    { "store_board_cache", test_store_board_cache },
+		    { "store_mod_values", test_store_mod_values },
+		    { "store_bad_input", test_store_bad_input },
+		    { "cm_maps", test_cm_maps },
 		};
 	}
 
