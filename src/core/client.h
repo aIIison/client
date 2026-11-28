@@ -6,6 +6,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
+#include "hide_workshop.h"
 #include "render_hook.h"
 #include "store.h"
 #include "ui.h"
@@ -133,6 +134,7 @@ namespace p2sr {
 		EngineBridge               m_engine;
 		EngineDemoRecorder         m_demo_recorder;
 		demos::Demos               m_demos;
+		HideWorkshop               m_hide_workshop;
 		game_state_t               m_game_state{ };
 		feature_values_t           m_features{ default_features( ) };
 		feature_flags_t            m_available{ };

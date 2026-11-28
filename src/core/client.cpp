@@ -124,6 +124,10 @@ namespace p2sr {
 		demo_sources.m_folder   = demo_folder;
 		demo_sources.m_keep     = static_cast< std::size_t >( keep == invalid_setting ? demos_keep_default : m_config.integer( keep ) );
 		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
+		// front-end trims; on an OS without their values the rows just stay
+		// unavailable in p2sr_status.
+		if( HideWorkshop::supported( ) )
+			require( feature_t::hide_workshop, m_hide_workshop.install( m_events ), "hide_workshop couldn't start" );
 	}
 
 	void Client::require( bool installed, const char* error ) {
@@ -149,6 +153,7 @@ namespace p2sr {
 		// a recording still running stops when the game disconnects; Demos
 		// moves what it has and its worker finishes.
 		m_demos.remove( );
+		m_hide_workshop.remove( );
 
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
@@ -210,6 +215,7 @@ namespace p2sr {
 	// m_x.set_enabled( feature_active( feature_t::x ) ).
 	void Client::apply_enabled_state( ) noexcept {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
+		m_hide_workshop.set_enabled( feature_active( feature_t::hide_workshop ) );
 	}
 
 	void Client::print_status( print_fn_t print, void* context ) const {

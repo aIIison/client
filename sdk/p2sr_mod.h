@@ -30,8 +30,8 @@
 //   P2SR_HAS_FIELD tells whether a field is present. The small value types
 //   p2sr_vector_t and p2sr_player_state_t never change and have no m_size.
 //
-// Licensing: the plan is MIT for sdk/ plus a GPL-3.0 section 7 permission
-// for mods; until the maintainer approves it, see docs/licensing-mods.md.
+// Licensing: this header is MIT-licensed (sdk/LICENSE). Mods may use any
+// license; see the additional permission in LICENSE and docs/licensing-mods.md.
 
 #include <stddef.h>
 #include <stdint.h>

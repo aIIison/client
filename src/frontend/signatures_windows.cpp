@@ -2,9 +2,28 @@
 
 namespace p2sr::game {
 
+	namespace {
+
+		// Portal 2 build 23973718 on Windows; every value has a note in
+		// docs/re/frontend.md.
+		frontend_signatures_t portal2_windows( ) noexcept {
+			frontend_signatures_t signatures{ };
+			signatures.engine_vgui_get_panel_slot = 1;
+			signatures.gameui_panel_type          = 0;
+			signatures.panel_interface            = "VGUI_Panel009";
+			signatures.panel_set_visible_slot     = 14;
+			signatures.panel_is_visible_slot      = 15;
+			signatures.panel_get_child_count_slot = 17;
+			signatures.panel_get_child_slot       = 18;
+			signatures.panel_get_name_slot        = 36;
+			return signatures;
+		}
+
+	}
+
 	// Portal 2 on Windows.
 	const frontend_signatures_t& portal2_frontend_signatures( ) noexcept {
-		static const frontend_signatures_t signatures{ };
+		static const frontend_signatures_t signatures{ portal2_windows( ) };
 		return signatures;
 	}
 

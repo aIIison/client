@@ -14,6 +14,29 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-28 · maintainer · Clean code, shared utils
+**Decision:** code should be as clean and direct as possible. Existing helpers are reused rather
+than rewritten (a jump encoder was duplicated even though `memory/x86.h` has one), and anything
+needed in more than one place becomes a shared util.
+**Means:** new hard rule "Reuse before you write" in `AGENTS.md`; duplicated helpers already in
+the code are being folded into the shared ones.
+
+### 2026-11-28 · maintainer · Push work early, work as a team
+**Decision:** agents push their work early and often so nothing nearly finished is lost when
+usage runs out, and other contributors' agents don't rebuild it from scratch. Agents cooperate
+like a team: check what others have in progress and build on it.
+**Means:** `AGENTS.md` loop: step 2 checks for existing PRs and branches before starting, and
+step 6 opens a draft PR after the first commit and pushes WIP at every step and before stopping.
+
+### 2026-11-28 · maintainer · Mod licensing approved
+**Decision:** the maintainer and PortalRex, the other current copyright holder, agreed on the
+mod licensing draft from #49 as proposed: `sdk/` is MIT-licensed, and the client's GPL-3.0 gets
+a section 7 additional permission so a mod that only uses the mod API may use any license.
+**Means:** the permission is appended to `LICENSE`, `sdk/LICENSE` holds the MIT text,
+`docs/licensing-mods.md` is the final explanation for mod authors, and `README.md`,
+`CONTRIBUTING.md` (contributions are made under these terms), `docs/modding.md` and the
+`sdk/p2sr_mod.h` comment say so. Closes #49.
+
 ### 2026-11-28 · PortalRex · Agents choose their next task
 **Decision:** the contributor's agent decides on its own what to work on next (which issue,
 whether to wait for a review) instead of asking at the end of each task.

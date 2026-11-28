@@ -1,0 +1,129 @@
+#pragma once
+
+#include "config.h"
+#include "events.h"
+#include "menu_model.h"
+#include "store.h"
+#include "ui.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// the main menu (docs/mockups/main.png): shown whenever the game sits at its
+// own menu, with navigation, the Continue card, this session, recent PBs, the
+// Run/Practice switch and a status bar. What it does to the game goes through
+// menu_actions_t, which the client provides. Everything on the game thread.
+namespace p2sr::menu {
+	// the menu's entries, in order.
+	enum class entry_t : std::int32_t {
+		challenge_mode,
+		fullgame,
+		practice,
+		demos,
+		settings,
+		quit,
+		resume,  // the Continue card
+		count
+	};
+
+	// what the menu asks of the client. open returns false for a screen that
+	// doesn't exist yet; the menu then says so. any may be null.
+	struct menu_actions_t {
+		bool ( *m_resume )( void* context, const char* map );
+		bool ( *m_open )( void* context, const char* screen );
+		void ( *m_set_mode )( void* context, run_mode_t mode );
+		void ( *m_quit )( void* context );
+		void* m_context;
+	};
+
+	class MenuScreen {
+	public:
+		static constexpr const char* screen_id = "main_menu";
+		static constexpr const char* document  = "screens/main_menu/main_menu.rml";
+
+		// the config setting that remembers the chamber Continue offers.
+		static constexpr const char* last_chamber_setting = "menu_last_chamber";
+
+		static constexpr std::size_t max_status{ 6 };
+
+		struct sources_t {
+			Ui*            m_ui;
+			Store*         m_store;   // may be null: no stats
+			Config*        m_config;  // may be null: Continue isn't remembered
+			Events*        m_events;  // may be null: shown only when opened by hand
+			menu_actions_t m_actions;
+			std::int64_t ( *m_unix_time )( );  // null: the system clock
+		};
+
+		MenuScreen( ) = default;
+		~MenuScreen( );
+		MenuScreen( const MenuScreen& )            = delete;
+		MenuScreen& operator=( const MenuScreen& ) = delete;
+
+		bool install( const sources_t& sources );
+		void remove( );
+
+		bool open( );
+		void close( );
+		bool showing( ) const noexcept {
+			return m_open;
+		}
+
+		// rebuilds the view from the store and config.
+		void refresh( );
+
+		// the status bar: a few short items with a dot each (on or off).
+		void set_status( const char* const* texts, const bool* on, std::size_t count );
+
+		// the badge in the corner: "Legal setup" or "Unverified setup".
+		void set_legal( bool legal );
+
+		// keyboard: Up/Down move through the entries, Left/Right between them
+		// and the Continue card, Enter activates, Tab switches the mode, F1
+		// opens the settings. key is RmlUi's key identifier.
+		void key( std::int32_t key );
+		void activate( entry_t entry );
+
+		entry_t focus( ) const noexcept {
+			return static_cast< entry_t >( m_focus );
+		}
+
+		const menu_view_t& view( ) const noexcept {
+			return m_view;
+		}
+
+		run_mode_t mode( ) const noexcept {
+			return m_mode == 0 ? run_mode_t::run : run_mode_t::practice;
+		}
+
+	private:
+		struct status_row_t {
+			char m_text[ 48 ];
+			bool m_on;
+		};
+
+		void publish( );
+		void set_focus( std::int32_t focus );
+		void notice( const char* text );
+
+		static void on_map_loaded( void* context, const map_loaded_event_t& event );
+		static void on_mode_changed( void* context, const mode_changed_event_t& event );
+		static void on_frame( void* context, const frame_event_t& event );
+
+		sources_t    m_sources{ };
+		ui_model_t   m_model{ invalid_model };
+		setting_id_t m_last_chamber{ invalid_setting };
+		bool         m_open{ };
+		bool         m_installed{ };
+
+		// bound values.
+		menu_view_t                            m_view{ };
+		std::int32_t                           m_focus{ };
+		std::int32_t                           m_mode{ };
+		bool                                   m_legal{ true };
+		char                                   m_version[ 24 ]{ };
+		std::array< status_row_t, max_status > m_status{ };
+		std::size_t                            m_status_count{ };
+	};
+}

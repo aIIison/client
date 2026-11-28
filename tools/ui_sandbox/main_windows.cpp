@@ -3,14 +3,19 @@
 // UiBackend and D3D9 render interface the game uses, on the system's D3D9
 // instead of DXVK.
 //
-//   ui_sandbox [document.rml] [--width W] [--height H] [--hud] [--hidden] [--screenshot out.bmp]
+//   ui_sandbox [document.rml] [--hud | --settings | --menu] [--width W] [--height H] [--hidden] [--screenshot out.bmp]
 //
 // --hidden never shows the window; --screenshot renders a few frames, saves
 // the back buffer as a BMP and exits. Without a document it opens the UI test
-// document (ui/test/test.rml next to the executable).
+// document (ui/test/test.rml next to the executable). --settings opens the
+// settings screen over a fake config (sample_settings.cpp) instead; --menu
+// the main menu over a sample store (sample_menu.cpp).
 
 #include "config.h"
 #include "sample_hud.h"
+#include "sample_menu.h"
+#include "sample_settings.h"
+#include "settings/settings_screen.h"
 #include "ui.h"
 #include "ui_backend.h"
 #include "version.h"
@@ -43,6 +48,8 @@ namespace {
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
 		bool         m_hud{ };
+		bool         m_settings{ };
+		bool         m_menu{ };
 	};
 
 	struct sandbox_t {
@@ -135,6 +142,10 @@ namespace {
 				options.m_hidden = true;
 			else if( argument == "--hud" )
 				options.m_hud = true;
+			else if( argument == "--settings" )
+				options.m_settings = true;
+			else if( argument == "--menu" )
+				options.m_menu = true;
 			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--width" && index + 1 < count )
@@ -223,9 +234,22 @@ int main( int count, char** arguments ) {
 	sandbox::SampleHud sample_hud( host, hud_config );
 	double             hud_us{ };
 	std::uint64_t      hud_frames{ };
+	// --settings: the settings screen over a fake config instead of a document.
+	Config                   config;
+	settings::SettingsScreen settings_screen( config, host );
+	// --menu: the main menu over a sample store; F1 opens the settings screen.
+	sandbox::SampleMenu sample_menu( host, config, settings_screen );
 	if( options.m_hud ) {
 		if( !sample_hud.start( ) )
 			std::printf( "the HUD couldn't start\n" );
+	} else if( options.m_menu ) {
+		sandbox::add_sample_settings( config );
+		if( !settings_screen.install( ) || !sample_menu.start( ) )
+			std::printf( "the main menu couldn't start\n" );
+	} else if( options.m_settings ) {
+		sandbox::add_sample_settings( config );
+		if( !settings_screen.install( ) || !settings_screen.open( ) )
+			std::printf( "the settings screen couldn't start\n" );
 	} else {
 		host.add_screen( "document", document.c_str( ) );
 		host.open( "document" );

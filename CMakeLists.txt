@@ -112,7 +112,10 @@ if(MSVC)
   # the boot executable starts a GUI game; it must not open a console window.
   set_target_properties(p2sr PROPERTIES WIN32_EXECUTABLE ON)
   target_compile_options(p2sr PRIVATE /guard:cf)
-  target_link_options(p2sr PRIVATE /guard:cf /DEBUG:FULL)
+  # the process is the game's: like portal2.exe it must be large-address-aware,
+  # or the 32-bit game gets 2 GB instead of 4 and -vulkan runs out of address
+  # space loading a map (docs/re/loader.md, "The executable's header").
+  target_link_options(p2sr PRIVATE /guard:cf /DEBUG:FULL /LARGEADDRESSAWARE)
 else()
   target_link_libraries(p2sr PRIVATE ${CMAKE_DL_LIBS})
 endif()
