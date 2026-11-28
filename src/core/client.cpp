@@ -137,7 +137,10 @@ namespace p2sr {
 			    static_cast< Client* >( client )->performance_command( command );
 		    },
 		};
-		require( m_fixes.start( m_events, m_user_data.c_str( ), fixes_host ), "performance fixes unavailable on this OS until its signatures exist (task 3.9)" );
+		// on an OS without the fixes' signatures (Linux until task 3.9) every
+		// performance row just stays unavailable in p2sr_status.
+		if( fixes_supported( ) )
+			require( m_fixes.start( m_events, m_user_data.c_str( ), fixes_host ), "performance fixes couldn't start" );
 	}
 
 	void Client::require( bool installed, const char* error ) {
