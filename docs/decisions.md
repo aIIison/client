@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-28 · maintainer · steam_appid.txt may be rewritten
+**Decision:** the game rewriting `steam_appid.txt` in its own folder when it starts outside Steam
+(test and bench runs) is acceptable; nothing needs to prevent it. It's the game's own write with
+unchanged content, not the client's.
+**Means:** no task for it. The rule that the client and its scripts never write into the game
+install is unchanged; #83 still moves DXVK's log out of the game folder.
+
 ### 2026-11-28 · maintainer · Replace the stock front end, don't patch it
 **Decision:** the client replaces Valve's front end instead of trimming it piece by piece. The
 stock main menu is stopped from being created or drawn at all, and our own RmlUi menu is the
