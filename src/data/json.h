@@ -16,8 +16,9 @@ namespace p2sr::json {
 	};
 
 	// one parsed JSON value. objects keep their members in order, with keys
-	// in m_keys parallel to m_items. parsing runs on the leaderboard worker,
-	// never the game thread, so this owns its strings and children.
+	// in m_keys parallel to m_items. documents are parsed off the per-frame
+	// path (the leaderboard worker, a map load, a mod load), so this owns its
+	// strings and children.
 	struct value_t {
 		type_t                     m_type{ type_t::null };
 		bool                       m_boolean{ };
@@ -29,7 +30,7 @@ namespace p2sr::json {
 		std::vector< std::string > m_keys;   // object member names
 	};
 
-	// the deepest nesting parse accepts; the board's answers use four levels.
+	// the deepest nesting parse accepts.
 	inline constexpr std::size_t max_depth{ 64 };
 
 	// parse a whole document (RFC 8259): one value, surrounded only by
@@ -44,7 +45,7 @@ namespace p2sr::json {
 
 	// typed reads of an object member with a fallback for missing, null or
 	// mistyped members. integer accepts a number or a string of digits (the
-	// board sends Steam ids and map ids as strings).
+	// leaderboard sends Steam ids and map ids as strings).
 	std::int64_t integer( const value_t& object, const char* key, std::int64_t fallback = 0 ) noexcept;
 	double       number( const value_t& object, const char* key, double fallback = 0.0 ) noexcept;
 	bool         boolean( const value_t& object, const char* key, bool fallback = false ) noexcept;

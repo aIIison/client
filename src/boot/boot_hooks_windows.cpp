@@ -1,12 +1,15 @@
 #include "boot_hooks.h"
 #include "boot_launch.h"
 #include "boot_text.h"
+#include "os.h"
+#include "x86.h"
 
 #include <Windows.h>
 
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <vector>
 
 namespace p2sr::boot {
 	namespace {
@@ -117,28 +120,22 @@ namespace p2sr::boot {
 			return true;
 		}
 
-		void encode_jump( std::uint8_t* code, const std::uint8_t* from, const void* to ) noexcept {
-			const auto relative = static_cast< std::int32_t >( reinterpret_cast< std::uintptr_t >( to ) - ( reinterpret_cast< std::uintptr_t >( from ) + 5 ) );
-			code[ 0 ]           = 0xE9;
-			std::memcpy( code + 1, &relative, sizeof( relative ) );
-		}
-
 		// a callable entry two bytes into a hot-patched function. Control Flow
 		// Guard only lets p2sr.exe call function starts, so the call goes to a
-		// jump in memory of our own: executable memory from VirtualAlloc is a
-		// valid call target.
+		// jump in memory of our own: executable memory we allocate is a valid
+		// call target.
 		void* make_original( std::uint8_t* target ) {
-			void* const stub = VirtualAlloc( nullptr, 16, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE );
+			void* const stub = os::allocate_pages( 5, os::protection_t::read_write );
 			if( !stub )
 				return nullptr;
 
-			encode_jump( static_cast< std::uint8_t* >( stub ), static_cast< std::uint8_t* >( stub ), target + 2 );
-			DWORD old_protection{ };
-			if( !VirtualProtect( stub, 16, PAGE_EXECUTE_READ, &old_protection ) ) {
-				VirtualFree( stub, 0, MEM_RELEASE );
+			const std::vector< std::uint8_t > code = x86::relative_jump( stub, target + 2 );
+			std::memcpy( stub, code.data( ), code.size( ) );
+			if( !os::protect( stub, code.size( ), os::protection_t::read_execute, nullptr ) ) {
+				os::free_pages( stub, code.size( ) );
 				return nullptr;
 			}
-			FlushInstructionCache( GetCurrentProcess( ), stub, 16 );
+			os::flush_instruction_cache( stub, code.size( ) );
 
 			return stub;
 		}
@@ -147,25 +144,20 @@ namespace p2sr::boot {
 			std::uint8_t* const begin = patch.m_hot_patch ? patch.m_target - 5 : patch.m_target;
 			const std::size_t   size  = patch.m_hot_patch ? 7 : 5;
 
-			DWORD old_protection{ };
-			if( !VirtualProtect( begin, size, PAGE_EXECUTE_READWRITE, &old_protection ) )
+			os::protection_t old_protection{ };
+			if( !os::protect( begin, size, os::protection_t::read_write_execute, &old_protection ) )
 				return false;
 
-			if( patch.m_hot_patch ) {
-				// the long jump goes into the padding first, then one two-byte
-				// store (jmp short -7) switches the entry over, so a thread
-				// entering the function never sees half a patch.
-				encode_jump( begin, begin, patch.m_detour );
+			// a hot patch puts the long jump into the padding first, then one
+			// two-byte store (jmp short -7) switches the entry over, so a thread
+			// entering the function never sees half a patch.
+			const std::vector< std::uint8_t > jump = x86::relative_jump( begin, patch.m_detour );
+			std::memcpy( begin, jump.data( ), jump.size( ) );
+			if( patch.m_hot_patch )
 				*reinterpret_cast< volatile std::uint16_t* >( patch.m_target ) = 0xF9EB;
-			} else {
-				std::uint8_t code[ 5 ]{ };
-				encode_jump( code, patch.m_target, patch.m_detour );
-				std::memcpy( patch.m_target, code, sizeof( code ) );
-			}
 
-			DWORD unused{ };
-			VirtualProtect( begin, size, old_protection, &unused );
-			FlushInstructionCache( GetCurrentProcess( ), begin, size );
+			os::protect( begin, size, old_protection, nullptr );
+			os::flush_instruction_cache( begin, size );
 
 			return true;
 		}

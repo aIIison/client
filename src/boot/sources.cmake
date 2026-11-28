@@ -8,6 +8,8 @@ list(APPEND P2SR_BOOT_SOURCES
   src/boot/boot_text_windows.cpp
   src/boot/main_windows.cpp
   src/boot/main_linux.cpp
+  src/os/os_windows.cpp
+  src/os/os_linux.cpp
 )
 
 # the boot step's portable logic (command line, Steam library files) also goes

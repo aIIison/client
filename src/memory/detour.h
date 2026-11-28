@@ -13,8 +13,6 @@ namespace p2sr {
 	// such as a virtual every entity class shares. the caller proves with a
 	// signature that the moved bytes are whole instructions that don't
 	// depend on where they run (no relative call, jump or branch).
-	// it belongs in memory/ next to VmtHook; it lives here until a memory/
-	// task moves it.
 	class Detour {
 	public:
 		// the moved bytes must hold the 5-byte jump and fit the trampoline.

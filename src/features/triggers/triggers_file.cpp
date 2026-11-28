@@ -1,4 +1,4 @@
-#include "trigger_json.h"
+#include "json.h"
 #include "triggers.h"
 
 #include <cstdio>
