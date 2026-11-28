@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-28 · maintainer · Where session and reset stats show
+**Decision:** the session attempt stats and where resets happen are shown in the HUD's attempt
+element and in the CM browser's chamber detail panel. A per-chamber PB history (progression)
+needs a new store read, so it goes through a `contract` issue; the rest of 3.2 doesn't wait for it.
+**Means:** #93 provides the numbers (`features/attempts/`); #92 draws them in the detail panel,
+and the HUD's attempt element shows them in a follow-up to #14's HUD. The store read is its own
+`contract` issue.
+
 ### 2026-11-28 · maintainer · Keep the code clean, check it regularly
 **Decision:** the code must stay clean and well organized: anything obsolete is removed, not
 left behind, and code quality is checked periodically rather than only once.
