@@ -1,0 +1,126 @@
+# Design system
+
+The RmlUi theme every screen, HUD element and content mod builds on. It turns the mockups in
+`docs/mockups/` into tokens and components. Open `gallery.rml` (in `ui_sandbox`, or any RmlUi
+host until task 1.2 lands) to see every component in every state.
+
+| File | What it holds |
+|---|---|
+| `theme.rcss` | Fonts, base element rules, scrollbars and token classes |
+| `components.rcss` | The components, with their states |
+| `screen.rml` | Template for full-window screens (`p2sr-screen`) |
+| `hud.rml` | Template for HUD elements (`p2sr-hud`) |
+| `gallery.rml` | Every component in every state |
+| `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
+| `icons/` | 48 px white icons on transparent, uncompressed 32-bit TGA |
+
+## Using it
+
+A screen links the template and fills the body:
+
+```html
+<rml>
+<head>
+	<link type="text/template" href="../theme/screen.rml"/>
+</head>
+<body template="p2sr-screen">
+	<div class="menu-item selected">...</div>
+</body>
+</rml>
+```
+
+A HUD element does the same with `hud.rml` and `template="p2sr-hud"`; its content sits in a
+`.hud-panel`. A document that doesn't want a template links `theme.rcss` and then
+`components.rcss` itself.
+
+The host sets the context's dp ratio to window height / 900, so the 1600x900 mockups map 1:1 and
+the UI scales with the game's resolution. Every size in the theme is in `dp`.
+
+## Tokens
+
+RCSS has no custom properties, so the tokens are the values below, used as-is in
+`components.rcss` and applied in documents through the token classes in `theme.rcss`.
+
+| Token | Value | Class | Used for |
+|---|---|---|---|
+| Ground | `#0E0F11` | `.bg-ground` | Screen background |
+| Surface | `#15171B` | `.bg-surface` | Cards, controls, chapter pills |
+| Raised | `#1A1D22` | `.bg-raised` | Icon tiles |
+| Control | `#1D2026` | `.bg-control` | Secondary buttons |
+| Track | `#2C3038` | `.bg-track` | Toggle off, chart bars |
+| HUD | `#0C0D0FA8` | `.bg-hud` | Panels over gameplay |
+| Text strong | `#FFFFFF` | `.text-strong` | The selected menu item |
+| Text | `#ECEDEF` | `.text` | Primary text and values |
+| Text 2 | `#C9CDD3` | `.text-2` | Keys, icons, badges |
+| Text 3 | `#B4B9C1` | `.text-3` | Row labels, secondary values |
+| Text 4 | `#9BA1AB` | `.text-4` | Subtitles, footer |
+| Text 5 | `#868C96` | `.text-5` | Eyebrows, stat labels, empty values |
+| On accent | `#0B0C0E` | `.on-accent` | Text on accent or light fills |
+| Accent / ahead | `#5B9DFF` | `.accent`, `.ahead`, `.bg-accent` | The one accent; ahead of pace |
+| Accent soft | `#5B9DFF1F` | `.bg-accent-soft` | Selected backgrounds |
+| Accent line | `#5B9DFF59` | | Selected borders |
+| Behind | `#FF9A4D` | `.behind` | Behind pace, gaps |
+| Recording | `#FF5C5C` | `.recording` | The recording dot, errors |
+| Success | `#7FD1B9` | `.success` | Success toasts |
+
+Lines are white at low alpha: `#FFFFFF0F` dividers, `#FFFFFF12` card borders, `#FFFFFF14`
+control borders, `#FFFFFF1A` secondary buttons, `#FFFFFF1F` keys, `#FFFFFF24` kbd.
+
+Radii: 4 bars, 5 badges, 6 kbd, 8 keys, 9 segments, 10 small controls, 11 icon tiles, 12 buttons
+and rows, 14 menu items and HUD panels, 16 cards.
+
+Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times and numbers
+(`.mono`, `.strong` for 600). Sizes: 11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56. Classes:
+`.title-xl` 30, `.title-l` 28, `.title-m` 26, `.title-s` 22, `.body-l` 16, `.body-m` 15,
+`.body-s` 14, `.caption` 13, `.eyebrow` 12 uppercase.
+
+## Components
+
+| Component | Classes |
+|---|---|
+| Menu item | `.menu-item` (`.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-link`, `.menu-separator` |
+| Card | `.card` (`.compact`), `.card-head`, `.card-title`, `.card-subtitle`, `.card-section` |
+| Stat | `.stat` (`.large`, `.small`), `.stat-label`, `.stat-value`, `.stat-line`, `.stat-line-value` |
+| Button | `.button.primary`, `.button.secondary`, sizes `.medium` and `.small` |
+| Segmented control | `.segmented`, `.segment` |
+| Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
+| Table row | `.table`, `.table-head`, `.table-row`; columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |
+| Chapter pill | `.chapters`, `.chapter` |
+| Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
+| Badge | `.badge` (`.accent`, `.behind`), `.tag` (`.large`, `.hud`), `.dot` (`.off`, `.recording`), `.status` |
+| HUD panel | `.hud-panel` (`.compact`, `.tight`, `.row`), `.hud-title`, `.hud-time`, `.hud-delta`, `.hud-divider`, `.split` (`.current`), `.key` (`.down`, `.short`, `.mouse`), `.meter`, `.meter-fill` |
+| Toast | `.toasts`, `.toast` (`.success`, `.warning`, `.error`), `.toast-mark`, `.toast-text` |
+
+States are the same on every interactive component: `:hover` (or `.is-hover`), `:active` (or
+`.is-active`), `.selected`, and `.disabled` (or `:disabled` on form controls). The `.is-` classes
+exist so the gallery can show a state without a mouse.
+
+Color a value with `.ahead`, `.behind` or `.empty`. Bind state with data bindings, for example
+`data-class-selected="index == current"` or `data-class-on="ghost"` on a toggle.
+
+## RmlUi rules this theme follows
+
+These differ from browsers and bite anyone porting CSS:
+
+- **Text directly inside a flex container is dropped.** Flex layout only places elements, so
+  components that hold a bare label (button, segment, chapter, kbd, hint, badge, tag, status,
+  key) are inline-block and center their text with `line-height`. Wrap text in a `span` inside
+  any other flex container.
+- **`rgba()` alpha is 0-255, not 0-1.** All colors with alpha are written `#RRGGBBAA`.
+- **An overflowing box gets a scrollbar element** that takes the whole width unless it's styled;
+  `theme.rcss` styles scrollbars for every document.
+- **`letter-spacing` and border widths are whole pixels.** Tracking is 1dp on uppercase labels and
+  -1dp on 56dp times, and the hollow status dot uses a 1dp ring.
+- **No user-agent stylesheet.** Every element is inline until a rule says otherwise;
+  `theme.rcss` makes the usual block elements block.
+- **The template loader searches the raw file for tags.** Keep tag names out of comments in
+  `screen.rml` and `hud.rml`.
+- **The variable fonts render 500 and 600 like 400** with RmlUi's FreeType build, so the
+  static instances are shipped instead.
+- **Images are TGA.** RmlUi's backends decode uncompressed TGA without an extra library.
+
+## Performance
+
+Nothing here animates or transitions, so static content is laid out once and only changes when
+its data does. The HUD panels are translucent but have no backdrop blur: a blur would cost a
+full-screen pass every frame. The ground grid is a decorator, built into geometry once.

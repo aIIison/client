@@ -1,0 +1,1093 @@
+/*
+	P2SR Client design system: components.
+
+	Link after theme.rcss. Every component is a class, so it works on any
+	element; gallery.rml shows each one in every state.
+
+	States, the same on every interactive component:
+	  normal
+	  hover     :hover, or .is-hover to show it without a mouse
+	  active    :active, or .is-active (pressed)
+	  selected  .selected (the current menu item, row, chapter or segment)
+	  disabled  .disabled (or :disabled on form controls); ignores input
+
+	Flex containers in RmlUi lay out elements only: text placed directly in
+	one is dropped. Components that hold a bare label (button, segment,
+	chapter, kbd, hint, badge, tag, status, key) are therefore inline-block
+	and center their text with line-height; the rest expect element
+	children, as in the examples.
+
+	Values come only from the tokens in theme.rcss. No transitions or
+	animations: static content lays out once and is never touched again
+	until its data changes.
+*/
+
+/* ---------------------------------------------------------------------
+   Menu item: a main menu entry with an icon tile, title and subtitle.
+   <div class="menu-item">
+     <div class="menu-icon"><img src="icons/timer.tga"/></div>
+     <div class="menu-text"><div class="menu-title">..</div><div class="menu-subtitle">..</div></div>
+     <img class="menu-chevron" src="icons/chevron-right.tga"/>
+   </div>
+   --------------------------------------------------------------------- */
+.menu-item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 18dp;
+	padding: 16dp 20dp;
+	border-radius: 14dp;
+	border: 1dp transparent;
+	color: #ECEDEF;
+	tab-index: auto;
+}
+
+.menu-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 44dp;
+	height: 44dp;
+	border-radius: 11dp;
+	background-color: #1A1D22;
+	color: #C9CDD3;
+}
+
+.menu-icon img {
+	width: 22dp;
+	height: 22dp;
+	image-color: #C9CDD3;
+}
+
+.menu-text {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0dp;
+	gap: 3dp;
+}
+
+.menu-title {
+	font-size: 22dp;
+	font-weight: 600;
+}
+
+.menu-subtitle {
+	font-size: 14dp;
+	color: #9BA1AB;
+}
+
+/* the chevron only shows on the selected item. */
+.menu-chevron {
+	display: none;
+	width: 20dp;
+	height: 20dp;
+	image-color: #FFFFFF;
+}
+
+.menu-item:hover,
+.menu-item.is-hover {
+	background-color: #FFFFFF08;
+	border-color: #FFFFFF0F;
+}
+
+.menu-item:active,
+.menu-item.is-active {
+	background-color: #FFFFFF0D;
+	border-color: #FFFFFF14;
+}
+
+.menu-item.selected {
+	color: #FFFFFF;
+	background-color: #5B9DFF1F;
+	border-color: #5B9DFF59;
+}
+
+.menu-item.selected:active,
+.menu-item.selected.is-active {
+	background-color: #5B9DFF2E;
+}
+
+.menu-item.selected .menu-icon {
+	background-color: #5B9DFF;
+	color: #0B0C0E;
+}
+
+.menu-item.selected .menu-icon img {
+	image-color: #0B0C0E;
+}
+
+.menu-item.selected .menu-subtitle {
+	color: #B4B9C1;
+}
+
+.menu-item.selected .menu-chevron {
+	display: inline-block;
+}
+
+.menu-item.disabled,
+.menu-item.disabled:hover {
+	opacity: 0.4;
+	background-color: transparent;
+	border-color: transparent;
+	pointer-events: none;
+	tab-index: none;
+}
+
+/* a plain text entry under the menu, like "Quit to desktop". */
+.menu-link {
+	display: block;
+	padding: 10dp 20dp;
+	font-size: 15dp;
+	font-weight: 500;
+	color: #9BA1AB;
+	tab-index: auto;
+}
+
+.menu-link:hover,
+.menu-link.is-hover {
+	color: #ECEDEF;
+}
+
+.menu-link:active,
+.menu-link.is-active {
+	color: #FFFFFF;
+}
+
+.menu-link.disabled {
+	opacity: 0.4;
+	pointer-events: none;
+	tab-index: none;
+}
+
+.menu-separator {
+	height: 1dp;
+	margin: 14dp 20dp;
+	background-color: #FFFFFF12;
+}
+
+/* ---------------------------------------------------------------------
+   Card: the surface that holds stats and lists.
+   .card-head holds an eyebrow, a title and a subtitle; .card-section is a
+   block with a divider above it.
+   --------------------------------------------------------------------- */
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 24dp;
+	padding: 28dp;
+	box-sizing: border-box;
+	border-radius: 16dp;
+	border: 1dp #FFFFFF12;
+	background-color: #15171B;
+}
+
+.card.compact {
+	gap: 16dp;
+	padding: 24dp 28dp;
+}
+
+.card-head {
+	display: flex;
+	flex-direction: column;
+	gap: 6dp;
+}
+
+.card-title {
+	font-size: 30dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+.card-subtitle {
+	font-size: 14dp;
+	color: #9BA1AB;
+}
+
+.card-section {
+	display: flex;
+	flex-direction: row;
+	gap: 16dp;
+	padding-top: 22dp;
+	border-top: 1dp #FFFFFF12;
+}
+
+/* ---------------------------------------------------------------------
+   Stat: a label over a time or number.
+   <div class="stat"><div class="stat-label">..</div><div class="stat-value">9.42</div></div>
+   .large is the chamber PB, .small the right-aligned WR / gap / rank trio.
+   Color the value with .ahead, .behind or .empty.
+   --------------------------------------------------------------------- */
+.stat {
+	display: flex;
+	flex-direction: column;
+	gap: 6dp;
+	flex: 1 1 0dp;
+}
+
+.stat-label {
+	font-size: 13dp;
+	color: #868C96;
+}
+
+.stat-value {
+	font-family: "JetBrains Mono";
+	line-height: 1.32;
+	font-size: 26dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+.stat.large {
+	gap: 4dp;
+}
+
+.stat.large .stat-value {
+	font-size: 56dp;
+	line-height: 1;
+	letter-spacing: -1dp;
+}
+
+.stat.small {
+	gap: 4dp;
+	flex: 0 0 auto;
+	align-items: flex-end;
+}
+
+.stat.small .stat-value {
+	font-size: 18dp;
+}
+
+.stat-value.ahead {
+	color: #5B9DFF;
+}
+
+.stat-value.behind {
+	color: #FF9A4D;
+}
+
+.stat-value.empty {
+	color: #868C96;
+}
+
+/* one label / value line in a list card ("Attempts 64"). */
+.stat-line {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12dp;
+	font-size: 15dp;
+	color: #B4B9C1;
+}
+
+.stat-line-value {
+	font-family: "JetBrains Mono";
+	font-size: 18dp;
+	font-weight: 600;
+	line-height: 1.32;
+	color: #ECEDEF;
+}
+
+.stat-line-value.ahead {
+	color: #5B9DFF;
+}
+
+.stat-line-value.behind {
+	color: #FF9A4D;
+}
+
+.stat-line-value.empty {
+	color: #868C96;
+}
+
+/* ---------------------------------------------------------------------
+   Button: .primary for the one main action, .secondary for the rest.
+   .medium (48dp) and .small (44dp) are for headers and toolbars. A kbd hint
+   inside a primary button takes .kbd.on-accent.
+   --------------------------------------------------------------------- */
+.button {
+	display: inline-block;
+	height: 52dp;
+	line-height: 50dp;
+	padding: 0dp 18dp;
+	text-align: center;
+	box-sizing: border-box;
+	border-radius: 12dp;
+	border: 1dp #FFFFFF1A;
+	background-color: #1D2026;
+	color: #ECEDEF;
+	font-size: 15dp;
+	font-weight: 500;
+	white-space: nowrap;
+	tab-index: auto;
+}
+
+/* an icon leads the label; a kbd hint follows it. */
+.button img {
+	width: 16dp;
+	height: 16dp;
+	margin-right: 12dp;
+	vertical-align: middle;
+	image-color: #ECEDEF;
+}
+
+.button .kbd {
+	margin-left: 12dp;
+	vertical-align: middle;
+}
+
+.button:hover,
+.button.is-hover {
+	background-color: #23272E;
+	border-color: #FFFFFF24;
+}
+
+.button:active,
+.button.is-active {
+	background-color: #181A1F;
+	border-color: #FFFFFF1A;
+}
+
+.button.primary {
+	border-color: #5B9DFF;
+	background-color: #5B9DFF;
+	color: #0B0C0E;
+	font-size: 16dp;
+	font-weight: 600;
+}
+
+.button.primary img {
+	image-color: #0B0C0E;
+}
+
+.button.primary:hover,
+.button.primary.is-hover {
+	border-color: #78AFFF;
+	background-color: #78AFFF;
+}
+
+.button.primary:active,
+.button.primary.is-active {
+	border-color: #4A8AEB;
+	background-color: #4A8AEB;
+}
+
+.button.medium {
+	height: 48dp;
+	line-height: 46dp;
+	padding: 0dp 12dp 0dp 20dp;
+	font-size: 15dp;
+}
+
+.button.small {
+	height: 44dp;
+	line-height: 42dp;
+	padding: 0dp 14dp 0dp 10dp;
+	border-radius: 10dp;
+	border-color: #FFFFFF14;
+	background-color: #15171B;
+	color: #C9CDD3;
+	font-size: 14dp;
+	font-weight: 500;
+}
+
+.button.small img {
+	width: 18dp;
+	height: 18dp;
+	margin-right: 8dp;
+	image-color: #C9CDD3;
+}
+
+.button.small:hover,
+.button.small.is-hover {
+	background-color: #1A1D22;
+	border-color: #FFFFFF1F;
+	color: #ECEDEF;
+}
+
+.button.small:active,
+.button.small.is-active {
+	background-color: #121418;
+}
+
+.button.disabled,
+.button:disabled {
+	opacity: 0.4;
+	pointer-events: none;
+	tab-index: none;
+}
+
+/* ---------------------------------------------------------------------
+   Segmented control: two or more exclusive options (Run / Practice).
+   <div class="segmented"><div class="segment selected">Run</div><div class="segment">Practice</div></div>
+   --------------------------------------------------------------------- */
+.segmented {
+	display: inline-flex;
+	flex-direction: row;
+	gap: 4dp;
+	padding: 4dp;
+	border-radius: 12dp;
+	border: 1dp #FFFFFF14;
+	background-color: #15171B;
+}
+
+.segment {
+	display: block;
+	height: 40dp;
+	line-height: 40dp;
+	text-align: center;
+	padding: 0dp 18dp;
+	border-radius: 9dp;
+	color: #9BA1AB;
+	font-size: 14dp;
+	font-weight: 600;
+	tab-index: auto;
+}
+
+.segment:hover,
+.segment.is-hover {
+	background-color: #FFFFFF0A;
+	color: #ECEDEF;
+}
+
+.segment:active,
+.segment.is-active {
+	background-color: #FFFFFF12;
+}
+
+.segment.selected {
+	background-color: #ECEDEF;
+	color: #0B0C0E;
+}
+
+.segment.disabled {
+	opacity: 0.4;
+	pointer-events: none;
+	tab-index: none;
+}
+
+/* ---------------------------------------------------------------------
+   Toggle: an on/off switch. Bind the state with data-class-on.
+   <div class="toggle on"><div class="toggle-knob"/></div>
+   .setting is the full row: a label, a description and the toggle.
+   --------------------------------------------------------------------- */
+.toggle {
+	display: block;
+	position: relative;
+	flex-shrink: 0;
+	width: 42dp;
+	height: 24dp;
+	border-radius: 12dp;
+	background-color: #2C3038;
+	tab-index: auto;
+}
+
+.toggle-knob {
+	position: absolute;
+	top: 3dp;
+	left: 3dp;
+	width: 18dp;
+	height: 18dp;
+	border-radius: 9dp;
+	background-color: #FFFFFF;
+}
+
+.toggle.on {
+	background-color: #5B9DFF;
+}
+
+.toggle.on .toggle-knob {
+	left: 21dp;
+}
+
+.toggle:hover,
+.toggle.is-hover,
+.setting:hover .toggle,
+.setting.is-hover .toggle {
+	background-color: #353A43;
+}
+
+.toggle.on:hover,
+.toggle.on.is-hover,
+.setting:hover .toggle.on,
+.setting.is-hover .toggle.on {
+	background-color: #78AFFF;
+}
+
+.toggle:active .toggle-knob,
+.toggle.is-active .toggle-knob,
+.setting:active .toggle-knob,
+.setting.is-active .toggle-knob {
+	background-color: #DADDE2;
+}
+
+.toggle.disabled,
+.setting.disabled {
+	opacity: 0.4;
+	pointer-events: none;
+	tab-index: none;
+}
+
+.setting {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16dp;
+	height: 48dp;
+	padding: 0dp 4dp;
+	tab-index: auto;
+}
+
+.setting-text {
+	display: flex;
+	flex-direction: column;
+	gap: 2dp;
+}
+
+.setting-label {
+	font-size: 15dp;
+	font-weight: 500;
+	color: #ECEDEF;
+}
+
+.setting-description {
+	font-size: 13dp;
+	color: #868C96;
+}
+
+/* ---------------------------------------------------------------------
+   Table: the chamber list. A .table-head and .table-row share the column
+   classes, so headers line up with the cells.
+   .col-num 48dp, .col-name fills, .col-time 110dp, .col-count 100dp.
+   --------------------------------------------------------------------- */
+.table {
+	display: flex;
+	flex-direction: column;
+	gap: 4dp;
+}
+
+.table-head,
+.table-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.table-head {
+	height: 36dp;
+	padding: 0dp 17dp;
+	font-size: 12dp;
+	font-weight: 600;
+	letter-spacing: 1dp;
+	text-transform: uppercase;
+	color: #868C96;
+}
+
+.table-row {
+	height: 56dp;
+	padding: 0dp 16dp;
+	box-sizing: border-box;
+	border-radius: 12dp;
+	border: 1dp transparent;
+	color: #ECEDEF;
+	tab-index: auto;
+}
+
+.col-num {
+	flex: 0 0 48dp;
+}
+
+.col-name {
+	flex: 1 1 0dp;
+}
+
+.col-time {
+	flex: 0 0 110dp;
+	text-align: right;
+}
+
+.col-count {
+	flex: 0 0 100dp;
+	text-align: right;
+}
+
+.table-row .col-num {
+	font-family: "JetBrains Mono";
+	font-size: 13dp;
+	font-weight: 500;
+	color: #868C96;
+}
+
+.table-row .col-name {
+	font-size: 16dp;
+	font-weight: 500;
+}
+
+.table-row .col-time,
+.table-row .col-count {
+	font-family: "JetBrains Mono";
+	font-size: 15dp;
+	font-weight: 500;
+	color: #B4B9C1;
+}
+
+/* the leading time of a row (the PB) is bright and bold. */
+.table-row .col-time.lead {
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+.table-row .ahead {
+	color: #5B9DFF;
+}
+
+.table-row .behind {
+	color: #FF9A4D;
+}
+
+.table-row .empty,
+.table-row .col-time.lead.empty {
+	color: #868C96;
+}
+
+.table-row:hover,
+.table-row.is-hover {
+	background-color: #FFFFFF08;
+	border-color: #FFFFFF0F;
+}
+
+.table-row:active,
+.table-row.is-active {
+	background-color: #FFFFFF0D;
+}
+
+.table-row.selected {
+	background-color: #5B9DFF1F;
+	border-color: #5B9DFF59;
+}
+
+.table-row.selected:active,
+.table-row.selected.is-active {
+	background-color: #5B9DFF2E;
+}
+
+.table-row.disabled {
+	opacity: 0.4;
+	pointer-events: none;
+	tab-index: none;
+}
+
+/* ---------------------------------------------------------------------
+   Chapter pill: one chapter tab in the CM browser.
+   --------------------------------------------------------------------- */
+.chapters {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 6dp;
+}
+
+.chapters .eyebrow {
+	margin-right: 10dp;
+}
+
+.chapter {
+	display: block;
+	width: 44dp;
+	height: 40dp;
+	line-height: 38dp;
+	text-align: center;
+	box-sizing: border-box;
+	border-radius: 10dp;
+	border: 1dp #FFFFFF14;
+	background-color: #15171B;
+	color: #B4B9C1;
+	font-family: "JetBrains Mono";
+	font-size: 14dp;
+	font-weight: 600;
+	tab-index: auto;
+}
+
+.chapter:hover,
+.chapter.is-hover {
+	border-color: #FFFFFF29;
+	color: #ECEDEF;
+}
+
+.chapter:active,
+.chapter.is-active {
+	background-color: #1A1D22;
+}
+
+.chapter.selected {
+	border-color: #ECEDEF;
+	background-color: #ECEDEF;
+	color: #0B0C0E;
+}
+
+.chapter.disabled {
+	opacity: 0.4;
+	pointer-events: none;
+	tab-index: none;
+}
+
+/* ---------------------------------------------------------------------
+   Kbd hint: a key cap, alone or as a .hint with its action.
+   <div class="hint"><span class="kbd">Enter</span>Select</div>
+   --------------------------------------------------------------------- */
+.kbd {
+	display: inline-block;
+	height: 24dp;
+	line-height: 22dp;
+	padding: 0dp 7dp;
+	box-sizing: border-box;
+	border-radius: 6dp;
+	border: 1dp #FFFFFF24;
+	color: #C9CDD3;
+	font-family: "JetBrains Mono";
+	font-size: 12dp;
+	font-weight: 500;
+}
+
+/* on an accent fill (the primary button) the cap darkens instead. */
+.kbd.on-accent {
+	border-color: #00000040;
+	color: #0B0C0E;
+	font-weight: 600;
+}
+
+.hint {
+	display: inline-block;
+	font-size: 13dp;
+	color: #9BA1AB;
+}
+
+.hint .kbd {
+	margin-right: 8dp;
+	vertical-align: middle;
+}
+
+.hints {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 20dp;
+}
+
+/* ---------------------------------------------------------------------
+   Badge: a small uppercase label ("CM"). .tag is the larger status chip
+   ("Legal setup", "Recording demo"); .dot is a status light.
+   --------------------------------------------------------------------- */
+.badge {
+	display: inline-block;
+	padding: 3dp 7dp;
+	border-radius: 5dp;
+	background-color: #FFFFFF14;
+	color: #C9CDD3;
+	font-size: 11dp;
+	font-weight: 700;
+	letter-spacing: 1dp;
+	text-transform: uppercase;
+}
+
+.badge.accent {
+	background-color: #5B9DFF1F;
+	color: #5B9DFF;
+}
+
+.badge.behind {
+	background-color: #FF9A4D1F;
+	color: #FF9A4D;
+}
+
+.tag {
+	display: inline-block;
+	height: 40dp;
+	line-height: 40dp;
+	padding: 0dp 14dp;
+	box-sizing: border-box;
+	border-radius: 10dp;
+	background-color: #5B9DFF1F;
+	color: #5B9DFF;
+	font-size: 14dp;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.tag img {
+	width: 16dp;
+	height: 16dp;
+	margin-right: 8dp;
+	vertical-align: middle;
+	image-color: #5B9DFF;
+}
+
+.tag .dot {
+	margin-right: 8dp;
+	vertical-align: middle;
+}
+
+.tag.large {
+	height: 44dp;
+	line-height: 44dp;
+}
+
+/* the HUD's version: a dark chip with a hairline. */
+.tag.hud {
+	height: 36dp;
+	line-height: 34dp;
+	padding: 0dp 12dp;
+	border: 1dp #FFFFFF14;
+	background-color: #0C0D0FA8;
+	color: #ECEDEF;
+	font-size: 13dp;
+}
+
+.tag.hud.accent {
+	color: #5B9DFF;
+}
+
+.tag.hud img {
+	width: 14dp;
+	height: 14dp;
+}
+
+.dot {
+	display: inline-block;
+	width: 8dp;
+	height: 8dp;
+	border-radius: 4dp;
+	background-color: #5B9DFF;
+}
+
+/* a hollow ring: 6dp inside a 1dp border keeps the 8dp size. RmlUi
+   snaps borders to whole pixels, and the mockup's 1.5dp would turn into a
+   2px border that squares the ring off. */
+.dot.off {
+	width: 6dp;
+	height: 6dp;
+	border: 1dp #868C96;
+	background-color: transparent;
+}
+
+.dot.recording {
+	background-color: #FF5C5C;
+}
+
+.status {
+	display: inline-block;
+	font-size: 13dp;
+	color: #9BA1AB;
+}
+
+.status .dot {
+	margin-right: 8dp;
+	vertical-align: middle;
+}
+
+/* ---------------------------------------------------------------------
+   HUD panel: everything drawn over gameplay. Translucent, no blur: a
+   backdrop filter would cost a full-screen pass every frame.
+   .key is one input-display cap; .meter a thin progress bar.
+   --------------------------------------------------------------------- */
+.hud-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 12dp;
+	padding: 18dp 20dp;
+	box-sizing: border-box;
+	border-radius: 14dp;
+	border: 1dp #FFFFFF14;
+	background-color: #0C0D0FA8;
+	color: #ECEDEF;
+}
+
+/* side-by-side content, like the input display. */
+.hud-panel.row {
+	flex-direction: row;
+	align-items: flex-start;
+}
+
+.hud-panel.compact {
+	gap: 10dp;
+	padding: 16dp 20dp;
+}
+
+.hud-panel.tight {
+	padding: 14dp;
+}
+
+.hud-title {
+	font-size: 14dp;
+	font-weight: 500;
+	color: #C9CDD3;
+}
+
+.hud-time {
+	font-family: "JetBrains Mono";
+	font-size: 56dp;
+	line-height: 1;
+	font-weight: 600;
+	letter-spacing: -1dp;
+}
+
+.hud-delta {
+	font-family: "JetBrains Mono";
+	font-size: 18dp;
+	font-weight: 600;
+}
+
+.hud-divider {
+	height: 1dp;
+	background-color: #FFFFFF14;
+}
+
+/* one split: name, time, delta. .current is the split being run. */
+.split {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 10dp;
+	font-size: 14dp;
+}
+
+.split-name {
+	flex: 1 1 0dp;
+	color: #B4B9C1;
+}
+
+.split-time {
+	font-family: "JetBrains Mono";
+	font-weight: 600;
+}
+
+.split-delta {
+	width: 52dp;
+	text-align: right;
+	font-family: "JetBrains Mono";
+	font-weight: 500;
+	color: #9BA1AB;
+}
+
+.split-delta.ahead {
+	color: #5B9DFF;
+}
+
+.split-delta.behind {
+	color: #FF9A4D;
+}
+
+.split.current .split-name {
+	color: #ECEDEF;
+	font-weight: 600;
+}
+
+.split.current .split-time {
+	color: #9BA1AB;
+	font-weight: 500;
+}
+
+.key {
+	display: block;
+	width: 44dp;
+	height: 44dp;
+	line-height: 42dp;
+	text-align: center;
+	box-sizing: border-box;
+	border-radius: 8dp;
+	border: 1dp #FFFFFF1F;
+	background-color: #FFFFFF0F;
+	color: #C9CDD3;
+	font-family: "JetBrains Mono";
+	font-size: 14dp;
+	font-weight: 600;
+}
+
+.key.down {
+	border-color: #5B9DFF;
+	background-color: #5B9DFF;
+	color: #0B0C0E;
+}
+
+.key.short {
+	height: 30dp;
+	line-height: 28dp;
+	font-size: 12dp;
+}
+
+.key.mouse {
+	width: 52dp;
+	font-size: 12dp;
+}
+
+.meter {
+	height: 4dp;
+	border-radius: 2dp;
+	background-color: #FFFFFF1A;
+}
+
+.meter-fill {
+	height: 4dp;
+	border-radius: 2dp;
+	background-color: #5B9DFF;
+}
+
+/* ---------------------------------------------------------------------
+   Toast: a short message in the corner. The dot says the kind: .info,
+   .success, .warning or .error. .toasts stacks them bottom right.
+   --------------------------------------------------------------------- */
+.toasts {
+	position: absolute;
+	right: 40dp;
+	bottom: 40dp;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 8dp;
+}
+
+.toast {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+	min-width: 280dp;
+	max-width: 420dp;
+	padding: 14dp 16dp;
+	box-sizing: border-box;
+	border-radius: 12dp;
+	border: 1dp #FFFFFF14;
+	background-color: #15171B;
+	color: #ECEDEF;
+	font-size: 14dp;
+}
+
+.toast-mark {
+	flex-shrink: 0;
+	width: 8dp;
+	height: 8dp;
+	border-radius: 4dp;
+	background-color: #5B9DFF;
+}
+
+.toast-text {
+	flex: 1 1 0dp;
+}
+
+.toast.success .toast-mark {
+	background-color: #7FD1B9;
+}
+
+.toast.warning .toast-mark {
+	background-color: #FF9A4D;
+}
+
+.toast.error .toast-mark {
+	background-color: #FF5C5C;
+}
+
+.toast.error {
+	border-color: #FF5C5C59;
+}
