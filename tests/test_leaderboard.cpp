@@ -4,6 +4,7 @@
 #include "json.h"
 #include "leaderboard.h"
 #include "store.h"
+#include "test_support.h"
 #include "tests.h"
 
 #include <chrono>
@@ -11,8 +12,6 @@
 #include <cstring>
 #include <ctime>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -22,42 +21,9 @@ namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
 
-		// a fresh folder under the system temp directory, removed with
-		// everything in it when the test ends.
-		class TempFolder {
-		public:
-			~TempFolder( ) {
-				std::error_code error;
-				fs::remove_all( m_path, error );
-			}
-
-			explicit TempFolder( const char* name ) {
-				static unsigned counter{ };
-				std::error_code error;
-				const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
-				m_path                = fs::temp_directory_path( error ) / ( "p2sr_test_" + std::string{ name } + "_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
-				fs::create_directories( m_path, error );
-				m_text = m_path.u8string( );
-			}
-
-			TempFolder( const TempFolder& )            = delete;
-			TempFolder& operator=( const TempFolder& ) = delete;
-
-			const char* path( ) const noexcept {
-				return m_text.c_str( );
-			}
-
-		private:
-			fs::path    m_path;
-			std::string m_text;
-		};
-
 		// the recorded answers live next to this file.
 		std::string fixture( const char* name ) {
-			const fs::path path = fs::path{ __FILE__ }.parent_path( ) / "fixtures" / "leaderboard" / name;
-			std::ifstream  file{ path, std::ios::binary };
-
-			return { std::istreambuf_iterator< char >{ file }, std::istreambuf_iterator< char >{} };
+			return read_text( fixture_path( ( std::string{ "fixtures/leaderboard/" } + name ).c_str( ) ) );
 		}
 
 		bool parses( const char* text, json::value_t& value ) {
@@ -271,20 +237,6 @@ namespace p2sr::tests {
 			const std::vector< std::string >                evict = leaderboard::files_to_evict( files, 90, "new" );
 
 			return evict.size( ) == 2 && evict[ 0 ] == "b" && evict[ 1 ] == "c" && leaderboard::files_to_evict( files, 1000, "new" ).empty( );
-		}
-
-		bool test_copy_text( ) {
-			char small[ 4 ];
-			leaderboard::copy_text( small, sizeof( small ), "abcdef" );
-			if( std::strcmp( small, "abc" ) != 0 )
-				return false;
-
-			// "aé" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
-			char        tight[ 3 ];
-			std::string accented{ "a\xC3\xA9" };
-			leaderboard::copy_text( tight, sizeof( tight ), accented );
-
-			return std::strcmp( tight, "a" ) == 0;
 		}
 
 		// --- the worker, with a fake network ---
@@ -591,7 +543,6 @@ namespace p2sr::tests {
 		    { "board urls", test_urls },
 		    { "board demo header", test_demo_header },
 		    { "board cache rules", test_cache_rules },
-		    { "board copy text", test_copy_text },
 		    { "board cache and ttl", test_board_cache_and_ttl },
 		    { "board old fallback", test_board_old_fallback },
 		    { "board demo download", test_board_demo_download },

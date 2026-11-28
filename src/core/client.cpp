@@ -3,6 +3,7 @@
 #include "cm_maps.h"
 #include "console.h"
 #include "store_schema.h"
+#include "text.h"
 #include "version.h"
 #include "os.h"
 
@@ -257,7 +258,7 @@ namespace p2sr {
 			}
 
 			// a broken file is the player's to fix, so they hear about it.
-			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s", error.c_str( ) );
+			copy_text( m_triggers_status, error );
 			console_print( "[p2sr] triggers: %s\n", error.c_str( ) );
 			m_ui.toast( "This map's split triggers couldn't be read; p2sr_status says why", toast_t::warning );
 			return;

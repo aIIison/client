@@ -1,7 +1,8 @@
 #include "boot_hooks.h"
+
 #include "boot_launch.h"
-#include "boot_text.h"
 #include "os.h"
+#include "text_windows.h"
 #include "x86.h"
 
 #include <Windows.h>
@@ -87,7 +88,7 @@ namespace p2sr::boot {
 				if( length == 0 )
 					return 0;
 
-				const std::string ansi   = to_ansi( std::wstring( wide, length ) );
+				const std::string ansi   = os::to_ansi( std::wstring( wide, length ) );
 				const DWORD       result = copy_module_path( ansi.c_str( ), ansi.size( ), buffer, size, truncated );
 				if( truncated )
 					SetLastError( ERROR_INSUFFICIENT_BUFFER );
@@ -169,10 +170,10 @@ namespace p2sr::boot {
 			return false;
 		}
 
-		g_identity.m_executable_wide   = to_wide( game_executable );
-		g_identity.m_executable_ansi   = to_ansi( g_identity.m_executable_wide );
-		g_identity.m_command_line_wide = to_wide( command_line );
-		g_identity.m_command_line_ansi = to_ansi( g_identity.m_command_line_wide );
+		g_identity.m_executable_wide   = os::to_wide( game_executable );
+		g_identity.m_executable_ansi   = os::to_ansi( g_identity.m_executable_wide );
+		g_identity.m_command_line_wide = os::to_wide( command_line );
+		g_identity.m_command_line_ansi = os::to_ansi( g_identity.m_command_line_wide );
 		g_identity.m_main_module       = GetModuleHandleW( nullptr );
 		if( g_identity.m_executable_wide.empty( ) || g_identity.m_command_line_wide.empty( ) ) {
 			error = "the game's path or command line isn't valid text";
@@ -181,9 +182,10 @@ namespace p2sr::boot {
 
 		// kernel32's exports forward to kernelbase, so patching kernelbase
 		// covers every module, whichever of the two it imports from.
-		HMODULE module = GetModuleHandleW( L"kernelbase.dll" );
-		if( !module )
-			module = GetModuleHandleW( L"kernel32.dll" );
+		std::uintptr_t base = os::find_module( "kernelbase.dll" );
+		if( !base )
+			base = os::find_module( "kernel32.dll" );
+		const auto module = reinterpret_cast< HMODULE >( base );
 		if( !module ) {
 			error = "kernelbase.dll isn't loaded";
 			return false;
@@ -214,13 +216,13 @@ namespace p2sr::boot {
 
 		void* const original = make_original( patches[ 0 ].m_target );
 		if( !original ) {
-			error = std::string{ "couldn't make a stub for GetModuleFileNameW: " } + system_error_text( GetLastError( ) );
+			error = std::string{ "couldn't make a stub for GetModuleFileNameW: " } + os::system_error_text( GetLastError( ) );
 			return false;
 		}
 		g_get_module_file_name_w = reinterpret_cast< get_module_file_name_w_fn_t >( original );
 		for( const patch_t& patch : patches ) {
 			if( !apply( patch ) ) {
-				error = std::string{ "couldn't patch " } + patch.m_name + ": " + system_error_text( GetLastError( ) );
+				error = std::string{ "couldn't patch " } + patch.m_name + ": " + os::system_error_text( GetLastError( ) );
 				return false;
 			}
 		}

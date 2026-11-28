@@ -1,17 +1,15 @@
 #include "cm_maps.h"
 #include "store.h"
 #include "store_schema.h"
+#include "test_support.h"
 #include "tests.h"
 
 #include <sqlite3.h>
 
-#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <set>
 #include <string>
 #include <system_error>
@@ -21,61 +19,12 @@ namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
 
-		// a fresh folder under the system temp directory, removed with
-		// everything in it when the test ends.
-		class TempFolder {
-		public:
-			~TempFolder( ) {
-				std::error_code error;
-				fs::remove_all( m_path, error );
-			}
-
-			explicit TempFolder( const char* name ) {
-				static unsigned counter{ };
-				std::error_code error;
-				const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
-				m_path                = fs::temp_directory_path( error ) / ( "p2sr_test_" + std::string{ name } + "_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
-				fs::create_directories( m_path, error );
-				m_text = m_path.u8string( );
-			}
-
-			TempFolder( const TempFolder& )            = delete;
-			TempFolder& operator=( const TempFolder& ) = delete;
-
-			const char* path( ) const noexcept {
-				return m_text.c_str( );
-			}
-
-			std::string file( const char* name ) const {
-				return ( m_path / name ).u8string( );
-			}
-
-			// the files whose name starts with prefix.
-			std::size_t count( const char* prefix ) const {
-				std::size_t     found{ };
-				std::error_code error;
-				for( const fs::directory_entry& entry : fs::directory_iterator{ m_path, error } )
-					if( entry.path( ).filename( ).u8string( ).rfind( prefix, 0 ) == 0 )
-						++found;
-				return found;
-			}
-
-		private:
-			fs::path    m_path;
-			std::string m_text;
-		};
-
 		bool exec_sql( const std::string& path, const char* sql ) {
 			sqlite3* database{ };
 			bool     ok = sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr ) == SQLITE_OK &&
 			          sqlite3_exec( database, sql, nullptr, nullptr, nullptr ) == SQLITE_OK;
 			sqlite3_close_v2( database );
 			return ok;
-		}
-
-		std::string read_bytes( const std::string& path ) {
-			std::ifstream file{ fs::u8path( path ), std::ios::binary };
-			return { std::istreambuf_iterator< char >{ file }, std::istreambuf_iterator< char >{} };
 		}
 
 		// cached_response waits until every queued write has landed, which
@@ -370,15 +319,12 @@ namespace p2sr::tests {
 			std::string       garbage;
 			for( int index = 0; index < 512; ++index )
 				garbage += "this is not a database. ";
-			{
-				std::ofstream file{ fs::u8path( path ), std::ios::binary };
-				file << garbage;
-			}
+			write_file( path, garbage );
 
 			{
 				Store       store;
 				std::string moved_to;
-				if( !store.open( folder.path( ) ) || !last_store_recovery( moved_to ) || folder.count( "history.db.corrupt-" ) != 1 || read_bytes( moved_to ) != garbage )
+				if( !store.open( folder.path( ) ) || !last_store_recovery( moved_to ) || folder.count( "history.db.corrupt-" ) != 1 || read_text( moved_to ) != garbage )
 					return false;
 
 				store.record_attempt( make_attempt( "sp_a3_end", "cm", attempt_result_t::finished, 1200, 1, false ), nullptr, 0 );

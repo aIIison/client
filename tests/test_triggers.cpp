@@ -1,13 +1,13 @@
+#include "test_support.h"
 #include "tests.h"
+#include "text.h"
 #include "triggers/triggers.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -18,19 +18,12 @@ namespace p2sr::tests {
 		namespace fs = std::filesystem;
 		using namespace triggers;
 
-		std::string read_file( const fs::path& path ) {
-			std::ifstream      file( path, std::ios::binary );
-			std::ostringstream text;
-			text << file.rdbuf( );
-			return text.str( );
-		}
-
-		fs::path fixture( const char* name ) {
-			return fs::path{ __FILE__ }.parent_path( ) / "data" / "triggers" / name;
+		std::string fixture( const char* name ) {
+			return fixture_path( ( std::string{ "data/triggers/" } + name ).c_str( ) );
 		}
 
 		bool import_fixture( const char* name, trigger_set_t& set ) {
-			const std::string            text = read_file( fixture( name ) );
+			const std::string            text = read_text( fixture( name ) );
 			std::vector< trigger_set_t > sets;
 			std::string                  error;
 			if( text.empty( ) || !import_sar( text.data( ), text.size( ), sets, error ) || sets.size( ) != 1 ) {
@@ -70,7 +63,7 @@ namespace p2sr::tests {
 								std::size_t start = equals + 1;
 								while( start <= token.size( ) ) {
 									const std::size_t comma = token.find( ',', start );
-									numbers += ( numbers.empty( ) ? "" : "," ) + format_number( std::strtof( token.substr( start, comma - start ).c_str( ), nullptr ) );
+									numbers += ( numbers.empty( ) ? "" : "," ) + format_decimal( std::strtof( token.substr( start, comma - start ).c_str( ), nullptr ) );
 									if( comma == std::string::npos )
 										break;
 									start = comma + 1;
@@ -146,8 +139,8 @@ namespace p2sr::tests {
 			                   std::strcmp( sar_kind_name( rule_kind_t::crouch_fly ), "fly" ) == 0 && parse_action( "force_start", action ) && action == action_t::force_start &&
 			                   !parse_action( "jump", action ) && kind_name( rule_kind_t::count ) == nullptr;
 
-			return names && format_number( 0.031f ) == "0.031" && format_number( -10272.05f ) == "-10272.05" && format_number( 65536.0f ) == "65536" && format_number( 0.0f ) == "0" &&
-			       format_number( 127.99f ) == "127.99" && format_number( 1e10f ) == "10000000000" && format_number( -0.5f ) == "-0.5";
+			return names && format_decimal( 0.031f ) == "0.031" && format_decimal( -10272.05f ) == "-10272.05" && format_decimal( 65536.0f ) == "65536" && format_decimal( 0.0f ) == "0" &&
+			       format_decimal( 127.99f ) == "127.99" && format_decimal( 1e10f ) == "10000000000" && format_decimal( -0.5f ) == "-0.5";
 		}
 
 		bool test_zones_and_names( ) {
@@ -180,7 +173,7 @@ namespace p2sr::tests {
 				return false;
 
 			for( const char* name : { "doors.cfg", "tramride.cfg", "factory.cfg", "funnel-hop.cfg" } ) {
-				if( !round_trips( read_file( fixture( name ) ), name ) )
+				if( !round_trips( read_text( fixture( name ) ), name ) )
 					return false;
 			}
 
@@ -390,30 +383,29 @@ namespace p2sr::tests {
 
 		// the user file replaces the base file for its map.
 		bool test_loading( ) {
-			std::error_code error_code;
-			const fs::path  root = fs::temp_directory_path( error_code ) / ( "p2sr_test_triggers_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
-			fs::create_directories( root / "triggers" / "base", error_code );
-			fs::create_directories( root / "triggers" / "user", error_code );
-			const std::string folder = root.u8string( );
+			TempFolder        root{ "triggers" };
+			const std::string folder = root.path( );
+			std::error_code   error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
+			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
 
 			trigger_set_t doors;
 			bool          ok = import_fixture( "doors.cfg", doors );
-			std::ofstream( fs::u8path( base_path( folder.c_str( ), "mp_coop_doors" ) ), std::ios::binary ) << write_set( doors );
+			write_file( base_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
 
 			trigger_set_t loaded;
 			std::string   error;
 			ok = ok && load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_rules.size( ) == 10;
 
 			doors.m_rules.resize( 2 );
-			std::ofstream( fs::u8path( user_path( folder.c_str( ), "mp_coop_doors" ) ), std::ios::binary ) << write_set( doors );
+			write_file( user_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
 			ok = ok && load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_rules.size( ) == 2;
 
 			// a broken user file is reported, not skipped for the base one.
-			std::ofstream( fs::u8path( user_path( folder.c_str( ), "mp_coop_doors" ) ), std::ios::binary ) << "{ broken";
+			write_file( user_path( folder.c_str( ), "mp_coop_doors" ), "{ broken" );
 			ok = ok && !load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error ) && error.find( "user" ) != std::string::npos;
 			ok = ok && !load_for_map( folder.c_str( ), "sp_a1_intro1", loaded, error ) && error.empty( );
 
-			fs::remove_all( root, error_code );
 			return ok;
 		}
 
@@ -431,7 +423,7 @@ namespace p2sr::tests {
 				if( entry.path( ).extension( ) != ".cfg" || entry.path( ).filename( ) == "mtriggers.cfg" )
 					continue;
 				++files;
-				if( !round_trips( read_file( entry.path( ) ), entry.path( ).filename( ).u8string( ).c_str( ) ) )
+				if( !round_trips( read_text( entry.path( ).u8string( ) ), entry.path( ).filename( ).u8string( ).c_str( ) ) )
 					++failed;
 			}
 			std::printf( "  full set: %zu files, %zu failed\n", files, failed );

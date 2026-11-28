@@ -1,6 +1,8 @@
 #include "board.h"
 
+#include "demos/demos.h"
 #include "json.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cstring>
@@ -301,7 +303,7 @@ namespace p2sr::leaderboard {
 	}
 
 	bool demo_header_valid( const void* data, std::size_t size ) noexcept {
-		return data && size >= sizeof( demo_magic ) && std::memcmp( data, demo_magic, sizeof( demo_magic ) ) == 0;
+		return data && size >= sizeof( demos::demo_magic ) && std::memcmp( data, demos::demo_magic, sizeof( demos::demo_magic ) ) == 0;
 	}
 
 	bool cache_fresh( std::int64_t fetched_at, std::int64_t now, std::int64_t ttl ) noexcept {
@@ -329,21 +331,5 @@ namespace p2sr::leaderboard {
 		}
 
 		return evict;
-	}
-
-	void copy_text( char* out, std::size_t capacity, const std::string& text ) noexcept {
-		if( !out || capacity == 0 )
-			return;
-
-		std::size_t length = std::min( text.size( ), capacity - 1 );
-
-		// never end in the middle of a multi-byte character.
-		if( length < text.size( ) ) {
-			while( length > 0 && ( static_cast< unsigned char >( text[ length ] ) & 0xC0 ) == 0x80 )
-				--length;
-		}
-
-		std::memcpy( out, text.data( ), length );
-		out[ length ] = '\0';
 	}
 }

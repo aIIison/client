@@ -119,10 +119,7 @@ namespace p2sr::leaderboard {
 
 	// --- demos and cache ---
 
-	// every Source demo starts with this 8-byte magic.
-	inline constexpr char demo_magic[ 8 ]{ 'H', 'L', '2', 'D', 'E', 'M', 'O', '\0' };
-
-	// whether a download's first bytes are a demo's header.
+	// whether a download's first bytes are a demo's header (demos::demo_magic).
 	bool demo_header_valid( const void* data, std::size_t size ) noexcept;
 
 	// whether a cached answer fetched at fetched_at (unix seconds) is still
@@ -140,8 +137,4 @@ namespace p2sr::leaderboard {
 	// the files to delete, least recently used first, so the cache fits in
 	// limit bytes. keep is a path that must stay (the file just downloaded).
 	std::vector< std::string > files_to_evict( std::vector< cached_file_t > files, std::uint64_t limit, const std::string& keep );
-
-	// copy text into a fixed buffer, cut at a UTF-8 boundary, always
-	// zero-terminated.
-	void copy_text( char* out, std::size_t capacity, const std::string& text ) noexcept;
 }

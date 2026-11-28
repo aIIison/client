@@ -1,5 +1,7 @@
 #include "triggers.h"
 
+#include "text.h"
+
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -100,24 +102,28 @@ namespace p2sr::triggers {
 			return out;
 		}
 
-		bool read_vector( const std::string& text, vector_t& out ) {
-			const char* cursor = text.c_str( );
-			float*      parts[]{ &out.m_x, &out.m_y, &out.m_z };
-			for( std::size_t index = 0; index < 3; ++index ) {
-				char* end       = nullptr;
-				*parts[ index ] = std::strtof( cursor, &end );
-				if( end == cursor || ( index < 2 ? *end != ',' : *end != '\0' ) )
-					return false;
-				cursor = end + 1;
-			}
+		// SAR writes numbers with a '.' whatever the locale.
+		bool read_number( const std::string& text, float& out ) {
+			double value{ };
+			if( !parse_decimal( text, value ) )
+				return false;
 
+			out = static_cast< float >( value );
 			return true;
 		}
 
-		bool read_number( const std::string& text, float& out ) {
-			char* end = nullptr;
-			out       = std::strtof( text.c_str( ), &end );
-			return end != text.c_str( ) && *end == '\0';
+		// "x,y,z"; the ',' only separates, it is never a decimal point.
+		bool read_vector( const std::string& text, vector_t& out ) {
+			float*      parts[]{ &out.m_x, &out.m_y, &out.m_z };
+			std::size_t start = 0;
+			for( std::size_t index = 0; index < 3; ++index ) {
+				const std::size_t comma = index < 2 ? text.find( ',', start ) : text.size( );
+				if( comma == std::string::npos || !read_number( trim( text.substr( start, comma - start ) ), *parts[ index ] ) )
+					return false;
+				start = comma + 1;
+			}
+
+			return true;
 		}
 
 		bool read_whole( const std::string& text, std::int32_t& out ) {
@@ -235,7 +241,7 @@ namespace p2sr::triggers {
 		}
 
 		std::string vector_option( const char* key, const vector_t& vector ) {
-			return std::string( " " ) + key + "=" + format_number( vector.m_x ) + "," + format_number( vector.m_y ) + "," + format_number( vector.m_z );
+			return std::string( " " ) + key + "=" + format_decimal( vector.m_x ) + "," + format_decimal( vector.m_y ) + "," + format_decimal( vector.m_z );
 		}
 
 		std::string join_maps( const std::vector< std::string >& maps, const char* prefix ) {
@@ -349,7 +355,7 @@ namespace p2sr::triggers {
 			case rule_kind_t::zone:
 			case rule_kind_t::portal:
 			case rule_kind_t::jump:
-				line += vector_option( "center", rule.m_zone.m_center ) + vector_option( "size", rule.m_zone.m_size ) + " angle=" + format_number( rule.m_zone.m_angle );
+				line += vector_option( "center", rule.m_zone.m_center ) + vector_option( "size", rule.m_zone.m_size ) + " angle=" + format_decimal( rule.m_zone.m_angle );
 				if( rule.m_portal != -1 )
 					line += rule.m_portal == 0 ? " portal=blue" : " portal=orange";
 				break;

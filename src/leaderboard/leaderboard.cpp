@@ -1,12 +1,13 @@
 #include "leaderboard.h"
 
+#include "clock.h"
+#include "demos/demos.h"
 #include "store.h"
 #include "version.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
@@ -24,10 +25,6 @@ namespace p2sr {
 
 		// the largest JSON answer accepted; the biggest board is a few hundred KB.
 		constexpr std::size_t max_body{ 16 * 1024 * 1024 };
-
-		std::int64_t system_clock( void* ) {
-			return static_cast< std::int64_t >( std::time( nullptr ) );
-		}
 
 		os::http_response_t system_transport( void*, const os::http_request_t& request ) {
 			return os::http_get( request );
@@ -58,7 +55,7 @@ namespace p2sr {
 		// soon as the first bytes are in.
 		struct demo_sink_t {
 			std::ofstream m_file;
-			char          m_head[ sizeof( leaderboard::demo_magic ) ]{ };
+			char          m_head[ sizeof( demos::demo_magic ) ]{ };
 			std::size_t   m_head_size{ };
 			bool          m_bad_header{ };
 		};
@@ -96,7 +93,7 @@ namespace p2sr {
 
 		bool demo_file_valid( const fs::path& path ) {
 			std::ifstream file{ path, std::ios::binary };
-			char          head[ sizeof( leaderboard::demo_magic ) ]{ };
+			char          head[ sizeof( demos::demo_magic ) ]{ };
 			file.read( head, sizeof( head ) );
 
 			return file.gcount( ) == static_cast< std::streamsize >( sizeof( head ) ) && leaderboard::demo_header_valid( head, sizeof( head ) );
@@ -143,7 +140,9 @@ namespace p2sr {
 		if( !m_transport )
 			m_transport = system_transport;
 		if( !m_clock )
-			m_clock = system_clock;
+			m_clock = []( void* ) {
+				return unix_time( );
+			};
 
 		setting_info_t base{ };
 		base.m_name         = "leaderboard_base_url";
@@ -574,7 +573,7 @@ namespace p2sr {
 	}
 
 	std::int64_t Leaderboard::now( ) const {
-		return m_clock ? m_clock( m_clock_context ) : system_clock( nullptr );
+		return m_clock ? m_clock( m_clock_context ) : unix_time( );
 	}
 
 	std::string Leaderboard::user_agent( ) const {

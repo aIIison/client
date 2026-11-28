@@ -1,9 +1,10 @@
 #include "sample_menu.h"
 
+#include "clock.h"
+
 #include <chrono>
 #include <cstdio>
 #include <cstring>
-#include <ctime>
 #include <filesystem>
 #include <system_error>
 #include <thread>
@@ -44,7 +45,7 @@ namespace p2sr::sandbox {
 			return false;
 
 		// a short history: Portal Carousel (565 ticks is 9.42) and two older PBs.
-		const std::int64_t now = static_cast< std::int64_t >( std::time( nullptr ) );
+		const std::int64_t now = unix_time( );
 		m_store.begin_session( now - 4320 );
 		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 504, now - 4000 ), nullptr, 0 );
 		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 482, now - 3900 ), nullptr, 0 );

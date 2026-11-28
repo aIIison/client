@@ -1,0 +1,46 @@
+#pragma once
+
+#include <cstdarg>
+#include <cstddef>
+#include <cstdio>
+#include <string>
+
+// the user data folder and the log in it, for the boot step and the core's
+// start-up, before the engine console exists. not part of os.h; the
+// implementations are user_data_windows.cpp and user_data_linux.cpp.
+namespace p2sr::os {
+	// %APPDATA%/P2SR Client on Windows; $XDG_DATA_HOME/p2sr-client, else
+	// ~/.local/share/p2sr-client, on Linux. UTF-8 with '/' separators; empty
+	// when the environment doesn't say. -p2sr_data <path> moves it: a caller
+	// that has the command line checks that first.
+	std::string user_data_folder( );
+
+	// the local time as "hh:mm:ss.mmm", for log lines.
+	void local_time_text( char ( &out )[ 32 ] ) noexcept;
+
+	// appends to the file at a UTF-8 path, creating it. append-only and
+	// shared, so the boot step's and the core's lines in the same log never
+	// overwrite each other. false when it can't be opened.
+	bool append_file( const std::string& path, const char* data, std::size_t size );
+
+	// one log line: the local time, the printf-style text and a newline. a
+	// line too long for size is cut, never dropped. the length, without the
+	// terminator.
+	inline std::size_t format_log_line( char* line, std::size_t size, const char* format, std::va_list arguments ) noexcept {
+		if( !line || size < 32 )
+			return 0;
+
+		char time[ 32 ]{ };
+		local_time_text( time );
+		const int prefix  = std::snprintf( line, size, "%s ", time );
+		const int written = prefix < 0 ? -1 : std::vsnprintf( line + prefix, size - static_cast< std::size_t >( prefix ) - 1, format, arguments );
+
+		std::size_t length = static_cast< std::size_t >( prefix < 0 ? 0 : prefix ) + ( written < 0 ? 0 : static_cast< std::size_t >( written ) );
+		if( length > size - 2 )
+			length = size - 2;
+		line[ length++ ] = '\n';
+		line[ length ]   = '\0';
+
+		return length;
+	}
+}

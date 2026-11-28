@@ -21,6 +21,9 @@
 namespace p2sr::demos {
 	// ---- the .dem header ----------------------------------------------------------
 
+	// every Source demo starts with this 8-byte magic.
+	inline constexpr char demo_magic[ 8 ]{ 'H', 'L', '2', 'D', 'E', 'M', 'O', '\0' };
+
 	// the fixed header every Source demo starts with (public file format).
 	struct demo_header_t {
 		std::int32_t m_demo_protocol;

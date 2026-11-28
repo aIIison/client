@@ -1,44 +1,16 @@
 #include "hud.h"
 
 #include "cm_maps.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <memory>
 
 namespace p2sr::hud {
 	namespace {
 		constexpr const char* dash = "\xE2\x80\x94";  // —
-
-		template < std::size_t size >
-		void copy_text( char ( &target )[ size ], const char* source ) noexcept {
-			std::size_t length = source ? std::strlen( source ) : 0;
-			if( length >= size )
-				length = size - 1;
-			if( length > 0 )
-				std::memcpy( target, source, length );
-			target[ length ] = '\0';
-		}
-
-		bool snake_case( const std::string& id ) noexcept {
-			if( id.empty( ) || id.size( ) > 32 || id[ 0 ] < 'a' || id[ 0 ] > 'z' )
-				return false;
-			for( const char value : id ) {
-				if( !( ( value >= 'a' && value <= 'z' ) || ( value >= '0' && value <= '9' ) || value == '_' ) )
-					return false;
-			}
-			return true;
-		}
-
-		// setting names and their strings live as long as the Config, which
-		// may outlive the registry: kept for the whole process.
-		const char* keep( const std::string& text ) {
-			static std::vector< std::unique_ptr< std::string > > strings;
-			strings.push_back( std::make_unique< std::string >( text ) );
-			return strings.back( )->c_str( );
-		}
 
 		// the client's elements: documents in ui/screens/hud, default places
 		// from the mockup at 1600x900.
@@ -78,7 +50,7 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::add( const hud_element_t& element ) {
-		if( !m_ui || !snake_case( element.m_id ) || element.m_document.empty( ) )
+		if( !m_ui || !valid_identifier( element.m_id, 1, 32 ) || element.m_document.empty( ) )
 			return false;
 		for( const entry_t& entry : m_elements ) {
 			if( entry.m_element.m_id == element.m_id )
@@ -95,7 +67,7 @@ namespace p2sr::hud {
 				setting_id_t      existing = m_config->find( name.c_str( ) );
 				if( existing != invalid_setting )
 					return existing;
-				return m_config->add( { keep( name ), "client", "HUD", keep( element.m_label + label ), keep( description ), type, value, minimum, maximum, nullptr, false } );
+				return m_config->add( { keep_text( name ), "client", "HUD", keep_text( element.m_label + label ), keep_text( description ), type, value, minimum, maximum, nullptr, false } );
 			};
 			entry.m_visible = setting( "_visible", "", "Shows this element over gameplay.", setting_type_t::toggle, element.m_visible ? 1.0 : 0.0, 0.0, 0.0 );
 			entry.m_x       = setting( "_x", " position (left)", "Where its left edge sits, as a share of the screen width.", setting_type_t::decimal, element.m_x, 0.0, 1.0 );

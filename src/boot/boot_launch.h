@@ -43,9 +43,6 @@ namespace p2sr::boot {
 	// the path's file name is portal2.exe, in any case.
 	bool is_game_executable( const std::string& path );
 
-	// the path without its last component and separator; empty without one.
-	std::string folder_of( const std::string& path );
-
 	// p2sr.exe's own command line, split into the game it should start and
 	// the arguments for it. without a portal2.exe path every argument is the
 	// game's, and the game is found through Steam instead.

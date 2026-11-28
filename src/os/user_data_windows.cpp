@@ -1,0 +1,38 @@
+#include "user_data.h"
+
+#include "text_windows.h"
+
+#include <Windows.h>
+
+namespace p2sr::os {
+	std::string user_data_folder( ) {
+		const DWORD length = GetEnvironmentVariableW( L"APPDATA", nullptr, 0 );
+		if( length == 0 )
+			return { };
+
+		std::wstring folder( length, L'\0' );
+		folder.resize( GetEnvironmentVariableW( L"APPDATA", folder.data( ), length ) );
+		if( folder.empty( ) )
+			return { };
+
+		return to_utf8_path( folder.data( ), folder.size( ) ) + "/P2SR Client";
+	}
+
+	void local_time_text( char ( &out )[ 32 ] ) noexcept {
+		SYSTEMTIME time{ };
+		GetLocalTime( &time );
+		std::snprintf( out, sizeof( out ), "%02u:%02u:%02u.%03u", time.wHour, time.wMinute, time.wSecond, time.wMilliseconds );
+	}
+
+	bool append_file( const std::string& path, const char* data, std::size_t size ) {
+		const HANDLE file = CreateFileW( to_wide_path( path ).c_str( ), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr );
+		if( file == INVALID_HANDLE_VALUE )
+			return false;
+
+		DWORD      written{ };
+		const bool ok = size == 0 || ( WriteFile( file, data, static_cast< DWORD >( size ), &written, nullptr ) && written == size );
+		CloseHandle( file );
+
+		return ok;
+	}
+}

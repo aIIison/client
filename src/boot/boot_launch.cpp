@@ -1,27 +1,13 @@
 #include "boot_launch.h"
 
+#include "text.h"
+
 #include <cstring>
 
 namespace p2sr::boot {
 	namespace {
 		bool blank( char value ) noexcept {
 			return value == ' ' || value == '\t' || value == '\n' || value == '\r';
-		}
-
-		char lower( char value ) noexcept {
-			return value >= 'A' && value <= 'Z' ? static_cast< char >( value - 'A' + 'a' ) : value;
-		}
-
-		bool equal_without_case( const std::string& left, const char* right ) {
-			const std::size_t length = std::strlen( right );
-			if( left.size( ) != length )
-				return false;
-
-			for( std::size_t index = 0; index < length; ++index )
-				if( lower( left[ index ] ) != lower( right[ index ] ) )
-					return false;
-
-			return true;
 		}
 
 		std::size_t skip_blanks( const std::string& line, std::size_t position ) noexcept {
@@ -114,13 +100,6 @@ namespace p2sr::boot {
 			}
 
 			return arguments;
-		}
-
-		std::string trim_end( std::string text ) {
-			while( !text.empty( ) && blank( text.back( ) ) )
-				text.pop_back( );
-
-			return text;
 		}
 
 		// one token of Valve's KeyValues text: a string or a brace.
@@ -245,18 +224,7 @@ namespace p2sr::boot {
 	}
 
 	bool is_game_executable( const std::string& path ) {
-		const std::size_t separator = path.find_last_of( "\\/" );
-		const std::string name      = separator == std::string::npos ? path : path.substr( separator + 1 );
-
-		return equal_without_case( name, game_executable_name );
-	}
-
-	std::string folder_of( const std::string& path ) {
-		const std::size_t separator = path.find_last_of( "\\/" );
-		if( separator == std::string::npos )
-			return { };
-
-		return path.substr( 0, separator );
+		return equal_without_case( base_name( path ), game_executable_name );
 	}
 
 	launch_t parse_launch( const std::string& command_line ) {
@@ -270,7 +238,7 @@ namespace p2sr::boot {
 			first_game_argument      = 2;
 		}
 		if( arguments.size( ) > first_game_argument )
-			launch.m_game_arguments = trim_end( command_line.substr( arguments[ first_game_argument ].m_begin ) );
+			launch.m_game_arguments = trim( command_line.substr( arguments[ first_game_argument ].m_begin ) );
 
 		return launch;
 	}

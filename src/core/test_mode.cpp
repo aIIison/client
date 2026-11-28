@@ -1,21 +1,15 @@
 #include "test_mode.h"
 
+#include "files.h"
+#include "text.h"
+
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
 #include <initializer_list>
 #include <sstream>
 
 namespace p2sr {
 	namespace {
-		std::string trim( const std::string& text ) {
-			const std::size_t first = text.find_first_not_of( " \t\r" );
-			if( first == std::string::npos )
-				return { };
-			const std::size_t last = text.find_last_not_of( " \t\r" );
-			return text.substr( first, last - first + 1 );
-		}
-
 		// the first word and the rest of the line.
 		void split_word( const std::string& line, std::string& word, std::string& rest ) {
 			const std::size_t blank = line.find_first_of( " \t" );
@@ -124,15 +118,13 @@ namespace p2sr {
 	}
 
 	bool TestMode::install( Events& events, const char* script_path, log_fn_t log, command_fn_t run_command ) {
-		std::ifstream file( script_path ? script_path : "", std::ios::binary );
-		if( !file ) {
+		std::string text;
+		if( !read_file( script_path ? script_path : "", text ) ) {
 			if( log )
 				log( ( std::string( "[p2sr] test FAIL: can't read the script " ) + ( script_path ? script_path : "" ) ).c_str( ) );
 			return false;
 		}
-		std::ostringstream text;
-		text << file.rdbuf( );
-		return install_text( events, text.str( ), log, run_command );
+		return install_text( events, text, log, run_command );
 	}
 
 	bool TestMode::install_text( Events& events, const std::string& text, log_fn_t log, command_fn_t run_command ) {

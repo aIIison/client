@@ -1,5 +1,6 @@
 #include "ui_backend.h"
 
+#include "files.h"
 #include "os.h"
 
 #include <RmlUi/Core.h>
@@ -255,16 +256,13 @@ namespace p2sr {
 		header[ 28 ] = 32;
 		put( 34, pixels );
 
-		bool saved{ };
-		if( FILE* file = std::fopen( path, "wb" ) ) {
-			saved = std::fwrite( header, sizeof( header ), 1, file ) == 1;
-			for( std::uint32_t y = 0; saved && y < height; ++y )
-				saved = std::fwrite( static_cast< const std::uint8_t* >( locked.pBits ) + static_cast< std::size_t >( y ) * locked.Pitch, 4, width, file ) == width;
-			std::fclose( file );
-		}
+		std::string image( reinterpret_cast< const char* >( header ), sizeof( header ) );
+		image.reserve( sizeof( header ) + pixels );
+		for( std::uint32_t y = 0; y < height; ++y )
+			image.append( static_cast< const char* >( locked.pBits ) + static_cast< std::size_t >( y ) * locked.Pitch, static_cast< std::size_t >( width ) * 4 );
 		copy->UnlockRect( );
 
-		return saved;
+		return write_file( path, image );
 	}
 
 	int rml_key( os::key_t key ) noexcept {
@@ -493,12 +491,11 @@ namespace p2sr {
 				save_back_buffer( m_render->device( ), m_captures.front( ).m_path.c_str( ) );
 
 				// what the UI laid out against, next to the image.
-				if( FILE* info = std::fopen( ( m_captures.front( ).m_path + ".txt" ).c_str( ), "w" ) ) {
-					const Rml::Vector2i dimensions = m_context->GetDimensions( );
-					std::fprintf( info, "back buffer %dx%d, context %dx%d, dp ratio %.3f, ui frame %lld us\n", width, height, dimensions.x, dimensions.y, m_context->GetDensityIndependentPixelRatio( ),
-					              static_cast< long long >( cost_us ) );
-					std::fclose( info );
-				}
+				const Rml::Vector2i dimensions = m_context->GetDimensions( );
+				char                info[ 160 ]{ };
+				std::snprintf( info, sizeof( info ), "back buffer %dx%d, context %dx%d, dp ratio %.3f, ui frame %lld us", width, height, dimensions.x, dimensions.y,
+				               m_context->GetDensityIndependentPixelRatio( ), static_cast< long long >( cost_us ) );
+				write_file( m_captures.front( ).m_path + ".txt", std::string( info ) + "\n" );
 				m_captures.erase( m_captures.begin( ) );
 				m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
 			}

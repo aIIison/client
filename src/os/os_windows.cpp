@@ -1,5 +1,7 @@
 #include "os.h"
 
+#include "text_windows.h"
+
 #include <Windows.h>
 #include <Psapi.h>
 
@@ -13,53 +15,13 @@ namespace p2sr::os {
 		// the loader's paths can be longer than MAX_PATH.
 		constexpr DWORD max_path_length{ 32768 };
 
-		// UTF-8 with '/' separators to UTF-16 with '\', which the loader
-		// functions require for a path.
-		std::wstring widen_path( const char* text ) {
-			if( !text || !text[ 0 ] )
-				return { };
-
-			const int length = MultiByteToWideChar( CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, nullptr, 0 );
-			if( length <= 0 )
-				return { };
-
-			std::wstring out( static_cast< std::size_t >( length ), L'\0' );
-			MultiByteToWideChar( CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, out.data( ), length );
-			out.resize( static_cast< std::size_t >( length - 1 ) );
-			for( wchar_t& character : out ) {
-				if( character == L'/' )
-					character = L'\\';
-			}
-
-			return out;
-		}
-
-		// UTF-16 from the API to UTF-8 with '/' separators.
-		std::string narrow_path( const wchar_t* text, std::size_t length ) {
-			if( !text || !length )
-				return { };
-
-			const int size = WideCharToMultiByte( CP_UTF8, 0, text, static_cast< int >( length ), nullptr, 0, nullptr, nullptr );
-			if( size <= 0 )
-				return { };
-
-			std::string out( static_cast< std::size_t >( size ), '\0' );
-			WideCharToMultiByte( CP_UTF8, 0, text, static_cast< int >( length ), out.data( ), size, nullptr, nullptr );
-			for( char& character : out ) {
-				if( character == '\\' )
-					character = '/';
-			}
-
-			return out;
-		}
-
 		std::string file_name( HMODULE module ) {
 			std::wstring value( max_path_length, L'\0' );
 			const DWORD  length = GetModuleFileNameW( module, value.data( ), static_cast< DWORD >( value.size( ) ) );
 			if( !length || length >= value.size( ) )
 				return { };
 
-			return narrow_path( value.data( ), length );
+			return to_utf8_path( value.data( ), length );
 		}
 
 		DWORD to_native( protection_t protection ) noexcept {
@@ -192,7 +154,7 @@ namespace p2sr::os {
 		if( !name || !name[ 0 ] )
 			return 0;
 
-		const std::wstring wide = widen_path( name );
+		const std::wstring wide = to_wide_path( name );
 		return wide.empty( ) ? 0 : reinterpret_cast< std::uintptr_t >( GetModuleHandleW( wide.c_str( ) ) );
 	}
 
@@ -219,7 +181,10 @@ namespace p2sr::os {
 	}
 
 	void* load_library( const char* path ) noexcept {
-		const std::wstring wide = widen_path( path );
+		if( !path )
+			return nullptr;
+
+		const std::wstring wide = to_wide_path( path );
 		return wide.empty( ) ? nullptr : LoadLibraryW( wide.c_str( ) );
 	}
 

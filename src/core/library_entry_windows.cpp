@@ -4,81 +4,47 @@
 #include "interface_factory.h"
 #include "interfaces/engine.h"
 #include "module.h"
+#include "os.h"
 #include "test_mode.h"
+#include "text_windows.h"
 #include "ui_backend.h"
+#include "user_data.h"
 #include "version.h"
+#include "vmt.h"
 
 #include <Windows.h>
 #include <shellapi.h>
 
-#include <cstdio>
+#include <cstdarg>
+#include <cwchar>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <vector>
 
 namespace p2sr {
 	namespace {
+		// the user data folder this run uses: the default until start-up has
+		// read -p2sr_data.
+		std::string g_user_data = os::user_data_folder( );
+
 		// the engine console doesn't exist yet when the core loads, so the
 		// first lines go to the debugger and to the boot log,
-		// %APPDATA%\P2SR Client\logs\p2sr.log, which p2sr.exe opened. the
-		// core's own logging replaces this once os/ (#17) and the engine
-		// bridge (#8) are in.
-		void early_log( const char* text ) {
-			SYSTEMTIME time{ };
-			GetLocalTime( &time );
-			char line[ 256 ]{ };
-			std::snprintf( line, sizeof( line ), "%02u:%02u:%02u.%03u %s\n", time.wHour, time.wMinute, time.wSecond, time.wMilliseconds, text );
-			OutputDebugStringA( line );
+		// <user data>/logs/p2sr.log, which p2sr.exe opened.
+		void early_log( const char* format, ... ) {
+			char         line[ 1024 ]{ };
+			std::va_list arguments;
+			va_start( arguments, format );
+			const std::size_t length = os::format_log_line( line, sizeof( line ), format, arguments );
+			va_end( arguments );
 
-			wchar_t     path[ MAX_PATH ]{ };
-			const DWORD length = GetEnvironmentVariableW( L"APPDATA", path, MAX_PATH );
-			if( length == 0 || length + 32 >= MAX_PATH )
-				return;
-			wcscat_s( path, L"\\P2SR Client\\logs\\p2sr.log" );
-
-			// append-only and shared, like p2sr.exe's own handle on the file.
-			const HANDLE file = CreateFileW( path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr );
-			if( file == INVALID_HANDLE_VALUE )
-				return;
-
-			DWORD written{ };
-			WriteFile( file, line, static_cast< DWORD >( std::strlen( line ) ), &written, nullptr );
-			CloseHandle( file );
-		}
-	}
-}
-
-namespace p2sr {
-	namespace {
-		// %APPDATA%\P2SR Client as UTF-8 with '/' separators; empty when
-		// APPDATA isn't set.
-		std::string user_data_folder( ) {
-			wchar_t     path[ MAX_PATH ]{ };
-			const DWORD length = GetEnvironmentVariableW( L"APPDATA", path, MAX_PATH );
-			if( length == 0 || length + 16 >= MAX_PATH )
-				return { };
-
-			wcscat_s( path, L"\\P2SR Client" );
-			const int   size = WideCharToMultiByte( CP_UTF8, 0, path, -1, nullptr, 0, nullptr, nullptr );
-			std::string out( size > 0 ? static_cast< std::size_t >( size - 1 ) : 0, '\0' );
-			if( size > 1 )
-				WideCharToMultiByte( CP_UTF8, 0, path, -1, out.data( ), size, nullptr, nullptr );
-			for( char& character : out ) {
-				if( character == '\\' )
-					character = '/';
-			}
-
-			return out;
+			os::debug_print( line );
+			if( !g_user_data.empty( ) )
+				os::append_file( g_user_data + "/logs/p2sr.log", line, length );
 		}
 
 		std::string utf8( const wchar_t* text ) {
-			const int   size = WideCharToMultiByte( CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr );
-			std::string out( size > 0 ? static_cast< std::size_t >( size - 1 ) : 0, '\0' );
-			if( size > 1 )
-				WideCharToMultiByte( CP_UTF8, 0, text, -1, out.data( ), size, nullptr, nullptr );
-			return out;
+			return os::to_utf8( text, std::wcslen( text ) );
 		}
 
 		// the value after a switch on the game's command line; empty without it.
@@ -105,11 +71,12 @@ namespace p2sr {
 		TestMode    g_test_mode;
 
 		void test_log( const char* line ) {
-			early_log( line );
+			early_log( "%s", line );
 			if( g_test_log.empty( ) )
 				return;
-			std::ofstream file( std::filesystem::u8path( g_test_log ), std::ios::app | std::ios::binary );
-			file << line << '\n';
+
+			const std::string text = std::string( line ) + "\n";
+			os::append_file( g_test_log, text.data( ), text.size( ) );
 		}
 
 		// a console command through the engine client, found once. It goes into
@@ -132,8 +99,7 @@ namespace p2sr {
 			if( !client )
 				return false;
 			using client_cmd_fn_t = void( P2SR_THISCALL* )( void*, const char* );
-			const auto vtable     = *reinterpret_cast< void* const* const* >( client );
-			reinterpret_cast< client_cmd_fn_t >( vtable[ client_cmd_unrestricted_slot ] )( client, command );
+			vfunc< client_cmd_fn_t >( client, client_cmd_unrestricted_slot )( client, command );
 			return true;
 		}
 
@@ -175,8 +141,10 @@ namespace p2sr {
 // flags: 1 = -p2sr_safe, 2 = -p2sr_ui_test (open the UI test document).
 extern "C" __declspec( dllexport ) int p2sr_core_start( int flags ) {
 	const std::string user_data_moved = p2sr::user_data_override( );
-	const std::string user_data       = user_data_moved.empty( ) ? p2sr::user_data_folder( ) : user_data_moved;
-	const bool        started         = p2sr::g_client.startup( { user_data.c_str( ), ( flags & 1 ) != 0 } );
+	if( !user_data_moved.empty( ) )
+		p2sr::g_user_data = user_data_moved;
+	const std::string user_data = p2sr::g_user_data;
+	const bool        started   = p2sr::g_client.startup( { user_data.c_str( ), ( flags & 1 ) != 0 } );
 	p2sr::early_log( started ? "[p2sr] client started" : "[p2sr] client couldn't start: no user data folder" );
 
 	// a scripted in-game check, run from the frame event.
@@ -215,7 +183,7 @@ BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, LPVOID reserved ) {
 		DisableThreadLibraryCalls( instance );
 		// p2sr.exe loads the core before launcher.dll; if engine.dll is
 		// already here, something else loaded us and the log says so.
-		p2sr::early_log( GetModuleHandleW( L"engine.dll" ) ? "[p2sr] loaded after engine" : "[p2sr] loaded before engine" );
+		p2sr::early_log( p2sr::os::find_module( "engine.dll" ) ? "[p2sr] loaded after engine" : "[p2sr] loaded before engine" );
 	}
 
 	return TRUE;

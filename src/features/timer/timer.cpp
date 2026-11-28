@@ -1,28 +1,16 @@
 #include "timer.h"
 
+#include "clock.h"
+#include "text.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
 #include <limits>
 
 namespace p2sr::timer {
 	namespace {
-		std::int64_t system_unix_time( ) {
-			return static_cast< std::int64_t >( std::time( nullptr ) );
-		}
-
-		template < std::size_t size >
-		void copy_name( char ( &target )[ size ], const char* source ) noexcept {
-			std::size_t length = source ? std::strlen( source ) : 0;
-			if( length >= size )
-				length = size - 1;
-			if( length > 0 )
-				std::memcpy( target, source, length );
-			target[ length ] = '\0';
-		}
-
 		// a non-negative count of hundredths as text; prefix is "" or a sign.
 		std::size_t format_centiseconds( std::int64_t centiseconds, const char* prefix, char* buffer, std::size_t size ) noexcept {
 			if( !buffer || size == 0 )
@@ -166,7 +154,7 @@ namespace p2sr::timer {
 		remove( );
 		m_sources = sources;
 		if( !m_sources.m_unix_time )
-			m_sources.m_unix_time = &system_unix_time;
+			m_sources.m_unix_time = &unix_time;
 
 		Events&    events = *m_sources.m_events;
 		const bool added  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< cm_timer_start_event_t >( &on_start, this ) &&
@@ -188,7 +176,7 @@ namespace p2sr::timer {
 	}
 
 	void Timer::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		copy_name( static_cast< Timer* >( context )->m_map, event.m_map );
+		copy_text( static_cast< Timer* >( context )->m_map, event.m_map );
 	}
 
 	void Timer::on_mode_changed( void* context, const mode_changed_event_t& event ) {
@@ -274,8 +262,8 @@ namespace p2sr::timer {
 
 		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
 			attempt_t attempt{ };
-			copy_name( attempt.m_map, m_map );
-			copy_name( attempt.m_category, cm_category );
+			copy_text( attempt.m_map, m_map );
+			copy_text( attempt.m_category, cm_category );
 			attempt.m_result     = result;
 			attempt.m_ticks      = ticks;
 			attempt.m_started_at = m_started_at;
@@ -298,7 +286,7 @@ namespace p2sr::timer {
 
 		live_split_t& live = m_splits[ m_split_count ];
 		live               = { };
-		copy_name( live.m_split.m_name, name );
+		copy_text( live.m_split.m_name, name );
 
 		const std::int32_t elapsed = tick - m_start_tick;
 		live.m_split.m_ticks       = elapsed > 0 ? elapsed : 0;

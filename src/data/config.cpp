@@ -1,16 +1,14 @@
 #include "config.h"
 
 #include "config_file.h"
+#include "files.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
-#include <ctime>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <mutex>
 #include <string>
 #include <system_error>
@@ -28,53 +26,6 @@ namespace p2sr {
 
 	namespace {
 		namespace fs = std::filesystem;
-
-		// iostreams are the one portable way to open a UTF-8 path on Windows
-		// without os/ (a user name may have any letter in it).
-		bool read_file( const fs::path& path, std::string& text ) {
-			std::ifstream file{ path, std::ios::binary };
-			if( !file )
-				return false;
-
-			text.assign( std::istreambuf_iterator< char >{ file }, std::istreambuf_iterator< char >{ } );
-			return !file.bad( );
-		}
-
-		bool write_file( const fs::path& path, const std::string& text ) {
-			fs::path temporary = path;
-			temporary += ".tmp";
-			{
-				std::ofstream file{ temporary, std::ios::binary | std::ios::trunc };
-				if( !file )
-					return false;
-
-				file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
-				file.flush( );
-				if( !file )
-					return false;
-			}
-
-			std::error_code error;
-			fs::rename( temporary, path, error );
-			if( error )
-				fs::remove( temporary, error );
-			return !error;
-		}
-
-		// keep an unusable file for the user instead of overwriting it.
-		void move_aside( const fs::path& path ) {
-			for( int suffix = 0; suffix <= 100; ++suffix ) {
-				fs::path target = path;
-				target += ".corrupt-" + std::to_string( static_cast< long long >( std::time( nullptr ) ) ) + ( suffix ? "-" + std::to_string( suffix ) : std::string{ } );
-
-				std::error_code error;
-				if( fs::exists( target, error ) )
-					continue;
-
-				fs::rename( path, target, error );
-				return;
-			}
-		}
 	}
 
 	// the in-memory model: registered settings, one value per profile, and
@@ -143,7 +94,7 @@ namespace p2sr {
 					m_writing     = true;
 				}
 
-				write_file( file, text );
+				write_file( file.u8string( ), text );
 
 				{
 					const std::lock_guard lock{ m_mutex };
@@ -328,7 +279,7 @@ namespace p2sr {
 
 		// unreadable (no access): keep the defaults and don't overwrite it.
 		std::string text;
-		if( error || !read_file( impl.m_file, text ) ) {
+		if( error || !read_file( impl.m_file.u8string( ), text ) ) {
 			impl.m_read_only = true;
 			impl.apply_document( { config_file_version, { }, {} } );
 			return false;
@@ -346,7 +297,7 @@ namespace p2sr {
 		if( parsed == config_parse_t::newer )
 			impl.m_read_only = true;
 		else
-			move_aside( impl.m_file );
+			move_aside( impl.m_file.u8string( ) );
 
 		impl.apply_document( { config_file_version, { }, {} } );
 		return false;

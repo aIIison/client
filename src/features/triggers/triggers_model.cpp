@@ -84,27 +84,6 @@ namespace p2sr::triggers {
 		return pattern == name;
 	}
 
-	std::string format_number( float value ) {
-		// the fewest significant digits that read back as the same float.
-		char text[ 48 ]{ };
-		for( int digits = 1; digits <= 9; ++digits ) {
-			std::snprintf( text, sizeof( text ), "%.*g", digits, static_cast< double >( value ) );
-			if( std::strtof( text, nullptr ) == value )
-				break;
-		}
-
-		// %g may pick an exponent ("1e+04"); the files use plain decimals.
-		if( std::strchr( text, 'e' ) ) {
-			for( int decimals = 0; decimals <= 9; ++decimals ) {
-				std::snprintf( text, sizeof( text ), "%.*f", decimals, static_cast< double >( value ) );
-				if( std::strtof( text, nullptr ) == value )
-					break;
-			}
-		}
-
-		return text;
-	}
-
 	bool validate( const trigger_set_t& set, std::string& error ) {
 		if( set.m_version < 1 || set.m_version > format_version ) {
 			error = "unsupported version " + std::to_string( set.m_version );

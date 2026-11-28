@@ -41,10 +41,6 @@ namespace p2sr::menu {
 		std::size_t                           m_recent_count;
 	};
 
-	// ticks as the menu shows them: hundredths, rounded ("9.42", "1:35.13").
-	// matches timer::format_time (#12); kept here until that lands.
-	void format_ticks( std::int32_t ticks, char* buffer, std::size_t size ) noexcept;
-
 	// "just now", "2 min ago", "3 h ago", "yesterday", "5 days ago".
 	void format_ago( std::int64_t seconds, char* buffer, std::size_t size ) noexcept;
 
