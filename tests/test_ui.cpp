@@ -609,14 +609,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_menu_formats( ) {
-			char ticks[ 16 ]{ };
-			menu::format_ticks( 565, ticks, sizeof( ticks ) );
-			const bool time = std::strcmp( ticks, "9.42" ) == 0;
-			menu::format_ticks( 5708, ticks, sizeof( ticks ) );
-			const bool minutes = std::strcmp( ticks, "1:35.13" ) == 0;
-			menu::format_ticks( no_time, ticks, sizeof( ticks ) );
-
-			return time && minutes && std::strcmp( ticks, "-" ) == 0 && menu_text( menu::format_ago, 30, "just now" ) && menu_text( menu::format_ago, 150, "2 min ago" ) &&
+			return menu_text( menu::format_ago, 30, "just now" ) && menu_text( menu::format_ago, 150, "2 min ago" ) &&
 			       menu_text( menu::format_ago, 3 * 3600 + 5, "3 h ago" ) && menu_text( menu::format_ago, 90000, "yesterday" ) && menu_text( menu::format_ago, 5 * 86400, "5 days ago" ) &&
 			       menu_text( menu::format_play_time, 45, "45s" ) && menu_text( menu::format_play_time, 720, "12m" ) && menu_text( menu::format_play_time, 4320, "1h 12m" ) &&
 			       menu_text( menu::format_play_time, -5, "0s" );

@@ -1,4 +1,5 @@
 #include "tests.h"
+#include "text.h"
 #include "triggers/triggers.h"
 
 #include <algorithm>
@@ -70,7 +71,7 @@ namespace p2sr::tests {
 								std::size_t start = equals + 1;
 								while( start <= token.size( ) ) {
 									const std::size_t comma = token.find( ',', start );
-									numbers += ( numbers.empty( ) ? "" : "," ) + format_number( std::strtof( token.substr( start, comma - start ).c_str( ), nullptr ) );
+									numbers += ( numbers.empty( ) ? "" : "," ) + format_decimal( std::strtof( token.substr( start, comma - start ).c_str( ), nullptr ) );
 									if( comma == std::string::npos )
 										break;
 									start = comma + 1;
@@ -146,8 +147,8 @@ namespace p2sr::tests {
 			                   std::strcmp( sar_kind_name( rule_kind_t::crouch_fly ), "fly" ) == 0 && parse_action( "force_start", action ) && action == action_t::force_start &&
 			                   !parse_action( "jump", action ) && kind_name( rule_kind_t::count ) == nullptr;
 
-			return names && format_number( 0.031f ) == "0.031" && format_number( -10272.05f ) == "-10272.05" && format_number( 65536.0f ) == "65536" && format_number( 0.0f ) == "0" &&
-			       format_number( 127.99f ) == "127.99" && format_number( 1e10f ) == "10000000000" && format_number( -0.5f ) == "-0.5";
+			return names && format_decimal( 0.031f ) == "0.031" && format_decimal( -10272.05f ) == "-10272.05" && format_decimal( 65536.0f ) == "65536" && format_decimal( 0.0f ) == "0" &&
+			       format_decimal( 127.99f ) == "127.99" && format_decimal( 1e10f ) == "10000000000" && format_decimal( -0.5f ) == "-0.5";
 		}
 
 		bool test_zones_and_names( ) {

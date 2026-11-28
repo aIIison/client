@@ -1,6 +1,6 @@
 #include "board.h"
 
-#include "demos.h"
+#include "demos/demos.h"
 #include "json.h"
 #include "text.h"
 

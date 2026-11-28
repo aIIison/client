@@ -1,6 +1,7 @@
 #include "leaderboard.h"
 
 #include "clock.h"
+#include "demos/demos.h"
 #include "store.h"
 #include "version.h"
 

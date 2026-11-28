@@ -8,6 +8,8 @@
 #include "version.h"
 
 #include <chrono>
+#include <clocale>
+#include <cstdio>
 #include <thread>
 #include <cstring>
 #include <cwchar>
@@ -513,7 +515,75 @@ namespace p2sr::tests {
 			return mismatch && timeout && explicit_fail && engine && unreadable;
 		}
 
+		bool test_text_copy( ) {
+			char cut[ 4 ];
+			copy_text( cut, sizeof( cut ), "abcdef" );
+			if( std::strcmp( cut, "abc" ) != 0 )
+				return false;
+
+			// "aé" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
+			char tight[ 3 ];
+			copy_text( tight, std::string{ "a\xC3\xA9" } );
+			if( std::strcmp( tight, "a" ) != 0 )
+				return false;
+
+			char empty[ 8 ]{ 'x' };
+			copy_text( empty, static_cast< const char* >( nullptr ) );
+
+			return empty[ 0 ] == '\0';
+		}
+
+		bool test_text_helpers( ) {
+			return folder_of( R"(a/b\c.txt)" ) == R"(a/b)" && folder_of( "c.txt" ).empty( ) && base_name( R"(a/b\c.txt)" ) == "c.txt" && base_name( "c.txt" ) == "c.txt" &&
+			       equal_without_case( "Portal2.EXE", "portal2.exe" ) && !equal_without_case( "portal2.ex", "portal2.exe" ) && equal_without_case( std::string{ "-NoVid" }, "-novid" ) &&
+			       contains_without_case( "Timer Visible", "visi" ) && !contains_without_case( "Timer", "timers" ) && contains_without_case( "", "" ) &&
+			       ends_with( "hud.rml", ".rml" ) && !ends_with( "rml", ".rml" ) && trim( " \t a b \r\n" ) == "a b" && trim( " \r", " " ) == "\r" && trim( "   " ).empty( ) &&
+			       valid_identifier( "hud_timer2", 1, 32 ) && !valid_identifier( "Hud", 1, 32 ) && !valid_identifier( "2hud", 1, 32 ) && !valid_identifier( "a", 2, 32 ) &&
+			       !valid_identifier( "abc", 1, 2 ) && !valid_identifier( std::string( "ab\0c", 4 ), 1, 32 ) && !valid_identifier( static_cast< const char* >( nullptr ), 0, 32 );
+		}
+
+		bool numbers_round_trip( ) {
+			double value{ };
+			char   fixed[ 16 ]{ };
+			format_fixed( fixed, sizeof( fixed ), 0.25, 2 );
+
+			return format_decimal( 0.1f ) == "0.1" && format_decimal( -10272.05f ) == "-10272.05" && format_decimal( 1e10f ) == "10000000000" && format_decimal( 0.0f ) == "0" &&
+			       format_decimal( 1e-7f ) == "0.0000001" && std::strcmp( fixed, "0.25" ) == 0 && parse_decimal( "0.25", value ) && value == 0.25 && parse_decimal( "1e-7", value ) &&
+			       parse_decimal( "-3", value ) && value == -3.0 && !parse_decimal( "1,5", value ) && !parse_decimal( "", value ) && !parse_decimal( "nan", value ) && !parse_decimal( "1e999", value ) &&
+			       !parse_decimal( "1.5x", value );
+		}
+
+		// the numbers read and write '.' in any locale: the game may switch
+		// the C library to one with a ',' decimal point.
+		bool test_text_numbers( ) {
+			if( !numbers_round_trip( ) )
+				return false;
+
+			const char*       current = std::setlocale( LC_NUMERIC, nullptr );
+			const std::string previous{ current ? current : "C" };
+			bool              comma{ };
+			for( const char* name : { "de_DE.UTF-8", "de_DE.utf8", "de_DE", "German_Germany.1252", "de-DE", "fr_FR.UTF-8", "fr_FR" } ) {
+				if( std::setlocale( LC_NUMERIC, name ) && locale_decimal_point( ) == ',' ) {
+					comma = true;
+					break;
+				}
+			}
+			if( !comma ) {
+				std::setlocale( LC_NUMERIC, previous.c_str( ) );
+				std::printf( "  (no locale with a ',' decimal point here; checked in \"C\" only)\n" );
+				return true;
+			}
+
+			const bool passed = numbers_round_trip( );
+			std::setlocale( LC_NUMERIC, previous.c_str( ) );
+
+			return passed;
+		}
+
 		constexpr test_t tests[]{
+		    { "text copy", test_text_copy },
+		    { "text helpers", test_text_helpers },
+		    { "text numbers", test_text_numbers },
 		    { "test script", test_test_script },
 		    { "test mode run", test_test_mode_run },
 		    { "test mode same frame", test_test_mode_same_frame },
