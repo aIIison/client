@@ -10,6 +10,7 @@ Task 1.3 (#8). Feeds every feature that listens to `core/events.h` or reads
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | image base `0x10000000` |
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | image base `0x10000000` |
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | image base `0x10000000`; the game reports "Portal 2 build 23973718" |
+| Windows | `portal2/bin/matchmaking.dll` | `3173517b0fe3055b44ba5d1ca4ecd69ebec1f073bf918d3c615bac625c7a280e` | image base `0x10000000`; added for #85 |
 
 All three were copied to `research/rea/bin/` and only the copies were opened.
 
@@ -438,6 +439,79 @@ data description table, a name and offset per field, walked by script over the c
 - **Confidence:** observed. **Risks:** a game update moving fields. The Linux values ([Linux](#linux)) came from
   the same data-map walk, which is the check to repeat after an update.
 
+## Starting a challenge mode run (#85)
+
+**Status: in progress.** Found so far with REA on `server.dll` and `matchmaking.dll`. The
+`client.dll` side (what the stock Challenge Mode dialog calls) is still open: REA timed out
+on `client.dll` again (`search_strings`, 330 s).
+
+How the game decides challenge mode, in short: `sv_bonus_challenge` isn't a setting that
+survives a level load. The server recomputes it from the **match session's settings** every
+time the game settings are applied. A plain `map` command has no session with
+`options/play challenge`, so the cvar comes out 0. The stock path creates an offline match
+session whose settings say challenge mode, and the session starts the map itself.
+
+### `IServerGameDLL::ApplyGameSettings` (`ServerGameDLL005` slot 38)
+
+- **Module:** `server.dll`.
+- **Function:** `0x10170170`, RVA `0x170170`, stdcall-like (`ret 4`), one argument, the
+  settings `KeyValues*`. Entry `0x105eba9c` of the vtable that starts at `0x105eba04` (RTTI
+  locator pointer at `0x105eba00`), so slot 38. It:
+  - for settings named `::ExecGameTypeCfg` (the engine's per-load call), adjusts
+    `members/numSlots` and does not start a map;
+  - always recomputes `sv_bonus_challenge`: when `game/mode` (or, if empty, a fallback cvar)
+    is `sp`, it is 1 exactly when `options/play` is `challenge`; otherwise it is 1 exactly
+    when `game/mode` is `coop_challenge`;
+  - then, when `game/map` is set and it isn't the per-load call, issues
+    `<map/mapcommand> <game/map> reserved` through `IVEngineServer::ServerCommand`
+    (slot 37, `+0x94`), or `load <game/save>` when a save is given.
+- **Used by:** nothing directly. The client reaches it through the match framework (below).
+- **Signature:** none needed (reached through the session).
+- **How found:** the string `sv_bonus_challenge` (`0x105ebdb4`) has two references; one is in
+  this function next to `options/play` and `challenge`.
+- **Evidence:** `ev_a8f25232e7a8...` (strings), `ev_a2047b8d2954...` (xrefs),
+  `ev_888a1198eab3...` (pseudocode), `ev_f0856438418677...` (assembly), `ev_b18f7eca497b...`
+  (vtable bytes).
+- **Confidence:** observed.
+
+### `IMatchFramework` (`MATCHFRAMEWORK_001`, `matchmaking.dll`)
+
+- **Module:** `matchmaking.dll`, interface string `MATCHFRAMEWORK_001` (`0x10041760`).
+- **Vtable:** `0x10043ac4` (RTTI locator pointer at `0x10043ac0`). `IAppSystem` takes slots
+  0 to 7 (`QueryInterface` at slot 2 is `0x10007bd0`, which compares the name with
+  `MATCHFRAMEWORK_001`). Then: 8 `RunFrame` (`0x10010a70`), 11 `GetMatchTitle`,
+  12 `GetMatchSession` (`0x10019430`, returns `this+8`), 15 `CreateSession( KeyValues* )`
+  (`0x100106e0`), 16 `MatchSession`, 18 `CloseSession`.
+- **`CreateSession`** reads `system/network`. For `offline` it builds a
+  `CMatchSessionOfflineCustom` (`0x10016530`), otherwise an online session, closes the old
+  session (vtable `+0x48`) and stores the new one at `this+8`.
+- **`CMatchSessionOfflineCustom`** (vtable `0x100457c8`): its constructor copies the settings,
+  fills `system { network offline access public }`, `options { server listen }` and the
+  local player under `members`. It does not start a map by itself.
+  `Command( KeyValues* )` is slot 3 (`0x10016760`). On `Start` (state below 2) it sets
+  state 2, updates the settings, broadcasts `OnProfilesWriteOpportunity`, and calls
+  `GetMatchTitle()->StartServerMap( settings )` (title slot 11). On failure it prints
+  "Failed to start server map!" and broadcasts `OnMatchSessionUpdate state error nomap`.
+- **`StartServerMap`** (`0x100012d0`, reached only through the title vtable): needs
+  `game/map` to name a valid map, copies the settings, sets `map/mapcommand map`
+  (`map_commentary` for `options/play commentary`), keeps `options/play challenge`, and
+  calls the extensions' `IServerGameDLL::ApplyGameSettings` (`+0x98`, slot 38) with it.
+- **Evidence:** `ev_b6d23c5dff63...` (strings), `ev_a644be42cd14...` (`StartServerMap`,
+  the challenge check, the offline settings), `ev_3061b6a0c1a4...` (both `Command` handlers),
+  `ev_b25a865f4c50...` and `ev_81e86b74afbb...` (framework vtable), `ev_9e513bed58d8...`
+  (framework slots), `ev_5031716c2589...` (offline session constructor),
+  `ev_81c8b73ab228...` (offline session vtable).
+- **Confidence:** observed for `matchmaking.dll` and `server.dll`.
+
+### Still open
+
+- `client.dll`: `CChallengeModeDialog` (BaseModUI) and the settings it builds. A byte scan
+  of the copy finds the dialog, `challenge_maplist.txt` and session templates such as
+  `system { network offline } game { mode coop map devtest } options { play commentary }`,
+  but REA couldn't analyse the file yet. The expected call is
+  `CreateSession( { system { network offline } game { mode sp map <map> } options { play challenge } } )`
+  then `GetMatchSession()->Command( Start )`; that last part is inferred until checked.
+- Linux slot numbers (`matchmaking.so`): not checked here; same pattern as #61.
 ## What the client sees as a coop guest (#27)
 
 On a guest the local server doesn't run, so the bridge can't see:
