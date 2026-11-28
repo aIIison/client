@@ -1,19 +1,103 @@
 #include "config.h"
+#include "config_file.h"
 #include "tests.h"
 
+#include <chrono>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <system_error>
 
 namespace p2sr::tests {
 	namespace {
+		namespace fs = std::filesystem;
+
+		// a fresh folder under the system temp directory, removed with
+		// everything in it when the test ends.
+		class TempFolder {
+		public:
+			~TempFolder( ) {
+				std::error_code error;
+				fs::remove_all( m_path, error );
+			}
+
+			explicit TempFolder( const char* name ) {
+				static unsigned counter{ };
+				std::error_code error;
+				const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
+				m_path                = fs::temp_directory_path( error ) / ( "p2sr_test_" + std::string{ name } + "_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
+				fs::create_directories( m_path, error );
+				m_text = m_path.u8string( );
+			}
+
+			TempFolder( const TempFolder& )            = delete;
+			TempFolder& operator=( const TempFolder& ) = delete;
+
+			const char* path( ) const noexcept {
+				return m_text.c_str( );
+			}
+
+			fs::path file( const char* name ) const {
+				return m_path / name;
+			}
+
+			std::size_t count( const char* prefix ) const {
+				std::size_t     found{ };
+				std::error_code error;
+				for( const fs::directory_entry& entry : fs::directory_iterator{ m_path, error } )
+					if( entry.path( ).filename( ).u8string( ).rfind( prefix, 0 ) == 0 )
+						++found;
+				return found;
+			}
+
+		private:
+			fs::path    m_path;
+			std::string m_text;
+		};
+
+		void write_text( const fs::path& path, const std::string& text ) {
+			std::ofstream file{ path, std::ios::binary | std::ios::trunc };
+			file << text;
+		}
+
+		std::string read_text( const fs::path& path ) {
+			std::ifstream file{ path, std::ios::binary };
+			return { std::istreambuf_iterator< char >{ file }, std::istreambuf_iterator< char >{} };
+		}
+
 		setting_info_t toggle_setting( const char* name, bool fallback, bool per_profile ) {
 			return { name, "client", "HUD", "Show timer", "Shows the timer while a run is going.", setting_type_t::toggle, fallback ? 1.0 : 0.0, 0.0, 1.0, nullptr, per_profile };
 		}
 
+		// the settings test_config_files saves and reads back, one of every type.
+		struct file_settings_t {
+			setting_id_t m_timer;
+			setting_id_t m_restart;
+			setting_id_t m_limit;
+			setting_id_t m_opacity;
+			setting_id_t m_url;
+			setting_id_t m_key;
+		};
+
+		file_settings_t add_file_settings( Config& config ) {
+			file_settings_t settings{ };
+			settings.m_timer   = config.add( toggle_setting( "hud_timer", true, false ) );
+			settings.m_restart = config.add( toggle_setting( "auto_restart", false, true ) );
+			settings.m_limit   = config.add( { "demo_limit", "client", "Demos", "Demos kept", "How many non-PB demos to keep per chamber.", setting_type_t::integer, 50.0, 0.0, 1000.0, nullptr, false } );
+			settings.m_opacity = config.add( { "ghost.opacity", "client", "Ghost", "Opacity", "How solid the PB ghost looks.", setting_type_t::decimal, 0.5, 0.0, 1.0, nullptr, true } );
+			settings.m_url     = config.add( { "board_url", "client", "Leaderboards", "Board address", "Where the boards are read from.", setting_type_t::text, 0.0, 0.0, 0.0, "https://example.invalid/api/v1", false } );
+			settings.m_key     = config.add( { "restart_key", "client", "Binds", "Restart", "Restarts the chamber.", setting_type_t::key, 19.0, 0.0, 0.0, nullptr, false } );
+			return settings;
+		}
+
 		// settings start at their defaults, are found by name, and reject
-		// duplicates, incomplete descriptions and out-of-range defaults.
+		// duplicates, incomplete descriptions, names the file can't hold and
+		// out-of-range defaults.
 		bool test_config_defaults( ) {
 			Config config;
-			if( !config.load( "p2sr_test_data" ) || config.count( ) != 0 )
+			if( !config.load( "p2sr_test_data_missing_folder" ) || config.count( ) != 0 || config.load( nullptr ) || config.load( "" ) )
 				return false;
 
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true, false ) );
@@ -24,7 +108,9 @@ namespace p2sr::tests {
 
 			if( config.add( toggle_setting( "hud_timer", false, false ) ) != invalid_setting ||
 			    config.add( { "bad_range", "client", "HUD", "Bad", "Default out of range.", setting_type_t::integer, 5.0, 0.0, 1.0, nullptr, false } ) != invalid_setting ||
-			    config.add( { "no_description", "client", "HUD", "Bad", nullptr, setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr, false } ) != invalid_setting )
+			    config.add( { "no_description", "client", "HUD", "Bad", nullptr, setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr, false } ) != invalid_setting ||
+			    config.add( toggle_setting( "has space", false, false ) ) != invalid_setting || config.add( toggle_setting( "a=b", false, false ) ) != invalid_setting ||
+			    config.add( toggle_setting( nullptr, false, false ) ) != invalid_setting )
 				return false;
 
 			if( !config.toggle( timer ) || config.integer( limit ) != 50 || std::strcmp( config.text( base ), "https://example.invalid/api/v1" ) != 0 )
@@ -83,9 +169,210 @@ namespace p2sr::tests {
 			return changes.m_calls == 4 && std::strcmp( config_profile_name( config_profile_t::practice ), "practice" ) == 0;
 		}
 
+		// every type and all three profiles survive a save and a load, and
+		// values in the file apply to settings added after the load.
+		bool test_config_files( ) {
+			TempFolder        folder{ "config_files" };
+			const std::string url = "https://boards.example.invalid/api/v1?q=\"a b\"\\\n\ttab";
+			{
+				Config config;
+				if( !config.load( folder.path( ) ) || !config.save( ) )
+					return false;
+
+				const file_settings_t settings = add_file_settings( config );
+				if( !config.set_toggle( settings.m_timer, false ) || !config.set_toggle( settings.m_restart, true ) || !config.set_integer( settings.m_limit, -0 ) ||
+				    !config.set_text( settings.m_url, url.c_str( ) ) || !config.set_key( settings.m_key, 42 ) )
+					return false;
+
+				config.set_profile( config_profile_t::fullgame );
+				if( !config.set_decimal( settings.m_opacity, 0.25f ) )
+					return false;
+
+				config.set_profile( config_profile_t::practice );
+				if( !config.set_decimal( settings.m_opacity, 0.1f ) || !config.save( ) )
+					return false;
+			}
+
+			// the destructor finished the write.
+			const std::string text = read_text( folder.file( config_file_name ) );
+			if( text.find( "version = 1\n" ) == std::string::npos || text.find( "profile = practice\n" ) == std::string::npos ||
+			    text.find( "ghost.opacity = 0.1\n" ) == std::string::npos || text.find( "[shared]\nhud_timer = 0\n" ) == std::string::npos ||
+			    folder.count( "config.ini.tmp" ) != 0 )
+				return false;
+
+			Config config;
+			if( !config.load( folder.path( ) ) || config.profile( ) != config_profile_t::practice )
+				return false;
+
+			const file_settings_t settings = add_file_settings( config );
+			if( config.toggle( settings.m_timer ) || config.toggle( settings.m_restart ) || config.integer( settings.m_limit ) != 0 ||
+			    config.decimal( settings.m_opacity ) != 0.1f || config.text( settings.m_url ) != url || config.key( settings.m_key ) != 42 )
+				return false;
+
+			config.set_profile( config_profile_t::fullgame );
+			if( config.toggle( settings.m_restart ) || config.decimal( settings.m_opacity ) != 0.25f || config.key( settings.m_key ) != 42 )
+				return false;
+
+			config.set_profile( config_profile_t::challenge_mode );
+			return config.toggle( settings.m_restart ) && config.decimal( settings.m_opacity ) == 0.5f;
+		}
+
+		// a value for a setting nobody added (a mod that isn't loaded) is kept
+		// and written back, so it is there when the setting returns.
+		bool test_config_unknown_kept( ) {
+			TempFolder folder{ "config_unknown" };
+			write_text( folder.file( config_file_name ), "version = 1\n[shared]\nhud_timer = 0\nmod.speedometer.size = 3\n[practice]\nmod.speedometer.label = \"km/h\"\n" );
+			{
+				Config config;
+				if( !config.load( folder.path( ) ) )
+					return false;
+
+				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true, false ) );
+				if( config.toggle( timer ) || !config.set_toggle( timer, true ) || !config.save( ) )
+					return false;
+			}
+
+			const std::string text = read_text( folder.file( config_file_name ) );
+			if( text.find( "hud_timer = 1" ) == std::string::npos || text.find( "mod.speedometer.size = 3" ) == std::string::npos ||
+			    text.find( "[practice]\nmod.speedometer.label = \"km/h\"" ) == std::string::npos )
+				return false;
+
+			Config config;
+			if( !config.load( folder.path( ) ) )
+				return false;
+
+			const setting_id_t size  = config.add( { "mod.speedometer.size", "speedometer", "HUD", "Size", "How big the speedometer is.", setting_type_t::integer, 1.0, 1.0, 5.0, nullptr, false } );
+			const setting_id_t label = config.add( { "mod.speedometer.label", "speedometer", "HUD", "Label", "The unit shown.", setting_type_t::text, 0.0, 0.0, 0.0, "ups", true } );
+			if( config.integer( size ) != 3 || std::strcmp( config.text( label ), "ups" ) != 0 )
+				return false;
+
+			config.set_profile( config_profile_t::practice );
+			return std::strcmp( config.text( label ), "km/h" ) == 0;
+		}
+
+		// a corrupt file is moved aside (the user's edits aren't lost), the
+		// defaults stay, and the next save writes a good file.
+		bool test_config_corrupt( ) {
+			TempFolder        folder{ "config_corrupt" };
+			const std::string garbage = "\x01\x02 this is not a config file\nhud_timer 0\n";
+			write_text( folder.file( config_file_name ), garbage );
+			{
+				Config             config;
+				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true, false ) );
+				if( config.load( folder.path( ) ) || !config.toggle( timer ) || folder.count( "config.ini.corrupt-" ) != 1 || fs::exists( folder.file( config_file_name ) ) )
+					return false;
+
+				if( !config.set_toggle( timer, false ) || !config.save( ) )
+					return false;
+			}
+
+			Config             config;
+			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true, false ) );
+			return config.load( folder.path( ) ) && !config.toggle( timer );
+		}
+
+		// a file from a newer client is never overwritten: the defaults are
+		// used and save refuses.
+		bool test_config_newer( ) {
+			TempFolder        folder{ "config_newer" };
+			const std::string future = "version = 99\n[future_section]\nwhatever = 1\n";
+			write_text( folder.file( config_file_name ), future );
+
+			Config             config;
+			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true, false ) );
+			return !config.load( folder.path( ) ) && config.toggle( timer ) && !config.save( ) && read_text( folder.file( config_file_name ) ) == future &&
+			       folder.count( "config.ini.corrupt-" ) == 0;
+		}
+
+		// in a well-formed file, a value of the wrong type or out of range is
+		// dropped and that setting keeps its default; the rest load.
+		bool test_config_invalid_values( ) {
+			TempFolder folder{ "config_values" };
+			write_text( folder.file( config_file_name ), "version = 1\n[shared]\nhud_timer = maybe\ndemo_limit = 5000\nboard_url = 12\nrestart_key = 7.5\n"
+			                                             "[challenge_mode]\nghost.opacity = \"0.75\"\nauto_restart = true\n" );
+
+			Config config;
+			if( !config.load( folder.path( ) ) )
+				return false;
+
+			const file_settings_t settings = add_file_settings( config );
+			return config.toggle( settings.m_timer ) && config.integer( settings.m_limit ) == 50 && std::strcmp( config.text( settings.m_url ), "12" ) == 0 &&
+			       config.key( settings.m_key ) == 19 && config.decimal( settings.m_opacity ) == 0.5f && config.toggle( settings.m_restart );
+		}
+
+		// loading tells listeners about every value that changed, including
+		// through the profile the file selects.
+		bool test_config_load_notifies( ) {
+			TempFolder         folder{ "config_notify" };
+			Config             config;
+			const setting_id_t restart = config.add( toggle_setting( "auto_restart", false, true ) );
+			const setting_id_t timer   = config.add( toggle_setting( "hud_timer", true, false ) );
+			changes_t          changes;
+			config.add_listener( &count_change, &changes );
+
+			write_text( folder.file( config_file_name ), "version = 1\nprofile = fullgame\n[shared]\nhud_timer = 1\n[fullgame]\nauto_restart = 1\n" );
+			return config.load( folder.path( ) ) && changes.m_calls == 1 && changes.m_last == restart && config.profile( ) == config_profile_t::fullgame &&
+			       config.toggle( restart ) && config.toggle( timer );
+		}
+
+		// the file format itself: comments, a BOM and CRLF are fine; every
+		// structural error is malformed; numbers don't depend on the locale.
+		bool test_config_format( ) {
+			config_document_t document{ };
+			if( parse_config( "\xEF\xBB\xBF# comment\r\n; another\r\nversion = 1\r\nprofile = practice\r\n\r\n[ shared ]\r\nname = \"a \\\"b\\\" \\\\ \\n\"\r\nnumber = -3\r\n",
+			                  document ) != config_parse_t::parsed ||
+			    document.m_profile != "practice" || document.m_lines.size( ) != 2 || document.m_lines[ 0 ].m_value != "a \"b\" \\ \n" || !document.m_lines[ 0 ].m_quoted ||
+			    document.m_lines[ 1 ].m_value != "-3" || document.m_lines[ 1 ].m_section != "shared" )
+				return false;
+
+			config_document_t round_trip{ };
+			if( parse_config( format_config( document ), round_trip ) != config_parse_t::parsed || round_trip.m_lines.size( ) != 2 ||
+			    round_trip.m_lines[ 0 ].m_value != document.m_lines[ 0 ].m_value )
+				return false;
+
+			const char* const malformed[]{
+			    "",
+			    "[shared]\nname = 1\n",
+			    "version = 1\n[unknown]\n",
+			    "version = 1\n[shared\n",
+			    "version = 1\n[shared]\nbad name = 1\n",
+			    "version = 1\n[shared]\nname = \"unterminated\n",
+			    "version = 1\n[shared]\nname = \"bad \\q escape\"\n",
+			    "version = 1\n[shared]\nname = \"a\" trailing\n",
+			    "version = 1\n[shared]\nno equals sign\n",
+			    "version = 1\nunknown_header = 1\n",
+			    "version = 1\nprofile = speedy\n",
+			    "version = one\n",
+			};
+			for( const char* text : malformed )
+				if( parse_config( text, document ) != config_parse_t::malformed )
+					return false;
+
+			if( parse_config( "garbage first\nversion = 2\n[future]\n", document ) != config_parse_t::newer )
+				return false;
+
+			double value{ };
+			return format_config_number( setting_type_t::decimal, 0.1f ) == "0.1" && format_config_number( setting_type_t::decimal, 1.0 ) == "1" &&
+			       format_config_number( setting_type_t::integer, -5.0 ) == "-5" && format_config_number( setting_type_t::toggle, 1.0 ) == "1" &&
+			       parse_config_number( setting_type_t::decimal, "0.1", value ) && static_cast< float >( value ) == 0.1f &&
+			       parse_config_number( setting_type_t::decimal, "1e-7", value ) && !parse_config_number( setting_type_t::decimal, "1,5", value ) &&
+			       !parse_config_number( setting_type_t::decimal, "nan", value ) && !parse_config_number( setting_type_t::decimal, "1e999", value ) &&
+			       parse_config_number( setting_type_t::integer, "+5", value ) && value == 5.0 && !parse_config_number( setting_type_t::integer, "2147483648", value ) &&
+			       !parse_config_number( setting_type_t::integer, "1.5", value ) && parse_config_number( setting_type_t::toggle, "false", value ) && value == 0.0 &&
+			       !parse_config_number( setting_type_t::toggle, "2", value ) && config_name_valid( "mod.speedometer-v2_size" ) && !config_name_valid( "" ) &&
+			       !config_name_valid( "a b" ) && config_section( "shared" ) == 0 && config_section( "practice" ) == 3 && config_section( "count" ) == -1;
+		}
+
 		constexpr test_t tests[]{
 		    { "config_defaults", test_config_defaults },
 		    { "config_profiles", test_config_profiles },
+		    { "config_files", test_config_files },
+		    { "config_unknown_kept", test_config_unknown_kept },
+		    { "config_corrupt", test_config_corrupt },
+		    { "config_newer", test_config_newer },
+		    { "config_invalid_values", test_config_invalid_values },
+		    { "config_load_notifies", test_config_load_notifies },
+		    { "config_format", test_config_format },
 		};
 	}
 

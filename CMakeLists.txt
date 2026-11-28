@@ -79,6 +79,8 @@ add_subdirectory(third_party)
 # game; the shared library adds only the per-OS entry point.
 add_library(p2sr_core_lib STATIC ${P2SR_LIBRARY_SOURCES})
 p2sr_configure_target(p2sr_core_lib)
+# the store (src/data/) is the only user of SQLite.
+target_link_libraries(p2sr_core_lib PRIVATE sqlite3)
 target_include_directories(p2sr_core_lib PUBLIC ${P2SR_INCLUDE_DIRECTORIES})
 if(MSVC)
   target_compile_options(p2sr_core_lib PRIVATE /guard:cf)
@@ -137,5 +139,5 @@ add_executable(p2sr_tests
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)
-target_link_libraries(p2sr_tests PRIVATE p2sr_core_lib)
+target_link_libraries(p2sr_tests PRIVATE p2sr_core_lib sqlite3)
 add_test(NAME p2sr_tests COMMAND p2sr_tests)
