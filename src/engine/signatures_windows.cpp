@@ -22,6 +22,42 @@ namespace p2sr::game {
 			signatures.client_path             = "portal2/bin/client.dll";
 			signatures.dxvk_device             = "53 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE 89 1D ? ? ? ? E8 ? ? ? ? 8B 55 08";
 			signatures.xref_dxvk_device_global = 17;
+
+			// the engine bridge; every value has a note in docs/re/engine_events.md.
+			signatures.server_module = "server.dll";
+
+			signatures.client_state_disconnect                    = "55 8B EC 53 8B 5D 08 56 53 8B F1 E8 ? ? ? ? 80 7E 14 00 0F 85 ? ? ? ? F6 05 ? ? ? ? 01 75 ? 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 50 04 6A 00 FF D2 8B 0D ? ? ? ? 8B 01 8B 50 40 FF D2 8B 0D ? ? ? ? 8B 01 8B 50 1C FF D2";
+			signatures.xref_client_state_disconnect_demo_recorder = 87;
+			signatures.demo_recorder_get_recording_tick_slot      = 1;
+			signatures.demo_recorder_start_recording_slot         = 2;
+			signatures.demo_recorder_is_recording_slot            = 4;
+			signatures.demo_recorder_stop_recording_slot          = 7;
+
+			signatures.client_hud_update              = "55 8B EC 83 EC 24 A1 ? ? ? ? F3 0F 10 40 10 53 56";
+			signatures.xref_client_hud_update_globals = 7;
+
+			signatures.accept_input          = "55 8B EC A1 ? ? ? ? 81 EC 44 01 00 00 83 78 30 00 53 8B 5D 10 56 57 8B F1 0F 84";
+			signatures.accept_input_prologue = 8;
+
+			signatures.portal_placement          = "55 8B EC 83 EC 0C 53 56 57 8B F1 8D 45 F4 50 8D 9E 3C 05 00 00 53 E8 ? ? ? ? 8B 86 48 05 00 00 83 C4 08 83 F8 04";
+			signatures.portal_placement_prologue = 7;
+
+			signatures.cm_end_touch               = "55 8B EC 83 EC 0C 56 57 8B 7D 08 8B 07 8B 90 54 01 00 00 8B F1 8B CF FF D2 84 C0 0F 84 ? ? ? ? 80 BE ? ? ? ? 00";
+			signatures.xref_cm_end_touch_sad_horn = 35;
+
+			signatures.update_seconds_taken              = "55 8B EC 83 EC 54 A1 ? ? ? ? F3 0F 10 40 0C 56 8B F1 F3 0F 10 8E ? ? ? ? F3 0F 5C 86";
+			signatures.xref_update_seconds_taken_seconds = 23;
+
+			signatures.entity_class_name      = 0x60;
+			signatures.entity_flags           = 0xcc;
+			signatures.entity_target_name     = 0xd0;
+			signatures.entity_abs_velocity    = 0x16c;
+			signatures.entity_abs_origin      = 0x1cc;
+			signatures.player_life_state      = 0x229;
+			signatures.player_last_command    = 0xe0c;
+			signatures.player_portals_placed  = 0x1644;
+			signatures.portal_is_secondary    = 0x504;
+			signatures.portal_placed_position = 0x530;
 			return signatures;
 		}
 

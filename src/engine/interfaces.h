@@ -5,5 +5,6 @@
 #include "interfaces/cvar.h"
 #include "interfaces/engine.h"
 #include "interfaces/materials.h"
+#include "interfaces/server.h"
 #include "interfaces/shadow.h"
 #include "interfaces/vgui.h"
