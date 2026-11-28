@@ -13,6 +13,10 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
    first. It overrides older wording anywhere else.
 5. The GitHub issue you're working on. It is your spec.
 
+The plan and the decisions log set the direction; an issue narrows it to one task. If the
+approach you'd pick for an issue doesn't match the plan's direction (for example patching a
+stock feature piece by piece where the plan replaces it), stop and ask on the issue first.
+
 ## The loop
 1. **Pick** an open issue labelled `agent-ready` and not `blocked` or `in-progress`.
    Prefer the lowest wave. Filter by what you can verify: `headless` if you have no Portal 2,
