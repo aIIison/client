@@ -289,8 +289,8 @@ namespace p2sr::hud {
 		if( m_model == invalid_model )
 			return;
 
-		// hidden in menus and while loading.
-		const bool visible = state.m_map[ 0 ] != '\0' && !state.m_loading;
+		// hidden in menus, while loading and while switched off.
+		const bool visible = m_enabled.load( std::memory_order_relaxed ) && state.m_map[ 0 ] != '\0' && !state.m_loading;
 		if( visible != m_visible || m_first ) {
 			m_visible = visible;
 			m_sources.m_ui->set_hud_visible( visible );

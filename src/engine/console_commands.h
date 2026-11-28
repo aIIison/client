@@ -71,7 +71,9 @@ namespace p2sr {
 	static_assert( sizeof( con_command_t ) == 36, "Portal 2 ConCommand ABI changed" );
 	static_assert( sizeof( con_var_t ) == 52, "Portal 2 ConVar ABI changed" );
 
-	// Source's public flag value is stable across the Portal 2 branch.
+	// Source's public flag values are stable across the Portal 2 branch.
+	constexpr int cvar_flag_development_only{ 1 << 1 };
+	constexpr int cvar_flag_hidden{ 1 << 4 };
 	constexpr int cvar_flag_cheat{ 1 << 14 };
 
 	class ConsoleCommandRegistry {

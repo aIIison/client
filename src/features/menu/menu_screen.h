@@ -7,6 +7,7 @@
 #include "ui.h"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -64,6 +65,11 @@ namespace p2sr::menu {
 		bool install( const sources_t& sources );
 		void remove( );
 
+		// off: the menu no longer opens at the game's menu, and closes if it is up.
+		void set_enabled( bool enabled ) noexcept {
+			m_enabled.store( enabled, std::memory_order_relaxed );
+		}
+
 		bool open( );
 		void close( );
 		bool showing( ) const noexcept {
@@ -110,6 +116,9 @@ namespace p2sr::menu {
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_mode_changed( void* context, const mode_changed_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
+
+		// set_enabled( ): read by the frame handler.
+		std::atomic_bool m_enabled{ true };
 
 		sources_t    m_sources{ };
 		ui_model_t   m_model{ invalid_model };

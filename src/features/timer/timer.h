@@ -4,6 +4,7 @@
 #include "store.h"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -108,6 +109,11 @@ namespace p2sr::timer {
 		bool install( const timer_sources_t& sources );
 		void remove( );
 
+		// off: no new attempt starts; one already running still ends.
+		void set_enabled( bool enabled ) noexcept {
+			m_enabled.store( enabled, std::memory_order_relaxed );
+		}
+
 		// a split from the triggers (or a mod): name and the tick it fired.
 		// false when no attempt runs, the name is empty, or the table is full.
 		bool split( const char* name, std::int32_t tick );
@@ -169,6 +175,9 @@ namespace p2sr::timer {
 
 		// writes the attempt and leaves running; finished keeps the time shown.
 		void end( attempt_result_t result, std::int32_t ticks );
+
+		// set_enabled( ): read by the event handlers.
+		std::atomic_bool m_enabled{ true };
 
 		timer_sources_t m_sources{ };
 		timer_state_t   m_state{ timer_state_t::idle };

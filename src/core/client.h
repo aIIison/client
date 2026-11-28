@@ -9,8 +9,13 @@
 #include "fixes.h"
 #include "game_state.h"
 #include "hide_workshop.h"
+#include "hud/hud.h"
+#include "menu/menu_screen.h"
 #include "render_hook.h"
+#include "settings/settings_screen.h"
 #include "store.h"
+#include "timer/timer.h"
+#include "triggers/triggers.h"
 #include "ui.h"
 
 #include <string>
@@ -112,6 +117,18 @@ namespace p2sr {
 		void fixes_installed( );
 		void set_performance( const feature_values_t& values );
 
+		// client.cpp: a UI feature installs only when the UI can draw and its
+		// document is next to the core; otherwise its row says why it's off.
+		void require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) );
+
+		// client.cpp: a map finished loading: its trigger set is read, and the
+		// main menu comes back if it stepped aside for the game's own.
+		void map_loaded( const char* map );
+
+		// client.cpp: a level started: the chamber the menu's Continue
+		// loaded switches to challenge mode.
+		void level_started( const char* map );
+
 		std::string                m_user_data;
 		bool                       m_safe_mode{ };
 		Events                     m_events;
@@ -130,6 +147,18 @@ namespace p2sr {
 		run_mode_t                 m_mode{ run_mode_t::run };
 		bool                       m_started{ };
 		std::vector< std::string > m_errors;
+
+		// the challenge mode run (timer, split triggers, HUD), the main menu
+		// and the settings screen it opens.
+		std::string              m_ui_folder;
+		timer::Timer             m_timer;
+		triggers::Matcher        m_triggers;
+		char                     m_triggers_status[ 160 ]{ };  // the loaded map's set, for p2sr_status
+		hud::Hud                 m_hud;
+		settings::SettingsScreen m_settings{ m_config, m_ui };
+		menu::MenuScreen         m_menu;
+		bool                     m_menu_aside{ };                      // the game's own menu took over until a map loads
+		char                     m_challenge_map[ max_store_map ]{ };  // Continue's chamber, until it starts
 	};
 
 	extern Client g_client;

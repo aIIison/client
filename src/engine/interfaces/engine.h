@@ -23,6 +23,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t is_recording_demo_slot{ 79 };
 		static constexpr std::size_t is_paused_slot{ 86 };
 		static constexpr std::size_t execute_client_cmd_slot{ 104 };
+		static constexpr std::size_t client_cmd_unrestricted_slot{ 108 };
 		static constexpr std::size_t active_split_screen_slot{ 127 };
 		static constexpr std::size_t is_split_screen_active_slot{ 132 };
 
@@ -85,6 +86,13 @@ namespace p2sr::sdk {
 		void ExecuteClientCmd( const char* command ) {
 			using function_t = void( P2SR_THISCALL* )( void*, const char* );
 			invoke< execute_client_cmd_slot, function_t >( command );
+		}
+
+		// queues a command line for the engine's own point in the frame, as
+		// if typed into the console (docs/re/test_mode.md).
+		void ClientCmd_Unrestricted( const char* command ) {
+			using function_t = void( P2SR_THISCALL* )( void*, const char* );
+			invoke< client_cmd_unrestricted_slot, function_t >( command );
 		}
 
 		int GetActiveSplitScreenPlayerSlot( ) {

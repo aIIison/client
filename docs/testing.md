@@ -76,10 +76,13 @@ need two level starts.
 `tests/game/smoke.cfg` is the example: it loads a chamber from the challenge mode list, waits
 for the map to load and the level to start, and checks the game state.
 
-**Challenge mode can't be turned on from a script yet.** The game starts challenge mode by
-setting `sv_bonus_challenge`, which is hidden from the console ("Unknown command"), so a
-script line can't set it. Checking `challenge_mode 1` needs a way to start challenge mode from
-the client, which the main menu needs too.
+**Challenge mode from a script.** The game hides `sv_bonus_challenge` from the console; the
+engine bridge makes it settable (docs/re/engine_events.md). Every level load resets it to 0, so
+setting it before `map` does nothing: load the chamber, wait for `level_start`, then set
+`sv_bonus_challenge 1`. The game's CM timer starts, and `challenge_mode 1` holds a frame later.
+`tests/game/cm_timer.cfg` does this and checks the timer events; with `-KeepData` its
+`p2sr_status` lines in `console.log` show the client's timer running. Whether this matches the
+way the game's own challenge mode menu starts a chamber is #85.
 
 ## Rules for test runs
 
