@@ -42,7 +42,8 @@ namespace p2sr::game {
 
 		// CClientState::Disconnect stops the demo recorder; the operand at
 		// xref_client_state_disconnect_demo_recorder is the address of the
-		// recorder pointer (the 2 bytes before it are `mov ecx, [imm32]`).
+		// recorder pointer (loaded by `mov ecx, [imm32]` on Windows and
+		// `mov eax, [imm32]` on Linux; the bridge checks for either).
 		const char*    client_state_disconnect{ };
 		std::ptrdiff_t xref_client_state_disconnect_demo_recorder{ };
 
@@ -62,6 +63,14 @@ namespace p2sr::game {
 		// detoured; accept_input_prologue bytes move to the trampoline.
 		const char* accept_input{ };
 		std::size_t accept_input_prologue{ };
+		// how the game passes AcceptInput's variant_t: by value (MSVC), or by
+		// a hidden pointer (GCC: the game's variant_t isn't trivially
+		// copyable). picks the matching hook.
+		bool accept_input_variant_by_pointer{ };
+
+		// IServerUnknown::GetBaseEntity. GCC puts a destructor pair in front
+		// of it, so it is one slot later on Linux.
+		std::size_t server_unknown_get_base_entity_slot{ };
 
 		// the portal's placement step, which credits the owner's portals
 		// placed statistic when the placement succeeded; detoured too.
