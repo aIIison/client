@@ -9,7 +9,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/settings/settings_model.cpp
   src/features/settings/settings_screen.cpp
   src/features/timer/timer.cpp
-  src/features/triggers/trigger_json.cpp
   src/features/triggers/triggers_file.cpp
   src/features/triggers/triggers_matcher.cpp
   src/features/triggers/triggers_model.cpp

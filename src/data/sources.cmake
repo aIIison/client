@@ -4,5 +4,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/data/cm_maps.cpp
   src/data/config.cpp
   src/data/config_file.cpp
+  src/data/json.cpp
   src/data/store.cpp
 )
