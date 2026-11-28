@@ -1,0 +1,455 @@
+<rml>
+<head>
+	<title>P2SR design system</title>
+	<link type="text/template" href="screen.rml"/>
+	<!--
+		Every component in every state. .is-hover and .is-active show the
+		hover and pressed styles without a mouse; the real :hover and
+		:active rules are the same. Classes starting with g- belong to this
+		page only.
+	-->
+	<style>
+		body {
+			overflow-y: auto;
+		}
+
+		.g-page {
+			display: flex;
+			flex-direction: column;
+			gap: 48dp;
+			padding: 48dp 64dp 64dp 64dp;
+		}
+
+		.g-section {
+			display: flex;
+			flex-direction: column;
+			gap: 20dp;
+		}
+
+		.g-head {
+			display: flex;
+			flex-direction: column;
+			gap: 6dp;
+			padding-bottom: 14dp;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.g-row {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: flex-start;
+			gap: 24dp 32dp;
+		}
+
+		.g-cell {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 10dp;
+		}
+
+		.g-cell.wide {
+			align-items: stretch;
+		}
+
+		.g-caption {
+			font-family: "JetBrains Mono";
+			font-size: 12dp;
+			color: #868C96;
+		}
+
+		.g-swatch {
+			width: 120dp;
+			height: 56dp;
+			border-radius: 10dp;
+			border: 1dp #FFFFFF14;
+		}
+
+		/* a stand-in for gameplay behind the HUD samples. */
+		.g-game {
+			position: relative;
+			height: 520dp;
+			border-radius: 16dp;
+			background-color: #2A2E33;
+			decorator: repeating-linear-gradient( 90deg, #22262A 0dp, #22262A 2dp, transparent 2dp, transparent 120dp ), repeating-linear-gradient( 180deg, #22262A 0dp, #22262A 2dp, transparent 2dp, transparent 120dp );
+			overflow: hidden;
+		}
+
+		.g-game > * {
+			position: absolute;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" class="ground-grid">
+<div class="g-page">
+
+	<div class="row spread">
+		<div class="row" style="gap: 14dp;">
+			<div class="column" style="gap: 4dp;">
+				<div class="title-m">P2SR design system</div>
+				<div class="body-s text-4">Tokens and components from docs/mockups. Link theme.rcss, then components.rcss.</div>
+			</div>
+		</div>
+		<div class="segmented">
+			<div class="segment selected">Run</div>
+			<div class="segment">Practice</div>
+		</div>
+	</div>
+
+	<!-- tokens -->
+	<div class="g-section">
+		<div class="g-head">
+			<div class="eyebrow">Tokens</div>
+			<div class="title-s">Color, type and surfaces</div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="g-swatch" style="background-color: #0E0F11;"/><div class="g-caption">ground #0E0F11</div></div>
+			<div class="g-cell"><div class="g-swatch bg-surface"/><div class="g-caption">surface #15171B</div></div>
+			<div class="g-cell"><div class="g-swatch bg-raised"/><div class="g-caption">raised #1A1D22</div></div>
+			<div class="g-cell"><div class="g-swatch bg-control"/><div class="g-caption">control #1D2026</div></div>
+			<div class="g-cell"><div class="g-swatch bg-track"/><div class="g-caption">track #2C3038</div></div>
+			<div class="g-cell"><div class="g-swatch bg-accent"/><div class="g-caption">accent #5B9DFF</div></div>
+			<div class="g-cell"><div class="g-swatch bg-accent-soft" style="border-color: #5B9DFF59;"/><div class="g-caption">accent soft / line</div></div>
+			<div class="g-cell"><div class="g-swatch" style="background-color: #FF9A4D;"/><div class="g-caption">behind #FF9A4D</div></div>
+			<div class="g-cell"><div class="g-swatch" style="background-color: #FF5C5C;"/><div class="g-caption">recording #FF5C5C</div></div>
+			<div class="g-cell"><div class="g-swatch" style="background-color: #7FD1B9;"/><div class="g-caption">success #7FD1B9</div></div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="body-m text-strong">Text strong</div><div class="g-caption">#FFFFFF</div></div>
+			<div class="g-cell"><div class="body-m text">Text</div><div class="g-caption">#ECEDEF</div></div>
+			<div class="g-cell"><div class="body-m text-2">Text 2</div><div class="g-caption">#C9CDD3</div></div>
+			<div class="g-cell"><div class="body-m text-3">Text 3</div><div class="g-caption">#B4B9C1</div></div>
+			<div class="g-cell"><div class="body-m text-4">Text 4</div><div class="g-caption">#9BA1AB</div></div>
+			<div class="g-cell"><div class="body-m text-5">Text 5</div><div class="g-caption">#868C96</div></div>
+			<div class="g-cell"><div class="body-m ahead mono strong">-0.14 ahead</div><div class="g-caption">accent</div></div>
+			<div class="g-cell"><div class="body-m behind mono strong">+0.59 behind</div><div class="g-caption">#FF9A4D</div></div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="title-xl">Portal Carousel</div><div class="g-caption">title-xl 30</div></div>
+			<div class="g-cell"><div class="title-l">Portal Carousel</div><div class="g-caption">title-l 28</div></div>
+			<div class="g-cell"><div class="title-m">Challenge Mode</div><div class="g-caption">title-m 26</div></div>
+			<div class="g-cell"><div class="title-s">Fullgame</div><div class="g-caption">title-s 22</div></div>
+			<div class="g-cell"><div class="body-l">Container Ride</div><div class="g-caption">body-l 16</div></div>
+			<div class="g-cell"><div class="body-s text-4">Chapter 1 · The Courtesy Call</div><div class="g-caption">body-s 14</div></div>
+			<div class="g-cell"><div class="eyebrow">This session</div><div class="g-caption">eyebrow 12</div></div>
+			<div class="g-cell"><div class="mono strong" style="font-size: 56dp; line-height: 1;">9.42</div><div class="g-caption">mono 56</div></div>
+			<div class="g-cell"><div class="mono strong" style="font-size: 26dp;">1:35.13</div><div class="g-caption">mono 26</div></div>
+		</div>
+	</div>
+
+	<!-- menu items -->
+	<div class="g-section">
+		<div class="g-head">
+			<div class="eyebrow">Menu item</div>
+			<div class="title-s">.menu-item, .menu-link, .menu-separator</div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell wide" style="width: 540dp;">
+				<div class="g-caption">selected</div>
+				<div class="menu-item selected">
+					<div class="menu-icon"><img src="icons/timer.tga"/></div>
+					<div class="menu-text"><div class="menu-title">Challenge Mode</div><div class="menu-subtitle">All chambers, PBs, ghosts, instant restart</div></div>
+					<img class="menu-chevron" src="icons/chevron-right.tga"/>
+				</div>
+				<div class="g-caption">normal</div>
+				<div class="menu-item">
+					<div class="menu-icon"><img src="icons/flag.tga"/></div>
+					<div class="menu-text"><div class="menu-title">Fullgame</div><div class="menu-subtitle">Autosplits, load removal, categories</div></div>
+					<img class="menu-chevron" src="icons/chevron-right.tga"/>
+				</div>
+				<div class="g-caption">hover</div>
+				<div class="menu-item is-hover">
+					<div class="menu-icon"><img src="icons/target.tga"/></div>
+					<div class="menu-text"><div class="menu-title">Practice</div><div class="menu-subtitle">Savestates, triggers, segment loops</div></div>
+					<img class="menu-chevron" src="icons/chevron-right.tga"/>
+				</div>
+			</div>
+			<div class="g-cell wide" style="width: 540dp;">
+				<div class="g-caption">active</div>
+				<div class="menu-item is-active">
+					<div class="menu-icon"><img src="icons/demo.tga"/></div>
+					<div class="menu-text"><div class="menu-title">Demos</div><div class="menu-subtitle">Auto-recorded runs and playback</div></div>
+					<img class="menu-chevron" src="icons/chevron-right.tga"/>
+				</div>
+				<div class="g-caption">disabled</div>
+				<div class="menu-item disabled">
+					<div class="menu-icon"><img src="icons/sliders.tga"/></div>
+					<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, profiles</div></div>
+					<img class="menu-chevron" src="icons/chevron-right.tga"/>
+				</div>
+				<div class="g-caption">separator, link: normal / hover / disabled</div>
+				<div class="menu-separator"/>
+				<div class="row">
+					<div class="menu-link">Quit to desktop</div>
+					<div class="menu-link is-hover">Quit to desktop</div>
+					<div class="menu-link disabled">Quit to desktop</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- buttons -->
+	<div class="g-section">
+		<div class="g-head">
+			<div class="eyebrow">Button</div>
+			<div class="title-s">.button.primary, .button.secondary, .medium, .small</div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="g-caption">primary</div><div class="button primary" style="width: 214dp;"><img src="icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div></div>
+			<div class="g-cell"><div class="g-caption">hover</div><div class="button primary is-hover" style="width: 214dp;"><img src="icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div></div>
+			<div class="g-cell"><div class="g-caption">active</div><div class="button primary is-active" style="width: 214dp;"><img src="icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div></div>
+			<div class="g-cell"><div class="g-caption">disabled</div><div class="button primary disabled" style="width: 214dp;"><img src="icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div></div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="g-caption">secondary</div><div class="button secondary">Watch PB demo</div></div>
+			<div class="g-cell"><div class="g-caption">hover</div><div class="button secondary is-hover">Watch PB demo</div></div>
+			<div class="g-cell"><div class="g-caption">active</div><div class="button secondary is-active">Watch PB demo</div></div>
+			<div class="g-cell"><div class="g-caption">disabled</div><div class="button secondary disabled">Watch PB demo</div></div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="g-caption">primary medium</div><div class="button primary medium">Resume<span class="kbd on-accent">Enter</span></div></div>
+			<div class="g-cell"><div class="g-caption">hover</div><div class="button primary medium is-hover">Resume<span class="kbd on-accent">Enter</span></div></div>
+			<div class="g-cell"><div class="g-caption">small</div><div class="button small"><img src="icons/chevron-left.tga"/>Menu</div></div>
+			<div class="g-cell"><div class="g-caption">hover</div><div class="button small is-hover"><img src="icons/chevron-left.tga"/>Menu</div></div>
+			<div class="g-cell"><div class="g-caption">active</div><div class="button small is-active"><img src="icons/chevron-left.tga"/>Menu</div></div>
+			<div class="g-cell"><div class="g-caption">disabled</div><div class="button small disabled"><img src="icons/chevron-left.tga"/>Menu</div></div>
+		</div>
+	</div>
+
+	<!-- segmented control and toggles -->
+	<div class="g-section">
+		<div class="g-head">
+			<div class="eyebrow">Segmented control and toggle</div>
+			<div class="title-s">.segmented / .segment, .toggle, .setting</div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="g-caption">normal</div><div class="segmented"><div class="segment selected">Run</div><div class="segment">Practice</div></div></div>
+			<div class="g-cell"><div class="g-caption">hover</div><div class="segmented"><div class="segment selected">Run</div><div class="segment is-hover">Practice</div></div></div>
+			<div class="g-cell"><div class="g-caption">active</div><div class="segmented"><div class="segment selected">Run</div><div class="segment is-active">Practice</div></div></div>
+			<div class="g-cell"><div class="g-caption">disabled</div><div class="segmented"><div class="segment selected">Run</div><div class="segment disabled">Practice</div></div></div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="g-caption">off</div><div class="toggle"><div class="toggle-knob"/></div></div>
+			<div class="g-cell"><div class="g-caption">hover</div><div class="toggle is-hover"><div class="toggle-knob"/></div></div>
+			<div class="g-cell"><div class="g-caption">active</div><div class="toggle is-active"><div class="toggle-knob"/></div></div>
+			<div class="g-cell"><div class="g-caption">disabled</div><div class="toggle disabled"><div class="toggle-knob"/></div></div>
+			<div class="g-cell"><div class="g-caption">on</div><div class="toggle on"><div class="toggle-knob"/></div></div>
+			<div class="g-cell"><div class="g-caption">hover</div><div class="toggle on is-hover"><div class="toggle-knob"/></div></div>
+			<div class="g-cell"><div class="g-caption">active</div><div class="toggle on is-active"><div class="toggle-knob"/></div></div>
+			<div class="g-cell"><div class="g-caption">disabled</div><div class="toggle on disabled"><div class="toggle-knob"/></div></div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell wide" style="width: 480dp;">
+				<div class="g-caption">setting rows: on, off, hover, disabled</div>
+				<div class="setting">
+					<div class="setting-text"><div class="setting-label">PB ghost</div><div class="setting-description">Race a replay of your best run</div></div>
+					<div class="toggle on"><div class="toggle-knob"/></div>
+				</div>
+				<div class="setting">
+					<div class="setting-text"><div class="setting-label">Auto-restart when behind</div><div class="setting-description">Resets once you fall 0.50 behind PB pace</div></div>
+					<div class="toggle"><div class="toggle-knob"/></div>
+				</div>
+				<div class="setting is-hover">
+					<div class="setting-text"><div class="setting-label">Record demo</div><div class="setting-description">Saves every attempt, keeps PBs forever</div></div>
+					<div class="toggle on"><div class="toggle-knob"/></div>
+				</div>
+				<div class="setting disabled">
+					<div class="setting-text"><div class="setting-label">Timescale</div><div class="setting-description">Practice mode only</div></div>
+					<div class="toggle"><div class="toggle-knob"/></div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- cards and stats -->
+	<div class="g-section">
+		<div class="g-head">
+			<div class="eyebrow">Card and stat</div>
+			<div class="title-s">.card, .card-head, .card-section, .stat (.large, .small), .stat-line</div>
+		</div>
+		<div class="g-row">
+			<div class="card" style="width: 860dp;">
+				<div class="row spread" style="align-items: flex-start;">
+					<div class="card-head">
+						<div class="eyebrow">Continue</div>
+						<div class="card-title">Portal Carousel</div>
+						<div class="card-subtitle">Challenge Mode · Chapter 1 · last attempt 2 min ago</div>
+					</div>
+					<div class="button primary medium">Resume<span class="kbd on-accent">Enter</span></div>
+				</div>
+				<div class="card-section">
+					<div class="stat"><div class="stat-label">Personal best</div><div class="stat-value">9.42</div></div>
+					<div class="stat"><div class="stat-label">World record</div><div class="stat-value">8.83</div></div>
+					<div class="stat"><div class="stat-label">Gap to WR</div><div class="stat-value behind">+0.59</div></div>
+					<div class="stat"><div class="stat-label">Attempts</div><div class="stat-value">211</div></div>
+				</div>
+			</div>
+		</div>
+		<div class="g-row">
+			<div class="card compact" style="width: 420dp;">
+				<div class="eyebrow">This session</div>
+				<div class="stat-line"><span>Attempts</span><span class="stat-line-value">64</span></div>
+				<div class="stat-line"><span>New PBs</span><span class="stat-line-value ahead">3</span></div>
+				<div class="stat-line"><span>Play time</span><span class="stat-line-value">1h 12m</span></div>
+			</div>
+			<div class="card" style="width: 540dp; gap: 22dp;">
+				<div class="card-head" style="gap: 4dp;">
+					<div class="eyebrow">Chamber 02 · Chapter 1</div>
+					<div class="title-l">Portal Carousel</div>
+				</div>
+				<div class="row spread" style="align-items: flex-end;">
+					<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value">9.42</div></div>
+					<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
+						<div class="stat small"><div class="stat-label">WR</div><div class="stat-value">8.83</div></div>
+						<div class="stat small"><div class="stat-label">Gap</div><div class="stat-value behind">+0.59</div></div>
+						<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">#142</div></div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- table -->
+	<div class="g-section">
+		<div class="g-head">
+			<div class="eyebrow">Table row and chapter pill</div>
+			<div class="title-s">.table, .table-head, .table-row, .chapters / .chapter</div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="g-caption">chapters: selected, normal, hover, active, disabled</div>
+				<div class="chapters">
+					<span class="eyebrow">Chapter</span>
+					<div class="chapter selected">1</div>
+					<div class="chapter">2</div>
+					<div class="chapter is-hover">3</div>
+					<div class="chapter is-active">4</div>
+					<div class="chapter disabled">5</div>
+				</div>
+			</div>
+		</div>
+		<div class="table" style="width: 932dp;">
+			<div class="table-head">
+				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count">Gap</span><span class="col-count">Attempts</span>
+			</div>
+			<div class="table-row">
+				<span class="col-num">01</span><span class="col-name">Container Ride</span><span class="col-time lead">13.92</span><span class="col-time">12.40</span><span class="col-count behind">+1.52</span><span class="col-count">84</span>
+			</div>
+			<div class="table-row selected">
+				<span class="col-num">02</span><span class="col-name">Portal Carousel</span><span class="col-time lead">9.42</span><span class="col-time">8.83</span><span class="col-count behind">+0.59</span><span class="col-count">211</span>
+			</div>
+			<div class="table-row is-hover">
+				<span class="col-num">03</span><span class="col-name">Portal Gun · hover</span><span class="col-time lead">7.15</span><span class="col-time">6.88</span><span class="col-count behind">+0.27</span><span class="col-count">57</span>
+			</div>
+			<div class="table-row is-active">
+				<span class="col-num">04</span><span class="col-name">Smooth Jazz · active</span><span class="col-time lead">10.61</span><span class="col-time">9.97</span><span class="col-count behind">+0.64</span><span class="col-count">133</span>
+			</div>
+			<div class="table-row">
+				<span class="col-num">08</span><span class="col-name">Wakeup · no PB</span><span class="col-time lead empty">—</span><span class="col-time">52.70</span><span class="col-count empty">—</span><span class="col-count">0</span>
+			</div>
+			<div class="table-row disabled">
+				<span class="col-num">09</span><span class="col-name">Incinerator · disabled</span><span class="col-time lead">18.92</span><span class="col-time">17.21</span><span class="col-count behind">+1.71</span><span class="col-count">22</span>
+			</div>
+		</div>
+	</div>
+
+	<!-- kbd, badges, tags -->
+	<div class="g-section">
+		<div class="g-head">
+			<div class="eyebrow">Kbd hint, badge and status</div>
+			<div class="title-s">.kbd, .hint, .badge, .tag, .dot, .status</div>
+		</div>
+		<div class="g-row">
+			<div class="g-cell"><div class="g-caption">hints</div>
+				<div class="hints">
+					<span class="hint"><span class="kbd">↑↓</span>Navigate</span>
+					<span class="hint"><span class="kbd">Enter</span>Select</span>
+					<span class="hint"><span class="kbd">Tab</span>Switch mode</span>
+					<span class="hint"><span class="kbd">F1</span>Settings</span>
+					<span class="hint"><span class="kbd">Esc</span>Back</span>
+				</div>
+			</div>
+			<div class="g-cell"><div class="g-caption">status</div>
+				<div class="row" style="gap: 24dp;">
+					<span class="status text-5">v0.1.0-dev</span>
+					<span class="status"><span class="dot"/>Hooks ready</span>
+					<span class="status"><span class="dot off"/>LiveSplit not connected</span>
+				</div>
+			</div>
+		</div>
+		<div class="g-row" style="align-items: center;">
+			<div class="g-cell"><div class="g-caption">badge</div><div class="row" style="gap: 8dp;"><span class="badge">CM</span><span class="badge accent">PB</span><span class="badge behind">Late</span></div></div>
+			<div class="g-cell"><div class="g-caption">tag</div><div class="tag"><img src="icons/check.tga"/>Legal setup</div></div>
+			<div class="g-cell"><div class="g-caption">tag.large</div><div class="tag large"><img src="icons/check.tga"/>Run mode · legal</div></div>
+			<div class="g-cell"><div class="g-caption">tag.hud</div><div class="row" style="gap: 8dp;"><div class="tag hud accent"><img src="icons/check.tga"/>Run · legal</div><div class="tag hud"><span class="dot recording"/>Recording demo</div></div></div>
+		</div>
+	</div>
+
+	<!-- HUD -->
+	<div class="g-section">
+		<div class="g-head">
+			<div class="eyebrow">HUD panel</div>
+			<div class="title-s">.hud-panel, .split, .key, .meter, over a stand-in for gameplay</div>
+		</div>
+		<div class="g-game">
+			<div class="hud-panel" style="left: 40dp; top: 40dp; width: 320dp;">
+				<div class="row spread"><span class="hud-title">Portal Carousel</span><span class="badge">CM</span></div>
+				<div class="row spread" style="align-items: baseline;"><span class="hud-time">7.31</span><span class="hud-delta ahead">-0.14</span></div>
+				<div class="hud-divider"/>
+				<div class="column" style="gap: 8dp;">
+					<div class="split"><span class="split-name">Entry</span><span class="split-time">1.92</span><span class="split-delta ahead">-0.04</span></div>
+					<div class="split"><span class="split-name">Button</span><span class="split-time">4.87</span><span class="split-delta ahead">-0.14</span></div>
+					<div class="split current"><span class="split-name">Exit</span><span class="split-time">—</span><span class="split-delta">9.42</span></div>
+				</div>
+			</div>
+
+			<div class="row" style="right: 40dp; top: 40dp; gap: 8dp;">
+				<div class="tag hud accent"><img src="icons/check.tga"/>Run · legal</div>
+				<div class="tag hud"><span class="dot recording"/>Recording demo</div>
+			</div>
+
+			<div class="hud-panel tight row" style="left: 40dp; bottom: 40dp; gap: 12dp; align-items: flex-start;">
+				<div class="column" style="gap: 6dp;">
+					<div class="row" style="gap: 6dp;"><div style="width: 44dp;"/><div class="key down">W</div></div>
+					<div class="row" style="gap: 6dp;"><div class="key">A</div><div class="key">S</div><div class="key down">D</div></div>
+					<div class="key short" style="width: 144dp;">Space</div>
+				</div>
+				<div class="column" style="gap: 6dp;">
+					<div class="key mouse down">M1</div>
+					<div class="key mouse">M2</div>
+					<div class="key mouse short">Duck</div>
+				</div>
+			</div>
+
+			<div class="hud-panel compact" style="left: 640dp; bottom: 40dp; width: 320dp; align-items: center;">
+				<div class="row" style="align-items: baseline; gap: 8dp;"><span class="mono strong" style="font-size: 44dp; line-height: 1;">318</span><span class="body-s text-4">u/s</span></div>
+				<div class="meter" style="width: 100%;"><div class="meter-fill" style="width: 64%;"/></div>
+				<div class="row caption text-3" style="gap: 18dp;"><span>Horizontal <span class="mono text">302</span></span><span>Vertical <span class="mono text">96</span></span></div>
+			</div>
+
+			<div class="hud-panel compact" style="right: 40dp; bottom: 40dp; min-width: 240dp; font-size: 14dp;">
+				<div class="row spread" style="gap: 24dp;"><span class="text-3">Attempt</span><span class="mono strong">212</span></div>
+				<div class="row spread" style="gap: 24dp;"><span class="text-3">Session best</span><span class="mono strong">9.51</span></div>
+				<div class="hud-divider"/>
+				<div class="hint"><span class="kbd">R</span>Instant restart</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- toasts -->
+	<div class="g-section">
+		<div class="g-head">
+			<div class="eyebrow">Toast</div>
+			<div class="title-s">.toast.info, .success, .warning, .error</div>
+		</div>
+		<div class="g-row">
+			<div class="toast"><span class="toast-mark"/><span class="toast-text">Demo saved as portal_carousel_212.dem</span></div>
+			<div class="toast success"><span class="toast-mark"/><span class="toast-text">New PB: 9.42 (-0.11)</span></div>
+			<div class="toast warning"><span class="toast-mark"/><span class="toast-text">Board offline, showing cached times</span></div>
+			<div class="toast error"><span class="toast-mark"/><span class="toast-text">Couldn't load the mod "fancy_hud"</span></div>
+		</div>
+	</div>
+
+</div>
+</body>
+</rml>

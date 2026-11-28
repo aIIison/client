@@ -1,0 +1,27 @@
+<!--
+	Template for HUD elements: links the design system, keeps the document
+	transparent over gameplay and wraps the content in a HUD panel. The HUD
+	layer positions the document; the panel sizes itself to its content. A
+	HUD document links this file with a link of type "text-template" and sets
+	template="p2sr-hud" on its body (see README.md). Keep markup out of this
+	comment: RmlUi finds the template's head and body by searching for their
+	tags.
+-->
+<template name="p2sr-hud" content="hud-content">
+<head>
+	<link type="text/rcss" href="theme.rcss"/>
+	<link type="text/rcss" href="components.rcss"/>
+	<style>
+		body {
+			background-color: transparent;
+		}
+
+		#hud-content {
+			display: inline-flex;
+		}
+	</style>
+</head>
+<body>
+	<div id="hud-content" class="hud-panel"/>
+</body>
+</template>
