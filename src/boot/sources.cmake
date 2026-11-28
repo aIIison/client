@@ -4,6 +4,7 @@ list(APPEND P2SR_BOOT_SOURCES
   src/boot/boot_launch.cpp
   src/boot/boot_hooks_windows.cpp
   src/boot/boot_log_windows.cpp
+  src/boot/boot_log_linux.cpp
   src/boot/boot_text_windows.cpp
   src/boot/main_windows.cpp
   src/boot/main_linux.cpp

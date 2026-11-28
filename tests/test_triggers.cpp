@@ -1,8 +1,458 @@
 #include "tests.h"
+#include "triggers/triggers.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <system_error>
+#include <vector>
 
 namespace p2sr::tests {
+	namespace {
+		namespace fs = std::filesystem;
+		using namespace triggers;
+
+		std::string read_file( const fs::path& path ) {
+			std::ifstream      file( path, std::ios::binary );
+			std::ostringstream text;
+			text << file.rdbuf( );
+			return text.str( );
+		}
+
+		fs::path fixture( const char* name ) {
+			return fs::path{ __FILE__ }.parent_path( ) / "data" / "triggers" / name;
+		}
+
+		bool import_fixture( const char* name, trigger_set_t& set ) {
+			const std::string            text = read_file( fixture( name ) );
+			std::vector< trigger_set_t > sets;
+			std::string                  error;
+			if( text.empty( ) || !import_sar( text.data( ), text.size( ), sets, error ) || sets.size( ) != 1 ) {
+				std::printf( "  %s: %s\n", name, error.c_str( ) );
+				return false;
+			}
+			set = sets[ 0 ];
+			return true;
+		}
+
+		// a cfg as comparable lines: comments and blank lines dropped, every
+		// command's key=value options sorted and numbers written the one way,
+		// so a re-export matches whatever order and spelling the original used.
+		std::vector< std::string > normalized( const std::string& text ) {
+			std::vector< std::string > lines;
+			std::istringstream         stream( text );
+			std::string                line;
+			while( std::getline( stream, line ) ) {
+				const std::size_t comment = line.find( "//" );
+				if( comment != std::string::npos )
+					line.erase( comment );
+
+				std::vector< std::string > tokens, options;
+				std::string                token;
+				bool                       quoted = false;
+				for( const char value : line + ' ' ) {
+					if( value == '"' ) {
+						quoted = !quoted;
+						continue;
+					}
+					if( !quoted && ( value == ' ' || value == '\t' || value == '\r' ) ) {
+						if( !token.empty( ) ) {
+							const std::size_t equals = token.find( '=' );
+							const std::string key    = equals == std::string::npos ? "" : token.substr( 0, equals );
+							if( key == "center" || key == "size" || key == "angle" ) {
+								std::string numbers;
+								std::size_t start = equals + 1;
+								while( start <= token.size( ) ) {
+									const std::size_t comma = token.find( ',', start );
+									numbers += ( numbers.empty( ) ? "" : "," ) + format_number( std::strtof( token.substr( start, comma - start ).c_str( ), nullptr ) );
+									if( comma == std::string::npos )
+										break;
+									start = comma + 1;
+								}
+								token = key + "=" + numbers;
+							}
+							( equals != std::string::npos && !tokens.empty( ) && tokens[ 0 ] != "sar_on_load" ? options : tokens ).push_back( token );
+						}
+						token.clear( );
+						continue;
+					}
+					token += value;
+				}
+				if( tokens.empty( ) )
+					continue;
+
+				std::sort( options.begin( ), options.end( ) );
+				std::string joined;
+				for( const std::string& part : tokens )
+					joined += part + "|";
+				for( const std::string& part : options )
+					joined += part + "|";
+				lines.push_back( joined );
+			}
+
+			return lines;
+		}
+
+		// import, export, import again: the same set and the same commands.
+		bool round_trips( const std::string& original, const char* label ) {
+			std::vector< trigger_set_t > sets, again;
+			std::string                  error;
+			if( !import_sar( original.data( ), original.size( ), sets, error ) || sets.empty( ) ) {
+				std::printf( "  %s: import failed: %s\n", label, error.c_str( ) );
+				return false;
+			}
+
+			std::string exported;
+			for( const trigger_set_t& set : sets )
+				exported += export_sar( set );
+			if( !import_sar( exported.data( ), exported.size( ), again, error ) || again.size( ) != sets.size( ) ) {
+				std::printf( "  %s: re-import failed: %s\n", label, error.c_str( ) );
+				return false;
+			}
+			for( std::size_t index = 0; index < sets.size( ); ++index ) {
+				if( write_set( sets[ index ] ) != write_set( again[ index ] ) ) {
+					std::printf( "  %s: the set changed on the way through\n", label );
+					return false;
+				}
+			}
+			if( normalized( original ) != normalized( exported ) ) {
+				std::printf( "  %s: the exported commands differ from the original\n", label );
+				return false;
+			}
+
+			// and through our own format.
+			for( const trigger_set_t& set : sets ) {
+				const std::string json = write_set( set );
+				trigger_set_t     read;
+				if( !read_set( json.data( ), json.size( ), read, error ) || write_set( read ) != json ) {
+					std::printf( "  %s: JSON round trip failed: %s\n", label, error.c_str( ) );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		bool test_names_and_numbers( ) {
+			rule_kind_t kind{ };
+			action_t    action{ };
+			const bool  names = parse_kind( "fly", kind, true ) && kind == rule_kind_t::crouch_fly && !parse_kind( "fly", kind ) && parse_kind( "crouch_fly", kind ) &&
+			                   std::strcmp( sar_kind_name( rule_kind_t::crouch_fly ), "fly" ) == 0 && parse_action( "force_start", action ) && action == action_t::force_start &&
+			                   !parse_action( "jump", action ) && kind_name( rule_kind_t::count ) == nullptr;
+
+			return names && format_number( 0.031f ) == "0.031" && format_number( -10272.05f ) == "-10272.05" && format_number( 65536.0f ) == "65536" && format_number( 0.0f ) == "0" &&
+			       format_number( 127.99f ) == "127.99" && format_number( 1e10f ) == "10000000000" && format_number( -0.5f ) == "-0.5";
+		}
+
+		bool test_zones_and_names( ) {
+			// a long thin box along x, then turned 90 degrees: along y.
+			zone_t     zone{ { 100.0f, 200.0f, 0.0f }, { 100.0f, 20.0f, 20.0f }, 0.0f };
+			const bool straight = in_zone( zone, { 140.0f, 205.0f, 5.0f } ) && !in_zone( zone, { 100.0f, 240.0f, 0.0f } ) && !in_zone( zone, { 150.0f, 200.0f, 0.0f } ) &&
+			                      !in_zone( zone, { 100.0f, 200.0f, 10.0f } );
+			zone.m_angle        = 90.0f;
+			const bool turned   = in_zone( zone, { 100.0f, 240.0f, 0.0f } ) && !in_zone( zone, { 140.0f, 200.0f, 0.0f } );
+			zone.m_angle        = 45.0f;
+			const bool diagonal = in_zone( zone, { 130.0f, 230.0f, 0.0f } ) && !in_zone( zone, { 130.0f, 170.0f, 0.0f } );
+
+			return straight && turned && diagonal && name_matches( "door", "door" ) && !name_matches( "door", "door2" ) && name_matches( "door*", "door_left" ) &&
+			       name_matches( "*", "anything" ) && !name_matches( "door*", "dor" ) && name_matches( "", nullptr );
+		}
+
+		bool test_fixtures( ) {
+			trigger_set_t doors, tram, factory, hop;
+			if( !import_fixture( "doors.cfg", doors ) || !import_fixture( "tramride.cfg", tram ) || !import_fixture( "factory.cfg", factory ) || !import_fixture( "funnel-hop.cfg", hop ) )
+				return false;
+
+			const rule_t& portal = doors.m_rules[ 3 ];
+			const bool    parsed = doors.m_name == "Doors" && doors.m_maps == std::vector< std::string >{ "mp_coop_doors" } && doors.m_default_action == action_t::split &&
+			                    doors.m_rules.size( ) == 10 && doors.m_rules[ 0 ].m_kind == rule_kind_t::load && doors.m_rules[ 0 ].m_action == action_t::force_start &&
+			                    doors.m_rules[ 1 ].m_player == 0 && portal.m_kind == rule_kind_t::portal && portal.m_zone.m_center.m_x == -10272.05f &&
+			                    doors.m_rules[ 5 ].m_target_name == "team_door-team_proxy" && doors.m_rules[ 5 ].m_input_name == "OnProxyRelay1" && doors.m_rules[ 5 ].m_action == action_t::inherit &&
+			                    doors.m_conditions.m_categories == std::vector< std::string >{ "cm" } && tram.m_maps.size( ) == 2 && factory.m_rules[ 7 ].m_has_parameter &&
+			                    factory.m_rules[ 7 ].m_parameter == "Open" && hop.m_rules[ 3 ].m_kind == rule_kind_t::crouch_fly && hop.m_rules[ 3 ].m_player == 0;
+			if( !parsed )
+				return false;
+
+			for( const char* name : { "doors.cfg", "tramride.cfg", "factory.cfg", "funnel-hop.cfg" } ) {
+				if( !round_trips( read_file( fixture( name ) ), name ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		bool test_format_errors( ) {
+			std::string   error;
+			trigger_set_t set;
+			const char*   newer     = R"({ "version": 2, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "load" } ] })";
+			const char*   kind      = R"({ "version": 1, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "teleport" } ] })";
+			const char*   no_input  = R"({ "version": 1, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "entity", "target_name": "t" } ] })";
+			const char*   twice     = R"({ "version": 1, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "load" }, { "name": "a", "kind": "end" } ] })";
+			const char*   after     = R"({ "version": 1, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "load", "after": "b" } ] })";
+			const char*   flat_zone = R"({ "version": 1, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "zone", "center": [0,0,0], "size": [1,0,1] } ] })";
+			const char*   good      = R"({ "version": 1, "name": "x", "maps": ["m"], "rules": [ { "name": "a", "kind": "zone", "center": [0,0,0], "size": [1,1,1], "cycle": [0, 4] } ] })";
+
+			const auto fails = [ & ]( const char* text, const char* expected ) {
+				return !read_set( text, std::strlen( text ), set, error ) && error.find( expected ) != std::string::npos;
+			};
+
+			std::vector< trigger_set_t > sets;
+			const char*                  unknown_option = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" zone center=0,0,0 size=1,1,1 angle=0 colour=red\nsar_speedrun_cc_finish\n";
+			const char*                  other_map      = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" load map=n\nsar_speedrun_cc_finish\n";
+			const char*                  unfinished     = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" load\n";
+
+			return fails( newer, "newer" ) && fails( kind, "teleport" ) && fails( no_input, "input" ) && fails( twice, "twice" ) && fails( after, "doesn't exist" ) &&
+			       fails( flat_zone, "size" ) && fails( "{", "JSON" ) && read_set( good, std::strlen( good ), set, error ) && set.m_rules[ 0 ].m_cycle_every == 4 &&
+			       !import_sar( unknown_option, std::strlen( unknown_option ), sets, error ) && error.find( "line 2" ) != std::string::npos &&
+			       !import_sar( other_map, std::strlen( other_map ), sets, error ) && !import_sar( unfinished, std::strlen( unfinished ), sets, error ) &&
+			       !import_sar( "exec foo", 8, sets, error ) && error.find( "unknown command" ) != std::string::npos;
+		}
+
+		// what a matcher reported, in order.
+		struct recorder_t {
+			std::string m_log;
+
+			listener_t listener( ) {
+				listener_t out{ };
+				out.m_context = this;
+				out.m_start   = []( void* context, std::int32_t tick ) {
+                    static_cast< recorder_t* >( context )->m_log += "start@" + std::to_string( tick ) + " ";
+				};
+				out.m_split = []( void* context, const char* name, std::int32_t tick ) {
+					static_cast< recorder_t* >( context )->m_log += std::string( name ) + "@" + std::to_string( tick ) + " ";
+				};
+				out.m_stop = []( void* context, std::int32_t tick ) {
+					static_cast< recorder_t* >( context )->m_log += "stop@" + std::to_string( tick ) + " ";
+				};
+				out.m_pause = []( void* context, std::int32_t tick ) {
+					static_cast< recorder_t* >( context )->m_log += "pause@" + std::to_string( tick ) + " ";
+				};
+				out.m_resume = []( void* context, std::int32_t tick ) {
+					static_cast< recorder_t* >( context )->m_log += "resume@" + std::to_string( tick ) + " ";
+				};
+				return out;
+			}
+		};
+
+		game_state_t state_at( std::int32_t tick, vector_t blue, vector_t orange, bool orange_known = true ) {
+			game_state_t state{ };
+			state.m_tick               = tick;
+			state.m_player.m_position  = blue;
+			state.m_player.m_known     = true;
+			state.m_partner.m_position = orange;
+			state.m_partner.m_known    = orange_known;
+			return state;
+		}
+
+		// the Doors set driven through Events, the way the engine bridge will.
+		bool test_matcher_doors( ) {
+			trigger_set_t doors;
+			if( !import_fixture( "doors.cfg", doors ) )
+				return false;
+
+			Events     events;
+			recorder_t recorder;
+			Matcher    matcher;
+			if( !matcher.install( events, recorder.listener( ) ) || !matcher.set( doors, true, "cm" ) || !matcher.active( ) )
+				return false;
+
+			const vector_t     air{ 0.0f, 0.0f, 500.0f };
+			const game_state_t flying = state_at( 101, air, air );
+			const game_state_t landed = state_at( 160, air, { 5.0f, 5.0f, 10.0f } );
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
+			events.dispatch( frame_event_t{ 1, 0.0f, &flying } );
+			events.dispatch( frame_event_t{ 2, 0.0f, &landed } );
+			// the wrong input, then a portal outside the zone and one inside.
+			events.dispatch( entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay2", "", 170 } );
+			events.dispatch( portal_placed_event_t{ 0, 0, { 0.0f, 0.0f, 0.0f }, 180 } );
+			events.dispatch( portal_placed_event_t{ 0, 0, { -10272.0f, -544.0f, 64.0f }, 190 } );
+			events.dispatch( entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay1", "", 200 } );
+			events.dispatch( entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay1", "", 201 } );
+			events.dispatch( cm_flags_event_t{ 1, 300 } );
+			events.dispatch( cm_flags_event_t{ 1, 301 } );
+			events.dispatch( level_end_event_t{ "mp_coop_doors", 400 } );
+
+			const std::string expected = "start@100 Ground Orange@160 Portal@190 End Trigger Blue@200 Flags Orange@300 stop@400 ";
+			if( recorder.m_log != expected ) {
+				std::printf( "  got: %s\n", recorder.m_log.c_str( ) );
+				return false;
+			}
+
+			// a coop-only set stays off in single player.
+			doors.m_conditions.m_coop = 1;
+			const bool off_in_single  = matcher.set( doors, false, "cm" ) && !matcher.active( );
+			const bool off_outside_cm = matcher.set( doors, true, "fullgame" ) && !matcher.active( );
+			matcher.remove( );
+
+			if( !off_in_single || !off_outside_cm || events.listener_count( event_t::frame ) != 0 )
+				return false;
+
+			// the same run with the splits going into the CM timer.
+			Events       timed;
+			timer::Timer timer;
+			Matcher      to_timer;
+			doors.m_conditions.m_coop = -1;
+			if( !timer.install( { &timed, nullptr, nullptr } ) || !to_timer.install( timed, timer_listener( timer ) ) || !to_timer.set( doors, true, "cm" ) )
+				return false;
+			timed.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
+			timed.dispatch( cm_timer_start_event_t{ 100 } );
+			timed.dispatch( entity_input_event_t{ "team_door-team_proxy", "logic_coop_manager", "OnProxyRelay1", "", 250 } );
+
+			return timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "End Trigger Blue" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 150;
+		}
+
+		// the rest by hand: start versus force_start, after, cycle, jump,
+		// crouch fly, pause and resume, rotated zones, class names, wildcards.
+		bool test_matcher_rules( ) {
+			trigger_set_t set;
+			set.m_name           = "Test";
+			set.m_maps           = { "sp_test" };
+			set.m_default_action = action_t::split;
+
+			const auto rule = [ & ]( const char* name, rule_kind_t kind, action_t action = action_t::inherit ) -> rule_t& {
+				rule_t added;
+				added.m_name   = name;
+				added.m_kind   = kind;
+				added.m_action = action;
+				set.m_rules.push_back( added );
+				return set.m_rules.back( );
+			};
+			rule( "Begin", rule_kind_t::entity, action_t::start ).m_class_name = "logic_auto";
+			set.m_rules.back( ).m_input_name                                   = "OnMapSpawn";
+			rule_t& door                                                       = rule( "Door", rule_kind_t::entity );
+			door.m_target_name                                                 = "door_*";
+			door.m_input_name                                                  = "Open";
+			rule_t& after                                                      = rule( "After Door", rule_kind_t::zone );
+			after.m_zone                                                       = { { 0.0f, 0.0f, 0.0f }, { 200.0f, 20.0f, 100.0f }, 90.0f };
+			after.m_after                                                      = "Door";
+			rule_t& jump                                                       = rule( "Jump", rule_kind_t::jump );
+			jump.m_zone                                                        = { { 500.0f, 0.0f, 0.0f }, { 100.0f, 100.0f, 100.0f }, 0.0f };
+			rule_t& cycle                                                      = rule( "Cycle", rule_kind_t::flags );
+			cycle.m_cycle_every                                                = 4;
+			rule( "Fly", rule_kind_t::crouch_fly ).m_player                    = 1;
+			rule( "Hold", rule_kind_t::portal, action_t::pause ).m_zone        = { { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
+			set.m_rules.back( ).m_portal                                       = 1;
+			rule( "Go", rule_kind_t::end, action_t::resume );
+			rule( "Restart", rule_kind_t::load, action_t::force_start );
+
+			recorder_t recorder;
+			Events     events;
+			Matcher    matcher;
+			if( !matcher.install( events, recorder.listener( ) ) || !matcher.set( set, false, "cm" ) )
+				return false;
+
+			const vector_t far{ 900.0f, 900.0f, 0.0f };
+			const vector_t on_line{ 0.0f, 80.0f, 0.0f };  // inside the turned zone only
+			matcher.on_entity_input( { "", "logic_auto", "OnMapSpawn", "", 10 } );
+			matcher.on_entity_input( { "", "logic_auto", "OnMapSpawn", "", 11 } );  // start, not force: ignored
+			matcher.on_state( state_at( 12, on_line, far ) );                       // waits for Door
+			matcher.on_entity_input( { "door_left", "prop_door", "Open", "", 20 } );
+			matcher.on_state( state_at( 21, on_line, far ) );
+
+			// a jump: standing in the zone, the button goes down once.
+			game_state_t standing        = state_at( 30, { 500.0f, 0.0f, 0.0f }, far );
+			standing.m_player.m_grounded = true;
+			matcher.on_state( standing );
+			standing.m_tick             = 31;
+			standing.m_player.m_buttons = button_jump;
+			matcher.on_state( standing );
+
+			matcher.on_flags( 0, 41 );    // cycle 4: moves to the next tick ending a cycle, 43
+			matcher.crouch_fly( 0, 50 );  // the wrong player
+			matcher.crouch_fly( 1, 51 );
+			matcher.on_portal( 0, 0, { 0.0f, 0.0f, 0.0f }, 60 );  // blue: the rule wants orange
+			matcher.on_portal( 0, 1, { 0.0f, 0.0f, 0.0f }, 61 );
+			matcher.on_level_end( 70 );
+			matcher.on_level_start( 80 );
+			matcher.on_entity_input( { "door_left", "prop_door", "Open", "", 90 } );
+
+			const std::string expected = "start@10 Door@20 After Door@21 Jump@31 Cycle@43 Fly@51 pause@61 resume@70 start@80 Door@90 ";
+			if( recorder.m_log != expected ) {
+				std::printf( "  got: %s\n", recorder.m_log.c_str( ) );
+				return false;
+			}
+
+			// a set with too many rules is refused.
+			trigger_set_t big = set;
+			while( big.m_rules.size( ) <= Matcher::max_rules ) {
+				rule_t extra = big.m_rules.back( );
+				extra.m_name = "extra " + std::to_string( big.m_rules.size( ) );
+				big.m_rules.push_back( extra );
+			}
+			return !matcher.set( big, false, "cm" ) && !matcher.active( );
+		}
+
+		// the user file replaces the base file for its map.
+		bool test_loading( ) {
+			std::error_code error_code;
+			const fs::path  root = fs::temp_directory_path( error_code ) / ( "p2sr_test_triggers_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
+			fs::create_directories( root / "triggers" / "base", error_code );
+			fs::create_directories( root / "triggers" / "user", error_code );
+			const std::string folder = root.u8string( );
+
+			trigger_set_t doors;
+			bool          ok = import_fixture( "doors.cfg", doors );
+			std::ofstream( fs::u8path( base_path( folder.c_str( ), "mp_coop_doors" ) ), std::ios::binary ) << write_set( doors );
+
+			trigger_set_t loaded;
+			std::string   error;
+			ok = ok && load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_rules.size( ) == 10;
+
+			doors.m_rules.resize( 2 );
+			std::ofstream( fs::u8path( user_path( folder.c_str( ), "mp_coop_doors" ) ), std::ios::binary ) << write_set( doors );
+			ok = ok && load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_rules.size( ) == 2;
+
+			// a broken user file is reported, not skipped for the base one.
+			std::ofstream( fs::u8path( user_path( folder.c_str( ), "mp_coop_doors" ) ), std::ios::binary ) << "{ broken";
+			ok = ok && !load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error ) && error.find( "user" ) != std::string::npos;
+			ok = ok && !load_for_map( folder.c_str( ), "sp_a1_intro1", loaded, error ) && error.empty( );
+
+			fs::remove_all( root, error_code );
+			return ok;
+		}
+
+		// the whole community set, when a checkout sits in the ignored
+		// .tools/portal2-mtriggers (git clone https://github.com/p2sr/portal2-mtriggers
+		// there); skipped otherwise. the mtriggers.cfg files only exec the others.
+		bool test_full_set( ) {
+			const fs::path  folder = fs::path{ __FILE__ }.parent_path( ).parent_path( ) / ".tools" / "portal2-mtriggers";
+			std::error_code error_code;
+			if( !fs::is_directory( folder, error_code ) )
+				return true;
+
+			std::size_t files = 0, failed = 0;
+			for( const fs::directory_entry& entry : fs::recursive_directory_iterator( folder, error_code ) ) {
+				if( entry.path( ).extension( ) != ".cfg" || entry.path( ).filename( ) == "mtriggers.cfg" )
+					continue;
+				++files;
+				if( !round_trips( read_file( entry.path( ) ), entry.path( ).filename( ).u8string( ).c_str( ) ) )
+					++failed;
+			}
+			std::printf( "  full set: %zu files, %zu failed\n", files, failed );
+
+			return files > 0 && failed == 0;
+		}
+
+		constexpr test_t tests[]{
+		    { "triggers names and numbers", test_names_and_numbers },
+		    { "triggers zones and names", test_zones_and_names },
+		    { "triggers fixtures", test_fixtures },
+		    { "triggers format errors", test_format_errors },
+		    { "triggers matcher doors", test_matcher_doors },
+		    { "triggers matcher rules", test_matcher_rules },
+		    { "triggers loading", test_loading },
+		    { "triggers full set", test_full_set },
+		};
+	}
+
 	// triggers tests go here, in this file only.
 	test_table_t triggers_tests( ) noexcept {
-		return { };
+		return make_table( tests );
 	}
 }

@@ -1,0 +1,282 @@
+#include "http.h"
+
+#include <dlfcn.h>
+#include <strings.h>
+
+#include <cstdint>
+#include <cstring>
+#include <mutex>
+#include <string>
+
+namespace p2sr::os {
+	namespace {
+		// libcurl's ABI, declared here instead of including its headers: the
+		// library is loaded at runtime from the Steam Runtime or the system, so
+		// nothing is linked or vendored. These values are part of libcurl's
+		// stable ABI and haven't changed since they were introduced.
+		using curl_handle_t = void;
+		using curl_list_t   = void;
+		using curl_code_t   = int;
+		using curl_off_t    = std::int64_t;
+
+		constexpr long curl_global_default{ 3 };
+		constexpr int  curlopt_writedata{ 10001 };
+		constexpr int  curlopt_url{ 10002 };
+		constexpr int  curlopt_low_speed_limit{ 19 };
+		constexpr int  curlopt_low_speed_time{ 20 };
+		constexpr int  curlopt_useragent{ 10018 };
+		constexpr int  curlopt_httpheader{ 10023 };
+		constexpr int  curlopt_headerdata{ 10029 };
+		constexpr int  curlopt_noprogress{ 43 };
+		constexpr int  curlopt_followlocation{ 52 };
+		constexpr int  curlopt_maxredirs{ 68 };
+		constexpr int  curlopt_nosignal{ 99 };
+		constexpr int  curlopt_accept_encoding{ 10102 };
+		constexpr int  curlopt_connecttimeout_ms{ 156 };
+		constexpr int  curlopt_xferinfodata{ 10057 };
+		constexpr int  curlopt_writefunction{ 20011 };
+		constexpr int  curlopt_headerfunction{ 20079 };
+		constexpr int  curlopt_xferinfofunction{ 20219 };
+		constexpr int  curlinfo_response_code{ 0x200000 + 2 };
+		constexpr int  curle_ok{ 0 };
+		constexpr int  curle_write_error{ 23 };
+		constexpr int  curle_operation_timedout{ 28 };
+		constexpr int  curle_aborted_by_callback{ 42 };
+
+		using write_fn_t    = std::size_t ( * )( char* data, std::size_t size, std::size_t count, void* context );
+		using xferinfo_fn_t = int ( * )( void* context, curl_off_t download_total, curl_off_t downloaded, curl_off_t upload_total, curl_off_t uploaded );
+
+		struct curl_api_t {
+			curl_code_t ( *m_global_init )( long flags );
+			curl_handle_t* ( *m_easy_init )( );
+			curl_code_t ( *m_easy_setopt )( curl_handle_t* handle, int option, ... );
+			curl_code_t ( *m_easy_perform )( curl_handle_t* handle );
+			curl_code_t ( *m_easy_getinfo )( curl_handle_t* handle, int info, ... );
+			void ( *m_easy_cleanup )( curl_handle_t* handle );
+			const char* ( *m_easy_strerror )( curl_code_t code );
+			curl_list_t* ( *m_slist_append )( curl_list_t* list, const char* text );
+			void ( *m_slist_free_all )( curl_list_t* list );
+		};
+
+		// the Steam Runtime ships libcurl.so.4 for 32-bit games; distributions
+		// may only have the GnuTLS build. Either works.
+		constexpr const char* library_names[]{ "libcurl.so.4", "libcurl-gnutls.so.4", "libcurl.so" };
+
+		std::once_flag g_load_once;
+		curl_api_t     g_curl{ };
+		bool           g_loaded{ };
+
+		template < typename function_t >
+		bool resolve( void* library, const char* name, function_t& function ) {
+			function = reinterpret_cast< function_t >( dlsym( library, name ) );
+
+			return function != nullptr;
+		}
+
+		// load libcurl and initialize it once per process; curl_global_init
+		// isn't thread-safe, so it runs under the once flag. The library stays
+		// loaded until the process exits.
+		void load( ) {
+			void* library{ };
+			for( const char* name : library_names ) {
+				library = dlopen( name, RTLD_NOW | RTLD_LOCAL );
+				if( library )
+					break;
+			}
+			if( !library )
+				return;
+
+			curl_api_t api{ };
+			const bool resolved = resolve( library, "curl_global_init", api.m_global_init ) && resolve( library, "curl_easy_init", api.m_easy_init ) &&
+			                      resolve( library, "curl_easy_setopt", api.m_easy_setopt ) && resolve( library, "curl_easy_perform", api.m_easy_perform ) &&
+			                      resolve( library, "curl_easy_getinfo", api.m_easy_getinfo ) && resolve( library, "curl_easy_cleanup", api.m_easy_cleanup ) &&
+			                      resolve( library, "curl_easy_strerror", api.m_easy_strerror ) && resolve( library, "curl_slist_append", api.m_slist_append ) &&
+			                      resolve( library, "curl_slist_free_all", api.m_slist_free_all );
+			if( !resolved || api.m_global_init( curl_global_default ) != curle_ok ) {
+				dlclose( library );
+				return;
+			}
+
+			g_curl   = api;
+			g_loaded = true;
+		}
+
+		bool loaded( ) {
+			std::call_once( g_load_once, load );
+
+			return g_loaded;
+		}
+
+		// what one transfer needs inside libcurl's callbacks.
+		struct transfer_t {
+			const http_request_t* m_request;
+			http_response_t*      m_response;
+			curl_handle_t*        m_handle;
+			bool                  m_stopped;  // the sink or the progress callback asked to stop
+		};
+
+		bool cancelled( const http_request_t& request ) noexcept {
+			return request.m_cancel && request.m_cancel->load( std::memory_order_relaxed );
+		}
+
+		std::size_t on_body( char* data, std::size_t size, std::size_t count, void* context ) {
+			auto*             transfer = static_cast< transfer_t* >( context );
+			const std::size_t bytes    = size * count;
+
+			// only a successful answer's body reaches the sink, as on Windows; an
+			// error page is read and dropped.
+			long code{ };
+			g_curl.m_easy_getinfo( transfer->m_handle, curlinfo_response_code, &code );
+			if( code < 200 || code >= 300 )
+				return bytes;
+
+			if( cancelled( *transfer->m_request ) ) {
+				transfer->m_stopped = true;
+				return 0;
+			}
+
+			// counted before the sink sees it, as on Windows.
+			transfer->m_response->m_received += bytes;
+			if( !transfer->m_request->m_sink( transfer->m_request->m_sink_context, data, bytes ) ) {
+				transfer->m_stopped = true;
+				return 0;
+			}
+
+			return bytes;
+		}
+
+		// a header line's value when it is the named header, case-insensitive.
+		bool header_value( const char* line, std::size_t length, const char* name, std::string& value ) {
+			const std::size_t name_length = std::strlen( name );
+			if( length <= name_length || line[ name_length ] != ':' || strncasecmp( line, name, name_length ) != 0 )
+				return false;
+
+			std::size_t begin = name_length + 1;
+			std::size_t end   = length;
+			while( begin < end && ( line[ begin ] == ' ' || line[ begin ] == '\t' ) )
+				++begin;
+			while( end > begin && ( line[ end - 1 ] == '\r' || line[ end - 1 ] == '\n' || line[ end - 1 ] == ' ' ) )
+				--end;
+			value.assign( line + begin, end - begin );
+
+			return true;
+		}
+
+		std::size_t on_header( char* data, std::size_t size, std::size_t count, void* context ) {
+			auto*             transfer = static_cast< transfer_t* >( context );
+			const std::size_t length   = size * count;
+
+			// every response in a redirect chain starts with a status line;
+			// only the last response's headers count.
+			if( length >= 5 && std::strncmp( data, "HTTP/", 5 ) == 0 ) {
+				transfer->m_response->m_etag.clear( );
+				transfer->m_response->m_last_modified.clear( );
+			}
+			header_value( data, length, "ETag", transfer->m_response->m_etag );
+			header_value( data, length, "Last-Modified", transfer->m_response->m_last_modified );
+
+			return length;
+		}
+
+		int on_progress( void* context, curl_off_t download_total, curl_off_t downloaded, curl_off_t, curl_off_t ) {
+			auto*                 transfer = static_cast< transfer_t* >( context );
+			const http_request_t& request  = *transfer->m_request;
+			if( cancelled( request ) ) {
+				transfer->m_stopped = true;
+				return 1;
+			}
+			if( request.m_progress && downloaded > 0 && !request.m_progress( request.m_progress_context, static_cast< std::uint64_t >( downloaded ), static_cast< std::uint64_t >( download_total ) ) ) {
+				transfer->m_stopped = true;
+				return 1;
+			}
+
+			return 0;
+		}
+	}
+
+	bool http_available( ) noexcept {
+		return loaded( );
+	}
+
+	http_response_t http_get( const http_request_t& request ) {
+		http_response_t response{ };
+		if( !request.m_url || !request.m_sink ) {
+			response.m_error = "no url or sink";
+			return response;
+		}
+		if( !loaded( ) ) {
+			response.m_status = http_status_t::unavailable;
+			response.m_error  = "libcurl not found";
+			return response;
+		}
+
+		curl_handle_t* handle = g_curl.m_easy_init( );
+		if( !handle ) {
+			response.m_error = "curl_easy_init failed";
+			return response;
+		}
+
+		curl_list_t* headers{ };
+		std::string  line;
+		if( request.m_if_none_match && request.m_if_none_match[ 0 ] ) {
+			line    = std::string{ "If-None-Match: " } + request.m_if_none_match;
+			headers = g_curl.m_slist_append( headers, line.c_str( ) );
+		}
+		if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] ) {
+			line    = std::string{ "If-Modified-Since: " } + request.m_if_modified_since;
+			headers = g_curl.m_slist_append( headers, line.c_str( ) );
+		}
+
+		// a stall shorter than a second would never trip; libcurl counts
+		// the low-speed window in whole seconds.
+		const long timeout_ms    = request.m_timeout_ms ? static_cast< long >( request.m_timeout_ms ) : 15000L;
+		const long stall_seconds = timeout_ms < 1000 ? 1L : timeout_ms / 1000;
+
+		transfer_t transfer{ &request, &response, handle, false };
+		g_curl.m_easy_setopt( handle, curlopt_url, request.m_url );
+		g_curl.m_easy_setopt( handle, curlopt_useragent, request.m_user_agent ? request.m_user_agent : "" );
+		g_curl.m_easy_setopt( handle, curlopt_nosignal, 1L );
+		g_curl.m_easy_setopt( handle, curlopt_followlocation, 1L );
+		g_curl.m_easy_setopt( handle, curlopt_maxredirs, 5L );
+		g_curl.m_easy_setopt( handle, curlopt_accept_encoding, "" );
+		g_curl.m_easy_setopt( handle, curlopt_connecttimeout_ms, timeout_ms );
+		g_curl.m_easy_setopt( handle, curlopt_low_speed_limit, 1L );
+		g_curl.m_easy_setopt( handle, curlopt_low_speed_time, stall_seconds );
+		g_curl.m_easy_setopt( handle, curlopt_writefunction, static_cast< write_fn_t >( on_body ) );
+		g_curl.m_easy_setopt( handle, curlopt_writedata, &transfer );
+		g_curl.m_easy_setopt( handle, curlopt_headerfunction, static_cast< write_fn_t >( on_header ) );
+		g_curl.m_easy_setopt( handle, curlopt_headerdata, &transfer );
+		g_curl.m_easy_setopt( handle, curlopt_noprogress, 0L );
+		g_curl.m_easy_setopt( handle, curlopt_xferinfofunction, static_cast< xferinfo_fn_t >( on_progress ) );
+		g_curl.m_easy_setopt( handle, curlopt_xferinfodata, &transfer );
+		if( headers )
+			g_curl.m_easy_setopt( handle, curlopt_httpheader, headers );
+
+		const curl_code_t result = g_curl.m_easy_perform( handle );
+		long              code{ };
+		g_curl.m_easy_getinfo( handle, curlinfo_response_code, &code );
+		response.m_code = static_cast< std::int32_t >( code );
+
+		if( transfer.m_stopped || result == curle_aborted_by_callback || ( result == curle_write_error && transfer.m_stopped ) ) {
+			response.m_status = http_status_t::cancelled;
+		} else if( result == curle_operation_timedout ) {
+			response.m_status = http_status_t::timeout;
+			response.m_error  = g_curl.m_easy_strerror( result );
+		} else if( result != curle_ok ) {
+			response.m_status = http_status_t::network_error;
+			response.m_error  = g_curl.m_easy_strerror( result );
+		} else if( code == 304 ) {
+			response.m_status = http_status_t::not_modified;
+		} else if( code < 200 || code >= 300 ) {
+			response.m_status = http_status_t::http_error;
+			response.m_error  = "http " + std::to_string( code );
+		} else {
+			response.m_status = http_status_t::ok;
+		}
+
+		g_curl.m_slist_free_all( headers );
+		g_curl.m_easy_cleanup( handle );
+
+		return response;
+	}
+}

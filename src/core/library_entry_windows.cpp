@@ -1,12 +1,15 @@
+#include "bridge_logic.h"
 #include "client.h"
 #include "ui_backend.h"
 #include "version.h"
 
 #include <Windows.h>
+#include <shellapi.h>
 
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace p2sr {
 	namespace {
@@ -62,6 +65,43 @@ namespace p2sr {
 
 			return out;
 		}
+
+		std::string utf8( const wchar_t* text ) {
+			const int   size = WideCharToMultiByte( CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr );
+			std::string out( size > 0 ? static_cast< std::size_t >( size - 1 ) : 0, '\0' );
+			if( size > 1 )
+				WideCharToMultiByte( CP_UTF8, 0, text, -1, out.data( ), size, nullptr, nullptr );
+			return out;
+		}
+
+		// -p2sr_data <path> on the game's command line moves the user data
+		// folder, for tests and portable installs; '/' separators like the
+		// default.
+		std::string user_data_override( ) {
+			int       count{ };
+			wchar_t** arguments = CommandLineToArgvW( GetCommandLineW( ), &count );
+			if( !arguments )
+				return { };
+
+			std::vector< std::string > owned;
+			owned.reserve( static_cast< std::size_t >( count ) );
+			for( int index = 0; index < count; ++index )
+				owned.push_back( utf8( arguments[ index ] ) );
+			LocalFree( arguments );
+
+			std::vector< const char* > pointers;
+			for( const std::string& argument : owned )
+				pointers.push_back( argument.c_str( ) );
+
+			const launch_options_t options = parse_launch_options( count, pointers.data( ) );
+			std::string            out     = options.m_data ? options.m_data : "";
+			for( char& character : out ) {
+				if( character == '\\' )
+					character = '/';
+			}
+
+			return out;
+		}
 	}
 }
 
@@ -71,8 +111,9 @@ namespace p2sr {
 // data folder); the game still runs then.
 // flags: 1 = -p2sr_safe, 2 = -p2sr_ui_test (open the UI test document).
 extern "C" __declspec( dllexport ) int p2sr_core_start( int flags ) {
-	const std::string user_data = p2sr::user_data_folder( );
-	const bool        started   = p2sr::g_client.startup( { user_data.c_str( ), ( flags & 1 ) != 0 } );
+	const std::string user_data_moved = p2sr::user_data_override( );
+	const std::string user_data       = user_data_moved.empty( ) ? p2sr::user_data_folder( ) : user_data_moved;
+	const bool        started         = p2sr::g_client.startup( { user_data.c_str( ), ( flags & 1 ) != 0 } );
 	p2sr::early_log( started ? "[p2sr] client started" : "[p2sr] client couldn't start: no user data folder" );
 	if( started && ( flags & 2 ) ) {
 		p2sr::g_client.ui( ).add_screen( "ui_test", "test/test.rml" );

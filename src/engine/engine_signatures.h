@@ -36,6 +36,61 @@ namespace p2sr::game {
 		// xref_dxvk_device_global is that global's address.
 		const char*    dxvk_device{ };
 		std::ptrdiff_t xref_dxvk_device_global{ };
+
+		// the engine bridge (#8, docs/re/engine_events.md) from here on.
+		const char* server_module{ };
+
+		// CClientState::Disconnect stops the demo recorder; the operand at
+		// xref_client_state_disconnect_demo_recorder is the address of the
+		// recorder pointer (the 2 bytes before it are `mov ecx, [imm32]`).
+		const char*    client_state_disconnect{ };
+		std::ptrdiff_t xref_client_state_disconnect_demo_recorder{ };
+
+		// the demo recorder's vtable slots.
+		std::size_t demo_recorder_get_recording_tick_slot{ };
+		std::size_t demo_recorder_start_recording_slot{ };
+		std::size_t demo_recorder_is_recording_slot{ };
+		std::size_t demo_recorder_stop_recording_slot{ };
+
+		// the client's HudUpdate, which reads the client's global variables;
+		// the operand at xref_client_hud_update_globals is the address of
+		// the pointer to them.
+		const char*    client_hud_update{ };
+		std::ptrdiff_t xref_client_hud_update_globals{ };
+
+		// CBaseEntity::AcceptInput, shared by every entity class, so it is
+		// detoured; accept_input_prologue bytes move to the trampoline.
+		const char* accept_input{ };
+		std::size_t accept_input_prologue{ };
+
+		// the portal's placement step, which credits the owner's portals
+		// placed statistic when the placement succeeded; detoured too.
+		const char* portal_placement{ };
+		std::size_t portal_placement_prologue{ };
+
+		// the challenge mode end flags' touch handler; hooked through its one
+		// vtable slot. the byte at the operand at xref_cm_end_touch_sad_horn
+		// selects the joke ending, which completes nothing.
+		const char*    cm_end_touch{ };
+		std::ptrdiff_t xref_cm_end_touch_sad_horn{ };
+
+		// the player's statistics update, which adds the frame time to the
+		// seconds taken; the operand at xref_update_seconds_taken_seconds is
+		// that float's offset in the player.
+		const char*    update_seconds_taken{ };
+		std::ptrdiff_t xref_update_seconds_taken_seconds{ };
+
+		// server entity fields, as byte offsets into the entity.
+		std::ptrdiff_t entity_class_name{ };       // string_t m_iClassname
+		std::ptrdiff_t entity_flags{ };            // int m_fFlags
+		std::ptrdiff_t entity_target_name{ };      // string_t m_iName
+		std::ptrdiff_t entity_abs_velocity{ };     // Vector m_vecAbsVelocity
+		std::ptrdiff_t entity_abs_origin{ };       // Vector m_vecAbsOrigin
+		std::ptrdiff_t player_life_state{ };       // char m_lifeState
+		std::ptrdiff_t player_last_command{ };     // CUserCmd m_LastCmd
+		std::ptrdiff_t player_portals_placed{ };   // int, the portals placed statistic
+		std::ptrdiff_t portal_is_secondary{ };     // bool, set on the second portal of a pair
+		std::ptrdiff_t portal_placed_position{ };  // Vector, where the placement put the portal
 	};
 
 	// Portal 2's values for the running OS.

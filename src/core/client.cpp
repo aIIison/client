@@ -22,6 +22,11 @@ namespace p2sr {
 
 			return path + "/ui";
 		}
+
+		// the engine bridge serves p2sr_status from the console.
+		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
+			static_cast< const Client* >( client )->print_status( print, context );
+		}
 	}
 
 	Client::~Client( ) {
@@ -74,6 +79,11 @@ namespace p2sr {
 		std::filesystem::create_directories( std::filesystem::u8path( m_user_data ) / "logs", log_error );
 		const std::string ui_log = ( std::filesystem::u8path( m_user_data ) / "logs" / "ui.log" ).u8string( );
 		require( m_render.install( ui_folder( ).c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
+
+		// the engine bridge fires the game events and fills m_game_state. it
+		// waits for the engine in the background, so which of its pieces
+		// failed is only known later; it reports those itself.
+		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
 	}
 
 	void Client::require( bool installed, const char* error ) {
@@ -90,8 +100,11 @@ namespace p2sr {
 		if( !m_started )
 			return;
 
-		// features go first, in the reverse of their install order, so none of
-		// them runs against the shared services below after they are gone.
+		// the engine bridge goes first: no game event reaches a feature
+		// that is being removed. features go next, in the reverse of their
+		// install order, so none of them runs against the shared services
+		// below after they are gone.
+		m_engine.remove( );
 
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
@@ -176,6 +189,8 @@ namespace p2sr {
 			               run_status_name( feature_table[ index ].m_run_status ) );
 			print( context, line );
 		}
+
+		m_engine.print_status( print, context );
 
 		// the render hook finds out late (after the engine loads) whether it
 		// can draw; its problem joins the install failures.

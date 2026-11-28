@@ -1,9 +1,12 @@
 #include "ui_image.h"
 #include "config.h"
 #include "render_d3d9.h"
+#include "hud/hud.h"
 #include "menu/menu_model.h"
 #include "menu/menu_screen.h"
 #include "render_hook.h"
+#include "config.h"
+#include "store.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "store.h"
@@ -15,7 +18,9 @@
 #include <RmlUi/Core/Input.h>
 
 #include <cmath>
+#include <cstdio>
 #include <system_error>
+#include <string>
 #include <filesystem>
 #include <chrono>
 #include <cstddef>
@@ -275,6 +280,186 @@ namespace p2sr::tests {
 			ui.destroy_model( model );
 
 			return valid && rejected;
+		}
+
+		bool test_hud_speed( ) {
+			std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
+			hud::speed_values( { 300.0f, 40.0f, 96.0f }, total, horizontal, vertical, fill );
+			const bool moving = total == 318 && horizontal == 303 && vertical == 96 && fill == 64;
+			hud::speed_values( { 0.0f, 0.0f, -900.0f }, total, horizontal, vertical, fill );
+
+			return moving && total == 900 && horizontal == 0 && vertical == -900 && fill == 100;
+		}
+
+		// elements get a visibility and position in the config; any RML document can be one.
+		bool test_hud_registry( ) {
+			Ui               ui;
+			Config           config;
+			hud::HudRegistry registry;
+			registry.install( ui, &config );
+
+			const bool added = registry.add( { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.8f, true } ) && registry.add( { "mod_chip", "C:/mods/x/chip.rml", "Chip", 0.1f, 0.1f, false } ) &&
+			                   !registry.add( { "speed", "other.rml", "Again", 0.0f, 0.0f, true } ) && !registry.add( { "Bad Id", "x.rml", "Bad", 0.0f, 0.0f, true } );
+
+			const setting_id_t visible  = config.find( "hud_speed_visible" );
+			const setting_id_t x        = config.find( "hud_speed_x" );
+			const setting_id_t hidden   = config.find( "hud_mod_chip_visible" );
+			const bool         settings = visible != invalid_setting && config.toggle( visible ) && x != invalid_setting && std::fabs( config.decimal( x ) - 0.4f ) < 1e-6f &&
+			                      hidden != invalid_setting && !config.toggle( hidden ) && std::strcmp( config.info( visible )->m_section, "HUD" ) == 0;
+
+			// changing a setting reapplies; out-of-range positions are refused by the config.
+			const bool changed = config.set_toggle( visible, false ) && config.set_decimal( x, 0.5f ) && !config.set_decimal( x, 1.5f );
+			const bool removed = registry.remove_element( "mod_chip" ) && !registry.remove_element( "mod_chip" ) && registry.count( ) == 1;
+			registry.remove( );
+
+			return added && settings && changed && removed;
+		}
+
+		// a store with a PB of 9.42 split at Entry 1.97 and Button 5.02, a
+		// timer running against it, and the HUD watching both.
+		struct hud_rig_t {
+			std::filesystem::path m_path;
+			Events                m_events;
+			Store                 m_store;
+			Config                m_config;
+			Ui                    m_ui;
+			timer::Timer          m_timer;
+			hud::Hud              m_hud;
+			game_state_t          m_state{ };
+			std::uint64_t         m_frame{ };
+
+			~hud_rig_t( ) {
+				m_hud.remove( );
+				m_timer.remove( );
+				m_store.close( );
+				std::error_code error;
+				std::filesystem::remove_all( m_path, error );
+			}
+
+			bool start( ) {
+				std::error_code error;
+				m_path = std::filesystem::temp_directory_path( error ) / ( "p2sr_test_hud_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
+				std::filesystem::create_directories( m_path, error );
+				const std::string folder = m_path.u8string( );
+				if( !m_store.open( folder.c_str( ) ) )
+					return false;
+
+				attempt_t pb{ };
+				std::snprintf( pb.m_map, sizeof( pb.m_map ), "sp_a1_intro2" );
+				std::snprintf( pb.m_category, sizeof( pb.m_category ), "cm" );
+				pb.m_result = attempt_result_t::finished;
+				pb.m_ticks  = 565;
+				const split_t splits[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
+				m_store.record_attempt( pb, splits, 3 );
+				m_store.close( );
+				if( !m_store.open( folder.c_str( ) ) )
+					return false;
+
+				hud::hud_sources_t sources{ };
+				sources.m_ui     = &m_ui;
+				sources.m_config = &m_config;
+				sources.m_events = &m_events;
+				sources.m_store  = &m_store;
+				sources.m_timer  = &m_timer;
+				if( !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_hud.install( sources ) )
+					return false;
+
+				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_challenge_mode    = true;
+				m_state.m_player.m_known    = true;
+				return true;
+			}
+
+			void frame( ) {
+				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+			}
+		};
+
+		bool test_hud_updates( ) {
+			hud_rig_t rig;
+			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != 5 )
+				return false;
+
+			// the menu: hidden, nothing pushed.
+			rig.frame( );
+			const bool menu = !rig.m_hud.visible( ) && !rig.m_ui.hud_visible( );
+
+			// a chamber loads: still hidden while loading, then shown.
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_state.m_loading = true;
+			rig.frame( );
+			const bool loading    = !rig.m_hud.visible( );
+			rig.m_state.m_loading = false;
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+			rig.m_state.m_tick              = 1000;
+			rig.m_state.m_player.m_velocity = { 300.0f, 40.0f, 96.0f };
+			rig.frame( );
+			const bool shown = rig.m_hud.visible( ) && rig.m_ui.hud_visible( ) && rig.m_hud.speed( ) == 318;
+
+			// the same frame again pushes nothing.
+			const std::uint64_t before = rig.m_hud.pushes( );
+			rig.frame( );
+			const bool idle = rig.m_hud.pushes( ) == before;
+
+			// one key down: exactly that key; one tick later: exactly the time.
+			rig.m_state.m_player.m_buttons = button_jump;
+			rig.frame( );
+			const bool key     = rig.m_hud.pushes( ) == before + 1;
+			rig.m_state.m_tick = 1001;
+			rig.frame( );
+			const bool tick = rig.m_hud.pushes( ) == before + 2;
+
+			// splits against the PB: Entry and Button reached ahead, Exit next.
+			rig.m_timer.split( "Entry", 1115 );
+			rig.m_timer.split( "Button", 1292 );
+			rig.m_state.m_tick = 1438;
+			rig.frame( );
+			const hud::split_row_t* rows   = rig.m_hud.splits( );
+			const bool              splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 && std::strcmp( rows[ 0 ].m_time, "1.92" ) == 0 &&
+			                    std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead && std::strcmp( rows[ 1 ].m_delta, "-0.15" ) == 0 && rows[ 2 ].m_current &&
+			                    std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && std::strcmp( rows[ 2 ].m_delta, "9.42" ) == 0 && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
+			                    std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0;
+
+			// status follows the mode.
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			rig.frame( );
+			const bool practice = std::strcmp( rig.m_hud.status_text( ), "Practice" ) == 0;
+
+			// back to the menu hides it again.
+			rig.m_state.m_map[ 0 ] = '\0';
+			rig.frame( );
+			const bool hidden = !rig.m_hud.visible( );
+			if( !( menu && loading && shown && idle && key && tick && splits && practice && hidden ) )
+				std::printf( "  menu=%d loading=%d shown=%d idle=%d key=%d tick=%d splits=%d practice=%d hidden=%d time=%s\n", menu, loading, shown, idle, key, tick, splits, practice, hidden,
+				             rig.m_hud.time_text( ) );
+
+			return menu && loading && shown && idle && key && tick && splits && practice && hidden;
+		}
+
+		// the HUD's own per-frame work with every element on and values
+		// changing each frame (time, speed, a key), without the UI's drawing.
+		bool test_hud_cost( ) {
+			hud_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 0 } );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 0 } );
+
+			constexpr int frames = 20000;
+			const auto    begin  = std::chrono::steady_clock::now( );
+			for( int index = 0; index < frames; ++index ) {
+				rig.m_state.m_tick              = index;
+				rig.m_state.m_player.m_velocity = { 300.0f + static_cast< float >( index % 50 ), 40.0f, 96.0f };
+				rig.m_state.m_player.m_buttons  = index % 2 ? button_forward : 0u;
+				rig.frame( );
+			}
+			const double microseconds = std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - begin ).count( ) / frames;
+			std::printf( "  hud update: %.2f us per frame\n", microseconds );
+
+			return microseconds < 100.0;
 		}
 
 		// the settings screen's key map: RmlUi key identifiers and mouse
@@ -625,6 +810,10 @@ namespace p2sr::tests {
 		    { "ui dp ratio", test_dp_ratio },
 		    { "ui without device", test_ui_without_device },
 		    { "ui lists", test_ui_lists },
+		    { "hud speed", test_hud_speed },
+		    { "hud registry", test_hud_registry },
+		    { "hud updates", test_hud_updates },
+		    { "hud cost", test_hud_cost },
 		    { "settings keys", test_settings_keys },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },

@@ -1,0 +1,129 @@
+#pragma once
+
+#include "events.h"
+#include "store.h"
+
+#include <condition_variable>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+// automatic demos: every attempt is recorded, named predictably, indexed in
+// the store, PBs kept forever and the rest pruned to a limit. How a demo is
+// actually recorded (the engine's record command, and where its file ends
+// up) is the engine bridge's job behind DemoRecorder; this side never
+// touches the game folder itself.
+namespace p2sr::demos {
+	// ---- the .dem header ----------------------------------------------------------
+
+	// the fixed header every Source demo starts with (public file format).
+	struct demo_header_t {
+		std::int32_t m_demo_protocol;
+		std::int32_t m_network_protocol;
+		char         m_server[ 260 ];
+		char         m_client[ 260 ];
+		char         m_map[ 260 ];
+		char         m_game_directory[ 260 ];
+		float        m_playback_time;  // seconds
+		std::int32_t m_ticks;
+		std::int32_t m_frames;
+		std::int32_t m_signon_length;
+	};
+
+	// the header's size on disk: "HL2DEMO\0", two ints, four 260-byte
+	// strings, a float and three ints.
+	inline constexpr std::size_t header_size{ 8 + 4 + 4 + 4 * 260 + 4 + 4 + 4 + 4 };
+
+	// false when the bytes aren't a demo (wrong magic, too short, a string
+	// without its terminator).
+	bool parse_header( const std::uint8_t* bytes, std::size_t size, demo_header_t& header ) noexcept;
+	bool read_header( const std::string& path, demo_header_t& header );
+
+	// ---- names --------------------------------------------------------------------
+
+	// <map>_<yyyymmdd-hhmmss>_<time|reset>.dem, with the date in UTC and the
+	// time as "9.42" or "1-35.13" (no ':' in file names on Windows).
+	// ticks < 0 means reset.
+	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = 1.0f / 60.0f );
+
+	// the demos to delete so at most keep non-PB demos remain: given the
+	// index newest first, the files beyond the limit that aren't PBs.
+	std::vector< std::string > to_prune( const demo_t* demos, std::size_t count, std::size_t keep );
+
+	// ---- recording ----------------------------------------------------------------
+
+	// what the engine bridge provides: start and stop the game's demo
+	// recording under a name, and say where the finished file is.
+	class DemoRecorder {
+	public:
+		virtual ~DemoRecorder( ) = default;
+
+		virtual bool        start( const char* name )         = 0;
+		virtual void        stop( )                           = 0;
+		virtual std::string finished_path( const char* name ) = 0;
+	};
+
+	struct demos_sources_t {
+		Events*       m_events;
+		Store*        m_store;     // may be null: nothing is indexed
+		DemoRecorder* m_recorder;  // may be null: nothing is recorded
+		std::string   m_folder;    // <user data>/demos
+		std::size_t   m_keep;      // non-PB demos to keep; 0 keeps everything
+
+		// wall clock for names and the index; null uses the system clock.
+		std::int64_t ( *m_unix_time )( );
+	};
+
+	class Demos {
+	public:
+		Demos( ) = default;
+		~Demos( );
+		Demos( const Demos& )            = delete;
+		Demos& operator=( const Demos& ) = delete;
+
+		bool install( const demos_sources_t& sources );
+		void remove( );
+
+		bool recording( ) const noexcept {
+			return m_recording;
+		}
+
+		// waits until the worker finished every move and deletion so far.
+		void flush( );
+
+	private:
+		void finish( std::int32_t ticks );
+		void post( std::function< void( ) > job );
+		void worker( );
+
+		static void on_frame( void* context, const frame_event_t& event );
+		static void on_level_start( void* context, const level_start_event_t& event );
+		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
+		static void on_restart( void* context, const restart_event_t& event );
+		static void on_level_end( void* context, const level_end_event_t& event );
+
+		demos_sources_t m_sources{ };
+		bool            m_recording{ };
+		bool            m_other_recording{ };  // another tool (SAR) records already
+		std::string     m_name;                // what the recorder records under
+		std::string     m_map;
+		std::int64_t    m_started_at{ };
+		std::int32_t    m_finished_ticks{ -1 };
+		std::int32_t    m_previous_pb{ no_time };
+		float           m_interval{ 1.0f / 60.0f };
+
+		// file moves and deletions run here, never on the game thread.
+		std::thread                            m_thread;
+		std::mutex                             m_mutex;
+		std::condition_variable                m_wake;
+		std::condition_variable                m_idle;
+		std::deque< std::function< void( ) > > m_jobs;
+		bool                                   m_busy{ };
+		bool                                   m_stop{ };
+	};
+}
