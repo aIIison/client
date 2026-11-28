@@ -1,6 +1,7 @@
 #include "store.h"
 
 #include "clock.h"
+#include "files.h"
 #include "store_schema.h"
 #include "text.h"
 
@@ -267,43 +268,24 @@ namespace p2sr {
 		}
 
 		// move a corrupt database and its WAL aside, so the old history stays
-		// on disk for recovery while a fresh store starts.
-		bool move_aside( const std::string& path, std::string& moved_to ) {
+		// on disk for recovery while a fresh store starts. the moved path, or
+		// empty when it couldn't be moved.
+		std::string move_database_aside( const std::string& path ) {
 			namespace fs = std::filesystem;
 
-			const fs::path file = fs::u8path( path );
-			fs::path       target;
-			for( int suffix = 0;; ++suffix ) {
-				target = file;
-				target += ".corrupt-" + std::to_string( unix_time( ) ) + ( suffix ? "-" + std::to_string( suffix ) : std::string{ } );
-
-				std::error_code error;
-				if( !fs::exists( target, error ) )
-					break;
-				if( suffix == 100 )
-					return false;
-			}
-
-			std::error_code error;
-			fs::rename( file, target, error );
-			if( error )
-				return false;
+			const std::string moved = move_aside( path );
+			if( moved.empty( ) )
+				return { };
 
 			// the WAL may hold the newest transactions, so it goes with the
 			// file; the shared-memory index is rebuilt from it.
-			fs::path wal   = file;
-			fs::path moved = target;
-			wal += "-wal";
-			moved += "-wal";
+			std::error_code error;
+			const fs::path  wal = fs::u8path( path + "-wal" );
 			if( fs::exists( wal, error ) )
-				fs::rename( wal, moved, error );
+				fs::rename( wal, fs::u8path( moved + "-wal" ), error );
+			fs::remove( fs::u8path( path + "-shm" ), error );
 
-			fs::path shm = file;
-			shm += "-shm";
-			fs::remove( shm, error );
-
-			moved_to = target.u8string( );
-			return true;
+			return moved;
 		}
 
 		void record_recovery( const std::string& moved_to ) {
@@ -555,8 +537,8 @@ namespace p2sr {
 				}
 
 				const bool  corrupt = result == open_result_t::corrupt || ( result == open_result_t::opened && corrupt_code( error ) );
-				std::string moved_to;
-				if( !corrupt || attempt > 0 || !move_aside( m_path, moved_to ) )
+				const std::string moved_to = corrupt && attempt == 0 ? move_database_aside( m_path ) : std::string{ };
+				if( moved_to.empty( ) )
 					return false;
 
 				record_recovery( moved_to );

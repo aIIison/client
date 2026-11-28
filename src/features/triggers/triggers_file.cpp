@@ -1,11 +1,9 @@
+#include "files.h"
 #include "json.h"
 #include "text.h"
 #include "triggers.h"
 
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
-#include <sstream>
 
 namespace p2sr::triggers {
 	namespace {
@@ -147,16 +145,6 @@ namespace p2sr::triggers {
 
 		std::string vector_text( const vector_t& vector ) {
 			return "[ " + format_decimal( vector.m_x ) + ", " + format_decimal( vector.m_y ) + ", " + format_decimal( vector.m_z ) + " ]";
-		}
-
-		std::string read_text_file( const std::string& path, bool& exists ) {
-			std::ifstream file( std::filesystem::u8path( path ), std::ios::binary );
-			exists = static_cast< bool >( file );
-			std::ostringstream text;
-			if( exists )
-				text << file.rdbuf( );
-
-			return text.str( );
 		}
 
 		std::string set_file( const char* user_data, const char* folder, const char* map ) {
@@ -334,9 +322,8 @@ namespace p2sr::triggers {
 
 		// the player's own file wins over the base set for this map.
 		for( const std::string& path : { user_path( user_data, map ), base_path( user_data, map ) } ) {
-			bool              exists = false;
-			const std::string text   = read_text_file( path, exists );
-			if( !exists )
+			std::string text;
+			if( !read_file( path, text ) )
 				continue;
 
 			if( !read_set( text.data( ), text.size( ), set, error ) ) {

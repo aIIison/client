@@ -1,5 +1,6 @@
 #include "mod_loader.h"
 
+#include "files.h"
 #include "os.h"
 #include "text.h"
 #include "version.h"
@@ -11,9 +12,7 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
-#include <fstream>
 #include <mutex>
-#include <sstream>
 
 namespace p2sr::mods {
 	namespace {
@@ -22,15 +21,6 @@ namespace p2sr::mods {
 		constexpr std::size_t max_listeners_per_event{ 16 };
 		constexpr std::size_t max_store_key{ 64 };
 		constexpr std::size_t max_store_value{ 4096 };
-
-		std::string read_file( const fs::path& path, bool& exists ) {
-			std::ifstream file( path, std::ios::binary );
-			exists = static_cast< bool >( file );
-			std::ostringstream text;
-			if( exists )
-				text << file.rdbuf( );
-			return text.str( );
-		}
 	}
 
 	// one mod folder that got as far as a manifest.
@@ -873,11 +863,10 @@ namespace p2sr::mods {
             }
 		};
 
-		bool              exists = false;
-		const std::string text   = read_file( fs::u8path( folder + "/mod.json" ), exists );
-		mod_manifest_t    manifest;
-		std::string       error;
-		if( !exists )
+		std::string    text;
+		mod_manifest_t manifest;
+		std::string    error;
+		if( !read_file( folder + "/mod.json", text ) )
 			return fail( "no mod.json" );
 		if( !parse_manifest( text.data( ), text.size( ), manifest, error ) )
 			return fail( error );

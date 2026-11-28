@@ -1,6 +1,7 @@
 #include "boot_hooks.h"
 #include "boot_launch.h"
 #include "boot_log.h"
+#include "files.h"
 #include "boot_text.h"
 #include "text.h"
 
@@ -24,6 +25,9 @@ namespace p2sr::boot {
 		using core_version_fn_t = const char*(WINAPIV*)( );
 
 		constexpr const wchar_t* dialog_title = L"P2SR Client";
+
+		// Steam's library and manifest files are small; anything over 4 MB isn't one.
+		constexpr std::size_t max_steam_file{ 4 * 1024 * 1024 };
 
 		// a reason the game can't start: logged, shown in one dialog, and the
 		// boot step exits before the game has started.
@@ -77,24 +81,6 @@ namespace p2sr::boot {
 			return to_utf8( buffer );
 		}
 
-		// a small text file Steam keeps; anything over 4 MB isn't one.
-		bool read_file( const std::string& path, std::string& contents ) {
-			const HANDLE file = CreateFileW( to_wide( path ).c_str( ), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr );
-			if( file == INVALID_HANDLE_VALUE )
-				return false;
-
-			LARGE_INTEGER size{ };
-			bool          ok = GetFileSizeEx( file, &size ) && size.QuadPart <= 4 * 1024 * 1024;
-			if( ok ) {
-				contents.resize( static_cast< std::size_t >( size.QuadPart ) );
-				DWORD read{ };
-				ok = contents.empty( ) || ( ReadFile( file, contents.data( ), static_cast< DWORD >( contents.size( ) ), &read, nullptr ) && read == contents.size( ) );
-			}
-			CloseHandle( file );
-
-			return ok;
-		}
-
 		// a folder the game can start from: portal2.exe and bin\launcher.dll.
 		bool game_root( const std::string& root ) {
 			return file_exists( root + "\\" + game_executable_name ) && file_exists( root + "\\bin\\launcher.dll" );
@@ -132,7 +118,7 @@ namespace p2sr::boot {
 			std::vector< std::string > libraries{ steam };
 			for( const char* file : { "\\steamapps\\libraryfolders.vdf", "\\config\\libraryfolders.vdf" } ) {
 				std::string text;
-				if( !read_file( steam + file, text ) )
+				if( !read_file( steam + file, text, max_steam_file ) )
 					continue;
 
 				for( const std::string& folder : steam_library_folders( text ) ) {
@@ -149,7 +135,7 @@ namespace p2sr::boot {
 			const std::string manifest_name = std::string{ "\\steamapps\\appmanifest_" } + game_app_id + ".acf";
 			for( const std::string& library : libraries ) {
 				std::string manifest;
-				if( !read_file( library + manifest_name, manifest ) )
+				if( !read_file( library + manifest_name, manifest, max_steam_file ) )
 					continue;
 
 				std::string install_dir = steam_install_dir( manifest );

@@ -1,5 +1,6 @@
 #include "boot_launch.h"
 #include "boot_log.h"
+#include "files.h"
 #include "text.h"
 
 #include <unistd.h>
@@ -9,8 +10,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -32,14 +31,6 @@ namespace p2sr::boot {
 			return access( path.c_str( ), F_OK ) == 0;
 		}
 
-		std::string read_file( const std::string& path ) {
-			std::ifstream      file( path, std::ios::binary );
-			std::ostringstream text;
-			text << file.rdbuf( );
-
-			return text.str( );
-		}
-
 		std::string own_path( ) {
 			char          buffer[ PATH_MAX ]{ };
 			const ssize_t length = readlink( "/proc/self/exe", buffer, sizeof( buffer ) - 1 );
@@ -56,10 +47,15 @@ namespace p2sr::boot {
 
 			const std::string roots[]{ std::string( home ) + "/.local/share/Steam", std::string( home ) + "/.steam/steam", std::string( home ) + "/.steam/root" };
 			for( const std::string& root : roots ) {
-				std::vector< std::string > libraries = steam_library_folders( read_file( root + "/steamapps/libraryfolders.vdf" ) );
+				// a missing file reads as empty: no libraries, no install folder.
+				std::string folders;
+				read_file( root + "/steamapps/libraryfolders.vdf", folders );
+				std::vector< std::string > libraries = steam_library_folders( folders );
 				libraries.insert( libraries.begin( ), root );
 				for( const std::string& library : libraries ) {
-					const std::string install_dir = steam_install_dir( read_file( library + "/steamapps/appmanifest_" + game_app_id + ".acf" ) );
+					std::string manifest;
+					read_file( library + "/steamapps/appmanifest_" + game_app_id + ".acf", manifest );
+					const std::string install_dir = steam_install_dir( manifest );
 					if( install_dir.empty( ) )
 						continue;
 

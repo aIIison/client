@@ -8,6 +8,7 @@ list(APPEND P2SR_BOOT_SOURCES
   src/boot/boot_text_windows.cpp
   src/boot/main_windows.cpp
   src/boot/main_linux.cpp
+  src/core/files.cpp
   src/os/os_windows.cpp
   src/os/os_linux.cpp
 )
