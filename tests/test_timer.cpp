@@ -1,8 +1,249 @@
+#include "events.h"
+#include "store.h"
 #include "tests.h"
+#include "timer/timer.h"
+
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <string>
+#include <system_error>
 
 namespace p2sr::tests {
+	namespace {
+		namespace fs = std::filesystem;
+
+		// a fresh store folder under the system temp directory, removed with
+		// everything in it when the test ends.
+		class TimerFolder {
+		public:
+			~TimerFolder( ) {
+				std::error_code error;
+				fs::remove_all( m_path, error );
+			}
+
+			TimerFolder( ) {
+				static unsigned counter{ };
+				std::error_code error;
+				const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
+				m_path                = fs::temp_directory_path( error ) / ( "p2sr_test_timer_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
+				fs::create_directories( m_path, error );
+				m_text = m_path.u8string( );
+			}
+
+			TimerFolder( const TimerFolder& )            = delete;
+			TimerFolder& operator=( const TimerFolder& ) = delete;
+
+			const char* path( ) const noexcept {
+				return m_text.c_str( );
+			}
+
+		private:
+			fs::path    m_path;
+			std::string m_text;
+		};
+
+		bool formats( std::size_t ( *format )( std::int32_t, char*, std::size_t, float ), std::int32_t ticks, const char* expected ) {
+			char text[ 32 ]{ };
+			return format( ticks, text, sizeof( text ), timer::default_interval_per_tick ) == std::strlen( expected ) && std::strcmp( text, expected ) == 0;
+		}
+
+		bool formats_delta( std::int32_t current, std::int32_t reference, const char* expected ) {
+			std::int64_t centiseconds{ };
+			char         text[ 32 ]{ };
+			return timer::delta_centiseconds( current, reference, centiseconds ) && timer::format_delta_centiseconds( centiseconds, text, sizeof( text ) ) == std::strlen( expected ) &&
+			       std::strcmp( text, expected ) == 0;
+		}
+
+		// times round to hundredths; deltas are the difference of the times as shown.
+		bool test_format( ) {
+			char       small[ 4 ]{ 'x', 'x', 'x', 'x' };
+			const bool too_small = timer::format_time( 5708, small, sizeof( small ) ) == 0 && small[ 0 ] == '\0';
+
+			std::int64_t unused{ };
+			return formats( timer::format_time, 565, "9.42" ) && formats( timer::format_time, 5708, "1:35.13" ) && formats( timer::format_time, 223407, "1:02:03.45" ) &&
+			       formats( timer::format_time, 0, "0.00" ) && formats( timer::format_time, 3600, "1:00.00" ) && formats( timer::format_time, -60, "-1.00" ) &&
+			       formats( timer::format_time, no_time, "-" ) && formats_delta( 565, 530, "+0.59" ) && formats_delta( 557, 565, "-0.14" ) && formats_delta( 565, 565, "0.00" ) &&
+			       formats_delta( 6000, 2400, "+1:00.00" ) && formats( timer::format_delta, -3, "-0.05" ) && formats( timer::format_delta, 0, "0.00" ) &&
+			       formats( timer::format_delta, no_time, "-" ) && !timer::delta_centiseconds( 565, no_time, unused ) && too_small &&
+			       timer::ticks_to_centiseconds( 1 ) == 2 && timer::ticks_to_centiseconds( 3 ) == 5 && timer::ticks_to_centiseconds( 60 ) == 100 &&
+			       timer::ticks_to_centiseconds( 120, 1.0f / 30.0f ) == 400;
+		}
+
+		bool test_comparisons( ) {
+			const split_t      splits[]{ { "a", 300 }, { "b", 600 }, { "c", no_time } };
+			const split_t      golds[]{ { "a", 280 }, { "b", 290 } };
+			const std::int32_t chapter[]{ 900, 1100, 760 };
+			const std::int32_t missing[]{ 900, no_time };
+
+			return timer::segment_ticks( splits, 3, 0 ) == 300 && timer::segment_ticks( splits, 3, 1 ) == 300 && timer::segment_ticks( splits, 3, 2 ) == no_time &&
+			       timer::segment_ticks( splits, 3, 3 ) == no_time && timer::find_split( splits, 3, "b" ) == &splits[ 1 ] && timer::find_split( splits, 3, "z" ) == nullptr &&
+			       timer::find_split( splits, 3, "" ) == nullptr && timer::delta( 300, 280 ) == 20 && timer::delta( 300, no_time ) == no_time && timer::is_gold( 270, 280 ) &&
+			       !timer::is_gold( 280, 280 ) && timer::is_gold( 500, no_time ) && !timer::is_gold( no_time, 280 ) && timer::sum_of_best( golds, 2 ) == 570 &&
+			       timer::sum_of_best( chapter, 3 ) == 2760 && timer::sum_of_best( missing, 2 ) == no_time && timer::sum_of_best( golds, 0 ) == no_time;
+		}
+
+		// drives a Timer with synthetic engine events the way the engine bridge will.
+		struct rig_t {
+			Events        m_events;
+			Store         m_store;
+			timer::Timer  m_timer;
+			game_state_t  m_state{ };
+			std::uint64_t m_frame{ };
+
+			static std::int64_t fixed_clock( ) {
+				return 1700000000;
+			}
+
+			bool install( const char* folder ) {
+				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_challenge_mode    = true;
+				return m_store.open( folder ) && m_timer.install( { &m_events, &m_store, &fixed_clock } );
+			}
+
+			void load( const char* map ) {
+				const std::size_t length = std::strlen( map ) < sizeof( m_state.m_map ) ? std::strlen( map ) : sizeof( m_state.m_map ) - 1;
+				std::memcpy( m_state.m_map, map, length );
+				m_state.m_map[ length ] = '\0';
+				m_events.dispatch( map_loaded_event_t{ map } );
+				m_events.dispatch( level_start_event_t{ map, m_state.m_tick } );
+			}
+
+			// a frame at this tick; the wall-clock frame time is deliberately
+			// nonsense, since the timer must never use it.
+			void frame( std::int32_t tick ) {
+				m_state.m_tick = tick;
+				m_events.dispatch( frame_event_t{ ++m_frame, 123.0f, &m_state } );
+			}
+
+			void start( std::int32_t tick ) {
+				frame( tick );
+				m_events.dispatch( cm_timer_start_event_t{ tick } );
+			}
+
+			void stop( std::int32_t tick, std::int32_t ticks, bool finished ) {
+				frame( tick );
+				m_events.dispatch( cm_timer_stop_event_t{ tick, ticks, finished } );
+			}
+
+			// the store's writes land on its worker; reopening waits for them.
+			bool flush( const char* folder ) {
+				m_store.close( );
+				return m_store.open( folder );
+			}
+		};
+
+		bool test_timer_run( ) {
+			TimerFolder folder;
+			rig_t       rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a2_column_blocker" );
+
+			// first attempt: two splits, then the chamber is finished.
+			rig.start( 1000 );
+			rig.frame( 1060 );
+			const bool running      = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 60 && rig.m_timer.pb_ticks( ) == no_time;
+			const bool first_splits = rig.m_timer.split( "a", 1300 ) && rig.m_timer.split( "b", 1600 ) && rig.m_timer.split_count( ) == 2 && rig.m_timer.splits( )[ 1 ].m_segment == 300 &&
+			                          rig.m_timer.splits( )[ 0 ].m_new_gold && rig.m_timer.splits( )[ 0 ].m_pb_delta == no_time;
+			rig.stop( 1900, 900, true );
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 900 && !rig.m_timer.split( "late", 2000 );
+			if( !running || !first_splits || !finished || !rig.flush( folder.path( ) ) )
+				return false;
+
+			// second attempt compares against the PB and golds just written.
+			rig.start( 3000 );
+			const bool compared = rig.m_timer.pb_ticks( ) == 900 && rig.m_timer.pb_split_count( ) == 2 && rig.m_timer.pb_splits( )[ 1 ].m_ticks == 600 && rig.m_timer.split( "a", 3250 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 &&
+			                      rig.m_timer.splits( )[ 0 ].m_gold == 300 && rig.m_timer.splits( )[ 0 ].m_new_gold && rig.m_timer.split( "b", 3600 ) &&
+			                      rig.m_timer.splits( )[ 1 ].m_pb_delta == 0 && rig.m_timer.splits( )[ 1 ].m_segment == 350 && !rig.m_timer.splits( )[ 1 ].m_new_gold &&
+			                      rig.m_timer.chamber_sum_of_best( ) == 550;
+
+			// a restart ends it as a reset.
+			rig.frame( 3700 );
+			rig.m_events.dispatch( restart_event_t{ "sp_a2_column_blocker", 3700 } );
+			const bool reset = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0;
+			if( !compared || !reset || !rig.flush( folder.path( ) ) )
+				return false;
+
+			// both attempts are in the store; the reset still left a gold for a.
+			chamber_stats_t   stats{ };
+			split_t           golds[ max_store_splits ]{ };
+			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a2_column_blocker", timer::cm_category, golds, max_store_splits );
+			return rig.m_store.chamber( "sp_a2_column_blocker", timer::cm_category, stats ) && stats.m_attempts == 2 && stats.m_finished == 1 && stats.m_pb_ticks == 900 &&
+			       gold_count == 2 && timer::find_split( golds, gold_count, "a" )->m_ticks == 250 && timer::sum_of_best( golds, gold_count ) == 550;
+		}
+
+		// unfinished stops, a start without a stop, leaving the level, and
+		// practice mode all end attempts the right way.
+		bool test_timer_endings( ) {
+			TimerFolder folder;
+			rig_t       rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+
+			rig.start( 100 );
+			rig.stop( 400, 300, false );
+			const bool unfinished = rig.m_timer.state( ) == timer::timer_state_t::idle;
+
+			rig.start( 500 );
+			rig.start( 700 );
+			const bool restarted = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 0;
+			rig.frame( 800 );
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 800 } );
+			const bool left = rig.m_timer.state( ) == timer::timer_state_t::idle;
+
+			// switching to practice mid-run keeps the run from becoming a PB.
+			rig.start( 1000 );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			rig.stop( 1100, 100, true );
+			const bool practiced = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 100;
+
+			// the next run starts clean in run mode and sets the PB.
+			rig.start( 2000 );
+			rig.stop( 2400, 400, true );
+			if( !unfinished || !restarted || !left || !practiced || !rig.flush( folder.path( ) ) )
+				return false;
+
+			chamber_stats_t stats{ };
+			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 5 && stats.m_finished == 2 && stats.m_pb_ticks == 400;
+		}
+
+		// no events without install, none after remove, and a timer without
+		// a store still times.
+		bool test_timer_lifecycle( ) {
+			Events       events;
+			timer::Timer timer;
+			if( timer.install( { nullptr, nullptr, nullptr } ) || !timer.install( { &events, nullptr, nullptr } ) || events.listener_count( event_t::frame ) != 1 )
+				return false;
+
+			game_state_t state{ };
+			state.m_tick = 10;
+			events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			events.dispatch( cm_timer_start_event_t{ 10 } );
+			state.m_tick = 70;
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			const bool timed = timer.ticks( ) == 60 && std::strcmp( timer.map( ), "mp_coop_doors" ) == 0 && timer.interval_per_tick( ) == timer::default_interval_per_tick;
+
+			timer.remove( );
+			events.dispatch( cm_timer_start_event_t{ 100 } );
+
+			return timed && events.listener_count( event_t::frame ) == 0 && timer.state( ) == timer::timer_state_t::idle;
+		}
+
+		constexpr test_t tests[]{
+		    { "timer format", test_format },
+		    { "timer comparisons", test_comparisons },
+		    { "timer run", test_timer_run },
+		    { "timer endings", test_timer_endings },
+		    { "timer lifecycle", test_timer_lifecycle },
+		};
+	}
+
 	// timer tests go here, in this file only.
 	test_table_t timer_tests( ) noexcept {
-		return { };
+		return make_table( tests );
 	}
 }

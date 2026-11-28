@@ -1,0 +1,410 @@
+#include "hud.h"
+
+#include "cm_maps.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+
+namespace p2sr::hud {
+	namespace {
+		constexpr const char* dash = "\xE2\x80\x94";  // —
+
+		template < std::size_t size >
+		void copy_text( char ( &target )[ size ], const char* source ) noexcept {
+			std::size_t length = source ? std::strlen( source ) : 0;
+			if( length >= size )
+				length = size - 1;
+			if( length > 0 )
+				std::memcpy( target, source, length );
+			target[ length ] = '\0';
+		}
+
+		bool snake_case( const std::string& id ) noexcept {
+			if( id.empty( ) || id.size( ) > 32 || id[ 0 ] < 'a' || id[ 0 ] > 'z' )
+				return false;
+			for( const char value : id ) {
+				if( !( ( value >= 'a' && value <= 'z' ) || ( value >= '0' && value <= '9' ) || value == '_' ) )
+					return false;
+			}
+			return true;
+		}
+
+		// setting names and their strings live as long as the Config, which
+		// may outlive the registry: kept for the whole process.
+		const char* keep( const std::string& text ) {
+			static std::vector< std::unique_ptr< std::string > > strings;
+			strings.push_back( std::make_unique< std::string >( text ) );
+			return strings.back( )->c_str( );
+		}
+
+		// the client's elements: documents in ui/screens/hud, default places
+		// from the mockup at 1600x900.
+		const hud_element_t built_in[]{
+		    { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true },
+		    { "status", "screens/hud/status.rml", "Status chips", 0.805f, 0.044f, true },
+		    { "inputs", "screens/hud/inputs.rml", "Inputs", 0.025f, 0.778f, true },
+		    { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.823f, true },
+		    { "attempt", "screens/hud/attempt.rml", "Attempt", 0.825f, 0.815f, true },
+		};
+	}
+
+	// ---- registry -----------------------------------------------------------------
+
+	HudRegistry::~HudRegistry( ) {
+		remove( );
+	}
+
+	void HudRegistry::install( Ui& ui, Config* config ) {
+		remove( );
+		m_ui        = &ui;
+		m_config    = config;
+		m_listening = config && config->add_listener( &on_setting, this );
+	}
+
+	void HudRegistry::remove( ) {
+		if( m_ui ) {
+			for( const entry_t& entry : m_elements )
+				m_ui->remove_hud_element( entry.m_element.m_id.c_str( ) );
+		}
+		if( m_listening && m_config )
+			m_config->remove_listener( &on_setting, this );
+		m_elements.clear( );
+		m_listening = false;
+		m_ui        = nullptr;
+		m_config    = nullptr;
+	}
+
+	bool HudRegistry::add( const hud_element_t& element ) {
+		if( !m_ui || !snake_case( element.m_id ) || element.m_document.empty( ) )
+			return false;
+		for( const entry_t& entry : m_elements ) {
+			if( entry.m_element.m_id == element.m_id )
+				return false;
+		}
+		if( !m_ui->add_hud_element( element.m_id.c_str( ), element.m_document.c_str( ) ) )
+			return false;
+
+		entry_t entry;
+		entry.m_element = element;
+		if( m_config ) {
+			const auto setting = [ & ]( const char* suffix, const char* label, const char* description, setting_type_t type, double value, double minimum, double maximum ) {
+				const std::string name     = "hud_" + element.m_id + suffix;
+				setting_id_t      existing = m_config->find( name.c_str( ) );
+				if( existing != invalid_setting )
+					return existing;
+				return m_config->add( { keep( name ), "client", "HUD", keep( element.m_label + label ), keep( description ), type, value, minimum, maximum, nullptr, false } );
+			};
+			entry.m_visible = setting( "_visible", "", "Shows this element over gameplay.", setting_type_t::toggle, element.m_visible ? 1.0 : 0.0, 0.0, 0.0 );
+			entry.m_x       = setting( "_x", " position (left)", "Where its left edge sits, as a share of the screen width.", setting_type_t::decimal, element.m_x, 0.0, 1.0 );
+			entry.m_y       = setting( "_y", " position (top)", "Where its top edge sits, as a share of the screen height.", setting_type_t::decimal, element.m_y, 0.0, 1.0 );
+		}
+		m_elements.push_back( entry );
+		apply( m_elements.back( ) );
+		return true;
+	}
+
+	bool HudRegistry::remove_element( const char* id ) {
+		for( auto it = m_elements.begin( ); it != m_elements.end( ); ++it ) {
+			if( id && it->m_element.m_id == id ) {
+				m_ui->remove_hud_element( id );
+				m_elements.erase( it );
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void HudRegistry::apply( const entry_t& entry ) {
+		const hud_element_t& element = entry.m_element;
+		const bool           visible = m_config && entry.m_visible != invalid_setting ? m_config->toggle( entry.m_visible ) : element.m_visible;
+		const float          x       = m_config && entry.m_x != invalid_setting ? m_config->decimal( entry.m_x ) : element.m_x;
+		const float          y       = m_config && entry.m_y != invalid_setting ? m_config->decimal( entry.m_y ) : element.m_y;
+		m_ui->set_hud_element_position( element.m_id.c_str( ), x, y );
+		m_ui->set_hud_element_visible( element.m_id.c_str( ), visible );
+	}
+
+	void HudRegistry::apply( ) {
+		for( const entry_t& entry : m_elements )
+			apply( entry );
+	}
+
+	void HudRegistry::on_setting( void* context, setting_id_t setting ) {
+		auto* registry = static_cast< HudRegistry* >( context );
+		for( const entry_t& entry : registry->m_elements ) {
+			if( setting == entry.m_visible || setting == entry.m_x || setting == entry.m_y )
+				registry->apply( entry );
+		}
+	}
+
+	// ---- values -------------------------------------------------------------------
+
+	void speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical, std::int32_t& fill ) noexcept {
+		const double flat = std::sqrt( static_cast< double >( velocity.m_x ) * velocity.m_x + static_cast< double >( velocity.m_y ) * velocity.m_y );
+		const double all  = std::sqrt( flat * flat + static_cast< double >( velocity.m_z ) * velocity.m_z );
+		total             = static_cast< std::int32_t >( std::lround( all ) );
+		horizontal        = static_cast< std::int32_t >( std::lround( flat ) );
+		vertical          = static_cast< std::int32_t >( std::lround( velocity.m_z ) );
+		const double part = all / meter_speed * 100.0;
+		fill              = static_cast< std::int32_t >( part > 100.0 ? 100 : std::lround( part ) );
+	}
+
+	// ---- the HUD ------------------------------------------------------------------
+
+	Hud::~Hud( ) {
+		remove( );
+	}
+
+	void Hud::push( const char* name ) {
+		++m_pushes;
+		m_sources.m_ui->dirty( m_model, name );
+	}
+
+	bool Hud::install( const hud_sources_t& sources ) {
+		if( !sources.m_ui )
+			return false;
+		remove( );
+		m_sources = sources;
+		Ui& ui    = *sources.m_ui;
+
+		m_model = ui.create_model( "hud" );
+		if( m_model == invalid_model )
+			return false;
+
+		const ui_field_t split_fields[]{
+		    { "name", ui_value_t::text, offsetof( split_row_t, m_name ), sizeof( split_row_t::m_name ) },
+		    { "time", ui_value_t::text, offsetof( split_row_t, m_time ), sizeof( split_row_t::m_time ) },
+		    { "delta", ui_value_t::text, offsetof( split_row_t, m_delta ), sizeof( split_row_t::m_delta ) },
+		    { "current", ui_value_t::toggle, offsetof( split_row_t, m_current ), 0 },
+		    { "ahead", ui_value_t::toggle, offsetof( split_row_t, m_ahead ), 0 },
+		    { "behind", ui_value_t::toggle, offsetof( split_row_t, m_behind ), 0 },
+		};
+		static const char* const key_names[]{ "key_forward", "key_left", "key_back", "key_right", "key_jump", "key_duck", "key_primary", "key_secondary" };
+
+		bool bound = ui.bind_text( m_model, "chamber", m_chamber, sizeof( m_chamber ) ) && ui.bind_toggle( m_model, "challenge_mode", &m_challenge_mode ) &&
+		             ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) && ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
+		             ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
+		             ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), m_splits.data( ), sizeof( split_row_t ), &m_split_count ) &&
+		             ui.bind_integer( m_model, "speed", &m_speed ) && ui.bind_integer( m_model, "horizontal", &m_horizontal ) && ui.bind_integer( m_model, "vertical", &m_vertical ) &&
+		             ui.bind_integer( m_model, "fill", &m_fill ) && ui.bind_integer( m_model, "attempt", &m_attempt ) &&
+		             ui.bind_text( m_model, "session_best", m_session_best, sizeof( m_session_best ) ) && ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
+		             ui.bind_toggle( m_model, "status_ok", &m_status_ok ) && ui.bind_toggle( m_model, "recording", &m_recording );
+		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
+			bool* key = &m_keys[ index ];
+			bound     = bound && ui.bind_toggle( m_model, key_names[ index ], key );
+		}
+
+		m_registry.install( ui, sources.m_config );
+		for( const hud_element_t& element : built_in )
+			bound = m_registry.add( element ) && bound;
+
+		if( Events* events = sources.m_events ) {
+			events->add_listener< frame_event_t >( &on_frame, this );
+			events->add_listener< level_start_event_t >( &on_level_start, this );
+			events->add_listener< restart_event_t >( &on_restart, this );
+			events->add_listener< cm_timer_stop_event_t >( &on_timer_stop, this );
+			events->add_listener< mode_changed_event_t >( &on_mode, this );
+		}
+
+		// hidden until a map runs.
+		m_visible = false;
+		ui.set_hud_visible( false );
+		m_first = true;
+		return bound;
+	}
+
+	void Hud::remove( ) {
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listeners( this );
+		m_registry.remove( );
+		if( m_sources.m_ui && m_model != invalid_model )
+			m_sources.m_ui->destroy_model( m_model );
+		m_model   = invalid_model;
+		m_sources = { };
+	}
+
+	void Hud::refresh_attempts( ) {
+		if( !m_sources.m_store || !m_sources.m_timer || !m_sources.m_timer->map( )[ 0 ] )
+			return;
+
+		chamber_stats_t stats{ };
+		m_sources.m_store->chamber( m_sources.m_timer->map( ), timer::cm_category, stats );
+		m_attempt = static_cast< std::int32_t >( stats.m_attempts ) + 1;
+		timer::format_time( stats.m_session_best_ticks, m_session_best, sizeof( m_session_best ) );
+		if( m_model != invalid_model ) {
+			push( "attempt" );
+			push( "session_best" );
+		}
+	}
+
+	void Hud::update_splits( ) {
+		const timer::Timer& timer      = *m_sources.m_timer;
+		const split_t*      pb         = timer.pb_splits( );
+		const std::size_t   pb_count   = timer.pb_split_count( );
+		const std::size_t   live_count = timer.split_count( );
+		const float         interval   = timer.interval_per_tick( );
+
+		// the PB's splits when there is one; otherwise just this attempt's.
+		const std::size_t count = std::min( pb_count > live_count ? pb_count : live_count, max_splits );
+		for( std::size_t index = 0; index < count; ++index ) {
+			split_row_t& row   = m_splits[ index ];
+			row                = { };
+			const bool reached = index < live_count;
+			copy_text( row.m_name, reached ? timer.splits( )[ index ].m_split.m_name : pb[ index ].m_name );
+			row.m_current = index == live_count && timer.state( ) == timer::timer_state_t::running;
+
+			if( reached ) {
+				const timer::live_split_t& live = timer.splits( )[ index ];
+				timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ), interval );
+				const split_t* reference = timer::find_split( pb, pb_count, live.m_split.m_name );
+				std::int64_t   centiseconds{ };
+				if( reference && timer::delta_centiseconds( live.m_split.m_ticks, reference->m_ticks, centiseconds, interval ) ) {
+					timer::format_delta_centiseconds( centiseconds, row.m_delta, sizeof( row.m_delta ) );
+					row.m_ahead  = centiseconds < 0;
+					row.m_behind = centiseconds > 0;
+				}
+			} else {
+				copy_text( row.m_time, dash );
+				timer::format_time( pb[ index ].m_ticks, row.m_delta, sizeof( row.m_delta ), interval );
+			}
+		}
+		m_split_count = count;
+		push( "splits" );
+	}
+
+	void Hud::update_timer( const game_state_t& state ) {
+		const timer::Timer& timer = *m_sources.m_timer;
+
+		const auto timer_state = static_cast< std::int32_t >( timer.state( ) );
+		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state ) {
+			m_last_split_count = timer.split_count( );
+			m_last_timer_state = timer_state;
+			update_splits( );
+
+			// the pace: the last split's delta against the PB.
+			const timer::live_split_t* last = timer.split_count( ) ? &timer.splits( )[ timer.split_count( ) - 1 ] : nullptr;
+			const split_t*             pb   = last ? timer::find_split( timer.pb_splits( ), timer.pb_split_count( ), last->m_split.m_name ) : nullptr;
+			std::int64_t               centiseconds{ };
+			m_delta[ 0 ]  = '\0';
+			m_delta_ahead = m_delta_behind = false;
+			if( last && pb && timer::delta_centiseconds( last->m_split.m_ticks, pb->m_ticks, centiseconds, timer.interval_per_tick( ) ) ) {
+				timer::format_delta_centiseconds( centiseconds, m_delta, sizeof( m_delta ) );
+				m_delta_ahead  = centiseconds < 0;
+				m_delta_behind = centiseconds > 0;
+			}
+			push( "delta" );
+			push( "delta_ahead" );
+			push( "delta_behind" );
+		}
+
+		// the time changes every tick while running; formatted only then.
+		const std::int32_t ticks = timer.state( ) == timer::timer_state_t::idle ? 0 : timer.ticks( );
+		if( ticks != m_last_ticks ) {
+			m_last_ticks = ticks;
+			timer::format_time( ticks, m_time, sizeof( m_time ), timer.interval_per_tick( ) );
+			push( "time" );
+		}
+
+		if( m_challenge_mode != state.m_challenge_mode ) {
+			m_challenge_mode = state.m_challenge_mode;
+			push( "challenge_mode" );
+		}
+	}
+
+	void Hud::update( const game_state_t& state ) {
+		if( m_model == invalid_model )
+			return;
+
+		// hidden in menus and while loading.
+		const bool visible = state.m_map[ 0 ] != '\0' && !state.m_loading;
+		if( visible != m_visible || m_first ) {
+			m_visible = visible;
+			m_sources.m_ui->set_hud_visible( visible );
+		}
+		if( !visible ) {
+			m_first = false;
+			return;
+		}
+
+		if( m_sources.m_timer )
+			update_timer( state );
+
+		// speed
+		std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
+		speed_values( state.m_player.m_velocity, total, horizontal, vertical, fill );
+		if( total != m_speed || m_first ) {
+			m_speed = total;
+			push( "speed" );
+		}
+		if( horizontal != m_horizontal || m_first ) {
+			m_horizontal = horizontal;
+			push( "horizontal" );
+		}
+		if( vertical != m_vertical || m_first ) {
+			m_vertical = vertical;
+			push( "vertical" );
+		}
+		if( fill != m_fill || m_first ) {
+			m_fill = fill;
+			push( "fill" );
+		}
+
+		// inputs
+		static const char* const key_names[]{ "key_forward", "key_left", "key_back", "key_right", "key_jump", "key_duck", "key_primary", "key_secondary" };
+		const std::uint32_t      buttons = state.m_player.m_buttons;
+		const bool               held[]{ ( buttons & button_forward ) != 0, ( buttons & button_move_left ) != 0, ( buttons & button_back ) != 0, ( buttons & button_move_right ) != 0,
+		                                 ( buttons & button_jump ) != 0, ( buttons & button_duck ) != 0, ( buttons & button_attack ) != 0, ( buttons & button_attack2 ) != 0 };
+		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
+			if( held[ index ] != m_keys[ index ] || m_first ) {
+				m_keys[ index ] = held[ index ];
+				push( key_names[ index ] );
+			}
+		}
+
+		// status chips
+		const bool legal = !m_sources.m_legal || m_sources.m_legal( m_sources.m_context );
+		const bool ok    = !m_practice && legal;
+		char       status[ sizeof( m_status ) ];
+		copy_text( status, m_practice ? "Practice" : legal ? "Run \xC2\xB7 legal"
+		                                                   : "Run \xC2\xB7 unverified" );
+		if( std::strcmp( status, m_status ) != 0 || ok != m_status_ok || m_first ) {
+			copy_text( m_status, status );
+			m_status_ok = ok;
+			push( "status" );
+			push( "status_ok" );
+		}
+		if( state.m_demo_recording != m_recording || m_first ) {
+			m_recording = state.m_demo_recording;
+			push( "recording" );
+		}
+
+		m_first = false;
+	}
+
+	void Hud::on_frame( void* context, const frame_event_t& event ) {
+		static_cast< Hud* >( context )->update( *event.m_state );
+	}
+
+	void Hud::on_level_start( void* context, const level_start_event_t& event ) {
+		auto*           hud     = static_cast< Hud* >( context );
+		const cm_map_t* chamber = event.m_map ? find_cm_map( event.m_map ) : nullptr;
+		copy_text( hud->m_chamber, chamber ? chamber->m_name : event.m_map );
+		if( hud->m_model != invalid_model )
+			hud->push( "chamber" );
+		hud->refresh_attempts( );
+	}
+
+	void Hud::on_restart( void* context, const restart_event_t& ) {
+		static_cast< Hud* >( context )->refresh_attempts( );
+	}
+
+	void Hud::on_timer_stop( void* context, const cm_timer_stop_event_t& ) {
+		static_cast< Hud* >( context )->refresh_attempts( );
+	}
+
+	void Hud::on_mode( void* context, const mode_changed_event_t& event ) {
+		static_cast< Hud* >( context )->m_practice = event.m_mode == run_mode_t::practice;
+	}
+}
