@@ -5,6 +5,7 @@
 #include "console_commands.h"
 #include "detour.h"
 #include "events.h"
+#include "frame_metrics.h"
 #include "game_state.h"
 #include "hook.h"
 #include "portal2_context.h"
@@ -135,6 +136,17 @@ namespace p2sr {
 		// fire, and its problems.
 		void print_status( print_fn_t print, void* context ) const;
 
+		// p2sr_trace 0|1 calls trace on the game thread; metrics gets one
+		// frame per rendered frame, timed at the frame's first stage, on
+		// every OS the bridge runs on. both belong to the client and outlive
+		// the bridge. call before install( ); null leaves p2sr_trace out.
+		using trace_fn_t = void ( * )( void* context, bool enabled );
+		void set_frame_trace( FrameMetrics* metrics, trace_fn_t trace, void* context ) noexcept {
+			m_metrics       = metrics;
+			m_trace         = trace;
+			m_trace_context = context;
+		}
+
 	private:
 		// the frame stage Source calls first in every frame (cdll_int.h).
 		static constexpr int frame_start{ 0 };
@@ -184,6 +196,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 
@@ -223,6 +236,9 @@ namespace p2sr {
 		game_state_t* m_game_state{ };
 		status_fn_t   m_status{ };
 		void*         m_status_context{ };
+		FrameMetrics* m_metrics{ };
+		trace_fn_t    m_trace{ };
+		void*         m_trace_context{ };
 
 		std::thread                   m_watcher;
 		std::atomic_bool              m_stop{ };

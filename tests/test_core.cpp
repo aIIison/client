@@ -2,6 +2,7 @@
 #include "client.h"
 #include "events.h"
 #include "feature_table.h"
+#include "frame_metrics.h"
 #include "test_mode.h"
 #include "test_support.h"
 #include "tests.h"
@@ -9,6 +10,9 @@
 #include "version.h"
 
 #include <chrono>
+#include <memory>
+#include <cmath>
+#include <algorithm>
 #include <clocale>
 #include <cstdio>
 #include <thread>
@@ -714,8 +718,61 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		void wait_a_millisecond( ) {
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
+		}
+
+		bool test_metrics( ) {
+			auto metrics = std::make_unique< FrameMetrics >( );
+			metrics->set_tracing( true );
+			metrics->set_simulating( true );
+			metrics->set_focused( true );
+			metrics->record_frame( );
+			wait_a_millisecond( );
+			metrics->record_shadow_update( 0.25, true );
+			metrics->record_frame( );
+			metrics->set_simulating( false );
+			wait_a_millisecond( );
+			metrics->record_frame( );
+
+			const TempFolder  folder{ "metrics" };
+			const std::string path = folder.file( "metrics.csv" );
+			if( !metrics->dump( path ) )
+				return false;
+			const std::string text = read_text( path );
+			return std::count( text.begin( ), text.end( ), '\n' ) == 3;
+		}
+
+		bool test_overlay_metrics( ) {
+			auto metrics = std::make_unique< FrameMetrics >( );
+			metrics->set_overlay_collection( true );
+			metrics->set_simulating( true );
+			metrics->record_frame( );
+			wait_a_millisecond( );
+			metrics->record_shadow_update( 0.1, true );
+			metrics->record_frame( );
+
+			const overlay_metrics_t result = metrics->overlay_metrics( 1000.0 );
+			return result.m_average_ms > 0.0 && result.m_shadow_updates == 1 && result.m_shadow_hits == 1 && result.m_graph_count == 1 &&
+			       result.m_dropped_frames == 0 && std::isfinite( result.m_p99_ms ) &&
+			       metrics->overlay_metrics( 0.0 ).m_dropped_frames == 1;
+		}
+
+		// collection is dormant until tracing or the overlay asks for it.
+		bool test_metrics_dormant( ) {
+			auto metrics = std::make_unique< FrameMetrics >( );
+			metrics->record_frame( );
+			wait_a_millisecond( );
+			metrics->record_frame( );
+			metrics->record_shadow_update( 0.5, false );
+			return !metrics->collecting( ) && metrics->count( ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "files", test_files },
+		    { "frame_metrics", test_metrics },
+		    { "frame_metrics_overlay", test_overlay_metrics },
+		    { "frame_metrics_dormant", test_metrics_dormant },
 		    { "text copy", test_text_copy },
 		    { "text helpers", test_text_helpers },
 		    { "text numbers", test_text_numbers },

@@ -85,9 +85,10 @@ This happens at runtime only, the configs aren't changed. The summary lists what
 The stock game has no client log, so a stock variant needs an outside capture. On Windows that is
 PresentMon. On Linux there is no outside capture yet, so `-Preset overhead` stops with a message
 saying so. The client log works for client-only comparisons (`-Preset change`, feature
-switches). `p2sr_trace` comes with the performance fixes (#69), Windows only for now. #72 makes it
-work without them on both OSes. When the client build has no `p2sr_trace`, `-Capture client`
-stops with a message instead of measuring nothing.
+switches). `p2sr_trace` is the engine bridge's command, so it works on Windows and Linux, with
+the performance fixes on, off (`p2sr_performance 0`) or unavailable. When a client build has no
+`p2sr_trace` (older builds, or the bridge never reached the console), `-Capture client` stops
+with a message instead of measuring nothing.
 
 ### Getting PresentMon (Windows)
 PresentMon is Intel's open-source frame-time tool (MIT). Download the console build,

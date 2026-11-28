@@ -2,7 +2,6 @@
 
 #include "address.h"
 #include "fixes_signatures.h"
-#include "frame_metrics.h"
 #include "stack.h"
 
 #include <cmath>
@@ -28,8 +27,8 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool FrameLimiter::install( const portal2_modules_t& modules, FrameMetrics* metrics ) {
-		if( m_instance || m_frame_complete.installed( ) || !metrics )
+	bool FrameLimiter::install( const portal2_modules_t& modules ) {
+		if( m_instance || m_frame_complete.installed( ) )
 			return false;
 
 		const game::fixes_signatures_t* game = game::fixes( );
@@ -44,12 +43,10 @@ namespace p2sr {
 			return false;
 
 		const std::vector< std::uint8_t > expected{ 0x0f, 0x57, 0xc0, 0xf3, 0x0f, 0x11, 0x46, 0x18 };
-		m_metrics  = metrics;
 		m_instance = this;
 
 		if( !m_frame_complete.install( frame_complete.as< void* >( ), expected, reinterpret_cast< void* >( &FrameCompleteHook ) ) ) {
 			m_instance = nullptr;
-			m_metrics  = nullptr;
 			return false;
 		}
 
@@ -59,7 +56,6 @@ namespace p2sr {
 	void FrameLimiter::remove( ) {
 		m_frame_complete.remove( );
 		m_enabled.store( false, std::memory_order_relaxed );
-		m_metrics = nullptr;
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -76,10 +72,9 @@ namespace p2sr {
 		const float target      = caller.local( static_cast< std::size_t >( game->frame_target_local ) ).to< float >( );
 		*accumulated            = carry_frame_overshoot( *accumulated, target, limiter && limiter->enabled( ) );
 
-		// GameFrame follows the 60 Hz simulation tick. this engine tail runs once
-		// per rendered frame and therefore drives the real FPS/frametime metrics.
-		if( limiter && limiter->m_metrics )
-			limiter->m_metrics->record_frame( );
+		// p2boost recorded its frame trace here; the client records it in the
+		// engine bridge instead, so p2sr_trace works on every OS and without
+		// the fixes (#72).
 	}
 
 	float carry_frame_overshoot( float elapsed, float target, bool enabled ) noexcept {

@@ -158,6 +158,16 @@ namespace p2sr {
 		// the engine bridge fires the game events and fills m_game_state. it
 		// waits for the engine in the background, so which of its pieces
 		// failed is only known later; it reports those itself.
+		// the frame trace records on every frame the bridge sees, with or
+		// without the performance fixes; p2sr_trace is the bridge's command.
+		m_frame_metrics.reset( new( std::nothrow ) FrameMetrics{ } );
+		require( m_frame_metrics != nullptr, "p2sr_trace unavailable: no memory for the frame trace" );
+		m_engine.set_frame_trace(
+		    m_frame_metrics.get( ),
+		    []( void* client, bool enabled ) {
+			    static_cast< Client* >( client )->trace( enabled );
+		    },
+		    this );
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
 		// p2sr_feature goes next to p2sr_status once the bridge reached the
 		// console, on every OS and game, with or without the performance fixes.
@@ -174,11 +184,12 @@ namespace p2sr {
 		    []( Client& client, const feature_values_t& values ) {
 			    client.set_performance( values );
 		    },
+		    m_frame_metrics.get( ),
 		};
 		// on an OS without the fixes' signatures (Linux until #100) every
 		// performance row just stays unavailable in p2sr_status.
 		if( fixes_supported( ) )
-			require( m_fixes.start( m_events, m_user_data.c_str( ), fixes_host ), "performance fixes couldn't start" );
+			require( m_fixes.start( m_events, fixes_host ), "performance fixes couldn't start" );
 		// automatic demos record through the bridge; the files stay in the
 		// user data folder.
 		const std::string demo_folder = ( std::filesystem::u8path( m_user_data ) / "demos" ).u8string( );
@@ -398,6 +409,27 @@ namespace p2sr {
 		if( map && std::strcmp( map, m_challenge_map ) == 0 )
 			m_engine.run_command( "sv_bonus_challenge 1" );
 		m_challenge_map[ 0 ] = '\0';
+	}
+
+	// p2boost's p2boost_trace: the buffer keeps earlier traces, and stopping
+	// writes all of it to the user data folder, never next to the game.
+	void Client::trace( bool enabled ) {
+		if( !m_frame_metrics ) {
+			console_print( "[p2sr] frame metrics are unavailable\n" );
+			return;
+		}
+
+		m_frame_metrics->set_tracing( enabled );
+		if( enabled ) {
+			console_print( "[p2sr] tracing frames; p2sr_trace 0 writes logs/frame_metrics.csv\n" );
+			return;
+		}
+
+		std::error_code             error;
+		const std::filesystem::path folder = std::filesystem::u8path( m_user_data ) / "logs";
+		std::filesystem::create_directories( folder, error );
+		const std::string path = ( folder / "frame_metrics.csv" ).u8string( );
+		console_print( "[p2sr] metrics %s: %s\n", m_frame_metrics->dump( path ) ? "written" : "write failed", path.c_str( ) );
 	}
 
 	// once per map load, never during the level: the set is read from disk here.

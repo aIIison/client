@@ -8,7 +8,6 @@
 #include "os.h"
 
 #include <cstdio>
-#include <filesystem>
 #include <new>
 #include <system_error>
 
@@ -55,7 +54,7 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool Fixes::start( Events& events, const char* user_data, const host_t& host ) {
+	bool Fixes::start( Events& events, const host_t& host ) {
 		if( m_started )
 			return true;
 		if( m_instance || !fixes_supported( ) )
@@ -63,7 +62,6 @@ namespace p2sr {
 
 		m_events        = &events;
 		m_host          = host;
-		m_user_data     = user_data ? user_data : "";
 		m_problem_count = 0;
 		m_installed     = false;
 		m_hooks_removed = false;
@@ -122,13 +120,13 @@ namespace p2sr {
 		m_interfaces.connect( m_modules );
 
 		// the performance commands: p2sr_performance is p2boost_enable,
-		// p2sr_trace p2boost_trace. p2boost_fix is the client's p2sr_feature,
-		// for every row.
+		// p2sr_feature (p2boost_fix for every row) is the client's and
+		// p2sr_trace (p2boost_trace) the engine bridge's, so both work
+		// without the fixes.
 		if( m_commands.connect( m_interfaces.cvar( ) ) ) {
 			m_commands.add( "p2sr_performance", "Switch every performance fix on or off: p2sr_performance 0|1.", &PerformanceCommand );
-			m_commands.add( "p2sr_trace", "Record frame times; p2sr_trace 0 writes logs/frame_metrics.csv in the user data folder.", &TraceCommand );
 		} else {
-			require( false, "performance fixes: the console couldn't be reached; p2sr_performance and p2sr_trace are missing" );
+			require( false, "performance fixes: the console couldn't be reached; p2sr_performance is missing" );
 		}
 
 		install_fixes( );
@@ -149,11 +147,10 @@ namespace p2sr {
 	// failure is listed under p2sr_status issues. the order and the links
 	// between fixes are p2boost's Plugin::install_fixes.
 	void Fixes::install_fixes( ) {
-		m_metrics.reset( new( std::nothrow ) FrameMetrics{ } );
 		m_device = find_dxvk_device( m_modules );
 
-		require( m_frame_limiter.install( m_modules, m_metrics.get( ) ), "frame_limiter: frame-limiter signature mismatch" );
-		require( m_shadow_cache.install( m_modules, m_interfaces, m_metrics.get( ) ), "shadow_cache: projected-shadow signature mismatch" );
+		require( m_frame_limiter.install( m_modules ), "frame_limiter: frame-limiter signature mismatch" );
+		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ), "shadow_cache: projected-shadow signature mismatch" );
 		require( m_flashlight_buckets.install( m_modules ), "flashlight_flush: flashlight-bucket signature mismatch" );
 		require( m_xinput_throttle.install( m_modules ), "xinput_throttle: inputsystem XInput signature mismatch" );
 		require( m_occlusion_skip.install( m_modules ), "occlusion_skip: occlusion-pass signature mismatch" );
@@ -371,27 +368,6 @@ namespace p2sr {
 		}
 	}
 
-	// record frame times; stopping writes them to the user data folder, never
-	// next to the game as p2boost did.
-	void Fixes::trace( bool enabled ) {
-		if( !m_metrics ) {
-			console_print( "[p2sr] frame metrics are unavailable\n" );
-			return;
-		}
-
-		m_metrics->set_tracing( enabled );
-		if( enabled ) {
-			console_print( "[p2sr] tracing frames; p2sr_trace 0 writes logs/frame_metrics.csv\n" );
-			return;
-		}
-
-		std::error_code             error;
-		const std::filesystem::path folder = std::filesystem::u8path( m_user_data ) / "logs";
-		std::filesystem::create_directories( folder, error );
-		const std::string path = ( folder / "frame_metrics.csv" ).u8string( );
-		console_print( "[p2sr] metrics %s: %s\n", m_metrics->dump( path ) ? "written" : "write failed", path.c_str( ) );
-	}
-
 	// p2sr_performance, p2boost_enable's global A/B switch: 0 switches every
 	// performance row off and remembers the values, 1 brings them back (or the
 	// defaults). the rows themselves change, so the run-status badge follows.
@@ -434,21 +410,13 @@ namespace p2sr {
 
 	// p2boost's first Load: everything installs on the game thread. every
 	// frame after it is p2boost's GameFrame.
-	void Fixes::on_frame( void* context, const frame_event_t& event ) {
+	void Fixes::on_frame( void* context, const frame_event_t& ) {
 		auto* fixes = static_cast< Fixes* >( context );
 		if( fixes->m_hooks_removed )
 			return;
 		if( !fixes->m_installed ) {
 			fixes->install_game_thread( );
 			return;
-		}
-
-		// mirror only the state the frame trace records. focus isn't known
-		// to fixes/ (there is no os/ query for it), so it stays 0 in the trace.
-		if( FrameMetrics* metrics = fixes->m_metrics.get( ) ) {
-			const game_state_t& state = *event.m_state;
-			metrics->set_simulating( state.m_map[ 0 ] && !state.m_loading && !state.m_paused );
-			metrics->set_coop( state.m_coop_role != coop_role_t::none );
 		}
 
 		// Mel's logic_auto re-forces mat_queue_mode 0 after map spawn;
@@ -493,10 +461,6 @@ namespace p2sr {
 		if( !fixes->m_installed || fixes->m_hooks_removed )
 			return;
 
-		if( FrameMetrics* metrics = fixes->m_metrics.get( ) ) {
-			metrics->set_simulating( false );
-			metrics->set_coop( false );
-		}
 		fixes->m_shadow_cache.invalidate_all( );
 	}
 
@@ -531,20 +495,6 @@ namespace p2sr {
 		Fixes* fixes = m_instance;
 		if( fixes && fixes->m_host.m_client )
 			fixes->performance_command( command );
-	}
-
-	void P2SR_CDECL Fixes::TraceCommand( const sdk::CCommand& command ) {
-		Fixes* fixes = m_instance;
-		if( !fixes )
-			return;
-
-		bool enabled{ };
-		if( !parse_toggle( command, enabled ) ) {
-			console_print( "[p2sr] usage: p2sr_trace 0|1\n" );
-			return;
-		}
-
-		fixes->trace( enabled );
 	}
 
 }

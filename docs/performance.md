@@ -59,7 +59,11 @@ table). The commands:
   every OS and game, also where the fixes don't start (Linux until #100).
 - `p2sr_trace 0|1` is `p2boost_trace`: `1` records one sample per rendered
   frame, `0` writes them to `logs/frame_metrics.csv` in the user data folder
-  (never next to the game).
+  (never next to the game). It belongs to the engine bridge, not the fixes,
+  so it also works with the fixes off or on Linux. p2boost timed frames at
+  the frame limiter's engine tail; the client times them at the start of
+  each frame (the first `FrameStageNotify` stage), the same interval on
+  every OS. The shadow cache still adds its work to each sample.
 
 Section headings below give each fix's row name.
 
