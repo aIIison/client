@@ -1,15 +1,17 @@
 param(
     # Each variant is "name=command;command" or "name@target=command;command".
     # The target is "client" (the default: the game started through our boot
-    # binary) or "stock" (portal2.exe / portal2.sh started directly with the
-    # same arguments). Commands run before every capture of that variant, so a
+    # binary from -ClientDirectory), "baseline" (the same from
+    # -BaselineClientDirectory, e.g. a build of main) or "stock" (portal2.exe /
+    # portal2.sh started directly with the same arguments). Commands run before every capture of that variant, so a
     # variant must fully describe its state (for example both "x 0" and "x 1"
     # variants, not only the change). The first variant is the baseline.
     [string[]]$Variant = @('client='),
     # A named set of variants; replaces -Variant. "overhead": the client with
     # all of its UI hidden against the stock game, to police the per-frame
-    # budget (plan section 3.1).
-    [ValidateSet('', 'overhead')][string]$Preset = '',
+    # budget (plan section 3.1). "change": -BaselineClientDirectory ("before")
+    # against -ClientDirectory ("after"), for performance PRs.
+    [ValidateSet('', 'overhead', 'change')][string]$Preset = '',
     [ValidateRange(1, 50)][int]$Rounds = 5,
     [ValidateRange(3, 120)][int]$Seconds = 10,
     [ValidateRange(0, 60)][double]$SettleSeconds = 2,
@@ -27,6 +29,8 @@ param(
     [string]$PresentMon = '',
     # The folder with p2sr(.exe) and p2sr_core; defaults to the Release build.
     [string]$ClientDirectory = '',
+    # Another client build for the "baseline" target.
+    [string]$BaselineClientDirectory = '',
     # The Portal 2 folder; found through Steam when empty. Nothing in it is
     # ever written.
     [string]$GameRoot = '',
@@ -57,6 +61,8 @@ if ($Preset -eq 'overhead') {
     # measuring the client with nothing on screen.
     $hideUi = @()
     $Variant = @('stock@stock=', ('client@client=' + ($hideUi -join ';')))
+} elseif ($Preset -eq 'change') {
+    $Variant = @('before@baseline=', 'after@client=')
 }
 
 if (-not $GameRoot) {
@@ -67,9 +73,17 @@ if (-not $ClientDirectory) {
     $buildPreset = if ($IsLinux) { 'linux-x86' } else { 'vs2022-x86' }
     $ClientDirectory = Join-Path $repo "build/$buildPreset/Release"
 }
-$ClientDirectory = [IO.Path]::GetFullPath($ClientDirectory)
-$bootPath = Join-Path $ClientDirectory $(if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' })
-$corePath = Join-Path $ClientDirectory $(if ($IsLinux) { 'p2sr_core.so' } else { 'p2sr_core.dll' })
+# the client folder each target starts from; stock has none.
+$clientFolders = @{ client = [IO.Path]::GetFullPath($ClientDirectory) }
+if ($BaselineClientDirectory) {
+    $clientFolders['baseline'] = [IO.Path]::GetFullPath($BaselineClientDirectory)
+}
+function Get-BootPath([string]$Target) {
+    Join-Path $clientFolders[$Target] $(if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' })
+}
+function Get-CorePath([string]$Target) {
+    Join-Path $clientFolders[$Target] $(if ($IsLinux) { 'p2sr_core.so' } else { 'p2sr_core.dll' })
+}
 $gamePath = Join-Path $GameRoot $(if ($IsLinux) { 'portal2.sh' } else { 'portal2.exe' })
 
 if (-not $OutputDirectory) {
@@ -100,8 +114,11 @@ $variants = @(foreach ($spec in $Variant) {
         $target = $name.Substring($at + 1)
         $name = $name.Substring(0, $at)
     }
-    if ($target -notin 'client', 'stock') {
-        throw "Variant '$spec' has target '$target'; use client or stock."
+    if ($target -notin 'client', 'baseline', 'stock') {
+        throw "Variant '$spec' has target '$target'; use client, baseline or stock."
+    }
+    if ($target -eq 'baseline' -and -not $BaselineClientDirectory) {
+        throw "Variant '$spec' runs the baseline client; pass -BaselineClientDirectory."
     }
     if (-not $name) {
         throw "Variant '$spec' has no name."
@@ -148,10 +165,10 @@ if ($Capture -eq 'presentmon' -and -not $presentMonPath) {
 if ($Capture -eq 'client' -and 'stock' -in $targets) {
     throw 'The stock game has no client frame-time log; a stock variant needs an outside capture (-Capture presentmon on Windows). See docs/benchmarking.md.'
 }
-if ('client' -in $targets) {
-    foreach ($path in $bootPath, $corePath) {
+foreach ($target in @($targets | Where-Object { $_ -ne 'stock' })) {
+    foreach ($path in (Get-BootPath $target), (Get-CorePath $target)) {
         if (-not (Test-Path -LiteralPath $path)) {
-            throw "$path is missing; run scripts/build.ps1 or pass -ClientDirectory."
+            throw "$path is missing; run scripts/build.ps1 or pass -ClientDirectory / -BaselineClientDirectory."
         }
     }
 }
@@ -237,8 +254,16 @@ $script:game = $null
 $script:gameTarget = ''
 $script:userForeground = Get-ForegroundProcessId
 $script:foregroundTaken = [Collections.Generic.List[string]]::new()
-$coreHash = if (Test-Path -LiteralPath $corePath) { (Get-FileHash -LiteralPath $corePath -Algorithm SHA256).Hash } else { '-' }
+$coreHashes = @(foreach ($target in @($targets | Where-Object { $_ -ne 'stock' })) {
+    '{0} core SHA-256 `{1}`' -f $target, (Get-FileHash -LiteralPath (Get-CorePath $target) -Algorithm SHA256).Hash
+})
 $results = [Collections.Generic.List[object]]::new()
+
+# every step goes to bench.log in the results, so a failed run says where.
+function Write-BenchLog([string]$Text) {
+    $line = '{0} {1}' -f (Get-Date -Format 'HH:mm:ss.fff'), $Text
+    Add-Content -LiteralPath (Join-Path $output 'bench.log') -Value $line
+}
 
 # the game must never be the user's foreground window; it runs on a desktop
 # of its own, and this proves it stayed there.
@@ -263,8 +288,8 @@ function Start-Session([string]$Target) {
     # compositor (Linux), so it never reaches the user's screen or input.
     $arguments = @($LaunchOption) + @('-windowed', '-noborder', '-w', '640', '-h', '360', '-nosound',
         '-netconport', $NetconPort, '-netconpassword', $password)
-    if ($Target -eq 'client') {
-        $file = $bootPath
+    if ($Target -ne 'stock') {
+        $file = Get-BootPath $Target
         $arguments = @($gamePath) + $arguments + @('-p2sr_data', $userData)
     } else {
         $file = $gamePath
@@ -272,6 +297,7 @@ function Start-Session([string]$Target) {
     # what Steam sets for the game, so starting it outside Steam needs no
     # steam_appid.txt in the install.
     $environment = @{ SteamAppId = '620'; SteamGameId = '620' }
+    Write-BenchLog ("starting $Target`: $file $($arguments -join ' ')").Replace($password, '<password>')
     $script:game = Start-BackgroundGame -FilePath $file -ArgumentList $arguments -WorkingDirectory $GameRoot `
         -Environment $environment -Compositor $Compositor
     $script:gameTarget = $Target
@@ -279,6 +305,7 @@ function Start-Session([string]$Target) {
     # The engine finishes executing startup configs a few frames after the
     # listener opens; the echo round-trip proves commands are accepted.
     Invoke-Game @('echo ready') 120 | Out-Null
+    Write-BenchLog "net console ready, pid $($script:game.Id)"
     $deadline = (Get-Date).AddSeconds(60)
     while (-not (Resolve-BackgroundGameProcess $script:game)) {
         if ((Get-Date) -gt $deadline) {
@@ -298,6 +325,7 @@ function Start-Session([string]$Target) {
     $script:pluginsSeen[$Target] = @($loaded.Name)
     if ($loaded.Count -and -not $KeepPlugins) {
         foreach ($plugin in @($loaded | Sort-Object Index -Descending)) {
+            Write-BenchLog "plugin_unload $($plugin.Index) ($($plugin.Name))"
             Invoke-Game @("plugin_unload $($plugin.Index)") 30 | Out-Null
         }
         # some plugins (SAR) finish unloading a few frames later.
@@ -314,7 +342,7 @@ function Start-Session([string]$Target) {
     # the client answers p2sr_status; the stock game must not, or it isn't stock.
     $status = Invoke-Game @('p2sr_status')
     $hasClient = $status -notmatch 'Unknown command'
-    if ($Target -eq 'client' -and -not $hasClient) {
+    if ($Target -ne 'stock' -and -not $hasClient) {
         throw "The client didn't load: p2sr_status is unknown. $status"
     }
     if ($Target -eq 'stock' -and $hasClient) {
@@ -325,6 +353,7 @@ function Start-Session([string]$Target) {
     }
 
     $loadCommand = if ($SinglePlayer) { "map $Map" } else { "ss_map $Map" }
+    Write-BenchLog $loadCommand
     Invoke-Game @($loadCommand) 120 | Out-Null
     $deadline = (Get-Date).AddSeconds(120)
     do {
@@ -337,6 +366,7 @@ function Start-Session([string]$Target) {
 
     # the game is never focused, so it must not sleep for being in the
     # background. None of these is saved to the game's config.
+    Write-BenchLog 'map loaded'
     Invoke-Game @("fps_max $FpsMax", 'engine_no_focus_sleep 0') | Out-Null
     if ($Capture -eq 'client' -and -not (Test-GameCommand 'p2sr_frametimes')) {
         throw 'This client build has no p2sr_frametimes (issue #72); use -Capture presentmon on Windows.'
@@ -348,6 +378,8 @@ function Start-Session([string]$Target) {
 function Stop-Session {
     Disconnect-Netcon
     if ($script:game) {
+        $exited = -not (Test-BackgroundGameRunning $script:game)
+        Write-BenchLog "stopping pid $($script:game.Id)$(if ($exited) { ' (it had already exited)' })"
         Stop-BackgroundGame -Game $script:game
         $script:game = $null
     }
@@ -358,6 +390,7 @@ function Invoke-Capture($Entry, [int]$Round) {
     [Threading.Thread]::Sleep([int]($SettleSeconds * 1000))
     Test-Foreground
     $name = '{0}-r{1}' -f $Entry.Name, $Round
+    Write-BenchLog "capturing $name"
     if ($Capture -eq 'presentmon') {
         $path = Join-Path $output "$name.csv"
         # PresentMon warns on stderr when unelevated; Windows PowerShell would
@@ -387,19 +420,46 @@ function Invoke-Capture($Entry, [int]$Round) {
     Test-Foreground
     $metrics | Add-Member Variant $Entry.Name
     $metrics | Add-Member Round $Round
+    # a retried capture replaces the one before it.
+    [void]$results.RemoveAll([Predicate[object]] { param($row) $row.Variant -eq $Entry.Name -and $row.Round -eq $Round })
     $results.Add($metrics)
     Write-Host ('round {0} {1,-16} {2,8:N1} fps  median {3:N3} ms  1% low {4:N1}' -f
         $Round, $Entry.Name, $metrics.AverageFps, $metrics.MedianMs, $metrics.Low1Fps)
+}
+
+# a game that dies before its capture is done (a crash while starting, the
+# user's configs) is started again, and the summary says so; a capture is
+# never kept from a game that died during it.
+$script:restarts = [Collections.Generic.List[string]]::new()
+function Invoke-WithRetry([scriptblock]$Body, [int]$Attempts = 3) {
+    for ($attempt = 1; ; ++$attempt) {
+        try {
+            & $Body
+            return
+        } catch {
+            $died = $script:game -and -not (Test-BackgroundGameRunning $script:game)
+            if (-not $died -or $attempt -ge $Attempts) {
+                throw
+            }
+            $message = "the $($script:gameTarget) game exited ($($_.Exception.Message)); starting it again"
+            Write-Warning $message
+            Write-BenchLog $message
+            $script:restarts.Add($script:gameTarget)
+            Stop-Session
+        }
+    }
 }
 
 $script:clientStatus = ''
 $script:pluginsSeen = @{}
 try {
     if (-not $relaunch) {
-        Start-Session $targets[0]
-        if ($WarmupSeconds) {
-            Invoke-Game $variants[0].Commands | Out-Null
-            [Threading.Thread]::Sleep($WarmupSeconds * 1000)
+        Invoke-WithRetry {
+            Start-Session $targets[0]
+            if ($WarmupSeconds) {
+                Invoke-Game $variants[0].Commands | Out-Null
+                [Threading.Thread]::Sleep($WarmupSeconds * 1000)
+            }
         }
     }
 
@@ -409,18 +469,20 @@ try {
         $order = if ($round % 2) { $variants } else { $variants[($variants.Count - 1)..0] }
         foreach ($entry in $order) {
             if ($relaunch) {
-                Start-Session $entry.Target
-                if ($WarmupSeconds) {
-                    Invoke-Game $entry.Commands | Out-Null
-                    [Threading.Thread]::Sleep($WarmupSeconds * 1000)
-                }
-            }
-            Invoke-Capture $entry $round
-            if ($relaunch) {
-                if ($entry.Target -eq 'client') {
-                    (Invoke-Game @('p2sr_status')).Trim() | Set-Content -LiteralPath (Join-Path $output "p2sr-status-$($entry.Name)-r$round.txt")
+                Invoke-WithRetry {
+                    Start-Session $entry.Target
+                    if ($WarmupSeconds) {
+                        Invoke-Game $entry.Commands | Out-Null
+                        [Threading.Thread]::Sleep($WarmupSeconds * 1000)
+                    }
+                    Invoke-Capture $entry $round
+                    if ($entry.Target -ne 'stock') {
+                        (Invoke-Game @('p2sr_status')).Trim() | Set-Content -LiteralPath (Join-Path $output "p2sr-status-$($entry.Name)-r$round.txt")
+                    }
                 }
                 Stop-Session
+            } else {
+                Invoke-Capture $entry $round
             }
         }
     }
@@ -429,7 +491,7 @@ try {
     if ($script:clientStatus) {
         $script:clientStatus | Set-Content -LiteralPath (Join-Path $output 'p2sr-status.txt')
     }
-    if (-not $relaunch -and $script:gameTarget -eq 'client') {
+    if (-not $relaunch -and $script:gameTarget -ne 'stock') {
         (Invoke-Game @('p2sr_status')).Trim() | Set-Content -LiteralPath (Join-Path $output 'p2sr-status-after.txt')
     }
 } finally {
@@ -449,7 +511,7 @@ $os = if ($IsLinux) { 'Linux' } else { 'Windows' }
 $summary = [Text.StringBuilder]::new()
 [void]$summary.AppendLine("# Benchmark $(Split-Path -Leaf $output)")
 [void]$summary.AppendLine()
-[void]$summary.AppendLine("Map ``$Map`` ($(if ($SinglePlayer) { 'map' } else { 'ss_map' })), fps_max $FpsMax, $Rounds rounds x $Seconds s, $os, capture $Capture, $(if ($relaunch) { 'a fresh game per capture' } else { 'one game' }), core SHA-256 ``$coreHash``.")
+[void]$summary.AppendLine("Map ``$Map`` ($(if ($SinglePlayer) { 'map' } else { 'ss_map' })), fps_max $FpsMax, $Rounds rounds x $Seconds s, $os, capture $Capture, $(if ($relaunch) { 'a fresh game per capture' } else { 'one game' })$(if ($coreHashes.Count) { ', ' + ($coreHashes -join ', ') }).")
 [void]$summary.AppendLine()
 [void]$summary.AppendLine('| Variant | Avg FPS (95% CI) | vs baseline (paired 95% CI) | Median ms | 1% low FPS | CPU busy ms | GPU busy ms |')
 [void]$summary.AppendLine('|---|---:|---:|---:|---:|---:|---:|')
@@ -481,6 +543,9 @@ foreach ($target in $targets) {
         $what = if ($KeepPlugins) { 'kept loaded' } else { 'unloaded before measuring' }
         [void]$summary.AppendLine("- server plugins the game's configs loaded in ``$target``, $what`: $($names -join ', ')")
     }
+}
+if ($script:restarts.Count) {
+    [void]$summary.AppendLine("- games that exited before their capture finished and were started again: $($script:restarts -join ', ')")
 }
 if ($script:foregroundTaken.Count) {
     [void]$summary.AppendLine()
