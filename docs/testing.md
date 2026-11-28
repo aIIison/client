@@ -62,10 +62,11 @@ message names the script line. The whole test fails after 300 seconds. When the 
 client logs the result and quits the game.
 
 The client always runs `cl_mouseenable 0` first, so a test copy never takes the mouse, whatever
-the script does. Commands that only exist in a feature (`p2sr_status`, `p2sr_debug_events`) can
-be used like any console command.
+the script does. The client's own commands (`p2sr_status`, `p2sr_debug_events`, a feature's
+`p2sr_...` commands) are console commands like any other.
 
-A script with a mistake (an unknown `p2sr_` command or event, a missing number) fails before the
+A script with a mistake (an unknown event, a missing number, or a word that starts like a test
+step but isn't one, such as `p2sr_waitt`) fails before the
 game does anything, and the log says which line is wrong.
 
 A wait counts an event that fired after the last console command, even one that came in the

@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <initializer_list>
 #include <sstream>
 
 namespace p2sr {
@@ -28,6 +29,16 @@ namespace p2sr {
 					event = static_cast< std::int32_t >( index );
 					return true;
 				}
+			}
+			return false;
+		}
+
+		// a word that starts like a test step but isn't one. every other word,
+		// p2sr_ commands included, is a console command.
+		bool looks_like_step( const std::string& word ) {
+			for( const char* prefix : { "p2sr_wait", "p2sr_expect", "p2sr_pass", "p2sr_fail" } ) {
+				if( word.rfind( prefix, 0 ) == 0 )
+					return true;
 			}
 			return false;
 		}
@@ -93,7 +104,9 @@ namespace p2sr {
 			} else if( word == "p2sr_fail" ) {
 				step.m_kind = test_step_kind_t::fail;
 				step.m_text = rest.empty( ) ? "the script failed" : rest;
-			} else if( word.rfind( "p2sr_", 0 ) == 0 && word != "p2sr_status" && word != "p2sr_debug_events" ) {
+			} else if( looks_like_step( word ) ) {
+				// a misspelt step would otherwise go to the console and the
+				// test would carry on without it.
 				error = where + "unknown test command \"" + word + "\"";
 				return false;
 			} else {

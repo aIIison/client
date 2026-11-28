@@ -398,7 +398,7 @@ namespace p2sr::tests {
 			const auto refused = [ & ]( const char* text, const char* expected ) {
 				return !parse_test_script( text, steps, error ) && error.find( expected ) != std::string::npos;
 			};
-			return parsed && refused( "p2sr_wait_event no_such_event", "unknown event" ) && refused( "p2sr_wait ten", "frames" ) && refused( "p2sr_teleport 1", "unknown test command" ) &&
+			return parsed && refused( "p2sr_wait_event no_such_event", "unknown event" ) && refused( "p2sr_wait ten", "frames" ) && refused( "p2sr_waitt 10", "unknown test command" ) &&
 			       refused( "x\np2sr_expect_state health 100", "line 2" ) && refused( "p2sr_wait_event frame -1", "positive" );
 		}
 
