@@ -35,6 +35,7 @@ Rules that hold for every contract:
 | `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
 | `os/os.h` | pages, protection, modules, dynamic loading, paths, threads | 0.6 (#17), in `os/os_windows.cpp` and `os/os_linux.cpp` | `memory/`, `engine/`, boot (#6, #19), mod loader (#23), leaderboard (#24), every area that needs the OS |
 | `os/abi.h` | calling conventions, compiler attributes, the register thunk | 0.6 (#17) | every hook and engine call, `memory/`, `engine/`, `platform/`, `fixes/`, `frontend/` |
+| `os/http.h` | one blocking HTTP GET for worker threads | 2.10 (#24), in `os/http_windows.cpp` and `os/http_linux.cpp` | leaderboard (#24), later network features |
 
 ---
 
@@ -254,6 +255,27 @@ at the API boundary. Functions that can fail return `false`, `0` or null and nev
 
 Parsing a mapped image (PE or ELF headers, sections, pattern scans) is portable code in
 `memory/image.h` and `memory/pattern.h`, not part of this contract.
+
+## `os/http.h`
+
+Added by task 2.10 (#24) next to `os/os.h`, which stays unchanged. In namespace `p2sr::os`:
+
+- `http_available( )`: WinHTTP on Windows (always there); on Linux, libcurl loaded once at
+  runtime with `dlopen` (`libcurl.so.4` from the Steam Runtime, else `libcurl-gnutls.so.4`).
+  Nothing is linked or vendored, so no TLS library ships with the client.
+- `http_get( http_request_t )` performs one GET and **blocks**: it is for worker threads, never
+  the game thread. The body streams to a sink callback in chunks; an optional progress callback
+  and an `std::atomic_bool` cancel flag can stop it. It sends `User-Agent` and the conditional
+  headers it is given (`If-None-Match`, `If-Modified-Since`), accepts gzip and deflate and
+  decodes them before the sink, follows redirects, and applies one timeout to connecting and to
+  any stall while receiving.
+- `http_response_t` carries `http_status_t` (`ok`, `not_modified`, `http_error`,
+  `network_error`, `timeout`, `cancelled`, `unavailable`), the status code, the bytes delivered,
+  `ETag` and `Last-Modified`, and a short error text. Only a 2xx body reaches the sink.
+- `http_status_name( )` for logs.
+
+Asynchronous use (a queue, a worker, caching) is portable code in the feature that needs it; see
+`leaderboard/leaderboard.h`.
 
 ## `os/abi.h`
 
