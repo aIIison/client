@@ -536,7 +536,7 @@ namespace p2sr {
 					close_database( );
 				}
 
-				const bool  corrupt = result == open_result_t::corrupt || ( result == open_result_t::opened && corrupt_code( error ) );
+				const bool        corrupt  = result == open_result_t::corrupt || ( result == open_result_t::opened && corrupt_code( error ) );
 				const std::string moved_to = corrupt && attempt == 0 ? move_database_aside( m_path ) : std::string{ };
 				if( moved_to.empty( ) )
 					return false;
