@@ -20,9 +20,10 @@ param(
     [switch]$SinglePlayer,
     [int]$FpsMax = 0,
     # Where frame times come from. "presentmon" (Windows) times presents from
-    # outside the game and sees both targets. "client" reads the client's own
-    # log (p2sr_frametimes, issue #72), which only exists in the client
-    # target. "auto" picks PresentMon when it is found, else the client log.
+    # outside the game and sees every target. "client" reads the client's own
+    # frame log (p2sr_trace, logs/frame_metrics.csv in its user data), which
+    # only client targets have. "auto" picks PresentMon when it is found, else
+    # the client log.
     [ValidateSet('auto', 'presentmon', 'client')][string]$Capture = 'auto',
     # PresentMon's console build; else $env:PRESENTMON, PresentMon on PATH,
     # or .tools/PresentMon.exe in this repository (docs/benchmarking.md).
@@ -37,9 +38,7 @@ param(
     [string]$OutputDirectory = '',
     [int]$NetconPort = 2121,
     [string]$NetconPassword = '',
-    [string[]]$LaunchOption = @('-novid', '-vulkan'),
-    # Linux: the headless compositor the game runs under.
-    [string[]]$Compositor = @('gamescope', '--backend', 'headless', '-W', '640', '-H', '360', '--'),
+    [string[]]$LaunchOption = @('-vulkan'),
     # How long to wait for a Portal 2 someone else started to close.
     [ValidateRange(0, 86400)][int]$WaitForGameSeconds = 1800,
     # Leave server plugins that the user's configs load (plugin_load in
@@ -70,8 +69,7 @@ if (-not $GameRoot) {
 }
 $GameRoot = [IO.Path]::GetFullPath($GameRoot)
 if (-not $ClientDirectory) {
-    $buildPreset = if ($IsLinux) { 'linux-x86' } else { 'vs2022-x86' }
-    $ClientDirectory = Join-Path $repo "build/$buildPreset/Release"
+    $ClientDirectory = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86' })
 }
 # the client folder each target starts from; stock has none.
 $clientFolders = @{ client = [IO.Path]::GetFullPath($ClientDirectory) }
@@ -79,12 +77,11 @@ if ($BaselineClientDirectory) {
     $clientFolders['baseline'] = [IO.Path]::GetFullPath($BaselineClientDirectory)
 }
 function Get-BootPath([string]$Target) {
-    Join-Path $clientFolders[$Target] $(if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' })
+    Join-Path $clientFolders[$Target] $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })
 }
 function Get-CorePath([string]$Target) {
-    Join-Path $clientFolders[$Target] $(if ($IsLinux) { 'p2sr_core.so' } else { 'p2sr_core.dll' })
+    Join-Path $clientFolders[$Target] $(if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' })
 }
-$gamePath = Join-Path $GameRoot $(if ($IsLinux) { 'portal2.sh' } else { 'portal2.exe' })
 
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $repo ('artifacts/bench/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -155,12 +152,12 @@ function Find-PresentMon {
     }
     return ''
 }
-$presentMonPath = if ($IsLinux) { '' } else { Find-PresentMon }
+$presentMonPath = if ($onWindows) { Find-PresentMon } else { '' }
 if ($Capture -eq 'auto') {
     $Capture = if ($presentMonPath) { 'presentmon' } else { 'client' }
 }
 if ($Capture -eq 'presentmon' -and -not $presentMonPath) {
-    throw $(if ($IsLinux) { 'PresentMon is Windows only; use -Capture client.' } else { 'PresentMon was not found; see docs/benchmarking.md or pass -PresentMon.' })
+    throw $(if ($onWindows) { 'PresentMon was not found; see docs/benchmarking.md or pass -PresentMon.' } else { 'PresentMon is Windows only; use -Capture client.' })
 }
 if ($Capture -eq 'client' -and 'stock' -in $targets) {
     throw 'The stock game has no client frame-time log; a stock variant needs an outside capture (-Capture presentmon on Windows). See docs/benchmarking.md.'
@@ -226,14 +223,25 @@ function Measure-PresentMonCapture([string]$Path) {
     return Measure-Frames $frames $cpu $gpu $Path
 }
 
-# p2sr_frametimes writes time_ms,frame_ms rows (issue #72).
+# p2sr_trace 0 writes every frame it kept since the game started
+# (qpc,frame_ms,...), so a capture is the rows after the previous one's,
+# up to $Seconds of frames.
 function Measure-ClientCapture([string]$Path) {
-    $rows = @(Import-Csv -LiteralPath $Path)
-    $frames = [double[]]@($rows | Where-Object { [double]$_.time_ms -le $Seconds * 1000.0 } |
-        ForEach-Object { [double]$_.frame_ms } | Where-Object { $_ -gt 0 })
-    return Measure-Frames $frames @() @() $Path
+    $rows = @(Import-Csv -LiteralPath $Path | Where-Object { [double]$_.qpc -gt $script:traceQpc })
+    if ($rows.Count) {
+        $script:traceQpc = [double]$rows[-1].qpc
+    }
+    $frames = [Collections.Generic.List[double]]::new()
+    $total = 0.0
+    foreach ($row in $rows) {
+        $total += [double]$row.frame_ms
+        if ($total -gt $Seconds * 1000.0) {
+            break
+        }
+        $frames.Add([double]$row.frame_ms)
+    }
+    return Measure-Frames ([double[]]$frames.ToArray()) @() @() $Path
 }
-
 function Get-Interval([double[]]$Values) {
     $count = $Values.Count
     $mean = ($Values | Measure-Object -Average).Average
@@ -265,8 +273,8 @@ function Write-BenchLog([string]$Text) {
     Add-Content -LiteralPath (Join-Path $output 'bench.log') -Value $line
 }
 
-# the game must never be the user's foreground window; it runs on a desktop
-# of its own, and this proves it stayed there.
+# the game must never be the user's foreground window; the launcher keeps it
+# from being shown or activated, and this proves it.
 function Test-Foreground {
     if (-not $script:game) {
         return
@@ -284,22 +292,16 @@ function Start-Session([string]$Target) {
     if (-not (Wait-NoRunningGame $WaitForGameSeconds)) {
         throw "Portal 2 was still running after $WaitForGameSeconds s; the benchmark needs the machine to itself."
     }
-    # windowed and small, muted; on its own desktop (Windows) or headless
-    # compositor (Linux), so it never reaches the user's screen or input.
-    $arguments = @($LaunchOption) + @('-windowed', '-noborder', '-w', '640', '-h', '360', '-nosound',
-        '-netconport', $NetconPort, '-netconpassword', $password)
+    # hidden, muted and never focused (scripts/lib/game_process.ps1).
+    $arguments = @($LaunchOption) + @('-nosound', '-netconport', $NetconPort, '-netconpassword', $password)
+    $boot = ''
     if ($Target -ne 'stock') {
-        $file = Get-BootPath $Target
-        $arguments = @($gamePath) + $arguments + @('-p2sr_data', $userData)
-    } else {
-        $file = $gamePath
+        $boot = Get-BootPath $Target
+        $arguments += @('-p2sr_data', $userData)
     }
-    # what Steam sets for the game, so starting it outside Steam needs no
-    # steam_appid.txt in the install.
-    $environment = @{ SteamAppId = '620'; SteamGameId = '620' }
-    Write-BenchLog ("starting $Target`: $file $($arguments -join ' ')").Replace($password, '<password>')
-    $script:game = Start-BackgroundGame -FilePath $file -ArgumentList $arguments -WorkingDirectory $GameRoot `
-        -Environment $environment -Compositor $Compositor
+    Write-BenchLog ("starting $Target`: $(if ($boot) { $boot } else { 'stock' }) $($arguments -join ' ')").Replace($password, '<password>')
+    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments
+    $script:traceQpc = 0.0
     $script:gameTarget = $Target
     Connect-Netcon -Port $NetconPort -Password $password -Running { Test-BackgroundGameRunning $script:game }
     # The engine finishes executing startup configs a few frames after the
@@ -368,8 +370,8 @@ function Start-Session([string]$Target) {
     # background. None of these is saved to the game's config.
     Write-BenchLog 'map loaded'
     Invoke-Game @("fps_max $FpsMax", 'engine_no_focus_sleep 0') | Out-Null
-    if ($Capture -eq 'client' -and -not (Test-GameCommand 'p2sr_frametimes')) {
-        throw 'This client build has no p2sr_frametimes (issue #72); use -Capture presentmon on Windows.'
+    if ($Capture -eq 'client' -and -not (Test-GameCommand 'p2sr_trace')) {
+        throw 'This client build has no p2sr_trace (the frame log of #69 and #72); use -Capture presentmon on Windows.'
     }
 }
 
@@ -380,7 +382,7 @@ function Stop-Session {
     if ($script:game) {
         $exited = -not (Test-BackgroundGameRunning $script:game)
         Write-BenchLog "stopping pid $($script:game.Id)$(if ($exited) { ' (it had already exited)' })"
-        Stop-BackgroundGame -Game $script:game
+        Stop-BackgroundGame $script:game
         $script:game = $null
     }
 }
@@ -403,15 +405,15 @@ function Invoke-Capture($Entry, [int]$Round) {
         }
         $metrics = Measure-PresentMonCapture $path
     } else {
-        $started = Invoke-Game @('p2sr_frametimes start')
-        if ($started -notmatch 'recording') {
-            throw "p2sr_frametimes didn't start: $started"
+        $started = Invoke-Game @('p2sr_trace 1')
+        if ($started -notmatch 'tracing frames') {
+            throw "p2sr_trace didn't start: $started"
         }
         [Threading.Thread]::Sleep(($Seconds + 1) * 1000)
-        $stopped = Invoke-Game @("p2sr_frametimes stop $name") 30
-        $match = [regex]::Match($stopped, 'frame times written: (.+) \(\d+ frames\)')
+        $stopped = Invoke-Game @('p2sr_trace 0') 30
+        $match = [regex]::Match($stopped, 'metrics written: ([^\r\n]+)')
         if (-not $match.Success) {
-            throw "p2sr_frametimes didn't write its log: $stopped"
+            throw "p2sr_trace didn't write its log: $stopped"
         }
         $path = Join-Path $output "$name.csv"
         Copy-Item -LiteralPath $match.Groups[1].Value.Trim() -Destination $path -Force
@@ -507,7 +509,7 @@ $results | Select-Object Variant, Round, Frames, AverageFps, MedianMs, P99Ms, Lo
     Export-Csv -NoTypeInformation -LiteralPath (Join-Path $output 'results.csv')
 
 $baseline = $variants[0].Name
-$os = if ($IsLinux) { 'Linux' } else { 'Windows' }
+$os = if ($onWindows) { 'Windows' } else { 'Linux' }
 $summary = [Text.StringBuilder]::new()
 [void]$summary.AppendLine("# Benchmark $(Split-Path -Leaf $output)")
 [void]$summary.AppendLine()
