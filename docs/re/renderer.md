@@ -10,7 +10,10 @@ Task 0.7 (#18). Feeds the render hook #7 and the boot tasks #6 and #19. Format: 
 | Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | image base `0x10000000` |
 | Windows | `bin/dxvk_d3d9.dll` as shipped by the game | `7bf7c95d81ff33b951ff985037401ff5a792474f1e3b9c5d2f521affb92b9073` | on this machine kept as `dxvk_d3d9.dll.p2boost-original` |
 | Windows | `bin/dxvk_d3d9.dll` installed by p2boost | `44a2e749694128710cce3a545c954bd9d986dd6a8ea61bb08d931c2ef0190488` | official DXVK 3.0.2 x86 (the hash p2boost accepts) |
-| Linux | `bin/shaderapivk.so`, `bin/libdxvk_d3d9.so`, `bin/materialsystem.so` | — | not on this machine |
+| Linux | `bin/linux32/shaderapivk.so` | `3c498c16a452e834f112bf8de8143443284c041b3bc282b6164a89be3e300a0d` | imports named, internal functions not; has `TEXTREL` |
+| Linux | `bin/linux32/libdxvk_d3d9.so` | `4e85ee635c0cfe804d6e33ba3c2768efae2637c6d54120799c0bd591cd078945` | stripped; DXVK-native, the game's log says `DXVK: v2.0` |
+| Linux | `bin/linux32/materialsystem.so` | `b3926e4624570baccb87e6cf8eae2971c030a666f965a32bf4e3fec086a18458` | only for the `-vulkan` switch |
+| Linux | `bin/linux32/launcher.so` | `279807f46fe2c9cd62b1c1ff6c17118b9b81257f6aeb54874d89c74967c8757b` | window creation |
 
 The game folder has no `vulkan-1.dll` (checked: install root and `bin/`), so the Vulkan loader
 comes from Windows (`SysWOW64` for this 32-bit process; inferred, standard loader search).
@@ -101,7 +104,7 @@ by the address, then each was checked in REA.
 
 ### `dxvk_device`
 
-- **Module:** `shaderapivk.dll` (Windows). Linux: none yet.
+- **Module:** `shaderapivk.dll` (Windows). Linux: `shaderapivk.so`, see [Linux `dxvk_device`](#linux-dxvk_device).
 - **Function:** shader device init (`FUN_10023260`, `0x10023260`, RVA `0x23260`), right after
   the device is created.
 - **Used by:** `engine_signatures_t` (`dxvk_device`, `xref_dxvk_device_global`), declared in
@@ -122,7 +125,7 @@ by the address, then each was checked in REA.
   ```
   Offset 17 holds `0x100da5d8` (relocated at load). `find_dxvk_device` reads that pointer, then
   reads the device from it: two dereferences, as its comment says.
-- **Signature (Linux):** none. Needs a port issue once the Linux binaries are analysed.
+- **Signature (Linux):** see [Linux `dxvk_device`](#linux-dxvk_device).
 - **Matches:** exactly 1 in the analysed `shaderapivk.dll` (whole file, every section). Counted
   with a byte scan of the copy, then the hit was checked in REA. The same scan finds p2boost's
   `viewport_commit_skip` once, at `0x100127b7`.
@@ -171,47 +174,138 @@ in the game (check which `dxvk_d3d9.dll` path is loaded).
 
 ## Linux
 
-**Everything in this section is unverified: needs the Linux binaries.** Nothing Linux-specific
-was available to REA (see [loader.md](loader.md#binaries)).
+Task 0.7b (#36). Analysed statically on Windows with **IDA (idalib) and GNU binutils in WSL**,
+not REA: REA on this Windows host still accepts PE files only (`open_binary` succeeded, then
+every analysis call returned `provider_unavailable`: "Windows Ghidra P0 accepts PE targets
+only", no Hopper on Windows, REA's IDA provider not configured). The check list in #18 allowed
+"REA on a Linux host, or IDA". The binaries were copied out of a native Linux Steam install of
+Portal 2 (inside WSL); `portal2_linux` has the same SHA-256 as the copy listed in
+[loader.md](loader.md#binaries), so it is the same build. No game was run for this task; the
+DXVK log quoted below was written by an earlier run on that install.
 
-What is expected, and why:
+### The module chain
 
-- **Module names:** `bin/materialsystem.so` → `bin/shaderapivk.so` → `bin/libdxvk_d3d9.so`
-  (DXVK built as a native Linux library) → `libvulkan.so.1` from the system or the Steam Runtime.
-  The names come from the task description, not from a file listing.
-- **D3D9 API to DXVK:** on Windows shaderapivk speaks only D3D9 to DXVK and nothing else. If the
-  Linux shaderapivk is the same code built for Linux, it calls `Direct3DCreate9` in
-  `libdxvk_d3d9.so` and uses `IDirect3DDevice9` through the same vtable layout. That would let
-  one D3D9 render backend serve both OSes.
-- **Calling convention of the D3D9 methods (32-bit):** the most important open question. On
-  Windows they are `__stdcall` (callee cleans the stack). The DXVK-native v3.0.2 headers vendored
-  in `third_party/dxvk_native_headers` define `STDMETHODCALLTYPE`, `__stdcall` and `WINAPI` as
-  nothing and declare COM methods as plain C++ virtual functions (`windows/windows_base.h`,
-  "Ignore these." and the `STDMETHOD` macros). Code built against those headers uses the default
-  i386 System V convention for member functions: `this` as the first stack argument, caller
-  cleans the stack. Slot numbers stay the same, because the Itanium C++ ABI vtable puts its
-  offset and RTTI fields before the address point the object points to. So on Linux the hooks
-  are expected to be `HRESULT Present( IDirect3DDevice9*, const RECT*, const RECT*, HWND,
-  const RGNDATA* )` with no `stdcall` attribute. This is `inferred` from public headers, not
-  from the game's binaries: the game's `libdxvk_d3d9.so` and `shaderapivk.so` may come from an
-  older DXVK-native build with different headers. The answer decides the alias in `os/abi.h` for
-  D3D9 hooks on Linux.
+```
+launcher.so        -vulkan  ->  SDL window with SDL_WINDOW_VULKAN
+materialsystem.so  -vulkan  ->  shaderapivk.so  --D3D9 API-->  libdxvk_d3d9.so  --dlopen-->  libvulkan.so.1
+```
 
-Checks that would confirm each point (REA on a Linux host, or IDA):
+1. **The launcher creates a Vulkan window.** `launcher.so` (`0x37ba0`, the game window
+   creation) calls `SDL_CreateWindow` with flags `0x10000008` (`SDL_WINDOW_VULKAN |
+   SDL_WINDOW_SHOWN`) in Vulkan mode and `0xA` (OpenGL) otherwise, and creates a GL context only
+   in OpenGL mode. At start-up (`0x38240`) it skips `SDL_GL_LoadLibrary` in Vulkan mode.
+2. **materialsystem picks the shader API** (`materialsystem.so`, `0x498c0`): `-noshaderapi`
+   gives `shaderapiempty`; otherwise, in gamepad UI mode, `shaderapivk` unless `-opengl`;
+   otherwise `shaderapivk` with `-vulkan` and `shaderapidx9` without. The choice (3 = vk,
+   2 = dx9, 4 = empty) is stored at `this+0x2b88` and mapped to the module name at `0x45620`.
+   On Linux `shaderapidx9.so` is the OpenGL path through `libtogl.so`.
+3. **Gamepad UI mode makes Vulkan the default.** `launcher.so` (`0x1fe10`) and
+   `materialsystem.so` (`0xad3f0`) decide it the same way: `-nogamepadui` turns it off,
+   `-gamepadui` on, and otherwise it is on when the environment variable `SteamDeck` is a
+   non-zero number. Windows has the same switch with `-dx9` in place of `-opengl`.
+4. **shaderapivk talks only D3D9 to DXVK.** `shaderapivk.so` lists `libdxvk_d3d9.so` in
+   `DT_NEEDED` (a link-time dependency, not a `dlopen`) and imports exactly one symbol from it,
+   `Direct3DCreate9`. It has no Vulkan dependency.
+5. **DXVK-native loads Vulkan itself.** `libdxvk_d3d9.so` (`SONAME libdxvk_d3d9.so`) needs only
+   libc, libdl, libm, libpthread and `libSDL2-2.0.so.0`. It contains the names `libvulkan.so.1`,
+   `libvulkan.so` and `vkGetInstanceProcAddr`, so it opens the Vulkan loader at run time, and it
+   uses SDL2 for the surface (`SDL_Vulkan_CreateSurface`). Exports: `Direct3DCreate9`,
+   `Direct3DCreate9Ex`, `Direct3DShaderValidatorCreate9`,
+   `Direct3D9EnableMaximizedWindowedModeShim`, `Direct3D9ForceHybridEnumeration`,
+   `DXVK_RegisterAnnotation`, `DXVK_UnRegisterAnnotation`.
+6. **Seen at run time** (`portal2_linux_d3d9.log` from an earlier run on this install, not a run
+   for this task): `Game: portal2_linux`, `DXVK: v2.0`, "Built-in extension providers: SDL2
+   WSI", instance extension `VK_KHR_xlib_surface`, device `llvmpipe` (WSL has no GPU Vulkan
+   driver). So the chain above is the one the game uses.
 
-1. `shaderapivk.so`: dynamic imports. Expect `Direct3DCreate9` from `libdxvk_d3d9.so` and no
-   `vk*` imports. Record `DT_NEEDED`.
-2. `shaderapivk.so`: the shader device's present function (Linux modules keep symbols, so
-   search for `Present` in the class that also references `"Internal driver error at Present"`).
-   Look at the call through vtable offset `+0x44`: does the caller `add esp, 0x14` after the call
-   (cdecl) or not (stdcall)? Do the same for `CreateDevice` (`+0x40` on `IDirect3D9`) and `Reset`
-   (`+0x40` on the device).
-3. `libdxvk_d3d9.so`: the device's `Present` implementation. Does it end with `ret 0x14`
-   (stdcall) or `ret` (cdecl)? Its vtable: confirm Present at slot 17 and Reset at 16.
-4. `shaderapivk.so`: the device global and a Linux `dxvk_device` signature, found from
-   `Direct3DCreate9` the same way as on Windows. Compare the Windows and Linux functions with
-   REA's `compare_functions`.
-5. `materialsystem.so`: the same `-vulkan` switch.
+All of these modules live in `bin/linux32/`, not `bin/`.
+
+- **Confidence:** observed (dynamic sections, imports, exports, strings, disassembly).
+  **Status:** verified (static, Linux binaries).
+
+### Where the D3D9 device is created
+
+All in `shaderapivk.so`, the same steps as on Windows. Names are ours.
+
+| Step | Address | What it does |
+|---|---|---|
+| Create D3D9 | `0x56920` (vtable entry at `0xcf400`) | `Direct3DCreate9( 32 )`, stores the `IDirect3D9*` at `this+0x30`; "Failed to create D3D9!" on null |
+| Device init | `0x54f90` | `IDirect3D9::GetDeviceCaps` (slot 14, `+0x38`), the create helper, then stores the device in the global `0x11aff8` at `0x550fd` |
+| Create helper | `0x54e60` | `IDirect3D9::CreateDevice` (slot 16, `+0x40`); sleeps 1 s and retries, then retries with changed present parameters ("Failed to create %s device!") |
+| Present | `0x56380` | `EndScene` (`+0xa8`), then `IDirect3DDevice9::Present` (slot 17, `+0x44`) at `0x565fb` (with rects) or `0x56688` (full window), then `BeginScene` (`+0xa4`); checks `ThreadInMainThread` as on Windows |
+| Device lost | `0x55b80` | `TestCooperativeLevel` (slot 3, `+0x0c`); handles `D3DERR_DEVICELOST` (`0x88760868`) and `D3DERR_DEVICENOTRESET` (`0x88760869`) |
+| Reset | `0x55740` | `IDirect3DDevice9::Reset` (slot 16, `+0x40`) on the global; "ResizeWindow: Reset failed" |
+
+There is one device global, `0x11aff8` (in `.data`).
+
+### Calling convention of the D3D9 methods
+
+**cdecl, with `this` as the first stack argument.** Not stdcall. Both sides agree:
+
+- **Callers in `shaderapivk.so` clean the stack.** Every call through the device or
+  `IDirect3D9` vtable is followed by `add esp`. `Reset` in `0x55740`:
+  ```
+  mov  eax, ds:dword_11AFF8   ; the device
+  mov  edx, [eax]
+  push esi                    ; D3DPRESENT_PARAMETERS*
+  push eax                    ; this
+  call dword ptr [edx+40h]    ; IDirect3DDevice9::Reset
+  add  esp, 10h               ; the caller cleans
+  ```
+  `Present` at `0x56688`: four pushes and one pre-stored argument, `call [edx+44h]`,
+  `add esp, 20h`.
+- **DXVK's implementations return with a plain `ret`.** The `D3D9DeviceEx` vtable in
+  `libdxvk_d3d9.so` was found from its RTTI: type name `N4dxvk12D3D9DeviceExE` at `0x258a10`,
+  typeinfo `0x34be10`, vtable address point `0x34c1ec`, `offset_to_top` 0 (the primary vtable).
+  Slot 17 (`0x66320`) takes five arguments and forwards them, plus a 0 flags argument, to
+  `PresentEx` (`0x662e0`), then `retn`. Slot 16 (`0x61c70`) takes `this` and the present
+  parameters and ends with `retn`. The slot numbers match Windows (Present 17, Reset 16).
+
+So on Linux the hooks are `HRESULT Present( IDirect3DDevice9*, const RECT*, const RECT*, HWND,
+const RGNDATA* )` with no calling-convention attribute, which is what `P2SR_STDCALL` already
+expands to on Linux in `os/abi.h`. The inference in #18 from the vendored DXVK-native headers
+holds for the game's own, older (v2.0) build.
+
+- **Confidence:** observed. **Status:** verified (static, Linux binaries).
+
+### Linux `dxvk_device`
+
+- **Module:** `shaderapivk.so`.
+- **Function:** device init (`0x54f90`), right after the device is created: the same place as
+  the Windows signature.
+- **Signature (Linux):** `83 EC 08 89 2D ? ? ? ? 68 E1 0D 74 5E 53 E8`,
+  `xref_dxvk_device_global = 5`. At `0x550fa` it reads:
+  ```
+  83 EC 08              sub  esp, 8
+  89 2D F8 AF 11 00     mov  [0x11aff8], ebp    ; the new device; offset 5 is the global's address
+  68 E1 0D 74 5E        push 0x5e740de1         ; the marker the Windows signature also contains
+  53                    push ebx
+  E8 ...                call 0x51be0
+  ```
+  The operand at offset 5 carries an `R_386_RELATIVE` relocation (`readelf -r`:
+  `000550ff R_386_RELATIVE`) and the module has `TEXTREL`, so in memory those four bytes are the
+  global's absolute address, as on Windows, and `find_dxvk_device` can read it the same way.
+- **Matches:** exactly 1 in the whole file (IDA `find_bytes`); the shorter
+  `89 2D ? ? ? ? 68 E1 0D 74 5E` and the marker push alone are also unique.
+- **How found:** from the `Direct3DCreate9` import to its caller, to the `CreateDevice` helper
+  (`IDirect3D9` slot 16), to its caller `0x54f90`, which stores the result in `0x11aff8`.
+- **Not in `signatures_linux.cpp` yet:** this task only changes these notes; the render hook
+  (#7) or the engine bridge (#8) adds it to the engine signature files.
+- **Confidence:** observed. **Status:** verified (static, Linux binaries). Not yet seen in the
+  game by this project.
+- **Risks:** as on Windows, the global is 0 until the shader device initialises.
+
+### What this means for #7 and #19
+
+- One D3D9 render backend serves both OSes; only the hook prototypes differ, and `os/abi.h`
+  already covers that.
+- The Windows plan to catch the device at creation (patch the `Direct3DCreate9` import when
+  shaderapivk loads) has a Linux equivalent: `shaderapivk.so` reaches `Direct3DCreate9` through
+  its GOT, bound to `libdxvk_d3d9.so`, so a preloaded library can either define
+  `Direct3DCreate9` itself (the global lookup finds the preload first) or patch that GOT entry
+  after `shaderapivk.so` loads. `inferred` from ELF symbol resolution rules; confirm in the game.
+- Test launches can pass `-nomousegrab` (read by `launcher.so`) so the game never grabs the
+  cursor.
 
 ---
 
@@ -219,7 +313,7 @@ Checks that would confirm each point (REA on a Linux host, or IDA):
 
 **Use D3D9 through DXVK on both OSes: hook `IDirect3DDevice9::Present` and `Reset`, and write a
 small RmlUi render interface on D3D9.** Fall back to `vkQueuePresentKHR` plus RmlUi's Vulkan
-renderer only if check 2 or 3 above shows Linux does not use the D3D9 interface.
+renderer only if the game ever stops using the D3D9 interface; on Linux it does use it (#36).
 
 Why:
 
@@ -242,8 +336,9 @@ Costs to plan for in #7:
   scissor, transform). It is small.
 - The Present hook may run on the render thread (see above); UI data must be handed over without
   locks on the frame path, for example double-buffered.
-- The Linux calling convention must be confirmed first (checks 2 and 3). If it is cdecl, only the
-  hook signatures in `os/abi.h` change; the backend stays the same.
+- The Linux calling convention is cdecl (verified in #36, see
+  [above](#calling-convention-of-the-d3d9-methods)): only the hook prototypes differ, through
+  `os/abi.h`; the backend stays the same.
 
 This recommendation is a design choice built on the facts above, not a measured result. No game
 was run for this task.
