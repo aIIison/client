@@ -1,8 +1,11 @@
 #include "client.h"
 
+#include "store_schema.h"
 #include "version.h"
 
 #include <cstdio>
+#include <filesystem>
+#include <system_error>
 
 namespace p2sr {
 
@@ -26,6 +29,11 @@ namespace p2sr {
 		m_errors.clear( );
 		m_available.fill( false );
 
+		// the folder may not exist on first start. if it can't be made, the
+		// config and store below fail and say so in p2sr_status.
+		std::error_code error;
+		std::filesystem::create_directories( std::filesystem::u8path( m_user_data ), error );
+
 		install_features( );
 		apply_enabled_state( );
 		m_started = true;
@@ -40,6 +48,11 @@ namespace p2sr {
 		// write attempts while they install.
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
+
+		// a damaged history file was moved aside and a fresh one started.
+		std::string moved_to;
+		if( last_store_recovery( moved_to ) )
+			m_errors.emplace_back( "run history was damaged and moved to " + moved_to + "; a new one was started" );
 	}
 
 	void Client::require( bool installed, const char* error ) {
