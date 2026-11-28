@@ -207,8 +207,8 @@ namespace p2sr {
 		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
 		// front-end trims; on an OS without their values the rows just stay
 		// unavailable in p2sr_status.
-		if( HideWorkshop::supported( ) )
-			require( feature_t::hide_workshop, m_hide_workshop.install( m_events ), "hide_workshop couldn't start" );
+		if( HideStockMenu::supported( ) )
+			require( feature_t::hide_stock_menu, m_hide_stock_menu.install( m_events ), "hide_stock_menu couldn't start" );
 
 		// this session's attempt stats count the timer's attempts as they
 		// end; they listen before the timer so they still see each one.
@@ -506,7 +506,7 @@ namespace p2sr {
 		// a recording still running stops when the game disconnects; Demos
 		// moves what it has and its worker finishes.
 		m_demos.remove( );
-		m_hide_workshop.remove( );
+		m_hide_stock_menu.remove( );
 		// the menu and the HUD read the timer and the triggers split it, so
 		// the timer goes last of them, before the store it records into.
 		m_menu.remove( );
@@ -582,7 +582,7 @@ namespace p2sr {
 	// m_x.set_enabled( feature_active( feature_t::x ) ).
 	void Client::apply_enabled_state( ) noexcept {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
-		m_hide_workshop.set_enabled( feature_active( feature_t::hide_workshop ) );
+		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		m_hud.set_enabled( feature_active( feature_t::hud ) );
 		m_menu.set_enabled( feature_active( feature_t::main_menu ) && !m_menu_aside );

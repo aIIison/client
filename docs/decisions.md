@@ -38,6 +38,14 @@ needs a new store read, so it goes through a `contract` issue; the rest of 3.2 d
 **Means:** #93 provides the numbers (`features/attempts/`); #92 draws them in the detail panel,
 and the HUD's attempt element shows them in #110. The store read is the `contract` issue #109.
 
+### 2026-11-28 · contributor (PortalRex) · Visible test windows for the front-end checks
+**Decision:** for #16's checks only, an agent may start a visible Portal 2 window (muted, and
+never activated or brought to the front), but only while the person at the computer has been
+away for several minutes and isn't running the game.
+**Means:** hidden test copies stay the default (`docs/testing.md`). The front-end trims in #16
+were checked and timed that way; `docs/re/frontend.md` says what such a window can and can't
+show.
+
 ### 2026-11-28 · maintainer · Keep the code clean, check it regularly
 **Decision:** the code must stay clean and well organized: anything obsolete is removed, not
 left behind, and code quality is checked periodically rather than only once.
