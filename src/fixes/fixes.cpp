@@ -426,7 +426,6 @@ namespace p2sr {
 	// p2sr_performance, p2boost_enable's global A/B switch: 0 switches every
 	// performance row off and remembers the values, 1 brings them back (or the
 	// defaults). the rows themselves change, so the run-status badge follows.
-	// a row whose fix didn't install keeps its value either way.
 	void Fixes::set_performance( bool on ) {
 		Client& client = *m_host.m_client;
 		if( !on && !m_performance_off ) {
@@ -435,13 +434,11 @@ namespace p2sr {
 			m_performance_off = true;
 		}
 
-		const feature_values_t source = !on ? feature_values_t{ } : m_performance_off ? m_performance_saved
-		                                                                              : default_features( );
-		for( std::size_t index = 0; index < feature_count; ++index ) {
-			const auto which = static_cast< feature_t >( index );
-			if( performance_row( index ) && client.feature_available( which ) )
-				client.set_feature( which, source[ index ] );
-		}
+		feature_values_t values{ };
+		if( on )
+			values = m_performance_off ? m_performance_saved : default_features( );
+		if( m_host.m_set_performance )
+			m_host.m_set_performance( client, values );
 		if( on )
 			m_performance_off = false;
 	}

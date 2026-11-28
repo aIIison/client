@@ -98,6 +98,9 @@ namespace p2sr {
 		    []( Client& client ) {
 			    client.fixes_installed( );
 		    },
+		    []( Client& client, const feature_values_t& values ) {
+			    client.set_performance( values );
+		    },
 		};
 		// on an OS without the fixes' signatures (Linux until task 3.9) every
 		// performance row just stays unavailable in p2sr_status.
@@ -232,6 +235,17 @@ namespace p2sr {
 		}
 		for( std::size_t index = 0; index < m_fixes.problem_count( ); ++index )
 			m_errors.emplace_back( m_fixes.problem( index ) );
+
+		apply_enabled_state( );
+	}
+
+	// p2sr_performance (Fixes): every performance row at once, so the fixes
+	// are reapplied once.
+	void Client::set_performance( const feature_values_t& values ) {
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			if( performance_row( index ) )
+				m_features[ index ] = values[ index ];
+		}
 
 		apply_enabled_state( );
 	}

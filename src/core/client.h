@@ -107,8 +107,10 @@ namespace p2sr {
 		void require( feature_t which, bool installed, const char* error );
 		void apply_enabled_state( ) noexcept;
 
-		// client.cpp: the performance fixes installed on the game thread.
+		// client.cpp: the performance fixes installed on the game thread, and
+		// p2sr_performance's switch of their rows.
 		void fixes_installed( );
+		void set_performance( const feature_values_t& values );
 
 		std::string                m_user_data;
 		bool                       m_safe_mode{ };

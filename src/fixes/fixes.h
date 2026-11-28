@@ -51,12 +51,14 @@ namespace p2sr {
 	public:
 		static constexpr std::size_t max_problems{ 16 };
 
-		using installed_fn_t = void ( * )( Client& client );
+		using installed_fn_t       = void ( * )( Client& client );
+		using set_performance_fn_t = void ( * )( Client& client, const feature_values_t& values );
 
 		// what the client lends the fixes; every call is on the game thread.
 		struct host_t {
-			Client*        m_client;     // its rows, which p2sr_feature and p2sr_performance read and set
-			installed_fn_t m_installed;  // after install_game_thread, to read available( )
+			Client*              m_client;           // its rows, which p2sr_feature and p2sr_performance read and set
+			installed_fn_t       m_installed;        // after install_game_thread, to read available( )
+			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
 		};
 
 		~Fixes( );
