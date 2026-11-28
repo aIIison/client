@@ -125,6 +125,10 @@ namespace p2sr {
 		// main menu comes back if it stepped aside for the game's own.
 		void map_loaded( const char* map );
 
+		// client.cpp: a level started: the chamber the menu's Continue
+		// loaded switches to challenge mode.
+		void level_started( const char* map );
+
 		std::string                m_user_data;
 		bool                       m_safe_mode{ };
 		Events                     m_events;
@@ -153,7 +157,8 @@ namespace p2sr {
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
 		menu::MenuScreen         m_menu;
-		bool                     m_menu_aside{ };  // the game's own menu took over until a map loads
+		bool                     m_menu_aside{ };                      // the game's own menu took over until a map loads
+		char                     m_challenge_map[ max_store_map ]{ };  // Continue's chamber, until it starts
 	};
 
 	extern Client g_client;

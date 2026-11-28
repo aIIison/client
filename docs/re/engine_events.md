@@ -371,6 +371,14 @@ minute each. "Verified in game" below means the run printed the event or state d
   over 10 minutes. The value matches what the game itself records, not an exact tick count.
   `tests/test_engine.cpp` documents this.
 - **Risks:** a miss disables only `cm_timer_start` and `cm_timer_stop` and is listed.
+- **`sv_bonus_challenge` is settable (#80):** the cvar carries `FCVAR_DEVELOPMENTONLY` (1 << 1)
+  and `FCVAR_HIDDEN` (1 << 4), the public SDK's values, so the console answered "Unknown
+  command". The bridge clears both through `ConsoleCommandRegistry::remove_flags` and puts
+  them back on remove. Seen in game (`tests/game/cm_timer.cfg`): `sv_bonus_challenge 1` then
+  reads back 1; after `map` or `restart_level` it reads 0 again. The level load resets it, so the
+  client sets it once the level started. How the stock CM menu keeps it across the load is #85.
+- **Console commands from the client:** `EngineBridge::run_command` queues a line through
+  `IVEngineClient::ClientCmd_Unrestricted`, slot 108 (docs/re/test_mode.md).
 
 ### `cm_end_touch`, `xref_cm_end_touch_sad_horn`
 

@@ -64,6 +64,7 @@ namespace p2sr {
 		m_errors.clear( );
 		m_available.fill( false );
 		m_triggers_status[ 0 ] = '\0';
+		m_challenge_map[ 0 ]   = '\0';
 		m_menu_aside           = false;
 
 		// the folder may not exist on first start. if it can't be made, the
@@ -156,6 +157,12 @@ namespace p2sr {
 		             },
 		             this ),
 		         "map loads go unheard: no trigger set loads, and the main menu stays aside once it stepped aside" );
+		require( m_events.add_listener< level_start_event_t >(
+		             []( void* client, const level_start_event_t& event ) {
+			             static_cast< Client* >( client )->level_started( event.m_map );
+		             },
+		             this ),
+		         "level starts go unheard: the main menu's Continue loads its chamber outside challenge mode" );
 
 		// the HUD draws the timer, speed, inputs and run status over gameplay.
 		require_ui( feature_t::hud, hud_document, []( Client& client ) {
@@ -184,13 +191,20 @@ namespace p2sr {
 			actions.m_context = &client;
 			// Continue starts the chamber in challenge mode, as the game's
 			// own menu does. only maps from the challenge mode list get here.
+			// the level load resets sv_bonus_challenge, so it is set once the
+			// chamber starts (level_started); the game's own path is #85.
 			actions.m_resume = []( void* context, const char* map ) {
+				auto& client = *static_cast< Client* >( context );
 				if( !map || !find_cm_map( map ) )
 					return false;
 
 				char command[ 96 ];
-				std::snprintf( command, sizeof( command ), "sv_bonus_challenge 1; map %s", map );
-				return static_cast< Client* >( context )->m_engine.run_command( command );
+				std::snprintf( command, sizeof( command ), "map %s", map );
+				if( !client.m_engine.run_command( command ) )
+					return false;
+
+				copy_text( client.m_challenge_map, map );
+				return true;
 			};
 			actions.m_open = []( void* context, const char* screen ) {
 				auto& client = *static_cast< Client* >( context );
@@ -233,6 +247,16 @@ namespace p2sr {
 			m_errors.emplace_back( std::string{ name } + " unavailable: ui/" + document + " is missing" );
 		else
 			require( which, install( *this ), ( std::string{ name } + " couldn't start: the UI refused its document or data" ).c_str( ) );
+	}
+
+	// the chamber Continue loaded starts in challenge mode.
+	void Client::level_started( const char* map ) {
+		if( !m_challenge_map[ 0 ] )
+			return;
+
+		if( map && std::strcmp( map, m_challenge_map ) == 0 )
+			m_engine.run_command( "sv_bonus_challenge 1" );
+		m_challenge_map[ 0 ] = '\0';
 	}
 
 	// once per map load, never during the level: the set is read from disk here.
