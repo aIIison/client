@@ -59,6 +59,10 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    undo, or a real product decision the docs don't cover.
 
 ## Hard rules
+- **Leave it cleaner than you found it.** When your change makes something obsolete (a
+  workaround, a helper, a comment saying "until #N lands", a doc section, a CMake entry), delete
+  it in the same PR. Keep each area organized: code lives in the folder its kind belongs to, and
+  a file that grows a second concern gets split.
 - **Reuse before you write.** Before writing a helper (an x86 encoding, a page protection
   change, a pattern scan, a string, path or JSON routine), search `memory/`, `os/`, `engine/`
   and the area you're in for one that exists, and use it. If you need something in two places,
@@ -128,6 +132,13 @@ OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and
   cross-binary compare find the Windows counterpart, and the other way round.
 - Export REA evidence bundles to `research/rea/` (gitignored) so you can attach or share them
   if a reviewer asks.
+
+## Code health checks
+Code quality is checked on a schedule, not only in review. After every wave, and in any case
+after about ten merged feature PRs, a maintainer's agent runs a code-health pass over `main`:
+obsolete code, stale comments and docs, misplaced code, duplication and hard-rule breaks. The
+findings go into one issue labelled `code-health` and are fixed in small PRs that don't overlap
+work in flight. Reviewers also check every PR for these before merging.
 
 ## When the spec is wrong or missing
 Don't guess and don't widen your scope. Comment on the issue, or open a new issue labelled

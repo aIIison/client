@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-28 · maintainer · Keep the code clean, check it regularly
+**Decision:** the code must stay clean and well organized: anything obsolete is removed, not
+left behind, and code quality is checked periodically rather than only once.
+**Means:** `AGENTS.md` gets the hard rule "Leave it cleaner than you found it" and a "Code health
+checks" section: a code-health pass over `main` after every wave or about ten merged feature
+PRs, with findings in a `code-health` issue and fixed in small PRs.
+
 ### 2026-11-28 · maintainer · Fullgame categories and demos
 **Decision:** fullgame attempts are recorded as demos, like CM attempts. The client ships the
 main Portal 2 categories listed on speedrun.com. SLA (save/load abuse) categories are left out
