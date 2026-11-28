@@ -1,0 +1,204 @@
+#include "window.h"
+
+#include <Windows.h>
+#include <windowsx.h>
+
+#include <atomic>
+
+namespace p2sr::os {
+	namespace {
+		// one subscription: the game has one window.
+		HWND                      g_window{ };
+		WNDPROC                   g_previous{ };
+		std::atomic< input_fn_t > g_listener{ };
+		std::atomic< void* >      g_context{ };
+
+		std::uint32_t modifiers( ) noexcept {
+			std::uint32_t bits{ };
+			if( GetKeyState( VK_CONTROL ) & 0x8000 )
+				bits |= modifier_control;
+			if( GetKeyState( VK_SHIFT ) & 0x8000 )
+				bits |= modifier_shift;
+			if( GetKeyState( VK_MENU ) & 0x8000 )
+				bits |= modifier_alt;
+
+			return bits;
+		}
+
+		key_t translate_key( WPARAM key ) noexcept {
+			if( key >= 'A' && key <= 'Z' )
+				return static_cast< key_t >( static_cast< int >( key_t::a ) + static_cast< int >( key - 'A' ) );
+			if( key >= '0' && key <= '9' )
+				return static_cast< key_t >( static_cast< int >( key_t::digit_0 ) + static_cast< int >( key - '0' ) );
+			if( key >= VK_F1 && key <= VK_F12 )
+				return static_cast< key_t >( static_cast< int >( key_t::f1 ) + static_cast< int >( key - VK_F1 ) );
+
+			switch( key ) {
+			case VK_UP:
+				return key_t::up;
+			case VK_DOWN:
+				return key_t::down;
+			case VK_LEFT:
+				return key_t::left;
+			case VK_RIGHT:
+				return key_t::right;
+			case VK_HOME:
+				return key_t::home;
+			case VK_END:
+				return key_t::end;
+			case VK_PRIOR:
+				return key_t::page_up;
+			case VK_NEXT:
+				return key_t::page_down;
+			case VK_INSERT:
+				return key_t::insert;
+			case VK_DELETE:
+				return key_t::delete_key;
+			case VK_BACK:
+				return key_t::backspace;
+			case VK_TAB:
+				return key_t::tab;
+			case VK_RETURN:
+				return key_t::enter;
+			case VK_ESCAPE:
+				return key_t::escape;
+			case VK_SPACE:
+				return key_t::space;
+			case VK_SHIFT:
+				return key_t::shift;
+			case VK_CONTROL:
+				return key_t::control;
+			case VK_MENU:
+				return key_t::alt;
+			default:
+				return key_t::unknown;
+			}
+		}
+
+		// fill an event from a message; false for messages the UI ignores.
+		bool translate( UINT message, WPARAM wparam, LPARAM lparam, input_event_t& event ) noexcept {
+			event             = { };
+			event.m_modifiers = modifiers( );
+			switch( message ) {
+			case WM_MOUSEMOVE:
+				event.m_kind = input_kind_t::mouse_move;
+				event.m_x    = GET_X_LPARAM( lparam );
+				event.m_y    = GET_Y_LPARAM( lparam );
+				return true;
+			case WM_LBUTTONDOWN:
+			case WM_RBUTTONDOWN:
+			case WM_MBUTTONDOWN:
+			case WM_LBUTTONDBLCLK:
+			case WM_RBUTTONDBLCLK:
+			case WM_MBUTTONDBLCLK:
+				event.m_kind   = input_kind_t::mouse_down;
+				event.m_button = ( message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK ) ? 0 : ( message == WM_RBUTTONDOWN || message == WM_RBUTTONDBLCLK ) ? 1
+				                                                                                                                                                 : 2;
+				event.m_x      = GET_X_LPARAM( lparam );
+				event.m_y      = GET_Y_LPARAM( lparam );
+				return true;
+			case WM_LBUTTONUP:
+			case WM_RBUTTONUP:
+			case WM_MBUTTONUP:
+				event.m_kind   = input_kind_t::mouse_up;
+				event.m_button = message == WM_LBUTTONUP ? 0 : message == WM_RBUTTONUP ? 1
+				                                                                       : 2;
+				event.m_x      = GET_X_LPARAM( lparam );
+				event.m_y      = GET_Y_LPARAM( lparam );
+				return true;
+			case WM_MOUSEWHEEL:
+				event.m_kind  = input_kind_t::mouse_wheel;
+				event.m_wheel = static_cast< float >( GET_WHEEL_DELTA_WPARAM( wparam ) ) / WHEEL_DELTA;
+				return true;
+			case WM_KEYDOWN:
+			case WM_SYSKEYDOWN:
+				event.m_kind = input_kind_t::key_down;
+				event.m_key  = translate_key( wparam );
+				return true;
+			case WM_KEYUP:
+			case WM_SYSKEYUP:
+				event.m_kind = input_kind_t::key_up;
+				event.m_key  = translate_key( wparam );
+				return true;
+			case WM_CHAR:
+				// control characters (backspace, enter, escape) arrive as keys.
+				if( wparam < 0x20 || wparam == 0x7F )
+					return false;
+
+				event.m_kind      = input_kind_t::text;
+				event.m_character = static_cast< std::uint32_t >( wparam );
+				return true;
+			case WM_KILLFOCUS:
+			case WM_ACTIVATEAPP:
+				if( message == WM_ACTIVATEAPP && wparam )
+					return false;
+
+				event.m_kind = input_kind_t::focus_lost;
+				return true;
+			default:
+				return false;
+			}
+		}
+
+		LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
+			const input_fn_t listener = g_listener.load( std::memory_order_acquire );
+			input_event_t    event;
+			if( listener && translate( message, wparam, lparam, event ) && listener( g_context.load( std::memory_order_relaxed ), event ) ) {
+				// focus changes always reach the game too.
+				if( event.m_kind != input_kind_t::focus_lost )
+					return 0;
+			}
+
+			return CallWindowProcW( g_previous, window, message, wparam, lparam );
+		}
+	}
+
+	bool subscribe_window_input( void* window, input_fn_t listener, void* context ) noexcept {
+		const HWND handle = static_cast< HWND >( window );
+		if( !handle || !listener || !IsWindow( handle ) || g_window )
+			return false;
+
+		g_context.store( context, std::memory_order_relaxed );
+		g_listener.store( listener, std::memory_order_release );
+
+		// subclass the game's window procedure. SetWindowLongPtrW is safe from
+		// any thread of the owning process.
+		SetLastError( 0 );
+		const LONG_PTR previous = SetWindowLongPtrW( handle, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( &window_procedure ) );
+		if( !previous && GetLastError( ) != 0 ) {
+			g_listener.store( nullptr, std::memory_order_release );
+			return false;
+		}
+
+		g_previous = reinterpret_cast< WNDPROC >( previous );
+		g_window   = handle;
+
+		return true;
+	}
+
+	void unsubscribe_window_input( ) noexcept {
+		if( !g_window )
+			return;
+
+		g_listener.store( nullptr, std::memory_order_release );
+
+		// restore only when we are still first; otherwise a later subclass
+		// chains through us, and ours stays as a pass-through.
+		if( IsWindow( g_window ) && GetWindowLongPtrW( g_window, GWLP_WNDPROC ) == reinterpret_cast< LONG_PTR >( &window_procedure ) ) {
+			SetWindowLongPtrW( g_window, GWLP_WNDPROC, reinterpret_cast< LONG_PTR >( g_previous ) );
+			g_previous = nullptr;
+		}
+		g_window = nullptr;
+	}
+
+	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {
+		RECT rect{ };
+		if( !window || !GetClientRect( static_cast< HWND >( window ), &rect ) )
+			return false;
+
+		width  = rect.right - rect.left;
+		height = rect.bottom - rect.top;
+
+		return true;
+	}
+}

@@ -1,0 +1,237 @@
+#pragma once
+
+#include "render_d3d9.h"
+#include "ui.h"
+#include "window.h"
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace Rml {
+	class Context;
+	class ElementDocument;
+}
+
+namespace p2sr {
+	// os::key_t to RmlUi's key identifier (Rml::Input::KeyIdentifier), as int
+	// so this header needn't include RmlUi's input header. 0 is KI_UNKNOWN.
+	int rml_key( os::key_t key ) noexcept;
+
+	// write the device's back buffer to a 32-bit BMP at path (UTF-8 on
+	// Linux, the system code page on Windows); false for other formats.
+	bool save_back_buffer( IDirect3DDevice9* device, const char* path );
+
+	// the RmlUi context scaled so a 1600x900 mockup maps 1:1: dp per pixel.
+	inline float ui_dp_ratio( std::int32_t height ) noexcept {
+		return height > 0 ? static_cast< float >( height ) / 900.0f : 1.0f;
+	}
+
+	// a command queued by Ui on the game thread for the render thread.
+	struct ui_command_t {
+		enum class kind_t : std::uint8_t {
+			add_screen,
+			open,
+			close,
+			close_all,
+			create_model,
+			destroy_model,
+			bind,
+			bind_event,
+			toast,
+			add_hud,
+			remove_hud,
+			hud_visible,
+			hud_position,
+		};
+
+		kind_t        m_kind;
+		std::string   m_name;  // screen, model, variable or element id
+		std::string   m_text;  // document path or toast text
+		ui_model_t    m_model{ };
+		ui_value_t    m_type{ };
+		void*         m_pointer{ };
+		std::size_t   m_capacity{ };
+		ui_event_fn_t m_event{ };
+		std::int32_t  m_value{ };  // toast kind, visibility
+		float         m_x{ };
+		float         m_y{ };
+	};
+
+	// the one RmlUi host in the process. Ui (any instance) queues work here;
+	// the platform's present hook, or ui_sandbox, drives it from the thread
+	// that presents. nothing here blocks that thread: commands are taken with
+	// try_lock and input arrives through a lock-free ring.
+	class UiBackend {
+	public:
+		static constexpr std::size_t max_models{ 64 };
+		static constexpr std::size_t max_variables{ 64 };
+		static constexpr std::size_t input_capacity{ 256 };
+
+		// commands wait here until a device is attached (and forever in
+		// tests); past this many, new ones are dropped and counted.
+		static constexpr std::size_t max_queued_commands{ 4096 };
+
+		static UiBackend& instance( ) noexcept;
+
+		// --- the presenting thread ---
+
+		// start RmlUi on this device, loading documents relative to
+		// ui_folder; window gets input routing when the OS supports it.
+		// false when RmlUi can't start. calling again with the same device
+		// is a no-op.
+		bool attach( IDirect3DDevice9* device, void* window, const char* ui_folder );
+
+		// stop routing input and shut RmlUi down. blocks until no frame is in
+		// progress; call from the game thread at shutdown.
+		void detach( );
+
+		bool attached( ) const noexcept {
+			return m_attached.load( std::memory_order_acquire );
+		}
+
+		// one frame on a back buffer of width x height: apply commands and
+		// input, update and draw. returns at once when nothing is visible,
+		// so a hidden UI costs one check.
+		void frame( std::int32_t width, std::int32_t height );
+
+		// around IDirect3DDevice9::Reset.
+		void device_lost( );
+
+		// --- any thread ---
+
+		void queue( ui_command_t command );
+
+		// reserve a model slot; invalid_model when all are taken. the model
+		// itself is created when the queued create_model command runs.
+		ui_model_t allocate_model( ) noexcept;
+
+		// record a bound variable's name so mark_dirty can find it without
+		// allocating. false when the model is full or the name too long.
+		bool add_variable( ui_model_t model, const char* name ) noexcept;
+
+		// a value of a bound model changed; per-frame safe (no lock, no
+		// allocation).
+		void mark_dirty( ui_model_t model, const char* name ) noexcept;
+		void mark_all_dirty( ui_model_t model ) noexcept;
+
+		void set_hud_visible( bool visible ) noexcept {
+			m_hud_visible.store( visible, std::memory_order_relaxed );
+		}
+
+		// true while a screen is open: input goes to the UI then.
+		bool wants_input( ) const noexcept {
+			return m_open_screens.load( std::memory_order_relaxed ) > 0;
+		}
+
+		// the window thread's input, consumed when the UI wants it.
+		bool push_input( const os::input_event_t& event ) noexcept;
+
+		// errors RmlUi reported, for p2sr_status. render thread writes, any
+		// thread reads the count.
+		std::uint32_t warnings( ) const noexcept {
+			return m_warnings.load( std::memory_order_relaxed );
+		}
+
+		// save the back buffer, UI included, as a 32-bit BMP once the UI has
+		// been drawing for delay_ms more milliseconds: the in-game check for
+		// -p2sr_ui_test and the background test runner (#26). Requests run in
+		// order, each counting from the one before. Time, not frames: a
+		// hidden game's frame rate swings from thousands to a handful.
+		void request_capture( const char* path, std::uint32_t delay_ms );
+
+		// also send RmlUi's warnings and errors here (ui_sandbox prints them).
+		using log_fn_t = void ( * )( const char* line );
+		static void set_log_sink( log_fn_t sink ) noexcept;
+
+	private:
+		struct variable_t {
+			char             m_name[ 64 ]{ };
+			std::atomic_bool m_dirty{ };
+		};
+
+		struct model_t {
+			std::atomic_bool                        m_used{ };
+			std::atomic_bool                        m_all_dirty{ };
+			std::atomic< std::size_t >              m_variable_count{ };
+			std::array< variable_t, max_variables > m_variables;
+			std::string                             m_name;
+			void*                                   m_handle{ };  // Rml::DataModelConstructor, render thread only
+		};
+
+		struct screen_t {
+			std::string           m_id;
+			std::string           m_path;
+			Rml::ElementDocument* m_document{ };
+			bool                  m_open{ };
+		};
+
+		struct hud_t {
+			std::string           m_id;
+			std::string           m_path;
+			Rml::ElementDocument* m_document{ };
+			bool                  m_visible{ true };
+			float                 m_x{ };
+			float                 m_y{ };
+		};
+
+		struct toast_t {
+			void*  m_element{ };  // Rml::Element*
+			double m_expires{ };
+		};
+
+		UiBackend( ) = default;
+
+		// ui_backend.cpp
+		void        apply( ui_command_t& command );
+		void        apply_input( );
+		void        apply_dirty( );
+		void        show_toast( const std::string& text, std::int32_t kind );
+		void        expire_toasts( );
+		std::string resolve( const std::string& path ) const;
+		bool        visible( ) const noexcept;
+
+		std::mutex                  m_frame_mutex;    // held while a frame runs
+		std::mutex                  m_command_mutex;  // guards m_commands
+		std::vector< ui_command_t > m_commands;
+		std::atomic_bool            m_has_commands{ };
+
+		std::array< os::input_event_t, input_capacity > m_input{ };
+		std::atomic< std::size_t >                      m_input_head{ };
+		std::atomic< std::size_t >                      m_input_tail{ };
+
+		std::array< model_t, max_models > m_models;
+
+		std::atomic_bool             m_attached{ };
+		std::atomic< std::int32_t >  m_open_screens{ };
+		std::atomic< std::uint32_t > m_warnings{ };
+		std::atomic_bool             m_hud_visible{ true };
+
+		// render thread only.
+		std::unique_ptr< D3d9RenderInterface > m_render;
+		Rml::Context*                          m_context{ };
+		Rml::ElementDocument*                  m_toast_document{ };
+		std::vector< screen_t >                m_screens;
+		std::vector< hud_t >                   m_hud;
+		std::vector< toast_t >                 m_toasts;
+		std::string                            m_folder;
+		void*                                  m_window{ };
+		std::int32_t                           m_width{ };
+		std::int32_t                           m_height{ };
+		bool                                   m_rml_started{ };
+		struct capture_t {
+			std::string                           m_path;
+			std::chrono::milliseconds             m_delay;
+			std::chrono::steady_clock::time_point m_due{ };  // set when it reaches the front
+		};
+
+		std::vector< capture_t > m_captures;  // guarded by m_command_mutex
+		std::atomic_bool         m_capture_pending{ };
+	};
+}

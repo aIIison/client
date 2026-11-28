@@ -39,6 +39,12 @@ foreach ($name in $boot, $core) {
     if (-not (Test-Path -LiteralPath $source)) { throw "build not found: $source; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $Destination $name) -Force
 }
+# the UI documents, styles and fonts sit next to the core.
+$ui = Join-Path $BuildDirectory 'ui'
+if (-not (Test-Path -LiteralPath $ui)) { throw "build not found: $ui; run scripts/build.ps1 first." }
+$uiTarget = Join-Path $Destination 'ui'
+if (Test-Path -LiteralPath $uiTarget) { Remove-Item -LiteralPath $uiTarget -Recurse -Force }
+Copy-Item -LiteralPath $ui -Destination $uiTarget -Recurse -Force
 $pdb = Join-Path $BuildDirectory 'p2sr_core.pdb'
 if (-not $IsLinux -and (Test-Path -LiteralPath $pdb)) {
     Copy-Item -LiteralPath $pdb -Destination (Join-Path $Destination 'p2sr_core.pdb') -Force

@@ -14,6 +14,8 @@ in the files named in each section.
 | FreeType | 2.15.0 | `third_party/freetype/` | FreeType License (FTL) |
 | SQLite | 3.54.1 | `third_party/sqlite/` | Public domain |
 | DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
+| Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
+| JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 
 To update a library, download the new official archive, verify it the same way, replace the
 folder's files with the same selection, and update its section here.
@@ -123,3 +125,35 @@ of the Portal 2 install the task was done on.
   notes in `third_party/dxvk_native_headers/directx/COPYING.MinGW-w64.txt`. LGPL-2.1-or-later is
   compatible with GPL-3.0, and MinGW-w64 notes that these headers contain only data structure
   definitions, short macros and short inline functions.
+
+## Inter 4.1 (font)
+
+The UI typeface, bundled with the theme rather than vendored in `third_party/`, because the
+client loads it at runtime from its UI folder.
+
+- **Source:** https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip (tag `v4.1`,
+  commit `e3a3d4c57d5ecc01453a575621882a384c1995a3`)
+- **SHA-256 of the archive:** `9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e`
+- **Verified:** the project publishes no checksum; the archive is the release asset attached to
+  the `v4.1` tag by the project's own account.
+- **Bundled:** `extras/ttf/Inter-Regular.ttf`, `Inter-Medium.ttf`, `Inter-SemiBold.ttf` and
+  `Inter-Bold.ttf`, byte-for-byte, and `LICENSE.txt` as `Inter-LICENSE.txt`. Static instances
+  are used because the variable `InterVariable.ttf` renders weights 500 and 600 like 400 through
+  RmlUi's FreeType build. All four are TrueType-outline fonts, which the FreeType modules we
+  build support.
+- **License:** SIL Open Font License 1.1, `src/ui/theme/fonts/Inter-LICENSE.txt`. No Reserved
+  Font Name is declared. The files are unmodified, so the OFL's renaming rule doesn't apply.
+
+## JetBrains Mono 2.304 (font)
+
+The typeface for times and numbers, bundled the same way as Inter.
+
+- **Source:** https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip
+  (tag `v2.304`, commit `cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9`)
+- **SHA-256 of the archive:** `6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf`
+- **Verified:** the project publishes no checksum; the archive is the release asset attached to
+  the `v2.304` tag by the project's own account.
+- **Bundled:** `fonts/ttf/JetBrainsMono-Medium.ttf` and `JetBrainsMono-SemiBold.ttf`,
+  byte-for-byte, and `OFL.txt` as `JetBrainsMono-OFL.txt`. Only the two weights the design uses.
+- **License:** SIL Open Font License 1.1, `src/ui/theme/fonts/JetBrainsMono-OFL.txt`. No
+  Reserved Font Name is declared. The files are unmodified.

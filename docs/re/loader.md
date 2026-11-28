@@ -10,8 +10,9 @@ Task 0.7 (#18). Feeds the boot tasks #6 (Windows) and #19 (Linux). Format: [READ
 | Windows | `bin/launcher.dll` | `9aeb4f3b16f4020f2c5d6b48454db630e06a6f1f9287d870f91be765993f3d12` | |
 | Windows | `bin/materialsystem.dll` | `b8f69f58a3c9b2021343d9e961fbbbdccf571f2c7fd59301e58dbea90953c449` | only for the `-vulkan` switch |
 | Linux | `portal2.sh` | `4ced4319746eedf494b7fbd0ce2979fec6af68f314ed7ec04be81ef1bee80144` | text script, read directly |
-| Linux | `portal2_linux` | `c07135ba6066deaa5a01de7d5398ae402faf71957d78faf7cb466a5b73643606` | present in the Windows install, **not analysed** (see below) |
-| Linux | `bin/launcher.so`, `bin/engine.so`, … | — | not on this machine |
+| Linux | `portal2_linux` | `c07135ba6066deaa5a01de7d5398ae402faf71957d78faf7cb466a5b73643606` | analysed in #36 (IDA); the same file as in the Windows install |
+| Linux | `bin/linux32/launcher.so` | `279807f46fe2c9cd62b1c1ff6c17118b9b81257f6aeb54874d89c74967c8757b` | from a native Linux Steam install (#36) |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | `DT_NEEDED` only |
 
 Evidence bundles: `research/rea/portal2_exe.evidence.json`, `research/rea/launcher_dll.evidence.json`,
 `research/rea/materialsystem_dll.evidence.json`.
@@ -19,8 +20,8 @@ Evidence bundles: `research/rea/portal2_exe.evidence.json`, `research/rea/launch
 **Why `portal2_linux` wasn't analysed.** The Steam install on the analysis machine includes
 `portal2.sh` and `portal2_linux`, but REA on this Windows host can't read a 32-bit ELF: its
 Ghidra provider accepts PE only on Windows, and `inspect_binary_layout` supports x86-64 ELF only.
-So every Linux binary claim below is unverified. Analyse it on a Linux host (Ghidra provider)
-or with IDA configured for REA.
+Task 0.7b (#36) analysed the Linux binaries with IDA (idalib) instead, copied from a native
+Linux Steam install; REA on Windows still can't open them.
 
 ---
 
@@ -183,28 +184,84 @@ inside `portal2_linux` (for example `/proc/self/exe`) before initialising.
 
 ### `portal2_linux` and `launcher.so`
 
-**Unverified: needs the Linux binaries.** Expected shape, from the Windows stub and the public
-Source SDK 2013 launcher stub (not checked against Portal 2): `portal2_linux` `dlopen`s
-`bin/launcher.so` relative to its own path or the working directory, looks up `LauncherMain`
-and calls `int LauncherMain( int argc, char** argv )`. On Linux the command line would then come
-from `argv`, not from a process-wide call, which would make the argument rewrite easier than on
-Windows.
+Task 0.7b (#36): verified statically with IDA (idalib) and GNU binutils, on binaries copied
+from a native Linux Steam install (see [renderer.md](renderer.md#linux) for why not REA).
+`portal2_linux` has the SHA-256 listed above.
 
-Checks that would confirm it (REA on a Linux host or with IDA):
+**`portal2_linux` is a thin stub.** Its `main` (`0x2900`) is, in full:
 
-1. `portal2_linux`: imports (`dlopen`, `dlsym`, `dlerror`), the strings near `launcher.so`, and
-   the call through the `dlsym` result: number of arguments and who cleans the stack.
-2. `bin/launcher.so`: the `LauncherMain` symbol (Linux modules keep symbols), its prototype in
-   the decompile, and whether it reads `argv` or `/proc/self/cmdline`.
-3. `launcher.so`: how it derives the base dir (`readlink( "/proc/self/exe" )`, `getcwd` or
-   `-basedir`) and where it loads `filesystem_stdio.so` and `engine.so` from. This decides
-   whether a wrapper outside the game folder needs the same tricks as on Windows.
-4. `materialsystem.so`: the same `-vulkan` / gamepad UI switch as on Windows.
+```c
+void* launcher = dlopen( "bin/linux32/launcher.so", RTLD_NOW );
+if( !launcher ) { fprintf( stderr, "Failed to load the launcher (%s)\n", dlerror( ) ); return 0; }
+LauncherMain_t entry = dlsym( launcher, "LauncherMain" );
+if( !entry ) { fwrite( "Failed to load the launcher entry proc\n", ... ); return 0; }
+return entry( argc, argv );
+```
+
+- `launcher.so` is opened by a path **relative to the working directory**, so the working
+  directory must be the game root (`portal2.sh` makes it so).
+- `LauncherMain` is `int LauncherMain( int argc, char** argv )`, cdecl, and gets `main`'s own
+  `argc` and `argv` unchanged.
+
+**What runs before `main`.**
+
+1. `portal2_linux`'s dependencies are loaded and initialised first. Its `DT_NEEDED` list is
+   `libmimalloc.so`, `libdl.so.2`, `libpthread.so.0`, `libc.so.6`, `ld-linux.so.2`, so
+   **mimalloc replaces `malloc` for the whole process**: every module, ours included, that
+   calls `malloc` without defining it gets mimalloc's.
+2. Its own `.init_array` (at `0x1e4f0`, run by `__libc_csu_init`): `frame_dummy`,
+   `set_fast_math` (GCC's `crtfastmath`: when the CPU has SSE it sets the MXCSR flush-to-zero
+   and denormals-are-zero bits for the main thread) and libstdc++'s exception pool
+   (`_GLOBAL__sub_I_eh_alloc.cc`).
+3. `portal2_linux` also carries Valve's case-insensitive file layer statically
+   (`pathmatch`, `__wrap_fopen`, `__wrap_open`, `__wrap_stat` and ~25 more `__wrap_*`
+   functions). None of them is called from the stub itself.
+
+By the dynamic loader's rules, a library in `LD_PRELOAD` is loaded before these dependencies
+and its initialisers run before `portal2_linux`'s own `.init_array` (`inferred`, standard
+glibc behaviour; nothing in the stub changes it).
+
+**`LauncherMain` (`launcher.so`, `0x171c0`)**, in order:
+
+1. Registers a logging listener, checks `Plat_VerifyHardwareKeyPrompt`.
+2. `CommandLine( )->CreateCmdLine( argc, argv )` (vtable slot 1): the engine's command line is
+   built from `argv`, **not** from `/proc/self/cmdline` (`launcher.so` has no `/proc/self`
+   string). A wrapper that calls `LauncherMain` itself controls the command line completely.
+3. The base directory is `-basedir` if given, otherwise empty, and `LauncherMain` calls `chdir`
+   on it, so without `-basedir` the working directory stays what the caller set.
+4. Command-line handling much like Windows: `-game portal2` becomes `portal2_sixense` when
+   that folder exists, `-insecure` is added without `-steam`, `-textmode`, `-buildcubemaps`,
+   `-leakcheck`; on a video restart it strips `-w`, `-h`, `-windowed`, `-fullscreen` and
+   similar before looping.
+5. After the engine exits, it reads `/tmp/hl2_relaunch` and runs `xdg-open` on its contents.
+
+**Where the modules come from.** `FileSystem_GetExecutableDir` (`launcher.so`, `0x10de0`)
+takes `dirname( argv[0] )` and appends `bin/linux32` (unless the path already ends in it);
+`filesystem_stdio.so` is then loaded from there (`0x11960`, `"%s%cfilesystem_stdio.so"`). In
+tools mode it uses the `VProject` environment variable instead. So on Linux **`argv[0]` plays
+the role the exe path plays on Windows**: it must point into the game folder (for example
+`<game>/portal2_linux`). `portal2.sh` passes `"$GAMEROOT/$GAMEEXE"`, an absolute path, so a
+preload approach keeps this for free. `engine.so` and the other modules are loaded by bare name,
+which the dynamic loader resolves through `LD_LIBRARY_PATH` (set by `portal2.sh` to
+`bin/linux32`) and `launcher.so`'s `RUNPATH $ORIGIN` (`inferred` from `readelf -d` and glibc's
+search order; the module table that names `engine.so` was not traced).
+
+**Renderer and window.** `launcher.so` links `libtogl.so` and `libSDL2-2.0.so.0` and creates
+the SDL window itself; the `-vulkan`, `-opengl` and gamepad UI switches it reads are in
+[renderer.md](renderer.md#the-module-chain-1). It also reads `-nomousegrab`, useful for test
+launches.
+
+- **Confidence:** observed (decompiled `main`, `LauncherMain`, `FileSystem_GetExecutableDir`;
+  `readelf` dynamic sections), inferred where marked. **Status:** verified (static, Linux
+  binaries). Checks 1 to 4 of #18 are done; `materialsystem.so`'s switch is in renderer.md.
 
 ### `LD_PRELOAD` and the Steam Linux Runtime
 
-**Unverified.** Nothing about the container can be checked from binaries on this machine. What
-is known and what to test:
+**Unverified at run time.** The container can't be checked from binaries. What the binaries
+do settle (#36): `portal2_linux` runs no code of its own before `main` except the C runtime,
+mimalloc's initialisers and `set_fast_math`, so a preloaded core initialises first; and the core
+should not assume glibc's allocator, since `libmimalloc.so` provides `malloc` for the process.
+What is known and what to test:
 
 - With launch options `<client>/p2sr %command%`, Steam replaces `%command%` with the whole
   launch chain, which for a game running in the Steam Linux Runtime includes the runtime's entry
@@ -228,12 +285,12 @@ fails: the plan's Windows-style approach, `dlopen` `launcher.so` from `p2sr` and
 
 ## The client outside the game folder: summary
 
-| | Windows (verified static) | Linux (unverified) |
+| | Windows (verified static) | Linux (verified static, #36) |
 |---|---|---|
 | Working directory | `LauncherMain` sets it to the base dir; pass `-basedir "<game>"` or spoof the exe path | `portal2.sh` sets it to the game root; keep running the script |
-| DLL / .so search path | `PATH` += `<game>\bin\`, `LOAD_WITH_ALTERED_SEARCH_PATH` for `launcher.dll`, cwd-relative `bin\` for the rest | `LD_LIBRARY_PATH` set by `portal2.sh`; `launcher.so` path to confirm |
-| Exe path seen by the game | `p2sr.exe` unless spoofed; breaks the `filesystem_stdio.dll` path | `portal2_linux` (the wrapper `exec`s the real script), so no spoofing expected |
-| Command line seen by the game | p2sr's own; must be rewritten (`GetCommandLineA`) to drop `p2sr.exe` and add `-vulkan` | append `-vulkan` to the `exec`'d arguments |
+| DLL / .so search path | `PATH` += `<game>\bin\`, `LOAD_WITH_ALTERED_SEARCH_PATH` for `launcher.dll`, cwd-relative `bin\` for the rest | `launcher.so` from the cwd-relative `bin/linux32/launcher.so`; `filesystem_stdio.so` from `dirname( argv[0] )/bin/linux32`; the rest by name through `LD_LIBRARY_PATH` (set by `portal2.sh`) |
+| Exe path seen by the game | `p2sr.exe` unless spoofed; breaks the `filesystem_stdio.dll` path | `argv[0]` decides the module folder; with `portal2.sh` it is `<game>/portal2_linux`, so no spoofing needed |
+| Command line seen by the game | p2sr's own; must be rewritten (`GetCommandLineA`) to drop `p2sr.exe` and add `-vulkan` | `argv` as passed to `LauncherMain`; append `-vulkan` to the `exec`'d arguments |
 
 Nothing here writes to the game folder. Everything is process state: environment, working
 directory, loader search path, and in-memory hooks.

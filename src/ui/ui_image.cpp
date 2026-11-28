@@ -1,0 +1,129 @@
+#include "ui_image.h"
+
+#include <cstring>
+
+namespace p2sr {
+	namespace {
+		// the 18-byte TGA header, read field by field: the file is little
+		// endian and the struct would need packing to map it directly.
+		struct tga_header_t {
+			std::uint8_t  m_id_length;
+			std::uint8_t  m_colour_map_type;
+			std::uint8_t  m_image_type;
+			std::uint16_t m_colour_map_length;
+			std::uint16_t m_width;
+			std::uint16_t m_height;
+			std::uint8_t  m_bits_per_pixel;
+			std::uint8_t  m_descriptor;
+		};
+
+		constexpr std::size_t header_size{ 18 };
+
+		std::uint16_t read16( const std::uint8_t* data ) noexcept {
+			return static_cast< std::uint16_t >( data[ 0 ] | ( data[ 1 ] << 8 ) );
+		}
+
+		// one BGR(A) pixel to RGBA.
+		void store( const std::uint8_t* source, std::size_t bytes, std::uint8_t* target ) noexcept {
+			target[ 0 ] = source[ 2 ];
+			target[ 1 ] = source[ 1 ];
+			target[ 2 ] = source[ 0 ];
+			target[ 3 ] = bytes == 4 ? source[ 3 ] : 255;
+		}
+	}
+
+	bool decode_tga( const std::uint8_t* data, std::size_t size, image_t& out ) {
+		out = { };
+		if( !data || size < header_size )
+			return false;
+
+		tga_header_t header{ };
+		header.m_id_length         = data[ 0 ];
+		header.m_colour_map_type   = data[ 1 ];
+		header.m_image_type        = data[ 2 ];
+		header.m_colour_map_length = read16( data + 5 );
+		header.m_width             = read16( data + 12 );
+		header.m_height            = read16( data + 14 );
+		header.m_bits_per_pixel    = data[ 16 ];
+		header.m_descriptor        = data[ 17 ];
+
+		const bool rle = header.m_image_type == 10;
+		if( ( header.m_image_type != 2 && !rle ) || header.m_colour_map_type != 0 )
+			return false;
+		if( header.m_bits_per_pixel != 24 && header.m_bits_per_pixel != 32 )
+			return false;
+		if( header.m_width == 0 || header.m_height == 0 || header.m_width > max_image_side || header.m_height > max_image_side )
+			return false;
+
+		const std::size_t bytes  = header.m_bits_per_pixel / 8u;
+		const std::size_t pixels = static_cast< std::size_t >( header.m_width ) * header.m_height;
+		std::size_t       offset = header_size + header.m_id_length;
+		if( offset > size )
+			return false;
+
+		// decode in file order first.
+		std::vector< std::uint8_t > decoded( pixels * 4 );
+		std::size_t                 written{ };
+		while( written < pixels ) {
+			if( !rle ) {
+				if( size - offset < bytes )
+					return false;
+
+				store( data + offset, bytes, &decoded[ written * 4 ] );
+				offset += bytes;
+				++written;
+				continue;
+			}
+
+			if( offset >= size )
+				return false;
+
+			const std::uint8_t packet = data[ offset++ ];
+			const std::size_t  count  = ( packet & 0x7Fu ) + 1u;
+			if( count > pixels - written )
+				return false;
+
+			if( packet & 0x80u ) {
+				// one pixel repeated.
+				if( size - offset < bytes )
+					return false;
+
+				for( std::size_t index = 0; index < count; ++index )
+					store( data + offset, bytes, &decoded[ ( written + index ) * 4 ] );
+				offset += bytes;
+			} else {
+				if( size - offset < bytes * count )
+					return false;
+
+				for( std::size_t index = 0; index < count; ++index )
+					store( data + offset + index * bytes, bytes, &decoded[ ( written + index ) * 4 ] );
+				offset += bytes * count;
+			}
+			written += count;
+		}
+
+		// bit 5 of the descriptor set means the first row in the file is the
+		// top; otherwise rows run bottom to top.
+		const bool        top_first = ( header.m_descriptor & 0x20u ) != 0;
+		const std::size_t row       = static_cast< std::size_t >( header.m_width ) * 4;
+		out.m_width                 = header.m_width;
+		out.m_height                = header.m_height;
+		out.m_pixels.resize( decoded.size( ) );
+		for( std::size_t y = 0; y < header.m_height; ++y ) {
+			const std::size_t source = top_first ? y : header.m_height - 1 - y;
+			std::memcpy( &out.m_pixels[ y * row ], &decoded[ source * row ], row );
+		}
+		premultiply_alpha( out.m_pixels.data( ), pixels );
+
+		return true;
+	}
+
+	void premultiply_alpha( std::uint8_t* rgba, std::size_t pixels ) noexcept {
+		for( std::size_t index = 0; index < pixels; ++index ) {
+			std::uint8_t*      pixel = rgba + index * 4;
+			const unsigned int alpha = pixel[ 3 ];
+			for( int channel = 0; channel < 3; ++channel )
+				pixel[ channel ] = static_cast< std::uint8_t >( ( pixel[ channel ] * alpha + 127u ) / 255u );
+		}
+	}
+}

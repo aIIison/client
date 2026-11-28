@@ -1,0 +1,370 @@
+/*
+	P2SR Client design system: fonts, base element rules and tokens.
+
+	Every screen, HUD element and content mod links this file first, then
+	components.rcss. RCSS has no custom properties, so the tokens below are
+	the single list of values the design uses; components.rcss uses only
+	these values, and the token classes at the end of this file let
+	documents apply them directly. README.md in this folder lists them in a
+	table.
+
+	Colors with alpha are written #RRGGBBAA: RmlUi reads the alpha of
+	rgba() as 0-255, not 0-1, so rgba() with a CSS-style alpha is invisible.
+
+	RmlUi truncates letter-spacing to whole pixels, so tracking is 1dp on
+	uppercase labels and -1dp on 56dp times; the mockups' sub-pixel title
+	tracking is left out.
+
+	Units: everything is in dp. The host sets the context's dp ratio to
+	window height / 900, so a 1600x900 mockup maps 1:1 and the UI scales with
+	the game's resolution.
+
+	Ground       #0E0F11   screen background
+	Surface      #15171B   cards, controls, chapter pills
+	Raised       #1A1D22   icon tiles
+	Control      #1D2026   secondary buttons
+	Track        #2C3038   toggle track off, chart bars
+	HUD          #0C0D0FA8   panels drawn over gameplay
+
+	Text strong  #FFFFFF   the selected menu item
+	Text         #ECEDEF   primary text and values
+	Text 2       #C9CDD3   keys, icons, badges
+	Text 3       #B4B9C1   row labels, secondary values
+	Text 4       #9BA1AB   subtitles, footer
+	Text 5       #868C96   eyebrows, stat labels, empty values
+	On accent    #0B0C0E   text on accent or light fills
+
+	Accent       #5B9DFF   the one accent; also "ahead"
+	Accent soft  #5B9DFF1F   selected backgrounds
+	Accent line  #5B9DFF59   selected borders
+	Behind       #FF9A4D   behind pace, gaps
+	Recording    #FF5C5C   the recording dot and errors
+	Success      #7FD1B9   success toasts
+
+	Lines (white at low alpha): #FFFFFF0F dividers (6%), #FFFFFF12 card
+	borders (7%), #FFFFFF14 control borders (8%), #FFFFFF1A secondary
+	buttons (10%), #FFFFFF1F keys (12%), #FFFFFF24 kbd (14%).
+
+	Radii: 4 bars, 5 badges, 6 kbd, 8 keys, 9 segments, 10 small controls,
+	11 icon tiles, 12 buttons and rows, 14 menu items and HUD panels, 16 cards.
+
+	Type: Inter for everything except times and numbers, which use
+	JetBrains Mono. Sizes 11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56.
+*/
+
+/* static TrueType instances, one file per weight the design uses (OFL,
+   see fonts/). The variable versions render 500 and 600 like 400 through
+   RmlUi's FreeType build, so they aren't used. RmlUi reads an @font-face
+   src relative to the UI folder (the parent of theme/), not to this
+   stylesheet, hence the theme/ prefix. */
+@font-face {
+	font-family: Inter;
+	font-weight: 400;
+	src: theme/fonts/Inter-Regular.ttf;
+}
+
+@font-face {
+	font-family: Inter;
+	font-weight: 500;
+	src: theme/fonts/Inter-Medium.ttf;
+}
+
+@font-face {
+	font-family: Inter;
+	font-weight: 600;
+	src: theme/fonts/Inter-SemiBold.ttf;
+}
+
+@font-face {
+	font-family: Inter;
+	font-weight: 700;
+	src: theme/fonts/Inter-Bold.ttf;
+}
+
+@font-face {
+	font-family: "JetBrains Mono";
+	font-weight: 500;
+	src: theme/fonts/JetBrainsMono-Medium.ttf;
+}
+
+@font-face {
+	font-family: "JetBrains Mono";
+	font-weight: 600;
+	src: theme/fonts/JetBrainsMono-SemiBold.ttf;
+}
+
+/* RmlUi has no user-agent stylesheet: every element is inline until a rule
+   says otherwise. */
+body, div, section, header, footer, main, nav, aside, article, p, h1, h2, h3, h4, ul, li, form, table {
+	display: block;
+}
+
+body {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+	font-family: Inter;
+	font-weight: 400;
+	font-size: 14dp;
+	/* Inter's own line gap, what browsers use for "normal". */
+	line-height: 1.21;
+	color: #ECEDEF;
+	background-color: #0E0F11;
+}
+
+/* HUD documents sit over gameplay and must stay transparent. */
+body.hud {
+	background-color: transparent;
+}
+
+h1, h2, h3, h4 {
+	margin: 0;
+	font-weight: 600;
+}
+
+strong {
+	font-weight: 600;
+}
+
+img {
+	display: inline-block;
+}
+
+input {
+	display: inline-block;
+}
+
+/* scrollbars: a thin rounded thumb, no arrows, no track. RmlUi builds a
+   scrollbar element whenever content overflows; unstyled, it has no width
+   and swallows the whole box, so every document needs these rules. */
+scrollbarvertical {
+	width: 10dp;
+	scrollbar-margin: 0dp;
+}
+
+scrollbarhorizontal {
+	height: 10dp;
+	scrollbar-margin: 0dp;
+}
+
+scrollbarvertical slidertrack,
+scrollbarhorizontal slidertrack {
+	background-color: transparent;
+}
+
+scrollbarvertical sliderbar {
+	margin: 2dp 2dp;
+	min-height: 32dp;
+	border-radius: 3dp;
+	background-color: #FFFFFF1F;
+}
+
+scrollbarhorizontal sliderbar {
+	margin: 2dp 2dp;
+	min-width: 32dp;
+	border-radius: 3dp;
+	background-color: #FFFFFF1F;
+}
+
+scrollbarvertical sliderbar:hover,
+scrollbarhorizontal sliderbar:hover {
+	background-color: #FFFFFF33;
+}
+
+scrollbarvertical sliderbar:active,
+scrollbarhorizontal sliderbar:active {
+	background-color: #FFFFFF47;
+}
+
+scrollbarvertical sliderarrowdec,
+scrollbarvertical sliderarrowinc {
+	height: 0dp;
+}
+
+scrollbarhorizontal sliderarrowdec,
+scrollbarhorizontal sliderarrowinc {
+	width: 0dp;
+}
+
+scrollbarcorner {
+	background-color: transparent;
+}
+
+/* the screen-level grid from the main menu mockup: a 64dp, 2.5% white line
+   pattern on the ground. Drawn once into geometry, never per frame. */
+.ground-grid {
+	decorator: repeating-linear-gradient( 90deg, #FFFFFF06 0dp, #FFFFFF06 1dp, transparent 1dp, transparent 64dp ), repeating-linear-gradient( 180deg, #FFFFFF06 0dp, #FFFFFF06 1dp, transparent 1dp, transparent 64dp );
+}
+
+/* ---------------------------------------------------------------------
+   Token classes. Apply a token without writing its value.
+   --------------------------------------------------------------------- */
+
+/* fonts */
+/* JetBrains Mono at 500 is the base for numbers; values that lead a row
+   or a card add .strong for 600. */
+.mono {
+	font-family: "JetBrains Mono";
+	font-weight: 500;
+	line-height: 1.32;
+}
+
+.strong {
+	font-weight: 600;
+}
+
+.sans {
+	font-family: Inter;
+}
+
+/* text tiers */
+.text-strong {
+	color: #FFFFFF;
+}
+
+.text {
+	color: #ECEDEF;
+}
+
+.text-2 {
+	color: #C9CDD3;
+}
+
+.text-3 {
+	color: #B4B9C1;
+}
+
+.text-4 {
+	color: #9BA1AB;
+}
+
+.text-5 {
+	color: #868C96;
+}
+
+.on-accent {
+	color: #0B0C0E;
+}
+
+/* pace and status colors */
+.accent,
+.ahead {
+	color: #5B9DFF;
+}
+
+.behind {
+	color: #FF9A4D;
+}
+
+.recording {
+	color: #FF5C5C;
+}
+
+.success {
+	color: #7FD1B9;
+}
+
+/* surfaces */
+.bg-ground {
+	background-color: #0E0F11;
+}
+
+.bg-surface {
+	background-color: #15171B;
+}
+
+.bg-raised {
+	background-color: #1A1D22;
+}
+
+.bg-control {
+	background-color: #1D2026;
+}
+
+.bg-track {
+	background-color: #2C3038;
+}
+
+.bg-hud {
+	background-color: #0C0D0FA8;
+}
+
+.bg-accent {
+	background-color: #5B9DFF;
+}
+
+.bg-accent-soft {
+	background-color: #5B9DFF1F;
+}
+
+/* type scale */
+.eyebrow {
+	font-size: 12dp;
+	font-weight: 600;
+	letter-spacing: 1dp;
+	text-transform: uppercase;
+	color: #868C96;
+}
+
+.title-xl {
+	font-size: 30dp;
+	font-weight: 600;
+}
+
+.title-l {
+	font-size: 28dp;
+	font-weight: 600;
+}
+
+.title-m {
+	font-size: 26dp;
+	font-weight: 600;
+}
+
+.title-s {
+	font-size: 22dp;
+	font-weight: 600;
+}
+
+.body-l {
+	font-size: 16dp;
+}
+
+.body-m {
+	font-size: 15dp;
+}
+
+.body-s {
+	font-size: 14dp;
+}
+
+.caption {
+	font-size: 13dp;
+}
+
+/* layout helpers used by every screen. */
+.row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.column {
+	display: flex;
+	flex-direction: column;
+}
+
+.grow {
+	flex: 1 1 0dp;
+}
+
+.spread {
+	justify-content: space-between;
+}
+
+.divider {
+	height: 1dp;
+	background-color: #FFFFFF12;
+}

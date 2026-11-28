@@ -4,6 +4,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
+#include "render_hook.h"
 #include "store.h"
 #include "ui.h"
 
@@ -107,6 +108,7 @@ namespace p2sr {
 		Config                     m_config;
 		Store                      m_store;
 		Ui                         m_ui;
+		RenderHook                 m_render;
 		game_state_t               m_game_state{ };
 		feature_values_t           m_features{ default_features( ) };
 		feature_flags_t            m_available{ };
