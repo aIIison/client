@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-28 · maintainer · Replace the stock front end, don't patch it
+**Decision:** the client replaces Valve's front end instead of trimming it piece by piece. The
+stock main menu is stopped from being created or drawn at all, and our own RmlUi menu is the
+only one on screen. The intro and the background map are skipped the same way. Hiding single
+stock panels (like the workshop buttons in #71) isn't the direction. Every contributor's agents
+work from the plan and this log, not from their own interpretation of a task.
+**Means:** #16's next trim is hiding the whole stock menu plus showing our main menu (#55) in
+the game; `hide_workshop` is removed once that lands. Before starting a task, agents check that
+their approach matches `docs/plan.md` and this log, and ask on the issue when it doesn't.
+
 ### 2026-11-28 · maintainer · Clean code, shared utils
 **Decision:** code should be as clean and direct as possible. Existing helpers are reused rather
 than rewritten (a jump encoder was duplicated even though `memory/x86.h` has one), and anything
