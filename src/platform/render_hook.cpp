@@ -5,6 +5,7 @@
 #include "platform_signatures.h"
 #include "portal2_context.h"
 #include "ui_backend.h"
+#include "vmt.h"
 
 #include <chrono>
 #include <cstdio>
@@ -193,14 +194,15 @@ namespace p2sr {
 
 		// every device shares its class's vtable; Present and Reset are
 		// slots 17 and 16 (docs/re/renderer.md).
-		void** vtable = *reinterpret_cast< void*** >( device );
+		void** reset   = vmt_slot( device, reset_slot );
+		void** present = vmt_slot( device, present_slot );
 		// the originals are published before the slots change, so a hooked
 		// call can never find them unset.
-		m_original_reset.store( reinterpret_cast< reset_fn_t >( vtable[ reset_slot ] ), std::memory_order_release );
-		m_original_present.store( reinterpret_cast< present_fn_t >( vtable[ present_slot ] ), std::memory_order_release );
-		if( !m_reset.install( vtable + reset_slot, reinterpret_cast< void* >( &Reset ) ) )
+		m_original_reset.store( reinterpret_cast< reset_fn_t >( *reset ), std::memory_order_release );
+		m_original_present.store( reinterpret_cast< present_fn_t >( *present ), std::memory_order_release );
+		if( !m_reset.install( reset, reinterpret_cast< void* >( &Reset ) ) )
 			return false;
-		if( !m_present.install( vtable + present_slot, reinterpret_cast< void* >( &Present ) ) ) {
+		if( !m_present.install( present, reinterpret_cast< void* >( &Present ) ) ) {
 			m_reset.remove( );
 			return false;
 		}

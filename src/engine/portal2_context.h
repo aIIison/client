@@ -34,7 +34,7 @@ namespace p2sr {
 	// features receive these non-owning pointers and retain their own hooks.
 	class Portal2Interfaces {
 	public:
-		void connect( sdk::create_interface_fn_t engine_factory, const portal2_modules_t& modules ) noexcept;
+		void connect( const portal2_modules_t& modules ) noexcept;
 		void disconnect( ) noexcept;
 
 		sdk::ICvar* cvar( ) const noexcept {

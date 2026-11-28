@@ -25,10 +25,17 @@
 #include <string>
 
 namespace p2sr {
+	class Client;
 
 	// whether this OS has any fix signature at all; false on Linux until
 	// task 3.9, so the client says so at startup instead of waiting.
 	bool fixes_supported( ) noexcept;
+
+	// a row of the performance group: what p2sr_performance switches and
+	// Fixes::apply reads.
+	inline bool performance_row( std::size_t index ) noexcept {
+		return feature_table[ index ].m_group == feature_group_t::performance;
+	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
 	// owns them: install, remove, the enabled state of every performance row,
@@ -44,15 +51,14 @@ namespace p2sr {
 	public:
 		static constexpr std::size_t max_problems{ 16 };
 
-		using installed_fn_t = void ( * )( void* context );
-		using command_fn_t   = void ( * )( void* context, const sdk::CCommand& command );
+		using installed_fn_t       = void ( * )( Client& client );
+		using set_performance_fn_t = void ( * )( Client& client, const feature_values_t& values );
 
 		// what the client lends the fixes; every call is on the game thread.
 		struct host_t {
-			void*          m_context;
-			installed_fn_t m_installed;            // after install_game_thread, to read available( )
-			command_fn_t   m_feature_command;      // p2sr_feature
-			command_fn_t   m_performance_command;  // p2sr_performance
+			Client*              m_client;           // its rows, which p2sr_feature and p2sr_performance read and set
+			installed_fn_t       m_installed;        // after install_game_thread, to read available( )
+			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
 		};
 
 		~Fixes( );
@@ -126,6 +132,9 @@ namespace p2sr {
 		void enforce_render_threading( ) noexcept;
 		void restore_render_threading( ) noexcept;
 		void trace( bool enabled );
+		void feature_command( const sdk::CCommand& command );
+		void performance_command( const sdk::CCommand& command );
+		void set_performance( bool on );
 
 		Events*     m_events{ };
 		host_t      m_host{ };
@@ -159,6 +168,10 @@ namespace p2sr {
 
 		// the values apply( ) set, read by the per-frame work.
 		bool m_multicore{ };
+
+		// the rows p2sr_performance 0 switched off, for p2sr_performance 1.
+		feature_values_t m_performance_saved{ };
+		bool             m_performance_off{ };
 
 		// mat_queue_mode forcing, as p2boost's Plugin keeps it.
 		con_var_t* m_queue_mode{ };

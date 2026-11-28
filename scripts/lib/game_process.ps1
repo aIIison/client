@@ -1,0 +1,186 @@
+# Starts and stops a copy of the game that never gets in the user's way
+# (AGENTS.md, "Testing in the game"), for scripts that drive the game over the
+# net console. Dot-source it: . (Join-Path $PSScriptRoot 'lib/game_process.ps1')
+#
+# Windows: scripts/lib/game_launcher.cs (the launcher scripts/game_test.ps1
+# uses): hidden, muted, never focused, with a throwaway profile, so the
+# user's own autoexec, plugins and saves are untouched. Linux: a headless
+# compositor (gamescope, else xvfb-run), so nothing reaches the user's display.
+# Works in Windows PowerShell 5.1 and PowerShell 7.
+
+# Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.
+$onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
+
+if ($onWindows) {
+    if (-not ('GameLauncher' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot 'game_launcher.cs')
+    }
+    if (-not ('P2srForeground' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class P2srForeground {
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    // the process that owns the user's foreground window, or 0.
+    public static int ProcessId() {
+        uint processId = 0;
+        IntPtr window = GetForegroundWindow();
+        if (window != IntPtr.Zero)
+            GetWindowThreadProcessId(window, out processId);
+        return (int)processId;
+    }
+}
+'@
+    }
+}
+
+# every process that is a running Portal 2: the stock game, our boot binary
+# (which runs the game in its own process on Windows) and the Linux binary.
+function Get-RunningGame {
+    @(Get-Process -Name 'portal2', 'p2sr', 'portal2_linux' -ErrorAction SilentlyContinue)
+}
+
+# the Portal 2 folder: $env:P2SR_GAME_ROOT, else the Steam library that has
+# it. Only reads Steam's files.
+function Find-GameRoot {
+    if ($env:P2SR_GAME_ROOT) {
+        return $env:P2SR_GAME_ROOT
+    }
+    $marker = if ($onWindows) { 'portal2.exe' } else { 'portal2.sh' }
+    $steams = if ($onWindows) {
+        @((Get-ItemProperty -LiteralPath 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction SilentlyContinue).SteamPath, 'C:/Program Files (x86)/Steam')
+    } else {
+        @((Join-Path $HOME '.local/share/Steam'), (Join-Path $HOME '.steam/steam'))
+    }
+    foreach ($steam in @($steams | Where-Object { $_ })) {
+        $libraries = @($steam)
+        $vdf = Join-Path $steam 'steamapps/libraryfolders.vdf'
+        if (Test-Path -LiteralPath $vdf) {
+            foreach ($match in [regex]::Matches((Get-Content -Raw -LiteralPath $vdf), '"path"\s+"([^"]+)"')) {
+                $libraries += $match.Groups[1].Value -replace '\\\\', '\'
+            }
+        }
+        foreach ($library in $libraries) {
+            $root = Join-Path $library 'steamapps/common/Portal 2'
+            if (Test-Path -LiteralPath (Join-Path $root $marker)) {
+                return [IO.Path]::GetFullPath($root)
+            }
+        }
+    }
+    throw 'Portal 2 was not found in the Steam libraries; pass -GameRoot or set P2SR_GAME_ROOT.'
+}
+
+# all descendants of a Linux process.
+function Get-ChildProcessId([int]$ProcessId) {
+    foreach ($child in @(& ps -o pid= --ppid $ProcessId 2>$null | ForEach-Object { [int]$_.Trim() })) {
+        $child
+        Get-ChildProcessId $child
+    }
+}
+
+# starts the game in <GameRoot> without it ever reaching the user's screen.
+# -Boot is our boot binary, or empty for the stock game. Returns an object
+# for the functions below; its Id is the process to measure (on Linux, found
+# by Resolve-BackgroundGameProcess once the game binary runs).
+function Start-BackgroundGame {
+    param(
+        [Parameter(Mandatory)][string]$GameRoot,
+        [string]$Boot = '',
+        [string[]]$ArgumentList = @(),
+        [string]$Job = 'bench',
+        # Windows: run on a desktop of its own instead of the user's, where the
+        # game is the active window and doesn't throttle itself (benchmarks).
+        [switch]$OwnDesktop
+    )
+    # what Steam sets for the game; without it the stock game outside Steam
+    # asks Steam to start it again. The child inherits it.
+    $env:SteamAppId = '620'
+    $env:SteamGameId = '620'
+    if ($onWindows) {
+        # the launcher starts "<Boot>" "<game>\portal2.exe" <arguments>, which
+        # for the stock game is portal2.exe with its own path as one extra,
+        # ignored argument.
+        $program = if ($Boot) { $Boot } else { Join-Path $GameRoot 'portal2.exe' }
+        $id = [GameLauncher]::Launch($GameRoot, $program, $Job, [string[]]$ArgumentList, [bool]$OwnDesktop)
+        return [pscustomobject]@{ Id = $id; Root = $id }
+    }
+
+    $runtime = Join-Path $HOME '.local/share/Steam/ubuntu12_32/steam-runtime/run.sh'
+    $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', 'portal2', '-nosound', '-windowed',
+        '-w', '640', '-h', '360', '-nomousegrab') + $ArgumentList
+    if ($Boot) {
+        $command = @($Boot) + $command
+    }
+    if (Get-Command gamescope -ErrorAction SilentlyContinue) {
+        $command = @('gamescope', '--backend', 'headless', '-W', '640', '-H', '360', '--') + $command
+    } elseif (Get-Command xvfb-run -ErrorAction SilentlyContinue) {
+        $command = @('xvfb-run', '-a') + $command
+    } else {
+        throw 'Neither gamescope nor xvfb-run is installed; the game would show on screen.'
+    }
+    $env:SDL_AUDIODRIVER = 'dummy'
+    # DXVK would write its log into the game folder.
+    $env:DXVK_LOG_PATH = 'none'
+    $wrapper = Start-Process -FilePath $command[0] -ArgumentList $command[1..($command.Length - 1)] -PassThru
+    return [pscustomobject]@{ Id = 0; Root = $wrapper.Id }
+}
+
+# Linux: the game binary under the compositor, once it runs.
+function Resolve-BackgroundGameProcess($Game) {
+    if (-not $Game.Id) {
+        foreach ($child in @(Get-ChildProcessId $Game.Root)) {
+            if ((Get-Process -Id $child -ErrorAction SilentlyContinue).ProcessName -eq 'portal2_linux') {
+                $Game.Id = $child
+            }
+        }
+    }
+    return $Game.Id
+}
+
+function Test-BackgroundGameRunning($Game) {
+    if ($onWindows) {
+        return [GameLauncher]::Running($Game.Root)
+    }
+    return [bool](Get-Process -Id $Game.Root -ErrorAction SilentlyContinue)
+}
+
+# ends only what Start-BackgroundGame started. The game is ended, not quit:
+# quitting makes the engine write its config and other files on the way out.
+function Stop-BackgroundGame($Game) {
+    if ($onWindows) {
+        [GameLauncher]::Finish($Game.Root) | Out-Null
+        return
+    }
+    foreach ($id in @(Get-ChildProcessId $Game.Root) + $Game.Root) {
+        Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# the process owning the user's foreground window (Windows), or 0.
+function Get-ForegroundProcessId {
+    if ($onWindows) {
+        return [P2srForeground]::ProcessId()
+    }
+    return 0
+}
+
+# waits until no Portal 2 is running, so a run never shares the machine with
+# another agent's or the user's game. Returns false on timeout.
+function Wait-NoRunningGame([int]$TimeoutSeconds, [int]$PollSeconds = 15) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $said = $false
+    while ((Get-RunningGame).Count) {
+        if ((Get-Date) -ge $deadline) {
+            return $false
+        }
+        if (-not $said) {
+            Write-Host 'Portal 2 is already running; waiting for it to close.'
+            $said = $true
+        }
+        [Threading.Thread]::Sleep($PollSeconds * 1000)
+    }
+    return $true
+}

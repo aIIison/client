@@ -1,0 +1,95 @@
+#pragma once
+
+#include "config.h"
+#include "sample_hud.h"
+#include "sample_menu.h"
+#include "settings/settings_screen.h"
+#include "ui.h"
+
+#include <d3d9.h>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+// what both ui_sandbox mains share: the command line, the UI over fake data
+// and the body of a frame. main_windows.cpp and main_linux.cpp only make the
+// window and the D3D9 device and pump the window's messages.
+namespace p2sr::sandbox {
+
+	struct options_t {
+		std::string  m_document;
+		std::string  m_screenshot;
+		std::string  m_game;  // Linux: the Portal 2 folder DXVK-native and SDL2 come from
+		std::int32_t m_width{ 1600 };
+		std::int32_t m_height{ 900 };
+		bool         m_hidden{ };
+		bool         m_hud{ };
+		bool         m_settings{ };
+		bool         m_menu{ };
+	};
+
+	// the command line; anything that isn't an option is the document.
+	options_t parse( int count, char** arguments );
+
+	// the UI on the sandbox's device, the fake data model 'sandbox' and the
+	// screen the options ask for: a document, --hud, --settings or --menu.
+	class Sandbox {
+	public:
+		explicit Sandbox( const options_t& options );
+		Sandbox( const Sandbox& )            = delete;
+		Sandbox& operator=( const Sandbox& ) = delete;
+
+		// attach the UI to device, drawing into window (an HWND or an
+		// SDL_Window*) unless --hidden, and open the screen. false when
+		// RmlUi couldn't start.
+		bool start( IDirect3DDevice9* device, void* window );
+
+		// the window changed size: reset the device to its new back buffer.
+		void resize( D3DPRESENT_PARAMETERS& parameters, std::int32_t width, std::int32_t height );
+
+		// draw and present one frame. false once --screenshot is saved and
+		// the sandbox should quit.
+		bool frame( const D3DPRESENT_PARAMETERS& parameters );
+
+		// print the HUD timing and the UI's warnings, then detach the UI.
+		void stop( );
+
+	private:
+		// one row of the fake list 'sandbox.rows' (test/list.rml shows it).
+		struct row_t {
+			char         m_name[ 32 ];
+			std::int32_t m_value;
+			bool         m_on;
+		};
+
+		const options_t&  m_options;
+		IDirect3DDevice9* m_device{ };
+
+		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
+		// a frame count and a list.
+		Ui                m_ui;
+		ui_model_t        m_model{ invalid_model };
+		char              m_time[ 16 ]{ "0.00" };
+		std::int32_t      m_frames{ };
+		row_t             m_rows[ 3 ]{ { "Portal Gun", 1, true }, { "Smooth Jazz", 2, false }, { "Cube Momentum", 3, true } };
+		const std::size_t m_row_count{ 3 };
+
+		// --hud: the in-run HUD over a sample run instead of a document.
+		Config        m_hud_config;
+		SampleHud     m_hud;
+		double        m_hud_us{ };
+		std::uint64_t m_hud_frames{ };
+
+		// --settings: the settings screen over a fake config instead of a document.
+		Config                   m_config;
+		settings::SettingsScreen m_settings;
+
+		// --menu: the main menu over a sample store; F1 opens the settings screen.
+		SampleMenu m_menu;
+
+		std::chrono::steady_clock::time_point m_start;
+	};
+
+}

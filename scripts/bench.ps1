@@ -1,0 +1,558 @@
+param(
+    # Each variant is "name=command;command" or "name@target=command;command".
+    # The target is "client" (the default: the game started through our boot
+    # binary from -ClientDirectory), "baseline" (the same from
+    # -BaselineClientDirectory, e.g. a build of main) or "stock" (portal2.exe /
+    # portal2.sh started directly with the same arguments). Commands run before every capture of that variant, so a
+    # variant must fully describe its state (for example both "x 0" and "x 1"
+    # variants, not only the change). The first variant is the baseline.
+    [string[]]$Variant = @('client='),
+    # A named set of variants; replaces -Variant. "overhead": the client with
+    # all of its UI hidden against the stock game, to police the per-frame
+    # budget (plan section 3.1). "change": -BaselineClientDirectory ("before")
+    # against -ClientDirectory ("after"), for performance PRs.
+    [ValidateSet('', 'overhead', 'change')][string]$Preset = '',
+    [ValidateRange(1, 50)][int]$Rounds = 5,
+    [ValidateRange(3, 120)][int]$Seconds = 10,
+    [ValidateRange(0, 60)][double]$SettleSeconds = 2,
+    [ValidateRange(0, 120)][int]$WarmupSeconds = 10,
+    [string]$Map = 'mp_coop_lobby_3',
+    [switch]$SinglePlayer,
+    [int]$FpsMax = 0,
+    # Where frame times come from. "presentmon" (Windows) times presents from
+    # outside the game and sees every target. "client" reads the client's own
+    # frame log (p2sr_trace, logs/frame_metrics.csv in its user data), which
+    # only client targets have. "auto" picks PresentMon when it is found, else
+    # the client log.
+    [ValidateSet('auto', 'presentmon', 'client')][string]$Capture = 'auto',
+    # PresentMon's console build; else $env:PRESENTMON, PresentMon on PATH,
+    # or .tools/PresentMon.exe in this repository (docs/benchmarking.md).
+    [string]$PresentMon = '',
+    # The folder with p2sr(.exe) and p2sr_core; defaults to the Release build.
+    [string]$ClientDirectory = '',
+    # Another client build for the "baseline" target.
+    [string]$BaselineClientDirectory = '',
+    # The Portal 2 folder; found through Steam when empty. Nothing in it is
+    # ever written.
+    [string]$GameRoot = '',
+    [string]$OutputDirectory = '',
+    [int]$NetconPort = 2121,
+    [string]$NetconPassword = '',
+    [string[]]$LaunchOption = @('-vulkan'),
+    # How long to wait for a Portal 2 someone else started to close.
+    [ValidateRange(0, 86400)][int]$WaitForGameSeconds = 1800,
+    # Leave server plugins that the user's configs load (plugin_load in
+    # autoexec.cfg) running instead of unloading them before measuring.
+    [switch]$KeepPlugins,
+    [switch]$KeepGameOpen
+)
+
+$ErrorActionPreference = 'Stop'
+
+$repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'lib/game_process.ps1')
+. (Join-Path $PSScriptRoot 'lib/netcon.ps1')
+
+if ($Preset -eq 'overhead') {
+    # every client UI element is hidden until something opens it, and nothing
+    # does in a map yet. Commands that hide UI which shows by default (the
+    # HUD, the menu shell) go here as those land, so the client variant keeps
+    # measuring the client with nothing on screen.
+    $hideUi = @()
+    $Variant = @('stock@stock=', ('client@client=' + ($hideUi -join ';')))
+} elseif ($Preset -eq 'change') {
+    $Variant = @('before@baseline=', 'after@client=')
+}
+
+if (-not $GameRoot) {
+    $GameRoot = Find-GameRoot
+}
+$GameRoot = [IO.Path]::GetFullPath($GameRoot)
+if (-not $ClientDirectory) {
+    $ClientDirectory = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86' })
+}
+# the client folder each target starts from; stock has none.
+$clientFolders = @{ client = [IO.Path]::GetFullPath($ClientDirectory) }
+if ($BaselineClientDirectory) {
+    $clientFolders['baseline'] = [IO.Path]::GetFullPath($BaselineClientDirectory)
+}
+function Get-BootPath([string]$Target) {
+    Join-Path $clientFolders[$Target] $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })
+}
+function Get-CorePath([string]$Target) {
+    Join-Path $clientFolders[$Target] $(if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' })
+}
+
+if (-not $OutputDirectory) {
+    $OutputDirectory = Join-Path $repo ('artifacts/bench/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+}
+$output = if ([IO.Path]::IsPathRooted($OutputDirectory)) {
+    [IO.Path]::GetFullPath($OutputDirectory)
+} else {
+    [IO.Path]::GetFullPath((Join-Path $repo $OutputDirectory))
+}
+if ($output.StartsWith($GameRoot, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "$output is inside the Portal 2 install; write the results somewhere else."
+}
+New-Item -ItemType Directory -Force $output | Out-Null
+# the client keeps its config, history and logs for this run here, so a
+# benchmark never touches the user's own data and loads none of their mods.
+$userData = Join-Path $output 'user-data'
+
+$variants = @(foreach ($spec in $Variant) {
+    $separator = $spec.IndexOf('=')
+    if ($separator -lt 1) {
+        throw "Variant '$spec' must be name=command;command or name@target=command;command"
+    }
+    $name = $spec.Substring(0, $separator)
+    $target = 'client'
+    $at = $name.IndexOf('@')
+    if ($at -ge 0) {
+        $target = $name.Substring($at + 1)
+        $name = $name.Substring(0, $at)
+    }
+    if ($target -notin 'client', 'baseline', 'stock') {
+        throw "Variant '$spec' has target '$target'; use client, baseline or stock."
+    }
+    if ($target -eq 'baseline' -and -not $BaselineClientDirectory) {
+        throw "Variant '$spec' runs the baseline client; pass -BaselineClientDirectory."
+    }
+    if (-not $name) {
+        throw "Variant '$spec' has no name."
+    }
+    [pscustomobject]@{
+        Name     = $name
+        Target   = $target
+        Commands = @($spec.Substring($separator + 1).Split(';') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    }
+})
+if (@($variants.Name | Select-Object -Unique).Count -ne $variants.Count) {
+    throw 'Variant names must be unique.'
+}
+$targets = @($variants.Target | Select-Object -Unique)
+# variants of one target share one game, switched by console commands, as in
+# p2boost. Different targets are different processes, so every capture then
+# gets a fresh game of its own, still in ABBA order.
+$relaunch = $targets.Count -gt 1
+
+# frame-time source.
+function Find-PresentMon {
+    $candidates = @($PresentMon, $env:PRESENTMON)
+    foreach ($name in 'PresentMon', 'PresentMon-x64', 'PresentMon64') {
+        $command = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($command) {
+            $candidates += $command.Source
+        }
+    }
+    $candidates += @(Join-Path $repo '.tools/PresentMon.exe')
+    foreach ($candidate in @($candidates | Where-Object { $_ })) {
+        if (Test-Path -LiteralPath $candidate) {
+            return [IO.Path]::GetFullPath($candidate)
+        }
+    }
+    return ''
+}
+$presentMonPath = if ($onWindows) { Find-PresentMon } else { '' }
+if ($Capture -eq 'auto') {
+    $Capture = if ($presentMonPath) { 'presentmon' } else { 'client' }
+}
+if ($Capture -eq 'presentmon' -and -not $presentMonPath) {
+    throw $(if ($onWindows) { 'PresentMon was not found; see docs/benchmarking.md or pass -PresentMon.' } else { 'PresentMon is Windows only; use -Capture client.' })
+}
+if ($Capture -eq 'client' -and 'stock' -in $targets) {
+    throw 'The stock game has no client frame-time log; a stock variant needs an outside capture (-Capture presentmon on Windows). See docs/benchmarking.md.'
+}
+foreach ($target in @($targets | Where-Object { $_ -ne 'stock' })) {
+    foreach ($path in (Get-BootPath $target), (Get-CorePath $target)) {
+        if (-not (Test-Path -LiteralPath $path)) {
+            throw "$path is missing; run scripts/build.ps1 or pass -ClientDirectory / -BaselineClientDirectory."
+        }
+    }
+}
+
+# The net console accepts commands from the main menu, unlike RCON, which only
+# listens while a server is running. A random password keeps the listener
+# private for this run unless -KeepGameOpen needs a known one for
+# scripts/lib/invoke-netcon.ps1.
+$password = if ($NetconPassword) { $NetconPassword } else { [Guid]::NewGuid().ToString('N') }
+
+function Get-Percentile([double[]]$Sorted, [double]$Fraction) {
+    $index = [Math]::Ceiling($Fraction * $Sorted.Count) - 1
+    return $Sorted[[Math]::Max(0, [Math]::Min($Sorted.Count - 1, $index))]
+}
+
+# the statistics of one capture from its frame times (ms) and, from
+# PresentMon, the CPU and GPU busy times.
+function Measure-Frames([double[]]$Frames, [double[]]$Cpu, [double[]]$Gpu, [string]$Path) {
+    if ($Frames.Count -lt 100) {
+        throw "capture $Path contains only $($Frames.Count) frames"
+    }
+    $sorted = [double[]]@($Frames | Sort-Object)
+    $total = ($Frames | Measure-Object -Sum).Sum
+    $cpuSorted = [double[]]@($Cpu | Sort-Object)
+    $gpuSorted = [double[]]@($Gpu | Sort-Object)
+    # 1% low is the average rate of the slowest 1% of frames, which is less
+    # noisy than the single p99 sample.
+    $slowest = @($sorted | Select-Object -Last ([Math]::Max(1, [int]($sorted.Count / 100))))
+    [pscustomobject]@{
+        Frames     = $Frames.Count
+        AverageFps = 1000.0 * $Frames.Count / $total
+        MedianMs   = Get-Percentile $sorted 0.5
+        P99Ms      = Get-Percentile $sorted 0.99
+        Low1Fps    = 1000.0 * $slowest.Count / ($slowest | Measure-Object -Sum).Sum
+        CpuBusyMs  = if ($cpuSorted.Count) { Get-Percentile $cpuSorted 0.5 } else { [double]::NaN }
+        GpuBusyMs  = if ($gpuSorted.Count) { Get-Percentile $gpuSorted 0.5 } else { [double]::NaN }
+    }
+}
+
+function Measure-PresentMonCapture([string]$Path) {
+    $rows = @(Import-Csv -LiteralPath $Path)
+    # PresentMon cannot time the first present it observes on a swap chain.
+    $rows = @($rows | Group-Object SwapChainAddress | ForEach-Object { $_.Group | Select-Object -Skip 1 })
+    # Tearing down the trace session stalls the game for up to ~120 ms about two
+    # seconds before PresentMon exits, so the capture runs longer than measured
+    # and only the first $Seconds of frames count.
+    if ($rows.Count) {
+        $end = [double]$rows[0].CPUStartQPC + $Seconds * [Diagnostics.Stopwatch]::Frequency
+        $rows = @($rows | Where-Object { [double]$_.CPUStartQPC -lt $end })
+    }
+    # --v2_metrics names the present-to-present interval FrameTime.
+    $frames = [double[]]@($rows | ForEach-Object { [double]$_.FrameTime } | Where-Object { $_ -gt 0 })
+    $cpu = [double[]]@($rows | ForEach-Object { [double]$_.CPUBusy })
+    $gpu = [double[]]@($rows | Where-Object { $_.GPUBusy -ne 'NA' } | ForEach-Object { [double]$_.GPUBusy })
+    return Measure-Frames $frames $cpu $gpu $Path
+}
+
+# p2sr_trace 0 writes every frame it kept since the game started
+# (qpc,frame_ms,...), so a capture is the rows after the previous one's,
+# up to $Seconds of frames.
+function Measure-ClientCapture([string]$Path) {
+    $rows = @(Import-Csv -LiteralPath $Path | Where-Object { [double]$_.qpc -gt $script:traceQpc })
+    if ($rows.Count) {
+        $script:traceQpc = [double]$rows[-1].qpc
+    }
+    $frames = [Collections.Generic.List[double]]::new()
+    $total = 0.0
+    foreach ($row in $rows) {
+        $total += [double]$row.frame_ms
+        if ($total -gt $Seconds * 1000.0) {
+            break
+        }
+        $frames.Add([double]$row.frame_ms)
+    }
+    return Measure-Frames ([double[]]$frames.ToArray()) @() @() $Path
+}
+function Get-Interval([double[]]$Values) {
+    $count = $Values.Count
+    $mean = ($Values | Measure-Object -Average).Average
+    if ($count -lt 2) {
+        return [pscustomobject]@{ Mean = $mean; HalfWidth = [double]::NaN }
+    }
+    $variance = ($Values | ForEach-Object { ($_ - $mean) * ($_ - $mean) } | Measure-Object -Sum).Sum / ($count - 1)
+    # Two-sided 95% Student t quantiles for small round counts.
+    $t = @{ 1 = 12.706; 2 = 4.303; 3 = 3.182; 4 = 2.776; 5 = 2.571; 6 = 2.447; 7 = 2.365; 8 = 2.306; 9 = 2.262 }
+    $quantile = if ($t.ContainsKey($count - 1)) { $t[$count - 1] } else { 2.0 }
+    [pscustomobject]@{ Mean = $mean; HalfWidth = $quantile * [Math]::Sqrt($variance / $count) }
+}
+
+# extra recording discarded by Measure-PresentMonCapture; see the teardown
+# note there.
+$captureTail = 3
+$script:game = $null
+$script:gameTarget = ''
+$script:userForeground = Get-ForegroundProcessId
+$script:foregroundTaken = [Collections.Generic.List[string]]::new()
+$coreHashes = @(foreach ($target in @($targets | Where-Object { $_ -ne 'stock' })) {
+    '{0} core SHA-256 `{1}`' -f $target, (Get-FileHash -LiteralPath (Get-CorePath $target) -Algorithm SHA256).Hash
+})
+$results = [Collections.Generic.List[object]]::new()
+
+# every step goes to bench.log in the results, so a failed run says where.
+function Write-BenchLog([string]$Text) {
+    $line = '{0} {1}' -f (Get-Date -Format 'HH:mm:ss.fff'), $Text
+    Add-Content -LiteralPath (Join-Path $output 'bench.log') -Value $line
+}
+
+# the game must never be the user's foreground window; the launcher keeps it
+# from being shown or activated, and this proves it.
+function Test-Foreground {
+    if (-not $script:game) {
+        return
+    }
+    $foreground = Get-ForegroundProcessId
+    if ($foreground -and ($foreground -eq $script:game.Id -or $foreground -eq $script:game.Root)) {
+        $script:foregroundTaken.Add((Get-Date -Format 'HH:mm:ss'))
+        Write-Warning "The game became the foreground window (pid $foreground)."
+    }
+}
+
+# starts a game of the given target, loads the map and leaves it ready to
+# measure.
+function Start-Session([string]$Target) {
+    if (-not (Wait-NoRunningGame $WaitForGameSeconds)) {
+        throw "Portal 2 was still running after $WaitForGameSeconds s; the benchmark needs the machine to itself."
+    }
+    # hidden, muted and never focused (scripts/lib/game_process.ps1).
+    $arguments = @($LaunchOption) + @('-nosound', '-netconport', $NetconPort, '-netconpassword', $password)
+    $boot = ''
+    if ($Target -ne 'stock') {
+        $boot = Get-BootPath $Target
+        $arguments += @('-p2sr_data', $userData)
+    }
+    Write-BenchLog ("starting $Target`: $(if ($boot) { $boot } else { 'stock' }) $($arguments -join ' ')").Replace($password, '<password>')
+    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments -OwnDesktop
+    $script:traceQpc = 0.0
+    $script:gameTarget = $Target
+    Connect-Netcon -Port $NetconPort -Password $password -Running { Test-BackgroundGameRunning $script:game }
+    # The engine finishes executing startup configs a few frames after the
+    # listener opens; the echo round-trip proves commands are accepted.
+    Invoke-Game @('echo ready') 120 | Out-Null
+    Write-BenchLog "net console ready, pid $($script:game.Id)"
+    $deadline = (Get-Date).AddSeconds(60)
+    while (-not (Resolve-BackgroundGameProcess $script:game)) {
+        if ((Get-Date) -gt $deadline) {
+            throw 'The game process under the compositor was not found.'
+        }
+        [Threading.Thread]::Sleep(500)
+    }
+    Test-Foreground
+
+    # server plugins the user's own configs load (SAR, p2boost, ...) would run
+    # in both targets and hide what is measured, so they come out at runtime
+    # unless -KeepPlugins says otherwise. What was loaded is kept with the
+    # results.
+    $plugins = Invoke-Game @('plugin_print')
+    $loaded = @([regex]::Matches($plugins, '(?m)^\s*(\d+):\s*"?([^"\r\n]*)') |
+        ForEach-Object { [pscustomobject]@{ Index = [int]$_.Groups[1].Value; Name = $_.Groups[2].Value.Trim() } })
+    $script:pluginsSeen[$Target] = @($loaded.Name)
+    if ($loaded.Count -and -not $KeepPlugins) {
+        foreach ($plugin in @($loaded | Sort-Object Index -Descending)) {
+            Write-BenchLog "plugin_unload $($plugin.Index) ($($plugin.Name))"
+            Invoke-Game @("plugin_unload $($plugin.Index)") 30 | Out-Null
+        }
+        # some plugins (SAR) finish unloading a few frames later.
+        $deadline = (Get-Date).AddSeconds(15)
+        do {
+            [Threading.Thread]::Sleep(250)
+            $plugins = Invoke-Game @('plugin_print')
+        } while (($plugins -match '(?m)^\s*\d+:') -and (Get-Date) -lt $deadline)
+        if ($plugins -match '(?m)^\s*\d+:') {
+            throw "Server plugins are still loaded after plugin_unload: $plugins"
+        }
+    }
+
+    # the client answers p2sr_status; the stock game must not, or it isn't stock.
+    $status = Invoke-Game @('p2sr_status')
+    $hasClient = $status -notmatch 'Unknown command'
+    if ($Target -ne 'stock' -and -not $hasClient) {
+        throw "The client didn't load: p2sr_status is unknown. $status"
+    }
+    if ($Target -eq 'stock' -and $hasClient) {
+        throw 'The stock game answered p2sr_status; the client is loaded into it.'
+    }
+    if ($Target -eq 'client') {
+        $script:clientStatus = $status.Trim()
+    }
+
+    $loadCommand = if ($SinglePlayer) { "map $Map" } else { "ss_map $Map" }
+    Write-BenchLog $loadCommand
+    Invoke-Game @($loadCommand) 120 | Out-Null
+    $deadline = (Get-Date).AddSeconds(120)
+    do {
+        [Threading.Thread]::Sleep(1000)
+        $status = Invoke-Game @('status') 30
+    } until (($status -match "map\s+:\s+$Map\b") -or (Get-Date) -gt $deadline)
+    if ($status -notmatch "map\s+:\s+$Map\b") {
+        throw "Map $Map did not load."
+    }
+
+    # fps_max isn't saved to the game's config.
+    Write-BenchLog 'map loaded'
+    Invoke-Game @("fps_max $FpsMax") | Out-Null
+    if ($Capture -eq 'client' -and -not (Test-GameCommand 'p2sr_trace')) {
+        throw 'This client build has no p2sr_trace (the frame log of #69 and #72); use -Capture presentmon on Windows.'
+    }
+}
+
+# the game is ended, not quit: quitting makes the engine write config.cfg and
+# its other files into the install on the way out.
+function Stop-Session {
+    Disconnect-Netcon
+    if ($script:game) {
+        $exited = -not (Test-BackgroundGameRunning $script:game)
+        Write-BenchLog "stopping pid $($script:game.Id)$(if ($exited) { ' (it had already exited)' })"
+        Stop-BackgroundGame $script:game
+        $script:game = $null
+    }
+}
+
+function Invoke-Capture($Entry, [int]$Round) {
+    Invoke-Game $Entry.Commands | Out-Null
+    [Threading.Thread]::Sleep([int]($SettleSeconds * 1000))
+    Test-Foreground
+    $name = '{0}-r{1}' -f $Entry.Name, $Round
+    Write-BenchLog "capturing $name"
+    if ($Capture -eq 'presentmon') {
+        $path = Join-Path $output "$name.csv"
+        # PresentMon warns on stderr when unelevated; Windows PowerShell would
+        # turn that into a terminating error if it were invoked directly.
+        $recorder = Start-Process -FilePath $presentMonPath -WindowStyle Hidden -Wait -PassThru -ArgumentList @(
+            '--process_id', $script:game.Id, '--output_file', "`"$path`"", '--v2_metrics', '--qpc_time',
+            '--stop_existing_session', '--timed', ($Seconds + $captureTail), '--terminate_after_timed', '--no_console_stats')
+        if ($recorder.ExitCode -ne 0) {
+            throw "PresentMon exited with $($recorder.ExitCode)"
+        }
+        $metrics = Measure-PresentMonCapture $path
+    } else {
+        $started = Invoke-Game @('p2sr_trace 1')
+        if ($started -notmatch 'tracing frames') {
+            throw "p2sr_trace didn't start: $started"
+        }
+        [Threading.Thread]::Sleep(($Seconds + 1) * 1000)
+        $stopped = Invoke-Game @('p2sr_trace 0') 30
+        $match = [regex]::Match($stopped, 'metrics written: ([^\r\n]+)')
+        if (-not $match.Success) {
+            throw "p2sr_trace didn't write its log: $stopped"
+        }
+        $path = Join-Path $output "$name.csv"
+        Copy-Item -LiteralPath $match.Groups[1].Value.Trim() -Destination $path -Force
+        $metrics = Measure-ClientCapture $path
+    }
+    Test-Foreground
+    $metrics | Add-Member Variant $Entry.Name
+    $metrics | Add-Member Round $Round
+    # a retried capture replaces the one before it.
+    [void]$results.RemoveAll([Predicate[object]] { param($row) $row.Variant -eq $Entry.Name -and $row.Round -eq $Round })
+    $results.Add($metrics)
+    Write-Host ('round {0} {1,-16} {2,8:N1} fps  median {3:N3} ms  1% low {4:N1}' -f
+        $Round, $Entry.Name, $metrics.AverageFps, $metrics.MedianMs, $metrics.Low1Fps)
+}
+
+# a game that dies before its capture is done (a crash while starting, the
+# user's configs) is started again, and the summary says so; a capture is
+# never kept from a game that died during it.
+$script:restarts = [Collections.Generic.List[string]]::new()
+function Invoke-WithRetry([scriptblock]$Body, [int]$Attempts = 3) {
+    for ($attempt = 1; ; ++$attempt) {
+        try {
+            & $Body
+            return
+        } catch {
+            $died = $script:game -and -not (Test-BackgroundGameRunning $script:game)
+            if (-not $died -or $attempt -ge $Attempts) {
+                throw
+            }
+            $message = "the $($script:gameTarget) game exited ($($_.Exception.Message)); starting it again"
+            Write-Warning $message
+            Write-BenchLog $message
+            $script:restarts.Add($script:gameTarget)
+            Stop-Session
+        }
+    }
+}
+
+$script:clientStatus = ''
+$script:pluginsSeen = @{}
+try {
+    if (-not $relaunch) {
+        Invoke-WithRetry {
+            Start-Session $targets[0]
+            if ($WarmupSeconds) {
+                Invoke-Game $variants[0].Commands | Out-Null
+                [Threading.Thread]::Sleep($WarmupSeconds * 1000)
+            }
+        }
+    }
+
+    for ($round = 1; $round -le $Rounds; ++$round) {
+        # Alternate the order every round (ABBA...) so slow drift such as heat
+        # or background activity cannot favor one variant.
+        $order = if ($round % 2) { $variants } else { $variants[($variants.Count - 1)..0] }
+        foreach ($entry in $order) {
+            if ($relaunch) {
+                Invoke-WithRetry {
+                    Start-Session $entry.Target
+                    if ($WarmupSeconds) {
+                        Invoke-Game $entry.Commands | Out-Null
+                        [Threading.Thread]::Sleep($WarmupSeconds * 1000)
+                    }
+                    Invoke-Capture $entry $round
+                    if ($entry.Target -ne 'stock') {
+                        (Invoke-Game @('p2sr_status')).Trim() | Set-Content -LiteralPath (Join-Path $output "p2sr-status-$($entry.Name)-r$round.txt")
+                    }
+                }
+                Stop-Session
+            } else {
+                Invoke-Capture $entry $round
+            }
+        }
+    }
+
+    # the client's state before and after the rounds shows what was active.
+    if ($script:clientStatus) {
+        $script:clientStatus | Set-Content -LiteralPath (Join-Path $output 'p2sr-status.txt')
+    }
+    if (-not $relaunch -and $script:gameTarget -ne 'stock') {
+        (Invoke-Game @('p2sr_status')).Trim() | Set-Content -LiteralPath (Join-Path $output 'p2sr-status-after.txt')
+    }
+} finally {
+    if ($KeepGameOpen -and $script:game) {
+        Disconnect-Netcon
+        Write-Host "The game is still running (pid $($script:game.Id)); net console port $NetconPort, password $password."
+    } else {
+        Stop-Session
+    }
+}
+
+$results | Select-Object Variant, Round, Frames, AverageFps, MedianMs, P99Ms, Low1Fps, CpuBusyMs, GpuBusyMs |
+    Export-Csv -NoTypeInformation -LiteralPath (Join-Path $output 'results.csv')
+
+$baseline = $variants[0].Name
+$os = if ($onWindows) { 'Windows' } else { 'Linux' }
+$summary = [Text.StringBuilder]::new()
+[void]$summary.AppendLine("# Benchmark $(Split-Path -Leaf $output)")
+[void]$summary.AppendLine()
+[void]$summary.AppendLine("Map ``$Map`` ($(if ($SinglePlayer) { 'map' } else { 'ss_map' })), fps_max $FpsMax, $Rounds rounds x $Seconds s, $os, capture $Capture, $(if ($relaunch) { 'a fresh game per capture' } else { 'one game' })$(if ($coreHashes.Count) { ', ' + ($coreHashes -join ', ') }).")
+[void]$summary.AppendLine()
+[void]$summary.AppendLine('| Variant | Avg FPS (95% CI) | vs baseline (paired 95% CI) | Median ms | 1% low FPS | CPU busy ms | GPU busy ms |')
+[void]$summary.AppendLine('|---|---:|---:|---:|---:|---:|---:|')
+foreach ($entry in $variants) {
+    $rows = @($results | Where-Object Variant -eq $entry.Name | Sort-Object Round)
+    $fps = Get-Interval ([double[]]@($rows.AverageFps))
+    $delta = '-'
+    if ($entry.Name -ne $baseline) {
+        $base = @($results | Where-Object Variant -eq $baseline | Sort-Object Round)
+        # Pair each round with the baseline from the same round to cancel drift.
+        $ratios = [double[]]@(for ($i = 0; $i -lt $rows.Count; ++$i) { 100.0 * ($rows[$i].AverageFps / $base[$i].AverageFps - 1.0) })
+        $change = Get-Interval $ratios
+        $delta = '{0:+0.0;-0.0}% +/- {1:N1}' -f $change.Mean, $change.HalfWidth
+    }
+    [void]$summary.AppendLine(('| {0} | {1:N1} +/- {2:N1} | {3} | {4:N3} | {5:N1} | {6:N3} | {7:N3} |' -f
+        $entry.Name, $fps.Mean, $fps.HalfWidth, $delta,
+        ($rows.MedianMs | Measure-Object -Average).Average,
+        ($rows.Low1Fps | Measure-Object -Average).Average,
+        ($rows.CpuBusyMs | Measure-Object -Average).Average,
+        ($rows.GpuBusyMs | Measure-Object -Average).Average))
+}
+[void]$summary.AppendLine()
+foreach ($entry in $variants) {
+    [void]$summary.AppendLine("- ``$($entry.Name)`` ($($entry.Target)): ``$($entry.Commands -join '; ')``")
+}
+foreach ($target in $targets) {
+    $names = @($script:pluginsSeen[$target] | Where-Object { $_ })
+    if ($names.Count) {
+        $what = if ($KeepPlugins) { 'kept loaded' } else { 'unloaded before measuring' }
+        [void]$summary.AppendLine("- server plugins the game's configs loaded in ``$target``, $what`: $($names -join ', ')")
+    }
+}
+if ($script:restarts.Count) {
+    [void]$summary.AppendLine("- games that exited before their capture finished and were started again: $($script:restarts -join ', ')")
+}
+if ($script:foregroundTaken.Count) {
+    [void]$summary.AppendLine()
+    [void]$summary.AppendLine("Warning: the game was the foreground window at $($script:foregroundTaken -join ', ').")
+}
+$summary.ToString() | Set-Content -LiteralPath (Join-Path $output 'summary.md')
+Write-Host
+Write-Host $summary.ToString()
+Write-Host "Results: $output"

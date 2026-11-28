@@ -2,9 +2,9 @@
 
 #include "abi.h"
 #include "engine_signatures.h"
-#include "module.h"
 #include "os.h"
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -35,28 +35,18 @@ namespace p2sr {
 		using color_msg_fn_t = void( P2SR_CDECL* )( const color_t&, const char*, ... );
 		using msg_fn_t       = void( P2SR_CDECL* )( const char*, ... );
 
-		// tier0's file name and ConColorMsg's mangled name differ per OS; Msg has
-		// C linkage on both.
-		color_msg_fn_t color_msg( ) {
-			static color_msg_fn_t fn = Module{ game::portal2_engine_signatures( ).tier0_module }.export_function< color_msg_fn_t >(
-			    game::portal2_engine_signatures( ).con_color_msg_export );
-			return fn;
-		}
-
-		msg_fn_t msg( ) {
-			static msg_fn_t fn = Module{ game::portal2_engine_signatures( ).tier0_module }.export_function< msg_fn_t >( "Msg" );
-			return fn;
-		}
+		// tier0's spew exports, found by console_connect. a worker thread can
+		// print while the game thread connects, so they are atomic.
+		std::atomic< color_msg_fn_t > g_color_msg{ };
+		std::atomic< msg_fn_t >       g_msg{ };
 
 		void emit_now( console_color color, const char* text ) {
-			if( color == console_color::normal ) {
-				if( msg( ) )
-					msg( )( "%s", text );
-			} else if( color_msg( ) ) {
-				color_msg( )( console_palette[ static_cast< std::size_t >( color ) - 1 ], "%s", text );
-			} else if( msg( ) ) {
-				msg( )( "%s", text );
-			}
+			const msg_fn_t       msg       = g_msg.load( std::memory_order_acquire );
+			const color_msg_fn_t color_msg = g_color_msg.load( std::memory_order_acquire );
+			if( color != console_color::normal && color_msg )
+				color_msg( console_palette[ static_cast< std::size_t >( color ) - 1 ], "%s", text );
+			else if( msg )
+				msg( "%s", text );
 			os::debug_print( text );
 		}
 
@@ -82,7 +72,10 @@ namespace p2sr {
 
 	}
 
-	void console_set_main_thread( ) noexcept {
+	void console_connect( const Module& tier0 ) noexcept {
+		// ConColorMsg's mangled name differs per OS; Msg has C linkage on both.
+		g_color_msg.store( tier0.export_function< color_msg_fn_t >( game::portal2_engine_signatures( ).con_color_msg_export ), std::memory_order_release );
+		g_msg.store( tier0.export_function< msg_fn_t >( "Msg" ), std::memory_order_release );
 		g_main_thread = os::current_thread_id( );
 	}
 

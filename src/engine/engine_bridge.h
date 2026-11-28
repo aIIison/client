@@ -204,7 +204,6 @@ namespace p2sr {
 		portal2_modules_t       m_modules;
 		Portal2Interfaces       m_interfaces;
 		ConsoleCommandRegistry  m_commands;
-		sdk::IBaseClientDLL*    m_base_client{ };
 		sdk::IVEngineClient*    m_engine_client{ };
 		sdk::server_globals_t*  m_server_globals{ };
 		sdk::client_globals_t** m_client_globals{ };

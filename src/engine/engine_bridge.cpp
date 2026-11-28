@@ -285,8 +285,7 @@ namespace p2sr {
 
 			// the original is published before the slot changes, so the hook
 			// can never find it unset.
-			m_base_client = base_client;
-			void** slot   = base_client->FrameStageNotifySlot( );
+			void** slot = base_client->FrameStageNotifySlot( );
 			m_original_frame_stage_notify.store( reinterpret_cast< frame_stage_notify_fn_t >( *slot ), std::memory_order_release );
 			if( !m_frame_stage_notify.install( slot, reinterpret_cast< void* >( &FrameStageNotify ) ) ) {
 				add_problem( "engine bridge: the client's FrameStageNotify couldn't be hooked; every game event is off" );
@@ -303,15 +302,14 @@ namespace p2sr {
 		m_game_thread_ready = true;
 
 		// the game thread is the one that prints straight to the console.
-		console_set_main_thread( );
 		m_modules.refresh( );
+		console_connect( m_modules.m_tier0 );
 
 		const game::profile_t* profile = game::active( ) ? game::active( ) : game::detect( m_modules );
 		if( profile )
 			m_signatures = profile->engine;
 
-		const auto engine_factory = m_modules.m_engine.export_function< sdk::create_interface_fn_t >( "CreateInterface" );
-		m_interfaces.connect( engine_factory, m_modules );
+		m_interfaces.connect( m_modules );
 		m_engine_client = m_interfaces.engine_client( );
 		if( !m_engine_client )
 			add_problem( "engine bridge: no engine client interface; level, frame and demo events are off" );
@@ -326,7 +324,7 @@ namespace p2sr {
 			add_problem( "engine bridge: the console couldn't be reached; p2sr_status and p2sr_debug_events are missing" );
 		}
 
-		if( m_engine_client ) {
+		if( m_engine_client && m_interfaces.base_client( ) ) {
 			m_hooked[ static_cast< std::size_t >( event_t::frame ) ] = true;
 			install_client( );
 			install_demo_recorder( );
@@ -341,14 +339,15 @@ namespace p2sr {
 		// the level hooks: map_loaded and level_start follow the client's
 		// level init, level_end its level shutdown, and the client's shutdown
 		// takes every hook out while the game's modules are still loaded.
-		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *m_base_client->ShutdownSlot( ) ), std::memory_order_release );
-		if( !m_client_shutdown.install( m_base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ) )
+		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
+		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ), std::memory_order_release );
+		if( !m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ) )
 			add_problem( "engine bridge: the client's Shutdown couldn't be hooked; hooks stay in at quit" );
 
-		m_original_level_init_post_entity.store( reinterpret_cast< client_void_fn_t >( *m_base_client->LevelInitPostEntitySlot( ) ), std::memory_order_release );
-		m_original_level_shutdown.store( reinterpret_cast< client_void_fn_t >( *m_base_client->LevelShutdownSlot( ) ), std::memory_order_release );
-		const bool level_init = m_level_init_post_entity.install( m_base_client->LevelInitPostEntitySlot( ), reinterpret_cast< void* >( &LevelInitPostEntity ) );
-		const bool level_end  = m_level_shutdown.install( m_base_client->LevelShutdownSlot( ), reinterpret_cast< void* >( &LevelShutdown ) );
+		m_original_level_init_post_entity.store( reinterpret_cast< client_void_fn_t >( *base_client->LevelInitPostEntitySlot( ) ), std::memory_order_release );
+		m_original_level_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->LevelShutdownSlot( ) ), std::memory_order_release );
+		const bool level_init = m_level_init_post_entity.install( base_client->LevelInitPostEntitySlot( ), reinterpret_cast< void* >( &LevelInitPostEntity ) );
+		const bool level_end  = m_level_shutdown.install( base_client->LevelShutdownSlot( ), reinterpret_cast< void* >( &LevelShutdown ) );
 		if( level_init && level_end ) {
 			for( const event_t event : { event_t::map_loaded, event_t::level_start, event_t::level_end, event_t::restart } )
 				m_hooked[ static_cast< std::size_t >( event ) ] = true;
@@ -361,7 +360,7 @@ namespace p2sr {
 		// the client's own globals give the tick on a coop guest. the
 		// signature must be the HudUpdate the client's vtable points to.
 		const Address hud_update = m_modules.m_client.find( m_signatures->client_hud_update );
-		if( hud_update && hud_update == m_base_client->HudUpdateAddress( ) )
+		if( hud_update && hud_update == base_client->HudUpdateAddress( ) )
 			m_client_globals = hud_update.at< sdk::client_globals_t** >( m_signatures->xref_client_hud_update_globals );
 		else
 			add_problem( "engine bridge: the client's globals weren't found; the tick on a coop guest stays 0" );
@@ -404,7 +403,8 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::start_recording( const char* path ) {
-		if( !path || !path[ 0 ] || !m_demo_recorder || m_hooks_removed || !m_base_client )
+		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
+		if( !path || !path[ 0 ] || !m_demo_recorder || m_hooks_removed || !base_client )
 			return false;
 
 		// the checks and calls of the engine's DemoRecord, in its order
@@ -427,12 +427,12 @@ namespace p2sr {
 			return false;
 
 		char refusal[ 260 ]{ };
-		if( !m_base_client->CanRecordDemo( refusal, sizeof( refusal ) ) ) {
+		if( !base_client->CanRecordDemo( refusal, sizeof( refusal ) ) ) {
 			console_print( "[p2sr] demos: %s\n", refusal );
 			return false;
 		}
 
-		m_base_client->OnDemoRecordStart( path );
+		base_client->OnDemoRecordStart( path );
 		vfunc< start_recording_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_start_recording_slot ) )( m_demo_recorder, path, false );
 		return is_recording( m_demo_recorder );
 	}
