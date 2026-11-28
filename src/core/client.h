@@ -4,6 +4,7 @@
 #include "engine_bridge.h"
 #include "events.h"
 #include "feature_table.h"
+#include "fixes.h"
 #include "game_state.h"
 #include "render_hook.h"
 #include "store.h"
@@ -103,6 +104,12 @@ namespace p2sr {
 		void require( feature_t which, bool installed, const char* error );
 		void apply_enabled_state( ) noexcept;
 
+		// client.cpp: the performance fixes and their commands.
+		void fixes_installed( );
+		void set_performance( bool on );
+		void feature_command( const sdk::CCommand& command );
+		void performance_command( const sdk::CCommand& command );
+
 		std::string                m_user_data;
 		bool                       m_safe_mode{ };
 		Events                     m_events;
@@ -111,8 +118,11 @@ namespace p2sr {
 		Ui                         m_ui;
 		RenderHook                 m_render;
 		EngineBridge               m_engine;
+		Fixes                      m_fixes;
 		game_state_t               m_game_state{ };
 		feature_values_t           m_features{ default_features( ) };
+		feature_values_t           m_performance_saved{ };  // the rows p2sr_performance 0 switched off
+		bool                       m_performance_off{ };
 		feature_flags_t            m_available{ };
 		run_mode_t                 m_mode{ run_mode_t::run };
 		bool                       m_started{ };

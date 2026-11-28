@@ -1,6 +1,19 @@
 # fixes/: performance fixes ported from p2boost (task 2.7).
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/fixes/fixes.cpp
+  src/fixes/flashlight_buckets.cpp
+  src/fixes/frame_limiter.cpp
+  src/fixes/frame_metrics.cpp
+  src/fixes/occlusion_skip.cpp
+  src/fixes/partner_view.cpp
+  src/fixes/projected_frustum.cpp
+  src/fixes/projected_shadow_cache.cpp
+  src/fixes/queued_frames.cpp
+  src/fixes/shadow_depth_reuse.cpp
+  src/fixes/vgui_screen_cache.cpp
+  src/fixes/vgui_screen_shadow_skip.cpp
+  src/fixes/xinput_throttle.cpp
   src/fixes/signatures_windows.cpp
   src/fixes/signatures_linux.cpp
 )

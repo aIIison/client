@@ -1,0 +1,1417 @@
+# Performance fixes: signatures, offsets and slots
+
+Every value in `src/fixes/fixes_signatures.h` (task 2.7, #21). **They are
+carried over from p2boost unchanged**: the strings and numbers are p2boost's
+`src/engine/game_profile.h` fields on its `dev` branch, and the facts below
+come from p2boost's own comments, `docs/technical.md` and tests. p2boost
+analysed the same binaries the client targets (client.dll and engine.dll
+hashes below match its notes). **None of them has been re-verified with REA
+in the client yet**: each note says so in its status, and the evidence field
+names p2boost as the source instead of REA evidence IDs. Re-checking them in
+REA (opening each match and counting it in the whole module) is the open
+work before these leave `unverified`.
+
+Every signature is used through `Module::find`, which requires exactly one
+match in the module at runtime; a missing or ambiguous match leaves that fix
+off and lists it under `p2sr_status` issues. Offsets read out of a signature
+(`xref_*`) are only read after the signature matched, and slots are only
+written after the slot is verified to point into the right module.
+
+Linux: no value exists yet (task 3.9). `src/fixes/signatures_linux.cpp`
+leaves every field null or 0, so `fixes_supported( )` is false, the client
+reports "performance fixes unavailable on this OS" at startup, and no fix
+installs.
+
+## Binaries
+
+| OS | File | SHA-256 | Notes |
+|---|---|---|---|
+| Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | build 23973718; the hash p2boost analysed |
+| Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | build 23973718; the hash p2boost analysed |
+| Windows | `bin/inputsystem.dll` | `8ee9c170e64a240f020b44c00072de7879b18913bbaae259574c0b9d9a79d69b` | hashed from the local install; p2boost doesn't record it |
+| Windows | `bin/materialsystem.dll` | `b8f69f58a3c9b2021343d9e961fbbbdccf571f2c7fd59301e58dbea90953c449` | hashed from the local install; p2boost doesn't record it |
+| Windows | `bin/vguimatsurface.dll` | `74f8f5633094a01da9321de29f1b53286147cf1e9547fbd71c4556230045bab0` | hashed from the local install; p2boost doesn't record it |
+| Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | the D3D9 device the partner view would use (docs/re/renderer.md) |
+
+## Layouts and constants kept in code
+
+These are compile-time and Windows-only; they are used only after the
+signature they belong to matched, so a Linux build never reads them.
+
+- `game::shadow_entry_size` (`0x114`, `fixes/fixes_signatures.h`): the
+  ClientShadow_t stride, verified by the `69 FF 14 01 00 00` imul inside
+  `active_shadow_manager`. Status: unverified in the client (p2boost).
+- `game::view_shadow_depth_texture` (`7`): view_id_t VIEW_SHADOW_DEPTH_TEXTURE,
+  set by CShadowDepthView::Draw. Public SDK value. Status: unverified in the
+  client (p2boost).
+- `fixes/material_buckets.h`: CMaterialsBuckets and CUtlLinkedList node
+  layouts, `static_assert`ed (`m_elements` at 0x30, `m_flush_count` at 0x4c).
+  The flush algorithm over them is unit-tested against a transcription of the
+  public tier1 list behavior (`tests/test_fixes.cpp`).
+- `fixes/material_system.h`: CMaterialSystem fields around the queued-context
+  ring, CJob and CMemoryStack layouts, internal vtable slots and the
+  operand positions inside EndFrame. Each operand is checked against the
+  opcode byte before it at install. Status: unverified in the client
+  (p2boost).
+- `xinput_device_not_connected` (`1167`, `fixes/xinput_throttle.h`):
+  ERROR_DEVICE_NOT_CONNECTED, a public Windows value.
+
+## Notes
+
+### frame_complete
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the tail of CEngine::Frame that zeroes the frame limiter's accumulated interval after a frame (`xorps xmm0, xmm0; movss [esi+18h], xmm0`); p2boost puts the reset at engine RVA `0x1fa043`.
+- **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
+- **Signature (Windows):** `84 DB 5B 74 0C 8B 0D ? ? ? ? FF 15 ? ? ? ? 0F 57 C0 F3 0F 11 46 18 5E 8B E5 5D C3`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_frame_complete
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** offset of the 8-byte accumulator reset inside `frame_complete`; the call-site patch checks the bytes `0F 57 C0 F3 0F 11 46 18` before writing.
+- **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
+- **Signature (Windows):** n/a, an offset into `frame_complete`: `xref_frame_complete` = 17.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `frame_complete` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### frame_accumulator
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the accumulated-interval float in the host state, which is in esi at the patch (`movss [esi+18h]`).
+- **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
+- **Signature (Windows):** n/a, a field offset: `frame_accumulator` = 0x18.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### frame_target_local
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the fps_max target interval, a local float at ebp-8 in CEngine::Frame.
+- **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
+- **Signature (Windows):** n/a, a field offset: `frame_target_local` = 8.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_manager
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** a call site that loads Portal 2's private CClientShadowMgr singleton into ecx (`mov ecx, imm32`).
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** `50 57 53 B9 ? ? ? ? E8 ? ? ? ? 5F 5B 5E 5D C3`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_shadow_manager_object
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the CClientShadowMgr address operand in `shadow_manager`.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, an offset into `shadow_manager`: `xref_shadow_manager_object` = 4.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `shadow_manager` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### vmt_update_projected
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CClientShadowMgr vtable slot of UpdateProjectedTexture.
+- **Used by:** `src/fixes/client_shadow.h` (#21).
+- **Signature (Windows):** n/a, a vtable slot: `vmt_update_projected` = 24.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### vmt_destroy_shadow
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CClientShadowMgr vtable slot of DestroyShadow, the only path that frees a client shadow (the deferred destroy queue drains back through it).
+- **Used by:** `src/fixes/client_shadow.h` (#21).
+- **Signature (Windows):** n/a, a vtable slot: `vmt_destroy_shadow` = 17.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_remove_dirty_call
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** offset inside UpdateProjectedTexture of its second direct call, which removes the handle from both dirty trees (client `0x100f5640`); a cache hit still makes it.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_remove_dirty_call` = 0x75.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### flashlight_models
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the code that reads the private `r_flashlightmodels` ConVar in UpdateProjectedTexture's path.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** `6A 00 68 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 83 79 30 00 8D 86 A0 00 00 00`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_flashlight_models_global
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the operand in `flashlight_models` holding the address of the ConVar pointer.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, an offset into `flashlight_models`: `xref_flashlight_models_global` = 15.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `flashlight_models` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_flashlight_models
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the integer value's offset inside that ConVar.
+- **Used by:** `src/fixes/client_shadow.h` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_flashlight_models` = 0x30.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### active_shadow_depth_call
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** ComputeShadowDepthTextures' call to the active depth-list builder (the stock light selection).
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** `8D 4D EC 51 8D 95 88 F6 FF FF 52 68 00 04 00 00 50 8B CE C7 45 EC 00 00 00 00 E8 ? ? ? ? 8B 15`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_active_shadow_depth_call
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** offset of the E8 call inside `active_shadow_depth_call`; the call-site patch replaces those 5 bytes.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, an offset into `active_shadow_depth_call`: `xref_active_shadow_depth_call` = 26.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `active_shadow_depth_call` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### active_shadow_depth_list
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the depth-list builder itself (client `0x100f1650` per p2boost); install checks the call above targets exactly this function.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** `53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC B8 88 11 00 00`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### active_shadow_manager
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** code that loads the engine IShadowMgr global and indexes ClientShadow_t entries (`imul edi, edi, 114h`, which also verifies `shadow_entry_size`).
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** `0F B7 3A 8B 0D ? ? ? ? 69 FF 14 01 00 00 03 7E 2C`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_active_shadow_manager_global
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the IShadowMgr pointer's address operand in `active_shadow_manager`.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, an offset into `active_shadow_manager`: `xref_active_shadow_manager_global` = 5.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `active_shadow_manager` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### depth_slot_capacity
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** ComputeShadowDepthTextures' slot search, a `cmp` against the depth-slot count.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** `23 75 D8 8B 81 ? ? 00 00 3B F0 7D 21 8B 91 ? ? 00 00 80 3C 32 00 75 10 8B 91 ? ? 00 00`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_depth_slot_capacity
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the operand holding the count's offset in the shadow manager; a value outside 1..0x1000 only turns the stable depth order off.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, an offset into `depth_slot_capacity`: `xref_depth_slot_capacity` = 5.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `depth_slot_capacity` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_entries
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CClientShadowMgr's pointer to its ClientShadow_t array.
+- **Used by:** `src/fixes/client_shadow.h` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_entries` = 0x2c.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_engine_handle
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** ClientShadow_t's engine shadow handle (unsigned short).
+- **Used by:** `src/fixes/client_shadow.h` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_engine_handle` = 0x04.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_world_to_shadow
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** ClientShadow_t's world-to-shadow 4x4 matrix (the exact-cull volume).
+- **Used by:** `src/fixes/client_shadow.h` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_world_to_shadow` = 0x0c.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_high_priority
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the high-priority byte in the engine's flashlight state, read through IShadowMgr::GetFlashlightState.
+- **Used by:** `src/fixes/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_high_priority` = 0x94.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_target_entity
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** ClientShadow_t's target-entity EHANDLE; 0xffffffff means the light projects through the leaf system.
+- **Used by:** `src/fixes/client_shadow.h` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_target_entity` = 0xa0.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### flashlight_bucket_flush
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** CShadowMgr::ClearAllFlashlightMaterialBuckets, matched in full (engine `0x101222c0`), so every offset it uses is pinned by its own bytes; the entry is replaced with a jump after checking `53 8B D9 80 BB`.
+- **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
+- **Signature (Windows):** `53 8B D9 80 BB B8 41 01 00 00 75 59 0F B7 83 9C 41 01 00 B9 FF FF 00 00 66 3B C1 74 48 8B 8B 90 41 01 00 56 57 0F B7 C0 8D 34 40 C1 E6 08 FF 84 31 8C 02 00 00 8D BC 31 40 02 00 00 8D 4F 30 E8 ? ? ? ? 8B CF E8 ? ? ? ? 8B 8B 90 41 01 00 0F B7 84 31 F2 02 00 00 BA FF FF 00 00 66 3B C2 75 C2 5F 5E 5B C3`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_flashlight_elements_remove_all
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the rel32 of the m_Elements multilist RemoveAll call (to `0x10120bd0`).
+- **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
+- **Signature (Windows):** n/a, an offset into `flashlight_bucket_flush`: `xref_flashlight_elements_remove_all` = 64.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `flashlight_bucket_flush` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_flashlight_sort_ids_remove_all
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the rel32 of the m_UsedSortIDs RemoveAll call (to `0x10094e30`).
+- **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
+- **Signature (Windows):** n/a, an offset into `flashlight_bucket_flush`: `xref_flashlight_sort_ids_remove_all` = 71.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `flashlight_bucket_flush` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_flashlight_states
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** CShadowMgr::m_FlashlightStates, the FlashlightInfo_t node array (16-byte aligned); appears as `mov ecx, [ebx+14190h]` in the signature.
+- **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_flashlight_states` = 0x14190.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_flashlight_head
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the head index of that list (`movzx eax, word [ebx+1419Ch]`).
+- **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_flashlight_head` = 0x1419c.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### shadow_single_pass_flashlight
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** m_bSinglePassFlashlightStateEnabled (`cmp byte [ebx+141B8h], 0`).
+- **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
+- **Signature (Windows):** n/a, a field offset: `shadow_single_pass_flashlight` = 0x141b8.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### flashlight_state_size
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the FlashlightInfo_t node stride (`lea esi, [eax*3]; shl esi, 8`).
+- **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
+- **Signature (Windows):** n/a, a field offset: `flashlight_state_size` = 0x300.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### flashlight_state_next
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the node's next index (`movzx eax, word [ecx+esi+2F2h]`).
+- **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
+- **Signature (Windows):** n/a, a field offset: `flashlight_state_next` = 0x2f2.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### flashlight_material_buckets
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the node's CMaterialsBuckets (`lea edi, [ecx+esi+240h]`); its layout is `fixes/material_buckets.h`.
+- **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
+- **Signature (Windows):** n/a, a field offset: `flashlight_material_buckets` = 0x240.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xinput_get_state_call
+
+- **Module:** `bin/inputsystem.dll`; Linux: none yet.
+- **Function:** PollXDevices' indirect `call [XInputGetState]` for each slot (inputsystem `0x10006eb4`).
+- **Used by:** `src/fixes/xinput_throttle.cpp: XInputThrottle::install` (#21).
+- **Signature (Windows):** `8B 47 2C 03 C0 8D 4C C7 0C 51 53 FF 15 ? ? ? ? 85 C0 0F 84`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_xinput_get_state_pointer
+
+- **Module:** `bin/inputsystem.dll`; Linux: none yet.
+- **Function:** the operand of that `FF 15` call: the stored XInputGetState pointer (`0x100275f8`), filled from XInput1_3.dll at startup.
+- **Used by:** `src/fixes/xinput_throttle.cpp: XInputThrottle::install` (#21).
+- **Signature (Windows):** n/a, an offset into `xinput_get_state_call`: `xref_xinput_get_state_pointer` = 13.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `xinput_get_state_call` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### world_occluder_count
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** RecomputeOccluderEdgeList loading host_state.worldbrush and reading its numoccluders (engine `0x10105b2b`).
+- **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
+- **Signature (Windows):** `A1 ? ? ? ? 8B 50 24 8B 58 2C 89 55 D8 8B 50 3C 8B 40 28 48`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_world_brush_pointer
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** the worldbrush pointer's address operand (`A1 imm32`, `0x1043f02c`).
+- **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
+- **Signature (Windows):** n/a, an offset into `world_occluder_count`: `xref_world_brush_pointer` = 1.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `world_occluder_count` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### world_occluder_count_offset
+
+- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Function:** numoccluders in the world brush (`mov eax, [eax+28h]`).
+- **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
+- **Signature (Windows):** n/a, a field offset: `world_occluder_count_offset` = 0x28.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### occluded_renderables_call
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the only call to ExtractOccludedRenderables, inside CClientLeafSystem::BuildRenderablesList (client `0x100e66ba`).
+- **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
+- **Signature (Windows):** `8B 55 FC 52 56 50 8B CF E8 ? ? ? ? 8B 8D ? ? ? ? 8B 95`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_occluded_renderables_call
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** offset of the E8 call in `occluded_renderables_call`; the call-site patch replaces those 5 bytes.
+- **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
+- **Signature (Windows):** n/a, an offset into `occluded_renderables_call`: `xref_occluded_renderables_call` = 8.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `occluded_renderables_call` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### occluded_renderables
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** ExtractOccludedRenderables itself (client `0x100e21c0`); install checks the call targets exactly this function.
+- **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
+- **Signature (Windows):** `55 8B EC 83 EC 08 F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 33 C0 39 41 30 75 09 8B 45 08 8B E5 5D C2 0C 00`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### vgui_screen_draw_model
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** C_VGuiScreen::DrawModel, renderable vtable slot 9, found through its one vtable entry (`Module::unique_slot`).
+- **Used by:** `src/fixes/vgui_screen_shadow_skip.cpp: VguiScreenShadowSkip::install` (#21).
+- **Signature (Windows):** `55 8B EC 51 53 56 8B F1 8D 8E ? ? 00 00 E8 ? ? ? ? 8B D8 85 DB 75 0A 5E 33 C0 5B 8B E5 5D C2 08 00 8A 8E ? ? 00 00 8B 03 8B 40 6C`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### current_view_id_store
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** SetupCurrentView storing its view id into g_CurrentViewID (`89 3D imm32`).
+- **Used by:** `src/fixes/vgui_screen_shadow_skip.cpp: VguiScreenShadowSkip::install` (#21).
+- **Signature (Windows):** `8B 40 68 8D 55 0C 52 89 3D ? ? ? ? FF D0 8B 0D ? ? ? ?`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_current_view_id
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the g_CurrentViewID address operand; VIEW_SHADOW_DEPTH_TEXTURE is 7 (`game::view_shadow_depth_texture`).
+- **Used by:** `src/fixes/vgui_screen_shadow_skip.cpp: VguiScreenShadowSkip::install` (#21).
+- **Signature (Windows):** n/a, an offset into `current_view_id_store`: `xref_current_view_id` = 9.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `current_view_id_store` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_render
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewRender::Render, whose address is the CViewRender vtable's slot 5 (found through `unique_slot`).
+- **Used by:** `src/fixes/view_render.h: view_render_slot` (#21).
+- **Signature (Windows):** `55 8B EC 81 EC 70 01 00 00 53 56 57 8B F9 8B 0D ? ? ? ? 89 7D F4 FF 15 ? ? ? ? 33 F6 88 45 FB 84 C0 74 1A 8B 0D ? ? ? ? 6A 04 56 68 ? ? ? ? 56 68`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### vmt_view_render
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewRender::Render's vtable slot, the base the two slots below are relative to.
+- **Used by:** `src/fixes/view_render.h: view_render_slot` (#21).
+- **Signature (Windows):** n/a, a vtable slot: `vmt_view_render` = 5.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### vmt_render_view
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewRender::RenderView's vtable slot (partner view).
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** n/a, a vtable slot: `vmt_render_view` = 6.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### vmt_update_shadow_depth
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewRender::UpdateShadowDepthTexture's vtable slot (depth reuse).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a vtable slot: `vmt_update_shadow_depth` = 29.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### globals_frame
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewRender's per-view prologue reading gpGlobals->framecount.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 56 57 8B F9 8B 48 04 49 89 0D ? ? ? ? 8B 0D ? ? ? ? 8B 11`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_globals_pointer
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the gpGlobals pointer's address operand (`A1 imm32`).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, an offset into `globals_frame`: `xref_globals_pointer` = 5.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `globals_frame` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### globals_framecount
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** framecount in CGlobalVarsBase (`mov ecx, [eax+4]`).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `globals_framecount` = 4.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_x
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup's x (an int; every field is followed by its m_nUnscaled twin).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_x` = 0x00.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_y
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup's y (an int; every field is followed by its m_nUnscaled twin).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_y` = 0x08.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_width
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup's width (an int; every field is followed by its m_nUnscaled twin).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_width` = 0x10.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_height
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup's height (an int; every field is followed by its m_nUnscaled twin).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_height` = 0x18.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_unscaled_x
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup's unscaled x, the rect before mat_viewportscale, which the slot's finished picture covers.
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_unscaled_x` = 0x04.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_unscaled_y
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup's unscaled y, the rect before mat_viewportscale, which the slot's finished picture covers.
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_unscaled_y` = 0x0c.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_unscaled_width
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup's unscaled width, the rect before mat_viewportscale, which the slot's finished picture covers.
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_unscaled_width` = 0x14.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_unscaled_height
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup's unscaled height, the rect before mat_viewportscale, which the slot's finished picture covers.
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_unscaled_height` = 0x1c.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_ortho
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup::m_bOrtho.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_ortho` = 0x20.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_ortho_rect
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the start of CViewSetup's ortho rect (four floats).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_ortho_rect` = 0x24.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_ortho_rect_end
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the end of that rect.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_ortho_rect_end` = 0x34.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_flags
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** m_bViewToProjectionOverride, a bool: only its first byte is written, the three after it are leftover stack (the cross-frame key bug p2boost fixed).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_flags` = 0x34.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_fov
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup::fov, the start of the projection block the depth key compares.
+- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_fov` = 0x68.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_origin
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup::origin (Vector).
+- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_origin` = 0x70.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_angles
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup::angles (QAngle).
+- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_angles` = 0x7c.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_near_z
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup::zNear.
+- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_near_z` = 0x88.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_far_z
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup::zFar.
+- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_far_z` = 0x8c.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_aspect_ratio
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewSetup::m_flAspectRatio.
+- **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_aspect_ratio` = 0x98.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_projection_end
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the end of the projection block (fov through the far planes).
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_projection_end` = 0xbc.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_draw_flags
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the draw-flags byte ComputeShadowDepthTextures writes for a light.
+- **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_draw_flags` = 0x100.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_render_slots
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** CViewRender's first CViewSetup, one per split-screen slot.
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_render_slots` = 4.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### view_render_slot_stride
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the stride between those CViewSetups.
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** n/a, a field offset: `view_render_slot_stride` = 0x104.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### split_view_player
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** GetSplitScreenViewPlayer( slot ): the local-slot bitmask test, else the remote (+remote_view) player assigned to the slot.
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** `55 8B EC 8B 45 08 8B C8 83 E1 1F BA 01 00 00 00 D3 E2 8B C8 C1 F9 05 85 14 8D ? ? ? ? 74 0B 50 E8 ? ? ? ? 83 C4 04 5D C3 8B 04 85 ? ? ? ? 5D C3`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_split_view_local_mask
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the local-slot bitmask's address operand.
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** n/a, an offset into `split_view_player`: `xref_split_view_local_mask` = 26.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `split_view_player` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### xref_split_view_remote_players
+
+- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Function:** the remote-player table's address operand.
+- **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
+- **Signature (Windows):** n/a, an offset into `split_view_player`: `xref_split_view_remote_players` = 46.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `split_view_player` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_draw_panel_in_3d
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** CMatSystemSurface::DrawPanelIn3DSpace (IMatSystemSurface slot 164); install checks the slot holds exactly this function.
+- **Used by:** `src/fixes/vgui_screen_cache.cpp: VguiScreenCache` (#21).
+- **Signature (Windows):** `55 8B EC 53 8B 5D 08 56 57 8B F9 8B 07 8B 90 64 01 00 00 6A 00 53 FF D2 8B 0D ? ? ? ? 8B 01 8B 90 C4 01 00 00 FF D2`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_start_drawing_3d
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** the 3D StartDrawing it calls, which loads the panel-to-world matrix.
+- **Used by:** `src/fixes/vgui_screen_cache.cpp: VguiScreenCache` (#21).
+- **Signature (Windows):** `55 8B EC F3 0F 10 05 ? ? ? ? 8B 45 0C F3 0F 10 4D 18 81 EC 80 00 00 00 53 56 57 8B F9 8B 4D 10`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_paint_traverse
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** CMatSystemSurface::PaintTraverseEx, checked at the interface's slot address.
+- **Used by:** `src/fixes/surface_drawing.h: find_surface_drawing` (#21).
+- **Signature (Windows):** `55 8B EC 8B 55 08 83 EC 2C 56 8B F1`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_start_drawing
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** the 2D StartDrawing PaintTraverseEx calls.
+- **Used by:** `src/fixes/surface_drawing.h: find_surface_drawing` (#21).
+- **Signature (Windows):** `55 8B EC 83 EC 10 80 3D ? ? ? ? 00 56 57 8B F9`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_finish_drawing
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** the 2D FinishDrawing PaintTraverseEx calls.
+- **Used by:** `src/fixes/surface_drawing.h: find_surface_drawing` (#21).
+- **Signature (Windows):** `56 6A 00 E8 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 90 C4 01 00 00`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_start_drawing_operand
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** offset of StartDrawing's call operand inside PaintTraverseEx (the E8 is one byte before).
+- **Used by:** `src/fixes/surface_drawing.h: find_surface_drawing` (#21).
+- **Signature (Windows):** n/a, an offset into `surface_paint_traverse`: `surface_start_drawing_operand` = 127.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `surface_paint_traverse` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_finish_drawing_operand
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** offset of FinishDrawing's call operand inside PaintTraverseEx.
+- **Used by:** `src/fixes/surface_drawing.h: find_surface_drawing` (#21).
+- **Signature (Windows):** n/a, an offset into `surface_paint_traverse`: `surface_finish_drawing_operand` = 603.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a (read only after `surface_paint_traverse` matched once).
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_draw_color
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** CMatSystemSurface's current draw color (4 bytes), saved and restored around the atlas quad.
+- **Used by:** `src/fixes/vgui_screen_cache.cpp: VguiScreenCache` (#21).
+- **Signature (Windows):** n/a, a field offset: `surface_draw_color` = 0x2c.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_extents
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** the surface extents StartDrawing takes from the viewport.
+- **Used by:** `src/fixes/vgui_screen_cache.cpp: VguiScreenCache` (#21).
+- **Signature (Windows):** n/a, a field offset: `surface_extents` = 0x1c.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### surface_paint_flags
+
+- **Module:** `bin/vguimatsurface.dll`; Linux: none yet.
+- **Function:** the paint-mode flag byte; bit 1 marks a DrawPanelIn3DSpace in progress.
+- **Used by:** `src/fixes/vgui_screen_cache.cpp: VguiScreenCache` (#21).
+- **Signature (Windows):** n/a, a field offset: `surface_paint_flags` = 0x102dc.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### materials_allocating_render_targets
+
+- **Module:** `bin/materialsystem.dll`; Linux: none yet.
+- **Function:** CMaterialSystem::m_bAllocatingRenderTargets, raised for the one atlas allocation (unused in the client while the atlas fails closed).
+- **Used by:** `src/fixes/vgui_screen_cache.cpp: VguiScreenCache` (#21).
+- **Signature (Windows):** n/a, a field offset: `materials_allocating_render_targets` = 0x2bac.
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** n/a.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### materials_end_frame
+
+- **Module:** `bin/materialsystem.dll`; Linux: none yet.
+- **Function:** CMaterialSystem::EndFrame; the ring reads every operand it needs from the body (`fixes/material_system.h` op_*, each checked against its opcode byte) and hooks the live vtable entry that holds this address.
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** `55 8B EC 83 EC 0C 56 8B F1 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 90 00 02 00 00 8B CE FF D2 84 C0 0F 84`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### materials_begin_frame
+
+- **Module:** `bin/materialsystem.dll`; Linux: none yet.
+- **Function:** CMaterialSystem::BeginFrame, which flips the render-data stacks (`1 - index`); hooked the same way.
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** `55 8B EC 83 EC 0C 57 8B F9 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 07 8B 90 00 02 00 00 8B CF FF D2 84 C0 0F 85`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### materials_queued_context_ctor
+
+- **Module:** `bin/materialsystem.dll`; Linux: none yet.
+- **Function:** CMatQueuedRenderContext's constructor, run on the ring's private third context.
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** `56 57 8B F1 E8 ? ? ? ? 8D 8E F0 01 00 00 C7 06 ? ? ? ? C7 46 04 ? ? ? ? E8 ? ? ? ? 0F 57 C0 33 FF F3 0F 11 86 50 02 00 00`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### materials_lock_render_data
+
+- **Module:** `bin/materialsystem.dll`; Linux: none yet.
+- **Function:** CMatRenderContextBase::LockRenderData, which names the render-data stack index and the two static CMemoryStacks.
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 56 8D 34 80 8B 04 F5 ? ? ? ? 89 4D FC 8B 4D 08 8D 34 F5 ? ? ? ? 3B C8 0F 46 C8`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### materials_memory_stack_init
+
+- **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: none yet.
+- **Function:** CMemoryStack::Init, for the ring's third stack.
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** `55 8B EC 8B 45 0C 83 EC 24 53 56 8B F1 8B 4D 18 83 C1 03 57 8B 7D 08 83 E1 FC C6 46 11 00 89 46 18 89 4E 1C`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### materials_memory_stack_term
+
+- **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: none yet.
+- **Function:** CMemoryStack::Term, to release it.
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** `53 56 8B F1 8B 4E 0C 33 DB 3B CB 74 ? 3B 4E 04 73 ? 8B 56 1C 4A 8B C2 F7 D0 23 C2 03 C1 3B C1 72 ? 3B 06 77 ? 89 06 38 5E 11`
+- **Signature (Linux):** none yet, task 3.9.
+- **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
+- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
+- **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
+- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
+- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### thread_module
+
+- **Module:** `kernel32.dll` (Windows); Linux: none yet.
+- **Function:** the OS module whose exports the engine uses for its render-context TLS slot and job events; looked up with `os::find_module` (never loaded by the client).
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** n/a, an export name: `kernel32.dll`.
+- **Signature (Linux):** none yet, task 3.9 (the Linux engine's own TLS and wait functions).
+- **Matches:** n/a (`GetProcAddress` through `os::module_export`).
+- **How found:** p2boost calls these Win32 functions directly; the ring needs the same functions the engine uses for its TLS index and job events, so the client resolves them by name instead of including `<Windows.h>` in fixes/.
+- **Evidence:** public Win32 API; no REA needed.
+- **Confidence:** `observed` (documented OS API).
+- **Status:** `verified` as API names; the use is unverified in game.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### tls_get_value_export
+
+- **Module:** `kernel32.dll` (Windows); Linux: none yet.
+- **Function:** TlsGetValue: reads the TLS slot whose index EndFrame's body holds (op_tls).
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** n/a, an export name: `TlsGetValue`.
+- **Signature (Linux):** none yet, task 3.9 (the Linux engine's own TLS and wait functions).
+- **Matches:** n/a (`GetProcAddress` through `os::module_export`).
+- **How found:** p2boost calls these Win32 functions directly; the ring needs the same functions the engine uses for its TLS index and job events, so the client resolves them by name instead of including `<Windows.h>` in fixes/.
+- **Evidence:** public Win32 API; no REA needed.
+- **Confidence:** `observed` (documented OS API).
+- **Status:** `verified` as API names; the use is unverified in game.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### tls_set_value_export
+
+- **Module:** `kernel32.dll` (Windows); Linux: none yet.
+- **Function:** TlsSetValue: switches the recording context as EndFrame does.
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** n/a, an export name: `TlsSetValue`.
+- **Signature (Linux):** none yet, task 3.9 (the Linux engine's own TLS and wait functions).
+- **Matches:** n/a (`GetProcAddress` through `os::module_export`).
+- **How found:** p2boost calls these Win32 functions directly; the ring needs the same functions the engine uses for its TLS index and job events, so the client resolves them by name instead of including `<Windows.h>` in fixes/.
+- **Evidence:** public Win32 API; no REA needed.
+- **Confidence:** `observed` (documented OS API).
+- **Status:** `verified` as API names; the use is unverified in game.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### wait_for_object_export
+
+- **Module:** `kernel32.dll` (Windows); Linux: none yet.
+- **Function:** WaitForSingleObject: a frame job waits on the previous job's completion event (CJob +0x28).
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
+- **Signature (Windows):** n/a, an export name: `WaitForSingleObject`.
+- **Signature (Linux):** none yet, task 3.9 (the Linux engine's own TLS and wait functions).
+- **Matches:** n/a (`GetProcAddress` through `os::module_export`).
+- **How found:** p2boost calls these Win32 functions directly; the ring needs the same functions the engine uses for its TLS index and job events, so the client resolves them by name instead of including `<Windows.h>` in fixes/.
+- **Evidence:** public Win32 API; no REA needed.
+- **Confidence:** `observed` (documented OS API).
+- **Status:** `verified` as API names; the use is unverified in game.
+- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.

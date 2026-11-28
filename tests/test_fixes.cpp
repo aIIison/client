@@ -1,8 +1,603 @@
 #include "tests.h"
 
+#include "address.h"
+#include "client_view.h"
+#include "feature_table.h"
+#include "fixes.h"
+#include "fixes_signatures.h"
+#include "flashlight_buckets.h"
+#include "frame_limiter.h"
+#include "frame_metrics.h"
+#include "frame_target.h"
+#include "material_buckets.h"
+#include "occlusion_skip.h"
+#include "pattern.h"
+#include "projected_frustum.h"
+#include "qpc.h"
+#include "xinput_throttle.h"
+
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <thread>
+#include <vector>
+
+// ported from p2boost's tests/test_main.cpp: the pure algorithms every fix
+// exports, and the Windows signatures against the bytes p2boost recorded
+// from build 23973718. a null signature is unavailable on this OS (all of
+// Linux until task 3.9), so only filled ones are checked against bytes; the
+// algorithms run everywhere.
 namespace p2sr::tests {
-	// fixes tests go here, in this file only.
+	namespace {
+
+		void wait_a_millisecond( ) {
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
+		}
+
+		bool test_metrics( ) {
+			auto metrics = std::make_unique< FrameMetrics >( );
+			metrics->set_tracing( true );
+			metrics->set_simulating( true );
+			metrics->set_focused( true );
+			metrics->record_frame( );
+			wait_a_millisecond( );
+			metrics->record_shadow_update( 0.25, true );
+			metrics->record_frame( );
+			metrics->set_simulating( false );
+			wait_a_millisecond( );
+			metrics->record_frame( );
+
+			std::error_code   error;
+			const std::string path = ( std::filesystem::temp_directory_path( error ) / "p2sr-test-metrics.csv" ).u8string( );
+			if( error || !metrics->dump( path ) )
+				return false;
+			std::ifstream input( std::filesystem::u8path( path ) );
+			std::string   line;
+			int           lines = 0;
+			while( std::getline( input, line ) )
+				++lines;
+			input.close( );
+			std::filesystem::remove( std::filesystem::u8path( path ), error );
+			return lines == 3;
+		}
+
+		bool test_overlay_metrics( ) {
+			auto metrics = std::make_unique< FrameMetrics >( );
+			metrics->set_overlay_collection( true );
+			metrics->set_simulating( true );
+			metrics->record_frame( );
+			wait_a_millisecond( );
+			metrics->record_shadow_update( 0.1, true );
+			metrics->record_frame( );
+
+			const overlay_metrics_t result = metrics->overlay_metrics( 1000.0 );
+			return result.m_average_ms > 0.0 && result.m_shadow_updates == 1 && result.m_shadow_hits == 1 && result.m_graph_count == 1 &&
+			       result.m_dropped_frames == 0 && std::isfinite( result.m_p99_ms ) &&
+			       metrics->overlay_metrics( 0.0 ).m_dropped_frames == 1;
+		}
+
+		// collection is dormant until tracing or the overlay asks for it.
+		bool test_metrics_dormant( ) {
+			auto metrics = std::make_unique< FrameMetrics >( );
+			metrics->record_frame( );
+			wait_a_millisecond( );
+			metrics->record_frame( );
+			metrics->record_shadow_update( 0.5, false );
+			return !metrics->collecting( ) && metrics->count( ) == 0;
+		}
+
+		bool test_frame_target( ) {
+			// the display wins; fps_max only stands in when it is unknown.
+			const auto display  = frame_target( 120.0, 300.0 );
+			const auto fps_max  = frame_target( 0.0, 300.0 );
+			const auto fallback = frame_target( 0.0, 0.0 );
+			if( display.m_fps != 120.0 || std::strcmp( display.m_source, "display" ) != 0 || fps_max.m_fps != 300.0 ||
+			    std::strcmp( fps_max.m_source, "fps_max" ) != 0 || fallback.m_fps != fallback_refresh_rate )
+				return false;
+
+			// 120 Hz: 8.33 ms frames, a dropped frame is 16.7 ms or longer.
+			const double frame = display.frame_ms( );
+			return std::abs( display.dropped_ms( ) - 2.0 * frame ) < 1e-9 &&
+			       grade_frames( frame * 0.2, 0, display ) == frame_grade_t::good &&
+			       grade_frames( frame * 1.05, 0, display ) == frame_grade_t::good &&
+			       grade_frames( frame * 1.2, 0, display ) == frame_grade_t::warning &&
+			       grade_frames( frame, 1, display ) == frame_grade_t::warning &&
+			       grade_frames( frame, 3, display ) == frame_grade_t::bad &&
+			       grade_frames( frame * 1.5, 0, display ) == frame_grade_t::bad &&
+			       graph_character( frame * 0.2, display ) == '.' && graph_character( frame * 0.3, display ) == '-' &&
+			       graph_character( frame * 0.6, display ) == '=' && graph_character( frame, display ) == '^' &&
+			       graph_character( frame * 2.0, display ) == '!';
+		}
+
+		bool test_frame_phase_carry( ) {
+			constexpr float epsilon = 0.000001f;
+			return std::abs( carry_frame_overshoot( 0.0021f, 0.0020f, true ) - 0.0001f ) < epsilon &&
+			       carry_frame_overshoot( 0.0026f, 0.0020f, true ) == 0.0f &&
+			       carry_frame_overshoot( 0.0021f, 0.0020f, false ) == 0.0f &&
+			       carry_frame_overshoot( 0.0019f, 0.0020f, true ) == 0.0f;
+		}
+
+		bool test_qpc( ) {
+			const auto      ticks = Qpc::ticks( 2.5 );
+			const Stopwatch disabled{ false };
+			const auto      first = Qpc::now( );
+			return std::abs( Qpc::milliseconds( ticks ) - 2.5 ) < 0.001 && disabled.elapsed( ) == 0 && Qpc::frequency( ) > 0 &&
+			       Qpc::now( ) >= first;
+		}
+
+		bool test_projected_frustum_views( ) {
+			// the Windows CViewSetup offsets, set here so the test runs on every
+			// OS; the wrapper takes them from the signatures it is given.
+			game::fixes_signatures_t signatures{ };
+			signatures.view_fov          = 0x68;
+			signatures.view_origin       = 0x70;
+			signatures.view_angles       = 0x7c;
+			signatures.view_near_z       = 0x88;
+			signatures.view_far_z        = 0x8c;
+			signatures.view_aspect_ratio = 0x98;
+
+			// encode the exact private view fields once, then consume them only
+			// through the build-specific wrapper the shadow cache uses.
+			std::array< std::uint8_t, 0xa0 > bytes{ };
+			auto                             write = [ &bytes ]( std::ptrdiff_t offset, const auto& value ) {
+                std::memcpy( bytes.data( ) + offset, &value, sizeof( value ) );
+			};
+
+			const vec3_t origin{ 0.0f, 0.0f, 0.0f };
+			const vec3_t angles{ 0.0f, 0.0f, 0.0f };
+			const float  near_z = 1.0f;
+			const float  far_z  = 10.0f;
+			const float  fov    = 90.0f;
+			const float  aspect = 1.0f;
+			write( signatures.view_origin, origin );
+			write( signatures.view_angles, angles );
+			write( signatures.view_near_z, near_z );
+			write( signatures.view_far_z, far_z );
+			write( signatures.view_fov, fov );
+			write( signatures.view_aspect_ratio, aspect );
+
+			const client_view_t          client_view{ bytes.data( ), &signatures };
+			const frustum::camera_view_t camera_view{
+			    client_view.origin( ), client_view.angles( ), client_view.near_z( ), client_view.far_z( ), client_view.fov( ), client_view.aspect_ratio( ) };
+			frustum::frustum_t camera{ };
+			if( !client_view || !frustum::camera_frustum( camera_view, camera ) || !frustum::frusta_intersect( camera, camera ) )
+				return false;
+
+			// translating the same finite volume far away must produce a separating axis.
+			frustum::frustum_t distant = camera;
+			for( vec3_t& corner : distant )
+				corner = corner + vec3_t{ 1000.0f, 0.0f, 0.0f };
+			if( frustum::frusta_intersect( camera, distant ) )
+				return false;
+
+			// a projected volume is the inverse of its world-to-volume matrix:
+			// the identity maps the unit cube onto itself.
+			matrix4x4_t identity{ };
+			for( int axis = 0; axis < 4; ++axis )
+				identity.m_values[ axis ][ axis ] = 1.0f;
+			frustum::frustum_t unit{ };
+			if( !frustum::projected_frustum( identity, unit ) || unit[ 0 ].x != 0.0f || unit[ 7 ].x != 1.0f || unit[ 7 ].y != 1.0f ||
+			    unit[ 7 ].z != 1.0f )
+				return false;
+
+			// a singular matrix is never culled: it yields no volume.
+			if( frustum::projected_frustum( matrix4x4_t{ }, unit ) )
+				return false;
+
+			// the camera looks down +x: a box ahead is inside, one behind or far to
+			// the side is not.
+			const auto box = []( float x0, float y0, float x1, float y1 ) {
+				return frustum::box( { x0, y0, -1.0f }, { x1, y1, 1.0f } );
+			};
+			return frustum::frusta_intersect( camera, box( 4.0f, -1.0f, 6.0f, 1.0f ) ) &&
+			       !frustum::frusta_intersect( camera, box( -6.0f, -1.0f, -4.0f, 1.0f ) ) &&
+			       !frustum::frusta_intersect( camera, box( 4.0f, 40.0f, 6.0f, 42.0f ) );
+		}
+
+		struct reference_buckets_t {
+			static constexpr std::uint16_t invalid = invalid_list_index;
+
+			std::vector< sort_id_node_t >       sort_ids = std::vector< sort_id_node_t >( 64 );
+			std::vector< surface_node_t >       surfaces = std::vector< surface_node_t >( 512 );
+			std::vector< material_sort_info_t > infos    = std::vector< material_sort_info_t >( 16 );
+			material_buckets_t                  buckets{ };
+
+			reference_buckets_t( ) {
+				init( buckets.m_used_sort_ids, sort_ids.data( ), static_cast< int >( sort_ids.size( ) ) );
+				init( buckets.m_elements, surfaces.data( ), static_cast< int >( surfaces.size( ) ) );
+				for( material_sort_info_t& info : infos )
+					info = { -1, invalid, 0 };
+				buckets.m_sort_info      = infos.data( );
+				buckets.m_sort_info_size = static_cast< int >( infos.size( ) );
+				buckets.m_flush_count    = -1;
+			}
+
+			reference_buckets_t( const reference_buckets_t& other )
+			    : sort_ids( other.sort_ids ), surfaces( other.surfaces ), infos( other.infos ), buckets( other.buckets ) {
+				buckets.m_used_sort_ids.m_memory = reinterpret_cast< std::uint8_t* >( sort_ids.data( ) );
+				buckets.m_elements.m_memory      = reinterpret_cast< std::uint8_t* >( surfaces.data( ) );
+				buckets.m_sort_info              = infos.data( );
+			}
+
+			template < typename node_t >
+			static void init( utl_linked_list_t& list, node_t* memory, int count ) {
+				list                    = { };
+				list.m_memory           = reinterpret_cast< std::uint8_t* >( memory );
+				list.m_allocation_count = count;
+				list.m_head = list.m_tail = list.m_first_free = list.m_last_alloc = invalid;
+			}
+
+			template < typename node_t >
+			static node_t& node( utl_linked_list_t& list, std::uint16_t index ) {
+				return reinterpret_cast< node_t* >( list.m_memory )[ index ];
+			}
+
+			template < typename node_t >
+			static std::uint16_t alloc( utl_linked_list_t& list, bool multilist ) {
+				std::uint16_t element;
+				if( list.m_first_free == invalid ) {
+					element           = list.m_last_alloc == invalid ? 0 : static_cast< std::uint16_t >( list.m_last_alloc + 1 );
+					list.m_last_alloc = element;
+					++list.m_num_allocated;
+				} else {
+					element           = list.m_first_free;
+					list.m_first_free = node< node_t >( list, element ).m_next;
+				}
+				node< node_t >( list, element ).m_next     = multilist ? invalid : element;
+				node< node_t >( list, element ).m_previous = multilist ? invalid : element;
+				return element;
+			}
+
+			template < typename node_t >
+			static void link_before( utl_linked_list_t& list, std::uint16_t before, std::uint16_t element ) {
+				node_t& added = node< node_t >( list, element );
+				if( added.m_previous != element ) {
+					// Unlink: a fresh multilist node counts as linked with invalid neighbors.
+					if( added.m_previous != invalid )
+						node< node_t >( list, added.m_previous ).m_next = added.m_next;
+					else
+						list.m_head = added.m_next;
+					if( added.m_next != invalid )
+						node< node_t >( list, added.m_next ).m_previous = added.m_previous;
+					else
+						list.m_tail = added.m_previous;
+					added.m_previous = added.m_next = element;
+					--list.m_element_count;
+				}
+				added.m_next = before;
+				std::uint16_t previous;
+				if( before == invalid ) {
+					previous    = list.m_tail;
+					list.m_tail = element;
+				} else {
+					previous                                  = node< node_t >( list, before ).m_previous;
+					node< node_t >( list, before ).m_previous = element;
+				}
+				added.m_previous = previous;
+				if( previous == invalid )
+					list.m_head = element;
+				else
+					node< node_t >( list, previous ).m_next = element;
+				++list.m_element_count;
+			}
+
+			void add_element( std::uint16_t sort_id, void* surface ) {
+				const std::uint16_t element   = alloc< surface_node_t >( buckets.m_elements, true );
+				surfaces[ element ].m_element = surface;
+				if( infos[ sort_id ].m_flush_count != buckets.m_flush_count ) {
+					infos[ sort_id ].m_flush_count = buckets.m_flush_count;
+					const std::uint16_t used       = alloc< sort_id_node_t >( buckets.m_used_sort_ids, false );
+					link_before< sort_id_node_t >( buckets.m_used_sort_ids, invalid, used );
+					sort_ids[ used ].m_element = sort_id;
+				} else {
+					link_before< surface_node_t >( buckets.m_elements, infos[ sort_id ].m_head, element );
+				}
+				infos[ sort_id ].m_head = element;
+			}
+
+			bool valid_surface( std::uint16_t index ) const {
+				const utl_linked_list_t& list = buckets.m_elements;
+				return list.m_last_alloc != invalid && index <= list.m_last_alloc &&
+				       ( surfaces[ index ].m_previous != index || surfaces[ index ].m_next == index );
+			}
+
+			// the stock multilist RemoveAll: scan every slot ever allocated.
+			void remove_all_surfaces( ) {
+				utl_linked_list_t& list = buckets.m_elements;
+				if( list.m_last_alloc == invalid )
+					return;
+				for( std::uint16_t index = 0;; ++index ) {
+					if( valid_surface( index ) ) {
+						surfaces[ index ].m_previous = index;
+						surfaces[ index ].m_next     = list.m_first_free;
+						list.m_first_free            = index;
+					}
+					if( index == list.m_last_alloc )
+						break;
+				}
+				list.m_head = list.m_tail = invalid;
+				list.m_element_count      = 0;
+			}
+
+			void remove_all_sort_ids( ) {
+				utl_linked_list_t& list = buckets.m_used_sort_ids;
+				for( std::uint16_t index = list.m_head; index != invalid; ) {
+					const std::uint16_t next = sort_ids[ index ].m_next;
+					sort_ids[ index ].m_next = list.m_first_free;
+					list.m_first_free        = index;
+					index                    = next;
+				}
+				list.m_head = list.m_tail = invalid;
+				list.m_element_count      = 0;
+			}
+
+			void flush( bool used_only ) {
+				++buckets.m_flush_count;
+				if( !used_only || !release_used_surface_elements( buckets ) )
+					remove_all_surfaces( );
+				remove_all_sort_ids( );
+			}
+
+			// the observable state: each used sort id with its surfaces in draw order.
+			std::vector< std::vector< void* > > draw_lists( ) {
+				std::vector< std::vector< void* > > out;
+				for( std::uint16_t used = buckets.m_used_sort_ids.m_head; used != invalid; used = sort_ids[ used ].m_next ) {
+					std::vector< void* > list{ reinterpret_cast< void* >( static_cast< std::uintptr_t >( sort_ids[ used ].m_element ) ) };
+					for( std::uint16_t element = infos[ sort_ids[ used ].m_element ].m_head; element != invalid; element = surfaces[ element ].m_next )
+						list.push_back( surfaces[ element ].m_element );
+					out.push_back( list );
+				}
+				return out;
+			}
+		};
+
+		bool test_flashlight_bucket_signature( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			if( !game.flashlight_bucket_flush )
+				return true;
+
+			// CShadowMgr::ClearAllFlashlightMaterialBuckets at engine.dll 0x101222c0
+			// in build 23973718; its calls reach RemoveAll at 0x10120bd0 and 0x10094e30.
+			constexpr std::uint8_t clear_bytes[]{
+			    0x53, 0x8b, 0xd9, 0x80, 0xbb, 0xb8, 0x41, 0x01, 0x00, 0x00, 0x75, 0x59, 0x0f, 0xb7, 0x83, 0x9c, 0x41, 0x01, 0x00, 0xb9, 0xff,
+			    0xff, 0x00, 0x00, 0x66, 0x3b, 0xc1, 0x74, 0x48, 0x8b, 0x8b, 0x90, 0x41, 0x01, 0x00, 0x56, 0x57, 0x0f, 0xb7, 0xc0, 0x8d, 0x34,
+			    0x40, 0xc1, 0xe6, 0x08, 0xff, 0x84, 0x31, 0x8c, 0x02, 0x00, 0x00, 0x8d, 0xbc, 0x31, 0x40, 0x02, 0x00, 0x00, 0x8d, 0x4f, 0x30,
+			    0xe8, 0xcc, 0xe8, 0xff, 0xff, 0x8b, 0xcf, 0xe8, 0x25, 0x2b, 0xf7, 0xff, 0x8b, 0x8b, 0x90, 0x41, 0x01, 0x00, 0x0f, 0xb7, 0x84,
+			    0x31, 0xf2, 0x02, 0x00, 0x00, 0xba, 0xff, 0xff, 0x00, 0x00, 0x66, 0x3b, 0xc2, 0x75, 0xc2, 0x5f, 0x5e, 0x5b, 0xc3 };
+
+			const auto signature = pattern::parse( game.flashlight_bucket_flush );
+			if( signature.size( ) != sizeof( clear_bytes ) )
+				return false;
+			const Address match = pattern::find( Address( clear_bytes ), sizeof( clear_bytes ), signature );
+			if( match.as< const std::uint8_t* >( ) != clear_bytes )
+				return false;
+
+			// rebase both call operands onto the preferred image address.
+			const std::uintptr_t base     = reinterpret_cast< std::uintptr_t >( clear_bytes );
+			const std::uintptr_t elements = match.rel32( game.xref_flashlight_elements_remove_all ).as< std::uintptr_t >( ) - base + 0x101222c0u;
+			const std::uintptr_t sort_ids = match.rel32( game.xref_flashlight_sort_ids_remove_all ).as< std::uintptr_t >( ) - base + 0x101222c0u;
+			return elements == 0x10120bd0u && sort_ids == 0x10094e30u;
+		}
+
+		bool test_xinput_throttle( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			if( game.xinput_get_state_call ) {
+				// inputsystem.dll PollXDevices at 0x10006eb4 in build 23973718: the
+				// per-slot call through the stored XInputGetState pointer 0x100275f8.
+				constexpr std::uint8_t poll_bytes[]{ 0x8b, 0x47, 0x2c, 0x03, 0xc0, 0x8d, 0x4c, 0xc7, 0x0c, 0x51, 0x53, 0xff, 0x15,
+				                                     0xf8, 0x75, 0x02, 0x10, 0x85, 0xc0, 0x0f, 0x84, 0x8d, 0x00, 0x00, 0x00 };
+
+				const auto    signature = pattern::parse( game.xinput_get_state_call );
+				const Address match     = pattern::find( Address( poll_bytes ), sizeof( poll_bytes ), signature );
+				if( match.as< const std::uint8_t* >( ) != poll_bytes || match.at< std::uintptr_t >( game.xref_xinput_get_state_pointer ) != 0x100275f8u )
+					return false;
+			}
+
+			// only a slot already known absent may skip, and only until its next probe.
+			return !xinput_probe_skippable( false, 100, 200 ) && xinput_probe_skippable( true, 100, 200 ) &&
+			       !xinput_probe_skippable( true, 200, 200 ) && !xinput_probe_skippable( true, 300, 200 );
+		}
+
+		bool test_occlusion_skip( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			if( game.world_occluder_count ) {
+				// engine.dll 0x10105b2b and client.dll 0x100e66ba in build 23973718.
+				constexpr std::uint8_t world_bytes[]{ 0xa1, 0x2c, 0xf0, 0x43, 0x10, 0x8b, 0x50, 0x24, 0x8b, 0x58, 0x2c,
+				                                      0x89, 0x55, 0xd8, 0x8b, 0x50, 0x3c, 0x8b, 0x40, 0x28, 0x48 };
+				constexpr std::uint8_t call_bytes[]{ 0x8b, 0x55, 0xfc, 0x52, 0x56, 0x50, 0x8b, 0xcf, 0xe8, 0xf9, 0xba,
+				                                     0xff, 0xff, 0x8b, 0x8d, 0xbc, 0x5f, 0xff, 0xff, 0x8b, 0x95 };
+
+				const Address world = pattern::find( Address( world_bytes ), sizeof( world_bytes ), pattern::parse( game.world_occluder_count ) );
+				const Address call  = pattern::find( Address( call_bytes ), sizeof( call_bytes ), pattern::parse( game.occluded_renderables_call ) );
+				if( world.as< const std::uint8_t* >( ) != world_bytes || world.at< std::uintptr_t >( game.xref_world_brush_pointer ) != 0x1043f02cu )
+					return false;
+				const std::uintptr_t base   = reinterpret_cast< std::uintptr_t >( call_bytes );
+				const std::uintptr_t target = call.add( game.xref_occluded_renderables_call ).rel32( 1 ).as< std::uintptr_t >( ) - base + 0x100e66bau;
+				if( call.as< const std::uint8_t* >( ) != call_bytes || target != 0x100e21c0u )
+					return false;
+			}
+
+			// only a loaded world with zero occluders makes the pass redundant.
+			// the Windows offset stands in where this OS has none yet.
+			const std::ptrdiff_t             offset = game.world_occluder_count_offset ? game.world_occluder_count_offset : 0x28;
+			std::array< std::uint8_t, 0x40 > brush{ };
+			const int                        none = 0;
+			const int                        some = 3;
+			std::memcpy( brush.data( ) + offset, &none, sizeof( none ) );
+			if( !occlusion_pass_redundant( brush.data( ), offset ) || occlusion_pass_redundant( nullptr, offset ) )
+				return false;
+			std::memcpy( brush.data( ) + offset, &some, sizeof( some ) );
+			return !occlusion_pass_redundant( brush.data( ), offset );
+		}
+
+		bool test_flashlight_bucket_flush( ) {
+			if( !test_flashlight_bucket_signature( ) )
+				return false;
+
+			reference_buckets_t stock;
+			reference_buckets_t fast{ stock };
+			std::uint32_t       seed = 0x2545f491u;
+			auto                next = [ &seed ]( std::uint32_t range ) {
+                seed ^= seed << 13u;
+                seed ^= seed >> 17u;
+                seed ^= seed << 5u;
+                return seed % range;
+			};
+
+			// varying fill levels leave a high-water mark far above later frames.
+			for( int round = 0; round < 200; ++round ) {
+				const std::uint32_t count = round % 7 == 0 ? 400u : next( 40u );
+				for( std::uint32_t index = 0; index < count; ++index ) {
+					const auto  sort_id = static_cast< std::uint16_t >( next( 16u ) );
+					void* const surface = reinterpret_cast< void* >( static_cast< std::uintptr_t >( next( 100000u ) + 1u ) );
+					stock.add_element( sort_id, surface );
+					fast.add_element( sort_id, surface );
+				}
+				if( stock.draw_lists( ) != fast.draw_lists( ) )
+					return false;
+
+				const int flushes = 1 + static_cast< int >( next( 3u ) );
+				for( int flush = 0; flush < flushes; ++flush ) {
+					stock.flush( false );
+					fast.flush( true );
+				}
+
+				// both must release every element and leave identical list headers.
+				const utl_linked_list_t& a = stock.buckets.m_elements;
+				const utl_linked_list_t& b = fast.buckets.m_elements;
+				if( a.m_head != b.m_head || a.m_tail != b.m_tail || a.m_element_count != b.m_element_count || a.m_last_alloc != b.m_last_alloc ||
+				    stock.buckets.m_flush_count != fast.buckets.m_flush_count )
+					return false;
+				for( std::uint16_t index = 0; a.m_last_alloc != reference_buckets_t::invalid && index <= a.m_last_alloc; ++index ) {
+					if( stock.valid_surface( index ) || fast.valid_surface( index ) )
+						return false;
+				}
+				std::size_t free_count = 0;
+				for( std::uint16_t index = b.m_first_free; index != reference_buckets_t::invalid; index = fast.surfaces[ index ].m_next ) {
+					if( ++free_count > fast.surfaces.size( ) )
+						return false;
+				}
+				if( a.m_last_alloc != reference_buckets_t::invalid && free_count != static_cast< std::size_t >( a.m_last_alloc ) + 1u )
+					return false;
+			}
+			return true;
+		}
+
+		// the engine drives a functor only through vtable slots 0 (AddRef),
+		// 1 (Release), and 3 (Run); the last Release must destroy it.
+
+		// a signature parses, and every byte the code reads at an offset into it
+		// lies inside it.
+		bool signature_holds( const char* signature, std::ptrdiff_t operand ) {
+			if( !signature )
+				return true;
+
+			const pattern::bytes_t bytes = pattern::parse( signature );
+			if( bytes.empty( ) )
+				return false;
+			return !operand || ( operand > 0 && static_cast< std::size_t >( operand ) + 4 <= bytes.size( ) );
+		}
+
+		// the shape of every fix signature: a null one is unavailable on this
+		// OS, a filled one must parse and hold the operands read from it, and
+		// a whole OS without any (Linux) reports the fixes unsupported.
+		bool test_fix_signatures( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			if( !signature_holds( game.frame_complete, 0 ) || !signature_holds( game.shadow_manager, game.xref_shadow_manager_object ) ||
+			    !signature_holds( game.flashlight_models, game.xref_flashlight_models_global ) ||
+			    !signature_holds( game.active_shadow_depth_call, 0 ) || !signature_holds( game.active_shadow_depth_list, 0 ) ||
+			    !signature_holds( game.active_shadow_manager, game.xref_active_shadow_manager_global ) ||
+			    !signature_holds( game.depth_slot_capacity, game.xref_depth_slot_capacity ) ||
+			    !signature_holds( game.flashlight_bucket_flush, game.xref_flashlight_sort_ids_remove_all ) ||
+			    !signature_holds( game.xinput_get_state_call, game.xref_xinput_get_state_pointer ) ||
+			    !signature_holds( game.world_occluder_count, game.xref_world_brush_pointer ) ||
+			    !signature_holds( game.occluded_renderables_call, game.xref_occluded_renderables_call + 1 ) ||
+			    !signature_holds( game.occluded_renderables, 0 ) || !signature_holds( game.vgui_screen_draw_model, 0 ) ||
+			    !signature_holds( game.current_view_id_store, game.xref_current_view_id ) || !signature_holds( game.view_render, 0 ) ||
+			    !signature_holds( game.globals_frame, game.xref_globals_pointer ) ||
+			    !signature_holds( game.split_view_player, game.xref_split_view_remote_players ) ||
+			    !signature_holds( game.surface_draw_panel_in_3d, 0 ) || !signature_holds( game.surface_start_drawing_3d, 0 ) ||
+			    !signature_holds( game.surface_paint_traverse, 0 ) || !signature_holds( game.surface_start_drawing, 0 ) ||
+			    !signature_holds( game.surface_finish_drawing, 0 ) || !signature_holds( game.materials_end_frame, 0 ) ||
+			    !signature_holds( game.materials_begin_frame, 0 ) || !signature_holds( game.materials_queued_context_ctor, 0 ) ||
+			    !signature_holds( game.materials_lock_render_data, 0 ) || !signature_holds( game.materials_memory_stack_init, 0 ) ||
+			    !signature_holds( game.materials_memory_stack_term, 0 ) )
+				return false;
+
+			// the frame-limiter call site is the 8-byte clear it replaces.
+			if( game.frame_complete && pattern::parse( game.frame_complete ).size( ) < static_cast< std::size_t >( game.xref_frame_complete ) + 8 )
+				return false;
+
+			// the queued-frames OS functions come as one set.
+			const bool thread_functions = game.thread_module && game.tls_get_value_export && game.tls_set_value_export && game.wait_for_object_export;
+			if( game.materials_end_frame && !thread_functions )
+				return false;
+
+			return fixes_supported( ) == ( game.frame_complete != nullptr );
+		}
+
+		// the fixes report nothing available before they installed, the way a
+		// Linux build (or a failed engine bridge) leaves them.
+		bool test_fixes_unavailable_before_install( ) {
+			Fixes fixes;
+			for( std::size_t index = 0; index < feature_count; ++index ) {
+				if( fixes.available( static_cast< feature_t >( index ) ) )
+					return false;
+			}
+
+			// applying any state to fixes that never installed is a safe no-op.
+			fixes.apply( default_features( ) );
+			fixes.invalidate_render_caches( );
+			char detail[ 64 ]{ 'x' };
+			fixes.describe( feature_t::frame_limiter, detail, sizeof( detail ) );
+			return !fixes.installed( ) && fixes.problem_count( ) == 0 && detail[ 0 ] == '\0';
+		}
+
+		// the thirteen performance rows p2boost's fix table had, in its order,
+		// all pending approval and in the performance group.
+		bool test_performance_rows( ) {
+			const feature_t rows[]{ feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush,
+			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
+			                        feature_t::shadow_cull, feature_t::partner_view_fps, feature_t::shadow_depth_fps, feature_t::vgui_screen_fps,
+			                        feature_t::frame_queue_depth };
+			std::size_t     count = 0;
+			for( std::size_t index = 0; index < feature_count; ++index ) {
+				if( feature_table[ index ].m_group == feature_group_t::performance )
+					++count;
+			}
+			for( const feature_t row : rows ) {
+				if( feature_info( row ).m_group != feature_group_t::performance || feature_info( row ).m_run_status != run_status_t::pending_approval )
+					return false;
+			}
+
+			return count == std::size( rows ) && static_cast< std::size_t >( feature_t::frame_queue_depth ) - static_cast< std::size_t >( feature_t::frame_limiter ) == 12;
+		}
+
+		constexpr test_t tests[]{
+		    { "fixes_metrics", test_metrics },
+		    { "fixes_overlay_metrics", test_overlay_metrics },
+		    { "fixes_metrics_dormant", test_metrics_dormant },
+		    { "fixes_frame_target", test_frame_target },
+		    { "fixes_phase", test_frame_phase_carry },
+		    { "fixes_qpc", test_qpc },
+		    { "fixes_frustum", test_projected_frustum_views },
+		    { "fixes_flashlight_flush", test_flashlight_bucket_flush },
+		    { "fixes_xinput_throttle", test_xinput_throttle },
+		    { "fixes_occlusion_skip", test_occlusion_skip },
+		    { "fixes_signatures", test_fix_signatures },
+		    { "fixes_unavailable_before_install", test_fixes_unavailable_before_install },
+		    { "fixes_performance_rows", test_performance_rows },
+		};
+	}
+
 	test_table_t fixes_tests( ) noexcept {
-		return { };
+		return make_table( tests );
 	}
 }

@@ -1,10 +1,12 @@
 #include "client.h"
 
+#include "console.h"
 #include "store_schema.h"
 #include "version.h"
 #include "os.h"
 
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <system_error>
 
@@ -26,6 +28,41 @@ namespace p2sr {
 		// the engine bridge serves p2sr_status from the console.
 		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
 			static_cast< const Client* >( client )->print_status( print, context );
+		}
+
+		// a row of the performance group, the rows p2sr_performance switches.
+		bool performance_row( std::size_t index ) noexcept {
+			return feature_table[ index ].m_group == feature_group_t::performance;
+		}
+
+		// a whole non-negative decimal number; anything else is rejected
+		// rather than coerced (docs/style.md).
+		bool parse_value( const char* text, int& value ) noexcept {
+			if( !text || !text[ 0 ] )
+				return false;
+
+			long parsed{ };
+			for( const char* character = text; *character; ++character ) {
+				if( *character < '0' || *character > '9' )
+					return false;
+				parsed = parsed * 10 + ( *character - '0' );
+				if( parsed > 1000000 )
+					return false;
+			}
+
+			value = static_cast< int >( parsed );
+			return true;
+		}
+
+		// the feature with this name, or feature_count.
+		std::size_t find_feature( const char* name ) noexcept {
+			if( !name )
+				return feature_count;
+
+			std::size_t index = 0;
+			while( index < feature_count && std::strcmp( feature_table[ index ].m_name, name ) != 0 )
+				++index;
+			return index;
 		}
 	}
 
@@ -84,6 +121,23 @@ namespace p2sr {
 		// waits for the engine in the background, so which of its pieces
 		// failed is only known later; it reports those itself.
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
+
+		// the performance fixes install on the game thread at the first frame
+		// (Fixes::start), so every performance row stays unavailable until
+		// fixes_installed( ) fills them in from what actually installed.
+		const Fixes::host_t fixes_host{
+		    this,
+		    []( void* client ) {
+			    static_cast< Client* >( client )->fixes_installed( );
+		    },
+		    []( void* client, const sdk::CCommand& command ) {
+			    static_cast< Client* >( client )->feature_command( command );
+		    },
+		    []( void* client, const sdk::CCommand& command ) {
+			    static_cast< Client* >( client )->performance_command( command );
+		    },
+		};
+		require( m_fixes.start( m_events, m_user_data.c_str( ), fixes_host ), "performance fixes unavailable on this OS until its signatures exist (task 3.9)" );
 	}
 
 	void Client::require( bool installed, const char* error ) {
@@ -105,6 +159,10 @@ namespace p2sr {
 		// install order, so none of them runs against the shared services
 		// below after they are gone.
 		m_engine.remove( );
+
+		// the performance fixes hand mat_queue_mode back and take their
+		// patches out; no other feature depends on them.
+		m_fixes.remove( );
 
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
@@ -165,6 +223,122 @@ namespace p2sr {
 	// each feature member follows its row: one line per feature,
 	// m_x.set_enabled( feature_active( feature_t::x ) ).
 	void Client::apply_enabled_state( ) noexcept {
+		// the performance rows: each fix gets its row's value while the row is
+		// active (on, installed, allowed in this mode), else 0.
+		feature_values_t performance{ };
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			if( performance_row( index ) && feature_active( static_cast< feature_t >( index ) ) )
+				performance[ index ] = m_features[ index ];
+		}
+		m_fixes.apply( performance );
+	}
+
+	// the fixes installed on the game thread: their rows become available,
+	// their failures join the install failures, and every fix gets its row.
+	void Client::fixes_installed( ) {
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			if( performance_row( index ) )
+				m_available[ index ] = m_fixes.available( static_cast< feature_t >( index ) );
+		}
+		for( std::size_t index = 0; index < m_fixes.problem_count( ); ++index )
+			m_errors.emplace_back( m_fixes.problem( index ) );
+
+		apply_enabled_state( );
+	}
+
+	// p2sr_performance, p2boost_enable's global A/B switch: 0 switches every
+	// performance row off and remembers the values, 1 brings them back (or the
+	// defaults). the rows themselves change, so the run-status badge follows.
+	void Client::set_performance( bool on ) {
+		if( !on ) {
+			if( !m_performance_off ) {
+				m_performance_saved = m_features;
+				m_performance_off   = true;
+			}
+			for( std::size_t index = 0; index < feature_count; ++index ) {
+				if( performance_row( index ) )
+					m_features[ index ] = 0;
+			}
+		} else {
+			const feature_values_t source = m_performance_off ? m_performance_saved : default_features( );
+			for( std::size_t index = 0; index < feature_count; ++index ) {
+				if( performance_row( index ) )
+					m_features[ index ] = source[ index ];
+			}
+			m_performance_off = false;
+		}
+
+		apply_enabled_state( );
+	}
+
+	void Client::performance_command( const sdk::CCommand& command ) {
+		if( command.ArgC( ) == 1 ) {
+			bool any{ };
+			for( std::size_t index = 0; index < feature_count; ++index )
+				any = any || ( performance_row( index ) && feature_active( static_cast< feature_t >( index ) ) );
+			console_print( "[p2sr] performance fixes %s (p2sr_performance 0|1)\n", any ? "on" : "off" );
+			return;
+		}
+
+		const char* text = command.Arg( 1 );
+		if( command.ArgC( ) != 2 || !text || ( text[ 0 ] != '0' && text[ 0 ] != '1' ) || text[ 1 ] ) {
+			console_print( "[p2sr] usage: p2sr_performance 0|1\n" );
+			return;
+		}
+
+		set_performance( text[ 0 ] == '1' );
+		console_print( "[p2sr] performance fixes %s; run status %s\n", text[ 0 ] == '1' ? "on" : "off", run_status_name( run_status( ) ) );
+	}
+
+	// p2sr_feature [name] [value]: list every row, or read or set one, as
+	// p2boost_fix does for its fixes.
+	void Client::feature_command( const sdk::CCommand& command ) {
+		const auto print_row = [ this ]( std::size_t index, bool described ) {
+			const auto  which = static_cast< feature_t >( index );
+			const char* state = !m_available[ index ]     ? "unavailable"
+			                    : feature_active( which ) ? "active"
+			                    : m_features[ index ]     ? "off in run mode"
+			                                              : "off";
+			char        detail[ 160 ]{ };
+			if( performance_row( index ) && m_available[ index ] )
+				m_fixes.describe( which, detail, sizeof( detail ) );
+			console_print( "[p2sr]   %-18s %4d  %-16s %s%s%s\n", feature_table[ index ].m_name, m_features[ index ], state,
+			               run_status_name( feature_table[ index ].m_run_status ), detail[ 0 ] ? ", " : "", detail );
+			if( described )
+				console_print( "[p2sr]   %s (0..%d, default %d)\n", feature_table[ index ].m_help, feature_table[ index ].m_maximum,
+				               feature_table[ index ].m_default );
+		};
+
+		if( command.ArgC( ) == 1 ) {
+			for( std::size_t index = 0; index < feature_count; ++index )
+				print_row( index, false );
+			console_print( "[p2sr]   p2sr_feature <name> says what one does\n" );
+			return;
+		}
+
+		const std::size_t index = find_feature( command.Arg( 1 ) );
+		if( index == feature_count || command.ArgC( ) > 3 ) {
+			console_print( "[p2sr] usage: p2sr_feature [name] [value]; run p2sr_feature for the list\n" );
+			return;
+		}
+
+		if( command.ArgC( ) == 3 ) {
+			int value{ };
+			if( !parse_value( command.Arg( 2 ), value ) || value > feature_table[ index ].m_maximum ) {
+				console_print( "[p2sr] usage: p2sr_feature %s <0..%d>\n", feature_table[ index ].m_name, feature_table[ index ].m_maximum );
+				return;
+			}
+			if( !set_feature( static_cast< feature_t >( index ), value ) ) {
+				console_print( "[p2sr] %s is unavailable on this build\n", feature_table[ index ].m_name );
+				return;
+			}
+
+			// a performance row set by hand ends what p2sr_performance 0 remembered.
+			if( performance_row( index ) )
+				m_performance_off = false;
+		}
+
+		print_row( index, command.ArgC( ) == 2 );
 	}
 
 	void Client::print_status( print_fn_t print, void* context ) const {
