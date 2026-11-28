@@ -1,0 +1,88 @@
+# Testing in the game
+
+Unit tests (`scripts/build.ps1`) and `ui_sandbox` cover most of the client. When a change only
+shows in the real game, `scripts/game_test.ps1` runs one scripted check there without getting in
+the way of whoever is using the computer, and reports the result through its exit code.
+
+```powershell
+pwsh scripts/game_test.ps1 -Script tests/game/smoke.cfg
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | the script passed |
+| 1 | the script failed, or gave no result within `-TimeoutSeconds` (default 300) |
+| 2 | the run couldn't start: no build, no game found, or (Linux) no headless display |
+
+Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86` on
+Linux), `-Game <Portal 2 folder>` (default: found in Steam's libraries), `-TimeoutSeconds <n>`,
+and `-KeepData`, which keeps the run's user data folder (the client's logs, and on Windows the
+game's `console.log`) and prints where it is.
+
+## What the run does
+
+1. Makes a user data folder for this run only, in the temp folder, and passes it with
+   `-p2sr_data`. The player's own settings, history and logs are never read or written.
+2. Starts the game through the boot binary with `-p2sr_test <script>`.
+   - **Windows:** the game runs as a second copy beside any game the player has open, in its own
+     profile under `%TEMP%\p2sr-test`. Its window is never shown or activated, it can't make
+     itself topmost or change the display mode, it runs at below-normal CPU, GPU and memory
+     priority, and it is muted in the Windows mixer from its first sound. It also stays out of
+     the way of other Source games: they would otherwise make each other reload their GPU
+     resources whenever one of them creates its device. See `scripts/lib/game_launcher.cs`.
+   - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
+     isn't installed, with no sound (`-nosound`, the SDL dummy audio driver). Nothing appears on
+     the player's screen.
+3. Waits for `[p2sr] test PASS` or `[p2sr] test FAIL: ...` in `logs/test.log` of that user data
+   folder, or for the game to exit.
+4. Closes the game it started (only that process), deletes its profile and, without `-KeepData`,
+   the user data folder, and prints the test log.
+
+Nothing is written to the game folder.
+
+## Writing a test script
+
+A script is a text file in `tests/game/`, one step per line. `//` starts a comment. The steps
+run in order, one per frame, from the client's frame event, so the first step runs once the
+engine draws its first frame.
+
+| Line | What it does |
+|---|---|
+| any console command | runs it as if typed into the console (`map sp_a1_intro3`, `sv_cheats 1`) |
+| `p2sr_wait <frames>` | waits that many frames |
+| `p2sr_wait_event <event> [seconds]` | waits for a game event (`map_loaded`, `level_start`, `cm_timer_start`, ... the names in `events.h`); fails if it doesn't come within the limit (default 60 s) |
+| `p2sr_expect_state map <name>` | fails unless the current map is `<name>` |
+| `p2sr_expect_state challenge_mode 0\|1` | fails unless challenge mode is off or on |
+| `p2sr_expect_state loading 0\|1` | fails unless the game is or isn't loading |
+| `p2sr_pass` | ends the test as passed |
+| `p2sr_fail <message>` | ends the test as failed with that message |
+
+Reaching the end of the script passes the test. A step that fails ends it at once, and the
+message names the script line. The whole test fails after 300 seconds. When the test ends the
+client logs the result and quits the game.
+
+The client always runs `cl_mouseenable 0` first, so a test copy never takes the mouse, whatever
+the script does. The client's own commands (`p2sr_status`, `p2sr_debug_events`, a feature's
+`p2sr_...` commands) are console commands like any other.
+
+A script with a mistake (an unknown event, a missing number, or a word that starts like a test
+step but isn't one, such as `p2sr_waitt`) fails before the
+game does anything, and the log says which line is wrong.
+
+A wait counts an event that fired after the last console command, even one that came in the
+same frame as the step before it. Each wait uses up one firing, so two waits for `level_start`
+need two level starts.
+
+`tests/game/smoke.cfg` is the example: it loads a chamber from the challenge mode list, waits
+for the map to load and the level to start, and checks the game state.
+
+**Challenge mode can't be turned on from a script yet.** The game starts challenge mode by
+setting `sv_bonus_challenge`, which is hidden from the console ("Unknown command"), so a
+script line can't set it. Checking `challenge_mode 1` needs a way to start challenge mode from
+the client, which the main menu needs too.
+
+## Rules for test runs
+
+The person running an agent is usually using the same computer (AGENTS.md, "Testing in the
+game"). Start the game only through `game_test.ps1`, never with input injection or anything that
+takes focus, and read results from logs, not from screenshots of their screen.
