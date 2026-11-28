@@ -126,7 +126,8 @@ namespace p2sr {
 		portal2_modules_t                  modules;
 
 		// without the renderer's module names for this OS there is nothing to
-		// wait for (Linux until the second half of #7).
+		// wait for. On Linux they arrive with the engine's Linux signatures
+		// (#8); the values are in docs/re/renderer.md.
 		if( !game::portal2_engine_signatures( ).shader_api_module ) {
 			set_state( render_state_t::no_device );
 			return;

@@ -1,0 +1,33 @@
+<rml>
+<head>
+	<title>P2SR list test</title>
+	<link type="text/rcss" href="../theme/theme.rcss"/>
+	<link type="text/rcss" href="../theme/components.rcss"/>
+	<!--
+		bind_list check for ui_sandbox only: its fake model 'sandbox' binds
+		'rows' (name, value, on). Open with: ui_sandbox test/list.rml
+	-->
+	<style>
+		body {
+			background-color: transparent;
+		}
+
+		.list-panel {
+			position: absolute;
+			left: 40dp;
+			top: 40dp;
+			width: 420dp;
+		}
+	</style>
+</head>
+<body data-model="sandbox">
+	<div class="card list-panel">
+		<div class="eyebrow">bind_list</div>
+		<div class="row spread" data-for="row : rows">
+			<span>{{ it_index }}: {{ row.name }}</span>
+			<span data-class-accent="row.on">{{ row.value }}</span>
+		</div>
+		<div class="hints"><span class="hint">{{ rows.size }} rows, frame {{ frames }}</span></div>
+	</div>
+</body>
+</rml>

@@ -122,4 +122,17 @@ namespace p2sr::os {
 
 	// the window's client area in pixels; false for an invalid window.
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept;
+
+	// SDL2, which owns the game's window on Linux, read without its headers:
+	// these take the raw bytes of an SDL_Event (56 bytes in SDL2's stable
+	// ABI). They are portable so the tests run them on every OS.
+
+	// the UI key for an SDL_Keycode; unknown for keys the UI doesn't use.
+	key_t key_from_sdl( std::int32_t keycode ) noexcept;
+
+	// translates one SDL_Event for window_id (0: any window) into up to
+	// capacity input events and returns how many; typed text gives one event
+	// per code point. Events for other windows, and kinds the UI doesn't use,
+	// give none.
+	int decode_sdl_event( const void* event, std::uint32_t window_id, input_event_t* events, int capacity ) noexcept;
 }
