@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-27 · PortalRex · Hidden test launches of the game are allowed
+**Decision:** the contributor's agent may start its own copy of Portal 2 to check work in game,
+on Windows and under WSL, as long as that copy stays hidden, muted and unfocused beside any game
+the contributor is playing, and is closed when the check ends.
+
+**Means:** in-game checks (e.g. `-p2sr_ui_test` captures for #7) run without asking first; the
+AGENTS.md "Testing in the game" rules still apply unchanged.
+
 ### 2026-11-27 · maintainer · Work autonomously, wait only on critical decisions
 **Decision:** the maintainer is often away from the computer. Agents report testable progress
 but keep working without waiting for a reply, and only stop for input on critical decisions.

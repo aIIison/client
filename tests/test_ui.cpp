@@ -1,8 +1,199 @@
+#include "ui_image.h"
+#include "render_d3d9.h"
+#include "render_hook.h"
 #include "tests.h"
+#include "ui.h"
+#include "ui_backend.h"
+#include "window.h"
+
+#include <RmlUi/Core/Input.h>
+
+#include <cmath>
+#include <cstdint>
+#include <vector>
 
 namespace p2sr::tests {
+	namespace {
+		// an 18-byte TGA header for width x height at bits per pixel.
+		std::vector< std::uint8_t > tga_header( std::uint8_t type, std::uint16_t width, std::uint16_t height, std::uint8_t bits, std::uint8_t descriptor ) {
+			std::vector< std::uint8_t > header( 18, 0 );
+			header[ 2 ]  = type;
+			header[ 12 ] = static_cast< std::uint8_t >( width & 0xFF );
+			header[ 13 ] = static_cast< std::uint8_t >( width >> 8 );
+			header[ 14 ] = static_cast< std::uint8_t >( height & 0xFF );
+			header[ 15 ] = static_cast< std::uint8_t >( height >> 8 );
+			header[ 16 ] = bits;
+			header[ 17 ] = descriptor;
+
+			return header;
+		}
+
+		// an uncompressed 32-bit bottom-up 2x2 image: rows arrive bottom
+		// first, pixels as BGRA, and come out top first as premultiplied RGBA.
+		bool test_tga_uncompressed( ) {
+			std::vector< std::uint8_t > file = tga_header( 2, 2, 2, 32, 8 );
+			const std::uint8_t          pixels[]{
+                // bottom row: blue opaque, white half transparent
+                255, 0, 0, 255, 255, 255, 255, 128,
+                // top row: red opaque, green opaque
+                0, 0, 255, 255, 0, 255, 0, 255 };
+			file.insert( file.end( ), std::begin( pixels ), std::end( pixels ) );
+
+			image_t image;
+			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 2 || image.m_height != 2 || image.m_pixels.size( ) != 16 )
+				return false;
+
+			const std::uint8_t* top    = image.m_pixels.data( );
+			const std::uint8_t* bottom = image.m_pixels.data( ) + 8;
+			const bool          red    = top[ 0 ] == 255 && top[ 1 ] == 0 && top[ 2 ] == 0 && top[ 3 ] == 255;
+			const bool          green  = top[ 4 ] == 0 && top[ 5 ] == 255 && top[ 6 ] == 0;
+			const bool          blue   = bottom[ 0 ] == 0 && bottom[ 1 ] == 0 && bottom[ 2 ] == 255;
+
+			// white at alpha 128 premultiplies to 128.
+			return red && green && blue && bottom[ 4 ] == 128 && bottom[ 7 ] == 128;
+		}
+
+		// RLE: one repeat packet of 3 grey pixels and one raw packet of 1, 24-bit,
+		// top-down.
+		bool test_tga_rle( ) {
+			std::vector< std::uint8_t > file = tga_header( 10, 4, 1, 24, 0x20 );
+			const std::uint8_t          packets[]{ 0x82, 10, 20, 30, 0x00, 1, 2, 3 };
+			file.insert( file.end( ), std::begin( packets ), std::end( packets ) );
+
+			image_t image;
+			if( !decode_tga( file.data( ), file.size( ), image ) || image.m_width != 4 || image.m_height != 1 )
+				return false;
+
+			const std::uint8_t* pixels = image.m_pixels.data( );
+
+			return pixels[ 0 ] == 30 && pixels[ 2 ] == 10 && pixels[ 3 ] == 255 && pixels[ 8 ] == 30 && pixels[ 12 ] == 3 && pixels[ 14 ] == 1;
+		}
+
+		bool test_tga_rejects( ) {
+			image_t image;
+
+			// truncated pixels, a colour-mapped file, 16-bit, an RLE run past the end.
+			std::vector< std::uint8_t > truncated = tga_header( 2, 2, 2, 32, 0 );
+			truncated.resize( truncated.size( ) + 10 );
+			std::vector< std::uint8_t > mapped = tga_header( 1, 1, 1, 8, 0 );
+			mapped.push_back( 0 );
+			std::vector< std::uint8_t > sixteen = tga_header( 2, 1, 1, 16, 0 );
+			sixteen.insert( sixteen.end( ), { 0, 0 } );
+			std::vector< std::uint8_t > overrun = tga_header( 10, 2, 1, 24, 0 );
+			overrun.insert( overrun.end( ), { 0x85, 1, 2, 3 } );
+
+			return !decode_tga( truncated.data( ), truncated.size( ), image ) && image.m_pixels.empty( ) && !decode_tga( mapped.data( ), mapped.size( ), image ) &&
+			       !decode_tga( sixteen.data( ), sixteen.size( ), image ) && !decode_tga( overrun.data( ), overrun.size( ), image ) && !decode_tga( nullptr, 0, image );
+		}
+
+		bool test_premultiply( ) {
+			std::uint8_t pixels[]{ 255, 128, 0, 0, 200, 100, 50, 255, 255, 255, 255, 64 };
+			premultiply_alpha( pixels, 3 );
+
+			return pixels[ 0 ] == 0 && pixels[ 1 ] == 0 && pixels[ 4 ] == 200 && pixels[ 5 ] == 100 && pixels[ 8 ] == 64;
+		}
+
+		// the projection puts pixel centres on D3D9's whole coordinates: the
+		// top-left pixel centre (0.5, 0.5) maps to (-1, 1).
+		bool test_projection( ) {
+			const D3DMATRIX matrix = ui_projection( 1600.0f, 900.0f );
+			const auto      x      = []( const D3DMATRIX& m, float px ) {
+                return px * m._11 + m._41;
+			};
+			const auto y = []( const D3DMATRIX& m, float py ) {
+				return py * m._22 + m._42;
+			};
+
+			return std::fabs( x( matrix, 0.5f ) + 1.0f ) < 1e-5f && std::fabs( y( matrix, 0.5f ) - 1.0f ) < 1e-5f && std::fabs( x( matrix, 1600.5f ) - 1.0f ) < 1e-5f &&
+			       std::fabs( y( matrix, 900.5f ) + 1.0f ) < 1e-5f && matrix._44 == 1.0f;
+		}
+
+		bool test_colour( ) {
+			return to_d3d_colour( 0x11, 0x22, 0x33, 0x44 ) == 0x44112233u && to_d3d_colour( 255, 0, 0, 255 ) == 0xFFFF0000u;
+		}
+
+		bool test_keys( ) {
+			return rml_key( os::key_t::a ) == Rml::Input::KI_A && rml_key( os::key_t::z ) == Rml::Input::KI_Z && rml_key( os::key_t::digit_5 ) == Rml::Input::KI_5 &&
+			       rml_key( os::key_t::f12 ) == Rml::Input::KI_F12 && rml_key( os::key_t::escape ) == Rml::Input::KI_ESCAPE && rml_key( os::key_t::page_up ) == Rml::Input::KI_PRIOR &&
+			       rml_key( os::key_t::unknown ) == Rml::Input::KI_UNKNOWN;
+		}
+
+		bool test_dp_ratio( ) {
+			return ui_dp_ratio( 900 ) == 1.0f && ui_dp_ratio( 1080 ) == 1.2f && ui_dp_ratio( 0 ) == 1.0f;
+		}
+
+		// without a device the UI accepts work and answers the game thread's
+		// questions from its own bookkeeping; nothing draws.
+		bool test_ui_without_device( ) {
+			Ui ui;
+			if( ui.available( ) || !ui.add_screen( "test", "test/test.rml" ) || ui.add_screen( "", "x.rml" ) || ui.add_screen( "x", nullptr ) )
+				return false;
+			if( !ui.open( "test" ) || ui.open( "test" ) || !ui.showing( "test" ) || ui.showing( "other" ) )
+				return false;
+
+			ui.close( "test" );
+			if( ui.showing( "test" ) )
+				return false;
+
+			ui.open( "test" );
+			ui.close_all( );
+			if( ui.showing( "test" ) )
+				return false;
+
+			bool             flag{ };
+			std::int32_t     number{ };
+			char             text[ 8 ]{ };
+			const ui_model_t model = ui.create_model( "test_model" );
+			if( model == invalid_model || ui.create_model( "" ) != invalid_model )
+				return false;
+			if( !ui.bind_toggle( model, "flag", &flag ) || !ui.bind_integer( model, "number", &number ) || !ui.bind_text( model, "text", text, sizeof( text ) ) )
+				return false;
+			if( ui.bind_toggle( model, "missing", nullptr ) || ui.bind_text( model, "empty", text, 0 ) || ui.bind_integer( invalid_model, "x", &number ) )
+				return false;
+
+			// per-frame calls: no lock, no allocation, safe for unknown names.
+			ui.dirty( model, "number" );
+			ui.dirty( model, "unknown" );
+			ui.dirty_all( model );
+			ui.destroy_model( model );
+
+			ui.set_hud_visible( false );
+			if( ui.hud_visible( ) )
+				return false;
+			ui.set_hud_visible( true );
+
+			return ui.add_hud_element( "timer", "hud/timer.rml" ) && ui.set_hud_element_position( "timer", 0.1f, 0.2f ) && !ui.set_hud_element_position( "timer", 1.5f, 0.0f ) &&
+			       ui.set_hud_element_visible( "timer", false ) && !ui.bind_list( model, "rows", nullptr, 0, nullptr, 0, nullptr );
+		}
+
+		bool test_render_states( ) {
+			for( int state = 0; state <= static_cast< int >( render_state_t::hook_failed ); ++state ) {
+				const char* text = render_state_text( static_cast< render_state_t >( state ) );
+				if( !text || !text[ 0 ] )
+					return false;
+			}
+
+			RenderHook hook;
+
+			return hook.state( ) == render_state_t::off && hook.problem( ) == nullptr && !hook.install( nullptr, nullptr ) && !hook.installed( );
+		}
+
+		constexpr test_t tests[]{
+		    { "ui tga uncompressed", test_tga_uncompressed },
+		    { "ui tga rle", test_tga_rle },
+		    { "ui tga rejects", test_tga_rejects },
+		    { "ui premultiply", test_premultiply },
+		    { "ui projection", test_projection },
+		    { "ui colour", test_colour },
+		    { "ui keys", test_keys },
+		    { "ui dp ratio", test_dp_ratio },
+		    { "ui without device", test_ui_without_device },
+		    { "ui render states", test_render_states },
+		};
+	}
+
 	// ui tests go here, in this file only.
 	test_table_t ui_tests( ) noexcept {
-		return { };
+		return make_table( tests );
 	}
 }

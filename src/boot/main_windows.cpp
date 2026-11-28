@@ -265,6 +265,13 @@ namespace p2sr::boot {
 				return fail( std::string{ "p2sr_core.dll is version " } + version + ", but p2sr.exe is version " + P2SR_VERSION + ".\n\nReinstall P2SR Client so both come from the same build." );
 			write_log( "[p2sr] core %s loaded", version );
 
+			// install the client's features now, before any game module.
+			using core_start_fn_t = int( WINAPIV* )( int flags );
+			const auto core_start = reinterpret_cast< core_start_fn_t >( GetProcAddress( core, "p2sr_core_start" ) );
+			const int  flags      = ( game_arguments.find( "-p2sr_safe" ) != std::string::npos ? 1 : 0 ) | ( game_arguments.find( "-p2sr_ui_test" ) != std::string::npos ? 2 : 0 );
+			if( !core_start || !core_start( flags ) )
+				write_log( "[p2sr] the client didn't start; the game runs without it" );
+
 			const std::string launcher_path = root + "\\bin\\launcher.dll";
 			const HMODULE     launcher      = LoadLibraryExW( to_wide( launcher_path ).c_str( ), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH );
 			if( !launcher )

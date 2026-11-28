@@ -1,0 +1,751 @@
+#include "ui_backend.h"
+
+#include "os.h"
+
+#include <RmlUi/Core.h>
+
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <utility>
+
+namespace p2sr {
+	namespace {
+		std::atomic< UiBackend::log_fn_t > g_log_sink{ };
+
+		// RmlUi's system interface: a clock and the log.
+		class SystemInterface final : public Rml::SystemInterface {
+		public:
+			explicit SystemInterface( std::atomic< std::uint32_t >* warnings ) noexcept
+			    : m_warnings{ warnings } {
+			}
+
+			double GetElapsedTime( ) override {
+				return std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
+			}
+
+			bool LogMessage( Rml::Log::Type type, const Rml::String& message ) override {
+				if( type <= Rml::Log::LT_WARNING ) {
+					m_warnings->fetch_add( 1, std::memory_order_relaxed );
+					const std::string line = "[p2sr] ui: " + message + "\n";
+					os::debug_print( line.c_str( ) );
+					if( const UiBackend::log_fn_t sink = g_log_sink.load( std::memory_order_relaxed ) )
+						sink( line.c_str( ) );
+				}
+
+				return true;
+			}
+
+		private:
+			std::chrono::steady_clock::time_point m_start{ std::chrono::steady_clock::now( ) };
+			std::atomic< std::uint32_t >*         m_warnings;
+		};
+
+		// RmlUi's file interface. RmlUi sees paths relative to the UI folder
+		// ("test/test.rml", "theme/fonts/Inter-Regular.ttf"): its URL parser
+		// mistakes a Windows drive letter for a protocol, which would break
+		// every path relative to a stylesheet. this joins them to the folder
+		// and opens them with UTF-8 paths on both OSes.
+		class FileInterface final : public Rml::FileInterface {
+		public:
+			void set_root( const std::string& root ) {
+				m_root = root;
+			}
+
+			Rml::FileHandle Open( const Rml::String& path ) override {
+				const bool absolute = !path.empty( ) && ( path[ 0 ] == '/' || ( path.size( ) > 1 && path[ 1 ] == ':' ) );
+				auto*      file     = new std::ifstream( std::filesystem::u8path( absolute ? path : m_root + path ), std::ios::binary );
+				if( !*file ) {
+					delete file;
+					return 0;
+				}
+
+				return reinterpret_cast< Rml::FileHandle >( file );
+			}
+
+			void Close( Rml::FileHandle handle ) override {
+				delete reinterpret_cast< std::ifstream* >( handle );
+			}
+
+			size_t Read( void* buffer, size_t size, Rml::FileHandle handle ) override {
+				auto* file = reinterpret_cast< std::ifstream* >( handle );
+				file->read( static_cast< char* >( buffer ), static_cast< std::streamsize >( size ) );
+
+				return static_cast< size_t >( file->gcount( ) );
+			}
+
+			bool Seek( Rml::FileHandle handle, long offset, int origin ) override {
+				auto* file = reinterpret_cast< std::ifstream* >( handle );
+				file->clear( );
+				const std::ios::seekdir direction = origin == SEEK_SET ? std::ios::beg : origin == SEEK_CUR ? std::ios::cur
+				                                                                                            : std::ios::end;
+				file->seekg( offset, direction );
+
+				return static_cast< bool >( *file );
+			}
+
+			size_t Tell( Rml::FileHandle handle ) override {
+				const auto position = reinterpret_cast< std::ifstream* >( handle )->tellg( );
+
+				return position < 0 ? 0 : static_cast< size_t >( position );
+			}
+
+		private:
+			std::string m_root;
+		};
+
+		// live as long as the process: RmlUi keeps the pointers until Shutdown.
+		SystemInterface* g_system{ };
+		FileInterface*   g_files{ };
+
+		// the toast container, styled by the theme's .toasts and .toast.
+		constexpr const char* toast_rml{
+		    "<rml><head><link type=\"text/rcss\" href=\"theme/theme.rcss\"/><link type=\"text/rcss\" href=\"theme/components.rcss\"/>"
+		    "<style>body { background-color: transparent; pointer-events: none; } #toasts { width: 420dp; } .toast-text { flex: 0 1 auto; }</style></head>"
+		    "<body class=\"hud\"><div id=\"toasts\" class=\"toasts\"/></body></rml>" };
+
+		constexpr double toast_seconds{ 4.0 };
+
+		constexpr const char* toast_classes[]{ "toast", "toast success", "toast warning", "toast error" };
+	}
+
+	bool save_back_buffer( IDirect3DDevice9* device, const char* path ) {
+		com_ptr< IDirect3DSurface9 > back_buffer;
+		D3DSURFACE_DESC              description{ };
+		if( !device || !path || FAILED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) || FAILED( back_buffer->GetDesc( &description ) ) )
+			return false;
+		if( description.Format != D3DFMT_X8R8G8B8 && description.Format != D3DFMT_A8R8G8B8 )
+			return false;
+
+		// GetRenderTargetData can't read a multisampled surface (the game's
+		// back buffer usually is), so it is resolved into a plain target first.
+		IDirect3DSurface9*           source = back_buffer.get( );
+		com_ptr< IDirect3DSurface9 > resolved;
+		if( description.MultiSampleType != D3DMULTISAMPLE_NONE ) {
+			if( FAILED( device->CreateRenderTarget( description.Width, description.Height, description.Format, D3DMULTISAMPLE_NONE, 0, FALSE, resolved.put( ), nullptr ) ) ||
+			    FAILED( device->StretchRect( back_buffer.get( ), nullptr, resolved.get( ), nullptr, D3DTEXF_NONE ) ) )
+				return false;
+			source = resolved.get( );
+		}
+
+		com_ptr< IDirect3DSurface9 > copy;
+		D3DLOCKED_RECT               locked{ };
+		if( FAILED( device->CreateOffscreenPlainSurface( description.Width, description.Height, description.Format, D3DPOOL_SYSTEMMEM, copy.put( ), nullptr ) ) ||
+		    FAILED( device->GetRenderTargetData( source, copy.get( ) ) ) || FAILED( copy->LockRect( &locked, nullptr, D3DLOCK_READONLY ) ) )
+			return false;
+
+		// a top-down 32-bit BMP: 14-byte file header, 40-byte info header.
+		const std::uint32_t width  = description.Width;
+		const std::uint32_t height = description.Height;
+		const std::uint32_t pixels = width * height * 4;
+		std::uint8_t        header[ 54 ]{ 'B', 'M' };
+		const auto          put = [ &header ]( std::size_t offset, std::uint32_t value ) {
+            for( int byte = 0; byte < 4; ++byte )
+                header[ offset + byte ] = static_cast< std::uint8_t >( value >> ( byte * 8 ) );
+		};
+		put( 2, 54 + pixels );
+		put( 10, 54 );
+		put( 14, 40 );
+		put( 18, width );
+		put( 22, static_cast< std::uint32_t >( -static_cast< std::int32_t >( height ) ) );
+		header[ 26 ] = 1;
+		header[ 28 ] = 32;
+		put( 34, pixels );
+
+		bool saved{ };
+		if( FILE* file = std::fopen( path, "wb" ) ) {
+			saved = std::fwrite( header, sizeof( header ), 1, file ) == 1;
+			for( std::uint32_t y = 0; saved && y < height; ++y )
+				saved = std::fwrite( static_cast< const std::uint8_t* >( locked.pBits ) + static_cast< std::size_t >( y ) * locked.Pitch, 4, width, file ) == width;
+			std::fclose( file );
+		}
+		copy->UnlockRect( );
+
+		return saved;
+	}
+
+	int rml_key( os::key_t key ) noexcept {
+		using os::key_t;
+		const int value = static_cast< int >( key );
+		if( key >= key_t::a && key <= key_t::z )
+			return Rml::Input::KI_A + ( value - static_cast< int >( key_t::a ) );
+		if( key >= key_t::digit_0 && key <= key_t::digit_9 )
+			return Rml::Input::KI_0 + ( value - static_cast< int >( key_t::digit_0 ) );
+		if( key >= key_t::f1 && key <= key_t::f12 )
+			return Rml::Input::KI_F1 + ( value - static_cast< int >( key_t::f1 ) );
+
+		switch( key ) {
+		case key_t::up:
+			return Rml::Input::KI_UP;
+		case key_t::down:
+			return Rml::Input::KI_DOWN;
+		case key_t::left:
+			return Rml::Input::KI_LEFT;
+		case key_t::right:
+			return Rml::Input::KI_RIGHT;
+		case key_t::home:
+			return Rml::Input::KI_HOME;
+		case key_t::end:
+			return Rml::Input::KI_END;
+		case key_t::page_up:
+			return Rml::Input::KI_PRIOR;
+		case key_t::page_down:
+			return Rml::Input::KI_NEXT;
+		case key_t::insert:
+			return Rml::Input::KI_INSERT;
+		case key_t::delete_key:
+			return Rml::Input::KI_DELETE;
+		case key_t::backspace:
+			return Rml::Input::KI_BACK;
+		case key_t::tab:
+			return Rml::Input::KI_TAB;
+		case key_t::enter:
+			return Rml::Input::KI_RETURN;
+		case key_t::escape:
+			return Rml::Input::KI_ESCAPE;
+		case key_t::space:
+			return Rml::Input::KI_SPACE;
+		case key_t::shift:
+			return Rml::Input::KI_LSHIFT;
+		case key_t::control:
+			return Rml::Input::KI_LCONTROL;
+		case key_t::alt:
+			return Rml::Input::KI_LMENU;
+		default:
+			return Rml::Input::KI_UNKNOWN;
+		}
+	}
+
+	void UiBackend::set_log_sink( log_fn_t sink ) noexcept {
+		g_log_sink.store( sink, std::memory_order_relaxed );
+	}
+
+	UiBackend& UiBackend::instance( ) noexcept {
+		static UiBackend backend;
+		return backend;
+	}
+
+	bool UiBackend::attach( IDirect3DDevice9* device, void* window, const char* ui_folder ) {
+		const std::lock_guard frame{ m_frame_mutex };
+		if( !device )
+			return false;
+		if( m_attached.load( std::memory_order_relaxed ) && m_render && m_render->device( ) == device )
+			return true;
+
+		if( !m_render )
+			m_render = std::make_unique< D3d9RenderInterface >( );
+		m_render->set_device( device );
+		m_folder = ui_folder ? ui_folder : "";
+		if( !m_folder.empty( ) && m_folder.back( ) != '/' )
+			m_folder += '/';
+
+		if( !m_rml_started ) {
+			if( !g_system )
+				g_system = new SystemInterface{ &m_warnings };
+			if( !g_files )
+				g_files = new FileInterface{ };
+			g_files->set_root( m_folder );
+			Rml::SetSystemInterface( g_system );
+			Rml::SetFileInterface( g_files );
+			Rml::SetRenderInterface( m_render.get( ) );
+			if( !Rml::Initialise( ) )
+				return false;
+
+			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );
+			if( !m_context ) {
+				Rml::Shutdown( );
+				return false;
+			}
+			m_rml_started    = true;
+			m_toast_document = m_context->LoadDocumentFromMemory( toast_rml, "toasts.rml" );
+			if( m_toast_document )
+				m_toast_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
+		}
+
+		m_window = window;
+		if( window )
+			os::subscribe_window_input(
+			    window, []( void* context, const os::input_event_t& event ) {
+				    return static_cast< UiBackend* >( context )->push_input( event );
+			    },
+			    this );
+
+		m_attached.store( true, std::memory_order_release );
+
+		return true;
+	}
+
+	void UiBackend::detach( ) {
+		os::unsubscribe_window_input( );
+		const std::lock_guard frame{ m_frame_mutex };
+		m_attached.store( false, std::memory_order_release );
+		if( m_rml_started ) {
+			for( model_t& model : m_models ) {
+				delete static_cast< Rml::DataModelConstructor* >( model.m_handle );
+				model.m_handle = nullptr;
+				model.m_used.store( false, std::memory_order_relaxed );
+				model.m_variable_count.store( 0, std::memory_order_relaxed );
+			}
+			Rml::Shutdown( );
+			m_rml_started = false;
+		}
+		m_context        = nullptr;
+		m_toast_document = nullptr;
+		m_screens.clear( );
+		m_hud.clear( );
+		m_toasts.clear( );
+		m_render.reset( );
+		m_open_screens.store( 0, std::memory_order_relaxed );
+	}
+
+	void UiBackend::device_lost( ) {
+		const std::lock_guard frame{ m_frame_mutex };
+		if( m_render )
+			m_render->device_lost( );
+	}
+
+	bool UiBackend::visible( ) const noexcept {
+		if( !m_toasts.empty( ) || m_open_screens.load( std::memory_order_relaxed ) > 0 )
+			return true;
+		if( !m_hud_visible.load( std::memory_order_relaxed ) )
+			return false;
+
+		for( const hud_t& element : m_hud ) {
+			if( element.m_visible && element.m_document )
+				return true;
+		}
+
+		return false;
+	}
+
+	void UiBackend::frame( std::int32_t width, std::int32_t height ) {
+		if( !m_attached.load( std::memory_order_acquire ) )
+			return;
+
+		// the fast path: nothing queued and nothing on screen.
+		const bool has_commands = m_has_commands.load( std::memory_order_acquire );
+		if( !has_commands && !visible( ) && m_input_head.load( std::memory_order_acquire ) == m_input_tail.load( std::memory_order_relaxed ) )
+			return;
+
+		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };
+		if( !frame.owns_lock( ) || !m_context )
+			return;
+
+		if( has_commands ) {
+			std::vector< ui_command_t > commands;
+			{
+				const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
+				if( lock.owns_lock( ) ) {
+					commands.swap( m_commands );
+					m_has_commands.store( false, std::memory_order_release );
+				}
+			}
+			for( ui_command_t& command : commands )
+				apply( command );
+		}
+
+		// the back buffer can change without a Reset we saw (a video mode set
+		// before the hook went in), so the real size is read whenever there is
+		// something to draw; the arguments are only the fallback.
+		{
+			com_ptr< IDirect3DSurface9 > back_buffer;
+			D3DSURFACE_DESC              description{ };
+			if( SUCCEEDED( m_render->device( )->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) && SUCCEEDED( back_buffer->GetDesc( &description ) ) ) {
+				width  = static_cast< std::int32_t >( description.Width );
+				height = static_cast< std::int32_t >( description.Height );
+			}
+		}
+
+		if( width != m_width || height != m_height ) {
+			m_width  = width;
+			m_height = height;
+			m_context->SetDimensions( { width, height } );
+			m_context->SetDensityIndependentPixelRatio( ui_dp_ratio( height ) );
+		}
+
+		apply_input( );
+		apply_dirty( );
+		expire_toasts( );
+		if( !visible( ) )
+			return;
+
+		// only a test run waiting for a capture times the frame.
+		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
+		const auto before = timed ? std::chrono::steady_clock::now( ) : std::chrono::steady_clock::time_point{ };
+		m_context->Update( );
+		if( m_render->begin_frame( width, height ) ) {
+			m_context->Render( );
+			m_render->end_frame( );
+		}
+
+		if( timed ) {
+			const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
+			const auto             now     = std::chrono::steady_clock::now( );
+			const auto             cost_us = std::chrono::duration_cast< std::chrono::microseconds >( now - before ).count( );
+			if( lock.owns_lock( ) && !m_captures.empty( ) && m_captures.front( ).m_due == std::chrono::steady_clock::time_point{ } )
+				m_captures.front( ).m_due = now + m_captures.front( ).m_delay;
+			if( lock.owns_lock( ) && !m_captures.empty( ) && now >= m_captures.front( ).m_due ) {
+				save_back_buffer( m_render->device( ), m_captures.front( ).m_path.c_str( ) );
+
+				// what the UI laid out against, next to the image.
+				if( FILE* info = std::fopen( ( m_captures.front( ).m_path + ".txt" ).c_str( ), "w" ) ) {
+					const Rml::Vector2i dimensions = m_context->GetDimensions( );
+					std::fprintf( info, "back buffer %dx%d, context %dx%d, dp ratio %.3f, ui frame %lld us\n", width, height, dimensions.x, dimensions.y, m_context->GetDensityIndependentPixelRatio( ),
+					              static_cast< long long >( cost_us ) );
+					std::fclose( info );
+				}
+				m_captures.erase( m_captures.begin( ) );
+				m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
+			}
+		}
+	}
+
+	void UiBackend::request_capture( const char* path, std::uint32_t delay_ms ) {
+		if( !path || !path[ 0 ] )
+			return;
+
+		const std::lock_guard lock{ m_command_mutex };
+		m_captures.push_back( { path, std::chrono::milliseconds{ delay_ms } } );
+		m_capture_pending.store( true, std::memory_order_release );
+	}
+
+	void UiBackend::queue( ui_command_t command ) {
+		{
+			const std::lock_guard lock{ m_command_mutex };
+			if( m_commands.size( ) >= max_queued_commands ) {
+				m_warnings.fetch_add( 1, std::memory_order_relaxed );
+				return;
+			}
+			if( command.m_kind == ui_command_t::kind_t::open )
+				m_open_screens.fetch_add( 1, std::memory_order_relaxed );
+			m_commands.push_back( std::move( command ) );
+		}
+		m_has_commands.store( true, std::memory_order_release );
+	}
+
+	ui_model_t UiBackend::allocate_model( ) noexcept {
+		for( std::size_t index = 0; index < max_models; ++index ) {
+			bool expected{ };
+			if( m_models[ index ].m_used.compare_exchange_strong( expected, true, std::memory_order_acq_rel ) ) {
+				m_models[ index ].m_variable_count.store( 0, std::memory_order_relaxed );
+				m_models[ index ].m_all_dirty.store( false, std::memory_order_relaxed );
+				return static_cast< ui_model_t >( index + 1 );
+			}
+		}
+
+		return invalid_model;
+	}
+
+	bool UiBackend::add_variable( ui_model_t model, const char* name ) noexcept {
+		if( model == invalid_model || model > max_models || !name )
+			return false;
+
+		model_t&          slot  = m_models[ model - 1 ];
+		const std::size_t count = slot.m_variable_count.load( std::memory_order_relaxed );
+		const std::size_t size  = std::strlen( name );
+		if( count >= max_variables || size == 0 || size >= sizeof( slot.m_variables[ count ].m_name ) )
+			return false;
+
+		std::memcpy( slot.m_variables[ count ].m_name, name, size + 1 );
+		slot.m_variables[ count ].m_dirty.store( false, std::memory_order_relaxed );
+		slot.m_variable_count.store( count + 1, std::memory_order_release );
+
+		return true;
+	}
+
+	void UiBackend::mark_dirty( ui_model_t model, const char* name ) noexcept {
+		if( model == invalid_model || model > max_models || !name )
+			return;
+
+		model_t&          slot  = m_models[ model - 1 ];
+		const std::size_t count = slot.m_variable_count.load( std::memory_order_acquire );
+		for( std::size_t index = 0; index < count; ++index ) {
+			if( std::strcmp( slot.m_variables[ index ].m_name, name ) == 0 ) {
+				slot.m_variables[ index ].m_dirty.store( true, std::memory_order_release );
+				return;
+			}
+		}
+	}
+
+	void UiBackend::mark_all_dirty( ui_model_t model ) noexcept {
+		if( model != invalid_model && model <= max_models )
+			m_models[ model - 1 ].m_all_dirty.store( true, std::memory_order_release );
+	}
+
+	bool UiBackend::push_input( const os::input_event_t& event ) noexcept {
+		const bool wanted = wants_input( );
+		if( !wanted && event.m_kind != os::input_kind_t::mouse_move && event.m_kind != os::input_kind_t::focus_lost )
+			return false;
+
+		// single producer (the window thread), single consumer (the frame).
+		const std::size_t head = m_input_head.load( std::memory_order_relaxed );
+		const std::size_t next = ( head + 1 ) % input_capacity;
+		if( next != m_input_tail.load( std::memory_order_acquire ) ) {
+			os::input_event_t scaled = event;
+
+			// the back buffer can differ from the window's client area.
+			std::int32_t client_width{ };
+			std::int32_t client_height{ };
+			if( ( event.m_kind == os::input_kind_t::mouse_move || event.m_kind == os::input_kind_t::mouse_down || event.m_kind == os::input_kind_t::mouse_up ) &&
+			    os::window_client_size( m_window, client_width, client_height ) && client_width > 0 && client_height > 0 && m_width > 0 && m_height > 0 ) {
+				scaled.m_x = static_cast< std::int32_t >( static_cast< std::int64_t >( event.m_x ) * m_width / client_width );
+				scaled.m_y = static_cast< std::int32_t >( static_cast< std::int64_t >( event.m_y ) * m_height / client_height );
+			}
+			m_input[ head ] = scaled;
+			m_input_head.store( next, std::memory_order_release );
+		}
+
+		return wanted;
+	}
+
+	void UiBackend::apply_input( ) {
+		std::size_t tail = m_input_tail.load( std::memory_order_relaxed );
+		while( tail != m_input_head.load( std::memory_order_acquire ) ) {
+			const os::input_event_t& event     = m_input[ tail ];
+			const int                modifiers = static_cast< int >( event.m_modifiers );
+			switch( event.m_kind ) {
+			case os::input_kind_t::mouse_move:
+				m_context->ProcessMouseMove( event.m_x, event.m_y, modifiers );
+				break;
+			case os::input_kind_t::mouse_down:
+				m_context->ProcessMouseButtonDown( event.m_button, modifiers );
+				break;
+			case os::input_kind_t::mouse_up:
+				m_context->ProcessMouseButtonUp( event.m_button, modifiers );
+				break;
+			case os::input_kind_t::mouse_wheel:
+				m_context->ProcessMouseWheel( Rml::Vector2f{ 0.0f, -event.m_wheel }, modifiers );
+				break;
+			case os::input_kind_t::key_down:
+				m_context->ProcessKeyDown( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
+				break;
+			case os::input_kind_t::key_up:
+				m_context->ProcessKeyUp( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
+				break;
+			case os::input_kind_t::text:
+				m_context->ProcessTextInput( static_cast< Rml::Character >( event.m_character ) );
+				break;
+			case os::input_kind_t::focus_lost:
+				m_context->ProcessMouseLeave( );
+				break;
+			}
+			tail = ( tail + 1 ) % input_capacity;
+		}
+		m_input_tail.store( tail, std::memory_order_release );
+	}
+
+	void UiBackend::apply_dirty( ) {
+		for( model_t& model : m_models ) {
+			if( !model.m_used.load( std::memory_order_acquire ) || !model.m_handle )
+				continue;
+
+			Rml::DataModelHandle handle = static_cast< Rml::DataModelConstructor* >( model.m_handle )->GetModelHandle( );
+			if( model.m_all_dirty.exchange( false, std::memory_order_acq_rel ) )
+				handle.DirtyAllVariables( );
+
+			const std::size_t count = model.m_variable_count.load( std::memory_order_acquire );
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( model.m_variables[ index ].m_dirty.exchange( false, std::memory_order_acq_rel ) )
+					handle.DirtyVariable( model.m_variables[ index ].m_name );
+			}
+		}
+	}
+
+	std::string UiBackend::resolve( const std::string& path ) const {
+		// documents stay relative to the UI folder for RmlUi; the file
+		// interface adds the folder. absolute paths are used as given.
+		return path;
+	}
+
+	void UiBackend::apply( ui_command_t& command ) {
+		using kind_t = ui_command_t::kind_t;
+		switch( command.m_kind ) {
+		case kind_t::add_screen:
+			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false } );
+			break;
+		case kind_t::open:
+			for( screen_t& screen : m_screens ) {
+				if( screen.m_id != command.m_name )
+					continue;
+
+				if( !screen.m_document )
+					screen.m_document = m_context->LoadDocument( screen.m_path );
+				if( screen.m_document && !screen.m_open ) {
+					screen.m_document->Show( );
+					screen.m_open = true;
+					return;
+				}
+				break;
+			}
+			// unknown or unloadable: undo the optimistic count.
+			m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
+			break;
+		case kind_t::close:
+			for( screen_t& screen : m_screens ) {
+				if( screen.m_id == command.m_name && screen.m_open ) {
+					screen.m_document->Hide( );
+					screen.m_open = false;
+					m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
+				}
+			}
+			break;
+		case kind_t::close_all:
+			for( screen_t& screen : m_screens ) {
+				if( screen.m_open ) {
+					screen.m_document->Hide( );
+					screen.m_open = false;
+				}
+			}
+			m_open_screens.store( 0, std::memory_order_relaxed );
+			break;
+		case kind_t::create_model: {
+			model_t& model       = m_models[ command.m_model - 1 ];
+			auto*    constructor = new Rml::DataModelConstructor{ m_context->CreateDataModel( command.m_name ) };
+			if( !*constructor ) {
+				delete constructor;
+				model.m_used.store( false, std::memory_order_release );
+				break;
+			}
+			model.m_name   = command.m_name;
+			model.m_handle = constructor;
+			break;
+		}
+		case kind_t::destroy_model: {
+			model_t& model = m_models[ command.m_model - 1 ];
+			delete static_cast< Rml::DataModelConstructor* >( model.m_handle );
+			model.m_handle = nullptr;
+			m_context->RemoveDataModel( model.m_name );
+			model.m_variable_count.store( 0, std::memory_order_relaxed );
+			model.m_used.store( false, std::memory_order_release );
+			break;
+		}
+		case kind_t::bind: {
+			auto* constructor = static_cast< Rml::DataModelConstructor* >( m_models[ command.m_model - 1 ].m_handle );
+			if( !constructor )
+				break;
+
+			switch( command.m_type ) {
+			case ui_value_t::toggle:
+				constructor->Bind( command.m_name, static_cast< bool* >( command.m_pointer ) );
+				break;
+			case ui_value_t::integer:
+				constructor->Bind( command.m_name, static_cast< int* >( command.m_pointer ) );
+				break;
+			case ui_value_t::decimal:
+				constructor->Bind( command.m_name, static_cast< float* >( command.m_pointer ) );
+				break;
+			case ui_value_t::text: {
+				const char*       buffer   = static_cast< const char* >( command.m_pointer );
+				const std::size_t capacity = command.m_capacity;
+				constructor->BindFunc( command.m_name, [ buffer, capacity ]( Rml::Variant& value ) {
+					value = Rml::String( buffer, strnlen( buffer, capacity ) );
+				} );
+				break;
+			}
+			}
+			break;
+		}
+		case kind_t::bind_event: {
+			auto* constructor = static_cast< Rml::DataModelConstructor* >( m_models[ command.m_model - 1 ].m_handle );
+			if( !constructor )
+				break;
+
+			const ui_event_fn_t callback = command.m_event;
+			void*               context  = command.m_pointer;
+			constructor->BindEventCallback( command.m_name, [ callback, context ]( Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& arguments ) {
+				std::vector< Rml::String > texts;
+				std::vector< const char* > pointers;
+				texts.reserve( arguments.size( ) );
+				for( const Rml::Variant& argument : arguments )
+					texts.push_back( argument.Get< Rml::String >( ) );
+				for( const Rml::String& text : texts )
+					pointers.push_back( text.c_str( ) );
+				callback( context, pointers.data( ), pointers.size( ) );
+			} );
+			break;
+		}
+		case kind_t::toast:
+			show_toast( command.m_text, command.m_value );
+			break;
+		case kind_t::add_hud: {
+			hud_t element{ command.m_name, resolve( command.m_text ), nullptr, true, 0.0f, 0.0f };
+			element.m_document = m_context->LoadDocument( element.m_path );
+			if( element.m_document )
+				element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
+			m_hud.push_back( std::move( element ) );
+			break;
+		}
+		case kind_t::remove_hud:
+			for( auto it = m_hud.begin( ); it != m_hud.end( ); ++it ) {
+				if( it->m_id != command.m_name )
+					continue;
+
+				if( it->m_document )
+					it->m_document->Close( );
+				m_hud.erase( it );
+				break;
+			}
+			break;
+		case kind_t::hud_visible:
+			for( hud_t& element : m_hud ) {
+				if( element.m_id != command.m_name || !element.m_document )
+					continue;
+
+				element.m_visible = command.m_value != 0;
+				if( element.m_visible )
+					element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
+				else
+					element.m_document->Hide( );
+			}
+			break;
+		case kind_t::hud_position:
+			for( hud_t& element : m_hud ) {
+				if( element.m_id != command.m_name || !element.m_document )
+					continue;
+
+				element.m_x = command.m_x;
+				element.m_y = command.m_y;
+				element.m_document->SetProperty( "position", "absolute" );
+				element.m_document->SetProperty( "left", Rml::ToString( command.m_x * 100.0f ) + "%" );
+				element.m_document->SetProperty( "top", Rml::ToString( command.m_y * 100.0f ) + "%" );
+			}
+			break;
+		}
+	}
+
+	void UiBackend::show_toast( const std::string& text, std::int32_t kind ) {
+		Rml::Element* container = m_toast_document ? m_toast_document->GetElementById( "toasts" ) : nullptr;
+		if( !container )
+			return;
+
+		const int     index = kind >= 0 && kind < 4 ? kind : 0;
+		Rml::Element* toast = container->AppendChild( m_toast_document->CreateElement( "div" ) );
+		toast->SetClassNames( toast_classes[ index ] );
+		Rml::Element* mark = toast->AppendChild( m_toast_document->CreateElement( "span" ) );
+		mark->SetClassNames( "toast-mark" );
+		Rml::Element* label = toast->AppendChild( m_toast_document->CreateElement( "span" ) );
+		label->SetClassNames( "toast-text" );
+		label->AppendChild( m_toast_document->CreateTextNode( text ) );
+		m_toasts.push_back( { toast, Rml::GetSystemInterface( )->GetElapsedTime( ) + toast_seconds } );
+	}
+
+	void UiBackend::expire_toasts( ) {
+		if( m_toasts.empty( ) )
+			return;
+
+		const double now = Rml::GetSystemInterface( )->GetElapsedTime( );
+		for( auto it = m_toasts.begin( ); it != m_toasts.end( ); ) {
+			if( it->m_expires > now ) {
+				++it;
+				continue;
+			}
+
+			auto* element = static_cast< Rml::Element* >( it->m_element );
+			if( element->GetParentNode( ) )
+				element->GetParentNode( )->RemoveChild( element );
+			it = m_toasts.erase( it );
+		}
+	}
+}
