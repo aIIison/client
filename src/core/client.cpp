@@ -84,6 +84,11 @@ namespace p2sr {
 		// waits for the engine in the background, so which of its pieces
 		// failed is only known later; it reports those itself.
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
+
+		// front-end trims; on an OS without their values the rows just stay
+		// unavailable in p2sr_status.
+		if( HideWorkshop::supported( ) )
+			require( feature_t::hide_workshop, m_hide_workshop.install( m_events ), "hide_workshop couldn't start" );
 	}
 
 	void Client::require( bool installed, const char* error ) {
@@ -105,6 +110,8 @@ namespace p2sr {
 		// install order, so none of them runs against the shared services
 		// below after they are gone.
 		m_engine.remove( );
+
+		m_hide_workshop.remove( );
 
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
@@ -165,6 +172,7 @@ namespace p2sr {
 	// each feature member follows its row: one line per feature,
 	// m_x.set_enabled( feature_active( feature_t::x ) ).
 	void Client::apply_enabled_state( ) noexcept {
+		m_hide_workshop.set_enabled( feature_active( feature_t::hide_workshop ) );
 	}
 
 	void Client::print_status( print_fn_t print, void* context ) const {
