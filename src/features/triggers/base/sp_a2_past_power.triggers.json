@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "Past Power",
+  "maps": [ "st_a2_past_power", "sp_a2_past_power" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/02_extended-relaxation/04_past-power.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "room_1_door_0-door_open", "input": "Trigger" },
+    { "name": "Pipe", "kind": "entity", "target_name": "cs_29", "input": "Cancel" },
+    { "name": "Pump Station Door", "kind": "entity", "target_name": "orange_pump_station_door_1-open", "input": "Trigger" },
+    { "name": "Gel Lever", "kind": "entity", "target_name": "cs_34", "input": "Cancel" },
+    { "name": "Turret Override", "kind": "entity", "target_name": "cs_36_timer", "input": "Disable" },
+    { "name": "Turret Jump Shot", "kind": "portal", "center": [ -2815, 1300, -222 ], "size": [ 150, 150, 250 ], "angle": 0 },
+    { "name": "Short Hallway Door", "kind": "entity", "target_name": "ap4", "input": "open" },
+    { "name": "Staircase Entrance", "kind": "entity", "target_name": "door", "input": "Use" },
+    { "name": "Office Exit Door", "kind": "entity", "target_name": "ap4", "input": "close" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

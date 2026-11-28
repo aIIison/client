@@ -10,14 +10,42 @@ without loss. The code is in `src/features/triggers/`; `triggers.h` is the API.
 
 | Folder | What it holds |
 |---|---|
-| `<user data>/triggers/base/<map>.triggers.json` | The shipped base set, converted from portal2-mtriggers; the updater (3.13) replaces these |
-| `<user data>/triggers/user/<map>.triggers.json` | Your own sets and edits; never touched by the updater |
+| `<user data>/triggers/base/<map>.triggers.json` | The base set, installed from the client folder at every start (see [The base set](#the-base-set)) |
+| `<user data>/triggers/user/<map>.triggers.json` | Your own sets and edits; never touched by the client |
 
 When a map loads, the client reads the **user** file for that map if there is one, otherwise
 the **base** file. A user file replaces the base file for that map as a whole; the two are
 never merged. If the user file exists but can't be read, the error is reported and the base
 file is *not* used instead, so a broken edit is noticed rather than silently ignored. A
 category that covers several maps (`"maps"`) is written once per map, under each map's name.
+
+## The base set
+
+The client ships the community set from
+[p2sr/portal2-mtriggers](https://github.com/p2sr/portal2-mtriggers) (Unlicense), pinned to one
+upstream commit, in its own folder as `triggers/base/<map>.triggers.json` next to the core.
+
+- **Making it.** `scripts/triggers_base.ps1` checks the upstream repository out at the pinned
+  commit (in the ignored `.tools/portal2-mtriggers`), runs `tools/triggers_import` (built with the
+  client) over it and rewrites `src/features/triggers/base/`. The tool runs every category file
+  through `import_upstream`, which is `import_sar` plus each set's `source` (upstream, commit and
+  the file's path upstream), and writes one file per map with `write_set`. To take upstream
+  fixes, bump `-Commit` in the script, run it, update `THIRD_PARTY_NOTICES.md`, and commit the
+  result. With that checkout present, the full-set test checks the shipped files are exactly
+  what the importer makes of it.
+- **Shipping it.** The build copies the folder next to the core, and `scripts/package.ps1` and
+  `scripts/install.ps1` ship it with `ui/`.
+- **Installing it.** At startup a worker thread (`BaseInstaller`, never the game thread) brings
+  `<user data>/triggers/base/` up to the shipped set: a map's file is written when it is
+  missing, can't be read, or comes from another commit than the shipped one. Files already
+  current are left alone, and `triggers/user/` is never read or written. Maps loaded before the
+  worker finished (only on the very first start) find their set from the next map load on.
+- **When it fails.** If the base folder can't be made or a file can't be written, the sets in
+  `triggers/user/` still load, and `p2sr_status` says why on its `triggers base:` line; when all
+  is well that line reads `152 sets at a3c5992, 0 updated this start`.
+
+Fetching newer upstream commits online, without a client release, is left to the trigger editor
+task (3.13); `import_upstream` is the conversion it can reuse.
 
 ## The format
 

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Incinerator",
+  "maps": [ "sp_a2_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/01_the-courtesy-call/09_incinerator.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Incinerator Room", "kind": "entity", "target_name": "chute_1_relay", "input": "Trigger" },
+    { "name": "Mid Room", "kind": "entity", "target_name": "incinerator_portal", "input": "SetFadeEndDistance" },
+    { "name": "Portal Gun Grab", "kind": "entity", "target_name": "pickup_portalgun_relay", "input": "Trigger" },
+    { "name": "Seamshot", "kind": "portal", "center": [ -740, 843, -10760 ], "size": [ 128, 128, 10 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

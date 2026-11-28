@@ -409,9 +409,132 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the base set the client ships (scripts/triggers_base.ps1 writes it).
+		fs::path shipped_folder( ) {
+			return fs::path{ __FILE__ }.parent_path( ).parent_path( ) / "src" / "features" / "triggers" / "base";
+		}
+
+		// every shipped file reads, is for its own map, and says where it came from.
+		bool test_base_shipped( ) {
+			std::size_t     files = 0;
+			std::string     commit;
+			std::error_code error_code;
+			for( const fs::directory_entry& entry : fs::directory_iterator( shipped_folder( ), error_code ) ) {
+				const std::string name = entry.path( ).filename( ).u8string( );
+				const std::string map  = name.substr( 0, name.find( '.' ) );
+				const std::string text = read_text( entry.path( ).u8string( ) );
+				trigger_set_t     set;
+				std::string       error;
+				if( !read_set( text.data( ), text.size( ), set, error ) || name != map + ".triggers.json" ||
+				    std::find( set.m_maps.begin( ), set.m_maps.end( ), map ) == set.m_maps.end( ) || set.m_source.m_upstream != base_upstream ||
+				    set.m_source.m_commit.size( ) != 40 || ( !commit.empty( ) && set.m_source.m_commit != commit ) || set.m_source.m_file.size( ) < 5 ||
+				    set.m_source.m_file.compare( set.m_source.m_file.size( ) - 4, 4, ".cfg" ) != 0 ) {
+					std::printf( "  %s: %s\n", name.c_str( ), error.empty( ) ? "wrong map or source" : error.c_str( ) );
+					return false;
+				}
+				commit = set.m_source.m_commit;
+				++files;
+			}
+
+			return files > 0;
+		}
+
+		// a shipped folder with doors (one map) and tramride (two) at commit.
+		void write_shipped( const TempFolder& root, const char* commit ) {
+			std::error_code error_code;
+			fs::create_directories( fs::u8path( root.file( "shipped" ) ), error_code );
+			for( const char* name : { "doors.cfg", "tramride.cfg" } ) {
+				trigger_set_t set;
+				import_fixture( name, set );
+				set.m_source = { base_upstream, commit, name };
+				for( const std::string& map : set.m_maps )
+					write_file( root.file( ( "shipped/" + map + ".triggers.json" ).c_str( ) ), write_set( set ) );
+			}
+		}
+
+		// first start fills base/, a new commit replaces it, user/ never changes.
+		bool test_base_install( ) {
+			TempFolder        root{ "triggers_base" };
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			write_shipped( root, "1111111111111111111111111111111111111111" );
+
+			// the player's own doors, which must survive every install.
+			trigger_set_t mine;
+			bool          ok = import_fixture( "doors.cfg", mine );
+			mine.m_rules.resize( 2 );
+			std::error_code error_code;
+			fs::create_directories( fs::u8path( user_data + "/triggers/user" ), error_code );
+			const std::string user_file = user_path( user_data.c_str( ), "mp_coop_doors" );
+			write_file( user_file, write_set( mine ) );
+			const std::string user_text = read_text( user_file );
+
+			base_install_t result;
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), result ) && result.m_sets == 3 && result.m_updated == 3 && result.m_failed == 0 &&
+			     result.m_commit == "1111111111111111111111111111111111111111" && result.m_problem.empty( );
+			ok = ok && read_text( base_path( user_data.c_str( ), "sp_a1_tramride" ) ) == read_text( shipped + "/sp_a1_tramride.triggers.json" );
+
+			// nothing to do the second time.
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), result ) && result.m_updated == 0;
+
+			// a damaged installed file is replaced; a newer commit replaces them all.
+			write_file( base_path( user_data.c_str( ), "st_a1_tramride" ), "{ broken" );
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), result ) && result.m_updated == 1;
+			write_shipped( root, "2222222222222222222222222222222222222222" );
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), result ) && result.m_updated == 3 && result.m_commit == "2222222222222222222222222222222222222222";
+
+			trigger_set_t loaded;
+			std::string   error;
+			ok = ok && load_for_map( user_data.c_str( ), "sp_a1_tramride", loaded, error ) && loaded.m_source.m_commit == "2222222222222222222222222222222222222222";
+
+			// the user's file is untouched and still wins over base.
+			ok = ok && read_text( user_file ) == user_text && load_for_map( user_data.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_rules.size( ) == 2;
+
+			// the worker does the same, off the calling thread.
+			BaseInstaller installer;
+			write_shipped( root, "3333333333333333333333333333333333333333" );
+			ok = ok && installer.start( shipped.c_str( ), user_data.c_str( ) );
+			installer.stop( );
+
+			return ok && installer.done( ) && installer.result( ).m_updated == 3 && installer.result( ).m_problem.empty( ) && read_text( user_file ) == user_text;
+		}
+
+		// a base folder that can't be made, or nothing shipped: said why, and user/ still loads.
+		bool test_base_unwritable( ) {
+			TempFolder        root{ "triggers_base_bad" };
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			write_shipped( root, "1111111111111111111111111111111111111111" );
+
+			std::error_code error_code;
+			fs::create_directories( fs::u8path( user_data + "/triggers/user" ), error_code );
+			write_file( user_data + "/triggers/base", "a file where the folder belongs" );
+			trigger_set_t mine;
+			bool          ok = import_fixture( "doors.cfg", mine );
+			write_file( user_path( user_data.c_str( ), "mp_coop_doors" ), write_set( mine ) );
+
+			base_install_t result;
+			ok = ok && !install_base( shipped.c_str( ), user_data.c_str( ), result ) && result.m_problem.find( "can't make" ) != std::string::npos && result.m_updated == 0;
+
+			trigger_set_t loaded;
+			std::string   error;
+			ok = ok && load_for_map( user_data.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_name == "Doors";
+			ok = ok && !load_for_map( user_data.c_str( ), "sp_a1_tramride", loaded, error );
+
+			// a damaged shipped file is reported and skipped; the others install.
+			fs::remove( fs::u8path( user_data + "/triggers/base" ), error_code );
+			write_file( shipped + "/st_a1_tramride.triggers.json", "{ broken" );
+			ok = ok && !install_base( shipped.c_str( ), user_data.c_str( ), result ) && result.m_updated == 2 && result.m_failed == 1 &&
+			     result.m_problem.find( "st_a1_tramride" ) != std::string::npos;
+
+			return ok && !install_base( root.file( "missing" ).c_str( ), user_data.c_str( ), result ) && result.m_problem.find( "no base set" ) != std::string::npos;
+		}
+
 		// the whole community set, when a checkout sits in the ignored
-		// .tools/portal2-mtriggers (git clone https://github.com/p2sr/portal2-mtriggers
-		// there); skipped otherwise. the mtriggers.cfg files only exec the others.
+		// .tools/portal2-mtriggers (scripts/triggers_base.ps1 makes one);
+		// skipped otherwise. the mtriggers.cfg files only exec the others.
+		// with the checkout at the shipped commit, the shipped files must be
+		// exactly what the importer makes of it.
 		bool test_full_set( ) {
 			const fs::path  folder = fs::path{ __FILE__ }.parent_path( ).parent_path( ) / ".tools" / "portal2-mtriggers";
 			std::error_code error_code;
@@ -428,7 +551,26 @@ namespace p2sr::tests {
 			}
 			std::printf( "  full set: %zu files, %zu failed\n", files, failed );
 
-			return files > 0 && failed == 0;
+			// a detached checkout's .git/HEAD is its commit.
+			std::vector< trigger_set_t > sets;
+			std::string                  error, head = read_text( ( folder / ".git" / "HEAD" ).u8string( ) );
+			head.erase( head.find_last_not_of( "\r\n" ) + 1 );
+			if( !import_upstream( folder.u8string( ).c_str( ), head.c_str( ), sets, error ) || sets.size( ) != files ) {
+				std::printf( "  import_upstream: %s\n", error.c_str( ) );
+				return false;
+			}
+			std::size_t stale = 0;
+			if( read_text( ( shipped_folder( ) / ( sets[ 0 ].m_maps[ 0 ] + ".triggers.json" ) ).u8string( ) ).find( "\"commit\": \"" + head + "\"" ) != std::string::npos ) {
+				for( const trigger_set_t& set : sets ) {
+					for( const std::string& map : set.m_maps ) {
+						if( read_text( ( shipped_folder( ) / ( map + ".triggers.json" ) ).u8string( ) ) != write_set( set ) )
+							++stale;
+					}
+				}
+				std::printf( "  shipped set: %zu files differ from the importer's\n", stale );
+			}
+
+			return files > 0 && failed == 0 && stale == 0;
 		}
 
 		constexpr test_t tests[]{
@@ -439,6 +581,9 @@ namespace p2sr::tests {
 		    { "triggers matcher doors", test_matcher_doors },
 		    { "triggers matcher rules", test_matcher_rules },
 		    { "triggers loading", test_loading },
+		    { "triggers base shipped", test_base_shipped },
+		    { "triggers base install", test_base_install },
+		    { "triggers base unwritable", test_base_unwritable },
 		    { "triggers full set", test_full_set },
 		};
 	}

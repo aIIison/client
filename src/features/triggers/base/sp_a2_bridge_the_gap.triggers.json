@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Bridge The Gap",
+  "maps": [ "sp_a2_bridge_the_gap" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/03_the-return/04_bridge-the-gap.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Button Press", "kind": "entity", "target_name": "cube_dropper-proxy", "input": "OnProxyRelay1" },
+    { "name": "Button Activation", "kind": "entity", "target_name": "button_1-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

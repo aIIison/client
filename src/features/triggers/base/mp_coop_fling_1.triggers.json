@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Vertical Flings",
+  "maps": [ "mp_coop_fling_1" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/02_mass-and-velocity/04_vertical-flings.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, -191.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, -191.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Portal Entry", "kind": "zone", "center": [ 160, -96, -32 ], "size": [ 128, 128, 64 ], "angle": 0 },
+    { "name": "Button 1", "kind": "entity", "target_name": "race_button_1_checkmark", "input": "Start" },
+    { "name": "Button 2", "kind": "entity", "target_name": "race_button_2_checkmark", "input": "Start" },
+    { "name": "Door Activation", "kind": "entity", "target_name": "ball_button-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

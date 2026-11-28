@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Bridge Testing",
+  "maps": [ "mp_coop_wall_5" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/03_hard-light-surfaces/08_bridge-testing.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, -383.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, -383.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "First Room", "kind": "entity", "target_name": "Ptemplate_ball_training", "input": "ForceSpawn" },
+    { "name": "Door Activation", "kind": "entity", "target_name": "power1-ptemplate_ball_door_1", "input": "ForceSpawn" },
+    { "name": "Door Activation 2", "kind": "entity", "target_name": "power2-ptemplate_ball_door_1", "input": "ForceSpawn" },
+    { "name": "Door Activation 3", "kind": "entity", "target_name": "camera_door_4-security_3_door_left", "input": "Open" },
+    { "name": "Strafe Portal Blue", "kind": "zone", "center": [ 576, -2304, 64 ], "size": [ 128, 128, 128 ], "angle": 0, "player": 0 },
+    { "name": "Strafe Portal Orange", "kind": "zone", "center": [ 576, -2304, 64 ], "size": [ 128, 128, 128 ], "angle": 0, "player": 1 },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

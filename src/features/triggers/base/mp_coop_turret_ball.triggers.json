@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Turret Assassin",
+  "maps": [ "mp_coop_turret_ball" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/03_hard-light-surfaces/07_turret-assassin.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 256.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 256.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Catapult Orange", "kind": "entity", "target_name": "faith_plate_player-proxy", "input": "OnProxyRelay3", "player": 1 },
+    { "name": "Catapult Blue", "kind": "entity", "target_name": "faith_plate_player-proxy", "input": "OnProxyRelay3", "player": 0 },
+    { "name": "Middle Trigger Blue", "kind": "entity", "target_name": "airlock-relay_blue_in", "input": "Trigger" },
+    { "name": "Middle Trigger Orange", "kind": "entity", "target_name": "airlock-relay_orange_in", "input": "Trigger" },
+    { "name": "Portal Entry Blue", "kind": "zone", "center": [ 68.67, 1440.08, 645.06 ], "size": [ 54.6, 191.79, 185.48 ], "angle": 0, "player": 0 },
+    { "name": "Portal Entry Orange", "kind": "zone", "center": [ 68.67, 1440.08, 645.06 ], "size": [ 54.6, 191.79, 185.48 ], "angle": 0, "player": 1 },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

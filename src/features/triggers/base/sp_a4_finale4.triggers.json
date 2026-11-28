@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Finale 4",
+  "maps": [ "sp_a4_finale4" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/09_the-part-where-he-kills-you/04_finale-4.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Elevator", "kind": "entity", "target_name": "breaker_socket_button", "input": "Kill" },
+    { "name": "Space Core", "kind": "entity", "target_name": "socket1_sprite_kill_relay", "input": "Trigger" },
+    { "name": "Rick", "kind": "entity", "target_name": "socket2_sprite_kill_relay", "input": "Trigger" },
+    { "name": "Fact Core", "kind": "entity", "target_name": "socket3_sprite_kill_relay", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Transition",
+  "maps": [ "st_a3_transition", "sp_a3_transition" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/03_the-ascent/05_transition.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "@entry_door", "input": "open" },
+    { "name": "Chamber 1 Cube Dropper", "kind": "entity", "target_name": "cube_dropper_button", "input": "Use" },
+    { "name": "Placement Helper", "kind": "entity", "target_name": "exit_secret_relay", "input": "Trigger" },
+    { "name": "Observation Room Door", "kind": "entity", "target_name": "obroom_door", "input": "SetAnimation" },
+    { "name": "Laser Override", "kind": "entity", "target_name": "cube_dropper_button", "input": "Lock" },
+    { "name": "Chamber 2 Entry Door", "kind": "entity", "target_name": "tc_entry_door", "input": "open" },
+    { "name": "Chamber 2 Entry", "kind": "zone", "center": [ 2151, -1028, 490 ], "size": [ 100, 30, 150 ], "angle": 0 },
+    { "name": "Chamber 2 Cube Dropper 1", "kind": "entity", "target_name": "tc2_dropper-cube_dropper", "input": "Trigger" },
+    { "name": "Chamber 2 Cube Dropper 2", "kind": "entity", "target_name": "unnamed_dropper-cube_dropper", "input": "Trigger" },
+    { "name": "Funnel Button", "kind": "entity", "target_name": "unnamed_dropper-cube_dropper_blocker", "input": "Enable" },
+    { "name": "In Funnel", "kind": "zone", "center": [ 2506, 284, 649 ], "size": [ 150, 150, 80 ], "angle": 0 },
+    { "name": "Laser Reciever", "kind": "entity", "target_name": "ap_to_lift", "input": "open" },
+    { "name": "Chamber 2 Exit", "kind": "entity", "target_name": "lift_train", "input": "StartForward" },
+    { "name": "BTS Door", "kind": "entity", "target_name": "ap_to_oa", "input": "open" },
+    { "name": "Emergency Power Lever", "kind": "entity", "target_name": "oa_lever_button", "input": "Use" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

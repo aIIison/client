@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Behind The Scenes",
+  "maps": [ "mp_coop_teambts" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/01_team-building/06_behind-the-scenes.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 5872.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 5872.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Lever 1", "kind": "entity", "target_name": "lever_1-proxy", "input": "OnProxyRelay3" },
+    { "name": "Lever 2", "kind": "entity", "target_name": "lever_2-proxy", "input": "OnProxyRelay3" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

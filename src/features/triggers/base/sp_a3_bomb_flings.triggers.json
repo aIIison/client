@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Bomb Flings",
+  "maps": [ "sp_a3_bomb_flings" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/06_the-fall/04_bomb-flings.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Railing", "kind": "zone", "center": [ -256.1, 335.97, -1281.08 ], "size": [ 255.42, 351.87, 253.79 ], "angle": 0 },
+    { "name": "Gel Drop", "kind": "entity", "target_name": "trigger_to_drop", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

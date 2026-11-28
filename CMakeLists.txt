@@ -130,8 +130,15 @@ add_custom_command(TARGET p2sr_core POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/theme" "$<TARGET_FILE_DIR:p2sr_core>/ui/theme"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/test" "$<TARGET_FILE_DIR:p2sr_core>/ui/test"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens" "$<TARGET_FILE_DIR:p2sr_core>/ui/screens"
+  # the shipped base trigger sets, installed into user data at startup.
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/features/triggers/base" "$<TARGET_FILE_DIR:p2sr_core>/triggers/base"
   VERBATIM
 )
+
+# converts a portal2-mtriggers checkout into those sets (scripts/triggers_base.ps1).
+add_executable(triggers_import tools/triggers_import/main.cpp)
+p2sr_configure_target(triggers_import)
+target_link_libraries(triggers_import PRIVATE p2sr_core_lib)
 
 enable_testing()
 # one file per area, all listed up front, so a task adds tests without editing this list.

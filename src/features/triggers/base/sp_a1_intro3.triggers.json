@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Portal Gun",
+  "maps": [ "sp_a1_intro3" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/01_the-courtesy-call/03_portal-gun.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Drop Trigger", "kind": "entity", "target_name": "podium_collapse", "input": "EnableRefire" },
+    { "name": "Portal Entry", "kind": "zone", "center": [ 94.68, 2260.19, -192.3 ], "size": [ 103.55, 70.96, 127.34 ], "angle": 0 },
+    { "name": "Portal Passthrough", "kind": "zone", "center": [ -754.12, 1896.21, 0 ], "size": [ 70.29, 176.35, 129.65 ], "angle": 0 },
+    { "name": "Orange Portal Trigger", "kind": "entity", "target_name": "room_1_portal_deactivate_rl", "input": "Trigger" },
+    { "name": "End Door Trigger", "kind": "entity", "target_name": "door_3-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

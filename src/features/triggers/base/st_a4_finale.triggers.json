@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Finale",
+  "maps": [ "st_a4_finale", "sp_a4_finale" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/05_intrusion/02_finale.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Dialogue Start", "kind": "entity", "target_name": "cs_virgil_238", "input": "Start" },
+    { "name": "AEGIS Room", "kind": "entity", "target_name": "b_entrance_door", "input": "SetAnimation", "parameter": "vert_door_slow_opening" },
+    { "name": "Seamshot", "kind": "portal", "center": [ 10, 128, 668 ], "size": [ 128, 128, 128 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

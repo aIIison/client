@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Catapult Block",
+  "maps": [ "mp_coop_wall_block" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/03_hard-light-surfaces/04_catapult-block.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, -639.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, -639.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Blue Catapult", "kind": "entity", "target_name": "faith_plate_up-proxy", "input": "OnProxyRelay3", "player": 0 },
+    { "name": "Middle Trigger Blue", "kind": "entity", "target_name": "relay_blue_in", "input": "Trigger" },
+    { "name": "Middle Trigger Orange", "kind": "entity", "target_name": "relay_orange_in", "input": "Trigger" },
+    { "name": "Portal Open", "kind": "portal", "center": [ -5984, -1056, -768 ], "size": [ 384, 64, 448 ], "angle": 0 },
+    { "name": "End Trigger Blue", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay1" },
+    { "name": "End Trigger Orange", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay3" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

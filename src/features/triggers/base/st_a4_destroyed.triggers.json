@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Destroyed",
+  "maps": [ "st_a4_destroyed", "sp_a4_destroyed" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/04_organic-complications/04_destroyed.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "@entry_door", "input": "open" },
+    { "name": "Fizzler Button", "kind": "entity", "target_name": "button_pressed_rl", "input": "Trigger" },
+    { "name": "Cube Dropper", "kind": "entity", "target_name": "@cube_dropper2", "input": "Trigger" },
+    { "name": "Chamber 1 Exit Door", "kind": "entity", "target_name": "destroyed_door_1", "input": "open" },
+    { "name": "Chamber 2 Entry Door", "kind": "entity", "target_name": "iw_entry_door", "input": "open" },
+    { "name": "Exit Door", "kind": "entity", "target_name": "iw_exit_door", "input": "open" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

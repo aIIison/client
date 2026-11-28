@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Triple Laser",
+  "maps": [ "sp_a2_triple_laser" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/04_the-surprise/03_triple-laser.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Portal Entry", "kind": "zone", "center": [ 7197.16, -5336.25, 137.26 ], "size": [ 58.26, 123.87, 237.42 ], "angle": 0 },
+    { "name": "Switch Glitch", "kind": "entity", "target_name": "@exit_door-testchamber_door", "input": "Open" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

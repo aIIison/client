@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "Test",
+  "maps": [ "sp_a4_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/08_the-itch/01_test.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Start Dialogue", "kind": "zone", "center": [ -992, -480, 320 ], "size": [ 128, 128, 192 ], "angle": 0 },
+    { "name": "Cube Throw", "kind": "entity", "target_name": "@exit_door1-player_in_door_trigger", "input": "Enable" },
+    { "name": "Enter Elevator", "kind": "entity", "target_name": "test_chamber1_slow_relay", "input": "Trigger" },
+    { "name": "First Solve", "kind": "entity", "target_name": "@exit_door2-proxy", "input": "OnProxyRelay1" },
+    { "name": "Trigger Elevator", "kind": "entity", "target_name": "departure_elevator-logic_source_elevator_door_open", "input": "Trigger" },
+    { "name": "Elevator Entry", "kind": "entity", "target_name": "departure_elevator-elevator_doorclose_playerclip", "input": "Enable" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

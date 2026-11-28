@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Portal Carousel",
+  "maps": [ "sp_a1_intro2" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/01_the-courtesy-call/02_portal-carousel.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "@entry_door-proxy", "input": "OnProxyRelay2" },
+    { "name": "Cube Portal", "kind": "entity", "target_name": "blue_3_portal_button", "input": "Use" },
+    { "name": "Cube Room", "kind": "zone", "center": [ -31.5, 397.97, -11 ], "size": [ 66.8, 36, 110 ], "angle": 0 },
+    { "name": "Floor Button Portal", "kind": "entity", "target_name": "blue_1_portal_button", "input": "Use" },
+    { "name": "Floor Button Room", "kind": "zone", "center": [ -678, 94, -11 ], "size": [ 66.8, 36, 110 ], "angle": 0 },
+    { "name": "Door Activation", "kind": "entity", "target_name": "button_1-proxy", "input": "OnProxyRelay2" },
+    { "name": "Ending Portal", "kind": "entity", "target_name": "blue_2_portal_button", "input": "Use" },
+    { "name": "Ending Room", "kind": "zone", "center": [ -429.97, 511.69, -11 ], "size": [ 36, 64.07, 110 ], "angle": 0 },
+    { "name": "Elevator Trigger", "kind": "entity", "target_name": "departure_elevator-elevator_arrive", "input": "Trigger" },
+    { "name": "End", "kind": "entity", "target_name": "departure_elevator-close", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

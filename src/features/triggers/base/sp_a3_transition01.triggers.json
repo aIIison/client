@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "PotatOS",
+  "maps": [ "sp_a3_transition01" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/06_the-fall/06_potatos.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door", "kind": "entity", "target_name": "pumproom_door_bottom_button", "input": "Lock" },
+    { "name": "Lever", "kind": "entity", "target_name": "pump_machine_relay", "input": "trigger" },
+    { "name": "Second Door", "kind": "entity", "target_name": "pumproom_door_top_button", "input": "Lock" },
+    { "name": "Lone Panel", "kind": "entity", "target_name": "music_sp_a3_transition01_b4", "input": "PlaySound" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

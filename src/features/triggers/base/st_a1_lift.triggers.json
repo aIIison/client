@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Lift",
+  "maps": [ "st_a1_lift", "sp_a1_lift" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/01_1952/03_lift.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "'Today' Button", "kind": "entity", "target_name": "gotta_go_fast_button", "input": "Unlock" },
+    { "name": "'01' Button", "kind": "entity", "target_name": "lift_too_slow_button", "input": "Unlock" },
+    { "name": "Door Button", "kind": "entity", "target_name": "znernicus_hates_me_trigger", "input": "Enable" },
+    { "name": "Midway", "kind": "zone", "center": [ 209, 1197, -724 ], "size": [ 1000, 1000, 1000 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

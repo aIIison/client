@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Dual Lasers",
+  "maps": [ "sp_a2_dual_lasers" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/02_the-cold-boot/03_dual-lasers.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Switch Glitch", "kind": "entity", "target_name": "door_1-door_open_relay", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

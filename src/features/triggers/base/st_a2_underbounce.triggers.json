@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "name": "Underbounce",
+  "maps": [ "st_a2_underbounce", "sp_a2_underbounce" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/02_extended-relaxation/02_underbounce.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Bounce", "kind": "zone", "center": [ 384, -128, 152 ], "size": [ 256, 256, 32 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

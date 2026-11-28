@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Propulsion Crushers",
+  "maps": [ "mp_coop_paint_speed_fling" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/05_mobility-gels/05_propulsion-crushers.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 896.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 896.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Button Activation", "kind": "entity", "target_name": "paint_sprayer1_start", "input": "Trigger" },
+    { "name": "Portal", "kind": "portal", "center": [ -897.5, 127.23, -321.72 ], "size": [ 10, 128, 128 ], "angle": 0 },
+    { "name": "Death", "kind": "entity", "target_name": "blue", "input": "Dissolve" },
+    { "name": "Door Activation", "kind": "entity", "target_name": "ball_button-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

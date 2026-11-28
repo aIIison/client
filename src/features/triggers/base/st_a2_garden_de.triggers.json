@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Destroyed Garden",
+  "maps": [ "st_a2_garden_de", "sp_a2_garden_de" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/02_extended-relaxation/01_destroyed-garden.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Bedroom Door", "kind": "entity", "target_name": "bedroom_door", "input": "EnableMotion" },
+    { "name": "Portal Gun", "kind": "entity", "target_name": "pickup_scene", "input": "Use" },
+    { "name": "Window", "kind": "zone", "center": [ 3002, 1533, 406.03 ], "size": [ 150, 10, 50 ], "angle": 0 },
+    { "name": "Door 1", "kind": "entity", "target_name": "office_lever_door_button", "input": "Use" },
+    { "name": "Building Fling", "kind": "entity", "target_name": "@save_rl", "input": "Trigger" },
+    { "name": "Trains", "kind": "zone", "center": [ -827, 3510, 407 ], "size": [ 200, 200, 75 ], "angle": 0 },
+    { "name": "Levers Pressed", "kind": "entity", "target_name": "music_vault", "input": "PlaySound" },
+    { "name": "2nd Office Exit Door", "kind": "entity", "target_name": "AutoInstance1-office_door_button1", "input": "Use" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

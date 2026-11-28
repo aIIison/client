@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Turret Sabotage",
+  "maps": [ "sp_a2_bts4" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/05_the-escape/02_turret-sabotage.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Second Conveyor", "kind": "entity", "target_name": "light_01", "input": "TurnOn" },
+    { "name": "Second Room", "kind": "entity", "target_name": "proxy", "input": "OnProxyRelay1" },
+    { "name": "Hallway", "kind": "entity", "target_name": "dim_wheatley_flashlight", "input": "Enable" },
+    { "name": "Classroom", "kind": "entity", "target_name": "lookat_fair_doorway_relay", "input": "Trigger" },
+    { "name": "Rubble Room", "kind": "entity", "target_name": "@music_sp_a2_bts4_b3", "input": "StopSound" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

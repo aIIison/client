@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Core Access",
+  "maps": [ "st_a4_core_access", "sp_a4_core_access" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/05_intrusion/01_core-access.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Lab/Generator Start", "kind": "entity", "target_name": "t_hub_door_1", "input": "SetAnimation", "parameter": "vert_door_opening" },
+    { "name": "Pipe Room Door", "kind": "entity", "target_name": "g_pipe_door", "input": "SetAnimation", "parameter": "vert_door_opening" },
+    { "name": "Generator Room Door", "kind": "entity", "target_name": "g_generator_room_ap", "input": "open" },
+    { "name": "Generator Lever 1", "kind": "entity", "target_name": "g_1_hinge", "input": "Use" },
+    { "name": "Generator Lever 2", "kind": "entity", "target_name": "g_2_hinge", "input": "Use" },
+    { "name": "Security/Testing Start", "kind": "entity", "target_name": "t_hub_door_2", "input": "SetAnimation", "parameter": "vert_door_opening" },
+    { "name": "Security Room Door", "kind": "entity", "target_name": "t_sec_door_2", "input": "SetAnimation", "parameter": "vert_door_opening" },
+    { "name": "Security Switch", "kind": "entity", "target_name": "security_switch_hinge", "input": "Use" },
+    { "name": "Turret Factory Start", "kind": "entity", "target_name": "tr_hub_door_1", "input": "SetAnimation", "parameter": "vert_door_opening" },
+    { "name": "Glitched Door", "kind": "entity", "target_name": "turret_door_trigger", "input": "Enable" },
+    { "name": "Turret Replacement Office Door", "kind": "entity", "target_name": "r_door_2", "input": "SetAnimation", "parameter": "open" },
+    { "name": "Turret Target Replacement", "kind": "entity", "target_name": "turrets_friendly", "input": "Trigger" },
+    { "name": "Human Target Door", "kind": "entity", "target_name": "turret_target_door2", "input": "SetAnimation", "parameter": "vert_door_opening" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

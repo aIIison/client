@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Laser Relays",
+  "maps": [ "sp_a2_laser_relays" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/03_the-return/06_laser-relays.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Floor Panels Trigger", "kind": "entity", "target_name": "animset01_start_rl", "input": "Trigger" },
+    { "name": "Laser Switch Glitch", "kind": "entity", "target_name": "relay3_powered_branch", "input": "SetValue" },
+    { "name": "Door Entry", "kind": "zone", "center": [ -320.25, -1071.59, 63.66 ], "size": [ 127.88, 32.77, 127.25 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

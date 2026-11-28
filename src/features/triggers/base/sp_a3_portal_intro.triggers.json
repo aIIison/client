@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Conversion Intro",
+  "maps": [ "sp_a3_portal_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/07_the-reunion/03_conversion-intro.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "First Room", "kind": "entity", "target_name": "1970s_door1door_lower", "input": "Close" },
+    { "name": "Balcony", "kind": "entity", "target_name": "1970s_door2_door_lower", "input": "Close" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "highdoor_door_upper", "input": "Open" },
+    { "name": "Second Door Open", "kind": "entity", "target_name": "liftshaft_entrance_door-door_open", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

@@ -16,6 +16,7 @@ in the files named in each section.
 | DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
 | Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
+| portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
 
 To update a library, download the new official archive, verify it the same way, replace the
 folder's files with the same selection, and update its section here.
@@ -157,3 +158,17 @@ The typeface for times and numbers, bundled the same way as Inter.
   byte-for-byte, and `OFL.txt` as `JetBrainsMono-OFL.txt`. Only the two weights the design uses.
 - **License:** SIL Open Font License 1.1, `src/ui/theme/fonts/JetBrainsMono-OFL.txt`. No
   Reserved Font Name is declared. The files are unmodified.
+
+## portal2-mtriggers (data)
+
+The community's base split triggers, shipped converted rather than vendored in `third_party/`,
+because the client installs them at runtime into the user data folder (`docs/triggers.md`).
+
+- **Source:** https://github.com/p2sr/portal2-mtriggers at commit
+  `a3c59926a35e083271286e23db6c06e631f98f05` (the p2sr/srconfigs submodule).
+- **Bundled:** every category file (`*.cfg` except the `mtriggers.cfg` loaders), converted by the
+  client's own importer (`scripts/triggers_base.ps1`, `tools/triggers_import/`) into one
+  `<map>.triggers.json` per map. Each file names the upstream repository, the commit and the
+  source file in its `source`. The full-set test checks that the conversion loses nothing.
+- **License:** the Unlicense, a public-domain dedication with no conditions; the text is the
+  `UNLICENSE` file at that commit and https://unlicense.org/.

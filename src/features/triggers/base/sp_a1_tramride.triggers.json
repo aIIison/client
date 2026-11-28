@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Tramride",
+  "maps": [ "st_a1_tramride", "sp_a1_tramride" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/01_1952/01_tramride.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Doors Open", "kind": "entity", "target_name": "speedrun_go", "input": "Kill" },
+    { "name": "End of 1st Straight", "kind": "zone", "center": [ -4660, 7100, 64 ], "size": [ 500, 720, 5 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

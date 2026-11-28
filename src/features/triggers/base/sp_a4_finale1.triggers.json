@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Finale 1",
+  "maps": [ "sp_a4_finale1" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/09_the-part-where-he-kills-you/01_finale-1.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Catapult Trigger", "kind": "entity", "target_name": "launch_sound1", "input": "PlaySound" },
+    { "name": "Second Catapult Trigger", "kind": "entity", "target_name": "music03", "input": "PlaySound" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "liftshaft_airlock_exit-proxy", "input": "OnProxyRelay1" },
+    { "name": "Second Portal Passthrough", "kind": "entity", "target_name": "music06", "input": "PlaySound" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

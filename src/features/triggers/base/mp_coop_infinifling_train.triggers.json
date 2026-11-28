@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Infinifling",
+  "maps": [ "mp_coop_infinifling_train" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/02_mass-and-velocity/02_infinifling.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 384.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 384.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Button", "kind": "entity", "target_name": "panel_fling_wall_timer", "input": "Start" },
+    { "name": "End Area", "kind": "entity", "target_name": "manager_opendoor", "input": "SetStateBTrue" },
+    { "name": "End Trigger Blue", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay1" },
+    { "name": "End Trigger Orange", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay3" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Junkyard",
+  "maps": [ "st_a3_junkyard", "sp_a3_junkyard" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/03_the-ascent/01_junkyard.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Junkyard Entrance", "kind": "entity", "target_name": "junkyard_entrance_ap", "input": "Open" },
+    { "name": "Office Sliding Door", "kind": "entity", "target_name": "corridor_slidy_door", "input": "SetAnimation" },
+    { "name": "Power Lever", "kind": "entity", "target_name": "lever_hinge", "input": "Use" },
+    { "name": "Virgil Pickup", "kind": "entity", "target_name": "virgil", "input": "EnableDraw" },
+    { "name": "Virgil Railing", "kind": "entity", "target_name": "virgil", "input": "Kill" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

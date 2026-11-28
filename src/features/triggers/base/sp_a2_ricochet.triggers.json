@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Ricochet",
+  "maps": [ "sp_a2_ricochet" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/03_the-return/02_ricochet.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "entry_music", "input": "PlaySound" },
+    { "name": "Cube Area", "kind": "entity", "target_name": "juggled_cube_music", "input": "PlaySound" },
+    { "name": "Catapult Trigger", "kind": "entity", "target_name": "floor_catapult_1_sound", "input": "PlaySound" },
+    { "name": "Ending Area", "kind": "zone", "center": [ 3357.7, 1088.05, -63.97 ], "size": [ 123.03, 383.85, 895.99 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}
