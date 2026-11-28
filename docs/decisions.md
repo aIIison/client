@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-28 · maintainer · Fullgame categories and demos
+**Decision:** fullgame attempts are recorded as demos, like CM attempts. The client ships the
+main Portal 2 categories listed on speedrun.com. SLA (save/load abuse) categories are left out
+for now, or offered only as an experimental option, because menuing is part of the timed run
+there and the client replaces the stock menu.
+**Means:** task 3.7 (#98) records fullgame demos, ships the main speedrun.com categories, and
+keeps any SLA category behind an experimental setting that is off by default.
+
 ### 2026-11-28 · maintainer · steam_appid.txt may be rewritten
 **Decision:** the game rewriting `steam_appid.txt` in its own folder when it starts outside Steam
 (test and bench runs) is acceptable; nothing needs to prevent it. It's the game's own write with
