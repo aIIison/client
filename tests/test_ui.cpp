@@ -9,6 +9,7 @@
 #include <RmlUi/Core/Input.h>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -235,6 +236,37 @@ namespace p2sr::tests {
 			       ui.set_hud_element_visible( "timer", false ) && !ui.bind_list( model, "rows", nullptr, 0, nullptr, 0, nullptr );
 		}
 
+		// bind_list checks the row layout before anything reaches RmlUi.
+		bool test_ui_lists( ) {
+			struct row_t {
+				char         m_name[ 24 ];
+				std::int32_t m_value;
+				bool         m_on;
+			};
+			const row_t       rows[ 2 ]{ { "first", 1, true }, { "second", 2, false } };
+			const std::size_t count = 2;
+
+			const ui_field_t fields[]{
+			    { "name", ui_value_t::text, offsetof( row_t, m_name ), sizeof( row_t::m_name ) },
+			    { "value", ui_value_t::integer, offsetof( row_t, m_value ), 0 },
+			    { "on", ui_value_t::toggle, offsetof( row_t, m_on ), 0 },
+			};
+			// a text field without a buffer, and one reaching past the row.
+			const ui_field_t no_buffer[]{ { "name", ui_value_t::text, 0, 0 } };
+			const ui_field_t past_end[]{ { "value", ui_value_t::integer, sizeof( row_t ) - 2, 0 } };
+
+			Ui               ui;
+			const ui_model_t model = ui.create_model( "list_test" );
+			const bool       valid = ui.bind_list( model, "rows", fields, 3, rows, sizeof( row_t ), &count );
+			const bool       rejected =
+			    !ui.bind_list( model, "a", no_buffer, 1, rows, sizeof( row_t ), &count ) && !ui.bind_list( model, "b", past_end, 1, rows, sizeof( row_t ), &count ) &&
+			    !ui.bind_list( model, "c", fields, 0, rows, sizeof( row_t ), &count ) && !ui.bind_list( model, "d", fields, 3, nullptr, sizeof( row_t ), &count ) &&
+			    !ui.bind_list( model, "e", fields, 3, rows, sizeof( row_t ), nullptr ) && !ui.bind_list( invalid_model, "f", fields, 3, rows, sizeof( row_t ), &count );
+			ui.destroy_model( model );
+
+			return valid && rejected;
+		}
+
 		bool test_render_states( ) {
 			for( int state = 0; state <= static_cast< int >( render_state_t::hook_failed ); ++state ) {
 				const char* text = render_state_text( static_cast< render_state_t >( state ) );
@@ -259,6 +291,7 @@ namespace p2sr::tests {
 		    { "ui sdl events", test_sdl_events },
 		    { "ui dp ratio", test_dp_ratio },
 		    { "ui without device", test_ui_without_device },
+		    { "ui lists", test_ui_lists },
 		    { "ui render states", test_render_states },
 		};
 	}

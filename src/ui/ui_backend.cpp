@@ -111,6 +111,107 @@ namespace p2sr {
 		constexpr const char* toast_classes[]{ "toast", "toast success", "toast warning", "toast error" };
 	}
 
+	namespace {
+		// a bound list as RmlUi sees it: an array of row structs whose fields
+		// are read straight from the producer's rows. read-only: edits come
+		// back through events, so Set is never supported.
+		class field_definition_t final : public Rml::VariableDefinition {
+		public:
+			field_definition_t( ui_value_t type, std::size_t capacity )
+			    : VariableDefinition( Rml::DataVariableType::Scalar ), m_type( type ), m_capacity( capacity ) {
+			}
+
+			bool Get( void* pointer, Rml::Variant& variant ) override {
+				switch( m_type ) {
+				case ui_value_t::toggle:
+					variant = *static_cast< const bool* >( pointer );
+					return true;
+				case ui_value_t::integer:
+					variant = static_cast< int >( *static_cast< const std::int32_t* >( pointer ) );
+					return true;
+				case ui_value_t::decimal:
+					variant = *static_cast< const float* >( pointer );
+					return true;
+				case ui_value_t::text: {
+					const char* text = static_cast< const char* >( pointer );
+					variant          = Rml::String( text, strnlen( text, m_capacity ) );
+					return true;
+				}
+				}
+
+				return false;
+			}
+
+		private:
+			ui_value_t  m_type;
+			std::size_t m_capacity;
+		};
+
+		class row_definition_t final : public Rml::VariableDefinition {
+		public:
+			struct member_t {
+				std::string                           m_name;
+				std::size_t                           m_offset;
+				std::unique_ptr< field_definition_t > m_definition;
+			};
+
+			row_definition_t( )
+			    : VariableDefinition( Rml::DataVariableType::Struct ) {
+			}
+
+			Rml::DataVariable Child( void* pointer, const Rml::DataAddressEntry& address ) override {
+				for( member_t& member : m_members ) {
+					if( member.m_name == address.name )
+						return Rml::DataVariable( member.m_definition.get( ), static_cast< std::uint8_t* >( pointer ) + member.m_offset );
+				}
+				Rml::Log::Message( Rml::Log::LT_WARNING, "list rows have no field '%s'", address.name.c_str( ) );
+
+				return { };
+			}
+
+			Rml::StringList ReflectMemberNames( ) override {
+				Rml::StringList names;
+				for( const member_t& member : m_members )
+					names.push_back( member.m_name );
+
+				return names;
+			}
+
+			std::vector< member_t > m_members;
+		};
+
+		// the DataVariable's pointer is the list itself; rows are found from it.
+		class list_definition_t final : public Rml::VariableDefinition {
+		public:
+			list_definition_t( const void* rows, std::size_t row_size, const std::size_t* row_count )
+			    : VariableDefinition( Rml::DataVariableType::Array ), m_rows( static_cast< const std::uint8_t* >( rows ) ), m_row_size( row_size ), m_row_count( row_count ) {
+			}
+
+			int Size( void* ) override {
+				return static_cast< int >( *m_row_count );
+			}
+
+			Rml::DataVariable Child( void*, const Rml::DataAddressEntry& address ) override {
+				// RmlUi's own arrays answer 'size' too ({{ rows.size }}).
+				if( address.index < 0 && address.name == "size" )
+					return Rml::MakeLiteralIntVariable( static_cast< int >( *m_row_count ) );
+				if( address.index < 0 || static_cast< std::size_t >( address.index ) >= *m_row_count ) {
+					Rml::Log::Message( Rml::Log::LT_WARNING, "list row %d is out of range", address.index );
+					return { };
+				}
+
+				return Rml::DataVariable( &m_row, const_cast< std::uint8_t* >( m_rows + static_cast< std::size_t >( address.index ) * m_row_size ) );
+			}
+
+			row_definition_t m_row;
+
+		private:
+			const std::uint8_t* m_rows;
+			std::size_t         m_row_size;
+			const std::size_t*  m_row_count;
+		};
+	}
+
 	bool save_back_buffer( IDirect3DDevice9* device, const char* path ) {
 		com_ptr< IDirect3DSurface9 > back_buffer;
 		D3DSURFACE_DESC              description{ };
@@ -256,6 +357,8 @@ namespace p2sr {
 			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );
 			if( !m_context ) {
 				Rml::Shutdown( );
+				for( model_t& model : m_models )
+					model.m_lists.clear( );
 				return false;
 			}
 			m_rml_started    = true;
@@ -617,6 +720,7 @@ namespace p2sr {
 			delete static_cast< Rml::DataModelConstructor* >( model.m_handle );
 			model.m_handle = nullptr;
 			m_context->RemoveDataModel( model.m_name );
+			model.m_lists.clear( );
 			model.m_variable_count.store( 0, std::memory_order_relaxed );
 			model.m_used.store( false, std::memory_order_release );
 			break;
@@ -645,6 +749,19 @@ namespace p2sr {
 				break;
 			}
 			}
+			break;
+		}
+		case kind_t::bind_list: {
+			model_t& model       = m_models[ command.m_model - 1 ];
+			auto*    constructor = static_cast< Rml::DataModelConstructor* >( model.m_handle );
+			if( !constructor )
+				break;
+
+			auto list = std::make_shared< list_definition_t >( command.m_pointer, command.m_row_size, command.m_row_count );
+			for( const ui_command_t::field_t& field : command.m_fields )
+				list->m_row.m_members.push_back( { field.m_name, field.m_offset, std::make_unique< field_definition_t >( field.m_type, field.m_capacity ) } );
+			if( constructor->BindCustomDataVariable( command.m_name, Rml::DataVariable( list.get( ), list.get( ) ) ) )
+				model.m_lists.push_back( std::move( list ) );
 			break;
 		}
 		case kind_t::bind_event: {

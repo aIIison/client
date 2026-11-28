@@ -22,12 +22,20 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 
 namespace {
+
+	// one row of the fake list 'sandbox.rows' (test/list.rml shows it).
+	struct sandbox_row_t {
+		char         m_name[ 32 ];
+		std::int32_t m_value;
+		bool         m_on;
+	};
 	// the few SDL2 entry points the sandbox needs, from its stable ABI.
 	constexpr std::uint32_t sdl_init_video        = 0x20;
 	constexpr std::uint32_t sdl_window_shown      = 0x4;
@@ -187,9 +195,19 @@ int main( int count, char** arguments ) {
 	ui_model_t model = host.create_model( "sandbox" );
 	host.bind_text( model, "time", time_text, sizeof( time_text ) );
 	host.bind_integer( model, "frames", &frames );
+
+	// fake list: name, value and a flag per row, for bind_list.
+	sandbox_row_t     rows[]{ { "Portal Gun", 1, true }, { "Smooth Jazz", 2, false }, { "Cube Momentum", 3, true } };
+	const std::size_t row_count = sizeof( rows ) / sizeof( rows[ 0 ] );
+	const ui_field_t  row_fields[]{
+        { "name", ui_value_t::text, offsetof( sandbox_row_t, m_name ), sizeof( sandbox_row_t::m_name ) },
+        { "value", ui_value_t::integer, offsetof( sandbox_row_t, m_value ), 0 },
+        { "on", ui_value_t::toggle, offsetof( sandbox_row_t, m_on ), 0 },
+    };
+	host.bind_list( model, "rows", row_fields, 3, rows, sizeof( sandbox_row_t ), &row_count );
 	host.add_screen( "document", document.c_str( ) );
 	host.open( "document" );
-	host.toast( "ui_sandbox: fake data model 'sandbox' (time, frames)", toast_t::info );
+	host.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
 
 	const auto start = std::chrono::steady_clock::now( );
 	bool       quit  = false;
