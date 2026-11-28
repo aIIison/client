@@ -189,14 +189,18 @@ namespace p2sr {
 		require_ui( feature_t::main_menu, menu::MenuScreen::document, []( Client& client ) {
 			menu::menu_actions_t actions{ };
 			actions.m_context = &client;
-			// Continue starts the chamber in challenge mode; only maps from
-			// the challenge mode list get here. the level load resets
-			// sv_bonus_challenge, so it is set once the chamber started
-			// (level_started). the stock menu's own path is #85.
+			// Continue starts the chamber in challenge mode the way the game's
+			// challenge mode menu does; only maps from the challenge mode list
+			// get here. without that path (p2sr_status says why) the map loads
+			// and sv_bonus_challenge is set once it started (level_started),
+			// since every level load resets it.
 			actions.m_resume = []( void* context, const char* map ) {
 				auto& client = *static_cast< Client* >( context );
 				if( !map || !find_cm_map( map ) )
 					return false;
+
+				if( client.m_engine.start_challenge_mode( map ) )
+					return true;
 
 				char command[ 96 ];
 				std::snprintf( command, sizeof( command ), "map %s", map );

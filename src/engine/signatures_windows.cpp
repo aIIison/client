@@ -37,6 +37,10 @@ namespace p2sr::game {
 			signatures.client_hud_update              = "55 8B EC 83 EC 24 A1 ? ? ? ? F3 0F 10 40 10 53 56";
 			signatures.xref_client_hud_update_globals = 7;
 
+			signatures.start_single_player           = "57 50 8D 8E ? ? ? ? E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B 5F 5E 8B E5 5D C3";
+			signatures.xref_start_single_player_ui   = 14;
+			signatures.xref_start_single_player_play = 21;
+
 			signatures.accept_input          = "55 8B EC A1 ? ? ? ? 81 EC 44 01 00 00 83 78 30 00 53 8B 5D 10 56 57 8B F1 0F 84";
 			signatures.accept_input_prologue = 8;
 			// variant_t by value (ret 0x24); GetBaseEntity is IServerUnknown slot 5.
