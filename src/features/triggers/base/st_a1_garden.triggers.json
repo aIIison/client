@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Garden",
+  "maps": [ "st_a1_garden", "sp_a1_garden" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/01_1952/04_garden.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Vault Door Trigger", "kind": "entity", "target_name": "AutoInstance1-l_e_gr_door", "input": "close" },
+    { "name": "Building Entry Door", "kind": "zone", "center": [ 1531, 1664, 32 ], "size": [ 180, 200, 5 ], "angle": 0 },
+    { "name": "Lobby Door 1", "kind": "entity", "target_name": "sleepy_lobby_door", "input": "SetAnimation" },
+    { "name": "Lobby Door 2", "kind": "entity", "target_name": "ap_sleepy_room", "input": "Open" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

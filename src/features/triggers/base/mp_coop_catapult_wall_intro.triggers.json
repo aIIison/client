@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Fling Block",
+  "maps": [ "mp_coop_catapult_wall_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/03_hard-light-surfaces/03_fling-block.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, -127.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, -127.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Sphere Button", "kind": "entity", "target_name": "@cube_dropper", "input": "Trigger" },
+    { "name": "Middle Door", "kind": "entity", "target_name": "button-proxy", "input": "OnProxyRelay1" },
+    { "name": "Middle Trigger Blue", "kind": "entity", "target_name": "airlock_1-relay_blue_in", "input": "Trigger" },
+    { "name": "Middle Trigger Orange", "kind": "entity", "target_name": "airlock_1-relay_orange_in", "input": "Trigger" },
+    { "name": "End Trigger Blue", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay1" },
+    { "name": "End Trigger Orange", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay3" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

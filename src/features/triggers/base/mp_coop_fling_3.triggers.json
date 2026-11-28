@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Flings",
+  "maps": [ "mp_coop_fling_3" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/02_mass-and-velocity/01_flings.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Blue Start", "kind": "zone", "center": [ 223.69, 911.99, 288 ], "size": [ 64.44, 415.94, 319.94 ], "angle": 0, "player": 0 },
+    { "name": "Orange Start", "kind": "zone", "center": [ 223.69, 911.99, 288 ], "size": [ 64.44, 415.94, 319.94 ], "angle": 0, "player": 1 },
+    { "name": "Middle Trigger Blue", "kind": "entity", "target_name": "airlock_2-relay_blue_in", "input": "Trigger" },
+    { "name": "Middle Trigger Orange", "kind": "entity", "target_name": "airlock_2-relay_orange_in", "input": "Trigger" },
+    { "name": "Wall Portal Exit", "kind": "zone", "center": [ 297.39, -384.02, 704 ], "size": [ 41.16, 127.86, 127.93 ], "angle": 0 },
+    { "name": "Door Activation", "kind": "entity", "target_name": "button_ball-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

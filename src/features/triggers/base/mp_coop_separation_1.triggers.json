@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "Separation",
+  "maps": [ "mp_coop_separation_1" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/06_art-therapy/01_separation.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Button Orange", "kind": "entity", "target_name": "split_counter", "input": "Add", "player": 1 },
+    { "name": "Button Blue", "kind": "entity", "target_name": "split_counter", "input": "Add", "player": 0 },
+    { "name": "Cube Drop", "kind": "entity", "target_name": "reflecto_cube_dropper-proxy", "input": "OnProxyRelay1" },
+    { "name": "Door Activation", "kind": "entity", "target_name": "camera_triggers", "input": "Enable" },
+    { "name": "Sphere Drop", "kind": "entity", "target_name": "dispenser_2-proxy", "input": "OnProxyRelay1" },
+    { "name": "Button Activation", "kind": "entity", "target_name": "orange_door_2-proxy", "input": "OnProxyRelay1" },
+    { "name": "End Wall", "kind": "zone", "center": [ 2816, -3136, 64 ], "size": [ 384, 128, 128 ], "angle": 0 },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

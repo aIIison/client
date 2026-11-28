@@ -18,14 +18,14 @@ namespace p2sr {
 	Client g_client;
 
 	namespace {
-		// <the folder the core library is in>/ui: the documents and the theme.
-		std::string ui_folder( ) {
-			const std::uintptr_t base  = os::module_containing( reinterpret_cast< const void* >( &ui_folder ) );
+		// the folder the core library is in: ui/ (the documents and the
+		// theme) and triggers/base/ (the shipped trigger sets) sit there.
+		std::string core_folder( ) {
+			const std::uintptr_t base  = os::module_containing( reinterpret_cast< const void* >( &core_folder ) );
 			std::string          path  = base ? os::module_path( base ) : std::string{ };
 			const std::size_t    slash = path.find_last_of( '/' );
-			path                       = slash == std::string::npos ? std::string{ "." } : path.substr( 0, slash );
 
-			return path + "/ui";
+			return slash == std::string::npos ? std::string{ "." } : path.substr( 0, slash );
 		}
 
 		// non-PB demos kept by default; PBs are always kept.
@@ -105,7 +105,7 @@ namespace p2sr {
 		std::error_code log_error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_user_data ) / "logs", log_error );
 		const std::string ui_log = ( std::filesystem::u8path( m_user_data ) / "logs" / "ui.log" ).u8string( );
-		m_ui_folder              = ui_folder( );
+		m_ui_folder              = core_folder( ) + "/ui";
 		require( m_render.install( m_ui_folder.c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
 
 		// the engine bridge fires the game events and fills m_game_state. it
@@ -164,6 +164,8 @@ namespace p2sr {
 		             },
 		             this ),
 		         "map loads go unheard: no trigger set loads, and the main menu stays aside once it stepped aside" );
+		// the shipped base sets are copied into user data on a worker; user/ is never touched.
+		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ) );
 		require( m_events.add_listener< level_start_event_t >(
 		             []( void* client, const level_start_event_t& event ) {
 			             static_cast< Client* >( client )->level_started( event.m_map );
@@ -338,6 +340,7 @@ namespace p2sr {
 		m_menu.remove( );
 		m_hud.remove( );
 		m_triggers.remove( );
+		m_base_triggers.stop( );
 		m_timer.remove( );
 
 		// screens and HUD elements reference feature data models.
@@ -481,6 +484,16 @@ namespace p2sr {
 		               m_timer.map( ), time, static_cast< unsigned >( m_timer.split_count( ) ) );
 		print( context, line );
 		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers_status[ 0 ] ? m_triggers_status : "no map loaded" );
+		print( context, line );
+		// the base sets: a folder that can't be written leaves the user/ sets working.
+		const triggers::base_install_t& base = m_base_triggers.result( );
+		if( !m_base_triggers.done( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %s", m_started ? "installing" : "not installed" );
+		else if( !base.m_problem.empty( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %s; your own sets in triggers/user still load", base.m_problem.c_str( ) );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %u sets at %.7s, %u updated this start", static_cast< unsigned >( base.m_sets ), base.m_commit.c_str( ),
+			               static_cast< unsigned >( base.m_updated ) );
 		print( context, line );
 
 		m_engine.print_status( print, context );

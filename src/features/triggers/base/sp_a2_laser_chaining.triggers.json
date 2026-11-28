@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Laser Chaining",
+  "maps": [ "sp_a2_laser_chaining" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/04_the-surprise/02_laser-chaining.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Door Entry", "kind": "entity", "target_name": "music.sp_a2_laser_chaining_b1", "input": "PlaySound" },
+    { "name": "Wall Portal", "kind": "zone", "center": [ -367.28, -637.15, 640.2 ], "size": [ 33.38, 377.5, 255.54 ], "angle": 0 },
+    { "name": "Door Activation", "kind": "entity", "target_name": "relay_02_indicator", "input": "Check" },
+    { "name": "Catapult", "kind": "zone", "center": [ 548.04, 63.63, -11.47 ], "size": [ 151.87, 142.84, 104.99 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

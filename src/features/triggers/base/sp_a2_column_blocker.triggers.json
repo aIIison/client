@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Column Blocker",
+  "maps": [ "sp_a2_column_blocker" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/04_the-surprise/01_column-blocker.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Cutscene Trigger", "kind": "entity", "target_name": "blackout_lights_off_fade", "input": "Fade" },
+    { "name": "Button Press", "kind": "entity", "target_name": "cube_dropper_1-cube_dropper_relay", "input": "Trigger" },
+    { "name": "Door Activation", "kind": "entity", "target_name": "@exit_door-proxy", "input": "OnProxyRelay2" },
+    { "name": "Observation Room", "kind": "zone", "center": [ -848.5, -33.1, 352.35 ], "size": [ 126.94, 61.49, 190.99 ], "angle": 0 },
+    { "name": "OOB", "kind": "zone", "center": [ -900, 250, 300 ], "size": [ 150, 120, 300 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Three Gels",
+  "maps": [ "sp_a3_end" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/07_the-reunion/04_three-gels.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Fling", "kind": "zone", "center": [ -1105.75, 256.12, -3879.9 ], "size": [ 99.12, 191.69, 127.73 ], "angle": 0 },
+    { "name": "Ending Fling", "kind": "entity", "target_name": "helper01", "input": "Disable" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

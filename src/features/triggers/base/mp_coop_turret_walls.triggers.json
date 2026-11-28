@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "Turret Walls",
+  "maps": [ "mp_coop_turret_walls" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/03_hard-light-surfaces/06_turret-walls.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 576.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 576.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Slope", "kind": "zone", "center": [ -752, -1152, 768 ], "size": [ 224, 128, 384 ], "angle": 0 },
+    { "name": "Middle Trigger Blue", "kind": "entity", "target_name": "last_airlock-relay_blue_in", "input": "Trigger" },
+    { "name": "Middle Trigger Orange", "kind": "entity", "target_name": "last_airlock-relay_orange_in", "input": "Trigger" },
+    { "name": "Sphere Button", "kind": "entity", "target_name": "trigger_slimeroom_drop_ball-proxy", "input": "OnProxyRelay1" },
+    { "name": "Door Activation", "kind": "entity", "target_name": "button-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

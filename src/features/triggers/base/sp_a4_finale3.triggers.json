@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Finale 3",
+  "maps": [ "sp_a4_finale3" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/09_the-part-where-he-kills-you/03_finale-3.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "airlock_door2_brush", "input": "Disable" },
+    { "name": "Bomb Activation", "kind": "entity", "target_name": "bomb_1_button_relay", "input": "Trigger" },
+    { "name": "Gel Portal Entry", "kind": "entity", "target_name": "light_shadowed_02", "input": "TurnOn" },
+    { "name": "Funnel", "kind": "entity", "target_name": "column_smash_a", "input": "SetAnimation" },
+    { "name": "End Door Trigger", "kind": "entity", "target_name": "door_lair-proxy", "input": "OnProxyRelay1" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

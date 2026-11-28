@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Laser Catapult",
+  "maps": [ "sp_a4_laser_catapult" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/08_the-itch/08_laser-catapult.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "@entry_door-proxy", "input": "OnProxyRelay2" },
+    { "name": "Test Start", "kind": "entity", "target_name": "diag_laser_catapult_test_start", "input": "Trigger" },
+    { "name": "Faith Plate Hit", "kind": "entity", "target_name": "launch_arm", "input": "SetAnimation" },
+    { "name": "Floor Portal Passthrough", "kind": "zone", "center": [ -255.88, -319.92, 40.65 ], "size": [ 127.91, 127.98, 65.24 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

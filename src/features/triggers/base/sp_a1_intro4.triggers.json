@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Smooth Jazz",
+  "maps": [ "sp_a1_intro4" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/01_the-courtesy-call/04_smooth-jazz.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Dropper Trigger", "kind": "entity", "target_name": "logic_drop_box", "input": "Trigger" },
+    { "name": "Second Room", "kind": "entity", "target_name": "info_sign-proxy", "input": "OnProxyRelay1" },
+    { "name": "Cube Fizzle", "kind": "entity", "target_name": "section_2_box_2", "input": "Dissolve" },
+    { "name": "Trap Room", "kind": "entity", "target_name": "room_2_portal_deactivate_rl", "input": "Trigger" },
+    { "name": "End Door Trigger", "kind": "entity", "target_name": "door_2-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

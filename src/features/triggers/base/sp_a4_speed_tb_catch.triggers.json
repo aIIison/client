@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Propulsion Catch",
+  "maps": [ "sp_a4_speed_tb_catch" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/08_the-itch/10_propulsion-catch.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Chamber Trigger", "kind": "zone", "center": [ -608.05, 1675.93, -127.98 ], "size": [ 287.79, 104.09, 127.98 ], "angle": 0 },
+    { "name": "Crouch Fly", "kind": "crouch_fly" },
+    { "name": "Ramp", "kind": "zone", "center": [ -977.54, 1322.84, 153.57 ], "size": [ 48.93, 362.86, 193.93 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Firestorm",
+  "maps": [ "st_a2_firestorm", "sp_a2_firestorm" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/02_extended-relaxation/06_firestorm.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Crane Explosion", "kind": "entity", "target_name": "crane_seq_relay", "input": "Trigger" },
+    { "name": "Main Office Door", "kind": "entity", "target_name": "intro_ap", "input": "open" },
+    { "name": "Fire Lever", "kind": "entity", "target_name": "AutoInstance1-console_lever_hinge", "input": "Use" },
+    { "name": "Fire Door", "kind": "entity", "target_name": "o1_door_1-open", "input": "Trigger" },
+    { "name": "Boxes Room Door", "kind": "entity", "target_name": "wc_door_1-open", "input": "Trigger" },
+    { "name": "Gel Office Door", "kind": "entity", "target_name": "p1_ap_end", "input": "open" },
+    { "name": "Cube Dropper", "kind": "entity", "target_name": "tr_dropper-cube_dropper", "input": "Trigger" },
+    { "name": "Blue Gel Lever", "kind": "entity", "target_name": "tr_lever_hinge1", "input": "Use" },
+    { "name": "Sliding Door", "kind": "entity", "target_name": "AutoInstance1-lever_hinge", "input": "Use" },
+    { "name": "Vent Entry", "kind": "zone", "center": [ 2629, 1871, 352 ], "size": [ 8, 128, 128 ], "angle": 0 },
+    { "name": "Small Office Lever", "kind": "entity", "target_name": "Pre_Pump_Control_Room_Lever", "input": "Use" },
+    { "name": "Vault Room Door", "kind": "entity", "target_name": "Pre_Pump_Transition_Door_areaportal", "input": "open" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

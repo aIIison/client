@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "Vault Entrance",
+  "maps": [ "mp_coop_paint_longjump_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/05_mobility-gels/08_vault-entrance.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 896.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 896.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Second Room Blue", "kind": "zone", "center": [ 304, -4547.79, 961.06 ], "size": [ 287.95, 120.36, 125.74 ], "angle": 0, "player": 0 },
+    { "name": "Second Room Orange", "kind": "zone", "center": [ 304, -4547.79, 961.06 ], "size": [ 287.95, 120.36, 125.74 ], "angle": 0, "player": 1 },
+    { "name": "Gel Drop", "kind": "entity", "target_name": "relay_paint_start_2", "input": "Trigger" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Once Upon",
+  "maps": [ "st_a2_once_upon", "sp_a2_once_upon" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/02_extended-relaxation/03_once-upon.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "entry_door-door_open", "input": "Trigger" },
+    { "name": "Cube Dropper", "kind": "entity", "target_name": "cube_dropper_1-proxy", "input": "OnProxyRelay1" },
+    { "name": "Room 1 Exit Door", "kind": "entity", "target_name": "room_1_exit-door_open", "input": "Trigger" },
+    { "name": "Blue Gel", "kind": "entity", "target_name": "gel_sprayer_blue", "input": "Start" },
+    { "name": "Room 2", "kind": "zone", "center": [ 1858, -2543, 2200 ], "size": [ 100, 260, 140 ], "angle": 0 },
+    { "name": "Final Room", "kind": "zone", "center": [ 1450, -2357, 2584 ], "size": [ 30, 100, 150 ], "angle": 0 },
+    { "name": "Exit Door Open", "kind": "entity", "target_name": "AutoInstance1-r1_exit_door-door_open", "input": "Trigger" },
+    { "name": "Vent", "kind": "zone", "center": [ 2602, -2982, 2678 ], "size": [ 90, 40, 40 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

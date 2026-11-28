@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Future Starter",
+  "maps": [ "sp_a1_intro6" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/01_the-courtesy-call/06_future-starter.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "room_1_entry_door-proxy", "input": "OnProxyRelay2" },
+    { "name": "Portal Trigger", "kind": "entity", "target_name": "room_1_fling_portal_activate_rl", "input": "Trigger" },
+    { "name": "Button Activation", "kind": "entity", "target_name": "button_1-proxy", "input": "OnProxyRelay2" },
+    { "name": "Second Room", "kind": "entity", "target_name": "music.sp_a1_intro6", "input": "PlaySound" },
+    { "name": "Second Button Activation", "kind": "entity", "target_name": "button_2-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

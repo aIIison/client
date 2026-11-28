@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Ramp",
+  "maps": [ "st_a2_ramp", "sp_a2_ramp" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/02_extended-relaxation/05_ramp.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "elevator_door-door_open", "input": "Trigger" },
+    { "name": "Gel Button", "kind": "entity", "target_name": "gel_button", "input": "Use" },
+    { "name": "Cube Dropper", "kind": "entity", "target_name": "box_dropper-cube_dropper", "input": "Trigger" },
+    { "name": "Upper Platform", "kind": "zone", "center": [ -515, -252, 168 ], "size": [ 150, 400, 150 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

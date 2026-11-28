@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Propulsion Intro",
+  "maps": [ "sp_a3_speed_ramp" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/07_the-reunion/01_propulsion-intro.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Long Shot", "kind": "portal", "center": [ -68, -639.96, 896.17 ], "size": [ 5, 127.75, 127.29 ], "angle": 0 },
+    { "name": "Ending Portal Entry", "kind": "zone", "center": [ -38.72, -639.96, 896.17 ], "size": [ 58.49, 127.75, 127.29 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

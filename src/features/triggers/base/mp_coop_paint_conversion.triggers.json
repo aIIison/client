@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "Maintenance",
+  "maps": [ "mp_coop_paint_conversion" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/06_art-therapy/05_maintenance.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 39.281 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 39.281 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Portal Room", "kind": "zone", "center": [ -1378.28, 3262.04, 182.64 ], "size": [ 187.19, 316.02, 124.72 ], "angle": 0 },
+    { "name": "Elevator", "kind": "zone", "center": [ -1873.3, 4928.08, -1312.67 ], "size": [ 1054.17, 127.79, 318.6 ], "angle": 0 },
+    { "name": "Fall", "kind": "entity", "target_name": "disassembler_start_relay", "input": "Trigger" },
+    { "name": "End Area", "kind": "entity", "target_name": "paint_sprayer_white", "input": "Start" },
+    { "name": "Stairs", "kind": "entity", "target_name": "ramp_up_relay", "input": "Trigger" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

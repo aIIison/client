@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Turret Intro",
+  "maps": [ "sp_a2_turret_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/03_the-return/05_turret-intro.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Door Passthrough", "kind": "entity", "target_name": "aud_VFX.LightFlicker", "input": "PlaySound" },
+    { "name": "First Portal", "kind": "zone", "center": [ 587.4, -1697.66, -75.02 ], "size": [ 22.61, 130.61, 105.89 ], "angle": 0 },
+    { "name": "Second Portal", "kind": "zone", "center": [ 640.03, -1262.09, -64.1 ], "size": [ 128.01, 28.11, 127.27 ], "angle": 0 },
+    { "name": "Floor Portal", "kind": "zone", "center": [ 1071.63, -1311.99, -116.33 ], "size": [ 160.02, 127.95, 23.27 ], "angle": 0 },
+    { "name": "Cube Room Entry", "kind": "zone", "center": [ 332.35, -896.12, 128.29 ], "size": [ 24.63, 191.52, 255.35 ], "angle": 0 },
+    { "name": "Cube Room Wall", "kind": "zone", "center": [ 927.96, -972.34, 127.68 ], "size": [ 447.37, 39.25, 255.3 ], "angle": 0 },
+    { "name": "Ending Room", "kind": "zone", "center": [ 1131.03, -192.36, 127.65 ], "size": [ 41.88, 382.56, 255.23 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

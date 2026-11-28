@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Crazy Box",
+  "maps": [ "sp_a3_crazy_box" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/06_the-fall/05_crazy-box.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "First Room", "kind": "entity", "target_name": "ambient_sp_a3_crazy_box_b1", "input": "PlaySound" },
+    { "name": "Seamshot", "kind": "portal", "center": [ 896, -1024, 2048 ], "size": [ 256, 384, 5 ], "angle": 0 },
+    { "name": "Cube Grab", "kind": "entity", "target_name": "achievement_crazy_box_entity", "input": "FireEvent" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

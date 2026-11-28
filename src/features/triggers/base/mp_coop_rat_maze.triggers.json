@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "Rat Maze",
+  "maps": [ "mp_coop_rat_maze" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/01_team-building/04_rat-maze.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, -639.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, -639.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Maze", "kind": "entity", "target_name": "blue_player_points_rl", "input": "Enable" },
+    { "name": "End Portal", "kind": "zone", "center": [ -254.71, -223.75, -416.04 ], "size": [ 66.51, 127.81, 127.51 ], "angle": 0 },
+    { "name": "Door Activation", "kind": "entity", "target_name": "@exit_door", "input": "Open" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

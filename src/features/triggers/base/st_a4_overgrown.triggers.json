@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "Overgrown",
+  "maps": [ "st_a4_overgrown", "sp_a4_overgrown" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/04_organic-complications/01_overgrown.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "office_ap", "input": "Open" },
+    { "name": "Office Door", "kind": "entity", "target_name": "cs_virgil_156", "input": "Start" },
+    { "name": "Admin Override Button", "kind": "entity", "target_name": "office_button", "input": "Use" },
+    { "name": "Chamber 1 Door Trigger", "kind": "entity", "target_name": "door_5", "input": "Open" },
+    { "name": "Chamber 1 Laser Cube Dropper", "kind": "entity", "target_name": "laser_cube-Spawn", "input": "Trigger" },
+    { "name": "Chamber 1 Weighted Cube Dropper", "kind": "entity", "target_name": "Dropper-Spawn", "input": "Enable" },
+    { "name": "Chamber 1 Exit Door", "kind": "entity", "target_name": "door_3", "input": "Open" },
+    { "name": "Chamber 2 Door Trigger", "kind": "entity", "target_name": "door_4", "input": "Open" },
+    { "name": "Chamber 2 Weighted Cube Dropper", "kind": "entity", "target_name": "Dropper_r2-Spawn", "input": "Enable" },
+    { "name": "Gel Button", "kind": "entity", "target_name": "r2_gel", "input": "Start" },
+    { "name": "Exit Door", "kind": "entity", "target_name": "@exit_door", "input": "Open" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

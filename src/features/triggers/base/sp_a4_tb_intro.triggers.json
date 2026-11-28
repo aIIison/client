@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Funnel Intro",
+  "maps": [ "sp_a4_tb_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/08_the-itch/02_funnel-intro.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Zone", "kind": "zone", "center": [ 2015.92, 733.66, -270 ], "size": [ 64.1, 580.63, 600 ], "angle": 0 },
+    { "name": "Reportal", "kind": "zone", "center": [ 1312.19, 384.22, 415.43 ], "size": [ 64.33, 256.38, 253.77 ], "angle": 0 },
+    { "name": "Door Activation", "kind": "entity", "target_name": "button_1_pressed", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

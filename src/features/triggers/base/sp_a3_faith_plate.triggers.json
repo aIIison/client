@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "Faith Plate",
+  "maps": [ "st_a3_faith_plate", "sp_a3_faith_plate" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/03_the-ascent/04_faith-plate.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "Entry_Door", "input": "Open" },
+    { "name": "Chamber 1 Faith Plate", "kind": "entity", "target_name": "Test_1_Faith_Plate_Sound", "input": "PlaySound" },
+    { "name": "Cube Dropper", "kind": "entity", "target_name": "Test_1_Dropper_1-cube_dropper", "input": "Trigger" },
+    { "name": "Redirection Cube Dropper", "kind": "entity", "target_name": "@reflectocube_dropper", "input": "Trigger" },
+    { "name": "Lower Area", "kind": "zone", "center": [ 165, 3657, 184 ], "size": [ 500, 60, 150 ], "angle": 0 },
+    { "name": "Fling Panels", "kind": "entity", "target_name": "panels_open_rl", "input": "Trigger" },
+    { "name": "Fizzler Button", "kind": "entity", "target_name": "room_1_test_fizz-off", "input": "Trigger" },
+    { "name": "Chamber 1 Exit Door", "kind": "entity", "target_name": "Test_1_Exit_Door", "input": "Open" },
+    { "name": "BTS Area", "kind": "entity", "target_name": "BTS_1_Areaportal", "input": "Open" },
+    { "name": "Chamber 2 Faith Plate", "kind": "entity", "target_name": "Test_2_Faith_Plate_Sound", "input": "PlaySound" },
+    { "name": "Exit Door", "kind": "entity", "target_name": "Test_2_Exit_Door", "input": "Open" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Core",
+  "maps": [ "sp_a2_core" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/05_the-escape/04_core.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "First Room", "kind": "entity", "target_name": "music_sp_a2_core_b1", "input": "PlaySound" },
+    { "name": "Door Trap", "kind": "entity", "target_name": "rv_trap_fake_door_handle", "input": "open" },
+    { "name": "Vault", "kind": "entity", "target_name": "rv_player_clip", "input": "Kill" },
+    { "name": "Button Press", "kind": "entity", "target_name": "button_press_relay", "input": "Trigger" },
+    { "name": "Cutscene Activation", "kind": "entity", "target_name": "begin_core_swap_relay", "input": "Trigger" },
+    { "name": "Lift Cutscene Trigger", "kind": "entity", "target_name": "elevator_exit_door_close_relay", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

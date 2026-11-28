@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Funnel Drill",
+  "maps": [ "mp_coop_tbeam_drill" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/04_excursion-funnels/02_funnel-drill.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Catapult", "kind": "entity", "target_name": "catapult-proxy", "input": "OnProxyRelay1" },
+    { "name": "Replace", "kind": "portal", "center": [ 1824, 704, 32 ], "size": [ 192, 128, 64 ], "angle": 0, "player": 1 },
+    { "name": "Sphere Button", "kind": "entity", "target_name": "proxy", "input": "OnProxyRelay1" },
+    { "name": "Ball Block", "kind": "entity", "target_name": "exit_enable", "input": "Trigger" },
+    { "name": "End Trigger Blue", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay1" },
+    { "name": "End Trigger Orange", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay3" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Container Ride",
+  "maps": [ "sp_a1_intro1" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/01_the-courtesy-call/01_container-ride.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Sleep", "kind": "entity", "target_name": "return_to_bed_button", "input": "Kill" },
+    { "name": "Second Jump", "kind": "entity", "target_name": "@music_apple", "input": "PlaySound" },
+    { "name": "Room Trigger", "kind": "entity", "target_name": "relay_start_map", "input": "Trigger" },
+    { "name": "Second Room", "kind": "entity", "target_name": "drop_box_rl", "input": "Trigger" },
+    { "name": "Fizzler", "kind": "entity", "target_name": "departure_elevator-logic_source_elevator_door_open", "input": "Trigger" },
+    { "name": "End", "kind": "entity", "target_name": "departure_elevator-elevator_doorclose_playerclip", "input": "Enable" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

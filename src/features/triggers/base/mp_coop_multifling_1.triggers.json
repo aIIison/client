@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Multifling",
+  "maps": [ "mp_coop_multifling_1" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/02_mass-and-velocity/06_multifling.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, -127.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, -127.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Mid Room Door", "kind": "entity", "target_name": "button2-proxy", "input": "OnProxyRelay2" },
+    { "name": "Mid Room Blue", "kind": "entity", "target_name": "airlock_1-relay_blue_in", "input": "Trigger" },
+    { "name": "Mid Room Orange", "kind": "entity", "target_name": "airlock_1-relay_orange_in", "input": "Trigger" },
+    { "name": "Cube Button", "kind": "entity", "target_name": "dropper2-proxy", "input": "OnProxyRelay1" },
+    { "name": "Catapult", "kind": "entity", "target_name": "cat4-proxy", "input": "OnProxyRelay1" },
+    { "name": "Door Activation", "kind": "entity", "target_name": "button3-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

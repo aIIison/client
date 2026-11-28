@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Turret Blocker",
+  "maps": [ "sp_a2_turret_blocker" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/03_the-return/07_turret-blocker.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Door Passthrough", "kind": "entity", "target_name": "info_sign-proxy", "input": "OnProxyRelay1" },
+    { "name": "Turret Boost", "kind": "zone", "center": [ -624, 192, 192 ], "size": [ 32, 128, 128 ], "angle": 0 },
+    { "name": "Button Activation", "kind": "entity", "target_name": "button_1-proxy", "input": "OnProxyRelay9" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "Repulsion Intro",
+  "maps": [ "sp_a3_jump_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/06_the-fall/03_repulsion-intro.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Lights Trigger", "kind": "entity", "target_name": "@dark_column_flicker_start", "input": "Trigger" },
+    { "name": "First Room", "kind": "entity", "target_name": "ambient_sp_a3_jump_intro_b1", "input": "PlaySound" },
+    { "name": "Seamshot", "kind": "portal", "center": [ -1390, 910, 1020 ], "size": [ 20, 125, 150 ], "angle": 0 },
+    { "name": "Dropper Activation", "kind": "entity", "target_name": "room_1_cube_dropper-proxy", "input": "OnProxyRelay1" },
+    { "name": "Second Room Entry", "kind": "zone", "center": [ -1664, 1709, 864 ], "size": [ 125, 20, 150 ], "angle": 0 },
+    { "name": "Second Floor", "kind": "zone", "center": [ -1172.3, 1152, 1311.71 ], "size": [ 168.45, 255.94, 254.77 ], "angle": 0 },
+    { "name": "Last Portal Passthrough", "kind": "zone", "center": [ -1631.89, 797.21, 1634.26 ], "size": [ 162.59, 58.36, 157.63 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

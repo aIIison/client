@@ -30,9 +30,12 @@ New-Item -ItemType Directory -Force (Split-Path $Output) | Out-Null
 
 Copy-Item -LiteralPath (Join-Path $BuildDirectory $boot) -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $BuildDirectory $core) -Destination $stage -Force
-$ui = Join-Path $BuildDirectory 'ui'
-if (-not (Test-Path -LiteralPath $ui)) { throw "ui was not found in $BuildDirectory; run scripts/build.ps1 first." }
-Copy-Item -LiteralPath $ui -Destination (Join-Path $stage 'ui') -Recurse -Force
+# the UI and the base trigger sets sit next to the core.
+foreach ($folder in 'ui', 'triggers') {
+    $source = Join-Path $BuildDirectory $folder
+    if (-not (Test-Path -LiteralPath $source)) { throw "$folder was not found in $BuildDirectory; run scripts/build.ps1 first." }
+    Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force
+}
 Copy-Item -LiteralPath (Join-Path $repo 'README.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt') -Force
@@ -43,4 +46,4 @@ Compress-Archive -LiteralPath $stageItems -DestinationPath $Output -Force
 $hash = (Get-FileHash -LiteralPath $Output -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $(Split-Path -Leaf $Output)" | Set-Content -LiteralPath "$Output.sha256" -Encoding ascii
 Write-Host "Packaged $Output"
-Write-Host "Layout: $boot, $core, ui/, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"
+Write-Host "Layout: $boot, $core, ui/, triggers/, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"

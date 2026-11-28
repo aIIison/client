@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Mel Intro",
+  "maps": [ "st_a1_mel_intro", "sp_a1_mel_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/01_1952/02_mel-intro.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Staircase Exit", "kind": "zone", "center": [ -482, -320, 12488 ], "size": [ 400, 340, 20 ], "angle": 0 },
+    { "name": "Building Entry", "kind": "zone", "center": [ -480, 2183, 12528 ], "size": [ 120, 220, 5 ], "angle": 0 },
+    { "name": "Sitting Room Door", "kind": "entity", "target_name": "Sitting_Room_Door_Left_Move", "input": "Open" },
+    { "name": "Red Carpet Hallway", "kind": "zone", "center": [ 595, 3657, 12272 ], "size": [ 300, 150, 5 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

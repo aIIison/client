@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Turret Warehouse",
+  "maps": [ "mp_coop_tbeam_end" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/04_excursion-funnels/09_turret-warehouse.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 384.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 384.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Conveyor Hop", "kind": "zone", "center": [ 440.75, -105.61, 105.85 ], "size": [ 142.44, 434.3, 203.13 ], "angle": 0 },
+    { "name": "Wall Portal Exit", "kind": "zone", "center": [ 1760.36, 188.87, 160 ], "size": [ 319.23, 134.2, 127.33 ], "angle": 0 },
+    { "name": "Blue Funnel Exit", "kind": "entity", "target_name": "relay_blue_in", "input": "Trigger" },
+    { "name": "Orange Funnel Exit", "kind": "entity", "target_name": "relay_orange_in", "input": "Trigger" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Laser Over Goo",
+  "maps": [ "sp_a2_laser_over_goo" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/02_the-cold-boot/04_laser-over-goo.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Panels Trigger", "kind": "entity", "target_name": "InstanceAuto69-corridor_repair-proxy", "input": "OnProxyRelay1" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_1-proxy", "input": "OnProxyRelay2" },
+    { "name": "Button Press", "kind": "entity", "target_name": "cube_dropper-proxy", "input": "OnProxyRelay1" },
+    { "name": "Button Activation", "kind": "entity", "target_name": "button_1-proxy", "input": "OnProxyRelay1" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

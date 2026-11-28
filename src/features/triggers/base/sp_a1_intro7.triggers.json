@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Secret Panel",
+  "maps": [ "sp_a1_intro7" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/01_the-courtesy-call/07_secret-panel.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Door Passthrough", "kind": "entity", "target_name": "ceiling_drips_2_particles", "input": "Start" },
+    { "name": "Waffle Shot", "kind": "portal", "center": [ -2368, 300, 1500 ], "size": [ 5, 100, 300 ], "angle": 0 },
+    { "name": "Transition Trigger", "kind": "entity", "target_name": "transition_airlock_door_close_rl", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

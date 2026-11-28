@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Wakeup",
+  "maps": [ "sp_a1_wakeup" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/01_the-courtesy-call/08_wakeup.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "training_door", "input": "Open" },
+    { "name": "Mid Entry", "kind": "zone", "center": [ 8201.53, 1215.7, 480.03 ], "size": [ 20, 200, 200 ], "angle": 0 },
+    { "name": "Drop", "kind": "zone", "center": [ 10791.87, 1305.97, -335.96 ], "size": [ 500, 500, 25 ], "angle": 0 },
+    { "name": "Catwalk Dialogue", "kind": "entity", "target_name": "@glados", "input": "RunScriptCode", "parameter": "sp_a1_wakeup_Do_Not_Look_Down()" },
+    { "name": "Elevator Dialogue", "kind": "entity", "target_name": "@glados", "input": "RunScriptCode", "parameter": "sp_a1_wakeup_This_Is_Breaker_Room()" },
+    { "name": "Wheatley", "kind": "entity", "target_name": "socket_powered_rl", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

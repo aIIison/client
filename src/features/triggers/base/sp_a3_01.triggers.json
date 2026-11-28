@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "Underground",
+  "maps": [ "sp_a3_01" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/06_the-fall/01_underground.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Second Portal Passthrough", "kind": "entity", "target_name": "ambient_sp_a3_01_b3", "input": "PlaySound" },
+    { "name": "Catwalk", "kind": "entity", "target_name": "helper_01", "input": "Disable" },
+    { "name": "Ravine", "kind": "entity", "target_name": "ambient_sp_a3_01_b5", "input": "PlaySound" },
+    { "name": "Long Shot Portal", "kind": "portal", "center": [ 4879.93, 4269.74, -544 ], "size": [ 127.23, 132.32, 5 ], "angle": 0 },
+    { "name": "Portal Entry", "kind": "zone", "center": [ 4879.93, 4269.74, -509.76 ], "size": [ 127.23, 132.32, 68.42 ], "angle": 0 },
+    { "name": "First Button Press", "kind": "entity", "target_name": "timer2b-TimerStart", "input": "OnProxyRelay1" },
+    { "name": "Second Button Press", "kind": "entity", "target_name": "timer1b-TimerStart", "input": "OnProxyRelay2" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

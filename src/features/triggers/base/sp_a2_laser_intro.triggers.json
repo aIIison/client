@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Laser Intro",
+  "maps": [ "sp_a2_laser_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/02_the-cold-boot/01_laser-intro.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Door Entry", "kind": "entity", "target_name": "start", "input": "Trigger" },
+    { "name": "Elevator Trigger", "kind": "entity", "target_name": "departure_elevator-blocked_elevator_tube_anim", "input": "Trigger" },
+    { "name": "Elevator Entry", "kind": "entity", "target_name": "departure_elevator-elevator_doorclose_playerclip", "input": "Enable" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

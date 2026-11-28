@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Team Retrieval",
+  "maps": [ "mp_coop_come_along" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/02_mass-and-velocity/03_team-retrieval.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, -319.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, -319.969 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Panels", "kind": "entity", "target_name": "button1-proxy", "input": "OnProxyRelay1" },
+    { "name": "Sphere Button", "kind": "entity", "target_name": "trigger_slimeroom_drop_ball-proxy", "input": "OnProxyRelay1" },
+    { "name": "Floor Portal", "kind": "zone", "center": [ 1023.93, 1696.03, -352 ], "size": [ 127.74, 127.57, 155.94 ], "angle": 0 },
+    { "name": "Door Activation", "kind": "entity", "target_name": "button2-proxy", "input": "OnProxyRelay1" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

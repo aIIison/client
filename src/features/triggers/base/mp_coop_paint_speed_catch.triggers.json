@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "Propulsion Retrieval",
+  "maps": [ "mp_coop_paint_speed_catch" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/05_mobility-gels/07_propulsion-retrieval.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Gel Drop", "kind": "entity", "target_name": "paint_sprayer2_start", "input": "Trigger" },
+    { "name": "Slanted Portal Exit", "kind": "zone", "center": [ 704, 566.96, 347.91 ], "size": [ 126.93, 63.65, 110.27 ], "angle": 0 },
+    { "name": "Panels", "kind": "entity", "target_name": "platform_button", "input": "Press" },
+    { "name": "Cube Drop", "kind": "entity", "target_name": "box_buttons", "input": "Press" },
+    { "name": "Door Activation", "kind": "entity", "target_name": "sphere_button-proxy", "input": "OnProxyRelay2" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

@@ -4,9 +4,11 @@
 #include "game_state.h"
 #include "timer/timer.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <thread>
 #include <vector>
 
 // mtriggers: custom split triggers for single maps. A trigger set is one
@@ -87,7 +89,7 @@ namespace p2sr::triggers {
 		std::vector< std::string > m_categories;  // e.g. "cm"; empty for every category
 	};
 
-	// where a set came from, for the base-set updater (3.13).
+	// where a set came from: the base sets are installed by commit (install_base).
 	struct source_t {
 		std::string m_upstream;  // e.g. "p2sr/portal2-mtriggers"
 		std::string m_commit;
@@ -157,6 +159,64 @@ namespace p2sr::triggers {
 	// false when neither exists; false with a message when one exists but
 	// can't be used (then the other is not tried, so a broken edit shows).
 	bool load_for_map( const char* user_data, const char* map, trigger_set_t& set, std::string& error );
+
+	// ---- the base set -----------------------------------------------------------
+
+	// the community set the client ships, converted from this upstream.
+	inline constexpr const char* base_upstream{ "p2sr/portal2-mtriggers" };
+
+	// every category file in a portal2-mtriggers checkout (the mtriggers.cfg
+	// files only exec the others) through import_sar, each set's source filled
+	// with base_upstream, commit and the file's path in the checkout. false
+	// with the file and the message for the first file that doesn't import.
+	bool import_upstream( const char* checkout, const char* commit, std::vector< trigger_set_t >& sets, std::string& error );
+
+	// what install_base did.
+	struct base_install_t {
+		std::size_t m_sets{ };     // shipped map files found
+		std::size_t m_updated{ };  // written into user data this time
+		std::size_t m_failed{ };   // shipped files that couldn't be read or written
+		std::string m_commit;      // the shipped set's upstream commit
+		std::string m_problem;     // the first failure; empty when every set is current
+	};
+
+	// brings <user data>/triggers/base/ up to the shipped set in the folder
+	// shipped (<core folder>/triggers/base): a map file is written when it is
+	// missing, can't be read, or holds another source commit than the
+	// shipped one. triggers/user/ is never touched. false when anything
+	// couldn't be read or written; result says what.
+	bool install_base( const char* shipped, const char* user_data, base_install_t& result );
+
+	// runs install_base once on a worker, so startup never waits on disk.
+	class BaseInstaller {
+	public:
+		BaseInstaller( ) = default;
+		~BaseInstaller( );
+		BaseInstaller( const BaseInstaller& )            = delete;
+		BaseInstaller& operator=( const BaseInstaller& ) = delete;
+
+		// false when the worker couldn't start (result( ) says why) or one still runs.
+		bool start( const char* shipped, const char* user_data );
+
+		// waits for the worker; the result stays. safe to call twice.
+		void stop( );
+
+		bool done( ) const noexcept {
+			return m_done.load( std::memory_order_acquire );
+		}
+
+		// valid once done( ).
+		const base_install_t& result( ) const noexcept {
+			return m_result;
+		}
+
+	private:
+		std::thread      m_thread;
+		std::atomic_bool m_done{ };
+		base_install_t   m_result;
+		std::string      m_shipped;
+		std::string      m_user_data;
+	};
 
 	// ---- the matcher ------------------------------------------------------------
 

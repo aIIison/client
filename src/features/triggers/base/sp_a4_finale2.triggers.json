@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Finale 2",
+  "maps": [ "sp_a4_finale2" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/09_the-part-where-he-kills-you/02_finale-2.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Chamber Trigger", "kind": "entity", "target_name": "shake_chamber_move", "input": "StartShake" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "areaportal_airlock_1", "input": "Open" },
+    { "name": "Crouch Fly", "kind": "crouch_fly" },
+    { "name": "Second Door Trigger", "kind": "entity", "target_name": "bts_door_2-proxy", "input": "OnProxyRelay1" },
+    { "name": "Last Room", "kind": "entity", "target_name": "light_shadowed_05", "input": "TurnOn" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

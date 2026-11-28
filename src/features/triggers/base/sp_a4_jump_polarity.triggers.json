@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Repulsion Polarity",
+  "maps": [ "sp_a4_jump_polarity" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/08_the-itch/11_repulsion-polarity.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Pipe Trigger", "kind": "entity", "target_name": "diag_jump_polarity_sorry", "input": "Trigger" },
+    { "name": "Crouch Fly", "kind": "crouch_fly" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

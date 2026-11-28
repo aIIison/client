@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Gel Maze",
+  "maps": [ "mp_coop_paint_rat_maze" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/06_art-therapy/08_gel-maze.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 256.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 256.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Portal Entry", "kind": "zone", "center": [ -573.35, -0.1, 703.71 ], "size": [ 69.24, 255.73, 127.07 ], "angle": 0 },
+    { "name": "Cube Button", "kind": "entity", "target_name": "cube_dropper_01-proxy", "input": "OnProxyRelay1" },
+    { "name": "Slanted Portal", "kind": "zone", "center": [ 575.95, 95.71, 577.8 ], "size": [ 127.83, 56.84, 114.41 ], "angle": 0 },
+    { "name": "Door Activation", "kind": "entity", "target_name": "@exit_door", "input": "Open" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

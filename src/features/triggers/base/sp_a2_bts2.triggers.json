@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Escape",
+  "maps": [ "sp_a2_bts2" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/04_the-surprise/05_escape.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Turret Trigger", "kind": "entity", "target_name": "player_clip", "input": "Enable" },
+    { "name": "Portal Passthrough", "kind": "entity", "target_name": "first_turret_arena_music_stop", "input": "Trigger" },
+    { "name": "Stairs", "kind": "entity", "target_name": "destruction_flashlight_o1", "input": "TurnOn" },
+    { "name": "Penultimate Straight", "kind": "zone", "center": [ 1750, 31, 240 ], "size": [ 500, 70, 10 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

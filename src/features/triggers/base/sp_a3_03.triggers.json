@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Cave Johnson",
+  "maps": [ "sp_a3_03" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/06_the-fall/02_cave-johnson.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Catwalk Portal Entry", "kind": "zone", "center": [ -6107.5, 279.05, -4800.82 ], "size": [ 72.95, 300.99, 382.31 ], "angle": 0 },
+    { "name": "Cliffshot", "kind": "portal", "center": [ -6367.969, 2351.978, -3573 ], "size": [ 5, 351.969, 2306 ], "angle": 0 },
+    { "name": "Portal Stand", "kind": "zone", "center": [ -4976.03, 1113.87, -2644.6 ], "size": [ 103.94, 37.67, 138.07 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

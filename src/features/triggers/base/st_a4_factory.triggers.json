@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "Factory",
+  "maps": [ "st_a4_factory", "sp_a4_factory" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/04_organic-complications/05_factory.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "AutoInstance1-inlex_door_entry", "input": "Open" },
+    { "name": "Broken Catwalks", "kind": "zone", "center": [ 2947, -565, 259 ], "size": [ 150, 50, 170 ], "angle": 0 },
+    { "name": "Vault Door 1", "kind": "entity", "target_name": "virgil_train", "input": "StartForward" },
+    { "name": "Factory Lever", "kind": "entity", "target_name": "BTS_3_Door_1_Trigger", "input": "Enable" },
+    { "name": "Wall Portal", "kind": "portal", "center": [ 4346, -351, 320 ], "size": [ 50, 150, 150 ], "angle": 0 },
+    { "name": "Turret Room Door", "kind": "entity", "target_name": "BTS_4_Turret", "input": "Enable" },
+    { "name": "Turret Office Door", "kind": "entity", "target_name": "BTS_4_Door_1", "input": "SetAnimation", "parameter": "Open" },
+    { "name": "Panels Office Door", "kind": "entity", "target_name": "InstanceAuto10-door_model", "input": "SetAnimation", "parameter": "Open" },
+    { "name": "Catwalks Door", "kind": "entity", "target_name": "AutoInstance1-d_factory_end_door", "input": "SetAnimation", "parameter": "vert_door_opening" },
+    { "name": "Dark Office Door", "kind": "entity", "target_name": "AutoInstance1-do_ap", "input": "Open" },
+    { "name": "Elevator Door Lever", "kind": "entity", "target_name": "AutoInstance1-do_lever_hinge", "input": "Use" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

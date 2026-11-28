@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "name": "Catapult Intro",
+  "maps": [ "sp_a2_catapult_intro" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/02_the-cold-boot/05_catapult-intro.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Cube Push", "kind": "entity", "target_name": "hallway_sim_go", "input": "Trigger" },
+    { "name": "Catapult Trigger", "kind": "entity", "target_name": "catapult_target_relay", "input": "Trigger" },
+    { "name": "Second Catapult Trigger", "kind": "entity", "target_name": "launch_sound2b", "input": "PlaySound" },
+    { "name": "Wall Portal", "kind": "zone", "center": [ -32.28, -1382.97, -159.77 ], "size": [ 448.43, 113.99, 320.45 ], "angle": 0 },
+    { "name": "Door Passthrough", "kind": "entity", "target_name": "departure_elevator-blocked_elevator_tube_anim", "input": "Trigger" },
+    { "name": "Elevator Entry", "kind": "entity", "target_name": "departure_elevator-elevator_doorclose_playerclip", "input": "Enable" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

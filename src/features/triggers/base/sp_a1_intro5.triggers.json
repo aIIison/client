@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Cube Momentum",
+  "maps": [ "sp_a1_intro5" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/01_the-courtesy-call/05_cube-momentum.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Portal Trigger", "kind": "entity", "target_name": "room_1_portal_activate_rl", "input": "Trigger" },
+    { "name": "Button Press", "kind": "entity", "target_name": "cube_dropper_2-proxy", "input": "OnProxyRelay1" },
+    { "name": "Cube Grab", "kind": "entity", "target_name": "cube_dropper_2-cube_dropper_box", "input": "Use" },
+    { "name": "Door", "kind": "entity", "target_name": "departure_elevator-blocked_elevator_tube_anim", "input": "Trigger" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

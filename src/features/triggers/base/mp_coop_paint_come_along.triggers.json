@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Repulsion Jumps",
+  "maps": [ "mp_coop_paint_come_along" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/coop/05_mobility-gels/01_repulsion-jumps.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Ground Blue", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 0 },
+    { "name": "Ground Orange", "kind": "zone", "center": [ 0, 0, 0.031 ], "size": [ 65536, 65536, 50 ], "angle": 0, "player": 1 },
+    { "name": "Boost", "kind": "zone", "center": [ 64, 32, 344 ], "size": [ 640, 448, 440 ], "angle": 0 },
+    { "name": "Final Portal", "kind": "portal", "center": [ 32, 384, 576 ], "size": [ 64, 128, 128 ], "angle": 0 },
+    { "name": "End Trigger Blue", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay1" },
+    { "name": "End Trigger Orange", "kind": "entity", "target_name": "team_door-team_proxy", "input": "OnProxyRelay3" },
+    { "name": "Flags Blue", "kind": "flags", "player": 0 },
+    { "name": "Flags Orange", "kind": "flags", "player": 1 },
+    { "name": "End", "kind": "end", "action": "stop" }
+  ]
+}

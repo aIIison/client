@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "Funnel Over Goo",
+  "maps": [ "st_a4_tb_over_goo", "sp_a4_tb_over_goo" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "mel/04_organic-complications/02_funnel-over-goo.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "Entrance_Door", "input": "Open" },
+    { "name": "Crouch Fly", "kind": "crouch_fly" },
+    { "name": "Chamber 1 Exit Door", "kind": "entity", "target_name": "Exit_Door", "input": "Open" },
+    { "name": "Chamber 2 Entry Door", "kind": "entity", "target_name": "r2_entrance_door", "input": "Open" },
+    { "name": "Cube Dropper", "kind": "entity", "target_name": "@cube_dropper4", "input": "Trigger" },
+    { "name": "Redirection Cube Dropper", "kind": "entity", "target_name": "cube_dropper1", "input": "Trigger" },
+    { "name": "Exit Door", "kind": "entity", "target_name": "r2_exit_door", "input": "Open" },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}

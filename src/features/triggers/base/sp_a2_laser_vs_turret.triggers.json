@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Laser vs Turret",
+  "maps": [ "sp_a2_laser_vs_turret" ],
+  "default_action": "split",
+  "conditions": { "categories": [ "cm" ] },
+  "source": { "upstream": "p2sr/portal2-mtriggers", "commit": "a3c59926a35e083271286e23db6c06e631f98f05", "file": "portal2/sp/03_the-return/08_laser-vs-turret.cfg" },
+  "rules": [
+    { "name": "Start", "kind": "load", "action": "force_start" },
+    { "name": "Door Trigger", "kind": "entity", "target_name": "door_0-proxy", "input": "OnProxyRelay2" },
+    { "name": "Floor Button", "kind": "entity", "target_name": "button_1_pressed", "input": "Trigger" },
+    { "name": "Cube Grab", "kind": "entity", "target_name": "room_10_box2", "input": "Use" },
+    { "name": "Laser Cube Grab", "kind": "entity", "target_name": "room_10_box3", "input": "Use" },
+    { "name": "Ending Area", "kind": "zone", "center": [ 186, 447, 320 ], "size": [ 15, 125, 150 ], "angle": 0 },
+    { "name": "OOB", "kind": "zone", "center": [ 153.49, -234.07, 540.65 ], "size": [ 178.91, 159.9, 87.15 ], "angle": 0 },
+    { "name": "Lower Landing", "kind": "zone", "center": [ 336.95, -264.22, 287.42 ], "size": [ 61.89, 111.5, 122.08 ], "angle": 0 },
+    { "name": "Re-Entry", "kind": "zone", "center": [ 360.34, -359.72, 135.35 ], "size": [ 303.26, 81.36, 46.63 ], "angle": 0 },
+    { "name": "Flags", "kind": "flags", "action": "stop" }
+  ]
+}
