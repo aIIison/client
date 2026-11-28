@@ -5,12 +5,14 @@ list(APPEND P2SR_BOOT_SOURCES
   src/boot/boot_hooks_windows.cpp
   src/boot/boot_log_windows.cpp
   src/boot/boot_log_linux.cpp
-  src/boot/boot_text_windows.cpp
   src/boot/main_windows.cpp
   src/boot/main_linux.cpp
   src/core/files.cpp
   src/os/os_windows.cpp
   src/os/os_linux.cpp
+  src/os/text_windows.cpp
+  src/os/user_data_windows.cpp
+  src/os/user_data_linux.cpp
 )
 
 # the boot step's portable logic (command line, Steam library files) also goes

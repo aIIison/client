@@ -1,12 +1,12 @@
 #include "boot_launch.h"
 #include "boot_log.h"
 #include "files.h"
+#include "os.h"
 #include "text.h"
 
 #include <unistd.h>
 
 #include <cerrno>
-#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -29,13 +29,6 @@ namespace p2sr::boot {
 
 		bool file_exists( const std::string& path ) {
 			return access( path.c_str( ), F_OK ) == 0;
-		}
-
-		std::string own_path( ) {
-			char          buffer[ PATH_MAX ]{ };
-			const ssize_t length = readlink( "/proc/self/exe", buffer, sizeof( buffer ) - 1 );
-
-			return length > 0 ? std::string( buffer, static_cast< std::size_t >( length ) ) : std::string( );
 		}
 
 		// Portal 2's folder from Steam's libraries, for running p2sr without
@@ -110,7 +103,7 @@ namespace p2sr::boot {
 			open_log( );
 			write_log( "[p2sr] p2sr %s starting", P2SR_VERSION );
 
-			const std::string self = own_path( );
+			const std::string self = os::executable_path( );
 			if( self.empty( ) )
 				return fail( "couldn't find its own path (/proc/self/exe)." );
 

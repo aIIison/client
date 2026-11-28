@@ -1,5 +1,7 @@
 #include "http.h"
 
+#include "text_windows.h"
+
 #include <Windows.h>
 #include <winhttp.h>
 
@@ -40,35 +42,6 @@ namespace p2sr::os {
 		private:
 			HINTERNET m_handle;
 		};
-
-		std::wstring widen( const char* text ) {
-			if( !text || !text[ 0 ] )
-				return { };
-
-			const int length = MultiByteToWideChar( CP_UTF8, 0, text, -1, nullptr, 0 );
-			if( length <= 0 )
-				return { };
-
-			std::wstring out( static_cast< std::size_t >( length ), L'\0' );
-			MultiByteToWideChar( CP_UTF8, 0, text, -1, out.data( ), length );
-			out.resize( static_cast< std::size_t >( length - 1 ) );
-
-			return out;
-		}
-
-		std::string narrow( const std::wstring& text ) {
-			if( text.empty( ) )
-				return { };
-
-			const int size = WideCharToMultiByte( CP_UTF8, 0, text.data( ), static_cast< int >( text.size( ) ), nullptr, 0, nullptr, nullptr );
-			if( size <= 0 )
-				return { };
-
-			std::string out( static_cast< std::size_t >( size ), '\0' );
-			WideCharToMultiByte( CP_UTF8, 0, text.data( ), static_cast< int >( text.size( ) ), out.data( ), size, nullptr, nullptr );
-
-			return out;
-		}
 
 		// a response header as text; empty when the server didn't send it.
 		std::wstring query_header( HINTERNET request, DWORD header ) {
@@ -111,7 +84,7 @@ namespace p2sr::os {
 			return response;
 		}
 
-		const std::wstring url = widen( request.m_url );
+		const std::wstring url = to_wide( request.m_url );
 		URL_COMPONENTS     parts{ };
 		parts.dwStructSize      = sizeof( parts );
 		parts.dwHostNameLength  = static_cast< DWORD >( -1 );
@@ -128,7 +101,7 @@ namespace p2sr::os {
 		if( path.empty( ) )
 			path = L"/";
 
-		const std::wstring agent = widen( request.m_user_agent );
+		const std::wstring agent = to_wide( request.m_user_agent ? request.m_user_agent : "" );
 		const Handle       session{ WinHttpOpen( agent.empty( ) ? nullptr : agent.c_str( ), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0 ) };
 		if( !session )
 			return failure( response, "open" );
@@ -154,9 +127,9 @@ namespace p2sr::os {
 
 		std::wstring headers;
 		if( request.m_if_none_match && request.m_if_none_match[ 0 ] )
-			headers += L"If-None-Match: " + widen( request.m_if_none_match ) + L"\r\n";
+			headers += L"If-None-Match: " + to_wide( request.m_if_none_match ) + L"\r\n";
 		if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] )
-			headers += L"If-Modified-Since: " + widen( request.m_if_modified_since ) + L"\r\n";
+			headers += L"If-Modified-Since: " + to_wide( request.m_if_modified_since ) + L"\r\n";
 
 		const BOOL sent = WinHttpSendRequest( handle.get( ), headers.empty( ) ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str( ), headers.empty( ) ? 0 : static_cast< DWORD >( -1 ), WINHTTP_NO_REQUEST_DATA, 0, 0, 0 );
 		if( !sent || !WinHttpReceiveResponse( handle.get( ), nullptr ) )
@@ -166,8 +139,8 @@ namespace p2sr::os {
 		DWORD size{ sizeof( code ) };
 		WinHttpQueryHeaders( handle.get( ), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX );
 		response.m_code          = static_cast< std::int32_t >( code );
-		response.m_etag          = narrow( query_header( handle.get( ), WINHTTP_QUERY_ETAG ) );
-		response.m_last_modified = narrow( query_header( handle.get( ), WINHTTP_QUERY_LAST_MODIFIED ) );
+		response.m_etag          = to_utf8( query_header( handle.get( ), WINHTTP_QUERY_ETAG ) );
+		response.m_last_modified = to_utf8( query_header( handle.get( ), WINHTTP_QUERY_LAST_MODIFIED ) );
 
 		if( code == 304 ) {
 			response.m_status = http_status_t::not_modified;

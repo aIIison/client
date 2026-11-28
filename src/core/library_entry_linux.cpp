@@ -1,64 +1,43 @@
 #include "bridge_logic.h"
 #include "client.h"
+#include "os.h"
+#include "text.h"
 #include "ui_backend.h"
+#include "user_data.h"
 #include "version.h"
 
 #include <dlfcn.h>
-#include <fcntl.h>
-#include <unistd.h>
 
-#include <climits>
-#include <cstdio>
+#include <cstdarg>
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
 #include <string>
 
 namespace p2sr {
 	namespace {
-		// the engine console doesn't exist yet when the core loads, so the
-		// first lines go to the boot log, <user data>/logs/p2sr.log, which
-		// p2sr opened. the core's own logging replaces this once the engine
-		// bridge (#8) is in.
-		void early_log( const char* text ) {
-			std::string path;
-			const char* data = std::getenv( "XDG_DATA_HOME" );
-			const char* home = std::getenv( "HOME" );
-			if( data && data[ 0 ] == '/' )
-				path = std::string( data ) + "/p2sr-client/logs/p2sr.log";
-			else if( home && home[ 0 ] == '/' )
-				path = std::string( home ) + "/.local/share/p2sr-client/logs/p2sr.log";
-			else
-				return;
-
-			timespec now{ };
-			clock_gettime( CLOCK_REALTIME, &now );
-			std::tm local{ };
-			localtime_r( &now.tv_sec, &local );
-			char      line[ 256 ]{ };
-			const int length = std::snprintf( line, sizeof( line ), "%02d:%02d:%02d.%03ld %s\n", local.tm_hour, local.tm_min, local.tm_sec, now.tv_nsec / 1000000, text );
-
-			// append-only, like p2sr's own descriptor on the file.
-			const int file = open( path.c_str( ), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644 );
-			if( file < 0 )
-				return;
-			if( length > 0 ) {
-				const ssize_t unused = write( file, line, std::strlen( line ) );
-				static_cast< void >( unused );
-			}
-			close( file );
+		// the user data folder this run uses: the default until start-up has
+		// read -p2sr_data. a function's static, as load( ) below may log
+		// before the core's globals are constructed.
+		std::string& user_data_in_use( ) {
+			static std::string folder = os::user_data_folder( );
+			return folder;
 		}
 
-		// $XDG_DATA_HOME/p2sr-client, else ~/.local/share/p2sr-client: the
-		// folder the boot log is in. empty when neither is set.
-		std::string user_data_folder( ) {
-			const char* data = std::getenv( "XDG_DATA_HOME" );
-			const char* home = std::getenv( "HOME" );
-			if( data && data[ 0 ] == '/' )
-				return std::string( data ) + "/p2sr-client";
-			if( home && home[ 0 ] == '/' )
-				return std::string( home ) + "/.local/share/p2sr-client";
-			return { };
+		// the engine console doesn't exist yet when the core loads, so the
+		// first lines go to the boot log, <user data>/logs/p2sr.log, which
+		// p2sr opened.
+		void early_log( const char* format, ... ) {
+			const std::string& folder = user_data_in_use( );
+			if( folder.empty( ) )
+				return;
+
+			char         line[ 1024 ]{ };
+			std::va_list arguments;
+			va_start( arguments, format );
+			const std::size_t length = os::format_log_line( line, sizeof( line ), format, arguments );
+			va_end( arguments );
+
+			os::append_file( folder + "/logs/p2sr.log", line, length );
 		}
 
 		bool has_argument( int count, char** arguments, const char* name ) {
@@ -72,9 +51,11 @@ namespace p2sr {
 		// what p2sr_core_start does on Windows: the client's features install
 		// now, before the engine loads.
 		void start_client( int count, char** arguments ) {
-			const launch_options_t options   = parse_launch_options( count, arguments );
-			const std::string      user_data = options.m_data && options.m_data[ 0 ] ? std::string( options.m_data ) : user_data_folder( );
-			const bool             started   = g_client.startup( { user_data.c_str( ), options.m_safe } );
+			const launch_options_t options = parse_launch_options( count, arguments );
+			if( options.m_data && options.m_data[ 0 ] )
+				user_data_in_use( ) = options.m_data;
+			const std::string user_data = user_data_in_use( );
+			const bool        started   = g_client.startup( { user_data.c_str( ), options.m_safe } );
 			early_log( started ? "[p2sr] client started" : "[p2sr] client couldn't start: no user data folder" );
 			if( !started || !has_argument( count, arguments, "-p2sr_ui_test" ) )
 				return;
@@ -92,14 +73,7 @@ namespace p2sr {
 		// script, Steam's runtime tools, and the game. only the game binary
 		// is ours to start in.
 		bool in_game( ) {
-			char          buffer[ PATH_MAX ]{ };
-			const ssize_t length = readlink( "/proc/self/exe", buffer, sizeof( buffer ) - 1 );
-			if( length <= 0 )
-				return false;
-
-			const char* slash = std::strrchr( buffer, '/' );
-
-			return std::strcmp( slash ? slash + 1 : buffer, "portal2_linux" ) == 0;
+			return base_name( os::executable_path( ) ) == "portal2_linux";
 		}
 
 		// takes every p2sr_core.so out of LD_PRELOAD, so what the game starts
@@ -119,9 +93,7 @@ namespace p2sr {
 					continue;
 				}
 
-				const std::size_t slash = entry.rfind( '/' );
-				const std::string name  = slash == std::string::npos ? entry : entry.substr( slash + 1 );
-				if( !entry.empty( ) && name != "p2sr_core.so" )
+				if( !entry.empty( ) && base_name( entry ) != "p2sr_core.so" )
 					kept += ( kept.empty( ) ? "" : ":" ) + entry;
 				entry.clear( );
 				if( value == '\0' )
@@ -159,10 +131,7 @@ namespace p2sr {
 
 			// loaded by p2sr, engine.so comes much later (LauncherMain); if
 			// it is already here, something else loaded us and the log says so.
-			void* engine = dlopen( "engine.so", RTLD_NOW | RTLD_NOLOAD );
-			early_log( engine ? "[p2sr] loaded after engine" : "[p2sr] loaded before engine" );
-			if( engine )
-				dlclose( engine );
+			early_log( os::find_module( "engine.so" ) ? "[p2sr] loaded after engine" : "[p2sr] loaded before engine" );
 		}
 	}
 }

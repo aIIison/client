@@ -4,12 +4,10 @@
 
 // the boot log. the engine console isn't up while the boot step and the
 // core's early start-up run, so their messages go to the debugger and to
-// <user data>/logs/p2sr.log. the core appends to the same file.
+// <user data>/logs/p2sr.log (os::user_data_folder). the core appends to the
+// same file.
 namespace p2sr::boot {
-	// the user data folder, %APPDATA%\P2SR Client; empty when unknown.
-	std::string user_data_folder( );
-
-	// moves the last run's log to p2sr.previous.log and opens a new one.
+	// moves the last run's log to p2sr.previous.log and starts a new one.
 	// logging is best effort: without a log file, lines still reach the debugger.
 	void open_log( );
 
