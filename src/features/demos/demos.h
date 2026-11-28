@@ -93,6 +93,11 @@ namespace p2sr::demos {
 			return m_recording;
 		}
 
+		// off: no new recording starts; one that runs finishes as usual.
+		void set_enabled( bool enabled ) noexcept {
+			m_enabled = enabled;
+		}
+
 		// waits until the worker finished every move and deletion so far.
 		void flush( );
 
@@ -108,6 +113,7 @@ namespace p2sr::demos {
 		static void on_level_end( void* context, const level_end_event_t& event );
 
 		demos_sources_t m_sources{ };
+		bool            m_enabled{ true };
 		bool            m_recording{ };
 		bool            m_other_recording{ };  // another tool (SAR) records already
 		std::string     m_name;                // what the recorder records under

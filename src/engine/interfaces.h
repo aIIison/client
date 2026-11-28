@@ -4,6 +4,7 @@
 #include "interfaces/client.h"
 #include "interfaces/cvar.h"
 #include "interfaces/engine.h"
+#include "interfaces/filesystem.h"
 #include "interfaces/materials.h"
 #include "interfaces/server.h"
 #include "interfaces/shadow.h"

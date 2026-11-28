@@ -15,6 +15,10 @@ namespace p2sr::sdk {
 		static constexpr std::size_t level_shutdown_slot{ 7 };
 		static constexpr std::size_t hud_update_slot{ 11 };
 		static constexpr std::size_t frame_stage_notify_slot{ 35 };
+		// what the engine's record command asks the client first
+		// (docs/re/engine_events.md, "Recording a demo to a path").
+		static constexpr std::size_t can_record_demo_slot{ 50 };
+		static constexpr std::size_t on_demo_record_start_slot{ 51 };
 
 		void** ShutdownSlot( ) noexcept {
 			return method_slot( shutdown_slot );
@@ -38,6 +42,17 @@ namespace p2sr::sdk {
 
 		void** FrameStageNotifySlot( ) noexcept {
 			return method_slot( frame_stage_notify_slot );
+		}
+
+		// false, with the reason in error, when the client won't record now.
+		bool CanRecordDemo( char* error, int size ) {
+			using function_t = bool( P2SR_THISCALL* )( void*, char*, int );
+			return invoke< can_record_demo_slot, function_t >( error, size );
+		}
+
+		void OnDemoRecordStart( const char* name ) {
+			using function_t = void( P2SR_THISCALL* )( void*, const char* );
+			invoke< on_demo_record_start_slot, function_t >( name );
 		}
 	};
 

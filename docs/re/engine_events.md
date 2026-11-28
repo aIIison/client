@@ -169,6 +169,54 @@ minute each. "Verified in game" below means the run printed the event or state d
   `IsRecording` was seen indirectly, because `demo_start` checks it before firing.
 - **Risks:** a miss disables only `demo_start` and `demo_stop` and shows in `p2sr_status`.
 
+### Recording a demo to a path: `IBaseClientDLL` slots 50 and 51, recorder slot 2
+
+- **Module:** `engine.dll` (the `record` command), `client.dll` (the two client slots).
+- **Function:** the engine's `DemoRecord`, `0x1007cf20` (RVA `0x7cf20`), behind `record` and
+  `_record`. In order it checks a client is present, the recorder isn't recording (recorder
+  slot 4), and no demo plays. It then runs the path check `0x10167770`, which refuses an empty
+  name and any name containing `\\` (two backslashes), `:` or `..` (strings at `0x10378284`, `0x10374d78` and
+  `0x10380534`). Next it calls the client DLL's slot 50 (`+0xc8`), `CanRecordDemo( char*
+  error, int size )`, and prints the error when that returns false. It cuts the extension off
+  the name (`0x1027b0c0`, which copies up to the last `.` after any `\` or `/`), and calls the
+  client DLL's slot 51 (`+0xcc`), `OnDemoRecordStart( const char* name )`. Last comes the
+  recorder's slot 2, `StartRecording( name, incremental )`.
+  The object behind slots 50 and 51 is the global at `0x105001d8`. `0x1007b410` stores it there
+  from `client.dll`'s `CreateInterface( "VClient016" )`, the same interface the bridge already
+  holds (`IBaseClientDLL`).
+- **Used by:** `EngineBridge::start_recording` and `stop_recording`, for the automatic demos
+  (#13). `record` can only write inside the game folder because of the path check. The client
+  keeps its files in the user data folder, so the bridge makes the same calls itself, in the
+  same order, with an absolute path. The start goes through the hooked slot, so `demo_start`
+  and `demo_stop` fire as for any recording.
+- **Signature (Windows):** n/a, vtable slots: `IBaseClientDLL` 50 and 51 (`interfaces/client.h`),
+  and the recorder slots above.
+- **Signature (Linux):** none yet, #61.
+- **Matches:** n/a.
+- **How found:** IDA (idalib) on a copy of `engine.dll`: the disassembly of `DemoRecord`, the
+  decompiled path check and extension helper, the bytes of the three refused strings, and the
+  one xref of `"VClient016"`.
+- **The file system only writes under a search path.** `filesystem_stdio.dll`
+  (SHA-256 `96150e5d9e605a651a0e1ebc0068fb5f8bb761d6fbe74d57a989ae849621ef5e`) opens a file for writing in `0x10009d80`. After fixing the slashes it
+  calls `0x10003950`, which returns true only when the path starts with one of the search
+  paths' roots; otherwise the open fails ("CDemoFile::Open: couldn't open file ... for writing").
+  So the bridge adds the recording folder as a search path first: `VFileSystem017` (registered
+  at `0x100437f0`, object `0x10052e48`, vtable `0x10047424`) slot 10 `AddSearchPath( path,
+  path_id, add_type )`, with add type 1 (at the tail) and the id `P2SR_DEMOS`. The engine calls
+  the same slot as `AddSearchPath( dir, "LOGDIR", 1 )` at `0x10167b60`. Slot 11
+  `RemoveSearchPath( path, path_id )` (`0x10009610`, removes the entry whose path and id both
+  match) takes it out again when the hooks come out. At the tail, every game folder is searched
+  first, so the folder can't shadow a game file.
+- **Evidence:** in the game (hidden test copy, `-p2sr_test`, Windows): `map sp_a1_intro3`, a
+  `restart_level` and a `disconnect` gave "Recording to <user data>/demos/recording/p2sr_sp_a1_intro3.dem..."
+  and "Completed demo" twice, and two files in `<user data>/demos`, named
+  `sp_a1_intro3_<date>_reset.dem`, with valid headers (`HL2DEMO`, map `sp_a1_intro3`, 906 and
+  608 ticks), both in the store's demo index. No demo or other client file appeared in the
+  game folder (only `steam_appid.txt` and DXVK's `portal2_d3d9.log`, which the game and DXVK
+  rewrite at every start). Without
+  the search path the same start failed with the open error above.
+- **Confidence:** observed. **Status:** verified in game (Windows).
+
 ## Windows: the server
 
 ### `server_module`, `ServerGameDLL005` slot 4, `PlayerInfoManager002` slot 1

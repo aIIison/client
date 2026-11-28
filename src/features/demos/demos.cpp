@@ -268,7 +268,7 @@ namespace p2sr::demos {
 
 	void Demos::on_level_start( void* context, const level_start_event_t& event ) {
 		auto* demos = static_cast< Demos* >( context );
-		if( demos->m_recording || demos->m_other_recording || !demos->m_sources.m_recorder || !event.m_map || !event.m_map[ 0 ] )
+		if( !demos->m_enabled || demos->m_recording || demos->m_other_recording || !demos->m_sources.m_recorder || !event.m_map || !event.m_map[ 0 ] )
 			return;
 
 		demos->m_map            = event.m_map;
