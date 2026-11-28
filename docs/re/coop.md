@@ -15,7 +15,8 @@ Format: [README](README.md).
 
 All were copied to `research/rea/bin/` and only the copies were opened.
 
-Evidence bundles: `research/rea/coop_server_dll.evidence.json` (server.dll records).
+Evidence bundles: `research/rea/coop_server_dll.evidence.json` (server.dll records) and
+`research/rea/coop_engine_dll.evidence.json` (engine.dll records).
 Evidence ids below are the first 12 hex digits of REA's `ev_...` ids.
 
 Linux: REA on this Windows host can't open 32-bit ELF files (see [loader.md](loader.md)). Every
@@ -140,11 +141,90 @@ Words used here:
 
 ---
 
+## Windows: the engine's side of the connection
+
+### Userinfo settings: what a server does with a key it doesn't know
+
+- **Module:** `engine.dll`.
+- **Facts (observed):**
+  - `NET_SetConVar` (the message a client uses to send its userinfo settings, name
+    `net_SetConVar`) reads a count byte and then that many name / value pairs of up to 260 bytes
+    each (`ReadFromBuffer` `0x101d1e70`). Its `Process` (`0x10066cc0`) hands it to the receiving
+    side's handler.
+  - On the server, the connected client's handler (`CGameClient`, found from its RTTI: type
+    descriptor `0x1043680c`, complete object locators `0x10422758` (offset 4, the `IClient` part)
+    and `0x1042276c` (offset 8, the message-handler part), vtables `0x1037430c` and `0x103742c4`)
+    handles it in `0x10066300` → `0x100662a0`. That function **stores every pair as given** in
+    the client's settings key-values (`[this+0xa8]`, `SetString( name, value )`), with no check
+    of the name and no message, and marks the settings as changed (`[this+0xac] = 1`). It stops
+    storing once the client has sent 1000 pairs on that connection (`[this+0xa4]`, compared with
+    `0x3e8`); later ones are dropped silently.
+  - The engine's `IVEngineServer::GetClientConVarValue( client, name )` (`0x10140da0`) reads a
+    stored value back through `IClient` slot 20 (`+0x50`, `GetUserSetting` `0x100649c0`). An
+    unset name returns `""`; only if the server itself has no cvar of that name does it print
+    `GetUserSetting: cvar '%s' unknown.`, and only as a developer message.
+  - `cl_updaterate` is registered with flags `0x280` (`FCVAR_USERINFO | FCVAR_ARCHIVE`, the
+    public SDK values) and default `"20"` (`push 0x280` at `0x103343c8`). So `0x200` is the
+    userinfo flag here, and a client cvar with it is what goes out in `NET_SetConVar`.
+- **Means:** a userinfo setting the stock game doesn't know is stored on a stock host and never
+  read, with nothing shown on either side. A P2SR host can read it with `GetClientConVarValue`.
+- **Evidence:** strings `ev_2a876c3a7642`; `ev_693ad20a24c5` (read), `ev_4cb2e74412c1`
+  (process), `ev_b7da348b1e83`, `ev_aaf2eb254519`, `ev_310150ed7b85`, `ev_6da701447b8c`,
+  `ev_e1372e21cdbc`, `ev_45e05439a02a`, `ev_2c6e7410faf1`, `ev_ef554789fa0e` (RTTI and vtables),
+  `ev_f2b8e525d21d`, `ev_bbcd41ed6ce7`, `ev_f8b47e367848` (the store), `ev_0b595f4978f7`
+  (`GetClientConVarValue`), `ev_1e979b666588` (`GetUserSetting`), `ev_375b9df280a4`,
+  `ev_57e89fa1d0bd`, `ev_042f55750749` (`cl_updaterate`).
+- **Confidence:** observed (static). That the client sends a new userinfo cvar at connect and on
+  change follows from `cl_updaterate` working that way; inferred, not traced in the client state.
+- **Status:** verified (static, Windows); not seen live (needs two machines).
+
+### Server cvars sent to a client it doesn't know
+
+- **Module:** `engine.dll`, the client state's `NET_SetConVar` handler `0x1006c2e0`.
+- **Fact:** for each pair the server sends, the client looks the name up. An unknown name prints
+  `SetConVar: No such cvar ( %s set to %s), skipping` to the console; a known one that isn't
+  `FCVAR_REPLICATED` (`0x2000`) prints `Can't set server cvar ...`.
+- **Means:** a P2SR host must never register an `FCVAR_REPLICATED` cvar of its own: the server
+  would send it to a stock guest, which would print a line per value.
+- **Evidence:** `ev_d197c57144e3`, xrefs `ev_d5e175788a3d`, `ev_41894a8c4fd1`.
+- **Confidence:** observed. **Status:** verified (static, Windows).
+
+### Commands a server sends to a client
+
+- **Module:** `engine.dll`, the command dispatcher `0x10158fd0`.
+- **Fact:** when a command comes from the server (a remote one, not the client's own listen
+  server), a command without `FCVAR_SERVER_CAN_EXECUTE` (`0x10000000`) is refused with the
+  warning `FCVAR_SERVER_CAN_EXECUTE prevented server running command: %s`; an unknown command
+  prints `Unknown command "%s"`. A command that has the flag runs silently.
+- **Means:** a P2SR host can talk to a P2SR guest with string commands to a guest command
+  registered with `FCVAR_SERVER_CAN_EXECUTE`; it must only do so once it knows the guest runs
+  P2SR, or a stock guest prints `Unknown command`.
+- **Evidence:** `ev_cb39d8b5883b`, `ev_ce6c6362526e`, `ev_2e221b6ce059`, `ev_e0a92ec67598`.
+- **Confidence:** observed. **Status:** verified (static, Windows).
+
+### Version, protocol and content checks
+
+- **Module:** `engine.dll`.
+- **Facts (observed):**
+  - The server compares the client's network protocol with its own (`0x10142420`, the value from
+    the global read by `0x101f7690`) and rejects any difference with `This server is using a
+    newer / older protocol ( %i ) than your client ( %i )`. Both players must run the same game
+    build.
+  - On connect the client checks the map's CRC against the server's (`CL_CheckCRCs`,
+    `0x10095230`): a different map disconnects with `Your map [%s] differs from the server's`.
+    The CRC of `bin\client.dll` on disk is compared too, but a mismatch is only a warning.
+  - `sv_pure` and `sv_consistency` exist and are reported to the client (strings).
+- **Means:** same game version, same map files, same content mounts. Our in-memory changes don't
+  change any file, so they don't change any CRC.
+- **Evidence:** `ev_d554adfaaaab` (strings), `ev_ef7d7ea7aa95`, `ev_9e43fa84928c`,
+  `ev_b28deab1683b`, `ev_39b4e779d118` (protocol), `ev_ccde607b340d`, `ev_038fd54a7c4d`,
+  `ev_afe2f2476142` (CRC checks).
+- **Confidence:** observed. **Status:** verified (static, Windows).
+
+---
+
 ## What's left (WIP)
 
-- engine.dll: userinfo cvars (`setinfo`, `GetClientConVarValue`) as the detection channel and
-  evidence a stock server stores unknown keys silently; `FCVAR_SERVER_CAN_EXECUTE` for host →
-  guest commands; `CmdKeyValues`; protocol and version checks, `sv_pure`, map and DLL CRC checks.
-- client.dll: `ScoreboardTempUpdate` handler on the guest; interpolation and snapshot delay.
+- client.dll: `ScoreboardTempUpdate` handler on the guest; interpolation delay.
 - The summary tables: what a guest and a host see, splitscreen vs online, which events can fire
   on a guest and with what delay; compatibility rules; recommended channel and timer sync.
