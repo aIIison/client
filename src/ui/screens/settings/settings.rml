@@ -1,0 +1,193 @@
+<rml>
+<head>
+	<title>Settings</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The settings screen (task 2.5). Every row comes from the config's
+		metadata through the 'settings' data model (features/settings): kind 0
+		is an owner heading, 1 a section heading, 2 a setting; type is the
+		setting type (0 toggle, 1 integer, 2 decimal, 3 text, 4 key).
+	-->
+	<style>
+		body {
+			background-color: #0E0F11;
+		}
+
+		.settings-page {
+			display: flex;
+			flex-direction: row;
+			flex: 1 1 auto;
+			padding: 48dp 64dp;
+			gap: 48dp;
+			box-sizing: border-box;
+			height: 100%;
+		}
+
+		.settings-nav {
+			display: flex;
+			flex-direction: column;
+			flex: 0 0 280dp;
+			gap: 8dp;
+		}
+
+		.settings-title {
+			font-size: 32dp;
+			font-weight: 700;
+			color: #FFFFFF;
+			margin-bottom: 24dp;
+		}
+
+		.settings-main {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 auto;
+			gap: 20dp;
+			min-width: 0dp;
+		}
+
+		.settings-bar {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 16dp;
+		}
+
+		.text-field {
+			width: 240dp;
+			height: 36dp;
+			padding: 8dp 12dp;
+			box-sizing: border-box;
+			border-radius: 8dp;
+			border: 1dp #FFFFFF1F;
+			background-color: #15171B;
+			color: #ECEDEF;
+			font-size: 14dp;
+		}
+
+		.text-field:focus {
+			border-color: #5B9DFF;
+		}
+
+		.search {
+			flex: 1 1 auto;
+			width: auto;
+		}
+
+		.settings-list {
+			flex: 1 1 auto;
+			overflow-y: auto;
+			padding-right: 12dp;
+		}
+
+		.owner-heading {
+			font-size: 20dp;
+			font-weight: 700;
+			color: #FFFFFF;
+			margin: 24dp 0dp 4dp 0dp;
+		}
+
+		.section-heading {
+			margin: 16dp 0dp 4dp 4dp;
+		}
+
+		.setting {
+			height: auto;
+			min-height: 56dp;
+			padding: 6dp 4dp;
+		}
+
+		.setting-text {
+			flex: 1 1 auto;
+		}
+
+		.setting-note {
+			font-size: 12dp;
+			color: #868C96;
+		}
+
+		.setting-note.behind {
+			color: #FF8A5B;
+		}
+
+		.setting-controls {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+			flex-shrink: 0;
+		}
+
+		.number-value {
+			width: 56dp;
+			text-align: center;
+			font-family: "JetBrains Mono";
+			font-size: 13dp;
+			color: #C9CDD3;
+		}
+
+		.key-button {
+			min-width: 96dp;
+		}
+
+		.key-button.capturing {
+			border-color: #5B9DFF;
+			color: #5B9DFF;
+		}
+
+		.reset {
+			opacity: 0.7;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="settings" data-event-keydown="key(ev.key_identifier)" data-event-mousedown="mouse(ev.button)">
+	<div class="settings-page">
+		<div class="settings-nav">
+			<div class="settings-title">Settings</div>
+			<div class="menu-item selected">
+				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">{{ status }}</div></div>
+			</div>
+			<!-- the Mods page arrives with the mod loader (#23) and its screen (3.10). -->
+			<div class="menu-item disabled">
+				<div class="menu-text"><div class="menu-title">Mods</div><div class="menu-subtitle">Coming later</div></div>
+			</div>
+			<div class="hints" style="margin-top: auto;"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
+		</div>
+
+		<div class="settings-main">
+			<div class="settings-bar">
+				<input type="text" class="text-field search" placeholder="Search settings" data-event-change="search(ev.value)"/>
+				<div class="segmented">
+					<div class="segment" data-class-selected="profile == 0" data-event-click="profile(0)">CM</div>
+					<div class="segment" data-class-selected="profile == 1" data-event-click="profile(1)">Fullgame</div>
+					<div class="segment" data-class-selected="profile == 2" data-event-click="profile(2)">Practice</div>
+				</div>
+				<div class="button small" data-event-click="close()">Close</div>
+			</div>
+
+			<div class="settings-list">
+				<div data-for="row : rows">
+					<div class="owner-heading" data-if="row.kind == 0">{{ row.label }}</div>
+					<div class="eyebrow section-heading" data-if="row.kind == 1">{{ row.label }}</div>
+					<div class="setting" data-if="row.kind == 2">
+						<div class="setting-text">
+							<div class="setting-label">{{ row.label }} <span class="badge" data-if="row.per_profile">Per profile</span></div>
+							<div class="setting-description">{{ row.description }}</div>
+							<div class="setting-note" data-if="row.note != ''" data-class-behind="row.conflict">{{ row.note }}</div>
+						</div>
+						<div class="setting-controls">
+							<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
+							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
+							<span class="number-value" data-if="row.type == 1 || row.type == 2">{{ row.value }}</span>
+							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
+							<input type="text" class="text-field" data-if="row.type == 3" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
+							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
+							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
+							<div class="button small reset" data-event-click="reset(row.id)">Reset</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

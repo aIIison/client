@@ -1,8 +1,14 @@
 #include "ui_image.h"
+#include "config.h"
 #include "render_d3d9.h"
 #include "hud/hud.h"
+#include "menu/menu_model.h"
+#include "menu/menu_screen.h"
 #include "render_hook.h"
 #include "config.h"
+#include "store.h"
+#include "settings/settings_keys.h"
+#include "settings/settings_model.h"
 #include "store.h"
 #include "tests.h"
 #include "ui.h"
@@ -20,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace p2sr::tests {
@@ -455,6 +462,329 @@ namespace p2sr::tests {
 			return microseconds < 100.0;
 		}
 
+		// the settings screen's key map: RmlUi key identifiers and mouse
+		// buttons to the engine's codes, and names both ways.
+		bool test_settings_keys( ) {
+			using namespace settings;
+			return key_from_ui( 12 ) == 11 && key_from_ui( 37 ) == 36 && key_from_ui( 2 ) == 1 && key_from_ui( 1 ) == 65 && key_from_ui( 81 ) == key_escape &&
+			       key_from_ui( 107 ) == 92 && key_from_ui( 118 ) == 103 && key_from_ui( 51 ) == 37 && key_from_ui( 91 ) == 88 && key_from_ui( 138 ) == 79 && key_from_ui( 0 ) == key_none &&
+			       key_from_ui( 200 ) == key_none && key_from_mouse_button( 0 ) == key_mouse_1 && key_from_mouse_button( 4 ) == key_mouse_5 && key_from_mouse_button( 5 ) == key_none &&
+			       std::strcmp( engine_key_name( 11 ), "a" ) == 0 && std::strcmp( engine_key_name( 65 ), "SPACE" ) == 0 && std::strcmp( engine_key_name( 107 ), "MOUSE1" ) == 0 &&
+			       engine_key_name( key_none ) == nullptr && engine_key_name( 114 ) == nullptr && std::strcmp( key_display_name( 11 ), "A" ) == 0 &&
+			       std::strcmp( key_display_name( key_none ), "Not bound" ) == 0 && std::strcmp( key_display_name( 76 ), "Page Up" ) == 0 && std::strcmp( key_display_name( 53 ), "[" ) == 0;
+		}
+
+		// a config like a real one: two client sections, a mod registered
+		// before the second client section, every type.
+		void add_settings_fixture( Config& config ) {
+			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
+			config.add( { "zeta_enabled", "zeta", "Display", "Show zeta", "A mod setting.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			config.add( { "timer_digits", "client", "Timer", "Decimal places", "Digits after the point.", setting_type_t::integer, 3.0, 0.0, 3.0, nullptr, true } );
+			config.add( { "hud_scale", "client", "HUD", "HUD scale", "Scales the HUD.", setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr, false } );
+			config.add( { "demo_name", "client", "", "Demo name", "Names demos.", setting_type_t::text, 0.0, 0.0, 0.0, "run", false } );
+			config.add( { "bind_restart", "client", "Binds", "Restart", "Restarts.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr, false } );
+			config.add( { "alpha_reset", "alpha", "Binds", "Reset alpha", "Another mod.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr, false } );
+		}
+
+		// rows as "kind:label" for an order check.
+		std::string settings_outline( const settings::SettingsModel& model ) {
+			std::string outline;
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				const settings::row_t& row = model.rows( )[ index ];
+				outline += std::to_string( row.m_kind ) + ":" + row.m_label + "|";
+			}
+
+			return outline;
+		}
+
+		bool test_settings_rows( ) {
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			// the client first with its sections in order (an empty section is
+			// "General"), then the mods by id.
+			const std::string expected = "0:Client|1:Timer|2:Show the timer|2:Decimal places|1:HUD|2:HUD scale|1:General|2:Demo name|1:Binds|2:Restart|"
+			                             "0:alpha|1:Binds|2:Reset alpha|0:zeta|1:Display|2:Show zeta|";
+			if( settings_outline( model ) != expected || model.shown( ) != 7 || model.total( ) != 7 )
+				return false;
+
+			// values as text, ranges, the per-profile flag and a key conflict.
+			const settings::row_t* rows = model.rows( );
+			return rows[ 2 ].m_on && std::strcmp( rows[ 2 ].m_value, "On" ) == 0 && std::strcmp( rows[ 3 ].m_value, "3" ) == 0 && std::strcmp( rows[ 3 ].m_note, "0 to 3" ) == 0 &&
+			       rows[ 3 ].m_per_profile && std::strcmp( rows[ 5 ].m_value, "1" ) == 0 && std::strcmp( rows[ 5 ].m_note, "0.5 to 2" ) == 0 && std::strcmp( rows[ 7 ].m_value, "run" ) == 0 &&
+			       std::strcmp( rows[ 9 ].m_value, "S" ) == 0 && rows[ 9 ].m_conflict && std::strcmp( rows[ 9 ].m_note, "Also bound to Reset alpha" ) == 0 && rows[ 12 ].m_conflict;
+		}
+
+		bool test_settings_search( ) {
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsModel model( config );
+
+			// matches labels, descriptions and owners, without case; headings
+			// stay only for groups with matches.
+			model.set_query( "SCALES" );
+			const bool description = settings_outline( model ) == "0:Client|1:HUD|2:HUD scale|" && model.shown( ) == 1;
+			model.set_query( "zeta" );
+			const bool owner = settings_outline( model ) == "0:zeta|1:Display|2:Show zeta|";
+			model.set_query( "nothing like this" );
+			const bool none = *model.row_count( ) == 0 && model.shown( ) == 0;
+			model.set_query( "" );
+
+			return description && owner && none && model.shown( ) == 7;
+		}
+
+		bool test_settings_edits( ) {
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const setting_id_t visible = config.find( "timer_visible" );
+			const setting_id_t digits  = config.find( "timer_digits" );
+			const setting_id_t scale   = config.find( "hud_scale" );
+			const setting_id_t name    = config.find( "demo_name" );
+			const setting_id_t restart = config.find( "bind_restart" );
+
+			const bool values = model.toggle( visible ) && !config.toggle( visible ) && model.set_value( digits, "2" ) && config.integer( digits ) == 2 &&
+			                    !model.set_value( digits, "2.5" ) && !model.set_value( digits, "9" ) && !model.set_value( digits, "x" ) && model.set_value( scale, "1.25" ) &&
+			                    std::fabs( config.decimal( scale ) - 1.25f ) < 1e-6f && model.set_value( name, "pb" ) && std::strcmp( config.text( name ), "pb" ) == 0 &&
+			                    !model.toggle( digits ) && model.reset( digits ) && config.integer( digits ) == 3;
+
+			// the bind editor: escape cancels, an unbindable code keeps
+			// waiting, a real key binds and ends the capture, clear unbinds.
+			const bool started = model.begin_capture( restart ) && model.capturing( ) && !model.begin_capture( digits );
+			const bool escaped = !model.capture_key( settings::key_escape ) && !model.capturing( ) && config.key( restart ) == 29;
+			model.begin_capture( restart );
+			const bool waiting = !model.capture_key( 200 ) && model.capturing( );
+			const bool bound   = model.capture_key( 92 ) && !model.capturing( ) && config.key( restart ) == 92;
+			const bool cleared = model.clear_key( restart ) && config.key( restart ) == settings::key_none;
+
+			return values && started && escaped && waiting && bound && cleared;
+		}
+
+		// per-profile values follow the profile at once; shared ones don't.
+		bool test_settings_profiles( ) {
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const setting_id_t digits = config.find( "timer_digits" );
+			const setting_id_t scale  = config.find( "hud_scale" );
+			model.set_value( digits, "1" );
+			model.set_value( scale, "2" );
+			model.set_profile( config_profile_t::practice );
+			const bool switched = config.profile( ) == config_profile_t::practice && std::strcmp( model.rows( )[ 3 ].m_value, "3" ) == 0 && std::strcmp( model.rows( )[ 5 ].m_value, "2" ) == 0;
+			model.set_profile( config_profile_t::challenge_mode );
+
+			return switched && std::strcmp( model.rows( )[ 3 ].m_value, "1" ) == 0;
+		}
+
+		// - and + move a number by its step and stop at the range's ends.
+		bool test_settings_steps( ) {
+			Config config;
+			add_settings_fixture( config );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const setting_id_t digits = config.find( "timer_digits" );
+			const setting_id_t scale  = config.find( "hud_scale" );
+			const bool         whole  = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) && model.step( digits, 1 ) && config.integer( digits ) == 3;
+
+			// 0.5 to 2 crosses in 30 presses of 0.05.
+			const bool decimal = model.rows( )[ 5 ].m_step == 0.05f && model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f && model.step( scale, -1 ) &&
+			                     model.step( scale, -1 ) && std::fabs( config.decimal( scale ) - 0.95f ) < 1e-6f;
+			for( int press = 0; press < 40; ++press )
+				model.step( scale, -1 );
+
+			return whole && decimal && std::fabs( config.decimal( scale ) - 0.5f ) < 1e-6f && !model.step( config.find( "demo_name" ), 1 );
+		}
+
+		bool menu_text( void ( *format )( std::int64_t, char*, std::size_t ), std::int64_t value, const char* expected ) {
+			char text[ 32 ]{ };
+			format( value, text, sizeof( text ) );
+			return std::strcmp( text, expected ) == 0;
+		}
+
+		bool test_menu_formats( ) {
+			char ticks[ 16 ]{ };
+			menu::format_ticks( 565, ticks, sizeof( ticks ) );
+			const bool time = std::strcmp( ticks, "9.42" ) == 0;
+			menu::format_ticks( 5708, ticks, sizeof( ticks ) );
+			const bool minutes = std::strcmp( ticks, "1:35.13" ) == 0;
+			menu::format_ticks( no_time, ticks, sizeof( ticks ) );
+
+			return time && minutes && std::strcmp( ticks, "-" ) == 0 && menu_text( menu::format_ago, 30, "just now" ) && menu_text( menu::format_ago, 150, "2 min ago" ) &&
+			       menu_text( menu::format_ago, 3 * 3600 + 5, "3 h ago" ) && menu_text( menu::format_ago, 90000, "yesterday" ) && menu_text( menu::format_ago, 5 * 86400, "5 days ago" ) &&
+			       menu_text( menu::format_play_time, 45, "45s" ) && menu_text( menu::format_play_time, 720, "12m" ) && menu_text( menu::format_play_time, 4320, "1h 12m" ) &&
+			       menu_text( menu::format_play_time, -5, "0s" );
+		}
+
+		// a store in a temp folder with a few attempts, read back after the
+		// worker wrote them.
+		struct menu_store_t {
+			std::filesystem::path m_path;
+			Store                 m_store;
+
+			menu_store_t( ) {
+				std::error_code error;
+				m_path = std::filesystem::temp_directory_path( error ) / ( "p2sr_test_menu_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
+				std::filesystem::create_directories( m_path, error );
+			}
+
+			~menu_store_t( ) {
+				m_store.close( );
+				std::error_code error;
+				std::filesystem::remove_all( m_path, error );
+			}
+
+			void record( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t at ) {
+				attempt_t attempt{ };
+				std::snprintf( attempt.m_map, sizeof( attempt.m_map ), "%s", map );
+				std::snprintf( attempt.m_category, sizeof( attempt.m_category ), "cm" );
+				attempt.m_result     = result;
+				attempt.m_ticks      = ticks;
+				attempt.m_started_at = at;
+				m_store.record_attempt( attempt, nullptr, 0 );
+			}
+
+			bool fill( ) {
+				const std::string folder = m_path.u8string( );
+				if( !m_store.open( folder.c_str( ) ) )
+					return false;
+				record( "sp_a1_intro4", attempt_result_t::finished, 640, 1000 );
+				record( "sp_a1_intro4", attempt_result_t::finished, 637, 1100 );
+				record( "sp_a1_intro2", attempt_result_t::reset, 300, 1200 );
+				record( "sp_a1_intro2", attempt_result_t::finished, 572, 1300 );
+				record( "sp_a1_intro2", attempt_result_t::finished, 565, 1400 );
+				m_store.close( );
+				return m_store.open( folder.c_str( ) );
+			}
+		};
+
+		bool test_menu_view( ) {
+			menu_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			// Portal Carousel: PB 9.42 over 3 attempts, against a WR of 8.83 (530 ticks).
+			menu::menu_view_t view{ };
+			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
+			const bool card = view.m_has_continue && std::strcmp( view.m_continue_name, "Portal Carousel" ) == 0 &&
+			                  std::strcmp( view.m_continue_detail, "Challenge Mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 && std::strcmp( view.m_pb, "9.42" ) == 0 &&
+			                  std::strcmp( view.m_world_record, "8.83" ) == 0 && std::strcmp( view.m_gap, "+0.59" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
+
+			// recent PBs, newest first, with what each one improved.
+			const bool recent = view.m_recent_count == 3 && std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_time, "9.42" ) == 0 &&
+			                    std::strcmp( view.m_recent[ 0 ].m_delta, "-0.11" ) == 0 && view.m_recent[ 1 ].m_delta[ 0 ] == '\0' && std::strcmp( view.m_recent[ 2 ].m_delta, "-0.05" ) == 0;
+
+			// nothing to continue, and no WR yet.
+			menu::build_view( store.m_store, "", 0, no_time, view );
+			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "-" ) == 0 && view.m_recent_count == 3;
+			menu::build_view( store.m_store, "sp_a1_intro2", 0, no_time, view );
+
+			return card && recent && empty && std::strcmp( view.m_world_record, "-" ) == 0 && std::strcmp( view.m_gap, "-" ) == 0;
+		}
+
+		// what the menu asked the client to do.
+		struct menu_actions_log_t {
+			std::string m_log;
+			run_mode_t  m_mode{ run_mode_t::run };
+			Events*     m_events{ };
+
+			menu::menu_actions_t actions( ) {
+				menu::menu_actions_t out{ };
+				out.m_context = this;
+				out.m_resume  = []( void* context, const char* map ) {
+                    static_cast< menu_actions_log_t* >( context )->m_log += std::string( "resume:" ) + map + " ";
+                    return true;
+				};
+				out.m_open = []( void* context, const char* screen ) {
+					static_cast< menu_actions_log_t* >( context )->m_log += std::string( "open:" ) + screen + " ";
+					return std::strcmp( screen, "settings" ) == 0;
+				};
+				out.m_set_mode = []( void* context, run_mode_t mode ) {
+					auto* log = static_cast< menu_actions_log_t* >( context );
+					log->m_log += mode == run_mode_t::practice ? "mode:practice " : "mode:run ";
+					const run_mode_t before = log->m_mode;
+					log->m_mode             = mode;
+					log->m_events->dispatch( mode_changed_event_t{ mode, before } );
+				};
+				out.m_quit = []( void* context ) {
+					static_cast< menu_actions_log_t* >( context )->m_log += "quit ";
+				};
+				return out;
+			}
+		};
+
+		// keyboard navigation, actions, the mode switch, remembering the last
+		// chamber and showing at the game's menu, without a device.
+		bool test_menu_screen( ) {
+			menu_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui                 ui;
+			Config             config;
+			Events             events;
+			menu_actions_log_t log;
+			log.m_events = &events;
+			menu::MenuScreen            screen;
+			menu::MenuScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_config  = &config;
+			sources.m_events  = &events;
+			sources.m_actions = log.actions( );
+			if( !screen.install( sources ) || config.find( menu::MenuScreen::last_chamber_setting ) == invalid_setting || screen.view( ).m_has_continue )
+				return false;
+
+			// a CM map loads, then the game returns to its menu: the menu shows
+			// and offers that chamber; a map that isn't CM isn't remembered.
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			events.dispatch( map_loaded_event_t{ "sp_a2_bts6" } );
+			game_state_t state{ };
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			const bool shown = screen.showing( ) && ui.showing( menu::MenuScreen::screen_id ) && screen.view( ).m_has_continue &&
+			                   std::strcmp( screen.view( ).m_continue_name, "Portal Carousel" ) == 0;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
+			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id );
+			state.m_map[ 0 ]  = '\0';
+			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+
+			// Up stops at the top, Down walks to Quit and stops, Right and Left
+			// reach the Continue card and come back.
+			screen.key( 91 );
+			const bool top = screen.focus( ) == menu::entry_t::challenge_mode;
+			for( int press = 0; press < 8; ++press )
+				screen.key( 93 );
+			const bool bottom = screen.focus( ) == menu::entry_t::quit;
+			screen.key( 92 );
+			const bool card = screen.focus( ) == menu::entry_t::resume;
+			screen.key( 93 );
+			const bool stays = screen.focus( ) == menu::entry_t::resume;
+			screen.key( 72 );  // Enter on the card resumes
+			screen.key( 90 );
+			const bool back = screen.focus( ) == menu::entry_t::challenge_mode;
+			screen.key( 72 );   // Challenge Mode: not there yet
+			screen.key( 107 );  // F1: settings
+			screen.key( 70 );   // Tab: practice
+			const bool practice = screen.mode( ) == run_mode_t::practice;
+			screen.key( 70 );
+			screen.activate( menu::entry_t::quit );
+
+			const std::string expected = "resume:sp_a1_intro2 open:challenge_mode open:settings mode:practice mode:run quit ";
+			if( log.m_log != expected )
+				std::printf( "  got: %s\n", log.m_log.c_str( ) );
+
+			screen.remove( );
+			return shown && hidden && top && bottom && card && stays && back && practice && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
+			       events.listener_count( event_t::frame ) == 0;
+		}
+
 		bool test_render_states( ) {
 			for( int state = 0; state <= static_cast< int >( render_state_t::hook_failed ); ++state ) {
 				const char* text = render_state_text( static_cast< render_state_t >( state ) );
@@ -484,6 +814,15 @@ namespace p2sr::tests {
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },
 		    { "hud cost", test_hud_cost },
+		    { "settings keys", test_settings_keys },
+		    { "settings rows", test_settings_rows },
+		    { "settings search", test_settings_search },
+		    { "settings edits", test_settings_edits },
+		    { "settings profiles", test_settings_profiles },
+		    { "settings steps", test_settings_steps },
+		    { "menu formats", test_menu_formats },
+		    { "menu view", test_menu_view },
+		    { "menu screen", test_menu_screen },
 		    { "ui render states", test_render_states },
 		};
 	}

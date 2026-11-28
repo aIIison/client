@@ -3,6 +3,11 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demos.cpp
   src/features/hud/hud.cpp
+  src/features/menu/menu_model.cpp
+  src/features/menu/menu_screen.cpp
+  src/features/settings/settings_keys.cpp
+  src/features/settings/settings_model.cpp
+  src/features/settings/settings_screen.cpp
   src/features/timer/timer.cpp
   src/features/triggers/trigger_json.cpp
   src/features/triggers/triggers_file.cpp
