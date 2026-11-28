@@ -598,6 +598,14 @@ namespace p2sr::tests {
 			std::vector< std::string >                           m_agents;
 		};
 
+		fake_github_t make_github( const char* commit, const char* date, std::vector< std::pair< std::string, std::string > > files ) {
+			fake_github_t github;
+			github.m_commit = commit;
+			github.m_date   = date;
+			github.m_files  = std::move( files );
+			return github;
+		}
+
 		os::http_response_t fake_fetch( void* context, const os::http_request_t& request ) {
 			auto*             github = static_cast< fake_github_t* >( context );
 			const std::string url    = request.m_url;
@@ -673,7 +681,7 @@ namespace p2sr::tests {
 			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_updated == 3;
 
 			// upstream moved on: doors only (tramride's two maps were dropped), at 2000.
-			fake_github_t github{ "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", { { "portal2/coop/doors.cfg", read_text( fixture( "doors.cfg" ) ) } } };
+			fake_github_t github = make_github( "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", { { "portal2/coop/doors.cfg", read_text( fixture( "doors.cfg" ) ) } } );
 			base_update_t result;
 			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 ), result ) && result.m_checked && result.m_updated && result.m_problem.empty( ) &&
 			     result.m_commit == github.m_commit && github.m_requests == 3 && github.m_agents[ 0 ] == "P2SR-Client/test";
@@ -720,7 +728,7 @@ namespace p2sr::tests {
 			bool              ok    = install_base( shipped.c_str( ), user_data.c_str( ), installed );
 			const std::string doors = read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) );
 
-			fake_github_t github{ "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", { { "portal2/coop/doors.cfg", read_text( fixture( "doors.cfg" ) ) }, { "portal2/sp/tramride.cfg", read_text( fixture( "tramride.cfg" ) ) } } };
+			fake_github_t github    = make_github( "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", { { "portal2/coop/doors.cfg", read_text( fixture( "doors.cfg" ) ) }, { "portal2/sp/tramride.cfg", read_text( fixture( "tramride.cfg" ) ) } } );
 			const auto    unchanged = [ & ]( const base_update_t& result, const char* problem ) {
                 upstream_commit_t manifest;
                 return !result.m_updated && result.m_problem.find( problem ) != std::string::npos && read_upstream( base, manifest ) &&
@@ -775,7 +783,7 @@ namespace p2sr::tests {
 			TempFolder        root{ "triggers_update_worker" };
 			const std::string user_data = root.file( "user data" );
 			write_shipped( root, "1111111111111111111111111111111111111111", 1000 );
-			fake_github_t github{ "1111111111111111111111111111111111111111", "1970-01-01T00:16:40Z", {} };
+			fake_github_t github = make_github( "1111111111111111111111111111111111111111", "1970-01-01T00:16:40Z", { } );
 
 			BaseInstaller off;
 			bool          ok = off.start( root.file( "shipped" ).c_str( ), user_data.c_str( ) );
