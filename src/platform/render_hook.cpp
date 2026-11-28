@@ -106,12 +106,16 @@ namespace p2sr {
 
 	void RenderHook::set_state( render_state_t state ) {
 		m_state.store( state, std::memory_order_release );
+		log( render_state_text( state ) );
+	}
+
+	void RenderHook::log( const char* text ) {
 		if( m_log_file.empty( ) )
 			return;
 
 		const std::lock_guard lock{ m_log_mutex };
 		if( FILE* file = std::fopen( m_log_file.c_str( ), "a" ) ) {
-			std::fprintf( file, "%lld [p2sr] render: %s\n", static_cast< long long >( std::time( nullptr ) ), render_state_text( state ) );
+			std::fprintf( file, "%lld [p2sr] render: %s\n", static_cast< long long >( std::time( nullptr ) ), text );
 			std::fclose( file );
 		}
 	}
@@ -153,20 +157,23 @@ namespace p2sr {
 					set_state( render_state_t::wrong_renderer );
 					return;
 				}
-				if( !game::detect( modules ) ) {
-					set_state( render_state_t::no_device );
-					return;
-				}
 				set_state( render_state_t::waiting_for_device );
 			}
 
-			// the device global is null until the shader device initialises.
+			// the game profile needs client.dll, which loads after the shader
+			// API; until then, and until the shader device initialises (its
+			// global is null before), keep looking. the time limit above ends it.
+			if( !game::active( ) && !game::detect( modules ) ) {
+				std::this_thread::sleep_for( std::chrono::milliseconds{ poll_interval_ms } );
+				continue;
+			}
+			if( !game::active( )->engine->dxvk_device ) {
+				set_state( render_state_t::no_device );
+				return;
+			}
+
 			IDirect3DDevice9* device = find_dxvk_device( modules );
 			if( !device ) {
-				if( !game::active( ) || !game::active( )->engine->dxvk_device ) {
-					set_state( render_state_t::no_device );
-					return;
-				}
 				std::this_thread::sleep_for( std::chrono::milliseconds{ poll_interval_ms } );
 				continue;
 			}
@@ -227,7 +234,6 @@ namespace p2sr {
 
 			const auto elapsed = std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - begin ).count( );
 			instance->m_frame_cost_us.store( static_cast< std::uint32_t >( elapsed ), std::memory_order_relaxed );
-
 		}
 
 		// a device we don't draw on, or after remove: straight through.
@@ -241,8 +247,17 @@ namespace p2sr {
 			UiBackend::instance( ).device_lost( );
 
 		const HRESULT result = m_original_reset.load( std::memory_order_acquire )( device, parameters );
-		if( ours && SUCCEEDED( result ) )
-			instance->read_back_buffer( device );
+		if( ours ) {
+			// a reset is rare (video mode changes), so it is logged.
+			char text[ 96 ];
+			if( SUCCEEDED( result ) ) {
+				instance->read_back_buffer( device );
+				std::snprintf( text, sizeof( text ), "device reset, back buffer %dx%d", instance->m_width.load( std::memory_order_relaxed ), instance->m_height.load( std::memory_order_relaxed ) );
+			} else {
+				std::snprintf( text, sizeof( text ), "device reset failed (0x%08lx)", static_cast< unsigned long >( result ) );
+			}
+			instance->log( text );
+		}
 
 		return result;
 	}

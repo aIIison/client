@@ -8,10 +8,10 @@
 namespace p2sr::os {
 	namespace {
 		// one subscription: the game has one window.
-		HWND                     g_window{ };
-		WNDPROC                  g_previous{ };
+		HWND                      g_window{ };
+		WNDPROC                   g_previous{ };
 		std::atomic< input_fn_t > g_listener{ };
-		std::atomic< void* >     g_context{ };
+		std::atomic< void* >      g_context{ };
 
 		std::uint32_t modifiers( ) noexcept {
 			std::uint32_t bits{ };
@@ -92,7 +92,8 @@ namespace p2sr::os {
 			case WM_RBUTTONDBLCLK:
 			case WM_MBUTTONDBLCLK:
 				event.m_kind   = input_kind_t::mouse_down;
-				event.m_button = ( message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK ) ? 0 : ( message == WM_RBUTTONDOWN || message == WM_RBUTTONDBLCLK ) ? 1 : 2;
+				event.m_button = ( message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK ) ? 0 : ( message == WM_RBUTTONDOWN || message == WM_RBUTTONDBLCLK ) ? 1
+				                                                                                                                                                 : 2;
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
 				return true;
@@ -100,7 +101,8 @@ namespace p2sr::os {
 			case WM_RBUTTONUP:
 			case WM_MBUTTONUP:
 				event.m_kind   = input_kind_t::mouse_up;
-				event.m_button = message == WM_LBUTTONUP ? 0 : message == WM_RBUTTONUP ? 1 : 2;
+				event.m_button = message == WM_LBUTTONUP ? 0 : message == WM_RBUTTONUP ? 1
+				                                                                       : 2;
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
 				return true;

@@ -15,8 +15,8 @@ namespace p2sr {
 	namespace {
 		// <the folder the core library is in>/ui: the documents and the theme.
 		std::string ui_folder( ) {
-			const std::uintptr_t base = os::module_containing( reinterpret_cast< const void* >( &ui_folder ) );
-			std::string          path = base ? os::module_path( base ) : std::string{ };
+			const std::uintptr_t base  = os::module_containing( reinterpret_cast< const void* >( &ui_folder ) );
+			std::string          path  = base ? os::module_path( base ) : std::string{ };
 			const std::size_t    slash = path.find_last_of( '/' );
 			path                       = slash == std::string::npos ? std::string{ "." } : path.substr( 0, slash );
 

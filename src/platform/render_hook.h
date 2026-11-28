@@ -13,13 +13,13 @@
 namespace p2sr {
 	// where the render hook is; status( ) reports it for p2sr_status.
 	enum class render_state_t : std::uint8_t {
-		off,                 // not installed
-		waiting_for_modules, // shaderapivk and DXVK aren't loaded yet
-		waiting_for_device,  // the chain is right; the device doesn't exist yet
-		drawing,             // Present and Reset are hooked
-		wrong_renderer,      // not the -vulkan chain: UI stays off
-		no_device,           // the device signature isn't available on this OS or didn't match
-		hook_failed,         // the device's vtable couldn't be patched
+		off,                  // not installed
+		waiting_for_modules,  // shaderapivk and DXVK aren't loaded yet
+		waiting_for_device,   // the chain is right; the device doesn't exist yet
+		drawing,              // Present and Reset are hooked
+		wrong_renderer,       // not the -vulkan chain: UI stays off
+		no_device,            // the device signature isn't available on this OS or didn't match
+		hook_failed,          // the device's vtable couldn't be patched
 	};
 
 	const char* render_state_text( render_state_t state ) noexcept;
@@ -37,7 +37,7 @@ namespace p2sr {
 		static constexpr std::uint32_t give_up_after_ms{ 10 * 60 * 1000 };
 
 		~RenderHook( );
-		RenderHook( )                               = default;
+		RenderHook( )                              = default;
 		RenderHook( const RenderHook& )            = delete;
 		RenderHook& operator=( const RenderHook& ) = delete;
 
@@ -67,9 +67,9 @@ namespace p2sr {
 		using present_fn_t = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9* device, const RECT* source, const RECT* destination, HWND window, const RGNDATA* dirty );
 		using reset_fn_t   = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
 
-		static RenderHook*                   m_instance;
-		static std::atomic< present_fn_t >   m_original_present;
-		static std::atomic< reset_fn_t >     m_original_reset;
+		static RenderHook*                 m_instance;
+		static std::atomic< present_fn_t > m_original_present;
+		static std::atomic< reset_fn_t >   m_original_reset;
 
 		static HRESULT P2SR_STDCALL Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination, HWND window, const RGNDATA* dirty );
 		static HRESULT P2SR_STDCALL Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
@@ -80,21 +80,24 @@ namespace p2sr {
 		void read_back_buffer( IDirect3DDevice9* device ) noexcept;
 		void set_state( render_state_t state );
 
-		VmtHook                         m_present;
-		VmtHook                         m_reset;
-		std::thread                     m_watcher;
-		std::atomic_bool                m_stop{ };
-		std::atomic< render_state_t >   m_state{ render_state_t::off };
-		std::atomic< std::int32_t >     m_width{ };
-		std::atomic< std::int32_t >     m_height{ };
-		std::atomic< std::uint32_t >    m_frame_cost_us{ };
+		// appends a line to the log file, if there is one.
+		void log( const char* text );
+
+		VmtHook                          m_present;
+		VmtHook                          m_reset;
+		std::thread                      m_watcher;
+		std::atomic_bool                 m_stop{ };
+		std::atomic< render_state_t >    m_state{ render_state_t::off };
+		std::atomic< std::int32_t >      m_width{ };
+		std::atomic< std::int32_t >      m_height{ };
+		std::atomic< std::uint32_t >     m_frame_cost_us{ };
 		std::atomic< IDirect3DDevice9* > m_device{ };
-		std::atomic_bool                m_attached{ };
-		std::atomic_bool                m_attach_failed{ };
-		void*                           m_window{ };
-		std::string                     m_ui_folder;
-		std::string                     m_log_file;
-		std::mutex                      m_log_mutex;
-		bool                            m_installed{ };
+		std::atomic_bool                 m_attached{ };
+		std::atomic_bool                 m_attach_failed{ };
+		void*                            m_window{ };
+		std::string                      m_ui_folder;
+		std::string                      m_log_file;
+		std::mutex                       m_log_mutex;
+		bool                             m_installed{ };
 	};
 }

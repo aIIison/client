@@ -34,7 +34,7 @@ namespace p2sr {
 	class D3d9RenderInterface final : public Rml::RenderInterface {
 	public:
 		~D3d9RenderInterface( ) override;
-		D3d9RenderInterface( )                                         = default;
+		D3d9RenderInterface( )                                       = default;
 		D3d9RenderInterface( const D3d9RenderInterface& )            = delete;
 		D3d9RenderInterface& operator=( const D3d9RenderInterface& ) = delete;
 
@@ -66,11 +66,17 @@ namespace p2sr {
 		void                        SetScissorRegion( Rml::Rectanglei region ) override;
 
 	private:
-		IDirect3DDevice9*              m_device{ };
-		com_ptr< IDirect3DStateBlock9 > m_state_block;
-		com_ptr< IDirect3DSurface9 >    m_saved_target;
-		com_ptr< IDirect3DSurface9 >    m_saved_depth;
-		bool                            m_in_frame{ };
-		bool                            m_textured{ true };
+		// the UI's shaders, made once per device; false if the device refuses.
+		bool create_shaders( );
+
+		IDirect3DDevice9*                 m_device{ };
+		com_ptr< IDirect3DStateBlock9 >   m_state_block;
+		com_ptr< IDirect3DSurface9 >      m_saved_target;
+		com_ptr< IDirect3DSurface9 >      m_saved_depth;
+		com_ptr< IDirect3DVertexShader9 > m_vertex_shader;
+		com_ptr< IDirect3DPixelShader9 >  m_textured_shader;
+		com_ptr< IDirect3DPixelShader9 >  m_colour_shader;
+		bool                              m_in_frame{ };
+		bool                              m_textured{ true };
 	};
 }

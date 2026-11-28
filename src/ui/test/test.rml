@@ -30,6 +30,7 @@
 		}
 
 		.test-stripe {
+			flex-shrink: 0;
 			height: 40dp;
 			margin-bottom: 8dp;
 			border-radius: 8dp;

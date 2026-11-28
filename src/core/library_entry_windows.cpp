@@ -1,4 +1,5 @@
 #include "client.h"
+#include "ui_backend.h"
 #include "version.h"
 
 #include <Windows.h>
@@ -76,6 +77,13 @@ extern "C" __declspec( dllexport ) int p2sr_core_start( int flags ) {
 	if( started && ( flags & 2 ) ) {
 		p2sr::g_client.ui( ).add_screen( "ui_test", "test/test.rml" );
 		p2sr::g_client.ui( ).open( "ui_test" );
+
+		// 5 seconds after the UI starts drawing, and 45 seconds after that,
+		// the back buffer goes to logs/ui_test_1.bmp and ui_test_2.bmp, so a
+		// test run can check the UI without looking at the screen. The gap
+		// leaves time for a video mode change, to see the UI survive it.
+		p2sr::UiBackend::instance( ).request_capture( ( user_data + "/logs/ui_test_1.bmp" ).c_str( ), 5000 );
+		p2sr::UiBackend::instance( ).request_capture( ( user_data + "/logs/ui_test_2.bmp" ).c_str( ), 45000 );
 	}
 
 	return started ? 1 : 0;

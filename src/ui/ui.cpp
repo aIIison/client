@@ -13,9 +13,9 @@ namespace p2sr {
 	// the presenting thread and keeps what the game thread needs to answer at
 	// once (which screens it opened, whether the HUD is on).
 	struct Ui::impl_t {
-		std::vector< std::string >  m_open;
-		std::vector< ui_model_t >   m_models;
-		bool                        m_hud_visible{ true };
+		std::vector< std::string > m_open;
+		std::vector< ui_model_t >  m_models;
+		bool                       m_hud_visible{ true };
 	};
 
 	namespace {
@@ -120,8 +120,8 @@ namespace p2sr {
 	}
 
 	void Ui::destroy_model( ui_model_t model ) {
-		auto& models = m_impl->m_models;
-		const auto it = std::find( models.begin( ), models.end( ), model );
+		auto&      models = m_impl->m_models;
+		const auto it     = std::find( models.begin( ), models.end( ), model );
 		if( it == models.end( ) )
 			return;
 

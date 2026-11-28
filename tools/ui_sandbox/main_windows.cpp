@@ -23,7 +23,7 @@
 #include <vector>
 
 namespace {
-	using direct3d_create_fn_t = IDirect3D9*( WINAPI* )( UINT version );
+	using direct3d_create_fn_t = IDirect3D9*(WINAPI*)( UINT version );
 
 	struct options_t {
 		std::string  m_document;
@@ -43,9 +43,9 @@ namespace {
 	sandbox_t g_sandbox;
 
 	std::string executable_folder( ) {
-		char      path[ MAX_PATH ]{ };
-		const DWORD length = GetModuleFileNameA( nullptr, path, MAX_PATH );
-		std::string folder{ path, length };
+		char              path[ MAX_PATH ]{ };
+		const DWORD       length = GetModuleFileNameA( nullptr, path, MAX_PATH );
+		std::string       folder{ path, length };
 		const std::size_t slash = folder.find_last_of( "\\/" );
 		folder                  = slash == std::string::npos ? std::string{ "." } : folder.substr( 0, slash );
 		for( char& character : folder ) {
@@ -137,8 +137,8 @@ namespace {
 
 int main( int count, char** arguments ) {
 	using namespace p2sr;
-	const options_t   options = parse( count, arguments );
-	const std::string ui      = executable_folder( ) + "/ui";
+	const options_t   options  = parse( count, arguments );
+	const std::string ui       = executable_folder( ) + "/ui";
 	const std::string document = options.m_document.empty( ) ? std::string{ "test/test.rml" } : options.m_document;
 	std::printf( "ui_sandbox %s: %s\n", version( ), document.c_str( ) );
 
@@ -156,8 +156,8 @@ int main( int count, char** arguments ) {
 		return 1;
 
 	// the system's D3D9, loaded at run time so nothing links d3d9.lib.
-	const HMODULE d3d9   = LoadLibraryW( L"d3d9.dll" );
-	const auto    create = d3d9 ? reinterpret_cast< direct3d_create_fn_t >( GetProcAddress( d3d9, "Direct3DCreate9" ) ) : nullptr;
+	const HMODULE d3d9     = LoadLibraryW( L"d3d9.dll" );
+	const auto    create   = d3d9 ? reinterpret_cast< direct3d_create_fn_t >( GetProcAddress( d3d9, "Direct3DCreate9" ) ) : nullptr;
 	IDirect3D9*   direct3d = create ? create( D3D_SDK_VERSION ) : nullptr;
 	if( !direct3d ) {
 		std::printf( "no D3D9 on this system\n" );

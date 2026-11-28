@@ -81,14 +81,14 @@ namespace p2sr::os {
 	inline constexpr std::uint32_t modifier_alt{ 1u << 2 };
 
 	enum class input_kind_t : std::uint8_t {
-		mouse_move,   // m_x, m_y: client-area pixels
-		mouse_down,   // m_button: 0 left, 1 right, 2 middle
+		mouse_move,  // m_x, m_y: client-area pixels
+		mouse_down,  // m_button: 0 left, 1 right, 2 middle
 		mouse_up,
 		mouse_wheel,  // m_wheel: notches, positive away from the user
 		key_down,     // m_key
 		key_up,
-		text,         // m_character: one UTF-32 code point typed
-		focus_lost,   // the window lost focus; release anything held
+		text,        // m_character: one UTF-32 code point typed
+		focus_lost,  // the window lost focus; release anything held
 	};
 
 	// one input event from the game window, in a form the UI can use on

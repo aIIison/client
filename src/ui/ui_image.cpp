@@ -1,4 +1,4 @@
-#include "image.h"
+#include "ui_image.h"
 
 #include <cstring>
 

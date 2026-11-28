@@ -1,6 +1,7 @@
 #include "render_d3d9.h"
 
-#include "image.h"
+#include "ui_image.h"
+#include "ui_shaders.h"
 
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/FileInterface.h>
@@ -20,13 +21,6 @@ namespace p2sr {
 			UINT                              m_vertex_count;
 			UINT                              m_triangles;
 		};
-
-		D3DMATRIX identity( ) noexcept {
-			D3DMATRIX matrix{ };
-			matrix._11 = matrix._22 = matrix._33 = matrix._44 = 1.0f;
-
-			return matrix;
-		}
 
 		// textures are A8R8G8B8: BGRA bytes in memory.
 		IDirect3DTexture9* create_texture( IDirect3DDevice9* device, const std::uint8_t* rgba, std::int32_t width, std::int32_t height ) {
@@ -86,11 +80,33 @@ namespace p2sr {
 		m_state_block.reset( );
 		m_saved_target.reset( );
 		m_saved_depth.reset( );
+		m_vertex_shader.reset( );
+		m_textured_shader.reset( );
+		m_colour_shader.reset( );
 		m_in_frame = false;
 	}
 
+	bool D3d9RenderInterface::create_shaders( ) {
+		if( m_vertex_shader )
+			return true;
+
+		const auto tokens = []( const std::uint32_t* code ) {
+			return reinterpret_cast< const DWORD* >( code );
+		};
+		if( SUCCEEDED( m_device->CreateVertexShader( tokens( ui_vertex_shader ), m_vertex_shader.put( ) ) ) &&
+		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_textured_shader ), m_textured_shader.put( ) ) ) &&
+		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_colour_shader ), m_colour_shader.put( ) ) ) )
+			return true;
+
+		m_vertex_shader.reset( );
+		m_textured_shader.reset( );
+		m_colour_shader.reset( );
+
+		return false;
+	}
+
 	bool D3d9RenderInterface::begin_frame( std::int32_t width, std::int32_t height ) {
-		if( !m_device || width <= 0 || height <= 0 || m_in_frame )
+		if( !m_device || width <= 0 || height <= 0 || m_in_frame || !create_shaders( ) )
 			return false;
 		if( !m_state_block && FAILED( m_device->CreateStateBlock( D3DSBT_ALL, m_state_block.put( ) ) ) )
 			return false;
@@ -110,13 +126,12 @@ namespace p2sr {
 		m_device->SetViewport( &viewport );
 
 		IDirect3DDevice9* device = m_device;
-		device->SetVertexShader( nullptr );
-		device->SetPixelShader( nullptr );
+		device->SetVertexShader( m_vertex_shader.get( ) );
+		device->SetPixelShader( m_textured_shader.get( ) );
 		device->SetFVF( vertex_format );
 		device->SetRenderState( D3DRS_ZENABLE, D3DZB_FALSE );
 		device->SetRenderState( D3DRS_ZWRITEENABLE, FALSE );
 		device->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
-		device->SetRenderState( D3DRS_LIGHTING, FALSE );
 		device->SetRenderState( D3DRS_FOGENABLE, FALSE );
 		device->SetRenderState( D3DRS_STENCILENABLE, FALSE );
 		device->SetRenderState( D3DRS_ALPHATESTENABLE, FALSE );
@@ -140,21 +155,13 @@ namespace p2sr {
 		device->SetSamplerState( 0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP );
 		device->SetSamplerState( 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP );
 		device->SetSamplerState( 0, D3DSAMP_SRGBTEXTURE, FALSE );
-		device->SetTextureStageState( 0, D3DTSS_TEXCOORDINDEX, 0 );
-		device->SetTextureStageState( 0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE );
-		device->SetTextureStageState( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE );
-		device->SetTextureStageState( 0, D3DTSS_COLORARG2, D3DTA_DIFFUSE );
-		device->SetTextureStageState( 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE );
-		device->SetTextureStageState( 0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE );
-		device->SetTextureStageState( 1, D3DTSS_COLOROP, D3DTOP_DISABLE );
-		device->SetTextureStageState( 1, D3DTSS_ALPHAOP, D3DTOP_DISABLE );
 		m_textured = true;
 		EnableScissorRegion( false );
 
-		const D3DMATRIX unit       = identity( );
+		// the vertex shader takes the projection in c0-c3 (rows) and each
+		// draw's translation in c4.
 		const D3DMATRIX projection = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
-		device->SetTransform( D3DTS_VIEW, &unit );
-		device->SetTransform( D3DTS_PROJECTION, &projection );
+		device->SetVertexShaderConstantF( 0, &projection._11, 4 );
 
 		device->BeginScene( );
 		m_in_frame = true;
@@ -214,17 +221,14 @@ namespace p2sr {
 		if( !m_in_frame || !geometry )
 			return;
 
-		D3DMATRIX world = identity( );
-		world._41       = translation.x;
-		world._42       = translation.y;
-		m_device->SetTransform( D3DTS_WORLD, &world );
+		const float offset[ 4 ]{ translation.x, translation.y, 0.0f, 0.0f };
+		m_device->SetVertexShaderConstantF( 4, offset, 1 );
 
 		// without a texture the vertex colour is used as is.
 		const bool textured = texture != 0;
 		m_device->SetTexture( 0, textured ? reinterpret_cast< IDirect3DTexture9* >( texture ) : nullptr );
 		if( textured != m_textured ) {
-			m_device->SetTextureStageState( 0, D3DTSS_COLOROP, textured ? D3DTOP_MODULATE : D3DTOP_SELECTARG2 );
-			m_device->SetTextureStageState( 0, D3DTSS_ALPHAOP, textured ? D3DTOP_MODULATE : D3DTOP_SELECTARG2 );
+			m_device->SetPixelShader( textured ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 			m_textured = textured;
 		}
 
@@ -238,8 +242,8 @@ namespace p2sr {
 	}
 
 	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) {
-		Rml::FileInterface* files  = Rml::GetFileInterface( );
-		const Rml::FileHandle file = files ? files->Open( source ) : 0;
+		Rml::FileInterface*   files = Rml::GetFileInterface( );
+		const Rml::FileHandle file  = files ? files->Open( source ) : 0;
 		if( !file )
 			return 0;
 

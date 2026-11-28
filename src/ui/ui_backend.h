@@ -6,6 +6,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -22,6 +23,10 @@ namespace p2sr {
 	// os::key_t to RmlUi's key identifier (Rml::Input::KeyIdentifier), as int
 	// so this header needn't include RmlUi's input header. 0 is KI_UNKNOWN.
 	int rml_key( os::key_t key ) noexcept;
+
+	// write the device's back buffer to a 32-bit BMP at path (UTF-8 on
+	// Linux, the system code page on Windows); false for other formats.
+	bool save_back_buffer( IDirect3DDevice9* device, const char* path );
 
 	// the RmlUi context scaled so a 1600x900 mockup maps 1:1: dp per pixel.
 	inline float ui_dp_ratio( std::int32_t height ) noexcept {
@@ -46,17 +51,17 @@ namespace p2sr {
 			hud_position,
 		};
 
-		kind_t         m_kind;
-		std::string    m_name;      // screen, model, variable or element id
-		std::string    m_text;      // document path or toast text
-		ui_model_t     m_model{ };
-		ui_value_t     m_type{ };
-		void*          m_pointer{ };
-		std::size_t    m_capacity{ };
-		ui_event_fn_t  m_event{ };
-		std::int32_t   m_value{ };  // toast kind, visibility
-		float          m_x{ };
-		float          m_y{ };
+		kind_t        m_kind;
+		std::string   m_name;  // screen, model, variable or element id
+		std::string   m_text;  // document path or toast text
+		ui_model_t    m_model{ };
+		ui_value_t    m_type{ };
+		void*         m_pointer{ };
+		std::size_t   m_capacity{ };
+		ui_event_fn_t m_event{ };
+		std::int32_t  m_value{ };  // toast kind, visibility
+		float         m_x{ };
+		float         m_y{ };
 	};
 
 	// the one RmlUi host in the process. Ui (any instance) queues work here;
@@ -134,23 +139,30 @@ namespace p2sr {
 			return m_warnings.load( std::memory_order_relaxed );
 		}
 
+		// save the back buffer, UI included, as a 32-bit BMP once the UI has
+		// been drawing for delay_ms more milliseconds: the in-game check for
+		// -p2sr_ui_test and the background test runner (#26). Requests run in
+		// order, each counting from the one before. Time, not frames: a
+		// hidden game's frame rate swings from thousands to a handful.
+		void request_capture( const char* path, std::uint32_t delay_ms );
+
 		// also send RmlUi's warnings and errors here (ui_sandbox prints them).
 		using log_fn_t = void ( * )( const char* line );
 		static void set_log_sink( log_fn_t sink ) noexcept;
 
 	private:
 		struct variable_t {
-			char              m_name[ 64 ]{ };
-			std::atomic_bool  m_dirty{ };
+			char             m_name[ 64 ]{ };
+			std::atomic_bool m_dirty{ };
 		};
 
 		struct model_t {
-			std::atomic_bool                          m_used{ };
-			std::atomic_bool                          m_all_dirty{ };
-			std::atomic< std::size_t >                m_variable_count{ };
-			std::array< variable_t, max_variables >   m_variables;
-			std::string                               m_name;
-			void*                                     m_handle{ };  // Rml::DataModelConstructor, render thread only
+			std::atomic_bool                        m_used{ };
+			std::atomic_bool                        m_all_dirty{ };
+			std::atomic< std::size_t >              m_variable_count{ };
+			std::array< variable_t, max_variables > m_variables;
+			std::string                             m_name;
+			void*                                   m_handle{ };  // Rml::DataModelConstructor, render thread only
 		};
 
 		struct screen_t {
@@ -196,10 +208,10 @@ namespace p2sr {
 
 		std::array< model_t, max_models > m_models;
 
-		std::atomic_bool                  m_attached{ };
-		std::atomic< std::int32_t >       m_open_screens{ };
-		std::atomic< std::uint32_t >      m_warnings{ };
-		std::atomic_bool                  m_hud_visible{ true };
+		std::atomic_bool             m_attached{ };
+		std::atomic< std::int32_t >  m_open_screens{ };
+		std::atomic< std::uint32_t > m_warnings{ };
+		std::atomic_bool             m_hud_visible{ true };
 
 		// render thread only.
 		std::unique_ptr< D3d9RenderInterface > m_render;
@@ -213,5 +225,13 @@ namespace p2sr {
 		std::int32_t                           m_width{ };
 		std::int32_t                           m_height{ };
 		bool                                   m_rml_started{ };
+		struct capture_t {
+			std::string                           m_path;
+			std::chrono::milliseconds             m_delay;
+			std::chrono::steady_clock::time_point m_due{ };  // set when it reaches the front
+		};
+
+		std::vector< capture_t > m_captures;  // guarded by m_command_mutex
+		std::atomic_bool         m_capture_pending{ };
 	};
 }

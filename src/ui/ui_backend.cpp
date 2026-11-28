@@ -27,7 +27,7 @@ namespace p2sr {
 			}
 
 			bool LogMessage( Rml::Log::Type type, const Rml::String& message ) override {
-				if( type <= Rml::Log::LT_INFO ) {
+				if( type <= Rml::Log::LT_WARNING ) {
 					m_warnings->fetch_add( 1, std::memory_order_relaxed );
 					const std::string line = "[p2sr] ui: " + message + "\n";
 					os::debug_print( line.c_str( ) );
@@ -55,8 +55,8 @@ namespace p2sr {
 			}
 
 			Rml::FileHandle Open( const Rml::String& path ) override {
-				const bool  absolute = !path.empty( ) && ( path[ 0 ] == '/' || ( path.size( ) > 1 && path[ 1 ] == ':' ) );
-				auto*       file     = new std::ifstream( std::filesystem::u8path( absolute ? path : m_root + path ), std::ios::binary );
+				const bool absolute = !path.empty( ) && ( path[ 0 ] == '/' || ( path.size( ) > 1 && path[ 1 ] == ':' ) );
+				auto*      file     = new std::ifstream( std::filesystem::u8path( absolute ? path : m_root + path ), std::ios::binary );
 				if( !*file ) {
 					delete file;
 					return 0;
@@ -79,7 +79,8 @@ namespace p2sr {
 			bool Seek( Rml::FileHandle handle, long offset, int origin ) override {
 				auto* file = reinterpret_cast< std::ifstream* >( handle );
 				file->clear( );
-				const std::ios::seekdir direction = origin == SEEK_SET ? std::ios::beg : origin == SEEK_CUR ? std::ios::cur : std::ios::end;
+				const std::ios::seekdir direction = origin == SEEK_SET ? std::ios::beg : origin == SEEK_CUR ? std::ios::cur
+				                                                                                            : std::ios::end;
 				file->seekg( offset, direction );
 
 				return static_cast< bool >( *file );
@@ -102,12 +103,67 @@ namespace p2sr {
 		// the toast container, styled by the theme's .toasts and .toast.
 		constexpr const char* toast_rml{
 		    "<rml><head><link type=\"text/rcss\" href=\"theme/theme.rcss\"/><link type=\"text/rcss\" href=\"theme/components.rcss\"/>"
-		    "<style>body { background-color: transparent; pointer-events: none; }</style></head>"
+		    "<style>body { background-color: transparent; pointer-events: none; } #toasts { width: 420dp; } .toast-text { flex: 0 1 auto; }</style></head>"
 		    "<body class=\"hud\"><div id=\"toasts\" class=\"toasts\"/></body></rml>" };
 
 		constexpr double toast_seconds{ 4.0 };
 
 		constexpr const char* toast_classes[]{ "toast", "toast success", "toast warning", "toast error" };
+	}
+
+	bool save_back_buffer( IDirect3DDevice9* device, const char* path ) {
+		com_ptr< IDirect3DSurface9 > back_buffer;
+		D3DSURFACE_DESC              description{ };
+		if( !device || !path || FAILED( device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) || FAILED( back_buffer->GetDesc( &description ) ) )
+			return false;
+		if( description.Format != D3DFMT_X8R8G8B8 && description.Format != D3DFMT_A8R8G8B8 )
+			return false;
+
+		// GetRenderTargetData can't read a multisampled surface (the game's
+		// back buffer usually is), so it is resolved into a plain target first.
+		IDirect3DSurface9*           source = back_buffer.get( );
+		com_ptr< IDirect3DSurface9 > resolved;
+		if( description.MultiSampleType != D3DMULTISAMPLE_NONE ) {
+			if( FAILED( device->CreateRenderTarget( description.Width, description.Height, description.Format, D3DMULTISAMPLE_NONE, 0, FALSE, resolved.put( ), nullptr ) ) ||
+			    FAILED( device->StretchRect( back_buffer.get( ), nullptr, resolved.get( ), nullptr, D3DTEXF_NONE ) ) )
+				return false;
+			source = resolved.get( );
+		}
+
+		com_ptr< IDirect3DSurface9 > copy;
+		D3DLOCKED_RECT               locked{ };
+		if( FAILED( device->CreateOffscreenPlainSurface( description.Width, description.Height, description.Format, D3DPOOL_SYSTEMMEM, copy.put( ), nullptr ) ) ||
+		    FAILED( device->GetRenderTargetData( source, copy.get( ) ) ) || FAILED( copy->LockRect( &locked, nullptr, D3DLOCK_READONLY ) ) )
+			return false;
+
+		// a top-down 32-bit BMP: 14-byte file header, 40-byte info header.
+		const std::uint32_t width  = description.Width;
+		const std::uint32_t height = description.Height;
+		const std::uint32_t pixels = width * height * 4;
+		std::uint8_t        header[ 54 ]{ 'B', 'M' };
+		const auto          put = [ &header ]( std::size_t offset, std::uint32_t value ) {
+            for( int byte = 0; byte < 4; ++byte )
+                header[ offset + byte ] = static_cast< std::uint8_t >( value >> ( byte * 8 ) );
+		};
+		put( 2, 54 + pixels );
+		put( 10, 54 );
+		put( 14, 40 );
+		put( 18, width );
+		put( 22, static_cast< std::uint32_t >( -static_cast< std::int32_t >( height ) ) );
+		header[ 26 ] = 1;
+		header[ 28 ] = 32;
+		put( 34, pixels );
+
+		bool saved{ };
+		if( FILE* file = std::fopen( path, "wb" ) ) {
+			saved = std::fwrite( header, sizeof( header ), 1, file ) == 1;
+			for( std::uint32_t y = 0; saved && y < height; ++y )
+				saved = std::fwrite( static_cast< const std::uint8_t* >( locked.pBits ) + static_cast< std::size_t >( y ) * locked.Pitch, 4, width, file ) == width;
+			std::fclose( file );
+		}
+		copy->UnlockRect( );
+
+		return saved;
 	}
 
 	int rml_key( os::key_t key ) noexcept {
@@ -290,6 +346,18 @@ namespace p2sr {
 				apply( command );
 		}
 
+		// the back buffer can change without a Reset we saw (a video mode set
+		// before the hook went in), so the real size is read whenever there is
+		// something to draw; the arguments are only the fallback.
+		{
+			com_ptr< IDirect3DSurface9 > back_buffer;
+			D3DSURFACE_DESC              description{ };
+			if( SUCCEEDED( m_render->device( )->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) && SUCCEEDED( back_buffer->GetDesc( &description ) ) ) {
+				width  = static_cast< std::int32_t >( description.Width );
+				height = static_cast< std::int32_t >( description.Height );
+			}
+		}
+
 		if( width != m_width || height != m_height ) {
 			m_width  = width;
 			m_height = height;
@@ -303,11 +371,44 @@ namespace p2sr {
 		if( !visible( ) )
 			return;
 
+		// only a test run waiting for a capture times the frame.
+		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
+		const auto before = timed ? std::chrono::steady_clock::now( ) : std::chrono::steady_clock::time_point{ };
 		m_context->Update( );
 		if( m_render->begin_frame( width, height ) ) {
 			m_context->Render( );
 			m_render->end_frame( );
 		}
+
+		if( timed ) {
+			const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
+			const auto             now     = std::chrono::steady_clock::now( );
+			const auto             cost_us = std::chrono::duration_cast< std::chrono::microseconds >( now - before ).count( );
+			if( lock.owns_lock( ) && !m_captures.empty( ) && m_captures.front( ).m_due == std::chrono::steady_clock::time_point{ } )
+				m_captures.front( ).m_due = now + m_captures.front( ).m_delay;
+			if( lock.owns_lock( ) && !m_captures.empty( ) && now >= m_captures.front( ).m_due ) {
+				save_back_buffer( m_render->device( ), m_captures.front( ).m_path.c_str( ) );
+
+				// what the UI laid out against, next to the image.
+				if( FILE* info = std::fopen( ( m_captures.front( ).m_path + ".txt" ).c_str( ), "w" ) ) {
+					const Rml::Vector2i dimensions = m_context->GetDimensions( );
+					std::fprintf( info, "back buffer %dx%d, context %dx%d, dp ratio %.3f, ui frame %lld us\n", width, height, dimensions.x, dimensions.y, m_context->GetDensityIndependentPixelRatio( ),
+					              static_cast< long long >( cost_us ) );
+					std::fclose( info );
+				}
+				m_captures.erase( m_captures.begin( ) );
+				m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
+			}
+		}
+	}
+
+	void UiBackend::request_capture( const char* path, std::uint32_t delay_ms ) {
+		if( !path || !path[ 0 ] )
+			return;
+
+		const std::lock_guard lock{ m_command_mutex };
+		m_captures.push_back( { path, std::chrono::milliseconds{ delay_ms } } );
+		m_capture_pending.store( true, std::memory_order_release );
 	}
 
 	void UiBackend::queue( ui_command_t command ) {
@@ -500,7 +601,7 @@ namespace p2sr {
 			m_open_screens.store( 0, std::memory_order_relaxed );
 			break;
 		case kind_t::create_model: {
-			model_t& model = m_models[ command.m_model - 1 ];
+			model_t& model       = m_models[ command.m_model - 1 ];
 			auto*    constructor = new Rml::DataModelConstructor{ m_context->CreateDataModel( command.m_name ) };
 			if( !*constructor ) {
 				delete constructor;
@@ -619,8 +720,8 @@ namespace p2sr {
 		if( !container )
 			return;
 
-		const int     index   = kind >= 0 && kind < 4 ? kind : 0;
-		Rml::Element* toast   = container->AppendChild( m_toast_document->CreateElement( "div" ) );
+		const int     index = kind >= 0 && kind < 4 ? kind : 0;
+		Rml::Element* toast = container->AppendChild( m_toast_document->CreateElement( "div" ) );
 		toast->SetClassNames( toast_classes[ index ] );
 		Rml::Element* mark = toast->AppendChild( m_toast_document->CreateElement( "span" ) );
 		mark->SetClassNames( "toast-mark" );
