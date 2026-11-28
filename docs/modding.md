@@ -352,5 +352,4 @@ in `<user data>/mods/`. Include `mod.json`, your documents and assets, the libra
 platform you list, and your license. The client has no mod index; that may come later.
 
 The SDK in `sdk/` is MIT-licensed, and the client grants an additional permission so mods may
-use any license; see [licensing-mods.md](licensing-mods.md). That text is a draft until the
-maintainer approves it.
+use any license; see [licensing-mods.md](licensing-mods.md).

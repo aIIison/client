@@ -1,0 +1,305 @@
+#include "settings_keys.h"
+
+#include <cstddef>
+
+namespace p2sr::settings {
+	namespace {
+		// the engine's button names, indexed by code: the pointer table in
+		// Portal 2's inputsystem.dll (read from the shipped binary; the order
+		// is also the public SDK's ButtonCode_t). index 0 is "no key".
+		constexpr const char* engine_names[]{
+		    "",
+		    // 1-10: digits, 11-36: letters
+		    "0",
+		    "1",
+		    "2",
+		    "3",
+		    "4",
+		    "5",
+		    "6",
+		    "7",
+		    "8",
+		    "9",
+		    "a",
+		    "b",
+		    "c",
+		    "d",
+		    "e",
+		    "f",
+		    "g",
+		    "h",
+		    "i",
+		    "j",
+		    "k",
+		    "l",
+		    "m",
+		    "n",
+		    "o",
+		    "p",
+		    "q",
+		    "r",
+		    "s",
+		    "t",
+		    "u",
+		    "v",
+		    "w",
+		    "x",
+		    "y",
+		    "z",
+		    // 37-52: keypad
+		    "KP_INS",
+		    "KP_END",
+		    "KP_DOWNARROW",
+		    "KP_PGDN",
+		    "KP_LEFTARROW",
+		    "KP_5",
+		    "KP_RIGHTARROW",
+		    "KP_HOME",
+		    "KP_UPARROW",
+		    "KP_PGUP",
+		    "KP_SLASH",
+		    "KP_MULTIPLY",
+		    "KP_MINUS",
+		    "KP_PLUS",
+		    "KP_ENTER",
+		    "KP_DEL",
+		    // 53-63: punctuation
+		    "[",
+		    "]",
+		    "SEMICOLON",
+		    "'",
+		    "`",
+		    ",",
+		    ".",
+		    "/",
+		    "\\",
+		    "-",
+		    "=",
+		    // 64-87: editing and modifiers
+		    "ENTER",
+		    "SPACE",
+		    "BACKSPACE",
+		    "TAB",
+		    "CAPSLOCK",
+		    "NUMLOCK",
+		    "ESCAPE",
+		    "SCROLLLOCK",
+		    "INS",
+		    "DEL",
+		    "HOME",
+		    "END",
+		    "PGUP",
+		    "PGDN",
+		    "PAUSE",
+		    "SHIFT",
+		    "RSHIFT",
+		    "ALT",
+		    "RALT",
+		    "CTRL",
+		    "RCTRL",
+		    "LWIN",
+		    "RWIN",
+		    "APP",
+		    // 88-91: arrows, 92-103: function keys
+		    "UPARROW",
+		    "LEFTARROW",
+		    "DOWNARROW",
+		    "RIGHTARROW",
+		    "F1",
+		    "F2",
+		    "F3",
+		    "F4",
+		    "F5",
+		    "F6",
+		    "F7",
+		    "F8",
+		    "F9",
+		    "F10",
+		    "F11",
+		    "F12",
+		    // 104-106: lock toggles, 107-113: mouse
+		    "CAPSLOCKTOGGLE",
+		    "NUMLOCKTOGGLE",
+		    "SCROLLLOCKTOGGLE",
+		    "MOUSE1",
+		    "MOUSE2",
+		    "MOUSE3",
+		    "MOUSE4",
+		    "MOUSE5",
+		    "MWHEELUP",
+		    "MWHEELDOWN",
+		};
+		static_assert( sizeof( engine_names ) / sizeof( engine_names[ 0 ] ) == static_cast< std::size_t >( key_last ) + 1, "one name per code up to the mouse wheel" );
+
+		// display names for codes whose engine name isn't readable as is;
+		// digits and letters are shown upper case straight from the table.
+		struct display_t {
+			std::int32_t m_code;
+			const char*  m_name;
+		};
+
+		constexpr display_t display_names[]{
+		    { 37, "Numpad 0" },
+		    { 38, "Numpad 1" },
+		    { 39, "Numpad 2" },
+		    { 40, "Numpad 3" },
+		    { 41, "Numpad 4" },
+		    { 42, "Numpad 5" },
+		    { 43, "Numpad 6" },
+		    { 44, "Numpad 7" },
+		    { 45, "Numpad 8" },
+		    { 46, "Numpad 9" },
+		    { 47, "Numpad /" },
+		    { 48, "Numpad *" },
+		    { 49, "Numpad -" },
+		    { 50, "Numpad +" },
+		    { 51, "Numpad Enter" },
+		    { 52, "Numpad ." },
+		    { 55, ";" },
+		    { 64, "Enter" },
+		    { 65, "Space" },
+		    { 66, "Backspace" },
+		    { 67, "Tab" },
+		    { 68, "Caps Lock" },
+		    { 69, "Num Lock" },
+		    { 70, "Escape" },
+		    { 71, "Scroll Lock" },
+		    { 72, "Insert" },
+		    { 73, "Delete" },
+		    { 74, "Home" },
+		    { 75, "End" },
+		    { 76, "Page Up" },
+		    { 77, "Page Down" },
+		    { 78, "Pause" },
+		    { 79, "Shift" },
+		    { 80, "Right Shift" },
+		    { 81, "Alt" },
+		    { 82, "Right Alt" },
+		    { 83, "Ctrl" },
+		    { 84, "Right Ctrl" },
+		    { 85, "Windows" },
+		    { 86, "Right Windows" },
+		    { 87, "Menu" },
+		    { 88, "Up" },
+		    { 89, "Left" },
+		    { 90, "Down" },
+		    { 91, "Right" },
+		    { 104, "Caps Lock" },
+		    { 105, "Num Lock" },
+		    { 106, "Scroll Lock" },
+		    { 107, "Mouse 1" },
+		    { 108, "Mouse 2" },
+		    { 109, "Mouse 3" },
+		    { 110, "Mouse 4" },
+		    { 111, "Mouse 5" },
+		    { 112, "Wheel Up" },
+		    { 113, "Wheel Down" },
+		};
+
+		constexpr const char* upper_names[]{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F", "G", "H",
+		                                     "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z" };
+
+		// RmlUi's KeyIdentifier values (Input.h of the vendored 6.3, a stable
+		// enum) to engine codes.
+		struct ui_key_t {
+			std::int32_t m_identifier;
+			std::int32_t m_code;
+		};
+
+		constexpr ui_key_t ui_keys[]{
+		    { 1, 65 },  // space
+		    { 38, 55 },
+		    { 39, 63 },
+		    { 40, 58 },
+		    { 41, 62 },
+		    { 42, 59 },
+		    { 43, 60 },
+		    { 44, 57 },
+		    { 45, 53 },
+		    { 46, 61 },
+		    { 47, 54 },
+		    { 48, 56 },  // punctuation
+		    { 61, 51 },
+		    { 62, 48 },
+		    { 63, 50 },
+		    { 65, 49 },
+		    { 66, 52 },
+		    { 67, 47 },  // keypad operators
+		    { 69, 66 },
+		    { 70, 67 },
+		    { 72, 64 },
+		    { 73, 78 },
+		    { 74, 68 },
+		    { 81, 70 },  // backspace .. escape
+		    { 86, 76 },
+		    { 87, 77 },
+		    { 88, 75 },
+		    { 89, 74 },
+		    { 90, 89 },
+		    { 91, 88 },
+		    { 92, 91 },
+		    { 93, 90 },  // navigation
+		    { 98, 72 },
+		    { 99, 73 },
+		    { 101, 85 },
+		    { 102, 86 },
+		    { 103, 87 },  // insert .. menu
+		    { 131, 69 },
+		    { 132, 71 },
+		    { 138, 79 },
+		    { 139, 80 },
+		    { 140, 83 },
+		    { 141, 84 },
+		    { 142, 81 },
+		    { 143, 82 },  // locks, modifiers
+		};
+	}
+
+	const char* engine_key_name( std::int32_t code ) noexcept {
+		if( code <= key_none || code > key_last )
+			return nullptr;
+
+		return engine_names[ code ];
+	}
+
+	const char* key_display_name( std::int32_t code ) noexcept {
+		if( code == key_none )
+			return "Not bound";
+		if( code < key_none || code > key_last )
+			return nullptr;
+		if( code >= 1 && code <= 36 )
+			return upper_names[ code - 1 ];
+
+		for( const display_t& display : display_names ) {
+			if( display.m_code == code )
+				return display.m_name;
+		}
+
+		// the punctuation keys read fine as the engine names them.
+		return engine_names[ code ];
+	}
+
+	std::int32_t key_from_ui( std::int32_t key_identifier ) noexcept {
+		// digits (2-11), letters (12-37), keypad digits (51-60) and F1-F12
+		// (107-118) are runs in both enums.
+		if( key_identifier >= 2 && key_identifier <= 11 )
+			return key_identifier - 1;
+		if( key_identifier >= 12 && key_identifier <= 37 )
+			return key_identifier - 1;
+		if( key_identifier >= 51 && key_identifier <= 60 )
+			return key_identifier - 14;
+		if( key_identifier >= 107 && key_identifier <= 118 )
+			return key_identifier - 15;
+
+		for( const ui_key_t& key : ui_keys ) {
+			if( key.m_identifier == key_identifier )
+				return key.m_code;
+		}
+
+		return key_none;
+	}
+
+	std::int32_t key_from_mouse_button( std::int32_t button ) noexcept {
+		return button >= 0 && button <= 4 ? key_mouse_1 + button : key_none;
+	}
+}

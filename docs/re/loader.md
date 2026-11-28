@@ -157,6 +157,26 @@ Recommendation: (a) for both, with `-basedir "<game>"` added to the rewritten co
 a belt-and-braces. It is the only option that covers modules nobody has checked yet. This needs
 the game to confirm (#6).
 
+### The executable's header
+
+- **Module:** `portal2.exe` (Windows). n/a on Linux: a 32-bit process on a 64-bit kernel always
+  gets the full 4 GB.
+- **Function:** n/a, a PE header field. `IMAGE_FILE_HEADER.Characteristics` is `0x0122`:
+  `IMAGE_FILE_EXECUTABLE_IMAGE | IMAGE_FILE_LARGE_ADDRESS_AWARE | IMAGE_FILE_32BIT_MACHINE`.
+- **Used by:** `CMakeLists.txt`, the `p2sr` target links with `/LARGEADDRESSAWARE`.
+- **Signature (Windows):** n/a. **Signature (Linux):** n/a.
+- **How it was found:** a hidden test copy started through `p2sr.exe` with `-vulkan` exited
+  with code 1 a few seconds into every map load, while `portal2.exe` with the same arguments
+  loaded the map. Under a debugger the exit was an access violation (a write through a null
+  pointer) inside the NVIDIA Vulkan driver, `nvoglv32.dll`, called from DXVK. It happened with
+  the client's render hook turned off too. The header of `p2sr.exe` read `0x0102` (no
+  large-address-aware bit) against `0x0122` for `portal2.exe`. The process takes its address
+  space from its executable, so the game got 2 GB instead of 4, and the driver failed an
+  allocation during the map load. With the bit set on a copy of `p2sr.exe`, the same map loaded.
+- **Evidence:** the header bytes, read with a short script (offset `e_lfanew + 4 + 18`), and the
+  test runs above. No REA bundle: nothing was disassembled.
+- **Confidence:** observed. **Status:** verified (Windows, one NVIDIA GPU, `sp_a1_intro3`).
+
 ---
 
 ## Linux

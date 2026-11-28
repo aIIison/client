@@ -1,0 +1,114 @@
+#include "sample_menu.h"
+
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <system_error>
+#include <thread>
+
+namespace p2sr::sandbox {
+	namespace {
+		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t started_at ) {
+			attempt_t out{ };
+			std::snprintf( out.m_map, sizeof( out.m_map ), "%s", map );
+			std::snprintf( out.m_category, sizeof( out.m_category ), "cm" );
+			out.m_result     = result;
+			out.m_ticks      = ticks;
+			out.m_started_at = started_at;
+			return out;
+		}
+	}
+
+	SampleMenu::SampleMenu( Ui& ui, Config& config, settings::SettingsScreen& settings )
+	    : m_ui( ui ), m_config( config ), m_settings( settings ) {
+	}
+
+	SampleMenu::~SampleMenu( ) {
+		m_menu.remove( );
+		m_store.close( );
+		if( !m_folder.empty( ) ) {
+			std::error_code error;
+			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
+		}
+	}
+
+	bool SampleMenu::start( ) {
+		std::error_code error;
+		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
+		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_" + std::to_string( stamp ) );
+		std::filesystem::create_directories( path, error );
+		m_folder = path.u8string( );
+		if( !m_store.open( m_folder.c_str( ) ) )
+			return false;
+
+		// a short history: Portal Carousel (565 ticks is 9.42) and two older PBs.
+		const std::int64_t now = static_cast< std::int64_t >( std::time( nullptr ) );
+		m_store.begin_session( now - 4320 );
+		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 504, now - 4000 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro7", attempt_result_t::finished, 482, now - 3900 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 640, now - 3000 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro4", attempt_result_t::finished, 637, now - 2900 ), nullptr, 0 );
+		for( int index = 0; index < 6; ++index )
+			m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::reset, 200 + index, now - 600 + index ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 572, now - 300 ), nullptr, 0 );
+		m_store.record_attempt( attempt( "sp_a1_intro2", attempt_result_t::finished, 565, now - 120 ), nullptr, 0 );
+
+		// the store's writes land on its worker; its cache shows them once
+		// it caught up (reopening would end the session).
+		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 5 };
+		session_stats_t session{ };
+		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.session( session ) || session.m_attempts < 12 ) )
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+
+		menu::MenuScreen::sources_t sources{ };
+		sources.m_ui      = &m_ui;
+		sources.m_store   = &m_store;
+		sources.m_config  = &m_config;
+		sources.m_events  = &m_events;
+		sources.m_actions = { &resume, &open, &set_mode, &quit, this };
+		if( !m_menu.install( sources ) )
+			return false;
+
+		const char* status[]{ "Hooks ready", "Auto demo on", "LiveSplit not connected" };
+		const bool  on[]{ true, true, false };
+		m_menu.set_status( status, on, 3 );
+
+		// what the game will do: a CM map loads (remembered for Continue),
+		// then the player goes back to the menu.
+		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+		game_state_t at_menu{ };
+		m_events.dispatch( frame_event_t{ 1, 0.0f, &at_menu } );
+
+		return m_menu.showing( );
+	}
+
+	bool SampleMenu::resume( void* context, const char* map ) {
+		char text[ 160 ];
+		std::snprintf( text, sizeof( text ), "The game would load %s now", map );
+		static_cast< SampleMenu* >( context )->m_ui.toast( text, toast_t::success );
+		return true;
+	}
+
+	bool SampleMenu::open( void* context, const char* screen ) {
+		auto* sample = static_cast< SampleMenu* >( context );
+		if( std::strcmp( screen, "settings" ) != 0 )
+			return false;
+
+		sample->m_menu.close( );
+		return sample->m_settings.open( );
+	}
+
+	// the client's set_mode switches and fires mode_changed; so does this.
+	void SampleMenu::set_mode( void* context, run_mode_t mode ) {
+		auto*            sample = static_cast< SampleMenu* >( context );
+		const run_mode_t before = sample->m_mode;
+		sample->m_mode          = mode;
+		sample->m_events.dispatch( mode_changed_event_t{ mode, before } );
+	}
+
+	void SampleMenu::quit( void* context ) {
+		static_cast< SampleMenu* >( context )->m_ui.toast( "The game would quit now", toast_t::warning );
+	}
+}

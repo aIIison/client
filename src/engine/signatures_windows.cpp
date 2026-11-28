@@ -18,6 +18,7 @@ namespace p2sr::game {
 			signatures.vulkan_module           = "vulkan-1.dll";
 			signatures.vstdlib_module          = "vstdlib.dll";
 			signatures.tier0_module            = "tier0.dll";
+			signatures.file_system_module      = "filesystem_stdio.dll";
 			signatures.con_color_msg_export    = "?ConColorMsg@@YAXABVColor@@PBDZZ";
 			signatures.client_path             = "portal2/bin/client.dll";
 			signatures.dxvk_device             = "53 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE 89 1D ? ? ? ? E8 ? ? ? ? 8B 55 08";
@@ -38,6 +39,9 @@ namespace p2sr::game {
 
 			signatures.accept_input          = "55 8B EC A1 ? ? ? ? 81 EC 44 01 00 00 83 78 30 00 53 8B 5D 10 56 57 8B F1 0F 84";
 			signatures.accept_input_prologue = 8;
+			// variant_t by value (ret 0x24); GetBaseEntity is IServerUnknown slot 5.
+			signatures.accept_input_variant_by_pointer     = false;
+			signatures.server_unknown_get_base_entity_slot = 5;
 
 			signatures.portal_placement          = "55 8B EC 83 EC 0C 53 56 57 8B F1 8D 45 F4 50 8D 9E 3C 05 00 00 53 E8 ? ? ? ? 8B 86 48 05 00 00 83 C4 08 83 F8 04";
 			signatures.portal_placement_prologue = 7;
