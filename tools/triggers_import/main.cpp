@@ -1,45 +1,38 @@
-#include "files.h"
 #include "triggers/triggers.h"
 
 #include <cstdio>
-#include <set>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
-// triggers_import <portal2-mtriggers checkout> <commit> <out folder>: converts
-// the community set into the <map>.triggers.json files the client ships
-// (scripts/triggers_base.ps1 runs it; docs/triggers.md).
+// triggers_import <portal2-mtriggers checkout> <commit> <committed at> <out folder>:
+// converts the community set into the <map>.triggers.json files and the
+// upstream.json the client ships (scripts/triggers_base.ps1 runs it;
+// docs/triggers.md). <committed at> is the commit's committer date in unix
+// seconds (git show -s --format=%ct).
 int main( int count, char** arguments ) {
 	using namespace p2sr;
-	if( count != 4 ) {
-		std::fprintf( stderr, "usage: triggers_import <portal2-mtriggers checkout> <commit> <out folder>\n" );
+	if( count != 5 ) {
+		std::fprintf( stderr, "usage: triggers_import <portal2-mtriggers checkout> <commit> <committed at> <out folder>\n" );
+		return 2;
+	}
+
+	const triggers::upstream_commit_t commit{ arguments[ 2 ], std::strtoll( arguments[ 3 ], nullptr, 10 ) };
+	if( !triggers::is_commit( commit.m_commit ) || commit.m_committed_at <= 0 ) {
+		std::fprintf( stderr, "triggers_import: %s at %s is not a full commit and a unix time\n", arguments[ 2 ], arguments[ 3 ] );
 		return 2;
 	}
 
 	std::vector< triggers::trigger_set_t > sets;
 	std::string                            error;
-	if( !triggers::import_upstream( arguments[ 1 ], arguments[ 2 ], sets, error ) ) {
+	if( !triggers::import_upstream( arguments[ 1 ], arguments[ 2 ], sets, error ) || !triggers::write_base( sets, commit, arguments[ 4 ], error ) ) {
 		std::fprintf( stderr, "triggers_import: %s\n", error.c_str( ) );
 		return 1;
 	}
 
-	// one file per map: a second category for a map would replace the first.
-	std::set< std::string > written;
-	for( const triggers::trigger_set_t& set : sets ) {
-		const std::string text = triggers::write_set( set );
-		for( const std::string& map : set.m_maps ) {
-			if( !written.insert( map ).second ) {
-				std::fprintf( stderr, "triggers_import: %s has more than one category (%s)\n", map.c_str( ), set.m_source.m_file.c_str( ) );
-				return 1;
-			}
-			const std::string path = std::string{ arguments[ 3 ] } + "/" + map + ".triggers.json";
-			if( !write_file( path, text ) ) {
-				std::fprintf( stderr, "triggers_import: can't write %s\n", path.c_str( ) );
-				return 1;
-			}
-		}
-	}
-
-	std::printf( "triggers_import: %zu categories, %zu map files\n", sets.size( ), written.size( ) );
+	std::size_t maps = 0;
+	for( const triggers::trigger_set_t& set : sets )
+		maps += set.m_maps.size( );
+	std::printf( "triggers_import: %zu categories, %zu map files\n", sets.size( ), maps );
 	return 0;
 }

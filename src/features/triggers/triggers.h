@@ -2,6 +2,7 @@
 
 #include "events.h"
 #include "game_state.h"
+#include "http.h"
 #include "timer/timer.h"
 
 #include <atomic>
@@ -171,23 +172,83 @@ namespace p2sr::triggers {
 	// with the file and the message for the first file that doesn't import.
 	bool import_upstream( const char* checkout, const char* commit, std::vector< trigger_set_t >& sets, std::string& error );
 
+	// the upstream commit a base folder holds, kept as upstream_file next to
+	// its map files. commits are ordered by m_committed_at (the committer
+	// date, unix seconds), so an older shipped set never replaces a newer
+	// download.
+	struct upstream_commit_t {
+		std::string  m_commit;  // 40 hex digits
+		std::int64_t m_committed_at{ };
+	};
+
+	inline constexpr const char* upstream_file{ "upstream.json" };
+
+	// 40 lowercase hex digits, as git names a commit.
+	bool is_commit( const std::string& text ) noexcept;
+
+	// <folder>/upstream_file; false, with out empty, when it is missing or damaged.
+	bool        read_upstream( const std::string& folder, upstream_commit_t& out );
+	std::string write_upstream( const upstream_commit_t& commit );
+
+	// writes sets into folder as one <map>.triggers.json per map, plus
+	// upstream_file. false with the reason for a map with two categories
+	// or a file that can't be written. shared by tools/triggers_import and
+	// the online update.
+	bool write_base( const std::vector< trigger_set_t >& sets, const upstream_commit_t& commit, const std::string& folder, std::string& error );
+
 	// what install_base did.
 	struct base_install_t {
-		std::size_t m_sets{ };     // shipped map files found
-		std::size_t m_updated{ };  // written into user data this time
-		std::size_t m_failed{ };   // shipped files that couldn't be read or written
-		std::string m_commit;      // the shipped set's upstream commit
-		std::string m_problem;     // the first failure; empty when every set is current
+		std::size_t m_sets{ };        // shipped map files found
+		std::size_t m_updated{ };     // written into user data this time
+		std::size_t m_failed{ };      // shipped files that couldn't be read or written
+		std::string m_commit;         // the installed set's upstream commit
+		bool        m_kept_newer{ };  // a newer online update is installed, so the shipped set was left out
+		std::string m_problem;        // the first failure; empty when every set is current
 	};
 
 	// brings <user data>/triggers/base/ up to the shipped set in the folder
 	// shipped (<core folder>/triggers/base): a map file is written when it is
 	// missing, can't be read, or holds another source commit than the
-	// shipped one. triggers/user/ is never touched. false when anything
-	// couldn't be read or written; result says what.
+	// shipped one, and map files the shipped set doesn't have are removed.
+	// when the installed set came online from a later commit than the
+	// shipped one, nothing changes. triggers/user/ is never touched. false
+	// when anything couldn't be read or written; result says what.
 	bool install_base( const char* shipped, const char* user_data, base_install_t& result );
 
-	// runs install_base once on a worker, so startup never waits on disk.
+	// ---- online updates -----------------------------------------------------------
+
+	// one GET; the same shape as os::http_get, so tests can answer instead.
+	using fetch_fn_t = os::http_response_t ( * )( void* context, const os::http_request_t& request );
+
+	// how often update_base goes online at most.
+	inline constexpr std::int64_t base_update_interval{ 24 * 60 * 60 };
+
+	struct base_update_options_t {
+		fetch_fn_t              m_fetch;  // null: os::http_get
+		void*                   m_fetch_context;
+		const char*             m_user_agent;
+		std::int64_t            m_now;     // unix seconds
+		const std::atomic_bool* m_cancel;  // optional; set to give up between and during requests
+	};
+
+	// what update_base did.
+	struct base_update_t {
+		bool        m_checked{ };  // went online this time; false when it did within base_update_interval
+		bool        m_updated{ };  // a newer commit was installed
+		std::string m_commit;      // the upstream commit installed after the check
+		std::string m_problem;     // why the check or the update failed; the installed set is then as it was
+	};
+
+	// at most once per base_update_interval (<user data>/triggers/update.json
+	// keeps the last check), asks GitHub for base_upstream's latest commit;
+	// when it is later than the installed one, downloads its category files,
+	// converts them with import_upstream and replaces <user data>/triggers/base/
+	// as a whole. any failure leaves the installed set as it was.
+	// triggers/user/ is never read or written. blocking: call it on a worker.
+	bool update_base( const char* user_data, const base_update_options_t& options, base_update_t& result );
+
+	// runs install_base once on a worker, then update_base when given
+	// options, so startup never waits on disk or the network.
 	class BaseInstaller {
 	public:
 		BaseInstaller( ) = default;
@@ -195,10 +256,11 @@ namespace p2sr::triggers {
 		BaseInstaller( const BaseInstaller& )            = delete;
 		BaseInstaller& operator=( const BaseInstaller& ) = delete;
 
-		// false when the worker couldn't start (result( ) says why) or one still runs.
-		bool start( const char* shipped, const char* user_data );
+		// false when the worker couldn't start (result( ) says why) or one
+		// still runs. update is copied; null makes no network request.
+		bool start( const char* shipped, const char* user_data, const base_update_options_t* update = nullptr );
 
-		// waits for the worker; the result stays. safe to call twice.
+		// cancels a download and waits for the worker; the results stay. safe to call twice.
 		void stop( );
 
 		bool done( ) const noexcept {
@@ -210,12 +272,26 @@ namespace p2sr::triggers {
 			return m_result;
 		}
 
+		// valid once done( ); empty when no update was asked for.
+		const base_update_t& update_result( ) const noexcept {
+			return m_update_result;
+		}
+
+		bool update_asked( ) const noexcept {
+			return m_update_asked;
+		}
+
 	private:
-		std::thread      m_thread;
-		std::atomic_bool m_done{ };
-		base_install_t   m_result;
-		std::string      m_shipped;
-		std::string      m_user_data;
+		std::thread           m_thread;
+		std::atomic_bool      m_done{ };
+		std::atomic_bool      m_cancel{ };
+		base_install_t        m_result;
+		base_update_t         m_update_result;
+		base_update_options_t m_update{ };
+		bool                  m_update_asked{ };
+		std::string           m_user_agent;
+		std::string           m_shipped;
+		std::string           m_user_data;
 	};
 
 	// ---- the matcher ------------------------------------------------------------

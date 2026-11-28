@@ -1,3 +1,4 @@
+#include "clock.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -11,6 +12,7 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace p2sr::tests {
@@ -416,12 +418,19 @@ namespace p2sr::tests {
 
 		// every shipped file reads, is for its own map, and says where it came from.
 		bool test_base_shipped( ) {
-			std::size_t     files = 0;
-			std::string     commit;
-			std::error_code error_code;
+			std::size_t       files = 0;
+			std::string       commit;
+			std::error_code   error_code;
+			upstream_commit_t manifest;
+			if( !read_upstream( shipped_folder( ).u8string( ), manifest ) ) {
+				std::printf( "  %s is missing or damaged\n", upstream_file );
+				return false;
+			}
 			for( const fs::directory_entry& entry : fs::directory_iterator( shipped_folder( ), error_code ) ) {
 				const std::string name = entry.path( ).filename( ).u8string( );
 				const std::string map  = name.substr( 0, name.find( '.' ) );
+				if( name == upstream_file )
+					continue;
 				const std::string text = read_text( entry.path( ).u8string( ) );
 				trigger_set_t     set;
 				std::string       error;
@@ -436,20 +445,24 @@ namespace p2sr::tests {
 				++files;
 			}
 
-			return files > 0;
+			return files > 0 && commit == manifest.m_commit;
 		}
 
-		// a shipped folder with doors (one map) and tramride (two) at commit.
-		void write_shipped( const TempFolder& root, const char* commit ) {
+		// a shipped folder with doors (one map) and tramride (two) at commit,
+		// with its upstream.json when committed_at is given.
+		void write_shipped( const TempFolder& root, const char* commit, std::int64_t committed_at = 0 ) {
 			std::error_code error_code;
+			fs::remove_all( fs::u8path( root.file( "shipped" ) ), error_code );
 			fs::create_directories( fs::u8path( root.file( "shipped" ) ), error_code );
-			for( const char* name : { "doors.cfg", "tramride.cfg" } ) {
-				trigger_set_t set;
-				import_fixture( name, set );
-				set.m_source = { base_upstream, commit, name };
-				for( const std::string& map : set.m_maps )
-					write_file( root.file( ( "shipped/" + map + ".triggers.json" ).c_str( ) ), write_set( set ) );
-			}
+			std::vector< trigger_set_t > sets( 2 );
+			import_fixture( "doors.cfg", sets[ 0 ] );
+			import_fixture( "tramride.cfg", sets[ 1 ] );
+			sets[ 0 ].m_source = { base_upstream, commit, "doors.cfg" };
+			sets[ 1 ].m_source = { base_upstream, commit, "tramride.cfg" };
+			std::string error;
+			write_base( sets, { commit, committed_at }, root.file( "shipped" ), error );
+			if( !committed_at )
+				fs::remove( fs::u8path( root.file( "shipped" ) ) / upstream_file, error_code );
 		}
 
 		// first start fills base/, a new commit replaces it, user/ never changes.
@@ -573,6 +586,239 @@ namespace p2sr::tests {
 			return files > 0 && failed == 0 && stale == 0;
 		}
 
+		// a GitHub that serves one upstream commit: its commit, its tree and
+		// its category files; anything else is a 404. counts every request.
+		struct fake_github_t {
+			std::string                                          m_commit;
+			std::string                                          m_date;        // the committer date
+			std::vector< std::pair< std::string, std::string > > m_files;       // path, text
+			std::string                                          m_extra_path;  // listed in the tree only
+			std::string                                          m_missing;     // listed, but answers 404
+			std::size_t                                          m_requests{ };
+			std::vector< std::string >                           m_agents;
+		};
+
+		os::http_response_t fake_fetch( void* context, const os::http_request_t& request ) {
+			auto*             github = static_cast< fake_github_t* >( context );
+			const std::string url    = request.m_url;
+			++github->m_requests;
+			github->m_agents.emplace_back( request.m_user_agent ? request.m_user_agent : "" );
+
+			std::string body;
+			if( url == "https://api.github.com/repos/p2sr/portal2-mtriggers/commits/HEAD" )
+				body = R"({ "sha": ")" + github->m_commit + R"(", "commit": { "author": { "date": "2020-01-01T00:00:00Z" }, "committer": { "date": ")" + github->m_date + R"(" } } })";
+			else if( url == "https://api.github.com/repos/p2sr/portal2-mtriggers/git/trees/" + github->m_commit + "?recursive=1" ) {
+				body = R"({ "sha": ")" + github->m_commit + R"(", "truncated": false, "tree": [ { "path": "README.md", "type": "blob" }, { "path": "portal2", "type": "tree" },)"
+				                                            R"( { "path": "portal2/mtriggers.cfg", "type": "blob" })";
+				for( const auto& file : github->m_files )
+					body += R"(, { "path": ")" + file.first + R"(", "type": "blob" })";
+				if( !github->m_extra_path.empty( ) )
+					body += R"(, { "path": ")" + github->m_extra_path + R"(", "type": "blob" })";
+				body += " ] }";
+			} else {
+				for( const auto& file : github->m_files ) {
+					if( url == "https://raw.githubusercontent.com/p2sr/portal2-mtriggers/" + github->m_commit + "/" + file.first && file.first != github->m_missing )
+						body = file.second;
+				}
+			}
+			if( body.empty( ) ) {
+				os::http_response_t missing;
+				missing.m_status = os::http_status_t::http_error;
+				missing.m_code   = 404;
+				return missing;
+			}
+
+			request.m_sink( request.m_sink_context, body.data( ), body.size( ) );
+			os::http_response_t response;
+			response.m_status = os::http_status_t::ok;
+			response.m_code   = 200;
+			return response;
+		}
+
+		base_update_options_t fake_options( fake_github_t& github, std::int64_t now ) {
+			return { &fake_fetch, &github, "P2SR-Client/test", now, nullptr };
+		}
+
+		bool same_folder_files( const std::string& folder, const std::vector< std::string >& names ) {
+			std::vector< std::string > found;
+			std::error_code            error_code;
+			for( const fs::directory_entry& entry : fs::directory_iterator( fs::u8path( folder ), error_code ) )
+				found.push_back( entry.path( ).filename( ).u8string( ) );
+			std::sort( found.begin( ), found.end( ) );
+			std::vector< std::string > wanted = names;
+			std::sort( wanted.begin( ), wanted.end( ) );
+			return found == wanted;
+		}
+
+		// a newer upstream commit replaces base/ once a day; an older shipped
+		// set never undoes it, a newer one does; user/ never changes.
+		bool test_base_update( ) {
+			TempFolder        root{ "triggers_update" };
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			const std::string base      = user_data + "/triggers/base";
+			write_shipped( root, "1111111111111111111111111111111111111111", 1000 );
+
+			// the player's own doors, which must survive every update.
+			trigger_set_t mine;
+			bool          ok = import_fixture( "doors.cfg", mine );
+			mine.m_rules.resize( 2 );
+			std::error_code error_code;
+			fs::create_directories( fs::u8path( user_data + "/triggers/user" ), error_code );
+			const std::string user_file = user_path( user_data.c_str( ), "mp_coop_doors" );
+			write_file( user_file, write_set( mine ) );
+			const std::string user_text = read_text( user_file );
+
+			base_install_t installed;
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_updated == 3;
+
+			// upstream moved on: doors only (tramride's two maps were dropped), at 2000.
+			fake_github_t github{ "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", { { "portal2/coop/doors.cfg", read_text( fixture( "doors.cfg" ) ) } } };
+			base_update_t result;
+			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 ), result ) && result.m_checked && result.m_updated && result.m_problem.empty( ) &&
+			     result.m_commit == github.m_commit && github.m_requests == 3 && github.m_agents[ 0 ] == "P2SR-Client/test";
+			upstream_commit_t manifest;
+			trigger_set_t     loaded;
+			std::string       error;
+			ok = ok && read_upstream( base, manifest ) && manifest.m_commit == github.m_commit && manifest.m_committed_at == 2000;
+			ok = ok && same_folder_files( base, { "mp_coop_doors.triggers.json", upstream_file } );
+			ok = ok && same_folder_files( user_data + "/triggers", { "base", "user", "update.json" } );
+			ok = ok && read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) ).find( "portal2/coop/doors.cfg" ) != std::string::npos;
+			ok = ok && read_text( user_file ) == user_text && load_for_map( user_data.c_str( ), "mp_coop_doors", loaded, error ) && loaded.m_rules.size( ) == 2;
+
+			// within a day nothing is asked; after it, an unchanged upstream changes nothing.
+			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 + base_update_interval - 1 ), result ) && !result.m_checked && github.m_requests == 3;
+			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 + base_update_interval ), result ) && result.m_checked && !result.m_updated &&
+			     github.m_requests == 4;
+
+			// a client shipping the older commit leaves the download alone...
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_kept_newer && installed.m_updated == 0 && installed.m_commit == github.m_commit;
+			ok = ok && read_upstream( base, manifest ) && manifest.m_commit == github.m_commit;
+
+			// ...and one shipping a later commit replaces it, tramride included.
+			write_shipped( root, "3333333333333333333333333333333333333333", 3000 );
+			ok = ok && install_base( shipped.c_str( ), user_data.c_str( ), installed ) && !installed.m_kept_newer && installed.m_updated == 3 && installed.m_problem.empty( );
+			ok = ok && read_upstream( base, manifest ) && manifest.m_commit == "3333333333333333333333333333333333333333";
+			ok = ok && load_for_map( user_data.c_str( ), "sp_a1_tramride", loaded, error ) && loaded.m_source.m_commit == "3333333333333333333333333333333333333333";
+
+			// upstream's head being older than the installed set changes nothing either.
+			ok = ok && update_base( user_data.c_str( ), fake_options( github, 50000 + 3 * base_update_interval ), result ) && result.m_checked && !result.m_updated &&
+			     result.m_commit == "3333333333333333333333333333333333333333";
+
+			return ok && read_text( user_file ) == user_text;
+		}
+
+		// a download that fails anywhere leaves base/ as it was, says why, and
+		// leaves nothing behind; a check that fails still counts for the day.
+		bool test_base_update_failures( ) {
+			TempFolder        root{ "triggers_update_bad" };
+			const std::string user_data = root.file( "user data" );
+			const std::string shipped   = root.file( "shipped" );
+			const std::string base      = user_data + "/triggers/base";
+			write_shipped( root, "1111111111111111111111111111111111111111", 1000 );
+			base_install_t    installed;
+			bool              ok    = install_base( shipped.c_str( ), user_data.c_str( ), installed );
+			const std::string doors = read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) );
+
+			fake_github_t github{ "2222222222222222222222222222222222222222", "1970-01-01T00:33:20Z", { { "portal2/coop/doors.cfg", read_text( fixture( "doors.cfg" ) ) }, { "portal2/sp/tramride.cfg", read_text( fixture( "tramride.cfg" ) ) } } };
+			const auto    unchanged = [ & ]( const base_update_t& result, const char* problem ) {
+                upstream_commit_t manifest;
+                return !result.m_updated && result.m_problem.find( problem ) != std::string::npos && read_upstream( base, manifest ) &&
+                       manifest.m_commit == "1111111111111111111111111111111111111111" && read_text( base_path( user_data.c_str( ), "mp_coop_doors" ) ) == doors &&
+                       same_folder_files( user_data + "/triggers", { "base", "update.json" } );
+			};
+			std::int64_t  now = 100000;
+			base_update_t result;
+
+			// a file that answers 404.
+			github.m_missing = "portal2/sp/tramride.cfg";
+			ok               = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_checked && unchanged( result, "404" );
+			// the failed check still counts: nothing is asked again today.
+			const std::size_t asked = github.m_requests;
+			ok                      = ok && update_base( user_data.c_str( ), fake_options( github, now + 60 ), result ) && !result.m_checked && github.m_requests == asked;
+			github.m_missing.clear( );
+
+			// a file that doesn't convert.
+			now += base_update_interval;
+			github.m_files[ 1 ].second = "sar_speedrun_cc_rule \"Broken\" nonsense";
+			ok                         = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) && unchanged( result, "doesn't convert" );
+			github.m_files[ 1 ].second = read_text( fixture( "tramride.cfg" ) );
+
+			// a path that would leave the staging folder.
+			now += base_update_interval;
+			github.m_extra_path = "portal2/../../evil.cfg";
+			ok                  = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) && unchanged( result, "won't download" ) &&
+			     !fs::exists( fs::u8path( user_data ) / "evil.cfg" ) && !fs::exists( fs::u8path( root.path( ) ) / "evil.cfg" );
+			github.m_extra_path.clear( );
+
+			// an unreadable commit answer, and no network at all.
+			now += base_update_interval;
+			github.m_date = "yesterday";
+			ok            = ok && !update_base( user_data.c_str( ), fake_options( github, now ), result ) && unchanged( result, "unreadable" );
+			now += base_update_interval;
+			base_update_options_t offline = fake_options( github, now );
+			offline.m_fetch               = []( void*, const os::http_request_t& ) {
+                os::http_response_t response;
+                response.m_status = os::http_status_t::network_error;
+                return response;
+			};
+			ok = ok && !update_base( user_data.c_str( ), offline, result ) && unchanged( result, "network error" );
+
+			// with all fixed, it goes through.
+			now += base_update_interval;
+			github.m_date = "1970-01-01T00:33:20Z";
+			return ok && update_base( user_data.c_str( ), fake_options( github, now ), result ) && result.m_updated && read_text( base_path( user_data.c_str( ), "sp_a1_tramride" ) ).size( ) > 0;
+		}
+
+		// the worker asks the network only when given update options.
+		bool test_base_update_worker( ) {
+			TempFolder        root{ "triggers_update_worker" };
+			const std::string user_data = root.file( "user data" );
+			write_shipped( root, "1111111111111111111111111111111111111111", 1000 );
+			fake_github_t github{ "1111111111111111111111111111111111111111", "1970-01-01T00:16:40Z", {} };
+
+			BaseInstaller off;
+			bool          ok = off.start( root.file( "shipped" ).c_str( ), user_data.c_str( ) );
+			off.stop( );
+			ok = ok && off.done( ) && !off.update_asked( ) && github.m_requests == 0 && off.result( ).m_updated == 3;
+
+			BaseInstaller               on;
+			const base_update_options_t options = fake_options( github, 1000000 );
+			ok                                  = ok && on.start( root.file( "shipped" ).c_str( ), user_data.c_str( ), &options );
+			on.stop( );
+			return ok && on.done( ) && on.update_asked( ) && on.update_result( ).m_checked && !on.update_result( ).m_updated && on.update_result( ).m_problem.empty( ) &&
+			       github.m_requests == 1;
+		}
+
+		// opt-in, like the leaderboard's live test: an empty file named
+		// p2sr_live_tests in the working directory asks the real GitHub once.
+		// a base set marked as older than any commit makes the update due.
+		bool test_base_update_live( ) {
+			std::error_code error_code;
+			if( !fs::exists( "p2sr_live_tests", error_code ) )
+				return true;
+
+			TempFolder        root{ "triggers_update_live" };
+			const std::string user_data = root.file( "user data" );
+			const std::string base      = user_data + "/triggers/base";
+			fs::create_directories( fs::u8path( base ), error_code );
+			fs::create_directories( fs::u8path( user_data + "/triggers/user" ), error_code );
+			write_file( base + "/" + upstream_file, write_upstream( { "0000000000000000000000000000000000000000", 1 } ) );
+
+			base_update_t               result;
+			const base_update_options_t options{ nullptr, nullptr, "P2SR-Client/live-test", unix_time( ), nullptr };
+			const bool                  ok = update_base( user_data.c_str( ), options, result );
+			upstream_commit_t           manifest;
+			read_upstream( base, manifest );
+			std::size_t maps = 0;
+			for( const fs::directory_entry& entry : fs::directory_iterator( fs::u8path( base ), error_code ) )
+				maps += entry.path( ).filename( ).u8string( ) != upstream_file;
+			std::printf( "  live update: %s, %s at %lld, %zu map files%s%s\n", ok ? "ok" : "failed", manifest.m_commit.c_str( ), static_cast< long long >( manifest.m_committed_at ), maps,
+			             result.m_problem.empty( ) ? "" : ": ", result.m_problem.c_str( ) );
+
+			return ok && result.m_updated && maps > 100 && result.m_commit == manifest.m_commit;
+		}
+
 		constexpr test_t tests[]{
 		    { "triggers names and numbers", test_names_and_numbers },
 		    { "triggers zones and names", test_zones_and_names },
@@ -584,6 +830,10 @@ namespace p2sr::tests {
 		    { "triggers base shipped", test_base_shipped },
 		    { "triggers base install", test_base_install },
 		    { "triggers base unwritable", test_base_unwritable },
+		    { "triggers base update", test_base_update },
+		    { "triggers base update failures", test_base_update_failures },
+		    { "triggers base update worker", test_base_update_worker },
+		    { "triggers base update live", test_base_update_live },
 		    { "triggers full set", test_full_set },
 		};
 	}

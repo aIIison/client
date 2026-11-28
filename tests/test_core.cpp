@@ -1,5 +1,6 @@
 #include "boot_launch.h"
 #include "client.h"
+#include "clock.h"
 #include "events.h"
 #include "feature_table.h"
 #include "frame_metrics.h"
@@ -167,6 +168,14 @@ namespace p2sr::tests {
 			counter->m_last_tick = static_cast< std::int32_t >( event.m_mode );
 		}
 
+		// a client started here must not go online: a check of the base
+		// trigger sets recorded just now makes the next one due tomorrow.
+		void skip_trigger_update( const std::string& user_data ) {
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( user_data ) / "triggers", error );
+			write_file( user_data + "/triggers/update.json", "{ \"checked_at\": " + std::to_string( unix_time( ) ) + " }\n" );
+		}
+
 		// a client starts only with a user data folder, creates it, lists
 		// failed installs in p2sr_status, refuses to enable what didn't
 		// install, and fires mode_changed.
@@ -179,6 +188,7 @@ namespace p2sr::tests {
 			{
 				Client            fresh;
 				const std::string folder = ( root / "data" ).u8string( );
+				skip_trigger_update( folder );
 				const bool        ok     = fresh.startup( { folder.c_str( ), false } ) && fresh.errors( ).empty( ) && fs::is_directory( root / "data" );
 				// a started client has a store session; cached_response waits
 				// for the queued session write to land.
@@ -282,6 +292,7 @@ namespace p2sr::tests {
 			            R"({ "version": 1, "name": "Test", "maps": [ "sp_a1_intro3" ], "conditions": { "categories": [ "cm" ] }, "rules": [)"
 			            R"({ "name": "Start", "kind": "load", "action": "force_start" }, { "name": "Door", "kind": "entity", "target_name": "door_0", "input": "Open" } ] })" );
 			write_file( temp.file( "triggers/user/sp_a1_intro4.triggers.json" ), "{ not json" );
+			skip_trigger_update( temp.path( ) );
 
 			Client client;
 			if( !client.startup( { temp.path( ), false } ) || !client.errors( ).empty( ) )

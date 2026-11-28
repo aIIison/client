@@ -10,7 +10,7 @@ without loss. The code is in `src/features/triggers/`; `triggers.h` is the API.
 
 | Folder | What it holds |
 |---|---|
-| `<user data>/triggers/base/<map>.triggers.json` | The base set, installed from the client folder at every start (see [The base set](#the-base-set)) |
+| `<user data>/triggers/base/<map>.triggers.json` | The base set, installed from the client folder at every start or downloaded online (see [The base set](#the-base-set)); `upstream.json` next to them names its commit |
 | `<user data>/triggers/user/<map>.triggers.json` | Your own sets and edits; never touched by the client |
 
 When a map loads, the client reads the **user** file for that map if there is one, otherwise
@@ -23,13 +23,15 @@ category that covers several maps (`"maps"`) is written once per map, under each
 
 The client ships the community set from
 [p2sr/portal2-mtriggers](https://github.com/p2sr/portal2-mtriggers) (Unlicense), pinned to one
-upstream commit, in its own folder as `triggers/base/<map>.triggers.json` next to the core.
+upstream commit, in its own folder as `triggers/base/<map>.triggers.json` next to the core,
+with `upstream.json` naming that commit and its committer date (unix seconds).
 
 - **Making it.** `scripts/triggers_base.ps1` checks the upstream repository out at the pinned
   commit (in the ignored `.tools/portal2-mtriggers`), runs `tools/triggers_import` (built with the
   client) over it and rewrites `src/features/triggers/base/`. The tool runs every category file
   through `import_upstream`, which is `import_sar` plus each set's `source` (upstream, commit and
-  the file's path upstream), and writes one file per map with `write_set`. To take upstream
+  the file's path upstream), and writes one file per map plus `upstream.json` with `write_base`
+  (the script passes the commit's date from `git show -s --format=%ct`). To take upstream
   fixes, bump `-Commit` in the script, run it, update `THIRD_PARTY_NOTICES.md`, and commit the
   result. With that checkout present, the full-set test checks the shipped files are exactly
   what the importer makes of it.
@@ -37,15 +39,41 @@ upstream commit, in its own folder as `triggers/base/<map>.triggers.json` next t
   `scripts/install.ps1` ship it with `ui/`.
 - **Installing it.** At startup a worker thread (`BaseInstaller`, never the game thread) brings
   `<user data>/triggers/base/` up to the shipped set: a map's file is written when it is
-  missing, can't be read, or comes from another commit than the shipped one. Files already
-  current are left alone, and `triggers/user/` is never read or written. Maps loaded before the
-  worker finished (only on the very first start) find their set from the next map load on.
+  missing, can't be read, or comes from another commit than the shipped one, and when the
+  commit changes, maps the shipped set doesn't have are removed. Files already current are left
+  alone, and `triggers/user/` is never read or written. Maps loaded before the worker finished
+  (only on the very first start) find their set from the next map load on.
+- **Newer commits never go back.** When the installed set came from an online update with a
+  later committer date than the shipped one, the shipped set is left out (`p2sr_status` adds
+  `(downloaded)`). A client shipping a later commit than the download replaces it.
 - **When it fails.** If the base folder can't be made or a file can't be written, the sets in
   `triggers/user/` still load, and `p2sr_status` says why on its `triggers base:` line; when all
   is well that line reads `152 sets at a3c5992, 0 updated this start`.
 
-Fetching newer upstream commits online, without a client release, is #106 (the trigger editor
-is #105); `import_upstream` is the conversion it can reuse.
+### Updating online
+
+After installing, the same worker checks upstream for a newer commit (`update_base`), unless
+**Settings → Triggers → Update the community trigger sets** (`triggers_base_updates`, on by
+default) is off; then the client makes no request at all.
+
+- **At most once a day.** `<user data>/triggers/update.json` keeps the time of the last check.
+  A check that fails still counts, so a network that is down isn't asked at every start.
+- **What it asks.** GitHub's API for the latest commit of the default branch
+  (`/repos/p2sr/portal2-mtriggers/commits/HEAD`). When its committer date is later than the
+  installed set's, it lists that commit's files (`/git/trees/<commit>?recursive=1`, two API
+  requests in all, well inside GitHub's limit for clients without a token) and downloads every
+  category `.cfg` from `raw.githubusercontent.com` at that commit. Paths with anything but
+  letters, digits, `_`, `-`, `.` and `/`, or with `..`, are refused.
+- **How it installs.** The files go into `triggers/base.download/`, are converted with
+  `import_upstream` and written with `write_base` into `triggers/base.new/`, which then replaces
+  `triggers/base/` as a whole (the old folder comes back if that rename fails). So a set dropped
+  upstream goes too, and a map loading during the swap of a few milliseconds finds no base file
+  only for that load.
+- **When it fails.** A failed request, an unreadable answer, a file that doesn't convert or a
+  folder that can't be renamed leaves `triggers/base/` exactly as it was, and the temporary
+  folders are removed. `p2sr_status` says why on its `triggers update:` line, which otherwise
+  reads `up to date`, `updated to <commit>`, `checked within the last day` or `off`.
+- **Stopping.** Quitting cancels a download in flight; the next due check starts over.
 
 ## The format
 
