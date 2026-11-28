@@ -54,41 +54,43 @@
 
 /* static TrueType instances, one file per weight the design uses (OFL,
    see fonts/). The variable versions render 500 and 600 like 400 through
-   RmlUi's FreeType build, so they aren't used. */
+   RmlUi's FreeType build, so they aren't used. RmlUi reads an @font-face
+   src relative to the UI folder (the parent of theme/), not to this
+   stylesheet, hence the theme/ prefix. */
 @font-face {
 	font-family: Inter;
 	font-weight: 400;
-	src: fonts/Inter-Regular.ttf;
+	src: theme/fonts/Inter-Regular.ttf;
 }
 
 @font-face {
 	font-family: Inter;
 	font-weight: 500;
-	src: fonts/Inter-Medium.ttf;
+	src: theme/fonts/Inter-Medium.ttf;
 }
 
 @font-face {
 	font-family: Inter;
 	font-weight: 600;
-	src: fonts/Inter-SemiBold.ttf;
+	src: theme/fonts/Inter-SemiBold.ttf;
 }
 
 @font-face {
 	font-family: Inter;
 	font-weight: 700;
-	src: fonts/Inter-Bold.ttf;
+	src: theme/fonts/Inter-Bold.ttf;
 }
 
 @font-face {
 	font-family: "JetBrains Mono";
 	font-weight: 500;
-	src: fonts/JetBrainsMono-Medium.ttf;
+	src: theme/fonts/JetBrainsMono-Medium.ttf;
 }
 
 @font-face {
 	font-family: "JetBrains Mono";
 	font-weight: 600;
-	src: fonts/JetBrainsMono-SemiBold.ttf;
+	src: theme/fonts/JetBrainsMono-SemiBold.ttf;
 }
 
 /* RmlUi has no user-agent stylesheet: every element is inline until a rule
