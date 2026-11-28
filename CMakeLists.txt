@@ -153,3 +153,13 @@ target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)
 target_link_libraries(p2sr_tests PRIVATE p2sr_core_lib sqlite3)
 add_test(NAME p2sr_tests COMMAND p2sr_tests)
+
+# the native mod the mod loader's tests load (examples/mods/test_mod, task 2.9).
+add_library(test_mod MODULE examples/mods/test_mod/test_mod.c)
+set_target_properties(test_mod PROPERTIES PREFIX "" C_STANDARD 99 C_STANDARD_REQUIRED ON)
+target_include_directories(test_mod PRIVATE sdk)
+add_dependencies(p2sr_tests test_mod)
+target_compile_definitions(p2sr_tests PRIVATE
+  P2SR_TEST_MOD_LIBRARY="$<TARGET_FILE:test_mod>"
+  P2SR_TEST_MOD_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/examples/mods/test_mod"
+)

@@ -1,0 +1,120 @@
+#pragma once
+
+#include "../../sdk/p2sr_mod.h"
+#include "config.h"
+#include "events.h"
+#include "feature_table.h"
+#include "game_state.h"
+#include "mod_manifest.h"
+#include "store.h"
+#include "ui.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+// the mod loader (plan section 4): finds <user data>/mods/*/mod.json, checks
+// it, loads native libraries for this OS, gives them the p2sr_api_t table
+// built on the client's own contracts, keeps practice-only mods off in Run
+// mode, and honours safe mode. A mod that fails to load is listed with the
+// reason and changes nothing else.
+namespace p2sr::mods {
+	// console commands and cvars live in the engine; the engine bridge
+	// provides this (the tests use a fake). Names arrive with the mod id
+	// prefix already added.
+	class ModConsole {
+	public:
+		using command_fn_t = void ( * )( void* context, std::int32_t count, const char* const* arguments );
+
+		virtual ~ModConsole( ) = default;
+
+		virtual bool add_command( const char* name, const char* help, command_fn_t callback, void* context ) = 0;
+		virtual void remove_command( const char* name )                                                      = 0;
+		virtual bool add_cvar( const char* name, const char* help, const char* default_value )               = 0;
+		virtual void remove_cvar( const char* name )                                                         = 0;
+
+		// the cvar's value as text; null for an unknown cvar.
+		virtual const char* cvar_text( const char* name )                        = 0;
+		virtual bool        set_cvar_text( const char* name, const char* value ) = 0;
+	};
+
+	// what the loader uses; every pointer but m_events may be null, and the
+	// API calls that need a missing one fail as the header describes.
+	struct mod_services_t {
+		Events*             m_events;
+		Config*             m_config;
+		Store*              m_store;
+		Ui*                 m_ui;
+		ModConsole*         m_console;
+		const game_state_t* m_state;      // the engine's snapshot; null outside the game
+		const char*         m_user_data;  // <user data>; mods are in its mods/ folder
+		run_mode_t          m_mode;       // the mode at start; mode_changed keeps it current
+		bool                m_safe_mode;  // -p2sr_safe: load nothing
+
+		// one finished line for the console and the client log; any thread.
+		void ( *m_log )( void* context, const char* line );
+		void* m_log_context;
+	};
+
+	// one mod folder as the Mods screen lists it.
+	struct mod_status_t {
+		std::string m_id;  // the folder name until the manifest is read
+		std::string m_name;
+		std::string m_version;
+		std::string m_author;
+		std::string m_error;   // why it isn't loaded; empty when loaded
+		bool        m_loaded;  // loaded and initialised
+		bool        m_native;  // runs code of its own
+		bool        m_active;  // loaded and allowed in the current mode
+	};
+
+	class ModLoader {
+	public:
+		ModLoader( );
+		~ModLoader( );
+		ModLoader( const ModLoader& )            = delete;
+		ModLoader& operator=( const ModLoader& ) = delete;
+
+		// find and load every mod; false only without an Events table.
+		bool start( const mod_services_t& services );
+
+		// call each mod's shutdown, drop what it registered and unload it.
+		void stop( );
+
+		// one entry per mod folder, sorted by folder name.
+		std::vector< mod_status_t > status( ) const;
+
+		// any native mod is loaded: the run badge says "Unverified mods loaded".
+		bool unverified_loaded( ) const noexcept;
+
+		// the table every mod gets.
+		const p2sr_api_t& api( ) const noexcept;
+
+	private:
+		struct instance_t;
+
+		friend struct api_access_t;
+
+		std::unique_ptr< instance_t >& add_instance( );
+		void                           load( const std::string& folder_name );
+		void                           unload( instance_t& instance );
+		void                           update_frame_listener( );
+		bool                           allowed( const instance_t& instance ) const noexcept;
+		void                           deliver( p2sr_event_t event, const void* payload ) const;
+
+		template < typename event_payload_t >
+		static void on_event( void* context, const event_payload_t& event );
+		static void on_frame( void* context, const frame_event_t& event );
+		static void on_setting( void* context, setting_id_t setting );
+
+		mod_services_t                               m_services{ };
+		std::vector< std::unique_ptr< instance_t > > m_mods;
+		std::vector< mod_status_t >                  m_failed;  // folders that never became instances
+		run_mode_t                                   m_mode{ run_mode_t::run };
+		p2sr_game_state_t                            m_state{ };
+		bool                                         m_listening_frame{ };
+		bool                                         m_started{ };
+	};
+}

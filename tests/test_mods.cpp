@@ -3,12 +3,22 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
+#include "mod_loader.h"
+#include "mod_manifest.h"
+#include "store.h"
 #include "tests.h"
 #include "ui.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <string>
+#include <system_error>
+#include <vector>
 #include <type_traits>
 
 namespace p2sr::tests {
@@ -151,11 +161,252 @@ namespace p2sr::tests {
 			return std::strcmp( P2SR_MOD_INIT_NAME, "p2sr_mod_init" ) == 0 && init == nullptr;
 		}
 
+		namespace fs = std::filesystem;
+
+		// the engine's console as the loader sees it: commands and cvars by name.
+		class FakeConsole final : public mods::ModConsole {
+		public:
+			struct command_t {
+				command_fn_t m_callback;
+				void*        m_context;
+			};
+
+			bool add_command( const char* name, const char*, command_fn_t callback, void* context ) override {
+				return m_commands.emplace( name, command_t{ callback, context } ).second;
+			}
+			void remove_command( const char* name ) override {
+				m_commands.erase( name );
+			}
+			bool add_cvar( const char* name, const char*, const char* value ) override {
+				return m_cvars.emplace( name, value ).second;
+			}
+			void remove_cvar( const char* name ) override {
+				m_cvars.erase( name );
+			}
+			const char* cvar_text( const char* name ) override {
+				const auto found = m_cvars.find( name );
+				return found == m_cvars.end( ) ? nullptr : found->second.c_str( );
+			}
+			bool set_cvar_text( const char* name, const char* value ) override {
+				const auto found = m_cvars.find( name );
+				if( found == m_cvars.end( ) )
+					return false;
+				found->second = value;
+				return true;
+			}
+
+			// as the console would run it: arguments[ 0 ] is the command.
+			bool run( const char* name, const char* argument ) {
+				const auto found = m_commands.find( name );
+				if( found == m_commands.end( ) )
+					return false;
+				const char* arguments[]{ name, argument };
+				found->second.m_callback( found->second.m_context, 2, arguments );
+				return true;
+			}
+
+			std::map< std::string, command_t >   m_commands;
+			std::map< std::string, std::string > m_cvars;
+		};
+
+		// a user data folder in the temp directory with test_mod (the real
+		// built library) and mods that must not load.
+		struct mod_folder_t {
+			fs::path m_root;
+
+			mod_folder_t( ) {
+				std::error_code error;
+				m_root = fs::temp_directory_path( error ) / ( "p2sr_test_mods_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
+				fs::create_directories( m_root / "mods", error );
+			}
+
+			~mod_folder_t( ) {
+				std::error_code error;
+				fs::remove_all( m_root, error );
+			}
+
+			void write( const char* mod, const char* file, const std::string& text ) const {
+				std::error_code error;
+				fs::create_directories( m_root / "mods" / mod, error );
+				std::ofstream( m_root / "mods" / mod / file, std::ios::binary ) << text;
+			}
+
+			bool install_test_mod( ) const {
+				std::error_code error;
+				const fs::path  target = m_root / "mods" / "test_mod";
+				fs::create_directories( target, error );
+				for( const char* file : { "mod.json", "panel.rml", "counter.rml" } )
+					fs::copy_file( fs::u8path( P2SR_TEST_MOD_FOLDER ) / file, target / file, fs::copy_options::overwrite_existing, error );
+				const fs::path library = fs::u8path( P2SR_TEST_MOD_LIBRARY );
+				fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
+				return !error;
+			}
+
+			std::string path( ) const {
+				return m_root.u8string( );
+			}
+		};
+
+		std::string manifest( const char* id, const char* extra ) {
+			return std::string( R"({ "id": ")" ) + id + R"(", "name": "x", "version": "1.0.0", "author": "a", "api_version": "1.0", "platforms": ["windows", "linux"], "run_status": "allowed")" + extra + " }";
+		}
+
+		bool test_manifest( ) {
+			std::string          error;
+			mods::mod_manifest_t read;
+			const std::string    good = manifest( "jump_counter", R"(, "native": { "windows": "bin/a.dll", "linux": "bin/a.so" }, "hud_elements": [ { "id": "count", "document": "count.rml", "label": "Count", "x": 0.5 } ], "stylesheets": ["theme.rcss"])" );
+			const bool           ok   = mods::parse_manifest( good.data( ), good.size( ), read, error ) && read.m_id == "jump_counter" && read.m_api_major == 1 && read.m_windows && read.m_linux &&
+			                read.native( ) && read.m_hud_elements.size( ) == 1 && read.m_hud_elements[ 0 ].m_x == 0.5f && read.m_stylesheets.size( ) == 1;
+
+			const auto fails = [ & ]( const std::string& text, const char* expected ) {
+				return !mods::parse_manifest( text.data( ), text.size( ), read, error ) && error.find( expected ) != std::string::npos;
+			};
+			return ok && fails( manifest( "X", "" ), "\"id\"" ) && fails( manifest( "ok_id", R"(, "native": { "windows": "a.dll" })" ), "every OS" ) &&
+			       fails( manifest( "ok_id", R"(, "native": { "windows": "../a.dll", "linux": "a.so" })" ), "inside the mod folder" ) && fails( manifest( "ok_id", R"(, "extra": 1)" ), "unknown key" ) &&
+			       fails( "{", "JSON" ) && fails( R"({ "id": "ok_id" })", "missing" ) &&
+			       fails( manifest( "ok_id", R"(, "screens": [ { "id": "s", "document": "s.html", "title": "S" } ])" ), ".rml" );
+		}
+
+		std::string stored( Store& store, const char* key ) {
+			std::string value;
+			return store.mod_get( "test_mod", key, value ) ? value : std::string( "(none)" );
+		}
+
+		// test_mod (the real library) and four mods that must not load.
+		bool test_loader( ) {
+			mod_folder_t folder;
+			if( !folder.install_test_mod( ) )
+				return false;
+			folder.write( "broken", "mod.json", "{ not json" );
+			folder.write( "future", "mod.json", manifest( "future", "" ).replace( manifest( "future", "" ).find( "\"1.0\"" ), 5, "\"2.0\"" ) );
+			folder.write( "no_library", "mod.json", manifest( "no_library", R"(, "native": { "windows": "gone.dll", "linux": "gone.so" })" ) );
+			folder.write( "wrong_name", "mod.json", manifest( "other_name", "" ) );
+			folder.write( "theme", "mod.json", manifest( "theme", R"(, "screens": [ { "id": "about", "document": "about.rml", "title": "About" } ])" ) );
+
+			Events      events;
+			Config      config;
+			Store       store;
+			Ui          ui;
+			FakeConsole console;
+			std::string log;
+			if( !store.open( folder.path( ).c_str( ) ) )
+				return false;
+
+			mods::mod_services_t services{ };
+			services.m_events      = &events;
+			services.m_config      = &config;
+			services.m_store       = &store;
+			services.m_ui          = &ui;
+			services.m_console     = &console;
+			const std::string user = folder.path( );
+			services.m_user_data   = user.c_str( );
+			services.m_mode        = run_mode_t::run;
+			services.m_log_context = &log;
+			services.m_log         = []( void* context, const char* line ) {
+                *static_cast< std::string* >( context ) += std::string( line ) + "\n";
+			};
+
+			mods::ModLoader loader;
+			if( !loader.start( services ) )
+				return false;
+
+			// the five folders, sorted, each with its outcome.
+			const std::vector< mods::mod_status_t > status = loader.status( );
+			const auto                              find   = [ & ]( const char* id ) -> const mods::mod_status_t* {
+                for( const mods::mod_status_t& entry : status )
+                    if( entry.m_id == id )
+                        return &entry;
+                return nullptr;
+			};
+			const bool statuses = status.size( ) == 6 && find( "test_mod" ) && find( "test_mod" )->m_loaded && find( "test_mod" )->m_native && !find( "test_mod" )->m_active &&
+			                      !find( "broken" )->m_loaded && find( "broken" )->m_error.find( "JSON" ) != std::string::npos && find( "future" )->m_error.find( "2.0" ) != std::string::npos &&
+			                      find( "no_library" )->m_error.find( "missing" ) != std::string::npos && find( "wrong_name" )->m_error.find( "folder" ) != std::string::npos &&
+			                      find( "theme" )->m_loaded && !find( "theme" )->m_native && loader.unverified_loaded( );
+			if( !statuses ) {
+				for( const mods::mod_status_t& entry : status )
+					std::printf( "  %s loaded=%d %s\n", entry.m_id.c_str( ), entry.m_loaded, entry.m_error.c_str( ) );
+				return false;
+			}
+
+			// every API call during init answered as the header says, and
+			// registrations carry the mod id.
+			const setting_id_t jumps = config.find( "test_mod_jumps" );
+			const bool         init  = stored( store, "init_failures" ) == "0" && console.m_commands.count( "test_mod_count" ) == 1 && console.m_cvars[ "test_mod_speed" ] == "7" &&
+			                  jumps != invalid_setting && config.integer( jumps ) == 5 && std::strcmp( config.info( jumps )->m_owner, "test_mod" ) == 0 && stored( store, "hello" ) == "world" &&
+			                  stored( store, "removed" ) == "(none)" && stored( store, "run_mode" ) == "0" && ui.showing( "test_mod_about" ) == false &&
+			                  log.find( "[p2sr:test_mod] init" ) != std::string::npos && log.find( "every call answered as expected" ) != std::string::npos;
+			if( !init ) {
+				std::printf( "  init_failures=%s\n%s", stored( store, "init_failures" ).c_str( ), log.c_str( ) );
+				return false;
+			}
+
+			// practice only: in Run mode no events reach it and its command refuses.
+			game_state_t state{ };
+			state.m_tick = 77;
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 10 } );
+			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+			console.run( "test_mod_count", "a" );
+			const bool off = stored( store, "last_map" ) == "(none)" && stored( store, "frames" ) == "(none)" && stored( store, "commands" ) == "(none)" &&
+			                 log.find( "off in Run mode" ) != std::string::npos && events.listener_count( event_t::frame ) == 1;
+
+			// in practice mode it gets everything.
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 10 } );
+			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
+			events.dispatch( cm_timer_stop_event_t{ 90, 80, true } );
+			console.run( "test_mod_count", "hello" );
+			config.set_integer( jumps, 7 );
+			bool on = stored( store, "mode" ) == "1" && stored( store, "last_map" ) == "sp_a1_intro1" && stored( store, "frames" ) == "1" && stored( store, "frame_tick" ) == "77" &&
+			          stored( store, "stop_ticks" ) == "80" && stored( store, "stop_finished" ) == "1" && stored( store, "commands" ) == "1" &&
+			          stored( store, "command_argument" ) == "hello" && stored( store, "setting_changes" ) != "(none)";
+			for( const mods::mod_status_t& entry : loader.status( ) )
+				on = on && ( entry.m_id != "test_mod" || entry.m_active );
+
+			// stopping calls shutdown and takes back what it registered.
+			loader.stop( );
+			const bool stopped = stored( store, "shutdown" ) == "1" && console.m_commands.empty( ) && console.m_cvars.empty( ) && events.listener_count( event_t::frame ) == 0 &&
+			                     events.listener_count( event_t::level_start ) == 0 && !loader.unverified_loaded( );
+			store.close( );
+
+			return off && on && stopped;
+		}
+
+		// -p2sr_safe loads nothing, and no mod means no frame listener at all.
+		bool test_safe_mode( ) {
+			mod_folder_t folder;
+			if( !folder.install_test_mod( ) )
+				return false;
+
+			Events               events;
+			FakeConsole          console;
+			mods::mod_services_t services{ };
+			const std::string    user = folder.path( );
+			services.m_events         = &events;
+			services.m_console        = &console;
+			services.m_user_data      = user.c_str( );
+			services.m_safe_mode      = true;
+
+			mods::ModLoader loader;
+			const bool      safe = loader.start( services ) && loader.status( ).size( ) == 1 && !loader.status( )[ 0 ].m_loaded &&
+			                  loader.status( )[ 0 ].m_error.find( "safe mode" ) != std::string::npos && console.m_commands.empty( ) && events.listener_count( event_t::frame ) == 0;
+			loader.stop( );
+
+			mods::ModLoader none;
+			services.m_safe_mode = false;
+			services.m_user_data = nullptr;
+			const bool empty     = none.start( services ) && none.status( ).empty( ) && events.listener_count( event_t::frame ) == 0;
+
+			return safe && empty && none.api( ).m_version == P2SR_API_VERSION && none.api( ).m_size == sizeof( p2sr_api_t ) && none.api( ).store_get != nullptr;
+		}
+
 		constexpr test_t tests[]{
 		    { "mod api compatibility", test_compatibility },
 		    { "mod api has field", test_has_field },
 		    { "mod api game state mirror", test_game_state_mirror },
 		    { "mod api entry point", test_entry_point },
+		    { "mod manifest", test_manifest },
+		    { "mod loader", test_loader },
+		    { "mod safe mode", test_safe_mode },
 		};
 	}
 
