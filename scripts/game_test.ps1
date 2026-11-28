@@ -86,6 +86,8 @@ try {
         }
         $env:SteamAppId = '620'
         $env:SDL_AUDIODRIVER = 'dummy'
+        # DXVK would write its log into the game folder
+        $env:DXVK_LOG_PATH = 'none'
         $process = Start-Process -FilePath $command[0] -ArgumentList $command[1..($command.Length - 1)] -PassThru
         Write-Host "started Portal 2 under $($command[0]) (pid $($process.Id))"
     }

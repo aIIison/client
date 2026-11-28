@@ -180,8 +180,13 @@ static class Child {
 	public static Process Start(string exe, string args, string workingDir, out bool focusBlocked) {
 		var si = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)), flags = STARTF_USESHOWWINDOW, showWindow = SW_SHOWNOACTIVATE };
 		var env = new StringBuilder();
-		foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables())
-			if (!string.Equals((string)e.Key, "VPROJECT", StringComparison.OrdinalIgnoreCase)) env.Append(e.Key).Append('=').Append(e.Value).Append('\0');
+		foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables()) {
+			string key = (string)e.Key;
+			if (string.Equals(key, "VPROJECT", StringComparison.OrdinalIgnoreCase) || string.Equals(key, "DXVK_LOG_PATH", StringComparison.OrdinalIgnoreCase)) continue;
+			env.Append(key).Append('=').Append(e.Value).Append('\0');
+		}
+		// DXVK would write its log (portal2_d3d9.log) into the game folder, the working directory
+		env.Append("DXVK_LOG_PATH=none").Append('\0');
 		env.Append("VPROJECT=").Append(workingDir).Append('\0').Append('\0');
 		IntPtr block = Marshal.StringToHGlobalUni(env.ToString());
 		try {
