@@ -1,16 +1,193 @@
 #pragma once
 
+#include "game_profile.h"
+
+#include <cstddef>
+
 namespace p2sr::game {
 
-	// everything fixes/ scans for: the performance fixes (task 2.7). the values for the running OS
-	// are in fixes/signatures_windows.cpp and fixes/signatures_linux.cpp; a
-	// null signature means unavailable on that OS, and whatever needs it stays
-	// off. every signature has a note in docs/re/. empty until its task adds
-	// fields.
+	// everything fixes/ scans for: the performance fixes ported from p2boost
+	// (task 2.7). the values for the running OS are in
+	// fixes/signatures_windows.cpp and fixes/signatures_linux.cpp; a null
+	// signature means unavailable on that OS, and whatever needs it stays
+	// off. every value has a note in docs/re/fixes.md. the names and values
+	// are p2boost's game_profile.h fields, carried over unchanged.
 	struct fixes_signatures_t {
+		// frame limiter: the CEngine::Frame tail that clears the limiter's
+		// accumulated interval; the call site is xref_frame_complete into it.
+		// frame_accumulator is that float's offset in the host state (esi) and
+		// frame_target_local the target interval's local below ebp.
+		const char*    frame_complete{ };
+		std::ptrdiff_t xref_frame_complete{ };
+		std::ptrdiff_t frame_accumulator{ };
+		std::ptrdiff_t frame_target_local{ };
+
+		// projected shadow cache: the xref that loads CClientShadowMgr, its
+		// UpdateProjectedTexture and DestroyShadow vtable slots, and the
+		// direct call inside UpdateProjectedTexture that removes the handle
+		// from the dirty trees.
+		const char*    shadow_manager{ };
+		std::ptrdiff_t xref_shadow_manager_object{ };
+		std::ptrdiff_t vmt_update_projected{ };
+		std::ptrdiff_t vmt_destroy_shadow{ };
+		std::ptrdiff_t shadow_remove_dirty_call{ };
+
+		// the private r_flashlightmodels ConVar UpdateProjectedTexture reads,
+		// and the value's offset in it.
+		const char*    flashlight_models{ };
+		std::ptrdiff_t xref_flashlight_models_global{ };
+		std::ptrdiff_t shadow_flashlight_models{ };
+
+		// ComputeShadowDepthTextures' call to the active depth-list builder,
+		// the builder itself, and the engine IShadowMgr global it uses.
+		const char*    active_shadow_depth_call{ };
+		std::ptrdiff_t xref_active_shadow_depth_call{ };
+		const char*    active_shadow_depth_list{ };
+		const char*    active_shadow_manager{ };
+		std::ptrdiff_t xref_active_shadow_manager_global{ };
+
+		// ComputeShadowDepthTextures' slot search (cmp against the depth-slot
+		// count); the operand is that count's offset in the shadow manager.
+		const char*    depth_slot_capacity{ };
+		std::ptrdiff_t xref_depth_slot_capacity{ };
+
+		// CClientShadowMgr's shadow array and the ClientShadow_t fields read.
+		std::ptrdiff_t shadow_entries{ };
+		std::ptrdiff_t shadow_engine_handle{ };
+		std::ptrdiff_t shadow_world_to_shadow{ };
+		std::ptrdiff_t shadow_high_priority{ };
+		std::ptrdiff_t shadow_target_entity{ };
+
+		// flashlight buckets: CShadowMgr::ClearAllFlashlightMaterialBuckets in
+		// full, the two RemoveAll calls in it, and the engine CShadowMgr and
+		// FlashlightInfo_t fields it walks.
+		const char*    flashlight_bucket_flush{ };
+		std::ptrdiff_t xref_flashlight_elements_remove_all{ };
+		std::ptrdiff_t xref_flashlight_sort_ids_remove_all{ };
+		std::ptrdiff_t shadow_flashlight_states{ };
+		std::ptrdiff_t shadow_flashlight_head{ };
+		std::ptrdiff_t shadow_single_pass_flashlight{ };
+		std::ptrdiff_t flashlight_state_size{ };
+		std::ptrdiff_t flashlight_state_next{ };
+		std::ptrdiff_t flashlight_material_buckets{ };
+
+		// xinput throttle: inputsystem PollXDevices' indirect XInputGetState
+		// call; the operand is the stored function pointer's address.
+		const char*    xinput_get_state_call{ };
+		std::ptrdiff_t xref_xinput_get_state_pointer{ };
+
+		// occlusion skip: RecomputeOccluderEdgeList loading host_state's
+		// worldbrush (and its numoccluders offset), and the client's only
+		// call to ExtractOccludedRenderables with the callee's signature.
+		const char*    world_occluder_count{ };
+		std::ptrdiff_t xref_world_brush_pointer{ };
+		std::ptrdiff_t world_occluder_count_offset{ };
+		const char*    occluded_renderables_call{ };
+		std::ptrdiff_t xref_occluded_renderables_call{ };
+		const char*    occluded_renderables{ };
+
+		// vgui screen shadow skip: C_VGuiScreen::DrawModel (one vtable entry)
+		// and the g_CurrentViewID store in SetupCurrentView.
+		const char*    vgui_screen_draw_model{ };
+		const char*    current_view_id_store{ };
+		std::ptrdiff_t xref_current_view_id{ };
+
+		// CViewRender::Render; its address is vtable slot vmt_view_render, and
+		// RenderView and UpdateShadowDepthTexture are slots relative to it.
+		const char*    view_render{ };
+		std::ptrdiff_t vmt_view_render{ };
+		std::ptrdiff_t vmt_render_view{ };
+		std::ptrdiff_t vmt_update_shadow_depth{ };
+
+		// CViewRender's per-view prologue reading gpGlobals->framecount.
+		const char*    globals_frame{ };
+		std::ptrdiff_t xref_globals_pointer{ };
+		std::ptrdiff_t globals_framecount{ };
+
+		// CViewSetup fields: the camera, the rect and its m_nUnscaled* twins,
+		// and what ComputeShadowDepthTextures writes for a light.
+		std::ptrdiff_t view_x{ };
+		std::ptrdiff_t view_y{ };
+		std::ptrdiff_t view_width{ };
+		std::ptrdiff_t view_height{ };
+		std::ptrdiff_t view_unscaled_x{ };
+		std::ptrdiff_t view_unscaled_y{ };
+		std::ptrdiff_t view_unscaled_width{ };
+		std::ptrdiff_t view_unscaled_height{ };
+		std::ptrdiff_t view_ortho{ };
+		std::ptrdiff_t view_ortho_rect{ };
+		std::ptrdiff_t view_ortho_rect_end{ };
+		std::ptrdiff_t view_flags{ };
+		std::ptrdiff_t view_fov{ };
+		std::ptrdiff_t view_origin{ };
+		std::ptrdiff_t view_angles{ };
+		std::ptrdiff_t view_near_z{ };
+		std::ptrdiff_t view_far_z{ };
+		std::ptrdiff_t view_aspect_ratio{ };
+		std::ptrdiff_t view_projection_end{ };
+		std::ptrdiff_t view_draw_flags{ };
+
+		// partner view: CViewRender's one CViewSetup per split-screen slot, and
+		// GetSplitScreenViewPlayer with its local-slot mask and remote-player
+		// table operands.
+		std::ptrdiff_t view_render_slots{ };
+		std::ptrdiff_t view_render_slot_stride{ };
+		const char*    split_view_player{ };
+		std::ptrdiff_t xref_split_view_local_mask{ };
+		std::ptrdiff_t xref_split_view_remote_players{ };
+
+		// vgui screen cache: CMatSystemSurface::DrawPanelIn3DSpace, its 3D
+		// StartDrawing, PaintTraverseEx with its 2D StartDrawing and
+		// FinishDrawing calls, and the surface and material system fields.
+		const char*    surface_draw_panel_in_3d{ };
+		const char*    surface_start_drawing_3d{ };
+		const char*    surface_paint_traverse{ };
+		const char*    surface_start_drawing{ };
+		const char*    surface_finish_drawing{ };
+		std::ptrdiff_t surface_start_drawing_operand{ };
+		std::ptrdiff_t surface_finish_drawing_operand{ };
+		std::ptrdiff_t surface_draw_color{ };
+		std::ptrdiff_t surface_extents{ };
+		std::ptrdiff_t surface_paint_flags{ };
+		std::ptrdiff_t materials_allocating_render_targets{ };
+
+		// queued frames: CMaterialSystem's EndFrame and BeginFrame, the queued
+		// render context's constructor, LockRenderData, and CMemoryStack's
+		// Init and Term. the layout constants next to them are in
+		// fixes/material_system.h.
+		const char* materials_end_frame{ };
+		const char* materials_begin_frame{ };
+		const char* materials_queued_context_ctor{ };
+		const char* materials_lock_render_data{ };
+		const char* materials_memory_stack_init{ };
+		const char* materials_memory_stack_term{ };
+
+		// the engine keeps the material system's current render context in a
+		// thread-local slot it allocated from the OS; queued frames switches it
+		// the way EndFrame does, and waits on a job's completion event. these
+		// name the OS module and its exports for that, so the fix calls the
+		// same functions the engine does without OS code in fixes/.
+		const char* thread_module{ };
+		const char* tls_get_value_export{ };
+		const char* tls_set_value_export{ };
+		const char* wait_for_object_export{ };
 	};
+
+	// CClientShadow entry size. compile-time because the shadow cache stores
+	// one whole entry; verified through the 69 FF 14 01 00 00 imul inside
+	// active_shadow_manager on Windows (docs/re/fixes.md).
+	inline constexpr std::ptrdiff_t shadow_entry_size{ 0x114 };
+
+	// view_id_t VIEW_SHADOW_DEPTH_TEXTURE, set by CShadowDepthView::Draw.
+	inline constexpr int view_shadow_depth_texture{ 7 };
 
 	// Portal 2's values for the running OS.
 	const fixes_signatures_t& portal2_fixes_signatures( ) noexcept;
+
+	// the active game's fixes signatures; null before game::detect succeeds.
+	inline const fixes_signatures_t* fixes( ) noexcept {
+		const profile_t* profile = active( );
+		return profile ? profile->fixes : nullptr;
+	}
 
 }

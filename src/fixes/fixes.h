@@ -1,0 +1,170 @@
+#pragma once
+
+#include "abi.h"
+#include "console_commands.h"
+#include "events.h"
+#include "feature_table.h"
+#include "flashlight_buckets.h"
+#include "frame_limiter.h"
+#include "frame_metrics.h"
+#include "hook.h"
+#include "occlusion_skip.h"
+#include "partner_view.h"
+#include "portal2_context.h"
+#include "projected_shadow_cache.h"
+#include "queued_frames.h"
+#include "sdk.h"
+#include "shadow_depth_reuse.h"
+#include "vgui_screen_cache.h"
+#include "vgui_screen_shadow_skip.h"
+#include "xinput_throttle.h"
+
+#include <atomic>
+#include <cstddef>
+#include <memory>
+#include <string>
+
+namespace p2sr {
+
+	// whether this OS has any fix signature at all; false on Linux until
+	// task 3.9, so the client says so at startup instead of waiting.
+	bool fixes_supported( ) noexcept;
+
+	// p2boost's performance fixes, owned together the way p2boost's Plugin
+	// owns them: install, remove, the enabled state of every performance row,
+	// and the render caches a new map leaves stale.
+	//
+	// p2boost installs from its server plugin's Load. the client's core loads
+	// before the engine, so start( ) only listens for the first frame event;
+	// that call, on the game thread, refreshes the modules, connects the
+	// interfaces and installs every fix (install_game_thread). each fix fails
+	// closed: what didn't install stays unavailable and its reason is listed.
+	// p2boost's plugin callbacks map to events (fixes.cpp, on_* below).
+	class Fixes {
+	public:
+		static constexpr std::size_t max_problems{ 16 };
+
+		using installed_fn_t = void ( * )( void* context );
+		using command_fn_t   = void ( * )( void* context, const sdk::CCommand& command );
+
+		// what the client lends the fixes; every call is on the game thread.
+		struct host_t {
+			void*          m_context;
+			installed_fn_t m_installed;            // after install_game_thread, to read available( )
+			command_fn_t   m_feature_command;      // p2sr_feature
+			command_fn_t   m_performance_command;  // p2sr_performance
+		};
+
+		~Fixes( );
+		Fixes( )                         = default;
+		Fixes( const Fixes& )            = delete;
+		Fixes& operator=( const Fixes& ) = delete;
+
+		// listen for the first frame. events belong to the client and outlive
+		// the fixes; user_data is where p2sr_trace writes. false when this OS
+		// has no fix signatures.
+		bool start( Events& events, const char* user_data, const host_t& host );
+
+		// removes every fix and command; safe to call twice. the game's own
+		// client shutdown already does this while its modules are loaded.
+		void remove( );
+
+		// install_game_thread ran.
+		bool installed( ) const noexcept {
+			return m_installed;
+		}
+
+		// the row's fix installed on this build.
+		bool available( feature_t which ) const noexcept;
+
+		// switch every fix to its row: values holds each active row's value
+		// and 0 for every inactive one (Client::apply_enabled_state).
+		void apply( const feature_values_t& values ) noexcept;
+
+		// caches whose contents a new map can leave stale.
+		void invalidate_render_caches( ) noexcept;
+
+		// what one fix has done so far, for p2sr_feature; empty when nothing.
+		void describe( feature_t which, char* out, std::size_t size ) const;
+
+		// install failures, fixed strings, for p2sr_status.
+		std::size_t problem_count( ) const noexcept {
+			return m_problem_count;
+		}
+
+		const char* problem( std::size_t index ) const noexcept {
+			return index < m_problem_count ? m_problems[ index ] : nullptr;
+		}
+
+	private:
+		using client_void_fn_t = void( P2SR_THISCALL* )( void* self );
+
+		static Fixes* m_instance;
+
+		// the client's Shutdown original. it outlives remove( ): when another
+		// tool hooked on top of ours, our function stays in its chain.
+		static std::atomic< client_void_fn_t > m_original_client_shutdown;
+
+		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
+
+		static void P2SR_CDECL FeatureCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL PerformanceCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
+
+		// p2boost's plugin callbacks, from the client's events.
+		static void on_frame( void* context, const frame_event_t& event );
+		static void on_map_loaded( void* context, const map_loaded_event_t& event );
+		static void on_level_end( void* context, const level_end_event_t& event );
+		static void on_player_spawn( void* context, const player_spawn_event_t& event );
+		static void on_restart( void* context, const restart_event_t& event );
+
+		// fixes.cpp
+		void install_game_thread( );
+		void install_fixes( );
+		void remove_hooks( );
+		void require( bool installed, const char* problem ) noexcept;
+		void enforce_render_threading( ) noexcept;
+		void restore_render_threading( ) noexcept;
+		void trace( bool enabled );
+
+		Events*     m_events{ };
+		host_t      m_host{ };
+		std::string m_user_data;
+		bool        m_started{ };
+		bool        m_installed{ };
+		bool        m_hooks_removed{ };
+
+		const char* m_problems[ max_problems ]{ };
+		std::size_t m_problem_count{ };
+
+		portal2_modules_t      m_modules;
+		Portal2Interfaces      m_interfaces;
+		ConsoleCommandRegistry m_commands;
+		IDirect3DDevice9*      m_device{ };
+		VmtHook                m_client_shutdown;
+
+		// 64k samples are a few megabytes, too big for a Client on a test's
+		// stack, so the metrics live on the heap from install on.
+		std::unique_ptr< FrameMetrics > m_metrics;
+		FrameLimiter                    m_frame_limiter;
+		ProjectedShadowCache            m_shadow_cache;
+		FlashlightBuckets               m_flashlight_buckets;
+		XInputThrottle                  m_xinput_throttle;
+		OcclusionSkip                   m_occlusion_skip;
+		VguiScreenShadowSkip            m_vgui_screen_shadow_skip;
+		VguiScreenCache                 m_vgui_screen_cache;
+		QueuedFrames                    m_queued_frames;
+		ShadowDepthReuse                m_shadow_depth_reuse;
+		PartnerView                     m_partner_view;
+
+		// the values apply( ) set, read by the per-frame work.
+		bool m_multicore{ };
+
+		// mat_queue_mode forcing, as p2boost's Plugin keeps it.
+		con_var_t* m_queue_mode{ };
+		int        m_last_queue_mode{ -1 };
+		int        m_original_queue_mode{ -1 };
+		bool       m_queue_mode_forced{ };
+	};
+
+}
