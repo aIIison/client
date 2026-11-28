@@ -2,9 +2,12 @@
 #include "client.h"
 #include "events.h"
 #include "feature_table.h"
+#include "test_mode.h"
 #include "tests.h"
 #include "version.h"
 
+#include <chrono>
+#include <thread>
 #include <cstring>
 #include <cwchar>
 #include <filesystem>
@@ -376,7 +379,144 @@ namespace p2sr::tests {
 			       boot::copy_module_path( L"wx", 2, wide, 4, truncated ) == 2 && !truncated && std::wcscmp( wide, L"wx" ) == 0;
 		}
 
+		bool test_test_script( ) {
+			std::vector< test_step_t > steps;
+			std::string                error;
+			const std::string          script = "// a comment\n"
+			                                    "sv_cheats 1   // trailing comment\n"
+			                                    "\n"
+			                                    "map sp_a1_intro1\n"
+			                                    "p2sr_wait_event level_start 30\n"
+			                                    "p2sr_wait 10\n"
+			                                    "p2sr_expect_state map sp_a1_intro1\n"
+			                                    "p2sr_status\n"
+			                                    "p2sr_pass\n";
+			const bool                 parsed = parse_test_script( script, steps, error ) && steps.size( ) == 7 && steps[ 0 ].m_kind == test_step_kind_t::command && steps[ 0 ].m_text == "sv_cheats 1" &&
+			                    steps[ 2 ].m_kind == test_step_kind_t::wait_event && steps[ 2 ].m_text == "level_start" && steps[ 2 ].m_seconds == 30.0f && steps[ 2 ].m_line == 5 &&
+			                    steps[ 3 ].m_number == 10 && steps[ 4 ].m_value == "sp_a1_intro1" && steps[ 5 ].m_kind == test_step_kind_t::command && steps[ 6 ].m_kind == test_step_kind_t::pass;
+
+			const auto refused = [ & ]( const char* text, const char* expected ) {
+				return !parse_test_script( text, steps, error ) && error.find( expected ) != std::string::npos;
+			};
+			return parsed && refused( "p2sr_wait_event no_such_event", "unknown event" ) && refused( "p2sr_wait ten", "frames" ) && refused( "p2sr_teleport 1", "unknown test command" ) &&
+			       refused( "x\np2sr_expect_state health 100", "line 2" ) && refused( "p2sr_wait_event frame -1", "positive" );
+		}
+
+		std::vector< std::string > g_test_commands;
+		std::vector< std::string > g_test_log;
+
+		bool record_command( const char* command ) {
+			g_test_commands.emplace_back( command );
+			return true;
+		}
+
+		void record_log( const char* line ) {
+			g_test_log.emplace_back( line );
+		}
+
+		bool test_test_mode_run( ) {
+			g_test_commands.clear( );
+			g_test_log.clear( );
+			Events       events;
+			TestMode     test;
+			game_state_t state{ };
+			if( !test.install_text( events, "map sp_a1_intro1\np2sr_wait_event level_start\np2sr_wait 2\np2sr_expect_state map sp_a1_intro1\n", &record_log, &record_command ) )
+				return false;
+
+			const frame_event_t frame{ 1, 0.0f, &state };
+			events.dispatch( frame );  // cl_mouseenable 0
+			events.dispatch( frame );  // map
+			events.dispatch( frame );  // waits for level_start
+			events.dispatch( frame );
+			const bool waiting = !test.finished( ) && g_test_commands.size( ) == 2;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro1" );
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 5 } );
+			for( int index = 0; index < 5; ++index )
+				events.dispatch( frame );
+
+			const bool passed = test.finished( ) && test.passed( ) && g_test_commands == std::vector< std::string >{ "cl_mouseenable 0", "map sp_a1_intro1", "quit" } &&
+			                    !g_test_log.empty( ) && g_test_log.back( ) == "[p2sr] test PASS";
+			test.remove( );
+			return waiting && passed && events.listener_count( event_t::frame ) == 0;
+		}
+
+		// events that come together in one frame each satisfy their wait, and a
+		// wait takes one firing: a second wait for the same event waits again.
+		bool test_test_mode_same_frame( ) {
+			g_test_commands.clear( );
+			g_test_log.clear( );
+			Events       events;
+			TestMode     test;
+			game_state_t state{ };
+			if( !test.install_text( events, "map sp_a1_intro1\np2sr_wait_event map_loaded\np2sr_wait_event level_start\np2sr_wait_event level_start 0.05\n", &record_log, &record_command ) )
+				return false;
+
+			const frame_event_t frame{ 1, 0.0f, &state };
+			events.dispatch( frame );  // cl_mouseenable 0
+			events.dispatch( frame );  // map
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 5 } );
+			events.dispatch( frame );  // both waits pass, the third starts
+			const bool both = !test.finished( ) && g_test_log.size( ) >= 2 && g_test_log[ g_test_log.size( ) - 1 ] == "[p2sr] test: saw level_start" &&
+			                  g_test_log[ g_test_log.size( ) - 2 ] == "[p2sr] test: saw map_loaded";
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 80 } );
+			events.dispatch( frame );
+			const bool consumed = test.finished( ) && !test.passed( ) && g_test_log.back( ).find( "didn't fire" ) != std::string::npos;
+			test.remove( );
+			return both && consumed;
+		}
+
+		bool test_test_mode_failures( ) {
+			Events              events;
+			game_state_t        state{ };
+			const frame_event_t frame{ 1, 0.0f, &state };
+
+			// a state that doesn't match.
+			g_test_log.clear( );
+			TestMode wrong_map;
+			wrong_map.install_text( events, "p2sr_expect_state map sp_a2_bts1\n", &record_log, &record_command );
+			for( int index = 0; index < 3; ++index )
+				events.dispatch( frame );
+			const bool mismatch = wrong_map.finished( ) && !wrong_map.passed( ) && g_test_log.back( ).find( "expected \"sp_a2_bts1\"" ) != std::string::npos;
+			wrong_map.remove( );
+
+			// an event that never comes, with a short limit.
+			TestMode never;
+			never.install_text( events, "p2sr_wait_event cm_flags 0.05\n", &record_log, &record_command );
+			events.dispatch( frame );
+			events.dispatch( frame );
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 80 } );
+			events.dispatch( frame );
+			const bool timeout = never.finished( ) && !never.passed( ) && g_test_log.back( ).find( "didn't fire" ) != std::string::npos;
+			never.remove( );
+
+			// an explicit failure, and an engine that can't run commands.
+			TestMode failing;
+			failing.install_text( events, "p2sr_fail checked by hand\n", &record_log, &record_command );
+			events.dispatch( frame );
+			events.dispatch( frame );
+			const bool explicit_fail = failing.finished( ) && g_test_log.back( ).find( "checked by hand" ) != std::string::npos;
+			failing.remove( );
+
+			TestMode no_engine;
+			no_engine.install_text( events, "map x\n", &record_log, []( const char* ) {
+				return false;
+			} );
+			events.dispatch( frame );
+			const bool engine = no_engine.finished( ) && !no_engine.passed( );
+			no_engine.remove( );
+
+			TestMode   bad;
+			const bool unreadable = !bad.install( events, "no/such/script.cfg", &record_log, &record_command ) && g_test_log.back( ).find( "can't read" ) != std::string::npos;
+
+			return mismatch && timeout && explicit_fail && engine && unreadable;
+		}
+
 		constexpr test_t tests[]{
+		    { "test script", test_test_script },
+		    { "test mode run", test_test_mode_run },
+		    { "test mode same frame", test_test_mode_same_frame },
+		    { "test mode failures", test_test_mode_failures },
 		    { "version", test_version },
 		    { "feature_table", test_feature_table },
 		    { "run_status", test_run_status },
