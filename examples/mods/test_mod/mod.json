@@ -1,0 +1,14 @@
+{
+  "$schema": "https://github.com/aIIison/client/raw/main/sdk/mod.schema.json",
+  "id": "test_mod",
+  "name": "Test mod",
+  "version": "1.0.0",
+  "author": "P2SR Client",
+  "description": "Calls every mod API function once; the loader's tests load it.",
+  "license": "GPL-3.0-only",
+  "api_version": "1.0",
+  "platforms": ["windows", "linux"],
+  "run_status": "practice_only",
+  "native": { "windows": "test_mod.dll", "linux": "test_mod.so" },
+  "screens": [ { "id": "about", "document": "panel.rml", "title": "About" } ]
+}

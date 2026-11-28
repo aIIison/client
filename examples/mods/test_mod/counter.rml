@@ -1,0 +1,9 @@
+<rml>
+<head>
+	<title>Test mod counter</title>
+</head>
+<body data-model="test_mod">
+	<div>Frames: {{ frames }}, map: {{ map }}</div>
+	<div data-event-click="press(1)">Press</div>
+</body>
+</rml>

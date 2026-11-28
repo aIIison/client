@@ -2,6 +2,10 @@
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/mods/mod_api_check.c
+  src/mods/mod_loader.cpp
+  src/mods/mod_manifest.cpp
+  src/mods/mod_platform_windows.cpp
+  src/mods/mod_platform_linux.cpp
 )
 
 # the public mod API must stay plain C: compile its check as strict C99
