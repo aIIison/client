@@ -10,6 +10,7 @@
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "store.h"
+#include "test_support.h"
 #include "tests.h"
 #include "ui.h"
 #include "ui_backend.h"
@@ -318,29 +319,24 @@ namespace p2sr::tests {
 		// a store with a PB of 9.42 split at Entry 1.97 and Button 5.02, a
 		// timer running against it, and the HUD watching both.
 		struct hud_rig_t {
-			std::filesystem::path m_path;
-			Events                m_events;
-			Store                 m_store;
-			Config                m_config;
-			Ui                    m_ui;
-			timer::Timer          m_timer;
-			hud::Hud              m_hud;
-			game_state_t          m_state{ };
-			std::uint64_t         m_frame{ };
+			TempFolder    m_folder{ "hud" };
+			Events        m_events;
+			Store         m_store;
+			Config        m_config;
+			Ui            m_ui;
+			timer::Timer  m_timer;
+			hud::Hud      m_hud;
+			game_state_t  m_state{ };
+			std::uint64_t m_frame{ };
 
 			~hud_rig_t( ) {
 				m_hud.remove( );
 				m_timer.remove( );
 				m_store.close( );
-				std::error_code error;
-				std::filesystem::remove_all( m_path, error );
 			}
 
 			bool start( ) {
-				std::error_code error;
-				m_path = std::filesystem::temp_directory_path( error ) / ( "p2sr_test_hud_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
-				std::filesystem::create_directories( m_path, error );
-				const std::string folder = m_path.u8string( );
+				const std::string folder = m_folder.path( );
 				if( !m_store.open( folder.c_str( ) ) )
 					return false;
 
@@ -618,19 +614,11 @@ namespace p2sr::tests {
 		// a store in a temp folder with a few attempts, read back after the
 		// worker wrote them.
 		struct menu_store_t {
-			std::filesystem::path m_path;
-			Store                 m_store;
-
-			menu_store_t( ) {
-				std::error_code error;
-				m_path = std::filesystem::temp_directory_path( error ) / ( "p2sr_test_menu_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
-				std::filesystem::create_directories( m_path, error );
-			}
+			TempFolder m_folder{ "menu" };
+			Store      m_store;
 
 			~menu_store_t( ) {
 				m_store.close( );
-				std::error_code error;
-				std::filesystem::remove_all( m_path, error );
 			}
 
 			void record( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t at ) {
@@ -644,8 +632,7 @@ namespace p2sr::tests {
 			}
 
 			bool fill( ) {
-				const std::string folder = m_path.u8string( );
-				if( !m_store.open( folder.c_str( ) ) )
+				if( !m_store.open( m_folder.path( ) ) )
 					return false;
 				record( "sp_a1_intro4", attempt_result_t::finished, 640, 1000 );
 				record( "sp_a1_intro4", attempt_result_t::finished, 637, 1100 );
@@ -653,7 +640,7 @@ namespace p2sr::tests {
 				record( "sp_a1_intro2", attempt_result_t::finished, 572, 1300 );
 				record( "sp_a1_intro2", attempt_result_t::finished, 565, 1400 );
 				m_store.close( );
-				return m_store.open( folder.c_str( ) );
+				return m_store.open( m_folder.path( ) );
 			}
 		};
 

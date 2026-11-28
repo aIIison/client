@@ -1,9 +1,9 @@
 #include "events.h"
 #include "store.h"
+#include "test_support.h"
 #include "tests.h"
 #include "timer/timer.h"
 
-#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -13,36 +13,6 @@
 namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
-
-		// a fresh store folder under the system temp directory, removed with
-		// everything in it when the test ends.
-		class TimerFolder {
-		public:
-			~TimerFolder( ) {
-				std::error_code error;
-				fs::remove_all( m_path, error );
-			}
-
-			TimerFolder( ) {
-				static unsigned counter{ };
-				std::error_code error;
-				const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
-				m_path                = fs::temp_directory_path( error ) / ( "p2sr_test_timer_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
-				fs::create_directories( m_path, error );
-				m_text = m_path.u8string( );
-			}
-
-			TimerFolder( const TimerFolder& )            = delete;
-			TimerFolder& operator=( const TimerFolder& ) = delete;
-
-			const char* path( ) const noexcept {
-				return m_text.c_str( );
-			}
-
-		private:
-			fs::path    m_path;
-			std::string m_text;
-		};
 
 		bool formats( std::size_t ( *format )( std::int32_t, char*, std::size_t, float ), std::int32_t ticks, const char* expected ) {
 			char text[ 32 ]{ };
@@ -135,8 +105,8 @@ namespace p2sr::tests {
 		};
 
 		bool test_timer_run( ) {
-			TimerFolder folder;
-			rig_t       rig;
+			TempFolder folder{ "timer" };
+			rig_t      rig;
 			if( !rig.install( folder.path( ) ) )
 				return false;
 			rig.load( "sp_a2_column_blocker" );
@@ -177,8 +147,8 @@ namespace p2sr::tests {
 		// unfinished stops, a start without a stop, leaving the level, and
 		// practice mode all end attempts the right way.
 		bool test_timer_endings( ) {
-			TimerFolder folder;
-			rig_t       rig;
+			TempFolder folder{ "timer" };
+			rig_t      rig;
 			if( !rig.install( folder.path( ) ) )
 				return false;
 			rig.load( "sp_a1_intro3" );

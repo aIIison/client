@@ -1,0 +1,76 @@
+#pragma once
+
+#include "files.h"
+
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <filesystem>
+#include <string>
+#include <system_error>
+
+// what every test area shares: a temporary folder and the checked-in fixtures.
+// files are read and written with core/files.h, like the client does.
+namespace p2sr::tests {
+	// a fresh folder under the system temp directory, removed with everything
+	// in it when the test ends. the name is unique per process and call, so
+	// parallel runs and repeated tests never share one.
+	class TempFolder {
+	public:
+		~TempFolder( ) {
+			std::error_code error;
+			std::filesystem::remove_all( m_path, error );
+		}
+
+		explicit TempFolder( const char* name ) {
+			static std::atomic_uint counter{ };
+			std::error_code         error;
+			const auto              stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
+			m_path                        = std::filesystem::temp_directory_path( error ) / ( "p2sr_test_" + std::string{ name } + "_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
+			std::filesystem::create_directories( m_path, error );
+			m_text = m_path.u8string( );
+		}
+
+		TempFolder( const TempFolder& )            = delete;
+		TempFolder& operator=( const TempFolder& ) = delete;
+
+		// the folder as UTF-8, what the client's APIs take.
+		const char* path( ) const noexcept {
+			return m_text.c_str( );
+		}
+
+		// a path inside the folder, as UTF-8; name may hold '/'.
+		std::string file( const char* name ) const {
+			return m_text + "/" + name;
+		}
+
+		// the files whose name starts with prefix.
+		std::size_t count( const char* prefix ) const {
+			std::size_t     found{ };
+			std::error_code error;
+			for( const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator{ m_path, error } ) {
+				if( entry.path( ).filename( ).u8string( ).rfind( prefix, 0 ) == 0 )
+					++found;
+			}
+
+			return found;
+		}
+
+	private:
+		std::filesystem::path m_path;
+		std::string           m_text;
+	};
+
+	// a checked-in file under tests/, e.g. "fixtures/leaderboard/maps.json".
+	inline std::string fixture_path( const char* name ) {
+		return ( std::filesystem::path{ __FILE__ }.parent_path( ) / name ).u8string( );
+	}
+
+	// a file's contents; empty when it is missing.
+	inline std::string read_text( const std::string& path ) {
+		std::string text;
+		read_file( path, text );
+
+		return text;
+	}
+}

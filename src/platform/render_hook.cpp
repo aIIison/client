@@ -1,15 +1,16 @@
 #include "render_hook.h"
 
+#include "clock.h"
 #include "engine_signatures.h"
 #include "game_profile.h"
 #include "platform_signatures.h"
 #include "portal2_context.h"
 #include "ui_backend.h"
+#include "user_data.h"
 #include "vmt.h"
 
 #include <chrono>
 #include <cstdio>
-#include <ctime>
 
 namespace p2sr {
 	RenderHook* RenderHook::m_instance{ };
@@ -114,11 +115,10 @@ namespace p2sr {
 		if( m_log_file.empty( ) )
 			return;
 
+		// the path is UTF-8; a user name may have any letter in it.
+		const std::string     line = std::to_string( unix_time( ) ) + " [p2sr] render: " + ( text ? text : "" ) + "\n";
 		const std::lock_guard lock{ m_log_mutex };
-		if( FILE* file = std::fopen( m_log_file.c_str( ), "a" ) ) {
-			std::fprintf( file, "%lld [p2sr] render: %s\n", static_cast< long long >( std::time( nullptr ) ), text );
-			std::fclose( file );
-		}
+		os::append_file( m_log_file, line.data( ), line.size( ) );
 	}
 
 	void RenderHook::watch( ) {

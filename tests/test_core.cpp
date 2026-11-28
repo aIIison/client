@@ -3,6 +3,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "test_mode.h"
+#include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "version.h"
@@ -14,7 +15,6 @@
 #include <cstring>
 #include <cwchar>
 #include <filesystem>
-#include <fstream>
 #include <system_error>
 #include <iterator>
 #include <string>
@@ -168,9 +168,9 @@ namespace p2sr::tests {
 		// install, and fires mode_changed.
 		bool test_client_lifecycle( ) {
 			namespace fs = std::filesystem;
-			std::error_code error;
-			const fs::path  root = fs::temp_directory_path( error ) / "p2sr_test_client";
-			fs::remove_all( root, error );
+			std::error_code  error;
+			const TempFolder temp{ "client" };
+			const fs::path   root = fs::u8path( temp.file( "client" ) );
 
 			{
 				Client            fresh;
@@ -185,7 +185,7 @@ namespace p2sr::tests {
 			// failure must be listed.
 			fs::create_directories( root, error );
 			const fs::path blocker = root / "not_a_folder";
-			std::ofstream( blocker ).put( 0 );
+			write_file( blocker.u8string( ), std::string( 1, '\0' ) );
 			const std::string blocked = blocker.u8string( );
 
 			Client client;
@@ -216,9 +216,7 @@ namespace p2sr::tests {
 
 			client.shutdown( );
 			client.shutdown( );
-			const bool stopped = !client.started( );
-			fs::remove_all( root, error );
-			return stopped;
+			return !client.started( );
 		}
 
 		bool same_values( const std::vector< boot::argument_t >& arguments, const std::vector< std::string >& expected ) {
@@ -580,7 +578,32 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// whole files in a folder with a non-ASCII name: written through a
+		// temporary, read back within a size limit, moved aside under a
+		// fresh name each time.
+		bool test_files( ) {
+			namespace fs = std::filesystem;
+			const TempFolder  folder{ "files" };
+			const std::string dir = folder.file( "\xc3\xa9t\xc3\xa9" );
+			std::error_code   error;
+			fs::create_directories( fs::u8path( dir ), error );
+
+			const std::string path = dir + "/a.txt";
+			std::string       text;
+			bool              ok = write_file( path, "hello" ) && read_file( path, text ) && text == "hello" && write_file( path, "bye" ) && read_text( path ) == "bye" &&
+			          !fs::exists( fs::u8path( path + ".tmp" ), error );
+			ok = ok && !read_file( path, text, 2 ) && text.empty( ) && !read_file( dir + "/missing.txt", text ) && move_aside( dir + "/missing.txt" ).empty( );
+
+			const std::string first  = move_aside( path );
+			ok                       = ok && !first.empty( ) && first.find( ".corrupt-" ) != std::string::npos && !fs::exists( fs::u8path( path ), error ) && read_text( first ) == "bye";
+			const std::string second = write_file( path, "again" ) ? move_aside( path ) : std::string{ };
+			ok                       = ok && !second.empty( ) && second != first && read_text( second ) == "again" && read_text( first ) == "bye";
+
+			return ok;
+		}
+
 		constexpr test_t tests[]{
+		    { "files", test_files },
 		    { "text copy", test_text_copy },
 		    { "text helpers", test_text_helpers },
 		    { "text numbers", test_text_numbers },

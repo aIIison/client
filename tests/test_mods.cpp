@@ -6,15 +6,14 @@
 #include "mod_loader.h"
 #include "mod_manifest.h"
 #include "store.h"
+#include "test_support.h"
 #include "tests.h"
 #include "ui.h"
 
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <map>
 #include <string>
 #include <system_error>
@@ -212,23 +211,18 @@ namespace p2sr::tests {
 		// a user data folder in the temp directory with test_mod (the real
 		// built library) and mods that must not load.
 		struct mod_folder_t {
-			fs::path m_root;
+			TempFolder m_folder{ "mods" };
+			fs::path   m_root = fs::u8path( m_folder.path( ) );
 
 			mod_folder_t( ) {
 				std::error_code error;
-				m_root = fs::temp_directory_path( error ) / ( "p2sr_test_mods_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
 				fs::create_directories( m_root / "mods", error );
-			}
-
-			~mod_folder_t( ) {
-				std::error_code error;
-				fs::remove_all( m_root, error );
 			}
 
 			void write( const char* mod, const char* file, const std::string& text ) const {
 				std::error_code error;
 				fs::create_directories( m_root / "mods" / mod, error );
-				std::ofstream( m_root / "mods" / mod / file, std::ios::binary ) << text;
+				write_file( ( m_root / "mods" / mod / file ).u8string( ), text );
 			}
 
 			bool install_test_mod( ) const {
