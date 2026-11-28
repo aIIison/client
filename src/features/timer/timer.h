@@ -127,6 +127,16 @@ namespace p2sr::timer {
 			return m_pb_ticks;
 		}
 
+		// the PB's splits (cumulative) for the running chamber, as loaded at
+		// the start; the HUD lists the ones still ahead.
+		const split_t* pb_splits( ) const noexcept {
+			return m_pb_splits.data( );
+		}
+
+		std::size_t pb_split_count( ) const noexcept {
+			return m_pb_split_count;
+		}
+
 		const live_split_t* splits( ) const noexcept {
 			return m_splits.data( );
 		}

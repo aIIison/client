@@ -154,7 +154,7 @@ namespace p2sr::tests {
 
 			// second attempt compares against the PB and golds just written.
 			rig.start( 3000 );
-			const bool compared = rig.m_timer.pb_ticks( ) == 900 && rig.m_timer.split( "a", 3250 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 &&
+			const bool compared = rig.m_timer.pb_ticks( ) == 900 && rig.m_timer.pb_split_count( ) == 2 && rig.m_timer.pb_splits( )[ 1 ].m_ticks == 600 && rig.m_timer.split( "a", 3250 ) && rig.m_timer.splits( )[ 0 ].m_pb_delta == -50 &&
 			                      rig.m_timer.splits( )[ 0 ].m_gold == 300 && rig.m_timer.splits( )[ 0 ].m_new_gold && rig.m_timer.split( "b", 3600 ) &&
 			                      rig.m_timer.splits( )[ 1 ].m_pb_delta == 0 && rig.m_timer.splits( )[ 1 ].m_segment == 350 && !rig.m_timer.splits( )[ 1 ].m_new_gold &&
 			                      rig.m_timer.chamber_sum_of_best( ) == 550;
