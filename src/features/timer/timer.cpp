@@ -1,0 +1,340 @@
+#include "timer.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <limits>
+
+namespace p2sr::timer {
+	namespace {
+		std::int64_t system_unix_time( ) {
+			return static_cast< std::int64_t >( std::time( nullptr ) );
+		}
+
+		template < std::size_t size >
+		void copy_name( char ( &target )[ size ], const char* source ) noexcept {
+			std::size_t length = source ? std::strlen( source ) : 0;
+			if( length >= size )
+				length = size - 1;
+			if( length > 0 )
+				std::memcpy( target, source, length );
+			target[ length ] = '\0';
+		}
+
+		// a non-negative count of hundredths as text; prefix is "" or a sign.
+		std::size_t format_centiseconds( std::int64_t centiseconds, const char* prefix, char* buffer, std::size_t size ) noexcept {
+			if( !buffer || size == 0 )
+				return 0;
+
+			const std::int64_t hundredths = centiseconds % 100;
+			const std::int64_t seconds    = centiseconds / 100 % 60;
+			const std::int64_t minutes    = centiseconds / 6000 % 60;
+			const std::int64_t hours      = centiseconds / 360000;
+
+			int written;
+			if( hours > 0 )
+				written = std::snprintf( buffer, size, "%s%lld:%02lld:%02lld.%02lld", prefix, static_cast< long long >( hours ), static_cast< long long >( minutes ),
+				                         static_cast< long long >( seconds ), static_cast< long long >( hundredths ) );
+			else if( minutes > 0 )
+				written = std::snprintf( buffer, size, "%s%lld:%02lld.%02lld", prefix, static_cast< long long >( minutes ), static_cast< long long >( seconds ),
+				                         static_cast< long long >( hundredths ) );
+			else
+				written = std::snprintf( buffer, size, "%s%lld.%02lld", prefix, static_cast< long long >( seconds ), static_cast< long long >( hundredths ) );
+
+			if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
+				buffer[ 0 ] = '\0';
+				return 0;
+			}
+
+			return static_cast< std::size_t >( written );
+		}
+
+		std::size_t format_missing( char* buffer, std::size_t size ) noexcept {
+			if( !buffer || size < 2 ) {
+				if( buffer && size > 0 )
+					buffer[ 0 ] = '\0';
+				return 0;
+			}
+
+			buffer[ 0 ] = '-';
+			buffer[ 1 ] = '\0';
+			return 1;
+		}
+	}
+
+	std::int64_t ticks_to_centiseconds( std::int64_t ticks, float interval_per_tick ) noexcept {
+		const double exact = static_cast< double >( ticks < 0 ? -ticks : ticks ) * static_cast< double >( interval_per_tick ) * 100.0;
+		const auto   centi = static_cast< std::int64_t >( std::llround( exact ) );
+
+		return ticks < 0 ? -centi : centi;
+	}
+
+	bool delta_centiseconds( std::int32_t current, std::int32_t reference, std::int64_t& centiseconds, float interval_per_tick ) noexcept {
+		if( current == no_time || reference == no_time )
+			return false;
+
+		centiseconds = ticks_to_centiseconds( current, interval_per_tick ) - ticks_to_centiseconds( reference, interval_per_tick );
+		return true;
+	}
+
+	std::size_t format_time( std::int32_t ticks, char* buffer, std::size_t size, float interval_per_tick ) noexcept {
+		if( ticks == no_time )
+			return format_missing( buffer, size );
+
+		const std::int64_t centi = ticks_to_centiseconds( ticks, interval_per_tick );
+
+		return format_centiseconds( centi < 0 ? -centi : centi, centi < 0 ? "-" : "", buffer, size );
+	}
+
+	std::size_t format_delta_centiseconds( std::int64_t centiseconds, char* buffer, std::size_t size ) noexcept {
+		if( centiseconds == 0 )
+			return format_centiseconds( 0, "", buffer, size );
+
+		return format_centiseconds( centiseconds < 0 ? -centiseconds : centiseconds, centiseconds < 0 ? "-" : "+", buffer, size );
+	}
+
+	std::size_t format_delta( std::int32_t ticks, char* buffer, std::size_t size, float interval_per_tick ) noexcept {
+		if( ticks == no_time )
+			return format_missing( buffer, size );
+
+		return format_delta_centiseconds( ticks_to_centiseconds( ticks, interval_per_tick ), buffer, size );
+	}
+
+	std::int32_t segment_ticks( const split_t* splits, std::size_t count, std::size_t index ) noexcept {
+		if( !splits || index >= count || splits[ index ].m_ticks == no_time )
+			return no_time;
+		if( index == 0 )
+			return splits[ 0 ].m_ticks;
+		if( splits[ index - 1 ].m_ticks == no_time )
+			return no_time;
+
+		return splits[ index ].m_ticks - splits[ index - 1 ].m_ticks;
+	}
+
+	const split_t* find_split( const split_t* splits, std::size_t count, const char* name ) noexcept {
+		if( !splits || !name || !name[ 0 ] )
+			return nullptr;
+
+		for( std::size_t index = 0; index < count; ++index ) {
+			if( std::strncmp( splits[ index ].m_name, name, max_store_split_name ) == 0 )
+				return &splits[ index ];
+		}
+
+		return nullptr;
+	}
+
+	std::int32_t sum_of_best( const std::int32_t* best, std::size_t count ) noexcept {
+		if( !best || count == 0 )
+			return no_time;
+
+		std::int64_t sum{ };
+		for( std::size_t index = 0; index < count; ++index ) {
+			if( best[ index ] == no_time || best[ index ] < 0 )
+				return no_time;
+			sum += best[ index ];
+		}
+
+		return sum > std::numeric_limits< std::int32_t >::max( ) ? no_time : static_cast< std::int32_t >( sum );
+	}
+
+	std::int32_t sum_of_best( const split_t* golds, std::size_t count ) noexcept {
+		if( !golds || count == 0 )
+			return no_time;
+
+		std::int64_t sum{ };
+		for( std::size_t index = 0; index < count; ++index ) {
+			if( golds[ index ].m_ticks == no_time || golds[ index ].m_ticks < 0 )
+				return no_time;
+			sum += golds[ index ].m_ticks;
+		}
+
+		return sum > std::numeric_limits< std::int32_t >::max( ) ? no_time : static_cast< std::int32_t >( sum );
+	}
+
+	// ---- Timer ------------------------------------------------------------------
+
+	Timer::~Timer( ) {
+		remove( );
+	}
+
+	bool Timer::install( const timer_sources_t& sources ) {
+		if( !sources.m_events )
+			return false;
+
+		remove( );
+		m_sources = sources;
+		if( !m_sources.m_unix_time )
+			m_sources.m_unix_time = &system_unix_time;
+
+		Events&    events = *m_sources.m_events;
+		const bool added  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< cm_timer_start_event_t >( &on_start, this ) &&
+		                   events.add_listener< cm_timer_stop_event_t >( &on_stop, this ) && events.add_listener< restart_event_t >( &on_restart, this ) &&
+		                   events.add_listener< level_end_event_t >( &on_level_end, this ) && events.add_listener< mode_changed_event_t >( &on_mode_changed, this ) &&
+		                   events.add_listener< frame_event_t >( &on_frame, this );
+		if( !added )
+			remove( );
+
+		return added;
+	}
+
+	void Timer::remove( ) {
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listeners( this );
+		m_sources = { };
+		m_state   = timer_state_t::idle;
+		m_ticks   = 0;
+	}
+
+	void Timer::on_map_loaded( void* context, const map_loaded_event_t& event ) {
+		copy_name( static_cast< Timer* >( context )->m_map, event.m_map );
+	}
+
+	void Timer::on_mode_changed( void* context, const mode_changed_event_t& event ) {
+		auto* timer = static_cast< Timer* >( context );
+
+		// an attempt that touched practice mode is never a PB.
+		timer->m_practice_mode = event.m_mode == run_mode_t::practice;
+		if( timer->m_state == timer_state_t::running )
+			timer->m_practice = timer->m_practice || timer->m_practice_mode;
+	}
+
+	void Timer::on_frame( void* context, const frame_event_t& event ) {
+		auto*               timer = static_cast< Timer* >( context );
+		const game_state_t& state = *event.m_state;
+		if( state.m_interval_per_tick > 0.0f )
+			timer->m_interval = state.m_interval_per_tick;
+		timer->m_challenge_mode = state.m_challenge_mode;
+		if( timer->m_state != timer_state_t::running ) {
+			timer->m_coop = state.m_coop_role != coop_role_t::none;
+			return;
+		}
+
+		// ticks, never wall clock: the game's tick since the start.
+		const std::int32_t elapsed = state.m_tick - timer->m_start_tick;
+		timer->m_ticks             = elapsed > 0 ? elapsed : 0;
+	}
+
+	void Timer::on_start( void* context, const cm_timer_start_event_t& event ) {
+		auto* timer = static_cast< Timer* >( context );
+
+		// a start while running means the game restarted without a stop.
+		if( timer->m_state == timer_state_t::running )
+			timer->end( attempt_result_t::reset, timer->m_ticks );
+		timer->start( event.m_tick );
+	}
+
+	void Timer::on_stop( void* context, const cm_timer_stop_event_t& event ) {
+		auto* timer = static_cast< Timer* >( context );
+		if( timer->m_state != timer_state_t::running )
+			return;
+
+		// the game's own count is the official time.
+		timer->end( event.m_finished ? attempt_result_t::finished : attempt_result_t::reset, event.m_ticks );
+	}
+
+	void Timer::on_restart( void* context, const restart_event_t& ) {
+		auto* timer = static_cast< Timer* >( context );
+		if( timer->m_state == timer_state_t::running )
+			timer->end( attempt_result_t::reset, timer->m_ticks );
+	}
+
+	void Timer::on_level_end( void* context, const level_end_event_t& ) {
+		auto* timer = static_cast< Timer* >( context );
+		if( timer->m_state == timer_state_t::running )
+			timer->end( attempt_result_t::reset, timer->m_ticks );
+	}
+
+	void Timer::start( std::int32_t tick ) {
+		m_state       = timer_state_t::running;
+		m_start_tick  = tick;
+		m_ticks       = 0;
+		m_split_count = 0;
+		m_started_at  = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
+		m_practice    = m_practice_mode;
+
+		// the comparison comes from the store's cache: read once here, never per tick.
+		m_pb_ticks       = no_time;
+		m_pb_split_count = 0;
+		m_gold_count     = 0;
+		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
+			chamber_stats_t stats{ };
+			if( store->chamber( m_map, cm_category, stats ) )
+				m_pb_ticks = stats.m_pb_ticks;
+			m_pb_split_count = store->pb_splits( m_map, cm_category, m_pb_splits.data( ), m_pb_splits.size( ) );
+			m_gold_count     = store->gold_splits( m_map, cm_category, m_golds.data( ), m_golds.size( ) );
+		}
+	}
+
+	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
+		m_ticks = ticks;
+		m_state = result == attempt_result_t::finished ? timer_state_t::finished : timer_state_t::idle;
+
+		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
+			attempt_t attempt{ };
+			copy_name( attempt.m_map, m_map );
+			copy_name( attempt.m_category, cm_category );
+			attempt.m_result     = result;
+			attempt.m_ticks      = ticks;
+			attempt.m_started_at = m_started_at;
+			attempt.m_coop       = m_coop;
+			attempt.m_practice   = m_practice;
+
+			std::array< split_t, max_store_splits > splits{ };
+			for( std::size_t index = 0; index < m_split_count; ++index )
+				splits[ index ] = m_splits[ index ].m_split;
+			store->record_attempt( attempt, splits.data( ), m_split_count );
+		}
+
+		if( result == attempt_result_t::reset )
+			m_ticks = 0;
+	}
+
+	bool Timer::split( const char* name, std::int32_t tick ) {
+		if( m_state != timer_state_t::running || !name || !name[ 0 ] || m_split_count >= m_splits.size( ) )
+			return false;
+
+		live_split_t& live = m_splits[ m_split_count ];
+		live               = { };
+		copy_name( live.m_split.m_name, name );
+
+		const std::int32_t elapsed = tick - m_start_tick;
+		live.m_split.m_ticks       = elapsed > 0 ? elapsed : 0;
+		live.m_segment             = m_split_count == 0 ? live.m_split.m_ticks : live.m_split.m_ticks - m_splits[ m_split_count - 1 ].m_split.m_ticks;
+
+		const split_t* pb   = find_split( m_pb_splits.data( ), m_pb_split_count, name );
+		const split_t* gold = find_split( m_golds.data( ), m_gold_count, name );
+		live.m_pb_delta     = pb ? delta( live.m_split.m_ticks, pb->m_ticks ) : no_time;
+		live.m_gold         = gold ? gold->m_ticks : no_time;
+		live.m_new_gold     = is_gold( live.m_segment, live.m_gold );
+		++m_split_count;
+
+		return true;
+	}
+
+	std::int32_t Timer::chamber_sum_of_best( ) const noexcept {
+		// the stored golds, with this attempt's new golds folded in.
+		std::array< split_t, max_store_splits > golds{ };
+		std::size_t                             count = m_gold_count;
+		for( std::size_t index = 0; index < count; ++index )
+			golds[ index ] = m_golds[ index ];
+
+		for( std::size_t index = 0; index < m_split_count; ++index ) {
+			const live_split_t& live = m_splits[ index ];
+			if( !live.m_new_gold )
+				continue;
+
+			split_t* existing = const_cast< split_t* >( find_split( golds.data( ), count, live.m_split.m_name ) );
+			if( existing ) {
+				existing->m_ticks = live.m_segment;
+			} else if( count < golds.size( ) ) {
+				golds[ count ]         = live.m_split;
+				golds[ count ].m_ticks = live.m_segment;
+				++count;
+			}
+		}
+
+		return sum_of_best( golds.data( ), count );
+	}
+}
