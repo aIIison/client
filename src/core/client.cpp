@@ -1,10 +1,13 @@
 #include "client.h"
 
+#include "cm_maps.h"
+#include "console.h"
 #include "store_schema.h"
 #include "version.h"
 #include "os.h"
 
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <system_error>
 
@@ -32,6 +35,14 @@ namespace p2sr {
 			static_cast< const Client* >( client )->print_status( print, context );
 		}
 
+		// the HUD's timer element; without it the HUD has nothing to show.
+		constexpr const char* hud_document{ "screens/hud/timer.rml" };
+
+		// the HUD's run badge: legal while every active feature is allowed.
+		bool legal_setup( void* client ) {
+			return static_cast< const Client* >( client )->run_status( ) == run_status_t::allowed;
+		}
+
 	}
 
 	Client::~Client( ) {
@@ -51,6 +62,8 @@ namespace p2sr {
 		m_safe_mode = startup.m_safe_mode;
 		m_errors.clear( );
 		m_available.fill( false );
+		m_triggers_status[ 0 ] = '\0';
+		m_menu_aside           = false;
 
 		// the folder may not exist on first start. if it can't be made, the
 		// config and store below fail and say so in p2sr_status.
@@ -83,7 +96,8 @@ namespace p2sr {
 		std::error_code log_error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_user_data ) / "logs", log_error );
 		const std::string ui_log = ( std::filesystem::u8path( m_user_data ) / "logs" / "ui.log" ).u8string( );
-		require( m_render.install( ui_folder( ).c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
+		m_ui_folder              = ui_folder( );
+		require( m_render.install( m_ui_folder.c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
 
 		// the engine bridge fires the game events and fills m_game_state. it
 		// waits for the engine in the background, so which of its pieces
@@ -125,6 +139,138 @@ namespace p2sr {
 		// unavailable in p2sr_status.
 		if( HideWorkshop::supported( ) )
 			require( feature_t::hide_workshop, m_hide_workshop.install( m_events ), "hide_workshop couldn't start" );
+
+		// the challenge mode timer follows the bridge's cm_timer events and
+		// records each attempt with its splits in the store.
+		require( feature_t::cm_timer, m_timer.install( { &m_events, &m_store, nullptr } ), "cm_timer couldn't start: no room for its event listeners" );
+
+		// split triggers split that timer. a map's set is read when the map
+		// loads: the user's file, else the base set (docs/triggers.md).
+		const bool timer_ready = feature_available( feature_t::cm_timer );
+		require( feature_t::triggers, timer_ready && m_triggers.install( m_events, triggers::timer_listener( m_timer ) ),
+		         timer_ready ? "triggers couldn't start: no room for their event listeners" : "triggers unavailable: they split the CM timer, which couldn't start" );
+		require( m_events.add_listener< map_loaded_event_t >(
+		             []( void* client, const map_loaded_event_t& event ) {
+			             static_cast< Client* >( client )->map_loaded( event.m_map );
+		             },
+		             this ),
+		         "map loads go unheard: no trigger set loads, and the main menu stays aside once it stepped aside" );
+
+		// the HUD draws the timer, speed, inputs and run status over gameplay.
+		require_ui( feature_t::hud, hud_document, []( Client& client ) {
+			hud::hud_sources_t sources{ };
+			sources.m_ui      = &client.m_ui;
+			sources.m_config  = &client.m_config;
+			sources.m_events  = &client.m_events;
+			sources.m_store   = &client.m_store;
+			sources.m_timer   = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
+			sources.m_legal   = &legal_setup;
+			sources.m_context = &client;
+			return client.m_hud.install( sources );
+		} );
+
+		// the settings screen lists every setting the features above added;
+		// each edit saves config.ini.
+		require_ui( feature_t::settings_screen, settings::SettingsScreen::document, []( Client& client ) {
+			return client.m_settings.install( );
+		} );
+
+		// the main menu shows whenever the game is at its own menu (#16 stops
+		// the game drawing that one). what it asks of the game goes through
+		// the engine bridge.
+		require_ui( feature_t::main_menu, menu::MenuScreen::document, []( Client& client ) {
+			menu::menu_actions_t actions{ };
+			actions.m_context = &client;
+			// Continue starts the chamber in challenge mode, as the game's
+			// own menu does. only maps from the challenge mode list get here.
+			actions.m_resume = []( void* context, const char* map ) {
+				if( !map || !find_cm_map( map ) )
+					return false;
+
+				char command[ 96 ];
+				std::snprintf( command, sizeof( command ), "sv_bonus_challenge 1; map %s", map );
+				return static_cast< Client* >( context )->m_engine.run_command( command );
+			};
+			actions.m_open = []( void* context, const char* screen ) {
+				auto& client = *static_cast< Client* >( context );
+				if( std::strcmp( screen, settings::SettingsScreen::screen_id ) == 0 )
+					return client.feature_active( feature_t::settings_screen ) && client.m_settings.open( );
+
+				// the other screens come with wave 3. until then the game's
+				// own menu takes over until a map loads, unless it's hidden.
+				if( client.feature_active( feature_t::hide_stock_menu ) )
+					return false;
+
+				client.m_menu_aside = true;
+				client.apply_enabled_state( );
+				client.m_ui.toast( "The game's own menu does this until the client's screen is ready", toast_t::info );
+				return true;
+			};
+			actions.m_set_mode = []( void* context, run_mode_t mode ) {
+				static_cast< Client* >( context )->set_mode( mode );
+			};
+			actions.m_quit = []( void* context ) {
+				static_cast< Client* >( context )->m_engine.run_command( "quit" );
+			};
+
+			menu::MenuScreen::sources_t sources{ };
+			sources.m_ui      = &client.m_ui;
+			sources.m_store   = &client.m_store;
+			sources.m_config  = &client.m_config;
+			sources.m_events  = &client.m_events;
+			sources.m_actions = actions;
+			return client.m_menu.install( sources );
+		} );
+	}
+
+	void Client::require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) ) {
+		std::error_code error;
+		const char*     name = feature_info( which ).m_name;
+		if( !m_render.installed( ) )
+			m_errors.emplace_back( std::string{ name } + " unavailable: the UI can't draw" );
+		else if( !std::filesystem::is_regular_file( std::filesystem::u8path( m_ui_folder ) / document, error ) )
+			m_errors.emplace_back( std::string{ name } + " unavailable: ui/" + document + " is missing" );
+		else
+			require( which, install( *this ), ( std::string{ name } + " couldn't start: the UI refused its document or data" ).c_str( ) );
+	}
+
+	// once per map load, never during the level: the set is read from disk here.
+	void Client::map_loaded( const char* map ) {
+		// a map ran: our menu is back the next time the game is at its own.
+		if( m_menu_aside ) {
+			m_menu_aside = false;
+			apply_enabled_state( );
+		}
+
+		m_triggers.clear( );
+		if( !feature_active( feature_t::triggers ) || !map || !map[ 0 ] ) {
+			m_triggers_status[ 0 ] = '\0';
+			return;
+		}
+
+		triggers::trigger_set_t set;
+		std::string             error;
+		if( !triggers::load_for_map( m_user_data.c_str( ), map, set, error ) ) {
+			if( error.empty( ) ) {
+				std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "no set for %s", map );
+				return;
+			}
+
+			// a broken file is the player's to fix, so they hear about it.
+			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s", error.c_str( ) );
+			console_print( "[p2sr] triggers: %s\n", error.c_str( ) );
+			m_ui.toast( "This map's split triggers couldn't be read; p2sr_status says why", toast_t::warning );
+			return;
+		}
+
+		const bool coop = m_game_state.m_coop_role != coop_role_t::none;
+		if( !m_triggers.set( set, coop, timer::cm_category ) )
+			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s for %s has more than %u rules", set.m_name.c_str( ), map,
+			               static_cast< unsigned >( triggers::Matcher::max_rules ) );
+		else if( !m_triggers.active( ) )
+			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s for %s doesn't apply here (coop or category)", set.m_name.c_str( ), map );
+		else
+			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s for %s, %u rules", set.m_name.c_str( ), map, static_cast< unsigned >( set.m_rules.size( ) ) );
 	}
 
 	void Client::require( bool installed, const char* error ) {
@@ -146,6 +292,7 @@ namespace p2sr {
 		// install order, so none of them runs against the shared services
 		// below after they are gone.
 		m_engine.remove( );
+		m_events.remove_listeners( this );
 
 		// the performance fixes hand mat_queue_mode back and take their
 		// patches out; no other feature depends on them.
@@ -154,6 +301,12 @@ namespace p2sr {
 		// moves what it has and its worker finishes.
 		m_demos.remove( );
 		m_hide_workshop.remove( );
+		// the menu and the HUD read the timer and the triggers split it, so
+		// the timer goes last of them, before the store it records into.
+		m_menu.remove( );
+		m_hud.remove( );
+		m_triggers.remove( );
+		m_timer.remove( );
 
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
@@ -216,6 +369,21 @@ namespace p2sr {
 	void Client::apply_enabled_state( ) noexcept {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		m_hide_workshop.set_enabled( feature_active( feature_t::hide_workshop ) );
+		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
+		m_hud.set_enabled( feature_active( feature_t::hud ) );
+		m_menu.set_enabled( feature_active( feature_t::main_menu ) && !m_menu_aside );
+		// the matcher has no switch: off, it holds no set (the next map load
+		// reads one again), and the settings screen just closes.
+		if( !feature_active( feature_t::triggers ) )
+			m_triggers.clear( );
+		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( settings::SettingsScreen::screen_id ) )
+			m_settings.close( );
+
+		// the menu's badge and status bar follow the features.
+		const char* menu_status[]{ "Auto demos", "Split triggers" };
+		const bool  menu_on[]{ feature_active( feature_t::auto_demos ), feature_active( feature_t::triggers ) };
+		m_menu.set_status( menu_status, menu_on, 2 );
+		m_menu.set_legal( run_status( ) == run_status_t::allowed );
 		// the performance rows: each fix gets its row's value while the row is
 		// active (on, installed, allowed in this mode), else 0.
 		feature_values_t performance{ };
@@ -272,6 +440,16 @@ namespace p2sr {
 			               run_status_name( feature_table[ index ].m_run_status ) );
 			print( context, line );
 		}
+
+		// what the challenge mode run is doing right now.
+		char              time[ 16 ];
+		const char* const timer_states[]{ "idle", "running", "finished" };
+		timer::format_time( m_timer.ticks( ), time, sizeof( time ), m_timer.interval_per_tick( ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   timer: %s%s%s, %s, %u splits", timer_states[ static_cast< std::size_t >( m_timer.state( ) ) ], m_timer.map( )[ 0 ] ? " on " : "",
+		               m_timer.map( ), time, static_cast< unsigned >( m_timer.split_count( ) ) );
+		print( context, line );
+		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers_status[ 0 ] ? m_triggers_status : "no map loaded" );
+		print( context, line );
 
 		m_engine.print_status( print, context );
 

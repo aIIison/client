@@ -7,6 +7,7 @@
 #include "version.h"
 
 #include <chrono>
+#include <cstdio>
 #include <thread>
 #include <cstring>
 #include <cwchar>
@@ -201,7 +202,8 @@ namespace p2sr::tests {
 			if( client.set_feature( feature_t::frame_limiter, 1 ) || !client.set_feature( feature_t::frame_limiter, 0 ) ||
 			    client.set_feature( feature_t::partner_view_fps, 1001 ) )
 				return false;
-			if( client.feature_active( feature_t::cm_timer ) || client.run_status( ) != run_status_t::allowed )
+			// no feature installs leaderboards yet, so its row stays off.
+			if( client.feature_active( feature_t::leaderboards ) || client.run_status( ) != run_status_t::allowed )
 				return false;
 
 			counter_t modes;
@@ -216,6 +218,59 @@ namespace p2sr::tests {
 			const bool stopped = !client.started( );
 			fs::remove_all( root, error );
 			return stopped;
+		}
+
+		// the client wires the challenge mode run: the timer follows the
+		// bridge's cm_timer events, the map's trigger set loads with the map
+		// and splits that timer, a broken set is reported, and the HUD, menu
+		// and settings rows are up when the UI documents are there.
+		bool test_client_challenge_run( ) {
+			namespace fs = std::filesystem;
+			std::error_code error;
+			const fs::path  root = fs::temp_directory_path( error ) / "p2sr_test_client_run";
+			fs::remove_all( root, error );
+			fs::create_directories( root / "triggers" / "user", error );
+			std::ofstream( root / "triggers" / "user" / "sp_a1_intro3.triggers.json" )
+			    << R"({ "version": 1, "name": "Test", "maps": [ "sp_a1_intro3" ], "conditions": { "categories": [ "cm" ] }, "rules": [)"
+			    << R"({ "name": "Start", "kind": "load", "action": "force_start" }, { "name": "Door", "kind": "entity", "target_name": "door_0", "input": "Open" } ] })";
+			std::ofstream( root / "triggers" / "user" / "sp_a1_intro4.triggers.json" ) << "{ not json";
+
+			Client            client;
+			const std::string folder = root.u8string( );
+			if( !client.startup( { folder.c_str( ), false } ) || !client.errors( ).empty( ) )
+				return false;
+			for( const feature_t which : { feature_t::cm_timer, feature_t::triggers, feature_t::hud, feature_t::main_menu, feature_t::settings_screen } ) {
+				if( !client.feature_active( which ) )
+					return false;
+			}
+
+			Events&      events = client.events( );
+			game_state_t state{ };
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro3", 100 } );
+			events.dispatch( cm_timer_start_event_t{ 100 } );
+			state.m_tick = 160;
+			events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+			events.dispatch( entity_input_event_t{ "door_0", "prop_testchamber_door", "Open", "", 160 } );
+
+			std::string running;
+			client.print_status( &collect_line, &running );
+			events.dispatch( cm_timer_stop_event_t{ 220, 120, true } );
+			std::string finished;
+			client.print_status( &collect_line, &finished );
+
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro4" } );
+			std::string broken;
+			client.print_status( &collect_line, &broken );
+
+			client.shutdown( );
+			fs::remove_all( root, error );
+			return running.find( "timer: running on sp_a1_intro3, 1.00, 1 splits" ) != std::string::npos &&
+			       running.find( "triggers: Test for sp_a1_intro3, 2 rules" ) != std::string::npos &&
+			       finished.find( "timer: finished on sp_a1_intro3, 2.00, 1 splits" ) != std::string::npos &&
+			       broken.find( "sp_a1_intro4.triggers.json: " ) != std::string::npos;
 		}
 
 		bool same_values( const std::vector< boot::argument_t >& arguments, const std::vector< std::string >& expected ) {
@@ -522,6 +577,7 @@ namespace p2sr::tests {
 		    { "run_status", test_run_status },
 		    { "event_dispatch", test_event_dispatch },
 		    { "client_lifecycle", test_client_lifecycle },
+		    { "client_challenge_run", test_client_challenge_run },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },
 		    { "boot_game_command_line", test_boot_game_command_line },

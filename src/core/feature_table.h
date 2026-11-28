@@ -75,6 +75,10 @@ namespace p2sr {
 		hide_workshop,
 		lean_mounts,
 
+		// the client's own screens (appended rows)
+		main_menu,
+		settings_screen,
+
 		count
 	};
 
@@ -125,6 +129,9 @@ namespace p2sr {
 	    { "hide_stock_menu", 1, 1, "hide the game's own main menu behind ours", run_status_t::allowed, feature_group_t::frontend },
 	    { "hide_workshop", 1, 1, "remove the workshop and puzzle maker entry points", run_status_t::allowed, feature_group_t::frontend },
 	    { "lean_mounts", 1, 1, "skip content mounts no official map needs, at runtime", run_status_t::pending_approval, feature_group_t::frontend },
+
+	    { "main_menu", 1, 1, "show the client's main menu whenever the game is at its menu", run_status_t::allowed, feature_group_t::frontend },
+	    { "settings_screen", 1, 1, "open the settings screen from the main menu", run_status_t::allowed, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

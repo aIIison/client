@@ -284,7 +284,7 @@ namespace p2sr::menu {
 	// the changes cost anything.
 	void MenuScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto*      screen  = static_cast< MenuScreen* >( context );
-		const bool at_menu = event.m_state->m_map[ 0 ] == '\0' && !event.m_state->m_loading;
+		const bool at_menu = screen->m_enabled.load( std::memory_order_relaxed ) && event.m_state->m_map[ 0 ] == '\0' && !event.m_state->m_loading;
 		if( at_menu && !screen->m_open )
 			screen->open( );
 		else if( !at_menu && screen->m_open )

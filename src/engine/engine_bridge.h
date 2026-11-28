@@ -79,6 +79,11 @@ namespace p2sr {
 		// stops the current recording, whoever started it; nothing when none runs.
 		void stop_recording( );
 
+		// a console command line, run at the engine's own point in the frame
+		// as if typed into the console. game thread only; false before the
+		// engine is up.
+		bool run_command( const char* command );
+
 		// removes every hook and command; safe to call twice. the game's own
 		// shutdown already does this while its modules are still loaded.
 		void remove( );

@@ -8,6 +8,7 @@
 #include "ui.h"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -113,6 +114,11 @@ namespace p2sr::hud {
 		bool install( const hud_sources_t& sources );
 		void remove( );
 
+		// off: the HUD layer stays hidden and nothing is pushed.
+		void set_enabled( bool enabled ) noexcept {
+			m_enabled.store( enabled, std::memory_order_relaxed );
+		}
+
 		// once per frame, from the frame event: pushes what changed.
 		void update( const game_state_t& state );
 
@@ -168,6 +174,9 @@ namespace p2sr::hud {
 		static void on_restart( void* context, const restart_event_t& event );
 		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
 		static void on_mode( void* context, const mode_changed_event_t& event );
+
+		// set_enabled( ): read by update( ).
+		std::atomic_bool m_enabled{ true };
 
 		hud_sources_t m_sources{ };
 		HudRegistry   m_registry;

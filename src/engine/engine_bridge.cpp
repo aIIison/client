@@ -318,8 +318,14 @@ namespace p2sr {
 			m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.", &StatusCommand );
 			m_commands.add( "p2sr_debug_events", "Print game events to the console. 0 off, 1 every event but frame, 2 also frame.", &DebugEventsCommand );
 			m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
-			m_forward_speed   = m_commands.find_variable( "cl_forwardspeed" );
-			m_side_speed      = m_commands.find_variable( "cl_sidespeed" );
+			// the game's own challenge mode menu sets it; development-only and
+			// hidden, so the console couldn't. visible, the client's menu and
+			// test scripts start challenge mode the same way. remove( )
+			// restores the flags.
+			if( m_bonus_challenge )
+				m_commands.remove_flags( "sv_bonus_challenge", cvar_flag_development_only | cvar_flag_hidden );
+			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
+			m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
 		} else {
 			add_problem( "engine bridge: the console couldn't be reached; p2sr_status and p2sr_debug_events are missing" );
 		}
@@ -463,6 +469,16 @@ namespace p2sr {
 		const auto is_recording = vfunc< recorder_bool_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_is_recording_slot ) );
 		if( is_recording( m_demo_recorder ) )
 			vfunc< stop_recording_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_stop_recording_slot ) )( m_demo_recorder );
+	}
+
+	// ClientCmd_Unrestricted queues the line, so commands like map run where
+	// the console would run them, not inside the frame hook that asked.
+	bool EngineBridge::run_command( const char* command ) {
+		if( !m_engine_client || m_hooks_removed || !command || !command[ 0 ] )
+			return false;
+
+		m_engine_client->ClientCmd_Unrestricted( command );
+		return true;
 	}
 
 	void EngineBridge::install_server( ) {

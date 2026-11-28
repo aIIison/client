@@ -222,7 +222,8 @@ namespace p2sr::timer {
 		// a start while running means the game restarted without a stop.
 		if( timer->m_state == timer_state_t::running )
 			timer->end( attempt_result_t::reset, timer->m_ticks );
-		timer->start( event.m_tick );
+		if( timer->m_enabled.load( std::memory_order_relaxed ) )
+			timer->start( event.m_tick );
 	}
 
 	void Timer::on_stop( void* context, const cm_timer_stop_event_t& event ) {
