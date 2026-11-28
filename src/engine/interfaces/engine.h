@@ -4,16 +4,68 @@
 
 namespace p2sr::sdk {
 
-	// VEngineClient015: screen size, client count, demo state and console commands.
+	// VEngineClient015: screen size, client count, level and demo state, and
+	// console commands. Portal 2 has one slot more than the Alien Swarm SDK
+	// between IsDrawingLoadingImage and GetLevelName, and one fewer again
+	// before ExecuteClientCmd (docs/re/engine_events.md).
 	class IVEngineClient final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineClient015" };
 		static constexpr std::size_t client_cmd_slot{ 7 };
 		static constexpr std::size_t get_screen_size_slot{ 5 };
+		static constexpr std::size_t get_local_player_slot{ 12 };
 		static constexpr std::size_t get_max_clients_slot{ 20 };
+		static constexpr std::size_t is_in_game_slot{ 25 };
+		static constexpr std::size_t is_connected_slot{ 26 };
+		static constexpr std::size_t is_drawing_loading_image_slot{ 27 };
+		static constexpr std::size_t get_level_name_short_slot{ 53 };
+		static constexpr std::size_t is_playing_demo_slot{ 78 };
 		static constexpr std::size_t is_recording_demo_slot{ 79 };
+		static constexpr std::size_t is_paused_slot{ 86 };
 		static constexpr std::size_t execute_client_cmd_slot{ 104 };
 		static constexpr std::size_t active_split_screen_slot{ 127 };
+		static constexpr std::size_t is_split_screen_active_slot{ 132 };
+
+		int GetLocalPlayer( ) {
+			using function_t = int( P2SR_THISCALL* )( void* );
+			return invoke< get_local_player_slot, function_t >( );
+		}
+
+		bool IsInGame( ) {
+			using function_t = bool( P2SR_THISCALL* )( void* );
+			return invoke< is_in_game_slot, function_t >( );
+		}
+
+		bool IsConnected( ) {
+			using function_t = bool( P2SR_THISCALL* )( void* );
+			return invoke< is_connected_slot, function_t >( );
+		}
+
+		bool IsDrawingLoadingImage( ) {
+			using function_t = bool( P2SR_THISCALL* )( void* );
+			return invoke< is_drawing_loading_image_slot, function_t >( );
+		}
+
+		// the map's file name without "maps/" and ".bsp"; empty when not connected.
+		const char* GetLevelNameShort( ) {
+			using function_t = const char*(P2SR_THISCALL*)( void* );
+			return invoke< get_level_name_short_slot, function_t >( );
+		}
+
+		bool IsPlayingDemo( ) {
+			using function_t = bool( P2SR_THISCALL* )( void* );
+			return invoke< is_playing_demo_slot, function_t >( );
+		}
+
+		bool IsPaused( ) {
+			using function_t = bool( P2SR_THISCALL* )( void* );
+			return invoke< is_paused_slot, function_t >( );
+		}
+
+		bool IsSplitScreenActive( ) {
+			using function_t = bool( P2SR_THISCALL* )( void* );
+			return invoke< is_split_screen_active_slot, function_t >( );
+		}
 
 		void GetScreenSize( int& width, int& height ) {
 			using function_t = void( P2SR_THISCALL* )( void*, int&, int& );

@@ -1,0 +1,225 @@
+#pragma once
+
+#include "abi.h"
+#include "bridge_logic.h"
+#include "console_commands.h"
+#include "detour.h"
+#include "events.h"
+#include "game_state.h"
+#include "hook.h"
+#include "portal2_context.h"
+
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <thread>
+
+namespace p2sr {
+
+	namespace game {
+		struct engine_signatures_t;
+	}
+
+	// where the engine bridge is; p2sr_status prints it.
+	enum class bridge_state_t : std::uint8_t {
+		off,          // not installed
+		waiting,      // the core loaded first; waiting for the client module
+		hooked,       // the frame hook is in; the rest installs on the game thread
+		running,      // installed; the parts that failed are listed
+		unsupported,  // nothing to hook on this OS yet (Linux, #36)
+		failed,       // the client module never came, or its frame hook failed
+	};
+
+	const char* bridge_state_text( bridge_state_t state ) noexcept;
+
+	// the engine bridge: fires every event in core/events.h at the engine
+	// moments they describe and refreshes the game_state_t snapshot once per
+	// frame, on the game thread. it also registers the core's console
+	// commands, p2sr_status and p2sr_debug_events.
+	//
+	// the core loads before the engine, so install( ) starts a watcher
+	// thread that waits for the client module and hooks its
+	// FrameStageNotify; the first call of that hook, on the game thread,
+	// installs everything else. each piece fails closed: an event whose hook
+	// is missing stays unavailable (Events::available) and the reason is
+	// listed in p2sr_status, and nothing else is affected. events only the
+	// server sees are unavailable on a coop guest (#27).
+	class EngineBridge {
+	public:
+		static constexpr std::uint32_t poll_interval_ms{ 50 };
+		static constexpr std::uint32_t give_up_after_ms{ 10 * 60 * 1000 };
+		static constexpr std::size_t   max_problems{ 16 };
+
+		using print_fn_t  = void ( * )( void* context, const char* line );
+		using status_fn_t = void ( * )( void* context, print_fn_t print, void* print_context );
+
+		~EngineBridge( );
+		EngineBridge( )                                = default;
+		EngineBridge( const EngineBridge& )            = delete;
+		EngineBridge& operator=( const EngineBridge& ) = delete;
+
+		// events and state belong to the client and outlive the bridge.
+		// status prints p2sr_status; it is called on the game thread.
+		bool install( Events& events, game_state_t& state, status_fn_t status, void* status_context );
+
+		// removes every hook and command; safe to call twice. the game's own
+		// shutdown already does this while its modules are still loaded.
+		void remove( );
+
+		bool installed( ) const noexcept {
+			return m_installed;
+		}
+
+		bridge_state_t state( ) const noexcept {
+			return m_state.load( std::memory_order_acquire );
+		}
+
+		// what failed, one line each, for p2sr_status.
+		std::size_t problem_count( ) const noexcept {
+			return m_problem_count.load( std::memory_order_acquire );
+		}
+
+		const char* problem( std::size_t index ) const noexcept {
+			return index < problem_count( ) ? m_problems[ index ] : nullptr;
+		}
+
+		// the bridge's p2sr_status lines: its state, the events it can't
+		// fire, and its problems.
+		void print_status( print_fn_t print, void* context ) const;
+
+	private:
+		// the frame stage Source calls first in every frame (cdll_int.h).
+		static constexpr int frame_start{ 0 };
+
+		using frame_stage_notify_fn_t = void( P2SR_THISCALL* )( void* self, int stage );
+		using client_void_fn_t        = void( P2SR_THISCALL* )( void* self );
+		using game_frame_fn_t         = void( P2SR_THISCALL* )( void* self, bool simulating );
+		using start_recording_fn_t    = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
+		using stop_recording_fn_t     = void( P2SR_THISCALL* )( void* self );
+		using accept_input_fn_t       = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
+		using portal_placement_fn_t   = void( P2SR_THISCALL* )( void* self );
+		using end_touch_fn_t          = void( P2SR_THISCALL* )( void* self, void* other );
+
+		static EngineBridge* m_instance;
+
+		// the hooked functions' originals. they outlive remove( ): when
+		// another tool hooked on top of ours, our function stays in its chain
+		// and must keep forwarding.
+		static std::atomic< frame_stage_notify_fn_t > m_original_frame_stage_notify;
+		static std::atomic< client_void_fn_t >        m_original_client_shutdown;
+		static std::atomic< client_void_fn_t >        m_original_level_init_post_entity;
+		static std::atomic< client_void_fn_t >        m_original_level_shutdown;
+		static std::atomic< game_frame_fn_t >         m_original_game_frame;
+		static std::atomic< start_recording_fn_t >    m_original_start_recording;
+		static std::atomic< stop_recording_fn_t >     m_original_stop_recording;
+		static std::atomic< accept_input_fn_t >       m_original_accept_input;
+		static std::atomic< portal_placement_fn_t >   m_original_portal_placement;
+		static std::atomic< end_touch_fn_t >          m_original_end_touch;
+
+		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
+		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK LevelInitPostEntity( void* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK LevelShutdown( void* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK GameFrame( void* self P2SR_EDX, bool simulating );
+		static int P2SR_THISCALL_HOOK  StartRecording( void* self P2SR_EDX, const char* name, bool continuously );
+		static void P2SR_THISCALL_HOOK StopRecording( void* self P2SR_EDX );
+		static bool P2SR_THISCALL_HOOK AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
+		static void P2SR_THISCALL_HOOK PortalPlacement( void* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
+
+		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
+
+		// engine_bridge.cpp
+		void watch( );
+		void install_game_thread( );
+		void install_client( );
+		void install_demo_recorder( );
+		void install_server( );
+		void remove_hooks( );
+		void update_availability( );
+		void add_problem( const char* text ) noexcept;
+		void set_state( bridge_state_t state ) noexcept;
+
+		// the per-frame and per-tick work.
+		void         on_frame( );
+		void         refresh_state( bool connected, bool in_game, bool loading );
+		void         on_game_frame( );
+		void         sample_players( std::int32_t tick );
+		void         apply_cm_timer( const cm_timer_change_t& change );
+		std::int32_t current_tick( ) const noexcept;
+		bool         challenge_mode( ) const noexcept;
+
+		// server entities; only valid inside a server call (GameFrame, an
+		// input, a touch), while the server runs.
+		void*        player_entity( std::int32_t number ) const noexcept;
+		std::int32_t player_number( const void* entity ) const noexcept;
+		float        seconds_taken( ) const noexcept;
+
+		// p2sr_debug_events: 0 off, 1 every event but frame, 2 frame too.
+		void set_debug_events( int level );
+
+		// the values in the signature file, for the running OS.
+		const game::engine_signatures_t* m_signatures{ };
+
+		Events*       m_events{ };
+		game_state_t* m_game_state{ };
+		status_fn_t   m_status{ };
+		void*         m_status_context{ };
+
+		std::thread                   m_watcher;
+		std::atomic_bool              m_stop{ };
+		std::atomic< bridge_state_t > m_state{ bridge_state_t::off };
+		bool                          m_installed{ };
+		bool                          m_game_thread_ready{ };
+		bool                          m_hooks_removed{ };
+
+		// problems are fixed strings, written before the count is raised.
+		const char*                m_problems[ max_problems ]{ };
+		std::atomic< std::size_t > m_problem_count{ };
+
+		portal2_modules_t       m_modules;
+		Portal2Interfaces       m_interfaces;
+		ConsoleCommandRegistry  m_commands;
+		sdk::IBaseClientDLL*    m_base_client{ };
+		sdk::IVEngineClient*    m_engine_client{ };
+		sdk::server_globals_t*  m_server_globals{ };
+		sdk::client_globals_t** m_client_globals{ };
+		con_var_t*              m_bonus_challenge{ };
+		con_var_t*              m_forward_speed{ };
+		con_var_t*              m_side_speed{ };
+		void*                   m_demo_recorder{ };
+		std::ptrdiff_t          m_seconds_offset{ };
+		std::ptrdiff_t          m_sad_horn_offset{ };
+
+		VmtHook m_frame_stage_notify;
+		VmtHook m_client_shutdown;
+		VmtHook m_level_init_post_entity;
+		VmtHook m_level_shutdown;
+		VmtHook m_game_frame;
+		VmtHook m_start_recording;
+		VmtHook m_stop_recording;
+		VmtHook m_end_touch;
+		Detour  m_accept_input;
+		Detour  m_portal_placement;
+
+		// which events have their hooks in; available( ) also needs the
+		// server for the server-only ones.
+		bool m_hooked[ event_count ]{ };
+
+		// frame and level state.
+		LevelTracker                          m_level;
+		CmTimerTracker                        m_cm_timer;
+		std::uint64_t                         m_frame{ };
+		std::chrono::steady_clock::time_point m_last_frame{ };
+		bool                                  m_server_active{ };  // GameFrame ran since the level loaded
+		coop_role_t                           m_role{ coop_role_t::none };
+		player_state_t                        m_server_players[ 2 ]{ };
+		bool                                  m_alive[ 2 ]{ };
+		bool                                  m_flags_touched[ 2 ]{ };
+		char                                  m_demo_name[ 260 ]{ };
+		int                                   m_debug_events{ };
+	};
+
+}

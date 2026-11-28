@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "engine_bridge.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -109,6 +110,7 @@ namespace p2sr {
 		Store                      m_store;
 		Ui                         m_ui;
 		RenderHook                 m_render;
+		EngineBridge               m_engine;
 		game_state_t               m_game_state{ };
 		feature_values_t           m_features{ default_features( ) };
 		feature_flags_t            m_available{ };

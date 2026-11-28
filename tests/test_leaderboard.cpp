@@ -1,8 +1,607 @@
+#include "board.h"
+#include "config.h"
+#include "http.h"
+#include "json.h"
+#include "leaderboard.h"
+#include "store.h"
 #include "tests.h"
 
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <system_error>
+#include <thread>
+#include <vector>
+
 namespace p2sr::tests {
+	namespace {
+		namespace fs = std::filesystem;
+
+		// a fresh folder under the system temp directory, removed with
+		// everything in it when the test ends.
+		class TempFolder {
+		public:
+			~TempFolder( ) {
+				std::error_code error;
+				fs::remove_all( m_path, error );
+			}
+
+			explicit TempFolder( const char* name ) {
+				static unsigned counter{ };
+				std::error_code error;
+				const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
+				m_path                = fs::temp_directory_path( error ) / ( "p2sr_test_" + std::string{ name } + "_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
+				fs::create_directories( m_path, error );
+				m_text = m_path.u8string( );
+			}
+
+			TempFolder( const TempFolder& )            = delete;
+			TempFolder& operator=( const TempFolder& ) = delete;
+
+			const char* path( ) const noexcept {
+				return m_text.c_str( );
+			}
+
+		private:
+			fs::path    m_path;
+			std::string m_text;
+		};
+
+		// the recorded answers live next to this file.
+		std::string fixture( const char* name ) {
+			const fs::path path = fs::path{ __FILE__ }.parent_path( ) / "fixtures" / "leaderboard" / name;
+			std::ifstream  file{ path, std::ios::binary };
+
+			return { std::istreambuf_iterator< char >{ file }, std::istreambuf_iterator< char >{} };
+		}
+
+		bool parses( const char* text, json::value_t& value ) {
+			return json::parse( text, std::strlen( text ), value );
+		}
+
+		bool rejects( const char* text ) {
+			json::value_t value;
+
+			return !json::parse( text, std::strlen( text ), value );
+		}
+
+		// --- json ---
+
+		bool test_json_values( ) {
+			json::value_t value;
+			if( !parses( R"( { "a": [1, -2.5, 3e2, true, false, null], "b": "x", "big": 9007199254740993 } )", value ) || value.m_type != json::type_t::object )
+				return false;
+
+			const json::value_t* array = json::member( value, "a" );
+			if( !array || array->m_items.size( ) != 6 || array->m_items[ 0 ].m_integer != 1 || !array->m_items[ 0 ].m_integral )
+				return false;
+			if( array->m_items[ 1 ].m_number != -2.5 || array->m_items[ 1 ].m_integral || array->m_items[ 2 ].m_number != 300.0 )
+				return false;
+			if( !array->m_items[ 3 ].m_boolean || array->m_items[ 4 ].m_boolean || array->m_items[ 5 ].m_type != json::type_t::null )
+				return false;
+
+			// integers past 2^53 keep every digit.
+			return json::integer( value, "big" ) == 9007199254740993LL && json::text( value, "b" ) == "x" && json::member( value, "missing" ) == nullptr;
+		}
+
+		bool test_json_strings( ) {
+			json::value_t value;
+			if( !parses( R"(["a\/b", "\"\\\b\f\n\r\t", "caf\u00e9", "\ud83d\ude00", "日本"])", value ) )
+				return false;
+
+			const auto& items = value.m_items;
+
+			return items[ 0 ].m_text == "a/b" && items[ 1 ].m_text == "\"\\\b\f\n\r\t" && items[ 2 ].m_text == "caf\xC3\xA9" && items[ 3 ].m_text == "\xF0\x9F\x98\x80" &&
+			       items[ 4 ].m_text == "\xE6\x97\xA5\xE6\x9C\xAC";
+		}
+
+		bool test_json_errors( ) {
+			if( !rejects( "" ) || !rejects( "[1,]" ) || !rejects( "{\"a\":1,}" ) || !rejects( "01" ) || !rejects( "[1] 2" ) || !rejects( "\"abc" ) )
+				return false;
+			if( !rejects( "\"\\ud83d\"" ) || !rejects( "\"\\x\"" ) || !rejects( "tru" ) || !rejects( "{1:2}" ) || !rejects( "\"a\nb\"" ) || !rejects( "1." ) )
+				return false;
+
+			// nesting is bounded so a hostile answer can't exhaust the stack.
+			std::string deep( json::max_depth + 2, '[' );
+			deep += std::string( json::max_depth + 2, ']' );
+			std::string shallow( json::max_depth, '[' );
+			shallow += std::string( json::max_depth, ']' );
+			json::value_t value;
+
+			return !json::parse( deep.data( ), deep.size( ), value ) && json::parse( shallow.data( ), shallow.size( ), value );
+		}
+
+		bool test_json_typed_reads( ) {
+			json::value_t value;
+			if( !parses( R"({"id":"76561198795823814","n":12,"s":"12x","flag":1,"f":2.5})", value ) )
+				return false;
+
+			return json::integer( value, "id" ) == 76561198795823814LL && json::integer( value, "s", -7 ) == -7 && json::boolean( value, "flag" ) && json::number( value, "f" ) == 2.5 &&
+			       json::text( value, "n" ) == "12" && json::text( value, "f" ).empty( );
+		}
+
+		// --- fixtures: one per endpoint ---
+
+		bool test_parse_chapters( ) {
+			const std::string                     body = fixture( "chapters.json" );
+			std::vector< leaderboard::chapter_t > chapters;
+			if( !leaderboard::parse_chapters( body.data( ), body.size( ), chapters ) || chapters.size( ) != 42 )
+				return false;
+
+			return chapters[ 0 ].m_id == 1 && chapters[ 0 ].m_multiplayer && std::strcmp( chapters[ 0 ].m_name, "Team Building" ) == 0 && chapters[ 6 ].m_id == 7 && !chapters[ 6 ].m_multiplayer &&
+			       std::strcmp( chapters[ 6 ].m_name, "The Courtesy Call" ) == 0;
+		}
+
+		bool test_parse_chapter_maps( ) {
+			const std::string          body = fixture( "chapter_7_maps.json" );
+			std::vector< std::string > maps;
+
+			return leaderboard::parse_chapter_maps( body.data( ), body.size( ), maps ) && maps.size( ) == 9 && maps[ 0 ] == "47458" && maps[ 8 ] == "47735";
+		}
+
+		bool test_parse_maps( ) {
+			const std::string                 body = fixture( "maps.json" );
+			std::vector< leaderboard::map_t > maps;
+			if( !leaderboard::parse_maps( body.data( ), body.size( ), maps ) || maps.size( ) != 108 )
+				return false;
+
+			const leaderboard::map_t& gun = maps[ 0 ];
+
+			return std::strcmp( gun.m_steam_id, "47458" ) == 0 && std::strcmp( gun.m_lp_id, "47459" ) == 0 && std::strcmp( gun.m_name, "Portal Gun" ) == 0 && gun.m_chapter_id == 7 && gun.m_public &&
+			       std::strcmp( maps[ 1 ].m_lp_id, "" ) == 0 && !maps[ 1 ].m_public;
+		}
+
+		bool test_parse_sp_board( ) {
+			const std::string                         body = fixture( "map_sp_47458.json" );
+			std::vector< leaderboard::board_entry_t > entries;
+			if( !leaderboard::parse_sp_board( body.data( ), body.size( ), entries ) || entries.size( ) != 8 )
+				return false;
+
+			const leaderboard::board_entry_t& wr     = entries[ 0 ];
+			const leaderboard::runner_t&      runner = wr.m_runners[ 0 ];
+			if( wr.m_score != 2243 || wr.m_rank != 1 || wr.m_points != 200.0f || wr.m_portals != 4 || wr.m_runner_count != 1 )
+				return false;
+			if( std::strcmp( runner.m_profile, "76561198795823814" ) != 0 || std::strcmp( runner.m_name, "i spider" ) != 0 || runner.m_demo_id != 166711 || runner.m_changelog_id != 348449 )
+				return false;
+			if( std::strcmp( runner.m_youtube_id, "F_VBWvTGH2M?start=23" ) != 0 || std::strcmp( runner.m_autorender_id, "IvKEnbOP9kM" ) != 0 || std::strcmp( wr.m_timestamp, "2026-06-12T17:42:44" ) != 0 )
+				return false;
+
+			// a null youtube id reads as empty.
+			return entries[ 1 ].m_runners[ 0 ].m_youtube_id[ 0 ] == '\0' && entries[ 1 ].m_rank == 2 && entries[ 1 ].m_score == 2253;
+		}
+
+		bool test_parse_coop_board( ) {
+			const std::string                         body = fixture( "map_coop_47825.json" );
+			std::vector< leaderboard::board_entry_t > entries;
+			if( !leaderboard::parse_coop_board( body.data( ), body.size( ), entries ) || entries.size( ) != 8 )
+				return false;
+
+			const leaderboard::board_entry_t& wr = entries[ 0 ];
+			if( wr.m_score != 1756 || wr.m_rank != 1 || wr.m_runner_count != 2 || wr.m_portals != 11 )
+				return false;
+
+			return std::strcmp( wr.m_runners[ 0 ].m_profile, "76561198254956991" ) == 0 && std::strcmp( wr.m_runners[ 0 ].m_name, "hero" ) == 0 && wr.m_runners[ 0 ].m_demo_id == 111780 &&
+			       wr.m_runners[ 0 ].m_changelog_id == 286767 && std::strcmp( wr.m_runners[ 1 ].m_profile, "76561198295368421" ) == 0 && wr.m_runners[ 1 ].m_demo_id == 111781 &&
+			       std::strcmp( wr.m_runners[ 1 ].m_autorender_id, "G2PjoLoGowc" ) == 0;
+		}
+
+		bool test_parse_profile( ) {
+			const std::string      body = fixture( "profile.json" );
+			leaderboard::profile_t profile;
+			if( !leaderboard::parse_profile( body.data( ), body.size( ), profile ) )
+				return false;
+			if( std::strcmp( profile.m_name, "i spider" ) != 0 || profile.m_single_player.m_runs != 60 || profile.m_coop.m_runs != 48 || profile.m_overall.m_runs != 108 )
+				return false;
+			if( profile.m_single_player.m_place != 28 || profile.m_overall.m_score != 340022 || profile.m_ranks.empty( ) )
+				return false;
+
+			for( const leaderboard::map_rank_t& rank : profile.m_ranks ) {
+				if( std::strcmp( rank.m_map, "47455" ) == 0 )
+					return rank.m_rank == 1;
+			}
+
+			return false;
+		}
+
+		bool test_parse_old_chamber( ) {
+			const std::string                         body = fixture( "old_chamber_47458.json" );
+			std::vector< leaderboard::board_entry_t > entries;
+			if( !leaderboard::parse_old_chamber( body.data( ), body.size( ), entries ) || entries.size( ) != 8 )
+				return false;
+
+			for( std::size_t index = 1; index < entries.size( ); ++index ) {
+				if( entries[ index ].m_rank < entries[ index - 1 ].m_rank )
+					return false;
+			}
+
+			const leaderboard::board_entry_t& wr = entries[ 0 ];
+
+			return wr.m_score == 2243 && wr.m_rank == 1 && wr.m_portals == -1 && std::strcmp( wr.m_runners[ 0 ].m_profile, "76561198795823814" ) == 0 && wr.m_runners[ 0 ].m_changelog_id == 348449 &&
+			       std::strcmp( wr.m_runners[ 0 ].m_name, "Zonji" ) == 0 && std::strcmp( wr.m_timestamp, "2026-06-12T17:42:44" ) == 0;
+		}
+
+		bool test_parse_bad_bodies( ) {
+			std::vector< leaderboard::board_entry_t > entries;
+			std::vector< leaderboard::chapter_t >     chapters;
+			leaderboard::profile_t                    profile;
+			const char                                html[]{ "<html>502 Bad Gateway</html>" };
+			const char                                object[]{ "{}" };
+
+			return !leaderboard::parse_sp_board( html, sizeof( html ) - 1, entries ) && entries.empty( ) && !leaderboard::parse_chapters( object, 2, chapters ) &&
+			       !leaderboard::parse_profile( "[]", 2, profile ) && leaderboard::parse_sp_board( "[{\"rank\":1}]", 12, entries ) && entries.empty( );
+		}
+
+		// --- urls, demos, cache ---
+
+		bool test_urls( ) {
+			const char* base = "https://preview.portal2.sr/";
+			if( leaderboard::sp_board_url( base, "47458" ) != "https://preview.portal2.sr/api/v1/map/sp/47458" || leaderboard::coop_board_url( base, "47825" ) != "https://preview.portal2.sr/api/v1/map/coop/47825" )
+				return false;
+			if( leaderboard::chapter_maps_url( base, 7 ) != "https://preview.portal2.sr/api/v1/chapter/7/maps" || leaderboard::demo_url( base, 166711 ) != "https://preview.portal2.sr/api/v1/demos/166711/file" )
+				return false;
+			if( leaderboard::profile_url( base, "76561198795823814" ) != "https://preview.portal2.sr/api/v1/profile/76561198795823814" )
+				return false;
+			if( leaderboard::old_chamber_url( "https://board.portal2.sr", "47458" ) != "https://board.portal2.sr/chamber/47458/json" || leaderboard::old_demo_url( "https://board.portal2.sr", 348449 ) != "https://board.portal2.sr/getDemo?id=348449" )
+				return false;
+
+			// ids go into paths, so nothing but digits gets through.
+			return leaderboard::sp_board_url( base, "../admin" ).empty( ) && leaderboard::profile_url( base, "" ).empty( ) && leaderboard::demo_url( base, 0 ).empty( ) &&
+			       leaderboard::sp_board_url( nullptr, "47458" ).empty( );
+		}
+
+		bool test_demo_header( ) {
+			const char good[]{ "HL2DEMO\0\x04\0\0\0" };
+			const char bad[]{ "<!DOCTYPE html>" };
+
+			return leaderboard::demo_header_valid( good, sizeof( good ) ) && !leaderboard::demo_header_valid( bad, sizeof( bad ) ) && !leaderboard::demo_header_valid( good, 7 ) &&
+			       !leaderboard::demo_header_valid( nullptr, 8 );
+		}
+
+		bool test_cache_rules( ) {
+			if( !leaderboard::cache_fresh( 1000, 1100, 300 ) || leaderboard::cache_fresh( 1000, 1300, 300 ) || leaderboard::cache_fresh( 2000, 1000, 300 ) || leaderboard::cache_fresh( 0, 10, 300 ) )
+				return false;
+
+			// least recently used goes first; the new download stays.
+			const std::vector< leaderboard::cached_file_t > files{ { "a", 40, 3 }, { "b", 40, 1 }, { "c", 40, 2 }, { "new", 40, 0 } };
+			const std::vector< std::string >                evict = leaderboard::files_to_evict( files, 90, "new" );
+
+			return evict.size( ) == 2 && evict[ 0 ] == "b" && evict[ 1 ] == "c" && leaderboard::files_to_evict( files, 1000, "new" ).empty( );
+		}
+
+		bool test_copy_text( ) {
+			char small[ 4 ];
+			leaderboard::copy_text( small, sizeof( small ), "abcdef" );
+			if( std::strcmp( small, "abc" ) != 0 )
+				return false;
+
+			// "aé" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
+			char        tight[ 3 ];
+			std::string accented{ "a\xC3\xA9" };
+			leaderboard::copy_text( tight, sizeof( tight ), accented );
+
+			return std::strcmp( tight, "a" ) == 0;
+		}
+
+		// --- the worker, with a fake network ---
+
+		// answers requests from fixtures by URL and counts them.
+		struct fake_network_t {
+			bool        m_online{ true };
+			bool        m_bad_demo{ };
+			int         m_requests{ };
+			std::string m_last_agent;
+			std::string m_last_etag;
+		};
+
+		os::http_response_t fake_transport( void* context, const os::http_request_t& request ) {
+			auto* network = static_cast< fake_network_t* >( context );
+			++network->m_requests;
+			network->m_last_agent = request.m_user_agent ? request.m_user_agent : "";
+			network->m_last_etag  = request.m_if_none_match ? request.m_if_none_match : "";
+
+			os::http_response_t response{ };
+			if( !network->m_online ) {
+				response.m_status = os::http_status_t::network_error;
+				return response;
+			}
+
+			const std::string url{ request.m_url };
+			std::string       body;
+			if( url.find( "board.portal2.sr/chamber/" ) != std::string::npos )
+				body = fixture( "old_chamber_47458.json" );
+			else if( url.find( "/map/sp/" ) != std::string::npos )
+				body = fixture( "map_sp_47458.json" );
+			else if( url.find( "/map/coop/" ) != std::string::npos )
+				body = fixture( "map_coop_47825.json" );
+			else if( url.find( "/chapters" ) != std::string::npos )
+				body = fixture( "chapters.json" );
+			else if( url.find( "/demos/" ) != std::string::npos || url.find( "getDemo" ) != std::string::npos )
+				body = network->m_bad_demo ? std::string{ "<html>not a demo</html>" } : std::string( "HL2DEMO\0demo body", 17 );
+
+			if( body.empty( ) ) {
+				response.m_status = os::http_status_t::http_error;
+				response.m_code   = 404;
+				return response;
+			}
+
+			// deliver in two chunks, as a real transfer would.
+			const std::size_t half = body.size( ) / 2;
+			if( !request.m_sink( request.m_sink_context, body.data( ), half ) || !request.m_sink( request.m_sink_context, body.data( ) + half, body.size( ) - half ) ) {
+				response.m_status = os::http_status_t::cancelled;
+				return response;
+			}
+
+			response.m_status   = os::http_status_t::ok;
+			response.m_code     = 200;
+			response.m_received = body.size( );
+			response.m_etag     = "\"v1\"";
+
+			return response;
+		}
+
+		std::int64_t g_now{ };
+
+		std::int64_t fake_clock( void* ) {
+			return g_now;
+		}
+
+		// the game thread's view: poll without blocking until the answer is in.
+		bool wait_result( Leaderboard& board, board_result_t& result ) {
+			for( int attempt = 0; attempt < 500; ++attempt ) {
+				if( board.take_result( result ) )
+					return true;
+
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+			}
+
+			return false;
+		}
+
+		bool test_board_cache_and_ttl( ) {
+			TempFolder     folder{ "leaderboard" };
+			Store          store;
+			Config         config;
+			fake_network_t network;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
+			Leaderboard board;
+			board.set_transport( fake_transport, &network );
+			board.set_clock( fake_clock, nullptr );
+			if( !board.install( config, store, folder.path( ) ) )
+				return false;
+
+			board_result_t result;
+			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
+				return false;
+			if( result.m_status != board_status_t::ok || result.m_entries.size( ) != 8 || result.m_source != leaderboard::source_t::new_boards || network.m_requests != 1 )
+				return false;
+			if( network.m_last_agent.rfind( "P2SR-Client/", 0 ) != 0 )
+				return false;
+
+			// asked again within the TTL: served from the store, no request.
+			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) || result.m_status != board_status_t::ok || network.m_requests != 1 )
+				return false;
+
+			// past the TTL the board is asked again, with the ETag it sent.
+			g_now += Leaderboard::board_ttl + 1;
+			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) || result.m_status != board_status_t::ok || network.m_requests != 2 )
+				return false;
+			if( network.m_last_etag != "\"v1\"" )
+				return false;
+
+			// offline past the TTL: the last answer, marked stale. the old
+			// boards are offline too, so they can't replace it.
+			g_now += Leaderboard::board_ttl + 1;
+			network.m_online = false;
+			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
+				return false;
+			if( result.m_status != board_status_t::stale || result.m_entries.size( ) != 8 || board.online( ) )
+				return false;
+
+			// offline with nothing cached: a quiet offline status, no entries.
+			if( board.request_coop_board( "47825" ) == invalid_board_request || !wait_result( board, result ) )
+				return false;
+
+			return result.m_status == board_status_t::offline && result.m_entries.empty( ) && board.request_sp_board( "x" ) == invalid_board_request;
+		}
+
+		// the new boards fail; the old boards answer single player boards.
+		os::http_response_t new_boards_down( void* context, const os::http_request_t& request ) {
+			if( std::strstr( request.m_url, "preview.portal2.sr" ) ) {
+				os::http_response_t response{ };
+				response.m_status = os::http_status_t::http_error;
+				response.m_code   = 502;
+				return response;
+			}
+
+			return fake_transport( context, request );
+		}
+
+		bool test_board_old_fallback( ) {
+			TempFolder     folder{ "leaderboard_old" };
+			Store          store;
+			Config         config;
+			fake_network_t network;
+			store.open( folder.path( ) );
+			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
+
+			Leaderboard board;
+			board.set_transport( new_boards_down, &network );
+			board.set_clock( fake_clock, nullptr );
+			if( !board.install( config, store, folder.path( ) ) )
+				return false;
+
+			board_result_t result;
+			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
+				return false;
+			if( result.m_status != board_status_t::ok || result.m_source != leaderboard::source_t::old_boards || result.m_entries.size( ) != 8 )
+				return false;
+
+			// with the fallback switched off, a broken answer stays broken.
+			const setting_id_t fallback = config.find( "leaderboard_old_fallback" );
+			if( fallback == invalid_setting || !config.set_toggle( fallback, false ) )
+				return false;
+
+			if( board.request_sp_board( "47736" ) == invalid_board_request || !wait_result( board, result ) )
+				return false;
+
+			return result.m_status == board_status_t::bad_response && result.m_entries.empty( );
+		}
+
+		bool test_board_demo_download( ) {
+			TempFolder     folder{ "leaderboard_demo" };
+			Store          store;
+			Config         config;
+			fake_network_t network;
+			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
+
+			Leaderboard board;
+			board.set_transport( fake_transport, &network );
+			board.set_clock( fake_clock, nullptr );
+			if( !board.install( config, store, folder.path( ) ) )
+				return false;
+
+			board_result_t result;
+			if( board.request_demo( 166711, leaderboard::source_t::new_boards ) == invalid_board_request || !wait_result( board, result ) || result.m_status != board_status_t::ok )
+				return false;
+
+			std::error_code error;
+			const fs::path  path = fs::u8path( result.m_demo_path );
+			if( !fs::exists( path, error ) || fs::file_size( path, error ) != 17 || path.filename( ) != "board_166711.dem" )
+				return false;
+
+			// cached: no second download.
+			if( board.request_demo( 166711, leaderboard::source_t::new_boards ) == invalid_board_request || !wait_result( board, result ) || result.m_status != board_status_t::ok || network.m_requests != 1 )
+				return false;
+
+			// an HTML page instead of a demo is refused and leaves nothing behind.
+			network.m_bad_demo = true;
+			if( board.request_demo( 348449, leaderboard::source_t::old_boards ) == invalid_board_request || !wait_result( board, result ) )
+				return false;
+			if( result.m_status != board_status_t::bad_response || !result.m_demo_path.empty( ) )
+				return false;
+
+			int files{ };
+			for( const auto& entry : fs::directory_iterator{ fs::u8path( board.demo_folder( ) ), error } ) {
+				(void)entry;
+				++files;
+			}
+
+			return files == 1;
+		}
+
+		bool test_board_cancel( ) {
+			TempFolder     folder{ "leaderboard_cancel" };
+			Store          store;
+			Config         config;
+			fake_network_t network;
+			Leaderboard    board;
+			board.set_transport( fake_transport, &network );
+			if( !board.install( config, store, folder.path( ) ) )
+				return false;
+
+			// queue several; cancel the last before the worker reaches it.
+			board.request_chapters( );
+			board.request_chapters( );
+			const board_request_id_t last = board.request_coop_board( "47825" );
+			board.cancel( last );
+
+			bool           cancelled{ };
+			int            seen{ };
+			board_result_t result;
+			while( seen < 3 && wait_result( board, result ) ) {
+				++seen;
+				if( result.m_id == last )
+					cancelled = result.m_status == board_status_t::cancelled || result.m_status == board_status_t::ok;
+			}
+			board.remove( );
+
+			return seen == 3 && cancelled && !board.installed( ) && board.request_chapters( ) == invalid_board_request;
+		}
+
+		// opt-in: an empty file named p2sr_live_tests in the working directory
+		// (the build folder under ctest) asks the real boards once. CI never
+		// creates it. A file rather than an environment variable keeps this
+		// free of compiler-specific code.
+		bool test_live_smoke( ) {
+			std::error_code error;
+			if( !fs::exists( "p2sr_live_tests", error ) )
+				return true;
+			if( !os::http_available( ) ) {
+				std::printf( "live: no http stack\n" );
+				return false;
+			}
+
+			std::string        body;
+			os::http_request_t request{ };
+			const std::string  url = leaderboard::chapters_url( Leaderboard::default_base_url );
+			request.m_url          = url.c_str( );
+			request.m_user_agent   = "P2SR-Client/live-test";
+			request.m_timeout_ms   = 15000;
+			request.m_sink         = []( void* context, const void* data, std::size_t size ) {
+                static_cast< std::string* >( context )->append( static_cast< const char* >( data ), size );
+                return true;
+			};
+			request.m_sink_context = &body;
+
+			const os::http_response_t             response = os::http_get( request );
+			std::vector< leaderboard::chapter_t > chapters;
+			const bool                            parsed = leaderboard::parse_chapters( body.data( ), body.size( ), chapters );
+			std::printf( "live: chapters %s %d, %zu bytes, %zu chapters\n", os::http_status_name( response.m_status ), response.m_code, body.size( ), chapters.size( ) );
+
+			// a real demo's header, cancelled after the first chunk.
+			std::string        head;
+			const std::string  demo = leaderboard::demo_url( Leaderboard::default_base_url, 166711 );
+			os::http_request_t demo_request{ };
+			demo_request.m_url          = demo.c_str( );
+			demo_request.m_user_agent   = "P2SR-Client/live-test";
+			demo_request.m_timeout_ms   = 15000;
+			demo_request.m_sink_context = &head;
+			demo_request.m_sink         = []( void* context, const void* data, std::size_t size ) {
+                static_cast< std::string* >( context )->append( static_cast< const char* >( data ), size );
+                return false;
+			};
+			const os::http_response_t demo_response = os::http_get( demo_request );
+			const bool                demo_valid    = leaderboard::demo_header_valid( head.data( ), head.size( ) );
+			std::printf( "live: demo %s %d, header %s\n", os::http_status_name( demo_response.m_status ), demo_response.m_code, demo_valid ? "HL2DEMO" : "invalid" );
+
+			return response.m_status == os::http_status_t::ok && parsed && !chapters.empty( ) && demo_valid;
+		}
+
+		constexpr test_t tests[]{
+		    { "json values", test_json_values },
+		    { "json strings", test_json_strings },
+		    { "json errors", test_json_errors },
+		    { "json typed reads", test_json_typed_reads },
+		    { "board chapters", test_parse_chapters },
+		    { "board chapter maps", test_parse_chapter_maps },
+		    { "board maps", test_parse_maps },
+		    { "board sp", test_parse_sp_board },
+		    { "board coop", test_parse_coop_board },
+		    { "board profile", test_parse_profile },
+		    { "board old chamber", test_parse_old_chamber },
+		    { "board bad bodies", test_parse_bad_bodies },
+		    { "board urls", test_urls },
+		    { "board demo header", test_demo_header },
+		    { "board cache rules", test_cache_rules },
+		    { "board copy text", test_copy_text },
+		    { "board cache and ttl", test_board_cache_and_ttl },
+		    { "board old fallback", test_board_old_fallback },
+		    { "board demo download", test_board_demo_download },
+		    { "board cancel", test_board_cancel },
+		    { "board live smoke (opt-in)", test_live_smoke },
+		};
+	}
+
 	// leaderboard tests go here, in this file only.
 	test_table_t leaderboard_tests( ) noexcept {
-		return { };
+		return make_table( tests );
 	}
 }

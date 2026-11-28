@@ -18,6 +18,7 @@ namespace p2sr {
 		Module m_engine;
 		Module m_input_system;
 		Module m_client;
+		Module m_server;
 		Module m_material_system;
 		Module m_surface;
 		Module m_vgui;
