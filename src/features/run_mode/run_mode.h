@@ -1,0 +1,168 @@
+#pragma once
+
+#include "abi.h"
+#include "console_commands.h"
+#include "events.h"
+#include "feature_table.h"
+#include "sdk.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+
+// run and practice mode (plan section 1, "Honest"): the run badge that says
+// how legal the setup is and why, the p2sr_mode command, and the check every
+// practice tool makes before it acts. The badge reads the feature table, the
+// native mods and the game's own settings: sv_cheats, host_timescale and
+// server plugins such as SAR (the default chosen on #96). Everything on the
+// game thread; the frame path reads two cvars every check_interval_frames
+// and pushes nothing unless the badge changed.
+namespace p2sr::run_mode {
+	// how legal the setup is.
+	enum class badge_level_t : std::uint8_t {
+		legal,
+		unverified,  // nothing changes gameplay, but not everything is approved
+		not_legal,   // the game's own settings change gameplay
+		practice,    // practice mode is never legal
+	};
+
+	// every reason the badge can give, in the order p2sr_status lists them.
+	enum class reason_t : std::uint8_t {
+		practice,
+		cheats,
+		timescale,
+		game_unknown,
+		plugins,
+		mods,
+		fixes,
+		count
+	};
+
+	// what the game adds to the badge.
+	struct game_setup_t {
+		bool m_cheats;     // sv_cheats is non-zero
+		bool m_timescale;  // host_timescale isn't 1
+		bool m_plugins;    // a server plugin (SAR, say) is loaded
+		bool m_unknown;    // sv_cheats or host_timescale couldn't be found, so legality can't be vouched for
+	};
+
+	// the badge: a level, the short text the HUD chip and the menu tag show,
+	// and one bit per reason. the text is a static string, so a badge is
+	// plain data and comparing two costs nothing.
+	struct badge_t {
+		badge_level_t m_level;
+		const char*   m_text;
+		std::uint32_t m_reasons;
+
+		bool has( reason_t reason ) const noexcept {
+			return ( m_reasons >> static_cast< std::uint32_t >( reason ) & 1u ) != 0;
+		}
+	};
+
+	bool same_badge( const badge_t& left, const badge_t& right ) noexcept;
+
+	// the badge for this mode, these feature values and installs, whether a
+	// native mod is loaded, and the game's settings. a pending_approval
+	// feature that is active makes it "Performance fixes: not verified".
+	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool unverified_mods, const game_setup_t& game ) noexcept;
+
+	// one sentence per reason, for p2sr_status and p2sr_mode.
+	const char* reason_text( reason_t reason ) noexcept;
+
+	// "run" or "practice"; false for anything else.
+	bool parse_mode( const char* text, run_mode_t& mode ) noexcept;
+
+	// every practice tool calls this before it acts: true in practice mode;
+	// in run mode it prints the one message that says why the tool is off
+	// and how to switch, and returns false.
+	bool require_practice( run_mode_t mode, const char* tool );
+
+	class RunMode {
+	public:
+		// sv_cheats and host_timescale are read this often: twice a second
+		// at 60 fps, and the frames in between cost an increment.
+		static constexpr std::uint32_t check_interval_frames{ 30 };
+
+		using print_fn_t = void ( * )( void* context, const char* line );
+
+		struct sources_t {
+			Events* m_events;                                          // null: no game settings, no p2sr_mode
+			void ( *m_set_mode )( void* context, run_mode_t mode );    // p2sr_mode switches through the client
+			void ( *m_badge )( void* context, const badge_t& badge );  // the badge changed
+			void* m_context;
+		};
+
+		RunMode( ) = default;
+		~RunMode( );
+		RunMode( const RunMode& )            = delete;
+		RunMode& operator=( const RunMode& ) = delete;
+
+		// listens for the first frame, where it finds the console, registers
+		// p2sr_mode and starts reading the game's settings, and for map
+		// loads, where it looks for server plugins.
+		bool install( const sources_t& sources );
+		void remove( );
+
+		bool installed( ) const noexcept {
+			return m_installed;
+		}
+
+		// the client's mode or features changed: the badge is computed again
+		// and handed to m_badge if it changed.
+		void update( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available );
+
+		// whether a native mod is loaded; the mod loader (#101) connects it.
+		// null: none is.
+		void set_mods_source( bool ( *unverified )( void* context ), void* context );
+
+		// the game's sv_cheats and host_timescale. the first frame finds
+		// them; tests hand in their own. a null one leaves the badge
+		// unverified, since nothing can vouch for it.
+		void watch( const con_var_t* cheats, const con_var_t* timescale );
+
+		// the server plugins loaded right now; map loads look again.
+		void set_plugins( bool loaded );
+
+		const badge_t& badge( ) const noexcept {
+			return m_badge;
+		}
+
+		// p2sr_mode [run|practice]: arguments counts the command's name.
+		// with a mode it switches, then it prints the mode and the badge;
+		// anything else prints the usage.
+		void mode_command( int arguments, const char* argument, print_fn_t print, void* context );
+
+		// p2sr_status: the badge and every reason, one line each.
+		void print_status( print_fn_t print, void* context ) const;
+
+	private:
+		static RunMode* m_instance;
+
+		static void P2SR_CDECL ModeCommand( const sdk::CCommand& command );
+		static void            on_frame( void* context, const frame_event_t& event );
+		static void            on_map_loaded( void* context, const map_loaded_event_t& event );
+
+		// run_mode.cpp
+		void connect( );
+		void check_variables( );
+		void refresh( );
+
+		sources_t        m_sources{ };
+		bool             m_installed{ };
+		run_mode_t       m_mode{ run_mode_t::run };
+		feature_values_t m_values{ };
+		feature_flags_t  m_available{ };
+		bool ( *m_unverified_mods )( void* context ){ };
+		void*        m_mods_context{ };
+		game_setup_t m_game{ };
+		badge_t      m_badge{ };  // no text yet: the first update always hands one out
+
+		// the console: p2sr_mode and the two settings, found on the first frame.
+		bool                                      m_connected{ };
+		const char*                               m_problem{ };
+		std::uint32_t                             m_frames{ };
+		std::unique_ptr< ConsoleCommandRegistry > m_commands;
+		const con_var_t*                          m_cheats{ };
+		const con_var_t*                          m_timescale{ };
+	};
+}

@@ -7,6 +7,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/hud.cpp
   src/features/menu/menu_model.cpp
   src/features/menu/menu_screen.cpp
+  src/features/run_mode/run_mode.cpp
   src/features/settings/settings_keys.cpp
   src/features/settings/settings_model.cpp
   src/features/settings/settings_screen.cpp

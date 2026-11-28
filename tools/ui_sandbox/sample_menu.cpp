@@ -1,6 +1,7 @@
 #include "sample_menu.h"
 
 #include "clock.h"
+#include "sandbox_common.h"
 #include "text.h"
 
 #include <chrono>
@@ -36,7 +37,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleMenu::start( ) {
+	bool SampleMenu::start( const std::string& badge ) {
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_" + std::to_string( stamp ) );
@@ -76,6 +77,8 @@ namespace p2sr::sandbox {
 		const char* status[]{ "Hooks ready", "Auto demo on", "LiveSplit not connected" };
 		const bool  on[]{ true, true, false };
 		m_menu.set_status( status, on, 3 );
+		m_badge = badge;
+		set_mode( this, sample_mode( badge ) );
 
 		// what the game will do: a CM map loads (remembered for Continue),
 		// then the player goes back to the menu.
@@ -102,12 +105,16 @@ namespace p2sr::sandbox {
 		return sample->m_settings.open( );
 	}
 
-	// the client's set_mode switches and fires mode_changed; so does this.
+	// the client's set_mode switches, fires mode_changed and hands out the
+	// badge; so does this.
 	void SampleMenu::set_mode( void* context, run_mode_t mode ) {
 		auto*            sample = static_cast< SampleMenu* >( context );
 		const run_mode_t before = sample->m_mode;
 		sample->m_mode          = mode;
 		sample->m_events.dispatch( mode_changed_event_t{ mode, before } );
+
+		const run_mode::badge_t badge = sample_badge( sample->m_badge, mode );
+		sample->m_menu.set_badge( badge.m_text, badge.m_level == run_mode::badge_level_t::legal );
 	}
 
 	void SampleMenu::quit( void* context ) {

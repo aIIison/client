@@ -29,6 +29,8 @@ namespace p2sr::sandbox {
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
 				options.m_game = arguments[ ++index ];
+			else if( argument == "--badge" && index + 1 < count )
+				options.m_badge = arguments[ ++index ];
 			else if( argument == "--width" && index + 1 < count )
 				options.m_width = std::atoi( arguments[ ++index ] );
 			else if( argument == "--height" && index + 1 < count )
@@ -42,6 +44,19 @@ namespace p2sr::sandbox {
 			options.m_document = "test/test.rml";
 
 		return options;
+	}
+
+	run_mode::badge_t sample_badge( const std::string& state, run_mode_t mode ) {
+		feature_values_t values{ };
+		feature_flags_t  available{ };
+		available.fill( true );
+		if( state == "fixes" || state == "both" )
+			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
+
+		run_mode::game_setup_t game{ };
+		game.m_plugins = state == "plugins";
+		game.m_cheats  = state == "cheats";
+		return run_mode::make_badge( mode, values, available, state == "mods" || state == "both", game );
 	}
 
 	Sandbox::Sandbox( const options_t& options )
@@ -76,11 +91,11 @@ namespace p2sr::sandbox {
 		m_ui.bind_list( m_model, "rows", row_fields, 3, m_rows, sizeof( row_t ), &m_row_count );
 
 		if( m_options.m_hud ) {
-			if( !m_hud.start( ) )
+			if( !m_hud.start( m_options.m_badge ) )
 				std::printf( "the HUD couldn't start\n" );
 		} else if( m_options.m_menu ) {
 			add_sample_settings( m_config );
-			if( !m_settings.install( ) || !m_menu.start( ) )
+			if( !m_settings.install( ) || !m_menu.start( m_options.m_badge ) )
 				std::printf( "the main menu couldn't start\n" );
 		} else if( m_options.m_mods ) {
 			add_sample_settings( m_config );

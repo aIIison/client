@@ -1,0 +1,314 @@
+#include "client.h"
+#include "console_commands.h"
+#include "events.h"
+#include "feature_table.h"
+#include "hud/hud.h"
+#include "run_mode/run_mode.h"
+#include "store.h"
+#include "test_support.h"
+#include "tests.h"
+#include "ui.h"
+
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace p2sr::tests {
+	namespace {
+		using namespace run_mode;
+
+		void collect_line( void* context, const char* line ) {
+			*static_cast< std::string* >( context ) += std::string{ line } + "\n";
+		}
+
+		bool shows( const badge_t& badge, badge_level_t level, const char* text ) {
+			return badge.m_level == level && badge.m_text && std::strcmp( badge.m_text, text ) == 0;
+		}
+
+		feature_flags_t all_available( ) {
+			feature_flags_t available{ };
+			available.fill( true );
+			return available;
+		}
+
+		// a fake engine cvar the badge reads like the game's.
+		con_var_t variable( const char* name, const char* value, float number ) {
+			return { { name, "", 0 }, nullptr, nullptr, value, nullptr, 0, number, static_cast< int >( number ) };
+		}
+
+		// every badge text, and the reasons behind it.
+		bool test_badge_texts( ) {
+			const feature_flags_t available = all_available( );
+			feature_values_t      values{ };
+			const game_setup_t    clean{ };
+
+			const badge_t legal                                              = make_badge( run_mode_t::run, values, available, false, clean );
+			const badge_t mods                                               = make_badge( run_mode_t::run, values, available, true, clean );
+			values[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = 1;
+			const badge_t pending                                            = make_badge( run_mode_t::run, values, available, false, clean );
+			const badge_t both                                               = make_badge( run_mode_t::run, values, available, true, clean );
+			const badge_t practice                                           = make_badge( run_mode_t::practice, values, available, true, clean );
+			if( !shows( legal, badge_level_t::legal, "Run \xC2\xB7 legal" ) || legal.m_reasons != 0 ||
+			    !shows( pending, badge_level_t::unverified, "Run \xC2\xB7 fixes not verified" ) || !pending.has( reason_t::fixes ) ||
+			    !shows( mods, badge_level_t::unverified, "Run \xC2\xB7 unverified mods" ) || !mods.has( reason_t::mods ) || mods.has( reason_t::fixes ) ||
+			    !shows( both, badge_level_t::unverified, "Run \xC2\xB7 unverified" ) || !both.has( reason_t::mods ) || !both.has( reason_t::fixes ) ||
+			    !shows( practice, badge_level_t::practice, "Practice" ) || !practice.has( reason_t::practice ) || !practice.has( reason_t::mods ) )
+				return false;
+
+			// a fix that failed to install doesn't count.
+			feature_flags_t missing                                           = available;
+			missing[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = false;
+			if( !shows( make_badge( run_mode_t::run, values, missing, false, clean ), badge_level_t::legal, "Run \xC2\xB7 legal" ) )
+				return false;
+
+			// the game's own settings (the default chosen on #96).
+			values.fill( 0 );
+			const badge_t plugins   = make_badge( run_mode_t::run, values, available, false, { false, false, true, false } );
+			const badge_t cheats    = make_badge( run_mode_t::run, values, available, true, { true, false, true, false } );
+			const badge_t timescale = make_badge( run_mode_t::run, values, available, false, { false, true, false, false } );
+			const badge_t unknown   = make_badge( run_mode_t::run, values, available, false, { false, false, false, true } );
+			const badge_t cheating  = make_badge( run_mode_t::practice, values, available, false, { true, false, false, false } );
+			if( !shows( plugins, badge_level_t::unverified, "Run \xC2\xB7 unverified plugins" ) || !shows( cheats, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) ||
+			    !cheats.has( reason_t::cheats ) || !cheats.has( reason_t::plugins ) || !cheats.has( reason_t::mods ) ||
+			    !shows( timescale, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) || !timescale.has( reason_t::timescale ) ||
+			    !shows( unknown, badge_level_t::unverified, "Run \xC2\xB7 unverified" ) || !unknown.has( reason_t::game_unknown ) ||
+			    !shows( cheating, badge_level_t::practice, "Practice" ) || !cheating.has( reason_t::cheats ) )
+				return false;
+
+			return std::strcmp( reason_text( reason_t::fixes ), "Performance fixes: not verified" ) == 0 && std::strcmp( reason_text( reason_t::mods ), "Unverified mods loaded" ) == 0 &&
+			       same_badge( legal, make_badge( run_mode_t::run, values, available, false, clean ) ) && !same_badge( legal, mods );
+		}
+
+		// every practice_only row is off in run mode and on in practice, so
+		// none of them can make a run's badge say practice.
+		bool test_practice_rows( ) {
+			const feature_flags_t available = all_available( );
+			feature_values_t      values{ };
+			std::size_t           rows{ };
+			for( std::size_t index = 0; index < feature_count; ++index ) {
+				if( feature_table[ index ].m_run_status != run_status_t::practice_only )
+					continue;
+
+				const auto which = static_cast< feature_t >( index );
+				if( feature_active( which, 1, true, run_mode_t::run ) || !feature_active( which, 1, true, run_mode_t::practice ) )
+					return false;
+				values[ index ] = 1;
+				++rows;
+			}
+
+			return rows == 7 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
+			       shows( make_badge( run_mode_t::run, values, available, false, { } ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+		}
+
+		bool test_mode_parsing( ) {
+			run_mode_t mode     = run_mode_t::run;
+			const bool practice = parse_mode( "practice", mode ) && mode == run_mode_t::practice;
+			const bool run      = parse_mode( "run", mode ) && mode == run_mode_t::run;
+
+			return practice && run && !parse_mode( "Practice", mode ) && !parse_mode( "", mode ) && !parse_mode( nullptr, mode ) && mode == run_mode_t::run &&
+			       !require_practice( run_mode_t::run, "noclip" ) && require_practice( run_mode_t::practice, "noclip" );
+		}
+
+		// stands in for the client: p2sr_mode's switch comes back through
+		// update( ), and every badge handed out is counted.
+		struct run_rig_t {
+			Events           m_events;
+			RunMode          m_run_mode;
+			feature_values_t m_values{ };
+			feature_flags_t  m_available{ all_available( ) };
+			std::size_t      m_badges{ };
+			game_state_t     m_state{ };
+			std::uint64_t    m_frame{ };
+
+			bool install( ) {
+				RunMode::sources_t sources{ };
+				sources.m_events   = &m_events;
+				sources.m_context  = this;
+				sources.m_set_mode = []( void* context, run_mode_t mode ) {
+					auto& rig = *static_cast< run_rig_t* >( context );
+					rig.m_run_mode.update( mode, rig.m_values, rig.m_available );
+				};
+				sources.m_badge = []( void* context, const badge_t& ) {
+					++static_cast< run_rig_t* >( context )->m_badges;
+				};
+				if( !m_run_mode.install( sources ) )
+					return false;
+
+				m_run_mode.update( run_mode_t::run, m_values, m_available );
+				return true;
+			}
+
+			void frames( std::uint32_t count ) {
+				for( std::uint32_t index = 0; index < count; ++index )
+					m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+			}
+		};
+
+		// the badge goes out only when it changes, and sv_cheats and
+		// host_timescale are read on a low-rate check, never formatted.
+		bool test_badge_changes( ) {
+			run_rig_t rig;
+			if( !rig.install( ) || rig.m_badges != 1 || !shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" ) )
+				return false;
+
+			// the same setup again hands nothing out.
+			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			if( rig.m_badges != 1 )
+				return false;
+
+			// a native mod (#101 connects the loader).
+			bool mods = true;
+			rig.m_run_mode.set_mods_source( []( void* context ) {
+				return *static_cast< bool* >( context );
+			},
+			                                &mods );
+			const bool unverified = rig.m_badges == 2 && rig.m_run_mode.badge( ).has( reason_t::mods );
+			mods                  = false;
+			rig.m_run_mode.set_mods_source( nullptr, nullptr );
+
+			// the game's settings: nothing changes, nothing goes out.
+			con_var_t cheats    = variable( "sv_cheats", "0", 0.0f );
+			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			const std::size_t before = rig.m_badges;
+			rig.frames( 10 * RunMode::check_interval_frames );
+			const bool quiet = before == 3 && rig.m_badges == before;
+
+			// sv_cheats 1 shows within one check, once.
+			cheats.m_integer = 1;
+			rig.frames( RunMode::check_interval_frames );
+			const bool cheating = rig.m_badges == before + 1 && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" );
+			rig.frames( 5 * RunMode::check_interval_frames );
+			const bool once   = rig.m_badges == before + 1;
+			cheats.m_integer  = 0;
+			timescale.m_float = 0.5f;
+			rig.frames( RunMode::check_interval_frames );
+			const bool slowed = rig.m_run_mode.badge( ).has( reason_t::timescale ) && !rig.m_run_mode.badge( ).has( reason_t::cheats );
+			timescale.m_float = 1.0f;
+			rig.frames( RunMode::check_interval_frames );
+			const bool back = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+
+			// a plugin, and settings that can't be read.
+			rig.m_run_mode.set_plugins( true );
+			const bool plugins = shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Run \xC2\xB7 unverified plugins" );
+			rig.m_run_mode.set_plugins( false );
+			rig.m_run_mode.watch( nullptr, &timescale );
+			const bool unknown = rig.m_run_mode.badge( ).has( reason_t::game_unknown );
+			rig.m_run_mode.watch( &cheats, &timescale );
+
+			// what the frame path costs with nothing changing.
+			constexpr std::uint32_t frames = 200000;
+			const std::size_t       idle   = rig.m_badges;
+			const auto              begin  = std::chrono::steady_clock::now( );
+			rig.frames( frames );
+			const double nanoseconds = std::chrono::duration< double, std::nano >( std::chrono::steady_clock::now( ) - begin ).count( ) / frames;
+			std::printf( "  run mode frame: %.1f ns per frame (event dispatch included)\n", nanoseconds );
+
+			return unverified && quiet && cheating && once && slowed && back && plugins && unknown && rig.m_badges == idle && nanoseconds < 1000.0;
+		}
+
+		// p2sr_mode switches and prints the mode and the badge; anything
+		// else prints the usage.
+		bool test_mode_command( ) {
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+
+			std::string practice;
+			rig.m_run_mode.mode_command( 2, "practice", &collect_line, &practice );
+			std::string current;
+			rig.m_run_mode.mode_command( 1, "", &collect_line, &current );
+			std::string wrong;
+			rig.m_run_mode.mode_command( 2, "walk", &collect_line, &wrong );
+			std::string extra;
+			rig.m_run_mode.mode_command( 3, "run", &collect_line, &extra );
+			const bool  stayed = rig.m_run_mode.badge( ).m_level == badge_level_t::practice;
+			std::string run;
+			rig.m_run_mode.mode_command( 2, "run", &collect_line, &run );
+
+			const char* usage = "[p2sr] usage: p2sr_mode run|practice\n";
+			return practice.find( "[p2sr] practice mode\n[p2sr]   badge: Practice\n[p2sr]     - Practice mode" ) == 0 && current == practice && wrong == usage && extra == usage &&
+			       stayed && run == "[p2sr] run mode\n[p2sr]   badge: Run \xC2\xB7 legal\n";
+		}
+
+		// the HUD chip pushes the badge only when it changes.
+		bool test_hud_badge( ) {
+			Ui       ui;
+			hud::Hud hud;
+			if( !hud.install( { &ui, nullptr, nullptr, nullptr, nullptr } ) )
+				return false;
+
+			const std::uint64_t before = hud.pushes( );
+			hud.set_badge( "Run \xC2\xB7 legal", true );
+			hud.set_badge( "Run \xC2\xB7 legal", true );
+			const bool once = hud.pushes( ) == before + 2 && std::strcmp( hud.status_text( ), "Run \xC2\xB7 legal" ) == 0;
+			hud.set_badge( "Practice", false );
+			const bool changed = hud.pushes( ) == before + 4 && std::strcmp( hud.status_text( ), "Practice" ) == 0;
+			hud.remove( );
+
+			return once && changed;
+		}
+
+		// the client starts in run mode every time, p2sr_status lists the
+		// badge, and an attempt that touched practice is never a PB.
+		bool test_client_modes( ) {
+			const TempFolder temp{ "run_mode" };
+			const char*      map = "sp_a1_intro3";
+			Client           client;
+			if( !client.startup( { temp.path( ), false } ) || client.mode( ) != run_mode_t::run )
+				return false;
+
+			std::string status;
+			client.print_status( &collect_line, &status );
+			const bool legal = status.find( "[p2sr]   badge: Run \xC2\xB7 legal\n" ) != std::string::npos;
+
+			// an attempt that switches to practice and back finishes fast but isn't a PB.
+			game_state_t state{ };
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_challenge_mode    = true;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "%s", map );
+			Events& events = client.events( );
+			events.dispatch( map_loaded_event_t{ map } );
+			events.dispatch( level_start_event_t{ map, 0 } );
+			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+			events.dispatch( cm_timer_start_event_t{ 100 } );
+			client.set_mode( run_mode_t::practice );
+			status.clear( );
+			client.print_status( &collect_line, &status );
+			const bool practice = status.find( "[p2sr]   badge: Practice\n[p2sr]     - Practice mode" ) != std::string::npos;
+			client.set_mode( run_mode_t::run );
+			events.dispatch( cm_timer_stop_event_t{ 400, 300, true } );
+
+			// the next attempt is slower, stays in run mode and is the PB.
+			events.dispatch( cm_timer_start_event_t{ 1000 } );
+			events.dispatch( cm_timer_stop_event_t{ 1500, 500, true } );
+
+			client.set_mode( run_mode_t::practice );
+			client.shutdown( );
+			const bool restarted = client.startup( { temp.path( ), false } ) && client.mode( ) == run_mode_t::run;
+			client.shutdown( );
+
+			Store           store;
+			chamber_stats_t stats{ };
+			const bool      recorded = store.open( temp.path( ) ) && store.chamber( map, timer::cm_category, stats ) && stats.m_attempts == 2 && stats.m_finished == 2 && stats.m_pb_ticks == 500;
+			store.close( );
+
+			return legal && practice && restarted && recorded;
+		}
+
+		constexpr test_t tests[]{
+		    { "run_mode_badge_texts", &test_badge_texts },
+		    { "run_mode_practice_rows", &test_practice_rows },
+		    { "run_mode_parsing", &test_mode_parsing },
+		    { "run_mode_badge_changes", &test_badge_changes },
+		    { "run_mode_command", &test_mode_command },
+		    { "run_mode_hud_badge", &test_hud_badge },
+		    { "run_mode_client", &test_client_modes },
+		};
+	}
+
+	test_table_t run_mode_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

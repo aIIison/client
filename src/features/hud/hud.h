@@ -94,10 +94,6 @@ namespace p2sr::hud {
 		Events*       m_events;  // may be null: call update( ) yourself
 		Store*        m_store;   // may be null: no attempt numbers
 		timer::Timer* m_timer;   // may be null: the timer element shows nothing
-
-		// whether the current setup is legal for runs (the run badge); null: legal.
-		bool ( *m_legal )( void* context );
-		void* m_context;
 	};
 
 	class Hud {
@@ -110,7 +106,7 @@ namespace p2sr::hud {
 		Hud& operator=( const Hud& ) = delete;
 
 		// registers the client's elements and the "hud" data model, and
-		// listens to the frame, level and mode events.
+		// listens to the frame and level events.
 		bool install( const hud_sources_t& sources );
 		void remove( );
 
@@ -125,6 +121,11 @@ namespace p2sr::hud {
 		// the attempt element's numbers from the store; on level start,
 		// restart and timer stop.
 		void refresh_attempts( );
+
+		// the status chip: the run badge's text (run_mode.h) and whether it
+		// says legal. the client hands it over only when it changed, and an
+		// unchanged one pushes nothing.
+		void set_badge( const char* text, bool legal );
 
 		HudRegistry& registry( ) noexcept {
 			return m_registry;
@@ -173,7 +174,6 @@ namespace p2sr::hud {
 		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_restart( void* context, const restart_event_t& event );
 		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
-		static void on_mode( void* context, const mode_changed_event_t& event );
 
 		// set_enabled( ): read by update( ).
 		std::atomic_bool m_enabled{ true };
@@ -216,6 +216,5 @@ namespace p2sr::hud {
 		char m_status[ 32 ]{ "Run" };
 		bool m_status_ok{ true };
 		bool m_recording{ };
-		bool m_practice{ };
 	};
 }
