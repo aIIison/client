@@ -104,7 +104,8 @@ by the address, then each was checked in REA.
 - **Module:** `shaderapivk.dll` (Windows). Linux: none yet.
 - **Function:** shader device init (`FUN_10023260`, `0x10023260`, RVA `0x23260`), right after
   the device is created.
-- **Used by:** `src/engine/game_profile.h` (`dxvk_device`, `xref_dxvk_device_global`) and
+- **Used by:** `engine_signatures_t` (`dxvk_device`, `xref_dxvk_device_global`), declared in
+  `src/engine/engine_signatures.h` with values in `src/engine/signatures_windows.cpp`, and
   `src/engine/portal2_context.cpp: find_dxvk_device`, seeded from p2boost in PR #30.
 - **Signature (Windows):** `53 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE 89 1D ? ? ? ? E8 ? ? ? ? 8B 55 08`,
   `xref_dxvk_device_global = 17`.

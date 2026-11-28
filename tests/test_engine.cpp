@@ -5,6 +5,7 @@
 #if defined( P2SR_ENGINE_TESTS )
 
 #include "console_commands.h"
+#include "engine_signatures.h"
 #include "functor.h"
 #include "game_profile.h"
 #include "interfaces.h"
@@ -29,8 +30,8 @@ namespace p2sr::tests {
 			static_assert( sizeof( utl_list_node_t< int > ) == 8 );
 
 			const auto& portal2 = game::portal2( );
-			return portal2.name && portal2.name[ 0 ] && portal2.client_path && portal2.client_path[ 0 ] &&
-			       !pattern::parse( portal2.dxvk_device ).empty( );
+			return portal2.name && portal2.name[ 0 ] && portal2.engine && portal2.platform && portal2.fixes && portal2.frontend &&
+			       portal2.engine->client_path && portal2.engine->client_path[ 0 ] && !pattern::parse( portal2.engine->dxvk_device ).empty( );
 		}
 
 		// the engine drives a functor only through vtable slots 0 (AddRef),

@@ -1,0 +1,152 @@
+#include "client.h"
+
+#include "version.h"
+
+#include <cstdio>
+
+namespace p2sr {
+
+	Client g_client;
+
+	Client::~Client( ) {
+		shutdown( );
+	}
+
+	bool Client::startup( const startup_t& startup ) {
+		if( m_started )
+			return true;
+
+		// every file the client writes lives in the user data folder; without
+		// one there is nowhere safe to keep anything.
+		if( !startup.m_user_data || !startup.m_user_data[ 0 ] )
+			return false;
+
+		m_user_data = startup.m_user_data;
+		m_safe_mode = startup.m_safe_mode;
+		m_errors.clear( );
+		m_available.fill( false );
+
+		install_features( );
+		apply_enabled_state( );
+		m_started = true;
+		return true;
+	}
+
+	// every feature validates its own signatures and stays off on failure; a
+	// failure is listed under p2sr_status issues. a feature member installs
+	// here with require( feature_t::x, m_x.install( ... ), "reason" ).
+	void Client::install_features( ) {
+		// settings and history come first: features read their settings and
+		// write attempts while they install.
+		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
+		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
+	}
+
+	void Client::require( bool installed, const char* error ) {
+		if( !installed )
+			m_errors.emplace_back( error );
+	}
+
+	void Client::require( feature_t which, bool installed, const char* error ) {
+		m_available[ static_cast< std::size_t >( which ) ] = installed;
+		require( installed, error );
+	}
+
+	void Client::shutdown( ) {
+		if( !m_started )
+			return;
+
+		// features go first, in the reverse of their install order, so none of
+		// them runs against the shared services below after they are gone.
+
+		// screens and HUD elements reference feature data models.
+		m_ui.close_all( );
+
+		// the store finishes its queued writes last, after every feature that
+		// records attempts or demos is removed.
+		m_store.close( );
+		m_available.fill( false );
+		m_started = false;
+	}
+
+	void Client::set_mode( run_mode_t mode ) {
+		if( mode == m_mode )
+			return;
+
+		const run_mode_t previous = m_mode;
+		m_mode                    = mode;
+		apply_enabled_state( );
+		m_events.dispatch( mode_changed_event_t{ mode, previous } );
+	}
+
+	int Client::feature( feature_t which ) const noexcept {
+		const auto index = static_cast< std::size_t >( which );
+		return index < feature_count ? m_features[ index ] : 0;
+	}
+
+	bool Client::set_feature( feature_t which, int value ) {
+		const auto index = static_cast< std::size_t >( which );
+		if( index >= feature_count || value < 0 || value > feature_table[ index ].m_maximum )
+			return false;
+
+		if( value && !m_available[ index ] )
+			return false;
+
+		m_features[ index ] = value;
+		apply_enabled_state( );
+		return true;
+	}
+
+	bool Client::feature_available( feature_t which ) const noexcept {
+		const auto index = static_cast< std::size_t >( which );
+		return index < feature_count && m_available[ index ];
+	}
+
+	bool Client::feature_active( feature_t which ) const noexcept {
+		const auto index = static_cast< std::size_t >( which );
+		return index < feature_count && p2sr::feature_active( which, m_features[ index ], m_available[ index ], m_mode );
+	}
+
+	run_status_t Client::run_status( ) const noexcept {
+		return strictest_run_status( m_features, m_available, m_mode );
+	}
+
+	// each feature member follows its row: one line per feature,
+	// m_x.set_enabled( feature_active( feature_t::x ) ).
+	void Client::apply_enabled_state( ) noexcept {
+	}
+
+	void Client::print_status( print_fn_t print, void* context ) const {
+		if( !print )
+			return;
+
+		char line[ 512 ];
+		std::snprintf( line, sizeof( line ), "[p2sr] p2sr %s: %s, %s mode, run status %s%s", version( ),
+		               m_started ? "started" : "not started", run_mode_name( m_mode ), run_status_name( run_status( ) ),
+		               m_safe_mode ? ", safe mode" : "" );
+		print( context, line );
+		std::snprintf( line, sizeof( line ), "[p2sr]   user data  %s", m_user_data.empty( ) ? "(none)" : m_user_data.c_str( ) );
+		print( context, line );
+
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			const auto  which = static_cast< feature_t >( index );
+			const char* state = !m_available[ index ]     ? "unavailable"
+			                    : feature_active( which ) ? "active"
+			                    : m_features[ index ]     ? "off in run mode"
+			                                              : "off";
+			std::snprintf( line, sizeof( line ), "[p2sr]   %-18s %4d  %-16s %s", feature_table[ index ].m_name, m_features[ index ], state,
+			               run_status_name( feature_table[ index ].m_run_status ) );
+			print( context, line );
+		}
+
+		if( m_errors.empty( ) )
+			return;
+
+		print( context, "[p2sr]   issues:" );
+		for( const std::string& error : m_errors ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", error.c_str( ) );
+			print( context, line );
+		}
+	}
+
+}
