@@ -1,4 +1,5 @@
 #include "json.h"
+#include "text.h"
 #include "triggers.h"
 
 #include <cstdio>
@@ -145,7 +146,7 @@ namespace p2sr::triggers {
 		}
 
 		std::string vector_text( const vector_t& vector ) {
-			return "[ " + format_number( vector.m_x ) + ", " + format_number( vector.m_y ) + ", " + format_number( vector.m_z ) + " ]";
+			return "[ " + format_decimal( vector.m_x ) + ", " + format_decimal( vector.m_y ) + ", " + format_decimal( vector.m_z ) + " ]";
 		}
 
 		std::string read_text_file( const std::string& path, bool& exists ) {
@@ -297,7 +298,7 @@ namespace p2sr::triggers {
 			case rule_kind_t::zone:
 			case rule_kind_t::portal:
 			case rule_kind_t::jump:
-				out += ", \"center\": " + vector_text( rule.m_zone.m_center ) + ", \"size\": " + vector_text( rule.m_zone.m_size ) + ", \"angle\": " + format_number( rule.m_zone.m_angle );
+				out += ", \"center\": " + vector_text( rule.m_zone.m_center ) + ", \"size\": " + vector_text( rule.m_zone.m_size ) + ", \"angle\": " + format_decimal( rule.m_zone.m_angle );
 				if( rule.m_portal != -1 )
 					out += std::string( ", \"portal\": " ) + ( rule.m_portal == 0 ? "\"blue\"" : "\"orange\"" );
 				break;

@@ -1,6 +1,7 @@
 #include "mod_loader.h"
 
 #include "os.h"
+#include "text.h"
 #include "version.h"
 
 #include <algorithm>
@@ -22,28 +23,6 @@ namespace p2sr::mods {
 		constexpr std::size_t max_store_key{ 64 };
 		constexpr std::size_t max_store_value{ 4096 };
 
-		// strings the Config keeps pointers to for as long as it lives,
-		// which may be longer than the mod: kept for the whole process.
-		const char* keep( const std::string& text ) {
-			static std::mutex                mutex;
-			static std::deque< std::string > strings;
-			const std::lock_guard            lock{ mutex };
-			strings.push_back( text );
-			return strings.back( ).c_str( );
-		}
-
-		bool snake_case( const char* name ) noexcept {
-			if( !name || name[ 0 ] < 'a' || name[ 0 ] > 'z' )
-				return false;
-			std::size_t length = 0;
-			for( ; name[ length ]; ++length ) {
-				const char value = name[ length ];
-				if( !( ( value >= 'a' && value <= 'z' ) || ( value >= '0' && value <= '9' ) || value == '_' ) )
-					return false;
-			}
-			return length <= 48;
-		}
-
 		std::string read_file( const fs::path& path, bool& exists ) {
 			std::ifstream file( path, std::ios::binary );
 			exists = static_cast< bool >( file );
@@ -51,21 +30,6 @@ namespace p2sr::mods {
 			if( exists )
 				text << file.rdbuf( );
 			return text.str( );
-		}
-
-		// the UTF-8 text cut to fit capacity bytes with its terminator.
-		void copy_cut( const char* text, char* buffer, std::size_t capacity ) noexcept {
-			if( !buffer || capacity == 0 )
-				return;
-			std::size_t length = text ? std::strlen( text ) : 0;
-			if( length >= capacity ) {
-				length = capacity - 1;
-				while( length > 0 && ( static_cast< unsigned char >( text[ length ] ) & 0xC0 ) == 0x80 )
-					--length;
-			}
-			if( length > 0 )
-				std::memcpy( buffer, text, length );
-			buffer[ length ] = '\0';
 		}
 	}
 
@@ -257,7 +221,7 @@ namespace p2sr::mods {
 
 		static p2sr_bool_t P2SR_CALL add_command( p2sr_mod_t* mod, const p2sr_command_info_t* info ) {
 			instance_t* instance = of( mod );
-			if( !instance || !info || !info->m_callback || !snake_case( info->m_name ) || !services( instance ).m_console )
+			if( !instance || !info || !info->m_callback || !valid_identifier( info->m_name, 1, 48 ) || !services( instance ).m_console )
 				return P2SR_FALSE;
 
 			instance->m_commands.push_back( { instance->prefixed( info->m_name ), info->m_callback, info->m_context, instance } );
@@ -271,7 +235,7 @@ namespace p2sr::mods {
 
 		static p2sr_cvar_t P2SR_CALL add_cvar( p2sr_mod_t* mod, const p2sr_cvar_info_t* info ) {
 			instance_t* instance = of( mod );
-			if( !instance || !info || !snake_case( info->m_name ) || !services( instance ).m_console )
+			if( !instance || !info || !valid_identifier( info->m_name, 1, 48 ) || !services( instance ).m_console )
 				return 0;
 
 			const std::string name = instance->prefixed( info->m_name );
@@ -322,22 +286,22 @@ namespace p2sr::mods {
 
 		static p2sr_setting_t P2SR_CALL add_setting( p2sr_mod_t* mod, const p2sr_setting_info_t* info ) {
 			instance_t* instance = of( mod );
-			if( !instance || !info || !snake_case( info->m_name ) || !info->m_description || !info->m_description[ 0 ] || !services( instance ).m_config || info->m_type < 0 ||
+			if( !instance || !info || !valid_identifier( info->m_name, 1, 48 ) || !info->m_description || !info->m_description[ 0 ] || !services( instance ).m_config || info->m_type < 0 ||
 			    info->m_type > P2SR_SETTING_KEY )
 				return P2SR_INVALID_SETTING;
 
 			// grouped under the mod's id in the settings screen.
 			setting_info_t setting{ };
-			setting.m_name         = keep( instance->prefixed( info->m_name ) );
-			setting.m_owner        = keep( instance->m_manifest.m_id );
-			setting.m_section      = info->m_section ? keep( info->m_section ) : nullptr;
-			setting.m_label        = keep( info->m_label && info->m_label[ 0 ] ? info->m_label : info->m_name );
-			setting.m_description  = keep( info->m_description );
+			setting.m_name         = keep_text( instance->prefixed( info->m_name ) );
+			setting.m_owner        = keep_text( instance->m_manifest.m_id );
+			setting.m_section      = info->m_section ? keep_text( info->m_section ) : nullptr;
+			setting.m_label        = keep_text( info->m_label && info->m_label[ 0 ] ? info->m_label : info->m_name );
+			setting.m_description  = keep_text( info->m_description );
 			setting.m_type         = static_cast< setting_type_t >( info->m_type );
 			setting.m_default      = info->m_default;
 			setting.m_minimum      = info->m_minimum;
 			setting.m_maximum      = info->m_maximum;
-			setting.m_default_text = info->m_default_text ? keep( info->m_default_text ) : nullptr;
+			setting.m_default_text = info->m_default_text ? keep_text( info->m_default_text ) : nullptr;
 			setting.m_per_profile  = info->m_per_profile != P2SR_FALSE;
 
 			const setting_id_t id = services( instance ).m_config->add( setting );
@@ -437,7 +401,7 @@ namespace p2sr::mods {
 		// --- UI ---
 
 		static bool local_id( const char* id ) noexcept {
-			return snake_case( id ) && std::strlen( id ) <= 32;
+			return valid_identifier( id, 1, 32 );
 		}
 
 		static bool relative_document( const char* path ) {
@@ -519,7 +483,7 @@ namespace p2sr::mods {
 
 		static p2sr_value_t P2SR_CALL add_value( p2sr_mod_t* mod, const char* name, p2sr_value_type_t type, std::uint32_t text_capacity ) {
 			instance_t* instance = of( mod );
-			if( !instance || !snake_case( name ) || type < P2SR_VALUE_TOGGLE || type > P2SR_VALUE_TEXT || ( type == P2SR_VALUE_TEXT && text_capacity == 0 ) )
+			if( !instance || !valid_identifier( name, 1, 48 ) || type < P2SR_VALUE_TOGGLE || type > P2SR_VALUE_TEXT || ( type == P2SR_VALUE_TEXT && text_capacity == 0 ) )
 				return 0;
 			for( const instance_t::value_t& existing : instance->m_values ) {
 				if( existing.m_name == name )
@@ -599,7 +563,7 @@ namespace p2sr::mods {
 			instance_t::value_t* found    = value( instance, handle, P2SR_VALUE_TEXT );
 			if( !found )
 				return P2SR_FALSE;
-			copy_cut( text, found->m_text.data( ), found->m_text.size( ) );
+			copy_text( found->m_text.data( ), found->m_text.size( ), text );
 			changed( instance, *found );
 			return P2SR_TRUE;
 		}
@@ -611,7 +575,7 @@ namespace p2sr::mods {
 
 		static p2sr_bool_t P2SR_CALL add_ui_event( p2sr_mod_t* mod, const char* name, p2sr_ui_event_fn_t handler, void* context ) {
 			instance_t* instance = of( mod );
-			if( !instance || !handler || !snake_case( name ) )
+			if( !instance || !handler || !valid_identifier( name, 1, 48 ) )
 				return P2SR_FALSE;
 			instance->m_ui_events.push_back( { handler, context } );
 			if( Ui* ui = services( instance ).m_ui ) {
@@ -648,7 +612,7 @@ namespace p2sr::mods {
 					buffer[ 0 ] = '\0';
 				return -1;
 			}
-			copy_cut( value.c_str( ), buffer, capacity );
+			copy_text( buffer, capacity, value );
 			return static_cast< std::int32_t >( value.size( ) );
 		}
 

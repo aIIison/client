@@ -1,67 +1,18 @@
 #include "menu_model.h"
 
 #include "cm_maps.h"
+#include "text.h"
+#include "timer.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 
 namespace p2sr::menu {
 	namespace {
-		constexpr double seconds_per_tick = 1.0 / 60.0;
-
-		template < std::size_t size >
-		void copy_text( char ( &target )[ size ], const char* source ) noexcept {
-			std::size_t length = source ? std::strlen( source ) : 0;
-			if( length >= size )
-				length = size - 1;
-			if( length > 0 )
-				std::memcpy( target, source, length );
-			target[ length ] = '\0';
-		}
-
-		std::int64_t to_centiseconds( std::int64_t ticks ) noexcept {
-			const auto centi = static_cast< std::int64_t >( std::llround( static_cast< double >( ticks < 0 ? -ticks : ticks ) * seconds_per_tick * 100.0 ) );
-			return ticks < 0 ? -centi : centi;
-		}
-
-		// bounded fields, so the text always fits: no CM time reaches 1000 minutes.
-		void format_centiseconds( std::int64_t centi, const char* sign, char* buffer, std::size_t size ) noexcept {
-			const auto minutes    = static_cast< unsigned >( centi / 6000 > 999 ? 999 : centi / 6000 );
-			const auto seconds    = static_cast< unsigned >( centi / 100 % 60 );
-			const auto hundredths = static_cast< unsigned >( centi % 100 );
-			if( minutes > 0 )
-				std::snprintf( buffer, size, "%s%u:%02u.%02u", sign, minutes, seconds, hundredths );
-			else
-				std::snprintf( buffer, size, "%s%u.%02u", sign, seconds, hundredths );
-		}
-
-		// a difference of two times as shown, each rounded first.
-		void format_difference( std::int32_t current, std::int32_t reference, char* buffer, std::size_t size ) noexcept {
-			const std::int64_t centi = to_centiseconds( current ) - to_centiseconds( reference );
-			if( centi == 0 ) {
-				std::snprintf( buffer, size, "0.00" );
-				return;
-			}
-			format_centiseconds( centi < 0 ? -centi : centi, centi < 0 ? "-" : "+", buffer, size );
-		}
-
 		const char* chamber_name( const char* map ) noexcept {
 			const cm_map_t* chamber = find_cm_map( map );
 			return chamber ? chamber->m_name : map;
 		}
-	}
-
-	void format_ticks( std::int32_t ticks, char* buffer, std::size_t size ) noexcept {
-		if( !buffer || size == 0 )
-			return;
-		if( ticks == no_time ) {
-			std::snprintf( buffer, size, "-" );
-			return;
-		}
-
-		const std::int64_t centi = to_centiseconds( ticks );
-		format_centiseconds( centi < 0 ? -centi : centi, centi < 0 ? "-" : "", buffer, size );
 	}
 
 	void format_ago( std::int64_t seconds, char* buffer, std::size_t size ) noexcept {
@@ -117,20 +68,22 @@ namespace p2sr::menu {
 			chamber_stats_t stats{ };
 			if( store.chamber( last_map, "cm", stats ) ) {
 				view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
-				format_ticks( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
+				timer::format_time( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 				if( stats.m_last_attempt_at > 0 ) {
 					char ago[ 32 ]{ };
 					format_ago( now - stats.m_last_attempt_at, ago, sizeof( ago ) );
 					std::snprintf( view.m_continue_detail, sizeof( view.m_continue_detail ), "%s · last attempt %s", where, ago );
 				}
 				if( stats.m_pb_ticks != no_time && world_record_ticks != no_time ) {
-					format_difference( stats.m_pb_ticks, world_record_ticks, view.m_gap, sizeof( view.m_gap ) );
-					view.m_gap_behind = to_centiseconds( stats.m_pb_ticks ) > to_centiseconds( world_record_ticks );
+					std::int64_t gap{ };
+					timer::delta_centiseconds( stats.m_pb_ticks, world_record_ticks, gap );
+					timer::format_delta_centiseconds( gap, view.m_gap, sizeof( view.m_gap ) );
+					view.m_gap_behind = gap > 0;
 				}
 			}
 			if( !view.m_continue_detail[ 0 ] )
 				copy_text( view.m_continue_detail, where );
-			format_ticks( world_record_ticks, view.m_world_record, sizeof( view.m_world_record ) );
+			timer::format_time( world_record_ticks, view.m_world_record, sizeof( view.m_world_record ) );
 		}
 
 		// This session.
@@ -147,9 +100,10 @@ namespace p2sr::menu {
 		for( std::size_t index = 0; index < count; ++index ) {
 			recent_pb_t& row = view.m_recent[ index ];
 			copy_text( row.m_name, chamber_name( pbs[ index ].m_map ) );
-			format_ticks( pbs[ index ].m_ticks, row.m_time, sizeof( row.m_time ) );
-			if( pbs[ index ].m_previous_ticks != no_time )
-				format_difference( pbs[ index ].m_ticks, pbs[ index ].m_previous_ticks, row.m_delta, sizeof( row.m_delta ) );
+			timer::format_time( pbs[ index ].m_ticks, row.m_time, sizeof( row.m_time ) );
+			std::int64_t delta{ };
+			if( timer::delta_centiseconds( pbs[ index ].m_ticks, pbs[ index ].m_previous_ticks, delta ) )
+				timer::format_delta_centiseconds( delta, row.m_delta, sizeof( row.m_delta ) );
 		}
 		view.m_recent_count = count;
 	}

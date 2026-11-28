@@ -1,5 +1,7 @@
 #include "window.h"
 
+#include "address.h"
+
 #include <cstring>
 
 // SDL2's event layout, from its public, stable ABI (SDL_events.h): every
@@ -22,14 +24,6 @@ namespace p2sr::os {
 		// SDLK_* values for keys that aren't characters: the scancode with bit 30 set.
 		constexpr std::int32_t sdl_scancode_key( std::int32_t scancode ) noexcept {
 			return scancode | ( 1 << 30 );
-		}
-
-		template < typename value_t >
-		value_t read( const std::uint8_t* bytes, std::size_t offset ) noexcept {
-			value_t value;
-			std::memcpy( &value, bytes + offset, sizeof( value ) );
-
-			return value;
 		}
 
 		std::uint32_t modifiers_from_sdl( std::uint16_t modifiers ) noexcept {
@@ -110,13 +104,14 @@ namespace p2sr::os {
 			return 0;
 
 		const auto*         bytes = static_cast< const std::uint8_t* >( event );
-		const std::uint32_t type  = read< std::uint32_t >( bytes, 0 );
+		const Address       fields{ event };
+		const std::uint32_t type = fields.at< std::uint32_t >( 0 );
 		if( type != sdl_window_event && type != sdl_key_down && type != sdl_key_up && type != sdl_text_input && type != sdl_mouse_motion &&
 		    type != sdl_mouse_button_down && type != sdl_mouse_button_up && type != sdl_mouse_wheel )
 			return 0;
 
 		// every kind used here keeps its window id at offset 8.
-		if( window_id != 0 && read< std::uint32_t >( bytes, 8 ) != window_id )
+		if( window_id != 0 && fields.at< std::uint32_t >( 8 ) != window_id )
 			return 0;
 
 		switch( type ) {
@@ -130,8 +125,8 @@ namespace p2sr::os {
 		case sdl_key_up: {
 			// state at 12, repeat at 13, keysym.sym at 20, keysym.mod at 24.
 			input_event_t key = blank( type == sdl_key_down ? input_kind_t::key_down : input_kind_t::key_up );
-			key.m_key         = key_from_sdl( read< std::int32_t >( bytes, 20 ) );
-			key.m_modifiers   = modifiers_from_sdl( read< std::uint16_t >( bytes, 24 ) );
+			key.m_key         = key_from_sdl( fields.at< std::int32_t >( 20 ) );
+			key.m_modifiers   = modifiers_from_sdl( fields.at< std::uint16_t >( 24 ) );
 			events[ 0 ]       = key;
 			return 1;
 		}
@@ -170,8 +165,8 @@ namespace p2sr::os {
 		case sdl_mouse_motion: {
 			// x at 20, y at 24.
 			input_event_t motion = blank( input_kind_t::mouse_move );
-			motion.m_x           = read< std::int32_t >( bytes, 20 );
-			motion.m_y           = read< std::int32_t >( bytes, 24 );
+			motion.m_x           = fields.at< std::int32_t >( 20 );
+			motion.m_y           = fields.at< std::int32_t >( 24 );
 			events[ 0 ]          = motion;
 			return 1;
 		}
@@ -186,20 +181,20 @@ namespace p2sr::os {
 			input_event_t click = blank( type == sdl_mouse_button_down ? input_kind_t::mouse_down : input_kind_t::mouse_up );
 			click.m_button      = button == 1 ? 0 : button == 3 ? 1
 			                                                    : 2;
-			click.m_x           = read< std::int32_t >( bytes, 20 );
-			click.m_y           = read< std::int32_t >( bytes, 24 );
+			click.m_x           = fields.at< std::int32_t >( 20 );
+			click.m_y           = fields.at< std::int32_t >( 24 );
 			events[ 0 ]         = click;
 			return 1;
 		}
 
 		case sdl_mouse_wheel: {
 			// y at 20 (positive away from the user), direction at 24.
-			const std::int32_t notches = read< std::int32_t >( bytes, 20 );
+			const std::int32_t notches = fields.at< std::int32_t >( 20 );
 			if( notches == 0 )
 				return 0;
 
 			input_event_t wheel = blank( input_kind_t::mouse_wheel );
-			wheel.m_wheel       = static_cast< float >( read< std::uint32_t >( bytes, 24 ) == sdl_wheel_flipped ? -notches : notches );
+			wheel.m_wheel       = static_cast< float >( fields.at< std::uint32_t >( 24 ) == sdl_wheel_flipped ? -notches : notches );
 			events[ 0 ]         = wheel;
 			return 1;
 		}

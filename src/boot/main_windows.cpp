@@ -2,6 +2,7 @@
 #include "boot_launch.h"
 #include "boot_log.h"
 #include "boot_text.h"
+#include "text.h"
 
 #include <Windows.h>
 

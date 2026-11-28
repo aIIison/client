@@ -1,9 +1,9 @@
 #include "settings_model.h"
 
 #include "settings_keys.h"
+#include "text.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -29,38 +29,6 @@ namespace p2sr::settings {
 			return ( maximum - minimum ) / max_steps;
 		}
 
-		// copies text into a fixed buffer, cutting at a whole UTF-8
-		// character when it doesn't fit.
-		template < std::size_t size >
-		void copy_text( char ( &target )[ size ], const char* source ) noexcept {
-			std::size_t length = source ? std::strlen( source ) : 0;
-			if( length >= size ) {
-				length = size - 1;
-				while( length > 0 && ( static_cast< unsigned char >( source[ length ] ) & 0xC0 ) == 0x80 )
-					--length;
-			}
-			if( length > 0 )
-				std::memcpy( target, source, length );
-			target[ length ] = '\0';
-		}
-
-		bool contains_without_case( const char* text, const char* query ) noexcept {
-			if( !text )
-				return false;
-
-			const std::size_t query_length = std::strlen( query );
-			for( const char* start = text; *start; ++start ) {
-				std::size_t matched = 0;
-				while( matched < query_length && start[ matched ] &&
-				       std::tolower( static_cast< unsigned char >( start[ matched ] ) ) == std::tolower( static_cast< unsigned char >( query[ matched ] ) ) )
-					++matched;
-				if( matched == query_length )
-					return true;
-			}
-
-			return false;
-		}
-
 		const char* section_of( const setting_info_t& info ) noexcept {
 			return info.m_section && info.m_section[ 0 ] ? info.m_section : default_section;
 		}
@@ -73,7 +41,7 @@ namespace p2sr::settings {
 				return;
 			}
 
-			std::snprintf( target, size, "%.2f", value );
+			format_fixed( target, size, value, 2 );
 			char* end = target + std::strlen( target ) - 1;
 			while( end > target && *end == '0' )
 				*end-- = '\0';
@@ -242,9 +210,8 @@ namespace p2sr::settings {
 			return false;
 
 		// numbers arrive as text from the slider ("3", "0.25").
-		char*        end    = nullptr;
-		const double number = std::strtod( text, &end );
-		if( end == text || *end != '\0' || !std::isfinite( number ) )
+		double number{ };
+		if( !parse_decimal( text, number ) )
 			return false;
 
 		if( info->m_type == setting_type_t::integer ) {

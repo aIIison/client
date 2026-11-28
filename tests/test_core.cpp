@@ -4,6 +4,7 @@
 #include "feature_table.h"
 #include "test_mode.h"
 #include "tests.h"
+#include "text.h"
 #include "version.h"
 
 #include <chrono>
@@ -278,7 +279,7 @@ namespace p2sr::tests {
 				return false;
 
 			return boot::is_game_executable( "D:/P2/Portal2.exe" ) && !boot::is_game_executable( "portal2.exe.old" ) && !boot::is_game_executable( "xportal2.exe" ) &&
-			       boot::folder_of( R"(D:\P 2\portal2.exe)" ) == R"(D:\P 2)" && boot::folder_of( "portal2.exe" ).empty( );
+			       folder_of( R"(D:\P 2\portal2.exe)" ) == R"(D:\P 2)" && folder_of( "portal2.exe" ).empty( );
 		}
 
 		// -novid and -vulkan are added once, in front of the user's arguments,

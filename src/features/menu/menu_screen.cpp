@@ -1,11 +1,11 @@
 #include "menu_screen.h"
 
+#include "clock.h"
 #include "cm_maps.h"
 #include "version.h"
 
 #include <cstdio>
 #include <cstdlib>
-#include <ctime>
 
 namespace p2sr::menu {
 	namespace {
@@ -34,10 +34,6 @@ namespace p2sr::menu {
 		    { "settings", "Settings" },
 		};
 
-		std::int64_t system_unix_time( ) {
-			return static_cast< std::int64_t >( std::time( nullptr ) );
-		}
-
 		bool argument_number( const char* const* arguments, std::size_t count, std::int32_t& value ) {
 			if( count == 0 || !arguments[ 0 ] )
 				return false;
@@ -65,7 +61,7 @@ namespace p2sr::menu {
 		remove( );
 		m_sources = sources;
 		if( !m_sources.m_unix_time )
-			m_sources.m_unix_time = &system_unix_time;
+			m_sources.m_unix_time = &unix_time;
 		std::snprintf( m_version, sizeof( m_version ), "v%s", version( ) );
 
 		// the chamber Continue offers lives in the config, so it survives restarts.

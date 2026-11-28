@@ -1,5 +1,6 @@
 #include "boot_launch.h"
 #include "boot_log.h"
+#include "text.h"
 
 #include <unistd.h>
 
@@ -27,12 +28,6 @@ namespace p2sr::boot {
 		// binary when someone starts it directly.
 		constexpr const char* game_programs[]{ "portal2.sh", "portal2_linux" };
 
-		std::string base_name( const std::string& path ) {
-			const std::size_t slash = path.rfind( '/' );
-
-			return slash == std::string::npos ? path : path.substr( slash + 1 );
-		}
-
 		bool file_exists( const std::string& path ) {
 			return access( path.c_str( ), F_OK ) == 0;
 		}
@@ -50,11 +45,6 @@ namespace p2sr::boot {
 			const ssize_t length = readlink( "/proc/self/exe", buffer, sizeof( buffer ) - 1 );
 
 			return length > 0 ? std::string( buffer, static_cast< std::size_t >( length ) ) : std::string( );
-		}
-
-		// the same rule tier0 uses for switches: compared without case.
-		bool same_switch( const std::string& argument, const char* name ) {
-			return strcasecmp( argument.c_str( ), name ) == 0;
 		}
 
 		// Portal 2's folder from Steam's libraries, for running p2sr without
@@ -88,9 +78,10 @@ namespace p2sr::boot {
 		void add_default_switches( std::vector< std::string >& command, std::size_t game_index ) {
 			std::vector< std::string > missing;
 			for( const char* name : default_switches ) {
+				// compared without case, as tier0 compares switches.
 				bool present = false;
 				for( std::size_t index = game_index + 1; index < command.size( ) && !present; ++index )
-					present = same_switch( command[ index ], name );
+					present = equal_without_case( command[ index ], name );
 				if( !present )
 					missing.emplace_back( name );
 			}
@@ -133,7 +124,7 @@ namespace p2sr::boot {
 				line += ( line.empty( ) ? "" : " " ) + argument;
 			write_log( "[p2sr] command: %s", line.c_str( ) );
 
-			const std::string client_folder = self.substr( 0, self.rfind( '/' ) );
+			const std::string client_folder = folder_of( self );
 			const std::string core_path     = client_folder + "/" + core_name;
 			if( !file_exists( core_path ) )
 				return fail( std::string( core_name ) + " is missing from " + client_folder + ". Reinstall P2SR Client; p2sr and " + core_name + " belong in the same folder." );

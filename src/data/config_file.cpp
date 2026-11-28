@@ -1,8 +1,8 @@
 #include "config_file.h"
 
-#include <cerrno>
+#include "text.h"
+
 #include <climits>
-#include <clocale>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -11,45 +11,8 @@
 namespace p2sr {
 
 	namespace {
-		bool blank( char character ) noexcept {
-			return character == ' ' || character == '\t';
-		}
-
-		std::string trim( const std::string& text ) {
-			std::size_t begin = 0;
-			std::size_t end   = text.size( );
-			while( begin < end && blank( text[ begin ] ) )
-				++begin;
-			while( end > begin && blank( text[ end - 1 ] ) )
-				--end;
-			return text.substr( begin, end - begin );
-		}
-
-		// the C library reads and writes numbers in the process locale, and
-		// the game may not keep the "C" one; the file always uses '.'.
-		char locale_point( ) noexcept {
-			const std::lconv* locale = std::localeconv( );
-			return locale && locale->decimal_point && locale->decimal_point[ 0 ] ? locale->decimal_point[ 0 ] : '.';
-		}
-
-		bool parse_double( std::string text, double& value ) {
-			if( text.empty( ) || text.find_first_not_of( "0123456789+-.eE" ) != std::string::npos )
-				return false;
-
-			const char point = locale_point( );
-			for( char& character : text )
-				if( character == '.' )
-					character = point;
-
-			errno = 0;
-			char*        end{ };
-			const double parsed = std::strtod( text.c_str( ), &end );
-			if( end != text.c_str( ) + text.size( ) || errno == ERANGE || !std::isfinite( parsed ) )
-				return false;
-
-			value = parsed;
-			return true;
-		}
+		// the blanks around names, values and sections.
+		constexpr const char* blanks = " \t";
 
 		bool parse_integer( const std::string& text, double& value ) {
 			std::size_t index = text.size( ) && ( text[ 0 ] == '-' || text[ 0 ] == '+' ) ? 1 : 0;
@@ -180,7 +143,7 @@ namespace p2sr {
 			position         = end + 1;
 			if( !line.empty( ) && line.back( ) == '\r' )
 				line.pop_back( );
-			line = trim( line );
+			line = trim( line, blanks );
 			if( line.empty( ) || line[ 0 ] == '#' || line[ 0 ] == ';' )
 				continue;
 
@@ -190,7 +153,7 @@ namespace p2sr {
 			}
 
 			if( line[ 0 ] == '[' ) {
-				section = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ) ) : std::string{ };
+				section = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks ) : std::string{ };
 				if( config_section( section ) < 0 )
 					malformed = true;
 				continue;
@@ -202,8 +165,8 @@ namespace p2sr {
 				continue;
 			}
 
-			config_line_t     entry{ section, trim( line.substr( 0, equals ) ), { }, false };
-			const std::string raw = trim( line.substr( equals + 1 ) );
+			config_line_t     entry{ section, trim( line.substr( 0, equals ), blanks ), { }, false };
+			const std::string raw = trim( line.substr( equals + 1 ), blanks );
 			if( !config_name_valid( entry.m_name.c_str( ) ) ) {
 				malformed = true;
 				continue;
@@ -279,24 +242,10 @@ namespace p2sr {
 	}
 
 	std::string format_config_number( setting_type_t type, double value ) {
+		if( type == setting_type_t::decimal )
+			return format_decimal( static_cast< float >( value ) );
+
 		char buffer[ 64 ]{ };
-		if( type == setting_type_t::decimal ) {
-			// the shortest text that reads back as the same float, so 0.1f
-			// is written as 0.1 and not 0.100000001.
-			const float target = static_cast< float >( value );
-			for( int precision = 1; precision <= 9; ++precision ) {
-				std::snprintf( buffer, sizeof( buffer ), "%.*g", precision, static_cast< double >( target ) );
-				if( std::strtof( buffer, nullptr ) == target )
-					break;
-			}
-
-			const char point = locale_point( );
-			for( char& character : buffer )
-				if( character == point )
-					character = '.';
-			return buffer;
-		}
-
 		std::snprintf( buffer, sizeof( buffer ), "%lld", static_cast< long long >( value ) );
 		return buffer;
 	}
@@ -317,7 +266,7 @@ namespace p2sr {
 		case setting_type_t::key:
 			return parse_integer( text, value );
 		case setting_type_t::decimal:
-			return parse_double( text, value ) && std::isfinite( static_cast< float >( value ) );
+			return parse_decimal( text, value ) && std::isfinite( static_cast< float >( value ) );
 		default:
 			return false;
 		}

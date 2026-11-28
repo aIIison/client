@@ -1,5 +1,7 @@
 #include "test_mode.h"
 
+#include "text.h"
+
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -8,14 +10,6 @@
 
 namespace p2sr {
 	namespace {
-		std::string trim( const std::string& text ) {
-			const std::size_t first = text.find_first_not_of( " \t\r" );
-			if( first == std::string::npos )
-				return { };
-			const std::size_t last = text.find_last_not_of( " \t\r" );
-			return text.substr( first, last - first + 1 );
-		}
-
 		// the first word and the rest of the line.
 		void split_word( const std::string& line, std::string& word, std::string& rest ) {
 			const std::size_t blank = line.find_first_of( " \t" );

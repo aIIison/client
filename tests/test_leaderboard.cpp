@@ -273,20 +273,6 @@ namespace p2sr::tests {
 			return evict.size( ) == 2 && evict[ 0 ] == "b" && evict[ 1 ] == "c" && leaderboard::files_to_evict( files, 1000, "new" ).empty( );
 		}
 
-		bool test_copy_text( ) {
-			char small[ 4 ];
-			leaderboard::copy_text( small, sizeof( small ), "abcdef" );
-			if( std::strcmp( small, "abc" ) != 0 )
-				return false;
-
-			// "aé" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
-			char        tight[ 3 ];
-			std::string accented{ "a\xC3\xA9" };
-			leaderboard::copy_text( tight, sizeof( tight ), accented );
-
-			return std::strcmp( tight, "a" ) == 0;
-		}
-
 		// --- the worker, with a fake network ---
 
 		// answers requests from fixtures by URL and counts them.
@@ -591,7 +577,6 @@ namespace p2sr::tests {
 		    { "board urls", test_urls },
 		    { "board demo header", test_demo_header },
 		    { "board cache rules", test_cache_rules },
-		    { "board copy text", test_copy_text },
 		    { "board cache and ttl", test_board_cache_and_ttl },
 		    { "board old fallback", test_board_old_fallback },
 		    { "board demo download", test_board_demo_download },

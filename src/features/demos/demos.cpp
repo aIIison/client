@@ -1,9 +1,11 @@
 #include "demos.h"
 
+#include "address.h"
+#include "clock.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <vector>
@@ -12,17 +14,11 @@ namespace p2sr::demos {
 	namespace {
 		namespace fs = std::filesystem;
 
-		constexpr char magic[ 8 ]{ 'H', 'L', '2', 'D', 'E', 'M', 'O', '\0' };
-
-		std::int64_t system_unix_time( ) {
-			return static_cast< std::int64_t >( std::time( nullptr ) );
-		}
-
+		// the value at offset, which then moves past it.
 		template < typename value_t >
 		value_t read( const std::uint8_t* bytes, std::size_t& offset ) noexcept {
-			value_t value;
-			std::memcpy( &value, bytes + offset, sizeof( value ) );
-			offset += sizeof( value );
+			const auto value = Address{ bytes }.at< value_t >( static_cast< std::ptrdiff_t >( offset ) );
+			offset += sizeof( value_t );
 			return value;
 		}
 
@@ -48,10 +44,10 @@ namespace p2sr::demos {
 	}
 
 	bool parse_header( const std::uint8_t* bytes, std::size_t size, demo_header_t& header ) noexcept {
-		if( !bytes || size < header_size || std::memcmp( bytes, magic, sizeof( magic ) ) != 0 )
+		if( !bytes || size < header_size || std::memcmp( bytes, demo_magic, sizeof( demo_magic ) ) != 0 )
 			return false;
 
-		std::size_t offset        = sizeof( magic );
+		std::size_t offset        = sizeof( demo_magic );
 		header.m_demo_protocol    = read< std::int32_t >( bytes, offset );
 		header.m_network_protocol = read< std::int32_t >( bytes, offset );
 		if( !read_string( bytes, offset, header.m_server ) || !read_string( bytes, offset, header.m_client ) || !read_string( bytes, offset, header.m_map ) ||
@@ -127,7 +123,7 @@ namespace p2sr::demos {
 		remove( );
 		m_sources = sources;
 		if( !m_sources.m_unix_time )
-			m_sources.m_unix_time = &system_unix_time;
+			m_sources.m_unix_time = &unix_time;
 
 		std::error_code error;
 		fs::create_directories( fs::u8path( m_sources.m_folder ), error );

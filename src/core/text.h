@@ -1,0 +1,237 @@
+#pragma once
+
+#include <cerrno>
+#include <clocale>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <mutex>
+#include <string>
+
+// the text helpers every area shares. header-only, so the boot executable,
+// which doesn't link the core library, uses them too. text is UTF-8; case
+// rules are ASCII only and never touch the bytes of other characters.
+namespace p2sr {
+
+	// copies length bytes of text into out, which holds capacity bytes with
+	// the terminator, cutting at a whole UTF-8 character when it doesn't fit.
+	inline void copy_text( char* out, std::size_t capacity, const char* text, std::size_t length ) noexcept {
+		if( !out || capacity == 0 )
+			return;
+
+		if( !text )
+			length = 0;
+		if( length >= capacity ) {
+			length = capacity - 1;
+			while( length > 0 && ( static_cast< unsigned char >( text[ length ] ) & 0xC0 ) == 0x80 )
+				--length;
+		}
+		if( length > 0 )
+			std::memcpy( out, text, length );
+		out[ length ] = '\0';
+	}
+
+	inline void copy_text( char* out, std::size_t capacity, const char* text ) noexcept {
+		copy_text( out, capacity, text, text ? std::strlen( text ) : 0 );
+	}
+
+	inline void copy_text( char* out, std::size_t capacity, const std::string& text ) noexcept {
+		copy_text( out, capacity, text.data( ), text.size( ) );
+	}
+
+	template < std::size_t size >
+	void copy_text( char ( &out )[ size ], const char* text ) noexcept {
+		copy_text( out, size, text );
+	}
+
+	template < std::size_t size >
+	void copy_text( char ( &out )[ size ], const std::string& text ) noexcept {
+		copy_text( out, size, text );
+	}
+
+	// a copy of text that lives for the whole process, for the pointers a
+	// Config keeps (setting names, labels), which may outlive their owner.
+	inline const char* keep_text( const std::string& text ) {
+		static std::mutex                mutex;
+		static std::deque< std::string > strings;
+		const std::lock_guard            lock{ mutex };
+		strings.push_back( text );
+
+		return strings.back( ).c_str( );
+	}
+
+	// ---- paths ----------------------------------------------------------------------
+
+	// the part of a path before its last '/' or '\'; empty without one.
+	inline std::string folder_of( const std::string& path ) {
+		const std::size_t separator = path.find_last_of( "\\/" );
+		if( separator == std::string::npos )
+			return { };
+
+		return path.substr( 0, separator );
+	}
+
+	// the part of a path after its last '/' or '\'; the whole path without one.
+	inline std::string base_name( const std::string& path ) {
+		const std::size_t separator = path.find_last_of( "\\/" );
+
+		return separator == std::string::npos ? path : path.substr( separator + 1 );
+	}
+
+	// ---- comparing ------------------------------------------------------------------
+
+	inline char lowercase( char value ) noexcept {
+		return value >= 'A' && value <= 'Z' ? static_cast< char >( value - 'A' + 'a' ) : value;
+	}
+
+	inline bool equal_without_case( const char* left, const char* right ) noexcept {
+		if( !left || !right )
+			return left == right;
+
+		for( ; *left && *right; ++left, ++right ) {
+			if( lowercase( *left ) != lowercase( *right ) )
+				return false;
+		}
+
+		return *left == *right;
+	}
+
+	inline bool equal_without_case( const std::string& left, const char* right ) noexcept {
+		return right && left.size( ) == std::strlen( right ) && equal_without_case( left.c_str( ), right );
+	}
+
+	// whether query appears in text, ignoring case; an empty query is in any text.
+	inline bool contains_without_case( const char* text, const char* query ) noexcept {
+		if( !text || !query )
+			return false;
+
+		const std::size_t query_length = std::strlen( query );
+		for( const char* start = text;; ++start ) {
+			std::size_t matched = 0;
+			while( matched < query_length && start[ matched ] && lowercase( start[ matched ] ) == lowercase( query[ matched ] ) )
+				++matched;
+			if( matched == query_length )
+				return true;
+			if( !*start )
+				return false;
+		}
+	}
+
+	inline bool ends_with( const std::string& text, const char* suffix ) noexcept {
+		const std::size_t length = suffix ? std::strlen( suffix ) : 0;
+
+		return text.size( ) >= length && text.compare( text.size( ) - length, length, suffix ? suffix : "" ) == 0;
+	}
+
+	// text without the blanks at either end.
+	inline std::string trim( const std::string& text, const char* blanks = " \t\r\n" ) {
+		const std::size_t first = text.find_first_not_of( blanks );
+		if( first == std::string::npos )
+			return { };
+
+		const std::size_t last = text.find_last_not_of( blanks );
+		return text.substr( first, last - first + 1 );
+	}
+
+	// an id or name the client accepts from data and mods: a lowercase letter,
+	// then lowercase letters, digits and '_', minimum to maximum bytes long.
+	inline bool valid_identifier( const char* text, std::size_t minimum, std::size_t maximum ) noexcept {
+		if( !text || text[ 0 ] < 'a' || text[ 0 ] > 'z' )
+			return false;
+
+		std::size_t length = 0;
+		for( ; text[ length ]; ++length ) {
+			const char value = text[ length ];
+			if( !( ( value >= 'a' && value <= 'z' ) || ( value >= '0' && value <= '9' ) || value == '_' ) )
+				return false;
+		}
+
+		return length >= minimum && length <= maximum;
+	}
+
+	// the same for a string, which mustn't hide a '\0' either.
+	inline bool valid_identifier( const std::string& text, std::size_t minimum, std::size_t maximum ) noexcept {
+		return valid_identifier( text.c_str( ), minimum, maximum ) && std::strlen( text.c_str( ) ) == text.size( );
+	}
+
+	// ---- numbers --------------------------------------------------------------------
+
+	// the C library formats and reads numbers in the process locale, and the
+	// game may not keep the "C" one; our files and text always use '.'.
+	inline char locale_decimal_point( ) noexcept {
+		const std::lconv* locale = std::localeconv( );
+
+		return locale && locale->decimal_point && locale->decimal_point[ 0 ] ? locale->decimal_point[ 0 ] : '.';
+	}
+
+	// value with a fixed number of decimals ("%.*f"), with a '.' whatever the locale.
+	inline void format_fixed( char* out, std::size_t size, double value, int decimals ) noexcept {
+		if( !out || size == 0 )
+			return;
+
+		std::snprintf( out, size, "%.*f", decimals, value );
+		const char point = locale_decimal_point( );
+		for( char* character = out; *character; ++character ) {
+			if( *character == point )
+				*character = '.';
+		}
+	}
+
+	// the shortest plain decimal (no exponent) that reads back as the same
+	// float, so 0.1f is written as 0.1 and not 0.100000001; '.' whatever the
+	// locale. a value no plain decimal holds keeps its exponent.
+	inline std::string format_decimal( float value ) {
+		char text[ 64 ]{ };
+		for( int digits = 1; digits <= 9; ++digits ) {
+			std::snprintf( text, sizeof( text ), "%.*g", digits, static_cast< double >( value ) );
+			if( std::strtof( text, nullptr ) == value )
+				break;
+		}
+
+		// %g may pick an exponent ("1e+10").
+		if( std::strchr( text, 'e' ) ) {
+			char plain[ 64 ]{ };
+			for( int decimals = 0; decimals <= 9; ++decimals ) {
+				std::snprintf( plain, sizeof( plain ), "%.*f", decimals, static_cast< double >( value ) );
+				if( std::strtof( plain, nullptr ) == value ) {
+					std::memcpy( text, plain, sizeof( text ) );
+					break;
+				}
+			}
+		}
+
+		const char point = locale_decimal_point( );
+		for( char& character : text ) {
+			if( character == point )
+				character = '.';
+		}
+
+		return text;
+	}
+
+	// a decimal number written with '.' (an exponent is allowed), whatever
+	// the locale. false for any other text, and for a number out of range.
+	inline bool parse_decimal( std::string text, double& value ) {
+		if( text.empty( ) || text.find_first_not_of( "0123456789+-.eE" ) != std::string::npos )
+			return false;
+
+		const char point = locale_decimal_point( );
+		for( char& character : text ) {
+			if( character == '.' )
+				character = point;
+		}
+
+		errno = 0;
+		char*        end{ };
+		const double parsed = std::strtod( text.c_str( ), &end );
+		if( end != text.c_str( ) + text.size( ) || errno == ERANGE || !std::isfinite( parsed ) )
+			return false;
+
+		value = parsed;
+		return true;
+	}
+
+}

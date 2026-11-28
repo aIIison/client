@@ -1,6 +1,8 @@
 #include "store.h"
 
+#include "clock.h"
 #include "store_schema.h"
+#include "text.h"
 
 #include <sqlite3.h>
 
@@ -10,7 +12,6 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
-#include <ctime>
 #include <filesystem>
 #include <map>
 #include <mutex>
@@ -87,21 +88,11 @@ namespace p2sr {
 			return sqlite3_exec( database, sql, nullptr, nullptr, nullptr );
 		}
 
-		std::int64_t now( ) noexcept {
-			return static_cast< std::int64_t >( std::time( nullptr ) );
-		}
-
 		// a fixed record field as a string; the field may fill its buffer
 		// without a terminator.
 		std::string field( const char* text, std::size_t size ) {
 			const void* end = std::memchr( text, '\0', size );
 			return { text, end ? static_cast< const char* >( end ) : text + size };
-		}
-
-		void copy_field( char* destination, std::size_t size, const std::string& text ) noexcept {
-			const std::size_t length = std::min( text.size( ), size - 1 );
-			std::memcpy( destination, text.data( ), length );
-			destination[ length ] = '\0';
 		}
 
 		// a prepared statement that finalizes itself.
@@ -284,7 +275,7 @@ namespace p2sr {
 			fs::path       target;
 			for( int suffix = 0;; ++suffix ) {
 				target = file;
-				target += ".corrupt-" + std::to_string( now( ) ) + ( suffix ? "-" + std::to_string( suffix ) : std::string{ } );
+				target += ".corrupt-" + std::to_string( unix_time( ) ) + ( suffix ? "-" + std::to_string( suffix ) : std::string{ } );
 
 				std::error_code error;
 				if( !fs::exists( target, error ) )
@@ -600,7 +591,7 @@ namespace p2sr {
 
 		void prune_board_cache( ) {
 			Statement prune{ m_database, "delete from board_cache where fetched_at < ?" };
-			prune.bind( 1, now( ) - board_cache_max_age );
+			prune.bind( 1, unix_time( ) - board_cache_max_age );
 			prune.run( );
 		}
 
@@ -630,7 +621,7 @@ namespace p2sr {
 						return;
 
 					split_t split{ };
-					copy_field( split.m_name, sizeof( split.m_name ), row.text( 3 ) );
+					copy_text( split.m_name, sizeof( split.m_name ), row.text( 3 ) );
 					split.m_ticks = static_cast< std::int32_t >( row.integer( 4 ) );
 					chamber.m_pb_splits.push_back( split );
 				} );
@@ -654,7 +645,7 @@ namespace p2sr {
 						return;
 
 					split_t split{ };
-					copy_field( split.m_name, sizeof( split.m_name ), row.text( 2 ) );
+					copy_text( split.m_name, sizeof( split.m_name ), row.text( 2 ) );
 					split.m_ticks = static_cast< std::int32_t >( row.integer( 3 ) );
 					chamber.m_golds.push_back( split );
 				} );
@@ -665,8 +656,8 @@ namespace p2sr {
 				recent.bind( 1, static_cast< std::int64_t >( max_store_history ) );
 				result = each_row( recent, [ & ]( const Statement& row ) {
 					pb_t pb{ };
-					copy_field( pb.m_map, sizeof( pb.m_map ), row.text( 0 ) );
-					copy_field( pb.m_category, sizeof( pb.m_category ), row.text( 1 ) );
+					copy_text( pb.m_map, sizeof( pb.m_map ), row.text( 0 ) );
+					copy_text( pb.m_category, sizeof( pb.m_category ), row.text( 1 ) );
 					pb.m_ticks          = static_cast< std::int32_t >( row.integer( 2 ) );
 					pb.m_previous_ticks = static_cast< std::int32_t >( row.integer( 3 ) );
 					pb.m_set_at         = row.integer( 4 );
@@ -678,8 +669,8 @@ namespace p2sr {
 				Statement demos{ m_database, "select file, map, ticks, recorded_at, pb from demos order by recorded_at desc, rowid desc" };
 				result = each_row( demos, [ & ]( const Statement& row ) {
 					demo_t demo{ };
-					copy_field( demo.m_file, sizeof( demo.m_file ), row.text( 0 ) );
-					copy_field( demo.m_map, sizeof( demo.m_map ), row.text( 1 ) );
+					copy_text( demo.m_file, sizeof( demo.m_file ), row.text( 0 ) );
+					copy_text( demo.m_map, sizeof( demo.m_map ), row.text( 1 ) );
 					demo.m_ticks       = static_cast< std::int32_t >( row.integer( 2 ) );
 					demo.m_recorded_at = row.integer( 3 );
 					demo.m_pb          = row.integer( 4 ) != 0;
@@ -891,8 +882,8 @@ namespace p2sr {
 				entry.m_pb_splits.assign( job.m_splits.begin( ), job.m_splits.begin( ) + static_cast< std::ptrdiff_t >( job.m_split_count ) );
 
 				pb_t record{ };
-				copy_field( record.m_map, sizeof( record.m_map ), map );
-				copy_field( record.m_category, sizeof( record.m_category ), category );
+				copy_text( record.m_map, sizeof( record.m_map ), map );
+				copy_text( record.m_category, sizeof( record.m_category ), category );
 				record.m_ticks          = attempt.m_ticks;
 				record.m_previous_ticks = previous_pb;
 				record.m_set_at         = set_at;
@@ -959,7 +950,7 @@ namespace p2sr {
 						continue;
 
 					split_t added{ };
-					copy_field( added.m_name, sizeof( added.m_name ), name );
+					copy_text( added.m_name, sizeof( added.m_name ), name );
 					golds.push_back( added );
 					gold = golds.end( ) - 1;
 				}
@@ -995,8 +986,8 @@ namespace p2sr {
 			const std::lock_guard lock{ m_cache_mutex };
 			erase_demo( file );
 			demo_t stored = demo;
-			copy_field( stored.m_file, sizeof( stored.m_file ), file );
-			copy_field( stored.m_map, sizeof( stored.m_map ), field( demo.m_map, sizeof( demo.m_map ) ) );
+			copy_text( stored.m_file, sizeof( stored.m_file ), file );
+			copy_text( stored.m_map, sizeof( stored.m_map ), field( demo.m_map, sizeof( demo.m_map ) ) );
 
 			// newest first; among equal times the latest recorded comes first.
 			const auto position = std::find_if( m_cache.m_demos.begin( ), m_cache.m_demos.end( ), [ & ]( const demo_t& existing ) {
@@ -1188,7 +1179,7 @@ namespace p2sr {
 
 		m_impl->enqueue( impl_t::job_kind_t::forget_demo, [ & ]( impl_t::job_t& job ) {
 			job.m_demo = { };
-			copy_field( job.m_demo.m_file, sizeof( job.m_demo.m_file ), file );
+			copy_text( job.m_demo.m_file, sizeof( job.m_demo.m_file ), file );
 		} );
 	}
 
