@@ -10,8 +10,13 @@ The script runs in Windows PowerShell 5.1 and in PowerShell 7 (`pwsh`, the only 
 ## It never gets in your way
 The game starts through `scripts/lib/game_process.ps1`, the same helper `scripts/game_test.ps1`
 uses (see [testing.md](testing.md)):
-- **Windows:** `scripts/lib/game_launcher.cs` starts it hidden, muted and never activated, at
-  lower CPU, GPU and memory priority. It uses a throwaway profile in `%TEMP%\p2sr-test\bench`,
+- **Windows:** `scripts/lib/game_launcher.cs` starts it muted, at lower CPU, GPU and memory
+  priority, on a desktop of its own that is never switched to (its `ownDesktop` mode). Nothing
+  on that desktop can appear, take focus or capture the cursor. There the game is the active
+  window, which matters: an unfocused Source game throttles itself to about 18 fps, and Portal 2
+  has no cvar to stop that. `game_test.ps1` instead runs the game on your desktop with its focus
+  calls blocked, which is fine for a check but useless for frame times. The launcher uses a
+  throwaway profile in `%TEMP%\p2sr-test\bench`,
   so your own `autoexec.cfg`, plugins and saves don't load and nothing is written to the install.
   The launcher's window is 1280x720. The script also checks the foreground window during the
   run, and the summary has a warning if the game ever owned it.
@@ -51,8 +56,7 @@ commands switch between them, as in p2boost. When the targets differ, every capt
 game of its own, in the same ABBA order, with `-WarmupSeconds` after the map loads.
 
 Every session loads `-Map` (`mp_coop_lobby_3` through `ss_map` by default, `-SinglePlayer` uses
-`map`), sets `fps_max` (`-FpsMax`, 0 = uncapped) and `engine_no_focus_sleep 0`, because the game
-is never focused and would otherwise sleep. The client target must answer `p2sr_status`. The
+`map`) and sets `fps_max` (`-FpsMax`, 0 = uncapped). The client target must answer `p2sr_status`. The
 stock target must not answer it, which proves it really is stock.
 
 ### Presets
@@ -147,8 +151,8 @@ again, up to three times. The summary lists it.
 - Targets, the per-capture relaunch for mixed targets, and the `overhead` and `change` presets
   are new.
 - The game is never brought to the front (`set-game-foreground.ps1` is gone). It runs hidden at
-  lower priority through the shared launcher, and `engine_no_focus_sleep 0` keeps it from
-  throttling.
+  lower priority on a desktop of its own, through the shared launcher, where it is the active
+  window and doesn't throttle itself.
 - Server plugins that your configs load are unloaded before measuring.
 - `-ProfileSeconds` (an ETW CPU profile from p2boost's research scripts) isn't ported.
 - The summary line names the OS, the capture source, whether each capture had its own game, and
