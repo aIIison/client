@@ -198,7 +198,9 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.
 
-The stub never opens, so `p2sr_status` lists "run history unavailable" until task 1.4 (#9).
+Implemented by task 1.4 (#9) over SQLite in `<user data>/history.db`. `Client::startup( )`
+creates the user data folder; if the store can't open, `p2sr_status` lists "run history
+unavailable", and a damaged file that was moved aside is listed with where it went.
 
 ## `ui/ui.h`
 

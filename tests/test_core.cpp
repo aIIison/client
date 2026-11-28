@@ -7,6 +7,9 @@
 
 #include <cstring>
 #include <cwchar>
+#include <filesystem>
+#include <fstream>
+#include <system_error>
 #include <iterator>
 #include <string>
 #include <type_traits>
@@ -154,17 +157,36 @@ namespace p2sr::tests {
 			counter->m_last_tick = static_cast< std::int32_t >( event.m_mode );
 		}
 
-		// a client starts only with a user data folder, lists failed installs
-		// in p2sr_status, refuses to enable what didn't install, and fires
-		// mode_changed.
+		// a client starts only with a user data folder, creates it, lists
+		// failed installs in p2sr_status, refuses to enable what didn't
+		// install, and fires mode_changed.
 		bool test_client_lifecycle( ) {
+			namespace fs = std::filesystem;
+			std::error_code error;
+			const fs::path  root = fs::temp_directory_path( error ) / "p2sr_test_client";
+			fs::remove_all( root, error );
+
+			{
+				Client            fresh;
+				const std::string folder = ( root / "data" ).u8string( );
+				const bool        ok     = fresh.startup( { folder.c_str( ), false } ) && fresh.errors( ).empty( ) && fs::is_directory( root / "data" );
+				fresh.shutdown( );
+				if( !ok )
+					return false;
+			}
+
+			// a user data path that is a file can't hold anything, so the
+			// failure must be listed.
+			fs::create_directories( root, error );
+			const fs::path blocker = root / "not_a_folder";
+			std::ofstream( blocker ).put( 0 );
+			const std::string blocked = blocker.u8string( );
+
 			Client client;
 			if( client.startup( { nullptr, false } ) || client.started( ) )
 				return false;
-			if( !client.startup( { "p2sr_test_data", false } ) || !client.started( ) )
+			if( !client.startup( { blocked.c_str( ), false } ) || !client.started( ) )
 				return false;
-
-			// the store is a stub until task 1.4, so its failure must be listed.
 			if( client.errors( ).empty( ) )
 				return false;
 
@@ -188,7 +210,9 @@ namespace p2sr::tests {
 
 			client.shutdown( );
 			client.shutdown( );
-			return !client.started( );
+			const bool stopped = !client.started( );
+			fs::remove_all( root, error );
+			return stopped;
 		}
 
 		bool same_values( const std::vector< boot::argument_t >& arguments, const std::vector< std::string >& expected ) {
