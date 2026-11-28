@@ -317,6 +317,8 @@ namespace p2sr {
 		if( m_commands.connect( m_interfaces.cvar( ) ) ) {
 			m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.", &StatusCommand );
 			m_commands.add( "p2sr_debug_events", "Print game events to the console. 0 off, 1 every event but frame, 2 also frame.", &DebugEventsCommand );
+			m_commands.add( "p2sr_challenge_mode", "Start a challenge mode run of a chamber the way the game's challenge mode menu does: p2sr_challenge_mode <map>.",
+			                &ChallengeModeCommand );
 			m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
 			// the game's own challenge mode menu sets it; development-only and
 			// hidden, so the console couldn't. visible, the client's menu and
@@ -370,6 +372,31 @@ namespace p2sr {
 			m_client_globals = hud_update.at< sdk::client_globals_t** >( m_signatures->xref_client_hud_update_globals );
 		else
 			add_problem( "engine bridge: the client's globals weren't found; the tick on a coop guest stays 0" );
+
+		// the front end's single-player start, which the challenge mode menu
+		// uses. both calls must land in the client module.
+		const Address start_site   = m_modules.m_client.find( m_signatures->start_single_player );
+		const Address ui_game_data = start_site ? start_site.add( m_signatures->xref_start_single_player_ui ).call_target( ) : Address{ };
+		const Address start_play   = start_site ? start_site.add( m_signatures->xref_start_single_player_play ).call_target( ) : Address{ };
+		if( m_modules.m_client.contains( ui_game_data ) && m_modules.m_client.contains( start_play ) ) {
+			m_ui_game_data        = ui_game_data.as< ui_game_data_fn_t >( );
+			m_start_single_player = start_play.as< start_single_player_fn_t >( );
+		} else {
+			add_problem( "engine bridge: the game's single-player start wasn't found; Continue sets sv_bonus_challenge after the level starts instead" );
+		}
+	}
+
+	bool EngineBridge::start_challenge_mode( const char* map ) {
+		if( !can_start_challenge_mode( ) || !map || !map[ 0 ] )
+			return false;
+
+		void* ui_game_data = m_ui_game_data( );
+		if( !ui_game_data )
+			return false;
+
+		// no save; the play type the challenge mode dialog passes.
+		m_start_single_player( ui_game_data, map, nullptr, "challenge" );
+		return true;
 	}
 
 	// the recorder is found the way p2boost finds it: the operand of
@@ -959,6 +986,17 @@ namespace p2sr {
 		}
 
 		bridge->set_debug_events( std::atoi( command.Arg( 1 ) ) );
+	}
+
+	void P2SR_CDECL EngineBridge::ChallengeModeCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+
+		if( command.ArgC( ) < 2 )
+			console_print( "[p2sr] usage: p2sr_challenge_mode <map>\n" );
+		else if( !bridge->start_challenge_mode( command.Arg( 1 ) ) )
+			console_print( "[p2sr] challenge mode can't start: the game's own path wasn't found (p2sr_status)\n" );
 	}
 
 	void EngineBridge::set_debug_events( int level ) {

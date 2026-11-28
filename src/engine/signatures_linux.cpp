@@ -38,6 +38,9 @@ namespace p2sr::game {
 			signatures.client_hud_update              = "55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10";
 			signatures.xref_client_hud_update_globals = 10;
 
+			// start_single_player: none yet (#107); Continue falls back to
+			// setting sv_bonus_challenge after the level starts.
+
 			signatures.accept_input                        = "55 57 56 53 81 EC 4C 01 00 00 A1 ? ? ? ? 8B BC 24 64 01 00 00 8B 40 30 85 C0 0F 84";
 			signatures.accept_input_prologue               = 10;
 			signatures.accept_input_variant_by_pointer     = true;

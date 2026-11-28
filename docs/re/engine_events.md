@@ -10,8 +10,9 @@ Task 1.3 (#8). Feeds every feature that listens to `core/events.h` or reads
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | image base `0x10000000` |
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | image base `0x10000000` |
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | image base `0x10000000`; the game reports "Portal 2 build 23973718" |
+| Windows | `portal2/bin/matchmaking.dll` | `3173517b0fe3055b44ba5d1ca4ecd69ebec1f073bf918d3c615bac625c7a280e` | image base `0x10000000`; added for #85 |
 
-All three were copied to `research/rea/bin/` and only the copies were opened.
+All four were copied to `research/rea/bin/` and only the copies were opened.
 
 Evidence bundle: `research/rea/engine_events_server_dll.evidence.json`. It holds the
 `server.dll` records and the `engine.dll` records (interface string and its registration).
@@ -376,7 +377,8 @@ minute each. "Verified in game" below means the run printed the event or state d
   command". The bridge clears both through `ConsoleCommandRegistry::remove_flags` and puts
   them back on remove. Seen in game (`tests/game/cm_timer.cfg`): `sv_bonus_challenge 1` then
   reads back 1; after `map` or `restart_level` it reads 0 again. The level load resets it, so the
-  client sets it once the level started. How the stock CM menu keeps it across the load is #85.
+  client sets it once the level started. The stock menu instead starts the chamber through a
+  match session that keeps it on; see [Starting a challenge mode run](#starting-a-challenge-mode-run-85).
 - **Console commands from the client:** `EngineBridge::run_command` queues a line through
   `IVEngineClient::ClientCmd_Unrestricted`, slot 108 (docs/re/test_mode.md).
 
@@ -437,6 +439,145 @@ data description table, a name and offset per field, walked by script over the c
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Confidence:** observed. **Risks:** a game update moving fields. The Linux values ([Linux](#linux)) came from
   the same data-map walk, which is the check to repeat after an update.
+
+## Starting a challenge mode run (#85)
+
+`sv_bonus_challenge` doesn't survive a level load: the server recomputes it from the **match
+session's settings** whenever game settings are applied. A plain `map` has no session saying
+challenge mode, so the cvar comes out 0 (seen in #80: set to 1, then `map`, reads 0). The
+stock Challenge Mode dialog never touches the cvar. It creates an offline match session whose
+settings say `options/play challenge`, and the session starts the map. The whole chain:
+
+1. `CChallengeModeDialog` (`client.dll`, `0x103174e0`) opens the `FadeOutStartGame` screen
+   with `map <chamber>` and `reason challenge`.
+2. After the fade, that screen (`0x10322d80`) calls
+   `CUIGameData::Get( )->InitiateSinglePlayerPlay( map, save, "challenge" )`.
+3. `InitiateSinglePlayerPlay` (`0x103098f0`) builds the settings
+   `system { network offline access public } game { mode sp map <chamber> } options { play challenge }`
+   and calls `g_pMatchFramework->CreateSession( settings )`, then
+   `GetMatchSession( )->Command( KeyValues( "Start" ) )`.
+4. `matchmaking.dll`: the offline session's `Start` calls the title's `StartServerMap`, which
+   sets `map/mapcommand map` and calls the server's `ApplyGameSettings`.
+5. `server.dll`: `ApplyGameSettings` sets `sv_bonus_challenge 1` (sp + challenge) and runs
+   `map <chamber> reserved`. Later loads of the level (a restart too) keep challenge mode on
+   while the session lives (seen in the game; how the engine re-applies it wasn't traced).
+
+The client calls step 2's function itself (`EngineBridge::start_challenge_mode`), so steps 3
+to 5 run exactly as they do from the menu. It skips the dialog's fade-out screen and, inside
+that screen, a check through an interface the screen holds (`[0x10e5c588]`, slots `0xd4` and
+`0xe8`, whose argument only depends on the puzzle maker preview play types) that wasn't
+identified. Neither touches the session or the server.
+
+### `start_single_player`, `xref_start_single_player_ui`, `xref_start_single_player_play`
+
+- **Module:** `client.dll` (BaseModUI is built into it).
+- **Function:** the call site in `FadeOutStartGame`'s start handler (`0x10322d80`, RVA
+  `0x322d80`) at `0x10322fd8`:
+  `push edi; push eax; lea ecx, [esi+0x834]; call <string getter>; push eax;
+  call CUIGameData::Get; mov ecx, eax; call CUIGameData::InitiateSinglePlayerPlay`.
+  - `CUIGameData::Get` (`0x1030df30`): returns the static singleton at `[0x10a172b0]`,
+    creating it (0x150 bytes) on first use. 176 direct callers.
+  - `CUIGameData::InitiateSinglePlayerPlay` (`0x103098f0`, thiscall, `ret 0xc`): arguments
+    map, save (may be null) and play type. Play type `commentary` or `challenge` is copied to
+    `options/play`; `game/mode` is set to `sp`, `game/map` to the map and, when given,
+    `game/save` to the save. It reports a `gamestat_action`, then calls the match framework at
+    `[0x10e5c5c0]`: slot 15 (`+0x3c`, `CreateSession`), slot 12 (`+0x30`, `GetMatchSession`)
+    and the session's slot 3 (`+0xc`, `Command`) with a new `KeyValues( "Start" )`, and
+    deletes both KeyValues. Its only direct caller is the fade-out screen above.
+- **Used by:** `src/engine/engine_bridge.cpp: EngineBridge::install_client` and
+  `start_challenge_mode` (#85), which call `InitiateSinglePlayerPlay( map, nullptr, "challenge" )`
+  on the singleton. The main menu's Continue (`Client`) and `p2sr_challenge_mode <map>` use it.
+- **Signature (Windows):** `57 50 8D 8E ? ? ? ? E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B 5F 5E 8B E5 5D C3`.
+  `xref_start_single_player_ui = 14` and `xref_start_single_player_play = 21`: the two `E8`
+  calls. The bridge follows both with `Address::call_target` (which checks for `E8`) and
+  requires both targets inside `client.dll`.
+- **Signature (Linux):** none yet, port issue #107. With it null, Continue falls back to
+  `map` plus `sv_bonus_challenge 1` after `level_start`, and `p2sr_status` lists why.
+- **Matches:** 1 in `client.dll` (byte scan of the copy). The tail from the second `push eax`
+  on matches twice, so the leading `push edi; push eax; lea ecx, [esi+disp32]` is needed.
+- **How found:** the string `challenge` (`0x107ba4e8`) has five code references; the one in
+  `0x103098f0` sits next to `options/play`, `game/mode`, `sp`, `game/map`, `Start` and the
+  offline session template. Its only caller is `0x10322d80`, whose screen reads `map`,
+  `loadfilename` and `reason` from its `FadeOutStartGame` KeyValues (`0x10322c50`). Another
+  `challenge` reference, `0x103175d5`, builds `FadeOutStartGame { map, reason challenge }` in
+  a function among the `CChallengeModeDialog` string's users (`0x10317350`, `0x103187b0`);
+  when a level is already loaded it runs `open_challenge_leaderboard 0 <map>` instead.
+- **Evidence:** REA timed out on `client.dll` again (`search_strings`, 330 s), so these facts
+  come from a capstone disassembly of the copy:
+  `research/rea/cm_start_client_dll_script.txt` (made by `research/rea/cm_start_xref.py`).
+  The match framework slots it calls are REA-backed in `matchmaking.dll` (below).
+- **Confidence:** observed (script disassembly, then the run in the game). That `0x103174e0`
+  belongs to `CChallengeModeDialog` is inferred from where it sits.
+- **Status:** verified in game. `tests/game/cm_timer.cfg` started `sp_a1_intro3` through it:
+  `challenge_mode 1` right after `level_start`, `cm_timer_start tick=96` (level start at 98;
+  the tick the game's own count began), and the game's challenge mode cheat guard answered
+  ("Can't use cheat cvar r_flashlightbrightness in challenge mode"). After `restart_level`,
+  `challenge_mode 1` held again and `cm_timer_start tick=96` fired again. No problem listed.
+- **Risks:** a client update moving the call site: the start is listed as unavailable and
+  Continue falls back. Starting while a level runs replaces the session; the stock dialog
+  only does this from the menu, and so does Continue.
+
+### `IServerGameDLL::ApplyGameSettings` (`ServerGameDLL005` slot 38)
+
+- **Module:** `server.dll`.
+- **Function:** `0x10170170`, RVA `0x170170`, `ret 4`, one argument: the settings
+  `KeyValues*`. Entry `0x105eba9c` of the vtable that starts at `0x105eba04` (RTTI locator
+  pointer at `0x105eba00`), so slot 38. It:
+  - for settings named `::ExecGameTypeCfg` (an engine call), adjusts `members/numSlots` and
+    does not start a map;
+  - always recomputes `sv_bonus_challenge`: when `game/mode` (or a fallback cvar when it is
+    empty) is `sp`, it is 1 exactly when `options/play` is `challenge`; otherwise it is 1
+    exactly when `game/mode` is `coop_challenge`;
+  - then, when `game/map` is set and it isn't that engine call, runs
+    `<map/mapcommand> <game/map> reserved` through `IVEngineServer::ServerCommand` (`+0x94`),
+    or `load <game/save>` when a save is given.
+- **Used by:** nothing directly; the client reaches it through the session.
+- **Signature (Windows / Linux):** n/a, the client doesn't call it.
+- **How found:** the string `sv_bonus_challenge` (`0x105ebdb4`) has two references; one is in
+  this function next to `options/play` and `challenge`.
+- **Evidence:** `ev_a8f25232e7a8d35596c482951064dccb8a425e839a884447e6f7eed73c6e92c1` (strings),
+  `ev_a2047b8d295478581994ae1b3faf9dd355df82ceda394cf4757c6f697c7fb899` (xrefs),
+  `ev_888a1198eab374db584069a5c861a76e6df0e7e0e41c02f153be5f4c3058411e` (pseudocode),
+  `ev_f0856438418677689b4a345ae285ce28c2d862566c7b1383207a48352db3a5d4` (assembly),
+  `ev_cad8d112efe46e15b3b3985d78d0abead76b2b3650c0b8c08b25a9b2e1d5dcbb` and
+  `ev_b18f7eca497b7e1b41c39d3f9273d96c53f82842a34e6f2931e180ae72f97c52` (vtable),
+  `ev_1ca6af7cb6ec9fbb34ce4fcf7516708b5fc165aa92d027cbec39d06797c9b25d` (the key strings).
+- **Confidence:** observed.
+
+### `IMatchFramework` (`MATCHFRAMEWORK_001`) and the offline session
+
+- **Module:** `matchmaking.dll`, interface string `MATCHFRAMEWORK_001` (`0x10041760`).
+- **Vtable:** `0x10043ac4` (RTTI locator pointer at `0x10043ac0`). `IAppSystem` takes slots
+  0 to 7 (`QueryInterface`, slot 2, is `0x10007bd0` and compares the name with
+  `MATCHFRAMEWORK_001`). Then 8 `RunFrame` (`0x10010a70`), 11 `GetMatchTitle`,
+  12 `GetMatchSession` (`0x10019430`, returns `this+8`), 15 `CreateSession` (`0x100106e0`),
+  16 `MatchSession` (`0x10010770`). These are the slots `InitiateSinglePlayerPlay` calls (15, 12).
+- **`CreateSession`** reads `system/network`; for `offline` it builds a
+  `CMatchSessionOfflineCustom` (`0x10016530`), otherwise an online session, closes the old
+  session and stores the new one at `this+8`.
+- **`CMatchSessionOfflineCustom`** (vtable `0x100457c8`): the constructor copies the settings
+  and fills `system { network offline access public }`, `options { server listen }` and the
+  local player under `members`; it doesn't start a map. `Command` is slot 3 (`0x10016760`):
+  on `Start` it sets state 2, updates the settings, broadcasts `OnProfilesWriteOpportunity`
+  and calls `GetMatchTitle( )->StartServerMap( settings )` (title slot 11). On failure it
+  prints "Failed to start server map!" and broadcasts `OnMatchSessionUpdate state error nomap`.
+- **`StartServerMap`** (`0x100012d0`, reached only through the title's vtable): needs
+  `game/map` to name a valid map, copies the settings, sets `map/mapcommand map`
+  (`map_commentary` for `options/play commentary`), keeps `options/play challenge` and calls
+  the extensions' `IServerGameDLL::ApplyGameSettings` (`+0x98`, slot 38).
+- **Used by:** nothing directly (`InitiateSinglePlayerPlay` calls these).
+- **Evidence:** `ev_b6d23c5dff631764442c0be6d37f8165059fbdec2c028af90878ef006d846f7e` (strings),
+  `ev_a644be42cd14055f6c0d3a40ddbd43305a5a747b7e9e5e0ca85abb07eaa0014d` (`StartServerMap`,
+  the challenge check, the offline settings),
+  `ev_3061b6a0c1a4fae5de878503504bf552c7f222a817e140bcb2372bfcfb753832` (both `Command` handlers),
+  `ev_00025822313cc3e41b5b8a747d2122097d7aed34da98f7a371bbc0778505d40e`,
+  `ev_b25a865f4c50b675b5c69203376ed80aef1e2a38b0f56fd8638347ff441f1492` and
+  `ev_81e86b74afbbfd18ca3ce38187d19bb4ebf463ea6576a43a80e940db3acbb54d` (framework vtable),
+  `ev_9e513bed58d89f22a338c70bb692efe381671a9c74a82b329b8030ce558a187c` (framework slots),
+  `ev_5031716c2589aa084f4eafce38870e52137d10abd607b82cbd4f37f6957e1352` (session constructor),
+  `ev_81c8b73ab2285d65bc3f741f49c0a74d283c7c4acb511a865868e1025ba98a15` (session vtable).
+  Bundle: `research/rea/cm_start.evidence.json`.
+- **Confidence:** observed.
 
 ## What the client sees as a coop guest (#27)
 

@@ -60,6 +60,15 @@ namespace p2sr::game {
 		const char*    client_hud_update{ };
 		std::ptrdiff_t xref_client_hud_update_globals{ };
 
+		// the game's own front end starts a single-player map, challenge mode
+		// runs included, through CUIGameData::InitiateSinglePlayerPlay( map,
+		// save, play type ). start_single_player is the call site in its
+		// fade-out screen: the direct calls at xref_start_single_player_ui
+		// (CUIGameData::Get, the singleton) and xref_start_single_player_play.
+		const char*    start_single_player{ };
+		std::ptrdiff_t xref_start_single_player_ui{ };
+		std::ptrdiff_t xref_start_single_player_play{ };
+
 		// CBaseEntity::AcceptInput, shared by every entity class, so it is
 		// detoured; accept_input_prologue bytes move to the trampoline.
 		const char* accept_input{ };

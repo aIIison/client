@@ -84,6 +84,18 @@ namespace p2sr {
 		// engine is up.
 		bool run_command( const char* command );
 
+		// starts a challenge mode run of the chamber the way the game's own
+		// challenge mode menu does: an offline match session with
+		// options/play challenge, which loads the map and turns challenge
+		// mode on (docs/re/engine_events.md). game thread only; false when
+		// that path wasn't found (p2sr_status says why) or map is empty.
+		bool start_challenge_mode( const char* map );
+
+		// start_challenge_mode can run.
+		bool can_start_challenge_mode( ) const noexcept {
+			return m_start_single_player && !m_hooks_removed;
+		}
+
 		// removes every hook and command; safe to call twice. the game's own
 		// shutdown already does this while its modules are still loaded.
 		void remove( );
@@ -122,6 +134,8 @@ namespace p2sr {
 		using accept_input_pointer_fn_t = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, const sdk::variant_t* value, int output );
 		using portal_placement_fn_t     = void( P2SR_THISCALL* )( void* self );
 		using end_touch_fn_t            = void( P2SR_THISCALL* )( void* self, void* other );
+		using ui_game_data_fn_t         = void*(P2SR_CDECL*)( );
+		using start_single_player_fn_t  = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
 
 		static EngineBridge* m_instance;
 
@@ -157,6 +171,7 @@ namespace p2sr {
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 
 		// engine_bridge.cpp
 		void watch( );
@@ -206,20 +221,22 @@ namespace p2sr {
 		const char*                m_problems[ max_problems ]{ };
 		std::atomic< std::size_t > m_problem_count{ };
 
-		portal2_modules_t       m_modules;
-		Portal2Interfaces       m_interfaces;
-		ConsoleCommandRegistry  m_commands;
-		sdk::IVEngineClient*    m_engine_client{ };
-		sdk::server_globals_t*  m_server_globals{ };
-		sdk::client_globals_t** m_client_globals{ };
-		con_var_t*              m_bonus_challenge{ };
-		con_var_t*              m_forward_speed{ };
-		con_var_t*              m_side_speed{ };
-		void*                   m_demo_recorder{ };
-		sdk::IFileSystem*       m_file_system{ };
-		char                    m_demo_folder[ 260 ]{ };  // the search path start_recording added
-		std::ptrdiff_t          m_seconds_offset{ };
-		std::ptrdiff_t          m_sad_horn_offset{ };
+		portal2_modules_t        m_modules;
+		Portal2Interfaces        m_interfaces;
+		ConsoleCommandRegistry   m_commands;
+		sdk::IVEngineClient*     m_engine_client{ };
+		sdk::server_globals_t*   m_server_globals{ };
+		sdk::client_globals_t**  m_client_globals{ };
+		con_var_t*               m_bonus_challenge{ };
+		ui_game_data_fn_t        m_ui_game_data{ };         // CUIGameData::Get
+		start_single_player_fn_t m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
+		con_var_t*               m_forward_speed{ };
+		con_var_t*               m_side_speed{ };
+		void*                    m_demo_recorder{ };
+		sdk::IFileSystem*        m_file_system{ };
+		char                     m_demo_folder[ 260 ]{ };  // the search path start_recording added
+		std::ptrdiff_t           m_seconds_offset{ };
+		std::ptrdiff_t           m_sad_horn_offset{ };
 
 		VmtHook m_frame_stage_notify;
 		VmtHook m_client_shutdown;
