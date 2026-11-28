@@ -99,7 +99,7 @@ namespace p2sr {
 		}
 
 		void copy_field( char* destination, std::size_t size, const std::string& text ) noexcept {
-			const std::size_t length = ( std::min )( text.size( ), size - 1 );
+			const std::size_t length = std::min( text.size( ), size - 1 );
 			std::memcpy( destination, text.data( ), length );
 			destination[ length ] = '\0';
 		}
@@ -870,7 +870,7 @@ namespace p2sr {
 			++stats.m_attempts;
 			if( finished )
 				++stats.m_finished;
-			stats.m_last_attempt_at = ( std::max )( stats.m_last_attempt_at, attempt.m_started_at );
+			stats.m_last_attempt_at = std::max( stats.m_last_attempt_at, attempt.m_started_at );
 
 			if( m_session_id ) {
 				++stats.m_session_attempts;
@@ -1165,7 +1165,7 @@ namespace p2sr {
 		if( !attempt.m_map[ 0 ] || !attempt.m_category[ 0 ] || attempt.m_ticks < 0 || ( split_count && !splits ) )
 			return;
 
-		const std::size_t count = ( std::min )( split_count, max_store_splits );
+		const std::size_t count = std::min( split_count, max_store_splits );
 		m_impl->enqueue( impl_t::job_kind_t::attempt, [ & ]( impl_t::job_t& job ) {
 			job.m_attempt = attempt;
 			std::copy( splits, splits + count, job.m_splits.begin( ) );
@@ -1222,7 +1222,7 @@ namespace p2sr {
 			return 0;
 
 		// the newest capacity times, still oldest first.
-		const std::size_t count = ( std::min )( capacity, chamber->m_history.size( ) );
+		const std::size_t count = std::min( capacity, chamber->m_history.size( ) );
 		std::copy( chamber->m_history.end( ) - static_cast< std::ptrdiff_t >( count ), chamber->m_history.end( ), ticks );
 		return count;
 	}
@@ -1236,7 +1236,7 @@ namespace p2sr {
 		if( !chamber )
 			return 0;
 
-		const std::size_t count = ( std::min )( capacity, chamber->m_pb_splits.size( ) );
+		const std::size_t count = std::min( capacity, chamber->m_pb_splits.size( ) );
 		std::copy_n( chamber->m_pb_splits.begin( ), count, splits );
 		return count;
 	}
@@ -1250,7 +1250,7 @@ namespace p2sr {
 		if( !chamber )
 			return 0;
 
-		const std::size_t count = ( std::min )( capacity, chamber->m_golds.size( ) );
+		const std::size_t count = std::min( capacity, chamber->m_golds.size( ) );
 		std::copy_n( chamber->m_golds.begin( ), count, splits );
 		return count;
 	}
@@ -1260,7 +1260,7 @@ namespace p2sr {
 			return 0;
 
 		const std::lock_guard lock{ m_impl->m_cache_mutex };
-		const std::size_t     count = ( std::min )( capacity, m_impl->m_cache.m_recent_pbs.size( ) );
+		const std::size_t     count = std::min( capacity, m_impl->m_cache.m_recent_pbs.size( ) );
 		std::copy_n( m_impl->m_cache.m_recent_pbs.begin( ), count, pbs );
 		return count;
 	}
