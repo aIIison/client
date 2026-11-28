@@ -4,6 +4,7 @@
 #include "console.h"
 #include "store_schema.h"
 #include "text.h"
+#include "user_data.h"
 #include "version.h"
 #include "os.h"
 
@@ -71,6 +72,12 @@ namespace p2sr {
 		// config and store below fail and say so in p2sr_status.
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_user_data ), error );
+
+		// DXVK writes its log next to the game executable unless told
+		// otherwise; it reads this when the renderer loads, after start-up.
+		const std::string logs = m_user_data + "/logs";
+		std::filesystem::create_directories( std::filesystem::u8path( logs ), error );
+		os::set_environment_default( "DXVK_LOG_PATH", logs );
 
 		install_features( );
 		apply_enabled_state( );
