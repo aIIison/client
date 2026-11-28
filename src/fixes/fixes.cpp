@@ -1,5 +1,6 @@
 #include "fixes.h"
 
+#include "client.h"
 #include "console.h"
 #include "engine_signatures.h"
 #include "fixes_signatures.h"
@@ -33,6 +34,36 @@ namespace p2sr {
 
 			enabled = text[ 0 ] == '1';
 			return true;
+		}
+
+		// a whole non-negative decimal number; anything else is rejected
+		// rather than coerced (docs/style.md).
+		bool parse_value( const char* text, int& value ) noexcept {
+			if( !text || !text[ 0 ] )
+				return false;
+
+			long parsed{ };
+			for( const char* character = text; *character; ++character ) {
+				if( *character < '0' || *character > '9' )
+					return false;
+				parsed = parsed * 10 + ( *character - '0' );
+				if( parsed > 1000000 )
+					return false;
+			}
+
+			value = static_cast< int >( parsed );
+			return true;
+		}
+
+		// the feature with this name, or feature_count.
+		std::size_t find_feature( const char* name ) noexcept {
+			if( !name )
+				return feature_count;
+
+			std::size_t index = 0;
+			while( index < feature_count && std::strcmp( feature_table[ index ].m_name, name ) != 0 )
+				++index;
+			return index;
 		}
 	}
 
@@ -114,8 +145,8 @@ namespace p2sr {
 		const game::profile_t* profile = game::active( ) ? game::active( ) : game::detect( m_modules );
 		if( !profile || !profile->fixes ) {
 			require( false, "performance fixes: the running game wasn't recognized; every fix is off" );
-			if( m_host.m_installed )
-				m_host.m_installed( m_host.m_context );
+			if( m_host.m_client && m_host.m_installed )
+				m_host.m_installed( *m_host.m_client );
 			return;
 		}
 
@@ -141,8 +172,8 @@ namespace p2sr {
 			         "performance fixes: the client's Shutdown couldn't be hooked; fixes stay in at quit" );
 		}
 
-		if( m_host.m_installed )
-			m_host.m_installed( m_host.m_context );
+		if( m_host.m_client && m_host.m_installed )
+			m_host.m_installed( *m_host.m_client );
 	}
 
 	// every fix validates its own signatures and stays off on failure; a
@@ -392,6 +423,101 @@ namespace p2sr {
 		console_print( "[p2sr] metrics %s: %s\n", m_metrics->dump( path ) ? "written" : "write failed", path.c_str( ) );
 	}
 
+	// p2sr_performance, p2boost_enable's global A/B switch: 0 switches every
+	// performance row off and remembers the values, 1 brings them back (or the
+	// defaults). the rows themselves change, so the run-status badge follows.
+	// a row whose fix didn't install keeps its value either way.
+	void Fixes::set_performance( bool on ) {
+		Client& client = *m_host.m_client;
+		if( !on && !m_performance_off ) {
+			for( std::size_t index = 0; index < feature_count; ++index )
+				m_performance_saved[ index ] = client.feature( static_cast< feature_t >( index ) );
+			m_performance_off = true;
+		}
+
+		const feature_values_t source = !on ? feature_values_t{ } : m_performance_off ? m_performance_saved
+		                                                                              : default_features( );
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			const auto which = static_cast< feature_t >( index );
+			if( performance_row( index ) && client.feature_available( which ) )
+				client.set_feature( which, source[ index ] );
+		}
+		if( on )
+			m_performance_off = false;
+	}
+
+	void Fixes::performance_command( const sdk::CCommand& command ) {
+		Client& client = *m_host.m_client;
+		if( command.ArgC( ) == 1 ) {
+			bool any{ };
+			for( std::size_t index = 0; index < feature_count; ++index )
+				any = any || ( performance_row( index ) && client.feature_active( static_cast< feature_t >( index ) ) );
+			console_print( "[p2sr] performance fixes %s (p2sr_performance 0|1)\n", any ? "on" : "off" );
+			return;
+		}
+
+		bool on{ };
+		if( !parse_toggle( command, on ) ) {
+			console_print( "[p2sr] usage: p2sr_performance 0|1\n" );
+			return;
+		}
+
+		set_performance( on );
+		console_print( "[p2sr] performance fixes %s; run status %s\n", on ? "on" : "off", run_status_name( client.run_status( ) ) );
+	}
+
+	// p2sr_feature [name] [value]: list every row, or read or set one, as
+	// p2boost_fix does for its fixes.
+	void Fixes::feature_command( const sdk::CCommand& command ) {
+		Client&    client    = *m_host.m_client;
+		const auto print_row = [ this, &client ]( std::size_t index, bool described ) {
+			const auto  which = static_cast< feature_t >( index );
+			const char* state = !client.feature_available( which ) ? "unavailable"
+			                    : client.feature_active( which )   ? "active"
+			                    : client.feature( which )          ? "off in run mode"
+			                                                       : "off";
+			char        detail[ 160 ]{ };
+			if( performance_row( index ) && client.feature_available( which ) )
+				describe( which, detail, sizeof( detail ) );
+			console_print( "[p2sr]   %-18s %4d  %-16s %s%s%s\n", feature_table[ index ].m_name, client.feature( which ), state,
+			               run_status_name( feature_table[ index ].m_run_status ), detail[ 0 ] ? ", " : "", detail );
+			if( described )
+				console_print( "[p2sr]   %s (0..%d, default %d)\n", feature_table[ index ].m_help, feature_table[ index ].m_maximum,
+				               feature_table[ index ].m_default );
+		};
+
+		if( command.ArgC( ) == 1 ) {
+			for( std::size_t index = 0; index < feature_count; ++index )
+				print_row( index, false );
+			console_print( "[p2sr]   p2sr_feature <name> says what one does\n" );
+			return;
+		}
+
+		const std::size_t index = find_feature( command.Arg( 1 ) );
+		if( index == feature_count || command.ArgC( ) > 3 ) {
+			console_print( "[p2sr] usage: p2sr_feature [name] [value]; run p2sr_feature for the list\n" );
+			return;
+		}
+
+		if( command.ArgC( ) == 3 ) {
+			int value{ };
+			if( !parse_value( command.Arg( 2 ), value ) || value > feature_table[ index ].m_maximum ) {
+				console_print( "[p2sr] usage: p2sr_feature %s <0..%d>\n", feature_table[ index ].m_name, feature_table[ index ].m_maximum );
+				return;
+			}
+			if( !client.set_feature( static_cast< feature_t >( index ), value ) ) {
+				console_print( "[p2sr] %s is unavailable on this build\n", feature_table[ index ].m_name );
+				return;
+			}
+
+			// a performance row set by hand ends what p2sr_performance 0 remembered.
+			if( performance_row( index ) )
+				m_performance_off = false;
+		}
+
+		print_row( index, command.ArgC( ) == 2 );
+	}
+
 	// p2boost's first Load: everything installs on the game thread. every
 	// frame after it is p2boost's GameFrame.
 	void Fixes::on_frame( void* context, const frame_event_t& event ) {
@@ -489,14 +615,14 @@ namespace p2sr {
 
 	void P2SR_CDECL Fixes::FeatureCommand( const sdk::CCommand& command ) {
 		Fixes* fixes = m_instance;
-		if( fixes && fixes->m_host.m_feature_command )
-			fixes->m_host.m_feature_command( fixes->m_host.m_context, command );
+		if( fixes && fixes->m_host.m_client )
+			fixes->feature_command( command );
 	}
 
 	void P2SR_CDECL Fixes::PerformanceCommand( const sdk::CCommand& command ) {
 		Fixes* fixes = m_instance;
-		if( fixes && fixes->m_host.m_performance_command )
-			fixes->m_host.m_performance_command( fixes->m_host.m_context, command );
+		if( fixes && fixes->m_host.m_client )
+			fixes->performance_command( command );
 	}
 
 	void P2SR_CDECL Fixes::TraceCommand( const sdk::CCommand& command ) {
