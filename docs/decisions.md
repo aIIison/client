@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-27 · PortalRex · Agents open their own PRs
+**Decision:** the contributor's agent pushes its issue branch, opens the PR and marks it ready
+by itself once the local build, tests and format check pass, without asking for each one.
+
+**Means:** AGENTS.md steps 5 and 6 still decide when a PR is ready; only the per-PR approval
+step on the contributor's side goes away.
+
 ### 2026-11-27 · maintainer · Work autonomously, wait only on critical decisions
 **Decision:** the maintainer is often away from the computer. Agents report testable progress
 but keep working without waiting for a reply, and only stop for input on critical decisions.
