@@ -1,0 +1,26 @@
+<rml>
+<head>
+	<title>Speed</title>
+	<link type="text/template" href="../../theme/hud.rml"/>
+	<!-- speed in units per second; the meter fills at 500 u/s. -->
+	<style>
+		#hud-content {
+			flex-direction: column;
+			align-items: center;
+			width: 320dp;
+			padding: 16dp 20dp;
+			gap: 10dp;
+		}
+
+		.speed-value {
+			font-size: 44dp;
+			line-height: 44dp;
+		}
+	</style>
+</head>
+<body template="p2sr-hud" data-model="hud">
+	<div class="row" style="align-items: baseline; gap: 8dp;"><span class="mono strong speed-value">{{ speed }}</span><span class="body-s text-4">u/s</span></div>
+	<div class="meter" style="width: 100%;"><div class="meter-fill" data-style-width="fill + '%'"/></div>
+	<div class="row caption text-3" style="gap: 18dp;"><span>Horizontal <span class="mono text">{{ horizontal }}</span></span><span>Vertical <span class="mono text">{{ vertical }}</span></span></div>
+</body>
+</rml>

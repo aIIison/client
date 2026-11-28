@@ -12,6 +12,8 @@
 // --hidden never maps the window; --screenshot saves the back buffer after
 // half a second and exits.
 
+#include "config.h"
+#include "sample_hud.h"
 #include "ui.h"
 #include "ui_backend.h"
 #include "version.h"
@@ -66,6 +68,7 @@ namespace {
 		std::int32_t m_width{ 1600 };
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
+		bool         m_hud{ };
 	};
 
 	std::string executable_folder( ) {
@@ -82,6 +85,8 @@ namespace {
 			const std::string argument = arguments[ index ];
 			if( argument == "--hidden" )
 				options.m_hidden = true;
+			else if( argument == "--hud" )
+				options.m_hud = true;
 			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
@@ -205,9 +210,20 @@ int main( int count, char** arguments ) {
         { "on", ui_value_t::toggle, offsetof( sandbox_row_t, m_on ), 0 },
     };
 	host.bind_list( model, "rows", row_fields, 3, rows, sizeof( sandbox_row_t ), &row_count );
-	host.add_screen( "document", document.c_str( ) );
-	host.open( "document" );
-	host.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
+	// --hud: the in-run HUD over a sample run instead of a document.
+	Config             hud_config;
+	sandbox::SampleHud sample_hud( host, hud_config );
+	double             hud_us{ };
+	std::uint64_t      hud_frames{ };
+	if( options.m_hud ) {
+		if( !sample_hud.start( ) )
+			std::printf( "the HUD couldn't start\n" );
+	} else {
+		host.add_screen( "document", document.c_str( ) );
+		host.open( "document" );
+	}
+	if( !options.m_hud )
+		host.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
 
 	const auto start = std::chrono::steady_clock::now( );
 	bool       quit  = false;
@@ -243,7 +259,15 @@ int main( int count, char** arguments ) {
 		host.dirty( model, "frames" );
 
 		device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
+		// --hud: the HUD's frame (its update and the UI's draw) is timed.
+		const auto drawn_from = std::chrono::steady_clock::now( );
+		if( options.m_hud )
+			sample_hud.tick( );
 		backend.frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+		if( options.m_hud && frames > 5 ) {
+			hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
+			++hud_frames;
+		}
 
 		// fonts and images load on the first frames; half a second covers
 		// them even on a software Vulkan driver.
@@ -254,6 +278,8 @@ int main( int count, char** arguments ) {
 		device->Present( nullptr, nullptr, nullptr, nullptr );
 	}
 
+	if( options.m_hud && hud_frames > 0 )
+		std::printf( "hud frame: %.1f us average over %llu frames (HUD update and UI draw)\n", hud_us / static_cast< double >( hud_frames ), static_cast< unsigned long long >( hud_frames ) );
 	std::printf( "ui warnings: %u\n", backend.warnings( ) );
 	backend.detach( );
 	device->Release( );

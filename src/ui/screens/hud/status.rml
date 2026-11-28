@@ -1,0 +1,19 @@
+<rml>
+<head>
+	<title>Status chips</title>
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<!-- Run/Practice with the legal status, and the demo recording chip. -->
+	<style>
+		body {
+			background-color: transparent;
+		}
+	</style>
+</head>
+<body data-model="hud">
+	<div class="row" style="gap: 8dp;">
+		<div class="tag hud" data-class-accent="status_ok"><img src="../../theme/icons/check.tga" data-if="status_ok"/>{{ status }}</div>
+		<div class="tag hud" data-if="recording"><span class="dot recording"/>Recording demo</div>
+	</div>
+</body>
+</rml>
