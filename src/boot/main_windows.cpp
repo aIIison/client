@@ -5,6 +5,7 @@
 #include "os.h"
 #include "text.h"
 #include "text_windows.h"
+#include "user_data.h"
 
 #include <Windows.h>
 
@@ -172,12 +173,6 @@ namespace p2sr::boot {
 			return SetEnvironmentVariableW( L"PATH", ( bin + L";" + path ).c_str( ) ) != FALSE;
 		}
 
-		// sets a variable only when whoever started us didn't.
-		void set_default_environment( const wchar_t* name, const std::string& value ) {
-			if( GetEnvironmentVariableW( name, nullptr, 0 ) == 0 )
-				SetEnvironmentVariableW( name, os::to_wide( value ).c_str( ) );
-		}
-
 		int boot( HINSTANCE instance, int show ) {
 			open_log( );
 			write_log( "[p2sr] p2sr.exe %s starting", P2SR_VERSION );
@@ -235,8 +230,8 @@ namespace p2sr::boot {
 				return fail( "P2SR Client couldn't add the game folder to the DLL search path: " + os::system_error_text( GetLastError( ) ) + "." );
 			if( !SetCurrentDirectoryW( os::to_wide( root ).c_str( ) ) )
 				return fail( "P2SR Client couldn't switch to the game folder " + root + ": " + os::system_error_text( GetLastError( ) ) + "." );
-			set_default_environment( L"SteamAppId", game_app_id );
-			set_default_environment( L"SteamGameId", game_app_id );
+			os::set_environment_default( "SteamAppId", game_app_id );
+			os::set_environment_default( "SteamGameId", game_app_id );
 
 			log_module_loads( );
 

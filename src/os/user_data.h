@@ -23,6 +23,11 @@ namespace p2sr::os {
 	// overwrite each other. false when it can't be opened.
 	bool append_file( const std::string& path, const char* data, std::size_t size );
 
+	// sets an environment variable of this process, unless whoever started
+	// it already set one, so a user's own setting wins. for the boot step and
+	// the core's start-up, before any game module reads it.
+	void set_environment_default( const char* name, const std::string& value );
+
 	// one log line: the local time, the printf-style text and a newline. a
 	// line too long for size is cut, never dropped. the length, without the
 	// terminator.

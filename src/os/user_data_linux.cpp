@@ -38,4 +38,8 @@ namespace p2sr::os {
 
 		return ok;
 	}
+
+	void set_environment_default( const char* name, const std::string& value ) {
+		setenv( name, value.c_str( ), 0 );
+	}
 }

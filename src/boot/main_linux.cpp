@@ -3,6 +3,7 @@
 #include "files.h"
 #include "os.h"
 #include "text.h"
+#include "user_data.h"
 
 #include <unistd.h>
 
@@ -127,8 +128,8 @@ namespace p2sr::boot {
 				write_log( "[p2sr] game from Steam's libraries: %s", game.c_str( ) );
 
 				// as on Windows: steam_api needs the app id when Steam didn't start the game.
-				setenv( "SteamAppId", game_app_id, 0 );
-				setenv( "SteamGameId", game_app_id, 0 );
+				os::set_environment_default( "SteamAppId", game_app_id );
+				os::set_environment_default( "SteamGameId", game_app_id );
 			}
 
 			// %command% may start with Steam's runtime or other tools; the
