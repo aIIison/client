@@ -62,6 +62,16 @@ namespace p2sr::tests {
 			if( displacement != 0x100 || call.call_target( ) != call.add( 0x105 ) )
 				return false;
 
+			// a target further away than a signed 32-bit distance, as between a
+			// Linux library and the executable, is reached by wrapping around.
+			const auto   far = x86::relative_call( Address{ std::uintptr_t{ 0xf7000000u } }, Address{ std::uintptr_t{ 0x56000000u } } );
+			std::int32_t wrapped{ };
+			if( far.size( ) != 5 )
+				return false;
+			std::memcpy( &wrapped, far.data( ) + 1, sizeof( wrapped ) );
+			if( static_cast< std::uint32_t >( wrapped ) != 0x5efffffbu )
+				return false;
+
 			// any other instruction at the site yields no target.
 			instruction[ 0 ] = 0xe9;
 			return !call.call_target( );

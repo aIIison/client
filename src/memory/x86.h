@@ -5,7 +5,6 @@
 
 #include <cstdint>
 #include <cstring>
-#include <limits>
 #include <vector>
 
 namespace p2sr::x86 {
@@ -17,16 +16,17 @@ namespace p2sr::x86 {
 		if( size < 5 )
 			return { };
 
-		std::int64_t displacement = static_cast< std::int64_t >( static_cast< std::uintptr_t >( target ) ) -
-		                            static_cast< std::int64_t >( static_cast< std::uintptr_t >( instruction.add( 5 ) ) );
-		if( displacement < ( std::numeric_limits< std::int32_t >::min )( ) ||
-		    displacement > ( std::numeric_limits< std::int32_t >::max )( ) )
-			return { };
+		// the processor adds a rel32 displacement modulo 2^32, so in a 32-bit
+		// process every target is in range and the wrapped difference is the
+		// displacement. Linux maps libraries near the top of the address space
+		// and the executable low, further apart than a signed 32-bit distance.
+		static_assert( sizeof( std::uintptr_t ) == sizeof( std::uint32_t ), "rel32 reaches every address only in a 32-bit process" );
+		const std::uint32_t relative = static_cast< std::uint32_t >( static_cast< std::uintptr_t >( target ) -
+		                                                             static_cast< std::uintptr_t >( instruction.add( 5 ) ) );
 
 		std::vector< std::uint8_t > bytes( size, 0x90 );
 		bytes[ 0 ] = opcode;
 
-		std::int32_t relative = static_cast< std::int32_t >( displacement );
 		std::memcpy( bytes.data( ) + 1, &relative, sizeof( relative ) );
 		return bytes;
 	}

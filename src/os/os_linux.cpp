@@ -101,8 +101,8 @@ namespace p2sr::os {
 		bool object_span( const dl_phdr_info& info, std::uintptr_t& base, std::size_t& size ) noexcept {
 			std::uintptr_t lowest{ ( std::numeric_limits< std::uintptr_t >::max )( ) };
 			std::uintptr_t highest{ };
-			for( ElfW( Half ) index = 0; index < info.dlpi_phnum; ++index ) {
-				const ElfW( Phdr )& header = info.dlpi_phdr[ index ];
+			for( Elf32_Half index = 0; index < info.dlpi_phnum; ++index ) {
+				const Elf32_Phdr& header = info.dlpi_phdr[ index ];
 				if( header.p_type != PT_LOAD )
 					continue;
 
@@ -294,9 +294,9 @@ namespace p2sr::os {
 		dl_iterate_phdr(
 		    []( dl_phdr_info* info, std::size_t, void* data ) -> int {
 			    auto& state = *static_cast< context_t* >( data );
-			    for( ElfW( Half ) index = 0; index < info->dlpi_phnum; ++index ) {
-				    const ElfW( Phdr )& header = info->dlpi_phdr[ index ];
-				    const std::uintptr_t begin = info->dlpi_addr + header.p_vaddr;
+			    for( Elf32_Half index = 0; index < info->dlpi_phnum; ++index ) {
+				    const Elf32_Phdr&    header = info->dlpi_phdr[ index ];
+				    const std::uintptr_t begin  = info->dlpi_addr + header.p_vaddr;
 				    if( header.p_type != PT_LOAD || state.m_address < begin || state.m_address - begin >= header.p_memsz )
 					    continue;
 
