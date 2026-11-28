@@ -12,6 +12,7 @@ namespace p2sr {
 		m_engine                               = Module{ names.engine_module };
 		m_input_system                         = Module{ names.input_system_module };
 		m_client                               = Module{ names.client_module };
+		m_server                               = Module{ names.server_module };
 		m_material_system                      = Module{ names.material_system_module };
 		m_surface                              = Module{ names.surface_module };
 		m_vgui                                 = Module{ names.vgui_module };

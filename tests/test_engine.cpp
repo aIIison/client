@@ -1,15 +1,19 @@
 #include "tests.h"
 
 #include "abi.h"
+#include "bridge_logic.h"
 #include "console_commands.h"
+#include "detour.h"
 #include "engine_signatures.h"
 #include "functor.h"
 #include "game_profile.h"
 #include "interfaces.h"
+#include "os.h"
 #include "pattern.h"
 #include "tier1.h"
 #include "vmt.h"
 
+#include <cstdint>
 #include <cstring>
 
 namespace p2sr::tests {
@@ -79,9 +83,326 @@ namespace p2sr::tests {
 			return runs == 1 && vfunc< int_fn_t >( probe, 1 )( probe ) == 0 && destroyed == 1;
 		}
 
+		// the engine bridge's interface slots (docs/re/engine_events.md).
+		bool test_bridge_slots( ) {
+			static_assert( sdk::IVEngineClient::get_local_player_slot == 12 );
+			static_assert( sdk::IVEngineClient::is_in_game_slot == 25 );
+			static_assert( sdk::IVEngineClient::is_connected_slot == 26 );
+			static_assert( sdk::IVEngineClient::is_drawing_loading_image_slot == 27 );
+			static_assert( sdk::IVEngineClient::get_level_name_short_slot == 53 );
+			static_assert( sdk::IVEngineClient::is_playing_demo_slot == 78 );
+			static_assert( sdk::IVEngineClient::is_recording_demo_slot == 79 );
+			static_assert( sdk::IVEngineClient::is_paused_slot == 86 );
+			static_assert( sdk::IVEngineClient::is_split_screen_active_slot == 132 );
+			static_assert( sdk::IBaseClientDLL::shutdown_slot == 4 );
+			static_assert( sdk::IBaseClientDLL::level_init_post_entity_slot == 6 );
+			static_assert( sdk::IBaseClientDLL::level_shutdown_slot == 7 );
+			static_assert( sdk::IBaseClientDLL::hud_update_slot == 11 );
+			static_assert( sdk::IBaseClientDLL::frame_stage_notify_slot == 35 );
+			static_assert( sdk::IServerGameDLL::game_frame_slot == 4 );
+			static_assert( sdk::IPlayerInfoManager::get_global_vars_slot == 1 );
+			static_assert( sdk::server_unknown_get_base_entity_slot == 5 );
+			static_assert( sizeof( sdk::variant_t ) == 20 );
+			static_assert( offsetof( sdk::variant_t, m_type ) == 16 );
+			static_assert( offsetof( sdk::server_globals_t, m_interval_per_tick ) == 0x1c );
+			return true;
+		}
+
+		// a signature parses, and every byte the code reads at an offset
+		// into it lies inside it: an operand is 4 bytes, and a detour moves
+		// only bytes the signature covers. those may hold wildcards: an
+		// absolute address the loader relocated is copied as it is.
+		bool signature_holds( const char* signature, std::ptrdiff_t operand, std::size_t covered ) {
+			if( !signature )
+				return true;
+
+			const pattern::bytes_t bytes = pattern::parse( signature );
+			if( bytes.empty( ) )
+				return false;
+			if( operand && ( operand < 0 || static_cast< std::size_t >( operand ) + 4 > bytes.size( ) ) )
+				return false;
+			return covered <= bytes.size( );
+		}
+
+		// the shape of every bridge signature: a null one is unavailable on
+		// this OS (all of Linux, #36), and a filled one must be usable.
+		bool test_bridge_signatures( ) {
+			const game::engine_signatures_t& engine = *game::portal2( ).engine;
+			if( !signature_holds( engine.client_state_disconnect, engine.xref_client_state_disconnect_demo_recorder, 0 ) ||
+			    !signature_holds( engine.client_hud_update, engine.xref_client_hud_update_globals, 0 ) ||
+			    !signature_holds( engine.cm_end_touch, engine.xref_cm_end_touch_sad_horn, 0 ) ||
+			    !signature_holds( engine.update_seconds_taken, engine.xref_update_seconds_taken_seconds, 0 ) ||
+			    !signature_holds( engine.accept_input, 0, engine.accept_input_prologue ) ||
+			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) )
+				return false;
+
+			// the recorder's load is `mov ecx, [imm32]` right before the operand.
+			if( engine.client_state_disconnect ) {
+				const pattern::bytes_t bytes = pattern::parse( engine.client_state_disconnect );
+				const auto             load  = static_cast< std::size_t >( engine.xref_client_state_disconnect_demo_recorder - 2 );
+				if( bytes[ load ].m_wildcard || bytes[ load ].m_value != 0x8b || bytes[ load + 1 ].m_value != 0x0d )
+					return false;
+				const std::size_t slots[]{ engine.demo_recorder_get_recording_tick_slot, engine.demo_recorder_start_recording_slot,
+				                           engine.demo_recorder_is_recording_slot, engine.demo_recorder_stop_recording_slot };
+				for( std::size_t first = 0; first < 4; ++first ) {
+					for( std::size_t second = first + 1; second < 4; ++second ) {
+						if( slots[ first ] == slots[ second ] )
+							return false;
+					}
+				}
+			}
+
+			// a detour moves whole bytes the signature fixes, and enough for a jump.
+			const std::size_t prologues[]{ engine.accept_input ? engine.accept_input_prologue : Detour::min_prologue,
+			                               engine.portal_placement ? engine.portal_placement_prologue : Detour::min_prologue };
+			for( const std::size_t prologue : prologues ) {
+				if( prologue < Detour::min_prologue || prologue > Detour::max_prologue )
+					return false;
+			}
+
+			// the entity offsets go with the server signatures.
+			if( engine.accept_input ) {
+				const std::ptrdiff_t offsets[]{ engine.entity_class_name, engine.entity_flags, engine.entity_target_name, engine.entity_abs_velocity,
+				                                engine.entity_abs_origin, engine.player_life_state, engine.player_last_command, engine.player_portals_placed,
+				                                engine.portal_is_secondary, engine.portal_placed_position };
+				for( const std::ptrdiff_t offset : offsets ) {
+					if( offset <= 0 )
+						return false;
+				}
+			}
+
+			return !engine.accept_input || ( engine.server_module && engine.server_module[ 0 ] );
+		}
+
+		bool test_ticks_from_seconds( ) {
+			constexpr float interval = 1.0f / 60.0f;
+
+			// the game adds one interval per tick to a float. over a minute
+			// the sum still rounds back to the tick; longer runs drift (ten
+			// minutes lose about six ticks), and the event then reports the
+			// game's own count, which is what it submits.
+			float seconds = 0.0f;
+			for( int tick = 0; tick < 60 * 60; ++tick )
+				seconds += interval;
+			return ticks_from_seconds( seconds, interval ) == 60 * 60 && ticks_from_seconds( 0.0f, interval ) == 0 &&
+			       ticks_from_seconds( interval * 0.4f, interval ) == 0 && ticks_from_seconds( interval * 0.6f, interval ) == 1 &&
+			       ticks_from_seconds( 1.0f, 0.0f ) == 0 && ticks_from_seconds( -1.0f, interval ) == 0;
+		}
+
+		bool test_map_names( ) {
+			char name[ max_map_name ];
+			copy_map_name( "maps/sp_a1_intro1.bsp", name, sizeof( name ) );
+			if( std::strcmp( name, "sp_a1_intro1" ) != 0 )
+				return false;
+			copy_map_name( "workshop\\123\\my_map", name, sizeof( name ) );
+			if( std::strcmp( name, "workshop/123/my_map" ) != 0 )
+				return false;
+			copy_map_name( nullptr, name, sizeof( name ) );
+			if( name[ 0 ] )
+				return false;
+
+			char small[ 4 ];
+			copy_map_name( "mp_coop_lobby_3", small, sizeof( small ) );
+			return std::strcmp( small, "mp_" ) == 0;
+		}
+
+		bool test_variant_text( ) {
+			char           text[ 64 ];
+			sdk::variant_t value{ };
+
+			value.m_type   = sdk::field_type_t::string_type;
+			value.m_string = "!player";
+			format_variant( value, text, sizeof( text ) );
+			if( std::strcmp( text, "!player" ) != 0 )
+				return false;
+
+			value.m_string = nullptr;
+			format_variant( value, text, sizeof( text ) );
+			if( text[ 0 ] )
+				return false;
+
+			value.m_type  = sdk::field_type_t::float_type;
+			value.m_float = 0.5f;
+			format_variant( value, text, sizeof( text ) );
+			if( std::strcmp( text, "0.5" ) != 0 )
+				return false;
+
+			value.m_type    = sdk::field_type_t::integer_type;
+			value.m_integer = -3;
+			format_variant( value, text, sizeof( text ) );
+			if( std::strcmp( text, "-3" ) != 0 )
+				return false;
+
+			value.m_type        = sdk::field_type_t::vector_type;
+			value.m_vector[ 0 ] = 1.0f;
+			value.m_vector[ 1 ] = 2.5f;
+			value.m_vector[ 2 ] = -4.0f;
+			format_variant( value, text, sizeof( text ) );
+			if( std::strcmp( text, "1 2.5 -4" ) != 0 )
+				return false;
+
+			value.m_type = sdk::field_type_t::void_type;
+			format_variant( value, text, sizeof( text ) );
+			return text[ 0 ] == '\0';
+		}
+
+		// a run from the first counted tick to the flags, then the level end.
+		bool test_cm_timer( ) {
+			constexpr float interval = 1.0f / 60.0f;
+			CmTimerTracker  timer;
+
+			// outside challenge mode the statistic counts but the timer doesn't.
+			if( timer.sample( false, 5.0f, 100, interval ).m_started )
+				return false;
+			timer.level_end( 101 );
+
+			// the first sample may come a few ticks late; the start is where the count began.
+			if( timer.sample( true, 0.0f, 200, interval ).m_started )
+				return false;
+			const cm_timer_change_t start = timer.sample( true, 3.0f * interval, 203, interval );
+			if( !start.m_started || start.m_start_tick != 200 || start.m_stopped || !timer.running( ) )
+				return false;
+
+			float seconds = 3.0f * interval;
+			for( std::int32_t tick = 204; tick < 204 + 600; ++tick ) {
+				seconds += interval;
+				const cm_timer_change_t change = timer.sample( true, seconds, tick, interval );
+				if( change.m_started || change.m_stopped )
+					return false;
+			}
+
+			// 603 ticks counted by the flags, and the time keeps counting after.
+			const cm_timer_change_t stop = timer.finish( seconds, 803, interval );
+			if( !stop.m_stopped || !stop.m_finished || stop.m_ticks != 603 || stop.m_stop_tick != 803 || timer.running( ) )
+				return false;
+			if( timer.finish( seconds, 804, interval ).m_stopped || timer.sample( true, seconds + interval, 804, interval ).m_started )
+				return false;
+
+			// the level end after a finish stops nothing more.
+			return !timer.level_end( 900 ).m_stopped;
+		}
+
+		// a reset stops the attempt unfinished and starts the next; a level
+		// end mid-attempt stops it unfinished.
+		bool test_cm_timer_reset( ) {
+			constexpr float interval = 1.0f / 60.0f;
+			CmTimerTracker  timer;
+			timer.sample( true, interval, 10, interval );
+			timer.sample( true, 2.0f * interval, 11, interval );
+
+			const cm_timer_change_t reset = timer.sample( true, interval, 12, interval );
+			if( !reset.m_stopped || reset.m_finished || reset.m_ticks != 2 || reset.m_stop_tick != 12 || !reset.m_started || reset.m_start_tick != 11 )
+				return false;
+
+			const cm_timer_change_t end = timer.level_end( 20 );
+			if( !end.m_stopped || end.m_finished || end.m_stop_tick != 20 || timer.running( ) )
+				return false;
+
+			// a finished attempt starts again once the statistic is reset.
+			timer.sample( true, interval, 30, interval );
+			timer.finish( 2.0f * interval, 31, interval );
+			const cm_timer_change_t again = timer.sample( true, interval, 40, interval );
+			return !again.m_stopped && again.m_started && again.m_start_tick == 39;
+		}
+
+		// every level event fires exactly once, and restart only for the same
+		// map without the menu in between.
+		bool test_level_tracker( ) {
+			LevelTracker level;
+			bool         restart{ };
+			if( level.frame( false, false, false, restart ) || level.level_shutdown( ) )
+				return false;
+
+			if( !level.map_loaded( "sp_a1_intro1" ) || std::strcmp( level.map( ), "sp_a1_intro1" ) != 0 )
+				return false;
+			if( level.frame( true, false, false, restart ) || level.frame( true, true, true, restart ) )
+				return false;
+			if( !level.frame( true, true, false, restart ) || restart || level.frame( true, true, false, restart ) )
+				return false;
+
+			// restart_level: the same map, never disconnected.
+			if( !level.level_shutdown( ) || level.level_shutdown( ) || level.map( )[ 0 ] )
+				return false;
+			level.map_loaded( "sp_a1_intro1" );
+			if( !level.frame( true, true, false, restart ) || !restart )
+				return false;
+
+			// the next map is no restart.
+			level.level_shutdown( );
+			level.map_loaded( "sp_a1_intro2" );
+			if( !level.frame( true, true, false, restart ) || restart )
+				return false;
+
+			// the same map again after the menu is a fresh start.
+			level.level_shutdown( );
+			level.frame( false, false, false, restart );
+			level.map_loaded( "sp_a1_intro2" );
+			return level.frame( true, true, false, restart ) && !restart;
+		}
+
+		bool test_launch_options( ) {
+			const char* const      arguments[]{ "portal2.exe", "-game", "portal2", "-p2sr_data", "D:/p2sr data", "-p2sr_safe", "+map", "sp_a1_intro1" };
+			const launch_options_t options = parse_launch_options( 8, arguments );
+			if( !options.m_safe || !options.m_data || std::strcmp( options.m_data, "D:/p2sr data" ) != 0 )
+				return false;
+
+			// a missing path is no path.
+			const char* const      missing[]{ "portal2.exe", "-p2sr_data", "-novid" };
+			const launch_options_t none = parse_launch_options( 3, missing );
+			return !none.m_data && !none.m_safe && !parse_launch_options( 0, nullptr ).m_data;
+		}
+
+		// detour a hand-written cdecl add( a, b ) and check that the
+		// replacement runs, the trampoline still adds, and remove restores it.
+		using add_fn_t = int( P2SR_CDECL* )( int, int );
+		add_fn_t g_add_original{ };
+
+		int P2SR_CDECL detoured_add( int a, int b ) {
+			return g_add_original( a, b ) + 100;
+		}
+
+		bool test_detour( ) {
+			// push ebp; mov ebp, esp; mov eax, [ebp+8]; add eax, [ebp+0xc]; pop ebp; ret
+			const std::uint8_t code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x03, 0x45, 0x0c, 0x5d, 0xc3 };
+			const std::size_t  size = os::page_size( );
+			auto*              page = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
+			if( !page )
+				return false;
+			std::memcpy( page, code, sizeof( code ) );
+			os::flush_instruction_cache( page, sizeof( code ) );
+			const auto add = reinterpret_cast< add_fn_t >( page );
+
+			bool passed = false;
+			{
+				Detour detour;
+				if( detour.install( page, 6, reinterpret_cast< void* >( &detoured_add ) ) ) {
+					g_add_original = reinterpret_cast< add_fn_t >( detour.trampoline( ) );
+					passed         = add( 2, 3 ) == 105 && g_add_original( 2, 3 ) == 5 && !detour.install( page, 6, reinterpret_cast< void* >( &detoured_add ) );
+					passed         = detour.remove( ) && passed;
+				}
+				passed = passed && std::memcmp( page, code, sizeof( code ) ) == 0 && add( 2, 3 ) == 5;
+
+				// too few bytes for the jump: refused, nothing changed.
+				passed = passed && !detour.install( page, 4, reinterpret_cast< void* >( &detoured_add ) ) && std::memcmp( page, code, sizeof( code ) ) == 0;
+			}
+
+			os::free_pages( page, size );
+			return passed;
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "functor_abi", test_functor_abi },
+		    { "bridge_slots", test_bridge_slots },
+		    { "bridge_signatures", test_bridge_signatures },
+		    { "ticks_from_seconds", test_ticks_from_seconds },
+		    { "map_names", test_map_names },
+		    { "variant_text", test_variant_text },
+		    { "cm_timer", test_cm_timer },
+		    { "cm_timer_reset", test_cm_timer_reset },
+		    { "level_tracker", test_level_tracker },
+		    { "launch_options", test_launch_options },
+		    { "detour", test_detour },
 		};
 	}
 
