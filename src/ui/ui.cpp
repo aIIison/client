@@ -164,11 +164,36 @@ namespace p2sr {
 		return capacity > 0 && bind( model, name, ui_value_t::text, buffer, capacity );
 	}
 
-	// lists of rows need RmlUi data types registered from field
-	// descriptions; that lands with the first screen that shows one (the CM
-	// browser, 3.1), so this reports failure until then.
-	bool Ui::bind_list( ui_model_t, const char*, const ui_field_t*, std::size_t, const void*, std::size_t, const std::size_t* ) {
-		return false;
+	// a list of plain rows: every field must fit in the row and text fields
+	// need a buffer. the rows stay the producer's and are read each frame the
+	// list is dirty, like any bound value.
+	bool Ui::bind_list( ui_model_t model, const char* name, const ui_field_t* fields, std::size_t field_count, const void* rows, std::size_t row_size, const std::size_t* row_count ) {
+		if( model == invalid_model || !valid_name( name ) || !fields || field_count == 0 || !rows || row_size == 0 || !row_count )
+			return false;
+
+		ui_command_t list = command( ui_command_t::kind_t::bind_list );
+		for( std::size_t index = 0; index < field_count; ++index ) {
+			const ui_field_t& field = fields[ index ];
+			const std::size_t size  = field.m_type == ui_value_t::toggle    ? sizeof( bool )
+			                          : field.m_type == ui_value_t::integer ? sizeof( std::int32_t )
+			                          : field.m_type == ui_value_t::decimal ? sizeof( float )
+			                                                                : field.m_capacity;
+			if( !valid_name( field.m_name ) || size == 0 || field.m_offset > row_size || size > row_size - field.m_offset )
+				return false;
+			list.m_fields.push_back( { field.m_name, field.m_type, field.m_offset, field.m_capacity } );
+		}
+
+		if( !UiBackend::instance( ).add_variable( model, name ) )
+			return false;
+
+		list.m_model     = model;
+		list.m_name      = name;
+		list.m_pointer   = const_cast< void* >( rows );
+		list.m_row_size  = row_size;
+		list.m_row_count = row_count;
+		UiBackend::instance( ).queue( std::move( list ) );
+
+		return true;
 	}
 
 	bool Ui::bind_event( ui_model_t model, const char* name, ui_event_fn_t callback, void* context ) {

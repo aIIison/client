@@ -43,12 +43,21 @@ namespace p2sr {
 			create_model,
 			destroy_model,
 			bind,
+			bind_list,
 			bind_event,
 			toast,
 			add_hud,
 			remove_hud,
 			hud_visible,
 			hud_position,
+		};
+
+		// one field of a bound list row, with its name copied.
+		struct field_t {
+			std::string m_name;
+			ui_value_t  m_type;
+			std::size_t m_offset;
+			std::size_t m_capacity;
 		};
 
 		kind_t        m_kind;
@@ -62,6 +71,11 @@ namespace p2sr {
 		std::int32_t  m_value{ };  // toast kind, visibility
 		float         m_x{ };
 		float         m_y{ };
+
+		// bind_list: the row layout, the row size and the live row count.
+		std::vector< field_t > m_fields;
+		std::size_t            m_row_size{ };
+		const std::size_t*     m_row_count{ };
 	};
 
 	// the one RmlUi host in the process. Ui (any instance) queues work here;
@@ -163,6 +177,10 @@ namespace p2sr {
 			std::array< variable_t, max_variables > m_variables;
 			std::string                             m_name;
 			void*                                   m_handle{ };  // Rml::DataModelConstructor, render thread only
+
+			// what RmlUi reads bound lists through; kept until the model goes.
+			// render thread only.
+			std::vector< std::shared_ptr< void > > m_lists;
 		};
 
 		struct screen_t {

@@ -126,6 +126,7 @@ target_link_libraries(ui_sandbox PRIVATE p2sr_core_lib)
 add_custom_command(TARGET p2sr_core POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/theme" "$<TARGET_FILE_DIR:p2sr_core>/ui/theme"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/test" "$<TARGET_FILE_DIR:p2sr_core>/ui/test"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/screens" "$<TARGET_FILE_DIR:p2sr_core>/ui/screens"
   VERBATIM
 )
 
