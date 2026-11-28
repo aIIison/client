@@ -1,10 +1,9 @@
+#include "files.h"
 #include "json.h"
+#include "text.h"
 #include "triggers.h"
 
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
-#include <sstream>
 
 namespace p2sr::triggers {
 	namespace {
@@ -145,17 +144,7 @@ namespace p2sr::triggers {
 		}
 
 		std::string vector_text( const vector_t& vector ) {
-			return "[ " + format_number( vector.m_x ) + ", " + format_number( vector.m_y ) + ", " + format_number( vector.m_z ) + " ]";
-		}
-
-		std::string read_text_file( const std::string& path, bool& exists ) {
-			std::ifstream file( std::filesystem::u8path( path ), std::ios::binary );
-			exists = static_cast< bool >( file );
-			std::ostringstream text;
-			if( exists )
-				text << file.rdbuf( );
-
-			return text.str( );
+			return "[ " + format_decimal( vector.m_x ) + ", " + format_decimal( vector.m_y ) + ", " + format_decimal( vector.m_z ) + " ]";
 		}
 
 		std::string set_file( const char* user_data, const char* folder, const char* map ) {
@@ -297,7 +286,7 @@ namespace p2sr::triggers {
 			case rule_kind_t::zone:
 			case rule_kind_t::portal:
 			case rule_kind_t::jump:
-				out += ", \"center\": " + vector_text( rule.m_zone.m_center ) + ", \"size\": " + vector_text( rule.m_zone.m_size ) + ", \"angle\": " + format_number( rule.m_zone.m_angle );
+				out += ", \"center\": " + vector_text( rule.m_zone.m_center ) + ", \"size\": " + vector_text( rule.m_zone.m_size ) + ", \"angle\": " + format_decimal( rule.m_zone.m_angle );
 				if( rule.m_portal != -1 )
 					out += std::string( ", \"portal\": " ) + ( rule.m_portal == 0 ? "\"blue\"" : "\"orange\"" );
 				break;
@@ -333,9 +322,8 @@ namespace p2sr::triggers {
 
 		// the player's own file wins over the base set for this map.
 		for( const std::string& path : { user_path( user_data, map ), base_path( user_data, map ) } ) {
-			bool              exists = false;
-			const std::string text   = read_text_file( path, exists );
-			if( !exists )
+			std::string text;
+			if( !read_file( path, text ) )
 				continue;
 
 			if( !read_set( text.data( ), text.size( ), set, error ) ) {

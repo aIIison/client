@@ -1,3 +1,4 @@
+#include "test_support.h"
 #include "tests.h"
 
 #include "address.h"
@@ -16,13 +17,13 @@
 #include "qpc.h"
 #include "xinput_throttle.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <system_error>
@@ -54,18 +55,12 @@ namespace p2sr::tests {
 			wait_a_millisecond( );
 			metrics->record_frame( );
 
-			std::error_code   error;
-			const std::string path = ( std::filesystem::temp_directory_path( error ) / "p2sr-test-metrics.csv" ).u8string( );
-			if( error || !metrics->dump( path ) )
+			const TempFolder  folder{ "metrics" };
+			const std::string path = folder.file( "metrics.csv" );
+			if( !metrics->dump( path ) )
 				return false;
-			std::ifstream input( std::filesystem::u8path( path ) );
-			std::string   line;
-			int           lines = 0;
-			while( std::getline( input, line ) )
-				++lines;
-			input.close( );
-			std::filesystem::remove( std::filesystem::u8path( path ), error );
-			return lines == 3;
+			const std::string text = read_text( path );
+			return std::count( text.begin( ), text.end( ), '\n' ) == 3;
 		}
 
 		bool test_overlay_metrics( ) {

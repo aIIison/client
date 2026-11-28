@@ -1,5 +1,8 @@
 #include "boot_log.h"
-#include "boot_text.h"
+
+#include "os.h"
+#include "text_windows.h"
+#include "user_data.h"
 
 #include <Windows.h>
 
@@ -8,7 +11,6 @@
 
 namespace p2sr::boot {
 	namespace {
-		HANDLE      g_log{ INVALID_HANDLE_VALUE };
 		std::string g_log_path;
 
 		// ntdll's module load notifications (documented as
@@ -40,39 +42,28 @@ namespace p2sr::boot {
 				return;
 
 			const std::wstring name( data->m_full_name->m_buffer, data->m_full_name->m_length / sizeof( wchar_t ) );
-			write_log( "[p2sr] module %s: %s", reason == dll_loaded ? "loaded" : "unloaded", to_utf8( name ).c_str( ) );
+			write_log( "[p2sr] module %s: %s", reason == dll_loaded ? "loaded" : "unloaded", os::to_utf8( name ).c_str( ) );
 		}
 	}
 
-	std::string user_data_folder( ) {
-		wchar_t     buffer[ MAX_PATH ]{ };
-		const DWORD length = GetEnvironmentVariableW( L"APPDATA", buffer, MAX_PATH );
-		if( length == 0 || length >= MAX_PATH )
-			return { };
-
-		return to_utf8( std::wstring( buffer, length ) ) + "\\P2SR Client";
-	}
-
 	void open_log( ) {
-		const std::string folder = user_data_folder( );
+		const std::string folder = os::user_data_folder( );
 		if( folder.empty( ) )
 			return;
 
-		const std::wstring logs = to_wide( folder + "\\logs" );
-		CreateDirectoryW( to_wide( folder ).c_str( ), nullptr );
+		const std::wstring logs = os::to_wide_path( folder + "/logs" );
+		CreateDirectoryW( os::to_wide_path( folder ).c_str( ), nullptr );
 		CreateDirectoryW( logs.c_str( ), nullptr );
 
-		// keep the previous run for bug reports. a log another running copy
-		// still holds stays where it is, and this run appends to it.
-		const std::wstring current  = logs + L"\\p2sr.log";
-		const std::wstring previous = logs + L"\\p2sr.previous.log";
+		// keep the previous run for bug reports. the path keeps '\'
+		// separators, as the error dialog shows it.
+		const std::wstring current  = os::to_wide_path( folder + "/logs/p2sr.log" );
+		const std::wstring previous = os::to_wide_path( folder + "/logs/p2sr.previous.log" );
 		MoveFileExW( current.c_str( ), previous.c_str( ), MOVEFILE_REPLACE_EXISTING );
 
-		// append-only, so the core's own handle on the same file never
-		// overwrites our lines or we its.
-		g_log = CreateFileW( current.c_str( ), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr );
-		if( g_log != INVALID_HANDLE_VALUE )
-			g_log_path = to_utf8( current );
+		const std::string path = os::to_utf8( current );
+		if( os::append_file( path, nullptr, 0 ) )
+			g_log_path = path;
 	}
 
 	const std::string& log_path( ) {
@@ -80,35 +71,19 @@ namespace p2sr::boot {
 	}
 
 	void write_log( const char* format, ... ) {
-		SYSTEMTIME time{ };
-		GetLocalTime( &time );
-
-		char      line[ 4096 ]{ };
-		const int prefix = std::snprintf( line, sizeof( line ), "%02u:%02u:%02u.%03u ", time.wHour, time.wMinute, time.wSecond, time.wMilliseconds );
-
+		char         line[ 4096 ]{ };
 		std::va_list arguments;
 		va_start( arguments, format );
-		const int written = std::vsnprintf( line + prefix, sizeof( line ) - prefix - 1, format, arguments );
+		const std::size_t length = os::format_log_line( line, sizeof( line ), format, arguments );
 		va_end( arguments );
 
-		// a line that didn't fit is cut, never dropped.
-		std::size_t length = static_cast< std::size_t >( prefix ) + ( written < 0 ? 0 : static_cast< std::size_t >( written ) );
-		if( length > sizeof( line ) - 2 )
-			length = sizeof( line ) - 2;
-		line[ length++ ] = '\n';
-		line[ length ]   = '\0';
-
-		OutputDebugStringA( line );
-		if( g_log == INVALID_HANDLE_VALUE )
-			return;
-
-		DWORD unused{ };
-		WriteFile( g_log, line, static_cast< DWORD >( length ), &unused, nullptr );
+		os::debug_print( line );
+		if( !g_log_path.empty( ) )
+			os::append_file( g_log_path, line, length );
 	}
 
 	void log_module_loads( ) {
-		const HMODULE ntdll                 = GetModuleHandleW( L"ntdll.dll" );
-		const auto    register_notification = ntdll ? reinterpret_cast< register_dll_notification_fn_t >( GetProcAddress( ntdll, "LdrRegisterDllNotification" ) ) : nullptr;
+		const auto register_notification = reinterpret_cast< register_dll_notification_fn_t >( os::module_export( os::find_module( "ntdll.dll" ), "LdrRegisterDllNotification" ) );
 		if( !register_notification ) {
 			write_log( "[p2sr] module loads aren't logged: LdrRegisterDllNotification is missing" );
 			return;

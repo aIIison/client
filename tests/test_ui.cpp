@@ -10,6 +10,7 @@
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "store.h"
+#include "test_support.h"
 #include "tests.h"
 #include "ui.h"
 #include "ui_backend.h"
@@ -318,29 +319,24 @@ namespace p2sr::tests {
 		// a store with a PB of 9.42 split at Entry 1.97 and Button 5.02, a
 		// timer running against it, and the HUD watching both.
 		struct hud_rig_t {
-			std::filesystem::path m_path;
-			Events                m_events;
-			Store                 m_store;
-			Config                m_config;
-			Ui                    m_ui;
-			timer::Timer          m_timer;
-			hud::Hud              m_hud;
-			game_state_t          m_state{ };
-			std::uint64_t         m_frame{ };
+			TempFolder    m_folder{ "hud" };
+			Events        m_events;
+			Store         m_store;
+			Config        m_config;
+			Ui            m_ui;
+			timer::Timer  m_timer;
+			hud::Hud      m_hud;
+			game_state_t  m_state{ };
+			std::uint64_t m_frame{ };
 
 			~hud_rig_t( ) {
 				m_hud.remove( );
 				m_timer.remove( );
 				m_store.close( );
-				std::error_code error;
-				std::filesystem::remove_all( m_path, error );
 			}
 
 			bool start( ) {
-				std::error_code error;
-				m_path = std::filesystem::temp_directory_path( error ) / ( "p2sr_test_hud_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
-				std::filesystem::create_directories( m_path, error );
-				const std::string folder = m_path.u8string( );
+				const std::string folder = m_folder.path( );
 				if( !m_store.open( folder.c_str( ) ) )
 					return false;
 
@@ -609,14 +605,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_menu_formats( ) {
-			char ticks[ 16 ]{ };
-			menu::format_ticks( 565, ticks, sizeof( ticks ) );
-			const bool time = std::strcmp( ticks, "9.42" ) == 0;
-			menu::format_ticks( 5708, ticks, sizeof( ticks ) );
-			const bool minutes = std::strcmp( ticks, "1:35.13" ) == 0;
-			menu::format_ticks( no_time, ticks, sizeof( ticks ) );
-
-			return time && minutes && std::strcmp( ticks, "-" ) == 0 && menu_text( menu::format_ago, 30, "just now" ) && menu_text( menu::format_ago, 150, "2 min ago" ) &&
+			return menu_text( menu::format_ago, 30, "just now" ) && menu_text( menu::format_ago, 150, "2 min ago" ) &&
 			       menu_text( menu::format_ago, 3 * 3600 + 5, "3 h ago" ) && menu_text( menu::format_ago, 90000, "yesterday" ) && menu_text( menu::format_ago, 5 * 86400, "5 days ago" ) &&
 			       menu_text( menu::format_play_time, 45, "45s" ) && menu_text( menu::format_play_time, 720, "12m" ) && menu_text( menu::format_play_time, 4320, "1h 12m" ) &&
 			       menu_text( menu::format_play_time, -5, "0s" );
@@ -625,19 +614,11 @@ namespace p2sr::tests {
 		// a store in a temp folder with a few attempts, read back after the
 		// worker wrote them.
 		struct menu_store_t {
-			std::filesystem::path m_path;
-			Store                 m_store;
-
-			menu_store_t( ) {
-				std::error_code error;
-				m_path = std::filesystem::temp_directory_path( error ) / ( "p2sr_test_menu_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
-				std::filesystem::create_directories( m_path, error );
-			}
+			TempFolder m_folder{ "menu" };
+			Store      m_store;
 
 			~menu_store_t( ) {
 				m_store.close( );
-				std::error_code error;
-				std::filesystem::remove_all( m_path, error );
 			}
 
 			void record( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t at ) {
@@ -651,8 +632,7 @@ namespace p2sr::tests {
 			}
 
 			bool fill( ) {
-				const std::string folder = m_path.u8string( );
-				if( !m_store.open( folder.c_str( ) ) )
+				if( !m_store.open( m_folder.path( ) ) )
 					return false;
 				record( "sp_a1_intro4", attempt_result_t::finished, 640, 1000 );
 				record( "sp_a1_intro4", attempt_result_t::finished, 637, 1100 );
@@ -660,7 +640,7 @@ namespace p2sr::tests {
 				record( "sp_a1_intro2", attempt_result_t::finished, 572, 1300 );
 				record( "sp_a1_intro2", attempt_result_t::finished, 565, 1400 );
 				m_store.close( );
-				return m_store.open( folder.c_str( ) );
+				return m_store.open( m_folder.path( ) );
 			}
 		};
 

@@ -123,10 +123,6 @@ namespace p2sr::triggers {
 	// exact, or the pattern's text before a trailing '*' starts the name.
 	bool name_matches( const std::string& pattern, const char* name ) noexcept;
 
-	// the shortest decimal text that reads back as the same float, so files
-	// keep "0.031" and "-10272.05" as written.
-	std::string format_number( float value );
-
 	// ---- the file format --------------------------------------------------------
 
 	// read a set from <map>.triggers.json text. false with a message for bad

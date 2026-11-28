@@ -1,13 +1,12 @@
 #include "demos/demos.h"
 #include "events.h"
 #include "store.h"
+#include "test_support.h"
 #include "tests.h"
 
-#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -85,7 +84,7 @@ namespace p2sr::tests {
 			}
 			void stop( ) override {
 				const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
-				std::ofstream( m_folder / ( m_name + ".dem" ), std::ios::binary ).write( reinterpret_cast< const char* >( bytes.data( ) ), static_cast< std::streamsize >( bytes.size( ) ) );
+				write_file( ( m_folder / ( m_name + ".dem" ) ).u8string( ), std::string( bytes.begin( ), bytes.end( ) ) );
 				++m_stops;
 			}
 			std::string finished_path( const char* name ) override {
@@ -101,8 +100,9 @@ namespace p2sr::tests {
 		std::int64_t g_clock{ 1700000000 };
 
 		bool test_recording( ) {
-			std::error_code error;
-			const fs::path  root = fs::temp_directory_path( error ) / ( "p2sr_test_demos_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
+			const TempFolder folder{ "demos" };
+			const fs::path   root = fs::u8path( folder.path( ) );
+			std::error_code  error;
 			fs::create_directories( root / "game", error );
 			const std::string user = root.u8string( );
 
@@ -162,7 +162,6 @@ namespace p2sr::tests {
 
 			demos.remove( );
 			store.close( );
-			fs::remove_all( root, error );
 			if( !( ok && pruned && indexed && coexist && disabled ) )
 				std::printf( "  ok=%d pruned=%d indexed=%d (count %zu) coexist=%d disabled=%d\n", ok, pruned, indexed, count, coexist, disabled );
 			return ok && pruned && indexed && coexist && disabled;

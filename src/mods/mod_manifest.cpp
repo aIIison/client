@@ -1,26 +1,12 @@
 #include "mod_manifest.h"
 
 #include "json.h"
+#include "text.h"
 
 #include <cstring>
 
 namespace p2sr::mods {
 	namespace {
-		bool is_lower_or_digit( char value ) noexcept {
-			return ( value >= 'a' && value <= 'z' ) || ( value >= '0' && value <= '9' ) || value == '_';
-		}
-
-		// ^[a-z][a-z0-9_]{min-1,max-1}$
-		bool valid_id( const std::string& id, std::size_t minimum, std::size_t maximum ) noexcept {
-			if( id.size( ) < minimum || id.size( ) > maximum || id[ 0 ] < 'a' || id[ 0 ] > 'z' )
-				return false;
-			for( const char value : id ) {
-				if( !is_lower_or_digit( value ) )
-					return false;
-			}
-			return true;
-		}
-
 		// whole numbers without leading zeros, separated by dots.
 		bool numbers( const std::string& text, std::size_t count, std::size_t& consumed ) {
 			std::size_t position = 0;
@@ -78,11 +64,6 @@ namespace p2sr::mods {
 			return true;
 		}
 
-		bool ends_with( const std::string& text, const char* suffix ) {
-			const std::size_t length = std::strlen( suffix );
-			return text.size( ) >= length && text.compare( text.size( ) - length, length, suffix ) == 0;
-		}
-
 		bool only_keys( const json::value_t& object, std::initializer_list< const char* > keys, const char* where, std::string& error ) {
 			for( const std::string& key : object.m_keys ) {
 				bool known = false;
@@ -133,7 +114,7 @@ namespace p2sr::mods {
 				if( !text( item, "id", document.m_id, true, 32, error ) || !text( item, "document", document.m_document, true, 200, error ) ||
 				    !text( item, hud ? "label" : "title", document.m_title, true, 64, error ) )
 					return false;
-				if( !valid_id( document.m_id, 1, 32 ) || !valid_relative_path( document.m_document ) || !ends_with( document.m_document, ".rml" ) ) {
+				if( !valid_identifier( document.m_id, 1, 32 ) || !valid_relative_path( document.m_document ) || !ends_with( document.m_document, ".rml" ) ) {
 					error = where + " needs a snake_case id and a relative .rml path";
 					return false;
 				}
@@ -192,7 +173,7 @@ namespace p2sr::mods {
 		    !text( root, "api_version", api_version, true, 16, error ) || !text( root, "run_status", run_status, true, 32, error ) || !text( root, "$schema", schema, false, 512, error ) )
 			return false;
 
-		if( !valid_id( manifest.m_id, 2, 32 ) ) {
+		if( !valid_identifier( manifest.m_id, 2, 32 ) ) {
 			error = "\"id\" must be 2 to 32 lowercase letters, digits and underscores, starting with a letter";
 			return false;
 		}

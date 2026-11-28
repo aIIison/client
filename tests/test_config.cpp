@@ -1,71 +1,16 @@
 #include "config.h"
 #include "config_file.h"
+#include "test_support.h"
 #include "tests.h"
 
-#include <chrono>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <system_error>
 
 namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
-
-		// a fresh folder under the system temp directory, removed with
-		// everything in it when the test ends.
-		class TempFolder {
-		public:
-			~TempFolder( ) {
-				std::error_code error;
-				fs::remove_all( m_path, error );
-			}
-
-			explicit TempFolder( const char* name ) {
-				static unsigned counter{ };
-				std::error_code error;
-				const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
-				m_path                = fs::temp_directory_path( error ) / ( "p2sr_test_" + std::string{ name } + "_" + std::to_string( stamp ) + "_" + std::to_string( ++counter ) );
-				fs::create_directories( m_path, error );
-				m_text = m_path.u8string( );
-			}
-
-			TempFolder( const TempFolder& )            = delete;
-			TempFolder& operator=( const TempFolder& ) = delete;
-
-			const char* path( ) const noexcept {
-				return m_text.c_str( );
-			}
-
-			fs::path file( const char* name ) const {
-				return m_path / name;
-			}
-
-			std::size_t count( const char* prefix ) const {
-				std::size_t     found{ };
-				std::error_code error;
-				for( const fs::directory_entry& entry : fs::directory_iterator{ m_path, error } )
-					if( entry.path( ).filename( ).u8string( ).rfind( prefix, 0 ) == 0 )
-						++found;
-				return found;
-			}
-
-		private:
-			fs::path    m_path;
-			std::string m_text;
-		};
-
-		void write_text( const fs::path& path, const std::string& text ) {
-			std::ofstream file{ path, std::ios::binary | std::ios::trunc };
-			file << text;
-		}
-
-		std::string read_text( const fs::path& path ) {
-			std::ifstream file{ path, std::ios::binary };
-			return { std::istreambuf_iterator< char >{ file }, std::istreambuf_iterator< char >{} };
-		}
 
 		setting_info_t toggle_setting( const char* name, bool fallback, bool per_profile ) {
 			return { name, "client", "HUD", "Show timer", "Shows the timer while a run is going.", setting_type_t::toggle, fallback ? 1.0 : 0.0, 0.0, 1.0, nullptr, per_profile };
@@ -221,7 +166,7 @@ namespace p2sr::tests {
 		// and written back, so it is there when the setting returns.
 		bool test_config_unknown_kept( ) {
 			TempFolder folder{ "config_unknown" };
-			write_text( folder.file( config_file_name ), "version = 1\n[shared]\nhud_timer = 0\nmod.speedometer.size = 3\n[practice]\nmod.speedometer.label = \"km/h\"\n" );
+			write_file( folder.file( config_file_name ), "version = 1\n[shared]\nhud_timer = 0\nmod.speedometer.size = 3\n[practice]\nmod.speedometer.label = \"km/h\"\n" );
 			{
 				Config config;
 				if( !config.load( folder.path( ) ) )
@@ -255,11 +200,11 @@ namespace p2sr::tests {
 		bool test_config_corrupt( ) {
 			TempFolder        folder{ "config_corrupt" };
 			const std::string garbage = "\x01\x02 this is not a config file\nhud_timer 0\n";
-			write_text( folder.file( config_file_name ), garbage );
+			write_file( folder.file( config_file_name ), garbage );
 			{
 				Config             config;
 				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true, false ) );
-				if( config.load( folder.path( ) ) || !config.toggle( timer ) || folder.count( "config.ini.corrupt-" ) != 1 || fs::exists( folder.file( config_file_name ) ) )
+				if( config.load( folder.path( ) ) || !config.toggle( timer ) || folder.count( "config.ini.corrupt-" ) != 1 || fs::exists( fs::u8path( folder.file( config_file_name ) ) ) )
 					return false;
 
 				if( !config.set_toggle( timer, false ) || !config.save( ) )
@@ -276,7 +221,7 @@ namespace p2sr::tests {
 		bool test_config_newer( ) {
 			TempFolder        folder{ "config_newer" };
 			const std::string future = "version = 99\n[future_section]\nwhatever = 1\n";
-			write_text( folder.file( config_file_name ), future );
+			write_file( folder.file( config_file_name ), future );
 
 			Config             config;
 			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true, false ) );
@@ -288,7 +233,7 @@ namespace p2sr::tests {
 		// dropped and that setting keeps its default; the rest load.
 		bool test_config_invalid_values( ) {
 			TempFolder folder{ "config_values" };
-			write_text( folder.file( config_file_name ), "version = 1\n[shared]\nhud_timer = maybe\ndemo_limit = 5000\nboard_url = 12\nrestart_key = 7.5\n"
+			write_file( folder.file( config_file_name ), "version = 1\n[shared]\nhud_timer = maybe\ndemo_limit = 5000\nboard_url = 12\nrestart_key = 7.5\n"
 			                                             "[challenge_mode]\nghost.opacity = \"0.75\"\nauto_restart = true\n" );
 
 			Config config;
@@ -310,7 +255,7 @@ namespace p2sr::tests {
 			changes_t          changes;
 			config.add_listener( &count_change, &changes );
 
-			write_text( folder.file( config_file_name ), "version = 1\nprofile = fullgame\n[shared]\nhud_timer = 1\n[fullgame]\nauto_restart = 1\n" );
+			write_file( folder.file( config_file_name ), "version = 1\nprofile = fullgame\n[shared]\nhud_timer = 1\n[fullgame]\nauto_restart = 1\n" );
 			return config.load( folder.path( ) ) && changes.m_calls == 1 && changes.m_last == restart && config.profile( ) == config_profile_t::fullgame &&
 			       config.toggle( restart ) && config.toggle( timer );
 		}

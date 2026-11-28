@@ -3,15 +3,18 @@
 #include "events.h"
 #include "feature_table.h"
 #include "test_mode.h"
+#include "test_support.h"
 #include "tests.h"
+#include "text.h"
 #include "version.h"
 
 #include <chrono>
+#include <clocale>
+#include <cstdio>
 #include <thread>
 #include <cstring>
 #include <cwchar>
 #include <filesystem>
-#include <fstream>
 #include <system_error>
 #include <iterator>
 #include <string>
@@ -165,9 +168,9 @@ namespace p2sr::tests {
 		// install, and fires mode_changed.
 		bool test_client_lifecycle( ) {
 			namespace fs = std::filesystem;
-			std::error_code error;
-			const fs::path  root = fs::temp_directory_path( error ) / "p2sr_test_client";
-			fs::remove_all( root, error );
+			std::error_code  error;
+			const TempFolder temp{ "client" };
+			const fs::path   root = fs::u8path( temp.file( "client" ) );
 
 			{
 				Client            fresh;
@@ -182,7 +185,7 @@ namespace p2sr::tests {
 			// failure must be listed.
 			fs::create_directories( root, error );
 			const fs::path blocker = root / "not_a_folder";
-			std::ofstream( blocker ).put( 0 );
+			write_file( blocker.u8string( ), std::string( 1, '\0' ) );
 			const std::string blocked = blocker.u8string( );
 
 			Client client;
@@ -213,9 +216,7 @@ namespace p2sr::tests {
 
 			client.shutdown( );
 			client.shutdown( );
-			const bool stopped = !client.started( );
-			fs::remove_all( root, error );
-			return stopped;
+			return !client.started( );
 		}
 
 		bool same_values( const std::vector< boot::argument_t >& arguments, const std::vector< std::string >& expected ) {
@@ -278,7 +279,7 @@ namespace p2sr::tests {
 				return false;
 
 			return boot::is_game_executable( "D:/P2/Portal2.exe" ) && !boot::is_game_executable( "portal2.exe.old" ) && !boot::is_game_executable( "xportal2.exe" ) &&
-			       boot::folder_of( R"(D:\P 2\portal2.exe)" ) == R"(D:\P 2)" && boot::folder_of( "portal2.exe" ).empty( );
+			       folder_of( R"(D:\P 2\portal2.exe)" ) == R"(D:\P 2)" && folder_of( "portal2.exe" ).empty( );
 		}
 
 		// -novid and -vulkan are added once, in front of the user's arguments,
@@ -512,7 +513,100 @@ namespace p2sr::tests {
 			return mismatch && timeout && explicit_fail && engine && unreadable;
 		}
 
+		bool test_text_copy( ) {
+			char cut[ 4 ];
+			copy_text( cut, sizeof( cut ), "abcdef" );
+			if( std::strcmp( cut, "abc" ) != 0 )
+				return false;
+
+			// "aé" is 3 bytes; a 3-byte buffer holds "a" and the terminator.
+			char tight[ 3 ];
+			copy_text( tight, std::string{ "a\xC3\xA9" } );
+			if( std::strcmp( tight, "a" ) != 0 )
+				return false;
+
+			char empty[ 8 ]{ 'x' };
+			copy_text( empty, static_cast< const char* >( nullptr ) );
+
+			return empty[ 0 ] == '\0';
+		}
+
+		bool test_text_helpers( ) {
+			return folder_of( R"(a/b\c.txt)" ) == R"(a/b)" && folder_of( "c.txt" ).empty( ) && base_name( R"(a/b\c.txt)" ) == "c.txt" && base_name( "c.txt" ) == "c.txt" &&
+			       equal_without_case( "Portal2.EXE", "portal2.exe" ) && !equal_without_case( "portal2.ex", "portal2.exe" ) && equal_without_case( std::string{ "-NoVid" }, "-novid" ) &&
+			       contains_without_case( "Timer Visible", "visi" ) && !contains_without_case( "Timer", "timers" ) && contains_without_case( "", "" ) &&
+			       ends_with( "hud.rml", ".rml" ) && !ends_with( "rml", ".rml" ) && trim( " \t a b \r\n" ) == "a b" && trim( " \r", " " ) == "\r" && trim( "   " ).empty( ) &&
+			       valid_identifier( "hud_timer2", 1, 32 ) && !valid_identifier( "Hud", 1, 32 ) && !valid_identifier( "2hud", 1, 32 ) && !valid_identifier( "a", 2, 32 ) &&
+			       !valid_identifier( "abc", 1, 2 ) && !valid_identifier( std::string( "ab\0c", 4 ), 1, 32 ) && !valid_identifier( static_cast< const char* >( nullptr ), 0, 32 );
+		}
+
+		bool numbers_round_trip( ) {
+			double value{ };
+			char   fixed[ 16 ]{ };
+			format_fixed( fixed, sizeof( fixed ), 0.25, 2 );
+
+			return format_decimal( 0.1f ) == "0.1" && format_decimal( -10272.05f ) == "-10272.05" && format_decimal( 1e10f ) == "10000000000" && format_decimal( 0.0f ) == "0" &&
+			       format_decimal( 1e-7f ) == "0.0000001" && std::strcmp( fixed, "0.25" ) == 0 && parse_decimal( "0.25", value ) && value == 0.25 && parse_decimal( "1e-7", value ) &&
+			       parse_decimal( "-3", value ) && value == -3.0 && !parse_decimal( "1,5", value ) && !parse_decimal( "", value ) && !parse_decimal( "nan", value ) && !parse_decimal( "1e999", value ) &&
+			       !parse_decimal( "1.5x", value );
+		}
+
+		// the numbers read and write '.' in any locale: the game may switch
+		// the C library to one with a ',' decimal point.
+		bool test_text_numbers( ) {
+			if( !numbers_round_trip( ) )
+				return false;
+
+			const char*       current = std::setlocale( LC_NUMERIC, nullptr );
+			const std::string previous{ current ? current : "C" };
+			bool              comma{ };
+			for( const char* name : { "de_DE.UTF-8", "de_DE.utf8", "de_DE", "German_Germany.1252", "de-DE", "fr_FR.UTF-8", "fr_FR" } ) {
+				if( std::setlocale( LC_NUMERIC, name ) && locale_decimal_point( ) == ',' ) {
+					comma = true;
+					break;
+				}
+			}
+			if( !comma ) {
+				std::setlocale( LC_NUMERIC, previous.c_str( ) );
+				std::printf( "  (no locale with a ',' decimal point here; checked in \"C\" only)\n" );
+				return true;
+			}
+
+			const bool passed = numbers_round_trip( );
+			std::setlocale( LC_NUMERIC, previous.c_str( ) );
+
+			return passed;
+		}
+
+		// whole files in a folder with a non-ASCII name: written through a
+		// temporary, read back within a size limit, moved aside under a
+		// fresh name each time.
+		bool test_files( ) {
+			namespace fs = std::filesystem;
+			const TempFolder  folder{ "files" };
+			const std::string dir = folder.file( "\xc3\xa9t\xc3\xa9" );
+			std::error_code   error;
+			fs::create_directories( fs::u8path( dir ), error );
+
+			const std::string path = dir + "/a.txt";
+			std::string       text;
+			bool              ok = write_file( path, "hello" ) && read_file( path, text ) && text == "hello" && write_file( path, "bye" ) && read_text( path ) == "bye" &&
+			          !fs::exists( fs::u8path( path + ".tmp" ), error );
+			ok = ok && !read_file( path, text, 2 ) && text.empty( ) && !read_file( dir + "/missing.txt", text ) && move_aside( dir + "/missing.txt" ).empty( );
+
+			const std::string first  = move_aside( path );
+			ok                       = ok && !first.empty( ) && first.find( ".corrupt-" ) != std::string::npos && !fs::exists( fs::u8path( path ), error ) && read_text( first ) == "bye";
+			const std::string second = write_file( path, "again" ) ? move_aside( path ) : std::string{ };
+			ok                       = ok && !second.empty( ) && second != first && read_text( second ) == "again" && read_text( first ) == "bye";
+
+			return ok;
+		}
+
 		constexpr test_t tests[]{
+		    { "files", test_files },
+		    { "text copy", test_text_copy },
+		    { "text helpers", test_text_helpers },
+		    { "text numbers", test_text_numbers },
 		    { "test script", test_test_script },
 		    { "test mode run", test_test_mode_run },
 		    { "test mode same frame", test_test_mode_same_frame },

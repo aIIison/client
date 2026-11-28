@@ -24,8 +24,8 @@ namespace p2sr {
 	// so this header needn't include RmlUi's input header. 0 is KI_UNKNOWN.
 	int rml_key( os::key_t key ) noexcept;
 
-	// write the device's back buffer to a 32-bit BMP at path (UTF-8 on
-	// Linux, the system code page on Windows); false for other formats.
+	// write the device's back buffer to a 32-bit BMP at a UTF-8 path; false
+	// for other formats.
 	bool save_back_buffer( IDirect3DDevice9* device, const char* path );
 
 	// the RmlUi context scaled so a 1600x900 mockup maps 1:1: dp per pixel.
