@@ -13,17 +13,17 @@ namespace p2sr::sdk {
 		static constexpr std::size_t find_command_slot{ 13 };
 
 		void RegisterCommand( void* command ) {
-			using function_t = void( __thiscall* )( void*, void* );
+			using function_t = void( P2SR_THISCALL* )( void*, void* );
 			invoke< register_command_slot, function_t >( command );
 		}
 
 		void UnregisterCommand( void* command ) {
-			using function_t = void( __thiscall* )( void*, void* );
+			using function_t = void( P2SR_THISCALL* )( void*, void* );
 			invoke< unregister_command_slot, function_t >( command );
 		}
 
 		void* FindCommand( const char* name ) {
-			using function_t = void*(__thiscall*)( void*, const char* );
+			using function_t = void*(P2SR_THISCALL*)( void*, const char* );
 			return invoke< find_command_slot, function_t >( name );
 		}
 	};

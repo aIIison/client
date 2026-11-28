@@ -1,5 +1,6 @@
 #pragma once
 
+#include "abi.h"
 #include "address.h"
 
 #include <cstdint>
@@ -10,7 +11,7 @@
 namespace p2sr::x86 {
 
 	// encode one x86 rel32 branch and pad the displaced span.
-	__forceinline std::vector< std::uint8_t > relative_branch( Address instruction, Address target, std::uint8_t opcode, size_t size = 5 ) {
+	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_branch( Address instruction, Address target, std::uint8_t opcode, size_t size = 5 ) {
 		if( !instruction || !target )
 			return { };
 		if( size < 5 )
@@ -31,12 +32,12 @@ namespace p2sr::x86 {
 	}
 
 	// encode one x86 near call.
-	__forceinline std::vector< std::uint8_t > relative_call( Address instruction, Address target, size_t size = 5 ) {
+	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_call( Address instruction, Address target, size_t size = 5 ) {
 		return relative_branch( instruction, target, 0xe8, size );
 	}
 
 	// encode one x86 near jump.
-	__forceinline std::vector< std::uint8_t > relative_jump( Address instruction, Address target, size_t size = 5 ) {
+	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_jump( Address instruction, Address target, size_t size = 5 ) {
 		return relative_branch( instruction, target, 0xe9, size );
 	}
 

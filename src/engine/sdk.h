@@ -19,12 +19,14 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		// layout mirrors the engine-owned CCommand passed to callbacks.
-		int         m_argc;
-		int         m_argv0_size;
-		char        m_args_buffer[ 512 ];
-		char        m_argv_buffer[ 512 ];
-		const char* m_argv[ 64 ];
+		// layout mirrors the engine-owned CCommand passed to callbacks. the
+		// fields only the engine reads are marked, because Clang warns about
+		// unused private fields.
+		int                   m_argc;
+		[[maybe_unused]] int  m_argv0_size;
+		[[maybe_unused]] char m_args_buffer[ 512 ];
+		[[maybe_unused]] char m_argv_buffer[ 512 ];
+		const char*           m_argv[ 64 ];
 	};
 
 	static_assert( sizeof( CCommand ) == 1288, "Portal 2 CCommand ABI changed" );

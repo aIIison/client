@@ -4,9 +4,10 @@ namespace p2sr::game {
 
 	namespace {
 
-		// Portal 2 on Linux. nothing is found yet: the client module path and
-		// the device signature arrive with the Linux port (#17) and the
-		// renderer RE (#18), so whatever needs them stays off.
+		// Portal 2 on Linux. nothing is filled in yet: the module names, the
+		// ConColorMsg export, the client module path and the device signature
+		// need the Linux binaries (#36, #8), so every module lookup finds
+		// nothing and whatever needs one stays off.
 		engine_signatures_t portal2_linux( ) noexcept {
 			return { };
 		}

@@ -1,8 +1,10 @@
 #pragma once
 
+#include "abi.h"
 #include "address.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 
 namespace p2sr::sdk {
@@ -10,8 +12,11 @@ namespace p2sr::sdk {
 	// common, data-free view over a Source interface returned by CreateInterface.
 	class Interface {
 	public:
+		// wrappers are reached through engine pointers that may be null. the
+		// address is compared as an integer because Clang rejects a null test
+		// of this outright.
 		bool valid( ) const noexcept {
-			return this && *reinterpret_cast< void* const* const* >( this );
+			return reinterpret_cast< std::uintptr_t >( this ) != 0 && *reinterpret_cast< void* const* const* >( this );
 		}
 
 	protected:

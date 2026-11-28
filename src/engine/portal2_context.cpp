@@ -7,18 +7,20 @@
 namespace p2sr {
 
 	void portal2_modules_t::refresh( ) noexcept {
-		m_engine          = Module{ L"engine.dll" };
-		m_input_system    = Module{ L"inputsystem.dll" };
-		m_client          = Module{ L"client.dll" };
-		m_material_system = Module{ L"materialsystem.dll" };
-		m_surface         = Module{ L"vguimatsurface.dll" };
-		m_vgui            = Module{ L"vgui2.dll" };
-		m_shader_api      = Module{ L"shaderapivk.dll" };
-		m_dxvk_d3d9       = Module{ L"dxvk_d3d9.dll" };
-		m_vulkan          = Module{ L"vulkan-1.dll" };
-		m_vstdlib         = Module{ L"vstdlib.dll" };
-		m_tier0           = Module{ L"tier0.dll" };
-		m_core            = Module::containing( reinterpret_cast< const void* >( &find_dxvk_device ) );
+		// the file names differ per OS; they come from the signature files.
+		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
+		m_engine                               = Module{ names.engine_module };
+		m_input_system                         = Module{ names.input_system_module };
+		m_client                               = Module{ names.client_module };
+		m_material_system                      = Module{ names.material_system_module };
+		m_surface                              = Module{ names.surface_module };
+		m_vgui                                 = Module{ names.vgui_module };
+		m_shader_api                           = Module{ names.shader_api_module };
+		m_dxvk_d3d9                            = Module{ names.dxvk_d3d9_module };
+		m_vulkan                               = Module{ names.vulkan_module };
+		m_vstdlib                              = Module{ names.vstdlib_module };
+		m_tier0                                = Module{ names.tier0_module };
+		m_core                                 = Module::containing( reinterpret_cast< const void* >( &find_dxvk_device ) );
 	}
 
 	void Portal2Interfaces::connect( sdk::create_interface_fn_t engine_factory, const portal2_modules_t& modules ) noexcept {
@@ -43,7 +45,7 @@ namespace p2sr {
 			return;
 
 		// older Source branches also expose ICvar through a vstdlib factory getter.
-		using get_factory_fn_t = sdk::create_interface_fn_t( __cdecl* )( );
+		using get_factory_fn_t = sdk::create_interface_fn_t( P2SR_CDECL* )( );
 		const auto get_factory = modules.m_vstdlib.export_function< get_factory_fn_t >( "VStdLib_GetICVarFactory" );
 		if( get_factory )
 			m_cvar = sdk::InterfaceFactory{ get_factory( ) }.get< sdk::ICvar >( );

@@ -6,7 +6,6 @@
 #include "platform_signatures.h"
 #include "portal2_context.h"
 
-#include <cwctype>
 #include <string>
 
 namespace p2sr::game {
@@ -14,17 +13,21 @@ namespace p2sr::game {
 
 		const profile_t* g_active{ };
 
-		std::wstring lower( std::wstring value ) {
-			for( wchar_t& character : value )
-				character = static_cast< wchar_t >( std::towlower( character ) );
+		// paths are UTF-8; only ASCII letters fold, which covers the game's own
+		// directory and file names.
+		std::string lower( std::string value ) {
+			for( char& character : value ) {
+				if( character >= 'A' && character <= 'Z' )
+					character = static_cast< char >( character - 'A' + 'a' );
+			}
 			return value;
 		}
 
-		bool path_ends_with( const std::wstring& path, const char* suffix ) {
+		bool path_ends_with( const std::string& path, const char* suffix ) {
 			if( !suffix || !suffix[ 0 ] )
 				return false;
 
-			const std::wstring expected = lower( std::wstring( suffix, suffix + std::char_traits< char >::length( suffix ) ) );
+			const std::string expected = lower( suffix );
 			if( path.size( ) < expected.size( ) )
 				return false;
 			return path.compare( path.size( ) - expected.size( ), expected.size( ), expected ) == 0;
@@ -46,7 +49,7 @@ namespace p2sr::game {
 		// loader path identifies the game just like SAR's mod-directory check.
 		// only Portal 2 is supported; another game would add its own profile_t
 		// and one detection line below.
-		const std::wstring client_path = lower( modules.m_client.path( ) );
+		const std::string client_path = lower( modules.m_client.path( ) );
 		if( path_ends_with( client_path, portal2( ).engine->client_path ) )
 			g_active = &portal2( );
 		return g_active;

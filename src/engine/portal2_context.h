@@ -4,12 +4,14 @@
 #include "module.h"
 #include "sdk.h"
 
-#include <d3d9.h>
+// only the device pointer is passed around here, so the type stays incomplete
+// and engine/ needs neither the Windows SDK's nor DXVK-native's <d3d9.h>.
+struct IDirect3DDevice9;
 
 namespace p2sr {
 
 	// one snapshot of the Portal 2 images used by production code.
-	// every Module is borrowed from the Windows loader and owns no lifetime.
+	// every Module is borrowed from the OS loader and owns no lifetime.
 	struct portal2_modules_t {
 		void refresh( ) noexcept;
 
