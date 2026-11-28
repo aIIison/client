@@ -5,4 +5,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/os_linux.cpp
   src/os/http_windows.cpp
   src/os/http_linux.cpp
+  src/os/window_windows.cpp
+  src/os/window_linux.cpp
 )

@@ -1,0 +1,25 @@
+<!--
+	Template for full-window screens: links the design system and gives the
+	screen a full-size flex column to fill. A screen document links this file
+	with a template link and sets template="p2sr-screen" on its body (see
+	README.md). Keep markup out of this comment: RmlUi finds the template's
+	head and body by searching for their tags.
+-->
+<template name="p2sr-screen" content="screen-content">
+<head>
+	<link type="text/rcss" href="theme.rcss"/>
+	<link type="text/rcss" href="components.rcss"/>
+	<style>
+		#screen-content {
+			display: flex;
+			flex-direction: column;
+			width: 100%;
+			height: 100%;
+			box-sizing: border-box;
+		}
+	</style>
+</head>
+<body>
+	<div id="screen-content"/>
+</body>
+</template>

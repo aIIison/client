@@ -1,9 +1,12 @@
+#include "client.h"
+#include "ui_backend.h"
 #include "version.h"
 
 #include <Windows.h>
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace p2sr {
 	namespace {
@@ -35,6 +38,55 @@ namespace p2sr {
 			CloseHandle( file );
 		}
 	}
+}
+
+namespace p2sr {
+	namespace {
+		// %APPDATA%\P2SR Client as UTF-8 with '/' separators; empty when
+		// APPDATA isn't set.
+		std::string user_data_folder( ) {
+			wchar_t     path[ MAX_PATH ]{ };
+			const DWORD length = GetEnvironmentVariableW( L"APPDATA", path, MAX_PATH );
+			if( length == 0 || length + 16 >= MAX_PATH )
+				return { };
+
+			wcscat_s( path, L"\\P2SR Client" );
+			const int   size = WideCharToMultiByte( CP_UTF8, 0, path, -1, nullptr, 0, nullptr, nullptr );
+			std::string out( size > 0 ? static_cast< std::size_t >( size - 1 ) : 0, '\0' );
+			if( size > 1 )
+				WideCharToMultiByte( CP_UTF8, 0, path, -1, out.data( ), size, nullptr, nullptr );
+			for( char& character : out ) {
+				if( character == '\\' )
+					character = '/';
+			}
+
+			return out;
+		}
+	}
+}
+
+// p2sr.exe calls this after loading the core and before LauncherMain, on
+// the main thread and outside the loader lock: the client's features install
+// here, before any game module loads. 0 when the client can't start (no user
+// data folder); the game still runs then.
+// flags: 1 = -p2sr_safe, 2 = -p2sr_ui_test (open the UI test document).
+extern "C" __declspec( dllexport ) int p2sr_core_start( int flags ) {
+	const std::string user_data = p2sr::user_data_folder( );
+	const bool        started   = p2sr::g_client.startup( { user_data.c_str( ), ( flags & 1 ) != 0 } );
+	p2sr::early_log( started ? "[p2sr] client started" : "[p2sr] client couldn't start: no user data folder" );
+	if( started && ( flags & 2 ) ) {
+		p2sr::g_client.ui( ).add_screen( "ui_test", "test/test.rml" );
+		p2sr::g_client.ui( ).open( "ui_test" );
+
+		// 5 seconds after the UI starts drawing, and 45 seconds after that,
+		// the back buffer goes to logs/ui_test_1.bmp and ui_test_2.bmp, so a
+		// test run can check the UI without looking at the screen. The gap
+		// leaves time for a video mode change, to see the UI survive it.
+		p2sr::UiBackend::instance( ).request_capture( ( user_data + "/logs/ui_test_1.bmp" ).c_str( ), 5000 );
+		p2sr::UiBackend::instance( ).request_capture( ( user_data + "/logs/ui_test_2.bmp" ).c_str( ), 45000 );
+	}
+
+	return started ? 1 : 0;
 }
 
 // lets p2sr.exe check that it loaded the core from the same build.
