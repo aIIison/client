@@ -507,8 +507,11 @@ namespace p2sr {
 		if( challenge && m_engine.start_challenge_mode( map ) )
 			return true;
 
+		// a map command straight from a challenge mode session ends in a
+		// fatal error in client.dll (seen in game, #140); leaving the map
+		// first doesn't. at the menu it does nothing.
 		char command[ 96 ];
-		std::snprintf( command, sizeof( command ), "map %s", map );
+		std::snprintf( command, sizeof( command ), "disconnect; map %s", map );
 		if( !m_engine.run_command( command ) )
 			return false;
 
