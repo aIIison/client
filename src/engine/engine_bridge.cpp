@@ -4,6 +4,7 @@
 #include "engine_signatures.h"
 #include "game_profile.h"
 #include "interface_factory.h"
+#include "text.h"
 #include "vmt.h"
 
 #include <cstdio>
@@ -39,7 +40,7 @@ namespace p2sr {
 		constexpr float default_move_speed{ 175.0f };
 
 		// the events only the server sees: a coop guest of a stock host
-		// can't fire them (#27).
+		// can't fire them (#103).
 		constexpr bool server_only( event_t event ) noexcept {
 			return event == event_t::player_spawn || event == event_t::cm_timer_start || event == event_t::cm_timer_stop ||
 			       event == event_t::entity_input || event == event_t::portal_placed || event == event_t::cm_flags;
@@ -262,7 +263,7 @@ namespace p2sr {
 	// on the game thread.
 	void EngineBridge::watch( ) {
 		if( !m_signatures->client_module || !m_signatures->engine_module ) {
-			add_problem( "engine bridge: no module names for this OS; every game event is off (Linux: #36)" );
+			add_problem( "engine bridge: no module names for this OS; every game event is off" );
 			set_state( bridge_state_t::unsupported );
 			return;
 		}
@@ -448,15 +449,8 @@ namespace p2sr {
 			return false;
 
 		// the folder the demo goes to has to be a search path first.
-		char              folder[ 260 ]{ };
-		const char*       slash  = std::strrchr( path, '/' );
-		const char*       back   = std::strrchr( path, '\\' );
-		const char*       last   = !slash || ( back && back > slash ) ? back : slash;
-		const std::size_t length = last ? static_cast< std::size_t >( last - path ) : 0;
-		if( length == 0 || length >= sizeof( folder ) )
-			return false;
-		std::memcpy( folder, path, length );
-		if( !allow_writes_to( folder ) )
+		const std::string folder = folder_of( path );
+		if( folder.empty( ) || folder.size( ) >= sizeof( m_demo_folder ) || !allow_writes_to( folder.c_str( ) ) )
 			return false;
 
 		char refusal[ 260 ]{ };
@@ -485,7 +479,7 @@ namespace p2sr {
 		if( m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
 		m_file_system->AddSearchPath( folder, demo_path_id, true );
-		std::snprintf( m_demo_folder, sizeof( m_demo_folder ), "%s", folder );
+		copy_text( m_demo_folder, folder );
 		return true;
 	}
 
@@ -721,7 +715,7 @@ namespace p2sr {
 		}
 
 		// the players come from the server's last tick. a coop guest doesn't
-		// see the server, so its players stay unknown until #27.
+		// see the server, so its players stay unknown until #103.
 		if( m_server_active ) {
 			std::int32_t local = 0;
 			if( state.m_splitscreen ) {
@@ -861,7 +855,7 @@ namespace p2sr {
 		// the recorder refuses some starts (during playback, for one).
 		const auto is_recording = vfunc< recorder_bool_fn_t >( self, static_cast< std::ptrdiff_t >( bridge->m_signatures->demo_recorder_is_recording_slot ) );
 		if( is_recording( self ) ) {
-			std::snprintf( bridge->m_demo_name, sizeof( bridge->m_demo_name ), "%s", name ? name : "" );
+			copy_text( bridge->m_demo_name, name );
 			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->current_tick( ) } );
 		}
 

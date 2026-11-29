@@ -15,7 +15,6 @@ namespace p2sr {
 		m_server                               = Module{ names.server_module };
 		m_material_system                      = Module{ names.material_system_module };
 		m_surface                              = Module{ names.surface_module };
-		m_vgui                                 = Module{ names.vgui_module };
 		m_shader_api                           = Module{ names.shader_api_module };
 		m_dxvk_d3d9                            = Module{ names.dxvk_d3d9_module };
 		m_vulkan                               = Module{ names.vulkan_module };
@@ -31,16 +30,13 @@ namespace p2sr {
 		const sdk::InterfaceFactory client{ modules.m_client };
 		const sdk::InterfaceFactory materials{ modules.m_material_system };
 		const sdk::InterfaceFactory surface{ modules.m_surface };
-		const sdk::InterfaceFactory vgui{ modules.m_vgui };
 
 		m_cvar            = engine.get< sdk::ICvar >( );
 		m_engine_client   = engine.get< sdk::IVEngineClient >( );
 		m_model_render    = engine.get< sdk::IVModelRender >( );
-		m_engine_vgui     = engine.get< sdk::IEngineVGui >( );
 		m_base_client     = client.get< sdk::IBaseClientDLL >( );
 		m_material_system = materials.get< sdk::IMaterialSystem >( );
 		m_surface         = surface.get< sdk::ISurface >( );
-		m_scheme_manager  = vgui.get< sdk::ISchemeManager >( );
 
 		if( m_cvar )
 			return;
@@ -56,11 +52,9 @@ namespace p2sr {
 		m_cvar            = nullptr;
 		m_engine_client   = nullptr;
 		m_model_render    = nullptr;
-		m_engine_vgui     = nullptr;
 		m_base_client     = nullptr;
 		m_material_system = nullptr;
 		m_surface         = nullptr;
-		m_scheme_manager  = nullptr;
 	}
 
 	IDirect3DDevice9* find_dxvk_device( const portal2_modules_t& modules ) noexcept {

@@ -104,13 +104,4 @@ namespace p2sr {
 		emit( console_color::normal, buffer );
 	}
 
-	void console_print_color( console_color color, const char* format, ... ) {
-		char    buffer[ 4096 ];
-		va_list args;
-		va_start( args, format );
-		std::vsnprintf( buffer, sizeof( buffer ), format, args );
-		va_end( args );
-		emit( color, buffer );
-	}
-
 }

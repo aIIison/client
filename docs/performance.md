@@ -13,7 +13,7 @@ patch site is found through a byte signature that must match exactly once,
 and every offset it relies on is part of that signature or of a
 signature-verified function body. The signatures and offsets are in
 `src/fixes/signatures_windows.cpp`, each with a note in
-[re/fixes.md](re/fixes.md). Linux has none yet (task 3.9), so on Linux every
+[re/fixes.md](re/fixes.md). Linux has none yet (#100), so on Linux every
 performance row reports unavailable.
 
 ## Contents

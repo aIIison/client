@@ -1,6 +1,7 @@
 #include "sample_menu.h"
 
 #include "clock.h"
+#include "text.h"
 
 #include <chrono>
 #include <cstdio>
@@ -13,7 +14,7 @@ namespace p2sr::sandbox {
 	namespace {
 		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t started_at ) {
 			attempt_t out{ };
-			std::snprintf( out.m_map, sizeof( out.m_map ), "%s", map );
+			copy_text( out.m_map, map );
 			std::snprintf( out.m_category, sizeof( out.m_category ), "cm" );
 			out.m_result     = result;
 			out.m_ticks      = ticks;

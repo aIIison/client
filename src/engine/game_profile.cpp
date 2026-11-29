@@ -5,6 +5,7 @@
 #include "frontend_signatures.h"
 #include "platform_signatures.h"
 #include "portal2_context.h"
+#include "text.h"
 
 #include <string>
 
@@ -21,8 +22,7 @@ namespace p2sr::game {
 			std::string out;
 			out.reserve( value.size( ) );
 			for( char character : value ) {
-				if( character >= 'A' && character <= 'Z' )
-					character = static_cast< char >( character - 'A' + 'a' );
+				character = lowercase( character );
 				if( character == '/' && !out.empty( ) && out.back( ) == '/' )
 					continue;
 				out += character;

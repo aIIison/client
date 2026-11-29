@@ -28,7 +28,7 @@ namespace p2sr {
 	class Client;
 
 	// whether this OS has any fix signature at all; false on Linux until
-	// task 3.9, so the client says so at startup instead of waiting.
+	// #100, so the client says so at startup instead of waiting.
 	bool fixes_supported( ) noexcept;
 
 	// a row of the performance group: what p2sr_performance switches and

@@ -2,6 +2,7 @@
 
 #include "address.h"
 #include "clock.h"
+#include "text.h"
 
 #include <cmath>
 #include <cstdio>
@@ -222,8 +223,8 @@ namespace p2sr::demos {
 			return;
 
 		demo_t demo{ };
-		std::snprintf( demo.m_file, sizeof( demo.m_file ), "%s", name.c_str( ) );
-		std::snprintf( demo.m_map, sizeof( demo.m_map ), "%s", m_map.c_str( ) );
+		copy_text( demo.m_file, name );
+		copy_text( demo.m_map, m_map );
 		demo.m_ticks       = ticks < 0 ? 0 : ticks;
 		demo.m_recorded_at = m_started_at;
 		demo.m_pb          = pb;
