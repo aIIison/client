@@ -1,0 +1,211 @@
+#include "cm_model.h"
+
+#include "text.h"
+#include "timer/timer.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace p2sr::cm {
+	namespace {
+		// the browser's empty value, as the mockup draws it.
+		constexpr const char* none_text = "\xE2\x80\x94";
+
+		// the mockup's bars: the PB a short 22dp, the others from 28dp at
+		// the PB's time up to 94dp for the slowest shown.
+		constexpr std::int32_t pb_bar_height = 22;
+		constexpr std::int32_t bar_base      = 28;
+		constexpr float        bar_range     = 66.0f;
+
+		void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept {
+			if( ticks == no_time )
+				copy_text( buffer, size, none_text );
+			else
+				timer::format_time( ticks, buffer, size );
+		}
+
+		// the gap to the WR, when both times exist.
+		bool format_gap( std::int32_t pb_ticks, std::int32_t world_record_ticks, char* buffer, std::size_t size, bool& behind ) noexcept {
+			std::int64_t gap{ };
+			behind = false;
+			if( pb_ticks == no_time || world_record_ticks == no_time || !timer::delta_centiseconds( pb_ticks, world_record_ticks, gap ) ) {
+				copy_text( buffer, size, none_text );
+				return false;
+			}
+
+			timer::format_delta_centiseconds( gap, buffer, size );
+			behind = gap > 0;
+			return true;
+		}
+
+		board_entry_t lookup( const board_source_t& board, const char* map ) {
+			board_entry_t entry{ no_time, 0 };
+			if( !board.m_lookup || !board.m_lookup( board.m_context, map, entry ) )
+				entry = { no_time, 0 };
+
+			return entry;
+		}
+
+		// the chamber's place in its chapter, from 1.
+		std::uint32_t chamber_number( std::size_t index ) noexcept {
+			std::uint32_t number{ };
+			for( std::size_t other = 0; other <= index; ++other ) {
+				if( cm_maps[ other ].m_mode == cm_maps[ index ].m_mode && cm_maps[ other ].m_chapter == cm_maps[ index ].m_chapter )
+					++number;
+			}
+
+			return number;
+		}
+
+		const char* chapter_kind( cm_mode_t mode ) noexcept {
+			return mode == cm_mode_t::coop ? "Coop course" : "Chapter";
+		}
+
+		bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept {
+			return chapter < chapter_count && map.m_mode == cm_chapters[ chapter ].m_mode && map.m_chapter == cm_chapters[ chapter ].m_number;
+		}
+	}
+
+	void format_subtitle( std::size_t chapter, const char* search, std::size_t matches, char* buffer, std::size_t size ) noexcept {
+		if( search && search[ 0 ] ) {
+			std::snprintf( buffer, size, "%u chamber%s match \xE2\x80\x9C%s\xE2\x80\x9D", static_cast< unsigned >( matches ), matches == 1 ? "" : "s", search );
+			return;
+		}
+		if( chapter >= chapter_count ) {
+			copy_text( buffer, size, "" );
+			return;
+		}
+
+		const cm_chapter_t& entry = cm_chapters[ chapter ];
+		std::snprintf( buffer, size, "%s %u \xC2\xB7 %s", chapter_kind( entry.m_mode ), static_cast< unsigned >( entry.m_number ), entry.m_name );
+	}
+
+	std::size_t chapter_of( const char* map ) noexcept {
+		const cm_map_t* chamber = find_cm_map( map );
+		if( !chamber )
+			return 0;
+
+		for( std::size_t chapter = 0; chapter < chapter_count; ++chapter ) {
+			if( in_chapter( *chamber, chapter ) )
+				return chapter;
+		}
+
+		return 0;
+	}
+
+	std::int32_t map_index( const char* map ) noexcept {
+		const cm_map_t* chamber = find_cm_map( map );
+		return chamber ? static_cast< std::int32_t >( chamber - cm_maps ) : -1;
+	}
+
+	std::size_t build_rows( const Store& store, std::size_t chapter, const char* search, const board_source_t& board, chamber_row_t* rows, std::size_t capacity ) {
+		const bool  searching = search && search[ 0 ];
+		std::size_t count{ };
+		for( std::size_t index = 0; index < cm_map_count && count < capacity; ++index ) {
+			const cm_map_t& map = cm_maps[ index ];
+			if( searching ? !contains_without_case( map.m_name, search ) : !in_chapter( map, chapter ) )
+				continue;
+
+			chamber_row_t& row = rows[ count++ ];
+			row                = { };
+			row.m_index        = static_cast< std::int32_t >( index );
+			std::snprintf( row.m_number, sizeof( row.m_number ), "%02u", static_cast< unsigned >( chamber_number( index ) ) );
+			copy_text( row.m_name, map.m_name );
+
+			chamber_stats_t stats{ no_time, 0, 0, 0, 0, no_time };
+			store.chamber( map.m_file, timer::cm_category, stats );
+			const board_entry_t entry = lookup( board, map.m_file );
+			row.m_has_pb              = stats.m_pb_ticks != no_time;
+			row.m_attempts            = static_cast< std::int32_t >( stats.m_attempts );
+			format_or_none( stats.m_pb_ticks, row.m_pb, sizeof( row.m_pb ) );
+			format_or_none( entry.m_world_record_ticks, row.m_world_record, sizeof( row.m_world_record ) );
+			row.m_has_gap = format_gap( stats.m_pb_ticks, entry.m_world_record_ticks, row.m_gap, sizeof( row.m_gap ), row.m_gap_behind );
+		}
+
+		return count;
+	}
+
+	void build_tabs( std::array< chapter_tab_t, chapter_count >& tabs ) noexcept {
+		for( std::size_t chapter = 0; chapter < chapter_count; ++chapter ) {
+			tabs[ chapter ].m_index = static_cast< std::int32_t >( chapter );
+			std::snprintf( tabs[ chapter ].m_label, sizeof( tabs[ chapter ].m_label ), "%u", static_cast< unsigned >( cm_chapters[ chapter ].m_number ) );
+		}
+	}
+
+	void build_summary( const Store& store, std::size_t chapter, summary_t& summary ) {
+		summary = { };
+		chapter_sum_t sum{ };
+		if( chapter >= chapter_count || !chapter_pb_sum( store, cm_chapters[ chapter ].m_mode, cm_chapters[ chapter ].m_number, timer::cm_category, sum ) ) {
+			copy_text( summary.m_sum, none_text );
+			copy_text( summary.m_completed, none_text );
+			return;
+		}
+
+		// a sum with a chamber missing would look like a time it isn't.
+		format_or_none( sum.m_chambers > 0 && sum.m_with_pb == sum.m_chambers ? static_cast< std::int32_t >( sum.m_ticks ) : no_time, summary.m_sum, sizeof( summary.m_sum ) );
+		std::snprintf( summary.m_completed, sizeof( summary.m_completed ), "%u / %u", static_cast< unsigned >( sum.m_with_pb ), static_cast< unsigned >( sum.m_chambers ) );
+	}
+
+	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index, const board_source_t& board, detail_t& detail ) {
+		detail         = { };
+		detail.m_index = -1;
+		if( index < 0 || static_cast< std::size_t >( index ) >= cm_map_count )
+			return;
+
+		const cm_map_t& map = cm_maps[ index ];
+		detail.m_index      = index;
+		std::snprintf( detail.m_eyebrow, sizeof( detail.m_eyebrow ), "Chamber %02u \xC2\xB7 %s %u", static_cast< unsigned >( chamber_number( static_cast< std::size_t >( index ) ) ),
+		               chapter_kind( map.m_mode ), static_cast< unsigned >( map.m_chapter ) );
+		copy_text( detail.m_name, map.m_name );
+
+		// PB, and what the boards say.
+		chamber_stats_t stats{ no_time, 0, 0, 0, 0, no_time };
+		store.chamber( map.m_file, timer::cm_category, stats );
+		const board_entry_t entry = lookup( board, map.m_file );
+		detail.m_has_pb           = stats.m_pb_ticks != no_time;
+		format_or_none( stats.m_pb_ticks, detail.m_pb, sizeof( detail.m_pb ) );
+		format_or_none( entry.m_world_record_ticks, detail.m_world_record, sizeof( detail.m_world_record ) );
+		detail.m_has_gap = format_gap( stats.m_pb_ticks, entry.m_world_record_ticks, detail.m_gap, sizeof( detail.m_gap ), detail.m_gap_behind );
+		if( entry.m_rank > 0 )
+			std::snprintf( detail.m_rank, sizeof( detail.m_rank ), "#%d", static_cast< int >( entry.m_rank ) );
+		else
+			copy_text( detail.m_rank, none_text );
+
+		// the last finished attempts, scaled by the history graph.
+		attempts::history_graph_t graph;
+		if( attempts::chamber_graph( store, map.m_file, timer::cm_category, graph ) ) {
+			bool shows_pb{ };
+			for( std::size_t bar = 0; bar < graph.m_count; ++bar ) {
+				const attempts::graph_bar_t& from = graph.m_bars[ bar ];
+				detail.m_bars[ bar ].m_pb         = from.m_pb;
+				detail.m_bars[ bar ].m_height     = from.m_pb ? pb_bar_height : bar_base + static_cast< std::int32_t >( std::lround( from.m_height * bar_range ) );
+				shows_pb                          = shows_pb || from.m_pb;
+			}
+			detail.m_bar_count = graph.m_count;
+
+			char median[ 16 ]{ };
+			format_or_none( graph.m_median_ticks, median, sizeof( median ) );
+			std::snprintf( detail.m_median, sizeof( detail.m_median ), shows_pb ? "Median %s \xC2\xB7 highlighted bar is your PB" : "Median %s", median );
+		} else {
+			copy_text( detail.m_median, "Play the chamber to build history" );
+		}
+
+		// this session in the current mode, and where its resets happened.
+		const attempts::chamber_session_t* chamber = session ? session->chamber( map.m_file, practice ) : nullptr;
+		if( !chamber || chamber->m_counts.m_attempts == 0 ) {
+			copy_text( detail.m_session, "No attempts this session" );
+			return;
+		}
+
+		char finished[ 32 ]{ };
+		char best[ 16 ]{ };
+		hud::format_finished( chamber->m_counts, finished, sizeof( finished ) );
+		format_or_none( chamber->m_best_ticks, best, sizeof( best ) );
+		std::snprintf( detail.m_session, sizeof( detail.m_session ), "This session %s \xC2\xB7 best %s", finished, best );
+
+		std::array< split_t, max_store_splits > splits{ };
+		const std::size_t                       split_count = store.pb_splits( map.m_file, timer::cm_category, splits.data( ), splits.size( ) );
+		detail.m_reset_count                                = hud::reset_rows( chamber->m_counts, splits.data( ), split_count, detail.m_resets.data( ), detail.m_resets.size( ) );
+	}
+}

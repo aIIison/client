@@ -27,6 +27,8 @@ namespace p2sr::sandbox {
 				options.m_mods = true;
 			else if( argument == "--fullgame" )
 				options.m_fullgame = true;
+			else if( argument == "--cm" )
+				options.m_cm = true;
 			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
@@ -68,7 +70,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -112,6 +114,9 @@ namespace p2sr::sandbox {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
+		} else if( m_options.m_cm ) {
+			if( !m_cm.start( m_options.m_badge ) )
+				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_settings ) {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_settings.open( ) )
@@ -120,7 +125,7 @@ namespace p2sr::sandbox {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );
 		}
-		if( !m_options.m_hud && !m_options.m_fullgame )
+		if( !m_options.m_hud && !m_options.m_fullgame && !m_options.m_cm )
 			m_ui.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
 		for( std::size_t index = 0; index < m_options.m_hud_elements.size( ); ++index ) {
 			const std::string id = "sandbox_element_" + std::to_string( index );

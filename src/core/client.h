@@ -1,6 +1,7 @@
 #pragma once
 
 #include "attempts/attempts.h"
+#include "cm/cm_screen.h"
 #include "config.h"
 #include "demos/demos.h"
 #include "demos/engine_demo_recorder.h"
@@ -153,6 +154,11 @@ namespace p2sr {
 		// loaded switches to challenge mode.
 		void level_started( const char* map );
 
+		// client.cpp: start a chamber in challenge mode, for the menu's
+		// Continue and the CM browser's Play and Practice. false for a map
+		// without challenge mode or before the engine is up.
+		bool start_chamber( const char* map );
+
 		// client.cpp: p2sr_trace 0|1, served by the engine bridge: 1 records
 		// frame times, 0 writes them to <user data>/logs/frame_metrics.csv.
 		void trace( bool enabled );
@@ -189,6 +195,7 @@ namespace p2sr {
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
 		menu::MenuScreen         m_menu;
+		cm::CmScreen             m_cm;                                 // the challenge mode browser the menu opens
 		attempts::SessionStats   m_attempts;                           // this session's attempts, for the HUD and the CM browser
 		bool                     m_menu_aside{ };                      // the game's own menu took over until a map loads
 		char                     m_challenge_map[ max_store_map ]{ };  // Continue's chamber, until it starts

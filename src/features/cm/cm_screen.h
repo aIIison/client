@@ -1,0 +1,194 @@
+#pragma once
+
+#include "attempts/attempts.h"
+#include "cm_model.h"
+#include "config.h"
+#include "events.h"
+#include "feature_table.h"
+#include "store.h"
+#include "ui.h"
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+
+// the challenge mode browser (docs/mockups/challengemode.png): the main
+// menu's Challenge Mode entry opens it over the menu. Chapter pills (single
+// player, then coop), the chamber table, a search, the chapter's sum of PBs
+// and the selected chamber's panel with its history bars, three toggles and
+// Play, Practice and Watch PB demo. What it does to the game goes through
+// cm_actions_t, which the client provides. It is built when it opens and
+// rebuilt only when the store or the chapter changes; while it is closed no
+// frame reaches it. Everything on the game thread.
+namespace p2sr::cm {
+	// what the browser asks of the client. any may be null.
+	struct cm_actions_t {
+		// start the chamber in challenge mode, as the menu's Continue does.
+		bool ( *m_play )( void* context, const char* map );
+		// switch to practice mode, then start it the same way.
+		bool ( *m_practice )( void* context, const char* map );
+		// play the chamber's PB demo (#102); null hides the button.
+		bool ( *m_watch )( void* context, const char* map );
+		// WR and rank from the boards (#102); null shows "—".
+		bool ( *m_board )( void* context, const char* map, board_entry_t& entry );
+		// a feature row's value and whether it installed; null shows the
+		// toggles off.
+		int ( *m_feature )( void* context, feature_t which, bool& available );
+		// set a row (Client::set_feature); false when it can't be.
+		bool ( *m_set_feature )( void* context, feature_t which, int value );
+		void* m_context;
+	};
+
+	// the panel's toggles, in the order the document shows them.
+	enum class toggle_t : std::int32_t {
+		pb_ghost,
+		auto_restart,
+		record_demo,
+		count
+	};
+
+	class CmScreen {
+	public:
+		static constexpr const char* screen_id = "challenge_mode";
+		static constexpr const char* document  = "screens/challenge_mode/challenge_mode.rml";
+
+		struct sources_t {
+			Ui*                           m_ui;
+			Store*                        m_store;     // may be null: an empty table
+			Config*                       m_config;    // may be null: Play isn't remembered for Continue
+			Events*                       m_events;    // may be null: no mode changes, and it never closes by itself
+			const attempts::SessionStats* m_attempts;  // may be null: no session line
+			cm_actions_t                  m_actions;
+		};
+
+		CmScreen( ) = default;
+		~CmScreen( );
+		CmScreen( const CmScreen& )            = delete;
+		CmScreen& operator=( const CmScreen& ) = delete;
+
+		bool install( const sources_t& sources );
+		void remove( );
+
+		// off: it doesn't open, and closes at its next frame if it is up.
+		void set_enabled( bool enabled ) noexcept {
+			m_enabled.store( enabled, std::memory_order_relaxed );
+		}
+
+		// opens at the chamber Continue offers, when there is one.
+		bool open( );
+		void close( );
+		bool showing( ) const noexcept {
+			return m_open;
+		}
+
+		// the tag in the corner: the run badge's text and whether it says legal.
+		void set_badge( const char* text, bool legal );
+
+		// keyboard: Up/Down the chamber, Left/Right the chapter, Enter plays,
+		// G toggles the PB ghost, Escape goes back to the menu. While the
+		// search has focus only Up/Down, Enter and Escape act. key is
+		// RmlUi's key identifier.
+		void key( std::int32_t key );
+
+		void select_chapter( std::size_t chapter );
+		void select_chamber( std::int32_t index );
+		void search( const char* text );
+
+		// the selected chamber's actions.
+		bool play( );
+		bool practice( );
+		bool watch( );
+		void toggle( toggle_t which );
+
+		// p2sr_cm_play: select the map and play it, open or not.
+		bool play_map( const char* map );
+
+		std::size_t chapter( ) const noexcept {
+			return m_chapter;
+		}
+
+		std::int32_t selected( ) const noexcept {
+			return m_selected;
+		}
+
+		const chamber_row_t* rows( ) const noexcept {
+			return m_rows.data( );
+		}
+
+		std::size_t row_count( ) const noexcept {
+			return m_row_count;
+		}
+
+		const summary_t& summary( ) const noexcept {
+			return m_summary;
+		}
+
+		const detail_t& detail( ) const noexcept {
+			return m_detail;
+		}
+
+		bool toggle_value( toggle_t which ) const noexcept {
+			return m_toggles[ static_cast< std::size_t >( which ) ];
+		}
+
+		// how often the table was built: once per store revision, chapter
+		// or search.
+		std::uint32_t builds( ) const noexcept {
+			return m_builds;
+		}
+
+	private:
+		// the table and summary when the store, chapter or search changed;
+		// the panel and toggles always.
+		void refresh( );
+		void build_table( );
+		void build_detail( );
+		void read_toggles( );
+		void publish( );
+		void notice( const char* text );
+		void move_selection( std::int32_t step );
+		void remember( const char* map );
+
+		board_source_t board( ) const noexcept {
+			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context };
+		}
+
+		static void on_mode_changed( void* context, const mode_changed_event_t& event );
+		static void on_frame( void* context, const frame_event_t& event );
+
+		// set_enabled( ): read by the frame handler.
+		std::atomic_bool m_enabled{ true };
+
+		sources_t     m_sources{ };
+		ui_model_t    m_model{ invalid_model };
+		bool          m_open{ };
+		bool          m_installed{ };
+		bool          m_practice_mode{ };
+		bool          m_searching{ };  // the search field has focus
+		bool          m_built{ };
+		std::uint32_t m_built_revision{ };
+		std::size_t   m_built_chapter{ };
+		char          m_built_search[ 48 ]{ };
+		std::uint32_t m_builds{ };
+
+		// bound values.
+		std::array< chamber_row_t, max_rows >                             m_rows{ };
+		std::size_t                                                       m_row_count{ };
+		std::array< chapter_tab_t, chapter_count >                        m_tabs{ };
+		std::size_t                                                       m_single_player_count{ };
+		std::size_t                                                       m_coop_count{ };
+		summary_t                                                         m_summary{ };
+		detail_t                                                          m_detail{ };
+		std::size_t                                                       m_chapter{ };
+		std::int32_t                                                      m_chapter_value{ };  // m_chapter for RML
+		std::int32_t                                                      m_selected{ -1 };    // into cm_maps
+		char                                                              m_search[ 48 ]{ };
+		char                                                              m_subtitle[ 96 ]{ };
+		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles{ };
+		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
+		bool                                                              m_can_watch{ };
+		bool                                                              m_legal{ true };
+		char                                                              m_badge[ 40 ]{ };
+	};
+}
