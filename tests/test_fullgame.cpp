@@ -1,3 +1,4 @@
+#include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "store.h"
@@ -22,9 +23,9 @@ namespace p2sr::tests {
 				return 1700000000;
 			}
 
-			bool install( const char* folder ) {
+			bool install( const char* folder, Config* config = nullptr ) {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
-				return ( !folder || m_store.open( folder ) ) && m_timer.install( { &m_events, folder ? &m_store : nullptr, nullptr, &fixed_clock } );
+				return ( !folder || m_store.open( folder ) ) && m_timer.install( { &m_events, folder ? &m_store : nullptr, config, &fixed_clock } );
 			}
 
 			// a frame at this tick; frame time only counts between levels.
@@ -237,10 +238,44 @@ namespace p2sr::tests {
 			return same_chapter && chapter && sla_locked && sla && menu && coop && course_5 && course_6 && disabled;
 		}
 
+		// the category setting is a choice labelled with the categories'
+		// names; SLA is offered only with experimental categories on, and a
+		// stored SLA reads as the default while it isn't.
+		bool test_fullgame_category_setting( ) {
+			Config config;
+			rig_t  rig;
+			if( !rig.install( nullptr, &config ) )
+				return false;
+
+			const setting_id_t    category     = config.find( fullgame::category_setting );
+			const setting_id_t    experimental = config.find( fullgame::experimental_setting );
+			const setting_info_t* info         = config.info( category );
+			if( !info || info->m_type != setting_type_t::choice || info->m_choice_count != fullgame::category_count )
+				return false;
+
+			// the four main categories, then the end of the list.
+			const bool listed = std::strcmp( info->m_choices[ 0 ].m_label, "Single Player: No SLA" ) == 0 && std::strcmp( info->m_choices[ 3 ].m_id, "coop_all" ) == 0 &&
+			                    info->m_choices[ 4 ].m_id == nullptr && std::strcmp( config.text( category ), "sp" ) == 0;
+			const bool locked = !config.set_text( category, "sp_sla" ) && config.set_text( category, "coop_amc" ) && std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0;
+
+			// experimental on: SLA is offered and picked.
+			const bool offered = config.set_toggle( experimental, true ) && info->m_choices[ 4 ].m_id && config.set_text( category, "sp_sla" ) &&
+			                     std::strcmp( rig.m_timer.category( ).m_id, "sp_sla" ) == 0;
+
+			// off again: the stored SLA reads as the default until it's back.
+			const bool hidden = config.set_toggle( experimental, false ) && info->m_choices[ 4 ].m_id == nullptr && std::strcmp( config.text( category ), "sp" ) == 0 &&
+			                    std::strcmp( rig.m_timer.category( ).m_id, "sp" ) == 0;
+			const bool restored = config.set_toggle( experimental, true ) && std::strcmp( rig.m_timer.category( ).m_id, "sp_sla" ) == 0;
+			config.set_toggle( experimental, false );
+
+			return listed && locked && offered && hidden && restored;
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame names", test_fullgame_names },
 		    { "fullgame run", test_fullgame_run },
 		    { "fullgame options", test_fullgame_options },
+		    { "fullgame category setting", test_fullgame_category_setting },
 		};
 	}
 

@@ -13,6 +13,13 @@ namespace p2sr {
 		decimal,  // number in [minimum, maximum]
 		text,     // UTF-8 string
 		key,      // a key binding, stored as the engine's key code
+		choice,   // one of m_choices, stored as its id (text)
+	};
+
+	// one entry of a choice setting.
+	struct setting_choice_t {
+		const char* m_id;     // stored value, snake_case
+		const char* m_label;  // shown to the player
 	};
 
 	// the three setting profiles; per-profile settings keep one value each.
@@ -53,6 +60,13 @@ namespace p2sr {
 		double         m_maximum;       // integer and decimal only
 		const char*    m_default_text;  // text default; null means empty
 		bool           m_per_profile;   // one value per profile instead of one shared value
+
+		// choice only. the list outlives the Config and is read live, so its
+		// owner may change it: an entry with a null m_id ends the list early
+		// (choices offered only sometimes, e.g. experimental ones). zero by
+		// default, so initializers that stop before them stay warning-free.
+		const setting_choice_t* m_choices{ };
+		std::size_t             m_choice_count{ };
 	};
 
 	using setting_id_t = std::uint32_t;

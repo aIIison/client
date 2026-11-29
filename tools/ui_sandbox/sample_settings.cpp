@@ -10,6 +10,13 @@ namespace p2sr::sandbox {
 			return { name, "client", section, label, description, type, value, minimum, maximum, nullptr, false };
 		}
 
+		// a choice the settings screen shows as a switcher.
+		constexpr setting_choice_t comparisons[]{
+		    { "pb", "Personal best" },
+		    { "sum_of_best", "Sum of best" },
+		    { "none", "Nothing" },
+		};
+
 		setting_info_t key( const char* name, const char* owner, const char* label, const char* description, double code ) {
 			return { name, owner, "Binds", label, description, setting_type_t::key, code, 0.0, 0.0, nullptr, false };
 		}
@@ -21,6 +28,8 @@ namespace p2sr::sandbox {
 		    toggle( "timer_visible", "client", "Timer", "Show the timer", "Shows the in-game timer while you play.", true, false ),
 		    toggle( "timer_splits", "client", "Timer", "Show splits", "Lists each chamber's split under the timer.", true, true ),
 		    number( "timer_precision", "Timer", "Decimal places", "How many digits the timer shows after the point.", setting_type_t::integer, 3.0, 0.0, 3.0 ),
+		    { "timer_comparison", "client", "Timer", "Compare against", "What the timer's splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb", false,
+		      comparisons, sizeof( comparisons ) / sizeof( comparisons[ 0 ] ) },
 		    toggle( "cm_auto_restart", "client", "Challenge Mode", "Auto-restart when behind", "Resets the run once you fall behind your best pace.", false, true ),
 		    number( "cm_restart_margin", "Challenge Mode", "Restart margin", "How far behind, in seconds, before the run resets.", setting_type_t::decimal, 0.5, 0.0, 5.0 ),
 		    toggle( "demo_record", "client", "Demos", "Record demos", "Saves a demo of every attempt and keeps your bests.", true, false ),

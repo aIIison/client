@@ -7,7 +7,7 @@
 		The settings screen (task 2.5). Every row comes from the config's
 		metadata through the 'settings' data model (features/settings): kind 0
 		is an owner heading, 1 a section heading, 2 a setting; type is the
-		setting type (0 toggle, 1 integer, 2 decimal, 3 text, 4 key). The
+		setting type (0 toggle, 1 integer, 2 decimal, 3 text, 4 key, 5 choice). The
 		navigation lists the pages after the settings (SettingsScreen::add_page).
 	-->
 	<style>
@@ -78,6 +78,39 @@
 			color: #C9CDD3;
 		}
 
+		/* a choice: the label between previous and next. Focused (Tab),
+		   Left and Right switch it too. */
+		.choice {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+			padding: 2dp;
+			border-radius: 12dp;
+			border: 1dp transparent;
+			tab-index: auto;
+		}
+
+		.choice:focus {
+			border-color: #5B9DFF;
+		}
+
+		.choice .button.small {
+			padding: 0dp 10dp;
+			tab-index: none;
+		}
+
+		.choice .button.small img {
+			margin-right: 0dp;
+		}
+
+		.choice-value {
+			min-width: 200dp;
+			text-align: center;
+			font-size: 14dp;
+			color: #ECEDEF;
+		}
+
 		.key-button {
 			min-width: 96dp;
 		}
@@ -134,6 +167,11 @@
 							<span class="number-value" data-if="row.type == 1 || row.type == 2">{{ row.value }}</span>
 							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
 							<input type="text" class="text-field" data-if="row.type == 3" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
+							<div class="choice" data-if="row.type == 5" data-event-keydown="choose(row.id, ev.key_identifier)">
+								<div class="button small" data-event-click="step(row.id, -1)"><img src="../../theme/icons/chevron-left.tga"/></div>
+								<span class="choice-value">{{ row.value }}</span>
+								<div class="button small" data-event-click="step(row.id, 1)"><img src="../../theme/icons/chevron-right.tga"/></div>
+							</div>
 							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
 							<div class="button small reset" data-event-click="reset(row.id)">Reset</div>
