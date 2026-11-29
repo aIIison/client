@@ -1,24 +1,9 @@
 #include "mod_console.h"
 
 #include "console.h"
-
-#include <cctype>
+#include "text.h"
 
 namespace p2sr {
-
-	namespace {
-		// console names compare without case, as the engine's do.
-		bool same_name( const std::string& stored, const char* name ) noexcept {
-			if( !name )
-				return false;
-			std::size_t index = 0;
-			for( ; index < stored.size( ) && name[ index ]; ++index ) {
-				if( std::tolower( static_cast< unsigned char >( stored[ index ] ) ) != std::tolower( static_cast< unsigned char >( name[ index ] ) ) )
-					return false;
-			}
-			return index == stored.size( ) && !name[ index ];
-		}
-	}
 
 	EngineModConsole* EngineModConsole::m_instance{ };
 
@@ -36,9 +21,10 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
+	// console names compare without case, as the engine's do.
 	EngineModConsole::command_t* EngineModConsole::find_command( const char* name ) noexcept {
 		for( const auto& command : m_commands ) {
-			if( same_name( command->m_name, name ) )
+			if( equal_without_case( command->m_name, name ) )
 				return command.get( );
 		}
 		return nullptr;
@@ -46,7 +32,7 @@ namespace p2sr {
 
 	EngineModConsole::cvar_t* EngineModConsole::find_cvar( const char* name ) noexcept {
 		for( const auto& cvar : m_cvars ) {
-			if( same_name( cvar->m_name, name ) )
+			if( equal_without_case( cvar->m_name, name ) )
 				return cvar.get( );
 		}
 		return nullptr;
@@ -69,7 +55,7 @@ namespace p2sr {
 
 	void EngineModConsole::remove_command( const char* name ) {
 		for( auto it = m_commands.begin( ); it != m_commands.end( ); ++it ) {
-			if( !same_name( ( *it )->m_name, name ) )
+			if( !equal_without_case( ( *it )->m_name, name ) )
 				continue;
 			m_registry.remove( ( *it )->m_name.c_str( ) );
 			m_commands.erase( it );
@@ -93,7 +79,7 @@ namespace p2sr {
 
 	void EngineModConsole::remove_cvar( const char* name ) {
 		for( auto it = m_cvars.begin( ); it != m_cvars.end( ); ++it ) {
-			if( !same_name( ( *it )->m_name, name ) )
+			if( !equal_without_case( ( *it )->m_name, name ) )
 				continue;
 			m_registry.remove( ( *it )->m_name.c_str( ) );
 			m_cvars.erase( it );

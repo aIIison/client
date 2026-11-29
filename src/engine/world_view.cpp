@@ -4,6 +4,9 @@
 
 namespace p2sr {
 	namespace {
+		// a point in clip coordinates: x, y, z, w.
+		using clip_t = float[ 4 ];
+
 		// (x, y, z, w) of matrix times (point, 1).
 		void transform( const view_matrix_t& matrix, float x, float y, float z, float w, float out[ 4 ] ) noexcept {
 			for( int row = 0; row < 4; ++row )
@@ -25,7 +28,7 @@ namespace p2sr {
 
 	bool segment_to_screen( const view_matrix_t& matrix, const vector_t& from, const vector_t& to, float width, float height, float& x0, float& y0, float& x1, float& y1 ) noexcept {
 		constexpr float near_w{ 0.001f };
-		float           a[ 4 ], b[ 4 ];
+		clip_t          a, b;
 		transform( matrix, from.m_x, from.m_y, from.m_z, 1.0f, a );
 		transform( matrix, to.m_x, to.m_y, to.m_z, 1.0f, b );
 		if( a[ 3 ] < near_w && b[ 3 ] < near_w )
@@ -33,7 +36,7 @@ namespace p2sr {
 
 		// clip coordinates are linear along the segment: move the end behind
 		// the camera to where w reaches the near limit.
-		const auto cut = [ & ]( float( &behind )[ 4 ], const float( &front )[ 4 ] ) {
+		const auto cut = [ & ]( clip_t& behind, const clip_t& front ) {
 			const float t = ( near_w - behind[ 3 ] ) / ( front[ 3 ] - behind[ 3 ] );
 			for( int index = 0; index < 4; ++index )
 				behind[ index ] += ( front[ index ] - behind[ index ] ) * t;

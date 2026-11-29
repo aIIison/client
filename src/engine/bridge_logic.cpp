@@ -1,5 +1,7 @@
 #include "bridge_logic.h"
 
+#include "text.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -184,7 +186,7 @@ namespace p2sr {
 			return false;
 		for( std::size_t index = 0; index < 4; ++index ) {
 			const char character = path[ length - 4 + index ];
-			if( ( character >= 'A' && character <= 'Z' ? character - 'A' + 'a' : character ) != extension[ index ] )
+			if( lowercase( character ) != extension[ index ] )
 				return false;
 		}
 		const int written = std::snprintf( out, size, "playdemo \"%.*s\"", static_cast< int >( length - 4 ), path );
