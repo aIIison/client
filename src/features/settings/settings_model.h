@@ -32,8 +32,8 @@ namespace p2sr::settings {
 		float        m_step;  // one press of - or +
 		char         m_label[ 64 ];
 		char         m_description[ 192 ];
-		char         m_value[ 64 ];  // the value as text (text, key, numbers)
-		char         m_note[ 96 ];   // conflict or range note
+		char         m_value[ 64 ];  // the value as text (text, key, numbers; a choice's label)
+		char         m_note[ 96 ];   // conflict, range or choice position note
 	};
 
 	class SettingsModel {
@@ -50,11 +50,12 @@ namespace p2sr::settings {
 		void set_query( const char* query );
 
 		// edits; each saves the config. false for an unknown id, a wrong
-		// type or a value the setting doesn't accept.
+		// type or a value the setting doesn't accept. a choice is set by id.
 		bool toggle( setting_id_t setting );
 		bool set_value( setting_id_t setting, const char* text );
 
-		// one step down (direction < 0) or up for a number, kept in range.
+		// one step down (direction < 0) or up for a number, kept in range;
+		// the previous or next entry for a choice, wrapping around.
 		bool step( setting_id_t setting, std::int32_t direction );
 		bool reset( setting_id_t setting );
 

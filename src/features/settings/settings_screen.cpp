@@ -10,8 +10,10 @@
 
 namespace p2sr::settings {
 	namespace {
-		// RmlUi's KeyIdentifier for Escape, as RML hands it over.
+		// RmlUi's KeyIdentifiers, as RML hands them over.
 		constexpr std::int32_t ui_escape = 81;
+		constexpr std::int32_t ui_left   = 90;
+		constexpr std::int32_t ui_right  = 92;
 
 		// the row fields RML binds: {{ row.label }}, row.on and so on.
 		const ui_field_t row_fields[]{
@@ -211,6 +213,16 @@ namespace p2sr::settings {
 			if( argument_number( arguments, count, 1, direction ) )
 				screen->m_model.step( argument_setting( arguments, count ), direction );
 			screen->publish( );
+		} );
+		// a key on a focused choice switcher: Left and Right pick the
+		// previous or next choice.
+		event( "choose", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto*        screen = static_cast< SettingsScreen* >( context );
+			std::int32_t key{ };
+			if( argument_number( arguments, count, 1, key ) && ( key == ui_left || key == ui_right ) ) {
+				screen->m_model.step( argument_setting( arguments, count ), key == ui_left ? -1 : 1 );
+				screen->publish( );
+			}
 		} );
 		event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );

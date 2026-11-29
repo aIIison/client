@@ -136,6 +136,19 @@ namespace p2sr {
 					listener.m_function( listener.m_context, setting );
 		}
 
+		// text and choice settings keep a string; the rest a number.
+		static bool stores_text( const setting_info_t& info ) noexcept {
+			return info.m_type == setting_type_t::text || info.m_type == setting_type_t::choice;
+		}
+
+		// a choice setting's list as it is now ends at the first null id.
+		static bool offered( const setting_info_t& info, const char* id ) noexcept {
+			for( std::size_t index = 0; index < info.m_choice_count && info.m_choices[ index ].m_id; ++index )
+				if( std::strcmp( info.m_choices[ index ].m_id, id ) == 0 )
+					return true;
+			return false;
+		}
+
 		static bool in_range( const setting_info_t& info, double value ) noexcept {
 			const bool bounded = info.m_type == setting_type_t::integer || info.m_type == setting_type_t::decimal;
 			return !bounded || ( value >= info.m_minimum && value <= info.m_maximum );
@@ -164,7 +177,9 @@ namespace p2sr {
 		// put a file value into a profile slot; a value of the wrong type or
 		// out of range is dropped and the slot keeps what it had.
 		static void apply_value( entry_t& entry, std::size_t slot, const config_line_t& line ) {
-			if( entry.m_info.m_type == setting_type_t::text ) {
+			// a choice keeps an id that isn't offered now; it reads as the
+			// default until it is (text( )).
+			if( stores_text( entry.m_info ) ) {
 				entry.m_texts[ slot ] = line.m_value;
 				return;
 			}
@@ -197,7 +212,7 @@ namespace p2sr {
 
 		// the active value as text, to tell whether a load changed it.
 		std::string active( const entry_t& entry ) const {
-			return entry.m_info.m_type == setting_type_t::text ? entry.m_texts[ slot( entry ) ] : std::to_string( entry.m_values[ slot( entry ) ] );
+			return stores_text( entry.m_info ) ? entry.m_texts[ slot( entry ) ] : std::to_string( entry.m_values[ slot( entry ) ] );
 		}
 
 		// replace every value with the file's (or the defaults, for an empty
@@ -232,7 +247,7 @@ namespace p2sr {
 		}
 
 		config_line_t line( const char* section, const entry_t& entry, std::size_t slot ) const {
-			if( entry.m_info.m_type == setting_type_t::text )
+			if( stores_text( entry.m_info ) )
 				return { section, entry.m_info.m_name, entry.m_texts[ slot ], true };
 			return { section, entry.m_info.m_name, format_config_number( entry.m_info.m_type, entry.m_values[ slot ] ), false };
 		}
@@ -337,6 +352,10 @@ namespace p2sr {
 		if( bounded && ( info.m_minimum > info.m_maximum || info.m_default < info.m_minimum || info.m_default > info.m_maximum ) )
 			return invalid_setting;
 
+		// a choice needs a list that offers its default.
+		if( info.m_type == setting_type_t::choice && ( !info.m_choices || !info.m_default_text || !impl_t::offered( info, info.m_default_text ) ) )
+			return invalid_setting;
+
 		impl_t::entry_t entry{ };
 		entry.m_info = info;
 		impl_t::reset_entry( entry );
@@ -390,10 +409,14 @@ namespace p2sr {
 
 	const char* Config::text( setting_id_t setting ) const noexcept {
 		const impl_t::entry_t* entry = m_impl->find( setting );
-		if( !entry || entry->m_info.m_type != setting_type_t::text )
+		if( !entry || !impl_t::stores_text( entry->m_info ) )
 			return "";
 
-		return entry->m_texts[ m_impl->slot( *entry ) ].c_str( );
+		const std::string& value = entry->m_texts[ m_impl->slot( *entry ) ];
+		if( entry->m_info.m_type == setting_type_t::choice && !impl_t::offered( entry->m_info, value.c_str( ) ) )
+			return entry->m_info.m_default_text;
+
+		return value.c_str( );
 	}
 
 	bool Config::set_toggle( setting_id_t setting, bool value ) {
@@ -414,7 +437,9 @@ namespace p2sr {
 
 	bool Config::set_text( setting_id_t setting, const char* value ) {
 		impl_t::entry_t* entry = m_impl->find( setting );
-		if( !entry || entry->m_info.m_type != setting_type_t::text || !value )
+		if( !entry || !impl_t::stores_text( entry->m_info ) || !value )
+			return false;
+		if( entry->m_info.m_type == setting_type_t::choice && !impl_t::offered( entry->m_info, value ) )
 			return false;
 
 		std::string& current = entry->m_texts[ m_impl->slot( *entry ) ];
@@ -436,6 +461,7 @@ namespace p2sr {
 		case setting_type_t::toggle:
 			return set_toggle( setting, info.m_default != 0.0 );
 		case setting_type_t::text:
+		case setting_type_t::choice:
 			return set_text( setting, info.m_default_text ? info.m_default_text : "" );
 		default:
 			return m_impl->set_number( setting, info.m_type, info.m_default );
@@ -458,8 +484,8 @@ namespace p2sr {
 			if( !entry.m_info.m_per_profile )
 				continue;
 
-			const bool changed = entry.m_info.m_type == setting_type_t::text ? entry.m_texts[ previous ] != entry.m_texts[ next ]
-			                                                                 : entry.m_values[ previous ] != entry.m_values[ next ];
+			const bool changed = impl_t::stores_text( entry.m_info ) ? entry.m_texts[ previous ] != entry.m_texts[ next ]
+			                                                         : entry.m_values[ previous ] != entry.m_values[ next ];
 			if( changed )
 				m_impl->notify( static_cast< setting_id_t >( index ) );
 		}

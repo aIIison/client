@@ -4,6 +4,7 @@
 #include "cm_maps.h"
 #include "text.h"
 
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -25,6 +26,22 @@ namespace p2sr::fullgame {
 		    { "mp_coop_lobby_2", "Hub", 0 },
 		    { "mp_coop_lobby_3", "Hub", 0 },
 		};
+
+		// the category setting's choices, labelled with the categories' names:
+		// every category that isn't experimental, then the experimental ones
+		// while fullgame_experimental is on (a null id ends the list,
+		// core/config.h). The Config reads it live, so it lives as long as
+		// the program.
+		std::array< setting_choice_t, category_count > category_choices{ };
+
+		void offer_categories( bool experimental ) noexcept {
+			std::size_t count = 0;
+			for( const category_t& category : categories )
+				if( !category.m_experimental || experimental )
+					category_choices[ count++ ] = { category.m_id, category.m_name };
+			while( count < category_choices.size( ) )
+				category_choices[ count++ ] = { };
+		}
 
 		const transition_map_t* find_transition_map( const char* map ) noexcept {
 			for( const transition_map_t& entry : transition_maps ) {
@@ -185,13 +202,13 @@ namespace p2sr::fullgame {
 				const setting_id_t existing = config->find( info.m_name );
 				return existing != invalid_setting ? existing : config->add( info );
 			};
-			m_category_setting     = setting( { category_setting, "client", "Fullgame", "Category",
-			                                    "The category runs are timed and kept under: sp, coop_amc, coop_any or coop_all (sp_sla with experimental categories).",
-			                                    setting_type_t::text, 0.0, 0.0, 0.0, default_category, false } );
+			offer_categories( false );
+			m_category_setting     = setting( { category_setting, "client", "Fullgame", "Category", "The category runs are timed and kept under.", setting_type_t::choice, 0.0,
+			                                    0.0, 0.0, default_category, false, category_choices.data( ), category_choices.size( ) } );
 			m_chapters_setting     = setting( { chapter_splits_setting, "client", "Fullgame", "Split per chapter", "Splits once per chapter instead of on every map change.",
 			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
 			m_experimental_setting = setting( { experimental_setting, "client", "Fullgame", "Experimental categories",
-			                                    "Offers Single Player SLA, where menuing is timed; the client's own menu makes those times differ from the stock game's.",
+			                                    "Adds Single Player SLA to the categories. Menuing is timed there, and the client's own menu makes those times differ from the stock game's.",
 			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
 			m_listening            = config->add_listener( &on_setting, this );
 		}
@@ -224,8 +241,11 @@ namespace p2sr::fullgame {
 		if( !config )
 			return;
 
+		// the choices first: the category reads as the default while it isn't offered.
+		const bool experimental = config->toggle( m_experimental_setting );
+		offer_categories( experimental );
 		m_chapter_splits = config->toggle( m_chapters_setting );
-		m_bad_category   = !set_category( config->text( m_category_setting ), config->toggle( m_experimental_setting ) );
+		set_category( config->text( m_category_setting ), experimental );
 	}
 
 	bool Timer::set_category( const char* id, bool experimental ) {
@@ -466,9 +486,9 @@ namespace p2sr::fullgame {
 		}
 
 		char line[ 384 ];
-		std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s", m_category->m_name,
+		std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s", m_category->m_name,
 		               states[ static_cast< std::size_t >( m_state ) ], time, static_cast< int >( m_ticks ), static_cast< unsigned >( m_split_count ), last,
-		               m_chapter_splits ? "chapter" : "map", m_load_removal ? "removed" : "counted", m_bad_category ? "; fullgame_category names no category" : "" );
+		               m_chapter_splits ? "chapter" : "map", m_load_removal ? "removed" : "counted" );
 		print( context, line );
 		if( const char* why = problem( ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s", why );

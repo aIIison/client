@@ -37,8 +37,8 @@ namespace p2sr::fullgame {
 	// rules come from the timing section of their rules page,
 	// rules.portal2.sr/#portal-2 ("Timing").
 	struct category_t {
-		const char*                         m_id;         // the fullgame_category setting's value; the store key is "fullgame:<id>"
-		const char*                         m_name;       // speedrun.com's category and subcategory
+		const char*                         m_id;         // the fullgame_category choice's id; the store key is "fullgame:<id>"
+		const char*                         m_name;       // speedrun.com's category and subcategory; the choice's label
 		const char*                         m_first_map;  // where the run starts; the store keeps it under this map
 		bool                                m_coop;
 		bool                                m_experimental;  // offered only with fullgame_experimental on
@@ -265,7 +265,6 @@ namespace p2sr::fullgame {
 		setting_id_t       m_chapters_setting{ invalid_setting };
 		setting_id_t       m_experimental_setting{ invalid_setting };
 		bool               m_listening{ };
-		bool               m_bad_category{ };  // the setting names no category; the last good one times
 
 		rule_matcher_t m_start_matcher;
 		rule_matcher_t m_end_matcher;

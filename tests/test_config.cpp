@@ -308,6 +308,55 @@ namespace p2sr::tests {
 			       !config_name_valid( "a b" ) && config_section( "shared" ) == 0 && config_section( "practice" ) == 3 && config_section( "count" ) == -1;
 		}
 
+		// a choice setting: stored as its id, read with text( ), refusing ids
+		// it doesn't offer. an id it doesn't offer (a removed choice, or one
+		// hidden for now) reads as the default and is kept in the file.
+		setting_info_t choice_setting( const char* fallback, const setting_choice_t* choices ) {
+			setting_info_t info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, fallback, false };
+			info.m_choices      = choices;
+			info.m_choice_count = choices ? 3 : 0;
+			return info;
+		}
+
+		bool test_config_choice( ) {
+			setting_choice_t choices[]{ { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
+
+			// the list must exist and offer the default.
+			Config     refuses;
+			const bool added = refuses.add( choice_setting( "golds", choices ) ) == invalid_setting && refuses.add( choice_setting( nullptr, choices ) ) == invalid_setting &&
+			                   refuses.add( choice_setting( "pb", nullptr ) ) == invalid_setting;
+
+			TempFolder folder{ "config_choice" };
+			{
+				Config             config;
+				const setting_id_t compare = config.add( choice_setting( "pb", choices ) );
+				if( !added || !config.load( folder.path( ) ) || std::strcmp( config.text( compare ), "pb" ) != 0 || !config.set_text( compare, "sum_of_best" ) ||
+				    config.set_text( compare, "golds" ) || config.set_text( compare, nullptr ) || std::strcmp( config.text( compare ), "sum_of_best" ) != 0 ||
+				    config.set_decimal( compare, 1.0f ) || !config.save( ) )
+					return false;
+			}
+			if( read_text( folder.file( config_file_name ) ).find( "timer_compare = \"sum_of_best\"\n" ) == std::string::npos )
+				return false;
+
+			// read back; then the owner hides "none" (a null id ends the list).
+			Config             config;
+			const setting_id_t compare = config.add( choice_setting( "pb", choices ) );
+			if( !config.load( folder.path( ) ) || std::strcmp( config.text( compare ), "sum_of_best" ) != 0 || !config.set_text( compare, "none" ) )
+				return false;
+
+			choices[ 2 ]      = { };
+			const bool hidden = std::strcmp( config.text( compare ), "pb" ) == 0 && !config.set_text( compare, "none" );
+			choices[ 2 ]      = { "none", "Nothing" };
+			const bool shown  = std::strcmp( config.text( compare ), "none" ) == 0 && config.reset( compare ) && std::strcmp( config.text( compare ), "pb" ) == 0;
+
+			// a stored id the list doesn't have reads as the default and stays.
+			write_file( folder.file( config_file_name ), "version = 1\n[shared]\ntimer_compare = \"golds\"\n" );
+			const bool removed = config.load( folder.path( ) ) && std::strcmp( config.text( compare ), "pb" ) == 0 && config.save( );
+			config.load( folder.path( ) );
+
+			return hidden && shown && removed && read_text( folder.file( config_file_name ) ).find( "timer_compare = \"golds\"\n" ) != std::string::npos;
+		}
+
 		constexpr test_t tests[]{
 		    { "config_defaults", test_config_defaults },
 		    { "config_profiles", test_config_profiles },
@@ -318,6 +367,7 @@ namespace p2sr::tests {
 		    { "config_invalid_values", test_config_invalid_values },
 		    { "config_load_notifies", test_config_load_notifies },
 		    { "config_format", test_config_format },
+		    { "config_choice", test_config_choice },
 		};
 	}
 

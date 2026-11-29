@@ -609,6 +609,30 @@ namespace p2sr::tests {
 			return description && owner && none && model.shown( ) == 7;
 		}
 
+		// a choice row shows the label and its place; step wraps around, set
+		// takes an id, and only offered ids are taken.
+		bool test_settings_choice( ) {
+			constexpr setting_choice_t choices[]{ { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
+			setting_info_t             info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb", false };
+			info.m_choices      = choices;
+			info.m_choice_count = 3;
+
+			Config                  config;
+			const setting_id_t      compare = config.add( info );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const settings::row_t& row   = model.rows( )[ 2 ];
+			const bool             shown = row.m_type == static_cast< std::int32_t >( setting_type_t::choice ) && std::strcmp( row.m_value, "Personal best" ) == 0 &&
+			                   std::strcmp( row.m_note, "1 of 3" ) == 0;
+			const bool back   = model.step( compare, -1 ) && std::strcmp( config.text( compare ), "none" ) == 0 && std::strcmp( row.m_value, "Nothing" ) == 0;
+			const bool around = model.step( compare, 1 ) && model.step( compare, 1 ) && std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && std::strcmp( row.m_note, "2 of 3" ) == 0;
+			const bool picked = model.set_value( compare, "none" ) && !model.set_value( compare, "golds" ) && !model.toggle( compare ) && model.reset( compare ) &&
+			                    std::strcmp( row.m_value, "Personal best" ) == 0;
+
+			return shown && back && around && picked;
+		}
+
 		bool test_settings_edits( ) {
 			Config config;
 			add_settings_fixture( config );
@@ -878,6 +902,7 @@ namespace p2sr::tests {
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
 		    { "settings edits", test_settings_edits },
+		    { "settings choice", test_settings_choice },
 		    { "settings profiles", test_settings_profiles },
 		    { "settings steps", test_settings_steps },
 		    { "menu formats", test_menu_formats },
