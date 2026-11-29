@@ -2,9 +2,29 @@
 
 namespace p2sr::game {
 
+	namespace {
+
+		// Portal 2 on Linux. GCC gives IEngineVGui's and IPanel's virtual
+		// destructor two slots, so every slot is one later than on Windows;
+		// each has a note in docs/re/frontend.md.
+		frontend_signatures_t portal2_linux( ) noexcept {
+			frontend_signatures_t signatures{ };
+			signatures.engine_vgui_get_panel_slot = 2;
+			signatures.gameui_panel_type          = 0;
+			signatures.panel_interface            = "VGUI_Panel009";
+			signatures.panel_set_visible_slot     = 15;
+			signatures.panel_is_visible_slot      = 16;
+			signatures.panel_get_child_count_slot = 18;
+			signatures.panel_get_child_slot       = 19;
+			signatures.panel_get_name_slot        = 37;
+			return signatures;
+		}
+
+	}
+
 	// Portal 2 on Linux.
 	const frontend_signatures_t& portal2_frontend_signatures( ) noexcept {
-		static const frontend_signatures_t signatures{ };
+		static const frontend_signatures_t signatures{ portal2_linux( ) };
 		return signatures;
 	}
 

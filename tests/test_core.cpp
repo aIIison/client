@@ -398,26 +398,26 @@ namespace p2sr::tests {
 			return options.m_test_script.empty( ) && boot::parse_launch_options( { } ).m_data.empty( );
 		}
 
-		// -novid and -vulkan are added once, in front of the user's arguments,
+		// -novid, -nomenuvid and -vulkan are added once, in front of the user's arguments,
 		// unless already set in any case.
 		bool test_boot_game_command_line( ) {
 			const std::string executable = R"(D:\P 2\portal2.exe)";
-			if( boot::game_command_line( executable, "-game portal2" ) != R"("D:\P 2\portal2.exe" -novid -vulkan -game portal2)" )
+			if( boot::game_command_line( executable, "-game portal2" ) != R"("D:\P 2\portal2.exe" -novid -nomenuvid -vulkan -game portal2)" )
 				return false;
-			if( boot::game_command_line( executable, "-VULKAN -w 640" ) != R"("D:\P 2\portal2.exe" -novid -VULKAN -w 640)" )
+			if( boot::game_command_line( executable, "-VULKAN -w 640" ) != R"("D:\P 2\portal2.exe" -novid -nomenuvid -VULKAN -w 640)" )
 				return false;
-			if( boot::game_command_line( executable, "-vulkan -NoVid" ) != R"("D:\P 2\portal2.exe" -vulkan -NoVid)" )
+			if( boot::game_command_line( executable, "-vulkan -NoVid -NOMENUVID" ) != R"("D:\P 2\portal2.exe" -vulkan -NoVid -NOMENUVID)" )
 				return false;
-			if( boot::game_command_line( executable, "" ) != R"("D:\P 2\portal2.exe" -novid -vulkan)" )
+			if( boot::game_command_line( executable, "" ) != R"("D:\P 2\portal2.exe" -novid -nomenuvid -vulkan)" )
 				return false;
 			// a quoted value that merely contains a switch doesn't count.
-			if( boot::with_default_switches( R"(+echo "-vulkan x")" ) != R"(-novid -vulkan +echo "-vulkan x")" )
+			if( boot::with_default_switches( R"(+echo "-vulkan x")" ) != R"(-novid -nomenuvid -vulkan +echo "-vulkan x")" )
 				return false;
 			if( !boot::has_switch( "-w 640 -NOVID", "-novid" ) || boot::has_switch( "-novidx", "-novid" ) )
 				return false;
 
 			// the game splits its new command line back into its own path and the arguments.
-			return same_values( boot::split_command_line( boot::game_command_line( executable, "+map \"sp a\"" ) ), { executable, "-novid", "-vulkan", "+map", "sp a" } );
+			return same_values( boot::split_command_line( boot::game_command_line( executable, "+map \"sp a\"" ) ), { executable, "-novid", "-nomenuvid", "-vulkan", "+map", "sp a" } );
 		}
 
 		// Steam's library list in the current format (path keys) and the old one

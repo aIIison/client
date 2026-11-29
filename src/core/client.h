@@ -11,7 +11,7 @@
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_hud.h"
 #include "game_state.h"
-#include "hide_workshop.h"
+#include "hide_stock_menu.h"
 #include "hud/hud.h"
 #include "menu/menu_screen.h"
 #include "mod_loader.h"
@@ -171,7 +171,7 @@ namespace p2sr {
 		std::unique_ptr< FrameMetrics > m_frame_metrics;
 		demos::EngineDemoRecorder       m_demo_recorder;
 		demos::Demos                    m_demos;
-		HideWorkshop                    m_hide_workshop;
+		HideStockMenu                   m_hide_stock_menu;
 		game_state_t                    m_game_state{ };
 		feature_values_t                m_features{ default_features( ) };
 		feature_flags_t                 m_available{ };

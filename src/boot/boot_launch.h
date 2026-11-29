@@ -17,8 +17,10 @@ namespace p2sr::boot {
 	inline constexpr const char* game_app_id = "620";
 
 	// the switches the boot step adds unless the user already set them:
-	// -novid skips the intro videos, -vulkan picks the only renderer we support.
-	inline constexpr const char* default_switches[]{ "-novid", "-vulkan" };
+	// -novid skips the intro videos, -nomenuvid the stock menu's background
+	// movie (the client's menu covers it; docs/re/frontend.md), -vulkan picks
+	// the only renderer we support.
+	inline constexpr const char* default_switches[]{ "-novid", "-nomenuvid", "-vulkan" };
 
 	// one argument of a command line, unquoted, with where it sits in the line.
 	struct argument_t {
