@@ -37,10 +37,12 @@ across game updates.
 ```
 
 `<user data>` is the client's user data folder, never the Portal 2 install. A mod is a folder; to
-install one, put its folder in `mods/`. The **Mods** screen (in Settings) lists every mod with its
-version, author and any load error, and enables or disables it.
+install one, put its folder in `mods/`. The **Mods** page in Settings lists every mod with its
+version, author, kind and state (loaded, off in Run mode, off, or the error that stopped it), and
+has a switch for each. Mods load once, when the game starts, so a switch applies at the next
+start; the page says so. `p2sr_status` lists the same states in the console.
 
-Launch with `-p2sr_safe` to start with every mod disabled.
+Launch with `-p2sr_safe` to start with every mod disabled; their switches stay as they are.
 
 ## The manifest
 
@@ -273,32 +275,55 @@ mod can also register elements and screens at runtime with `add_hud_element` and
 
 ### Building
 
-Any compiler that targets the game's platform works, because the boundary is plain C: MSVC,
-Clang or MinGW on Windows, GCC or Clang on Linux. Build **32-bit**: Portal 2 is a 32-bit game.
-A mod in C++ is fine too; only the entry point and the callbacks need C linkage and `P2SR_CALL`.
+The SDK (`sdk/`, or the `p2sr-sdk.zip` from a release) comes with a CMake helper,
+[`sdk/p2sr_mod.cmake`](../sdk/p2sr_mod.cmake). One call builds the library with the right
+flags and lays out the mod folder next to it, ready to copy into `<user data>/mods/`:
 
 ```cmake
 cmake_minimum_required(VERSION 3.24)
 project(jump_counter C)
-add_library(jump_counter SHARED src/jump_counter.c)
-target_include_directories(jump_counter PRIVATE path/to/sdk)
-set_target_properties(jump_counter PROPERTIES C_VISIBILITY_PRESET hidden)
+include(path/to/sdk/p2sr_mod.cmake)
+
+p2sr_add_mod(jump_counter
+  MANIFEST mod.json                 # the id and the library path for each OS come from here
+  SOURCES src/jump_counter.c        # leave SOURCES out for a content mod
+  FILES hud/jumps.rml LICENSE       # copied into the folder, relative to mod.json
+)
 ```
 
 ```powershell
-# Windows
+# Windows: the folder is build/Release/mods/jump_counter
 cmake -S . -B build -A Win32
 cmake --build build --config Release
 ```
 
 ```sh
-# Linux
-cmake -S . -B build -DCMAKE_C_FLAGS=-m32 -DCMAKE_SHARED_LINKER_FLAGS=-m32
+# Linux: the folder is build/mods/jump_counter
+cmake -S . -B build
 cmake --build build
 ```
 
-On Linux, link the C++ runtime statically if your mod uses C++ (`-static-libstdc++
--static-libgcc`), as the client does: the game ships its own runtime libraries.
+What the helper does for you:
+
+- **32-bit.** Portal 2 is a 32-bit game. On Linux the helper adds `-m32` when the compiler
+  targets 64-bit (install your distribution's multilib package); on Windows it stops with a
+  message unless you configure with `-A Win32`.
+- **Only the entry point is exported.** Symbols are hidden by default; `P2SR_MOD_EXPORT` exports
+  `p2sr_mod_init`.
+- **No runtime to install.** MSVC links its runtime statically; on Linux `libgcc` and, for C++
+  sources, `libstdc++` are linked statically, because the game ships its own runtime libraries.
+- **The folder.** `mod.json` and `FILES` are copied on every build, and the library goes where
+  `mod.json`'s `native` entry for this OS says. The target's `P2SR_MOD_FOLDER` property names
+  the folder, for scripts that install or zip it.
+
+The two examples in the SDK build this way: [`examples/mods/hud_theme`](../examples/mods/hud_theme)
+is a content mod (a large timer bound to the HUD's own values) and
+[`examples/mods/hud_value`](../examples/mods/hud_value) a native one (it publishes the attempt's
+top speed for its HUD element). They are MIT-licensed like the SDK, so start from either.
+
+Any compiler that targets the game's platform works without the helper too, because the boundary
+is plain C: MSVC, Clang or MinGW on Windows, GCC or Clang on Linux. A mod in C++ is fine; only
+the entry point and the callbacks need C linkage and `P2SR_CALL`.
 
 ### Rules for native mods
 

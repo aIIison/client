@@ -6,9 +6,11 @@ It is a summary, not legal advice; the texts in `LICENSE` and `sdk/LICENSE` are 
 
 ## In short
 
-- **The SDK is MIT-licensed.** Everything in `sdk/` (today `p2sr_mod.h` and `mod.schema.json`)
-  is under the MIT license ([`sdk/LICENSE`](../sdk/LICENSE)) as well as being part of the
-  client. Copy the header into any project, under any license, and keep the MIT notice.
+- **The SDK is MIT-licensed.** Everything in `sdk/` (`p2sr_mod.h`, `mod.schema.json`, the CMake
+  helper `p2sr_mod.cmake` and its README) is under the MIT license ([`sdk/LICENSE`](../sdk/LICENSE))
+  as well as being part of the client. Copy it into any project, under any license, and keep the
+  MIT notice. The example mods `examples/mods/hud_theme` and `examples/mods/hud_value` are MIT
+  too, each with its own `LICENSE`, so they can be the start of a mod under any license.
 - **Your mod can use any license, closed ones included.** `LICENSE` ends with an additional
   permission under GPL-3.0 section 7: a mod that talks to the client only through the mod API,
   and contains no client code outside `sdk/`, is not covered by the client's GPL, even though
