@@ -331,6 +331,8 @@ namespace p2sr {
 	// down here, while its own static objects still exist; the render
 	// interface no longer calls into DXVK once DXVK is unloaded (#79).
 	UiBackend::~UiBackend( ) {
+		if( m_render )
+			m_render->set_shutting_down( );
 		detach( );
 		g_backend_alive.store( false, std::memory_order_release );
 	}

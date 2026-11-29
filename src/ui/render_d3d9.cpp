@@ -83,7 +83,7 @@ namespace p2sr {
 
 	bool D3d9RenderInterface::device_alive( ) const noexcept {
 		// the device's vtable lives in the module that made it.
-		return !m_device || os::module_containing( *reinterpret_cast< void* const* >( m_device ) ) != 0;
+		return !m_shutting_down || !m_device || os::module_containing( *reinterpret_cast< void* const* >( m_device ) ) != 0;
 	}
 
 	void D3d9RenderInterface::set_device( IDirect3DDevice9* device ) noexcept {
