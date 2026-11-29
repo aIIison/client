@@ -829,3 +829,23 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
   - with it, the player moved, and `getpos` printed `setpos 100 200 ...` (z is the eye height
     after a few frames of falling).
   - Linux: static only.
+
+### `world_to_screen_matrix_slot` (37) (#91)
+
+- **Module:** `engine.dll`, `CEngineClient` (vtable `0x103553f4`).
+- **Function:** slot 37 (`0x1007a3f0`) tail-calls the renderer's `+0x34`; slot 38 calls its
+  `+0x30`. In the Alien Swarm SDK order, with Portal 2's extra slot after
+  `IsDrawingLoadingImage` (27), that makes:
+  - 36 `GetGameDirectory`, the function with path buffers;
+  - 37 `WorldToScreenMatrix`;
+  - 38 `WorldToViewMatrix`.
+  It returns the main view's VMatrix: 16 floats in rows, applied to `(x, y, z, 1)`.
+- **Signature (Windows / Linux):** n/a, slot 37 of `VEngineClient015` on both
+  OSes (`IVEngineClient` has no virtual destructor).
+- **Used by:** `EngineBridge::view( )`, with `world_to_screen` / `screen_ray` in
+  `engine/world_view.h`, and the debug command `p2sr_debug_project`.
+- **Evidence:** the p2decompiled records of slots 36 to 38. In the game
+  (`tests/game/world_view.cfg`, Windows, hidden copy at 1280x720), a point 200 units along the
+  player's view projected to exactly `640 360`, and the centre's ray started 7 units ahead of the
+  eye (the near plane) and pointed along the view.
+- **Status:** verified in the game on Windows; Linux static only.

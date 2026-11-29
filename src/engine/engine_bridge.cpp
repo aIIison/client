@@ -10,6 +10,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cmath>
 #include <cstring>
 #include <initializer_list>
 
@@ -326,6 +327,7 @@ namespace p2sr {
 			                &ChallengeModeCommand );
 			m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
 			m_cheats          = m_commands.find_variable( "sv_cheats" );
+			m_commands.add( "p2sr_debug_project", "Project a point in front of the player to the screen and cast the screen centre back (world drawing check).", &DebugProjectCommand );
 			m_commands.add( "p2sr_debug_teleport", "Move the local player: p2sr_debug_teleport <x> <y> <z>. Needs sv_cheats 1, as setpos does.", &DebugTeleportCommand );
 			// the game's own challenge mode menu sets it; development-only and
 			// hidden, so the console couldn't. visible, the client's menu and
@@ -551,6 +553,43 @@ namespace p2sr {
 		const vector_t still{ 0.0f, 0.0f, 0.0f };
 		const bool     moved = bridge->teleport( 0, &position, nullptr, &still );
 		console_print( "[p2sr] p2sr_debug_teleport: %s %.1f %.1f %.1f\n", moved ? "moved to" : "couldn't move to", position.m_x, position.m_y, position.m_z );
+	}
+
+	bool EngineBridge::view( view_matrix_t& matrix, float& width, float& height ) const noexcept {
+		if( !m_engine_client || m_hooks_removed )
+			return false;
+		const float* rows = m_engine_client->WorldToScreenMatrix( );
+		if( !rows )
+			return false;
+		std::memcpy( matrix.m, rows, sizeof( matrix.m ) );
+		int screen_width = 0, screen_height = 0;
+		m_engine_client->GetScreenSize( screen_width, screen_height );
+		width  = static_cast< float >( screen_width );
+		height = static_cast< float >( screen_height );
+		return width > 0.0f && height > 0.0f;
+	}
+
+	// a point 200 units along the view from the eye should land in the screen's
+	// centre, and the centre's ray should start near the eye.
+	void P2SR_CDECL EngineBridge::DebugProjectCommand( const sdk::CCommand& ) {
+		EngineBridge* bridge = m_instance;
+		view_matrix_t matrix{ };
+		float         width = 0, height = 0;
+		if( !bridge || !bridge->m_game_state || !bridge->view( matrix, width, height ) ) {
+			console_print( "[p2sr] p2sr_debug_project: no view\n" );
+			return;
+		}
+		const player_state_t& player  = bridge->m_game_state->m_player;
+		constexpr float       radians = 3.14159265f / 180.0f;
+		const float           pitch = player.m_angles.m_x * radians, yaw = player.m_angles.m_y * radians;
+		const vector_t        eye{ player.m_position.m_x, player.m_position.m_y, player.m_position.m_z + ( player.m_ducked ? 28.0f : 64.0f ) };
+		const vector_t        ahead{ eye.m_x + 200.0f * std::cos( pitch ) * std::cos( yaw ), eye.m_y + 200.0f * std::cos( pitch ) * std::sin( yaw ), eye.m_z - 200.0f * std::sin( pitch ) };
+		float                 x = 0, y = 0;
+		const bool            seen = world_to_screen( matrix, ahead, width, height, x, y );
+		vector_t              origin{ }, direction{ };
+		const bool            ray = screen_ray( matrix, width / 2, height / 2, width, height, origin, direction );
+		console_print( "[p2sr] p2sr_debug_project: screen %.0fx%.0f, point ahead %s %.1f %.1f, centre ray %s from %.1f %.1f %.1f dir %.3f %.3f %.3f, eye %.1f %.1f %.1f\n", width, height,
+		               seen ? "at" : "behind", x, y, ray ? "ok" : "failed", origin.m_x, origin.m_y, origin.m_z, direction.m_x, direction.m_y, direction.m_z, eye.m_x, eye.m_y, eye.m_z );
 	}
 
 	bool EngineBridge::run_command( const char* command ) {

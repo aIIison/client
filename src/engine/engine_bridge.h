@@ -8,6 +8,7 @@
 #include "frame_metrics.h"
 #include "game_state.h"
 #include "mod_console.h"
+#include "world_view.h"
 #include "hook.h"
 #include "portal2_context.h"
 
@@ -118,6 +119,10 @@ namespace p2sr {
 		// the mod API's console (mods/mod_loader.h): mod commands and cvars,
 		// registered once the bridge reached the console. it lives as long as
 		// the bridge.
+		// the engine's world-to-screen matrix and the screen size in pixels;
+		// false before the engine is there. game thread only.
+		bool view( view_matrix_t& matrix, float& width, float& height ) const noexcept;
+
 		mods::ModConsole& mod_console( ) noexcept {
 			return m_mod_console;
 		}
@@ -229,6 +234,7 @@ namespace p2sr {
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugTeleportCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 

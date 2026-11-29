@@ -1,4 +1,5 @@
 #include "tests.h"
+#include <cmath>
 #include <vector>
 #include <string>
 #include <initializer_list>
@@ -11,6 +12,7 @@
 #include "engine_signatures.h"
 #include "functor.h"
 #include "mod_console.h"
+#include "world_view.h"
 #include "game_profile.h"
 #include "interfaces.h"
 #include "os.h"
@@ -511,6 +513,46 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a camera at (10, 20, 30) looking along +x with a 90 degree field of
+		// view: Source's view axes (x forward, y left, z up) to the device's
+		// (x right, y up), then a perspective with near 4 and far 4096.
+		view_matrix_t test_view( ) {
+			const float near_plane = 4.0f, far_plane = 4096.0f;
+			const float a = far_plane / ( far_plane - near_plane ), b = -near_plane * far_plane / ( far_plane - near_plane );
+			// rows: right = -y, up = z, depth = x; translated by -camera.
+			return { { { 0, -1, 0, 20 }, { 0, 0, 1, -30 }, { a, 0, 0, -10 * a + b }, { 1, 0, 0, -10 } } };
+		}
+
+		// projecting and casting back agree; the centre looks straight ahead;
+		// behind the camera there is no screen point.
+		bool test_world_view( ) {
+			const view_matrix_t view = test_view( );
+			float               x = 0, y = 0;
+			if( !world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y ) || std::fabs( x - 640 ) > 0.01f || std::fabs( y - 360 ) > 0.01f )
+				return false;
+			if( world_to_screen( view, { -50, 20, 30 }, 1280, 720, x, y ) )
+				return false;
+
+			const vector_t point{ 300, -40, 75 };
+			if( !world_to_screen( view, point, 1280, 720, x, y ) )
+				return false;
+			vector_t origin{ }, direction{ };
+			if( !screen_ray( view, x, y, 1280, 720, origin, direction ) )
+				return false;
+			// the point lies on the ray: its offset from the origin is parallel to the direction.
+			const vector_t offset{ point.m_x - origin.m_x, point.m_y - origin.m_y, point.m_z - origin.m_z };
+			const float    along = offset.m_x * direction.m_x + offset.m_y * direction.m_y + offset.m_z * direction.m_z;
+			const vector_t miss{ offset.m_x - along * direction.m_x, offset.m_y - along * direction.m_y, offset.m_z - along * direction.m_z };
+			const float    distance = std::sqrt( miss.m_x * miss.m_x + miss.m_y * miss.m_y + miss.m_z * miss.m_z );
+			// and the centre's ray starts near the camera, along +x.
+			vector_t      centre_origin{ }, centre_direction{ };
+			const bool    centre = screen_ray( view, 640, 360, 1280, 720, centre_origin, centre_direction );
+			view_matrix_t singular{ };
+			view_matrix_t inverse{ };
+			return along > 0 && distance < 0.05f && centre && std::fabs( centre_origin.m_x - 14 ) < 0.01f && std::fabs( centre_origin.m_y - 20 ) < 0.01f &&
+			       std::fabs( centre_direction.m_x - 1 ) < 0.0001f && !invert( singular, inverse ) && !screen_ray( singular, 1, 1, 2, 2, centre_origin, centre_direction );
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "functor_abi", test_functor_abi },
@@ -525,6 +567,7 @@ namespace p2sr::tests {
 		    { "detour", test_detour },
 		    { "player_info_and_demos", test_player_info_and_demos },
 		    { "mod_console", test_mod_console },
+		    { "world_view", test_world_view },
 		};
 	}
 

@@ -1,0 +1,91 @@
+#include "world_view.h"
+
+#include <cmath>
+
+namespace p2sr {
+	namespace {
+		// (x, y, z, w) of matrix times (point, 1).
+		void transform( const view_matrix_t& matrix, float x, float y, float z, float w, float out[ 4 ] ) noexcept {
+			for( int row = 0; row < 4; ++row )
+				out[ row ] = matrix.m[ row ][ 0 ] * x + matrix.m[ row ][ 1 ] * y + matrix.m[ row ][ 2 ] * z + matrix.m[ row ][ 3 ] * w;
+		}
+	}
+
+	bool world_to_screen( const view_matrix_t& matrix, const vector_t& point, float width, float height, float& x, float& y ) noexcept {
+		float clip[ 4 ];
+		transform( matrix, point.m_x, point.m_y, point.m_z, 1.0f, clip );
+		if( clip[ 3 ] < 0.001f )
+			return false;
+
+		// normalized device coordinates, -1..1, y up; the screen's y goes down.
+		x = ( 0.5f + 0.5f * clip[ 0 ] / clip[ 3 ] ) * width;
+		y = ( 0.5f - 0.5f * clip[ 1 ] / clip[ 3 ] ) * height;
+		return true;
+	}
+
+	bool invert( const view_matrix_t& matrix, view_matrix_t& out ) noexcept {
+		// Gauss-Jordan with partial pivoting on [ matrix | identity ].
+		double work[ 4 ][ 8 ];
+		for( int row = 0; row < 4; ++row ) {
+			for( int column = 0; column < 4; ++column ) {
+				work[ row ][ column ]     = matrix.m[ row ][ column ];
+				work[ row ][ column + 4 ] = row == column ? 1.0 : 0.0;
+			}
+		}
+		for( int column = 0; column < 4; ++column ) {
+			int pivot = column;
+			for( int row = column + 1; row < 4; ++row ) {
+				if( std::fabs( work[ row ][ column ] ) > std::fabs( work[ pivot ][ column ] ) )
+					pivot = row;
+			}
+			if( std::fabs( work[ pivot ][ column ] ) < 1e-12 )
+				return false;
+			if( pivot != column ) {
+				for( int index = 0; index < 8; ++index ) {
+					const double swap       = work[ column ][ index ];
+					work[ column ][ index ] = work[ pivot ][ index ];
+					work[ pivot ][ index ]  = swap;
+				}
+			}
+			const double scale = work[ column ][ column ];
+			for( int index = 0; index < 8; ++index )
+				work[ column ][ index ] /= scale;
+			for( int row = 0; row < 4; ++row ) {
+				if( row == column )
+					continue;
+				const double factor = work[ row ][ column ];
+				for( int index = 0; index < 8; ++index )
+					work[ row ][ index ] -= factor * work[ column ][ index ];
+			}
+		}
+		for( int row = 0; row < 4; ++row ) {
+			for( int column = 0; column < 4; ++column )
+				out.m[ row ][ column ] = static_cast< float >( work[ row ][ column + 4 ] );
+		}
+		return true;
+	}
+
+	bool screen_ray( const view_matrix_t& matrix, float x, float y, float width, float height, vector_t& origin, vector_t& direction ) noexcept {
+		view_matrix_t inverse;
+		if( width <= 0.0f || height <= 0.0f || !invert( matrix, inverse ) )
+			return false;
+
+		// the screen point back to device coordinates, on the near (0) and far (1) planes.
+		const float ndc_x = x / width * 2.0f - 1.0f;
+		const float ndc_y = 1.0f - y / height * 2.0f;
+		float       near_point[ 4 ], far_point[ 4 ];
+		transform( inverse, ndc_x, ndc_y, 0.0f, 1.0f, near_point );
+		transform( inverse, ndc_x, ndc_y, 1.0f, 1.0f, far_point );
+		if( std::fabs( near_point[ 3 ] ) < 1e-9f || std::fabs( far_point[ 3 ] ) < 1e-9f )
+			return false;
+
+		origin = { near_point[ 0 ] / near_point[ 3 ], near_point[ 1 ] / near_point[ 3 ], near_point[ 2 ] / near_point[ 3 ] };
+		const vector_t far_world{ far_point[ 0 ] / far_point[ 3 ], far_point[ 1 ] / far_point[ 3 ], far_point[ 2 ] / far_point[ 3 ] };
+		direction          = { far_world.m_x - origin.m_x, far_world.m_y - origin.m_y, far_world.m_z - origin.m_z };
+		const float length = std::sqrt( direction.m_x * direction.m_x + direction.m_y * direction.m_y + direction.m_z * direction.m_z );
+		if( length < 1e-9f )
+			return false;
+		direction = { direction.m_x / length, direction.m_y / length, direction.m_z / length };
+		return true;
+	}
+}
