@@ -234,6 +234,10 @@ namespace p2sr {
 		char line[ 512 ];
 		std::snprintf( line, sizeof( line ), "[p2sr]   engine bridge  %s", bridge_state_text( state( ) ) );
 		print( context, line );
+		if( const std::uint64_t steam_id = local_steam_id( ) ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]   steam id       %llu", static_cast< unsigned long long >( steam_id ) );
+			print( context, line );
+		}
 
 		if( m_events && state( ) == bridge_state_t::running ) {
 			// one line listing every event that can't fire right now.
@@ -494,6 +498,26 @@ namespace p2sr {
 
 	// ClientCmd_Unrestricted queues the line, so commands like map run where
 	// the console would run them, not inside the frame hook that asked.
+	std::uint64_t EngineBridge::local_steam_id( ) const noexcept {
+		if( !m_engine_client || m_hooks_removed )
+			return 0;
+		alignas( 8 ) std::uint8_t info[ player_info_size ]{ };
+		const int                 local = m_engine_client->GetLocalPlayer( );
+		if( local <= 0 || !m_engine_client->GetPlayerInfo( local, info ) )
+			return 0;
+		return steam_id_from_player_info( info );
+	}
+
+	bool EngineBridge::play_demo( const char* path ) {
+		char command[ 600 ];
+		if( !m_demo_recorder || m_hooks_removed || !play_demo_command( path, command, sizeof( command ) ) )
+			return false;
+		const auto is_recording = vfunc< recorder_bool_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_is_recording_slot ) );
+		if( is_recording( m_demo_recorder ) )
+			return false;
+		return run_command( command );
+	}
+
 	bool EngineBridge::run_command( const char* command ) {
 		if( !m_engine_client || m_hooks_removed || !command || !command[ 0 ] )
 			return false;

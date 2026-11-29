@@ -385,6 +385,31 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// the Steam ID from player_info_t's account id, and the playdemo line
+		// for a demo path (#91).
+		bool test_player_info_and_demos( ) {
+			std::uint8_t        info[ player_info_size ]{ };
+			const std::uint32_t account = 12345678;
+			std::memcpy( info + player_info_friends_id, &account, sizeof( account ) );
+			if( steam_id_from_player_info( info ) != 76561197972611406ull || steam_id_from_player_info( nullptr ) != 0 )
+				return false;
+			std::uint8_t empty[ player_info_size ]{ };
+			if( steam_id_from_player_info( empty ) != 0 )
+				return false;
+
+			char command[ 128 ];
+			if( !play_demo_command( "C:/Users/a b/p2sr/demos/run.dem", command, sizeof( command ) ) || std::strcmp( command, "playdemo \"C:/Users/a b/p2sr/demos/run\"" ) != 0 )
+				return false;
+			if( !play_demo_command( "/home/a/.local/share/p2sr-client/demos/RUN.DEM", command, sizeof( command ) ) )
+				return false;
+			char tiny[ 8 ];
+			for( const char* bad : { "", ".dem", "run.txt", "run", "a;quit.dem", "a\"b.dem", "a\nb.dem" } ) {
+				if( play_demo_command( bad, command, sizeof( command ) ) )
+					return false;
+			}
+			return !play_demo_command( nullptr, command, sizeof( command ) ) && !play_demo_command( "long_name.dem", tiny, sizeof( tiny ) );
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "functor_abi", test_functor_abi },
@@ -397,6 +422,7 @@ namespace p2sr::tests {
 		    { "cm_timer_reset", test_cm_timer_reset },
 		    { "level_tracker", test_level_tracker },
 		    { "detour", test_detour },
+		    { "player_info_and_demos", test_player_info_and_demos },
 		};
 	}
 

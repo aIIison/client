@@ -103,6 +103,17 @@ namespace p2sr {
 		// false before the engine is there. game thread only.
 		bool console_visible( ) const noexcept;
 
+		// the 64-bit Steam ID the game runs as (the local player's account in
+		// player_info_t); 0 before a map is loaded or when it can't be read.
+		// game thread only.
+		std::uint64_t local_steam_id( ) const noexcept;
+
+		// plays a demo from anywhere, the user data folder included: playdemo
+		// takes an absolute path (docs/re/engine_events.md). false while a
+		// demo records, before the engine is there, or for a path that isn't
+		// a .dem the console line can carry. game thread only.
+		bool play_demo( const char* path );
+
 		// starts a challenge mode run of the chamber the way the game's own
 		// challenge mode menu does: an offline match session with
 		// options/play challenge, which loads the map and turns challenge

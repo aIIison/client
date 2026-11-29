@@ -769,3 +769,41 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
   follows; both targets are inside `client.so`.
 - **Matches:** 1 in `client.so` (IDA byte search).
 - **Status:** in the game on Linux, see #107's PR.
+
+### `get_player_info_slot` (8) and `player_info_t` (#91)
+
+- **Module:** `engine.dll`, `CEngineClient` (vtable `0x103553f4`).
+- **Function:** slot 8 (`0x1007bfc0`) is `GetPlayerInfo( player, info )`.
+  - It turns the player number into an index and checks it against the client's player
+    count (`+0x110`).
+  - It copies the user info string table's entry for that player into `info`: `0x90` bytes,
+    `memcpy` from the table's slot `+0x2c`. Out of range it clears `0x90` bytes and returns 0.
+  - Slot 9, `GetPlayerForUserID`, compares the int at `+0x28` of the same entry, so `userID`
+    sits at 40.
+- **Layout:** `0x90` bytes with `userID` at 40 fits `xuid` (8 bytes), `name[32]`, `userID`,
+  `guid[33]`, then `friendsID` at 80 (after padding to 4), `friendsName[32]`, two bools,
+  `customFiles[4]` and `filesDownloaded`, padded to 8. The client reads only `friendsID` at
+  80 (`player_info_friends_id`), the Steam account id. The Steam ID is
+  `76561197960265728 + friendsID` (an individual account in the public universe).
+- **Signature (Windows / Linux):** n/a, slot 8 of `VEngineClient015`, the same on both OSes
+  (`IVEngineClient` has no virtual destructor). The field offsets are all 4-aligned, so GCC's
+  4-byte alignment of 64-bit fields doesn't move them.
+- **Used by:** `EngineBridge::local_steam_id( )` and the `steam id` line of `p2sr_status`.
+- **Evidence:** the p2decompiled records of slots 8 and 9 (`CEngineClient_vfunc_8` and `_9`,
+  "unique direct vtable slot").
+- **Status:** verified in the game on Windows (`tests/game/steam_id.cfg`) and on Linux (native
+  Portal 2 in WSL, the same commands over `-netconport`). Both times the client's ID and the
+  account in the engine's `status` matched.
+
+### `playdemo` with a path outside the game folder (#91)
+
+- **Module:** `engine.dll`, `CL_PlayDemo_f` (`0x1007e310`, public `cl_demo.cpp` layout).
+- **What it does:** with exactly one argument it copies the name, adds `.dem` when missing,
+  and calls the demo player's `StartPlayback( name, false )` (vtable `+0x14`). Unlike
+  `record`, it has no `:` or `..` check, so an absolute path plays from anywhere.
+- **Used by:** `EngineBridge::play_demo( path )`. It checks the path (`.dem`, no quote,
+  semicolon or line break that would end or split the console line), refuses while a demo
+  records, and queues `playdemo "<path without .dem>"`.
+- **Status:** verified in the game on Windows: a hidden test copy ran
+  `playdemo "<absolute path outside the game folder>"`, which printed
+  `Playing demo from <that path>.dem` and loaded the demo's map.
