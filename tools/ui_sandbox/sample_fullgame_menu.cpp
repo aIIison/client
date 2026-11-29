@@ -15,7 +15,7 @@
 namespace p2sr::sandbox {
 	namespace {
 		// a Single Player run's nine chapters, in seconds at PB pace.
-		constexpr double chapter_seconds[]{ 412.3, 486.9, 702.4, 655.1, 598.7, 534.2, 811.6, 940.8, 402.5 };
+		constexpr double      chapter_seconds[]{ 412.3, 486.9, 702.4, 655.1, 598.7, 534.2, 811.6, 940.8, 402.5 };
 		constexpr std::size_t chapter_count = sizeof( chapter_seconds ) / sizeof( chapter_seconds[ 0 ] );
 
 		// finished runs: how far each chapter of the run was off PB pace.

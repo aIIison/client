@@ -266,6 +266,18 @@ namespace p2sr::practice {
 		return true;
 	}
 
+	bool PracticeScreen::start_map( const char* map ) {
+		std::size_t  chapter{ };
+		std::int32_t index{ };
+		if( !find_map( map, chapter, index ) )
+			return false;
+
+		m_chapter  = chapter;
+		m_selected = index;
+		build( );
+		return start( );
+	}
+
 	void PracticeScreen::key( std::int32_t key ) {
 		std::size_t row = 0;
 		while( row < m_row_count && m_rows[ row ].m_index != m_selected )

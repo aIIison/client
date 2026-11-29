@@ -59,8 +59,8 @@ namespace p2sr::fullgame {
 			return save;
 
 		namespace fs = std::filesystem;
-		std::error_code      error;
-		fs::file_time_type   newest{ };
+		std::error_code             error;
+		fs::file_time_type          newest{ };
 		const fs::directory_options options = fs::directory_options::skip_permission_denied;
 		for( fs::recursive_directory_iterator it{ fs::u8path( folder ), options, error }, end; !error && it != end; it.increment( error ) ) {
 			if( it.depth( ) > 1 ) {
@@ -119,9 +119,9 @@ namespace p2sr::fullgame {
 			format_or_none( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 			view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
 			std::array< split_t, max_store_splits > golds{ };
-			const std::size_t                       gold_count = store.gold_splits( category.m_first_map, key, golds.data( ), golds.size( ) );
-			const std::int32_t sum_of_best = timer::sum_of_best( golds.data( ), gold_count );
-			view.m_has_sum_of_best         = sum_of_best != no_time;
+			const std::size_t                       gold_count  = store.gold_splits( category.m_first_map, key, golds.data( ), golds.size( ) );
+			const std::int32_t                      sum_of_best = timer::sum_of_best( golds.data( ), gold_count );
+			view.m_has_sum_of_best                              = sum_of_best != no_time;
 			format_or_none( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 		}
 

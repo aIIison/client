@@ -162,6 +162,7 @@ add_executable(p2sr_tests
   tests/test_run_mode.cpp
   tests/test_fullgame.cpp
   tests/test_cm.cpp
+  tests/test_menus.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)

@@ -245,6 +245,15 @@ namespace p2sr::tests {
 			ui.dirty_all( model );
 			ui.destroy_model( model );
 
+			// a model destroyed before any device built it frees its slot at
+			// once, so more come and go than there are slots.
+			for( int round = 0; round < 200; ++round ) {
+				const ui_model_t again = ui.create_model( "test_again" );
+				if( again == invalid_model || !ui.bind_toggle( again, "flag", &flag ) )
+					return false;
+				ui.destroy_model( again );
+			}
+
 			ui.set_hud_visible( false );
 			if( ui.hud_visible( ) )
 				return false;

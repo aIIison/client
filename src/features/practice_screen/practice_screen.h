@@ -23,7 +23,7 @@ namespace p2sr::practice {
 
 	// one map row, as RML binds it.
 	struct map_row_t {
-		std::int32_t m_index;  // into game_maps( )
+		std::int32_t m_index;        // into game_maps( )
 		char         m_number[ 4 ];  // "01", its place in the chapter
 		char         m_name[ 48 ];
 		char         m_file[ 48 ];
@@ -88,6 +88,10 @@ namespace p2sr::practice {
 		void select_map( std::int32_t index );
 		bool start( );
 
+		// selects an official map and starts it, open or not (the game
+		// tests' console command); false for any other map.
+		bool start_map( const char* map );
+
 		std::size_t chapter( ) const noexcept {
 			return m_chapter;
 		}
@@ -119,19 +123,19 @@ namespace p2sr::practice {
 		bool         m_installed{ };
 
 		// bound values.
-		std::array< map_row_t, max_rows >          m_rows{ };
-		std::size_t                                m_row_count{ };
+		std::array< map_row_t, max_rows >                  m_rows{ };
+		std::size_t                                        m_row_count{ };
 		std::array< cm::chapter_tab_t, cm::chapter_count > m_tabs{ };
-		std::size_t                                m_single_player_count{ };
-		std::size_t                                m_coop_count{ };
-		std::size_t                                m_chapter{ };
-		std::int32_t                               m_chapter_value{ };
-		std::int32_t                               m_selected{ -1 };  // into game_maps( )
-		char                                       m_subtitle[ 96 ]{ };
-		char                                       m_name[ 48 ]{ };
-		char                                       m_file[ 48 ]{ };
-		char                                       m_where[ 64 ]{ };  // "Map 03 · Chapter 1"
-		bool                                       m_legal{ true };
-		char                                       m_badge[ 40 ]{ };
+		std::size_t                                        m_single_player_count{ };
+		std::size_t                                        m_coop_count{ };
+		std::size_t                                        m_chapter{ };
+		std::int32_t                                       m_chapter_value{ };
+		std::int32_t                                       m_selected{ -1 };  // into game_maps( )
+		char                                               m_subtitle[ 96 ]{ };
+		char                                               m_name[ 48 ]{ };
+		char                                               m_file[ 48 ]{ };
+		char                                               m_where[ 64 ]{ };  // "Map 03 · Chapter 1"
+		bool                                               m_legal{ true };
+		char                                               m_badge[ 40 ]{ };
 	};
 }

@@ -282,8 +282,11 @@ namespace p2sr {
 					return client.feature_active( feature_t::settings_screen ) && client.m_settings.open( );
 				if( std::strcmp( screen, cm::CmScreen::screen_id ) == 0 )
 					return client.m_cm.open( );
+				if( std::strcmp( screen, fullgame::FullgameScreen::screen_id ) == 0 )
+					return client.m_fullgame_menu.open( );
+				if( std::strcmp( screen, practice::PracticeScreen::screen_id ) == 0 )
+					return client.m_practice.open( );
 
-				// a screen that isn't built yet does nothing; the menu says so.
 				return false;
 			};
 			actions.m_set_mode = []( void* context, run_mode_t mode ) {
@@ -333,6 +336,44 @@ namespace p2sr {
 			cm_sources.m_attempts = &m_attempts;
 			cm_sources.m_actions  = cm_actions;
 			require( m_cm.install( cm_sources ), "the challenge mode browser couldn't start: the UI refused its document or data" );
+
+			// the Fullgame and Practice screens follow the menu's row too. New
+			// game loads the category's first map, out of challenge mode, so
+			// the fullgame timer's start rule fires; Chapter select and
+			// Practice switch to practice mode first. Continue loads the
+			// game's newest save; the save folder is only read.
+			fullgame::FullgameScreen::sources_t fullgame_sources{ };
+			fullgame_sources.m_ui      = &m_ui;
+			fullgame_sources.m_store   = &m_store;
+			fullgame_sources.m_config  = &m_config;
+			fullgame_sources.m_events  = &m_events;
+			m_saves_folder             = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
+			fullgame_sources.m_saves   = m_saves_folder.c_str( );
+			fullgame_sources.m_actions = { []( void* context, const char* map, bool practice ) {
+				                              auto& client = *static_cast< Client* >( context );
+				                              if( practice )
+					                              client.set_mode( run_mode_t::practice );
+				                              return client.start_map( map, false );
+			                              },
+			                               []( void* context, const char* save ) {
+				                               char command[ 96 ];
+				                               std::snprintf( command, sizeof( command ), "load %s", save );
+				                               return static_cast< Client* >( context )->m_engine.run_command( command );
+			                               },
+			                               this };
+			require( m_fullgame_menu.install( fullgame_sources ), "the Fullgame screen couldn't start: the UI refused its document or data" );
+
+			practice::PracticeScreen::sources_t practice_sources{ };
+			practice_sources.m_ui      = &m_ui;
+			practice_sources.m_config  = &m_config;
+			practice_sources.m_events  = &m_events;
+			practice_sources.m_actions = { []( void* context, const char* map ) {
+				                              auto& client = *static_cast< Client* >( context );
+				                              client.set_mode( run_mode_t::practice );
+				                              return client.start_map( map, false );
+			                              },
+			                               this };
+			require( m_practice.install( practice_sources ), "the Practice screen couldn't start: the UI refused its document or data" );
 		}
 
 		// mods start last, so they see every client setting and HUD element
@@ -391,6 +432,8 @@ namespace p2sr {
 			client.m_hud.set_badge( badge.m_text, legal );
 			client.m_menu.set_badge( badge.m_text, legal );
 			client.m_cm.set_badge( badge.m_text, legal );
+			client.m_fullgame_menu.set_badge( badge.m_text, legal );
+			client.m_practice.set_badge( badge.m_text, legal );
 		};
 		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
 		// a loaded native mod makes the badge "unverified mods" (plan section
@@ -538,6 +581,8 @@ namespace p2sr {
 		// the timer goes last of them, before the store it records into.
 		// the browser reads the session stats and the store, and the menu opens it.
 		m_cm.remove( );
+		m_fullgame_menu.remove( );
+		m_practice.remove( );
 		m_menu.remove( );
 		// the fullgame element sits in the HUD's registry and reads the
 		// fullgame timer, so it goes before both.
@@ -616,6 +661,8 @@ namespace p2sr {
 		m_hud.set_enabled( feature_active( feature_t::hud ) );
 		m_menu.set_enabled( feature_active( feature_t::main_menu ) );
 		m_cm.set_enabled( feature_active( feature_t::main_menu ) );
+		m_fullgame_menu.set_enabled( feature_active( feature_t::main_menu ) );
+		m_practice.set_enabled( feature_active( feature_t::main_menu ) );
 		m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) );
 		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
 		// the matcher has no switch: off, it holds no set (the next map load
@@ -678,6 +725,16 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
 			console_print( g_client.m_cm.play_map( map ) ? "[p2sr] cm browser: playing %s\n" : "[p2sr] cm browser: %s couldn't start\n", map );
+		} );
+		// p2sr_fullgame_new and p2sr_practice_start <map>: the Fullgame
+		// screen's New game and the Practice screen's Start, for the game
+		// tests (tests/game/fullgame_menu.cfg).
+		client.m_engine.add_command( "p2sr_fullgame_new", "Start a new game through the Fullgame screen.", []( const sdk::CCommand& ) {
+			console_print( g_client.m_fullgame_menu.new_game( ) ? "[p2sr] fullgame screen: new game\n" : "[p2sr] fullgame screen: the new game couldn't start\n" );
+		} );
+		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map>.", []( const sdk::CCommand& command ) {
+			const char* map = command.Arg( 1 );
+			console_print( g_client.m_practice.start_map( map ) ? "[p2sr] practice screen: starting %s\n" : "[p2sr] practice screen: %s couldn't start\n", map );
 		} );
 	}
 

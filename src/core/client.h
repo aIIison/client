@@ -10,6 +10,7 @@
 #include "feature_table.h"
 #include "fixes.h"
 #include "fullgame/fullgame.h"
+#include "fullgame_screen/fullgame_screen.h"
 #include "fullgame/fullgame_hud.h"
 #include "game_state.h"
 #include "hide_stock_menu.h"
@@ -17,6 +18,7 @@
 #include "menu/menu_screen.h"
 #include "mod_loader.h"
 #include "mods_screen.h"
+#include "practice_screen/practice_screen.h"
 #include "render_hook.h"
 #include "run_mode/run_mode.h"
 #include "settings/settings_screen.h"
@@ -188,6 +190,7 @@ namespace p2sr {
 		// the challenge mode run (timer, split triggers, HUD), the main menu
 		// and the settings screen it opens.
 		std::string              m_ui_folder;
+		std::string              m_saves_folder;  // the game's save folder, which the Fullgame screen reads
 		timer::Timer             m_timer;
 		triggers::Matcher        m_triggers;
 		char                     m_triggers_status[ 160 ]{ };  // the loaded map's set, for p2sr_status
@@ -195,8 +198,10 @@ namespace p2sr {
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
 		menu::MenuScreen         m_menu;
-		cm::CmScreen             m_cm;                                 // the challenge mode browser the menu opens
-		attempts::SessionStats   m_attempts;                           // this session's attempts, for the HUD and the CM browser
+		cm::CmScreen             m_cm;                             // the challenge mode browser the menu opens
+		fullgame::FullgameScreen m_fullgame_menu;                  // the Fullgame screen the menu opens
+		practice::PracticeScreen m_practice;                       // the Practice screen the menu opens
+		attempts::SessionStats   m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                     m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
 		bool                     m_start_challenge{ };             // and whether it is in challenge mode
 

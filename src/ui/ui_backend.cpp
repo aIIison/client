@@ -557,6 +557,21 @@ namespace p2sr {
 				m_warnings.fetch_add( 1, std::memory_order_relaxed );
 				return;
 			}
+			// a model destroyed before it was ever built (no device yet, or
+			// never one, as in the tests): drop what was queued for it and
+			// free its slot now, so models that come and go never run out.
+			if( command.m_kind == ui_command_t::kind_t::destroy_model ) {
+				const auto created = std::find_if( m_commands.begin( ), m_commands.end( ), [ & ]( const ui_command_t& queued ) {
+					return queued.m_kind == ui_command_t::kind_t::create_model && queued.m_model == command.m_model;
+				} );
+				if( created != m_commands.end( ) ) {
+					m_commands.erase( std::remove_if( created, m_commands.end( ), [ & ]( const ui_command_t& queued ) { return queued.m_model == command.m_model; } ),
+					                  m_commands.end( ) );
+					m_models[ command.m_model - 1 ].m_variable_count.store( 0, std::memory_order_relaxed );
+					m_models[ command.m_model - 1 ].m_used.store( false, std::memory_order_release );
+					return;
+				}
+			}
 			if( command.m_kind == ui_command_t::kind_t::open )
 				m_open_screens.fetch_add( 1, std::memory_order_relaxed );
 			m_commands.push_back( std::move( command ) );
