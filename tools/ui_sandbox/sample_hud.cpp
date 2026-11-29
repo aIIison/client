@@ -17,6 +17,7 @@ namespace p2sr::sandbox {
 	SampleHud::~SampleHud( ) {
 		m_hud.remove( );
 		m_timer.remove( );
+		m_attempts.remove( );
 		m_store.close( );
 		if( !m_folder.empty( ) ) {
 			std::error_code error;
@@ -41,17 +42,44 @@ namespace p2sr::sandbox {
 		pb.m_started_at = 1;
 		const split_t splits[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
 		m_store.record_attempt( pb, splits, 3 );
+
+		// this session so far: resets on the way to Button (twice), Entry and
+		// Exit, and finishes in 9.83 and 9.52. the session stats count them
+		// before the timer ends each one, as in the client.
+		if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( { &m_events, &m_store, nullptr } ) )
+			return false;
+		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+		const auto reset = [ & ]( std::int32_t start, std::size_t reached ) {
+			const char* names[]{ "Entry", "Button" };
+			m_events.dispatch( cm_timer_start_event_t{ start } );
+			for( std::size_t index = 0; index < reached; ++index )
+				m_timer.split( names[ index ], start + 100 + static_cast< std::int32_t >( index ) * 150 );
+			m_events.dispatch( restart_event_t{ "sp_a1_intro2", start + 400 } );
+		};
+		const auto finish = [ & ]( std::int32_t start, std::int32_t ticks ) {
+			m_events.dispatch( cm_timer_start_event_t{ start } );
+			m_events.dispatch( cm_timer_stop_event_t{ start + ticks, ticks, true } );
+		};
+		reset( 0, 1 );
+		reset( 0, 2 );
+		reset( 0, 0 );
+		finish( 0, 590 );
+		reset( 0, 1 );
+		finish( 0, 571 );
+
+		// the attempts land in the store on its worker; reopening waits for them.
 		m_store.close( );
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
 		hud::hud_sources_t sources{ };
-		sources.m_ui     = &m_ui;
-		sources.m_config = &m_config;
-		sources.m_events = &m_events;
-		sources.m_store  = &m_store;
-		sources.m_timer  = &m_timer;
-		if( !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_hud.install( sources ) )
+		sources.m_ui       = &m_ui;
+		sources.m_config   = &m_config;
+		sources.m_events   = &m_events;
+		sources.m_store    = &m_store;
+		sources.m_timer    = &m_timer;
+		sources.m_attempts = &m_attempts;
+		if( !m_hud.install( sources ) )
 			return false;
 
 		const run_mode::badge_t shown = sample_badge( badge, sample_mode( badge ) );
@@ -63,7 +91,6 @@ namespace p2sr::sandbox {
 		m_state.m_challenge_mode    = true;
 		m_state.m_demo_recording    = true;
 		m_state.m_player.m_known    = true;
-		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 		m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
 		m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 		m_timer.split( "Entry", 1115 );
