@@ -260,6 +260,11 @@ namespace p2sr {
 		const bool timer_ready = feature_available( feature_t::cm_timer );
 		require( feature_t::triggers, timer_ready && m_triggers.install( m_events, triggers::timer_listener( m_timer ) ),
 		         timer_ready ? "triggers couldn't start: no room for their event listeners" : "triggers unavailable: they split the CM timer, which couldn't start" );
+		// the PB ghost listens after the timer, so the timer has judged the
+		// attempt when the ghost sees it end. world drawing comes with #91;
+		// until then nothing is drawn and p2sr_status says so.
+		require( feature_t::pb_ghost, timer_ready && m_ghost.install( { &m_events, &m_timer, m_user_data.c_str( ), nullptr, nullptr } ),
+		         timer_ready ? "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" : "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {
 			             static_cast< Client* >( client )->map_loaded( event.m_map );
@@ -646,6 +651,8 @@ namespace p2sr {
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).set_key_listener( nullptr, nullptr );
 		m_hotkeys.remove( );
+		// the ghost reads the timer, so it goes before it; its queued writes land first.
+		m_ghost.remove( );
 		m_timer.remove( );
 		// the fullgame timer records into the store too.
 		m_fullgame.remove( );
@@ -716,6 +723,7 @@ namespace p2sr {
 		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		m_restart.set_auto( feature_active( feature_t::auto_restart ) );
+		m_ghost.set_enabled( feature_active( feature_t::pb_ghost ) );
 		m_hud.set_enabled( feature_active( feature_t::hud ) );
 		m_menu.set_enabled( feature_active( feature_t::main_menu ) );
 		m_cm.set_enabled( feature_active( feature_t::main_menu ) );
@@ -882,6 +890,10 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers_status[ 0 ] ? m_triggers_status : "no map loaded" );
 		print( context, line );
 		m_fullgame.print_status( print, context );
+		char ghost[ 200 ];
+		m_ghost.status( ghost, sizeof( ghost ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   ghost: %s", ghost );
+		print( context, line );
 		// the base sets: a folder that can't be written leaves the user/ sets working.
 		const triggers::base_install_t& base = m_base_triggers.result( );
 		if( !m_base_triggers.done( ) )

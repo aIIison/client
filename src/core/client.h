@@ -26,6 +26,7 @@
 #include "store.h"
 #include "hotkeys/hotkeys.h"
 #include "restart/restart.h"
+#include "ghost/ghost.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
 #include "ui.h"
@@ -204,6 +205,7 @@ namespace p2sr {
 		triggers::Matcher        m_triggers;
 		char                     m_triggers_status[ 160 ]{ };  // the loaded map's set, for p2sr_status
 		triggers::BaseInstaller  m_base_triggers;              // the shipped sets into user data
+		ghost::Ghost             m_ghost;                      // the PB ghost; reads the timer
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
 		menu::MenuScreen         m_menu;

@@ -5,6 +5,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demos.cpp
   src/features/demos/engine_demo_recorder.cpp
   src/features/hotkeys/hotkeys.cpp
+  src/features/ghost/ghost.cpp
+  src/features/ghost/ghost_format.cpp
   src/features/hud/hud.cpp
   src/features/menu/menu_model.cpp
   src/features/menu/menu_screen.cpp
