@@ -5,8 +5,8 @@
 #include "engine_signatures.h"
 #include "frontend_signatures.h"
 #include "game_state.h"
-#include "interface_factory.h"
 #include "module.h"
+#include "sdk.h"
 #include "vmt.h"
 
 #include <cstring>
@@ -23,20 +23,19 @@ namespace p2sr {
 		// keeps its stack on the stack.
 		constexpr std::size_t max_panels{ 128 };
 
-		using vpanel_t            = std::uintptr_t;
-		using get_panel_fn_t      = vpanel_t( P2SR_THISCALL* )( void* self, int type );
-		using set_visible_fn_t    = void( P2SR_THISCALL* )( void* self, vpanel_t panel, bool visible );
-		using is_visible_fn_t     = bool( P2SR_THISCALL* )( void* self, vpanel_t panel );
-		using child_count_fn_t    = int( P2SR_THISCALL* )( void* self, vpanel_t panel );
-		using child_fn_t          = vpanel_t( P2SR_THISCALL* )( void* self, vpanel_t panel, int index );
-		using name_fn_t           = const char*(P2SR_THISCALL*)( void* self, vpanel_t panel );
-		using create_interface_fn = void*(P2SR_CDECL*)( const char* name, int* code );
+		using vpanel_t         = std::uintptr_t;
+		using get_panel_fn_t   = vpanel_t( P2SR_THISCALL* )( void* self, int type );
+		using set_visible_fn_t = void( P2SR_THISCALL* )( void* self, vpanel_t panel, bool visible );
+		using is_visible_fn_t  = bool( P2SR_THISCALL* )( void* self, vpanel_t panel );
+		using child_count_fn_t = int( P2SR_THISCALL* )( void* self, vpanel_t panel );
+		using child_fn_t       = vpanel_t( P2SR_THISCALL* )( void* self, vpanel_t panel, int index );
+		using name_fn_t        = const char*(P2SR_THISCALL*)( void* self, vpanel_t panel );
 
 		void* create( const char* module_name, const char* version ) noexcept {
 			if( !module_name || !version )
 				return nullptr;
 			const Module module{ module_name };
-			const auto   factory = module ? module.export_function< create_interface_fn >( "CreateInterface" ) : nullptr;
+			const auto   factory = module ? module.export_function< sdk::create_interface_fn_t >( "CreateInterface" ) : nullptr;
 			return factory ? factory( version, nullptr ) : nullptr;
 		}
 
@@ -50,16 +49,6 @@ namespace p2sr {
 	bool HideStockMenu::supported( ) noexcept {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
 		return names.panel_interface && names.engine_vgui_get_panel_slot && names.panel_get_name_slot;
-	}
-
-	bool HideStockMenu::is_stock_panel( const char* name ) noexcept {
-		if( !name )
-			return false;
-		for( const char* candidate : panel_names ) {
-			if( std::strcmp( name, candidate ) == 0 )
-				return true;
-		}
-		return false;
 	}
 
 	HideStockMenu::~HideStockMenu( ) {
@@ -166,7 +155,7 @@ namespace p2sr {
 
 		// a loading or running map keeps the stock loading screen and pause menu.
 		const bool in_level = event.m_state && ( event.m_state->m_map[ 0 ] != '\0' || event.m_state->m_loading );
-		const bool hide     = trim->m_enabled && !in_level;
+		const bool hide     = trim->m_enabled.load( std::memory_order_relaxed ) && !in_level;
 		if( !hide ) {
 			if( trim->m_hiding ) {
 				trim->show( true );

@@ -2,6 +2,7 @@
 
 #include "events.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -22,7 +23,7 @@ namespace p2sr {
 		static constexpr std::size_t panel_count{ sizeof( panel_names ) / sizeof( panel_names[ 0 ] ) };
 		static constexpr int         max_depth{ 2 };
 
-		// true when the running OS has the values it needs (Windows for now).
+		// true when the running OS has the values it needs.
 		static bool supported( ) noexcept;
 
 		~HideStockMenu( );
@@ -34,16 +35,13 @@ namespace p2sr {
 
 		// off shows the stock front end again on the next frame.
 		void set_enabled( bool enabled ) noexcept {
-			m_enabled = enabled;
+			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
 		// whether it is hiding the stock front end right now.
 		bool hiding( ) const noexcept {
 			return m_hiding;
 		}
-
-		// whether a panel with this name is one to hide.
-		static bool is_stock_panel( const char* name ) noexcept;
 
 	private:
 		using vpanel_t = std::uintptr_t;
@@ -54,15 +52,15 @@ namespace p2sr {
 		bool find_panels( ) noexcept;
 		void show( bool visible ) noexcept;
 
-		Events*       m_events{ };
-		void*         m_panel{ };        // vgui2's IPanel
-		void*         m_engine_vgui{ };  // the engine's IEngineVGui
-		vpanel_t      m_panels[ panel_count ]{ };
-		bool          m_connected{ };
-		bool          m_unavailable{ };  // an interface is missing: stays off
-		bool          m_enabled{ true };
-		bool          m_hiding{ };
-		std::uint32_t m_frames{ };
+		Events*          m_events{ };
+		void*            m_panel{ };        // vgui2's IPanel
+		void*            m_engine_vgui{ };  // the engine's IEngineVGui
+		vpanel_t         m_panels[ panel_count ]{ };
+		bool             m_connected{ };
+		bool             m_unavailable{ };  // an interface is missing: stays off
+		std::atomic_bool m_enabled{ true };
+		bool             m_hiding{ };
+		std::uint32_t    m_frames{ };
 	};
 
 }
