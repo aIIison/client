@@ -321,6 +321,24 @@ namespace p2sr {
 		g_log_sink.store( sink, std::memory_order_relaxed );
 	}
 
+	namespace {
+		// false once the backend's static instance is destroyed at process exit.
+		std::atomic_bool g_backend_alive{ true };
+	}
+
+	// at process exit the game may never have shut the client down, and this
+	// static goes before the client's own (it was made later). RmlUi is shut
+	// down here, while its own static objects still exist; the render
+	// interface no longer calls into DXVK once DXVK is unloaded (#79).
+	UiBackend::~UiBackend( ) {
+		detach( );
+		g_backend_alive.store( false, std::memory_order_release );
+	}
+
+	bool UiBackend::alive( ) noexcept {
+		return g_backend_alive.load( std::memory_order_acquire );
+	}
+
 	UiBackend& UiBackend::instance( ) noexcept {
 		static UiBackend backend;
 		return backend;

@@ -69,6 +69,11 @@ namespace p2sr {
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
 
+		// whether the module that made the device (DXVK's d3d9) is still
+		// loaded. at process exit the game unloads it before the client's
+		// static objects are destroyed; its objects are gone then.
+		bool device_alive( ) const noexcept;
+
 		IDirect3DDevice9*                 m_device{ };
 		com_ptr< IDirect3DStateBlock9 >   m_state_block;
 		com_ptr< IDirect3DSurface9 >      m_saved_target;

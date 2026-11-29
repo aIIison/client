@@ -32,7 +32,8 @@ namespace p2sr {
 	}
 
 	Ui::~Ui( ) {
-		if( !m_impl )
+		// at process exit the backend may be gone before the client.
+		if( !m_impl || !UiBackend::alive( ) )
 			return;
 
 		for( const ui_model_t model : m_impl->m_models ) {

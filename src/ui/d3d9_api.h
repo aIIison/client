@@ -55,6 +55,12 @@ namespace p2sr {
 			return &m_pointer;
 		}
 
+		// forget the object without releasing it: for when the module that
+		// owns it is already gone and calling into it would crash.
+		void abandon( ) noexcept {
+			m_pointer = nullptr;
+		}
+
 		void reset( ) noexcept {
 			if( m_pointer ) {
 				m_pointer->Release( );
