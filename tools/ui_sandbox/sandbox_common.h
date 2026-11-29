@@ -3,6 +3,7 @@
 #include "config.h"
 #include "run_mode/run_mode.h"
 #include "sample_cm.h"
+#include "sample_demos.h"
 #include "sample_fullgame.h"
 #include "sample_fullgame_menu.h"
 #include "sample_hud.h"
@@ -50,6 +51,7 @@ namespace p2sr::sandbox {
 		bool         m_cm{ };
 		bool         m_fullgame_menu{ };
 		bool         m_practice{ };
+		bool         m_demos{ };
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -133,6 +135,8 @@ namespace p2sr::sandbox {
 		SampleFullgameMenu m_fullgame_menu;
 		// --practice: the Practice screen at a remembered map.
 		SamplePractice m_practice;
+		// --demos: the Demos screen over a dozen sample demos.
+		SampleDemos m_demos;
 
 		std::chrono::steady_clock::time_point m_start;
 	};

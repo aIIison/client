@@ -9,4 +9,18 @@ namespace p2sr {
 	inline std::int64_t unix_time( ) noexcept {
 		return static_cast< std::int64_t >( std::time( nullptr ) );
 	}
+
+	// days since 1970-01-01 to a civil date (Howard Hinnant's algorithm), for
+	// the UTC dates in demo names and on the Demos screen.
+	inline void civil_date( std::int64_t days, int& year, unsigned& month, unsigned& day ) noexcept {
+		days += 719468;
+		const std::int64_t era = ( days >= 0 ? days : days - 146096 ) / 146097;
+		const auto         doe = static_cast< unsigned >( days - era * 146097 );
+		const unsigned     yoe = ( doe - doe / 1460 + doe / 36524 - doe / 146096 ) / 365;
+		const unsigned     doy = doe - ( 365 * yoe + yoe / 4 - yoe / 100 );
+		const unsigned     mp  = ( 5 * doy + 2 ) / 153;
+		day                    = doy - ( 153 * mp + 2 ) / 5 + 1;
+		month                  = mp < 10 ? mp + 3 : mp - 9;
+		year                   = static_cast< int >( yoe ) + static_cast< int >( era ) * 400 + ( month <= 2 ? 1 : 0 );
+	}
 }

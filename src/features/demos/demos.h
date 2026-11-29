@@ -104,6 +104,11 @@ namespace p2sr::demos {
 		// waits until the worker finished every move and deletion so far.
 		void flush( );
 
+		// deletes one demo of the index (file as the index names it, relative
+		// to the demos folder): its index row now, its file on the worker.
+		// false before install or for a name that isn't a file in that folder.
+		bool delete_demo( const char* file );
+
 	private:
 		void finish( std::int32_t ticks );
 		void post( std::function< void( ) > job );

@@ -5,6 +5,7 @@
 #include "config.h"
 #include "demos/demos.h"
 #include "demos/engine_demo_recorder.h"
+#include "demos_screen/demos_screen.h"
 #include "engine_bridge.h"
 #include "events.h"
 #include "feature_table.h"
@@ -212,6 +213,7 @@ namespace p2sr {
 		cm::CmScreen             m_cm;                             // the challenge mode browser the menu opens
 		fullgame::FullgameScreen m_fullgame_menu;                  // the Fullgame screen the menu opens
 		practice::PracticeScreen m_practice;                       // the Practice screen the menu opens
+		demos::DemosScreen       m_demos_screen;                   // the Demos screen the menu opens
 		attempts::SessionStats   m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                     m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
 		bool                     m_start_challenge{ };             // and whether it is in challenge mode

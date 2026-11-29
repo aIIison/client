@@ -2,37 +2,18 @@
 
 #include "game_maps.h"
 #include "menu/menu_model.h"
+#include "screen_input.h"
 #include "text.h"
 
 #include <chrono>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
 
 namespace p2sr::fullgame {
 	namespace {
-		// RmlUi's key identifiers, as RML hands them over (ev.key_identifier).
-		constexpr std::int32_t key_c      = 14;
-		constexpr std::int32_t key_p      = 27;
-		constexpr std::int32_t key_enter  = 72;
-		constexpr std::int32_t key_escape = 81;
-		constexpr std::int32_t key_left   = 90;
-		constexpr std::int32_t key_up     = 91;
-		constexpr std::int32_t key_right  = 92;
-		constexpr std::int32_t key_down   = 93;
-
 		constexpr const char* none_text = "\xE2\x80\x94";
-
-		bool argument_number( const char* const* arguments, std::size_t count, std::int32_t& value ) {
-			if( count == 0 || !arguments[ 0 ] )
-				return false;
-
-			char* end = nullptr;
-			value     = static_cast< std::int32_t >( std::strtol( arguments[ 0 ], &end, 10 ) );
-			return end != arguments[ 0 ] && ( *end == '\0' || *end == '.' );
-		}
 
 		void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept {
 			if( ticks == no_time )
@@ -377,32 +358,32 @@ namespace p2sr::fullgame {
 			++tab;
 
 		switch( key ) {
-		case key_up:
+		case ui_key::up:
 			if( row > 0 && static_cast< std::size_t >( row ) < m_view.m_category_count )
 				select_category( m_view.m_categories[ static_cast< std::size_t >( row - 1 ) ].m_index );
 			break;
-		case key_down:
+		case ui_key::down:
 			if( static_cast< std::size_t >( row + 1 ) < m_view.m_category_count )
 				select_category( m_view.m_categories[ static_cast< std::size_t >( row + 1 ) ].m_index );
 			break;
-		case key_left:
+		case ui_key::left:
 			if( tab > 0 && static_cast< std::size_t >( tab ) < m_tab_count )
 				select_chapter( m_tabs[ static_cast< std::size_t >( tab - 1 ) ].m_index );
 			break;
-		case key_right:
+		case ui_key::right:
 			if( static_cast< std::size_t >( tab + 1 ) < m_tab_count )
 				select_chapter( m_tabs[ static_cast< std::size_t >( tab + 1 ) ].m_index );
 			break;
-		case key_enter:
+		case ui_key::enter:
 			new_game( );
 			break;
-		case key_c:
+		case ui_key::c:
 			resume( );
 			break;
-		case key_p:
+		case ui_key::p:
 			play_chapter( m_chapter );
 			break;
-		case key_escape:
+		case ui_key::escape:
 			close( );
 			break;
 		default:

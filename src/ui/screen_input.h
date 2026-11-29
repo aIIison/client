@@ -1,0 +1,42 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+
+// what every screen's event handlers share: RmlUi's key identifiers, as RML
+// hands them over (ev.key_identifier), and the numbers event arguments
+// carry. header-only and free of RmlUi's headers, like ui.h.
+namespace p2sr::ui_key {
+	inline constexpr std::int32_t c{ 14 };
+	inline constexpr std::int32_t g{ 18 };
+	inline constexpr std::int32_t o{ 26 };
+	inline constexpr std::int32_t p{ 27 };
+	inline constexpr std::int32_t tab{ 70 };
+	inline constexpr std::int32_t enter{ 72 };
+	inline constexpr std::int32_t escape{ 81 };
+	inline constexpr std::int32_t left{ 90 };
+	inline constexpr std::int32_t up{ 91 };
+	inline constexpr std::int32_t right{ 92 };
+	inline constexpr std::int32_t down{ 93 };
+	inline constexpr std::int32_t del{ 99 };
+	inline constexpr std::int32_t f1{ 107 };
+}
+
+namespace p2sr {
+	// event argument index as a whole number. arguments arrive as text, and
+	// RmlUi may hand integers over as "3.000000". false, leaving value as it
+	// was, when the argument is missing or isn't a number.
+	inline bool argument_number( const char* const* arguments, std::size_t count, std::int32_t& value, std::size_t index = 0 ) noexcept {
+		if( index >= count || !arguments || !arguments[ index ] )
+			return false;
+
+		char*      end    = nullptr;
+		const long parsed = std::strtol( arguments[ index ], &end, 10 );
+		if( end == arguments[ index ] || ( *end != '\0' && *end != '.' ) )
+			return false;
+
+		value = static_cast< std::int32_t >( parsed );
+		return true;
+	}
+}

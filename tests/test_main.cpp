@@ -28,6 +28,7 @@ int main( ) {
 	    fullgame_tests,
 	    cm_tests,
 	    menus_tests,
+	    demos_screen_tests,
 	};
 
 	bool passed = true;
