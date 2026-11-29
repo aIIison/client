@@ -250,8 +250,29 @@ namespace p2sr::tests {
 				return false;
 			ui.set_hud_visible( true );
 
+			// stylesheets and fonts are queued like everything else; removing
+			// one that was never added is harmless.
+			if( !ui.add_stylesheet( "test_theme", "/mods/test/theme.rcss" ) || ui.add_stylesheet( "", "theme.rcss" ) || ui.add_stylesheet( "test_theme", nullptr ) ||
+			    !ui.add_font( "/mods/test/font.ttf" ) || ui.add_font( "" ) )
+				return false;
+			ui.remove_stylesheet( "test_theme" );
+			ui.remove_stylesheet( "never_added" );
+			ui.remove_stylesheet( nullptr );
+
 			return ui.add_hud_element( "timer", "hud/timer.rml" ) && ui.set_hud_element_position( "timer", 0.1f, 0.2f ) && !ui.set_hud_element_position( "timer", 1.5f, 0.0f ) &&
 			       ui.set_hud_element_visible( "timer", false ) && !ui.bind_list( model, "rows", nullptr, 0, nullptr, 0, nullptr );
+		}
+
+		// what RmlUi's file names open: the UI folder, absolute paths and the
+		// theme from anywhere, including the form RmlUi passes for a link.
+		bool test_ui_file_paths( ) {
+			const std::string root = "C:/p2sr/ui/";
+
+			return ui_file_path( root, "test/test.rml" ) == "C:/p2sr/ui/test/test.rml" && ui_file_path( root, "theme/fonts/Inter-Regular.ttf" ) == "C:/p2sr/ui/theme/fonts/Inter-Regular.ttf" &&
+			       ui_file_path( root, "D:/mods/hud_theme/big_timer.rml" ) == "D:/mods/hud_theme/big_timer.rml" &&
+			       ui_file_path( root, "/home/me/mods/hud_theme/big_timer.rml" ) == "/home/me/mods/hud_theme/big_timer.rml" &&
+			       ui_file_path( root, "/p2sr/theme/hud.rml" ) == "C:/p2sr/ui/theme/hud.rml" && ui_file_path( root, "p2sr/theme/theme.rcss" ) == "C:/p2sr/ui/theme/theme.rcss" &&
+			       ui_file_path( root, "/p2sr/theme/icons/check.tga" ) == "C:/p2sr/ui/theme/icons/check.tga" && ui_file_path( root, "/p2sr/themes/x.rcss" ) == "/p2sr/themes/x.rcss";
 		}
 
 		// bind_list checks the row layout before anything reaches RmlUi.
@@ -868,6 +889,7 @@ namespace p2sr::tests {
 		    { "ui dp ratio", test_dp_ratio },
 		    { "ui without device", test_ui_without_device },
 		    { "ui lists", test_ui_lists },
+		    { "ui file paths", test_ui_file_paths },
 		    { "hud speed", test_hud_speed },
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },

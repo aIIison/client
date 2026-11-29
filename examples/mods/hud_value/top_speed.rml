@@ -1,48 +1,25 @@
 <rml>
 <head>
 	<title>Top speed</title>
+	<link type="text/template" href="/p2sr/theme/hud.rml"/>
 	<!--
+		The client's HUD template and design system, through /p2sr/theme/.
 		The value comes from the mod's own data model, named after its id:
-		{{ top_speed }} is what hud_value.c publishes with add_value. Inter and
-		JetBrains Mono are the client's fonts.
+		top_speed is what hud_value.c publishes with add_value.
 	-->
 	<style>
-		body {
-			display: block;
-			background-color: transparent;
-			font-family: Inter;
-		}
-
-		.panel {
-			display: inline-block;
+		#hud-content {
+			gap: 4dp;
 			padding: 10dp 14dp;
-			border-radius: 14dp;
-			border: 1dp #FFFFFF14;
-			background-color: #0C0D0FA8;
-		}
-
-		.label {
-			display: block;
-			font-size: 12dp;
-			font-weight: 700;
-			letter-spacing: 1dp;
-			text-transform: uppercase;
-			color: #868C96;
 		}
 
 		.value {
-			display: block;
-			font-family: "JetBrains Mono";
 			font-size: 26dp;
-			font-weight: 600;
-			color: #ECEDEF;
 		}
 	</style>
 </head>
-<body data-model="hud_value">
-	<div class="panel">
-		<span class="label">Top speed</span>
-		<span class="value">{{ top_speed }} u/s</span>
-	</div>
+<body template="p2sr-hud" data-model="hud_value">
+	<span class="caption text-3">Top speed</span>
+	<span class="mono strong value">{{ top_speed }} u/s</span>
 </body>
 </rml>

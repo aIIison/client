@@ -1,54 +1,30 @@
 <rml>
 <head>
 	<title>Big timer</title>
+	<link type="text/template" href="/p2sr/theme/hud.rml"/>
 	<!--
 		A content mod can't add data, only show what the client publishes:
 		this binds the HUD's own 'hud' data model (chamber, time, delta and
 		its ahead or behind state), the one the client's timer element uses.
+		The HUD template and the design system's classes come from the
+		client's theme through /p2sr/theme/.
 	-->
 	<style>
-		body {
-			display: block;
+		#hud-content {
+			align-items: center;
+			gap: 6dp;
 			background-color: transparent;
-			font-family: Inter;
-			text-align: center;
+			border-width: 0dp;
 		}
 
-		.chamber {
-			display: block;
-			font-size: 13dp;
-			font-weight: 600;
-			color: #B4B9C1;
-		}
-
-		.time {
-			display: block;
-			font-family: "JetBrains Mono";
-			font-size: 56dp;
-			font-weight: 600;
-			letter-spacing: -1dp;
-			color: #FFFFFF;
-		}
-
-		.delta {
-			display: block;
-			font-family: "JetBrains Mono";
-			font-size: 18dp;
-			color: #9BA1AB;
-		}
-
-		.delta.ahead {
-			color: #5B9DFF;
-		}
-
-		.delta.behind {
-			color: #FF9A4D;
+		.hud-time {
+			font-size: 72dp;
 		}
 	</style>
 </head>
-<body data-model="hud">
-	<span class="chamber">{{ chamber }}</span>
-	<span class="time">{{ time }}</span>
-	<span class="delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span>
+<body template="p2sr-hud" data-model="hud">
+	<span class="hud-title">{{ chamber }}</span>
+	<span class="hud-time">{{ time }}</span>
+	<span class="hud-delta text-4" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span>
 </body>
 </rml>

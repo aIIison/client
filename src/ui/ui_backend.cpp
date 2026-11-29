@@ -56,23 +56,8 @@ namespace p2sr {
 				m_root = root;
 			}
 
-			// "/p2sr/theme/<file>" is the client's theme folder from any
-			// document, a mod's included. RmlUi joins a link that starts with
-			// '/' by dropping the slash, so it arrives here both ways.
-			std::string full_path( const std::string& path ) const {
-				for( const char* theme : { "/p2sr/theme/", "p2sr/theme/" } ) {
-					const std::size_t length = std::strlen( theme );
-					if( path.compare( 0, length, theme ) == 0 )
-						return m_root + "theme/" + path.substr( length );
-				}
-
-				const bool absolute = !path.empty( ) && ( path[ 0 ] == '/' || ( path.size( ) > 1 && path[ 1 ] == ':' ) );
-
-				return absolute ? path : m_root + path;
-			}
-
 			Rml::FileHandle Open( const Rml::String& path ) override {
-				auto* file = new std::ifstream( std::filesystem::u8path( full_path( path ) ), std::ios::binary );
+				auto* file = new std::ifstream( std::filesystem::u8path( ui_file_path( m_root, path ) ), std::ios::binary );
 				if( !*file ) {
 					delete file;
 					return 0;
@@ -330,6 +315,20 @@ namespace p2sr {
 		default:
 			return Rml::Input::KI_UNKNOWN;
 		}
+	}
+
+	std::string ui_file_path( const std::string& ui_folder, const std::string& path ) {
+		// RmlUi joins a link that starts with '/' by dropping the slash, so
+		// a theme path arrives both ways.
+		for( const char* theme : { "/p2sr/theme/", "p2sr/theme/" } ) {
+			const std::size_t length = std::strlen( theme );
+			if( path.compare( 0, length, theme ) == 0 )
+				return ui_folder + "theme/" + path.substr( length );
+		}
+
+		const bool absolute = !path.empty( ) && ( path[ 0 ] == '/' || ( path.size( ) > 1 && path[ 1 ] == ':' ) );
+
+		return absolute ? path : ui_folder + path;
 	}
 
 	void UiBackend::set_log_sink( log_fn_t sink ) noexcept {

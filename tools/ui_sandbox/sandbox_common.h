@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // what both ui_sandbox mains share: the command line, the UI over fake data
 // and the body of a frame. main_windows.cpp and main_linux.cpp only make the
@@ -22,10 +23,19 @@
 namespace p2sr::sandbox {
 
 	struct options_t {
-		std::string  m_document;
-		std::string  m_screenshot;
-		std::string  m_game;   // Linux: the Portal 2 folder DXVK-native and SDL2 come from
-		std::string  m_badge;  // --badge: the run badge --hud and --menu show
+		std::string m_document;
+		std::string m_screenshot;
+		std::string m_game;   // Linux: the Portal 2 folder DXVK-native and SDL2 come from
+		std::string m_badge;  // --badge: the run badge --hud and --menu show
+
+		// --hud-element: documents shown as HUD elements over whatever else
+		// runs, at any path (a mod's, say). --stylesheet: added to every
+		// document; --unstyle takes it off again after a few frames, before
+		// --screenshot, to check the documents come back.
+		std::vector< std::string > m_hud_elements;
+		std::string                m_stylesheet;
+		bool                       m_unstyle{ };
+
 		std::int32_t m_width{ 1600 };
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };

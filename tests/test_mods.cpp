@@ -223,9 +223,10 @@ namespace p2sr::tests {
 			}
 
 			void write( const char* mod, const char* file, const std::string& text ) const {
+				const fs::path  path = m_root / "mods" / mod / fs::u8path( file );
 				std::error_code error;
-				fs::create_directories( m_root / "mods" / mod, error );
-				write_file( ( m_root / "mods" / mod / file ).u8string( ), text );
+				fs::create_directories( path.parent_path( ), error );
+				write_file( path.u8string( ), text );
 			}
 
 			bool install_test_mod( ) const {
@@ -288,7 +289,10 @@ namespace p2sr::tests {
 			folder.write( "wrong_name", "mod.json", manifest( "other_name", "" ) );
 			folder.write( "hud", "mod.json", manifest( "hud", "" ) );
 			folder.write( "settings", "mod.json", manifest( "settings", "" ) );
-			folder.write( "theme", "mod.json", manifest( "theme", R"(, "screens": [ { "id": "about", "document": "about.rml", "title": "About" } ])" ) );
+			folder.write( "theme", "mod.json", manifest( "theme", R"(, "screens": [ { "id": "about", "document": "about.rml", "title": "About" } ], "stylesheets": ["accent.rcss"], "fonts": ["fonts/face.ttf"])" ) );
+			folder.write( "theme", "accent.rcss", ".button.primary { background-color: #FF9A4D; }" );
+			folder.write( "theme", "fonts/face.ttf", "not a real font: the UI isn't drawing in tests" );
+			folder.write( "no_style", "mod.json", manifest( "no_style", R"(, "stylesheets": ["gone.rcss"])" ) );
 
 			Events      events;
 			Config      config;
@@ -325,11 +329,11 @@ namespace p2sr::tests {
                         return &entry;
                 return nullptr;
 			};
-			const bool statuses = status.size( ) == 8 && find( "test_mod" ) && find( "test_mod" )->m_loaded && find( "test_mod" )->m_native && !find( "test_mod" )->m_active &&
+			const bool statuses = status.size( ) == 9 && find( "test_mod" ) && find( "test_mod" )->m_loaded && find( "test_mod" )->m_native && !find( "test_mod" )->m_active &&
 			                      !find( "broken" )->m_loaded && find( "broken" )->m_error.find( "JSON" ) != std::string::npos && find( "future" )->m_error.find( "2.0" ) != std::string::npos &&
 			                      find( "no_library" )->m_error.find( "missing" ) != std::string::npos && find( "wrong_name" )->m_error.find( "folder" ) != std::string::npos &&
 			                      find( "hud" )->m_error.find( "reserved" ) != std::string::npos && find( "settings" )->m_error.find( "reserved" ) != std::string::npos &&
-			                      find( "theme" )->m_loaded && !find( "theme" )->m_native && loader.unverified_loaded( );
+			                      find( "theme" )->m_loaded && !find( "theme" )->m_native && find( "no_style" )->m_error == "the file gone.rcss is missing" && loader.unverified_loaded( );
 			if( !statuses ) {
 				for( const mods::mod_status_t& entry : status )
 					std::printf( "  %s loaded=%d %s\n", entry.m_id.c_str( ), entry.m_loaded, entry.m_error.c_str( ) );

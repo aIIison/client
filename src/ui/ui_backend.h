@@ -25,6 +25,11 @@ namespace p2sr {
 	// so this header needn't include RmlUi's input header. 0 is KI_UNKNOWN.
 	int rml_key( os::key_t key ) noexcept;
 
+	// the file RmlUi means by path: relative to ui_folder (which ends in '/'),
+	// absolute as given, and "/p2sr/theme/<file>" in the client's theme
+	// folder from any document, a mod's included.
+	std::string ui_file_path( const std::string& ui_folder, const std::string& path );
+
 	// write the device's back buffer to a 32-bit BMP at a UTF-8 path; false
 	// for other formats.
 	bool save_back_buffer( IDirect3DDevice9* device, const char* path );

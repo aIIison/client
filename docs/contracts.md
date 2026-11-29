@@ -225,6 +225,12 @@ values are read once per frame and only the ones marked dirty are pushed.
   `set_hud_element_visible( )`, `set_hud_element_position( id, x, y )` (fractions of the
   screen), `set_hud_visible( )`, `hud_visible( )`. The HUD system (#14) owns the element
   registry and saved positions on top of these.
+- Theming (#126): `add_stylesheet( id, path )` applies an RCSS file after the client's theme
+  to every document, screens, HUD elements and toasts, current and future; adding an id again
+  replaces it and `remove_stylesheet( id )` restores the documents. `add_font( path )` loads a
+  TrueType face every document can use by family name; it stays until the game closes.
+- Paths: relative to the UI folder, or absolute. `/p2sr/theme/<file>` names the client's theme
+  folder from any document, so a mod's documents can link the templates and stylesheets.
 
 `available( )` is true once the render hook has attached the backend to the game's device (or
 in `ui_sandbox`); until then, and when the renderer isn't found, every call is a safe no-op.

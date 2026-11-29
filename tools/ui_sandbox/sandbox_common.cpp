@@ -33,6 +33,12 @@ namespace p2sr::sandbox {
 				options.m_game = arguments[ ++index ];
 			else if( argument == "--badge" && index + 1 < count )
 				options.m_badge = arguments[ ++index ];
+			else if( argument == "--hud-element" && index + 1 < count )
+				options.m_hud_elements.push_back( arguments[ ++index ] );
+			else if( argument == "--stylesheet" && index + 1 < count )
+				options.m_stylesheet = arguments[ ++index ];
+			else if( argument == "--unstyle" )
+				options.m_unstyle = true;
 			else if( argument == "--width" && index + 1 < count )
 				options.m_width = std::atoi( arguments[ ++index ] );
 			else if( argument == "--height" && index + 1 < count )
@@ -116,6 +122,13 @@ namespace p2sr::sandbox {
 		}
 		if( !m_options.m_hud && !m_options.m_fullgame )
 			m_ui.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
+		for( std::size_t index = 0; index < m_options.m_hud_elements.size( ); ++index ) {
+			const std::string id = "sandbox_element_" + std::to_string( index );
+			m_ui.add_hud_element( id.c_str( ), m_options.m_hud_elements[ index ].c_str( ) );
+			m_ui.set_hud_element_position( id.c_str( ), 0.4f, 0.25f + 0.25f * static_cast< float >( index ) );
+		}
+		if( !m_options.m_stylesheet.empty( ) )
+			m_ui.add_stylesheet( "sandbox", m_options.m_stylesheet.c_str( ) );
 
 		m_start = std::chrono::steady_clock::now( );
 		return true;
@@ -137,6 +150,8 @@ namespace p2sr::sandbox {
 		std::snprintf( m_time, sizeof( m_time ), "%.2f", seconds );
 		m_ui.dirty( m_model, "time" );
 		m_ui.dirty( m_model, "frames" );
+		if( m_options.m_unstyle && m_frames == 5 )
+			m_ui.remove_stylesheet( "sandbox" );
 
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
 		// --hud: the HUD's frame (its update and the UI's draw) is timed.
