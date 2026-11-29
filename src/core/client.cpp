@@ -169,12 +169,6 @@ namespace p2sr {
 			    static_cast< Client* >( client )->trace( enabled );
 		    },
 		    this );
-		// p2sr_restart is the bridge's command; the restart feature answers it.
-		m_engine.set_restart(
-		    []( void* client ) {
-			    static_cast< Client* >( client )->m_restart.request( );
-		    },
-		    this );
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
 		// p2sr_feature goes next to p2sr_status once the bridge reached the
 		// console, on every OS and game, with or without the performance fixes.
@@ -244,12 +238,11 @@ namespace p2sr {
 		    &m_hotkeys,
 		    &m_game_state,
 		    []( void* client, const char* command ) {
-			    return static_cast< Client* >( client )->m_engine.run_command( command );
+			    return static_cast< Client* >( client )->run_command( command );
 		    },
 		    this,
-		    []( const char* line ) {
-			    console_print( "%s\n", line );
-		    },
+		    &console_print_line,
+		    nullptr,
 		};
 		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
@@ -723,13 +716,17 @@ namespace p2sr {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
 		// without the console the bridge already lists that p2sr_status and
-		// its other commands are missing; this one goes with them.
+		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
 		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
 		// game tests (tests/game/cm_browser.cfg).
 		client.m_engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
 			console_print( g_client.m_cm.play_map( map ) ? "[p2sr] cm browser: playing %s\n" : "[p2sr] cm browser: %s couldn't start\n", map );
+		} );
+		// p2sr_restart: the restart key's command, answered by the restart feature.
+		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
+			g_client.m_restart.request( );
 		} );
 	}
 

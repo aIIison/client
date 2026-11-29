@@ -317,8 +317,6 @@ namespace p2sr {
 			m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.", &StatusCommand );
 			if( m_trace )
 				m_commands.add( "p2sr_trace", "Record frame times; p2sr_trace 0 writes logs/frame_metrics.csv in the user data folder.", &TraceCommand );
-			if( m_restart )
-				m_commands.add( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", &RestartCommand );
 			m_commands.add( "p2sr_debug_events", "Print game events to the console. 0 off, 1 every event but frame, 2 also frame.", &DebugEventsCommand );
 			m_commands.add( "p2sr_challenge_mode", "Start a challenge mode run of a chamber the way the game's challenge mode menu does: p2sr_challenge_mode <map>.",
 			                &ChallengeModeCommand );
@@ -1024,12 +1022,6 @@ namespace p2sr {
 		}
 
 		bridge->m_trace( bridge->m_trace_context, text[ 0 ] == '1' );
-	}
-
-	void P2SR_CDECL EngineBridge::RestartCommand( const sdk::CCommand& ) {
-		EngineBridge* bridge = m_instance;
-		if( bridge && bridge->m_restart )
-			bridge->m_restart( bridge->m_restart_context );
 	}
 
 	bool EngineBridge::console_visible( ) const noexcept {

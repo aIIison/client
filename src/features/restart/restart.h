@@ -6,6 +6,7 @@
 #include "hotkeys/hotkeys.h"
 #include "timer/timer.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -36,8 +37,8 @@ namespace p2sr::restart {
 	// runs one console command through the engine bridge; false when it couldn't.
 	using run_fn_t = bool ( * )( void* context, const char* command );
 
-	// prints one console line.
-	using print_fn_t = void ( * )( const char* line );
+	// prints one console line (console_print_line in the game).
+	using print_fn_t = void ( * )( void* context, const char* line );
 
 	struct restart_sources_t {
 		Events*             m_events;
@@ -48,6 +49,7 @@ namespace p2sr::restart {
 		run_fn_t            m_run;
 		void*               m_run_context;
 		print_fn_t          m_print;  // null prints nothing
+		void*               m_print_context;
 	};
 
 	class Restart {
@@ -64,7 +66,7 @@ namespace p2sr::restart {
 
 		// the auto_restart row: off costs nothing per frame.
 		void set_auto( bool enabled ) noexcept {
-			m_auto = enabled;
+			m_auto.store( enabled, std::memory_order_relaxed );
 		}
 
 		// the key and p2sr_restart: restart the chamber now. false, with one
@@ -87,7 +89,7 @@ namespace p2sr::restart {
 		setting_id_t      m_key_setting{ invalid_setting };
 		setting_id_t      m_margin_setting{ invalid_setting };
 		bool              m_installed{ };
-		bool              m_auto{ };
+		std::atomic_bool  m_auto{ };
 		const char*       m_said{ };  // the last reason printed, so it's printed once
 
 		// auto-restart for the running attempt.

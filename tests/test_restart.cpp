@@ -107,6 +107,7 @@ namespace p2sr::tests {
 					                                 return true;
 				                                 },
 				                                 this,
+				                                 nullptr,
 				                                 nullptr };
 				return m_store.open( folder ) && m_config.load( folder ) && m_timer.install( { &m_events, &m_store, nullptr } ) && m_keys.install( m_config, nullptr, nullptr ) &&
 				       m_restart.install( sources );

@@ -141,7 +141,7 @@ namespace p2sr {
 		void set_performance( const feature_values_t& values );
 
 		// client.cpp: the first frame, when the engine bridge has reached the
-		// console: p2sr_feature goes into its registry.
+		// console: the client's own commands go into its registry.
 		static void connect_console( void* client, const frame_event_t& event );
 
 		// client.cpp: a UI feature installs only when the UI can draw and its

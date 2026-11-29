@@ -84,7 +84,7 @@ namespace p2sr::restart {
 			return;
 		m_said = why;
 		if( m_sources.m_print )
-			m_sources.m_print( why );
+			m_sources.m_print( m_sources.m_print_context, why );
 	}
 
 	bool Restart::request( ) {
@@ -129,7 +129,7 @@ namespace p2sr::restart {
 	// off: one branch. on: one comparison a frame, plus the new split when one came.
 	void Restart::on_frame( void* context, const frame_event_t& ) {
 		auto* restart = static_cast< Restart* >( context );
-		if( !restart->m_auto || !restart->m_armed )
+		if( !restart->m_auto.load( std::memory_order_relaxed ) || !restart->m_armed )
 			return;
 
 		const timer::Timer& timer = *restart->m_sources.m_timer;
