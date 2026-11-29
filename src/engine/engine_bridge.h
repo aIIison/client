@@ -7,6 +7,7 @@
 #include "events.h"
 #include "frame_metrics.h"
 #include "game_state.h"
+#include "mod_console.h"
 #include "hook.h"
 #include "portal2_context.h"
 
@@ -113,6 +114,13 @@ namespace p2sr {
 		// demo records, before the engine is there, or for a path that isn't
 		// a .dem the console line can carry. game thread only.
 		bool play_demo( const char* path );
+
+		// the mod API's console (mods/mod_loader.h): mod commands and cvars,
+		// registered once the bridge reached the console. it lives as long as
+		// the bridge.
+		mods::ModConsole& mod_console( ) noexcept {
+			return m_mod_console;
+		}
 
 		// moves a player on the server: player 0 is the local player (blue),
 		// 1 the partner. null arguments keep that part. false when the server
@@ -278,6 +286,7 @@ namespace p2sr {
 		portal2_modules_t        m_modules;
 		Portal2Interfaces        m_interfaces;
 		ConsoleCommandRegistry   m_commands;
+		EngineModConsole         m_mod_console{ m_commands };  // after m_commands: it removes its commands first
 		sdk::IVEngineClient*     m_engine_client{ };
 		sdk::server_globals_t*   m_server_globals{ };
 		sdk::client_globals_t**  m_client_globals{ };

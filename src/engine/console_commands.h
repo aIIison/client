@@ -80,9 +80,12 @@ namespace p2sr {
 	public:
 		using callback_fn_t   = con_command_t::callback_fn_t;
 		using completion_fn_t = con_command_t::completion_callback_fn_t;
-		bool       connect( sdk::ICvar* cvar );
-		bool       add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion = nullptr );
-		bool       remove_flags( const char* name, int flags );
+		bool connect( sdk::ICvar* cvar );
+		bool add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion = nullptr );
+		bool remove_flags( const char* name, int flags );
+		// unregisters and frees one command this registry added; false when it
+		// added none of that name.
+		bool       remove( const char* name );
 		con_var_t* find_variable( const char* name ) const {
 			return m_cvar && name ? static_cast< con_var_t* >( m_cvar->FindCommand( name ) ) : nullptr;
 		}

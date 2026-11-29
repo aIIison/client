@@ -1,4 +1,8 @@
 #include "tests.h"
+#include <vector>
+#include <string>
+#include <initializer_list>
+#include <algorithm>
 
 #include "abi.h"
 #include "bridge_logic.h"
@@ -6,6 +10,7 @@
 #include "detour.h"
 #include "engine_signatures.h"
 #include "functor.h"
+#include "mod_console.h"
 #include "game_profile.h"
 #include "interfaces.h"
 #include "os.h"
@@ -410,6 +415,102 @@ namespace p2sr::tests {
 			return !play_demo_command( nullptr, command, sizeof( command ) ) && !play_demo_command( "long_name.dem", tiny, sizeof( tiny ) );
 		}
 
+		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterCommand,
+		// UnregisterCommand, FindCommand) over a list, and listdemo, whose
+		// command VMT the registry borrows.
+		struct fake_cvar_t {
+			void**                                           m_vmt;
+			static inline std::vector< con_command_base_t* > registered;
+			static inline con_command_base_t                 listdemo{ "listdemo", "", 0 };
+			static inline void*                              fake_vmt[ 1 ]{ };
+
+			static void P2SR_THISCALL_HOOK Register( void* P2SR_EDX, void* command ) {
+				registered.push_back( static_cast< con_command_base_t* >( command ) );
+			}
+			static void P2SR_THISCALL_HOOK Unregister( void* P2SR_EDX, void* command ) {
+				registered.erase( std::remove( registered.begin( ), registered.end( ), command ), registered.end( ) );
+			}
+			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+				if( std::strcmp( name, "listdemo" ) == 0 )
+					return &listdemo;
+				for( con_command_base_t* command : registered ) {
+					if( std::strcmp( command->m_name, name ) == 0 )
+						return command;
+				}
+				return nullptr;
+			}
+		};
+
+		// an engine CCommand as callbacks receive it: argc first, argv at 1032.
+		struct fake_command_t {
+			alignas( 8 ) std::uint8_t m_bytes[ sizeof( sdk::CCommand ) ]{ };
+
+			explicit fake_command_t( std::initializer_list< const char* > arguments ) {
+				const int count = static_cast< int >( arguments.size( ) );
+				std::memcpy( m_bytes, &count, sizeof( count ) );
+				std::size_t index = 0;
+				for( const char* argument : arguments )
+					std::memcpy( m_bytes + 1032 + index++ * sizeof( const char* ), &argument, sizeof( argument ) );
+			}
+			const sdk::CCommand& command( ) const noexcept {
+				return *reinterpret_cast< const sdk::CCommand* >( m_bytes );
+			}
+		};
+
+		struct mod_calls_t {
+			int          m_calls{ };
+			std::int32_t m_count{ };
+			std::string  m_second;
+		};
+
+		// a mod's command and cvar go through the registry and come out by
+		// name; duplicates and engine names are refused; removing unregisters.
+		bool test_mod_console( ) {
+			void* table[ 14 ]{ };
+			table[ 9 ]                  = reinterpret_cast< void* >( &fake_cvar_t::Register );
+			table[ 10 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Unregister );
+			table[ 13 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Find );
+			fake_cvar_t::listdemo.m_vmt = fake_cvar_t::fake_vmt;
+			fake_cvar_t::registered.clear( );
+			fake_cvar_t cvar{ table };
+
+			ConsoleCommandRegistry registry;
+			if( !registry.connect( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
+				return false;
+			mod_calls_t calls;
+			bool        ok = false;
+			{
+				EngineModConsole console{ registry };
+				const auto       callback = []( void* context, std::int32_t count, const char* const* arguments ) {
+                    auto* seen = static_cast< mod_calls_t* >( context );
+                    ++seen->m_calls;
+                    seen->m_count  = count;
+                    seen->m_second = count > 1 ? arguments[ 1 ] : "";
+				};
+				ok = console.add_command( "mymod_hello", "says hello", callback, &calls ) && !console.add_command( "MYMOD_HELLO", "", callback, &calls ) &&
+				     !console.add_command( "listdemo", "", callback, &calls ) && !console.add_command( "", "", callback, &calls ) &&
+				     console.add_cvar( "mymod_speed", "how fast", "1" ) && !console.add_cvar( "mymod_hello", "", "0" ) && fake_cvar_t::registered.size( ) == 2;
+
+				// the engine calls the command's callback with its arguments.
+				const fake_command_t hello{ "mymod_hello", "world" };
+				static_cast< con_command_t* >( fake_cvar_t::registered[ 0 ] )->m_callback( hello.command( ) );
+				ok = ok && calls.m_calls == 1 && calls.m_count == 2 && calls.m_second == "world";
+
+				// the cvar's command sets it; the API reads and sets it too.
+				const fake_command_t speed{ "mymod_speed", "5" };
+				static_cast< con_command_t* >( fake_cvar_t::registered[ 1 ] )->m_callback( speed.command( ) );
+				ok = ok && console.cvar_text( "mymod_speed" ) && std::strcmp( console.cvar_text( "mymod_speed" ), "5" ) == 0 && console.set_cvar_text( "mymod_speed", "7" ) &&
+				     std::strcmp( console.cvar_text( "MYMOD_SPEED" ), "7" ) == 0 && !console.cvar_text( "mymod_hello" ) && !console.set_cvar_text( "nothing", "1" );
+
+				console.remove_command( "mymod_hello" );
+				ok = ok && fake_cvar_t::registered.size( ) == 1;
+			}
+			// the console going away takes the rest with it.
+			ok = ok && fake_cvar_t::registered.empty( );
+			registry.disconnect( );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "functor_abi", test_functor_abi },
@@ -423,6 +524,7 @@ namespace p2sr::tests {
 		    { "level_tracker", test_level_tracker },
 		    { "detour", test_detour },
 		    { "player_info_and_demos", test_player_info_and_demos },
+		    { "mod_console", test_mod_console },
 		};
 	}
 

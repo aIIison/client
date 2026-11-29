@@ -1,5 +1,7 @@
 #include "console_commands.h"
 
+#include <cstring>
+
 namespace p2sr {
 	con_command_base_t::con_command_base_t( const char* command_name, const char* command_help, int command_flags )
 	    : m_name{ command_name }, m_help{ command_help }, m_flags{ command_flags } {
@@ -42,6 +44,20 @@ namespace p2sr {
 		command->m_registered = true;
 		m_commands.push_back( std::move( command ) );
 		return true;
+	}
+
+	bool ConsoleCommandRegistry::remove( const char* name ) {
+		if( !name )
+			return false;
+		for( auto it = m_commands.begin( ); it != m_commands.end( ); ++it ) {
+			if( std::strcmp( ( *it )->m_name, name ) != 0 )
+				continue;
+			if( m_cvar && ( *it )->m_registered )
+				m_cvar->UnregisterCommand( it->get( ) );
+			m_commands.erase( it );
+			return true;
+		}
+		return false;
 	}
 
 	bool ConsoleCommandRegistry::remove_flags( const char* name, int flags ) {

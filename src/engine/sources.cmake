@@ -8,6 +8,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/console_commands.cpp
   src/engine/engine_bridge.cpp
   src/engine/game_profile.cpp
+  src/engine/mod_console.cpp
   src/engine/portal2_context.cpp
   src/engine/signatures_windows.cpp
   src/engine/signatures_linux.cpp
