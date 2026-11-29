@@ -306,6 +306,13 @@ namespace p2sr {
 			client.m_menu.set_badge( badge.m_text, legal );
 		};
 		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
+		// a loaded native mod makes the badge "unverified mods" (plan section
+		// 4). mods load and unload only at start, so it's read once here.
+		m_run_mode.set_mods_source(
+		    []( void* loader ) {
+			    return static_cast< const mods::ModLoader* >( loader )->unverified_loaded( );
+		    },
+		    &m_mods );
 	}
 
 	void Client::require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) ) {

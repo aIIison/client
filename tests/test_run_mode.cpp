@@ -13,7 +13,9 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
+#include <system_error>
 
 namespace p2sr::tests {
 	namespace {
@@ -158,7 +160,7 @@ namespace p2sr::tests {
 			if( rig.m_badges != 1 )
 				return false;
 
-			// a native mod (#101 connects the loader).
+			// a native mod.
 			bool mods = true;
 			rig.m_run_mode.set_mods_source( []( void* context ) {
 				return *static_cast< bool* >( context );
@@ -307,6 +309,29 @@ namespace p2sr::tests {
 			return legal && practice && restarted && recorded;
 		}
 
+		// a native mod loaded by the client turns the badge to "unverified mods".
+		bool test_client_mods( ) {
+			namespace fs = std::filesystem;
+			const TempFolder temp{ "run_mode_mods" };
+			const fs::path   target  = fs::u8path( temp.file( "mods/test_mod" ) );
+			const fs::path   library = fs::u8path( P2SR_TEST_MOD_LIBRARY );
+			std::error_code  error;
+			fs::create_directories( target, error );
+			for( const char* file : { "mod.json", "panel.rml", "counter.rml" } )
+				fs::copy_file( fs::u8path( P2SR_TEST_MOD_FOLDER ) / file, target / file, fs::copy_options::overwrite_existing, error );
+			fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
+
+			Client client;
+			if( error || !client.startup( { temp.path( ), false } ) )
+				return false;
+
+			std::string status;
+			client.print_status( &collect_line, &status );
+			client.shutdown( );
+
+			return status.find( "[p2sr]   badge: Run \xC2\xB7 unverified mods\n[p2sr]     - Unverified mods loaded\n" ) != std::string::npos;
+		}
+
 		constexpr test_t tests[]{
 		    { "run_mode_badge_texts", &test_badge_texts },
 		    { "run_mode_practice_rows", &test_practice_rows },
@@ -316,6 +341,7 @@ namespace p2sr::tests {
 		    { "run_mode_hud_badge", &test_hud_badge },
 		    { "run_mode_bridge_offline", &test_bridge_offline },
 		    { "run_mode_client", &test_client_modes },
+		    { "run_mode_client_mods", &test_client_mods },
 		};
 	}
 

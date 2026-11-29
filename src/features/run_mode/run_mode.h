@@ -115,7 +115,7 @@ namespace p2sr::run_mode {
 		// and handed to m_badge if it changed.
 		void update( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available );
 
-		// whether a native mod is loaded; the mod loader (#101) connects it.
+		// whether a native mod is loaded; the client connects the mod loader.
 		// null: none is.
 		void set_mods_source( bool ( *unverified )( void* context ), void* context );
 
