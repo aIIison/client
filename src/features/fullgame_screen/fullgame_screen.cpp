@@ -115,11 +115,14 @@ namespace p2sr::fullgame {
 			// the current category's card.
 			view.m_category = row.m_index;
 			copy_text( view.m_name, category.m_name );
+			view.m_has_pb = stats.m_pb_ticks != no_time;
 			format_or_none( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 			view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
 			std::array< split_t, max_store_splits > golds{ };
 			const std::size_t                       gold_count = store.gold_splits( category.m_first_map, key, golds.data( ), golds.size( ) );
-			format_or_none( timer::sum_of_best( golds.data( ), gold_count ), view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
+			const std::int32_t sum_of_best = timer::sum_of_best( golds.data( ), gold_count );
+			view.m_has_sum_of_best         = sum_of_best != no_time;
+			format_or_none( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 		}
 
 		// Continue: the newest save, and how old it is.
@@ -169,6 +172,7 @@ namespace p2sr::fullgame {
 		menu_view_t& view  = m_view;
 		bool         bound = text( "badge", m_badge, sizeof( m_badge ) ) && ui.bind_toggle( m_model, "legal", &m_legal ) && text( "name", view.m_name, sizeof( view.m_name ) ) &&
 		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "sum_of_best", view.m_sum_of_best, sizeof( view.m_sum_of_best ) ) &&
+		             ui.bind_toggle( m_model, "has_pb", &view.m_has_pb ) && ui.bind_toggle( m_model, "has_sum_of_best", &view.m_has_sum_of_best ) &&
 		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) && ui.bind_integer( m_model, "category", &view.m_category ) &&
 		             ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) && text( "continue", view.m_continue, sizeof( view.m_continue ) ) &&
 		             ui.bind_integer( m_model, "chapter", &m_chapter ) &&
@@ -229,7 +233,11 @@ namespace p2sr::fullgame {
 	}
 
 	const category_t& FullgameScreen::current( ) const noexcept {
-		return m_sources.m_timer ? m_sources.m_timer->category( ) : categories[ 0 ];
+		// the timer's own setting, so both always agree.
+		const Config*      config   = m_sources.m_config;
+		const setting_id_t setting  = config ? config->find( category_setting ) : invalid_setting;
+		const category_t*  category = setting != invalid_setting ? find_category( config->text( setting ), experimental( ) ) : nullptr;
+		return category ? *category : categories[ 0 ];
 	}
 
 	bool FullgameScreen::experimental( ) const noexcept {

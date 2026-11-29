@@ -44,7 +44,9 @@ namespace p2sr::fullgame {
 		std::size_t                                  m_category_count;
 		std::int32_t                                 m_category;  // into categories
 		char                                         m_name[ 64 ];
-		char                                         m_pb[ 16 ];            // "—" without one
+		bool                                         m_has_pb;
+		char                                         m_pb[ 16 ];  // "—" without one
+		bool                                         m_has_sum_of_best;
 		char                                         m_sum_of_best[ 16 ];  // "—" without a gold for every split
 		std::int32_t                                 m_attempts;
 		bool                                         m_has_continue;
@@ -77,9 +79,8 @@ namespace p2sr::fullgame {
 		struct sources_t {
 			Ui*                m_ui;
 			Store*             m_store;   // may be null: no PB or sum of best
-			Config*            m_config;  // may be null: the category can't change
+			Config*            m_config;  // the category (the fullgame timer's setting); may be null: the default one
 			Events*            m_events;  // may be null: it never closes by itself
-			const Timer*       m_timer;   // the category; may be null: the default one
 			const char*        m_saves;   // the game's save folder; null or empty: no Continue
 			fullgame_actions_t m_actions;
 		};

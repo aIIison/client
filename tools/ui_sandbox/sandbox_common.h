@@ -4,9 +4,11 @@
 #include "run_mode/run_mode.h"
 #include "sample_cm.h"
 #include "sample_fullgame.h"
+#include "sample_fullgame_menu.h"
 #include "sample_hud.h"
 #include "sample_menu.h"
 #include "sample_mods.h"
+#include "sample_practice.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -46,6 +48,8 @@ namespace p2sr::sandbox {
 		bool         m_mods{ };
 		bool         m_fullgame{ };
 		bool         m_cm{ };
+		bool         m_fullgame_menu{ };
+		bool         m_practice{ };
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -125,6 +129,10 @@ namespace p2sr::sandbox {
 		SampleFullgame m_fullgame;
 		// --cm: the challenge mode browser over the mockup's chapter 1.
 		SampleCm m_cm;
+		// --fullgame-menu: the Fullgame screen over a few sample runs.
+		SampleFullgameMenu m_fullgame_menu;
+		// --practice: the Practice screen at a remembered map.
+		SamplePractice m_practice;
 
 		std::chrono::steady_clock::time_point m_start;
 	};

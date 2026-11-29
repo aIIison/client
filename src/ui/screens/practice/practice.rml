@@ -1,0 +1,147 @@
+<rml>
+<head>
+	<title>Practice</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The Practice screen (task 3.2), bound to the 'practice' data model from
+		features/practice_screen. chapter is the selected pill (single player
+		chapters, then coop courses); selected is the map's index in the game's
+		map list, which rows and the card share.
+	-->
+	<style>
+		body {
+			background-color: #0E0F11;
+		}
+
+		.header {
+			height: 88dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.chapter-bar {
+			height: 72dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+		}
+
+		.group-label {
+			margin-left: 22dp;
+		}
+
+		.main {
+			padding: 0dp 48dp;
+			gap: 32dp;
+			align-items: stretch;
+			min-height: 0dp;
+		}
+
+		.maps {
+			overflow-y: auto;
+		}
+
+		.maps.dense .table-row {
+			height: 48dp;
+		}
+
+		.col-file {
+			width: 280dp;
+			flex-shrink: 0;
+			font-size: 13dp;
+			color: #868C96;
+		}
+
+		.detail {
+			width: 540dp;
+			flex-shrink: 0;
+			gap: 22dp;
+			margin-bottom: 20dp;
+		}
+
+		.detail-name {
+			font-size: 28dp;
+			font-weight: 600;
+			color: #ECEDEF;
+		}
+
+		.note {
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+
+		.actions {
+			margin-top: auto;
+			gap: 10dp;
+		}
+
+		.actions .primary {
+			flex: 1 1 0dp;
+		}
+
+		.footer {
+			height: 56dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+			border-top: 1dp #FFFFFF0F;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="practice" data-event-keydown="key(ev.key_identifier)">
+	<div class="row spread header">
+		<div class="row" style="gap: 20dp;">
+			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="column" style="gap: 2dp;">
+				<span class="title-m">Practice</span>
+				<span class="body-s text-4">{{ subtitle }}</span>
+			</div>
+		</div>
+		<div class="tag large"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
+	</div>
+
+	<div class="row chapter-bar">
+		<div class="chapters">
+			<span class="eyebrow">Chapter</span>
+			<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
+			<span class="eyebrow group-label">Coop</span>
+			<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
+		</div>
+	</div>
+
+	<div class="row grow main">
+		<div class="column grow">
+			<div class="table-head">
+				<span class="col-num">#</span><span class="col-name">Map</span><span class="col-file">File</span>
+			</div>
+			<div class="table grow maps" data-class-dense="rows.size &gt; 9">
+				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="start()">
+					<span class="col-num">{{ row.number }}</span>
+					<span class="col-name">{{ row.name }}</span>
+					<span class="col-file mono">{{ row.file }}</span>
+				</div>
+			</div>
+		</div>
+
+		<div class="card detail" data-if="selected &gt;= 0">
+			<div class="column" style="gap: 4dp;">
+				<span class="eyebrow">{{ where }}</span>
+				<span class="detail-name">{{ name }}</span>
+				<span class="body-s text-4 mono">{{ file }}</span>
+			</div>
+			<span class="note">Practice mode: savestates, noclip and the other practice tools are on, and nothing is timed as a run.</span>
+			<div class="row actions">
+				<div class="button primary" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start in practice<span class="kbd on-accent">Enter</span></div>
+			</div>
+		</div>
+	</div>
+
+	<div class="row footer">
+		<div class="hints" style="gap: 22dp;">
+			<span class="hint"><span class="kbd">↑↓</span>Select map</span>
+			<span class="hint"><span class="kbd">←→</span>Chapter</span>
+			<span class="hint"><span class="kbd">Enter</span>Start</span>
+			<span class="hint"><span class="kbd">Esc</span>Back</span>
+		</div>
+	</div>
+</body>
+</rml>
