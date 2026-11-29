@@ -14,13 +14,6 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
-### 2026-11-29 · maintainer · One shared helper for screen keys and event arguments
-**Decision:** the RmlUi key numbers and the parsing of numeric event arguments, which every
-screen had copied for itself, live in one shared place, and new screens use it instead of
-adding another copy.
-**Means:** `ui/screen_input.h` holds both (#141); the main menu, settings, challenge mode,
-fullgame and practice screens use it and their own copies are gone.
-
 ### 2026-11-29 · maintainer · Input HUD shows the game's inputs; loads as fast as possible
 **Decision:** the input HUD shows the game's own inputs (the `+jump`-style actions), so a
 jump bound to the scroll wheel shows like any other jump. Loads (map changes, restarts, save
