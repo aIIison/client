@@ -239,7 +239,7 @@ namespace p2sr::tests {
 		bool test_hud_badge( ) {
 			Ui       ui;
 			hud::Hud hud;
-			if( !hud.install( { &ui, nullptr, nullptr, nullptr, nullptr } ) )
+			if( !hud.install( { &ui, nullptr, nullptr, nullptr, nullptr, nullptr } ) )
 				return false;
 
 			const std::uint64_t before = hud.pushes( );

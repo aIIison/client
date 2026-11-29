@@ -98,8 +98,8 @@ namespace p2sr::hud {
 
 	// the segments the session reset in, in route order, named after the
 	// chamber's PB splits: "End" for the one after the last split, "Segment
-	// n" past that. none for a chamber without splits whose resets all came
-	// before any split, since the total already says it all.
+	// n" past that or without PB splits. none for a chamber without splits
+	// whose resets all came before any split: the total says it all.
 	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count, reset_row_t* rows, std::size_t capacity ) noexcept;
 
 	// the session's finished attempts: "7 / 12 · 58%"; "-" without attempts.

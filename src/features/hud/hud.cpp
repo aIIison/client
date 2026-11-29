@@ -142,7 +142,7 @@ namespace p2sr::hud {
 			reset_row_t& row = rows[ count++ ];
 			if( segment < split_count )
 				copy_text( row.m_name, splits[ segment ].m_name );
-			else if( segment == split_count )
+			else if( segment == split_count && split_count > 0 )
 				copy_text( row.m_name, "End" );
 			else
 				std::snprintf( row.m_name, sizeof( row.m_name ), "Segment %u", static_cast< unsigned >( segment + 1 ) );

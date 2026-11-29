@@ -1,6 +1,7 @@
 #include "ui_image.h"
 #include "config.h"
 #include "render_d3d9.h"
+#include "attempts/attempts.h"
 #include "hud/hud.h"
 #include "menu/menu_model.h"
 #include "menu/menu_screen.h"
@@ -318,21 +319,24 @@ namespace p2sr::tests {
 		}
 
 		// a store with a PB of 9.42 split at Entry 1.97 and Button 5.02, a
-		// timer running against it, and the HUD watching both.
+		// timer running against it, the session stats counting its attempts
+		// (installed first, as in the client), and the HUD watching them.
 		struct hud_rig_t {
-			TempFolder    m_folder{ "hud" };
-			Events        m_events;
-			Store         m_store;
-			Config        m_config;
-			Ui            m_ui;
-			timer::Timer  m_timer;
-			hud::Hud      m_hud;
-			game_state_t  m_state{ };
-			std::uint64_t m_frame{ };
+			TempFolder             m_folder{ "hud" };
+			Events                 m_events;
+			Store                  m_store;
+			Config                 m_config;
+			Ui                     m_ui;
+			attempts::SessionStats m_attempts;
+			timer::Timer           m_timer;
+			hud::Hud               m_hud;
+			game_state_t           m_state{ };
+			std::uint64_t          m_frame{ };
 
 			~hud_rig_t( ) {
 				m_hud.remove( );
 				m_timer.remove( );
+				m_attempts.remove( );
 				m_store.close( );
 			}
 
@@ -353,12 +357,13 @@ namespace p2sr::tests {
 					return false;
 
 				hud::hud_sources_t sources{ };
-				sources.m_ui     = &m_ui;
-				sources.m_config = &m_config;
-				sources.m_events = &m_events;
-				sources.m_store  = &m_store;
-				sources.m_timer  = &m_timer;
-				if( !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_hud.install( sources ) )
+				sources.m_ui       = &m_ui;
+				sources.m_config   = &m_config;
+				sources.m_events   = &m_events;
+				sources.m_store    = &m_store;
+				sources.m_timer    = &m_timer;
+				sources.m_attempts = &m_attempts;
+				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_hud.install( sources ) )
 					return false;
 
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
@@ -433,6 +438,78 @@ namespace p2sr::tests {
 				             rig.m_hud.time_text( ) );
 
 			return menu && loading && shown && idle && key && tick && splits && practice && hidden;
+		}
+
+		// segment names from the PB's splits, and the finished line.
+		bool test_hud_reset_rows( ) {
+			attempts::attempt_counts_t counts{ };
+			counts.m_attempts    = 12;
+			counts.m_finished    = 7;
+			counts.m_resets[ 0 ] = 1;
+			counts.m_resets[ 2 ] = 3;
+			counts.m_resets[ 4 ] = 1;
+			const split_t     splits[]{ { "Entry", 118 }, { "Button", 301 } };
+			hud::reset_row_t  rows[ 4 ]{ };
+			const std::size_t count = hud::reset_rows( counts, splits, 2, rows, 4 );
+			const bool        named = count == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 && rows[ 0 ].m_count == 1 && std::strcmp( rows[ 1 ].m_name, "End" ) == 0 &&
+			                   rows[ 1 ].m_count == 3 && std::strcmp( rows[ 2 ].m_name, "Segment 5" ) == 0 && hud::reset_rows( counts, splits, 2, rows, 2 ) == 2;
+
+			// without splits: one segment needs no rows; later ones are numbered.
+			attempts::attempt_counts_t single{ };
+			single.m_resets[ 0 ] = 4;
+			const bool unsplit   = hud::reset_rows( single, nullptr, 0, rows, 4 ) == 0 && hud::reset_rows( counts, nullptr, 0, rows, 4 ) == 3 &&
+			                     std::strcmp( rows[ 0 ].m_name, "Segment 1" ) == 0 && std::strcmp( rows[ 1 ].m_name, "Segment 3" ) == 0;
+
+			char       text[ 32 ]{ };
+			char       short_text[ 4 ]{ };
+			const bool finished = hud::format_finished( counts, text, sizeof( text ) ) > 0 && std::strcmp( text, "7 / 12 \xC2\xB7 58%" ) == 0 &&
+			                      hud::format_finished( attempts::attempt_counts_t{ }, text, sizeof( text ) ) == 1 && std::strcmp( text, "-" ) == 0 &&
+			                      hud::format_finished( counts, short_text, sizeof( short_text ) ) == 0 && short_text[ 0 ] == '\0';
+
+			return named && unsplit && finished;
+		}
+
+		// the attempt element follows the session stats: refreshed once when an
+		// attempt is counted, run and practice apart.
+		bool test_hud_session( ) {
+			hud_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
+			rig.frame( );
+			const bool fresh = std::strcmp( rig.m_hud.finished_text( ), "-" ) == 0 && rig.m_hud.resets( ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "-" ) == 0;
+
+			// a reset on the way to Button, then a finish in 10.00.
+			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+			rig.m_timer.split( "Entry", 1115 );
+			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 1200 } );
+			rig.frame( );
+			const hud::reset_row_t* rows  = rig.m_hud.reset_rows( );
+			const bool              reset = std::strcmp( rig.m_hud.finished_text( ), "0 / 1 \xC2\xB7 0%" ) == 0 && rig.m_hud.resets( ) == 1 && rig.m_hud.reset_row_count( ) == 1 &&
+			                   std::strcmp( rows[ 0 ].m_name, "Button" ) == 0 && rows[ 0 ].m_count == 1;
+
+			// nothing new counted: nothing pushed.
+			const std::uint64_t before = rig.m_hud.pushes( );
+			rig.frame( );
+			const bool idle = rig.m_hud.pushes( ) == before;
+
+			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 2600, 600, true } );
+			rig.frame( );
+			const bool finished = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "10.00" ) == 0;
+
+			// practice mode shows its own numbers, and run's come back after.
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool practice = std::strcmp( rig.m_hud.finished_text( ), "-" ) == 0 && rig.m_hud.resets( ) == 0 && rig.m_hud.reset_row_count( ) == 0;
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 && rig.m_hud.resets( ) == 1;
+			if( !( fresh && reset && idle && finished && practice && run ) )
+				std::printf( "  fresh=%d reset=%d idle=%d finished=%d practice=%d run=%d finished=%s best=%s\n", fresh, reset, idle, finished, practice, run, rig.m_hud.finished_text( ),
+				             rig.m_hud.session_best_text( ) );
+
+			return fresh && reset && idle && finished && practice && run;
 		}
 
 		// the HUD's own per-frame work with every element on and values
@@ -794,6 +871,8 @@ namespace p2sr::tests {
 		    { "hud speed", test_hud_speed },
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },
+		    { "hud reset rows", test_hud_reset_rows },
+		    { "hud session", test_hud_session },
 		    { "hud cost", test_hud_cost },
 		    { "settings keys", test_settings_keys },
 		    { "settings rows", test_settings_rows },
