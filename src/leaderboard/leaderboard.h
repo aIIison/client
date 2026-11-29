@@ -161,7 +161,6 @@ namespace p2sr {
 		bool               parse( board_request_t request, leaderboard::source_t source, const std::string& body, board_result_t& result ) const;
 		void               download( const job_t& job, board_result_t& result );
 		std::int64_t       now( ) const;
-		std::string        user_agent( ) const;
 		validator_t*       validator( const std::string& key );
 
 		Config* m_config{ };

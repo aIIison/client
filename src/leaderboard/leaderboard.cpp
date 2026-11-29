@@ -420,13 +420,12 @@ namespace p2sr {
 		std::string  body;
 
 		os::http_request_t request{ };
-		const std::string  agent = user_agent( );
-		request.m_url            = url.c_str( );
-		request.m_user_agent     = agent.c_str( );
-		request.m_timeout_ms     = request_timeout_ms;
-		request.m_sink           = append_body;
-		request.m_sink_context   = &body;
-		request.m_cancel         = &m_cancel_current;
+		request.m_url          = url.c_str( );
+		request.m_user_agent   = user_agent( );
+		request.m_timeout_ms   = request_timeout_ms;
+		request.m_sink         = append_body;
+		request.m_sink_context = &body;
+		request.m_cancel       = &m_cancel_current;
 		if( known && have_cache ) {
 			request.m_if_none_match     = known->m_etag.c_str( );
 			request.m_if_modified_since = known->m_last_modified.c_str( );
@@ -531,10 +530,9 @@ namespace p2sr {
 		m_download_total.store( 0, std::memory_order_relaxed );
 		progress_t progress{ &m_download_received, &m_download_total };
 
-		const std::string  agent = user_agent( );
 		os::http_request_t request{ };
 		request.m_url              = url.c_str( );
-		request.m_user_agent       = agent.c_str( );
+		request.m_user_agent       = user_agent( );
 		request.m_timeout_ms       = request_timeout_ms;
 		request.m_sink             = write_demo;
 		request.m_sink_context     = &sink;
@@ -574,10 +572,6 @@ namespace p2sr {
 
 	std::int64_t Leaderboard::now( ) const {
 		return m_clock ? m_clock( m_clock_context ) : unix_time( );
-	}
-
-	std::string Leaderboard::user_agent( ) const {
-		return std::string{ "P2SR-Client/" } + version( );
 	}
 
 	Leaderboard::validator_t* Leaderboard::validator( const std::string& key ) {

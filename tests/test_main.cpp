@@ -16,6 +16,7 @@ int main( ) {
 	    timer_tests,
 	    demos_tests,
 	    triggers_tests,
+	    restart_tests,
 	    coop_tests,
 	    ui_tests,
 	    mods_tests,

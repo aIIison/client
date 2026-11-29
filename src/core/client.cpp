@@ -7,6 +7,7 @@
 #include "store_schema.h"
 #include "text.h"
 #include "user_data.h"
+#include "ui_backend.h"
 #include "version.h"
 #include "os.h"
 
@@ -32,6 +33,9 @@ namespace p2sr {
 		// non-PB demos kept by default; PBs are always kept.
 		constexpr const char* demos_keep_setting{ "demos_keep" };
 		constexpr double      demos_keep_default{ 100.0 };
+
+		// the base trigger sets' online update; on by default.
+		constexpr const char* trigger_updates_setting{ "triggers_base_updates" };
 
 		// the engine bridge serves p2sr_status from the console.
 		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
@@ -217,6 +221,33 @@ namespace p2sr {
 		// the challenge mode timer follows the bridge's cm_timer events and
 		// records each attempt with its splits in the store.
 		require( feature_t::cm_timer, m_timer.install( { &m_events, &m_store, nullptr } ), "cm_timer couldn't start: no room for its event listeners" );
+		// gameplay hotkeys act only in a map with the console closed; the UI
+		// hands over the keys no open screen took.
+		require( m_hotkeys.install(
+		             m_config,
+		             []( void* context ) {
+			             const Client& client = *static_cast< const Client* >( context );
+			             return client.m_game_state.m_map[ 0 ] && !client.m_game_state.m_loading && !client.m_engine.console_visible( );
+		             },
+		             this ),
+		         "gameplay hotkeys unavailable: no room for their settings listener" );
+		UiBackend::instance( ).set_key_listener( &hotkeys::Hotkeys::on_ui_key, &m_hotkeys );
+		// the restart key and command always work; the row switches auto-restart.
+		// it listens after the timer, so the timer has loaded the PB at a start.
+		const restart::restart_sources_t restart_sources{
+		    &m_events,
+		    &m_config,
+		    &m_timer,
+		    &m_hotkeys,
+		    &m_game_state,
+		    []( void* client, const char* command ) {
+			    return static_cast< Client* >( client )->run_command( command );
+		    },
+		    this,
+		    &console_print_line,
+		    nullptr,
+		};
+		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
@@ -230,7 +261,15 @@ namespace p2sr {
 		             this ),
 		         "map loads go unheard: no trigger set loads" );
 		// the shipped base sets are copied into user data on a worker; user/ is never touched.
-		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ) );
+		// then, unless the setting is off, newer upstream sets are fetched online once a day.
+		setting_id_t updates = m_config.find( trigger_updates_setting );
+		if( updates == invalid_setting )
+			updates = m_config.add( { trigger_updates_setting, "client", "Triggers", "Update the community trigger sets",
+			                          "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.",
+			                          setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, false } );
+		const triggers::base_update_options_t update{ nullptr, nullptr, user_agent( ), unix_time( ), nullptr };
+		const bool                            online = updates == invalid_setting || m_config.toggle( updates );
+		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ), online ? &update : nullptr );
 		require( m_events.add_listener< level_start_event_t >(
 		             []( void* client, const level_start_event_t& event ) {
 			             static_cast< Client* >( client )->level_started( event.m_map );
@@ -592,6 +631,12 @@ namespace p2sr {
 		m_base_triggers.stop( );
 		// the session stats read the timer's attempts.
 		m_attempts.remove( );
+		// restart reads the timer; the key listener goes before the hotkeys it
+		// calls. at process exit the backend may be gone before the client.
+		m_restart.remove( );
+		if( UiBackend::alive( ) )
+			UiBackend::instance( ).set_key_listener( nullptr, nullptr );
+		m_hotkeys.remove( );
 		m_timer.remove( );
 		// the fullgame timer records into the store too.
 		m_fullgame.remove( );
@@ -658,6 +703,7 @@ namespace p2sr {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
+		m_restart.set_auto( feature_active( feature_t::auto_restart ) );
 		m_hud.set_enabled( feature_active( feature_t::hud ) );
 		m_menu.set_enabled( feature_active( feature_t::main_menu ) );
 		m_cm.set_enabled( feature_active( feature_t::main_menu ) );
@@ -718,7 +764,7 @@ namespace p2sr {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
 		// without the console the bridge already lists that p2sr_status and
-		// its other commands are missing; this one goes with them.
+		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
 		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
 		// game tests (tests/game/cm_browser.cfg).
@@ -735,6 +781,10 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map>.", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
 			console_print( g_client.m_practice.start_map( map ) ? "[p2sr] practice screen: starting %s\n" : "[p2sr] practice screen: %s couldn't start\n", map );
+		} );
+		// p2sr_restart: the restart key's command, answered by the restart feature.
+		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
+			g_client.m_restart.request( );
 		} );
 	}
 
@@ -827,8 +877,21 @@ namespace p2sr {
 		else if( !base.m_problem.empty( ) )
 			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %s; your own sets in triggers/user still load", base.m_problem.c_str( ) );
 		else
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %u sets at %.7s, %u updated this start", static_cast< unsigned >( base.m_sets ), base.m_commit.c_str( ),
-			               static_cast< unsigned >( base.m_updated ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %u sets at %.7s%s, %u updated this start", static_cast< unsigned >( base.m_sets ), base.m_commit.c_str( ),
+			               base.m_kept_newer ? " (downloaded)" : "", static_cast< unsigned >( base.m_updated ) );
+		print( context, line );
+		// the online update of those sets; a failure leaves them as they were.
+		const triggers::base_update_t& update = m_base_triggers.update_result( );
+		if( !m_base_triggers.update_asked( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: off" );
+		else if( !m_base_triggers.done( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: checking" );
+		else if( !update.m_problem.empty( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: failed, the installed sets stay: %s", update.m_problem.c_str( ) );
+		else if( update.m_updated )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: updated to %.7s", update.m_commit.c_str( ) );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: %s", update.m_checked ? "up to date" : "checked within the last day" );
 		print( context, line );
 
 		m_mods.print_status( print, context );
