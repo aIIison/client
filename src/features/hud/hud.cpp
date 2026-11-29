@@ -19,7 +19,7 @@ namespace p2sr::hud {
 		    { "status", "screens/hud/status.rml", "Status chips", 0.805f, 0.044f, true },
 		    { "inputs", "screens/hud/inputs.rml", "Inputs", 0.025f, 0.778f, true },
 		    { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.823f, true },
-		    { "attempt", "screens/hud/attempt.rml", "Attempt", 0.825f, 0.815f, true },
+		    { "attempt", "screens/hud/attempt.rml", "Attempt", 0.825f, 0.7f, true },
 		};
 	}
 
@@ -161,7 +161,7 @@ namespace p2sr::hud {
 		}
 
 		// "·" is U+00B7.
-		const int written = std::snprintf( buffer, size, "%u / %u \xC2\xB7 %u%%", static_cast< unsigned >( counts.m_finished ), static_cast< unsigned >( counts.m_attempts ),
+		const int written = std::snprintf( buffer, size, "%u/%u \xC2\xB7 %u%%", static_cast< unsigned >( counts.m_finished ), static_cast< unsigned >( counts.m_attempts ),
 		                                   static_cast< unsigned >( attempts::finish_rate( counts ) ) );
 		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
 			buffer[ 0 ] = '\0';

@@ -462,7 +462,7 @@ namespace p2sr::tests {
 
 			char       text[ 32 ]{ };
 			char       short_text[ 4 ]{ };
-			const bool finished = hud::format_finished( counts, text, sizeof( text ) ) > 0 && std::strcmp( text, "7 / 12 \xC2\xB7 58%" ) == 0 &&
+			const bool finished = hud::format_finished( counts, text, sizeof( text ) ) > 0 && std::strcmp( text, "7/12 \xC2\xB7 58%" ) == 0 &&
 			                      hud::format_finished( attempts::attempt_counts_t{ }, text, sizeof( text ) ) == 1 && std::strcmp( text, "-" ) == 0 &&
 			                      hud::format_finished( counts, short_text, sizeof( short_text ) ) == 0 && short_text[ 0 ] == '\0';
 
@@ -487,7 +487,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 1200 } );
 			rig.frame( );
 			const hud::reset_row_t* rows  = rig.m_hud.reset_rows( );
-			const bool              reset = std::strcmp( rig.m_hud.finished_text( ), "0 / 1 \xC2\xB7 0%" ) == 0 && rig.m_hud.resets( ) == 1 && rig.m_hud.reset_row_count( ) == 1 &&
+			const bool              reset = std::strcmp( rig.m_hud.finished_text( ), "0/1 \xC2\xB7 0%" ) == 0 && rig.m_hud.resets( ) == 1 && rig.m_hud.reset_row_count( ) == 1 &&
 			                   std::strcmp( rows[ 0 ].m_name, "Button" ) == 0 && rows[ 0 ].m_count == 1;
 
 			// nothing new counted: nothing pushed.
@@ -498,13 +498,13 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 2600, 600, true } );
 			rig.frame( );
-			const bool finished = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "10.00" ) == 0;
+			const bool finished = std::strcmp( rig.m_hud.finished_text( ), "1/2 \xC2\xB7 50%" ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "10.00" ) == 0;
 
 			// practice mode shows its own numbers, and run's come back after.
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			const bool practice = std::strcmp( rig.m_hud.finished_text( ), "-" ) == 0 && rig.m_hud.resets( ) == 0 && rig.m_hud.reset_row_count( ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 && rig.m_hud.resets( ) == 1;
+			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1/2 \xC2\xB7 50%" ) == 0 && rig.m_hud.resets( ) == 1;
 			if( !( fresh && reset && idle && finished && practice && run ) )
 				std::printf( "  fresh=%d reset=%d idle=%d finished=%d practice=%d run=%d finished=%s best=%s\n", fresh, reset, idle, finished, practice, run, rig.m_hud.finished_text( ),
 				             rig.m_hud.session_best_text( ) );

@@ -13,10 +13,16 @@
 			font-size: 14dp;
 		}
 
-		.resets {
-			gap: 6dp;
-			padding-left: 12dp;
+		.reset-list {
+			display: flex;
+			flex-wrap: wrap;
+			width: 200dp;
+			gap: 4dp 14dp;
 			font-size: 13dp;
+		}
+
+		.reset-count {
+			margin-left: 5dp;
 		}
 	</style>
 </head>
@@ -25,8 +31,8 @@
 	<div class="row spread" style="gap: 24dp;"><span class="text-3">Session best</span><span class="mono strong">{{ session_best }}</span></div>
 	<div class="row spread" style="gap: 24dp;"><span class="text-3">Finished</span><span class="mono strong">{{ finished }}</span></div>
 	<div class="row spread" style="gap: 24dp;" data-if="resets &gt; 0"><span class="text-3">Resets</span><span class="mono strong">{{ resets }}</span></div>
-	<div class="column resets" data-if="reset_rows.size &gt; 0">
-		<div class="row spread" style="gap: 24dp;" data-for="row : reset_rows"><span class="text-4">{{ row.name }}</span><span class="mono">{{ row.count }}</span></div>
+	<div class="reset-list" data-if="reset_rows.size &gt; 0">
+		<span data-for="row : reset_rows"><span class="text-4">{{ row.name }}</span><span class="mono reset-count">{{ row.count }}</span></span>
 	</div>
 	<div class="hud-divider"/>
 	<div class="hint"><span class="kbd">R</span>Instant restart</div>

@@ -102,7 +102,7 @@ namespace p2sr::hud {
 	// whose resets all came before any split: the total says it all.
 	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count, reset_row_t* rows, std::size_t capacity ) noexcept;
 
-	// the session's finished attempts: "7 / 12 · 58%"; "-" without attempts.
+	// the session's finished attempts: "7/12 · 58%"; "-" without attempts.
 	std::size_t format_finished( const attempts::attempt_counts_t& counts, char* buffer, std::size_t size ) noexcept;
 
 	struct hud_sources_t {
@@ -135,11 +135,6 @@ namespace p2sr::hud {
 
 		// once per frame, from the frame event: pushes what changed.
 		void update( const game_state_t& state );
-
-		// the attempt element: the attempt number from the store and this
-		// session's numbers in the current mode. on level start, a mode
-		// switch, and a frame after the session stats counted an attempt.
-		void refresh_attempts( );
 
 		// the status chip: the run badge's text (run_mode.h) and whether it
 		// says legal. the client hands it over only when it changed, and an
@@ -208,6 +203,11 @@ namespace p2sr::hud {
 		void push( const char* name );
 		void update_timer( const game_state_t& state );
 		void update_splits( );
+
+		// the attempt element: the attempt number from the store and this
+		// session's numbers in the current mode. on level start, a mode
+		// switch, and the first frame after the session stats counted an attempt.
+		void refresh_attempts( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
