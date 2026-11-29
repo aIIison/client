@@ -910,7 +910,7 @@ namespace p2sr::mods {
 		if( m_services.m_safe_mode )
 			return fail( "safe mode (-p2sr_safe) loads no mods", false );
 		if( !failed.m_enabled_at_start )
-			return fail( "switched off in the Mods screen", false );
+			return fail( "switched off on the Mods page", false );
 
 		const std::string library_path = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
 		std::error_code   missing;

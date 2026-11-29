@@ -38,7 +38,7 @@ namespace p2sr::sandbox {
 		m_mods.push_back( sample( "segment_practice", "Segment practice", "0.4.1", "a runner", "Loops a segment of a chamber.", true ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_practice_only = true;
 		m_mods.push_back( sample( "old_theme", "Old theme", "2.0.0", "someone else", "", false ) );
-		m_mods.back( ).m_off              = "switched off in the Mods screen";
+		m_mods.back( ).m_off              = "switched off on the Mods page";
 		m_mods.back( ).m_enabled_at_start = false;
 		m_mods.push_back( sample( "future_mod", "Future mod", "1.0.0", "someone", "", true ) );
 		m_mods.back( ).m_error = "made for mod API 1.4; this client offers 1.0";
