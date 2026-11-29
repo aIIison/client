@@ -104,4 +104,8 @@ namespace p2sr {
 		emit( console_color::normal, buffer );
 	}
 
+	void console_print_line( void*, const char* line ) {
+		console_print( "%s\n", line );
+	}
+
 }

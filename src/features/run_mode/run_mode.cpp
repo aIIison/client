@@ -23,9 +23,6 @@ namespace p2sr::run_mode {
 			return 1u << static_cast< std::uint32_t >( reason );
 		}
 
-		void print_console_line( void*, const char* line ) {
-			console_print( "%s\n", line );
-		}
 	}
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept {
@@ -240,7 +237,7 @@ namespace p2sr::run_mode {
 
 	void P2SR_CDECL RunMode::ModeCommand( const sdk::CCommand& command ) {
 		if( RunMode* run_mode = m_instance )
-			run_mode->mode_command( command.ArgC( ), command.Arg( 1 ), &print_console_line, nullptr );
+			run_mode->mode_command( command.ArgC( ), command.Arg( 1 ), &console_print_line, nullptr );
 	}
 
 	void RunMode::on_frame( void* context, const frame_event_t& ) {

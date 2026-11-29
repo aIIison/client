@@ -77,14 +77,10 @@ namespace p2sr {
 			               run_status_name( feature_table[ index ].m_run_status ), detail && detail[ 0 ] ? ", " : "", detail ? detail : "" );
 		}
 
-		void print_console_line( void*, const char* line ) {
-			console_print( "%s\n", line );
-		}
-
 		// p2sr_feature lives in the engine bridge's registry, for the core's
 		// one client.
 		void P2SR_CDECL FeatureCommand( const sdk::CCommand& command ) {
-			g_client.feature_command( command.ArgC( ), command.Arg( 1 ), command.Arg( 2 ), &print_console_line, nullptr );
+			g_client.feature_command( command.ArgC( ), command.Arg( 1 ), command.Arg( 2 ), &console_print_line, nullptr );
 		}
 
 		// the HUD's timer element; without it the HUD has nothing to show.
@@ -315,9 +311,7 @@ namespace p2sr {
 		mod_services.m_mode      = m_mode;
 		mod_services.m_safe_mode = m_safe_mode;
 		mod_services.m_hud       = feature_available( feature_t::hud ) ? &m_hud.registry( ) : nullptr;
-		mod_services.m_log       = []( void*, const char* line ) {
-            console_print( "%s\n", line );
-		};
+		mod_services.m_log       = &console_print_line;
 		require( m_mods.start( mod_services ), "mods unavailable: the loader couldn't start" );
 		for( const mods::mod_status_t& mod : m_mods.status( ) ) {
 			if( mods::mod_state( mod ) == mods::mod_state_t::failed ) {
