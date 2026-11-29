@@ -445,13 +445,14 @@ function Invoke-Capture($Entry, [int]$Round) {
 }
 
 # one timed load per scenario. The setup (a map to restart or leave, a save)
-# runs untimed; the timed command then goes in one line after
+# runs untimed; it disconnects first, since a map command straight from
+# challenge mode doesn't load. The timed command then goes in one line after
 # "p2sr_loads mark", so the client's clock starts as the console runs it.
 $loadScenarios = @{
     cm       = @{ Setup = @('p2sr_challenge_mode sp_a1_intro3'); Timed = 'restart_level' }
-    elevator = @{ Setup = @('map sp_a1_intro3'); Timed = 'changelevel sp_a1_intro4' }
-    save     = @{ Setup = @('map sp_a1_intro3', 'save p2sr_bench'); Timed = 'load p2sr_bench' }
-    coop     = @{ Setup = @('ss_map mp_coop_doors'); Timed = 'changelevel mp_coop_race_2' }
+    elevator = @{ Setup = @('disconnect', 'map sp_a1_intro3'); Timed = 'changelevel sp_a1_intro4' }
+    save     = @{ Setup = @('disconnect', 'map sp_a1_intro3', 'save p2sr_bench'); Timed = 'load p2sr_bench' }
+    coop     = @{ Setup = @('disconnect', 'ss_map mp_coop_doors'); Timed = 'changelevel mp_coop_race_2' }
 }
 $loadPattern = 'load \d+ (\S+): total ([\d.-]+) ms, level_end ([\d.-]+), map_loaded ([\d.-]+), frames (\d+), ticks (-?\d+) (-?\d+), cm_start (-?\d+), old level ticks (-?\d+) (-?\d+)'
 
@@ -483,7 +484,9 @@ function Invoke-Load([string]$Scenario) {
     foreach ($command in $plan.Setup) {
         $before = (Get-LastLoad).Count
         Invoke-Game @($command) 120 | Out-Null
-        if ($command -notmatch '^save ') {
+        if ($command -eq 'disconnect') {
+            [Threading.Thread]::Sleep(1000)
+        } elseif ($command -notmatch '^save ') {
             Wait-Load $before $command | Out-Null
         }
     }
