@@ -29,9 +29,13 @@
 namespace p2sr {
 	class Client;
 
-	// whether this OS has any fix signature at all; false on Linux until
-	// #100, so the client says so at startup instead of waiting.
+	// whether the fixes start on this OS: always, since the load rows need
+	// only the console (#146).
 	bool fixes_supported( ) noexcept;
+
+	// whether this OS has any fix signature at all; false on Linux until
+	// #100, so every signature fix stays unavailable there and says so.
+	bool signatures_supported( ) noexcept;
 
 	// a row of the performance group: what p2sr_performance switches and
 	// Fixes::apply reads.
@@ -171,7 +175,7 @@ namespace p2sr {
 		ShadowDepthReuse     m_shadow_depth_reuse;
 		PartnerView          m_partner_view;
 
-		LoadScreenDelays     m_load_screen_delays;
+		LoadScreenDelays m_load_screen_delays;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

@@ -485,7 +485,7 @@ namespace p2sr::tests {
 			if( game.materials_end_frame && !thread_functions )
 				return false;
 
-			return fixes_supported( ) == ( game.frame_complete != nullptr );
+			return fixes_supported( ) && signatures_supported( ) == ( game.frame_complete != nullptr );
 		}
 
 		// the fixes report nothing available before they installed, the way a

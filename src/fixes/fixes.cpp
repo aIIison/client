@@ -43,6 +43,12 @@ namespace p2sr {
 	}
 
 	bool fixes_supported( ) noexcept {
+		// the load rows need only the console, so the fixes start on every OS;
+		// the signature fixes stay unavailable where signatures_supported( ) is false.
+		return true;
+	}
+
+	bool signatures_supported( ) noexcept {
 		// one primary signature per fix; any of them means the OS has a port.
 		const game::fixes_signatures_t& signatures = game::portal2_fixes_signatures( );
 		const char* const               primary[]{ signatures.frame_complete, signatures.shadow_manager, signatures.flashlight_bucket_flush,
@@ -157,6 +163,14 @@ namespace p2sr {
 	// failure is listed under p2sr_status issues. the order and the links
 	// between fixes are p2boost's Plugin::install_fixes.
 	void Fixes::install_fixes( ) {
+		// the loading screen's waits are cvars, on every OS.
+		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
+
+		if( !signatures_supported( ) ) {
+			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
+			return;
+		}
+
 		m_device = find_dxvk_device( m_modules );
 
 		require( m_frame_limiter.install( m_modules ), "frame_limiter: frame-limiter signature mismatch" );
@@ -182,9 +196,6 @@ namespace p2sr {
 		// multicore needs only the cvar and the engine's command path.
 		m_queue_mode = m_commands.find_variable( "mat_queue_mode" );
 		require( m_queue_mode && m_interfaces.engine_client( ), "multicore: mat_queue_mode or the engine client wasn't found" );
-
-		// the loading screen's waits are cvars too.
-		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
 
 		// p2boost also invalidates the depth reuse on a device Reset through
 		// its display hooks; without them a Reset leaves at most one refresh
