@@ -5,6 +5,7 @@
 
 #include <RmlUi/Core.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -55,9 +56,23 @@ namespace p2sr {
 				m_root = root;
 			}
 
-			Rml::FileHandle Open( const Rml::String& path ) override {
+			// "/p2sr/theme/<file>" is the client's theme folder from any
+			// document, a mod's included. RmlUi joins a link that starts with
+			// '/' by dropping the slash, so it arrives here both ways.
+			std::string full_path( const std::string& path ) const {
+				for( const char* theme : { "/p2sr/theme/", "p2sr/theme/" } ) {
+					const std::size_t length = std::strlen( theme );
+					if( path.compare( 0, length, theme ) == 0 )
+						return m_root + "theme/" + path.substr( length );
+				}
+
 				const bool absolute = !path.empty( ) && ( path[ 0 ] == '/' || ( path.size( ) > 1 && path[ 1 ] == ':' ) );
-				auto*      file     = new std::ifstream( std::filesystem::u8path( absolute ? path : m_root + path ), std::ios::binary );
+
+				return absolute ? path : m_root + path;
+			}
+
+			Rml::FileHandle Open( const Rml::String& path ) override {
+				auto* file = new std::ifstream( std::filesystem::u8path( full_path( path ) ), std::ios::binary );
 				if( !*file ) {
 					delete file;
 					return 0;
@@ -363,6 +378,7 @@ namespace p2sr {
 			m_toast_document = m_context->LoadDocumentFromMemory( toast_rml, "toasts.rml" );
 			if( m_toast_document )
 				m_toast_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
+			m_toast_style = adopt( m_toast_document );
 		}
 
 		m_window = window;
@@ -382,6 +398,12 @@ namespace p2sr {
 		os::unsubscribe_window_input( );
 		const std::lock_guard frame{ m_frame_mutex };
 		m_attached.store( false, std::memory_order_release );
+
+		// the stylesheets are RmlUi's: let them go before it shuts down.
+		m_screens.clear( );
+		m_hud.clear( );
+		m_stylesheets.clear( );
+		m_toast_style.reset( );
 		if( m_rml_started ) {
 			for( model_t& model : m_models ) {
 				delete static_cast< Rml::DataModelConstructor* >( model.m_handle );
@@ -394,8 +416,6 @@ namespace p2sr {
 		}
 		m_context        = nullptr;
 		m_toast_document = nullptr;
-		m_screens.clear( );
-		m_hud.clear( );
 		m_toasts.clear( );
 		m_render.reset( );
 		m_open_screens.store( 0, std::memory_order_relaxed );
@@ -670,8 +690,10 @@ namespace p2sr {
 				if( screen.m_id != command.m_name )
 					continue;
 
-				if( !screen.m_document )
+				if( !screen.m_document ) {
 					screen.m_document = m_context->LoadDocument( screen.m_path );
+					screen.m_style    = adopt( screen.m_document );
+				}
 				if( screen.m_document && !screen.m_open ) {
 					screen.m_document->Show( );
 					screen.m_open = true;
@@ -786,6 +808,7 @@ namespace p2sr {
 		case kind_t::add_hud: {
 			hud_t element{ command.m_name, resolve( command.m_text ), nullptr, true, 0.0f, 0.0f };
 			element.m_document = m_context->LoadDocument( element.m_path );
+			element.m_style    = adopt( element.m_document );
 			if( element.m_document )
 				element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
 			m_hud.push_back( std::move( element ) );
@@ -826,7 +849,71 @@ namespace p2sr {
 				element.m_document->SetProperty( "top", Rml::ToString( command.m_y * 100.0f ) + "%" );
 			}
 			break;
+		case kind_t::add_stylesheet: {
+			// a file that won't load or parse was logged by RmlUi; the
+			// documents keep what they had.
+			style_t sheet = Rml::Factory::InstanceStyleSheetFile( command.m_text );
+			if( !sheet )
+				break;
+
+			const auto same = std::find_if( m_stylesheets.begin( ), m_stylesheets.end( ), [ & ]( const stylesheet_t& added ) {
+				return added.m_id == command.m_name;
+			} );
+			if( same != m_stylesheets.end( ) )
+				same->m_sheet = std::move( sheet );
+			else
+				m_stylesheets.push_back( { command.m_name, std::move( sheet ) } );
+			restyle_all( );
+			break;
 		}
+		case kind_t::remove_stylesheet: {
+			const auto same = std::find_if( m_stylesheets.begin( ), m_stylesheets.end( ), [ & ]( const stylesheet_t& added ) {
+				return added.m_id == command.m_name;
+			} );
+			if( same == m_stylesheets.end( ) )
+				break;
+
+			m_stylesheets.erase( same );
+			restyle_all( );
+			break;
+		}
+		case kind_t::add_font:
+			Rml::LoadFontFace( command.m_text );
+			break;
+		}
+	}
+
+	UiBackend::style_t UiBackend::adopt( Rml::ElementDocument* document ) const {
+		if( !document )
+			return nullptr;
+
+		auto own = std::make_shared< Rml::StyleSheetContainer >( );
+		if( const Rml::StyleSheetContainer* style = document->GetStyleSheetContainer( ) )
+			own->MergeStyleSheetContainer( *style );
+		if( !m_stylesheets.empty( ) )
+			restyle( document, own );
+
+		return own;
+	}
+
+	void UiBackend::restyle( Rml::ElementDocument* document, const style_t& own ) const {
+		if( !document || !own )
+			return;
+
+		// the added stylesheets come after the document's own, so they win
+		// over the theme at equal specificity.
+		style_t style = own;
+		for( const stylesheet_t& sheet : m_stylesheets )
+			style = style->CombineStyleSheetContainer( *sheet.m_sheet );
+		document->SetStyleSheetContainer( std::move( style ) );
+	}
+
+	void UiBackend::restyle_all( ) const {
+		for( const screen_t& screen : m_screens )
+			restyle( screen.m_document, screen.m_style );
+		for( const hud_t& element : m_hud )
+			restyle( element.m_document, element.m_style );
+		restyle( m_toast_document, m_toast_style );
 	}
 
 	void UiBackend::show_toast( const std::string& text, std::int32_t kind ) {

@@ -99,6 +99,17 @@ namespace p2sr {
 		void set_hud_visible( bool visible ) noexcept;
 		bool hud_visible( ) const noexcept;
 
+		// a stylesheet applied after the client's theme to every client
+		// document, screens and HUD elements alike, current and future; removed
+		// with the id. adding an id again replaces its stylesheet. paths are
+		// relative to the UI folder or absolute; "/p2sr/theme/<file>" names the
+		// client's theme folder from any document.
+		bool add_stylesheet( const char* id, const char* path );
+		void remove_stylesheet( const char* id );
+
+		// a TrueType font face every document can use by family name.
+		bool add_font( const char* path );
+
 	private:
 		// ui/ui.cpp: the implementing task owns this type.
 		struct impl_t;
