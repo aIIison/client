@@ -19,6 +19,7 @@ namespace p2sr::fullgame {
 	class FullgameHud {
 	public:
 		static constexpr const char* element_id{ "fullgame" };
+		static constexpr const char* model_name{ "fullgame" };
 		static constexpr const char* document{ "screens/fullgame/fullgame.rml" };
 
 		FullgameHud( ) = default;

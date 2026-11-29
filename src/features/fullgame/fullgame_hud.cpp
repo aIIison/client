@@ -15,7 +15,7 @@ namespace p2sr::fullgame {
 		m_config = config;
 		m_timer  = &timer;
 
-		m_model = ui.create_model( "fullgame" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

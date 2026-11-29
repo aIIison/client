@@ -1,6 +1,7 @@
 #include "mod_loader.h"
 
 #include "files.h"
+#include "fullgame/fullgame_hud.h"
 #include "menu/menu_screen.h"
 #include "mods_screen.h"
 #include "os.h"
@@ -28,7 +29,8 @@ namespace p2sr::mods {
 		// the names the client binds a data model or a screen under; a mod's
 		// data model is named after its id, so these ids stay the client's.
 		// the screens' own constants, plus the "hud" and "menu" models.
-		constexpr std::array< const char*, 5 > reserved_ids{ menu::MenuScreen::screen_id, settings::SettingsScreen::screen_id, ModsScreen::screen_id, "hud", "menu" };
+		constexpr std::array< const char*, 6 > reserved_ids{ menu::MenuScreen::screen_id, settings::SettingsScreen::screen_id, ModsScreen::screen_id,
+		                                                     fullgame::FullgameHud::model_name, "hud", "menu" };
 
 		bool reserved_id( const std::string& id ) {
 			return std::any_of( reserved_ids.begin( ), reserved_ids.end( ), [ & ]( const char* name ) {
