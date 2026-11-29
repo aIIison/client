@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-29 · maintainer · Three contract changes approved
+**Decision:** the maintainer approved the append-only contract changes #109 (a store read for a
+chamber's PB history), #126 (UI calls for mod stylesheets and fonts, and the `/p2sr/theme/`
+paths) and #132 (a `choice` setting type, so picks from a list such as the fullgame category
+are a dropdown instead of typed text).
+**Means:** each is implemented in its own PR as its issue describes; nothing existing in the
+contract headers changes.
+
 ### 2026-11-28 · maintainer · The run badge also reads the game's own settings
 **Decision:** in Run mode the badge says the setup is not legal while `sv_cheats` is on or
 `host_timescale` isn't 1, and that it is unverified while a server plugin is loaded (SAR
