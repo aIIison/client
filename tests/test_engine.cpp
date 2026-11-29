@@ -1,4 +1,5 @@
 #include "tests.h"
+#include <memory>
 #include <cmath>
 #include <vector>
 #include <string>
@@ -12,6 +13,7 @@
 #include "engine_signatures.h"
 #include "functor.h"
 #include "mod_console.h"
+#include "world_draw.h"
 #include "world_view.h"
 #include "game_profile.h"
 #include "interfaces.h"
@@ -553,6 +555,57 @@ namespace p2sr::tests {
 			       std::fabs( centre_direction.m_x - 1 ) < 0.0001f && !invert( singular, inverse ) && !screen_ray( singular, 1, 1, 2, 2, centre_origin, centre_direction );
 		}
 
+		// a box has twelve edges of its three lengths; the shapes reach the
+		// screen through the triple buffer; clearing publishes one empty frame,
+		// then frames cost nothing.
+		bool test_world_draw( ) {
+			vector_t edges[ 12 ][ 2 ];
+			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 0.0f, edges );
+			int lengths[ 3 ]{ };
+			for( const auto& edge : edges ) {
+				const float dx = edge[ 1 ].m_x - edge[ 0 ].m_x, dy = edge[ 1 ].m_y - edge[ 0 ].m_y, dz = edge[ 1 ].m_z - edge[ 0 ].m_z;
+				const float length = std::sqrt( dx * dx + dy * dy + dz * dz );
+				lengths[ 0 ] += std::fabs( length - 2 ) < 0.001f;
+				lengths[ 1 ] += std::fabs( length - 4 ) < 0.001f;
+				lengths[ 2 ] += std::fabs( length - 6 ) < 0.001f;
+			}
+			if( lengths[ 0 ] != 4 || lengths[ 1 ] != 4 || lengths[ 2 ] != 4 )
+				return false;
+			// a quarter turn swaps the box's x and y extents.
+			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 90.0f, edges );
+			float largest_x = 0;
+			for( const auto& edge : edges )
+				largest_x = std::fmax( largest_x, std::fabs( edge[ 0 ].m_x ) );
+			if( std::fabs( largest_x - 2 ) > 0.001f )
+				return false;
+
+			auto        lines = std::make_unique< ScreenLines >( );
+			std::size_t count = 99;
+			lines->read( count );
+			if( count != 0 )
+				return false;
+
+			WorldDraw           draw;
+			const view_matrix_t view = test_view( );
+			draw.frame( lines.get( ), view, 1280, 720 );  // nothing to draw: nothing published
+			lines->read( count );
+			if( count != 0 || !draw.add_box( { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) || !draw.add_line( { 100, 20, 30 }, { -100, 20, 30 }, 0xFFFFFFFFu ) )
+				return false;
+			// the box's 12 edges are in front; the line ends behind the camera and is left out.
+			draw.frame( lines.get( ), view, 1280, 720 );
+			const screen_line_t* drawn = lines->read( count );
+			if( count != 12 || drawn[ 0 ].m_colour != 0xFF00FFFFu )
+				return false;
+			draw.clear( );
+			draw.frame( lines.get( ), view, 1280, 720 );
+			lines->read( count );
+			if( count != 0 || draw.busy( ) )
+				return false;
+			for( std::size_t index = 0; index < WorldDraw::max_shapes; ++index )
+				draw.add_line( { 100, 0, 0 }, { 110, 0, 0 }, 0 );
+			return !draw.add_line( { 100, 0, 0 }, { 110, 0, 0 }, 0 );
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "functor_abi", test_functor_abi },
@@ -568,6 +621,7 @@ namespace p2sr::tests {
 		    { "player_info_and_demos", test_player_info_and_demos },
 		    { "mod_console", test_mod_console },
 		    { "world_view", test_world_view },
+		    { "world_draw", test_world_draw },
 		};
 	}
 

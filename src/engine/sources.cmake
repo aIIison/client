@@ -9,6 +9,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/engine_bridge.cpp
   src/engine/game_profile.cpp
   src/engine/mod_console.cpp
+  src/engine/world_draw.cpp
   src/engine/world_view.cpp
   src/engine/portal2_context.cpp
   src/engine/signatures_windows.cpp

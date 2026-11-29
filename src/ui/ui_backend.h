@@ -1,5 +1,6 @@
 #pragma once
 
+#include "screen_lines.h"
 #include "render_d3d9.h"
 #include "ui.h"
 #include "window.h"
@@ -157,6 +158,12 @@ namespace p2sr {
 			return m_open_screens.load( std::memory_order_relaxed ) > 0;
 		}
 
+		// world drawing's lines (#91), drawn every frame under the documents.
+		// set once at startup; null draws none.
+		void set_screen_lines( ScreenLines* lines ) noexcept {
+			m_screen_lines = lines;
+		}
+
 		// the window thread's input, consumed when the UI wants it.
 		bool push_input( const os::input_event_t& event ) noexcept;
 
@@ -261,6 +268,8 @@ namespace p2sr {
 
 		key_listener_fn_t m_key_listener{ };
 		void*             m_key_listener_context{ };
+
+		ScreenLines* m_screen_lines{ };
 
 		std::array< os::input_event_t, input_capacity > m_input{ };
 		std::atomic< std::size_t >                      m_input_head{ };

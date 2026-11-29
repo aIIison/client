@@ -9,6 +9,7 @@
 #include <RmlUi/Core/Log.h>
 
 #include <cstring>
+#include <new>
 #include <vector>
 
 namespace p2sr {
@@ -232,6 +233,31 @@ namespace p2sr {
 		}
 
 		return reinterpret_cast< Rml::CompiledGeometryHandle >( geometry );
+	}
+
+	void D3d9RenderInterface::draw_lines( const screen_line_t* lines, std::size_t count ) {
+		if( !m_in_frame || !lines || count == 0 )
+			return;
+		if( !m_line_vertices ) {
+			m_line_vertices.reset( new( std::nothrow ) ui_vertex_t[ ScreenLines::capacity * 2 ] );
+			if( !m_line_vertices )
+				return;
+		}
+		count = count < ScreenLines::capacity ? count : ScreenLines::capacity;
+		for( std::size_t index = 0; index < count; ++index ) {
+			const screen_line_t& line        = lines[ index ];
+			const D3DCOLOR       colour      = to_d3d_colour( static_cast< std::uint8_t >( line.m_colour >> 16 ), static_cast< std::uint8_t >( line.m_colour >> 8 ),
+			                                                  static_cast< std::uint8_t >( line.m_colour ), static_cast< std::uint8_t >( line.m_colour >> 24 ) );
+			m_line_vertices[ index * 2 ]     = { line.m_x0, line.m_y0, 0.0f, colour, 0.0f, 0.0f };
+			m_line_vertices[ index * 2 + 1 ] = { line.m_x1, line.m_y1, 0.0f, colour, 0.0f, 0.0f };
+		}
+
+		const float offset[ 4 ]{ };
+		m_device->SetVertexShaderConstantF( 4, offset, 1 );
+		m_device->SetTexture( 0, nullptr );
+		m_device->SetPixelShader( m_colour_shader.get( ) );
+		m_textured = false;
+		m_device->DrawPrimitiveUP( D3DPT_LINELIST, static_cast< UINT >( count ), m_line_vertices.get( ), sizeof( ui_vertex_t ) );
 	}
 
 	void D3d9RenderInterface::RenderGeometry( Rml::CompiledGeometryHandle handle, Rml::Vector2f translation, Rml::TextureHandle texture ) {

@@ -8,6 +8,7 @@
 #include "frame_metrics.h"
 #include "game_state.h"
 #include "mod_console.h"
+#include "world_draw.h"
 #include "world_view.h"
 #include "hook.h"
 #include "portal2_context.h"
@@ -123,6 +124,16 @@ namespace p2sr {
 		// false before the engine is there. game thread only.
 		bool view( view_matrix_t& matrix, float& width, float& height ) const noexcept;
 
+		// shapes drawn in the world every frame until cleared (world_draw.h);
+		// they reach the screen through lines, which the UI draws. set it
+		// before install( ); null draws nothing.
+		WorldDraw& world_draw( ) noexcept {
+			return m_world_draw;
+		}
+		void set_screen_lines( ScreenLines* lines ) noexcept {
+			m_screen_lines = lines;
+		}
+
 		mods::ModConsole& mod_console( ) noexcept {
 			return m_mod_console;
 		}
@@ -235,6 +246,7 @@ namespace p2sr {
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugTeleportCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 
@@ -292,7 +304,9 @@ namespace p2sr {
 		portal2_modules_t        m_modules;
 		Portal2Interfaces        m_interfaces;
 		ConsoleCommandRegistry   m_commands;
-		EngineModConsole         m_mod_console{ m_commands };  // after m_commands: it removes its commands first
+		EngineModConsole         m_mod_console{ m_commands };
+		WorldDraw                m_world_draw;
+		ScreenLines*             m_screen_lines{ };  // after m_commands: it removes its commands first
 		sdk::IVEngineClient*     m_engine_client{ };
 		sdk::server_globals_t*   m_server_globals{ };
 		sdk::client_globals_t**  m_client_globals{ };

@@ -172,6 +172,12 @@ namespace p2sr {
 			    static_cast< Client* >( client )->trace( enabled );
 		    },
 		    this );
+		// world drawing: the bridge projects its shapes into these lines every
+		// frame and the UI draws them.
+		m_screen_lines.reset( new( std::nothrow ) ScreenLines{ } );
+		require( m_screen_lines != nullptr, "world drawing unavailable: no memory for its lines" );
+		m_engine.set_screen_lines( m_screen_lines.get( ) );
+		UiBackend::instance( ).set_screen_lines( m_screen_lines.get( ) );
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
 		// p2sr_feature goes next to p2sr_status once the bridge reached the
 		// console, on every OS and game, with or without the performance fixes.
@@ -614,6 +620,7 @@ namespace p2sr {
 		// the render hook stops drawing and shuts RmlUi down before the
 		// store goes, and after every feature that owns a screen.
 		m_render.remove( );
+		UiBackend::instance( ).set_screen_lines( nullptr );
 
 		// the store finishes its queued writes last, after every feature that
 		// records attempts or demos is removed.
