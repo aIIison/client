@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-28 · maintainer · The run badge also reads the game's own settings
+**Decision:** in Run mode the badge says the setup is not legal while `sv_cheats` is on or
+`host_timescale` isn't 1, and that it is unverified while a server plugin is loaded (SAR
+included), on top of the feature table's pending fixes and the native-mod rule. Practice mode
+is never shown as legal. (Answer to the question on #96.)
+**Means:** `features/run_mode/` reads both cvars on a low-rate check and looks for server
+plugins at map loads; `p2sr_status` lists every reason. The client also starts in Run mode on
+every start.
+
 ### 2026-11-28 · maintainer · Where session and reset stats show
 **Decision:** the session attempt stats and where resets happen are shown in the HUD's attempt
 element and in the CM browser's chamber detail panel. A per-chamber PB history (progression)

@@ -419,8 +419,8 @@ namespace p2sr::tests {
 			                    std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && std::strcmp( rows[ 2 ].m_delta, "9.42" ) == 0 && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
 			                    std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0;
 
-			// status follows the mode.
-			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			// the status chip shows the run badge it is handed.
+			rig.m_hud.set_badge( "Practice", false );
 			rig.frame( );
 			const bool practice = std::strcmp( rig.m_hud.status_text( ), "Practice" ) == 0;
 

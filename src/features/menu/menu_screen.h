@@ -82,8 +82,9 @@ namespace p2sr::menu {
 		// the status bar: a few short items with a dot each (on or off).
 		void set_status( const char* const* texts, const bool* on, std::size_t count );
 
-		// the badge in the corner: "Legal setup" or "Unverified setup".
-		void set_legal( bool legal );
+		// the tag in the corner: the run badge's text (run_mode.h) and
+		// whether it says legal.
+		void set_badge( const char* text, bool legal );
 
 		// keyboard: Up/Down move through the entries, Left/Right between them
 		// and the Continue card, Enter activates, Tab switches the mode, F1
@@ -131,6 +132,7 @@ namespace p2sr::menu {
 		std::int32_t                           m_focus{ };
 		std::int32_t                           m_mode{ };
 		bool                                   m_legal{ true };
+		char                                   m_badge[ 40 ]{ };
 		char                                   m_version[ 24 ]{ };
 		std::array< status_row_t, max_status > m_status{ };
 		std::size_t                            m_status_count{ };

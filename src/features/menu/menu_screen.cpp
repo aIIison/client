@@ -2,10 +2,12 @@
 
 #include "clock.h"
 #include "cm_maps.h"
+#include "text.h"
 #include "version.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace p2sr::menu {
 	namespace {
@@ -89,7 +91,7 @@ namespace p2sr::menu {
 		};
 		menu_view_t& view  = m_view;
 		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && ui.bind_toggle( m_model, "legal", &m_legal ) &&
-		             text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
+		             text( "badge", m_badge, sizeof( m_badge ) ) && text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
 		             text( "continue_name", view.m_continue_name, sizeof( view.m_continue_name ) ) && text( "continue_detail", view.m_continue_detail, sizeof( view.m_continue_detail ) ) &&
 		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "world_record", view.m_world_record, sizeof( view.m_world_record ) ) && text( "gap", view.m_gap, sizeof( view.m_gap ) ) &&
 		             ui.bind_toggle( m_model, "gap_behind", &view.m_gap_behind ) && ui.bind_integer( m_model, "attempts", &view.m_attempts ) &&
@@ -186,7 +188,11 @@ namespace p2sr::menu {
 		publish( );
 	}
 
-	void MenuScreen::set_legal( bool legal ) {
+	void MenuScreen::set_badge( const char* text, bool legal ) {
+		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
+			return;
+
+		copy_text( m_badge, text );
 		m_legal = legal;
 		publish( );
 	}

@@ -159,6 +159,7 @@ add_executable(p2sr_tests
   tests/test_fixes.cpp
   tests/test_leaderboard.cpp
   tests/test_attempts.cpp
+  tests/test_run_mode.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)

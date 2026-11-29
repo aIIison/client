@@ -39,11 +39,6 @@ namespace p2sr {
 		// the HUD's timer element; without it the HUD has nothing to show.
 		constexpr const char* hud_document{ "screens/hud/timer.rml" };
 
-		// the HUD's run badge: legal while every active feature is allowed.
-		bool legal_setup( void* client ) {
-			return static_cast< const Client* >( client )->run_status( ) == run_status_t::allowed;
-		}
-
 	}
 
 	Client::~Client( ) {
@@ -66,6 +61,8 @@ namespace p2sr {
 		m_triggers_status[ 0 ] = '\0';
 		m_challenge_map[ 0 ]   = '\0';
 		m_menu_aside           = false;
+		// every start is in run mode: practice is chosen again each session.
+		m_mode = run_mode_t::run;
 
 		// the folder may not exist on first start. if it can't be made, the
 		// config and store below fail and say so in p2sr_status.
@@ -178,13 +175,11 @@ namespace p2sr {
 		// the HUD draws the timer, speed, inputs and run status over gameplay.
 		require_ui( feature_t::hud, hud_document, []( Client& client ) {
 			hud::hud_sources_t sources{ };
-			sources.m_ui      = &client.m_ui;
-			sources.m_config  = &client.m_config;
-			sources.m_events  = &client.m_events;
-			sources.m_store   = &client.m_store;
-			sources.m_timer   = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
-			sources.m_legal   = &legal_setup;
-			sources.m_context = &client;
+			sources.m_ui     = &client.m_ui;
+			sources.m_config = &client.m_config;
+			sources.m_events = &client.m_events;
+			sources.m_store  = &client.m_store;
+			sources.m_timer  = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
 			return client.m_hud.install( sources );
 		} );
 
@@ -293,6 +288,31 @@ namespace p2sr {
 			};
 			require( m_mods_screen.install( mods_sources ), "the Mods page couldn't start: the UI refused its document or data" );
 		}
+
+		// run mode: the badge goes to the HUD chip and the menu tag whenever
+		// it changes (apply_enabled_state, or a game setting it reads), and
+		// p2sr_mode switches through set_mode.
+		run_mode::RunMode::sources_t run_sources{ };
+		run_sources.m_events   = &m_events;
+		run_sources.m_engine   = &m_engine;
+		run_sources.m_context  = this;
+		run_sources.m_set_mode = []( void* client, run_mode_t mode ) {
+			static_cast< Client* >( client )->set_mode( mode );
+		};
+		run_sources.m_badge = []( void* context, const run_mode::badge_t& badge ) {
+			auto&      client = *static_cast< Client* >( context );
+			const bool legal  = badge.m_level == run_mode::badge_level_t::legal;
+			client.m_hud.set_badge( badge.m_text, legal );
+			client.m_menu.set_badge( badge.m_text, legal );
+		};
+		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
+		// a loaded native mod makes the badge "unverified mods" (plan section
+		// 4). mods load and unload only at start, so it's read once here.
+		m_run_mode.set_mods_source(
+		    []( void* loader ) {
+			    return static_cast< const mods::ModLoader* >( loader )->unverified_loaded( );
+		    },
+		    &m_mods );
 	}
 
 	void Client::require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) ) {
@@ -375,6 +395,8 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 		m_events.remove_listeners( this );
+		// the badge goes to the HUD and the menu, so it goes before them.
+		m_run_mode.remove( );
 
 		// mods next: they hold HUD elements in the HUD's registry, settings
 		// listeners and store writes, so they unload before any feature or
@@ -472,11 +494,12 @@ namespace p2sr {
 		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( mods::ModsScreen::screen_id ) )
 			m_mods_screen.close( );
 
-		// the menu's badge and status bar follow the features.
+		// the menu's status bar follows the features, and the run badge
+		// (HUD and menu) follows the mode and the features.
 		const char* menu_status[]{ "Auto demos", "Split triggers" };
 		const bool  menu_on[]{ feature_active( feature_t::auto_demos ), feature_active( feature_t::triggers ) };
 		m_menu.set_status( menu_status, menu_on, 2 );
-		m_menu.set_legal( run_status( ) == run_status_t::allowed );
+		m_run_mode.update( m_mode, m_features, m_available );
 		// the performance rows: each fix gets its row's value while the row is
 		// active (on, installed, allowed in this mode), else 0.
 		feature_values_t performance{ };
@@ -522,6 +545,7 @@ namespace p2sr {
 		print( context, line );
 		std::snprintf( line, sizeof( line ), "[p2sr]   user data  %s", m_user_data.empty( ) ? "(none)" : m_user_data.c_str( ) );
 		print( context, line );
+		m_run_mode.print_status( print, context );
 
 		for( std::size_t index = 0; index < feature_count; ++index ) {
 			const auto  which = static_cast< feature_t >( index );

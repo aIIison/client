@@ -15,6 +15,7 @@
 #include "mod_loader.h"
 #include "mods_screen.h"
 #include "render_hook.h"
+#include "run_mode/run_mode.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "timer/timer.h"
@@ -175,6 +176,10 @@ namespace p2sr {
 		// mods from <user data>/mods and their page in Settings.
 		mods::ModLoader  m_mods;
 		mods::ModsScreen m_mods_screen;
+
+		// run and practice mode: the run badge, p2sr_mode and the game's
+		// settings the badge reads.
+		run_mode::RunMode m_run_mode;
 	};
 
 	extern Client g_client;

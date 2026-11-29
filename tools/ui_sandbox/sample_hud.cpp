@@ -1,5 +1,7 @@
 #include "sample_hud.h"
 
+#include "sandbox_common.h"
+
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -22,7 +24,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleHud::start( ) {
+	bool SampleHud::start( const std::string& badge ) {
 		std::error_code error;
 		const auto      path = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_hud_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
 		std::filesystem::create_directories( path, error );
@@ -51,6 +53,9 @@ namespace p2sr::sandbox {
 		sources.m_timer  = &m_timer;
 		if( !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_hud.install( sources ) )
 			return false;
+
+		const run_mode::badge_t shown = sample_badge( badge, sample_mode( badge ) );
+		m_hud.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
 
 		// a run of Portal Carousel 7.31 in, two splits done, ahead of the PB.
 		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro2" );

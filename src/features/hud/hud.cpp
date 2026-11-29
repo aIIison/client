@@ -177,7 +177,6 @@ namespace p2sr::hud {
 			events->add_listener< level_start_event_t >( &on_level_start, this );
 			events->add_listener< restart_event_t >( &on_restart, this );
 			events->add_listener< cm_timer_stop_event_t >( &on_timer_stop, this );
-			events->add_listener< mode_changed_event_t >( &on_mode, this );
 		}
 
 		// hidden until a map runs.
@@ -208,6 +207,18 @@ namespace p2sr::hud {
 		if( m_model != invalid_model ) {
 			push( "attempt" );
 			push( "session_best" );
+		}
+	}
+
+	void Hud::set_badge( const char* text, bool legal ) {
+		if( !text || ( legal == m_status_ok && std::strcmp( text, m_status ) == 0 ) )
+			return;
+
+		copy_text( m_status, text );
+		m_status_ok = legal;
+		if( m_model != invalid_model ) {
+			push( "status" );
+			push( "status_ok" );
 		}
 	}
 
@@ -335,18 +346,7 @@ namespace p2sr::hud {
 			}
 		}
 
-		// status chips
-		const bool legal = !m_sources.m_legal || m_sources.m_legal( m_sources.m_context );
-		const bool ok    = !m_practice && legal;
-		char       status[ sizeof( m_status ) ];
-		copy_text( status, m_practice ? "Practice" : legal ? "Run \xC2\xB7 legal"
-		                                                   : "Run \xC2\xB7 unverified" );
-		if( std::strcmp( status, m_status ) != 0 || ok != m_status_ok || m_first ) {
-			copy_text( m_status, status );
-			m_status_ok = ok;
-			push( "status" );
-			push( "status_ok" );
-		}
+		// status chips: the badge comes through set_badge( ).
 		if( state.m_demo_recording != m_recording || m_first ) {
 			m_recording = state.m_demo_recording;
 			push( "recording" );
@@ -376,7 +376,4 @@ namespace p2sr::hud {
 		static_cast< Hud* >( context )->refresh_attempts( );
 	}
 
-	void Hud::on_mode( void* context, const mode_changed_event_t& event ) {
-		static_cast< Hud* >( context )->m_practice = event.m_mode == run_mode_t::practice;
-	}
 }

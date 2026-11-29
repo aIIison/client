@@ -21,7 +21,8 @@ namespace p2sr::sandbox {
 		SampleMenu( const SampleMenu& )            = delete;
 		SampleMenu& operator=( const SampleMenu& ) = delete;
 
-		bool start( );
+		// badge: the --badge state the tag shows; the mode switch keeps it.
+		bool start( const std::string& badge );
 
 	private:
 		static bool resume( void* context, const char* map );
@@ -36,6 +37,7 @@ namespace p2sr::sandbox {
 		Events                    m_events;
 		menu::MenuScreen          m_menu;
 		std::string               m_folder;
+		std::string               m_badge;
 		run_mode_t                m_mode{ run_mode_t::run };
 	};
 }

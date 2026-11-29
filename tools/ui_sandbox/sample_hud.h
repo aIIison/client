@@ -21,7 +21,8 @@ namespace p2sr::sandbox {
 		SampleHud( const SampleHud& )            = delete;
 		SampleHud& operator=( const SampleHud& ) = delete;
 
-		bool start( );
+		// badge: the --badge state the status chip shows.
+		bool start( const std::string& badge );
 		void tick( );
 
 	private:

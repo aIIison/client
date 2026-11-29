@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "run_mode/run_mode.h"
 #include "sample_hud.h"
 #include "sample_menu.h"
 #include "sample_mods.h"
@@ -22,7 +23,8 @@ namespace p2sr::sandbox {
 	struct options_t {
 		std::string  m_document;
 		std::string  m_screenshot;
-		std::string  m_game;  // Linux: the Portal 2 folder DXVK-native and SDL2 come from
+		std::string  m_game;   // Linux: the Portal 2 folder DXVK-native and SDL2 come from
+		std::string  m_badge;  // --badge: the run badge --hud and --menu show
 		std::int32_t m_width{ 1600 };
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
@@ -34,6 +36,17 @@ namespace p2sr::sandbox {
 
 	// the command line; anything that isn't an option is the document.
 	options_t parse( int count, char** arguments );
+
+	// --badge: the run badge in this mode from made-up inputs, one per state:
+	// legal (also for an empty or unknown state), fixes, mods, both, plugins
+	// and cheats. practice is the clean setup, and the samples start in
+	// practice mode for it.
+	run_mode::badge_t sample_badge( const std::string& state, run_mode_t mode );
+
+	// the mode a --badge state starts in.
+	inline run_mode_t sample_mode( const std::string& state ) {
+		return state == "practice" ? run_mode_t::practice : run_mode_t::run;
+	}
 
 	// the UI on the sandbox's device, the fake data model 'sandbox' and the
 	// screen the options ask for: a document, --hud, --settings, --menu or --mods.
