@@ -7,6 +7,9 @@
 #include "events.h"
 #include "frame_metrics.h"
 #include "game_state.h"
+#include "mod_console.h"
+#include "world_draw.h"
+#include "world_view.h"
 #include "hook.h"
 #include "portal2_context.h"
 
@@ -102,6 +105,46 @@ namespace p2sr {
 		// whether the developer console is open (IVEngineClient::Con_IsVisible);
 		// false before the engine is there. game thread only.
 		bool console_visible( ) const noexcept;
+
+		// the 64-bit Steam ID the game runs as (the local player's account in
+		// player_info_t); 0 before a map is loaded or when it can't be read.
+		// game thread only.
+		std::uint64_t local_steam_id( ) const noexcept;
+
+		// plays a demo from anywhere, the user data folder included: playdemo
+		// takes an absolute path (docs/re/engine_events.md). false while a
+		// demo records, before the engine is there, or for a path that isn't
+		// a .dem the console line can carry. game thread only.
+		bool play_demo( const char* path );
+
+		// the mod API's console (mods/mod_loader.h): mod commands and cvars,
+		// registered once the bridge reached the console. it lives as long as
+		// the bridge.
+		// the engine's world-to-screen matrix and the screen size in pixels;
+		// false before the engine is there. game thread only.
+		bool view( view_matrix_t& matrix, float& width, float& height ) const noexcept;
+
+		// shapes drawn in the world every frame until cleared (world_draw.h);
+		// they reach the screen through lines, which the UI draws. set it
+		// before install( ); null draws nothing.
+		WorldDraw& world_draw( ) noexcept {
+			return m_world_draw;
+		}
+		void set_screen_lines( ScreenLines* lines ) noexcept {
+			m_screen_lines = lines;
+		}
+
+		mods::ModConsole& mod_console( ) noexcept {
+			return m_mod_console;
+		}
+
+		// moves a player on the server: player 0 is the local player (blue),
+		// 1 the partner. null arguments keep that part. false when the server
+		// doesn't run in this process (a coop guest), the player isn't there,
+		// or the slot is unknown. it changes gameplay: only practice_only
+		// features may call it, and they check the mode, not this. game
+		// thread only.
+		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
 
 		// starts a challenge mode run of the chamber the way the game's own
 		// challenge mode menu does: an offline match session with
@@ -201,6 +244,10 @@ namespace p2sr {
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugTeleportCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
+		void                   debug_draw_frame( ) noexcept;
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 
@@ -258,10 +305,15 @@ namespace p2sr {
 		portal2_modules_t        m_modules;
 		Portal2Interfaces        m_interfaces;
 		ConsoleCommandRegistry   m_commands;
+		EngineModConsole         m_mod_console{ m_commands };
+		WorldDraw                m_world_draw;
+		bool                     m_debug_draw{ };    // p2sr_debug_draw
+		ScreenLines*             m_screen_lines{ };  // after m_commands: it removes its commands first
 		sdk::IVEngineClient*     m_engine_client{ };
 		sdk::server_globals_t*   m_server_globals{ };
 		sdk::client_globals_t**  m_client_globals{ };
 		con_var_t*               m_bonus_challenge{ };
+		con_var_t*               m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
 		ui_game_data_fn_t        m_ui_game_data{ };         // CUIGameData::Get
 		start_single_player_fn_t m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
 		con_var_t*               m_forward_speed{ };

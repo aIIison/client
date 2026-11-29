@@ -46,6 +46,7 @@ namespace p2sr::game {
 			// variant_t by value (ret 0x24); GetBaseEntity is IServerUnknown slot 5.
 			signatures.accept_input_variant_by_pointer     = false;
 			signatures.server_unknown_get_base_entity_slot = 5;
+			signatures.base_entity_teleport_slot           = 113;
 
 			signatures.portal_placement          = "55 8B EC 83 EC 0C 53 56 57 8B F1 8D 45 F4 50 8D 9E 3C 05 00 00 53 E8 ? ? ? ? 8B 86 48 05 00 00 83 C4 08 83 F8 04";
 			signatures.portal_placement_prologue = 7;

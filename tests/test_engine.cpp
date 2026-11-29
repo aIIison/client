@@ -1,4 +1,10 @@
 #include "tests.h"
+#include <memory>
+#include <cmath>
+#include <vector>
+#include <string>
+#include <initializer_list>
+#include <algorithm>
 
 #include "abi.h"
 #include "bridge_logic.h"
@@ -6,6 +12,9 @@
 #include "detour.h"
 #include "engine_signatures.h"
 #include "functor.h"
+#include "mod_console.h"
+#include "world_draw.h"
+#include "world_view.h"
 #include "game_profile.h"
 #include "interfaces.h"
 #include "os.h"
@@ -385,6 +394,238 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// the Steam ID from player_info_t's account id, and the playdemo line
+		// for a demo path (#91).
+		bool test_player_info_and_demos( ) {
+			std::uint8_t        info[ player_info_size ]{ };
+			const std::uint32_t account = 12345678;
+			std::memcpy( info + player_info_friends_id, &account, sizeof( account ) );
+			if( steam_id_from_player_info( info ) != 76561197972611406ull || steam_id_from_player_info( nullptr ) != 0 )
+				return false;
+			std::uint8_t empty[ player_info_size ]{ };
+			if( steam_id_from_player_info( empty ) != 0 )
+				return false;
+
+			char command[ 128 ];
+			if( !play_demo_command( "C:/Users/a b/p2sr/demos/run.dem", command, sizeof( command ) ) || std::strcmp( command, "playdemo \"C:/Users/a b/p2sr/demos/run\"" ) != 0 )
+				return false;
+			if( !play_demo_command( "/home/a/.local/share/p2sr-client/demos/RUN.DEM", command, sizeof( command ) ) )
+				return false;
+			char tiny[ 8 ];
+			for( const char* bad : { "", ".dem", "run.txt", "run", "a;quit.dem", "a\"b.dem", "a\nb.dem" } ) {
+				if( play_demo_command( bad, command, sizeof( command ) ) )
+					return false;
+			}
+			return !play_demo_command( nullptr, command, sizeof( command ) ) && !play_demo_command( "long_name.dem", tiny, sizeof( tiny ) );
+		}
+
+		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterCommand,
+		// UnregisterCommand, FindCommand) over a list, and listdemo, whose
+		// command VMT the registry borrows.
+		struct fake_cvar_t {
+			void**                                           m_vmt;
+			static inline std::vector< con_command_base_t* > registered;
+			static inline con_command_base_t                 listdemo{ "listdemo", "", 0 };
+			static inline void*                              fake_vmt[ 1 ]{ };
+
+			static void P2SR_THISCALL_HOOK Register( void* P2SR_EDX, void* command ) {
+				registered.push_back( static_cast< con_command_base_t* >( command ) );
+			}
+			static void P2SR_THISCALL_HOOK Unregister( void* P2SR_EDX, void* command ) {
+				registered.erase( std::remove( registered.begin( ), registered.end( ), command ), registered.end( ) );
+			}
+			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+				if( std::strcmp( name, "listdemo" ) == 0 )
+					return &listdemo;
+				for( con_command_base_t* command : registered ) {
+					if( std::strcmp( command->m_name, name ) == 0 )
+						return command;
+				}
+				return nullptr;
+			}
+		};
+
+		// an engine CCommand as callbacks receive it: argc first, argv at 1032.
+		struct fake_command_t {
+			alignas( 8 ) std::uint8_t m_bytes[ sizeof( sdk::CCommand ) ]{ };
+
+			explicit fake_command_t( std::initializer_list< const char* > arguments ) {
+				const int count = static_cast< int >( arguments.size( ) );
+				std::memcpy( m_bytes, &count, sizeof( count ) );
+				std::size_t index = 0;
+				for( const char* argument : arguments )
+					std::memcpy( m_bytes + 1032 + index++ * sizeof( const char* ), &argument, sizeof( argument ) );
+			}
+			const sdk::CCommand& command( ) const noexcept {
+				return *reinterpret_cast< const sdk::CCommand* >( m_bytes );
+			}
+		};
+
+		struct mod_calls_t {
+			int          m_calls{ };
+			std::int32_t m_count{ };
+			std::string  m_second;
+		};
+
+		// a mod's command and cvar go through the registry and come out by
+		// name; duplicates and engine names are refused; removing unregisters.
+		bool test_mod_console( ) {
+			void* table[ 14 ]{ };
+			table[ 9 ]                  = reinterpret_cast< void* >( &fake_cvar_t::Register );
+			table[ 10 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Unregister );
+			table[ 13 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Find );
+			fake_cvar_t::listdemo.m_vmt = fake_cvar_t::fake_vmt;
+			fake_cvar_t::registered.clear( );
+			fake_cvar_t cvar{ table };
+
+			ConsoleCommandRegistry registry;
+			if( !registry.connect( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
+				return false;
+			mod_calls_t calls;
+			bool        ok = false;
+			{
+				EngineModConsole console{ registry };
+				const auto       callback = []( void* context, std::int32_t count, const char* const* arguments ) {
+                    auto* seen = static_cast< mod_calls_t* >( context );
+                    ++seen->m_calls;
+                    seen->m_count  = count;
+                    seen->m_second = count > 1 ? arguments[ 1 ] : "";
+				};
+				ok = console.add_command( "mymod_hello", "says hello", callback, &calls ) && !console.add_command( "MYMOD_HELLO", "", callback, &calls ) &&
+				     !console.add_command( "listdemo", "", callback, &calls ) && !console.add_command( "", "", callback, &calls ) &&
+				     console.add_cvar( "mymod_speed", "how fast", "1" ) && !console.add_cvar( "mymod_hello", "", "0" ) && fake_cvar_t::registered.size( ) == 2;
+
+				// the engine calls the command's callback with its arguments.
+				const fake_command_t hello{ "mymod_hello", "world" };
+				static_cast< con_command_t* >( fake_cvar_t::registered[ 0 ] )->m_callback( hello.command( ) );
+				ok = ok && calls.m_calls == 1 && calls.m_count == 2 && calls.m_second == "world";
+
+				// the cvar's command sets it; the API reads and sets it too.
+				const fake_command_t speed{ "mymod_speed", "5" };
+				static_cast< con_command_t* >( fake_cvar_t::registered[ 1 ] )->m_callback( speed.command( ) );
+				ok = ok && console.cvar_text( "mymod_speed" ) && std::strcmp( console.cvar_text( "mymod_speed" ), "5" ) == 0 && console.set_cvar_text( "mymod_speed", "7" ) &&
+				     std::strcmp( console.cvar_text( "MYMOD_SPEED" ), "7" ) == 0 && !console.cvar_text( "mymod_hello" ) && !console.set_cvar_text( "nothing", "1" );
+
+				console.remove_command( "mymod_hello" );
+				ok = ok && fake_cvar_t::registered.size( ) == 1;
+			}
+			// the console going away takes the rest with it.
+			ok = ok && fake_cvar_t::registered.empty( );
+			registry.disconnect( );
+			return ok;
+		}
+
+		// a camera at (10, 20, 30) looking along +x with a 90 degree field of
+		// view: Source's view axes (x forward, y left, z up) to the device's
+		// (x right, y up), then a perspective with near 4 and far 4096.
+		view_matrix_t test_view( ) {
+			const float near_plane = 4.0f, far_plane = 4096.0f;
+			const float a = far_plane / ( far_plane - near_plane ), b = -near_plane * far_plane / ( far_plane - near_plane );
+			// rows: right = -y, up = z, depth = x; translated by -camera.
+			return { { { 0, -1, 0, 20 }, { 0, 0, 1, -30 }, { a, 0, 0, -10 * a + b }, { 1, 0, 0, -10 } } };
+		}
+
+		// projecting and casting back agree; the centre looks straight ahead;
+		// behind the camera there is no screen point.
+		bool test_world_view( ) {
+			const view_matrix_t view = test_view( );
+			float               x = 0, y = 0;
+			if( !world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y ) || std::fabs( x - 640 ) > 0.01f || std::fabs( y - 360 ) > 0.01f )
+				return false;
+			if( world_to_screen( view, { -50, 20, 30 }, 1280, 720, x, y ) )
+				return false;
+
+			const vector_t point{ 300, -40, 75 };
+			if( !world_to_screen( view, point, 1280, 720, x, y ) )
+				return false;
+			vector_t origin{ }, direction{ };
+			if( !screen_ray( view, x, y, 1280, 720, origin, direction ) )
+				return false;
+			// the point lies on the ray: its offset from the origin is parallel to the direction.
+			const vector_t offset{ point.m_x - origin.m_x, point.m_y - origin.m_y, point.m_z - origin.m_z };
+			const float    along = offset.m_x * direction.m_x + offset.m_y * direction.m_y + offset.m_z * direction.m_z;
+			const vector_t miss{ offset.m_x - along * direction.m_x, offset.m_y - along * direction.m_y, offset.m_z - along * direction.m_z };
+			const float    distance = std::sqrt( miss.m_x * miss.m_x + miss.m_y * miss.m_y + miss.m_z * miss.m_z );
+			// and the centre's ray starts near the camera, along +x.
+			vector_t      centre_origin{ }, centre_direction{ };
+			const bool    centre = screen_ray( view, 640, 360, 1280, 720, centre_origin, centre_direction );
+			view_matrix_t singular{ };
+			view_matrix_t inverse{ };
+			return along > 0 && distance < 0.05f && centre && std::fabs( centre_origin.m_x - 14 ) < 0.01f && std::fabs( centre_origin.m_y - 20 ) < 0.01f &&
+			       std::fabs( centre_direction.m_x - 1 ) < 0.0001f && !invert( singular, inverse ) && !screen_ray( singular, 1, 1, 2, 2, centre_origin, centre_direction );
+		}
+
+		// a box has twelve edges of its three lengths; the shapes reach the
+		// screen through the triple buffer; clearing publishes one empty frame,
+		// then frames cost nothing.
+		bool test_world_draw( ) {
+			vector_t edges[ 12 ][ 2 ];
+			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 0.0f, edges );
+			int lengths[ 3 ]{ };
+			for( const auto& edge : edges ) {
+				const float dx = edge[ 1 ].m_x - edge[ 0 ].m_x, dy = edge[ 1 ].m_y - edge[ 0 ].m_y, dz = edge[ 1 ].m_z - edge[ 0 ].m_z;
+				const float length = std::sqrt( dx * dx + dy * dy + dz * dz );
+				lengths[ 0 ] += std::fabs( length - 2 ) < 0.001f;
+				lengths[ 1 ] += std::fabs( length - 4 ) < 0.001f;
+				lengths[ 2 ] += std::fabs( length - 6 ) < 0.001f;
+			}
+			if( lengths[ 0 ] != 4 || lengths[ 1 ] != 4 || lengths[ 2 ] != 4 )
+				return false;
+			// a quarter turn swaps the box's x and y extents.
+			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 90.0f, edges );
+			float largest_x = 0;
+			for( const auto& edge : edges )
+				largest_x = std::fmax( largest_x, std::fabs( edge[ 0 ].m_x ) );
+			if( std::fabs( largest_x - 2 ) > 0.001f )
+				return false;
+
+			auto        lines = std::make_unique< ScreenLines >( );
+			std::size_t count = 99;
+			lines->read( count );
+			if( count != 0 )
+				return false;
+
+			WorldDraw           draw;
+			const view_matrix_t view = test_view( );
+			draw.frame( lines.get( ), view, 1280, 720 );  // nothing to draw: nothing published
+			lines->read( count );
+			if( count != 0 || !draw.add_box( { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) || !draw.add_line( { 100, 20, 30 }, { -100, 20, 30 }, 0xFFFFFFFFu ) )
+				return false;
+			// the box's 12 edges are in front; the line passes behind the camera and is cut there.
+			draw.frame( lines.get( ), view, 1280, 720 );
+			const screen_line_t* drawn = lines->read( count );
+			if( count != 13 || drawn[ 0 ].m_colour != 0xFF00FFFFu || drawn[ 12 ].m_colour != 0xFFFFFFFFu )
+				return false;
+			// all of a segment behind: nothing; across: one cut end, the other where it projects.
+			float x0, y0, x1, y1;
+			if( segment_to_screen( view, { -10, 20, 30 }, { 0, 20, 30 }, 1280, 720, x0, y0, x1, y1 ) || !segment_to_screen( view, { 0, 20, 30 }, { 110, 20, 30 }, 1280, 720, x0, y0, x1, y1 ) ||
+			    std::fabs( x1 - 640 ) > 0.01f || std::fabs( y1 - 360 ) > 0.01f )
+				return false;
+			draw.clear( );
+			draw.frame( lines.get( ), view, 1280, 720 );
+			lines->read( count );
+			if( count != 0 || draw.busy( ) )
+				return false;
+			// a label: each character's strokes, above its point; blanks draw nothing.
+			if( glyph_segments( '0' ) == 0 || glyph_segments( ' ' ) != 0 || glyph_segments( 'a' ) != glyph_segments( 'A' ) || glyph_segments( '~' ) != 0 )
+				return false;
+			int strokes = 0;
+			for( const char character : { 'H', 'I' } ) {
+				for( std::uint16_t bits = glyph_segments( character ); bits; bits &= static_cast< std::uint16_t >( bits - 1 ) )
+					++strokes;
+			}
+			if( !draw.add_text( { 200, 20, 30 }, "H I", 0xFFFFFFFFu ) )
+				return false;
+			draw.frame( lines.get( ), view, 1280, 720 );
+			drawn = lines->read( count );
+			if( count != static_cast< std::size_t >( strokes ) || drawn[ 0 ].m_y0 > 360 || drawn[ 0 ].m_y1 > 360 )
+				return false;
+			draw.clear( );
+			for( std::size_t index = 0; index < WorldDraw::max_shapes; ++index )
+				draw.add_line( { 100, 0, 0 }, { 110, 0, 0 }, 0 );
+			return !draw.add_line( { 100, 0, 0 }, { 110, 0, 0 }, 0 );
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "functor_abi", test_functor_abi },
@@ -397,6 +638,10 @@ namespace p2sr::tests {
 		    { "cm_timer_reset", test_cm_timer_reset },
 		    { "level_tracker", test_level_tracker },
 		    { "detour", test_detour },
+		    { "player_info_and_demos", test_player_info_and_demos },
+		    { "mod_console", test_mod_console },
+		    { "world_view", test_world_view },
+		    { "world_draw", test_world_draw },
 		};
 	}
 

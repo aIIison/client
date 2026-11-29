@@ -12,8 +12,10 @@ namespace p2sr::sdk {
 	public:
 		static constexpr const char* version{ "VEngineClient015" };
 		static constexpr std::size_t get_screen_size_slot{ 5 };
+		static constexpr std::size_t get_player_info_slot{ 8 };
 		static constexpr std::size_t con_is_visible_slot{ 11 };
 		static constexpr std::size_t get_local_player_slot{ 12 };
+		static constexpr std::size_t world_to_screen_matrix_slot{ 37 };
 		static constexpr std::size_t get_max_clients_slot{ 20 };
 		static constexpr std::size_t is_in_game_slot{ 25 };
 		static constexpr std::size_t is_connected_slot{ 26 };
@@ -30,6 +32,19 @@ namespace p2sr::sdk {
 		bool Con_IsVisible( ) {
 			using function_t = bool( P2SR_THISCALL* )( void* );
 			return invoke< con_is_visible_slot, function_t >( );
+		}
+
+		// fills info (player_info_size bytes, docs/re/engine_events.md); false
+		// for a player that isn't there.
+		bool GetPlayerInfo( int player, void* info ) {
+			using function_t = bool( P2SR_THISCALL* )( void*, int, void* );
+			return invoke< get_player_info_slot, function_t >( player, info );
+		}
+
+		// the main view's world-to-screen matrix (a VMatrix, 16 floats in rows).
+		const float* WorldToScreenMatrix( ) {
+			using function_t = const float*(P2SR_THISCALL*)( void* );
+			return invoke< world_to_screen_matrix_slot, function_t >( );
 		}
 
 		int GetLocalPlayer( ) {

@@ -19,6 +19,7 @@
 #include "mods_screen.h"
 #include "render_hook.h"
 #include "run_mode/run_mode.h"
+#include "screen_lines.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "hotkeys/hotkeys.h"
@@ -29,6 +30,7 @@
 
 #include <memory>
 #include <string>
+#include <memory>
 #include <vector>
 
 namespace p2sr {
@@ -173,7 +175,10 @@ namespace p2sr {
 		Ui           m_ui;
 		RenderHook   m_render;
 		EngineBridge m_engine;
-		Fixes        m_fixes;
+		// world drawing's lines, engine to UI (#91); three frames of lines
+		// are too big for a Client on a test's stack.
+		std::unique_ptr< ScreenLines > m_screen_lines;
+		Fixes                          m_fixes;
 		// the frame trace: 64k samples are a few megabytes, too big for a
 		// Client on a test's stack, so they live on the heap from startup on.
 		std::unique_ptr< FrameMetrics > m_frame_metrics;

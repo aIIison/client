@@ -82,6 +82,11 @@ namespace p2sr::game {
 		// of it, so it is one slot later on Linux.
 		std::size_t server_unknown_get_base_entity_slot{ };
 
+		// CBaseEntity::Teleport( origin, angles, velocity, slow_high_accuracy ),
+		// what ent_teleport calls; null pointers keep that part. one slot
+		// later on Linux, for the same destructor pair.
+		std::size_t base_entity_teleport_slot{ };
+
 		// the portal's placement step, which credits the owner's portals
 		// placed statistic when the placement succeeded; detoured too.
 		const char* portal_placement{ };

@@ -1,5 +1,7 @@
 #include "bridge_logic.h"
 
+#include "text.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -165,4 +167,29 @@ namespace p2sr {
 		return true;
 	}
 
+	std::uint64_t steam_id_from_player_info( const std::uint8_t* info ) noexcept {
+		if( !info )
+			return 0;
+		std::uint32_t account{ };
+		std::memcpy( &account, info + player_info_friends_id, sizeof( account ) );
+		return account ? steam_id_base + account : 0;
+	}
+
+	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept {
+		if( !path || !out || size == 0 )
+			return false;
+		const std::size_t length = std::strlen( path );
+		constexpr char    extension[]{ ".dem" };
+		// a quote, semicolon, newline or carriage return would end or split the console line.
+		constexpr char forbidden[]{ 34, 59, 10, 13, 0 };
+		if( length <= 4 || std::strpbrk( path, forbidden ) )
+			return false;
+		for( std::size_t index = 0; index < 4; ++index ) {
+			const char character = path[ length - 4 + index ];
+			if( lowercase( character ) != extension[ index ] )
+				return false;
+		}
+		const int written = std::snprintf( out, size, "playdemo \"%.*s\"", static_cast< int >( length - 4 ), path );
+		return written > 0 && static_cast< std::size_t >( written ) < size;
+	}
 }

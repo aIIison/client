@@ -508,15 +508,22 @@ namespace p2sr {
 		apply_input( );
 		apply_dirty( );
 		expire_toasts( );
-		if( !visible( ) )
+		// world drawing's lines show even with every document hidden.
+		std::size_t          line_count = 0;
+		const screen_line_t* lines      = m_screen_lines ? m_screen_lines->read( line_count ) : nullptr;
+		const bool           documents  = visible( );
+		if( !documents && line_count == 0 )
 			return;
 
 		// only a test run waiting for a capture times the frame.
 		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
 		const auto before = timed ? std::chrono::steady_clock::now( ) : std::chrono::steady_clock::time_point{ };
-		m_context->Update( );
+		if( documents )
+			m_context->Update( );
 		if( m_render->begin_frame( width, height ) ) {
-			m_context->Render( );
+			m_render->draw_lines( lines, line_count );
+			if( documents )
+				m_context->Render( );
 			m_render->end_frame( );
 		}
 

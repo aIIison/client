@@ -104,4 +104,23 @@ namespace p2sr {
 		bool m_menu{ true };  // the client was disconnected since the last level
 	};
 
+	// ---- player info and demos (#91) --------------------------------------------
+
+	// Portal 2's player_info_t: 0x90 bytes; the 64-bit xuid first, the Steam
+	// account id (friendsID) at 80 (docs/re/engine_events.md).
+	inline constexpr std::size_t player_info_size{ 0x90 };
+	inline constexpr std::size_t player_info_friends_id{ 80 };
+
+	// the 64-bit Steam ID of an individual account in the public universe.
+	inline constexpr std::uint64_t steam_id_base{ 76561197960265728ull };
+
+	// the Steam ID from a filled player_info_t; 0 when it has no account id.
+	std::uint64_t steam_id_from_player_info( const std::uint8_t* info ) noexcept;
+
+	// the playdemo line for a demo at path: true and the command in out when
+	// path ends in .dem (any case) and has no character that would break the
+	// console line (quote, semicolon, newline). playdemo adds .dem itself, so
+	// the command names the path without it; an absolute path plays from
+	// anywhere, the user data folder included.
+	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept;
 }

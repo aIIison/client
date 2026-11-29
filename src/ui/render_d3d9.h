@@ -1,10 +1,12 @@
 #pragma once
 
 #include "d3d9_api.h"
+#include "screen_lines.h"
 
 #include <RmlUi/Core/RenderInterface.h>
 
 #include <cstdint>
+#include <memory>
 
 namespace p2sr {
 	// one vertex as the fixed-function pipeline reads it.
@@ -52,6 +54,10 @@ namespace p2sr {
 		bool begin_frame( std::int32_t width, std::int32_t height );
 		void end_frame( );
 
+		// screen lines (world drawing, #91) between begin_frame and end_frame,
+		// in back buffer pixels. the vertices go through a buffer made once.
+		void draw_lines( const screen_line_t* lines, std::size_t count );
+
 		// before IDirect3DDevice9::Reset: drop default-pool objects.
 		void device_lost( ) noexcept;
 
@@ -92,5 +98,6 @@ namespace p2sr {
 		bool                              m_in_frame{ };
 		bool                              m_textured{ true };
 		bool                              m_shutting_down{ };
+		std::unique_ptr< ui_vertex_t[] >  m_line_vertices;  // 2 per line, ScreenLines::capacity lines
 	};
 }
