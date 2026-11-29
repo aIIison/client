@@ -4,7 +4,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/fixes.cpp
   src/fixes/flashlight_buckets.cpp
   src/fixes/frame_limiter.cpp
-  src/fixes/frame_metrics.cpp
   src/fixes/occlusion_skip.cpp
   src/fixes/partner_view.cpp
   src/fixes/projected_frustum.cpp

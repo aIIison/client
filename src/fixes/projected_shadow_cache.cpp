@@ -22,7 +22,7 @@ namespace p2sr {
 	bool ProjectedShadowCache::install(
 	    const portal2_modules_t& modules, const Portal2Interfaces& interfaces, FrameMetrics* metrics ) {
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || !metrics || !modules.m_client || !modules.m_engine || !game || !game->shadow_manager )
+		if( m_instance || !modules.m_client || !modules.m_engine || !game || !game->shadow_manager )
 			return false;
 
 		// VClient016 is the client lifecycle authority on every machine. Unlike

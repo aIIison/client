@@ -315,6 +315,8 @@ namespace p2sr {
 
 		if( m_commands.connect( m_interfaces.cvar( ) ) ) {
 			m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.", &StatusCommand );
+			if( m_trace )
+				m_commands.add( "p2sr_trace", "Record frame times; p2sr_trace 0 writes logs/frame_metrics.csv in the user data folder.", &TraceCommand );
 			m_commands.add( "p2sr_debug_events", "Print game events to the console. 0 off, 1 every event but frame, 2 also frame.", &DebugEventsCommand );
 			m_commands.add( "p2sr_challenge_mode", "Start a challenge mode run of a chamber the way the game's challenge mode menu does: p2sr_challenge_mode <map>.",
 			                &ChallengeModeCommand );
@@ -702,6 +704,14 @@ namespace p2sr {
 			const bool loading   = m_engine_client->IsDrawingLoadingImage( );
 			refresh_state( connected, in_game, loading );
 
+			// the frame trace: one relaxed load while it isn't recording.
+			if( m_metrics && m_metrics->collecting( ) ) {
+				m_metrics->set_simulating( m_game_state->m_map[ 0 ] && !m_game_state->m_loading && !m_game_state->m_paused );
+				m_metrics->set_coop( m_game_state->m_coop_role != coop_role_t::none );
+			}
+			if( m_metrics )
+				m_metrics->record_frame( );
+
 			bool restart{ };
 			if( m_hooked[ static_cast< std::size_t >( event_t::level_start ) ] && m_level.frame( connected, in_game, loading, restart ) ) {
 				const std::int32_t tick = current_tick( );
@@ -997,6 +1007,21 @@ namespace p2sr {
 		EngineBridge* bridge = m_instance;
 		if( bridge && bridge->m_status )
 			bridge->m_status( bridge->m_status_context, &console_print_line, nullptr );
+	}
+
+	// p2sr_trace 0|1, a strict 0 or 1 as p2boost's p2boost_trace takes.
+	void P2SR_CDECL EngineBridge::TraceCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || !bridge->m_trace )
+			return;
+
+		const char* text = command.ArgC( ) == 2 ? command.Arg( 1 ) : nullptr;
+		if( !text || ( text[ 0 ] != '0' && text[ 0 ] != '1' ) || text[ 1 ] ) {
+			console_print( "[p2sr] usage: p2sr_trace 0|1\n" );
+			return;
+		}
+
+		bridge->m_trace( bridge->m_trace_context, text[ 0 ] == '1' );
 	}
 
 	void P2SR_CDECL EngineBridge::DebugEventsCommand( const sdk::CCommand& command ) {

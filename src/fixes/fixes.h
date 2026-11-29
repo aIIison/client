@@ -59,6 +59,7 @@ namespace p2sr {
 			Client*              m_client;           // its rows, which p2sr_performance reads and sets
 			installed_fn_t       m_installed;        // after install_game_thread, to read available( )
 			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
+			FrameMetrics*        m_metrics;          // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
 		};
 
 		~Fixes( );
@@ -67,9 +68,8 @@ namespace p2sr {
 		Fixes& operator=( const Fixes& ) = delete;
 
 		// listen for the first frame. events belong to the client and outlive
-		// the fixes; user_data is where p2sr_trace writes. false when this OS
-		// has no fix signatures.
-		bool start( Events& events, const char* user_data, const host_t& host );
+		// the fixes. false when this OS has no fix signatures.
+		bool start( Events& events, const host_t& host );
 
 		// removes every fix and command; safe to call twice. the game's own
 		// client shutdown already does this while its modules are loaded.
@@ -120,7 +120,6 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
 
 		static void P2SR_CDECL PerformanceCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
 
 		// p2boost's plugin callbacks, from the client's events.
 		static void on_frame( void* context, const frame_event_t& event );
@@ -136,16 +135,14 @@ namespace p2sr {
 		void require( bool installed, const char* problem ) noexcept;
 		void enforce_render_threading( ) noexcept;
 		void restore_render_threading( ) noexcept;
-		void trace( bool enabled );
 		void performance_command( const sdk::CCommand& command );
 		void set_performance( bool on );
 
-		Events*     m_events{ };
-		host_t      m_host{ };
-		std::string m_user_data;
-		bool        m_started{ };
-		bool        m_installed{ };
-		bool        m_hooks_removed{ };
+		Events* m_events{ };
+		host_t  m_host{ };
+		bool    m_started{ };
+		bool    m_installed{ };
+		bool    m_hooks_removed{ };
 
 		const char* m_problems[ max_problems ]{ };
 		std::size_t m_problem_count{ };
@@ -156,19 +153,16 @@ namespace p2sr {
 		IDirect3DDevice9*      m_device{ };
 		VmtHook                m_client_shutdown;
 
-		// 64k samples are a few megabytes, too big for a Client on a test's
-		// stack, so the metrics live on the heap from install on.
-		std::unique_ptr< FrameMetrics > m_metrics;
-		FrameLimiter                    m_frame_limiter;
-		ProjectedShadowCache            m_shadow_cache;
-		FlashlightBuckets               m_flashlight_buckets;
-		XInputThrottle                  m_xinput_throttle;
-		OcclusionSkip                   m_occlusion_skip;
-		VguiScreenShadowSkip            m_vgui_screen_shadow_skip;
-		VguiScreenCache                 m_vgui_screen_cache;
-		QueuedFrames                    m_queued_frames;
-		ShadowDepthReuse                m_shadow_depth_reuse;
-		PartnerView                     m_partner_view;
+		FrameLimiter         m_frame_limiter;
+		ProjectedShadowCache m_shadow_cache;
+		FlashlightBuckets    m_flashlight_buckets;
+		XInputThrottle       m_xinput_throttle;
+		OcclusionSkip        m_occlusion_skip;
+		VguiScreenShadowSkip m_vgui_screen_shadow_skip;
+		VguiScreenCache      m_vgui_screen_cache;
+		QueuedFrames         m_queued_frames;
+		ShadowDepthReuse     m_shadow_depth_reuse;
+		PartnerView          m_partner_view;
 
 		// the values apply( ) set, read by the per-frame work.
 		bool m_multicore{ };

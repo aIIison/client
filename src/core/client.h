@@ -24,6 +24,7 @@
 #include "triggers/triggers.h"
 #include "ui.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -152,24 +153,31 @@ namespace p2sr {
 		// loaded switches to challenge mode.
 		void level_started( const char* map );
 
-		std::string                m_user_data;
-		bool                       m_safe_mode{ };
-		Events                     m_events;
-		Config                     m_config;
-		Store                      m_store;
-		Ui                         m_ui;
-		RenderHook                 m_render;
-		EngineBridge               m_engine;
-		Fixes                      m_fixes;
-		demos::EngineDemoRecorder  m_demo_recorder;
-		demos::Demos               m_demos;
-		HideWorkshop               m_hide_workshop;
-		game_state_t               m_game_state{ };
-		feature_values_t           m_features{ default_features( ) };
-		feature_flags_t            m_available{ };
-		run_mode_t                 m_mode{ run_mode_t::run };
-		bool                       m_started{ };
-		std::vector< std::string > m_errors;
+		// client.cpp: p2sr_trace 0|1, served by the engine bridge: 1 records
+		// frame times, 0 writes them to <user data>/logs/frame_metrics.csv.
+		void trace( bool enabled );
+
+		std::string  m_user_data;
+		bool         m_safe_mode{ };
+		Events       m_events;
+		Config       m_config;
+		Store        m_store;
+		Ui           m_ui;
+		RenderHook   m_render;
+		EngineBridge m_engine;
+		Fixes        m_fixes;
+		// the frame trace: 64k samples are a few megabytes, too big for a
+		// Client on a test's stack, so they live on the heap from startup on.
+		std::unique_ptr< FrameMetrics > m_frame_metrics;
+		demos::EngineDemoRecorder       m_demo_recorder;
+		demos::Demos                    m_demos;
+		HideWorkshop                    m_hide_workshop;
+		game_state_t                    m_game_state{ };
+		feature_values_t                m_features{ default_features( ) };
+		feature_flags_t                 m_available{ };
+		run_mode_t                      m_mode{ run_mode_t::run };
+		bool                            m_started{ };
+		std::vector< std::string >      m_errors;
 
 		// the challenge mode run (timer, split triggers, HUD), the main menu
 		// and the settings screen it opens.

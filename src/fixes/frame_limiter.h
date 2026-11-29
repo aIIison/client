@@ -8,8 +8,6 @@
 
 namespace p2sr {
 
-	class FrameMetrics;
-
 	// the patched CEngine::Frame tail, reached through a register thunk
 	// (frame_limiter.cpp): the host state is in esi and the caller's frame in ebp.
 	void FrameCompleteDispatch( void* host_state, void* caller_frame );
@@ -21,7 +19,7 @@ namespace p2sr {
 	public:
 		~FrameLimiter( );
 
-		bool install( const portal2_modules_t& modules, FrameMetrics* metrics );
+		bool install( const portal2_modules_t& modules );
 		void remove( );
 
 		void set_enabled( bool enabled ) noexcept {
@@ -42,7 +40,6 @@ namespace p2sr {
 		static FrameLimiter* m_instance;
 
 		CallSitePatch    m_frame_complete;
-		FrameMetrics*    m_metrics{ };
 		std::atomic_bool m_enabled{ };
 	};
 
