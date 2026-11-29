@@ -41,8 +41,8 @@ namespace p2sr {
 		if( !m_loading )
 			return;
 
-		m_current.m_level_start_ms   = now - m_start;
-		m_current.m_level_start_tick = tick;
+		m_current.m_level_start_ms         = now - m_start;
+		m_current.m_level_start_tick       = tick;
 		m_records[ m_count % max_records ] = m_current;
 		++m_count;
 		m_loading = false;
