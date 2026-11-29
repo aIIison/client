@@ -55,6 +55,13 @@ namespace p2sr {
 		// before IDirect3DDevice9::Reset: drop default-pool objects.
 		void device_lost( ) noexcept;
 
+		// the process is ending: from now on, check that DXVK is still loaded
+		// before releasing its objects. until then nothing is checked, so a
+		// live game pays nothing per frame.
+		void set_shutting_down( ) noexcept {
+			m_shutting_down = true;
+		}
+
 		// Rml::RenderInterface
 		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) override;
 		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation, Rml::TextureHandle texture ) override;
@@ -69,6 +76,12 @@ namespace p2sr {
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
 
+		// whether the module that made the device (DXVK's d3d9) is still
+		// loaded. at process exit the game unloads it before the client's
+		// static objects are destroyed; its objects are gone then. only
+		// looked up once set_shutting_down( ) was called.
+		bool device_alive( ) const noexcept;
+
 		IDirect3DDevice9*                 m_device{ };
 		com_ptr< IDirect3DStateBlock9 >   m_state_block;
 		com_ptr< IDirect3DSurface9 >      m_saved_target;
@@ -78,5 +91,6 @@ namespace p2sr {
 		com_ptr< IDirect3DPixelShader9 >  m_colour_shader;
 		bool                              m_in_frame{ };
 		bool                              m_textured{ true };
+		bool                              m_shutting_down{ };
 	};
 }

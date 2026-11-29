@@ -86,7 +86,8 @@ namespace p2sr {
 
 		m_present.remove( );
 		m_reset.remove( );
-		UiBackend::instance( ).detach( );
+		if( UiBackend::alive( ) )
+			UiBackend::instance( ).detach( );
 		if( m_instance == this )
 			m_instance = nullptr;
 		m_device.store( nullptr, std::memory_order_relaxed );

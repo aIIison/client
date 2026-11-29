@@ -1,5 +1,6 @@
 #include "render_d3d9.h"
 
+#include "os.h"
 #include "ui_image.h"
 #include "ui_shaders.h"
 
@@ -65,7 +66,24 @@ namespace p2sr {
 	}
 
 	D3d9RenderInterface::~D3d9RenderInterface( ) {
-		device_lost( );
+		if( device_alive( ) ) {
+			device_lost( );
+			return;
+		}
+
+		// releasing objects of an unloaded module would crash; the process
+		// is ending, so they are simply forgotten (#79).
+		m_state_block.abandon( );
+		m_saved_target.abandon( );
+		m_saved_depth.abandon( );
+		m_vertex_shader.abandon( );
+		m_textured_shader.abandon( );
+		m_colour_shader.abandon( );
+	}
+
+	bool D3d9RenderInterface::device_alive( ) const noexcept {
+		// the device's vtable lives in the module that made it.
+		return !m_shutting_down || !m_device || os::module_containing( *reinterpret_cast< void* const* >( m_device ) ) != 0;
 	}
 
 	void D3d9RenderInterface::set_device( IDirect3DDevice9* device ) noexcept {
@@ -238,7 +256,13 @@ namespace p2sr {
 	}
 
 	void D3d9RenderInterface::ReleaseGeometry( Rml::CompiledGeometryHandle handle ) {
-		delete reinterpret_cast< geometry_t* >( handle );
+		auto* geometry = reinterpret_cast< geometry_t* >( handle );
+		// its buffers belong to DXVK; at process exit DXVK may be gone already.
+		if( geometry && !device_alive( ) ) {
+			geometry->m_vertices.abandon( );
+			geometry->m_indices.abandon( );
+		}
+		delete geometry;
 	}
 
 	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) {
@@ -270,7 +294,8 @@ namespace p2sr {
 	}
 
 	void D3d9RenderInterface::ReleaseTexture( Rml::TextureHandle texture ) {
-		if( texture )
+		// RmlUi may release its textures at process exit, after DXVK is gone.
+		if( texture && device_alive( ) )
 			reinterpret_cast< IDirect3DTexture9* >( texture )->Release( );
 	}
 

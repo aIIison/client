@@ -94,6 +94,10 @@ namespace p2sr {
 
 		static UiBackend& instance( ) noexcept;
 
+		// false once instance( ) was destroyed at process exit; then nothing
+		// may call it any more.
+		static bool alive( ) noexcept;
+
 		// --- the presenting thread ---
 
 		// start RmlUi on this device, loading documents relative to
@@ -205,6 +209,7 @@ namespace p2sr {
 		};
 
 		UiBackend( ) = default;
+		~UiBackend( );
 
 		// ui_backend.cpp
 		void        apply( ui_command_t& command );
