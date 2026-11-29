@@ -146,7 +146,8 @@ namespace p2sr::tests {
 			    !signature_holds( engine.cm_end_touch, engine.xref_cm_end_touch_sad_horn, 0 ) ||
 			    !signature_holds( engine.update_seconds_taken, engine.xref_update_seconds_taken_seconds, 0 ) ||
 			    !signature_holds( engine.accept_input, 0, engine.accept_input_prologue ) ||
-			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) )
+			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) ||
+			    !signature_holds( engine.player_process_usercmds, 0, engine.player_process_usercmds_prologue ) )
 				return false;
 
 			// the recorder's load right before the operand: `mov ecx, [imm32]`
@@ -170,7 +171,8 @@ namespace p2sr::tests {
 
 			// a detour moves whole bytes the signature fixes, and enough for a jump.
 			const std::size_t prologues[]{ engine.accept_input ? engine.accept_input_prologue : Detour::min_prologue,
-			                               engine.portal_placement ? engine.portal_placement_prologue : Detour::min_prologue };
+			                               engine.portal_placement ? engine.portal_placement_prologue : Detour::min_prologue,
+			                               engine.player_process_usercmds ? engine.player_process_usercmds_prologue : Detour::min_prologue };
 			for( const std::size_t prologue : prologues ) {
 				if( prologue < Detour::min_prologue || prologue > Detour::max_prologue )
 					return false;
@@ -626,6 +628,20 @@ namespace p2sr::tests {
 			return !draw.add_line( { 100, 0, 0 }, { 110, 0, 0 }, 0 );
 		}
 
+		// a batch of user commands: the newest first, then backups; only the
+		// newest and the dropped ones count, and none while paused.
+		bool test_batch_buttons( ) {
+			std::uint8_t        commands[ 4 * sdk::user_command_size ]{ };
+			const std::uint32_t buttons[]{ button_jump, button_duck, button_attack, button_use };
+			for( std::size_t index = 0; index < 4; ++index )
+				std::memcpy( commands + index * sdk::user_command_size + sdk::user_command_buttons, &buttons[ index ], sizeof( buttons[ index ] ) );
+
+			return batch_buttons( commands, 1, 4, 0, false ) == button_jump && batch_buttons( commands, 2, 4, 0, false ) == ( button_jump | button_duck ) &&
+			       batch_buttons( commands, 2, 4, 1, false ) == ( button_jump | button_duck | button_attack ) &&
+			       batch_buttons( commands, 2, 4, 9, false ) == ( button_jump | button_duck | button_attack | button_use ) && batch_buttons( commands, 6, 4, 0, false ) == ( button_jump | button_duck | button_attack | button_use ) &&
+			       batch_buttons( commands, 2, 4, 0, true ) == 0 && batch_buttons( commands, 0, 4, 0, false ) == 0 && batch_buttons( nullptr, 2, 4, 0, false ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "functor_abi", test_functor_abi },
@@ -642,6 +658,7 @@ namespace p2sr::tests {
 		    { "mod_console", test_mod_console },
 		    { "world_view", test_world_view },
 		    { "world_draw", test_world_draw },
+		    { "batch_buttons", test_batch_buttons },
 		};
 	}
 

@@ -57,6 +57,10 @@ namespace p2sr::game {
 			signatures.update_seconds_taken              = "55 8B EC 83 EC 54 A1 ? ? ? ? F3 0F 10 40 0C 56 8B F1 F3 0F 10 8E ? ? ? ? F3 0F 5C 86";
 			signatures.xref_update_seconds_taken_seconds = 23;
 
+			// docs/re/input_hud.md.
+			signatures.player_process_usercmds          = "55 8B EC 83 EC 10 53 56 8B D9 8B 83 ? ? ? ? 57 50 8D 8B ? ? ? ? E8 ? ? ? ? 8B 93 ? ? ? ? 8D 0C C0 8B 45 10 8D 34 8A 8D 48 FF";
+			signatures.player_process_usercmds_prologue = 6;
+
 			signatures.entity_class_name      = 0x60;
 			signatures.entity_flags           = 0xcc;
 			signatures.entity_target_name     = 0xd0;

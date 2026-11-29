@@ -13,7 +13,8 @@
 
 // ui_sandbox --hud: the in-run HUD over a throwaway store holding a PB with
 // three splits, a session of a few finished and reset attempts, a running
-// timer and a game state that moves, so every element shows something.
+// timer and a game state that moves, so every element shows something; the
+// jump key flashes for a one-command (scroll-wheel) jump every 1.5 s.
 // tick( ) advances it one frame.
 namespace p2sr::sandbox {
 	class SampleHud {

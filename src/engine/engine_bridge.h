@@ -209,6 +209,7 @@ namespace p2sr {
 		using end_touch_fn_t            = void( P2SR_THISCALL* )( void* self, void* other );
 		using ui_game_data_fn_t         = void*(P2SR_CDECL*)( );
 		using start_single_player_fn_t  = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
+		using process_usercmds_fn_t     = void( P2SR_THISCALL* )( void* self, std::uint8_t* commands, int count, int total, int dropped, bool paused );
 
 		static EngineBridge* m_instance;
 
@@ -226,6 +227,7 @@ namespace p2sr {
 		static std::atomic< accept_input_pointer_fn_t > m_original_accept_input_pointer;
 		static std::atomic< portal_placement_fn_t >     m_original_portal_placement;
 		static std::atomic< end_touch_fn_t >            m_original_end_touch;
+		static std::atomic< process_usercmds_fn_t >     m_original_process_usercmds;
 
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
 		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
@@ -241,6 +243,7 @@ namespace p2sr {
 		static void                    report_input( void* self, const char* input, const sdk::variant_t& value );
 		static void P2SR_THISCALL_HOOK PortalPlacement( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
+		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, std::uint8_t* commands, int count, int total, int dropped, bool paused );
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
@@ -334,6 +337,7 @@ namespace p2sr {
 		VmtHook m_end_touch;
 		Detour  m_accept_input;
 		Detour  m_portal_placement;
+		Detour  m_process_usercmds;
 
 		// which events have their hooks in; available( ) also needs the
 		// server for the server-only ones.
@@ -349,6 +353,7 @@ namespace p2sr {
 		player_state_t                        m_server_players[ 2 ]{ };
 		bool                                  m_alive[ 2 ]{ };
 		bool                                  m_flags_touched[ 2 ]{ };
+		std::uint32_t                         m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		char                                  m_demo_name[ 260 ]{ };
 		int                                   m_debug_events{ };
 	};

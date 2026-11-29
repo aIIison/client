@@ -21,6 +21,14 @@ namespace p2sr::hud {
 		    { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.823f, true },
 		    { "attempt", "screens/hud/attempt.rml", "Attempt", 0.825f, 0.7f, true },
 		};
+
+		// the inputs element's keys: their names in the "hud" model and the
+		// game's buttons they show.
+		constexpr const char*   key_names[]{ "key_forward", "key_left", "key_back", "key_right", "key_jump", "key_duck", "key_primary", "key_secondary" };
+		constexpr std::uint32_t key_buttons[]{ button_forward, button_move_left, button_back, button_move_right, button_jump, button_duck, button_attack, button_attack2 };
+		static_assert( sizeof( key_names ) / sizeof( key_names[ 0 ] ) == Hud::key_count && sizeof( key_buttons ) / sizeof( key_buttons[ 0 ] ) == Hud::key_count,
+		               "one name and one button per key" );
+		static_assert( key_buttons[ Hud::key_jump ] == button_jump, "key_jump is the jump key" );
 	}
 
 	// ---- registry -----------------------------------------------------------------
@@ -171,6 +179,14 @@ namespace p2sr::hud {
 		return static_cast< std::size_t >( written );
 	}
 
+	bool hold_key( key_hold_t& key, bool seen, double now, double hold ) noexcept {
+		if( seen && !key.m_seen )
+			key.m_until = now + hold;
+		key.m_seen = seen;
+
+		return seen || now < key.m_until;
+	}
+
 	// ---- the HUD ------------------------------------------------------------------
 
 	Hud::~Hud( ) {
@@ -205,8 +221,6 @@ namespace p2sr::hud {
 		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
 		    { "count", ui_value_t::integer, offsetof( reset_row_t, m_count ), 0 },
 		};
-		static const char* const key_names[]{ "key_forward", "key_left", "key_back", "key_right", "key_jump", "key_duck", "key_primary", "key_secondary" };
-
 		bool bound = ui.bind_text( m_model, "chamber", m_chamber, sizeof( m_chamber ) ) && ui.bind_toggle( m_model, "challenge_mode", &m_challenge_mode ) &&
 		             ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) && ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
 		             ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
@@ -226,6 +240,17 @@ namespace p2sr::hud {
 		m_registry.install( ui, sources.m_config );
 		for( const hud_element_t& element : built_in )
 			bound = m_registry.add( element ) && bound;
+
+		// the inputs element's shortest press; the config may have it from an earlier install.
+		m_clock = 0.0;
+		m_holds = { };
+		if( Config* config = sources.m_config ) {
+			m_hold = config->find( "hud_inputs_hold" );
+			if( m_hold == invalid_setting )
+				m_hold = config->add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown",
+				                        "Keeps every press lit on the inputs element for at least this many milliseconds, so a one-tick press such as a scroll-wheel jump is easy to see. 0 shows the game's ticks exactly.",
+				                        setting_type_t::integer, static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr, false } );
+		}
 
 		if( Events* events = sources.m_events ) {
 			events->add_listener< frame_event_t >( &on_frame, this );
@@ -248,6 +273,7 @@ namespace p2sr::hud {
 			m_sources.m_ui->destroy_model( m_model );
 		m_model   = invalid_model;
 		m_sources = { };
+		m_hold    = invalid_setting;
 	}
 
 	void Hud::refresh_attempts( ) {
@@ -372,9 +398,11 @@ namespace p2sr::hud {
 		}
 	}
 
-	void Hud::update( const game_state_t& state ) {
+	void Hud::update( const game_state_t& state, float frame_time ) {
 		if( m_model == invalid_model )
 			return;
+
+		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
 
 		// hidden in menus, while loading and while switched off.
 		const bool visible = m_enabled.load( std::memory_order_relaxed ) && state.m_map[ 0 ] != '\0' && !state.m_loading;
@@ -414,14 +442,15 @@ namespace p2sr::hud {
 			push( "fill" );
 		}
 
-		// inputs
-		static const char* const key_names[]{ "key_forward", "key_left", "key_back", "key_right", "key_jump", "key_duck", "key_primary", "key_secondary" };
-		const std::uint32_t      buttons = state.m_player.m_buttons;
-		const bool               held[]{ ( buttons & button_forward ) != 0, ( buttons & button_move_left ) != 0, ( buttons & button_back ) != 0, ( buttons & button_move_right ) != 0,
-		                                 ( buttons & button_jump ) != 0, ( buttons & button_duck ) != 0, ( buttons & button_attack ) != 0, ( buttons & button_attack2 ) != 0 };
-		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
-			if( held[ index ] != m_keys[ index ] || m_first ) {
-				m_keys[ index ] = held[ index ];
+		// inputs: every command's buttons since the last frame, each press
+		// lit for the setting's time at least. m_buttons too, for a state
+		// that doesn't fill m_buttons_seen.
+		const std::uint32_t buttons = state.m_player.m_buttons | state.m_player.m_buttons_seen;
+		const double        hold    = ( m_hold != invalid_setting ? m_sources.m_config->integer( m_hold ) : default_input_hold_ms ) / 1000.0;
+		for( std::size_t index = 0; index < key_count; ++index ) {
+			const bool lit = hold_key( m_holds[ index ], ( buttons & key_buttons[ index ] ) != 0, m_clock, hold );
+			if( lit != m_keys[ index ] || m_first ) {
+				m_keys[ index ] = lit;
 				push( key_names[ index ] );
 			}
 		}
@@ -436,7 +465,7 @@ namespace p2sr::hud {
 	}
 
 	void Hud::on_frame( void* context, const frame_event_t& event ) {
-		static_cast< Hud* >( context )->update( *event.m_state );
+		static_cast< Hud* >( context )->update( *event.m_state, event.m_frame_time );
 	}
 
 	void Hud::on_level_start( void* context, const level_start_event_t& event ) {

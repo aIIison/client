@@ -29,6 +29,7 @@ int main( ) {
 	    cm_tests,
 	    menus_tests,
 	    demos_screen_tests,
+	    hud_tests,
 	};
 
 	bool passed = true;

@@ -138,8 +138,9 @@ buffer), tick, seconds per tick, loading, paused, challenge mode, demo recording
 whether the server is in this process, coop role (`none`, `host`, `guest`), splitscreen, the
 local player and the partner. Each `player_state_t` has position, velocity, angles, held
 buttons (`button_*` bits, the public SDK's `IN_*` values), analog movement, grounded, ducked,
-and `m_known`, false when the client can't see that player (e.g. a stock host never sends the
-partner's position). It is trivially copyable and standard layout (both `static_assert`ed). Read
+`m_known`, false when the client can't see that player (e.g. a stock host never sends the
+partner's position), and `m_buttons_seen`, every button held in any user command since the last
+snapshot (so a one-command press such as a scroll-wheel jump isn't lost; appended in #145). It is trivially copyable and standard layout (both `static_assert`ed). Read
 it through `Client::game_state( )` or the `frame` event.
 
 ## `engine/game_profile.h`

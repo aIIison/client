@@ -62,6 +62,9 @@ namespace p2sr::sdk {
 	inline constexpr std::size_t user_command_forward_move{ 0x18 };
 	inline constexpr std::size_t user_command_side_move{ 0x1c };
 	inline constexpr std::size_t user_command_buttons{ 0x24 };
+	// one CUserCmd in an array: the server's ProcessUsercmds steps its
+	// commands by 0x60 bytes on Windows (docs/re/input_hud.md).
+	inline constexpr std::size_t user_command_size{ 0x60 };
 
 	// m_fFlags bits (const.h).
 	inline constexpr std::uint32_t entity_flag_on_ground{ 1u << 0 };
