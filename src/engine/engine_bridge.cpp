@@ -325,6 +325,8 @@ namespace p2sr {
 			m_commands.add( "p2sr_challenge_mode", "Start a challenge mode run of a chamber the way the game's challenge mode menu does: p2sr_challenge_mode <map>.",
 			                &ChallengeModeCommand );
 			m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
+			m_cheats          = m_commands.find_variable( "sv_cheats" );
+			m_commands.add( "p2sr_debug_teleport", "Move the local player: p2sr_debug_teleport <x> <y> <z>. Needs sv_cheats 1, as setpos does.", &DebugTeleportCommand );
 			// the game's own challenge mode menu sets it; development-only and
 			// hidden, so the console couldn't. visible, the client's menu and
 			// test scripts start challenge mode the same way. remove( )
@@ -516,6 +518,39 @@ namespace p2sr {
 		if( is_recording( m_demo_recorder ) )
 			return false;
 		return run_command( command );
+	}
+
+	bool EngineBridge::teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+		// the server has to run here; a coop guest's partner owns it.
+		if( m_hooks_removed || !m_server_active || m_game_state->m_coop_role == coop_role_t::guest || !m_signatures->base_entity_teleport_slot )
+			return false;
+		void* entity = player_entity( player );
+		if( !entity )
+			return false;
+
+		using teleport_fn_t = void( P2SR_THISCALL* )( void* self, const vector_t* position, const vector_t* angles, const vector_t* velocity, bool slow_high_accuracy );
+		vfunc< teleport_fn_t >( entity, static_cast< std::ptrdiff_t >( m_signatures->base_entity_teleport_slot ) )( entity, position, angles, velocity, true );
+		return true;
+	}
+
+	void P2SR_CDECL EngineBridge::DebugTeleportCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+		if( !bridge->m_cheats || bridge->m_cheats->value_float( ) == 0.0f ) {
+			console_print( "[p2sr] p2sr_debug_teleport needs sv_cheats 1\n" );
+			return;
+		}
+		if( command.ArgC( ) != 4 ) {
+			console_print( "[p2sr] usage: p2sr_debug_teleport <x> <y> <z>\n" );
+			return;
+		}
+
+		const vector_t position{ static_cast< float >( std::atof( command.Arg( 1 ) ) ), static_cast< float >( std::atof( command.Arg( 2 ) ) ),
+		                         static_cast< float >( std::atof( command.Arg( 3 ) ) ) };
+		const vector_t still{ 0.0f, 0.0f, 0.0f };
+		const bool     moved = bridge->teleport( 0, &position, nullptr, &still );
+		console_print( "[p2sr] p2sr_debug_teleport: %s %.1f %.1f %.1f\n", moved ? "moved to" : "couldn't move to", position.m_x, position.m_y, position.m_z );
 	}
 
 	bool EngineBridge::run_command( const char* command ) {

@@ -48,6 +48,7 @@ namespace p2sr::game {
 			signatures.accept_input_prologue               = 10;
 			signatures.accept_input_variant_by_pointer     = true;
 			signatures.server_unknown_get_base_entity_slot = 6;
+			signatures.base_entity_teleport_slot           = 114;
 
 			signatures.portal_placement          = "55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01";
 			signatures.portal_placement_prologue = 7;

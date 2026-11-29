@@ -114,6 +114,14 @@ namespace p2sr {
 		// a .dem the console line can carry. game thread only.
 		bool play_demo( const char* path );
 
+		// moves a player on the server: player 0 is the local player (blue),
+		// 1 the partner. null arguments keep that part. false when the server
+		// doesn't run in this process (a coop guest), the player isn't there,
+		// or the slot is unknown. it changes gameplay: only practice_only
+		// features may call it, and they check the mode, not this. game
+		// thread only.
+		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+
 		// starts a challenge mode run of the chamber the way the game's own
 		// challenge mode menu does: an offline match session with
 		// options/play challenge, which loads the map and turns challenge
@@ -212,6 +220,7 @@ namespace p2sr {
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugTeleportCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 
@@ -273,6 +282,7 @@ namespace p2sr {
 		sdk::server_globals_t*   m_server_globals{ };
 		sdk::client_globals_t**  m_client_globals{ };
 		con_var_t*               m_bonus_challenge{ };
+		con_var_t*               m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
 		ui_game_data_fn_t        m_ui_game_data{ };         // CUIGameData::Get
 		start_single_player_fn_t m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
 		con_var_t*               m_forward_speed{ };

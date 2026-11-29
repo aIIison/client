@@ -807,3 +807,25 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
 - **Status:** verified in the game on Windows: a hidden test copy ran
   `playdemo "<absolute path outside the game folder>"`, which printed
   `Playing demo from <that path>.dem` and loaded the demo's map.
+
+### `base_entity_teleport_slot` (#91)
+
+- **Module:** `server.dll` / `server.so`, `CBaseEntity::Teleport( origin, angles, velocity,
+  slow_high_accuracy )`.
+- **How found:** from the server's `ent_teleport` handler, found by its usage string
+  `Format: ent_teleport <entity name>`.
+  - Windows `CC_Ent_Teleport` (`0x100df780`, public `baseentity.cpp` layout) calls the
+    entity's `+0x1c4`, slot 113, with `( origin, nullptr, nullptr, 1 )`.
+  - Linux `sub_752240` calls `+456`, slot 114, with the same arguments; `this` is on the stack.
+    It is one later for GCC's destructor pair, as `server_unknown_get_base_entity_slot` is.
+- **Signature (Windows / Linux):** n/a, vtable slots 113 / 114 of the entity
+  `player_entity( )` returns.
+- **Used by:** `EngineBridge::teleport( player, position, angles, velocity )`. It runs only
+  while the server is in this process and not on a coop guest, and passes `true` like
+  `ent_teleport`. The debug command `p2sr_debug_teleport <x> <y> <z>` needs `sv_cheats 1`, as
+  `setpos` does.
+- **Status:** verified in the game on Windows (`tests/game/teleport.cfg`):
+  - without `sv_cheats` the command refused;
+  - with it, the player moved, and `getpos` printed `setpos 100 200 ...` (z is the eye height
+    after a few frames of falling).
+  - Linux: static only.
