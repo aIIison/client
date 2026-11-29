@@ -94,7 +94,9 @@ A content mod is documents and styles, written against the client's design syste
 templates the client's own screens use. Two common shapes:
 
 **A theme.** List one or more stylesheets; they load after the client's theme, so a rule with the
-same selector wins.
+same selector wins. (The client doesn't apply manifest stylesheets and fonts yet, and the
+`/p2sr/theme/` path below doesn't resolve yet: #126. Until then a document styles itself inline
+and uses the client's fonts by family name, as the examples do.)
 
 ```json
 {
