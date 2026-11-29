@@ -37,4 +37,5 @@ namespace p2sr::tests {
 	test_table_t leaderboard_tests( ) noexcept;
 	test_table_t attempts_tests( ) noexcept;
 	test_table_t run_mode_tests( ) noexcept;
+	test_table_t fullgame_tests( ) noexcept;
 }

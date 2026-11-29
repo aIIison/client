@@ -1,0 +1,478 @@
+#include "fullgame.h"
+
+#include "clock.h"
+#include "cm_maps.h"
+#include "text.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace p2sr::fullgame {
+	namespace {
+		// the maps a run passes through that have no challenge mode, so the
+		// CM map table doesn't hold them. chapter 0 is no chapter.
+		struct transition_map_t {
+			const char*  m_file;
+			const char*  m_name;
+			std::uint8_t m_chapter;
+		};
+
+		inline constexpr transition_map_t transition_maps[]{
+		    { "sp_a2_bts6", "Tube Ride", 5 },
+		    { "sp_a3_00", "Long Fall", 6 },
+		    { "mp_coop_start", "Calibration Course", 0 },
+		    { "mp_coop_lobby_2", "Hub", 0 },
+		    { "mp_coop_lobby_3", "Hub", 0 },
+		};
+
+		const transition_map_t* find_transition_map( const char* map ) noexcept {
+			for( const transition_map_t& entry : transition_maps ) {
+				if( map && std::strcmp( entry.m_file, map ) == 0 )
+					return &entry;
+			}
+
+			return nullptr;
+		}
+
+		// the end rule a map has in this category, or -1.
+		std::int32_t end_rule_on( const category_t& category, const char* map ) noexcept {
+			for( std::size_t index = 0; index < category.m_end_count; ++index ) {
+				if( std::strcmp( category.m_ends[ index ].m_map, map ) == 0 )
+					return static_cast< std::int32_t >( index );
+			}
+
+			return -1;
+		}
+	}
+
+	const category_t* find_category( const char* id, bool experimental ) noexcept {
+		for( const category_t& category : categories ) {
+			if( equal_without_case( category.m_id, id ) )
+				return !category.m_experimental || experimental ? &category : nullptr;
+		}
+
+		return nullptr;
+	}
+
+	void store_category( const category_t& category, char* out, std::size_t size ) noexcept {
+		if( out && size > 0 )
+			std::snprintf( out, size, "fullgame:%s", category.m_id );
+	}
+
+	std::uint8_t map_chapter( const char* map ) noexcept {
+		if( const cm_map_t* chamber = find_cm_map( map ) )
+			return chamber->m_chapter;
+		const transition_map_t* transition = find_transition_map( map );
+
+		return transition ? transition->m_chapter : 0;
+	}
+
+	void map_split_name( const char* map, char* out, std::size_t size ) noexcept {
+		const cm_map_t*         chamber    = find_cm_map( map );
+		const transition_map_t* transition = chamber ? nullptr : find_transition_map( map );
+		copy_text( out, size, chamber ? chamber->m_name : transition ? transition->m_name
+		                                                             : map );
+	}
+
+	void chapter_split_name( std::uint8_t chapter, bool coop, const char* first_map, char* out, std::size_t size ) noexcept {
+		const char* name = cm_chapter_name( coop ? cm_mode_t::coop : cm_mode_t::single_player, chapter );
+		if( name )
+			copy_text( out, size, name );
+		else
+			map_split_name( first_map, out, size );
+	}
+
+	void unique_split_name( const timer::live_split_t* splits, std::size_t count, const char* name, char* out, std::size_t size ) noexcept {
+		const auto taken = [ & ]( const char* candidate ) {
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( std::strncmp( splits[ index ].m_split.m_name, candidate, max_store_split_name ) == 0 )
+					return true;
+			}
+			return false;
+		};
+
+		copy_text( out, size, name );
+		for( int number = 2; taken( out ) && number <= static_cast< int >( max_store_splits ) + 1; ++number )
+			std::snprintf( out, size, "%s (%d)", name, number );
+	}
+
+	triggers::trigger_set_t rule_set( const rule_t& rule ) {
+		triggers::trigger_set_t set;
+		set.m_name           = "fullgame";
+		set.m_maps           = { rule.m_map };
+		set.m_default_action = triggers::action_t::start;
+
+		triggers::rule_t entity;
+		entity.m_name          = "rule";
+		entity.m_kind          = triggers::rule_kind_t::entity;
+		entity.m_target_name   = rule.m_target_name;
+		entity.m_input_name    = rule.m_input_name;
+		entity.m_has_parameter = rule.m_parameter != nullptr;
+		if( rule.m_parameter )
+			entity.m_parameter = rule.m_parameter;
+		set.m_rules.push_back( entity );
+
+		return set;
+	}
+
+	// ---- Timer ------------------------------------------------------------------
+
+	Timer::~Timer( ) {
+		remove( );
+	}
+
+	bool Timer::install( const fullgame_sources_t& sources ) {
+		if( !sources.m_events )
+			return false;
+
+		remove( );
+		m_sources = sources;
+		if( !m_sources.m_unix_time )
+			m_sources.m_unix_time = &unix_time;
+
+		// a matched rule reaches the timer through the matcher's start call.
+		const auto matched = []( void* context, std::int32_t tick ) {
+			auto& matcher = *static_cast< rule_matcher_t* >( context );
+			if( matcher.m_start )
+				matcher.m_timer->start( tick );
+			else
+				matcher.m_timer->end_rule( matcher.m_end, tick );
+		};
+		m_start_matcher.m_timer = m_end_matcher.m_timer = this;
+		m_start_matcher.m_start                         = true;
+		triggers::listener_t start_listener{ };
+		start_listener.m_start   = matched;
+		start_listener.m_context = &m_start_matcher;
+		triggers::listener_t end_listener{ };
+		end_listener.m_start   = matched;
+		end_listener.m_context = &m_end_matcher;
+
+		Events&    events = *m_sources.m_events;
+		const bool added  = events.add_listener< map_loaded_event_t >(
+                               []( void* context, const map_loaded_event_t& event ) {
+                                   static_cast< Timer* >( context )->on_map_loaded( event.m_map );
+                               },
+                               this ) &&
+		                   events.add_listener< level_start_event_t >(
+		                       []( void* context, const level_start_event_t& event ) {
+			                       static_cast< Timer* >( context )->on_level_start( event.m_tick );
+		                       },
+		                       this ) &&
+		                   events.add_listener< level_end_event_t >(
+		                       []( void* context, const level_end_event_t& event ) {
+			                       static_cast< Timer* >( context )->on_level_end( event.m_tick );
+		                       },
+		                       this ) &&
+		                   events.add_listener< mode_changed_event_t >(
+		                       []( void* context, const mode_changed_event_t& event ) {
+			                       static_cast< Timer* >( context )->on_mode( event.m_mode );
+		                       },
+		                       this ) &&
+		                   events.add_listener< frame_event_t >(
+		                       []( void* context, const frame_event_t& event ) {
+			                       static_cast< Timer* >( context )->on_frame( *event.m_state, event.m_frame_time );
+		                       },
+		                       this ) &&
+		                   m_start_matcher.m_matcher.install( events, start_listener ) && m_end_matcher.m_matcher.install( events, end_listener );
+		if( !added ) {
+			remove( );
+			return false;
+		}
+
+		if( Config* config = m_sources.m_config ) {
+			const auto setting = [ & ]( const setting_info_t& info ) {
+				const setting_id_t existing = config->find( info.m_name );
+				return existing != invalid_setting ? existing : config->add( info );
+			};
+			m_category_setting     = setting( { category_setting, "client", "Fullgame", "Category",
+			                                    "The category runs are timed and kept under: sp, coop_amc, coop_any or coop_all (sp_sla with experimental categories).",
+			                                    setting_type_t::text, 0.0, 0.0, 0.0, default_category, false } );
+			m_chapters_setting     = setting( { chapter_splits_setting, "client", "Fullgame", "Split per chapter", "Splits once per chapter instead of on every map change.",
+			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			m_experimental_setting = setting( { experimental_setting, "client", "Fullgame", "Experimental categories",
+			                                    "Offers Single Player SLA, where menuing is timed; the client's own menu makes those times differ from the stock game's.",
+			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			m_listening            = config->add_listener( &on_setting, this );
+		}
+		read_settings( );
+
+		return true;
+	}
+
+	void Timer::remove( ) {
+		m_start_matcher.m_matcher.remove( );
+		m_end_matcher.m_matcher.remove( );
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listeners( this );
+		if( m_listening && m_sources.m_config )
+			m_sources.m_config->remove_listener( &on_setting, this );
+		m_listening = false;
+		m_sources   = { };
+		m_state     = timer::timer_state_t::idle;
+		m_ticks     = 0;
+	}
+
+	void Timer::on_setting( void* context, setting_id_t setting ) {
+		auto* timer = static_cast< Timer* >( context );
+		if( setting == timer->m_category_setting || setting == timer->m_chapters_setting || setting == timer->m_experimental_setting )
+			timer->read_settings( );
+	}
+
+	void Timer::read_settings( ) {
+		const Config* config = m_sources.m_config;
+		if( !config )
+			return;
+
+		m_chapter_splits = config->toggle( m_chapters_setting );
+		m_bad_category   = !set_category( config->text( m_category_setting ), config->toggle( m_experimental_setting ) );
+	}
+
+	bool Timer::set_category( const char* id, bool experimental ) {
+		const category_t* category = find_category( id, experimental );
+		if( !category )
+			return false;
+
+		if( category != m_category && m_state == timer::timer_state_t::running )
+			end( attempt_result_t::reset, m_ticks );
+		m_category = category;
+		apply_rules( );
+		return true;
+	}
+
+	const char* Timer::problem( ) const noexcept {
+		if( m_sources.m_events && !m_sources.m_events->available( event_t::entity_input ) )
+			return "entity inputs unavailable, so runs can't start or end (a coop guest doesn't see them)";
+
+		return nullptr;
+	}
+
+	// the matchers hold the rules of the map that is loaded; loading a set
+	// may allocate, which is fine once per map.
+	void Timer::apply_rules( ) {
+		const category_t& category = *m_category;
+		if( m_map[ 0 ] && std::strcmp( category.m_start.m_map, m_map ) == 0 )
+			m_start_matcher.m_matcher.set( rule_set( category.m_start ), m_coop, nullptr );
+		else
+			m_start_matcher.m_matcher.clear( );
+
+		const std::int32_t end = m_map[ 0 ] ? end_rule_on( category, m_map ) : -1;
+		if( end >= 0 ) {
+			m_end_matcher.m_end = static_cast< std::size_t >( end );
+			m_end_matcher.m_matcher.set( rule_set( category.m_ends[ m_end_matcher.m_end ] ), m_coop, nullptr );
+		} else {
+			m_end_matcher.m_matcher.clear( );
+		}
+	}
+
+	void Timer::on_map_loaded( const char* map ) {
+		// coming back to the same map (a death, a save load) is no map change.
+		const bool changed = std::strcmp( m_map, map ? map : "" ) != 0;
+		copy_text( m_map, map );
+		apply_rules( );
+		if( m_state != timer::timer_state_t::running || !m_map[ 0 ] || !changed )
+			return;
+
+		// a run never comes back to its first map from another one: that is a
+		// new game, so the run ends as a reset and the start rule begins the
+		// next one.
+		const std::int32_t at = m_level_ticks + extra_ticks( );
+		if( std::strcmp( m_map, m_category->m_first_map ) == 0 ) {
+			end( attempt_result_t::reset, at );
+			return;
+		}
+
+		// the autosplitter: a new map ends the split, or a new chapter does.
+		if( m_chapter_splits ) {
+			const std::uint8_t chapter = map_chapter( m_map );
+			if( chapter == 0 || chapter == m_segment_chapter )
+				return;
+
+			segment_split( at );
+			m_segment_chapter = chapter;
+		} else {
+			segment_split( at );
+		}
+		copy_text( m_segment_map, m_map );
+	}
+
+	void Timer::on_level_start( std::int32_t tick ) {
+		// a run that a rule started before the level did counts from its rule.
+		if( !m_in_level )
+			m_level_base = tick;
+		m_in_level  = true;
+		m_load_tail = true;
+	}
+
+	void Timer::on_level_end( std::int32_t tick ) {
+		if( m_state == timer::timer_state_t::running && m_in_level ) {
+			m_level_ticks += elapsed( tick );
+			m_ticks = m_level_ticks + extra_ticks( );
+		}
+		m_in_level = false;
+	}
+
+	void Timer::on_mode( run_mode_t mode ) {
+		// a run that touched practice mode is never a PB.
+		m_practice_mode = mode == run_mode_t::practice;
+		if( m_state == timer::timer_state_t::running )
+			m_practice = m_practice || m_practice_mode;
+	}
+
+	void Timer::on_frame( const game_state_t& state, float frame_time ) {
+		if( state.m_interval_per_tick > 0.0f )
+			m_interval = state.m_interval_per_tick;
+		m_challenge_mode = state.m_challenge_mode;
+		m_coop           = state.m_coop_role != coop_role_t::none;
+		if( m_state != timer::timer_state_t::running )
+			return;
+
+		// ticks within a level; between levels, nothing unless loads count
+		// (load_removal off) or the category times the menu. the frame after
+		// a level start still spans the end of the load.
+		const bool menu    = !state.m_map[ 0 ] && !state.m_loading;
+		const bool between = !m_in_level || m_load_tail;
+		if( between && ( !m_load_removal || ( menu && m_category->m_menu_timed ) ) && frame_time > 0.0f )
+			m_extra_seconds += frame_time;
+		m_load_tail = false;
+
+		m_ticks = m_level_ticks + ( m_in_level ? elapsed( state.m_tick ) : 0 ) + extra_ticks( );
+	}
+
+	std::int32_t Timer::elapsed( std::int32_t tick ) const noexcept {
+		return tick > m_level_base ? tick - m_level_base : 0;
+	}
+
+	std::int32_t Timer::extra_ticks( ) const noexcept {
+		return m_interval > 0.0f ? static_cast< std::int32_t >( std::llround( m_extra_seconds / static_cast< double >( m_interval ) ) ) : 0;
+	}
+
+	void Timer::start( std::int32_t tick ) {
+		// the start rule again (a new game) resets the run that was going.
+		if( m_state == timer::timer_state_t::running )
+			end( attempt_result_t::reset, m_ticks );
+		if( !m_enabled.load( std::memory_order_relaxed ) )
+			return;
+
+		m_state         = timer::timer_state_t::running;
+		m_ticks         = 0;
+		m_level_ticks   = 0;
+		m_extra_seconds = 0.0;
+		m_in_level      = true;
+		m_level_base    = tick;
+		m_load_tail     = false;
+		m_split_count   = 0;
+		m_ends_fired    = 0;
+		m_started_at    = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
+		m_practice      = m_practice_mode;
+		m_run_coop      = m_coop;
+		copy_text( m_segment_map, m_map );
+		m_segment_chapter = map_chapter( m_map );
+
+		// the comparison comes from the store's cache: read once here, never per tick.
+		m_pb_ticks       = no_time;
+		m_pb_split_count = 0;
+		m_gold_count     = 0;
+		if( Store* store = m_sources.m_store ) {
+			char key[ max_store_category ];
+			store_category( *m_category, key, sizeof( key ) );
+			chamber_stats_t stats{ };
+			if( store->chamber( m_category->m_first_map, key, stats ) )
+				m_pb_ticks = stats.m_pb_ticks;
+			m_pb_split_count = store->pb_splits( m_category->m_first_map, key, m_pb_splits.data( ), m_pb_splits.size( ) );
+			m_gold_count     = store->gold_splits( m_category->m_first_map, key, m_golds.data( ), m_golds.size( ) );
+		}
+	}
+
+	void Timer::end_rule( std::size_t index, std::int32_t tick ) {
+		if( m_state != timer::timer_state_t::running || index >= m_category->m_end_count )
+			return;
+
+		m_ends_fired |= 1u << index;
+		const std::uint32_t every = ( 1u << m_category->m_end_count ) - 1;
+		if( m_category->m_every_end && m_ends_fired != every )
+			return;
+
+		const std::int32_t ticks = m_level_ticks + ( m_in_level ? elapsed( tick ) : 0 ) + extra_ticks( );
+		segment_split( ticks );
+		end( attempt_result_t::finished, ticks );
+	}
+
+	// the split that ends the current segment: its map's name, or its chapter's.
+	void Timer::segment_split( std::int32_t ticks ) {
+		char name[ max_store_split_name ];
+		if( m_chapter_splits )
+			chapter_split_name( m_segment_chapter, m_category->m_coop, m_segment_map, name, sizeof( name ) );
+		else
+			map_split_name( m_segment_map, name, sizeof( name ) );
+		split( name, ticks );
+	}
+
+	void Timer::split( const char* name, std::int32_t ticks ) {
+		if( m_split_count >= m_splits.size( ) )
+			return;
+
+		timer::live_split_t& live = m_splits[ m_split_count ];
+		live                      = { };
+		unique_split_name( m_splits.data( ), m_split_count, name, live.m_split.m_name, sizeof( live.m_split.m_name ) );
+		live.m_split.m_ticks = ticks;
+		live.m_segment       = m_split_count == 0 ? ticks : ticks - m_splits[ m_split_count - 1 ].m_split.m_ticks;
+
+		const split_t* pb   = timer::find_split( m_pb_splits.data( ), m_pb_split_count, live.m_split.m_name );
+		const split_t* gold = timer::find_split( m_golds.data( ), m_gold_count, live.m_split.m_name );
+		live.m_pb_delta     = pb ? timer::delta( ticks, pb->m_ticks ) : no_time;
+		live.m_gold         = gold ? gold->m_ticks : no_time;
+		live.m_new_gold     = timer::is_gold( live.m_segment, live.m_gold );
+		++m_split_count;
+	}
+
+	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
+		m_ticks = ticks;
+		m_state = result == attempt_result_t::finished ? timer::timer_state_t::finished : timer::timer_state_t::idle;
+
+		if( Store* store = m_sources.m_store ) {
+			attempt_t attempt{ };
+			copy_text( attempt.m_map, m_category->m_first_map );
+			store_category( *m_category, attempt.m_category, sizeof( attempt.m_category ) );
+			attempt.m_result     = result;
+			attempt.m_ticks      = ticks;
+			attempt.m_started_at = m_started_at;
+			attempt.m_coop       = m_run_coop;
+			attempt.m_practice   = m_practice;
+
+			std::array< split_t, max_store_splits > splits{ };
+			for( std::size_t index = 0; index < m_split_count; ++index )
+				splits[ index ] = m_splits[ index ].m_split;
+			store->record_attempt( attempt, splits.data( ), m_split_count );
+		}
+
+		if( result == attempt_result_t::reset )
+			m_ticks = 0;
+	}
+
+	void Timer::print_status( print_fn_t print, void* context ) const {
+		if( !print )
+			return;
+
+		const char* const states[]{ "idle", "running", "finished" };
+		char              time[ 16 ];
+		timer::format_time( m_ticks, time, sizeof( time ), m_interval );
+		char last[ 112 ]{ };
+		if( m_split_count > 0 ) {
+			const timer::live_split_t& split = m_splits[ m_split_count - 1 ];
+			char                       at[ 16 ];
+			timer::format_time( split.m_split.m_ticks, at, sizeof( at ), m_interval );
+			std::snprintf( last, sizeof( last ), ", last %s at %s (%d ticks)", split.m_split.m_name, at, static_cast< int >( split.m_split.m_ticks ) );
+		}
+
+		char line[ 384 ];
+		std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s", m_category->m_name,
+		               states[ static_cast< std::size_t >( m_state ) ], time, static_cast< int >( m_ticks ), static_cast< unsigned >( m_split_count ), last,
+		               m_chapter_splits ? "chapter" : "map", m_load_removal ? "removed" : "counted", m_bad_category ? "; fullgame_category names no category" : "" );
+		print( context, line );
+		if( const char* why = problem( ) ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s", why );
+			print( context, line );
+		}
+	}
+}

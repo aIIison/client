@@ -172,6 +172,12 @@ namespace p2sr {
 		             this ),
 		         "level starts go unheard: the main menu's Continue loads its chamber outside challenge mode" );
 
+		// the fullgame timer is the autosplitter row: its category's rules
+		// start and end a run across maps, and it splits on map changes.
+		// load_removal is how it counts the time between maps.
+		require( feature_t::autosplitter, m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ), "autosplitter couldn't start: no room for its event listeners" );
+		require( feature_t::load_removal, feature_available( feature_t::autosplitter ), "load_removal unavailable: the fullgame timer couldn't start" );
+
 		// the HUD draws the timer, speed, inputs and run status over gameplay.
 		require_ui( feature_t::hud, hud_document, []( Client& client ) {
 			hud::hud_sources_t sources{ };
@@ -182,6 +188,10 @@ namespace p2sr {
 			sources.m_timer  = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
 			return client.m_hud.install( sources );
 		} );
+
+		// the fullgame timer's own HUD element joins the HUD's registry.
+		if( feature_available( feature_t::hud ) && feature_available( feature_t::autosplitter ) )
+			require( m_fullgame_hud.install( m_ui, &m_config, m_events, m_hud.registry( ), m_fullgame ), "the fullgame HUD element couldn't start: the UI refused its document or data" );
 
 		// the settings screen lists every setting the features above added;
 		// each edit saves config.ini.
@@ -414,12 +424,17 @@ namespace p2sr {
 		// the menu and the HUD read the timer and the triggers split it, so
 		// the timer goes last of them, before the store it records into.
 		m_menu.remove( );
+		// the fullgame element sits in the HUD's registry and reads the
+		// fullgame timer, so it goes before both.
+		m_fullgame_hud.remove( );
 		m_hud.remove( );
 		m_triggers.remove( );
 		m_base_triggers.stop( );
 		// the session stats read the timer's attempts.
 		m_attempts.remove( );
 		m_timer.remove( );
+		// the fullgame timer records into the store too.
+		m_fullgame.remove( );
 
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
@@ -485,6 +500,8 @@ namespace p2sr {
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		m_hud.set_enabled( feature_active( feature_t::hud ) );
 		m_menu.set_enabled( feature_active( feature_t::main_menu ) && !m_menu_aside );
+		m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) );
+		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -567,6 +584,7 @@ namespace p2sr {
 		print( context, line );
 		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers_status[ 0 ] ? m_triggers_status : "no map loaded" );
 		print( context, line );
+		m_fullgame.print_status( print, context );
 		// the base sets: a folder that can't be written leaves the user/ sets working.
 		const triggers::base_install_t& base = m_base_triggers.result( );
 		if( !m_base_triggers.done( ) )

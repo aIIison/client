@@ -23,6 +23,7 @@ int main( ) {
 	    leaderboard_tests,
 	    attempts_tests,
 	    run_mode_tests,
+	    fullgame_tests,
 	};
 
 	bool passed = true;

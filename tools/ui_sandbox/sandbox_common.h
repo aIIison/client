@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "run_mode/run_mode.h"
+#include "sample_fullgame.h"
 #include "sample_hud.h"
 #include "sample_menu.h"
 #include "sample_mods.h"
@@ -32,6 +33,7 @@ namespace p2sr::sandbox {
 		bool         m_settings{ };
 		bool         m_menu{ };
 		bool         m_mods{ };
+		bool         m_fullgame{ };
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -106,6 +108,9 @@ namespace p2sr::sandbox {
 
 		// --mods: the Mods page in Settings over made-up mods.
 		SampleMods m_mods;
+		// --fullgame: the fullgame HUD element over a sample run instead of a document.
+		Config         m_fullgame_config;
+		SampleFullgame m_fullgame;
 
 		std::chrono::steady_clock::time_point m_start;
 	};

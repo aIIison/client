@@ -8,6 +8,8 @@
 #include "events.h"
 #include "feature_table.h"
 #include "fixes.h"
+#include "fullgame/fullgame.h"
+#include "fullgame/fullgame_hud.h"
 #include "game_state.h"
 #include "hide_workshop.h"
 #include "hud/hud.h"
@@ -180,6 +182,10 @@ namespace p2sr {
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.
 		run_mode::RunMode m_run_mode;
+
+		// the fullgame run (the autosplitter and load_removal rows) and its HUD element.
+		fullgame::Timer       m_fullgame;
+		fullgame::FullgameHud m_fullgame_hud;
 	};
 
 	extern Client g_client;

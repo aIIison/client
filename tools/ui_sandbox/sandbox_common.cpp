@@ -25,6 +25,8 @@ namespace p2sr::sandbox {
 				options.m_menu = true;
 			else if( argument == "--mods" )
 				options.m_mods = true;
+			else if( argument == "--fullgame" )
+				options.m_fullgame = true;
 			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
@@ -60,7 +62,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -93,6 +95,9 @@ namespace p2sr::sandbox {
 		if( m_options.m_hud ) {
 			if( !m_hud.start( m_options.m_badge ) )
 				std::printf( "the HUD couldn't start\n" );
+		} else if( m_options.m_fullgame ) {
+			if( !m_fullgame.start( ) )
+				std::printf( "the fullgame HUD element couldn't start\n" );
 		} else if( m_options.m_menu ) {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_menu.start( m_options.m_badge ) )
@@ -109,7 +114,7 @@ namespace p2sr::sandbox {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );
 		}
-		if( !m_options.m_hud )
+		if( !m_options.m_hud && !m_options.m_fullgame )
 			m_ui.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
 
 		m_start = std::chrono::steady_clock::now( );
@@ -138,6 +143,8 @@ namespace p2sr::sandbox {
 		const auto drawn_from = std::chrono::steady_clock::now( );
 		if( m_options.m_hud )
 			m_hud.tick( );
+		if( m_options.m_fullgame )
+			m_fullgame.tick( );
 		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		if( m_options.m_hud && m_frames > 5 ) {
 			m_hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
