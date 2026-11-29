@@ -9,6 +9,8 @@ Task 2.6 (#16). Format: [README](README.md).
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | |
 | Windows | `bin/vgui2.dll` | `912b34cc0ef0e2258cd048ca4e7701b22eef30c675dd6d7d3979ae470eeea3c7` | |
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | strings only |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e` (first 16) | |
+| Linux | `bin/linux32/vgui2.so` | `24eeefe0a1c954d2` (first 16) | stripped |
 
 Copies were opened with IDA (idalib); the game folder was only read.
 
@@ -31,7 +33,9 @@ Copies were opened with IDA (idalib); the game folder was only read.
   every stock front-end window, including the workshop buttons #71 hid one by one, so that
   trim is gone (`docs/decisions.md`, "Replace the stock front end"). The `hide_workshop`
   feature row stays in the frozen `feature_table.h` and is never installed.
-- **Status:** verified in the game on Windows. The trim found both panels 8 s after launch,
+- **Status:** verified in the game on Windows and Linux. On Linux (native Portal 2 in WSL,
+  hidden on Xvfb) the trim logged `found the stock front end` and the game kept running. On
+  Windows the trim found both panels 8 s after launch,
   and `SetVisible( false )` ran once per panel, after which `IsVisible` read 0 for the rest of
   the run. The client's own menu drew as before.
 
@@ -67,8 +71,10 @@ Copies were opened with IDA (idalib); the game folder was only read.
   over the panel type that returns one of the engine's panels, then returns that panel's
   `VPANEL` handle. Type 0 is the default case, the root panel.
 - **Signature (Windows):** n/a, vtable slot 1, panel type 0.
-- **Signature (Linux):** none yet. `IEngineVGui` has a virtual destructor in the SDK, and
-  GCC adds a second destructor slot, so the slot may differ.
+- **Signature (Linux):** slot 2, panel type 0. `engine.so` registers `VEngineVGui001` in
+  `sub_266A50` with the object at `0xC3A780`, whose constructor `sub_58B400` stores the vtable
+  `0x7C1938`. Entries 0 and 1 are the destructor pair GCC emits, and entry 2 (`sub_58A920`) is
+  the same switch over the panel type, with the root as the default case.
 - **Evidence:** IDA disassembly and decompilation of the registration, the vtable and both
   functions. In the game: `GetPanel( 0 )` returned the root, and a walk from it reached
   1376 panels, among them `staticPanel`, `GameUI Panel`, `GameConsole` and
@@ -93,8 +99,16 @@ Copies were opened with IDA (idalib); the game folder was only read.
   This is two slots later than the Source SDK 2013 order: Portal 2's `IPanel` has extra
   methods early on (slot 13 takes four values, as `SetInset` does).
 - **Signature (Windows):** n/a, vtable slots.
-- **Signature (Linux):** none yet (`IPanel` derives from `IBaseInterface`, whose virtual
-  destructor GCC turns into two slots).
+- **Signature (Linux):** 15, 16, 18, 19 and 37: one later than on Windows. `vgui2.so`
+  registers `VGUI_Panel009` in `sub_10750` with the object at `0x7E9B8` and its vtable at
+  `0x5AE8C`. Entries 0 and 1 are the destructor pair, so the wrappers follow one slot later:
+  - 15 (`sub_2AFA0`) calls the `VPanel`'s `+96` with the bool;
+  - 16 (`sub_2AFE0`) `+104`;
+  - 18 (`sub_2B050`) `+116`;
+  - 19 (`sub_2B060`) `+120` with the index;
+  - 37 (`sub_2B140`) `+144`.
+
+  Those are Windows' `VPanel` offsets plus 4: `VPanel` has the destructor pair too.
 - **Evidence:** IDA decompilation of the wrappers and the `VPanel` methods. In the game: the
   walk read names, visibility and child counts that match the game's panels, for example
   `GameUI Panel vis=1 kids=3`, `GameConsole vis=0 kids=15` and `ConsoleEntry vis=1 kids=0`.
