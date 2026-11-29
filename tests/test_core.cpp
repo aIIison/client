@@ -176,7 +176,16 @@ namespace p2sr::tests {
 				Client            fresh;
 				const std::string folder = ( root / "data" ).u8string( );
 				const bool        ok     = fresh.startup( { folder.c_str( ), false } ) && fresh.errors( ).empty( ) && fs::is_directory( root / "data" );
+				// a started client has a store session; cached_response waits
+				// for the queued session write to land.
+				std::string     body;
+				std::int64_t    fetched_at{ };
+				session_stats_t session{ };
+				fresh.store( ).cached_response( "flush", body, fetched_at );
+				const bool in_session = fresh.store( ).session( session ) && session.m_started_at > 0 && session.m_attempts == 0;
 				fresh.shutdown( );
+				if( !in_session )
+					return false;
 				if( !ok )
 					return false;
 			}
