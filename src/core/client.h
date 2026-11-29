@@ -68,6 +68,13 @@ namespace p2sr {
 			return m_ui;
 		}
 
+		// a console command line through the engine bridge, as if typed into
+		// the console (EngineBridge::run_command). game thread only; false
+		// before the engine is up.
+		bool run_command( const char* command ) {
+			return m_engine.run_command( command );
+		}
+
 		// the snapshot the engine bridge refreshes every tick.
 		const game_state_t& game_state( ) const noexcept {
 			return m_game_state;

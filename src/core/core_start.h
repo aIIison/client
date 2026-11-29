@@ -1,0 +1,17 @@
+#pragma once
+
+#include "boot_launch.h"
+
+// the core's start-up before the engine loads, the same from both library
+// entries: p2sr_core_start on Windows, the game's main on Linux.
+namespace p2sr {
+	// the engine console doesn't exist yet when the core loads, so its first
+	// lines go to the debugger and to the boot log, <user data>/logs/p2sr.log,
+	// which the boot step opened. callable before the core's globals exist.
+	void early_log( const char* format, ... );
+
+	// starts the client in the user data folder from -p2sr_data (else the
+	// default), then sets up -p2sr_test and -p2sr_ui_test. false when the
+	// client can't start (no user data folder); the game still runs then.
+	bool start_core( const boot::launch_options_t& options );
+}

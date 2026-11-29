@@ -165,24 +165,4 @@ namespace p2sr {
 		return true;
 	}
 
-	launch_options_t parse_launch_options( int count, const char* const* arguments ) noexcept {
-		launch_options_t options{ };
-		if( !arguments )
-			return options;
-
-		for( int index = 0; index < count; ++index ) {
-			const char* argument = arguments[ index ];
-			if( !argument )
-				continue;
-
-			if( std::strcmp( argument, "-p2sr_safe" ) == 0 )
-				options.m_safe = true;
-			else if( std::strcmp( argument, "-p2sr_data" ) == 0 && index + 1 < count && arguments[ index + 1 ] && arguments[ index + 1 ][ 0 ] &&
-			         arguments[ index + 1 ][ 0 ] != '-' && arguments[ index + 1 ][ 0 ] != '+' )
-				options.m_data = arguments[ ++index ];
-		}
-
-		return options;
-	}
-
 }

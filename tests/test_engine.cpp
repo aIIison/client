@@ -347,18 +347,6 @@ namespace p2sr::tests {
 			return level.frame( true, true, false, restart ) && !restart;
 		}
 
-		bool test_launch_options( ) {
-			const char* const      arguments[]{ "portal2.exe", "-game", "portal2", "-p2sr_data", "D:/p2sr data", "-p2sr_safe", "+map", "sp_a1_intro1" };
-			const launch_options_t options = parse_launch_options( 8, arguments );
-			if( !options.m_safe || !options.m_data || std::strcmp( options.m_data, "D:/p2sr data" ) != 0 )
-				return false;
-
-			// a missing path is no path.
-			const char* const      missing[]{ "portal2.exe", "-p2sr_data", "-novid" };
-			const launch_options_t none = parse_launch_options( 3, missing );
-			return !none.m_data && !none.m_safe && !parse_launch_options( 0, nullptr ).m_data;
-		}
-
 		// detour a hand-written cdecl add( a, b ) and check that the
 		// replacement runs, the trampoline still adds, and remove restores it.
 		using add_fn_t = int( P2SR_CDECL* )( int, int );
@@ -408,7 +396,6 @@ namespace p2sr::tests {
 		    { "cm_timer", test_cm_timer },
 		    { "cm_timer_reset", test_cm_timer_reset },
 		    { "level_tracker", test_level_tracker },
-		    { "launch_options", test_launch_options },
 		    { "detour", test_detour },
 		};
 	}

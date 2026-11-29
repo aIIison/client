@@ -6,8 +6,9 @@
 #include <vector>
 
 // the boot step's game-independent logic: reading the command line Steam
-// hands p2sr.exe, building the one the game sees, and reading Steam's library
-// files. it is portable and has no OS calls, so the tests run it directly.
+// hands p2sr.exe, building the one the game sees, reading Steam's library
+// files, and the client's switches, which the core reads on both OSes. it is
+// portable and has no OS calls, so the tests run it directly.
 namespace p2sr::boot {
 	// the game's executable; Steam's %command% starts with its full path.
 	inline constexpr const char* game_executable_name = "portal2.exe";
@@ -50,6 +51,19 @@ namespace p2sr::boot {
 
 	// a switch is present, compared without case the way tier0 does.
 	bool has_switch( const std::string& arguments, const char* name );
+
+	// what the client reads from the game's command line.
+	struct launch_options_t {
+		std::string m_data;         // -p2sr_data <path>: the user data folder; empty when absent
+		std::string m_test_script;  // -p2sr_test <script>: a scripted in-game check (test_mode.h)
+		bool        m_safe;         // -p2sr_safe: start with every mod disabled
+		bool        m_ui_test;      // -p2sr_ui_test: open the UI test document and capture the screen
+	};
+
+	// the client's switches in the game's argv (the program first). they
+	// compare without case, as tier0 does; a value is the next argument
+	// unless that is missing, empty or another switch ('-' or '+').
+	launch_options_t parse_launch_options( const std::vector< std::string >& arguments );
 
 	// the game's arguments with every missing default switch put in front, so
 	// the user's own last argument still parses the way they wrote it.

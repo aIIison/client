@@ -18,11 +18,13 @@ client interface. Format: [README](README.md).
 - **Function:** puts a command line into the engine's command buffer without the
   `FCVAR_CLIENTCMD_CAN_EXECUTE` check, as if the player had typed it into the console. The
   command runs at the engine's own point in the frame.
-- **Used by:** `src/core/library_entry_windows.cpp: run_engine_command`, for `TestMode` (#26).
+- **Used by:** `src/engine/engine_bridge.cpp: EngineBridge::run_command`
+  (`IVEngineClient::ClientCmd_Unrestricted`, `src/engine/interfaces/engine.h`). `TestMode`
+  (#26) reaches it through `Client::run_command` (`src/core/core_start.cpp`), on both OSes.
 - **Signature (Windows):** n/a, vtable slot 108 (`+0x1b0`) of the interface returned for
   `VEngineClient015`.
-- **Signature (Linux):** none yet. The test runner's Linux side is the script only; the core's
-  test hook is Windows-only until the Linux library entry gets the same switch.
+- **Signature (Linux):** n/a, slot 108 there too, from `client.so`'s own call (#61):
+  [engine_events.md](engine_events.md#vengineclient015-slots-engineso).
 - **Matches:** n/a.
 - **How found:** the public Source SDK 2013 joystick code sends `"joyadvancedupdate silent\n"`
   through `ClientCmd_Unrestricted`. In the shipped `client.dll` the code that pushes that string, at
@@ -36,4 +38,4 @@ client interface. Format: [README](README.md).
   ordinary console path.
 - **Evidence:** IDA (idalib) on a copy of `client.dll`: the string's one xref and the call's
   disassembly. In the game: `map sp_a1_intro3` from a test script loads the map.
-- **Confidence:** observed. **Status:** verified in game (Windows).
+- **Confidence:** observed. **Status:** verified in game (Windows); Linux static only.

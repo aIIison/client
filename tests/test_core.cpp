@@ -332,6 +332,22 @@ namespace p2sr::tests {
 			       folder_of( R"(D:\P 2\portal2.exe)" ) == R"(D:\P 2)" && folder_of( "portal2.exe" ).empty( );
 		}
 
+		// the client's switches in the game's argv, in any case; a value is
+		// the next argument unless that is missing or another switch.
+		bool test_boot_launch_options( ) {
+			boot::launch_options_t options = boot::parse_launch_options( { "portal2.exe", "-game", "portal2", "-p2sr_data", "D:/p2sr data", "-P2SR_Safe", "-p2sr_test",
+			                                                               "C:/tests/smoke.cfg", "-p2sr_ui_test", "+map", "sp_a1_intro1" } );
+			if( !options.m_safe || !options.m_ui_test || options.m_data != "D:/p2sr data" || options.m_test_script != "C:/tests/smoke.cfg" )
+				return false;
+
+			options = boot::parse_launch_options( { "portal2.exe", "-p2sr_data", "-novid", "-p2sr_test", "", "-p2sr_safety" } );
+			if( !options.m_data.empty( ) || !options.m_test_script.empty( ) || options.m_safe || options.m_ui_test )
+				return false;
+
+			options = boot::parse_launch_options( { "portal2.exe", "-p2sr_test" } );
+			return options.m_test_script.empty( ) && boot::parse_launch_options( { } ).m_data.empty( );
+		}
+
 		// -novid and -vulkan are added once, in front of the user's arguments,
 		// unless already set in any case.
 		bool test_boot_game_command_line( ) {
@@ -669,6 +685,7 @@ namespace p2sr::tests {
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },
+		    { "boot_launch_options", test_boot_launch_options },
 		    { "boot_game_command_line", test_boot_game_command_line },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },

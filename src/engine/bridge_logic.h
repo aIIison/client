@@ -104,13 +104,4 @@ namespace p2sr {
 		bool m_menu{ true };  // the client was disconnected since the last level
 	};
 
-	// what the client reads from its command line.
-	struct launch_options_t {
-		const char* m_data;  // -p2sr_data <path>: the user data folder; null when absent
-		bool        m_safe;  // -p2sr_safe: start with every mod disabled
-	};
-
-	// the arguments are borrowed; m_data points into them.
-	launch_options_t parse_launch_options( int count, const char* const* arguments ) noexcept;
-
 }
