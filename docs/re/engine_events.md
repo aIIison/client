@@ -491,8 +491,9 @@ identified. Neither touches the session or the server.
   `xref_start_single_player_ui = 14` and `xref_start_single_player_play = 21`: the two `E8`
   calls. The bridge follows both with `Address::call_target` (which checks for `E8`) and
   requires both targets inside `client.dll`.
-- **Signature (Linux):** none yet, port issue #107. With it null, Continue falls back to
-  `map` plus `sv_bonus_challenge 1` after `level_start`, and `p2sr_status` lists why.
+- **Signature (Linux):** `E8 ? ? ? ? 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 E8 ? ? ? ? 83 C4 10`,
+  `xref_start_single_player_ui = 0`, `xref_start_single_player_play = 46` (#107); see
+  [Linux](#linux).
 - **Matches:** 1 in `client.dll` (byte scan of the copy). The tail from the second `push eax`
   on matches twice, so the leading `push edi; push eax; lea ecx, [esi+disp32]` is needed.
 - **How found:** the string `challenge` (`0x107ba4e8`) has five code references; the one in
@@ -744,3 +745,27 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
 `buttons` from `+0xe48`, so `m_LastCmd` starts at `0xe24`. The `CUserCmd` layout is the same.
 
 - **Confidence:** observed (static) for every value above. **Status:** in the game, see the PR.
+
+### `start_single_player` on Linux (#107)
+
+- **Module:** `client.so` (`portal2/bin/linux32`), opened with IDA (idalib).
+- **How found:**
+  - `options/play` has five references. One is `sub_C4DBA0`, which builds the offline session
+    settings from the ` system {  network offline  access public  } ...` template. It sets
+    `options/play` to `challenge` or `commentary`, `game/mode` to `sp`, `game/map`, and
+    `game/save` when given, then calls the match framework's `CreateSession` and sends `Start`
+    to the session. That is `CUIGameData::InitiateSinglePlayerPlay( this, map, save, play )`,
+    the same body as on Windows.
+  - Its only caller is `sub_C88E80`, `CFadeOutStartGame`'s start handler (the class's RTTI
+    name is `N9BaseModUI17CFadeOutStartGameE`). The call site is at `0xc89120`.
+- **The call site:**
+  - `call sub_C4E9F0` is `CUIGameData::Get`: the static singleton at `0x1986438`, created
+    (356 bytes) on first use. `RestartLevelOkCallback` (docs/re/restart.md) uses it too.
+  - The result goes on the stack, two calls build the map and save strings, and
+    `call sub_C4DBA0` follows at `+0x2e` (46).
+  - GCC passes `this` as the first stack argument, which `P2SR_THISCALL` is on Linux, so the
+    bridge calls it the same way as on Windows.
+- **Signature (Linux):** as above. Both offsets are `E8` calls, which `Address::call_target`
+  follows; both targets are inside `client.so`.
+- **Matches:** 1 in `client.so` (IDA byte search).
+- **Status:** in the game on Linux, see #107's PR.
