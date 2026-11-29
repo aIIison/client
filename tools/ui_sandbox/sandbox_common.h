@@ -12,6 +12,7 @@
 #include "sample_practice.h"
 #include "sample_game_options.h"
 #include "sample_triggers.h"
+#include "sample_pause.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -58,6 +59,7 @@ namespace p2sr::sandbox {
 		std::string  m_options_page;  // --options [video|audio|controls]
 		bool         m_triggers{ };
 		std::string  m_triggers_screen;  // --triggers [page|editor]
+		bool         m_pause{ };
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -147,6 +149,8 @@ namespace p2sr::sandbox {
 		SampleGameOptions m_game_options;
 		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
 		SampleTriggers m_triggers;
+		// --pause: the pause menu over a challenge mode chamber.
+		SamplePause m_pause;
 
 		std::chrono::steady_clock::time_point m_start;
 	};

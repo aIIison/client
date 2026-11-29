@@ -1,0 +1,264 @@
+#include "events.h"
+#include "game_state.h"
+#include "pause/pause_screen.h"
+#include "pause_takeover.h"
+#include "screen_input.h"
+#include "tests.h"
+#include "text.h"
+#include "ui.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace p2sr::tests {
+	namespace {
+		bool text_is( const char* text, const char* expected ) {
+			if( std::strcmp( text, expected ) == 0 )
+				return true;
+
+			std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
+			return false;
+		}
+
+		// the header names the map and the mode; Restart only acts where the
+		// restart key does: a challenge mode chamber, not as a coop guest.
+		bool test_view( ) {
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro2" );
+			state.m_challenge_mode = true;
+			pause::pause_view_t view{ };
+			pause::build_view( state, view );
+			bool ok = text_is( view.m_map, "Portal Carousel" ) && text_is( view.m_detail, "Challenge mode" ) && view.m_can_restart;
+
+			state.m_coop_role = coop_role_t::host;
+			pause::build_view( state, view );
+			ok                = ok && view.m_can_restart;
+			state.m_coop_role = coop_role_t::guest;
+			pause::build_view( state, view );
+			ok = ok && !view.m_can_restart;
+
+			state                  = { };
+			state.m_challenge_mode = false;
+			copy_text( state.m_map, "sp_a2_bts6" );
+			pause::build_view( state, view );
+			ok = ok && text_is( view.m_map, "Tube Ride" ) && text_is( view.m_detail, "Single player" ) && !view.m_can_restart;
+
+			state.m_demo_playback  = true;
+			state.m_challenge_mode = true;
+			pause::build_view( state, view );
+			ok = ok && text_is( view.m_detail, "Demo" ) && !view.m_can_restart;
+
+			copy_text( state.m_map, "my_workshop_map" );
+			state.m_demo_playback  = false;
+			state.m_coop_role      = coop_role_t::host;
+			state.m_challenge_mode = false;
+			pause::build_view( state, view );
+			return ok && text_is( view.m_map, "my_workshop_map" ) && text_is( view.m_detail, "Coop" );
+		}
+
+		// what the menu's actions did, in order, and whether the game's UI is up.
+		struct log_t {
+			std::string m_log;
+			bool        m_paused{ true };
+			bool        m_settings{ true };
+		};
+
+		bool log_action( void* context, const char* name ) {
+			static_cast< log_t* >( context )->m_log += std::string( name ) + ";";
+			return true;
+		}
+
+		struct rig_t {
+			Ui                 m_ui;
+			Events             m_events;
+			game_state_t       m_state{ };
+			log_t              m_log{ };
+			pause::PauseScreen m_screen;
+
+			bool start( ) {
+				copy_text( m_state.m_map, "sp_a1_intro2" );
+				m_state.m_challenge_mode = true;
+
+				pause::pause_actions_t actions{ };
+				actions.m_context = &m_log;
+				actions.m_resume  = []( void* context ) {
+                    return log_action( context, "resume" );
+				};
+				actions.m_restart = []( void* context ) {
+					return log_action( context, "restart" );
+				};
+				actions.m_settings = []( void* context ) {
+					return static_cast< log_t* >( context )->m_settings && log_action( context, "settings" );
+				};
+				actions.m_exit = []( void* context ) {
+					return log_action( context, "exit" );
+				};
+				actions.m_quit = []( void* context ) {
+					log_action( context, "quit" );
+				};
+				actions.m_set_mode = []( void* context, run_mode_t mode ) {
+					log_action( context, mode == run_mode_t::practice ? "practice" : "run" );
+				};
+				actions.m_paused = []( void* context ) {
+					return static_cast< const log_t* >( context )->m_paused;
+				};
+				return m_screen.install( { &m_ui, &m_events, &m_state, actions } );
+			}
+
+			void frame( ) {
+				m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+			}
+
+			std::size_t listeners( ) const {
+				return m_events.listener_count( event_t::frame );
+			}
+		};
+
+		// it opens on Resume over the chamber, and nothing reaches it per
+		// frame while it is closed; Escape resumes the game and closes it.
+		bool test_screen_open( ) {
+			rig_t rig;
+			if( !rig.start( ) || rig.listeners( ) != 0 )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			const bool          opened = screen.open( ) && screen.showing( ) && rig.m_ui.showing( pause::PauseScreen::screen_id ) && rig.listeners( ) == 1 &&
+			                    screen.focus( ) == pause::entry_t::resume && text_is( screen.view( ).m_map, "Portal Carousel" ) && screen.view( ).m_can_restart;
+			rig.frame( );
+			const bool stays = screen.showing( );
+
+			screen.key( ui_key::escape );
+			const bool resumed = !screen.showing( ) && !rig.m_ui.showing( pause::PauseScreen::screen_id ) && rig.listeners( ) == 0 && rig.m_log.m_log == "resume;";
+
+			// off: it doesn't open, so the stock menu does.
+			screen.set_enabled( false );
+			const bool off = !screen.open( ) && !screen.showing( ) && rig.listeners( ) == 0;
+			screen.set_enabled( true );
+
+			screen.remove( );
+			return opened && stays && resumed && off && !screen.open( );
+		}
+
+		// the game's UI hiding without the menu (a second start press, a
+		// gameui_hide from the console), the map ending, a load or the row
+		// going off each close it without resuming again.
+		bool test_screen_closes( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			screen.open( );
+			rig.m_log.m_paused = false;
+			rig.frame( );
+			const bool hidden  = !screen.showing( ) && rig.listeners( ) == 0;
+			rig.m_log.m_paused = true;
+
+			screen.open( );
+			rig.m_state.m_loading = true;
+			rig.frame( );
+			const bool loading    = !screen.showing( );
+			rig.m_state.m_loading = false;
+
+			screen.open( );
+			rig.m_state.m_map[ 0 ] = '\0';
+			rig.frame( );
+			const bool left = !screen.showing( );
+			copy_text( rig.m_state.m_map, "sp_a1_intro2" );
+
+			screen.open( );
+			screen.set_enabled( false );
+			rig.frame( );
+			const bool off = !screen.showing( ) && rig.listeners( ) == 0;
+
+			screen.remove( );
+			return hidden && loading && left && off && rig.m_log.m_log.empty( );
+		}
+
+		// Up and Down skip Restart where it can't act; Enter and the entries
+		// call the client: Restart and Exit close the menu first, Settings
+		// opens over it, Tab switches the mode and the switch follows it.
+		bool test_screen_entries( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			screen.open( );
+			screen.key( ui_key::down );
+			const bool restart_focus = screen.focus( ) == pause::entry_t::restart;
+			screen.key( ui_key::enter );
+			const bool restarted = !screen.showing( ) && rig.m_log.m_log == "restart;";
+
+			// a fullgame map: no Restart.
+			copy_text( rig.m_state.m_map, "sp_a2_bts6" );
+			rig.m_state.m_challenge_mode = false;
+			screen.open( );
+			screen.key( ui_key::down );
+			const bool skipped = screen.focus( ) == pause::entry_t::settings;
+			screen.key( ui_key::up );
+			const bool back = screen.focus( ) == pause::entry_t::resume;
+			screen.activate( pause::entry_t::restart );
+			const bool refused = screen.showing( ) && rig.m_log.m_log == "restart;";
+
+			// Settings opens over it; F1 too.
+			screen.key( ui_key::f1 );
+			const bool settings = screen.showing( ) && screen.focus( ) == pause::entry_t::settings && rig.m_log.m_log == "restart;settings;";
+
+			// Tab asks the client to switch; the event moves the switch.
+			screen.key( ui_key::tab );
+			const bool asked = rig.m_log.m_log == "restart;settings;practice;" && screen.mode( ) == run_mode_t::run;
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool switched = screen.mode( ) == run_mode_t::practice;
+
+			// the bottom of the list, then Exit to menu and Quit.
+			for( int step = 0; step < 6; ++step )
+				screen.key( ui_key::down );
+			const bool bottom = screen.focus( ) == pause::entry_t::quit;
+			screen.key( ui_key::enter );
+			const bool quit = rig.m_log.m_log == "restart;settings;practice;quit;";
+			screen.activate( pause::entry_t::exit_to_menu );
+			const bool exited = !screen.showing( ) && rig.listeners( ) == 0 && rig.m_log.m_log == "restart;settings;practice;quit;exit;";
+
+			screen.remove( );
+			return restart_focus && restarted && skipped && back && refused && settings && asked && switched && bottom && quit && exited;
+		}
+
+		// the takeover waits for the client module (never loaded in a test)
+		// and hooks nothing until then; without the signature it doesn't install.
+		bool test_takeover( ) {
+			Events                   events;
+			PauseTakeover            takeover;
+			PauseTakeover::sources_t sources{ };
+			sources.m_events = &events;
+			sources.m_open   = []( void* ) {
+                return true;
+			};
+			if( !PauseTakeover::supported( ) )
+				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
+
+			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr } );
+			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
+			game_state_t state{ };
+			for( std::uint32_t frame = 0; frame <= PauseTakeover::find_interval_frames; ++frame )
+				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
+			const bool waiting = !takeover.hooked( ) && !takeover.game_ui_visible( ) && events.listener_count( event_t::frame ) == 1;
+
+			takeover.remove( );
+			return refused && installed && waiting && events.listener_count( event_t::frame ) == 0;
+		}
+
+		const test_t tests[]{
+		    { "pause view", &test_view },
+		    { "pause screen opens and resumes", &test_screen_open },
+		    { "pause screen closes with the game", &test_screen_closes },
+		    { "pause screen entries", &test_screen_entries },
+		    { "pause takeover waits for the client", &test_takeover },
+		};
+	}
+
+	test_table_t pause_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

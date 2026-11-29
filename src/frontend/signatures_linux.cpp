@@ -27,6 +27,9 @@ namespace p2sr::game {
 			signatures.input_stack_enable_slot             = 10;
 			signatures.input_stack_set_cursor_visible_slot = 11;
 			signatures.input_stack_set_mouse_capture_slot  = 13;
+			// the pause menu's takeover isn't found in client.so yet (#PORT):
+			// without it the stock pause menu stays (docs/re/frontend.md).
+			signatures.engine_vgui_is_game_ui_visible_slot = 3;
 			return signatures;
 		}
 

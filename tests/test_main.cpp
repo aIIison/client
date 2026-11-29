@@ -34,6 +34,7 @@ int main( ) {
 	    boards_tests,
 	    frontend_tests,
 	    livesplit_tests,
+	    pause_tests,
 	};
 
 	bool passed = true;
