@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-29 · maintainer · Every menu is ours; the stock menus are never needed
+**Decision:** the player never has to use a stock Portal 2 menu. The client builds its own
+screens for everything the stock front end offered: the challenge mode browser, fullgame (new
+game, continue, chapter select), practice, demos, game options (video, audio, controls) and a
+coop lobby. The in-game pause menu is the client's own too. `p2sr` keeps starting the game with
+`-vulkan` by default.
+**Means:** this replaces the "Fullgame screen: Settings and the HUD element only" default from
+#98. Each screen is its own task (#92 and new wave 3 issues); a screen that isn't built yet does
+nothing rather than show the stock menu.
+
 ### 2026-11-29 · maintainer · Three contract changes approved
 **Decision:** the maintainer approved the append-only contract changes #109 (a store read for a
 chamber's PB history), #126 (UI calls for mod stylesheets and fonts, and the `/p2sr/theme/`
