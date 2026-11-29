@@ -22,6 +22,8 @@ namespace p2sr::sandbox {
 				options.m_settings = true;
 			else if( argument == "--menu" )
 				options.m_menu = true;
+			else if( argument == "--mods" )
+				options.m_mods = true;
 			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
@@ -42,7 +44,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -79,6 +81,10 @@ namespace p2sr::sandbox {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_menu.start( ) )
 				std::printf( "the main menu couldn't start\n" );
+		} else if( m_options.m_mods ) {
+			add_sample_settings( m_config );
+			if( !m_settings.install( ) || !m_mods.start( ) )
+				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_settings ) {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_settings.open( ) )

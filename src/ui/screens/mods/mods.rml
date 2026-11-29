@@ -6,7 +6,8 @@
 	<!--
 		The Mods page in Settings (task 3.10). Every row comes from the mod
 		loader through the 'mods' data model (mods/mods_screen): state is 0
-		loaded, 1 off in Run mode, 2 off, 3 error. The navigation is Settings'
+		loaded, 1 off in Run mode, 2 off, 3 error; a mod without a version never
+		got as far as its manifest, so its kind isn't known. The navigation is Settings'
 		own (SettingsScreen::bind_navigation), bound into this model.
 	-->
 	<style>
@@ -121,7 +122,7 @@
 						<div class="mod-text">
 							<div class="mod-title">
 								<span class="setting-label">{{ mod.name }}</span><span class="mod-version" data-if="mod.version != ''">{{ mod.version }}</span>
-								<span class="badge" data-if="mod.native">Native</span><span class="badge" data-if="!mod.native">Content</span>
+								<span class="badge" data-if="mod.version != '' &amp;&amp; mod.native">Native</span><span class="badge" data-if="mod.version != '' &amp;&amp; !mod.native">Content</span>
 								<span class="badge behind" data-if="mod.practice_only">Practice only</span>
 							</div>
 							<div class="setting-description" data-if="mod.author != ''">by {{ mod.author }}</div>

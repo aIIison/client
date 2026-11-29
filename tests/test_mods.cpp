@@ -558,16 +558,17 @@ namespace p2sr::tests {
 			sources.m_status   = []( void* context ) {
                 return sample_status( *static_cast< Config* >( context ) );
 			};
-			if( !screen.install( sources ) )
+			if( !screen.install( sources ) ) {
 				return false;
+			}
 
 			const mods::mod_row_t* rows  = screen.rows( );
 			const bool             shown = screen.row_count( ) == 3 && rows[ 0 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::loaded ) && rows[ 0 ].m_native &&
 			                   rows[ 1 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::off_in_run ) && std::strstr( rows[ 1 ].m_detail, "Practice" ) &&
 			                   rows[ 2 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::failed ) && std::strcmp( rows[ 2 ].m_detail, "mod.json isn't valid JSON" ) == 0 &&
-			                   !rows[ 2 ].m_switchable && std::strcmp( screen.status_text( ), "1 loaded, 1 failed" ) == 0;
+			                   !rows[ 2 ].m_switchable && std::strcmp( screen.status_text( ), "2 loaded, 1 failed" ) == 0;
 			const bool page = settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0 &&
-			                  std::strcmp( settings.pages( )[ 0 ].m_subtitle, "1 loaded, 1 failed" ) == 0;
+			                  std::strcmp( settings.pages( )[ 0 ].m_subtitle, "2 loaded, 1 failed" ) == 0;
 
 			// switching the loaded mod off waits for the next start; the broken one has no switch.
 			const bool toggled = screen.toggle( 0 ) && !config.toggle( config.find( "mods.jumps" ) ) && screen.rows( )[ 0 ].m_pending &&
