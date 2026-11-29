@@ -239,8 +239,7 @@ namespace p2sr {
 			updates = m_config.add( { trigger_updates_setting, "client", "Triggers", "Update the community trigger sets",
 			                          "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.",
 			                          setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, false } );
-		const std::string                     agent = std::string{ "P2SR-Client/" } + version( );
-		const triggers::base_update_options_t update{ nullptr, nullptr, agent.c_str( ), unix_time( ), nullptr };
+		const triggers::base_update_options_t update{ nullptr, nullptr, user_agent( ), unix_time( ), nullptr };
 		const bool                            online = updates == invalid_setting || m_config.toggle( updates );
 		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ), online ? &update : nullptr );
 		require( m_events.add_listener< level_start_event_t >(

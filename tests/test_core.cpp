@@ -189,7 +189,7 @@ namespace p2sr::tests {
 				Client            fresh;
 				const std::string folder = ( root / "data" ).u8string( );
 				skip_trigger_update( folder );
-				const bool        ok     = fresh.startup( { folder.c_str( ), false } ) && fresh.errors( ).empty( ) && fs::is_directory( root / "data" );
+				const bool ok = fresh.startup( { folder.c_str( ), false } ) && fresh.errors( ).empty( ) && fs::is_directory( root / "data" );
 				// a started client has a store session; cached_response waits
 				// for the queued session write to land.
 				std::string     body;
