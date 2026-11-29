@@ -20,7 +20,7 @@ namespace p2sr::tests {
 	namespace {
 		// the interface slots and console ABI other areas rely on, and a base
 		// game profile whose signatures parse. a null field is unavailable on
-		// this OS (Linux has none yet, #36), so only filled fields are checked.
+		// this OS, so only filled fields are checked.
 		bool test_interface_abi_contract( ) {
 			static_assert( sdk::IVEngineClient::get_screen_size_slot == 5 );
 			static_assert( sdk::IVEngineClient::get_max_clients_slot == 20 );

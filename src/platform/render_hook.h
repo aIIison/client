@@ -57,12 +57,6 @@ namespace p2sr {
 		// the state as p2sr_status prints it; null while nothing is wrong.
 		const char* problem( ) const noexcept;
 
-		// the wall time spent in our part of Present, last frame, in
-		// microseconds: the overhead to watch with no UI visible.
-		std::uint32_t last_frame_cost_us( ) const noexcept {
-			return m_frame_cost_us.load( std::memory_order_relaxed );
-		}
-
 	private:
 		using present_fn_t = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9* device, const RECT* source, const RECT* destination, HWND window, const RGNDATA* dirty );
 		using reset_fn_t   = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
@@ -80,8 +74,8 @@ namespace p2sr {
 		void read_back_buffer( IDirect3DDevice9* device ) noexcept;
 		void set_state( render_state_t state );
 
-		// appends a line to the log file, if there is one.
-		void log( const char* text );
+		// appends a printf-style line to the log file, if there is one.
+		void log( const char* format, ... );
 
 		VmtHook                          m_present;
 		VmtHook                          m_reset;
@@ -90,7 +84,6 @@ namespace p2sr {
 		std::atomic< render_state_t >    m_state{ render_state_t::off };
 		std::atomic< std::int32_t >      m_width{ };
 		std::atomic< std::int32_t >      m_height{ };
-		std::atomic< std::uint32_t >     m_frame_cost_us{ };
 		std::atomic< IDirect3DDevice9* > m_device{ };
 		std::atomic_bool                 m_attached{ };
 		std::atomic_bool                 m_attach_failed{ };

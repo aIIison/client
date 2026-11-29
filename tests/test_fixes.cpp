@@ -33,7 +33,7 @@
 // ported from p2boost's tests/test_main.cpp: the pure algorithms every fix
 // exports, and the Windows signatures against the bytes p2boost recorded
 // from build 23973718. a null signature is unavailable on this OS (all of
-// Linux until task 3.9), so only filled ones are checked against bytes; the
+// Linux until #100), so only filled ones are checked against bytes; the
 // algorithms run everywhere.
 namespace p2sr::tests {
 	namespace {

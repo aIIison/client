@@ -20,9 +20,6 @@ namespace p2sr {
 	// "p2sr" prefix already colored, message follows the given color codes.
 	void console_print( const char* format, ... );
 
-	// prints with the whole message in one color and resets to normal afterwards.
-	void console_print_color( console_color color, const char* format, ... );
-
 	// print through tier0's spew from now on, and make the calling thread the
 	// main thread: text printed from any other thread is queued and printed
 	// by console_flush, because tier0's spew interleaves when two threads

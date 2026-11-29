@@ -3,6 +3,7 @@
 #include "store_schema.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 
 #include <sqlite3.h>
 
@@ -37,8 +38,8 @@ namespace p2sr::tests {
 
 		attempt_t make_attempt( const char* map, const char* category, attempt_result_t result, std::int32_t ticks, std::int64_t started_at, bool practice ) {
 			attempt_t attempt{ };
-			std::snprintf( attempt.m_map, sizeof( attempt.m_map ), "%s", map );
-			std::snprintf( attempt.m_category, sizeof( attempt.m_category ), "%s", category );
+			copy_text( attempt.m_map, map );
+			copy_text( attempt.m_category, category );
 			attempt.m_result     = result;
 			attempt.m_ticks      = ticks;
 			attempt.m_started_at = started_at;

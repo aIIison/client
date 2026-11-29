@@ -151,7 +151,7 @@ namespace p2sr {
 ### Console
 - Commands live in a static `command_t` table (name, help, handler, completion).
 - Parse arguments strictly and reject bad input rather than coercing it.
-- All output goes through `console_print( "[p2sr] ...\n" )` or `console_print_color( ... )`:
+- All output goes through `console_print( "[p2sr] ...\n" )`:
   lowercase after the tag, printf-style formatting, ending in `\n`. Text from worker threads is
   queued and printed on the main thread.
 

@@ -158,10 +158,10 @@ The area structs are **not** frozen: the area's own task adds fields to them. A 
 means unavailable on that OS, so whatever needs it stays off and says why. Every signature has a
 `docs/re/` note. `game::detect( modules )`, `game::active( )` and `game::portal2( )` are as in
 p2boost. Only Portal 2 ships (decisions log, 2026-11-27); another game would be one more
-`profile_t` pointing at its own area structs. The engine area currently holds the client module
-path, the file names of the modules it looks up, tier0's mangled `ConColorMsg` export and
-p2boost's `dxvk_device` signature, Windows only; the Linux values wait for the Linux binaries
-(#36, #8).
+`profile_t` pointing at its own area structs. The engine area holds the client module
+path, the file names of the modules it looks up, tier0's mangled `ConColorMsg` export,
+p2boost's `dxvk_device` signature and the engine bridge's signatures, with values for both
+OSes in its `signatures_windows.cpp` and `signatures_linux.cpp`.
 
 ## `core/config.h`
 
@@ -179,8 +179,8 @@ them without hand-written rows.
   clamping, `reset( id )`, `profile( )` / `set_profile( )`, and `add_listener` /
   `remove_listener` (function pointer plus context, called after a value changes).
 
-Each feature adds its settings while it installs. The in-memory model is implemented now; the
-file format and the worker are task 1.4 (#9).
+Each feature adds its settings while it installs. The model, the file format and the save
+worker are implemented in `data/config.cpp` and `data/config_file.cpp` (task 1.4, #9).
 
 ## `data/store.h`
 
@@ -226,7 +226,8 @@ values are read once per frame and only the ones marked dirty are pushed.
   screen), `set_hud_visible( )`, `hud_visible( )`. The HUD system (#14) owns the element
   registry and saved positions on top of these.
 
-The stub reports `available( ) == false` until task 1.2 (#7).
+`available( )` is true once the render hook has attached the backend to the game's device (or
+in `ui_sandbox`); until then, and when the renderer isn't found, every call is a safe no-op.
 
 ## `os/os.h`
 

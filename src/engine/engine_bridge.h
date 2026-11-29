@@ -27,7 +27,7 @@ namespace p2sr {
 		waiting,      // the core loaded first; waiting for the client module
 		hooked,       // the frame hook is in; the rest installs on the game thread
 		running,      // installed; the parts that failed are listed
-		unsupported,  // nothing to hook on this OS yet (Linux, #36)
+		unsupported,  // no module names for this OS
 		failed,       // the client module never came, or its frame hook failed
 	};
 
@@ -44,7 +44,7 @@ namespace p2sr {
 	// installs everything else. each piece fails closed: an event whose hook
 	// is missing stays unavailable (Events::available) and the reason is
 	// listed in p2sr_status, and nothing else is affected. events only the
-	// server sees are unavailable on a coop guest (#27).
+	// server sees are unavailable on a coop guest (#103).
 	class EngineBridge {
 	public:
 		static constexpr std::uint32_t poll_interval_ms{ 50 };

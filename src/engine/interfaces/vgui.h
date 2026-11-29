@@ -131,35 +131,4 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// IScheme resolves the existing engine font selected by the profiler.
-	class IScheme final : public Interface {
-	public:
-		static constexpr std::size_t get_font_slot{ 3 };
-
-		unsigned long GetFont( const char* name, bool proportional ) {
-			using function_t = unsigned long( P2SR_THISCALL* )( void*, const char*, bool );
-			return invoke< get_font_slot, function_t >( name, proportional );
-		}
-
-		Address GetFontAddress( ) const noexcept {
-			return method( get_font_slot );
-		}
-	};
-
-	// VGUI_Scheme010 returns the live scheme without duplicating font resources.
-	class ISchemeManager final : public Interface {
-	public:
-		static constexpr const char* version{ "VGUI_Scheme010" };
-		static constexpr std::size_t get_scheme_slot{ 8 };
-
-		IScheme* GetIScheme( unsigned long handle ) {
-			using function_t = IScheme*(P2SR_THISCALL*)( void*, unsigned long );
-			return invoke< get_scheme_slot, function_t >( handle );
-		}
-
-		Address GetISchemeAddress( ) const noexcept {
-			return method( get_scheme_slot );
-		}
-	};
-
 }

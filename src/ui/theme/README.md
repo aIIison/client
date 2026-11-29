@@ -1,8 +1,8 @@
 # Design system
 
 The RmlUi theme every screen, HUD element and content mod builds on. It turns the mockups in
-`docs/mockups/` into tokens and components. Open `gallery.rml` (in `ui_sandbox`, or any RmlUi
-host until task 1.2 lands) to see every component in every state.
+`docs/mockups/` into tokens and components. Open `gallery.rml` (in `ui_sandbox`, or the game
+with `-p2sr_ui_test`) to see every component in every state.
 
 | File | What it holds |
 |---|---|

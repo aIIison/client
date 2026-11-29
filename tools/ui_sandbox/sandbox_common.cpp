@@ -2,6 +2,7 @@
 
 #include "os.h"
 #include "sample_settings.h"
+#include "text.h"
 #include "ui_backend.h"
 #include "version.h"
 
@@ -49,8 +50,8 @@ namespace p2sr::sandbox {
 	bool Sandbox::start( IDirect3DDevice9* device, void* window ) {
 		// the documents and the theme are copied next to the executable.
 		const std::string executable = os::executable_path( );
-		const std::size_t slash      = executable.find_last_of( '/' );
-		const std::string ui         = ( slash == std::string::npos ? std::string{ "." } : executable.substr( 0, slash ) ) + "/ui";
+		const std::string folder     = folder_of( executable );
+		const std::string ui         = ( folder.empty( ) ? std::string{ "." } : folder ) + "/ui";
 
 		UiBackend& backend = UiBackend::instance( );
 		UiBackend::set_log_sink( []( const char* line ) {

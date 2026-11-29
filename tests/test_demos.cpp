@@ -3,6 +3,7 @@
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 
 #include <cstdio>
 #include <cstring>
@@ -60,7 +61,7 @@ namespace p2sr::tests {
 			demo_t      index[ 5 ]{ };
 			const char* files[]{ "e.dem", "d.dem", "c.dem", "b.dem", "a.dem" };  // newest first
 			for( int entry = 0; entry < 5; ++entry )
-				std::snprintf( index[ entry ].m_file, sizeof( index[ entry ].m_file ), "%s", files[ entry ] );
+				copy_text( index[ entry ].m_file, files[ entry ] );
 			index[ 1 ].m_pb = true;
 			index[ 4 ].m_pb = true;
 

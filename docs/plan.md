@@ -180,16 +180,16 @@ Every `src/` subfolder is an include directory, so includes are bare filenames
 ```
 src/
   os/          the only OS-specific layer: module enumeration, memory protection, threads,
-               paths, dynamic loading, calling-convention aliases, asm thunks per compiler
+               paths, dynamic loading, window and input, calling-convention aliases, asm thunks per compiler
   boot/        p2sr.exe (Windows) and p2sr wrapper (Linux)
-  core/        library entry, Client class, feature table, events, console output, config, version
+  core/        library entry, Client class, feature table, events, file and text helpers, test mode, version
   memory/      hooks, patterns, VMT, x86 helpers, PE and ELF image parsing (seeded from p2boost)
-  engine/      interfaces, SDK types, console, cvars, game context, game profiles per OS (seeded from p2boost)
-  platform/    renderer chain check, D3D9 (DXVK) present/reset hook, window and input
+  engine/      interfaces, SDK types, console output, cvars, game context, game profiles per OS (seeded from p2boost)
+  platform/    renderer chain check, D3D9 (DXVK) present/reset hook
   ui/          RmlUi integration: render backend, system/file interfaces, font loading
   ui/theme/    RCSS design system (tokens, components)
   ui/screens/  RML documents per screen
-  data/        SQLite store (attempts, PBs, splits), config files, CM map table
+  data/        SQLite store (attempts, PBs, splits), config (`config.cpp`), CM map table
   features/    timer/  cm/  demos/  hud/  practice/  fullgame/  coop/  triggers/  menu/  settings/
   fixes/       performance fixes (ported from p2boost)
   frontend/    front-end trims: no intro, no background map, stock menu hidden, lean mounts
@@ -437,9 +437,8 @@ Wave 4  HUD editor · Leaderboard lookup · DXVK upgrade · Packaging · Polish
 ```
 
 ### Wave 0: Foundation
-0.1 lands first; 0.2–0.5 and 0.7 then run in parallel; 0.6 follows 0.2 and 0.3. Until 0.6
-lands, the seeded `memory/` and `engine/` files build on Windows only (gated in their
-`sources.cmake`), so Linux CI stays green.
+0.1 landed first; 0.2–0.5 and 0.7 then ran in parallel; 0.6 followed 0.2 and 0.3. With 0.6
+landed, `memory/` and `engine/` build on both OSes.
 
 | # | Task | Output |
 |---|---|---|
@@ -502,8 +501,8 @@ approval) · optional DXVK upgrade · installer/package for both OSes ·
 update check · docs.
 
 ### Issue status
-Waves 0 to 2 are filed as issues. Wave 3 and 4 issues get written once Wave 1 lands, so their
-specs can name real headers instead of guesses.
+Waves 0 to 2 and wave 3 are filed as issues (wave 3 as #91–#106); wave 4 issues get written
+when wave 3 is nearly done, so their specs can name real headers instead of guesses.
 
 ### Critical path
 `0.1 → 0.7 → 1.2 → 2.1 → 3.1` is the longest chain (renderer RE, render, menu, CM browser). Put

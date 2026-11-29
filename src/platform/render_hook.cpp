@@ -1,6 +1,5 @@
 #include "render_hook.h"
 
-#include "clock.h"
 #include "engine_signatures.h"
 #include "game_profile.h"
 #include "platform_signatures.h"
@@ -10,7 +9,7 @@
 #include "vmt.h"
 
 #include <chrono>
-#include <cstdio>
+#include <cstdarg>
 
 namespace p2sr {
 	RenderHook* RenderHook::m_instance{ };
@@ -108,17 +107,23 @@ namespace p2sr {
 
 	void RenderHook::set_state( render_state_t state ) {
 		m_state.store( state, std::memory_order_release );
-		log( render_state_text( state ) );
+		log( "%s", render_state_text( state ) );
 	}
 
-	void RenderHook::log( const char* text ) {
+	void RenderHook::log( const char* format, ... ) {
 		if( m_log_file.empty( ) )
 			return;
 
+		const std::string prefixed = std::string{ "[p2sr] render: " } + format;
+		char              line[ 512 ]{ };
+		std::va_list      arguments;
+		va_start( arguments, format );
+		const std::size_t length = os::format_log_line( line, sizeof( line ), prefixed.c_str( ), arguments );
+		va_end( arguments );
+
 		// the path is UTF-8; a user name may have any letter in it.
-		const std::string     line = std::to_string( unix_time( ) ) + " [p2sr] render: " + ( text ? text : "" ) + "\n";
 		const std::lock_guard lock{ m_log_mutex };
-		os::append_file( m_log_file, line.data( ), line.size( ) );
+		os::append_file( m_log_file, line, length );
 	}
 
 	void RenderHook::watch( ) {
@@ -127,8 +132,7 @@ namespace p2sr {
 		portal2_modules_t                  modules;
 
 		// without the renderer's module names for this OS there is nothing to
-		// wait for. On Linux they arrive with the engine's Linux signatures
-		// (#8); the values are in docs/re/renderer.md.
+		// wait for; the values are in docs/re/renderer.md.
 		if( !game::portal2_engine_signatures( ).shader_api_module ) {
 			set_state( render_state_t::no_device );
 			return;
@@ -222,7 +226,6 @@ namespace p2sr {
 	HRESULT P2SR_STDCALL RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination, HWND window, const RGNDATA* dirty ) {
 		RenderHook* instance = m_instance;
 		if( instance && device == instance->m_device.load( std::memory_order_acquire ) ) {
-			const auto begin   = std::chrono::steady_clock::now( );
 			UiBackend& backend = UiBackend::instance( );
 
 			// RmlUi starts on the presenting thread, the one that draws.
@@ -234,9 +237,6 @@ namespace p2sr {
 			}
 			if( instance->m_attached.load( std::memory_order_relaxed ) )
 				backend.frame( instance->m_width.load( std::memory_order_relaxed ), instance->m_height.load( std::memory_order_relaxed ) );
-
-			const auto elapsed = std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - begin ).count( );
-			instance->m_frame_cost_us.store( static_cast< std::uint32_t >( elapsed ), std::memory_order_relaxed );
 		}
 
 		// a device we don't draw on, or after remove: straight through.
@@ -252,14 +252,12 @@ namespace p2sr {
 		const HRESULT result = m_original_reset.load( std::memory_order_acquire )( device, parameters );
 		if( ours ) {
 			// a reset is rare (video mode changes), so it is logged.
-			char text[ 96 ];
 			if( SUCCEEDED( result ) ) {
 				instance->read_back_buffer( device );
-				std::snprintf( text, sizeof( text ), "device reset, back buffer %dx%d", instance->m_width.load( std::memory_order_relaxed ), instance->m_height.load( std::memory_order_relaxed ) );
+				instance->log( "device reset, back buffer %dx%d", instance->m_width.load( std::memory_order_relaxed ), instance->m_height.load( std::memory_order_relaxed ) );
 			} else {
-				std::snprintf( text, sizeof( text ), "device reset failed (0x%08lx)", static_cast< unsigned long >( result ) );
+				instance->log( "device reset failed (0x%08lx)", static_cast< unsigned long >( result ) );
 			}
-			instance->log( text );
 		}
 
 		return result;

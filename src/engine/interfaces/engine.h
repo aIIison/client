@@ -11,7 +11,6 @@ namespace p2sr::sdk {
 	class IVEngineClient final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineClient015" };
-		static constexpr std::size_t client_cmd_slot{ 7 };
 		static constexpr std::size_t get_screen_size_slot{ 5 };
 		static constexpr std::size_t get_local_player_slot{ 12 };
 		static constexpr std::size_t get_max_clients_slot{ 20 };
@@ -106,10 +105,6 @@ namespace p2sr::sdk {
 
 		Address GetMaxClientsAddress( ) const noexcept {
 			return method( get_max_clients_slot );
-		}
-
-		Address ClientCmdAddress( ) const noexcept {
-			return method( client_cmd_slot );
 		}
 	};
 

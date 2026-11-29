@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-planning-ff8a1f" alt="Status: planning">
+  <img src="https://img.shields.io/badge/status-in%20development-ff8a1f" alt="Status: in development">
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-0d1117" alt="Windows and Linux">
   <img src="https://img.shields.io/badge/renderer-Vulkan%20(--vulkan)-ff8a1f" alt="Vulkan renderer">
   <img src="https://img.shields.io/badge/game-Portal%202-2ea8ff" alt="Portal 2">
@@ -24,8 +24,9 @@
 </p>
 
 > [!NOTE]
-> **Nothing is built yet.** This repository currently holds the plan, the design mockups and the
-> contributor setup. Work is tracked as issues, grouped by wave and milestone.
+> **In development, not released.** The client builds for Windows and Linux, but many
+> features are unfinished and there is no packaged release yet. Work is tracked as issues,
+> grouped by wave and milestone.
 
 > [!WARNING]
 > **P2SR Client is not approved for Portal 2 speedrun submissions.** Until verifiers approve it,

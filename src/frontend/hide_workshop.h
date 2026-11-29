@@ -18,7 +18,8 @@ namespace p2sr {
 		// mainmenu_new.res.
 		static constexpr const char* panel_names[]{ "BtnCommunity", "BtnPlayCommunityMaps", "BtnPlaytestDemos" };
 
-		// true when the running OS has the values it needs (Windows for now).
+		// true when the running OS has the values it needs (Windows for now; the Linux
+		// signatures are empty until the port, #16).
 		static bool supported( ) noexcept;
 
 		~HideWorkshop( );

@@ -44,8 +44,8 @@ upstream commit, in its own folder as `triggers/base/<map>.triggers.json` next t
   `triggers/user/` still load, and `p2sr_status` says why on its `triggers base:` line; when all
   is well that line reads `152 sets at a3c5992, 0 updated this start`.
 
-Fetching newer upstream commits online, without a client release, is left to the trigger editor
-task (3.13); `import_upstream` is the conversion it can reuse.
+Fetching newer upstream commits online, without a client release, is #106 (the trigger editor
+is #105); `import_upstream` is the conversion it can reuse.
 
 ## The format
 

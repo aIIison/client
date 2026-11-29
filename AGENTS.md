@@ -7,8 +7,7 @@ human running it. Read it fully before touching anything. `CLAUDE.md` and
 ## Read first, every time
 1. [docs/plan.md](docs/plan.md): what we're building, the waves, the architecture.
 2. [docs/style.md](docs/style.md): code style. Matches p2boost, plus cross-platform rules.
-3. `docs/contracts.md`: the frozen shared interfaces. It is written by task 0.3 and doesn't
-   exist before Wave 0 lands.
+3. `docs/contracts.md`: the frozen shared interfaces.
 4. [docs/decisions.md](docs/decisions.md): everything the maintainers have asked for, newest
    first. It overrides older wording anywhere else.
 5. The GitHub issue you're working on. It is your spec.
@@ -111,9 +110,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 ## Testing in the game
 The person running you is usually using the same computer. In-game testing must never get in
 their way.
-- Start the game through `scripts/game_test.ps1` (task 1.8) once it exists. Until then: windowed,
-  small, started without focus (`-windowed -noborder -w 640 -h 360 -novid`), never brought to the
-  front. On Linux, run it under a headless or nested compositor (e.g. `gamescope --backend headless`).
+- Start the game through `scripts/game_test.ps1`: windowed, small, started without focus
+  (`-windowed -noborder -w 640 -h 360 -novid`), never brought to the front. On Linux, run it under a headless or nested compositor (e.g. `gamescope --backend headless`).
 - Never take the mouse or keyboard: no computer-use, input injection, focus stealing or cursor
   capture on the user's desktop. Drive the game through console commands, `-p2sr_test` scripts
   and the net console, and read results from logs (`-condebug`, our log), not screenshots of their screen.

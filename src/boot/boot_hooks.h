@@ -5,8 +5,8 @@
 // p2sr.exe lives outside the game folder, but launcher.dll and the modules it
 // loads take the base dir, the filesystem_stdio.dll path and the command line
 // from the process (docs/re/loader.md). these hooks make the process report
-// the game's executable and command line instead. they belong in os/ and move
-// there once task 0.6 (#17) lands.
+// the game's executable and command line instead. they patch Windows'
+// kernelbase, which only the boot step loads, so they stay here.
 namespace p2sr::boot {
 	// from now on, GetModuleFileNameA/W report game_executable for the main
 	// module and GetCommandLineA/W return command_line (both UTF-8 here).

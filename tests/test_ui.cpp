@@ -12,6 +12,7 @@
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 #include "ui.h"
 #include "ui_backend.h"
 #include "window.h"
@@ -623,7 +624,7 @@ namespace p2sr::tests {
 
 			void record( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t at ) {
 				attempt_t attempt{ };
-				std::snprintf( attempt.m_map, sizeof( attempt.m_map ), "%s", map );
+				copy_text( attempt.m_map, map );
 				std::snprintf( attempt.m_category, sizeof( attempt.m_category ), "cm" );
 				attempt.m_result     = result;
 				attempt.m_ticks      = ticks;

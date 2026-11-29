@@ -9,7 +9,7 @@
 // CMaterialSystem::EndFrame. Recovered by p2boost from Portal 2 build
 // 23973718 on Windows and carried over unchanged (docs/re/fixes.md). They
 // are only read once materials_end_frame matched, so on an OS without that
-// signature (Linux, task 3.9) they are never used.
+// signature (Linux, #100) they are never used.
 namespace p2sr::material_system {
 
 	// CMaterialSystem layout around the queued-context ring, and the
