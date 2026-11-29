@@ -14,7 +14,8 @@ namespace p2sr {
 	// points, projected with the engine's world-to-screen matrix every frame
 	// and drawn by the UI on the game's picture. Client-side only: no
 	// entities, nothing on the network. Walls don't hide them: the picture's
-	// depth isn't available where the UI draws. Shapes stay until cleared.
+	// depth isn't available where the UI draws. A segment passing behind
+	// the camera is cut there. Shapes stay until cleared.
 	// Game thread only.
 	class WorldDraw {
 	public:
@@ -23,7 +24,12 @@ namespace p2sr {
 		// false when the list is full.
 		bool add_box( const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour ) noexcept;
 		bool add_line( const vector_t& from, const vector_t& to, std::uint32_t colour ) noexcept;
-		void clear( ) noexcept;
+		// a short label centred above a world point, drawn in line strokes:
+		// letters (shown upper case), digits, space and - . : / + _ ; other
+		// characters are left blank. up to max_text characters.
+		bool                         add_text( const vector_t& at, const char* text, std::uint32_t colour ) noexcept;
+		static constexpr std::size_t max_text{ 31 };
+		void                         clear( ) noexcept;
 
 		std::size_t count( ) const noexcept {
 			return m_count;
@@ -42,6 +48,7 @@ namespace p2sr {
 		enum class shape_kind_t : std::uint8_t {
 			box,
 			line,
+			text,
 		};
 
 		struct shape_t {
@@ -50,6 +57,7 @@ namespace p2sr {
 			vector_t      m_b;  // box: size; line: to
 			float         m_yaw;
 			std::uint32_t m_colour;
+			char          m_text[ max_text + 1 ];
 		};
 
 		std::array< shape_t, max_shapes > m_shapes{ };
@@ -60,4 +68,13 @@ namespace p2sr {
 	// a box's twelve edges as world points (corner pairs), rotated by yaw
 	// degrees about the vertical axis through its centre.
 	void box_edges( const vector_t& centre, const vector_t& size, float yaw, vector_t ( &edges )[ 12 ][ 2 ] ) noexcept;
+
+	// the 14-segment strokes of a character (bit n is segment n, in the
+	// common alphanumeric display order: a b c d e f g1 g2 h j k l m n, then
+	// the dot); 0 for a blank or unknown character.
+	std::uint16_t glyph_segments( char character ) noexcept;
+
+	// a label's strokes into out from count on (stopping at the buffer's
+	// capacity), centred above the screen point x, y.
+	void add_label( screen_line_t* out, std::size_t& count, const char* text, float x, float y, std::uint32_t colour ) noexcept;
 }

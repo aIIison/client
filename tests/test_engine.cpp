@@ -591,16 +591,36 @@ namespace p2sr::tests {
 			lines->read( count );
 			if( count != 0 || !draw.add_box( { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) || !draw.add_line( { 100, 20, 30 }, { -100, 20, 30 }, 0xFFFFFFFFu ) )
 				return false;
-			// the box's 12 edges are in front; the line ends behind the camera and is left out.
+			// the box's 12 edges are in front; the line passes behind the camera and is cut there.
 			draw.frame( lines.get( ), view, 1280, 720 );
 			const screen_line_t* drawn = lines->read( count );
-			if( count != 12 || drawn[ 0 ].m_colour != 0xFF00FFFFu )
+			if( count != 13 || drawn[ 0 ].m_colour != 0xFF00FFFFu || drawn[ 12 ].m_colour != 0xFFFFFFFFu )
+				return false;
+			// all of a segment behind: nothing; across: one cut end, the other where it projects.
+			float x0, y0, x1, y1;
+			if( segment_to_screen( view, { -10, 20, 30 }, { 0, 20, 30 }, 1280, 720, x0, y0, x1, y1 ) || !segment_to_screen( view, { 0, 20, 30 }, { 110, 20, 30 }, 1280, 720, x0, y0, x1, y1 ) ||
+			    std::fabs( x1 - 640 ) > 0.01f || std::fabs( y1 - 360 ) > 0.01f )
 				return false;
 			draw.clear( );
 			draw.frame( lines.get( ), view, 1280, 720 );
 			lines->read( count );
 			if( count != 0 || draw.busy( ) )
 				return false;
+			// a label: each character's strokes, above its point; blanks draw nothing.
+			if( glyph_segments( '0' ) == 0 || glyph_segments( ' ' ) != 0 || glyph_segments( 'a' ) != glyph_segments( 'A' ) || glyph_segments( '~' ) != 0 )
+				return false;
+			int strokes = 0;
+			for( const char character : { 'H', 'I' } ) {
+				for( std::uint16_t bits = glyph_segments( character ); bits; bits &= static_cast< std::uint16_t >( bits - 1 ) )
+					++strokes;
+			}
+			if( !draw.add_text( { 200, 20, 30 }, "H I", 0xFFFFFFFFu ) )
+				return false;
+			draw.frame( lines.get( ), view, 1280, 720 );
+			drawn = lines->read( count );
+			if( count != static_cast< std::size_t >( strokes ) || drawn[ 0 ].m_y0 > 360 || drawn[ 0 ].m_y1 > 360 )
+				return false;
+			draw.clear( );
 			for( std::size_t index = 0; index < WorldDraw::max_shapes; ++index )
 				draw.add_line( { 100, 0, 0 }, { 110, 0, 0 }, 0 );
 			return !draw.add_line( { 100, 0, 0 }, { 110, 0, 0 }, 0 );

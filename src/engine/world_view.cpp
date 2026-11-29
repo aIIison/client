@@ -23,6 +23,33 @@ namespace p2sr {
 		return true;
 	}
 
+	bool segment_to_screen( const view_matrix_t& matrix, const vector_t& from, const vector_t& to, float width, float height, float& x0, float& y0, float& x1, float& y1 ) noexcept {
+		constexpr float near_w{ 0.001f };
+		float           a[ 4 ], b[ 4 ];
+		transform( matrix, from.m_x, from.m_y, from.m_z, 1.0f, a );
+		transform( matrix, to.m_x, to.m_y, to.m_z, 1.0f, b );
+		if( a[ 3 ] < near_w && b[ 3 ] < near_w )
+			return false;
+
+		// clip coordinates are linear along the segment: move the end behind
+		// the camera to where w reaches the near limit.
+		const auto cut = [ & ]( float( &behind )[ 4 ], const float( &front )[ 4 ] ) {
+			const float t = ( near_w - behind[ 3 ] ) / ( front[ 3 ] - behind[ 3 ] );
+			for( int index = 0; index < 4; ++index )
+				behind[ index ] += ( front[ index ] - behind[ index ] ) * t;
+		};
+		if( a[ 3 ] < near_w )
+			cut( a, b );
+		else if( b[ 3 ] < near_w )
+			cut( b, a );
+
+		x0 = ( 0.5f + 0.5f * a[ 0 ] / a[ 3 ] ) * width;
+		y0 = ( 0.5f - 0.5f * a[ 1 ] / a[ 3 ] ) * height;
+		x1 = ( 0.5f + 0.5f * b[ 0 ] / b[ 3 ] ) * width;
+		y1 = ( 0.5f - 0.5f * b[ 1 ] / b[ 3 ] ) * height;
+		return true;
+	}
+
 	bool invert( const view_matrix_t& matrix, view_matrix_t& out ) noexcept {
 		// Gauss-Jordan with partial pivoting on [ matrix | identity ].
 		double work[ 4 ][ 8 ];

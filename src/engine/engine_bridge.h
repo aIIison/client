@@ -247,6 +247,7 @@ namespace p2sr {
 		static void P2SR_CDECL DebugTeleportCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
+		void                   debug_draw_frame( ) noexcept;
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 
@@ -306,6 +307,7 @@ namespace p2sr {
 		ConsoleCommandRegistry   m_commands;
 		EngineModConsole         m_mod_console{ m_commands };
 		WorldDraw                m_world_draw;
+		bool                     m_debug_draw{ };    // p2sr_debug_draw
 		ScreenLines*             m_screen_lines{ };  // after m_commands: it removes its commands first
 		sdk::IVEngineClient*     m_engine_client{ };
 		sdk::server_globals_t*   m_server_globals{ };

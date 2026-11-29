@@ -327,7 +327,7 @@ namespace p2sr {
 			                &ChallengeModeCommand );
 			m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
 			m_cheats          = m_commands.find_variable( "sv_cheats" );
-			m_commands.add( "p2sr_debug_draw", "Draw a box around the player (again: clear it), to check world drawing.", &DebugDrawCommand );
+			m_commands.add( "p2sr_debug_draw", "Draw a box around the player, a line along the view and a label, following the player (again: off). Checks world drawing.", &DebugDrawCommand );
 			m_commands.add( "p2sr_debug_project", "Project a point in front of the player to the screen and cast the screen centre back (world drawing check).", &DebugProjectCommand );
 			m_commands.add( "p2sr_debug_teleport", "Move the local player: p2sr_debug_teleport <x> <y> <z>. Needs sv_cheats 1, as setpos does.", &DebugTeleportCommand );
 			// the game's own challenge mode menu sets it; development-only and
@@ -593,25 +593,28 @@ namespace p2sr {
 		               seen ? "at" : "behind", x, y, ray ? "ok" : "failed", origin.m_x, origin.m_y, origin.m_z, direction.m_x, direction.m_y, direction.m_z, eye.m_x, eye.m_y, eye.m_z );
 	}
 
-	// a cyan box where the player stands and a line along their view; the
-	// second call clears them.
+	// p2sr_debug_draw: a cyan box around the player, a yellow line along
+	// their view and a label at its end, following the player every frame;
+	// again turns it off.
 	void P2SR_CDECL EngineBridge::DebugDrawCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = m_instance;
-		if( !bridge || !bridge->m_game_state )
+		if( !bridge )
 			return;
-		WorldDraw& draw = bridge->m_world_draw;
-		if( draw.count( ) ) {
-			draw.clear( );
-			console_print( "[p2sr] p2sr_debug_draw: cleared\n" );
-			return;
-		}
-		const player_state_t& player = bridge->m_game_state->m_player;
+		bridge->m_debug_draw = !bridge->m_debug_draw;
+		if( !bridge->m_debug_draw )
+			bridge->m_world_draw.clear( );
+		console_print( "[p2sr] p2sr_debug_draw: %s%s\n", bridge->m_debug_draw ? "on" : "off", bridge->m_screen_lines ? "" : " (nothing draws: no UI)" );
+	}
+
+	void EngineBridge::debug_draw_frame( ) noexcept {
+		const player_state_t& player = m_game_state->m_player;
 		const vector_t        centre{ player.m_position.m_x, player.m_position.m_y, player.m_position.m_z + 36.0f };
 		constexpr float       radians = 3.14159265f / 180.0f;
 		const vector_t        ahead{ centre.m_x + 150.0f * std::cos( player.m_angles.m_y * radians ), centre.m_y + 150.0f * std::sin( player.m_angles.m_y * radians ), centre.m_z };
-		draw.add_box( centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y, 0xFF00FFFFu );
-		draw.add_line( centre, ahead, 0xFFFFFF00u );
-		console_print( "[p2sr] p2sr_debug_draw: box at %.1f %.1f %.1f%s\n", centre.m_x, centre.m_y, centre.m_z, bridge->m_screen_lines ? "" : " (nothing draws: no UI)" );
+		m_world_draw.clear( );
+		m_world_draw.add_box( centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y, 0xFF00FFFFu );
+		m_world_draw.add_line( centre, ahead, 0xFFFFFF00u );
+		m_world_draw.add_text( ahead, "P2SR 0123", 0xFFFFFFFFu );
 	}
 
 	bool EngineBridge::run_command( const char* command ) {
@@ -844,6 +847,8 @@ namespace p2sr {
 		m_events->dispatch( frame_event_t{ m_frame++, frame_time, m_game_state } );
 
 		// world drawing: one branch with nothing drawn.
+		if( m_debug_draw && m_game_state->m_map[ 0 ] )
+			debug_draw_frame( );
 		if( m_world_draw.busy( ) && m_screen_lines ) {
 			view_matrix_t matrix{ };
 			float         width = 0, height = 0;
