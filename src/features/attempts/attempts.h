@@ -134,7 +134,6 @@ namespace p2sr::attempts {
 		static void on_stop( void* context, const cm_timer_stop_event_t& event );
 		static void on_restart( void* context, const restart_event_t& event );
 		static void on_level_end( void* context, const level_end_event_t& event );
-		static void on_mode_changed( void* context, const mode_changed_event_t& event );
 
 		// the timer's running attempt ends now, before the timer handles it.
 		void end( attempt_result_t result, std::int32_t ticks );
@@ -150,7 +149,5 @@ namespace p2sr::attempts {
 		std::vector< chamber_session_t >  m_chambers;  // run then practice for each of cm_maps, made by install
 		std::array< attempt_counts_t, 2 > m_session{ };
 		std::uint32_t                     m_revision{ };
-		bool                              m_practice{ };       // the running attempt touched practice mode
-		bool                              m_practice_mode{ };  // the mode right now is practice
 	};
 }

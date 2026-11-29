@@ -113,8 +113,7 @@ namespace p2sr::attempts {
 
 		Events&    events = *m_sources.m_events;
 		const bool added  = events.add_listener< cm_timer_start_event_t >( &on_start, this ) && events.add_listener< cm_timer_stop_event_t >( &on_stop, this ) &&
-		                   events.add_listener< restart_event_t >( &on_restart, this ) && events.add_listener< level_end_event_t >( &on_level_end, this ) &&
-		                   events.add_listener< mode_changed_event_t >( &on_mode_changed, this );
+		                   events.add_listener< restart_event_t >( &on_restart, this ) && events.add_listener< level_end_event_t >( &on_level_end, this );
 		if( !added )
 			remove( );
 
@@ -146,7 +145,6 @@ namespace p2sr::attempts {
 		// a start while running: the timer ends that attempt as a reset.
 		if( stats->running( ) )
 			stats->end( attempt_result_t::reset, stats->m_sources.m_timer->ticks( ) );
-		stats->m_practice = stats->m_practice_mode;
 	}
 
 	void SessionStats::on_stop( void* context, const cm_timer_stop_event_t& event ) {
@@ -167,24 +165,16 @@ namespace p2sr::attempts {
 			stats->end( attempt_result_t::reset, stats->m_sources.m_timer->ticks( ) );
 	}
 
-	void SessionStats::on_mode_changed( void* context, const mode_changed_event_t& event ) {
-		auto* stats = static_cast< SessionStats* >( context );
-
-		// the timer's rule: an attempt that touched practice mode is a practice one.
-		stats->m_practice_mode = event.m_mode == run_mode_t::practice;
-		if( stats->running( ) )
-			stats->m_practice = stats->m_practice || stats->m_practice_mode;
-	}
-
 	void SessionStats::end( attempt_result_t result, std::int32_t ticks ) {
 		// the timer records an attempt only on a known map.
 		const timer::Timer& timer = *m_sources.m_timer;
 		if( !timer.map( )[ 0 ] )
 			return;
 
-		const std::size_t segment = timer.split_count( );
-		count_attempt( m_session[ m_practice ? 1 : 0 ], result, segment );
-		if( const std::size_t index = chamber_index( timer.map( ), m_practice ); index < m_chambers.size( ) )
+		const std::size_t segment  = timer.split_count( );
+		const bool        practice = timer.practice( );
+		count_attempt( m_session[ practice ? 1 : 0 ], result, segment );
+		if( const std::size_t index = chamber_index( timer.map( ), practice ); index < m_chambers.size( ) )
 			count_attempt( m_chambers[ index ], result, ticks, segment );
 		++m_revision;
 	}
