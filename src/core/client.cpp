@@ -620,7 +620,9 @@ namespace p2sr {
 		// the render hook stops drawing and shuts RmlUi down before the
 		// store goes, and after every feature that owns a screen.
 		m_render.remove( );
-		UiBackend::instance( ).set_screen_lines( nullptr );
+		// at process exit the backend may be gone before the client.
+		if( UiBackend::alive( ) )
+			UiBackend::instance( ).set_screen_lines( nullptr );
 
 		// the store finishes its queued writes last, after every feature that
 		// records attempts or demos is removed.
