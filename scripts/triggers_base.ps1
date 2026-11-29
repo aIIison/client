@@ -32,10 +32,14 @@ if (-not $BuildDirectory) {
 $tool = Join-Path $BuildDirectory $(if ($IsLinux) { 'triggers_import' } else { 'triggers_import.exe' })
 if (-not (Test-Path -LiteralPath $tool)) { throw "triggers_import was not found in $BuildDirectory; run scripts/build.ps1 first." }
 
+# the committer date orders commits, so an older shipped set never replaces a newer online update.
+$committedAt = (& git -C $Checkout show -s --format=%ct $Commit).Trim()
+if ($LASTEXITCODE -ne 0) { throw "can't read the date of $Commit" }
+
 # a set upstream removed must not linger, so the folder starts empty.
 $out = Join-Path $repo 'src/features/triggers/base'
-if (Test-Path -LiteralPath $out) { Get-ChildItem -LiteralPath $out -Filter '*.triggers.json' | Remove-Item -Force }
+if (Test-Path -LiteralPath $out) { Get-ChildItem -LiteralPath $out -Filter '*.json' | Remove-Item -Force }
 New-Item -ItemType Directory -Force $out | Out-Null
-& $tool $Checkout $Commit $out
+& $tool $Checkout $Commit $committedAt $out
 if ($LASTEXITCODE -ne 0) { throw 'triggers_import failed' }
 Write-Host "Wrote $out from p2sr/portal2-mtriggers at $Commit; update THIRD_PARTY_NOTICES.md when the commit changes."

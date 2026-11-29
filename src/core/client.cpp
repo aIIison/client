@@ -33,6 +33,9 @@ namespace p2sr {
 		constexpr const char* demos_keep_setting{ "demos_keep" };
 		constexpr double      demos_keep_default{ 100.0 };
 
+		// the base trigger sets' online update; on by default.
+		constexpr const char* trigger_updates_setting{ "triggers_base_updates" };
+
 		// the engine bridge serves p2sr_status from the console.
 		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
 			static_cast< const Client* >( client )->print_status( print, context );
@@ -258,7 +261,15 @@ namespace p2sr {
 		             this ),
 		         "map loads go unheard: no trigger set loads, and the main menu stays aside once it stepped aside" );
 		// the shipped base sets are copied into user data on a worker; user/ is never touched.
-		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ) );
+		// then, unless the setting is off, newer upstream sets are fetched online once a day.
+		setting_id_t updates = m_config.find( trigger_updates_setting );
+		if( updates == invalid_setting )
+			updates = m_config.add( { trigger_updates_setting, "client", "Triggers", "Update the community trigger sets",
+			                          "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.",
+			                          setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, false } );
+		const triggers::base_update_options_t update{ nullptr, nullptr, user_agent( ), unix_time( ), nullptr };
+		const bool                            online = updates == invalid_setting || m_config.toggle( updates );
+		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ), online ? &update : nullptr );
 		require( m_events.add_listener< level_start_event_t >(
 		             []( void* client, const level_start_event_t& event ) {
 			             static_cast< Client* >( client )->level_started( event.m_map );
@@ -821,8 +832,21 @@ namespace p2sr {
 		else if( !base.m_problem.empty( ) )
 			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %s; your own sets in triggers/user still load", base.m_problem.c_str( ) );
 		else
-			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %u sets at %.7s, %u updated this start", static_cast< unsigned >( base.m_sets ), base.m_commit.c_str( ),
-			               static_cast< unsigned >( base.m_updated ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %u sets at %.7s%s, %u updated this start", static_cast< unsigned >( base.m_sets ), base.m_commit.c_str( ),
+			               base.m_kept_newer ? " (downloaded)" : "", static_cast< unsigned >( base.m_updated ) );
+		print( context, line );
+		// the online update of those sets; a failure leaves them as they were.
+		const triggers::base_update_t& update = m_base_triggers.update_result( );
+		if( !m_base_triggers.update_asked( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: off" );
+		else if( !m_base_triggers.done( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: checking" );
+		else if( !update.m_problem.empty( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: failed, the installed sets stay: %s", update.m_problem.c_str( ) );
+		else if( update.m_updated )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: updated to %.7s", update.m_commit.c_str( ) );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: %s", update.m_checked ? "up to date" : "checked within the last day" );
 		print( context, line );
 
 		m_mods.print_status( print, context );
