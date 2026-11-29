@@ -149,6 +149,10 @@ namespace p2sr {
 		if( HideWorkshop::supported( ) )
 			require( feature_t::hide_workshop, m_hide_workshop.install( m_events ), "hide_workshop couldn't start" );
 
+		// this session's attempt stats count the timer's attempts as they
+		// end; they listen before the timer so they still see each one.
+		require( m_attempts.install( { &m_events, &m_timer } ), "session attempt stats unavailable: no room for their event listeners" );
+
 		// the challenge mode timer follows the bridge's cm_timer events and
 		// records each attempt with its splits in the store.
 		require( feature_t::cm_timer, m_timer.install( { &m_events, &m_store, nullptr } ), "cm_timer couldn't start: no room for its event listeners" );
@@ -345,6 +349,8 @@ namespace p2sr {
 		m_hud.remove( );
 		m_triggers.remove( );
 		m_base_triggers.stop( );
+		// the session stats read the timer's attempts.
+		m_attempts.remove( );
 		m_timer.remove( );
 
 		// screens and HUD elements reference feature data models.

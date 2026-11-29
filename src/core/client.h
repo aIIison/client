@@ -1,5 +1,6 @@
 #pragma once
 
+#include "attempts/attempts.h"
 #include "config.h"
 #include "demos/demos.h"
 #include "demos/engine_demo_recorder.h"
@@ -158,6 +159,7 @@ namespace p2sr {
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
 		menu::MenuScreen         m_menu;
+		attempts::SessionStats   m_attempts;                           // this session's attempts, for the HUD and the CM browser
 		bool                     m_menu_aside{ };                      // the game's own menu took over until a map loads
 		char                     m_challenge_map[ max_store_map ]{ };  // Continue's chamber, until it starts
 	};

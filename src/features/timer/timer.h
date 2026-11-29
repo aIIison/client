@@ -158,6 +158,11 @@ namespace p2sr::timer {
 			return m_map;
 		}
 
+		// the running (or last) attempt touched practice mode, so it is never a PB.
+		bool practice( ) const noexcept {
+			return m_practice;
+		}
+
 		float interval_per_tick( ) const noexcept {
 			return m_interval;
 		}

@@ -21,6 +21,7 @@ int main( ) {
 	    mods_tests,
 	    fixes_tests,
 	    leaderboard_tests,
+	    attempts_tests,
 	};
 
 	bool passed = true;
