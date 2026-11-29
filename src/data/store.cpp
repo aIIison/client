@@ -361,6 +361,7 @@ namespace p2sr {
 			std::vector< std::int32_t > m_history;  // finished run-mode times, oldest first
 			std::vector< split_t >      m_pb_splits;
 			std::vector< split_t >      m_golds;  // best segments, in split order
+			std::vector< pb_t >         m_pbs;    // this chamber's PBs, newest first
 		};
 
 		struct cache_t {
@@ -633,17 +634,32 @@ namespace p2sr {
 				} );
 			}
 
+			// pb_history rows: map, category, ticks, previous_ticks, set_at.
+			const auto read_pb = []( const Statement& row ) {
+				pb_t pb{ };
+				copy_text( pb.m_map, sizeof( pb.m_map ), row.text( 0 ) );
+				copy_text( pb.m_category, sizeof( pb.m_category ), row.text( 1 ) );
+				pb.m_ticks          = static_cast< std::int32_t >( row.integer( 2 ) );
+				pb.m_previous_ticks = static_cast< std::int32_t >( row.integer( 3 ) );
+				pb.m_set_at         = row.integer( 4 );
+				return pb;
+			};
+
 			if( result == SQLITE_OK ) {
 				Statement recent{ m_database, "select map, category, ticks, previous_ticks, set_at from pb_history order by id desc limit ?" };
 				recent.bind( 1, static_cast< std::int64_t >( max_store_history ) );
 				result = each_row( recent, [ & ]( const Statement& row ) {
-					pb_t pb{ };
-					copy_text( pb.m_map, sizeof( pb.m_map ), row.text( 0 ) );
-					copy_text( pb.m_category, sizeof( pb.m_category ), row.text( 1 ) );
-					pb.m_ticks          = static_cast< std::int32_t >( row.integer( 2 ) );
-					pb.m_previous_ticks = static_cast< std::int32_t >( row.integer( 3 ) );
-					pb.m_set_at         = row.integer( 4 );
-					cache.m_recent_pbs.push_back( pb );
+					cache.m_recent_pbs.push_back( read_pb( row ) );
+				} );
+			}
+
+			if( result == SQLITE_OK ) {
+				Statement chamber_pbs{ m_database, "select map, category, ticks, previous_ticks, set_at from ( select *, row_number( ) over "
+				                                   "( partition by map, category order by id desc ) as recent from pb_history ) "
+				                                   "where recent <= ? order by map, category, id desc" };
+				chamber_pbs.bind( 1, static_cast< std::int64_t >( max_store_history ) );
+				result = each_row( chamber_pbs, [ & ]( const Statement& row ) {
+					add_chamber( cache, row.text( 0 ), row.text( 1 ) ).m_pbs.push_back( read_pb( row ) );
 				} );
 			}
 
@@ -869,9 +885,11 @@ namespace p2sr {
 				record.m_ticks          = attempt.m_ticks;
 				record.m_previous_ticks = previous_pb;
 				record.m_set_at         = set_at;
-				m_cache.m_recent_pbs.insert( m_cache.m_recent_pbs.begin( ), record );
-				if( m_cache.m_recent_pbs.size( ) > max_store_history )
-					m_cache.m_recent_pbs.pop_back( );
+				for( std::vector< pb_t >* list : { &m_cache.m_recent_pbs, &entry.m_pbs } ) {
+					list->insert( list->begin( ), record );
+					if( list->size( ) > max_store_history )
+						list->pop_back( );
+				}
 				if( m_session_id )
 					++m_cache.m_session.m_pbs;
 			}
@@ -1225,6 +1243,20 @@ namespace p2sr {
 
 		const std::size_t count = std::min( capacity, chamber->m_golds.size( ) );
 		std::copy_n( chamber->m_golds.begin( ), count, splits );
+		return count;
+	}
+
+	std::size_t Store::pb_history( const char* map, const char* category, pb_t* pbs, std::size_t capacity ) const {
+		if( !map || !category || !pbs )
+			return 0;
+
+		const std::lock_guard    lock{ m_impl->m_cache_mutex };
+		const impl_t::chamber_t* chamber = m_impl->find_chamber( map, category );
+		if( !chamber )
+			return 0;
+
+		const std::size_t count = std::min( capacity, chamber->m_pbs.size( ) );
+		std::copy_n( chamber->m_pbs.begin( ), count, pbs );
 		return count;
 	}
 
