@@ -23,6 +23,7 @@ performance row reports unavailable.
 - [Performance changes](#performance-changes)
 - [Differences from p2boost](#differences-from-p2boost)
 - [Why Vulkan only](#why-vulkan-only)
+- [Loads](#loads)
 - [Investigated and rejected](#investigated-and-rejected)
 - [Known remaining costs](#known-remaining-costs)
 - [Source layout](#source-layout)
@@ -512,6 +513,51 @@ eliminates that hitch on the target system, so p2boost validated that
 module chain and carried no native D3D9 renderer hooks; the client does the same
 (AGENTS.md, "Vulkan only").
 
+## Loads
+
+Task #146: map changes, restarts and save loads as fast as the game allows, with the same
+ticks counted. These rows are the client's own, not p2boost's; they sit in the performance
+group, so `p2sr_performance` switches them too, and all are `pending_approval`. Where the time
+goes, and every signature, is in [re/loads.md](re/loads.md).
+
+**Measuring.** `p2sr_loads` prints the last loads the client saw: the time from the command
+(`p2sr_loads mark`, or the level shutting down when nothing marked it) to the level shutting
+down, to the new map's entities being in, and to the first frame the player controls; the
+client frames that ran; and the ticks the timers count: the old level's ticks between the
+command and its shutdown, the new level's tick at `level_start` and at the CM timer's start.
+`scripts/bench.ps1 -Preset loads` runs a set of loads in rounds and makes the table
+([benchmarking.md](benchmarking.md#presets)). `tests/game/fast_loads.ps1` runs each kind of load
+with the rows off, on and off again in one game and fails unless the ticks match.
+
+### Loading screen waits (`load_screen_delays`)
+
+**Problem.** On a map change and a restart the stock loading screen first fades in over the
+paused game for about a second, and then the load itself waits for the screen's transition
+and minimum time: the engine's progress repaint loops while the loading dialog says it is
+still transitioning. A CM restart took about 5.8 s, of which about 5 s was the screen.
+
+**Change.** The three client cvars behind those waits, `ui_loadingscreen_fadein_time`,
+`ui_loadingscreen_transition_time` and `ui_loadingscreen_mintransition_time`, are 0 while the
+row is on and back to the game's values when it is off. The game hides them as
+development-only; the row lifts that flag while the fixes are installed. No signature, so it
+works on every OS the fixes start on.
+
+**Timing.** The old level is paused during the fade (its tick doesn't move), and the new level
+starts at the same tick with the row on or off; see the table below.
+
+### Progress repaints (`load_progress_fps`)
+
+**Problem.** `CEngineVGui::UpdateProgressBar` repaints the loading screen, a whole frame through
+the renderer, for every new load stage and every 50 ms within one, while the load waits.
+
+**Change.** A hook on its one vtable slot lets at most the row's value of repaints a second
+through (default 4); the others return at once, and the next repaint shows the newest progress.
+0 is the stock rate. Windows only until #151.
+
+### Results
+
+The before/after table is in the PR (#150) until it is repeated here.
+
 ## Investigated and rejected
 
 
@@ -584,6 +630,8 @@ save 1–2%.
 - `src/fixes/fixes.{h,cpp}`: the owner, `Fixes`: install on the game thread,
   the event mapping, `available( )` per row, `apply( )` from the feature
   values, cache invalidation, `p2sr_performance` and `p2sr_trace`.
+- `src/fixes/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*` and
+  `load_progress.*`: the load rows (#146).
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache` and `shadow_cull`,

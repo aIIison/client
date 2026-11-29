@@ -66,6 +66,19 @@ stock target must not answer it, which proves it really is stock.
   showing by default, the commands that hide them go into the preset (`$hideUi` in the script).
 - `-Preset change`: `before@baseline` against `after@client`, two client builds, for PRs that
   change per-frame code.
+- `-Preset loads`: times loads instead of frames (#146). Each round runs every
+  `-LoadScenario` once per variant: `cm` (a challenge mode `restart_level` in `sp_a1_intro3`),
+  `elevator` (the `changelevel` an elevator runs, `sp_a1_intro3` to `sp_a1_intro4`), `save`
+  (`load` of a save made just before) and `coop` (a split-screen `changelevel` from
+  `mp_coop_doors`). The setup for each runs untimed; the timed command goes in one console line
+  after `p2sr_loads mark`, and the time is the client's own (`p2sr_loads`): from that line to the
+  first frame the player controls. Every load is done once untimed first, so no round reads the
+  maps cold. The default variants are `p2sr_performance 0` against `1`; pass `-Variant` to
+  compare single rows. Loads are timed by the client, so the stock target isn't accepted;
+  compare with the rows off or with a `baseline` build. `loads.csv` has every load,
+  `summary.md` the mean per load and variant with a paired interval, and the ticks the timers
+  count: the old level's ticks after the command, the new level's `level_start` tick and the CM
+  timer's start after it. Those must match across variants.
 
 ### Server plugins
 On Windows the throwaway profile loads no plugins. On Linux the game uses your own profile, so
