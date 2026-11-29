@@ -15,7 +15,9 @@ namespace p2sr {
 		double        m_level_end_ms{ -1 };    // the old level shut down (-1: it was never seen)
 		double        m_map_loaded_ms{ -1 };   // the new map's entities are in
 		double        m_level_start_ms{ -1 };  // the player can move: the load is over
-		std::int32_t  m_map_loaded_tick{ };    // the game's tick at map_loaded
+		std::int32_t  m_start_tick{ -1 };      // the old level's tick at the mark (-1: unmarked)
+		std::int32_t  m_level_end_tick{ -1 };  // and as it shut down, where the fullgame timer splits
+		std::int32_t  m_map_loaded_tick{ };    // the new level's tick at map_loaded
 		std::int32_t  m_level_start_tick{ };   // and at level_start, the fullgame timer's base
 		std::int32_t  m_cm_start_tick{ -1 };   // the first cm_timer_start after level_start, or -1
 		std::uint32_t m_frames{ };             // client frames that ran during the load
@@ -30,9 +32,9 @@ namespace p2sr {
 		static constexpr std::size_t max_records{ 32 };
 
 		// a load was asked for at now (p2sr_loads mark).
-		void mark( double now ) noexcept;
+		void mark( double now, std::int32_t tick ) noexcept;
 
-		void level_end( double now ) noexcept;
+		void level_end( double now, std::int32_t tick ) noexcept;
 		void map_loaded( double now, const char* map, std::int32_t tick ) noexcept;
 		void level_start( double now, std::int32_t tick ) noexcept;
 		void cm_timer_start( std::int32_t tick ) noexcept;

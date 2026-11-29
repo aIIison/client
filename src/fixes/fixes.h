@@ -8,6 +8,7 @@
 #include "frame_limiter.h"
 #include "frame_metrics.h"
 #include "hook.h"
+#include "load_screen_delays.h"
 #include "load_trace.h"
 #include "occlusion_skip.h"
 #include "partner_view.h"
@@ -169,6 +170,8 @@ namespace p2sr {
 		QueuedFrames         m_queued_frames;
 		ShadowDepthReuse     m_shadow_depth_reuse;
 		PartnerView          m_partner_view;
+
+		LoadScreenDelays     m_load_screen_delays;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

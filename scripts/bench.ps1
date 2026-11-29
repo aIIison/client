@@ -453,7 +453,7 @@ $loadScenarios = @{
     save     = @{ Setup = @('map sp_a1_intro3', 'save p2sr_bench'); Timed = 'load p2sr_bench' }
     coop     = @{ Setup = @('ss_map mp_coop_doors'); Timed = 'changelevel mp_coop_race_2' }
 }
-$loadPattern = 'load \d+ (\S+): total ([\d.-]+) ms, level_end ([\d.-]+), map_loaded ([\d.-]+), frames (\d+), ticks (-?\d+) (-?\d+), cm_start (-?\d+)'
+$loadPattern = 'load \d+ (\S+): total ([\d.-]+) ms, level_end ([\d.-]+), map_loaded ([\d.-]+), frames (\d+), ticks (-?\d+) (-?\d+), cm_start (-?\d+), old level ticks (-?\d+) (-?\d+)'
 
 # how many loads the client's trace has finished, and its newest record.
 function Get-LastLoad {
@@ -511,6 +511,9 @@ function Invoke-Load([string]$Scenario) {
         MapLoadedTick  = [int]$record.Groups[6].Value
         LevelStartTick = [int]$record.Groups[7].Value
         CmStartTick    = [int]$record.Groups[8].Value
+        # the old level's ticks between the command and its shutdown, which
+        # the fullgame timer still counts.
+        OldLevelTicks  = [int]$record.Groups[10].Value - [int]$record.Groups[9].Value
     }
 }
 
@@ -538,8 +541,8 @@ function Invoke-LoadCapture($Entry, [int]$Round) {
         $load | Add-Member Round $Round
         [void]$loadResults.RemoveAll([Predicate[object]] { param($row) $row.Variant -eq $Entry.Name -and $row.Round -eq $Round -and $row.Scenario -eq $scenario })
         $loadResults.Add($load)
-        Write-Host ('round {0} {1,-10} {2,-8} {3,8:N1} ms  level_end {4:N1}  map_loaded {5:N1}  {6} frames  ticks {7}/{8}  cm {9}' -f
-            $Round, $Entry.Name, $scenario, $load.TotalMs, $load.LevelEndMs, $load.MapLoadedMs, $load.Frames, $load.MapLoadedTick, $load.LevelStartTick, $load.CmStartTick)
+        Write-Host ('round {0} {1,-10} {2,-8} {3,8:N1} ms  level_end {4:N1}  map_loaded {5:N1}  {6} frames  ticks {7}/{8}  cm {9}  old level +{10}' -f
+            $Round, $Entry.Name, $scenario, $load.TotalMs, $load.LevelEndMs, $load.MapLoadedMs, $load.Frames, $load.MapLoadedTick, $load.LevelStartTick, $load.CmStartTick, $load.OldLevelTicks)
     }
 }
 
@@ -624,15 +627,15 @@ try {
 $baseline = $variants[0].Name
 $os = if ($onWindows) { 'Windows' } else { 'Linux' }
 if ($timeLoads) {
-    $loadResults | Select-Object Variant, Round, Scenario, Map, TotalMs, LevelEndMs, MapLoadedMs, Frames, MapLoadedTick, LevelStartTick, CmStartTick |
+    $loadResults | Select-Object Variant, Round, Scenario, Map, TotalMs, LevelEndMs, MapLoadedMs, Frames, MapLoadedTick, LevelStartTick, CmStartTick, OldLevelTicks |
         Export-Csv -NoTypeInformation -LiteralPath (Join-Path $output 'loads.csv')
     $summary = [Text.StringBuilder]::new()
     [void]$summary.AppendLine("# Load benchmark $(Split-Path -Leaf $output)")
     [void]$summary.AppendLine()
     [void]$summary.AppendLine("$Rounds rounds, $os, $(if ($relaunch) { 'a fresh game per capture' } else { 'one game' })$(if ($coreHashes.Count) { ', ' + ($coreHashes -join ', ') }). A load is timed from its command to the first frame the player controls (p2sr_loads).")
     [void]$summary.AppendLine()
-    [void]$summary.AppendLine('| Load | Variant | Total ms (95% CI) | vs baseline (paired 95% CI) | to level_end ms | to map_loaded ms | Frames | level_start tick | CM timer start, ticks after |')
-    [void]$summary.AppendLine('|---|---|---:|---:|---:|---:|---:|---|---|')
+    [void]$summary.AppendLine('| Load | Variant | Total ms (95% CI) | vs baseline (paired 95% CI) | to level_end ms | to map_loaded ms | Frames | old level ticks after the command | level_start tick | CM timer start, ticks after |')
+    [void]$summary.AppendLine('|---|---|---:|---:|---:|---:|---:|---|---|---|')
     foreach ($scenario in $LoadScenario) {
         $base = @($loadResults | Where-Object { $_.Variant -eq $baseline -and $_.Scenario -eq $scenario } | Sort-Object Round)
         foreach ($entry in $variants) {
@@ -648,15 +651,16 @@ if ($timeLoads) {
                 $delta = '{0:+0;-0} ms +/- {1:N0}' -f $change.Mean, $change.HalfWidth
             }
             $ticks = @($rows.LevelStartTick | Select-Object -Unique) -join ', '
+            $old = @($rows.OldLevelTicks | Select-Object -Unique) -join ', '
             $cm = @($rows | ForEach-Object { if ($_.CmStartTick -ge 0) { $_.CmStartTick - $_.LevelStartTick } else { '-' } } | Select-Object -Unique) -join ', '
-            [void]$summary.AppendLine(('| {0} | {1} | {2:N0} +/- {3:N0} | {4} | {5:N0} | {6:N0} | {7:N0} | {8} | {9} |' -f
+            [void]$summary.AppendLine(('| {0} | {1} | {2:N0} +/- {3:N0} | {4} | {5:N0} | {6:N0} | {7:N0} | {8} | {9} | {10} |' -f
                 $scenario, $entry.Name, $total.Mean, $total.HalfWidth, $delta,
                 ($rows.LevelEndMs | Measure-Object -Average).Average, ($rows.MapLoadedMs | Measure-Object -Average).Average,
-                ($rows.Frames | Measure-Object -Average).Average, $ticks, $cm))
+                ($rows.Frames | Measure-Object -Average).Average, $old, $ticks, $cm))
         }
     }
     [void]$summary.AppendLine()
-    [void]$summary.AppendLine('The level_start tick is where the fullgame timer starts counting a level, and the CM timer column counts the ticks from level_start to the CM timer starting. A fix that changed either would change timing.')
+    [void]$summary.AppendLine('The fullgame timer counts the old level up to its shutdown (the ticks after the command) and the new one from its level_start tick; the CM timer column counts the ticks from level_start to the CM timer starting. A fix that changed any of them would change timing.')
     foreach ($entry in $variants) {
         [void]$summary.AppendLine("- ``$($entry.Name)`` ($($entry.Target)): ``$($entry.Commands -join '; ')``")
     }

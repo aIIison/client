@@ -506,12 +506,13 @@ namespace p2sr::tests {
 		}
 
 		// the thirteen performance rows p2boost's fix table had, in its order,
+		// then the load rows appended after them (#146),
 		// all pending approval and in the performance group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{ feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush,
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
 			                        feature_t::shadow_cull, feature_t::partner_view_fps, feature_t::shadow_depth_fps, feature_t::vgui_screen_fps,
-			                        feature_t::frame_queue_depth };
+			                        feature_t::frame_queue_depth, feature_t::load_screen_delays };
 			std::size_t     count = 0;
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				if( feature_table[ index ].m_group == feature_group_t::performance )
@@ -529,9 +530,9 @@ namespace p2sr::tests {
 		// after level_start, and the ring keeping only the newest records.
 		bool test_load_trace( ) {
 			LoadTrace trace;
-			trace.mark( 1000.0 );
+			trace.mark( 1000.0, 400 );
 			trace.frame( );
-			trace.level_end( 1010.0 );
+			trace.level_end( 1010.0, 402 );
 			trace.frame( );
 			trace.map_loaded( 1500.0, "sp_a1_intro3", 3 );
 			trace.frame( );
@@ -552,7 +553,7 @@ namespace p2sr::tests {
 
 			char line[ 256 ];
 			format_load_record( first, 1, line, sizeof( line ) );
-			if( std::strcmp( line, "load 1 sp_a1_intro3: total 800.0 ms, level_end 10.0, map_loaded 500.0, frames 3, ticks 3 12, cm_start 14" ) != 0 )
+			if( std::strcmp( line, "load 1 sp_a1_intro3: total 800.0 ms, level_end 10.0, map_loaded 500.0, frames 3, ticks 3 12, cm_start 14, old level ticks 400 402" ) != 0 )
 				return false;
 
 			// a level_start without a load in progress is not a load.
@@ -561,18 +562,18 @@ namespace p2sr::tests {
 				return false;
 
 			// unmarked: the level shutting down starts the clock.
-			trace.level_end( 2000.0 );
+			trace.level_end( 2000.0, 77 );
 			trace.map_loaded( 2250.0, "sp_a1_intro4", 0 );
 			trace.level_start( 2400.0, 5 );
 			const load_record_t& second = trace.record( 1 );
-			if( second.m_marked || second.m_level_end_ms != 0.0 || second.m_level_start_ms != 400.0 || second.m_cm_start_tick != -1 )
+			if( second.m_marked || second.m_level_end_ms != 0.0 || second.m_level_start_ms != 400.0 || second.m_cm_start_tick != -1 || second.m_start_tick != -1 || second.m_level_end_tick != 77 )
 				return false;
 			format_load_record( second, 2, line, sizeof( line ) );
 			if( !std::strstr( line, ", unmarked" ) )
 				return false;
 
 			for( int load = 0; load < 40; ++load ) {
-				trace.mark( 3000.0 + load );
+				trace.mark( 3000.0 + load, 0 );
 				trace.map_loaded( 3000.5 + load, "x", 0 );
 				trace.level_start( 3001.0 + load, load );
 			}

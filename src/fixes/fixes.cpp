@@ -183,6 +183,9 @@ namespace p2sr {
 		m_queue_mode = m_commands.find_variable( "mat_queue_mode" );
 		require( m_queue_mode && m_interfaces.engine_client( ), "multicore: mat_queue_mode or the engine client wasn't found" );
 
+		// the loading screen's waits are cvars too.
+		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
+
 		// p2boost also invalidates the depth reuse on a device Reset through
 		// its display hooks; without them a Reset leaves at most one refresh
 		// interval (1 / shadow_depth_fps) of stale depth before it re-renders,
@@ -200,6 +203,7 @@ namespace p2sr {
 		m_hooks_removed = true;
 
 		restore_render_threading( );
+		m_load_screen_delays.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		m_partner_view.remove( );
 		m_shadow_cache.remove( );
@@ -247,6 +251,8 @@ namespace p2sr {
 			return m_vgui_screen_cache.installed( );
 		case feature_t::frame_queue_depth:
 			return m_queued_frames.installed( );
+		case feature_t::load_screen_delays:
+			return m_load_screen_delays.installed( );
 		default:
 			return false;
 		}
@@ -278,6 +284,7 @@ namespace p2sr {
 		m_vgui_screen_cache.set_max_fps( value( values, feature_t::vgui_screen_fps ) );
 		m_queued_frames.set_depth( on( feature_t::frame_queue_depth ) ? value( values, feature_t::frame_queue_depth ) : 1 );
 		m_shadow_cache.set_stable_depth_order( on( feature_t::shadow_depth_reuse ) && m_shadow_depth_reuse.installed( ) );
+		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
@@ -470,12 +477,12 @@ namespace p2sr {
 
 	// p2boost's LevelShutdown: release map-owned state before Source begins
 	// destroying its resources.
-	void Fixes::on_level_end( void* context, const level_end_event_t& ) {
+	void Fixes::on_level_end( void* context, const level_end_event_t& event ) {
 		auto* fixes = static_cast< Fixes* >( context );
 		if( !fixes->m_installed || fixes->m_hooks_removed )
 			return;
 
-		fixes->m_load_trace.level_end( now_ms( ) );
+		fixes->m_load_trace.level_end( now_ms( ), event.m_tick );
 
 		fixes->m_shadow_cache.invalidate_all( );
 	}
@@ -513,7 +520,7 @@ namespace p2sr {
 	void Fixes::loads_command( const sdk::CCommand& command ) {
 		const char* what = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
 		if( !std::strcmp( what, "mark" ) ) {
-			m_load_trace.mark( now_ms( ) );
+			m_load_trace.mark( now_ms( ), m_state ? m_state->m_tick : -1 );
 			return;
 		}
 		if( !std::strcmp( what, "clear" ) ) {
