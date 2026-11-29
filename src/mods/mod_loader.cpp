@@ -102,6 +102,7 @@ namespace p2sr::mods {
 		std::deque< ui_event_t >                                                          m_ui_events;
 		std::vector< std::string >                                                        m_screens;
 		std::vector< std::string >                                                        m_hud;
+		std::vector< std::string >                                                        m_stylesheets;
 		ui_model_t                                                                        m_model{ invalid_model };
 		std::string                                                                       m_setting_text;  // keeps setting_text's pointer valid
 
@@ -934,6 +935,12 @@ namespace p2sr::mods {
 		std::error_code   missing;
 		if( manifest.native( ) && !fs::exists( fs::u8path( library_path ), missing ) )
 			return fail( "the library " + native_library( manifest ) + " is missing" );
+		for( const std::vector< std::string >* files : { &manifest.m_stylesheets, &manifest.m_fonts } ) {
+			for( const std::string& file : *files ) {
+				if( !fs::exists( fs::u8path( folder + "/" + file ), missing ) )
+					return fail( "the file " + file + " is missing" );
+			}
+		}
 
 		instance_t& instance   = *add_instance( );
 		instance.m_manifest    = manifest;
@@ -957,6 +964,16 @@ namespace p2sr::mods {
 		for( const mod_document_t& element : manifest.m_hud_elements ) {
 			const p2sr_hud_element_info_t info{ sizeof( p2sr_hud_element_info_t ), element.m_id.c_str( ), element.m_document.c_str( ), element.m_title.c_str( ), element.m_x, element.m_y };
 			api_access_t::add_hud_element( &mod, &info );
+		}
+		if( Ui* ui = m_services.m_ui ) {
+			for( const std::string& stylesheet : manifest.m_stylesheets ) {
+				const std::string id = instance.prefixed( std::to_string( instance.m_stylesheets.size( ) ).c_str( ) );
+				if( ui->add_stylesheet( id.c_str( ), ( folder + "/" + stylesheet ).c_str( ) ) )
+					instance.m_stylesheets.push_back( id );
+			}
+			// RmlUi can't drop a font face, so a font stays until the game closes.
+			for( const std::string& font : manifest.m_fonts )
+				ui->add_font( ( folder + "/" + font ).c_str( ) );
 		}
 
 		if( manifest.native( ) ) {
@@ -1015,11 +1032,14 @@ namespace p2sr::mods {
 		if( Ui* ui = m_services.m_ui ) {
 			for( const std::string& screen : instance.m_screens )
 				ui->close( screen.c_str( ) );
+			for( const std::string& stylesheet : instance.m_stylesheets )
+				ui->remove_stylesheet( stylesheet.c_str( ) );
 			if( instance.m_model != invalid_model )
 				ui->destroy_model( instance.m_model );
 		}
 		instance.m_screens.clear( );
 		instance.m_hud.clear( );
+		instance.m_stylesheets.clear( );
 		instance.m_model = invalid_model;
 		instance.m_ui_events.clear( );
 		instance.m_values.clear( );

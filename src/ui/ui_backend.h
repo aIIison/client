@@ -17,12 +17,18 @@
 namespace Rml {
 	class Context;
 	class ElementDocument;
+	class StyleSheetContainer;
 }
 
 namespace p2sr {
 	// os::key_t to RmlUi's key identifier (Rml::Input::KeyIdentifier), as int
 	// so this header needn't include RmlUi's input header. 0 is KI_UNKNOWN.
 	int rml_key( os::key_t key ) noexcept;
+
+	// the file RmlUi means by path: relative to ui_folder (which ends in '/'),
+	// absolute as given, and "/p2sr/theme/<file>" in the client's theme
+	// folder from any document, a mod's included.
+	std::string ui_file_path( const std::string& ui_folder, const std::string& path );
 
 	// write the device's back buffer to a 32-bit BMP at a UTF-8 path; false
 	// for other formats.
@@ -50,6 +56,9 @@ namespace p2sr {
 			remove_hud,
 			hud_visible,
 			hud_position,
+			add_stylesheet,
+			remove_stylesheet,
+			add_font,
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -61,8 +70,8 @@ namespace p2sr {
 		};
 
 		kind_t        m_kind;
-		std::string   m_name;  // screen, model, variable or element id
-		std::string   m_text;  // document path or toast text
+		std::string   m_name;  // screen, model, variable, element or stylesheet id
+		std::string   m_text;  // document, stylesheet or font path, or toast text
 		ui_model_t    m_model{ };
 		ui_value_t    m_type{ };
 		void*         m_pointer{ };
@@ -187,11 +196,16 @@ namespace p2sr {
 			std::vector< std::shared_ptr< void > > m_lists;
 		};
 
+		// a document's own stylesheets, copied when it loads, so the added
+		// ones can be combined with them and taken off again.
+		using style_t = std::shared_ptr< Rml::StyleSheetContainer >;
+
 		struct screen_t {
 			std::string           m_id;
 			std::string           m_path;
 			Rml::ElementDocument* m_document{ };
 			bool                  m_open{ };
+			style_t               m_style;
 		};
 
 		struct hud_t {
@@ -201,6 +215,13 @@ namespace p2sr {
 			bool                  m_visible{ true };
 			float                 m_x{ };
 			float                 m_y{ };
+			style_t               m_style;
+		};
+
+		// one add_stylesheet, in the order they were added.
+		struct stylesheet_t {
+			std::string m_id;
+			style_t     m_sheet;
 		};
 
 		struct toast_t {
@@ -217,6 +238,9 @@ namespace p2sr {
 		void        apply_dirty( );
 		void        show_toast( const std::string& text, std::int32_t kind );
 		void        expire_toasts( );
+		style_t     adopt( Rml::ElementDocument* document ) const;
+		void        restyle( Rml::ElementDocument* document, const style_t& own ) const;
+		void        restyle_all( ) const;
 		std::string resolve( const std::string& path ) const;
 		bool        visible( ) const noexcept;
 
@@ -240,6 +264,8 @@ namespace p2sr {
 		std::unique_ptr< D3d9RenderInterface > m_render;
 		Rml::Context*                          m_context{ };
 		Rml::ElementDocument*                  m_toast_document{ };
+		style_t                                m_toast_style;
+		std::vector< stylesheet_t >            m_stylesheets;
 		std::vector< screen_t >                m_screens;
 		std::vector< hud_t >                   m_hud;
 		std::vector< toast_t >                 m_toasts;

@@ -82,10 +82,11 @@ Every mod has a `mod.json` at the root of its folder. The folder name must equal
 | `screens` | no | Full-window screens: `id`, `document`, `title` |
 | `hud_elements` | no | HUD elements: `id`, `document`, `label`, default `x` and `y` (fractions of the screen) |
 | `stylesheets` | no | RCSS files applied after the client's theme to every client document, for themes |
-| `fonts` | no | `.ttf` files your documents use |
+| `fonts` | no | `.ttf` files your documents use by the family name stored in the font |
 | `description`, `license`, `homepage` | no | Shown in the Mods screen |
 
-Paths are relative to the mod folder, use `/`, and can't leave the folder.
+Paths are relative to the mod folder, use `/`, and can't leave the folder. A listed stylesheet
+or font that isn't there keeps the mod from loading, with the reason on the Mods page.
 
 ## A content mod
 
@@ -94,9 +95,8 @@ A content mod is documents and styles, written against the client's design syste
 templates the client's own screens use. Two common shapes:
 
 **A theme.** List one or more stylesheets; they load after the client's theme, so a rule with the
-same selector wins. (The client doesn't apply manifest stylesheets and fonts yet, and the
-`/p2sr/theme/` path below doesn't resolve yet: #126. Until then a document styles itself inline
-and uses the client's fonts by family name, as the examples do.)
+same selector wins. They apply to every client screen and HUD element while the mod is loaded,
+and switching the mod off on the Mods page takes them away at the next start.
 
 ```json
 {

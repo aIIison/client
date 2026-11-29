@@ -275,6 +275,38 @@ namespace p2sr {
 		return true;
 	}
 
+	bool Ui::add_stylesheet( const char* id, const char* path ) {
+		if( !valid_name( id ) || !valid_name( path ) )
+			return false;
+
+		ui_command_t add = command( ui_command_t::kind_t::add_stylesheet );
+		add.m_name       = id;
+		add.m_text       = path;
+		UiBackend::instance( ).queue( std::move( add ) );
+
+		return true;
+	}
+
+	void Ui::remove_stylesheet( const char* id ) {
+		if( !valid_name( id ) )
+			return;
+
+		ui_command_t remove = command( ui_command_t::kind_t::remove_stylesheet );
+		remove.m_name       = id;
+		UiBackend::instance( ).queue( std::move( remove ) );
+	}
+
+	bool Ui::add_font( const char* path ) {
+		if( !valid_name( path ) )
+			return false;
+
+		ui_command_t add = command( ui_command_t::kind_t::add_font );
+		add.m_text       = path;
+		UiBackend::instance( ).queue( std::move( add ) );
+
+		return true;
+	}
+
 	void Ui::set_hud_visible( bool visible ) noexcept {
 		m_impl->m_hud_visible = visible;
 		UiBackend::instance( ).set_hud_visible( visible );
