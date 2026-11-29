@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-29 · maintainer · Input HUD shows the game's inputs; loads as fast as possible
+**Decision:** the input HUD shows the game's own inputs (the `+jump`-style actions), so a
+jump bound to the scroll wheel shows like any other jump. Loads (map changes, restarts, save
+loads) should be as fast as possible, faster than what SourceAutoRecord achieves if the game
+allows it.
+**Means:** #145 keeps one-command presses visible and counts every user command of a tick;
+#146 measures and cuts load time with new `pending_approval` fixes, possibly with the client's
+own loading screen.
+
 ### 2026-11-29 · maintainer · Every menu is ours; the stock menus are never needed
 **Decision:** the player never has to use a stock Portal 2 menu. The client builds its own
 screens for everything the stock front end offered: the challenge mode browser, fullgame (new
