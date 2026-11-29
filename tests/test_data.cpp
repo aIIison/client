@@ -531,10 +531,42 @@ namespace p2sr::tests {
 			       !chapter_pb_sum( store, cm_mode_t::coop, 7, "cm", sum );
 		}
 
+		// a chamber's PBs, newest first, from the cache and again after a
+		// reopen; practice attempts never add one.
+		bool test_store_pb_history( ) {
+			const auto check = []( const Store& store ) {
+				pb_t pbs[ 4 ]{ };
+				return store.pb_history( "sp_a2_column_blocker", "cm", pbs, 4 ) == 2 && pbs[ 0 ].m_ticks == 560 && pbs[ 0 ].m_previous_ticks == 600 &&
+				       pbs[ 1 ].m_ticks == 600 && pbs[ 1 ].m_previous_ticks == no_time && store.pb_history( "sp_a2_column_blocker", "cm", pbs, 1 ) == 1 &&
+				       pbs[ 0 ].m_ticks == 560 && store.pb_history( "sp_a2_column_blocker", "glitchless", pbs, 4 ) == 0 &&
+				       store.pb_history( "sp_a2_laser_intro", "cm", pbs, 4 ) == 0 && store.pb_history( nullptr, "cm", pbs, 4 ) == 0;
+			};
+
+			TempFolder folder{ "pb_history" };
+			{
+				Store store;
+				pb_t  pbs[ 4 ]{ };
+				if( store.pb_history( "sp_a2_column_blocker", "cm", pbs, 4 ) != 0 || !store.open( folder.path( ) ) )
+					return false;
+
+				record( store, attempt_result_t::finished, 50, 100, 400, 1000, true );  // practice: never a PB
+				record( store, attempt_result_t::finished, 120, 300, 600, 1010 );
+				record( store, attempt_result_t::finished, 90, 260, 650, 1020 );
+				record( store, attempt_result_t::finished, 110, 250, 560, 1030 );
+				flush( store );
+				if( !check( store ) )
+					return false;
+			}
+
+			Store store;
+			return store.open( folder.path( ) ) && check( store );
+		}
+
 		constexpr test_t tests[]{
 		    { "store_closed", test_store_closed },
 		    { "store_history", test_store_history },
 		    { "store_history_window", test_store_history_window },
+		    { "store_pb_history", test_store_pb_history },
 		    { "store_flush_on_close", test_store_flush_on_close },
 		    { "store_committed_before_close", test_store_committed_before_close },
 		    { "store_migrations", test_store_migrations },

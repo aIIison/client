@@ -122,6 +122,11 @@ namespace p2sr {
 		std::size_t recent_pbs( pb_t* pbs, std::size_t capacity ) const;                  // newest first
 		std::size_t demos( const char* map, demo_t* demos, std::size_t capacity ) const;  // newest first; null map lists every map
 
+		// a chamber's PBs, newest first: each with the time it replaced
+		// (no_time for the first) and when it was set. from the cache, like
+		// recent_pbs( ); at most max_store_history.
+		std::size_t pb_history( const char* map, const char* category, pb_t* pbs, std::size_t capacity ) const;
+
 		// the leaderboard cache: raw responses by request key. reading may
 		// block, so it is for the network worker, never the game thread.
 		void cache_response( const char* key, const char* body, std::size_t size, std::int64_t fetched_at );
