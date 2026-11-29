@@ -1,9 +1,16 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
+
+	// the clock every load measurement and cut uses: milliseconds on the
+	// steady clock.
+	inline double load_clock_ms( ) noexcept {
+		return std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
+	}
 
 	// one load, from the moment it was asked for (p2sr_loads mark, or the
 	// level shutting down when nothing marked it) to the first frame the

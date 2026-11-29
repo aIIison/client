@@ -7,7 +7,6 @@
 #include "game_profile.h"
 #include "os.h"
 
-#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <new>
@@ -34,11 +33,6 @@ namespace p2sr {
 
 			enabled = text[ 0 ] == '1';
 			return true;
-		}
-
-		// the load trace's clock: milliseconds on the steady clock.
-		double now_ms( ) noexcept {
-			return std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
 		}
 	}
 
@@ -181,6 +175,7 @@ namespace p2sr {
 		require( m_vgui_screen_shadow_skip.install( m_modules ), "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch" );
 		require( m_shadow_depth_reuse.install( m_modules, m_interfaces ), "shadow_depth_reuse: optional shadow-depth reuse unavailable" );
 		require( m_queued_frames.install( m_modules, m_interfaces ), "frame_queue_depth: optional frame-queue ring unavailable" );
+		require( m_load_progress.install( m_modules ), "load_progress_fps: loading-screen progress signature mismatch" );
 		require( m_vgui_screen_cache.install( m_modules, m_interfaces, m_vgui_screen_shadow_skip.draw_model_slot( ) ),
 		         "vgui_screen_fps: needs an in-memory atlas material (p2boost writes a .vmt into the game folder, which the client never does)" );
 
@@ -215,6 +210,7 @@ namespace p2sr {
 
 		restore_render_threading( );
 		m_load_screen_delays.remove( );
+		m_load_progress.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		m_partner_view.remove( );
 		m_shadow_cache.remove( );
@@ -264,6 +260,8 @@ namespace p2sr {
 			return m_queued_frames.installed( );
 		case feature_t::load_screen_delays:
 			return m_load_screen_delays.installed( );
+		case feature_t::load_progress_fps:
+			return m_load_progress.installed( );
 		default:
 			return false;
 		}
@@ -296,6 +294,7 @@ namespace p2sr {
 		m_queued_frames.set_depth( on( feature_t::frame_queue_depth ) ? value( values, feature_t::frame_queue_depth ) : 1 );
 		m_shadow_cache.set_stable_depth_order( on( feature_t::shadow_depth_reuse ) && m_shadow_depth_reuse.installed( ) );
 		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
+		m_load_progress.set_max_fps( value( values, feature_t::load_progress_fps ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
@@ -386,6 +385,10 @@ namespace p2sr {
 		case feature_t::vgui_screen_fps:
 			std::snprintf( out, size, "%llu painted, %llu reused", static_cast< unsigned long long >( m_vgui_screen_cache.painted_count( ) ),
 			               static_cast< unsigned long long >( m_vgui_screen_cache.reused_count( ) ) );
+			break;
+		case feature_t::load_progress_fps:
+			std::snprintf( out, size, "%llu repainted, %llu skipped", static_cast< unsigned long long >( m_load_progress.painted_count( ) ),
+			               static_cast< unsigned long long >( m_load_progress.skipped_count( ) ) );
 			break;
 		case feature_t::frame_queue_depth:
 			std::snprintf( out, size, "%llu ring frames, %llu drains", static_cast< unsigned long long >( m_queued_frames.ring_frames( ) ),
@@ -480,7 +483,7 @@ namespace p2sr {
 		if( !fixes->m_installed || fixes->m_hooks_removed )
 			return;
 
-		fixes->m_load_trace.map_loaded( now_ms( ), event.m_map, fixes->m_state ? fixes->m_state->m_tick : 0 );
+		fixes->m_load_trace.map_loaded( load_clock_ms( ), event.m_map, fixes->m_state ? fixes->m_state->m_tick : 0 );
 
 		fixes->invalidate_render_caches( );
 		fixes->enforce_render_threading( );
@@ -493,7 +496,7 @@ namespace p2sr {
 		if( !fixes->m_installed || fixes->m_hooks_removed )
 			return;
 
-		fixes->m_load_trace.level_end( now_ms( ), event.m_tick );
+		fixes->m_load_trace.level_end( load_clock_ms( ), event.m_tick );
 
 		fixes->m_shadow_cache.invalidate_all( );
 	}
@@ -517,7 +520,7 @@ namespace p2sr {
 	void Fixes::on_level_start( void* context, const level_start_event_t& event ) {
 		auto* fixes = static_cast< Fixes* >( context );
 		if( fixes->m_installed && !fixes->m_hooks_removed )
-			fixes->m_load_trace.level_start( now_ms( ), event.m_tick );
+			fixes->m_load_trace.level_start( load_clock_ms( ), event.m_tick );
 	}
 
 	void Fixes::on_cm_timer_start( void* context, const cm_timer_start_event_t& event ) {
@@ -531,7 +534,7 @@ namespace p2sr {
 	void Fixes::loads_command( const sdk::CCommand& command ) {
 		const char* what = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
 		if( !std::strcmp( what, "mark" ) ) {
-			m_load_trace.mark( now_ms( ), m_state ? m_state->m_tick : -1 );
+			m_load_trace.mark( load_clock_ms( ), m_state ? m_state->m_tick : -1 );
 			return;
 		}
 		if( !std::strcmp( what, "clear" ) ) {

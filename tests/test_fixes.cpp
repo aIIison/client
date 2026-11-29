@@ -9,6 +9,8 @@
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_target.h"
+#include "load_progress.h"
+#include "load_screen_delays.h"
 #include "load_trace.h"
 #include "material_buckets.h"
 #include "occlusion_skip.h"
@@ -512,7 +514,7 @@ namespace p2sr::tests {
 			const feature_t rows[]{ feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush,
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
 			                        feature_t::shadow_cull, feature_t::partner_view_fps, feature_t::shadow_depth_fps, feature_t::vgui_screen_fps,
-			                        feature_t::frame_queue_depth, feature_t::load_screen_delays };
+			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps };
 			std::size_t     count = 0;
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				if( feature_table[ index ].m_group == feature_group_t::performance )
@@ -584,8 +586,25 @@ namespace p2sr::tests {
 			return trace.count( ) == 0 && trace.finished( ) == 0;
 		}
 
+		// the repaint cap: off and the first update always paint, then one per
+		// 1 / rate.
+		bool test_load_progress( ) {
+			if( !progress_repaint_due( 10.0, 9.0, 0 ) || !progress_repaint_due( 10.0, -1.0, 4 ) )
+				return false;
+			if( progress_repaint_due( 1249.0, 1000.0, 4 ) || !progress_repaint_due( 1250.0, 1000.0, 4 ) )
+				return false;
+
+			// the loading screen cvars come as complete console lines.
+			char line[ 48 ];
+			if( !format_cvar_command( "ui_loadingscreen_fadein_time", "0", line, sizeof( line ) ) || std::strcmp( line, "ui_loadingscreen_fadein_time 0" ) != 0 )
+				return false;
+
+			return !format_cvar_command( "ui_loadingscreen_mintransition_time", "1.000000", line, 20 ) && load_screen_delay_count == 3;
+		}
+
 		constexpr test_t tests[]{
 		    { "fixes_load_trace", test_load_trace },
+		    { "fixes_load_progress", test_load_progress },
 		    { "fixes_frame_target", test_frame_target },
 		    { "fixes_phase", test_frame_phase_carry },
 		    { "fixes_qpc", test_qpc },
