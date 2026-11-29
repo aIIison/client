@@ -21,6 +21,8 @@
 #include "run_mode/run_mode.h"
 #include "settings/settings_screen.h"
 #include "store.h"
+#include "hotkeys/hotkeys.h"
+#include "restart/restart.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
 #include "ui.h"
@@ -139,7 +141,7 @@ namespace p2sr {
 		void set_performance( const feature_values_t& values );
 
 		// client.cpp: the first frame, when the engine bridge has reached the
-		// console: p2sr_feature goes into its registry.
+		// console: the client's own commands go into its registry.
 		static void connect_console( void* client, const frame_event_t& event );
 
 		// client.cpp: a UI feature installs only when the UI can draw and its
@@ -189,6 +191,8 @@ namespace p2sr {
 		// and the settings screen it opens.
 		std::string              m_ui_folder;
 		timer::Timer             m_timer;
+		hotkeys::Hotkeys         m_hotkeys;  // gameplay keys no screen took
+		restart::Restart         m_restart;  // the restart key, p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;
 		char                     m_triggers_status[ 160 ]{ };  // the loaded map's set, for p2sr_status
 		triggers::BaseInstaller  m_base_triggers;              // the shipped sets into user data

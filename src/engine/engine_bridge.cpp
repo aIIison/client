@@ -1024,6 +1024,10 @@ namespace p2sr {
 		bridge->m_trace( bridge->m_trace_context, text[ 0 ] == '1' );
 	}
 
+	bool EngineBridge::console_visible( ) const noexcept {
+		return m_engine_client && m_engine_client->Con_IsVisible( );
+	}
+
 	void P2SR_CDECL EngineBridge::DebugEventsCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )

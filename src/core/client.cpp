@@ -6,6 +6,7 @@
 #include "store_schema.h"
 #include "text.h"
 #include "user_data.h"
+#include "ui_backend.h"
 #include "version.h"
 #include "os.h"
 
@@ -217,6 +218,33 @@ namespace p2sr {
 		// the challenge mode timer follows the bridge's cm_timer events and
 		// records each attempt with its splits in the store.
 		require( feature_t::cm_timer, m_timer.install( { &m_events, &m_store, nullptr } ), "cm_timer couldn't start: no room for its event listeners" );
+		// gameplay hotkeys act only in a map with the console closed; the UI
+		// hands over the keys no open screen took.
+		require( m_hotkeys.install(
+		             m_config,
+		             []( void* context ) {
+			             const Client& client = *static_cast< const Client* >( context );
+			             return client.m_game_state.m_map[ 0 ] && !client.m_game_state.m_loading && !client.m_engine.console_visible( );
+		             },
+		             this ),
+		         "gameplay hotkeys unavailable: no room for their settings listener" );
+		UiBackend::instance( ).set_key_listener( &hotkeys::Hotkeys::on_ui_key, &m_hotkeys );
+		// the restart key and command always work; the row switches auto-restart.
+		// it listens after the timer, so the timer has loaded the PB at a start.
+		const restart::restart_sources_t restart_sources{
+		    &m_events,
+		    &m_config,
+		    &m_timer,
+		    &m_hotkeys,
+		    &m_game_state,
+		    []( void* client, const char* command ) {
+			    return static_cast< Client* >( client )->run_command( command );
+		    },
+		    this,
+		    &console_print_line,
+		    nullptr,
+		};
+		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
@@ -559,6 +587,12 @@ namespace p2sr {
 		m_base_triggers.stop( );
 		// the session stats read the timer's attempts.
 		m_attempts.remove( );
+		// restart reads the timer; the key listener goes before the hotkeys it
+		// calls. at process exit the backend may be gone before the client.
+		m_restart.remove( );
+		if( UiBackend::alive( ) )
+			UiBackend::instance( ).set_key_listener( nullptr, nullptr );
+		m_hotkeys.remove( );
 		m_timer.remove( );
 		// the fullgame timer records into the store too.
 		m_fullgame.remove( );
@@ -625,6 +659,7 @@ namespace p2sr {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
+		m_restart.set_auto( feature_active( feature_t::auto_restart ) );
 		m_hud.set_enabled( feature_active( feature_t::hud ) );
 		m_menu.set_enabled( feature_active( feature_t::main_menu ) && !m_menu_aside );
 		m_cm.set_enabled( feature_active( feature_t::main_menu ) );
@@ -683,13 +718,17 @@ namespace p2sr {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
 		// without the console the bridge already lists that p2sr_status and
-		// its other commands are missing; this one goes with them.
+		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
 		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
 		// game tests (tests/game/cm_browser.cfg).
 		client.m_engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
 			console_print( g_client.m_cm.play_map( map ) ? "[p2sr] cm browser: playing %s\n" : "[p2sr] cm browser: %s couldn't start\n", map );
+		} );
+		// p2sr_restart: the restart key's command, answered by the restart feature.
+		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
+			g_client.m_restart.request( );
 		} );
 	}
 

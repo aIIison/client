@@ -12,6 +12,7 @@ namespace p2sr::sdk {
 	public:
 		static constexpr const char* version{ "VEngineClient015" };
 		static constexpr std::size_t get_screen_size_slot{ 5 };
+		static constexpr std::size_t con_is_visible_slot{ 11 };
 		static constexpr std::size_t get_local_player_slot{ 12 };
 		static constexpr std::size_t get_max_clients_slot{ 20 };
 		static constexpr std::size_t is_in_game_slot{ 25 };
@@ -25,6 +26,11 @@ namespace p2sr::sdk {
 		static constexpr std::size_t client_cmd_unrestricted_slot{ 108 };
 		static constexpr std::size_t active_split_screen_slot{ 127 };
 		static constexpr std::size_t is_split_screen_active_slot{ 132 };
+
+		bool Con_IsVisible( ) {
+			using function_t = bool( P2SR_THISCALL* )( void* );
+			return invoke< con_is_visible_slot, function_t >( );
+		}
 
 		int GetLocalPlayer( ) {
 			using function_t = int( P2SR_THISCALL* )( void* );

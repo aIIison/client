@@ -160,6 +160,16 @@ namespace p2sr {
 		// the window thread's input, consumed when the UI wants it.
 		bool push_input( const os::input_event_t& event ) noexcept;
 
+		// keys no open screen took go to one listener first (the gameplay
+		// hotkeys): ui_key is RmlUi's key identifier, down is false on release.
+		// it returns true to keep the key from the game. called on the window
+		// thread, the game's main thread. null removes it.
+		using key_listener_fn_t = bool ( * )( void* context, std::int32_t ui_key, bool down );
+		void set_key_listener( key_listener_fn_t listener, void* context ) noexcept {
+			m_key_listener_context = context;
+			m_key_listener         = listener;
+		}
+
 		// errors RmlUi reported, for p2sr_status. render thread writes, any
 		// thread reads the count.
 		std::uint32_t warnings( ) const noexcept {
@@ -248,6 +258,9 @@ namespace p2sr {
 		std::mutex                  m_command_mutex;  // guards m_commands
 		std::vector< ui_command_t > m_commands;
 		std::atomic_bool            m_has_commands{ };
+
+		key_listener_fn_t m_key_listener{ };
+		void*             m_key_listener_context{ };
 
 		std::array< os::input_event_t, input_capacity > m_input{ };
 		std::atomic< std::size_t >                      m_input_head{ };

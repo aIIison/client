@@ -99,6 +99,10 @@ namespace p2sr {
 		// (SAR, say). it walks the module list: for map loads, never per frame.
 		bool server_plugins_loaded( ) const;
 
+		// whether the developer console is open (IVEngineClient::Con_IsVisible);
+		// false before the engine is there. game thread only.
+		bool console_visible( ) const noexcept;
+
 		// starts a challenge mode run of the chamber the way the game's own
 		// challenge mode menu does: an offline match session with
 		// options/play challenge, which loads the map and turns challenge
