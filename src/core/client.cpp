@@ -331,6 +331,8 @@ namespace p2sr {
 					return client.m_fullgame_menu.open( );
 				if( std::strcmp( screen, practice::PracticeScreen::screen_id ) == 0 )
 					return client.m_practice.open( );
+				if( std::strcmp( screen, demos::DemosScreen::screen_id ) == 0 )
+					return client.m_demos_screen.open( );
 
 				return false;
 			};
@@ -419,6 +421,24 @@ namespace p2sr {
 			                              },
 			                               this };
 			require( m_practice.install( practice_sources ), "the Practice screen couldn't start: the UI refused its document or data" );
+
+			// the Demos screen lists the demo index; Play goes through the
+			// bridge's play_demo (an absolute path into user data), and Delete
+			// through Demos, which forgets the row and removes the file on its
+			// worker. Open folder waits for an OS call (#153).
+			demos::DemosScreen::sources_t demos_sources{ };
+			demos_sources.m_ui      = &m_ui;
+			demos_sources.m_store   = &m_store;
+			demos_sources.m_events  = &m_events;
+			demos_sources.m_folder  = demo_folder.c_str( );
+			demos_sources.m_actions = { []( void* context, const char* path ) {
+				                           return static_cast< Client* >( context )->m_engine.play_demo( path );
+			                           },
+			                            []( void* context, const char* file ) {
+				                            return static_cast< Client* >( context )->m_demos.delete_demo( file );
+			                            },
+			                            nullptr, this };
+			require( m_demos_screen.install( demos_sources ), "the Demos screen couldn't start: the UI refused its document or data" );
 		}
 
 		// mods start last, so they see every client setting and HUD element
@@ -479,6 +499,7 @@ namespace p2sr {
 			client.m_cm.set_badge( badge.m_text, legal );
 			client.m_fullgame_menu.set_badge( badge.m_text, legal );
 			client.m_practice.set_badge( badge.m_text, legal );
+			client.m_demos_screen.set_badge( badge.m_text, legal );
 		};
 		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
 		// a loaded native mod makes the badge "unverified mods" (plan section
@@ -631,6 +652,9 @@ namespace p2sr {
 		m_cm.remove( );
 		m_fullgame_menu.remove( );
 		m_practice.remove( );
+		// the Demos screen deletes through Demos (removed above); a Delete
+		// after that just fails, since it needs Demos' worker.
+		m_demos_screen.remove( );
 		m_menu.remove( );
 		// the fullgame element sits in the HUD's registry and reads the
 		// fullgame timer, so it goes before both.
@@ -721,6 +745,7 @@ namespace p2sr {
 		m_cm.set_enabled( feature_active( feature_t::main_menu ) );
 		m_fullgame_menu.set_enabled( feature_active( feature_t::main_menu ) );
 		m_practice.set_enabled( feature_active( feature_t::main_menu ) );
+		m_demos_screen.set_enabled( feature_active( feature_t::main_menu ) );
 		m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) );
 		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
 		// the matcher has no switch: off, it holds no set (the next map load
@@ -793,6 +818,12 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map>.", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
 			console_print( g_client.m_practice.start_map( map ) ? "[p2sr] practice screen: starting %s\n" : "[p2sr] practice screen: %s couldn't start\n", map );
+		} );
+		// p2sr_demos_play <file>: the Demos screen's Play for one demo of the
+		// index, for the game tests.
+		client.m_engine.add_command( "p2sr_demos_play", "Play a recorded demo through the Demos screen: p2sr_demos_play <file>.", []( const sdk::CCommand& command ) {
+			const char* file = command.Arg( 1 );
+			console_print( g_client.m_demos_screen.play_file( file ) ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n", file );
 		} );
 		// p2sr_restart: the restart key's command, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {

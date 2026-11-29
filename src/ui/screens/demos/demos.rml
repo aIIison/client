@@ -1,0 +1,236 @@
+<rml>
+<head>
+	<title>Demos</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The Demos screen (task 3.16), bound to the 'demos' data model from
+		features/demos_screen. selected is the demo's index in the screen's
+		copy of the store's demo index, which rows and the card share;
+		map_filter is -1 for every map. confirm is the Delete step: 0 none,
+		1 asking, 2 asking again for a personal best.
+	-->
+	<style>
+		body {
+			background-color: #0E0F11;
+		}
+
+		.header {
+			height: 88dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.filter-bar {
+			height: 72dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+			gap: 14dp;
+		}
+
+		.map-filter {
+			gap: 6dp;
+		}
+
+		.map-label {
+			min-width: 240dp;
+			height: 40dp;
+			line-height: 40dp;
+			padding: 0dp 16dp;
+			box-sizing: border-box;
+			border-radius: 10dp;
+			border: 1dp #FFFFFF14;
+			background-color: #15171B;
+			text-align: center;
+			font-size: 14dp;
+			color: #ECEDEF;
+		}
+
+		.main {
+			padding: 0dp 48dp;
+			gap: 32dp;
+			align-items: stretch;
+			min-height: 0dp;
+		}
+
+		.demos {
+			overflow-y: auto;
+		}
+
+		.col-category {
+			width: 140dp;
+			flex-shrink: 0;
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+
+		.col-date {
+			width: 150dp;
+			margin-left: 28dp;
+			flex-shrink: 0;
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		.col-size {
+			width: 90dp;
+			flex-shrink: 0;
+			text-align: right;
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		.col-size.missing {
+			color: #FF9A4D;
+		}
+
+		.pb-mark {
+			margin-left: 10dp;
+		}
+
+		.detail {
+			width: 460dp;
+			flex-shrink: 0;
+			gap: 22dp;
+			margin-bottom: 20dp;
+		}
+
+		.detail-name {
+			font-size: 28dp;
+			font-weight: 600;
+			color: #ECEDEF;
+		}
+
+		.facts {
+			gap: 28dp;
+		}
+
+		.note {
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+
+		.note.warning {
+			color: #FF9A4D;
+		}
+
+		.confirm {
+			gap: 12dp;
+			padding: 16dp;
+			border-radius: 12dp;
+			border: 1dp #FF5C5C59;
+			background-color: #FF5C5C14;
+		}
+
+		.actions {
+			margin-top: auto;
+			gap: 10dp;
+		}
+
+		.actions .primary {
+			flex: 1 1 0dp;
+		}
+
+		.empty-list {
+			padding: 16dp 17dp;
+		}
+
+		.footer {
+			height: 56dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+			border-top: 1dp #FFFFFF0F;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="demos" data-event-keydown="key(ev.key_identifier)">
+	<div class="row spread header">
+		<div class="row" style="gap: 20dp;">
+			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="column" style="gap: 2dp;">
+				<span class="title-m">Demos</span>
+				<span class="body-s text-4">{{ subtitle }}</span>
+			</div>
+		</div>
+		<div class="tag large"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
+	</div>
+
+	<div class="row spread filter-bar">
+		<div class="row" style="gap: 14dp;">
+			<span class="eyebrow">Map</span>
+			<div class="row map-filter">
+				<div class="button small" data-event-click="map_step(-1)"><img src="../../theme/icons/chevron-left.tga"/></div>
+				<span class="map-label">{{ map_label }}</span>
+				<div class="button small" data-event-click="map_step(1)"><img src="../../theme/icons/chevron-right.tga"/></div>
+			</div>
+		</div>
+		<div class="segmented">
+			<div class="segment" data-class-selected="!pbs_only" data-event-click="pbs_only(0)">All demos</div>
+			<div class="segment" data-class-selected="pbs_only" data-event-click="pbs_only(1)">PBs only</div>
+		</div>
+	</div>
+
+	<div class="row grow main">
+		<div class="column grow">
+			<div class="table-head">
+				<span class="col-name">Map</span><span class="col-category">Category</span><span class="col-time">Time</span><span class="col-date">Date</span><span class="col-size">Size</span>
+			</div>
+			<div class="table grow demos">
+				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
+					<span class="col-name">{{ row.map }}<span class="badge accent pb-mark" data-if="row.pb">PB</span></span>
+					<span class="col-category">{{ row.category }}</span>
+					<span class="col-time lead mono">{{ row.time }}</span>
+					<span class="col-date mono">{{ row.date }}</span>
+					<span class="col-size mono" data-class-missing="row.missing">{{ row.file_size }}</span>
+				</div>
+				<div class="body-s text-5 empty-list" data-if="rows.size == 0 &amp;&amp; total &gt; 0">No demo matches the filters.</div>
+				<div class="body-s text-5 empty-list" data-if="total == 0">Demos are recorded automatically while you play; they show up here.</div>
+			</div>
+		</div>
+
+		<div class="card detail" data-if="selected &gt;= 0">
+			<div class="column" style="gap: 4dp;">
+				<span class="eyebrow">{{ category }}</span>
+				<span class="detail-name">{{ name }}<span class="badge accent pb-mark" data-if="pb">PB</span></span>
+				<span class="body-s text-4 mono">{{ file }}</span>
+			</div>
+
+			<div class="row facts">
+				<div class="stat small"><div class="stat-label">Time</div><div class="stat-value">{{ time }}</div></div>
+				<div class="stat small"><div class="stat-label">Recorded (UTC)</div><div class="stat-value">{{ date }}</div></div>
+				<div class="stat small"><div class="stat-label">Size</div><div class="stat-value" data-class-behind="missing">{{ file_size }}</div></div>
+			</div>
+
+			<span class="note warning" data-if="missing">The file isn't in the demos folder any more. Delete removes it from this list.</span>
+			<span class="note" data-if="!missing">Play watches it in the game; this screen comes back when it ends.</span>
+
+			<div class="column confirm" data-if="confirm &gt; 0">
+				<span class="body-s text" data-if="confirm == 1">Delete this demo? The file is removed for good.</span>
+				<span class="body-s text" data-if="confirm == 2">This is a personal best demo. Delete it anyway?</span>
+				<div class="row" style="gap: 10dp;">
+					<div class="button primary" data-event-click="delete()"><span data-if="confirm == 1">Delete</span><span data-if="confirm == 2">Delete PB demo</span><span class="kbd on-accent">Del</span></div>
+					<div class="button" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+				</div>
+			</div>
+
+			<div class="row actions" data-if="confirm == 0">
+				<div class="button primary" data-class-disabled="missing" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
+				<div class="button" data-if="can_open_folder" data-event-click="folder()">Open folder</div>
+				<div class="button" data-event-click="delete()">Delete</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="row footer">
+		<div class="hints" style="gap: 22dp;">
+			<span class="hint"><span class="kbd">↑↓</span>Select demo</span>
+			<span class="hint"><span class="kbd">←→</span>Map</span>
+			<span class="hint"><span class="kbd">P</span>PBs only</span>
+			<span class="hint"><span class="kbd">Enter</span>Play</span>
+			<span class="hint"><span class="kbd">Del</span>Delete</span>
+			<span class="hint" data-if="can_open_folder"><span class="kbd">O</span>Open folder</span>
+			<span class="hint"><span class="kbd">Esc</span>Back</span>
+		</div>
+	</div>
+</body>
+</rml>
