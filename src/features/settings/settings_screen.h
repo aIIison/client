@@ -4,17 +4,31 @@
 #include "settings_model.h"
 #include "ui.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 // the settings screen: binds SettingsModel to the UI as the "settings" data
 // model and screen (screens/settings/settings.rml). Whoever owns the Config
 // and Ui creates one and opens it (the main menu, #11; ui_sandbox --settings).
-// All calls on the game thread.
+// Pages (Mods, later Triggers) sit after the settings list in the
+// navigation, each its own screen. All calls on the game thread.
 namespace p2sr::settings {
+	// one page in the navigation, as RML binds it ({{ page.label }}).
+	struct page_t {
+		std::int32_t m_index;  // its place in the list, for page( index )
+		char         m_id[ 32 ];
+		char         m_label[ 32 ];
+		char         m_subtitle[ 64 ];
+		char         m_screen[ 48 ];
+	};
+
 	class SettingsScreen {
 	public:
 		static constexpr const char* screen_id = "settings";
 		static constexpr const char* document  = "screens/settings/settings.rml";
+
+		static constexpr std::size_t max_pages{ 8 };
 
 		SettingsScreen( Config& config, Ui& ui );
 		~SettingsScreen( );
@@ -28,6 +42,35 @@ namespace p2sr::settings {
 		bool open( );
 		void close( );
 
+		// a page after the settings list in the navigation: its screen (the
+		// page's owner adds it to the Ui) opens in place of the list. Pages
+		// keep the order they were added in; adding an id again updates it.
+		// false for a full table or empty text.
+		bool add_page( const char* id, const char* label, const char* screen );
+
+		// the line under the page's label in the navigation.
+		void set_page_subtitle( const char* id, const char* subtitle );
+
+		// a page's document shows the same navigation: this binds the pages
+		// ("pages", "settings_status") and the events "settings( )" and
+		// "page( index )" into the page's own data model. false when the UI
+		// refused them.
+		bool bind_navigation( ui_model_t model );
+
+		// before the page destroys that model.
+		void unbind_navigation( ui_model_t model ) noexcept;
+
+		// open the list (-1) or a page, closing whichever was showing.
+		bool show( std::int32_t page );
+
+		std::size_t page_count( ) const noexcept {
+			return m_page_count;
+		}
+
+		const page_t* pages( ) const noexcept {
+			return m_pages.data( );
+		}
+
 		const SettingsModel& model( ) const noexcept {
 			return m_model;
 		}
@@ -35,6 +78,9 @@ namespace p2sr::settings {
 	private:
 		// pushes everything the document shows after the model changed.
 		void publish( );
+
+		// every model the navigation is bound into needs these again.
+		void publish_navigation( );
 
 		static void on_config_changed( void* context, setting_id_t setting );
 
@@ -48,5 +94,11 @@ namespace p2sr::settings {
 		std::int32_t m_profile{ };
 		bool         m_capturing{ };
 		char         m_status[ 64 ]{ };
+
+		// the pages and every model showing them (the list's, then each page's).
+		std::array< page_t, max_pages >         m_pages{ };
+		std::size_t                             m_page_count{ };
+		std::array< ui_model_t, max_pages + 1 > m_navigation{ };
+		std::size_t                             m_navigation_count{ };
 	};
 }

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://github.com/aIIison/client/raw/main/sdk/mod.schema.json",
+  "id": "hud_theme",
+  "name": "Big timer",
+  "version": "1.0.0",
+  "author": "P2SR Client",
+  "description": "A large timer over the top of the screen, drawn from the client's own HUD values. An example content mod.",
+  "license": "MIT",
+  "api_version": "1.0",
+  "platforms": ["windows", "linux"],
+  "run_status": "allowed",
+  "hud_elements": [
+    { "id": "big_timer", "document": "big_timer.rml", "label": "Big timer", "x": 0.42, "y": 0.03 }
+  ]
+}

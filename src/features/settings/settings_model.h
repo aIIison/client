@@ -81,6 +81,10 @@ namespace p2sr::settings {
 			return &m_count;
 		}
 
+		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
+		// it itself (SettingsScreen::add_page); the list leaves it out.
+		static bool listed( const setting_info_t& info ) noexcept;
+
 		// settings shown and settings in total, for the status line.
 		std::size_t shown( ) const noexcept {
 			return m_shown;

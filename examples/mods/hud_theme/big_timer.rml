@@ -1,0 +1,54 @@
+<rml>
+<head>
+	<title>Big timer</title>
+	<!--
+		A content mod can't add data, only show what the client publishes:
+		this binds the HUD's own 'hud' data model (chamber, time, delta and
+		its ahead or behind state), the one the client's timer element uses.
+	-->
+	<style>
+		body {
+			display: block;
+			background-color: transparent;
+			font-family: Inter;
+			text-align: center;
+		}
+
+		.chamber {
+			display: block;
+			font-size: 13dp;
+			font-weight: 600;
+			color: #B4B9C1;
+		}
+
+		.time {
+			display: block;
+			font-family: "JetBrains Mono";
+			font-size: 56dp;
+			font-weight: 600;
+			letter-spacing: -1dp;
+			color: #FFFFFF;
+		}
+
+		.delta {
+			display: block;
+			font-family: "JetBrains Mono";
+			font-size: 18dp;
+			color: #9BA1AB;
+		}
+
+		.delta.ahead {
+			color: #5B9DFF;
+		}
+
+		.delta.behind {
+			color: #FF9A4D;
+		}
+	</style>
+</head>
+<body data-model="hud">
+	<span class="chamber">{{ chamber }}</span>
+	<span class="time">{{ time }}</span>
+	<span class="delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span>
+</body>
+</rml>

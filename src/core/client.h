@@ -12,6 +12,8 @@
 #include "hide_workshop.h"
 #include "hud/hud.h"
 #include "menu/menu_screen.h"
+#include "mod_loader.h"
+#include "mods_screen.h"
 #include "render_hook.h"
 #include "settings/settings_screen.h"
 #include "store.h"
@@ -162,6 +164,10 @@ namespace p2sr {
 		attempts::SessionStats   m_attempts;                           // this session's attempts, for the HUD and the CM browser
 		bool                     m_menu_aside{ };                      // the game's own menu took over until a map loads
 		char                     m_challenge_map[ max_store_map ]{ };  // Continue's chamber, until it starts
+
+		// mods from <user data>/mods and their page in Settings.
+		mods::ModLoader  m_mods;
+		mods::ModsScreen m_mods_screen;
 	};
 
 	extern Client g_client;

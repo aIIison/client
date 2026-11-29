@@ -1,0 +1,16 @@
+{
+  "$schema": "https://github.com/aIIison/client/raw/main/sdk/mod.schema.json",
+  "id": "hud_value",
+  "name": "Top speed",
+  "version": "1.0.0",
+  "author": "P2SR Client",
+  "description": "Shows the fastest horizontal speed of the current attempt. An example native mod.",
+  "license": "MIT",
+  "api_version": "1.0",
+  "platforms": ["windows", "linux"],
+  "run_status": "allowed",
+  "native": { "windows": "bin/hud_value.dll", "linux": "bin/hud_value.so" },
+  "hud_elements": [
+    { "id": "top_speed", "document": "top_speed.rml", "label": "Top speed", "x": 0.02, "y": 0.55 }
+  ]
+}

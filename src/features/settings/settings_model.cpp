@@ -54,7 +54,13 @@ namespace p2sr::settings {
 	    : m_config( config ) {
 	}
 
+	bool SettingsModel::listed( const setting_info_t& info ) noexcept {
+		return info.m_name && !std::strchr( info.m_name, '.' );
+	}
+
 	bool SettingsModel::matches( const setting_info_t& info ) const noexcept {
+		if( !listed( info ) )
+			return false;
 		if( !m_query[ 0 ] )
 			return true;
 
@@ -139,11 +145,15 @@ namespace p2sr::settings {
 	void SettingsModel::rebuild( ) {
 		m_count = 0;
 		m_shown = 0;
-		m_total = m_config.count( );
+		m_total = 0;
+		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
+			const setting_info_t* info = m_config.info( setting );
+			m_total += info && listed( *info ) ? 1 : 0;
+		}
 
 		// the owners in order: the client first, then each mod by id.
 		std::vector< std::string > owners;
-		for( setting_id_t setting = 0; setting < m_total; ++setting ) {
+		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
 			if( info && matches( *info ) && std::find( owners.begin( ), owners.end( ), info->m_owner ) == owners.end( ) )
 				owners.emplace_back( info->m_owner );
@@ -159,7 +169,7 @@ namespace p2sr::settings {
 
 			// sections in the order their first setting was added.
 			std::vector< std::string > sections;
-			for( setting_id_t setting = 0; setting < m_total; ++setting ) {
+			for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 				const setting_info_t* info = m_config.info( setting );
 				if( info && owner == info->m_owner && matches( *info ) && std::find( sections.begin( ), sections.end( ), section_of( *info ) ) == sections.end( ) )
 					sections.emplace_back( section_of( *info ) );
@@ -167,7 +177,7 @@ namespace p2sr::settings {
 
 			for( const std::string& section : sections ) {
 				add_heading( row_kind_t::section, section.c_str( ) );
-				for( setting_id_t setting = 0; setting < m_total; ++setting ) {
+				for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 					const setting_info_t* info = m_config.info( setting );
 					if( info && owner == info->m_owner && section == section_of( *info ) && matches( *info ) ) {
 						add_setting( setting, *info );

@@ -1,10 +1,12 @@
 #include "settings_screen.h"
 
 #include "settings_keys.h"
+#include "text.h"
 
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace p2sr::settings {
 	namespace {
@@ -45,6 +47,13 @@ namespace p2sr::settings {
 			return true;
 		}
 
+		const ui_field_t page_fields[]{
+		    { "index", ui_value_t::integer, offsetof( page_t, m_index ), 0 },
+		    { "id", ui_value_t::text, offsetof( page_t, m_id ), sizeof( page_t::m_id ) },
+		    { "label", ui_value_t::text, offsetof( page_t, m_label ), sizeof( page_t::m_label ) },
+		    { "subtitle", ui_value_t::text, offsetof( page_t, m_subtitle ), sizeof( page_t::m_subtitle ) },
+		};
+
 		setting_id_t argument_setting( const char* const* arguments, std::size_t count ) {
 			std::int32_t id{ };
 			return argument_number( arguments, count, 0, id ) && id >= 0 ? static_cast< setting_id_t >( id ) : invalid_setting;
@@ -80,6 +89,87 @@ namespace p2sr::settings {
 		m_ui.dirty( m_handle, "profile" );
 		m_ui.dirty( m_handle, "capturing" );
 		m_ui.dirty( m_handle, "status" );
+		publish_navigation( );
+	}
+
+	void SettingsScreen::publish_navigation( ) {
+		for( std::size_t index = 0; index < m_navigation_count; ++index ) {
+			m_ui.dirty( m_navigation[ index ], "pages" );
+			m_ui.dirty( m_navigation[ index ], "settings_status" );
+		}
+	}
+
+	bool SettingsScreen::add_page( const char* id, const char* label, const char* screen ) {
+		if( !id || !id[ 0 ] || !label || !label[ 0 ] || !screen || !screen[ 0 ] )
+			return false;
+
+		std::size_t index = 0;
+		while( index < m_page_count && std::strcmp( m_pages[ index ].m_id, id ) != 0 )
+			++index;
+		if( index == m_page_count ) {
+			if( m_page_count >= max_pages )
+				return false;
+
+			m_pages[ index ]         = { };
+			m_pages[ index ].m_index = static_cast< std::int32_t >( index );
+			copy_text( m_pages[ index ].m_id, id );
+			++m_page_count;
+		}
+		copy_text( m_pages[ index ].m_label, label );
+		copy_text( m_pages[ index ].m_screen, screen );
+		publish_navigation( );
+
+		return true;
+	}
+
+	void SettingsScreen::set_page_subtitle( const char* id, const char* subtitle ) {
+		for( std::size_t index = 0; index < m_page_count; ++index ) {
+			if( id && std::strcmp( m_pages[ index ].m_id, id ) == 0 ) {
+				copy_text( m_pages[ index ].m_subtitle, subtitle );
+				publish_navigation( );
+			}
+		}
+	}
+
+	bool SettingsScreen::bind_navigation( ui_model_t model ) {
+		if( model == invalid_model || m_navigation_count >= m_navigation.size( ) )
+			return false;
+
+		const auto open_list = []( void* context, const char* const*, std::size_t ) {
+			static_cast< SettingsScreen* >( context )->show( -1 );
+		};
+		const auto open_page = []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t page{ };
+			if( argument_number( arguments, count, 0, page ) )
+				static_cast< SettingsScreen* >( context )->show( page );
+		};
+		const bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_pages.data( ), sizeof( page_t ), &m_page_count ) &&
+		                   m_ui.bind_text( model, "settings_status", m_status, sizeof( m_status ) ) && m_ui.bind_event( model, "settings", open_list, this ) &&
+		                   m_ui.bind_event( model, "page", open_page, this );
+		if( bound )
+			m_navigation[ m_navigation_count++ ] = model;
+
+		return bound;
+	}
+
+	void SettingsScreen::unbind_navigation( ui_model_t model ) noexcept {
+		for( std::size_t index = 0; index < m_navigation_count; ++index ) {
+			if( m_navigation[ index ] == model ) {
+				m_navigation[ index ] = m_navigation[ --m_navigation_count ];
+				return;
+			}
+		}
+	}
+
+	bool SettingsScreen::show( std::int32_t page ) {
+		if( page < -1 || page >= static_cast< std::int32_t >( m_page_count ) )
+			return false;
+
+		close( );
+		for( std::size_t index = 0; index < m_page_count; ++index )
+			m_ui.close( m_pages[ index ].m_screen );
+
+		return page < 0 ? open( ) : m_ui.open( m_pages[ static_cast< std::size_t >( page ) ].m_screen );
 	}
 
 	bool SettingsScreen::install( ) {
@@ -93,7 +183,7 @@ namespace p2sr::settings {
 
 		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.row_count( ) ) &&
 		             m_ui.bind_integer( m_handle, "profile", &m_profile ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             m_ui.bind_text( m_handle, "status", m_status, sizeof( m_status ) );
+		             m_ui.bind_text( m_handle, "status", m_status, sizeof( m_status ) ) && bind_navigation( m_handle );
 
 		// each event edits the model, then the screen shows the result.
 		const auto event = [ this, &bound ]( const char* name, ui_event_fn_t callback ) {

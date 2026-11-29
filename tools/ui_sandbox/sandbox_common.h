@@ -3,6 +3,7 @@
 #include "config.h"
 #include "sample_hud.h"
 #include "sample_menu.h"
+#include "sample_mods.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -28,13 +29,14 @@ namespace p2sr::sandbox {
 		bool         m_hud{ };
 		bool         m_settings{ };
 		bool         m_menu{ };
+		bool         m_mods{ };
 	};
 
 	// the command line; anything that isn't an option is the document.
 	options_t parse( int count, char** arguments );
 
 	// the UI on the sandbox's device, the fake data model 'sandbox' and the
-	// screen the options ask for: a document, --hud, --settings or --menu.
+	// screen the options ask for: a document, --hud, --settings, --menu or --mods.
 	class Sandbox {
 	public:
 		explicit Sandbox( const options_t& options );
@@ -88,6 +90,9 @@ namespace p2sr::sandbox {
 
 		// --menu: the main menu over a sample store; F1 opens the settings screen.
 		SampleMenu m_menu;
+
+		// --mods: the Mods page in Settings over made-up mods.
+		SampleMods m_mods;
 
 		std::chrono::steady_clock::time_point m_start;
 	};

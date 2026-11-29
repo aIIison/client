@@ -47,3 +47,22 @@ $hash = (Get-FileHash -LiteralPath $Output -Algorithm SHA256).Hash.ToLowerInvari
 "$hash  $(Split-Path -Leaf $Output)" | Set-Content -LiteralPath "$Output.sha256" -Encoding ascii
 Write-Host "Packaged $Output"
 Write-Host "Layout: $boot, $core, ui/, triggers/, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"
+
+# the mod SDK: sdk/, the MIT-licensed example mods and the mod docs, in the
+# repository's layout so the examples' CMake finds sdk/ and the docs' links work.
+# The same files on every OS, so either build's zip will do.
+$sdkOutput = Join-Path (Split-Path $Output) 'p2sr-sdk.zip'
+$sdkStage = Join-Path $repo '.tools/package-sdk'
+if (Test-Path -LiteralPath $sdkStage) { Remove-Item -LiteralPath $sdkStage -Recurse -Force }
+foreach ($item in 'sdk', 'examples/mods/hud_theme', 'examples/mods/hud_value', 'docs/modding.md', 'docs/licensing-mods.md') {
+    $target = Join-Path $sdkStage $item
+    New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repo $item) -Destination $target -Recurse -Force
+}
+$sdkItems = Get-ChildItem -LiteralPath $sdkStage -Force | Select-Object -ExpandProperty FullName
+Remove-Item -LiteralPath $sdkOutput -Force -ErrorAction SilentlyContinue
+Compress-Archive -LiteralPath $sdkItems -DestinationPath $sdkOutput -Force
+$sdkHash = (Get-FileHash -LiteralPath $sdkOutput -Algorithm SHA256).Hash.ToLowerInvariant()
+"$sdkHash  $(Split-Path -Leaf $sdkOutput)" | Set-Content -LiteralPath "$sdkOutput.sha256" -Encoding ascii
+Write-Host "Packaged $sdkOutput"
+Write-Host "Layout: sdk/, examples/mods/hud_theme/, examples/mods/hud_value/, docs/modding.md, docs/licensing-mods.md"

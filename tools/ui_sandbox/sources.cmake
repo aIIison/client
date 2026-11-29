@@ -5,6 +5,7 @@ list(APPEND P2SR_UI_SANDBOX_SOURCES
   tools/ui_sandbox/main_linux.cpp
   tools/ui_sandbox/sample_hud.cpp
   tools/ui_sandbox/sample_menu.cpp
+  tools/ui_sandbox/sample_mods.cpp
   tools/ui_sandbox/sample_settings.cpp
   tools/ui_sandbox/sandbox_common.cpp
 )
