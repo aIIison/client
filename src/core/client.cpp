@@ -6,6 +6,7 @@
 #include "store_schema.h"
 #include "text.h"
 #include "user_data.h"
+#include "ui_backend.h"
 #include "version.h"
 #include "os.h"
 
@@ -168,6 +169,12 @@ namespace p2sr {
 			    static_cast< Client* >( client )->trace( enabled );
 		    },
 		    this );
+		// p2sr_restart is the bridge's command; the restart feature answers it.
+		m_engine.set_restart(
+		    []( void* client ) {
+			    static_cast< Client* >( client )->m_restart.request( );
+		    },
+		    this );
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
 		// p2sr_feature goes next to p2sr_status once the bridge reached the
 		// console, on every OS and game, with or without the performance fixes.
@@ -217,6 +224,34 @@ namespace p2sr {
 		// the challenge mode timer follows the bridge's cm_timer events and
 		// records each attempt with its splits in the store.
 		require( feature_t::cm_timer, m_timer.install( { &m_events, &m_store, nullptr } ), "cm_timer couldn't start: no room for its event listeners" );
+		// gameplay hotkeys act only in a map with the console closed; the UI
+		// hands over the keys no open screen took.
+		require( m_hotkeys.install(
+		             m_config,
+		             []( void* context ) {
+			             const Client& client = *static_cast< const Client* >( context );
+			             return client.m_game_state.m_map[ 0 ] && !client.m_game_state.m_loading && !client.m_engine.console_visible( );
+		             },
+		             this ),
+		         "gameplay hotkeys unavailable: no room for their settings listener" );
+		UiBackend::instance( ).set_key_listener( &hotkeys::Hotkeys::on_ui_key, &m_hotkeys );
+		// the restart key and command always work; the row switches auto-restart.
+		// it listens after the timer, so the timer has loaded the PB at a start.
+		const restart::restart_sources_t restart_sources{
+		    &m_events,
+		    &m_config,
+		    &m_timer,
+		    &m_hotkeys,
+		    &m_game_state,
+		    []( void* client, const char* command ) {
+			    return static_cast< Client* >( client )->m_engine.run_command( command );
+		    },
+		    this,
+		    []( const char* line ) {
+			    console_print( "%s\n", line );
+		    },
+		};
+		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
@@ -559,6 +594,10 @@ namespace p2sr {
 		m_base_triggers.stop( );
 		// the session stats read the timer's attempts.
 		m_attempts.remove( );
+		// restart reads the timer; the key listener goes before the hotkeys it calls.
+		m_restart.remove( );
+		UiBackend::instance( ).set_key_listener( nullptr, nullptr );
+		m_hotkeys.remove( );
 		m_timer.remove( );
 		// the fullgame timer records into the store too.
 		m_fullgame.remove( );
@@ -625,6 +664,7 @@ namespace p2sr {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
+		m_restart.set_auto( feature_active( feature_t::auto_restart ) );
 		m_hud.set_enabled( feature_active( feature_t::hud ) );
 		m_menu.set_enabled( feature_active( feature_t::main_menu ) && !m_menu_aside );
 		m_cm.set_enabled( feature_active( feature_t::main_menu ) );

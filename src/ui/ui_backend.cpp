@@ -615,6 +615,8 @@ namespace p2sr {
 
 	bool UiBackend::push_input( const os::input_event_t& event ) noexcept {
 		const bool wanted = wants_input( );
+		if( !wanted && m_key_listener && ( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::key_up ) )
+			return m_key_listener( m_key_listener_context, rml_key( event.m_key ), event.m_kind == os::input_kind_t::key_down );
 		if( !wanted && event.m_kind != os::input_kind_t::mouse_move && event.m_kind != os::input_kind_t::focus_lost )
 			return false;
 

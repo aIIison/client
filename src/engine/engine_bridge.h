@@ -99,6 +99,19 @@ namespace p2sr {
 		// (SAR, say). it walks the module list: for map loads, never per frame.
 		bool server_plugins_loaded( ) const;
 
+		// whether the developer console is open (IVEngineClient::Con_IsVisible);
+		// false before the engine is there. game thread only.
+		bool console_visible( ) const noexcept;
+
+		// p2sr_restart calls restart on the game thread. it belongs to the
+		// client and outlives the bridge. call before install( ); null leaves
+		// p2sr_restart out.
+		using restart_fn_t = void ( * )( void* context );
+		void set_restart( restart_fn_t restart, void* context ) noexcept {
+			m_restart         = restart;
+			m_restart_context = context;
+		}
+
 		// starts a challenge mode run of the chamber the way the game's own
 		// challenge mode menu does: an offline match session with
 		// options/play challenge, which loads the map and turns challenge
@@ -197,6 +210,7 @@ namespace p2sr {
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL RestartCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 
@@ -239,6 +253,8 @@ namespace p2sr {
 		FrameMetrics* m_metrics{ };
 		trace_fn_t    m_trace{ };
 		void*         m_trace_context{ };
+		restart_fn_t  m_restart{ };
+		void*         m_restart_context{ };
 
 		std::thread                   m_watcher;
 		std::atomic_bool              m_stop{ };

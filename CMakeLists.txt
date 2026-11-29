@@ -153,6 +153,7 @@ add_executable(p2sr_tests
   tests/test_timer.cpp
   tests/test_demos.cpp
   tests/test_triggers.cpp
+  tests/test_restart.cpp
   tests/test_coop.cpp
   tests/test_ui.cpp
   tests/test_mods.cpp
