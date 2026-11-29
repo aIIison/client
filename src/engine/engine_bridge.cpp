@@ -132,9 +132,6 @@ namespace p2sr {
 			console_print( "[p2sr] event %s %s\n", event_name( event_payload_t::type ), line );
 		}
 
-		void print_console_line( void*, const char* line ) {
-			console_print( "%s\n", line );
-		}
 	}
 
 	const char* bridge_state_text( bridge_state_t state ) noexcept {
@@ -999,7 +996,7 @@ namespace p2sr {
 	void P2SR_CDECL EngineBridge::StatusCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = m_instance;
 		if( bridge && bridge->m_status )
-			bridge->m_status( bridge->m_status_context, &print_console_line, nullptr );
+			bridge->m_status( bridge->m_status_context, &console_print_line, nullptr );
 	}
 
 	void P2SR_CDECL EngineBridge::DebugEventsCommand( const sdk::CCommand& command ) {

@@ -118,6 +118,12 @@ namespace p2sr {
 		using print_fn_t = void ( * )( void* context, const char* line );
 		void print_status( print_fn_t print, void* context ) const;
 
+		// p2sr_feature [name] [value]: without a name every row; with one,
+		// that row and what it does; with a value, the row is set first.
+		// arguments counts the command itself, as the console's does. lines
+		// go out like print_status's.
+		void feature_command( int arguments, const char* name, const char* value, print_fn_t print, void* context );
+
 	private:
 		// client.cpp
 		void install_features( );
@@ -129,6 +135,10 @@ namespace p2sr {
 		// p2sr_performance's switch of their rows.
 		void fixes_installed( );
 		void set_performance( const feature_values_t& values );
+
+		// client.cpp: the first frame, when the engine bridge has reached the
+		// console: p2sr_feature goes into its registry.
+		static void connect_console( void* client, const frame_event_t& event );
 
 		// client.cpp: a UI feature installs only when the UI can draw and its
 		// document is next to the core; otherwise its row says why it's off.

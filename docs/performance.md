@@ -54,7 +54,9 @@ table). The commands:
 - `p2sr_feature [name] [value]` is p2boost's `p2boost_fix` for every row of
   the feature table: with no argument it lists them, with a name it prints
   the row, its counters (hits, skips, reuses) and help, with a value it sets
-  it. A row whose fix didn't install refuses a non-zero value.
+  it. A row whose fix didn't install refuses a non-zero value. The client
+  registers it with the engine bridge, next to `p2sr_status`, so it exists on
+  every OS and game, also where the fixes don't start (Linux until #100).
 - `p2sr_trace 0|1` is `p2boost_trace`: `1` records one sample per rendered
   frame, `0` writes them to `logs/frame_metrics.csv` in the user data folder
   (never next to the game).
@@ -577,7 +579,7 @@ save 1–2%.
 
 - `src/fixes/fixes.{h,cpp}`: the owner, `Fixes`: install on the game thread,
   the event mapping, `available( )` per row, `apply( )` from the feature
-  values, cache invalidation, `p2sr_trace`.
+  values, cache invalidation, `p2sr_performance` and `p2sr_trace`.
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache` and `shadow_cull`,
@@ -590,6 +592,6 @@ save 1–2%.
   `material_system.h`, `surface_drawing.h`, `view_render.h`), timing and math
   (`qpc.h`, `math_types.h`, `projected_frustum.*`), D3D9 helpers
   (`d3d9_util.h`) and `display_hooks.h`. Only the fixes use them.
-- `src/core/client.cpp`: the rows, `p2sr_performance` and `p2sr_feature`.
+- `src/core/client.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
 - `tests/test_fixes.cpp`: p2boost's tests for the exact algorithms and the
   signature shapes.

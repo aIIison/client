@@ -36,6 +36,53 @@ namespace p2sr {
 			static_cast< const Client* >( client )->print_status( print, context );
 		}
 
+		// a whole non-negative decimal number; anything else is rejected
+		// rather than coerced (docs/style.md).
+		bool parse_value( const char* text, int& value ) noexcept {
+			if( !text || !text[ 0 ] )
+				return false;
+
+			long parsed{ };
+			for( const char* character = text; *character; ++character ) {
+				if( *character < '0' || *character > '9' )
+					return false;
+				parsed = parsed * 10 + ( *character - '0' );
+				if( parsed > 1000000 )
+					return false;
+			}
+
+			value = static_cast< int >( parsed );
+			return true;
+		}
+
+		// the feature with this name, or feature_count.
+		std::size_t find_feature( const char* name ) noexcept {
+			if( !name )
+				return feature_count;
+
+			std::size_t index = 0;
+			while( index < feature_count && std::strcmp( feature_table[ index ].m_name, name ) != 0 )
+				++index;
+			return index;
+		}
+
+		// one feature row, as p2sr_status and p2sr_feature list it.
+		void format_feature_row( const Client& client, std::size_t index, const char* detail, char* line, std::size_t size ) {
+			const auto  which = static_cast< feature_t >( index );
+			const char* state = !client.feature_available( which ) ? "unavailable"
+			                    : client.feature_active( which )   ? "active"
+			                    : client.feature( which )          ? "off in run mode"
+			                                                       : "off";
+			std::snprintf( line, size, "[p2sr]   %-18s %4d  %-16s %s%s%s", feature_table[ index ].m_name, client.feature( which ), state,
+			               run_status_name( feature_table[ index ].m_run_status ), detail && detail[ 0 ] ? ", " : "", detail ? detail : "" );
+		}
+
+		// p2sr_feature lives in the engine bridge's registry, for the core's
+		// one client.
+		void P2SR_CDECL FeatureCommand( const sdk::CCommand& command ) {
+			g_client.feature_command( command.ArgC( ), command.Arg( 1 ), command.Arg( 2 ), &console_print_line, nullptr );
+		}
+
 		// the HUD's timer element; without it the HUD has nothing to show.
 		constexpr const char* hud_document{ "screens/hud/timer.rml" };
 
@@ -107,6 +154,9 @@ namespace p2sr {
 		// waits for the engine in the background, so which of its pieces
 		// failed is only known later; it reports those itself.
 		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
+		// p2sr_feature goes next to p2sr_status once the bridge reached the
+		// console, on every OS and game, with or without the performance fixes.
+		require( m_events.add_listener< frame_event_t >( &connect_console, this ), "p2sr_feature is missing: no room for its frame listener" );
 
 		// the performance fixes install on the game thread at the first frame
 		// (Fixes::start), so every performance row stays unavailable until
@@ -271,9 +321,7 @@ namespace p2sr {
 		mod_services.m_mode      = m_mode;
 		mod_services.m_safe_mode = m_safe_mode;
 		mod_services.m_hud       = feature_available( feature_t::hud ) ? &m_hud.registry( ) : nullptr;
-		mod_services.m_log       = []( void*, const char* line ) {
-            console_print( "%s\n", line );
-		};
+		mod_services.m_log       = &console_print_line;
 		require( m_mods.start( mod_services ), "mods unavailable: the loader couldn't start" );
 		for( const mods::mod_status_t& mod : m_mods.status( ) ) {
 			if( mods::mod_state( mod ) == mods::mod_state_t::failed ) {
@@ -551,6 +599,68 @@ namespace p2sr {
 		apply_enabled_state( );
 	}
 
+	void Client::connect_console( void* context, const frame_event_t& ) {
+		auto& client = *static_cast< Client* >( context );
+		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
+		// without the console the bridge already lists that p2sr_status and
+		// its other commands are missing; this one goes with them.
+		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
+	}
+
+	// p2sr_feature, as p2boost_fix does for its fixes, for every row.
+	void Client::feature_command( int arguments, const char* name, const char* value, print_fn_t print, void* context ) {
+		if( !print )
+			return;
+
+		char       line[ 512 ];
+		const auto print_row = [ & ]( std::size_t index, bool described ) {
+			const auto which = static_cast< feature_t >( index );
+			char       detail[ 160 ]{ };
+			if( performance_row( index ) && feature_available( which ) )
+				m_fixes.describe( which, detail, sizeof( detail ) );
+			format_feature_row( *this, index, detail, line, sizeof( line ) );
+			print( context, line );
+			if( !described )
+				return;
+
+			std::snprintf( line, sizeof( line ), "[p2sr]   %s (0..%d, default %d)", feature_table[ index ].m_help, feature_table[ index ].m_maximum, feature_table[ index ].m_default );
+			print( context, line );
+		};
+
+		if( arguments <= 1 ) {
+			for( std::size_t index = 0; index < feature_count; ++index )
+				print_row( index, false );
+			print( context, "[p2sr]   p2sr_feature <name> says what one does" );
+			return;
+		}
+
+		const std::size_t index = find_feature( name );
+		if( index == feature_count || arguments > 3 ) {
+			print( context, "[p2sr] usage: p2sr_feature [name] [value]; run p2sr_feature for the list" );
+			return;
+		}
+
+		if( arguments == 3 ) {
+			int number{ };
+			if( !parse_value( value, number ) || number > feature_table[ index ].m_maximum ) {
+				std::snprintf( line, sizeof( line ), "[p2sr] usage: p2sr_feature %s <0..%d>", feature_table[ index ].m_name, feature_table[ index ].m_maximum );
+				print( context, line );
+				return;
+			}
+			if( !set_feature( static_cast< feature_t >( index ), number ) ) {
+				std::snprintf( line, sizeof( line ), "[p2sr] %s is unavailable on this build", feature_table[ index ].m_name );
+				print( context, line );
+				return;
+			}
+
+			// a performance row set by hand ends what p2sr_performance 0 remembered.
+			if( performance_row( index ) )
+				m_fixes.forget_saved_performance( );
+		}
+
+		print_row( index, arguments == 2 );
+	}
+
 	void Client::print_status( print_fn_t print, void* context ) const {
 		if( !print )
 			return;
@@ -565,13 +675,7 @@ namespace p2sr {
 		m_run_mode.print_status( print, context );
 
 		for( std::size_t index = 0; index < feature_count; ++index ) {
-			const auto  which = static_cast< feature_t >( index );
-			const char* state = !m_available[ index ]     ? "unavailable"
-			                    : feature_active( which ) ? "active"
-			                    : m_features[ index ]     ? "off in run mode"
-			                                              : "off";
-			std::snprintf( line, sizeof( line ), "[p2sr]   %-18s %4d  %-16s %s", feature_table[ index ].m_name, m_features[ index ], state,
-			               run_status_name( feature_table[ index ].m_run_status ) );
+			format_feature_row( *this, index, nullptr, line, sizeof( line ) );
 			print( context, line );
 		}
 

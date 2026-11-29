@@ -220,6 +220,43 @@ namespace p2sr::tests {
 			return !client.started( );
 		}
 
+		// p2sr_feature lists, describes and sets rows from the client, with
+		// or without the performance fixes.
+		bool test_client_feature_command( ) {
+			const TempFolder  temp{ "client_feature" };
+			const std::string folder = temp.file( "data" );
+			Client            client;
+			if( !client.startup( { folder.c_str( ), false } ) || !client.feature_available( feature_t::cm_timer ) )
+				return false;
+
+			std::string list;
+			client.feature_command( 1, "", "", &collect_line, &list );
+			if( list.find( "cm_timer" ) == std::string::npos || list.find( "frame_queue_depth" ) == std::string::npos || list.find( "says what one does" ) == std::string::npos )
+				return false;
+
+			std::string one;
+			client.feature_command( 2, "cm_timer", "", &collect_line, &one );
+			if( one.find( feature_table[ static_cast< std::size_t >( feature_t::cm_timer ) ].m_help ) == std::string::npos )
+				return false;
+
+			std::string set;
+			client.feature_command( 3, "cm_timer", "0", &collect_line, &set );
+			if( client.feature( feature_t::cm_timer ) != 0 || set.find( "cm_timer" ) == std::string::npos )
+				return false;
+
+			// out of range, not a number, an unknown row, too many words, and
+			// a row whose fix didn't install: nothing changes.
+			std::string refused;
+			client.feature_command( 3, "cm_timer", "2", &collect_line, &refused );
+			client.feature_command( 3, "cm_timer", "-1", &collect_line, &refused );
+			client.feature_command( 2, "no_such_feature", "", &collect_line, &refused );
+			client.feature_command( 4, "cm_timer", "1", &collect_line, &refused );
+			client.feature_command( 3, "frame_limiter", "1", &collect_line, &refused );
+			client.feature_command( 3, "cm_timer", "1", nullptr, nullptr );
+			return client.feature( feature_t::cm_timer ) == 0 &&
+			       refused.find( "usage: p2sr_feature cm_timer <0..1>" ) != std::string::npos && refused.find( "frame_limiter is unavailable" ) != std::string::npos;
+		}
+
 		// the client wires the challenge mode run: the timer follows the
 		// bridge's cm_timer events, the map's trigger set loads with the map
 		// and splits that timer, a broken set is reported, and the HUD, menu
@@ -682,6 +719,7 @@ namespace p2sr::tests {
 		    { "run_status", test_run_status },
 		    { "event_dispatch", test_event_dispatch },
 		    { "client_lifecycle", test_client_lifecycle },
+		    { "client_feature_command", test_client_feature_command },
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },

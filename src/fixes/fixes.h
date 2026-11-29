@@ -56,7 +56,7 @@ namespace p2sr {
 
 		// what the client lends the fixes; every call is on the game thread.
 		struct host_t {
-			Client*              m_client;           // its rows, which p2sr_feature and p2sr_performance read and set
+			Client*              m_client;           // its rows, which p2sr_performance reads and sets
 			installed_fn_t       m_installed;        // after install_game_thread, to read available( )
 			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
 		};
@@ -93,6 +93,12 @@ namespace p2sr {
 		// what one fix has done so far, for p2sr_feature; empty when nothing.
 		void describe( feature_t which, char* out, std::size_t size ) const;
 
+		// a performance row was set by hand (p2sr_feature): p2sr_performance 1
+		// brings back the defaults, not what p2sr_performance 0 remembered.
+		void forget_saved_performance( ) noexcept {
+			m_performance_off = false;
+		}
+
 		// install failures, fixed strings, for p2sr_status.
 		std::size_t problem_count( ) const noexcept {
 			return m_problem_count;
@@ -113,7 +119,6 @@ namespace p2sr {
 
 		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
 
-		static void P2SR_CDECL FeatureCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL PerformanceCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
 
@@ -132,7 +137,6 @@ namespace p2sr {
 		void enforce_render_threading( ) noexcept;
 		void restore_render_threading( ) noexcept;
 		void trace( bool enabled );
-		void feature_command( const sdk::CCommand& command );
 		void performance_command( const sdk::CCommand& command );
 		void set_performance( bool on );
 
