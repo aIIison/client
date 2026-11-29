@@ -18,8 +18,9 @@
 // the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
 // visibility and position live in the config, and the client's own
 // elements (timer with splits, speed, inputs, attempt, status chips) fed
-// from the game state, the timer and the session's attempt stats. Everything on the game thread; the
-// frame path allocates nothing and pushes only values that changed.
+// from the game state, the timer and the session's attempt stats.
+// Everything on the game thread; the frame path allocates nothing and
+// pushes only values that changed.
 namespace p2sr::hud {
 	// one element: an RML document drawn over gameplay. Its values come from
 	// whatever data models it binds (the client's "hud" model, or a mod's own).
