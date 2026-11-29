@@ -272,31 +272,16 @@ namespace p2sr {
 		require_ui( feature_t::main_menu, menu::MenuScreen::document, []( Client& client ) {
 			menu::menu_actions_t actions{ };
 			actions.m_context = &client;
-			// Continue starts the chamber in challenge mode the way the game's
-			// challenge mode menu does; only maps from the challenge mode list
-			// get here. without that path (p2sr_status says why) the map loads
-			// and sv_bonus_challenge is set once it started (level_started),
-			// since every level load resets it.
+			// Continue starts the chamber in challenge mode (start_chamber).
 			actions.m_resume = []( void* context, const char* map ) {
-				auto& client = *static_cast< Client* >( context );
-				if( !map || !find_cm_map( map ) )
-					return false;
-
-				if( client.m_engine.start_challenge_mode( map ) )
-					return true;
-
-				char command[ 96 ];
-				std::snprintf( command, sizeof( command ), "map %s", map );
-				if( !client.m_engine.run_command( command ) )
-					return false;
-
-				copy_text( client.m_challenge_map, map );
-				return true;
+				return static_cast< Client* >( context )->start_chamber( map );
 			};
 			actions.m_open = []( void* context, const char* screen ) {
 				auto& client = *static_cast< Client* >( context );
 				if( std::strcmp( screen, settings::SettingsScreen::screen_id ) == 0 )
 					return client.feature_active( feature_t::settings_screen ) && client.m_settings.open( );
+				if( std::strcmp( screen, cm::CmScreen::screen_id ) == 0 )
+					return client.m_cm.open( );
 
 				// the other screens come with wave 3. until then the game's
 				// own menu takes over until a map loads, unless it's hidden.
@@ -323,6 +308,39 @@ namespace p2sr {
 			sources.m_actions = actions;
 			return client.m_menu.install( sources );
 		} );
+
+		// the challenge mode browser opens from the menu and follows its row.
+		// Play starts the chamber the way Continue does; Practice switches
+		// the mode first, visibly. the boards (#102) fill WR, rank and Watch.
+		if( feature_available( feature_t::main_menu ) ) {
+			cm::cm_actions_t cm_actions{ };
+			cm_actions.m_context = this;
+			cm_actions.m_play    = []( void* context, const char* map ) {
+                return static_cast< Client* >( context )->start_chamber( map );
+			};
+			cm_actions.m_practice = []( void* context, const char* map ) {
+				auto& client = *static_cast< Client* >( context );
+				client.set_mode( run_mode_t::practice );
+				return client.start_chamber( map );
+			};
+			cm_actions.m_feature = []( void* context, feature_t which, bool& available ) {
+				const auto& client = *static_cast< const Client* >( context );
+				available          = client.feature_available( which );
+				return client.feature( which );
+			};
+			cm_actions.m_set_feature = []( void* context, feature_t which, int value ) {
+				return static_cast< Client* >( context )->set_feature( which, value );
+			};
+
+			cm::CmScreen::sources_t cm_sources{ };
+			cm_sources.m_ui       = &m_ui;
+			cm_sources.m_store    = &m_store;
+			cm_sources.m_config   = &m_config;
+			cm_sources.m_events   = &m_events;
+			cm_sources.m_attempts = &m_attempts;
+			cm_sources.m_actions  = cm_actions;
+			require( m_cm.install( cm_sources ), "the challenge mode browser couldn't start: the UI refused its document or data" );
+		}
 
 		// mods start last, so they see every client setting and HUD element
 		// already in place. a mod that fails is listed in p2sr_status and on
@@ -379,6 +397,7 @@ namespace p2sr {
 			const bool legal  = badge.m_level == run_mode::badge_level_t::legal;
 			client.m_hud.set_badge( badge.m_text, legal );
 			client.m_menu.set_badge( badge.m_text, legal );
+			client.m_cm.set_badge( badge.m_text, legal );
 		};
 		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
 		// a loaded native mod makes the badge "unverified mods" (plan section
@@ -401,7 +420,27 @@ namespace p2sr {
 			require( which, install( *this ), ( std::string{ name } + " couldn't start: the UI refused its document or data" ).c_str( ) );
 	}
 
-	// the chamber Continue loaded starts in challenge mode.
+	// the way the game's challenge mode menu starts a chamber; only maps
+	// from the challenge mode list get here. without that path (p2sr_status
+	// says why) the map loads and sv_bonus_challenge is set once it started
+	// (level_started), since every level load resets it.
+	bool Client::start_chamber( const char* map ) {
+		if( !map || !find_cm_map( map ) )
+			return false;
+
+		if( m_engine.start_challenge_mode( map ) )
+			return true;
+
+		char command[ 96 ];
+		std::snprintf( command, sizeof( command ), "map %s", map );
+		if( !m_engine.run_command( command ) )
+			return false;
+
+		copy_text( m_challenge_map, map );
+		return true;
+	}
+
+	// the chamber start_chamber loaded starts in challenge mode.
 	void Client::level_started( const char* map ) {
 		if( !m_challenge_map[ 0 ] )
 			return;
@@ -509,6 +548,8 @@ namespace p2sr {
 		m_hide_workshop.remove( );
 		// the menu and the HUD read the timer and the triggers split it, so
 		// the timer goes last of them, before the store it records into.
+		// the browser reads the session stats and the store, and the menu opens it.
+		m_cm.remove( );
 		m_menu.remove( );
 		// the fullgame element sits in the HUD's registry and reads the
 		// fullgame timer, so it goes before both.
@@ -586,6 +627,7 @@ namespace p2sr {
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		m_hud.set_enabled( feature_active( feature_t::hud ) );
 		m_menu.set_enabled( feature_active( feature_t::main_menu ) && !m_menu_aside );
+		m_cm.set_enabled( feature_active( feature_t::main_menu ) );
 		m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) );
 		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
 		// the matcher has no switch: off, it holds no set (the next map load
@@ -643,6 +685,12 @@ namespace p2sr {
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; this one goes with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
+		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
+		// game tests (tests/game/cm_browser.cfg).
+		client.m_engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.", []( const sdk::CCommand& command ) {
+			const char* map = command.Arg( 1 );
+			console_print( g_client.m_cm.play_map( map ) ? "[p2sr] cm browser: playing %s\n" : "[p2sr] cm browser: %s couldn't start\n", map );
+		} );
 	}
 
 	// p2sr_feature, as p2boost_fix does for its fixes, for every row.

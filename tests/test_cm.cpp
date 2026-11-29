@@ -1,0 +1,338 @@
+#include "attempts/attempts.h"
+#include "cm/cm_model.h"
+#include "cm/cm_screen.h"
+#include "config.h"
+#include "events.h"
+#include "menu/menu_screen.h"
+#include "store.h"
+#include "test_support.h"
+#include "tests.h"
+#include "text.h"
+#include "timer/timer.h"
+#include "ui.h"
+
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <thread>
+
+namespace p2sr::tests {
+	namespace {
+		constexpr const char* dash = "\xE2\x80\x94";
+
+		// a store in a temp folder, read back after the worker wrote it.
+		struct cm_store_t {
+			TempFolder m_folder{ "cm" };
+			Store      m_store;
+
+			~cm_store_t( ) {
+				m_store.close( );
+			}
+
+			void record( const char* map, attempt_result_t result, std::int32_t ticks ) {
+				attempt_t attempt{ };
+				copy_text( attempt.m_map, map );
+				copy_text( attempt.m_category, timer::cm_category );
+				attempt.m_result = result;
+				attempt.m_ticks  = ticks;
+				m_store.record_attempt( attempt, nullptr, 0 );
+			}
+
+			// chapter 1: Container Ride and Portal Carousel (9.42, three
+			// attempts) have PBs. chapter 9: every chamber has one.
+			bool fill( ) {
+				if( !m_store.open( m_folder.path( ) ) )
+					return false;
+				record( "sp_a1_intro1", attempt_result_t::finished, 835 );
+				record( "sp_a1_intro2", attempt_result_t::reset, 300 );
+				record( "sp_a1_intro2", attempt_result_t::finished, 572 );
+				record( "sp_a1_intro2", attempt_result_t::finished, 565 );
+				for( const char* map : { "sp_a4_finale1", "sp_a4_finale2", "sp_a4_finale3", "sp_a4_finale4" } )
+					record( map, attempt_result_t::finished, 1000 );
+				m_store.close( );
+				return m_store.open( m_folder.path( ) );
+			}
+		};
+
+		// the boards know Portal Carousel: WR 8.83 (530 ticks), rank 142.
+		bool fake_board( void*, const char* map, cm::board_entry_t& entry ) {
+			if( std::strcmp( map, "sp_a1_intro2" ) != 0 )
+				return false;
+
+			entry = { 530, 142 };
+			return true;
+		}
+
+		bool text_is( const char* text, const char* expected ) {
+			if( std::strcmp( text, expected ) == 0 )
+				return true;
+
+			std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
+			return false;
+		}
+
+		// rows per chapter in game order, PB, attempts and gap; the sum only
+		// for a chapter where every chamber has a PB; a search across chapters.
+		bool test_cm_rows( ) {
+			cm_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			const cm::board_source_t board{ &fake_board, nullptr };
+			cm::chamber_row_t        rows[ cm::max_rows ]{ };
+			const std::size_t        count   = cm::build_rows( store.m_store, 0, "", board, rows, cm::max_rows );
+			const bool               chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) && text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
+			                     text_is( rows[ 0 ].m_world_record, dash ) && !rows[ 0 ].m_has_gap && text_is( rows[ 0 ].m_gap, dash ) && rows[ 0 ].m_attempts == 1 &&
+			                     text_is( rows[ 1 ].m_pb, "9.42" ) && text_is( rows[ 1 ].m_world_record, "8.83" ) && rows[ 1 ].m_has_gap && rows[ 1 ].m_gap_behind &&
+			                     text_is( rows[ 1 ].m_gap, "+0.59" ) && rows[ 1 ].m_attempts == 3 && !rows[ 7 ].m_has_pb && text_is( rows[ 7 ].m_pb, dash ) &&
+			                     rows[ 7 ].m_attempts == 0 && text_is( rows[ 8 ].m_name, "Incinerator" ) && text_is( rows[ 8 ].m_number, "09" );
+
+			// no boards: every WR and gap is "—".
+			cm::build_rows( store.m_store, 0, "", { nullptr, nullptr }, rows, cm::max_rows );
+			const bool unboarded = text_is( rows[ 1 ].m_world_record, dash ) && !rows[ 1 ].m_has_gap;
+
+			// coop course 1 starts with Doors, numbered from 1 again.
+			const std::size_t coop_count = cm::build_rows( store.m_store, 9, nullptr, board, rows, cm::max_rows );
+			const bool        coop       = coop_count == 6 && text_is( rows[ 0 ].m_name, "Doors" ) && text_is( rows[ 0 ].m_number, "01" );
+
+			// chapter 1 lacks PBs, so no sum; chapter 9 sums all four.
+			cm::summary_t summary{ };
+			cm::build_summary( store.m_store, 0, summary );
+			const bool partial = text_is( summary.m_sum, dash ) && text_is( summary.m_completed, "2 / 9" );
+			char       expected[ 16 ]{ };
+			timer::format_time( 4000, expected, sizeof( expected ) );
+			cm::build_summary( store.m_store, 8, summary );
+			const bool full = text_is( summary.m_sum, expected ) && text_is( summary.m_completed, "4 / 4" );
+
+			// a search ignores case and the chapter, and keeps game order.
+			const std::size_t found  = cm::build_rows( store.m_store, 5, "LASER", board, rows, cm::max_rows );
+			bool              search = found >= 10;
+			for( std::size_t row = 0; row < found; ++row )
+				search = search && contains_without_case( rows[ row ].m_name, "laser" ) && ( row == 0 || rows[ row ].m_index > rows[ row - 1 ].m_index );
+			search            = search && cm_maps[ rows[ found - 1 ].m_index ].m_mode == cm_mode_t::coop;
+			const bool single = cm::build_rows( store.m_store, 5, "portal gun", board, rows, cm::max_rows ) == 1 && rows[ 0 ].m_index == 2 &&
+			                    cm::build_rows( store.m_store, 0, "no such chamber", board, rows, cm::max_rows ) == 0;
+
+			return chapter && unboarded && coop && partial && full && search && single;
+		}
+
+		// the tabs reach single player chapters and coop courses; titles.
+		bool test_cm_chapters( ) {
+			std::array< cm::chapter_tab_t, cm::chapter_count > tabs{ };
+			cm::build_tabs( tabs );
+			char subtitle[ 96 ]{ };
+			cm::format_subtitle( 0, "", 0, subtitle, sizeof( subtitle ) );
+			const bool chapter = text_is( subtitle, "Chapter 1 \xC2\xB7 The Courtesy Call" );
+			cm::format_subtitle( 10, nullptr, 0, subtitle, sizeof( subtitle ) );
+			const bool coop = text_is( subtitle, "Coop course 2 \xC2\xB7 Mass and Velocity" );
+			cm::format_subtitle( 0, "jazz", 1, subtitle, sizeof( subtitle ) );
+			const bool search = text_is( subtitle, "1 chamber match \xE2\x80\x9Cjazz\xE2\x80\x9D" );
+
+			return cm::chapter_count == 15 && text_is( tabs[ 0 ].m_label, "1" ) && text_is( tabs[ 8 ].m_label, "9" ) && text_is( tabs[ 9 ].m_label, "1" ) &&
+			       tabs[ 14 ].m_index == 14 && cm::chapter_of( "mp_coop_doors" ) == 9 && cm::chapter_of( "sp_a2_intro" ) == 0 && cm::chapter_of( "nope" ) == 0 &&
+			       cm::map_index( "sp_a1_intro4" ) == 3 && cm::map_index( "nope" ) == -1 && chapter && coop && search;
+		}
+
+		// the panel: PB, the boards' numbers, the history graph's bars and
+		// median, and this session's attempts.
+		bool test_cm_detail( ) {
+			cm_store_t store;
+			if( !store.m_store.open( store.m_folder.path( ) ) )
+				return false;
+			// 20 finished attempts: the newest 16 show, the PB (565) among them.
+			for( std::int32_t index = 0; index < 20; ++index )
+				store.record( "sp_a1_intro2", attempt_result_t::finished, index == 14 ? 565 : 600 + index * 5 );
+			store.m_store.close( );
+			if( !store.m_store.open( store.m_folder.path( ) ) )
+				return false;
+
+			Events                 events;
+			timer::Timer           timer;
+			attempts::SessionStats session;
+			game_state_t           state{ };
+			state.m_interval_per_tick = timer::default_interval_per_tick;
+			if( !session.install( { &events, &timer } ) || !timer.install( { &events, nullptr, nullptr } ) )
+				return false;
+
+			cm::detail_t detail{ };
+			cm::build_detail( store.m_store, &session, false, 1, { &fake_board, nullptr }, detail );
+			bool pb_bar{ };
+			bool heights = detail.m_bar_count == attempts::max_graph_bars;
+			for( std::size_t bar = 0; bar < detail.m_bar_count; ++bar ) {
+				pb_bar  = pb_bar || detail.m_bars[ bar ].m_pb;
+				heights = heights && ( detail.m_bars[ bar ].m_pb ? detail.m_bars[ bar ].m_height == 22 : detail.m_bars[ bar ].m_height >= 28 && detail.m_bars[ bar ].m_height <= 94 );
+			}
+			const bool panel = text_is( detail.m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) && text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.42" ) &&
+			                   text_is( detail.m_world_record, "8.83" ) && text_is( detail.m_gap, "+0.59" ) && text_is( detail.m_rank, "#142" ) && pb_bar && heights &&
+			                   detail.m_bars[ attempts::max_graph_bars - 1 ].m_height == 94 && std::strstr( detail.m_median, "highlighted bar is your PB" ) &&
+			                   text_is( detail.m_session, "No attempts this session" ) && detail.m_reset_count == 0;
+
+			// two attempts this session: one reset, one finished.
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			state.m_tick = 100;
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			events.dispatch( cm_timer_start_event_t{ 100 } );
+			events.dispatch( restart_event_t{ "", 150 } );
+			state.m_tick = 200;
+			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			events.dispatch( cm_timer_start_event_t{ 200 } );
+			events.dispatch( cm_timer_stop_event_t{ 800, 600, true } );
+			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr }, detail );
+			const bool played = text_is( detail.m_session, "This session 1/2 \xC2\xB7 50% \xC2\xB7 best 10.00" ) && text_is( detail.m_rank, dash ) &&
+			                    text_is( detail.m_gap, dash ) && !detail.m_has_gap;
+
+			// a chamber never played, and no chamber.
+			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr }, detail );
+			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "Play the chamber to build history" ) && text_is( detail.m_pb, dash );
+			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr }, detail );
+
+			timer.remove( );
+			session.remove( );
+			return panel && played && fresh && detail.m_index == -1;
+		}
+
+		// what the browser asked the client to do, and the feature rows it switches.
+		struct cm_actions_log_t {
+			std::string      m_log;
+			feature_values_t m_values{ };
+
+			cm::cm_actions_t actions( ) {
+				cm::cm_actions_t out{ };
+				out.m_context = this;
+				out.m_play    = []( void* context, const char* map ) {
+                    static_cast< cm_actions_log_t* >( context )->m_log += std::string( "play:" ) + map + " ";
+                    return true;
+				};
+				out.m_practice = []( void* context, const char* map ) {
+					static_cast< cm_actions_log_t* >( context )->m_log += std::string( "practice:" ) + map + " ";
+					return true;
+				};
+				// auto_restart isn't installed: it can't be switched on.
+				out.m_feature = []( void* context, feature_t which, bool& available ) {
+					available = which != feature_t::auto_restart;
+					return static_cast< cm_actions_log_t* >( context )->m_values[ static_cast< std::size_t >( which ) ];
+				};
+				out.m_set_feature = []( void* context, feature_t which, int value ) {
+					auto* log = static_cast< cm_actions_log_t* >( context );
+					log->m_log += std::string( "set:" ) + feature_info( which ).m_name + "=" + std::to_string( value ) + " ";
+					if( which == feature_t::auto_restart && value )
+						return false;
+
+					log->m_values[ static_cast< std::size_t >( which ) ] = value;
+					return true;
+				};
+				return out;
+			}
+		};
+
+		// keys, actions, toggles, remembering for Continue, and building only
+		// when the store or the chapter changed, with no frame while closed.
+		bool test_cm_screen( ) {
+			cm_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui               ui;
+			Config           config;
+			Events           events;
+			cm_actions_log_t log;
+			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
+			const setting_id_t last                                             = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "", false } );
+			config.set_text( last, "sp_a1_intro3" );
+
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_config  = &config;
+			sources.m_events  = &events;
+			sources.m_actions = log.actions( );
+			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
+				return false;
+
+			// it opens at Continue's chamber, built once; reopening doesn't rebuild.
+			const bool opened = screen.open( ) && ui.showing( cm::CmScreen::screen_id ) && screen.chapter( ) == 0 && screen.selected( ) == 2 && screen.row_count( ) == 9 &&
+			                    events.listener_count( event_t::frame ) == 1 && !screen.toggle_value( cm::toggle_t::pb_ghost ) && screen.toggle_value( cm::toggle_t::record_demo );
+			screen.close( );
+			const bool closed = !ui.showing( cm::CmScreen::screen_id ) && events.listener_count( event_t::frame ) == 0;
+			screen.open( );
+			const bool once = screen.builds( ) == 1;
+
+			// Down and Up move through the chapter and stop at its ends; Right
+			// and Left change the chapter and rebuild.
+			screen.key( 93 );
+			const bool down = screen.selected( ) == 3;
+			for( int press = 0; press < 5; ++press )
+				screen.key( 91 );
+			const bool top = screen.selected( ) == 0;
+			screen.key( 92 );
+			const bool next = screen.chapter( ) == 1 && screen.selected( ) == 9 && screen.builds( ) == 2;
+			screen.key( 90 );
+			screen.key( 90 );
+			const bool back = screen.chapter( ) == 0 && screen.selected( ) == 0 && screen.builds( ) == 3;
+
+			// a search across chapters, then a chapter ends it.
+			screen.search( "jazz" );
+			const bool searched = screen.row_count( ) == 1 && screen.selected( ) == 3;
+			screen.select_chapter( 9 );
+			const bool coop = screen.row_count( ) == 6 && screen.selected( ) == 60;
+			screen.select_chamber( 1 );
+
+			// Enter plays and Continue remembers; G toggles the ghost; a row
+			// that can't switch stays off; Practice; no Watch without #102.
+			screen.key( 72 );
+			const bool remembered = std::strcmp( config.text( last ), "sp_a1_intro2" ) == 0;
+			screen.key( 18 );
+			const bool ghost = screen.toggle_value( cm::toggle_t::pb_ghost );
+			screen.toggle( cm::toggle_t::auto_restart );
+			screen.toggle( cm::toggle_t::record_demo );
+			const bool switches = !screen.toggle_value( cm::toggle_t::auto_restart ) && !screen.toggle_value( cm::toggle_t::record_demo );
+			screen.select_chamber( 3 );
+			screen.practice( );
+			const bool practiced = std::strcmp( config.text( last ), "sp_a1_intro4" ) == 0 && !screen.watch( );
+
+			const std::string expected = "play:sp_a1_intro2 set:pb_ghost=1 set:auto_restart=1 set:auto_demos=0 practice:sp_a1_intro4 ";
+			if( log.m_log != expected )
+				std::printf( "  got: %s\n", log.m_log.c_str( ) );
+
+			// the store catching up rebuilds the open browser at its next frame.
+			const std::uint32_t builds   = screen.builds( );
+			const std::uint32_t revision = store.m_store.revision( );
+			store.record( "sp_a1_intro5", attempt_result_t::finished, 700 );
+			const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 5 };
+			while( store.m_store.revision( ) == revision && std::chrono::steady_clock::now( ) < deadline )
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 5 } );
+			game_state_t state{ };
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+			const bool rebuilt = screen.builds( ) == builds + 1;
+
+			// a running map closes it; Escape closes it too.
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
+			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+			const bool left = !screen.showing( ) && events.listener_count( event_t::frame ) == 0;
+			screen.open( );
+			screen.key( 81 );
+			const bool escaped = !screen.showing( ) && !ui.showing( cm::CmScreen::screen_id );
+
+			// the console's play selects the chamber, open or not.
+			const bool console = screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 && screen.selected( ) == 60 && !screen.play_map( "nope" );
+
+			screen.remove( );
+			return opened && closed && once && down && top && next && back && searched && coop && remembered && ghost && switches && practiced && log.m_log.find( expected ) == 0 &&
+			       rebuilt && left && escaped && console && events.listener_count( event_t::mode_changed ) == 0;
+		}
+
+		constexpr test_t tests[]{
+		    { "cm rows", test_cm_rows },
+		    { "cm chapters", test_cm_chapters },
+		    { "cm detail", test_cm_detail },
+		    { "cm screen", test_cm_screen },
+		};
+	}
+
+	test_table_t cm_tests( ) noexcept {
+		return make_table( tests );
+	}
+}
