@@ -8,4 +8,5 @@ list(APPEND P2SR_UI_SANDBOX_SOURCES
   tools/ui_sandbox/sample_mods.cpp
   tools/ui_sandbox/sample_settings.cpp
   tools/ui_sandbox/sandbox_common.cpp
+  tools/ui_sandbox/sample_fullgame.cpp
 )
