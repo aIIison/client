@@ -10,8 +10,14 @@ param(
     # A named set of variants; replaces -Variant. "overhead": the client with
     # all of its UI hidden against the stock game, to police the per-frame
     # budget (plan section 3.1). "change": -BaselineClientDirectory ("before")
-    # against -ClientDirectory ("after"), for performance PRs.
-    [ValidateSet('', 'overhead', 'change')][string]$Preset = '',
+    # against -ClientDirectory ("after"), for performance PRs. "loads": times
+    # loads (-LoadScenario) instead of frames, for the -Variant list given, by
+    # default every performance fix off against on (p2sr_performance 0|1).
+    [ValidateSet('', 'overhead', 'change', 'loads')][string]$Preset = '',
+    # What -Preset loads times, each once per variant and round: "cm" a
+    # challenge mode restart_level, "elevator" the changelevel an elevator
+    # runs, "save" loading a save, "coop" a split-screen coop changelevel.
+    [ValidateSet('cm', 'elevator', 'save', 'coop')][string[]]$LoadScenario = @('cm', 'elevator', 'save', 'coop'),
     [ValidateRange(1, 50)][int]$Rounds = 5,
     [ValidateRange(3, 120)][int]$Seconds = 10,
     [ValidateRange(0, 60)][double]$SettleSeconds = 2,
@@ -62,7 +68,10 @@ if ($Preset -eq 'overhead') {
     $Variant = @('stock@stock=', ('client@client=' + ($hideUi -join ';')))
 } elseif ($Preset -eq 'change') {
     $Variant = @('before@baseline=', 'after@client=')
+} elseif ($Preset -eq 'loads' -and -not $PSBoundParameters.ContainsKey('Variant')) {
+    $Variant = @('off=p2sr_performance 0', 'on=p2sr_performance 1')
 }
+$timeLoads = $Preset -eq 'loads'
 
 if (-not $GameRoot) {
     $GameRoot = Find-GameRoot
@@ -152,7 +161,14 @@ function Find-PresentMon {
     }
     return ''
 }
-$presentMonPath = if ($onWindows) { Find-PresentMon } else { '' }
+$presentMonPath = if ($onWindows -and -not $timeLoads) { Find-PresentMon } else { '' }
+if ($timeLoads) {
+    # loads are timed by the client's own load trace (p2sr_loads).
+    if ('stock' -in $targets) {
+        throw 'Loads are timed by the client (p2sr_loads), which the stock game lacks; compare with the baseline target or with the fixes switched off.'
+    }
+    $Capture = 'client'
+}
 if ($Capture -eq 'auto') {
     $Capture = if ($presentMonPath) { 'presentmon' } else { 'client' }
 }
@@ -428,6 +444,105 @@ function Invoke-Capture($Entry, [int]$Round) {
         $Round, $Entry.Name, $metrics.AverageFps, $metrics.MedianMs, $metrics.Low1Fps)
 }
 
+# one timed load per scenario. The setup (a map to restart or leave, a save)
+# runs untimed; the timed command then goes in one line after
+# "p2sr_loads mark", so the client's clock starts as the console runs it.
+$loadScenarios = @{
+    cm       = @{ Setup = @('p2sr_challenge_mode sp_a1_intro3'); Timed = 'restart_level' }
+    elevator = @{ Setup = @('map sp_a1_intro3'); Timed = 'changelevel sp_a1_intro4' }
+    save     = @{ Setup = @('map sp_a1_intro3', 'save p2sr_bench'); Timed = 'load p2sr_bench' }
+    coop     = @{ Setup = @('ss_map mp_coop_doors'); Timed = 'changelevel mp_coop_race_2' }
+}
+$loadPattern = 'load \d+ (\S+): total ([\d.-]+) ms, level_end ([\d.-]+), map_loaded ([\d.-]+), frames (\d+), ticks (-?\d+) (-?\d+), cm_start (-?\d+)'
+
+# how many loads the client's trace has finished, and its newest record.
+function Get-LastLoad {
+    $text = Invoke-Game @('p2sr_loads last') 30
+    $count = [regex]::Match($text, 'loads finished: (\d+)')
+    if (-not $count.Success) {
+        throw "p2sr_loads didn't answer: $text"
+    }
+    [pscustomobject]@{ Count = [int]$count.Groups[1].Value; Record = [regex]::Match($text, $loadPattern) }
+}
+
+# waits for the trace to finish more than $Count loads.
+function Wait-Load([int]$Count, [string]$What) {
+    $deadline = (Get-Date).AddSeconds(180)
+    do {
+        [Threading.Thread]::Sleep(250)
+        $last = Get-LastLoad
+    } until ($last.Count -gt $Count -or (Get-Date) -gt $deadline)
+    if ($last.Count -le $Count) {
+        throw "$What didn't finish loading within 180 s."
+    }
+    return $last
+}
+
+function Invoke-Load([string]$Scenario) {
+    $plan = $loadScenarios[$Scenario]
+    foreach ($command in $plan.Setup) {
+        $before = (Get-LastLoad).Count
+        Invoke-Game @($command) 120 | Out-Null
+        if ($command -notmatch '^save ') {
+            Wait-Load $before $command | Out-Null
+        }
+    }
+    # the level runs a moment first, as it would for a player.
+    [Threading.Thread]::Sleep([int](($SettleSeconds + 1) * 1000))
+    $before = (Get-LastLoad).Count
+    Invoke-Game @("p2sr_loads mark; $($plan.Timed)") 120 | Out-Null
+    $last = Wait-Load $before $plan.Timed
+    # the challenge mode timer starts a moment after the level does.
+    if ($Scenario -eq 'cm') {
+        [Threading.Thread]::Sleep(1500)
+        $last = Get-LastLoad
+    }
+    $record = $last.Record
+    if (-not $record.Success) {
+        throw "p2sr_loads printed no record after $($plan.Timed)."
+    }
+    [pscustomobject]@{
+        Scenario       = $Scenario
+        Map            = $record.Groups[1].Value
+        TotalMs        = [double]$record.Groups[2].Value
+        LevelEndMs     = [double]$record.Groups[3].Value
+        MapLoadedMs    = [double]$record.Groups[4].Value
+        Frames         = [int]$record.Groups[5].Value
+        MapLoadedTick  = [int]$record.Groups[6].Value
+        LevelStartTick = [int]$record.Groups[7].Value
+        CmStartTick    = [int]$record.Groups[8].Value
+    }
+}
+
+# a timed run starts warm: frames run -WarmupSeconds, and every load is done
+# once untimed first, so the first round doesn't read the maps from disk.
+function Start-Warmup {
+    if ($timeLoads) {
+        foreach ($scenario in $LoadScenario) {
+            Write-BenchLog "warm-up load $scenario"
+            Invoke-Load $scenario | Out-Null
+        }
+    } else {
+        [Threading.Thread]::Sleep($WarmupSeconds * 1000)
+    }
+}
+
+$loadResults = [Collections.Generic.List[object]]::new()
+function Invoke-LoadCapture($Entry, [int]$Round) {
+    Invoke-Game $Entry.Commands | Out-Null
+    foreach ($scenario in $LoadScenario) {
+        Test-Foreground
+        Write-BenchLog "load $scenario, $($Entry.Name) round $Round"
+        $load = Invoke-Load $scenario
+        $load | Add-Member Variant $Entry.Name
+        $load | Add-Member Round $Round
+        [void]$loadResults.RemoveAll([Predicate[object]] { param($row) $row.Variant -eq $Entry.Name -and $row.Round -eq $Round -and $row.Scenario -eq $scenario })
+        $loadResults.Add($load)
+        Write-Host ('round {0} {1,-10} {2,-8} {3,8:N1} ms  level_end {4:N1}  map_loaded {5:N1}  {6} frames  ticks {7}/{8}  cm {9}' -f
+            $Round, $Entry.Name, $scenario, $load.TotalMs, $load.LevelEndMs, $load.MapLoadedMs, $load.Frames, $load.MapLoadedTick, $load.LevelStartTick, $load.CmStartTick)
+    }
+}
+
 # a game that dies before its capture is done (a crash while starting, the
 # user's configs) is started again, and the summary says so; a capture is
 # never kept from a game that died during it.
@@ -459,7 +574,7 @@ try {
             Start-Session $targets[0]
             if ($WarmupSeconds) {
                 Invoke-Game $variants[0].Commands | Out-Null
-                [Threading.Thread]::Sleep($WarmupSeconds * 1000)
+                Start-Warmup
             }
         }
     }
@@ -474,14 +589,16 @@ try {
                     Start-Session $entry.Target
                     if ($WarmupSeconds) {
                         Invoke-Game $entry.Commands | Out-Null
-                        [Threading.Thread]::Sleep($WarmupSeconds * 1000)
+                        Start-Warmup
                     }
-                    Invoke-Capture $entry $round
+                    if ($timeLoads) { Invoke-LoadCapture $entry $round } else { Invoke-Capture $entry $round }
                     if ($entry.Target -ne 'stock') {
                         (Invoke-Game @('p2sr_status')).Trim() | Set-Content -LiteralPath (Join-Path $output "p2sr-status-$($entry.Name)-r$round.txt")
                     }
                 }
                 Stop-Session
+            } elseif ($timeLoads) {
+                Invoke-LoadCapture $entry $round
             } else {
                 Invoke-Capture $entry $round
             }
@@ -504,11 +621,55 @@ try {
     }
 }
 
+$baseline = $variants[0].Name
+$os = if ($onWindows) { 'Windows' } else { 'Linux' }
+if ($timeLoads) {
+    $loadResults | Select-Object Variant, Round, Scenario, Map, TotalMs, LevelEndMs, MapLoadedMs, Frames, MapLoadedTick, LevelStartTick, CmStartTick |
+        Export-Csv -NoTypeInformation -LiteralPath (Join-Path $output 'loads.csv')
+    $summary = [Text.StringBuilder]::new()
+    [void]$summary.AppendLine("# Load benchmark $(Split-Path -Leaf $output)")
+    [void]$summary.AppendLine()
+    [void]$summary.AppendLine("$Rounds rounds, $os, $(if ($relaunch) { 'a fresh game per capture' } else { 'one game' })$(if ($coreHashes.Count) { ', ' + ($coreHashes -join ', ') }). A load is timed from its command to the first frame the player controls (p2sr_loads).")
+    [void]$summary.AppendLine()
+    [void]$summary.AppendLine('| Load | Variant | Total ms (95% CI) | vs baseline (paired 95% CI) | to level_end ms | to map_loaded ms | Frames | level_start tick | CM timer start, ticks after |')
+    [void]$summary.AppendLine('|---|---|---:|---:|---:|---:|---:|---|---|')
+    foreach ($scenario in $LoadScenario) {
+        $base = @($loadResults | Where-Object { $_.Variant -eq $baseline -and $_.Scenario -eq $scenario } | Sort-Object Round)
+        foreach ($entry in $variants) {
+            $rows = @($loadResults | Where-Object { $_.Variant -eq $entry.Name -and $_.Scenario -eq $scenario } | Sort-Object Round)
+            if (-not $rows.Count) {
+                continue
+            }
+            $total = Get-Interval ([double[]]@($rows.TotalMs))
+            $delta = '-'
+            if ($entry.Name -ne $baseline) {
+                # pair each round with the baseline's load from the same round.
+                $change = Get-Interval ([double[]]@(for ($i = 0; $i -lt [Math]::Min($rows.Count, $base.Count); ++$i) { $rows[$i].TotalMs - $base[$i].TotalMs }))
+                $delta = '{0:+0;-0} ms +/- {1:N0}' -f $change.Mean, $change.HalfWidth
+            }
+            $ticks = @($rows.LevelStartTick | Select-Object -Unique) -join ', '
+            $cm = @($rows | ForEach-Object { if ($_.CmStartTick -ge 0) { $_.CmStartTick - $_.LevelStartTick } else { '-' } } | Select-Object -Unique) -join ', '
+            [void]$summary.AppendLine(('| {0} | {1} | {2:N0} +/- {3:N0} | {4} | {5:N0} | {6:N0} | {7:N0} | {8} | {9} |' -f
+                $scenario, $entry.Name, $total.Mean, $total.HalfWidth, $delta,
+                ($rows.LevelEndMs | Measure-Object -Average).Average, ($rows.MapLoadedMs | Measure-Object -Average).Average,
+                ($rows.Frames | Measure-Object -Average).Average, $ticks, $cm))
+        }
+    }
+    [void]$summary.AppendLine()
+    [void]$summary.AppendLine('The level_start tick is where the fullgame timer starts counting a level, and the CM timer column counts the ticks from level_start to the CM timer starting. A fix that changed either would change timing.')
+    foreach ($entry in $variants) {
+        [void]$summary.AppendLine("- ``$($entry.Name)`` ($($entry.Target)): ``$($entry.Commands -join '; ')``")
+    }
+    $summary.ToString() | Set-Content -LiteralPath (Join-Path $output 'summary.md')
+    Write-Host
+    Write-Host $summary.ToString()
+    Write-Host "Results: $output"
+    return
+}
+
 $results | Select-Object Variant, Round, Frames, AverageFps, MedianMs, P99Ms, Low1Fps, CpuBusyMs, GpuBusyMs |
     Export-Csv -NoTypeInformation -LiteralPath (Join-Path $output 'results.csv')
 
-$baseline = $variants[0].Name
-$os = if ($onWindows) { 'Windows' } else { 'Linux' }
 $summary = [Text.StringBuilder]::new()
 [void]$summary.AppendLine("# Benchmark $(Split-Path -Leaf $output)")
 [void]$summary.AppendLine()

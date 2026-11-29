@@ -7,7 +7,9 @@
 #include "game_profile.h"
 #include "os.h"
 
+#include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <new>
 #include <system_error>
 
@@ -32,6 +34,11 @@ namespace p2sr {
 
 			enabled = text[ 0 ] == '1';
 			return true;
+		}
+
+		// the load trace's clock: milliseconds on the steady clock.
+		double now_ms( ) noexcept {
+			return std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
 		}
 	}
 
@@ -74,6 +81,8 @@ namespace p2sr {
 		events.add_listener< level_end_event_t >( &on_level_end, this );
 		events.add_listener< player_spawn_event_t >( &on_player_spawn, this );
 		events.add_listener< restart_event_t >( &on_restart, this );
+		events.add_listener< level_start_event_t >( &on_level_start, this );
+		events.add_listener< cm_timer_start_event_t >( &on_cm_timer_start, this );
 		m_started = true;
 		return true;
 	}
@@ -125,6 +134,7 @@ namespace p2sr {
 		// without the fixes.
 		if( m_commands.connect( m_interfaces.cvar( ) ) ) {
 			m_commands.add( "p2sr_performance", "Switch every performance fix on or off: p2sr_performance 0|1.", &PerformanceCommand );
+			m_commands.add( "p2sr_loads", "Print the last loads' phases: p2sr_loads [last|mark|clear]; mark starts the next load's clock now.", &LoadsCommand );
 		} else {
 			require( false, "performance fixes: the console couldn't be reached; p2sr_performance is missing" );
 		}
@@ -410,7 +420,7 @@ namespace p2sr {
 
 	// p2boost's first Load: everything installs on the game thread. every
 	// frame after it is p2boost's GameFrame.
-	void Fixes::on_frame( void* context, const frame_event_t& ) {
+	void Fixes::on_frame( void* context, const frame_event_t& event ) {
 		auto* fixes = static_cast< Fixes* >( context );
 		if( fixes->m_hooks_removed )
 			return;
@@ -418,6 +428,8 @@ namespace p2sr {
 			fixes->install_game_thread( );
 			return;
 		}
+		fixes->m_state = event.m_state;
+		fixes->m_load_trace.frame( );
 
 		// Mel's logic_auto re-forces mat_queue_mode 0 after map spawn;
 		// re-assert multicore every frame so the override never sticks.
@@ -445,10 +457,12 @@ namespace p2sr {
 
 	// p2boost's LevelInit and ServerActivate: a new map owns new receivers,
 	// textures and panels.
-	void Fixes::on_map_loaded( void* context, const map_loaded_event_t& ) {
+	void Fixes::on_map_loaded( void* context, const map_loaded_event_t& event ) {
 		auto* fixes = static_cast< Fixes* >( context );
 		if( !fixes->m_installed || fixes->m_hooks_removed )
 			return;
+
+		fixes->m_load_trace.map_loaded( now_ms( ), event.m_map, fixes->m_state ? fixes->m_state->m_tick : 0 );
 
 		fixes->invalidate_render_caches( );
 		fixes->enforce_render_threading( );
@@ -460,6 +474,8 @@ namespace p2sr {
 		auto* fixes = static_cast< Fixes* >( context );
 		if( !fixes->m_installed || fixes->m_hooks_removed )
 			return;
+
+		fixes->m_load_trace.level_end( now_ms( ) );
 
 		fixes->m_shadow_cache.invalidate_all( );
 	}
@@ -479,6 +495,49 @@ namespace p2sr {
 			fixes->m_shadow_cache.invalidate( );
 	}
 
+	// the player has control: the load is over.
+	void Fixes::on_level_start( void* context, const level_start_event_t& event ) {
+		auto* fixes = static_cast< Fixes* >( context );
+		if( fixes->m_installed && !fixes->m_hooks_removed )
+			fixes->m_load_trace.level_start( now_ms( ), event.m_tick );
+	}
+
+	void Fixes::on_cm_timer_start( void* context, const cm_timer_start_event_t& event ) {
+		auto* fixes = static_cast< Fixes* >( context );
+		if( fixes->m_installed && !fixes->m_hooks_removed )
+			fixes->m_load_trace.cm_timer_start( event.m_tick );
+	}
+
+	// p2sr_loads: every kept load, the last one, or mark the start of the
+	// next (the load benchmark sends "p2sr_loads mark; restart_level").
+	void Fixes::loads_command( const sdk::CCommand& command ) {
+		const char* what = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+		if( !std::strcmp( what, "mark" ) ) {
+			m_load_trace.mark( now_ms( ) );
+			return;
+		}
+		if( !std::strcmp( what, "clear" ) ) {
+			m_load_trace.clear( );
+			console_print( "[p2sr] loads cleared\n" );
+			return;
+		}
+
+		const bool        last  = !std::strcmp( what, "last" );
+		const std::size_t count = m_load_trace.count( );
+		if( what[ 0 ] && !last ) {
+			console_print( "[p2sr] usage: p2sr_loads [last|mark|clear]\n" );
+			return;
+		}
+
+		console_print( "[p2sr] loads finished: %u\n", static_cast< unsigned >( m_load_trace.finished( ) ) );
+		const std::size_t first = last && count ? count - 1 : 0;
+		for( std::size_t index = first; index < count; ++index ) {
+			char line[ 256 ];
+			format_load_record( m_load_trace.record( index ), m_load_trace.finished( ) - count + index + 1, line, sizeof( line ) );
+			console_print( "[p2sr] %s\n", line );
+		}
+	}
+
 	// the game quits: take every fix out while the modules it patches are
 	// still loaded.
 	void P2SR_THISCALL_HOOK Fixes::ClientShutdown( void* self P2SR_EDX ) {
@@ -489,6 +548,12 @@ namespace p2sr {
 
 		if( original )
 			original( self );
+	}
+
+	void P2SR_CDECL Fixes::LoadsCommand( const sdk::CCommand& command ) {
+		Fixes* fixes = m_instance;
+		if( fixes && fixes->m_installed && !fixes->m_hooks_removed )
+			fixes->loads_command( command );
 	}
 
 	void P2SR_CDECL Fixes::PerformanceCommand( const sdk::CCommand& command ) {
