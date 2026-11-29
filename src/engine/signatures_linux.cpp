@@ -59,6 +59,9 @@ namespace p2sr::game {
 			signatures.update_seconds_taken              = "55 57 56 53 83 EC 6C A1 ? ? ? ? 8B 9C 24 80 00 00 00 F3 0F 10 50 0C F3 0F 10 8B ? ? ? ? 0F 28 C2 F3 0F 58 C1 F3 0F 5C 83";
 			signatures.xref_update_seconds_taken_seconds = 28;
 
+			// player_process_usercmds isn't found on Linux yet (#152,
+			// docs/re/input_hud.md): the bridge sees one user command per tick there.
+
 			signatures.entity_class_name      = 0x68;
 			signatures.entity_flags           = 0xd4;
 			signatures.entity_target_name     = 0xd8;

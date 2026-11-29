@@ -123,4 +123,13 @@ namespace p2sr {
 	// the command names the path without it; an absolute path plays from
 	// anywhere, the user data folder included.
 	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept;
+
+	// ---- user commands (#145) ---------------------------------------------------
+
+	// the buttons of one batch of user commands a player's ProcessUsercmds
+	// receives (docs/re/input_hud.md), OR'd together. the batch holds the
+	// count newest commands first, then total - count backups of older ones;
+	// the newest and, after dropped packets, that many backups are the ones
+	// the server runs. none while paused: the server clears their buttons.
+	std::uint32_t batch_buttons( const std::uint8_t* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept;
 }

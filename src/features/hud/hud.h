@@ -106,6 +106,21 @@ namespace p2sr::hud {
 	// the session's finished attempts: "7/12 · 58%"; "-" without attempts.
 	std::size_t format_finished( const attempts::attempt_counts_t& counts, char* buffer, std::size_t size ) noexcept;
 
+	// how long the inputs element keeps a press lit at least, by default:
+	// a press in one user command (a scroll-wheel jump) lasts one tick,
+	// about 15 ms, too short to see.
+	inline constexpr std::int32_t default_input_hold_ms{ 100 };
+
+	// one key of the inputs element. a key is lit while the game's commands
+	// hold it and until hold seconds after a press began, so every press
+	// shows for at least that long and a longer one exactly as long as it
+	// is held. hold 0 shows the commands as they are.
+	struct key_hold_t {
+		bool   m_seen;   // the commands held the key at the last update
+		double m_until;  // the press started at the last rising edge stays lit until this time
+	};
+	bool hold_key( key_hold_t& key, bool seen, double now, double hold ) noexcept;
+
 	struct hud_sources_t {
 		Ui*                           m_ui;
 		Config*                       m_config;    // may be null
@@ -135,7 +150,8 @@ namespace p2sr::hud {
 		}
 
 		// once per frame, from the frame event: pushes what changed.
-		void update( const game_state_t& state );
+		// frame_time, in seconds, runs the inputs element's hold.
+		void update( const game_state_t& state, float frame_time );
 
 		// the status chip: the run badge's text (run_mode.h) and whether it
 		// says legal. the client hands it over only when it changed, and an
@@ -157,6 +173,15 @@ namespace p2sr::hud {
 
 		std::int32_t speed( ) const noexcept {
 			return m_speed;
+		}
+
+		// the inputs element's keys: forward, left, back, right, jump, duck,
+		// primary, secondary.
+		static constexpr std::size_t key_count{ 8 };
+		static constexpr std::size_t key_jump{ 4 };
+
+		bool key( std::size_t index ) const noexcept {
+			return index < key_count && m_keys[ index ];
 		}
 
 		std::size_t split_count( ) const noexcept {
@@ -244,8 +269,12 @@ namespace p2sr::hud {
 		std::int32_t m_vertical{ };
 		std::int32_t m_fill{ };
 
-		// inputs: forward, left, back, right, jump, duck, primary, secondary
-		std::array< bool, 8 > m_keys{ };
+		// inputs: forward, left, back, right, jump, duck, primary, secondary.
+		// the clock is the frame times added up since install.
+		std::array< bool, key_count >       m_keys{ };
+		std::array< key_hold_t, key_count > m_holds{ };
+		double                              m_clock{ };
+		setting_id_t                        m_hold{ invalid_setting };  // hud_inputs_hold, in milliseconds
 
 		// attempt: the session's numbers are those of the current mode.
 		std::int32_t                          m_attempt{ };

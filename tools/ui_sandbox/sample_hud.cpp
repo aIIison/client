@@ -105,6 +105,10 @@ namespace p2sr::sandbox {
 		const float wobble          = static_cast< float >( std::sin( static_cast< double >( m_frame ) * 0.05 ) ) * 10.0f;
 		m_state.m_player.m_velocity = { 290.0f + wobble, 87.0f, 96.0f };
 		m_state.m_player.m_buttons  = button_forward | button_move_right | button_attack;
+
+		// a scroll-wheel jump every one and a half seconds: one command,
+		// one frame, which the HUD keeps lit for hud_inputs_hold.
+		m_state.m_player.m_buttons_seen = m_state.m_player.m_buttons | ( m_frame % 90 == 0 ? button_jump : 0u );
 		m_events.dispatch( frame_event_t{ m_frame, 1.0f / 60.0f, &m_state } );
 	}
 }

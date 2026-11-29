@@ -28,6 +28,7 @@ namespace p2sr {
 	std::atomic< EngineBridge::accept_input_pointer_fn_t > EngineBridge::m_original_accept_input_pointer{ };
 	std::atomic< EngineBridge::portal_placement_fn_t >     EngineBridge::m_original_portal_placement{ };
 	std::atomic< EngineBridge::end_touch_fn_t >            EngineBridge::m_original_end_touch{ };
+	std::atomic< EngineBridge::process_usercmds_fn_t >     EngineBridge::m_original_process_usercmds{ };
 
 	namespace {
 		using get_base_entity_fn_t = void*(P2SR_THISCALL*)( void* self );
@@ -103,12 +104,12 @@ namespace p2sr {
 
 		void describe( const frame_event_t& event, char* out, std::size_t size ) {
 			const game_state_t& state = *event.m_state;
-			std::snprintf( out, size, "frame=%llu dt=%.4f map=%s tick=%d pos=%.1f %.1f %.1f vel=%.1f %.1f %.1f buttons=0x%x ground=%d",
+			std::snprintf( out, size, "frame=%llu dt=%.4f map=%s tick=%d pos=%.1f %.1f %.1f vel=%.1f %.1f %.1f buttons=0x%x seen=0x%x ground=%d",
 			               static_cast< unsigned long long >( event.m_frame ), static_cast< double >( event.m_frame_time ), state.m_map, state.m_tick,
 			               static_cast< double >( state.m_player.m_position.m_x ), static_cast< double >( state.m_player.m_position.m_y ),
 			               static_cast< double >( state.m_player.m_position.m_z ), static_cast< double >( state.m_player.m_velocity.m_x ),
 			               static_cast< double >( state.m_player.m_velocity.m_y ), static_cast< double >( state.m_player.m_velocity.m_z ),
-			               state.m_player.m_buttons, state.m_player.m_grounded ? 1 : 0 );
+			               state.m_player.m_buttons, state.m_player.m_buttons_seen, state.m_player.m_grounded ? 1 : 0 );
 		}
 
 		void describe( const entity_input_event_t& event, char* out, std::size_t size ) {
@@ -700,6 +701,14 @@ namespace p2sr {
 			add_problem( "engine bridge: the portal placement wasn't found or couldn't be hooked; portal_placed is off" );
 		}
 
+		// every user command a player sends: without it the input HUD sees
+		// only the last command of each tick.
+		const Address usercmds = m_signatures->player_process_usercmds ? server.find( m_signatures->player_process_usercmds ) : Address{ };
+		if( usercmds && m_process_usercmds.install( usercmds.as< void* >( ), m_signatures->player_process_usercmds_prologue, reinterpret_cast< void* >( &ProcessUsercmds ) ) )
+			m_original_process_usercmds.store( reinterpret_cast< process_usercmds_fn_t >( m_process_usercmds.trampoline( ) ), std::memory_order_release );
+		else
+			add_problem( "engine bridge: the server's user command processing wasn't found; the input HUD sees one command per tick" );
+
 		// the end flags: one class overrides the touch handler, so it has
 		// exactly one vtable slot.
 		const Address end_touch = server.find( m_signatures->cm_end_touch );
@@ -730,6 +739,7 @@ namespace p2sr {
 
 		// the server first: its hooks reach into the client's state.
 		m_end_touch.remove( );
+		m_process_usercmds.remove( );
 		m_portal_placement.remove( );
 		m_accept_input.remove( );
 		m_game_frame.remove( );
@@ -897,6 +907,13 @@ namespace p2sr {
 			}
 			state.m_player  = m_server_players[ local ];
 			state.m_partner = max_clients > 1 ? m_server_players[ 1 - local ] : player_state_t{ };
+
+			// what every command since the last snapshot held, so a press in
+			// one command (a scroll-wheel jump) is never lost between frames.
+			state.m_player.m_buttons_seen = state.m_player.m_buttons | m_buttons_seen[ local ];
+			if( max_clients > 1 )
+				state.m_partner.m_buttons_seen = state.m_partner.m_buttons | m_buttons_seen[ 1 - local ];
+			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
 		} else {
 			state.m_player  = player_state_t{ };
 			state.m_partner = player_state_t{ };
@@ -920,8 +937,9 @@ namespace p2sr {
 			player_state_t& player = m_server_players[ number ];
 			const void*     entity = player_entity( number );
 			if( !entity ) {
-				player            = player_state_t{ };
-				m_alive[ number ] = false;
+				player                   = player_state_t{ };
+				m_alive[ number ]        = false;
+				m_buttons_seen[ number ] = 0;
 				continue;
 			}
 
@@ -936,6 +954,9 @@ namespace p2sr {
 			player.m_grounded           = ( flags & sdk::entity_flag_on_ground ) != 0;
 			player.m_ducked             = ( flags & sdk::entity_flag_ducking ) != 0;
 			player.m_known              = true;
+
+			// several ticks can run in one frame; each one's last command counts.
+			m_buttons_seen[ number ] |= player.m_buttons;
 
 			// a spawn is the step from not alive (or not there) to alive.
 			const bool alive = read< std::uint8_t >( entity, names.player_life_state ) == 0;
@@ -985,6 +1006,7 @@ namespace p2sr {
 		if( bridge->m_level.map_loaded( bridge->m_engine_client->GetLevelNameShort( ) ) ) {
 			bridge->m_alive[ 0 ] = bridge->m_alive[ 1 ] = false;
 			bridge->m_flags_touched[ 0 ] = bridge->m_flags_touched[ 1 ] = false;
+			bridge->m_buttons_seen[ 0 ] = bridge->m_buttons_seen[ 1 ] = 0;
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
 			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
 		}
@@ -1108,6 +1130,19 @@ namespace p2sr {
 			const std::int32_t portal = read< std::uint8_t >( self, names.portal_is_secondary ) ? 1 : 0;
 			bridge->m_events->dispatch( portal_placed_event_t{ number, portal, read< vector_t >( self, names.portal_placed_position ), bridge->current_tick( ) } );
 		}
+	}
+
+	// a batch of user commands reaches a player before the server runs them
+	// (docs/re/input_hud.md); their buttons wait for the next snapshot.
+	void P2SR_THISCALL_HOOK EngineBridge::ProcessUsercmds( void* self P2SR_EDX, std::uint8_t* commands, int count, int total, int dropped, bool paused ) {
+		EngineBridge* bridge = m_instance;
+		if( bridge && !bridge->m_hooks_removed && bridge->m_level.loaded( ) ) {
+			const std::int32_t number = bridge->player_number( self );
+			if( number >= 0 )
+				bridge->m_buttons_seen[ number ] |= batch_buttons( commands, count, total, dropped, paused );
+		}
+
+		m_original_process_usercmds.load( std::memory_order_acquire )( self, commands, count, total, dropped, paused );
 	}
 
 	// the end flags' touch handler runs while a player touches them; the

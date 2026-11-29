@@ -104,6 +104,14 @@ namespace p2sr::game {
 		const char*    update_seconds_taken{ };
 		std::ptrdiff_t xref_update_seconds_taken_seconds{ };
 
+		// CBasePlayer::ProcessUsercmds( commands, count, total, dropped,
+		// paused ), which every player class shares: each batch of user
+		// commands a player sends reaches it before the server runs them, so
+		// it is detoured to see every command, not only the last one
+		// (docs/re/input_hud.md, #145). null: the bridge sees one per tick.
+		const char* player_process_usercmds{ };
+		std::size_t player_process_usercmds_prologue{ };
+
 		// server entity fields, as byte offsets into the entity.
 		std::ptrdiff_t entity_class_name{ };       // string_t m_iClassname
 		std::ptrdiff_t entity_flags{ };            // int m_fFlags
