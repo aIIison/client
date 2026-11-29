@@ -587,9 +587,11 @@ namespace p2sr {
 		m_base_triggers.stop( );
 		// the session stats read the timer's attempts.
 		m_attempts.remove( );
-		// restart reads the timer; the key listener goes before the hotkeys it calls.
+		// restart reads the timer; the key listener goes before the hotkeys it
+		// calls. at process exit the backend may be gone before the client.
 		m_restart.remove( );
-		UiBackend::instance( ).set_key_listener( nullptr, nullptr );
+		if( UiBackend::alive( ) )
+			UiBackend::instance( ).set_key_listener( nullptr, nullptr );
 		m_hotkeys.remove( );
 		m_timer.remove( );
 		// the fullgame timer records into the store too.
