@@ -1,9 +1,7 @@
 #include "run_mode.h"
 
 #include "console.h"
-#include "engine_signatures.h"
-#include "os.h"
-#include "portal2_context.h"
+#include "engine_bridge.h"
 
 #include <cstdio>
 #include <cstring>
@@ -23,34 +21,6 @@ namespace p2sr::run_mode {
 
 		constexpr std::uint32_t bit( reason_t reason ) noexcept {
 			return 1u << static_cast< std::uint32_t >( reason );
-		}
-
-		// a server plugin answers CreateInterface with one of these (Source
-		// SDK 2013, engine/iserverplugin.h); no game module does.
-		constexpr const char* plugin_interfaces[]{ "ISERVERPLUGINCALLBACKS003", "ISERVERPLUGINCALLBACKS002", "ISERVERPLUGINCALLBACKS001" };
-
-		// whether a loaded module other than the core is a server plugin. it
-		// walks the module list, so it runs at map loads, never per frame.
-		bool server_plugins_loaded( ) {
-			struct search_t {
-				std::uintptr_t m_core;
-				bool           m_found;
-			};
-			search_t search{ os::module_containing( reinterpret_cast< const void* >( &server_plugins_loaded ) ), false };
-			os::for_each_module(
-			    []( const os::module_info_t& module, void* context ) {
-				    auto& search = *static_cast< search_t* >( context );
-				    if( module.m_base == search.m_core )
-					    return true;
-
-				    const auto factory = reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( module.m_base, "CreateInterface" ) );
-				    for( const char* name : plugin_interfaces )
-					    search.m_found = search.m_found || ( factory && factory( name, nullptr ) );
-				    return !search.m_found;
-			    },
-			    &search );
-
-			return search.m_found;
 		}
 
 		void print_console_line( void*, const char* line ) {
@@ -144,17 +114,6 @@ namespace p2sr::run_mode {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 
-		// the engine's command list points at p2sr_mode until it is taken
-		// out, which is safe only while the game's modules are loaded. the
-		// core outlives the game's shutdown, so after it the registry is
-		// left to the process exit.
-		if( m_commands ) {
-			const char* client_module = game::portal2_engine_signatures( ).client_module;
-			if( !client_module || !os::find_module( client_module ) )
-				static_cast< void >( m_commands.release( ) );
-			m_commands.reset( );
-		}
-
 		if( m_instance == this )
 			m_instance = nullptr;
 		m_sources   = { };
@@ -224,23 +183,15 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
-	// the first frame: the engine is up, so the console is there.
+	// the first frame: the bridge has reached the console by now. p2sr_mode
+	// lives in the bridge's registry and goes with its commands at the
+	// game's shutdown; after remove( ) it does nothing.
 	void RunMode::connect( ) {
-		portal2_modules_t modules;
-		modules.refresh( );
-		Portal2Interfaces interfaces;
-		interfaces.connect( modules );
-
-		m_commands = std::make_unique< ConsoleCommandRegistry >( );
-		if( m_commands->connect( interfaces.cvar( ) ) ) {
-			m_commands->add( "p2sr_mode", "Switch between run and practice mode: p2sr_mode run|practice. Without an argument, print the mode and the run badge.", &ModeCommand );
-			watch( m_commands->find_variable( "sv_cheats" ), m_commands->find_variable( "host_timescale" ) );
-		} else {
-			m_commands.reset( );
+		EngineBridge& engine = *m_sources.m_engine;
+		if( !engine.add_command( "p2sr_mode", "Switch between run and practice mode: p2sr_mode run|practice. Without an argument, print the mode and the run badge.", &ModeCommand ) )
 			m_problem = "run mode: the console couldn't be reached; p2sr_mode is missing";
-			watch( nullptr, nullptr );
-		}
-		set_plugins( server_plugins_loaded( ) );
+		watch( engine.find_variable( "sv_cheats" ), engine.find_variable( "host_timescale" ) );
+		set_plugins( engine.server_plugins_loaded( ) );
 
 		// without both settings there is nothing to read per frame.
 		if( m_game.m_unknown && m_sources.m_events )
@@ -295,7 +246,8 @@ namespace p2sr::run_mode {
 	void RunMode::on_frame( void* context, const frame_event_t& ) {
 		auto* run_mode = static_cast< RunMode* >( context );
 		if( !run_mode->m_connected ) {
-			run_mode->connect( );
+			if( run_mode->m_sources.m_engine )
+				run_mode->connect( );
 			return;
 		}
 
@@ -309,7 +261,7 @@ namespace p2sr::run_mode {
 	// a plugin loaded at the console shows at the next map load at the latest.
 	void RunMode::on_map_loaded( void* context, const map_loaded_event_t& ) {
 		auto* run_mode = static_cast< RunMode* >( context );
-		if( run_mode->m_connected )
-			run_mode->set_plugins( server_plugins_loaded( ) );
+		if( run_mode->m_connected && run_mode->m_sources.m_engine )
+			run_mode->set_plugins( run_mode->m_sources.m_engine->server_plugins_loaded( ) );
 	}
 }

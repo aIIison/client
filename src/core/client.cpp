@@ -294,6 +294,7 @@ namespace p2sr {
 		// p2sr_mode switches through set_mode.
 		run_mode::RunMode::sources_t run_sources{ };
 		run_sources.m_events   = &m_events;
+		run_sources.m_engine   = &m_engine;
 		run_sources.m_context  = this;
 		run_sources.m_set_mode = []( void* client, run_mode_t mode ) {
 			static_cast< Client* >( client )->set_mode( mode );

@@ -84,6 +84,20 @@ namespace p2sr {
 		// engine is up.
 		bool run_command( const char* command );
 
+		// a console command of a feature, kept in the bridge's own registry
+		// so it goes with the bridge's commands at the game's shutdown. game
+		// thread, once the bridge reached the console (from the first frame
+		// event on); false before that or when the console is out of reach.
+		bool add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback );
+
+		// an engine console variable to read; null when the console or the
+		// variable isn't there. game thread, from the first frame event on.
+		const con_var_t* find_variable( const char* name ) const;
+
+		// whether a module other than the core is a Source server plugin
+		// (SAR, say). it walks the module list: for map loads, never per frame.
+		bool server_plugins_loaded( ) const;
+
 		// starts a challenge mode run of the chamber the way the game's own
 		// challenge mode menu does: an offline match session with
 		// options/play challenge, which loads the map and turns challenge

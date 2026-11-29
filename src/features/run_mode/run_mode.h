@@ -8,7 +8,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 
 // run and practice mode (plan section 1, "Honest"): the run badge that says
 // how legal the setup is and why, the p2sr_mode command, and the check every
@@ -17,6 +16,10 @@
 // server plugins such as SAR (the default chosen on #96). Everything on the
 // game thread; the frame path reads two cvars every check_interval_frames
 // and pushes nothing unless the badge changed.
+namespace p2sr {
+	class EngineBridge;
+}
+
 namespace p2sr::run_mode {
 	// how legal the setup is.
 	enum class badge_level_t : std::uint8_t {
@@ -86,7 +89,8 @@ namespace p2sr::run_mode {
 		using print_fn_t = void ( * )( void* context, const char* line );
 
 		struct sources_t {
-			Events* m_events;                                          // null: no game settings, no p2sr_mode
+			Events*       m_events;                                    // null: no game settings, no p2sr_mode
+			EngineBridge* m_engine;                                    // null: the same; the console and plugins come from it
 			void ( *m_set_mode )( void* context, run_mode_t mode );    // p2sr_mode switches through the client
 			void ( *m_badge )( void* context, const badge_t& badge );  // the badge changed
 			void* m_context;
@@ -97,9 +101,9 @@ namespace p2sr::run_mode {
 		RunMode( const RunMode& )            = delete;
 		RunMode& operator=( const RunMode& ) = delete;
 
-		// listens for the first frame, where it finds the console, registers
-		// p2sr_mode and starts reading the game's settings, and for map
-		// loads, where it looks for server plugins.
+		// listens for the first frame, where it registers p2sr_mode with
+		// the engine bridge and starts reading the game's settings, and for
+		// map loads, where it asks the bridge about server plugins.
 		bool install( const sources_t& sources );
 		void remove( );
 
@@ -158,11 +162,10 @@ namespace p2sr::run_mode {
 		badge_t      m_badge{ };  // no text yet: the first update always hands one out
 
 		// the console: p2sr_mode and the two settings, found on the first frame.
-		bool                                      m_connected{ };
-		const char*                               m_problem{ };
-		std::uint32_t                             m_frames{ };
-		std::unique_ptr< ConsoleCommandRegistry > m_commands;
-		const con_var_t*                          m_cheats{ };
-		const con_var_t*                          m_timescale{ };
+		bool             m_connected{ };
+		const char*      m_problem{ };
+		std::uint32_t    m_frames{ };
+		const con_var_t* m_cheats{ };
+		const con_var_t* m_timescale{ };
 	};
 }

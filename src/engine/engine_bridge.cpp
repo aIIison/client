@@ -4,6 +4,7 @@
 #include "engine_signatures.h"
 #include "game_profile.h"
 #include "interface_factory.h"
+#include "os.h"
 #include "text.h"
 #include "vmt.h"
 
@@ -500,6 +501,38 @@ namespace p2sr {
 
 		m_engine_client->ClientCmd_Unrestricted( command );
 		return true;
+	}
+
+	bool EngineBridge::add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback ) {
+		return !m_hooks_removed && m_commands.add( name, help, callback );
+	}
+
+	const con_var_t* EngineBridge::find_variable( const char* name ) const {
+		return m_hooks_removed ? nullptr : m_commands.find_variable( name );
+	}
+
+	bool EngineBridge::server_plugins_loaded( ) const {
+		struct search_t {
+			std::uintptr_t m_core;
+			bool           m_found;
+		};
+		search_t search{ os::module_containing( reinterpret_cast< const void* >( &bridge_state_text ) ), false };
+		os::for_each_module(
+		    []( const os::module_info_t& module, void* context ) {
+			    auto& search = *static_cast< search_t* >( context );
+			    if( module.m_base == search.m_core )
+				    return true;
+
+			    // a server plugin answers CreateInterface with one of these
+			    // (Source SDK 2013, engine/iserverplugin.h); no game module does.
+			    const auto factory = reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( module.m_base, "CreateInterface" ) );
+			    for( const char* name : { "ISERVERPLUGINCALLBACKS003", "ISERVERPLUGINCALLBACKS002", "ISERVERPLUGINCALLBACKS001" } )
+				    search.m_found = search.m_found || ( factory && factory( name, nullptr ) );
+			    return !search.m_found;
+		    },
+		    &search );
+
+		return search.m_found;
 	}
 
 	void EngineBridge::install_server( ) {

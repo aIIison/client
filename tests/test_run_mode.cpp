@@ -1,5 +1,6 @@
 #include "client.h"
 #include "console_commands.h"
+#include "engine_bridge.h"
 #include "events.h"
 #include "feature_table.h"
 #include "hud/hud.h"
@@ -250,6 +251,15 @@ namespace p2sr::tests {
 			return once && changed;
 		}
 
+		// before the engine is up the bridge has no console to give, and this
+		// process loads no server plugin.
+		bool test_bridge_offline( ) {
+			EngineBridge bridge;
+			const auto   command = []( const sdk::CCommand& ) {
+            };
+			return !bridge.add_command( "p2sr_test_command", "", command ) && !bridge.find_variable( "sv_cheats" ) && !bridge.server_plugins_loaded( );
+		}
+
 		// the client starts in run mode every time, p2sr_status lists the
 		// badge, and an attempt that touched practice is never a PB.
 		bool test_client_modes( ) {
@@ -304,6 +314,7 @@ namespace p2sr::tests {
 		    { "run_mode_badge_changes", &test_badge_changes },
 		    { "run_mode_command", &test_mode_command },
 		    { "run_mode_hud_badge", &test_hud_badge },
+		    { "run_mode_bridge_offline", &test_bridge_offline },
 		    { "run_mode_client", &test_client_modes },
 		};
 	}
