@@ -251,6 +251,24 @@ namespace p2sr::boot {
 		return false;
 	}
 
+	launch_options_t parse_launch_options( const std::vector< std::string >& arguments ) {
+		launch_options_t options{ };
+		for( std::size_t index = 0; index < arguments.size( ); ++index ) {
+			const std::string& argument = arguments[ index ];
+			const bool         value    = index + 1 < arguments.size( ) && !arguments[ index + 1 ].empty( ) && arguments[ index + 1 ][ 0 ] != '-' && arguments[ index + 1 ][ 0 ] != '+';
+			if( equal_without_case( argument, "-p2sr_safe" ) )
+				options.m_safe = true;
+			else if( equal_without_case( argument, "-p2sr_ui_test" ) )
+				options.m_ui_test = true;
+			else if( equal_without_case( argument, "-p2sr_data" ) && value )
+				options.m_data = arguments[ ++index ];
+			else if( equal_without_case( argument, "-p2sr_test" ) && value )
+				options.m_test_script = arguments[ ++index ];
+		}
+
+		return options;
+	}
+
 	std::string with_default_switches( const std::string& arguments ) {
 		std::string result;
 		for( const char* name : default_switches ) {

@@ -21,11 +21,10 @@ namespace p2sr {
 		// the folder the core library is in: ui/ (the documents and the
 		// theme) and triggers/base/ (the shipped trigger sets) sit there.
 		std::string core_folder( ) {
-			const std::uintptr_t base  = os::module_containing( reinterpret_cast< const void* >( &core_folder ) );
-			std::string          path  = base ? os::module_path( base ) : std::string{ };
-			const std::size_t    slash = path.find_last_of( '/' );
+			const std::uintptr_t base   = os::module_containing( reinterpret_cast< const void* >( &core_folder ) );
+			const std::string    folder = folder_of( base ? os::module_path( base ) : std::string{ } );
 
-			return slash == std::string::npos ? std::string{ "." } : path.substr( 0, slash );
+			return folder.empty( ) ? std::string{ "." } : folder;
 		}
 
 		// non-PB demos kept by default; PBs are always kept.
@@ -73,6 +72,7 @@ namespace p2sr {
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( m_user_data ), error );
 
+		// the logs folder, made here first for every log the client writes.
 		// DXVK writes its log next to the game executable unless told
 		// otherwise; it reads this when the renderer loads, after start-up.
 		const std::string logs = m_user_data + "/logs";
@@ -102,8 +102,6 @@ namespace p2sr {
 		// the UI draws through the game's D3D9 device once it exists; the
 		// documents live next to the core in ui/. whether the renderer chain
 		// is right is only known later, so the hook reports that itself.
-		std::error_code log_error;
-		std::filesystem::create_directories( std::filesystem::u8path( m_user_data ) / "logs", log_error );
 		const std::string ui_log = ( std::filesystem::u8path( m_user_data ) / "logs" / "ui.log" ).u8string( );
 		m_ui_folder              = core_folder( ) + "/ui";
 		require( m_render.install( m_ui_folder.c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
@@ -125,7 +123,7 @@ namespace p2sr {
 			    client.set_performance( values );
 		    },
 		};
-		// on an OS without the fixes' signatures (Linux until task 3.9) every
+		// on an OS without the fixes' signatures (Linux until #100) every
 		// performance row just stays unavailable in p2sr_status.
 		if( fixes_supported( ) )
 			require( m_fixes.start( m_events, m_user_data.c_str( ), fixes_host ), "performance fixes couldn't start" );
