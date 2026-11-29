@@ -167,6 +167,7 @@ add_executable(p2sr_tests
   tests/test_menus.cpp
   tests/test_demos_screen.cpp
   tests/test_hud.cpp
+  tests/test_game_options.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)

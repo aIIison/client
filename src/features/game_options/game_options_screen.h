@@ -1,0 +1,78 @@
+#pragma once
+
+#include "game_options_model.h"
+#include "settings/settings_screen.h"
+#include "ui.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// the Video, Audio and Controls pages in Settings (#142): one document
+// (screens/game_options/game_options.rml) added as a screen per page, all
+// bound to the "game_options" data model. Values are read when a page opens
+// and nothing runs while the pages are closed. All calls on the game thread.
+namespace p2sr::game_options {
+	class GameOptionsScreen {
+	public:
+		static constexpr const char* document = "screens/game_options/game_options.rml";
+
+		// per page: its id in Settings' navigation, its screen and its title.
+		static constexpr const char* page_ids[ page_count ]{ "video", "audio", "controls" };
+		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio", "game_options_controls" };
+		static constexpr const char* titles[ page_count ]{ "Video", "Audio", "Controls" };
+
+		using print_fn_t = void ( * )( void* context, const char* line );
+
+		GameOptionsScreen( ) = default;
+		~GameOptionsScreen( );
+		GameOptionsScreen( const GameOptionsScreen& )            = delete;
+		GameOptionsScreen& operator=( const GameOptionsScreen& ) = delete;
+
+		// registers the screens and the model, and adds the pages to
+		// Settings; false when the UI or Settings refused any of it.
+		bool install( const sources_t& sources, Ui& ui, settings::SettingsScreen& settings );
+		void remove( );
+
+		// opens a page, reading every value first.
+		bool open( page_t page );
+
+		// closes whichever page shows.
+		void close( );
+
+		// whether one of the pages shows.
+		bool showing( ) const noexcept;
+
+		// p2sr_options, for scripted checks in the game (tests/game/options.cfg):
+		//   refresh                       read every value, as opening a page does
+		//   check                         print how many shown values differ from the game's
+		//   set <variable> <value>        change an option as typing on the page does (volumes in %)
+		//   bind <command> <key>          bind a key as pressing it on the page does
+		//   clear <command>               unbind an action
+		//   keys <command>                print the keys of an action
+		// arguments counts the command itself, as the console's does.
+		void command( int count, const char* const* arguments, print_fn_t print, void* context );
+
+		const GameOptionsModel& model( ) const noexcept {
+			return m_model;
+		}
+
+	private:
+		// the model changed: the document and the navigation show it.
+		void publish( );
+
+		// a page's document was shown: which page it is, and its values.
+		void opened( );
+
+		GameOptionsModel          m_model;
+		Ui*                       m_ui{ };
+		settings::SettingsScreen* m_settings{ };
+		ui_model_t                m_handle{ invalid_model };
+
+		// bound scalars: the page showing, its id and title.
+		std::int32_t m_page{ };
+		char         m_page_id[ 16 ]{ "video" };
+		char         m_title[ 16 ]{ "Video" };
+		bool         m_capturing{ };
+	};
+}

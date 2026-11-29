@@ -1,0 +1,204 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <string>
+
+// the game's own options as Settings pages (Video, Audio, Controls): every
+// value is one of the game's cvars or binds, read when a page opens and
+// applied with the console commands the stock menu runs, so the game's own
+// config stays the source of truth. Portable and UI-free, so the tests drive
+// it with made-up sources; game_options_screen binds it to the UI.
+namespace p2sr::game_options {
+	// the pages, in the navigation's order.
+	enum class page_t : std::int32_t {
+		video,
+		audio,
+		controls,
+	};
+
+	inline constexpr std::size_t page_count{ 3 };
+
+	// what a row is; RML picks its controls by this.
+	enum class option_kind_t : std::int32_t {
+		toggle,  // a switch
+		number,  // - and +, or a typed value
+		choice,  // previous and next through a list
+		key,     // a key binding: press a key to bind it
+	};
+
+	// the display modes mat_setvideomode sets; unknown until the engine says
+	// (#154) or the player picks one.
+	enum class display_mode_t : std::int32_t {
+		unknown = -1,
+		fullscreen,
+		windowed,
+		borderless,
+	};
+
+	// the game's video mode as far as it is known.
+	struct video_mode_t {
+		std::int32_t   m_width;
+		std::int32_t   m_height;
+		display_mode_t m_display;
+	};
+
+	// where the values come from and where changes go. the client reads the
+	// engine's cvars and runs commands through the engine bridge; tests and
+	// ui_sandbox hand in their own. every callback runs on the game thread.
+	struct sources_t {
+		// a console variable's value; false when the game has no such variable.
+		bool ( *m_variable )( void* context, const char* name, float& value );
+
+		// a console command line, as if typed into the console; it runs at
+		// the engine's own point in the frame, so a read right after it may
+		// still see the old value.
+		bool ( *m_command )( void* context, const char* command );
+
+		// the current video mode; false when not even the size is known.
+		bool ( *m_video_mode )( void* context, video_mode_t& mode );
+
+		// the command bound to an engine key code (empty for none); null
+		// until the engine offers it (#154). Then the binds come from
+		// m_config_file and the ones set here.
+		const char* ( *m_binding )( void* context, std::int32_t code );
+
+		// the game's config.cfg, only ever read; may be null.
+		const char* m_config_file;
+
+		void* m_context;
+	};
+
+	// one row as RML binds it (plain fields, fixed buffers).
+	struct option_row_t {
+		std::int32_t m_id;    // the option, for the events
+		std::int32_t m_page;  // page_t
+		std::int32_t m_kind;  // option_kind_t
+		bool         m_heading;
+		bool         m_on;         // a toggle's value
+		bool         m_capturing;  // a key row waiting for a key
+		bool         m_conflict;   // a key row sharing a key, or a note that needs reading
+		bool         m_disabled;   // can't change right now (m_note says why)
+		float        m_number;     // a number's value, as the game holds it
+		float        m_minimum;
+		float        m_maximum;
+		char         m_label[ 48 ];
+		char         m_description[ 160 ];
+		char         m_value[ 48 ];  // what the control shows
+		char         m_note[ 96 ];
+	};
+
+	// the binds the page knows, one command per engine key code.
+	inline constexpr std::size_t bind_code_count{ 114 };  // settings::key_last + 1
+	inline constexpr std::size_t max_bind_length{ 160 };
+
+	struct bind_table_t {
+		std::array< std::array< char, max_bind_length >, bind_code_count > m_commands{ };
+	};
+
+	// the bind lines of a config file ("bind "KEY" "command"", "unbind KEY",
+	// "unbindall") into binds, by the engine's key names in any case. keys
+	// it can't name (a controller's) are left out; other lines are ignored.
+	void parse_binds( const std::string& text, bind_table_t& binds );
+
+	// whether a bind holds the command as one of its ';'-separated parts.
+	bool bind_has( const char* bind, const char* command ) noexcept;
+
+	// the bind without that part; empty when nothing else was in it.
+	std::string bind_without( const char* bind, const char* command );
+
+	class GameOptionsModel {
+	public:
+		static constexpr std::size_t max_options{ 48 };
+		static constexpr std::size_t max_rows{ 64 };
+		// no option: not capturing, no last bind.
+		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
+
+		GameOptionsModel( ) = default;
+		explicit GameOptionsModel( const sources_t& sources );
+
+		// where values come from and changes go; before the first refresh( ).
+		void set_sources( const sources_t& sources ) noexcept {
+			m_sources = sources;
+		}
+
+		// reads every value again and rebuilds the rows; an option whose
+		// variable the game doesn't have is left out.
+		void refresh( );
+
+		// edits; each runs the game's command at once. false for an unknown
+		// option, a wrong kind or a value out of range.
+		bool toggle( std::size_t option );
+		bool step( std::size_t option, std::int32_t direction );
+		bool set_value( std::size_t option, const char* text );
+
+		// an option by its variable (or a key row by its command), for the
+		// console's p2sr_options; option_count( ) when there is none.
+		std::size_t find( const char* name ) const noexcept;
+
+		// key rows: capture waits for the next key; Escape cancels it, a key
+		// the engine can name binds it. the key is taken from whatever held
+		// it before, and the action leaves its other keys.
+		bool begin_capture( std::size_t option );
+		bool capture_key( std::int32_t engine_code );
+		void cancel_capture( );
+		bool clear_key( std::size_t option );
+
+		bool capturing( ) const noexcept {
+			return m_capturing < m_values.size( );
+		}
+
+		// how many shown values differ from what the sources hold now (the
+		// game test's check); 0 when everything matches.
+		std::size_t mismatches( ) const;
+
+		// the keys bound to a command, as the engine names them (", "
+		// between them), for p2sr_options and the tests.
+		std::string keys_of( const char* command ) const;
+
+		static std::size_t option_count( ) noexcept;
+
+		const option_row_t* rows( ) const noexcept {
+			return m_rows.data( );
+		}
+
+		const std::size_t* row_count( ) const noexcept {
+			return &m_count;
+		}
+
+		// a page's line under its label in the navigation.
+		const char* summary( page_t page ) const noexcept {
+			return m_summaries[ static_cast< std::size_t >( page ) ].data( );
+		}
+
+	private:
+		struct value_t {
+			bool  m_present;
+			float m_value;
+		};
+
+		void read( );
+		void read_binds( );
+		void build( );
+		bool apply( std::size_t option, float value );
+		bool run( const char* command );
+		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
+		bool bind( std::int32_t code, const char* command );
+
+		sources_t                                        m_sources{ };
+		std::array< value_t, max_options >               m_values{ };
+		video_mode_t                                     m_video{ };
+		bool                                             m_video_known{ };
+		display_mode_t                                   m_display{ display_mode_t::unknown };  // picked here, until the engine says
+		bind_table_t                                     m_binds{ };
+		std::array< bool, bind_code_count >              m_set_here{ };  // binds this page set, kept over a config re-read
+		std::size_t                                      m_capturing{ no_option };
+		std::array< char, 96 >                           m_last_note{ };  // what the last bind replaced
+		std::size_t                                      m_last_option{ no_option };
+		std::array< option_row_t, max_rows >             m_rows{ };
+		std::size_t                                      m_count{ };
+		std::array< std::array< char, 64 >, page_count > m_summaries{ };
+	};
+}

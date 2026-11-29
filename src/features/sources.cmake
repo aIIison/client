@@ -29,4 +29,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/practice_screen/practice_screen.cpp
   src/features/demos_screen/demos_screen.cpp
   src/features/triggers/triggers_update.cpp
+  src/features/game_options/game_options_model.cpp
+  src/features/game_options/game_options_screen.cpp
 )

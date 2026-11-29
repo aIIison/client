@@ -1,0 +1,739 @@
+#include "game_options_model.h"
+
+#include "files.h"
+#include "settings/settings_keys.h"
+#include "text.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <iterator>
+
+namespace p2sr::game_options {
+	namespace {
+		// what an option does beyond setting its variable.
+		enum class special_t {
+			none,
+			resolution,  // mat_setvideomode with the display mode
+			display,     // mat_setvideomode with the resolution
+			invert,      // the sign of m_pitch
+		};
+
+		struct choice_t {
+			const char* m_label;
+			float       m_value;
+		};
+
+		// one option: a cvar of the game (or, for a key row, the command its
+		// keys are bound to), with what the stock menu offers for it.
+		struct option_t {
+			page_t          m_page;
+			option_kind_t   m_kind;
+			special_t       m_special;
+			const char*     m_heading;  // a heading row before it; may be null
+			const char*     m_label;
+			const char*     m_description;
+			const char*     m_variable;  // the cvar, or the bind command
+			float           m_minimum;
+			float           m_maximum;
+			float           m_step;
+			bool            m_percent;       // shown as 0-100 %
+			int             m_decimals;      // shown with this many decimals
+			bool            m_video_config;  // the stock video dialog saves it with mat_savechanges
+			const choice_t* m_choices;
+			std::size_t     m_choice_count;
+		};
+
+		constexpr choice_t antialias_choices[]{ { "Off", 1.0f }, { "2x MSAA", 2.0f }, { "4x MSAA", 4.0f }, { "8x MSAA", 8.0f } };
+		constexpr choice_t aniso_choices[]{ { "Off", 1.0f }, { "2x", 2.0f }, { "4x", 4.0f }, { "8x", 8.0f }, { "16x", 16.0f } };
+		constexpr choice_t four_levels[]{ { "Low", 0.0f }, { "Medium", 1.0f }, { "High", 2.0f }, { "Very high", 3.0f } };
+		constexpr choice_t three_levels[]{ { "Low", 0.0f }, { "Medium", 1.0f }, { "High", 2.0f } };
+		constexpr choice_t display_choices[]{ { "Fullscreen", 0.0f }, { "Windowed", 1.0f }, { "Windowed, no border", 2.0f } };
+
+		// the resolutions offered; the current one joins them when it isn't here.
+		struct resolution_t {
+			std::int32_t m_width;
+			std::int32_t m_height;
+		};
+		constexpr resolution_t resolutions[]{
+		    { 1280, 720 },
+		    { 1280, 800 },
+		    { 1366, 768 },
+		    { 1440, 900 },
+		    { 1600, 900 },
+		    { 1680, 1050 },
+		    { 1920, 1080 },
+		    { 1920, 1200 },
+		    { 2560, 1080 },
+		    { 2560, 1440 },
+		    { 2560, 1600 },
+		    { 3440, 1440 },
+		    { 3840, 2160 },
+		};
+
+		// the stock options menus' options a runner needs, in their order.
+		// the cvar names were read from the shipped engine.dll's strings
+		// (mat_setvideomode takes width, height, windowed and an optional
+		// no-border flag); one the game doesn't have is left out.
+		const option_t options[]{
+		    // video
+		    { page_t::video, option_kind_t::choice, special_t::resolution, "Display", "Resolution", "The game's size in pixels.", "", 0, 0, 0, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::choice, special_t::display, nullptr, "Display mode", "Fullscreen, a window, or a window without a border.", "", 0, 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
+		    { page_t::video, option_kind_t::number, special_t::none, nullptr, "Brightness", "The display gamma: lower is darker.", "mat_monitorgamma", 1.6f, 2.6f, 0.1f, false, 1, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, nullptr, "FPS cap", "The highest frame rate the game draws at; 0 removes the cap.", "fps_max", 0.0f, 1000.0f, 10.0f, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::toggle, special_t::none, nullptr, "Vertical sync", "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, 1, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anti-aliasing", "Smooths the edges of geometry.", "mat_antialias", 0, 0, 0, false, 0, true, antialias_choices, std::size( antialias_choices ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Anisotropic filtering", "Keeps textures sharp at steep angles.", "mat_forceaniso", 0, 0, 0, false, 0, true, aniso_choices, std::size( aniso_choices ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Shader detail", "The quality of lighting and surface shaders.", "gpu_level", 0, 0, 0, false, 0, true, four_levels, std::size( four_levels ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Effect detail", "Particles, decals and other effects.", "cpu_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Model and texture detail", "The resolution of textures and models.", "gpu_mem_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
+		    { page_t::video, option_kind_t::toggle, special_t::none, nullptr, "Motion blur", "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, 1, false, 0, true, nullptr, 0 },
+		    // audio
+		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Master volume", "Every sound the game makes.", "volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::number, special_t::none, nullptr, "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::number, special_t::none, nullptr, "Voice volume", "Your coop partner's voice chat.", "voice_scale", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::toggle, special_t::none, nullptr, "Mute in the background", "No sound while the game window isn't focused.", "snd_mute_losefocus", 0, 1, 1, false, 0, false, nullptr, 0 },
+		    // controls
+		    { page_t::controls, option_kind_t::number, special_t::none, "Mouse", "Mouse sensitivity", "How far the view turns for each count of the mouse.", "sensitivity", 0.01f, 20.0f, 0.05f, false, 2, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::toggle, special_t::invert, nullptr, "Invert mouse", "Moving the mouse forward looks down.", "m_pitch", 0, 1, 1, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::toggle, special_t::none, nullptr, "Raw input", "Reads the mouse directly, without the system's acceleration.", "m_rawinput", 0, 1, 1, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move forward", "", "+forward", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Move back", "", "+back", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Move left", "", "+moveleft", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Move right", "", "+moveright", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Jump", "", "+jump", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Duck", "", "+duck", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Actions", "Use", "Pick up and use things.", "+use", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Fire blue portal", "", "+attack", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Fire orange portal", "", "+attack2", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Zoom", "", "+zoom", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Ping", "", "+mouse_menu", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Gestures", "", "+mouse_menu_taunt", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Remote view", "Your partner's view.", "+remote_view", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Voice chat", "", "+voicerecord", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Chat", "", "say", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Team chat", "", "say_team", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick save", "", "save_quick", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Quick load", "", "load_quick", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Pause", "", "pause", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Screenshot", "", "jpeg", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Console", "", "toggleconsole", 0, 0, 0, false, 0, false, nullptr, 0 },
+		};
+
+		constexpr std::size_t options_size = std::size( options );
+		static_assert( options_size <= GameOptionsModel::max_options, "raise max_options" );
+
+		bool same( float left, float right ) noexcept {
+			return std::fabs( left - right ) < 0.0005f;
+		}
+
+		// the choice holding value; count when none does.
+		std::size_t choice_of( const option_t& option, float value ) noexcept {
+			for( std::size_t index = 0; index < option.m_choice_count; ++index ) {
+				if( same( option.m_choices[ index ].m_value, value ) )
+					return index;
+			}
+
+			return option.m_choice_count;
+		}
+
+		// the offered resolution at or nearest above the size.
+		std::size_t resolution_of( std::int32_t width, std::int32_t height ) noexcept {
+			const std::size_t count = std::size( resolutions );
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( resolutions[ index ].m_width == width && resolutions[ index ].m_height == height )
+					return index;
+			}
+
+			return count;
+		}
+
+		// the code the engine names so, ignoring case; key_none for none.
+		std::int32_t key_code( const std::string& name ) noexcept {
+			for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
+				const char* engine = settings::engine_key_name( code );
+				if( engine && equal_without_case( name, engine ) )
+					return code;
+			}
+
+			return settings::key_none;
+		}
+
+		// the words of a config line: quoted or blank-separated, up to a "//".
+		std::size_t words( const std::string& line, std::string* out, std::size_t capacity ) {
+			std::size_t count{ };
+			std::size_t at{ };
+			while( at < line.size( ) && count < capacity ) {
+				while( at < line.size( ) && ( line[ at ] == ' ' || line[ at ] == '\t' ) )
+					++at;
+				if( at >= line.size( ) || line.compare( at, 2, "//" ) == 0 )
+					break;
+
+				std::string& word = out[ count++ ];
+				word.clear( );
+				if( line[ at ] == '"' ) {
+					const std::size_t end = line.find( '"', at + 1 );
+					word                  = line.substr( at + 1, end == std::string::npos ? std::string::npos : end - at - 1 );
+					at                    = end == std::string::npos ? line.size( ) : end + 1;
+				} else {
+					while( at < line.size( ) && line[ at ] != ' ' && line[ at ] != '\t' )
+						word += line[ at++ ];
+				}
+			}
+
+			return count;
+		}
+
+		void set_bind( bind_table_t& binds, std::int32_t code, const char* command ) noexcept {
+			auto& slot = binds.m_commands[ static_cast< std::size_t >( code ) ];
+			copy_text( slot.data( ), slot.size( ), command );
+		}
+
+		// the people's name of a key ("Space", "Mouse 1").
+		const char* key_label( std::int32_t code ) noexcept {
+			const char* name = settings::key_display_name( code );
+			return name ? name : "?";
+		}
+
+		bool valid( std::size_t option ) noexcept {
+			return option < options_size;
+		}
+	}
+
+	void parse_binds( const std::string& text, bind_table_t& binds ) {
+		std::size_t start{ };
+		while( start < text.size( ) ) {
+			std::size_t end = text.find( '\n', start );
+			if( end == std::string::npos )
+				end = text.size( );
+
+			std::string       parts[ 3 ];
+			const std::size_t count = words( trim( text.substr( start, end - start ) ), parts, 3 );
+			start                   = end + 1;
+			if( count == 0 )
+				continue;
+
+			if( equal_without_case( parts[ 0 ], "unbindall" ) ) {
+				binds = { };
+				continue;
+			}
+			if( count < 2 )
+				continue;
+
+			const std::int32_t code = key_code( parts[ 1 ] );
+			if( code == settings::key_none )
+				continue;
+
+			if( equal_without_case( parts[ 0 ], "bind" ) && count == 3 )
+				set_bind( binds, code, parts[ 2 ].c_str( ) );
+			else if( equal_without_case( parts[ 0 ], "unbind" ) )
+				set_bind( binds, code, "" );
+		}
+	}
+
+	bool bind_has( const char* bind, const char* command ) noexcept {
+		if( !bind || !command || !command[ 0 ] )
+			return false;
+
+		const std::size_t length = std::strlen( command );
+		const char*       part   = bind;
+		while( *part ) {
+			while( *part == ' ' || *part == '\t' )
+				++part;
+			const char* end = part;
+			while( *end && *end != ';' )
+				++end;
+			const char* last = end;
+			while( last > part && ( last[ -1 ] == ' ' || last[ -1 ] == '\t' ) )
+				--last;
+			if( static_cast< std::size_t >( last - part ) == length && std::strncmp( part, command, length ) == 0 )
+				return true;
+
+			part = *end ? end + 1 : end;
+		}
+
+		return false;
+	}
+
+	std::string bind_without( const char* bind, const char* command ) {
+		std::string result;
+		std::string text = bind ? bind : "";
+		std::size_t start{ };
+		while( start <= text.size( ) ) {
+			std::size_t end = text.find( ';', start );
+			if( end == std::string::npos )
+				end = text.size( );
+
+			const std::string part = trim( text.substr( start, end - start ) );
+			if( !part.empty( ) && part != command ) {
+				if( !result.empty( ) )
+					result += "; ";
+				result += part;
+			}
+			start = end + 1;
+		}
+
+		return result;
+	}
+
+	GameOptionsModel::GameOptionsModel( const sources_t& sources )
+	    : m_sources( sources ) {
+	}
+
+	std::size_t GameOptionsModel::option_count( ) noexcept {
+		return options_size;
+	}
+
+	void GameOptionsModel::read( ) {
+		for( std::size_t index = 0; index < options_size; ++index ) {
+			const option_t& option = options[ index ];
+			value_t&        value  = m_values[ index ];
+			value                  = { };
+			if( option.m_kind == option_kind_t::key )
+				value.m_present = true;
+			else if( option.m_special == special_t::resolution || option.m_special == special_t::display )
+				value.m_present = m_video_known;
+			else if( m_sources.m_variable )
+				value.m_present = m_sources.m_variable( m_sources.m_context, option.m_variable, value.m_value );
+		}
+	}
+
+	void GameOptionsModel::read_binds( ) {
+		if( m_sources.m_binding ) {
+			for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code )
+				set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
+			return;
+		}
+
+		// the config the game read at its start, then what this page set since.
+		bind_table_t read{ };
+		std::string  text;
+		if( m_sources.m_config_file && read_file( m_sources.m_config_file, text ) )
+			parse_binds( text, read );
+		for( std::size_t code = 0; code < bind_code_count; ++code ) {
+			if( !m_set_here[ code ] )
+				m_binds.m_commands[ code ] = read.m_commands[ code ];
+		}
+	}
+
+	void GameOptionsModel::refresh( ) {
+		video_mode_t mode{ 0, 0, display_mode_t::unknown };
+		m_video_known = m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) && mode.m_width > 0 && mode.m_height > 0;
+		m_video       = mode;
+		if( mode.m_display != display_mode_t::unknown )
+			m_display = mode.m_display;
+		read( );
+		read_binds( );
+		build( );
+	}
+
+	void GameOptionsModel::build( ) {
+		m_count = 0;
+		for( std::size_t index = 0; index < options_size && m_count < max_rows; ++index ) {
+			const option_t& option = options[ index ];
+			const value_t&  value  = m_values[ index ];
+			if( !value.m_present )
+				continue;
+
+			// a heading goes before the first shown option of its group.
+			if( option.m_heading && m_count < max_rows - 1 ) {
+				option_row_t& heading = m_rows[ m_count++ ];
+				heading               = { };
+				heading.m_id          = -1;
+				heading.m_page        = static_cast< std::int32_t >( option.m_page );
+				heading.m_heading     = true;
+				copy_text( heading.m_label, option.m_heading );
+			}
+
+			option_row_t& row = m_rows[ m_count++ ];
+			row               = { };
+			row.m_id          = static_cast< std::int32_t >( index );
+			row.m_page        = static_cast< std::int32_t >( option.m_page );
+			row.m_kind        = static_cast< std::int32_t >( option.m_kind );
+			row.m_number      = value.m_value;
+			row.m_minimum     = option.m_minimum;
+			row.m_maximum     = option.m_maximum;
+			copy_text( row.m_label, option.m_label );
+			copy_text( row.m_description, option.m_description );
+
+			switch( option.m_kind ) {
+			case option_kind_t::toggle:
+				row.m_on = option.m_special == special_t::invert ? value.m_value < 0.0f : !same( value.m_value, 0.0f );
+				break;
+
+			case option_kind_t::number:
+				if( option.m_percent )
+					std::snprintf( row.m_value, sizeof( row.m_value ), "%d%%", static_cast< int >( std::lround( value.m_value * 100.0f ) ) );
+				else
+					format_fixed( row.m_value, sizeof( row.m_value ), value.m_value, option.m_decimals );
+				break;
+
+			case option_kind_t::choice:
+				if( option.m_special == special_t::resolution ) {
+					std::snprintf( row.m_value, sizeof( row.m_value ), "%d x %d", m_video.m_width, m_video.m_height );
+					if( m_display == display_mode_t::unknown ) {
+						row.m_disabled = true;
+						copy_text( row.m_note, "Pick a display mode first: the game doesn't say which one it runs in." );
+					}
+				} else if( option.m_special == special_t::display ) {
+					if( m_display == display_mode_t::unknown ) {
+						copy_text( row.m_value, "Unknown" );
+						copy_text( row.m_note, "Pick one to apply it." );
+					} else {
+						copy_text( row.m_value, display_choices[ static_cast< std::size_t >( m_display ) ].m_label );
+					}
+				} else {
+					const std::size_t choice = choice_of( option, value.m_value );
+					if( choice < option.m_choice_count ) {
+						copy_text( row.m_value, option.m_choices[ choice ].m_label );
+					} else {
+						const std::string number = format_decimal( value.m_value );
+						std::snprintf( row.m_value, sizeof( row.m_value ), "Custom (%s)", number.c_str( ) );
+					}
+				}
+				break;
+
+			case option_kind_t::key: {
+				row.m_capturing = m_capturing == index;
+				std::string keys;
+				for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+					const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+					if( !bind_has( current, option.m_variable ) )
+						continue;
+
+					if( !keys.empty( ) )
+						keys += ", ";
+					keys += key_label( code );
+
+					// another action on the same key: both go off together.
+					for( std::size_t other = 0; other < options_size && !row.m_conflict; ++other ) {
+						if( other != index && options[ other ].m_kind == option_kind_t::key && bind_has( current, options[ other ].m_variable ) ) {
+							row.m_conflict = true;
+							std::snprintf( row.m_note, sizeof( row.m_note ), "%s also does %s", key_label( code ), options[ other ].m_label );
+						}
+					}
+				}
+				copy_text( row.m_value, row.m_capturing ? "Press a key" : keys.empty( ) ? "Not bound"
+				                                                                        : keys.c_str( ) );
+				if( m_last_option == index && m_last_note[ 0 ] ) {
+					row.m_conflict = true;
+					copy_text( row.m_note, m_last_note.data( ) );
+				}
+				break;
+			}
+			}
+		}
+
+		// the navigation's lines.
+		char text[ 64 ];
+		if( m_video_known && m_display != display_mode_t::unknown )
+			std::snprintf( text, sizeof( text ), "%d x %d, %s", m_video.m_width, m_video.m_height, m_display == display_mode_t::fullscreen ? "fullscreen" : "windowed" );
+		else if( m_video_known )
+			std::snprintf( text, sizeof( text ), "%d x %d", m_video.m_width, m_video.m_height );
+		else
+			copy_text( text, "Resolution, quality, FPS cap" );
+		copy_text( m_summaries[ 0 ].data( ), m_summaries[ 0 ].size( ), text );
+
+		const std::size_t volume = find( "volume" );
+		if( valid( volume ) && m_values[ volume ].m_present )
+			std::snprintf( text, sizeof( text ), "Volume %d%%", static_cast< int >( std::lround( m_values[ volume ].m_value * 100.0f ) ) );
+		else
+			copy_text( text, "Volume, music, voice" );
+		copy_text( m_summaries[ 1 ].data( ), m_summaries[ 1 ].size( ), text );
+
+		const std::size_t sensitivity = find( "sensitivity" );
+		if( valid( sensitivity ) && m_values[ sensitivity ].m_present ) {
+			char number[ 16 ];
+			format_fixed( number, sizeof( number ), m_values[ sensitivity ].m_value, 2 );
+			std::snprintf( text, sizeof( text ), "Sensitivity %s", number );
+		} else {
+			copy_text( text, "Mouse and keys" );
+		}
+		copy_text( m_summaries[ 2 ].data( ), m_summaries[ 2 ].size( ), text );
+	}
+
+	std::size_t GameOptionsModel::find( const char* name ) const noexcept {
+		for( std::size_t index = 0; name && index < options_size; ++index ) {
+			if( options[ index ].m_variable[ 0 ] && std::strcmp( options[ index ].m_variable, name ) == 0 )
+				return index;
+		}
+
+		return options_size;
+	}
+
+	bool GameOptionsModel::run( const char* command ) {
+		return m_sources.m_command && m_sources.m_command( m_sources.m_context, command );
+	}
+
+	bool GameOptionsModel::apply( std::size_t index, float value ) {
+		const option_t&   option = options[ index ];
+		const std::string number = format_decimal( value );
+		char              command[ 96 ];
+		std::snprintf( command, sizeof( command ), "%s %s", option.m_variable, number.c_str( ) );
+		if( !run( command ) )
+			return false;
+
+		// the stock video dialog writes its options to the game's video config.
+		if( option.m_video_config )
+			run( "mat_savechanges" );
+
+		// the command runs later in the frame, so the row shows what was sent.
+		m_values[ index ].m_value = value;
+		build( );
+		return true;
+	}
+
+	bool GameOptionsModel::set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display ) {
+		if( !m_video_known || display == display_mode_t::unknown || width <= 0 || height <= 0 )
+			return false;
+
+		char command[ 96 ];
+		std::snprintf( command, sizeof( command ), "mat_setvideomode %d %d %d %d", width, height, display == display_mode_t::fullscreen ? 0 : 1, display == display_mode_t::borderless ? 1 : 0 );
+		if( !run( command ) )
+			return false;
+
+		run( "mat_savechanges" );
+		m_video.m_width  = width;
+		m_video.m_height = height;
+		m_display        = display;
+		build( );
+		return true;
+	}
+
+	bool GameOptionsModel::toggle( std::size_t index ) {
+		if( !valid( index ) || !m_values[ index ].m_present || options[ index ].m_kind != option_kind_t::toggle )
+			return false;
+
+		const float value = m_values[ index ].m_value;
+		if( options[ index ].m_special == special_t::invert )
+			return apply( index, -value );
+
+		return apply( index, same( value, 0.0f ) ? 1.0f : 0.0f );
+	}
+
+	bool GameOptionsModel::step( std::size_t index, std::int32_t direction ) {
+		if( !valid( index ) || !m_values[ index ].m_present || direction == 0 )
+			return false;
+
+		const option_t& option = options[ index ];
+		const float     value  = m_values[ index ].m_value;
+		if( option.m_kind == option_kind_t::number ) {
+			// to the next whole step, so a typed 0.42 steps to 0.45, not 0.47.
+			const float steps = direction > 0 ? std::floor( value / option.m_step + 0.001f ) + 1.0f : std::ceil( value / option.m_step - 0.001f ) - 1.0f;
+			float       next  = steps * option.m_step;
+			next              = next < option.m_minimum ? option.m_minimum : next > option.m_maximum ? option.m_maximum
+			                                                                                         : next;
+			// a step that rounds to the same float stays.
+			return !same( next, value ) && apply( index, next );
+		}
+		if( option.m_kind != option_kind_t::choice )
+			return false;
+
+		if( option.m_special == special_t::resolution ) {
+			const std::size_t count   = std::size( resolutions );
+			std::size_t       current = resolution_of( m_video.m_width, m_video.m_height );
+			std::size_t       next{ };
+			if( current == count ) {
+				// not offered: the first one past it in the direction.
+				std::size_t above = 0;
+				while( above < count && static_cast< std::int64_t >( resolutions[ above ].m_width ) * resolutions[ above ].m_height <= static_cast< std::int64_t >( m_video.m_width ) * m_video.m_height )
+					++above;
+				next = direction > 0 ? ( above < count ? above : 0 ) : ( above > 0 ? above - 1 : count - 1 );
+			} else {
+				next = direction > 0 ? ( current + 1 ) % count : ( current + count - 1 ) % count;
+			}
+			return set_video_mode( resolutions[ next ].m_width, resolutions[ next ].m_height, m_display );
+		}
+		if( option.m_special == special_t::display ) {
+			const std::int32_t count   = 3;
+			const std::int32_t current = static_cast< std::int32_t >( m_display );
+			const std::int32_t next    = current < 0 ? ( direction > 0 ? 0 : count - 1 ) : ( current + ( direction > 0 ? 1 : count - 1 ) ) % count;
+			return set_video_mode( m_video.m_width, m_video.m_height, static_cast< display_mode_t >( next ) );
+		}
+
+		const std::size_t count   = option.m_choice_count;
+		const std::size_t current = choice_of( option, value );
+		const std::size_t next    = current == count ? 0 : direction > 0 ? ( current + 1 ) % count
+		                                                                 : ( current + count - 1 ) % count;
+		return apply( index, option.m_choices[ next ].m_value );
+	}
+
+	bool GameOptionsModel::set_value( std::size_t index, const char* text ) {
+		if( !valid( index ) || !m_values[ index ].m_present || !text )
+			return false;
+
+		const option_t& option = options[ index ];
+		double          parsed{ };
+		// a percent row may keep the '%' it shows.
+		if( !parse_decimal( trim( text, " \t%" ), parsed ) )
+			return false;
+
+		float value = static_cast< float >( parsed );
+		switch( option.m_kind ) {
+		case option_kind_t::number:
+			// a percent row is typed as a percent.
+			if( option.m_percent )
+				value /= 100.0f;
+			if( value < option.m_minimum - 0.0001f || value > option.m_maximum + 0.0001f )
+				return false;
+			return apply( index, value );
+
+		case option_kind_t::toggle:
+			if( option.m_special == special_t::invert )
+				return ( value != 0.0f ) == ( m_values[ index ].m_value < 0.0f ) || apply( index, -m_values[ index ].m_value );
+			if( value != 0.0f && value != 1.0f )
+				return false;
+			return apply( index, value );
+
+		case option_kind_t::choice:
+			if( option.m_special != special_t::none || choice_of( option, value ) == option.m_choice_count )
+				return false;
+			return apply( index, value );
+
+		case option_kind_t::key:
+			break;
+		}
+
+		return false;
+	}
+
+	bool GameOptionsModel::bind( std::int32_t code, const char* command ) {
+		const char* name = settings::engine_key_name( code );
+		if( !name || !command || std::strchr( command, '"' ) )
+			return false;
+
+		char line[ max_bind_length + 32 ];
+		if( command[ 0 ] )
+			std::snprintf( line, sizeof( line ), "bind \"%s\" \"%s\"", name, command );
+		else
+			std::snprintf( line, sizeof( line ), "unbind \"%s\"", name );
+		if( !run( line ) )
+			return false;
+
+		set_bind( m_binds, code, command );
+		m_set_here[ static_cast< std::size_t >( code ) ] = true;
+		return true;
+	}
+
+	bool GameOptionsModel::begin_capture( std::size_t index ) {
+		if( !valid( index ) || options[ index ].m_kind != option_kind_t::key )
+			return false;
+
+		m_capturing = index;
+		build( );
+		return true;
+	}
+
+	void GameOptionsModel::cancel_capture( ) {
+		if( m_capturing == no_option )
+			return;
+
+		m_capturing = no_option;
+		build( );
+	}
+
+	bool GameOptionsModel::capture_key( std::int32_t code ) {
+		if( !capturing( ) )
+			return false;
+
+		if( code == settings::key_escape ) {
+			cancel_capture( );
+			return false;
+		}
+		// keys the engine can't bind keep the capture waiting.
+		if( code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) || !settings::engine_key_name( code ) )
+			return false;
+
+		const std::size_t index   = m_capturing;
+		const char*       command = options[ index ].m_variable;
+		m_capturing               = no_option;
+
+		// what the key did before: the actions on it lose it, and the row says so.
+		const std::string previous = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+		std::string       taken;
+		for( std::size_t other = 0; other < options_size; ++other ) {
+			if( other != index && options[ other ].m_kind == option_kind_t::key && bind_has( previous.c_str( ), options[ other ].m_variable ) ) {
+				if( !taken.empty( ) )
+					taken += ", ";
+				taken += options[ other ].m_label;
+			}
+		}
+		m_last_note[ 0 ] = '\0';
+		m_last_option    = index;
+		if( !taken.empty( ) )
+			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s was on %s; that is unbound now", key_label( code ), taken.c_str( ) );
+		else if( !previous.empty( ) && previous != command )
+			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s ran \"%s\" before", key_label( code ), previous.c_str( ) );
+
+		// one key per action: its other keys let go of it, the way the stock
+		// keyboard menu rebinds.
+		bool done = true;
+		for( std::int32_t other = 1; other < static_cast< std::int32_t >( bind_code_count ); ++other ) {
+			const char* current = m_binds.m_commands[ static_cast< std::size_t >( other ) ].data( );
+			if( other != code && bind_has( current, command ) )
+				done = bind( other, bind_without( current, command ).c_str( ) ) && done;
+		}
+		done = bind( code, command ) && done;
+		build( );
+		return done;
+	}
+
+	bool GameOptionsModel::clear_key( std::size_t index ) {
+		if( !valid( index ) || options[ index ].m_kind != option_kind_t::key )
+			return false;
+
+		if( m_capturing == index )
+			m_capturing = no_option;
+		if( m_last_option == index )
+			m_last_note[ 0 ] = '\0';
+		const char* command = options[ index ].m_variable;
+		bool        done    = true;
+		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+			if( bind_has( current, command ) )
+				done = bind( code, bind_without( current, command ).c_str( ) ) && done;
+		}
+		build( );
+		return done;
+	}
+
+	std::size_t GameOptionsModel::mismatches( ) const {
+		std::size_t count{ };
+		for( std::size_t index = 0; index < options_size; ++index ) {
+			const option_t& option = options[ index ];
+			if( !m_values[ index ].m_present || option.m_kind == option_kind_t::key || option.m_special == special_t::resolution || option.m_special == special_t::display )
+				continue;
+
+			float now{ };
+			if( !m_sources.m_variable || !m_sources.m_variable( m_sources.m_context, option.m_variable, now ) || !same( now, m_values[ index ].m_value ) )
+				++count;
+		}
+
+		video_mode_t mode{ 0, 0, display_mode_t::unknown };
+		if( m_video_known && m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) && ( mode.m_width != m_video.m_width || mode.m_height != m_video.m_height ) )
+			++count;
+		if( m_sources.m_binding ) {
+			for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+				const char* now = m_sources.m_binding( m_sources.m_context, code );
+				if( std::strcmp( now ? now : "", m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ) ) != 0 )
+					++count;
+			}
+		}
+
+		return count;
+	}
+
+	std::string GameOptionsModel::keys_of( const char* command ) const {
+		std::string keys;
+		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
+			if( !bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), command ) )
+				continue;
+
+			if( !keys.empty( ) )
+				keys += ", ";
+			keys += settings::engine_key_name( code );
+		}
+
+		return keys;
+	}
+}
