@@ -181,11 +181,12 @@ namespace p2sr {
 		// the HUD draws the timer, speed, inputs and run status over gameplay.
 		require_ui( feature_t::hud, hud_document, []( Client& client ) {
 			hud::hud_sources_t sources{ };
-			sources.m_ui     = &client.m_ui;
-			sources.m_config = &client.m_config;
-			sources.m_events = &client.m_events;
-			sources.m_store  = &client.m_store;
-			sources.m_timer  = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
+			sources.m_ui       = &client.m_ui;
+			sources.m_config   = &client.m_config;
+			sources.m_events   = &client.m_events;
+			sources.m_store    = &client.m_store;
+			sources.m_timer    = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
+			sources.m_attempts = &client.m_attempts;
 			return client.m_hud.install( sources );
 		} );
 

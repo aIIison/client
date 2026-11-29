@@ -1,5 +1,6 @@
 #pragma once
 
+#include "attempts/attempts.h"
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
@@ -17,7 +18,7 @@
 // the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
 // visibility and position live in the config, and the client's own
 // elements (timer with splits, speed, inputs, attempt, status chips) fed
-// from the game state and the timer. Everything on the game thread; the
+// from the game state, the timer and the session's attempt stats. Everything on the game thread; the
 // frame path allocates nothing and pushes only values that changed.
 namespace p2sr::hud {
 	// one element: an RML document drawn over gameplay. Its values come from
@@ -88,12 +89,29 @@ namespace p2sr::hud {
 	inline constexpr float meter_speed{ 500.0f };
 	void                   speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical, std::int32_t& fill ) noexcept;
 
+	// one row of the attempt element's resets: a segment, named by the split
+	// it heads for, and the session's resets in it.
+	struct reset_row_t {
+		char         m_name[ max_store_split_name ];
+		std::int32_t m_count;
+	};
+
+	// the segments the session reset in, in route order, named after the
+	// chamber's PB splits: "End" for the one after the last split, "Segment
+	// n" past that. none for a chamber without splits whose resets all came
+	// before any split, since the total already says it all.
+	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count, reset_row_t* rows, std::size_t capacity ) noexcept;
+
+	// the session's finished attempts: "7 / 12 · 58%"; "-" without attempts.
+	std::size_t format_finished( const attempts::attempt_counts_t& counts, char* buffer, std::size_t size ) noexcept;
+
 	struct hud_sources_t {
-		Ui*           m_ui;
-		Config*       m_config;  // may be null
-		Events*       m_events;  // may be null: call update( ) yourself
-		Store*        m_store;   // may be null: no attempt numbers
-		timer::Timer* m_timer;   // may be null: the timer element shows nothing
+		Ui*                           m_ui;
+		Config*                       m_config;    // may be null
+		Events*                       m_events;    // may be null: call update( ) yourself
+		Store*                        m_store;     // may be null: no attempt number
+		timer::Timer*                 m_timer;     // may be null: the timer element shows nothing
+		const attempts::SessionStats* m_attempts;  // may be null: no session numbers
 	};
 
 	class Hud {
@@ -106,7 +124,7 @@ namespace p2sr::hud {
 		Hud& operator=( const Hud& ) = delete;
 
 		// registers the client's elements and the "hud" data model, and
-		// listens to the frame and level events.
+		// listens to the frame, level and mode events.
 		bool install( const hud_sources_t& sources );
 		void remove( );
 
@@ -118,8 +136,9 @@ namespace p2sr::hud {
 		// once per frame, from the frame event: pushes what changed.
 		void update( const game_state_t& state );
 
-		// the attempt element's numbers from the store; on level start,
-		// restart and timer stop.
+		// the attempt element: the attempt number from the store and this
+		// session's numbers in the current mode. on level start, a mode
+		// switch, and a frame after the session stats counted an attempt.
 		void refresh_attempts( );
 
 		// the status chip: the run badge's text (run_mode.h) and whether it
@@ -160,6 +179,26 @@ namespace p2sr::hud {
 			return m_visible;
 		}
 
+		const char* session_best_text( ) const noexcept {
+			return m_session_best;
+		}
+
+		const char* finished_text( ) const noexcept {
+			return m_finished;
+		}
+
+		std::int32_t resets( ) const noexcept {
+			return m_resets;
+		}
+
+		std::size_t reset_row_count( ) const noexcept {
+			return m_reset_row_count;
+		}
+
+		const reset_row_t* reset_rows( ) const noexcept {
+			return m_reset_rows.data( );
+		}
+
 		// values pushed to the UI so far, to check that unchanged values cost nothing.
 		std::uint64_t pushes( ) const noexcept {
 			return m_pushes;
@@ -172,8 +211,7 @@ namespace p2sr::hud {
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
-		static void on_restart( void* context, const restart_event_t& event );
-		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
+		static void on_mode( void* context, const mode_changed_event_t& event );
 
 		// set_enabled( ): read by update( ).
 		std::atomic_bool m_enabled{ true };
@@ -208,9 +246,15 @@ namespace p2sr::hud {
 		// inputs: forward, left, back, right, jump, duck, primary, secondary
 		std::array< bool, 8 > m_keys{ };
 
-		// attempt
-		std::int32_t m_attempt{ };
-		char         m_session_best[ 16 ]{ "-" };
+		// attempt: the session's numbers are those of the current mode.
+		std::int32_t                          m_attempt{ };
+		char                                  m_session_best[ 16 ]{ "-" };
+		char                                  m_finished[ 32 ]{ "-" };
+		std::int32_t                          m_resets{ };
+		std::array< reset_row_t, max_splits > m_reset_rows{ };
+		std::size_t                           m_reset_row_count{ };
+		std::uint32_t                         m_attempts_revision{ };  // the session stats' revision last shown
+		bool                                  m_practice_mode{ };
 
 		// status
 		char m_status[ 32 ]{ "Run" };

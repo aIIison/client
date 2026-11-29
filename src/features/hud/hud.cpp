@@ -123,6 +123,54 @@ namespace p2sr::hud {
 		fill              = static_cast< std::int32_t >( part > 100.0 ? 100 : std::lround( part ) );
 	}
 
+	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count, reset_row_t* rows, std::size_t capacity ) noexcept {
+		if( !rows || ( !splits && split_count ) )
+			return 0;
+
+		// without splits and without a reset past one, there is one segment.
+		std::size_t used = counts.m_resets.size( );
+		while( used > 0 && counts.m_resets[ used - 1 ] == 0 )
+			--used;
+		if( split_count == 0 && used <= 1 )
+			return 0;
+
+		std::size_t count{ };
+		for( std::size_t segment = 0; segment < used && count < capacity; ++segment ) {
+			if( counts.m_resets[ segment ] == 0 )
+				continue;
+
+			reset_row_t& row = rows[ count++ ];
+			if( segment < split_count )
+				copy_text( row.m_name, splits[ segment ].m_name );
+			else if( segment == split_count )
+				copy_text( row.m_name, "End" );
+			else
+				std::snprintf( row.m_name, sizeof( row.m_name ), "Segment %u", static_cast< unsigned >( segment + 1 ) );
+			row.m_count = static_cast< std::int32_t >( counts.m_resets[ segment ] );
+		}
+
+		return count;
+	}
+
+	std::size_t format_finished( const attempts::attempt_counts_t& counts, char* buffer, std::size_t size ) noexcept {
+		if( !buffer || size == 0 )
+			return 0;
+		if( counts.m_attempts == 0 ) {
+			copy_text( buffer, size, "-" );
+			return std::strlen( buffer );
+		}
+
+		// "·" is U+00B7.
+		const int written = std::snprintf( buffer, size, "%u / %u \xC2\xB7 %u%%", static_cast< unsigned >( counts.m_finished ), static_cast< unsigned >( counts.m_attempts ),
+		                                   static_cast< unsigned >( attempts::finish_rate( counts ) ) );
+		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
+			buffer[ 0 ] = '\0';
+			return 0;
+		}
+
+		return static_cast< std::size_t >( written );
+	}
+
 	// ---- the HUD ------------------------------------------------------------------
 
 	Hud::~Hud( ) {
@@ -153,6 +201,10 @@ namespace p2sr::hud {
 		    { "ahead", ui_value_t::toggle, offsetof( split_row_t, m_ahead ), 0 },
 		    { "behind", ui_value_t::toggle, offsetof( split_row_t, m_behind ), 0 },
 		};
+		const ui_field_t reset_fields[]{
+		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
+		    { "count", ui_value_t::integer, offsetof( reset_row_t, m_count ), 0 },
+		};
 		static const char* const key_names[]{ "key_forward", "key_left", "key_back", "key_right", "key_jump", "key_duck", "key_primary", "key_secondary" };
 
 		bool bound = ui.bind_text( m_model, "chamber", m_chamber, sizeof( m_chamber ) ) && ui.bind_toggle( m_model, "challenge_mode", &m_challenge_mode ) &&
@@ -161,7 +213,10 @@ namespace p2sr::hud {
 		             ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), m_splits.data( ), sizeof( split_row_t ), &m_split_count ) &&
 		             ui.bind_integer( m_model, "speed", &m_speed ) && ui.bind_integer( m_model, "horizontal", &m_horizontal ) && ui.bind_integer( m_model, "vertical", &m_vertical ) &&
 		             ui.bind_integer( m_model, "fill", &m_fill ) && ui.bind_integer( m_model, "attempt", &m_attempt ) &&
-		             ui.bind_text( m_model, "session_best", m_session_best, sizeof( m_session_best ) ) && ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
+		             ui.bind_text( m_model, "session_best", m_session_best, sizeof( m_session_best ) ) && ui.bind_text( m_model, "finished", m_finished, sizeof( m_finished ) ) &&
+		             ui.bind_integer( m_model, "resets", &m_resets ) &&
+		             ui.bind_list( m_model, "reset_rows", reset_fields, sizeof( reset_fields ) / sizeof( reset_fields[ 0 ] ), m_reset_rows.data( ), sizeof( reset_row_t ), &m_reset_row_count ) &&
+		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
 		             ui.bind_toggle( m_model, "status_ok", &m_status_ok ) && ui.bind_toggle( m_model, "recording", &m_recording );
 		for( std::size_t index = 0; index < m_keys.size( ); ++index ) {
 			bool* key = &m_keys[ index ];
@@ -175,8 +230,7 @@ namespace p2sr::hud {
 		if( Events* events = sources.m_events ) {
 			events->add_listener< frame_event_t >( &on_frame, this );
 			events->add_listener< level_start_event_t >( &on_level_start, this );
-			events->add_listener< restart_event_t >( &on_restart, this );
-			events->add_listener< cm_timer_stop_event_t >( &on_timer_stop, this );
+			events->add_listener< mode_changed_event_t >( &on_mode, this );
 		}
 
 		// hidden until a map runs.
@@ -197,16 +251,38 @@ namespace p2sr::hud {
 	}
 
 	void Hud::refresh_attempts( ) {
-		if( !m_sources.m_store || !m_sources.m_timer || !m_sources.m_timer->map( )[ 0 ] )
+		const attempts::SessionStats* session = m_sources.m_attempts;
+		if( session )
+			m_attempts_revision = session->revision( );
+		if( !m_sources.m_timer || !m_sources.m_timer->map( )[ 0 ] )
 			return;
 
-		chamber_stats_t stats{ };
-		m_sources.m_store->chamber( m_sources.m_timer->map( ), timer::cm_category, stats );
-		m_attempt = static_cast< std::int32_t >( stats.m_attempts ) + 1;
-		timer::format_time( stats.m_session_best_ticks, m_session_best, sizeof( m_session_best ) );
+		// the attempt number counts every attempt in this chamber, and the
+		// PB's splits name the segments.
+		const char*                             map = m_sources.m_timer->map( );
+		std::array< split_t, max_store_splits > splits{ };
+		std::size_t                             split_count{ };
+		if( Store* store = m_sources.m_store ) {
+			chamber_stats_t stats{ };
+			store->chamber( map, timer::cm_category, stats );
+			m_attempt   = static_cast< std::int32_t >( stats.m_attempts ) + 1;
+			split_count = store->pb_splits( map, timer::cm_category, splits.data( ), splits.size( ) );
+		}
+
+		// this session in the current mode; practice never mixes into run.
+		const attempts::chamber_session_t  none{ };
+		const attempts::chamber_session_t* found   = session ? session->chamber( map, m_practice_mode ) : nullptr;
+		const attempts::chamber_session_t& chamber = found ? *found : none;
+		timer::format_time( chamber.m_best_ticks, m_session_best, sizeof( m_session_best ), m_sources.m_timer->interval_per_tick( ) );
+		format_finished( chamber.m_counts, m_finished, sizeof( m_finished ) );
+		m_resets          = static_cast< std::int32_t >( chamber.m_counts.m_attempts - chamber.m_counts.m_finished );
+		m_reset_row_count = hud::reset_rows( chamber.m_counts, splits.data( ), split_count, m_reset_rows.data( ), m_reset_rows.size( ) );
 		if( m_model != invalid_model ) {
 			push( "attempt" );
 			push( "session_best" );
+			push( "finished" );
+			push( "resets" );
+			push( "reset_rows" );
 		}
 	}
 
@@ -314,6 +390,10 @@ namespace p2sr::hud {
 		if( m_sources.m_timer )
 			update_timer( state );
 
+		// the session's numbers change only when an attempt is counted.
+		if( m_sources.m_attempts && m_sources.m_attempts->revision( ) != m_attempts_revision )
+			refresh_attempts( );
+
 		// speed
 		std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
 		speed_values( state.m_player.m_velocity, total, horizontal, vertical, fill );
@@ -368,12 +448,10 @@ namespace p2sr::hud {
 		hud->refresh_attempts( );
 	}
 
-	void Hud::on_restart( void* context, const restart_event_t& ) {
-		static_cast< Hud* >( context )->refresh_attempts( );
-	}
-
-	void Hud::on_timer_stop( void* context, const cm_timer_stop_event_t& ) {
-		static_cast< Hud* >( context )->refresh_attempts( );
+	void Hud::on_mode( void* context, const mode_changed_event_t& event ) {
+		auto* hud            = static_cast< Hud* >( context );
+		hud->m_practice_mode = event.m_mode == run_mode_t::practice;
+		hud->refresh_attempts( );
 	}
 
 }

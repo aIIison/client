@@ -2,7 +2,8 @@
 <head>
 	<title>Attempt</title>
 	<link type="text/template" href="../../theme/hud.rml"/>
-	<!-- this attempt's number and the session's best time in this chamber. -->
+	<!-- this attempt's number, and this session in the chamber: the best
+	     time, finished attempts and the segments the resets happened in. -->
 	<style>
 		#hud-content {
 			flex-direction: column;
@@ -11,11 +12,22 @@
 			gap: 10dp;
 			font-size: 14dp;
 		}
+
+		.resets {
+			gap: 6dp;
+			padding-left: 12dp;
+			font-size: 13dp;
+		}
 	</style>
 </head>
 <body template="p2sr-hud" data-model="hud">
 	<div class="row spread" style="gap: 24dp;"><span class="text-3">Attempt</span><span class="mono strong">{{ attempt }}</span></div>
 	<div class="row spread" style="gap: 24dp;"><span class="text-3">Session best</span><span class="mono strong">{{ session_best }}</span></div>
+	<div class="row spread" style="gap: 24dp;"><span class="text-3">Finished</span><span class="mono strong">{{ finished }}</span></div>
+	<div class="row spread" style="gap: 24dp;" data-if="resets &gt; 0"><span class="text-3">Resets</span><span class="mono strong">{{ resets }}</span></div>
+	<div class="column resets" data-if="reset_rows.size &gt; 0">
+		<div class="row spread" style="gap: 24dp;" data-for="row : reset_rows"><span class="text-4">{{ row.name }}</span><span class="mono">{{ row.count }}</span></div>
+	</div>
 	<div class="hud-divider"/>
 	<div class="hint"><span class="kbd">R</span>Instant restart</div>
 </body>
