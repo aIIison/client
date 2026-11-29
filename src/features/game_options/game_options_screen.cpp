@@ -1,0 +1,255 @@
+#include "game_options_screen.h"
+
+#include "screen_input.h"
+#include "settings/settings_keys.h"
+#include "text.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace p2sr::game_options {
+	namespace {
+		// the row fields RML binds: {{ row.label }}, row.on and so on.
+		const ui_field_t row_fields[]{
+		    { "id", ui_value_t::integer, offsetof( option_row_t, m_id ), 0 },
+		    { "page", ui_value_t::integer, offsetof( option_row_t, m_page ), 0 },
+		    { "kind", ui_value_t::integer, offsetof( option_row_t, m_kind ), 0 },
+		    { "heading", ui_value_t::toggle, offsetof( option_row_t, m_heading ), 0 },
+		    { "on", ui_value_t::toggle, offsetof( option_row_t, m_on ), 0 },
+		    { "capturing", ui_value_t::toggle, offsetof( option_row_t, m_capturing ), 0 },
+		    { "conflict", ui_value_t::toggle, offsetof( option_row_t, m_conflict ), 0 },
+		    { "disabled", ui_value_t::toggle, offsetof( option_row_t, m_disabled ), 0 },
+		    { "number", ui_value_t::decimal, offsetof( option_row_t, m_number ), 0 },
+		    { "minimum", ui_value_t::decimal, offsetof( option_row_t, m_minimum ), 0 },
+		    { "maximum", ui_value_t::decimal, offsetof( option_row_t, m_maximum ), 0 },
+		    { "label", ui_value_t::text, offsetof( option_row_t, m_label ), sizeof( option_row_t::m_label ) },
+		    { "description", ui_value_t::text, offsetof( option_row_t, m_description ), sizeof( option_row_t::m_description ) },
+		    { "value", ui_value_t::text, offsetof( option_row_t, m_value ), sizeof( option_row_t::m_value ) },
+		    { "note", ui_value_t::text, offsetof( option_row_t, m_note ), sizeof( option_row_t::m_note ) },
+		};
+
+		// the option an event names; option_count( ) for none.
+		std::size_t argument_option( const char* const* arguments, std::size_t count ) {
+			std::int32_t id{ };
+			return argument_number( arguments, count, id ) && id >= 0 ? static_cast< std::size_t >( id ) : GameOptionsModel::option_count( );
+		}
+
+		GameOptionsScreen& screen_of( void* context ) {
+			return *static_cast< GameOptionsScreen* >( context );
+		}
+
+		// the code the engine names so, ignoring case; key_none for none.
+		std::int32_t key_named( const char* name ) noexcept {
+			for( std::int32_t code = 1; name && code <= settings::key_last; ++code ) {
+				const char* engine = settings::engine_key_name( code );
+				if( engine && equal_without_case( name, engine ) )
+					return code;
+			}
+
+			return settings::key_none;
+		}
+	}
+
+	GameOptionsScreen::~GameOptionsScreen( ) {
+		remove( );
+	}
+
+	bool GameOptionsScreen::install( const sources_t& sources, Ui& ui, settings::SettingsScreen& settings ) {
+		if( m_handle != invalid_model )
+			return true;
+
+		m_model.set_sources( sources );
+		m_handle = ui.create_model( "game_options" );
+		if( m_handle == invalid_model )
+			return false;
+
+		m_ui       = &ui;
+		m_settings = &settings;
+		bool bound = ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( option_row_t ), m_model.row_count( ) ) &&
+		             ui.bind_integer( m_handle, "page", &m_page ) && ui.bind_text( m_handle, "page_id", m_page_id, sizeof( m_page_id ) ) &&
+		             ui.bind_text( m_handle, "title", m_title, sizeof( m_title ) ) && ui.bind_toggle( m_handle, "capturing", &m_capturing );
+
+		// each event edits the model, then the page shows the result.
+		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
+			bound = bound && ui.bind_event( m_handle, name, callback, this );
+		};
+		event( "opened", []( void* context, const char* const*, std::size_t ) {
+			screen_of( context ).opened( );
+		} );
+		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.toggle( argument_option( arguments, count ) );
+			screen.publish( );
+		} );
+		event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			std::int32_t       direction{ };
+			if( argument_number( arguments, count, direction, 1 ) )
+				screen.m_model.step( argument_option( arguments, count ), direction );
+			screen.publish( );
+		} );
+		event( "set", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			if( count >= 2 )
+				screen.m_model.set_value( argument_option( arguments, count ), arguments[ 1 ] );
+			screen.publish( );
+		} );
+		// a key on a focused choice: Left and Right pick the previous or next one.
+		event( "choose", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			std::int32_t       key{ };
+			if( argument_number( arguments, count, key, 1 ) && ( key == ui_key::left || key == ui_key::right ) ) {
+				screen.m_model.step( argument_option( arguments, count ), key == ui_key::left ? -1 : 1 );
+				screen.publish( );
+			}
+		} );
+		event( "capture", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.begin_capture( argument_option( arguments, count ) );
+			screen.publish( );
+		} );
+		event( "clear", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.clear_key( argument_option( arguments, count ) );
+			screen.publish( );
+		} );
+		// every key press on the page: a capture takes it (Escape cancels),
+		// otherwise Escape leaves the page.
+		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			std::int32_t       key{ };
+			if( !argument_number( arguments, count, key ) )
+				return;
+
+			if( screen.m_model.capturing( ) ) {
+				screen.m_model.capture_key( settings::key_from_ui( key ) );
+				screen.publish( );
+			} else if( key == ui_key::escape ) {
+				screen.close( );
+			}
+		} );
+		event( "mouse", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			std::int32_t       button{ };
+			if( screen.m_model.capturing( ) && argument_number( arguments, count, button ) ) {
+				screen.m_model.capture_key( settings::key_from_mouse_button( button ) );
+				screen.publish( );
+			}
+		} );
+		event( "close", []( void* context, const char* const*, std::size_t ) {
+			screen_of( context ).close( );
+		} );
+
+		// the pages sit in Settings' navigation, which the document shows too.
+		bound = bound && settings.bind_navigation( m_handle );
+		for( std::size_t page = 0; page < page_count; ++page )
+			bound = bound && ui.add_screen( screen_ids[ page ], document ) && settings.add_page( page_ids[ page ], titles[ page ], screen_ids[ page ] );
+		publish( );
+
+		return bound;
+	}
+
+	void GameOptionsScreen::remove( ) {
+		if( m_handle == invalid_model )
+			return;
+
+		m_model.cancel_capture( );
+		m_settings->unbind_navigation( m_handle );
+		for( const char* screen : screen_ids )
+			m_ui->close( screen );
+		m_ui->destroy_model( m_handle );
+		m_handle = invalid_model;
+	}
+
+	void GameOptionsScreen::publish( ) {
+		if( m_handle == invalid_model )
+			return;
+
+		m_capturing = m_model.capturing( );
+		for( std::size_t page = 0; page < page_count; ++page )
+			m_settings->set_page_subtitle( page_ids[ page ], m_model.summary( static_cast< page_t >( page ) ) );
+		m_ui->dirty_all( m_handle );
+	}
+
+	void GameOptionsScreen::opened( ) {
+		// every page is the same document: the one showing says which page this is.
+		for( std::size_t page = 0; page < page_count; ++page ) {
+			if( m_ui->showing( screen_ids[ page ] ) ) {
+				m_page = static_cast< std::int32_t >( page );
+				copy_text( m_page_id, page_ids[ page ] );
+				copy_text( m_title, titles[ page ] );
+			}
+		}
+		m_model.cancel_capture( );
+		m_model.refresh( );
+		publish( );
+	}
+
+	bool GameOptionsScreen::open( page_t page ) {
+		const auto index = static_cast< std::size_t >( page );
+		if( m_handle == invalid_model || index >= page_count )
+			return false;
+
+		// Settings closes the list and the other pages first.
+		m_settings->close( );
+		for( const char* screen : screen_ids )
+			m_ui->close( screen );
+		return m_ui->open( screen_ids[ index ] );
+	}
+
+	void GameOptionsScreen::close( ) {
+		if( m_handle == invalid_model )
+			return;
+
+		m_model.cancel_capture( );
+		for( const char* screen : screen_ids )
+			m_ui->close( screen );
+	}
+
+	bool GameOptionsScreen::showing( ) const noexcept {
+		for( const char* screen : screen_ids ) {
+			if( m_ui && m_ui->showing( screen ) )
+				return true;
+		}
+
+		return false;
+	}
+
+	void GameOptionsScreen::command( int count, const char* const* arguments, print_fn_t print, void* context ) {
+		const auto line = [ print, context ]( const std::string& text ) {
+			print( context, ( "[p2sr] game options: " + text ).c_str( ) );
+		};
+		const std::string verb = count >= 2 && arguments[ 1 ] ? arguments[ 1 ] : "";
+		const auto        word = [ count, arguments ]( int index ) {
+            return count > index && arguments[ index ] ? arguments[ index ] : "";
+		};
+
+		if( verb == "refresh" ) {
+			m_model.refresh( );
+			publish( );
+			line( std::to_string( *m_model.row_count( ) ) + " rows" );
+		} else if( verb == "check" ) {
+			line( std::to_string( m_model.mismatches( ) ) + " values differ from the game's" );
+		} else if( verb == "set" && count == 4 ) {
+			const std::size_t option = m_model.find( word( 2 ) );
+			const bool        done   = m_model.set_value( option, word( 3 ) );
+			publish( );
+			line( std::string( done ? "set " : "couldn't set " ) + word( 2 ) + " to " + word( 3 ) );
+		} else if( verb == "bind" && count == 4 ) {
+			const std::size_t option = m_model.find( word( 2 ) );
+			const bool        done   = m_model.begin_capture( option ) && m_model.capture_key( key_named( word( 3 ) ) );
+			m_model.cancel_capture( );
+			publish( );
+			line( std::string( done ? "bound " : "couldn't bind " ) + word( 3 ) + " to " + word( 2 ) );
+		} else if( verb == "clear" && count == 3 ) {
+			const bool done = m_model.clear_key( m_model.find( word( 2 ) ) );
+			publish( );
+			line( std::string( done ? "cleared " : "couldn't clear " ) + word( 2 ) );
+		} else if( verb == "keys" && count == 3 ) {
+			line( std::string( word( 2 ) ) + " is on: " + m_model.keys_of( word( 2 ) ) );
+		} else {
+			line( "usage: p2sr_options refresh | check | set <variable> <value> | bind <command> <key> | clear <command> | keys <command>" );
+		}
+	}
+}

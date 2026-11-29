@@ -30,6 +30,7 @@ int main( ) {
 	    menus_tests,
 	    demos_screen_tests,
 	    hud_tests,
+	    game_options_tests,
 	};
 
 	bool passed = true;

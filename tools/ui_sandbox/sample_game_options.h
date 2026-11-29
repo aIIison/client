@@ -1,0 +1,37 @@
+#pragma once
+
+#include "game_options/game_options_screen.h"
+#include "settings/settings_screen.h"
+#include "ui.h"
+
+#include <cstdint>
+#include <map>
+#include <string>
+
+// ui_sandbox --options [video|audio|controls]: the game options pages in
+// Settings over a made-up game, its cvars and a config.cfg's worth of binds
+// (two actions sharing W, so a conflict shows). Edits change the fake cvars.
+namespace p2sr::sandbox {
+	class SampleGameOptions {
+	public:
+		SampleGameOptions( Ui& ui, settings::SettingsScreen& settings );
+		SampleGameOptions( const SampleGameOptions& )            = delete;
+		SampleGameOptions& operator=( const SampleGameOptions& ) = delete;
+
+		// the settings screen is installed already; this adds the pages and
+		// opens the one named (video for anything else).
+		bool start( const std::string& page );
+
+	private:
+		static bool        variable( void* context, const char* name, float& value );
+		static bool        command( void* context, const char* command );
+		static bool        video_mode( void* context, game_options::video_mode_t& mode );
+		static const char* binding( void* context, std::int32_t code );
+
+		Ui&                                   m_ui;
+		settings::SettingsScreen&             m_settings;
+		std::map< std::string, float >        m_variables;
+		std::map< std::int32_t, std::string > m_binds;
+		game_options::GameOptionsScreen       m_screen;
+	};
+}

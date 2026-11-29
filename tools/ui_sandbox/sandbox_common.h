@@ -10,6 +10,7 @@
 #include "sample_menu.h"
 #include "sample_mods.h"
 #include "sample_practice.h"
+#include "sample_game_options.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -52,6 +53,8 @@ namespace p2sr::sandbox {
 		bool         m_fullgame_menu{ };
 		bool         m_practice{ };
 		bool         m_demos{ };
+		bool         m_game_options{ };
+		std::string  m_options_page;  // --options [video|audio|controls]
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -137,6 +140,8 @@ namespace p2sr::sandbox {
 		SamplePractice m_practice;
 		// --demos: the Demos screen over a dozen sample demos.
 		SampleDemos m_demos;
+		// --options: the game options pages in Settings over a made-up game.
+		SampleGameOptions m_game_options;
 
 		std::chrono::steady_clock::time_point m_start;
 	};

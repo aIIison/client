@@ -469,6 +469,40 @@ namespace p2sr {
 			}
 		}
 
+		// the game's options join the settings screen's navigation, before
+		// the Mods page. values are the game's cvars and binds, read when a
+		// page opens and changed through console commands, as the stock menu
+		// does; the game writes its config itself.
+		if( feature_available( feature_t::settings_screen ) ) {
+			m_game_config = folder_of( os::executable_path( ) ) + "/portal2/cfg/config.cfg";
+			game_options::sources_t options{ };
+			options.m_variable = []( void* context, const char* name, float& value ) {
+				const con_var_t* variable = static_cast< Client* >( context )->m_engine.find_variable( name );
+				if( !variable )
+					return false;
+
+				value = variable->value_float( );
+				return true;
+			};
+			options.m_command = []( void* context, const char* command ) {
+				return static_cast< Client* >( context )->m_engine.run_command( command );
+			};
+			// the size is the engine's; the display mode waits for #154.
+			options.m_video_mode = []( void* context, game_options::video_mode_t& mode ) {
+				view_matrix_t matrix{ };
+				float         width{ };
+				float         height{ };
+				if( !static_cast< Client* >( context )->m_engine.view( matrix, width, height ) )
+					return false;
+
+				mode = { static_cast< std::int32_t >( width ), static_cast< std::int32_t >( height ), game_options::display_mode_t::unknown };
+				return true;
+			};
+			options.m_config_file = m_game_config.c_str( );
+			options.m_context     = this;
+			require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
+		}
+
 		// the Mods page joins the settings screen's navigation.
 		if( feature_available( feature_t::settings_screen ) ) {
 			const std::string    mods_folder = m_user_data + "/mods";
@@ -643,6 +677,8 @@ namespace p2sr {
 		// service they use. their page goes with them.
 		m_mods_screen.remove( );
 		m_mods.stop( );
+		// the game options pages sit in Settings' navigation like the Mods page.
+		m_game_options.remove( );
 
 		// the performance fixes hand mat_queue_mode back and take their
 		// patches out; no other feature depends on them.
@@ -764,6 +800,8 @@ namespace p2sr {
 			m_settings.close( );
 		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( mods::ModsScreen::screen_id ) )
 			m_mods_screen.close( );
+		if( !feature_active( feature_t::settings_screen ) && m_game_options.showing( ) )
+			m_game_options.close( );
 
 		// the menu's status bar follows the features, and the run badge
 		// (HUD and menu) follows the mode and the features.
@@ -832,6 +870,12 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_demos_play", "Play a recorded demo through the Demos screen: p2sr_demos_play <file>.", []( const sdk::CCommand& command ) {
 			const char* file = command.Arg( 1 );
 			console_print( g_client.m_demos_screen.play_file( file ) ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n", file );
+		} );
+		// p2sr_options: the game options pages' reads and edits, for the
+		// game test (tests/game/options.cfg).
+		client.m_engine.add_command( "p2sr_options", "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.", []( const sdk::CCommand& command ) {
+			const char* arguments[ 4 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ), command.Arg( 3 ) };
+			g_client.m_game_options.command( command.ArgC( ), arguments, &console_print_line, nullptr );
 		} );
 		// p2sr_restart: the restart key's command, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
