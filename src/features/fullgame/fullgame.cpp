@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "cm_maps.h"
+#include "game_maps.h"
 #include "text.h"
 
 #include <array>
@@ -11,22 +12,6 @@
 
 namespace p2sr::fullgame {
 	namespace {
-		// the maps a run passes through that have no challenge mode, so the
-		// CM map table doesn't hold them. chapter 0 is no chapter.
-		struct transition_map_t {
-			const char*  m_file;
-			const char*  m_name;
-			std::uint8_t m_chapter;
-		};
-
-		inline constexpr transition_map_t transition_maps[]{
-		    { "sp_a2_bts6", "Tube Ride", 5 },
-		    { "sp_a3_00", "Long Fall", 6 },
-		    { "mp_coop_start", "Calibration Course", 0 },
-		    { "mp_coop_lobby_2", "Hub", 0 },
-		    { "mp_coop_lobby_3", "Hub", 0 },
-		};
-
 		// the category setting's choices, labelled with the categories' names:
 		// every category that isn't experimental, then the experimental ones
 		// while fullgame_experimental is on (a null id ends the list,
@@ -41,15 +26,6 @@ namespace p2sr::fullgame {
 					category_choices[ count++ ] = { category.m_id, category.m_name };
 			while( count < category_choices.size( ) )
 				category_choices[ count++ ] = { };
-		}
-
-		const transition_map_t* find_transition_map( const char* map ) noexcept {
-			for( const transition_map_t& entry : transition_maps ) {
-				if( map && std::strcmp( entry.m_file, map ) == 0 )
-					return &entry;
-			}
-
-			return nullptr;
 		}
 
 		// the end rule a map has in this category, or -1.

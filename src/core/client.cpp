@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "cm_maps.h"
+#include "game_maps.h"
 #include "console.h"
 #include "store_schema.h"
 #include "text.h"
@@ -107,8 +108,7 @@ namespace p2sr {
 		m_errors.clear( );
 		m_available.fill( false );
 		m_triggers_status[ 0 ] = '\0';
-		m_challenge_map[ 0 ]   = '\0';
-		m_menu_aside           = false;
+		m_start_map[ 0 ]       = '\0';
 		// every start is in run mode: practice is chosen again each session.
 		m_mode = run_mode_t::run;
 
@@ -228,7 +228,7 @@ namespace p2sr {
 			             static_cast< Client* >( client )->map_loaded( event.m_map );
 		             },
 		             this ),
-		         "map loads go unheard: no trigger set loads, and the main menu stays aside once it stepped aside" );
+		         "map loads go unheard: no trigger set loads" );
 		// the shipped base sets are copied into user data on a worker; user/ is never touched.
 		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ) );
 		require( m_events.add_listener< level_start_event_t >(
@@ -272,9 +272,9 @@ namespace p2sr {
 		require_ui( feature_t::main_menu, menu::MenuScreen::document, []( Client& client ) {
 			menu::menu_actions_t actions{ };
 			actions.m_context = &client;
-			// Continue starts the chamber in challenge mode (start_chamber).
+			// Continue starts the chamber in challenge mode.
 			actions.m_resume = []( void* context, const char* map ) {
-				return static_cast< Client* >( context )->start_chamber( map );
+				return static_cast< Client* >( context )->start_map( map, true );
 			};
 			actions.m_open = []( void* context, const char* screen ) {
 				auto& client = *static_cast< Client* >( context );
@@ -283,15 +283,8 @@ namespace p2sr {
 				if( std::strcmp( screen, cm::CmScreen::screen_id ) == 0 )
 					return client.m_cm.open( );
 
-				// the other screens come with wave 3. until then the game's
-				// own menu takes over until a map loads, unless it's hidden.
-				if( client.feature_active( feature_t::hide_stock_menu ) )
-					return false;
-
-				client.m_menu_aside = true;
-				client.apply_enabled_state( );
-				client.m_ui.toast( "The game's own menu does this until the client's screen is ready", toast_t::info );
-				return true;
+				// a screen that isn't built yet does nothing; the menu says so.
+				return false;
 			};
 			actions.m_set_mode = []( void* context, run_mode_t mode ) {
 				static_cast< Client* >( context )->set_mode( mode );
@@ -316,12 +309,12 @@ namespace p2sr {
 			cm::cm_actions_t cm_actions{ };
 			cm_actions.m_context = this;
 			cm_actions.m_play    = []( void* context, const char* map ) {
-                return static_cast< Client* >( context )->start_chamber( map );
+                return static_cast< Client* >( context )->start_map( map, true );
 			};
 			cm_actions.m_practice = []( void* context, const char* map ) {
 				auto& client = *static_cast< Client* >( context );
 				client.set_mode( run_mode_t::practice );
-				return client.start_chamber( map );
+				return client.start_map( map, true );
 			};
 			cm_actions.m_feature = []( void* context, feature_t which, bool& available ) {
 				const auto& client = *static_cast< const Client* >( context );
@@ -420,15 +413,16 @@ namespace p2sr {
 			require( which, install( *this ), ( std::string{ name } + " couldn't start: the UI refused its document or data" ).c_str( ) );
 	}
 
-	// the way the game's challenge mode menu starts a chamber; only maps
-	// from the challenge mode list get here. without that path (p2sr_status
-	// says why) the map loads and sv_bonus_challenge is set once it started
-	// (level_started), since every level load resets it.
-	bool Client::start_chamber( const char* map ) {
-		if( !map || !find_cm_map( map ) )
+	// challenge mode starts the way the game's challenge mode menu does.
+	// without that path (p2sr_status says why), and for every other start,
+	// the map loads and sv_bonus_challenge is set once it started
+	// (level_started): a level load recomputes it from the match session,
+	// and one left from a challenge mode run could otherwise keep it on.
+	bool Client::start_map( const char* map, bool challenge ) {
+		if( !map || ( challenge ? !find_cm_map( map ) : !find_cm_map( map ) && !find_transition_map( map ) ) )
 			return false;
 
-		if( m_engine.start_challenge_mode( map ) )
+		if( challenge && m_engine.start_challenge_mode( map ) )
 			return true;
 
 		char command[ 96 ];
@@ -436,18 +430,18 @@ namespace p2sr {
 		if( !m_engine.run_command( command ) )
 			return false;
 
-		copy_text( m_challenge_map, map );
+		copy_text( m_start_map, map );
+		m_start_challenge = challenge;
 		return true;
 	}
 
-	// the chamber start_chamber loaded starts in challenge mode.
 	void Client::level_started( const char* map ) {
-		if( !m_challenge_map[ 0 ] )
+		if( !m_start_map[ 0 ] )
 			return;
 
-		if( map && std::strcmp( map, m_challenge_map ) == 0 )
-			m_engine.run_command( "sv_bonus_challenge 1" );
-		m_challenge_map[ 0 ] = '\0';
+		if( map && std::strcmp( map, m_start_map ) == 0 )
+			m_engine.run_command( m_start_challenge ? "sv_bonus_challenge 1" : "sv_bonus_challenge 0" );
+		m_start_map[ 0 ] = '\0';
 	}
 
 	// p2boost's p2boost_trace: the buffer keeps earlier traces, and stopping
@@ -473,12 +467,6 @@ namespace p2sr {
 
 	// once per map load, never during the level: the set is read from disk here.
 	void Client::map_loaded( const char* map ) {
-		// a map ran: our menu is back the next time the game is at its own.
-		if( m_menu_aside ) {
-			m_menu_aside = false;
-			apply_enabled_state( );
-		}
-
 		m_triggers.clear( );
 		if( !feature_active( feature_t::triggers ) || !map || !map[ 0 ] ) {
 			m_triggers_status[ 0 ] = '\0';
@@ -626,7 +614,7 @@ namespace p2sr {
 		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		m_hud.set_enabled( feature_active( feature_t::hud ) );
-		m_menu.set_enabled( feature_active( feature_t::main_menu ) && !m_menu_aside );
+		m_menu.set_enabled( feature_active( feature_t::main_menu ) );
 		m_cm.set_enabled( feature_active( feature_t::main_menu ) );
 		m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) );
 		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
