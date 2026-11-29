@@ -2,24 +2,15 @@
 
 #include "clock.h"
 #include "cm_maps.h"
+#include "screen_input.h"
 #include "text.h"
 #include "version.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
 namespace p2sr::menu {
 	namespace {
-		// RmlUi's key identifiers, as RML hands them over (ev.key_identifier).
-		constexpr std::int32_t key_tab   = 70;
-		constexpr std::int32_t key_enter = 72;
-		constexpr std::int32_t key_left  = 90;
-		constexpr std::int32_t key_up    = 91;
-		constexpr std::int32_t key_right = 92;
-		constexpr std::int32_t key_down  = 93;
-		constexpr std::int32_t key_f1    = 107;
-
 		constexpr std::int32_t last_list_entry = static_cast< std::int32_t >( entry_t::quit );
 
 		// the screens the entries open, and their names for "not available yet".
@@ -35,15 +26,6 @@ namespace p2sr::menu {
 		    { "demos", "Demos" },
 		    { "settings", "Settings" },
 		};
-
-		bool argument_number( const char* const* arguments, std::size_t count, std::int32_t& value ) {
-			if( count == 0 || !arguments[ 0 ] )
-				return false;
-
-			char* end = nullptr;
-			value     = static_cast< std::int32_t >( std::strtol( arguments[ 0 ], &end, 10 ) );
-			return end != arguments[ 0 ] && ( *end == '\0' || *end == '.' );
-		}
 
 		const ui_field_t recent_fields[]{
 		    { "name", ui_value_t::text, offsetof( recent_pb_t, m_name ), sizeof( recent_pb_t::m_name ) },
@@ -213,29 +195,29 @@ namespace p2sr::menu {
 	void MenuScreen::key( std::int32_t key ) {
 		const auto resume = static_cast< std::int32_t >( entry_t::resume );
 		switch( key ) {
-		case key_up:
+		case ui_key::up:
 			if( m_focus != resume )
 				set_focus( m_focus > 0 ? m_focus - 1 : 0 );
 			break;
-		case key_down:
+		case ui_key::down:
 			if( m_focus != resume )
 				set_focus( m_focus < last_list_entry ? m_focus + 1 : last_list_entry );
 			break;
-		case key_right:
+		case ui_key::right:
 			set_focus( resume );
 			break;
-		case key_left:
+		case ui_key::left:
 			if( m_focus == resume )
 				set_focus( static_cast< std::int32_t >( entry_t::challenge_mode ) );
 			break;
-		case key_enter:
+		case ui_key::enter:
 			activate( static_cast< entry_t >( m_focus ) );
 			break;
-		case key_tab:
+		case ui_key::tab:
 			if( m_sources.m_actions.m_set_mode )
 				m_sources.m_actions.m_set_mode( m_sources.m_actions.m_context, m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
 			break;
-		case key_f1:
+		case ui_key::f1:
 			activate( entry_t::settings );
 			break;
 		default:

@@ -1,20 +1,15 @@
 #include "settings_screen.h"
 
+#include "screen_input.h"
 #include "settings_keys.h"
 #include "text.h"
 
 #include <cstddef>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
 namespace p2sr::settings {
 	namespace {
-		// RmlUi's KeyIdentifiers, as RML hands them over.
-		constexpr std::int32_t ui_escape = 81;
-		constexpr std::int32_t ui_left   = 90;
-		constexpr std::int32_t ui_right  = 92;
-
 		// the row fields RML binds: {{ row.label }}, row.on and so on.
 		const ui_field_t row_fields[]{
 		    { "id", ui_value_t::integer, offsetof( row_t, m_id ), 0 },
@@ -34,21 +29,6 @@ namespace p2sr::settings {
 		    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
 		};
 
-		// event arguments arrive as text; ids and indices are whole numbers.
-		bool argument_number( const char* const* arguments, std::size_t count, std::size_t index, std::int32_t& value ) {
-			if( index >= count || !arguments[ index ] )
-				return false;
-
-			char*      end    = nullptr;
-			const long parsed = std::strtol( arguments[ index ], &end, 10 );
-			// RmlUi may hand integers over as "3.000000".
-			if( end == arguments[ index ] || ( *end != '\0' && *end != '.' ) )
-				return false;
-
-			value = static_cast< std::int32_t >( parsed );
-			return true;
-		}
-
 		const ui_field_t page_fields[]{
 		    { "index", ui_value_t::integer, offsetof( page_t, m_index ), 0 },
 		    { "id", ui_value_t::text, offsetof( page_t, m_id ), sizeof( page_t::m_id ) },
@@ -58,7 +38,7 @@ namespace p2sr::settings {
 
 		setting_id_t argument_setting( const char* const* arguments, std::size_t count ) {
 			std::int32_t id{ };
-			return argument_number( arguments, count, 0, id ) && id >= 0 ? static_cast< setting_id_t >( id ) : invalid_setting;
+			return argument_number( arguments, count, id ) && id >= 0 ? static_cast< setting_id_t >( id ) : invalid_setting;
 		}
 	}
 
@@ -142,7 +122,7 @@ namespace p2sr::settings {
 		};
 		const auto open_page = []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t page{ };
-			if( argument_number( arguments, count, 0, page ) )
+			if( argument_number( arguments, count, page ) )
 				static_cast< SettingsScreen* >( context )->show( page );
 		};
 		const bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_pages.data( ), sizeof( page_t ), &m_page_count ) &&
@@ -210,7 +190,7 @@ namespace p2sr::settings {
 		event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t direction{ };
-			if( argument_number( arguments, count, 1, direction ) )
+			if( argument_number( arguments, count, direction, 1 ) )
 				screen->m_model.step( argument_setting( arguments, count ), direction );
 			screen->publish( );
 		} );
@@ -219,8 +199,8 @@ namespace p2sr::settings {
 		event( "choose", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t key{ };
-			if( argument_number( arguments, count, 1, key ) && ( key == ui_left || key == ui_right ) ) {
-				screen->m_model.step( argument_setting( arguments, count ), key == ui_left ? -1 : 1 );
+			if( argument_number( arguments, count, key, 1 ) && ( key == ui_key::left || key == ui_key::right ) ) {
+				screen->m_model.step( argument_setting( arguments, count ), key == ui_key::left ? -1 : 1 );
 				screen->publish( );
 			}
 		} );
@@ -244,20 +224,20 @@ namespace p2sr::settings {
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t key{ };
-			if( !argument_number( arguments, count, 0, key ) )
+			if( !argument_number( arguments, count, key ) )
 				return;
 
 			if( screen->m_model.capturing( ) ) {
 				screen->m_model.capture_key( key_from_ui( key ) );
 				screen->publish( );
-			} else if( key == ui_escape ) {
+			} else if( key == ui_key::escape ) {
 				screen->close( );
 			}
 		} );
 		event( "mouse", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t button{ };
-			if( screen->m_model.capturing( ) && argument_number( arguments, count, 0, button ) ) {
+			if( screen->m_model.capturing( ) && argument_number( arguments, count, button ) ) {
 				screen->m_model.capture_key( key_from_mouse_button( button ) );
 				screen->publish( );
 			}
@@ -265,7 +245,7 @@ namespace p2sr::settings {
 		event( "profile", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t profile{ };
-			if( argument_number( arguments, count, 0, profile ) && profile >= 0 && profile < static_cast< std::int32_t >( config_profile_count ) ) {
+			if( argument_number( arguments, count, profile ) && profile >= 0 && profile < static_cast< std::int32_t >( config_profile_count ) ) {
 				screen->m_model.set_profile( static_cast< config_profile_t >( profile ) );
 				screen->publish( );
 			}

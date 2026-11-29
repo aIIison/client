@@ -1,23 +1,14 @@
 #include "cm_screen.h"
 
 #include "menu/menu_screen.h"
+#include "screen_input.h"
 #include "text.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
 namespace p2sr::cm {
 	namespace {
-		// RmlUi's key identifiers, as RML hands them over (ev.key_identifier).
-		constexpr std::int32_t key_g      = 18;
-		constexpr std::int32_t key_enter  = 72;
-		constexpr std::int32_t key_escape = 81;
-		constexpr std::int32_t key_left   = 90;
-		constexpr std::int32_t key_up     = 91;
-		constexpr std::int32_t key_right  = 92;
-		constexpr std::int32_t key_down   = 93;
-
 		// each toggle's row and its name for "isn't available yet".
 		struct toggle_info_t {
 			feature_t   m_feature;
@@ -30,15 +21,6 @@ namespace p2sr::cm {
 		    { feature_t::auto_demos, "Record demo" },
 		};
 		static_assert( sizeof( toggles ) / sizeof( toggles[ 0 ] ) == static_cast< std::size_t >( toggle_t::count ), "one row per toggle" );
-
-		bool argument_number( const char* const* arguments, std::size_t count, std::int32_t& value ) {
-			if( count == 0 || !arguments[ 0 ] )
-				return false;
-
-			char* end = nullptr;
-			value     = static_cast< std::int32_t >( std::strtol( arguments[ 0 ], &end, 10 ) );
-			return end != arguments[ 0 ] && ( *end == '\0' || *end == '.' );
-		}
 
 		const ui_field_t row_fields[]{
 		    { "index", ui_value_t::integer, offsetof( chamber_row_t, m_index ), 0 },
@@ -335,27 +317,27 @@ namespace p2sr::cm {
 
 	void CmScreen::key( std::int32_t key ) {
 		switch( key ) {
-		case key_up:
+		case ui_key::up:
 			move_selection( -1 );
 			break;
-		case key_down:
+		case ui_key::down:
 			move_selection( 1 );
 			break;
-		case key_enter:
+		case ui_key::enter:
 			play( );
 			break;
-		case key_escape:
+		case ui_key::escape:
 			close( );
 			break;
-		case key_left:
+		case ui_key::left:
 			if( !m_searching && m_chapter > 0 )
 				select_chapter( m_chapter - 1 );
 			break;
-		case key_right:
+		case ui_key::right:
 			if( !m_searching )
 				select_chapter( m_chapter + 1 );
 			break;
-		case key_g:
+		case ui_key::g:
 			if( !m_searching )
 				toggle( toggle_t::pb_ghost );
 			break;

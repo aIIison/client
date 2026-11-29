@@ -1,30 +1,13 @@
 #include "practice_screen.h"
 
+#include "screen_input.h"
 #include "text.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
 namespace p2sr::practice {
 	namespace {
-		// RmlUi's key identifiers, as RML hands them over (ev.key_identifier).
-		constexpr std::int32_t key_enter  = 72;
-		constexpr std::int32_t key_escape = 81;
-		constexpr std::int32_t key_left   = 90;
-		constexpr std::int32_t key_up     = 91;
-		constexpr std::int32_t key_right  = 92;
-		constexpr std::int32_t key_down   = 93;
-
-		bool argument_number( const char* const* arguments, std::size_t count, std::int32_t& value ) {
-			if( count == 0 || !arguments[ 0 ] )
-				return false;
-
-			char* end = nullptr;
-			value     = static_cast< std::int32_t >( std::strtol( arguments[ 0 ], &end, 10 ) );
-			return end != arguments[ 0 ] && ( *end == '\0' || *end == '.' );
-		}
-
 		bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept {
 			return chapter < cm::chapter_count && map.m_mode == cm_chapters[ chapter ].m_mode && map.m_chapter == cm_chapters[ chapter ].m_number;
 		}
@@ -284,25 +267,25 @@ namespace p2sr::practice {
 			++row;
 
 		switch( key ) {
-		case key_up:
+		case ui_key::up:
 			if( row > 0 && row < m_row_count )
 				select_map( m_rows[ row - 1 ].m_index );
 			break;
-		case key_down:
+		case ui_key::down:
 			if( row + 1 < m_row_count )
 				select_map( m_rows[ row + 1 ].m_index );
 			break;
-		case key_left:
+		case ui_key::left:
 			if( m_chapter > 0 )
 				select_chapter( m_chapter - 1 );
 			break;
-		case key_right:
+		case ui_key::right:
 			select_chapter( m_chapter + 1 );
 			break;
-		case key_enter:
+		case ui_key::enter:
 			start( );
 			break;
-		case key_escape:
+		case ui_key::escape:
 			close( );
 			break;
 		default:
