@@ -682,7 +682,7 @@ namespace p2sr {
 		using kind_t = ui_command_t::kind_t;
 		switch( command.m_kind ) {
 		case kind_t::add_screen:
-			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false } );
+			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false, nullptr } );
 			break;
 		case kind_t::open:
 			for( screen_t& screen : m_screens ) {
@@ -805,7 +805,7 @@ namespace p2sr {
 			show_toast( command.m_text, command.m_value );
 			break;
 		case kind_t::add_hud: {
-			hud_t element{ command.m_name, resolve( command.m_text ), nullptr, true, 0.0f, 0.0f };
+			hud_t element{ command.m_name, resolve( command.m_text ), nullptr, true, 0.0f, 0.0f, nullptr };
 			element.m_document = m_context->LoadDocument( element.m_path );
 			element.m_style    = adopt( element.m_document );
 			if( element.m_document )
