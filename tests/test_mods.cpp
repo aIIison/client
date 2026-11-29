@@ -286,6 +286,8 @@ namespace p2sr::tests {
 			folder.write( "future", "mod.json", manifest( "future", "" ).replace( manifest( "future", "" ).find( "\"1.0\"" ), 5, "\"2.0\"" ) );
 			folder.write( "no_library", "mod.json", manifest( "no_library", R"(, "native": { "windows": "gone.dll", "linux": "gone.so" })" ) );
 			folder.write( "wrong_name", "mod.json", manifest( "other_name", "" ) );
+			folder.write( "hud", "mod.json", manifest( "hud", "" ) );
+			folder.write( "settings", "mod.json", manifest( "settings", "" ) );
 			folder.write( "theme", "mod.json", manifest( "theme", R"(, "screens": [ { "id": "about", "document": "about.rml", "title": "About" } ])" ) );
 
 			Events      events;
@@ -315,7 +317,7 @@ namespace p2sr::tests {
 			if( !loader.start( services ) )
 				return false;
 
-			// the five folders, sorted, each with its outcome.
+			// the folders, sorted, each with its outcome.
 			const std::vector< mods::mod_status_t > status = loader.status( );
 			const auto                              find   = [ & ]( const char* id ) -> const mods::mod_status_t* {
                 for( const mods::mod_status_t& entry : status )
@@ -323,9 +325,10 @@ namespace p2sr::tests {
                         return &entry;
                 return nullptr;
 			};
-			const bool statuses = status.size( ) == 6 && find( "test_mod" ) && find( "test_mod" )->m_loaded && find( "test_mod" )->m_native && !find( "test_mod" )->m_active &&
+			const bool statuses = status.size( ) == 8 && find( "test_mod" ) && find( "test_mod" )->m_loaded && find( "test_mod" )->m_native && !find( "test_mod" )->m_active &&
 			                      !find( "broken" )->m_loaded && find( "broken" )->m_error.find( "JSON" ) != std::string::npos && find( "future" )->m_error.find( "2.0" ) != std::string::npos &&
 			                      find( "no_library" )->m_error.find( "missing" ) != std::string::npos && find( "wrong_name" )->m_error.find( "folder" ) != std::string::npos &&
+			                      find( "hud" )->m_error.find( "reserved" ) != std::string::npos && find( "settings" )->m_error.find( "reserved" ) != std::string::npos &&
 			                      find( "theme" )->m_loaded && !find( "theme" )->m_native && loader.unverified_loaded( );
 			if( !statuses ) {
 				for( const mods::mod_status_t& entry : status )
