@@ -10,4 +10,6 @@ list(APPEND P2SR_UI_SANDBOX_SOURCES
   tools/ui_sandbox/sandbox_common.cpp
   tools/ui_sandbox/sample_fullgame.cpp
   tools/ui_sandbox/sample_cm.cpp
+  tools/ui_sandbox/sample_fullgame_menu.cpp
+  tools/ui_sandbox/sample_practice.cpp
 )

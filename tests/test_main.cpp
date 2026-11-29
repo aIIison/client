@@ -26,6 +26,7 @@ int main( ) {
 	    run_mode_tests,
 	    fullgame_tests,
 	    cm_tests,
+	    menus_tests,
 	};
 
 	bool passed = true;

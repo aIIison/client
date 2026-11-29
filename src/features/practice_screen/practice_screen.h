@@ -1,0 +1,141 @@
+#pragma once
+
+#include "cm/cm_model.h"
+#include "config.h"
+#include "events.h"
+#include "game_maps.h"
+#include "ui.h"
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+
+// the Practice screen the main menu opens: every official single player
+// map and coop course map by chapter (data/game_maps.h), started in
+// practice mode. It remembers the last map it started. What it does to the
+// game goes through practice_actions_t, which the client provides. Built
+// when it opens or the chapter changes; while it is closed no frame reaches
+// it. Everything on the game thread.
+namespace p2sr::practice {
+	// the longest chapter (single player chapter 8) has 11 maps.
+	inline constexpr std::size_t max_rows{ 16 };
+
+	// one map row, as RML binds it.
+	struct map_row_t {
+		std::int32_t m_index;        // into game_maps( )
+		char         m_number[ 4 ];  // "01", its place in the chapter
+		char         m_name[ 48 ];
+		char         m_file[ 48 ];
+	};
+
+	// the chapter's maps in play order; returns the row count.
+	std::size_t build_rows( std::size_t chapter, map_row_t* rows, std::size_t capacity ) noexcept;
+
+	// the map's chapter (into cm_chapters) and its index in game_maps( );
+	// false for a map that isn't official.
+	bool find_map( const char* map, std::size_t& chapter, std::int32_t& index ) noexcept;
+
+	// what the screen asks of the client.
+	struct practice_actions_t {
+		// switch to practice mode, then start the official map.
+		bool ( *m_start )( void* context, const char* map );
+		void* m_context;
+	};
+
+	class PracticeScreen {
+	public:
+		static constexpr const char* screen_id = "practice";
+		static constexpr const char* document  = "screens/practice/practice.rml";
+
+		// the config setting that remembers the last map started here.
+		static constexpr const char* last_map_setting = "practice_last_map";
+
+		struct sources_t {
+			Ui*                m_ui;
+			Config*            m_config;  // may be null: the last map isn't remembered
+			Events*            m_events;  // may be null: it never closes by itself
+			practice_actions_t m_actions;
+		};
+
+		PracticeScreen( ) = default;
+		~PracticeScreen( );
+		PracticeScreen( const PracticeScreen& )            = delete;
+		PracticeScreen& operator=( const PracticeScreen& ) = delete;
+
+		bool install( const sources_t& sources );
+		void remove( );
+
+		// off: it doesn't open, and closes at its next frame if it is up.
+		void set_enabled( bool enabled ) noexcept {
+			m_enabled.store( enabled, std::memory_order_relaxed );
+		}
+
+		// opens at the last map started here, when there is one.
+		bool open( );
+		void close( );
+		bool showing( ) const noexcept {
+			return m_open;
+		}
+
+		void set_badge( const char* text, bool legal );
+
+		// keyboard: Up/Down the map, Left/Right the chapter, Enter starts it,
+		// Escape goes back to the menu.
+		void key( std::int32_t key );
+
+		void select_chapter( std::size_t chapter );
+		void select_map( std::int32_t index );
+		bool start( );
+
+		// selects an official map and starts it, open or not (the game
+		// tests' console command); false for any other map.
+		bool start_map( const char* map );
+
+		std::size_t chapter( ) const noexcept {
+			return m_chapter;
+		}
+
+		std::int32_t selected( ) const noexcept {
+			return m_selected;
+		}
+
+		const map_row_t* rows( ) const noexcept {
+			return m_rows.data( );
+		}
+
+		std::size_t row_count( ) const noexcept {
+			return m_row_count;
+		}
+
+	private:
+		void build( );
+		void publish( );
+
+		static void on_frame( void* context, const frame_event_t& event );
+
+		std::atomic_bool m_enabled{ true };
+
+		sources_t    m_sources{ };
+		ui_model_t   m_model{ invalid_model };
+		setting_id_t m_last_map{ invalid_setting };
+		bool         m_open{ };
+		bool         m_installed{ };
+
+		// bound values.
+		std::array< map_row_t, max_rows >                  m_rows{ };
+		std::size_t                                        m_row_count{ };
+		std::array< cm::chapter_tab_t, cm::chapter_count > m_tabs{ };
+		std::size_t                                        m_single_player_count{ };
+		std::size_t                                        m_coop_count{ };
+		std::size_t                                        m_chapter{ };
+		std::int32_t                                       m_chapter_value{ };
+		std::int32_t                                       m_selected{ -1 };  // into game_maps( )
+		char                                               m_subtitle[ 96 ]{ };
+		char                                               m_name[ 48 ]{ };
+		char                                               m_file[ 48 ]{ };
+		char                                               m_where[ 64 ]{ };  // "Map 03 · Chapter 1"
+		bool                                               m_legal{ true };
+		char                                               m_badge[ 40 ]{ };
+	};
+}

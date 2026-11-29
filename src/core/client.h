@@ -10,6 +10,7 @@
 #include "feature_table.h"
 #include "fixes.h"
 #include "fullgame/fullgame.h"
+#include "fullgame_screen/fullgame_screen.h"
 #include "fullgame/fullgame_hud.h"
 #include "game_state.h"
 #include "hide_stock_menu.h"
@@ -17,6 +18,7 @@
 #include "menu/menu_screen.h"
 #include "mod_loader.h"
 #include "mods_screen.h"
+#include "practice_screen/practice_screen.h"
 #include "render_hook.h"
 #include "run_mode/run_mode.h"
 #include "screen_lines.h"
@@ -150,18 +152,18 @@ namespace p2sr {
 		// document is next to the core; otherwise its row says why it's off.
 		void require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) );
 
-		// client.cpp: a map finished loading: its trigger set is read, and the
-		// main menu comes back if it stepped aside for the game's own.
+		// client.cpp: a map finished loading: its trigger set is read.
 		void map_loaded( const char* map );
 
-		// client.cpp: a level started: the chamber the menu's Continue
-		// loaded switches to challenge mode.
+		// client.cpp: a level started: the map start_map loaded gets its
+		// challenge mode switch.
 		void level_started( const char* map );
 
-		// client.cpp: start a chamber in challenge mode, for the menu's
-		// Continue and the CM browser's Play and Practice. false for a map
-		// without challenge mode or before the engine is up.
-		bool start_chamber( const char* map );
+		// client.cpp: start an official map, in challenge mode or not: the
+		// menu's Continue, the CM browser, a fullgame New game and chapter,
+		// and the Practice screen. false for a map that isn't official (or
+		// without challenge mode, for challenge), or before the engine is up.
+		bool start_map( const char* map, bool challenge );
 
 		// client.cpp: p2sr_trace 0|1, served by the engine bridge: 1 records
 		// frame times, 0 writes them to <user data>/logs/frame_metrics.csv.
@@ -195,6 +197,7 @@ namespace p2sr {
 		// the challenge mode run (timer, split triggers, HUD), the main menu
 		// and the settings screen it opens.
 		std::string              m_ui_folder;
+		std::string              m_saves_folder;  // the game's save folder, which the Fullgame screen reads
 		timer::Timer             m_timer;
 		hotkeys::Hotkeys         m_hotkeys;  // gameplay keys no screen took
 		restart::Restart         m_restart;  // the restart key, p2sr_restart and auto-restart
@@ -204,10 +207,12 @@ namespace p2sr {
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
 		menu::MenuScreen         m_menu;
-		cm::CmScreen             m_cm;                                 // the challenge mode browser the menu opens
-		attempts::SessionStats   m_attempts;                           // this session's attempts, for the HUD and the CM browser
-		bool                     m_menu_aside{ };                      // the game's own menu took over until a map loads
-		char                     m_challenge_map[ max_store_map ]{ };  // Continue's chamber, until it starts
+		cm::CmScreen             m_cm;                             // the challenge mode browser the menu opens
+		fullgame::FullgameScreen m_fullgame_menu;                  // the Fullgame screen the menu opens
+		practice::PracticeScreen m_practice;                       // the Practice screen the menu opens
+		attempts::SessionStats   m_attempts;                       // this session's attempts, for the HUD and the CM browser
+		char                     m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
+		bool                     m_start_challenge{ };             // and whether it is in challenge mode
 
 		// mods from <user data>/mods and their page in Settings.
 		mods::ModLoader  m_mods;
