@@ -173,3 +173,13 @@ target_compile_definitions(p2sr_tests PRIVATE
   P2SR_TEST_MOD_LIBRARY="$<TARGET_FILE:test_mod>"
   P2SR_TEST_MOD_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/examples/mods/test_mod"
 )
+
+# the example mods (examples/mods, task 3.10), built with the SDK's helper the
+# way any mod is; the mod tests load the folders it lays out.
+add_subdirectory(examples/mods/hud_theme)
+add_subdirectory(examples/mods/hud_value)
+add_dependencies(p2sr_tests hud_theme hud_value)
+target_compile_definitions(p2sr_tests PRIVATE
+  P2SR_HUD_THEME_FOLDER="$<GENEX_EVAL:$<TARGET_PROPERTY:hud_theme,P2SR_MOD_FOLDER>>"
+  P2SR_HUD_VALUE_FOLDER="$<GENEX_EVAL:$<TARGET_PROPERTY:hud_value,P2SR_MOD_FOLDER>>"
+)

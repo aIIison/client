@@ -5,6 +5,9 @@
 #include "game_state.h"
 #include "mod_loader.h"
 #include "mod_manifest.h"
+#include "mods_screen.h"
+#include "settings/settings_model.h"
+#include "settings/settings_screen.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -236,6 +239,14 @@ namespace p2sr::tests {
 				return !error;
 			}
 
+			// a folder the SDK's helper laid out, as it would be installed.
+			bool install( const char* laid_out ) const {
+				std::error_code error;
+				const fs::path  source = fs::u8path( laid_out );
+				fs::copy( source, m_root / "mods" / source.filename( ), fs::copy_options::recursive | fs::copy_options::overwrite_existing, error );
+				return !error;
+			}
+
 			std::string path( ) const {
 				return m_root.u8string( );
 			}
@@ -393,6 +404,183 @@ namespace p2sr::tests {
 			return safe && empty && none.api( ).m_version == P2SR_API_VERSION && none.api( ).m_size == sizeof( p2sr_api_t ) && none.api( ).store_get != nullptr;
 		}
 
+		// the examples as the SDK's helper laid them out: the content mod and
+		// the native one load, the native one's value follows the frames, and
+		// both HUD elements join the HUD's registry with their settings.
+		bool test_examples( ) {
+			mod_folder_t folder;
+			if( !folder.install( P2SR_HUD_THEME_FOLDER ) || !folder.install( P2SR_HUD_VALUE_FOLDER ) )
+				return false;
+
+			Events            events;
+			Config            config;
+			Ui                ui;
+			hud::HudRegistry  registry;
+			const std::string user = folder.path( );
+			registry.install( ui, &config );
+
+			mods::mod_services_t services{ };
+			services.m_events    = &events;
+			services.m_config    = &config;
+			services.m_ui        = &ui;
+			services.m_hud       = &registry;
+			services.m_user_data = user.c_str( );
+			services.m_mode      = run_mode_t::run;
+
+			mods::ModLoader loader;
+			if( !loader.start( services ) )
+				return false;
+
+			const std::vector< mods::mod_status_t > status = loader.status( );
+			if( status.size( ) != 2 || status[ 0 ].m_id != "hud_theme" || status[ 1 ].m_id != "hud_value" ) {
+				std::printf( "  %u mods\n", static_cast< unsigned >( status.size( ) ) );
+				return false;
+			}
+			for( const mods::mod_status_t& entry : status ) {
+				if( mods::mod_state( entry ) != mods::mod_state_t::loaded ) {
+					std::printf( "  %s: %s\n", entry.m_id.c_str( ), entry.m_error.c_str( ) );
+					return false;
+				}
+			}
+			const bool kinds = !status[ 0 ].m_native && status[ 1 ].m_native && loader.unverified_loaded( ) && registry.count( ) == 2 &&
+			                   config.find( "hud_hud_value_top_speed_visible" ) != invalid_setting && config.find( "hud_hud_theme_big_timer_x" ) != invalid_setting &&
+			                   config.find( "mods.hud_value" ) != invalid_setting;
+
+			// the top speed of the attempt: it only grows, and a new attempt starts over.
+			const auto top_after = [ & ]( float x, float y ) {
+				game_state_t state{ };
+				state.m_player.m_known    = true;
+				state.m_player.m_velocity = { x, y, 0.0f };
+				events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+				std::string text;
+				return loader.value_text( "hud_value", "top_speed", text ) ? text : std::string( "(none)" );
+			};
+			events.dispatch( level_start_event_t{ "sp_a2_bts1", 1 } );
+			const bool speed = top_after( 3.0f, 4.0f ) == "5" && top_after( 0.0f, 0.0f ) == "5" && top_after( 300.0f, 400.0f ) == "500";
+			events.dispatch( restart_event_t{ "sp_a2_bts1", 2 } );
+			const bool restarted = top_after( 0.0f, 1.0f ) == "1";
+
+			// p2sr_status names both.
+			std::string lines;
+			loader.print_status(
+			    []( void* context, const char* line ) {
+				    *static_cast< std::string* >( context ) += std::string( line ) + "\n";
+			    },
+			    &lines );
+			const bool printed = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos && lines.find( "hud_theme" ) != std::string::npos &&
+			                     lines.find( "native   loaded" ) != std::string::npos;
+
+			// unloading takes the elements back out of the registry.
+			loader.stop( );
+			if( !kinds || !speed || !restarted || !printed )
+				std::printf( "  kinds=%d speed=%d restarted=%d printed=%d\n%s", kinds, speed, restarted, printed, lines.c_str( ) );
+
+			return kinds && speed && restarted && printed && registry.count( ) == 0;
+		}
+
+		// a mod's switch: off keeps it from loading at the next start, the
+		// settings list leaves it to the Mods page, and a change since the
+		// start shows as pending.
+		bool test_switch( ) {
+			mod_folder_t folder;
+			folder.write( "theme", "mod.json", manifest( "theme", "" ) );
+
+			Events            events;
+			Config            config;
+			const std::string user = folder.path( );
+
+			mods::mod_services_t services{ };
+			services.m_events    = &events;
+			services.m_config    = &config;
+			services.m_user_data = user.c_str( );
+
+			mods::ModLoader loader;
+			loader.start( services );
+			const setting_id_t on       = config.find( "mods.theme" );
+			const bool         loaded   = on != invalid_setting && config.toggle( on ) && loader.status( )[ 0 ].m_loaded;
+			const bool         switched = config.set_toggle( on, false ) && mods::switch_pending( loader.status( )[ 0 ] ) && !loader.status( )[ 0 ].m_enabled;
+
+			// the next start reads it.
+			loader.start( services );
+			const mods::mod_status_t off  = loader.status( )[ 0 ];
+			const bool               kept = mods::mod_state( off ) == mods::mod_state_t::off && off.m_off.find( "switched off" ) != std::string::npos && !mods::switch_pending( off ) &&
+			                  config.find( "mods.theme" ) == on;
+			config.set_toggle( on, true );
+			const bool back = mods::switch_pending( loader.status( )[ 0 ] ) && loader.status( )[ 0 ].m_enabled;
+			loader.stop( );
+
+			// the settings list counts and shows only its own settings.
+			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
+			settings::SettingsModel list( config );
+			list.rebuild( );
+			bool hidden = list.total( ) == 1;
+			for( std::size_t index = 0; index < *list.row_count( ); ++index )
+				hidden = hidden && std::strcmp( list.rows( )[ index ].m_label, "x" ) != 0;
+
+			return loaded && switched && kept && back && hidden;
+		}
+
+		std::vector< mods::mod_status_t > sample_status( Config& config ) {
+			std::vector< mods::mod_status_t > mods( 3 );
+			mods[ 0 ].m_id = mods[ 0 ].m_name = "jumps";
+			mods[ 0 ].m_version               = "1.2.0";
+			mods[ 0 ].m_loaded = mods[ 0 ].m_active = mods[ 0 ].m_native = true;
+			mods[ 1 ].m_id = mods[ 1 ].m_name = "noclip_helper";
+			mods[ 1 ].m_loaded = mods[ 1 ].m_practice_only = true;
+			mods[ 2 ].m_id                                 = "broken";
+			mods[ 2 ].m_error                              = "mod.json isn't valid JSON";
+			for( std::size_t index = 0; index < 2; ++index ) {
+				mods[ index ].m_switch           = mods::add_switch( config, mods[ index ].m_id, mods[ index ].m_name );
+				mods[ index ].m_enabled_at_start = true;
+				mods[ index ].m_enabled          = config.toggle( mods[ index ].m_switch );
+			}
+			return mods;
+		}
+
+		// the Mods page: a row per mod with its state, a switch that saves and
+		// says it waits for the next start, and its place in Settings.
+		bool test_mods_screen( ) {
+			Ui                       ui;
+			Config                   config;
+			Events                   events;
+			settings::SettingsScreen settings( config, ui );
+			mods::ModsScreen         screen;
+			if( !settings.install( ) )
+				return false;
+
+			mods::mods_sources_t sources{ };
+			sources.m_ui       = &ui;
+			sources.m_config   = &config;
+			sources.m_events   = &events;
+			sources.m_settings = &settings;
+			sources.m_folder   = "C:/user data/mods";
+			sources.m_context  = &config;
+			sources.m_status   = []( void* context ) {
+                return sample_status( *static_cast< Config* >( context ) );
+			};
+			if( !screen.install( sources ) )
+				return false;
+
+			const mods::mod_row_t* rows  = screen.rows( );
+			const bool             shown = screen.row_count( ) == 3 && rows[ 0 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::loaded ) && rows[ 0 ].m_native &&
+			                   rows[ 1 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::off_in_run ) && std::strstr( rows[ 1 ].m_detail, "Practice" ) &&
+			                   rows[ 2 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::failed ) && std::strcmp( rows[ 2 ].m_detail, "mod.json isn't valid JSON" ) == 0 &&
+			                   !rows[ 2 ].m_switchable && std::strcmp( screen.status_text( ), "1 loaded, 1 failed" ) == 0;
+			const bool page = settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0 &&
+			                  std::strcmp( settings.pages( )[ 0 ].m_subtitle, "1 loaded, 1 failed" ) == 0;
+
+			// switching the loaded mod off waits for the next start; the broken one has no switch.
+			const bool toggled = screen.toggle( 0 ) && !config.toggle( config.find( "mods.jumps" ) ) && screen.rows( )[ 0 ].m_pending &&
+			                     std::strstr( screen.rows( )[ 0 ].m_note, "next start" ) && !screen.toggle( 2 ) && !screen.toggle( 9 );
+
+			// installing again (a client restart) keeps one page.
+			screen.remove( );
+			const bool again = screen.install( sources ) && settings.page_count( ) == 1;
+			screen.remove( );
+
+			return shown && page && toggled && again;
+		}
+
 		constexpr test_t tests[]{
 		    { "mod api compatibility", test_compatibility },
 		    { "mod api has field", test_has_field },
@@ -401,6 +589,9 @@ namespace p2sr::tests {
 		    { "mod manifest", test_manifest },
 		    { "mod loader", test_loader },
 		    { "mod safe mode", test_safe_mode },
+		    { "mod examples", test_examples },
+		    { "mod switch", test_switch },
+		    { "mods screen", test_mods_screen },
 		};
 	}
 
