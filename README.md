@@ -37,12 +37,12 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/progress/overall-dark.svg">
-  <img src="docs/progress/overall-light.svg" alt="Overall progress: 82%, 55 of 67 tasks done" width="100%">
+  <img src="docs/progress/overall-light.svg" alt="Overall progress: 80%, 55 of 68 tasks done" width="100%">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/progress/waves-dark.svg">
-  <img src="docs/progress/waves-light.svg" alt="Progress per wave: wave 0 Foundation 8/8; wave 1 Platform 9/9; wave 2 Product shell 13/14; wave 3 Runner features 25/36; wave 4 Polish and release 0/0" width="100%">
+  <img src="docs/progress/waves-light.svg" alt="Progress per wave: wave 0 Foundation 8/8; wave 1 Platform 9/9; wave 2 Product shell 13/14; wave 3 Runner features 25/37; wave 4 Polish and release 0/0" width="100%">
 </picture>
 
 **Recently landed**
