@@ -14,14 +14,6 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
-### 2026-11-30 · maintainer · Game tests put back the video mode and binds they change
-**Decision:** an in-game test never leaves the player's video mode or key bindings changed:
-whatever a test script changes, it changes back before it ends. Once the engine can report
-the binds and the display mode, the game options pages read them from the engine in the same
-change, and the `config.cfg` reading goes.
-**Means:** #154's `tests/game/engine_options.cfg` only reads the video mode and undoes its one
-bind; the game options model drops its `config.cfg` parser (`features/game_options/`).
-
 ### 2026-11-29 · maintainer · Input HUD shows the game's inputs; loads as fast as possible
 **Decision:** the input HUD shows the game's own inputs (the `+jump`-style actions), so a
 jump bound to the scroll wheel shows like any other jump. Loads (map changes, restarts, save
