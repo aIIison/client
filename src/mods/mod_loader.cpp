@@ -895,28 +895,35 @@ namespace p2sr::mods {
 			services.m_config->add_listener( &on_setting, this );
 		m_started = true;
 
-		// every folder in <user data>/mods, in name order.
-		std::vector< std::string > folders;
-		std::error_code            error;
-		const fs::path             mods = fs::u8path( std::string( services.m_user_data ? services.m_user_data : "" ) + "/mods" );
-		if( services.m_user_data && fs::is_directory( mods, error ) ) {
-			for( const fs::directory_entry& entry : fs::directory_iterator( mods, error ) ) {
-				if( entry.is_directory( error ) )
-					folders.push_back( entry.path( ).filename( ).u8string( ) );
+		// every folder in <client>/mods, then in <user data>/mods, each in name order.
+		const auto folders = []( const char* root ) {
+			std::vector< std::string > names;
+			std::error_code            error;
+			const fs::path             mods = fs::u8path( std::string( root ? root : "" ) + "/mods" );
+			if( root && fs::is_directory( mods, error ) ) {
+				for( const fs::directory_entry& entry : fs::directory_iterator( mods, error ) ) {
+					if( entry.is_directory( error ) )
+						names.push_back( entry.path( ).filename( ).u8string( ) );
+				}
 			}
-		}
-		std::sort( folders.begin( ), folders.end( ) );
-		for( const std::string& folder : folders )
-			load( folder );
+			std::sort( names.begin( ), names.end( ) );
+			return names;
+		};
+		m_first_party = folders( services.m_client_folder );
+		for( const std::string& folder : m_first_party )
+			load( services.m_client_folder, folder, true );
+		for( const std::string& folder : folders( services.m_user_data ) )
+			load( services.m_user_data, folder, false );
 
 		return true;
 	}
 
-	void ModLoader::load( const std::string& folder_name ) {
+	void ModLoader::load( const std::string& root, const std::string& folder_name, bool first_party ) {
 		mod_status_t failed{ };
 		failed.m_id               = folder_name;
-		const std::string folder  = std::string( m_services.m_user_data ) + "/mods/" + folder_name;
+		const std::string folder  = root + "/mods/" + folder_name;
 		failed.m_enabled_at_start = true;
+		failed.m_first_party      = first_party;
 		// an error, or a reason it stays off (error false); either way it is listed.
 		const auto fail = [ & ]( const std::string& reason, bool error = true ) {
 			( error ? failed.m_error : failed.m_off ) = reason;
@@ -945,6 +952,9 @@ namespace p2sr::mods {
 			return fail( "the folder must be named after the mod id (" + manifest.m_id + ")" );
 		if( client_id( manifest.m_id ) )
 			return fail( "the id \"" + manifest.m_id + "\" is reserved for the client's own screens and data" );
+		// a first-party mod keeps its id: the user's copy is refused, never loaded twice.
+		if( !first_party && std::find( m_first_party.begin( ), m_first_party.end( ), manifest.m_id ) != m_first_party.end( ) )
+			return fail( "a mod with the id \"" + manifest.m_id + "\" ships with the client; this copy stays off (remove it from " + root + "/mods)" );
 
 		// the Mods screen's switch; read once, so a change waits for the next start.
 		if( m_services.m_config ) {
@@ -972,6 +982,10 @@ namespace p2sr::mods {
 					return fail( "the file " + file + " is missing" );
 			}
 		}
+
+		// a first-party mod's writable folder is in the user data too.
+		if( !m_services.m_user_data )
+			return fail( "no user data folder for its mod_data folder" );
 
 		instance_t& instance   = *add_instance( );
 		instance.m_manifest    = manifest;
@@ -1088,6 +1102,7 @@ namespace p2sr::mods {
 			unload( **it );
 		m_mods.clear( );
 		m_failed.clear( );
+		m_first_party.clear( );
 		if( m_started ) {
 			m_services.m_events->remove_listeners( this );
 			if( m_services.m_config )
@@ -1116,7 +1131,8 @@ namespace p2sr::mods {
 
 	bool ModLoader::unverified_loaded( ) const noexcept {
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
-			if( instance->m_status.m_loaded && instance->m_manifest.native( ) )
+			// a first-party mod ships and is verified with the client itself.
+			if( instance->m_status.m_loaded && instance->m_manifest.native( ) && !instance->m_status.m_first_party )
 				return true;
 		}
 		return false;

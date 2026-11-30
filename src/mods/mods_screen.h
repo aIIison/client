@@ -24,9 +24,10 @@ namespace p2sr::mods {
 		std::int32_t m_state;  // mod_state_t
 		bool         m_native;
 		bool         m_practice_only;
-		bool         m_switchable;  // it has a switch: the manifest named the mod
-		bool         m_enabled;     // the switch
-		bool         m_pending;     // the switch changed since this start
+		bool         m_switchable;   // it has a switch: the manifest named the mod
+		bool         m_enabled;      // the switch
+		bool         m_pending;      // the switch changed since this start
+		bool         m_first_party;  // ships with the client: shown as built in, never deleted
 		char         m_name[ 64 ];
 		char         m_version[ 24 ];
 		char         m_author[ 64 ];

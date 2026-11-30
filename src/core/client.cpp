@@ -683,6 +683,9 @@ namespace p2sr {
 		// timer_ticks reads the timers that started.
 		mod_services.m_cm_timer       = feature_available( feature_t::cm_timer ) ? &m_timer : nullptr;
 		mod_services.m_fullgame_timer = feature_available( feature_t::autosplitter ) ? &m_fullgame : nullptr;
+		// first-party mods (the LiveSplit bridge) ship in the client's own mods/ folder.
+		static const std::string client_folder = core_folder( );
+		mod_services.m_client_folder           = client_folder.c_str( );
 		require( m_mods.start( mod_services ), "mods unavailable: the loader couldn't start" );
 		for( const mods::mod_status_t& mod : m_mods.status( ) ) {
 			if( mods::mod_state( mod ) == mods::mod_state_t::failed ) {
