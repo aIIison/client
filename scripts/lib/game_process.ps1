@@ -81,6 +81,27 @@ function Get-ChildProcessId([int]$ProcessId) {
     }
 }
 
+# one game at a time: another Portal 2 is either the user's (never run beside
+# it or touch it) or another agent's test, which ends on its own. Waits for it
+# to go away, then gives up with an error so the caller skips its run.
+function Wait-NoOtherGame([int]$TimeoutSeconds = 900) {
+    $names = @('portal2', 'portal2_linux')
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $told = $false
+    while ($true) {
+        $other = @(Get-Process -Name $names -ErrorAction SilentlyContinue)
+        if (-not $other) { return }
+        if ((Get-Date) -ge $deadline) {
+            throw "another Portal 2 is running (pid $($other[0].Id)); not starting a second one. Run again once it has closed."
+        }
+        if (-not $told) {
+            Write-Host "another Portal 2 is running (pid $($other[0].Id)); waiting up to $TimeoutSeconds s for it to close"
+            $told = $true
+        }
+        Start-Sleep -Seconds 5
+    }
+}
+
 # starts the game in <GameRoot> without it ever reaching the user's screen.
 # -Boot is our boot binary, or empty for the stock game. Returns an object
 # for the functions below; its Id is the process to measure (on Linux, found
@@ -95,6 +116,7 @@ function Start-BackgroundGame {
         # game is the active window and doesn't throttle itself (benchmarks).
         [switch]$OwnDesktop
     )
+    Wait-NoOtherGame
     # what Steam sets for the game; without it the stock game outside Steam
     # asks Steam to start it again. The child inherits it.
     $env:SteamAppId = '620'

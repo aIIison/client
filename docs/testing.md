@@ -12,7 +12,11 @@ pwsh scripts/game_test.ps1 -Script tests/game/smoke.cfg
 |---|---|
 | 0 | the script passed |
 | 1 | the script failed, or gave no result within `-TimeoutSeconds` (default 300) |
-| 2 | the run couldn't start: no build, no game found, or (Linux) no headless display |
+| 2 | the run couldn't start: no build, no game found, (Linux) no headless display, or another Portal 2 still running after 15 minutes |
+
+Only one game runs at a time. When another Portal 2 is running (the user's, or another agent's
+test or bench), `game_test.ps1` and `bench.ps1` wait for it to close and give up after 15 minutes;
+they never start beside it or touch it.
 
 Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86` on
 Linux), `-Game <Portal 2 folder>` (default: found in Steam's libraries), `-TimeoutSeconds <n>`,
