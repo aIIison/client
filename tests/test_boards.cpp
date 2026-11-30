@@ -138,15 +138,17 @@ namespace p2sr::tests {
 		}
 
 		bool test_panel_text( ) {
-			// times as the timer shows them, through ticks and back.
+			// times as the timer shows them, through ticks and back. at 60
+			// ticks a second only some hundredths are times a tick count
+			// truncates to (0.02 is not: 1 tick is 0.01, 2 ticks 0.03).
 			char      time[ 16 ];
 			bool      round_trip = true;
-			const int scores[]{ 2243, 2253, 942, 13392, 2, 0 };
+			const int scores[]{ 2243, 2253, 941, 13391, 1, 0 };
 			for( const int score : scores ) {
 				timer::format_time( ticks_from_centiseconds( score, timer::default_interval_per_tick ), time, sizeof( time ) );
-				round_trip = round_trip && timer::ticks_to_centiseconds( ticks_from_centiseconds( score, timer::default_interval_per_tick ) ) == score;
+				round_trip = round_trip && ticks_to_centiseconds( ticks_from_centiseconds( score, timer::default_interval_per_tick ), timer::default_interval_per_tick ) == score;
 			}
-			timer::format_time( ticks_from_centiseconds( 13392, timer::default_interval_per_tick ), time, sizeof( time ) );
+			timer::format_time( ticks_from_centiseconds( 13391, timer::default_interval_per_tick ), time, sizeof( time ) );
 
 			// YouTube with its start time, else the autorender; ids only.
 			const auto entries = sp_board( );
@@ -179,7 +181,7 @@ namespace p2sr::tests {
 			boards::format_note( board_status_t::offline, leaderboard::source_t::new_boards, false, 0, note, sizeof( note ) );
 			const bool offline = std::strcmp( note, "The boards are offline" ) == 0;
 
-			return round_trip && std::strcmp( time, "2:13.92" ) == 0 && youtube && render && refused && bad_start && demo && ranked && unranked && fresh && stale && offline;
+			return round_trip && std::strcmp( time, "2:13.91" ) == 0 && youtube && render && refused && bad_start && demo && ranked && unranked && fresh && stale && offline;
 		}
 
 		// --- the boards over the leaderboard, with a fake network ---

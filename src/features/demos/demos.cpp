@@ -3,8 +3,8 @@
 #include "address.h"
 #include "clock.h"
 #include "text.h"
+#include "ticks.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -71,7 +71,7 @@ namespace p2sr::demos {
 
 		char time[ 24 ]{ "reset" };
 		if( ticks >= 0 ) {
-			const auto centi   = static_cast< std::int64_t >( std::llround( static_cast< double >( ticks ) * interval_per_tick * 100.0 ) );
+			const auto centi   = ticks_to_centiseconds( ticks, interval_per_tick );
 			const auto minutes = static_cast< unsigned >( centi / 6000 > 9999 ? 9999 : centi / 6000 );
 			if( minutes > 0 )
 				std::snprintf( time, sizeof( time ), "%u-%02u.%02u", minutes, static_cast< unsigned >( centi / 100 % 60 ), static_cast< unsigned >( centi % 100 ) );

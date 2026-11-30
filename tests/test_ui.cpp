@@ -348,7 +348,7 @@ namespace p2sr::tests {
 			return added && settings && changed && removed;
 		}
 
-		// a store with a PB of 9.42 split at Entry 1.97 and Button 5.02, a
+		// a store with a PB of 9.41 split at Entry 1.96 and Button 5.01, a
 		// timer running against it, the session stats counting its attempts
 		// (installed first, as in the client), and the HUD watching them.
 		struct hud_rig_t {
@@ -449,9 +449,9 @@ namespace p2sr::tests {
 			rig.m_state.m_tick = 1438;
 			rig.frame( );
 			const hud::split_row_t* rows   = rig.m_hud.splits( );
-			const bool              splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 && std::strcmp( rows[ 0 ].m_time, "1.92" ) == 0 &&
+			const bool              splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 && std::strcmp( rows[ 0 ].m_time, "1.91" ) == 0 &&
 			                    std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead && std::strcmp( rows[ 1 ].m_delta, "-0.15" ) == 0 && rows[ 2 ].m_current &&
-			                    std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && std::strcmp( rows[ 2 ].m_delta, "9.42" ) == 0 && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
+			                    std::strcmp( rows[ 2 ].m_time, "\xE2\x80\x94" ) == 0 && std::strcmp( rows[ 2 ].m_delta, "9.41" ) == 0 && std::strcmp( rig.m_hud.time_text( ), "7.30" ) == 0 &&
 			                    std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0;
 
 			// the status chip shows the run badge it is handed.
@@ -781,16 +781,16 @@ namespace p2sr::tests {
 			if( !store.fill( ) )
 				return false;
 
-			// Portal Carousel: PB 9.42 over 3 attempts, against a WR of 8.83 (530 ticks).
+			// Portal Carousel: PB 9.41 over 3 attempts, against a WR of 8.83 (530 ticks).
 			menu::menu_view_t view{ };
 			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
 			const bool card = view.m_has_continue && std::strcmp( view.m_continue_name, "Portal Carousel" ) == 0 &&
-			                  std::strcmp( view.m_continue_detail, "Challenge Mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 && std::strcmp( view.m_pb, "9.42" ) == 0 &&
-			                  std::strcmp( view.m_world_record, "8.83" ) == 0 && std::strcmp( view.m_gap, "+0.59" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
+			                  std::strcmp( view.m_continue_detail, "Challenge Mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 && std::strcmp( view.m_pb, "9.41" ) == 0 &&
+			                  std::strcmp( view.m_world_record, "8.83" ) == 0 && std::strcmp( view.m_gap, "+0.58" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
 
 			// recent PBs, newest first, with what each one improved.
-			const bool recent = view.m_recent_count == 3 && std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_time, "9.42" ) == 0 &&
-			                    std::strcmp( view.m_recent[ 0 ].m_delta, "-0.11" ) == 0 && view.m_recent[ 1 ].m_delta[ 0 ] == '\0' && std::strcmp( view.m_recent[ 2 ].m_delta, "-0.05" ) == 0;
+			const bool recent = view.m_recent_count == 3 && std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 && std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
+			                    std::strcmp( view.m_recent[ 0 ].m_delta, "-0.12" ) == 0 && view.m_recent[ 1 ].m_delta[ 0 ] == '\0' && std::strcmp( view.m_recent[ 2 ].m_delta, "-0.05" ) == 0;
 
 			// nothing to continue, and no WR yet.
 			menu::build_view( store.m_store, "", 0, no_time, view );
