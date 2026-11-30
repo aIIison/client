@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="250" viewBox="0 0 800 250" role="img" aria-label="Progress per wave: wave 0 Foundation: 8 of 8; wave 1 Platform: 9 of 9; wave 2 Product shell: 13 of 14; wave 3 Runner features: 25 of 36; wave 4 Polish and release: 0 of 0">
+<rect x=".5" y=".5" width="799" height="249" rx="12" fill="#0d1117" stroke="#30363d"/>
+<g font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<text x="32" y="30" font-size="13" font-weight="600" fill="#9198a1">Wave 0</text>
+<text x="92" y="30" font-size="14" font-weight="600" fill="#f0f6fc">Foundation</text>
+<text x="768" y="30" font-size="13" text-anchor="end" fill="#9198a1">8 / 8 · 100%</text>
+<rect x="32" y="39" width="736" height="8" rx="4.0" fill="#262c36"/>
+<rect x="32" y="39" width="736" height="8" rx="4.0" fill="#3fb950"/>
+<text x="32" y="74" font-size="13" font-weight="600" fill="#9198a1">Wave 1</text>
+<text x="92" y="74" font-size="14" font-weight="600" fill="#f0f6fc">Platform</text>
+<text x="768" y="74" font-size="13" text-anchor="end" fill="#9198a1">9 / 9 · 100%</text>
+<rect x="32" y="83" width="736" height="8" rx="4.0" fill="#262c36"/>
+<rect x="32" y="83" width="736" height="8" rx="4.0" fill="#3fb950"/>
+<text x="32" y="118" font-size="13" font-weight="600" fill="#9198a1">Wave 2</text>
+<text x="92" y="118" font-size="14" font-weight="600" fill="#f0f6fc">Product shell</text>
+<text x="768" y="118" font-size="13" text-anchor="end" fill="#9198a1">13 / 14 · 92%</text>
+<rect x="32" y="127" width="736" height="8" rx="4.0" fill="#262c36"/>
+<rect x="32" y="127" width="683" height="8" rx="4.0" fill="#ff8a1f"/>
+<text x="32" y="162" font-size="13" font-weight="600" fill="#9198a1">Wave 3</text>
+<text x="92" y="162" font-size="14" font-weight="600" fill="#f0f6fc">Runner features</text>
+<text x="768" y="162" font-size="13" text-anchor="end" fill="#9198a1">25 / 36 · 69%</text>
+<rect x="32" y="171" width="736" height="8" rx="4.0" fill="#262c36"/>
+<rect x="32" y="171" width="511" height="8" rx="4.0" fill="#ff8a1f"/>
+<text x="32" y="206" font-size="13" font-weight="600" fill="#9198a1">Wave 4</text>
+<text x="92" y="206" font-size="14" font-weight="600" fill="#f0f6fc">Polish and release</text>
+<text x="768" y="206" font-size="13" text-anchor="end" fill="#9198a1">not filed yet</text>
+<rect x="32" y="215" width="736" height="8" rx="4.0" fill="#262c36"/>
+</g>
+</svg>
