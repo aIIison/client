@@ -72,7 +72,7 @@ Every mod has a `mod.json` at the root of its folder. The folder name must equal
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | 2 to 32 characters, `a-z`, `0-9` and `_`, starting with a letter. Prefixes your commands, cvars and settings and names your data model. The client's own names are reserved and refused: `hud`, `menu`, `settings`, `mods`, `main_menu` and `fullgame` |
+| `id` | yes | 2 to 32 characters, `a-z`, `0-9` and `_`, starting with a letter. Prefixes your commands, cvars and settings and names your data model. The client's own data model and screen names are reserved and refused (for example `hud`, `menu`, `cm`, `settings`, `mods`, `main_menu`, `fullgame`, `game_options`), and so is a screen whose `<id>_<name>` equals one of them (a mod `main` with a screen `menu`) |
 | `name`, `author` | yes | Shown in the Mods screen |
 | `version` | yes | Your mod's version, `major.minor.patch` |
 | `api_version` | yes | The mod API version you built against, `major.minor`. Content mods use the version whose documentation they followed |
