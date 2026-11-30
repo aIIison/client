@@ -220,6 +220,16 @@ namespace p2sr {
 		// unavailable in p2sr_status.
 		if( HideStockMenu::supported( ) )
 			require( feature_t::hide_stock_menu, m_hide_stock_menu.install( m_events ), "hide_stock_menu couldn't start" );
+		// the OS cursor shows while a client screen is open (#177); without
+		// it the game's own input context hides it at the menu.
+		if( MenuCursor::supported( ) )
+			require( m_menu_cursor.install(
+			             m_events,
+			             []( void* ) {
+				             return UiBackend::instance( ).wants_input( );
+			             },
+			             nullptr ),
+			         "menu cursor couldn't start" );
 
 		// this session's attempt stats count the timer's attempts as they
 		// end; they listen before the timer so they still see each one.
@@ -811,6 +821,8 @@ namespace p2sr {
 		// moves what it has and its worker finishes.
 		m_demos.remove( );
 		m_hide_stock_menu.remove( );
+		// it only listens to frames; the UI it asks stays until the end.
+		m_menu_cursor.remove( );
 		// the menu and the HUD read the timer and the triggers split it, so
 		// the timer goes last of them, before the store it records into.
 		// the browser reads the session stats and the store, and the menu opens it.
@@ -1118,6 +1130,10 @@ namespace p2sr {
 		char ghost[ 200 ];
 		m_ghost.status( ghost, sizeof( ghost ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   ghost: %s", ghost );
+		print( context, line );
+		char cursor[ 160 ];
+		m_menu_cursor.status( cursor, sizeof( cursor ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   menu cursor: %s", cursor );
 		print( context, line );
 		// the base sets: a folder that can't be written leaves the user/ sets working.
 		const triggers::base_install_t& base = m_base_triggers.result( );

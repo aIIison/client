@@ -17,6 +17,7 @@
 #include "hide_stock_menu.h"
 #include "hud/hud.h"
 #include "menu/menu_screen.h"
+#include "menu_cursor.h"
 #include "mod_loader.h"
 #include "mods_screen.h"
 #include "practice_screen/practice_screen.h"
@@ -199,6 +200,7 @@ namespace p2sr {
 		demos::EngineDemoRecorder       m_demo_recorder;
 		demos::Demos                    m_demos;
 		HideStockMenu                   m_hide_stock_menu;
+		MenuCursor                      m_menu_cursor;
 		game_state_t                    m_game_state{ };
 		feature_values_t                m_features{ default_features( ) };
 		feature_flags_t                 m_available{ };

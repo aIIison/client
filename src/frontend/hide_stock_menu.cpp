@@ -3,10 +3,9 @@
 #include "abi.h"
 #include "console.h"
 #include "engine_signatures.h"
+#include "frontend_interface.h"
 #include "frontend_signatures.h"
 #include "game_state.h"
-#include "module.h"
-#include "sdk.h"
 #include "vmt.h"
 
 #include <cstring>
@@ -30,14 +29,6 @@ namespace p2sr {
 		using child_count_fn_t = int( P2SR_THISCALL* )( void* self, vpanel_t panel );
 		using child_fn_t       = vpanel_t( P2SR_THISCALL* )( void* self, vpanel_t panel, int index );
 		using name_fn_t        = const char*(P2SR_THISCALL*)( void* self, vpanel_t panel );
-
-		void* create( const char* module_name, const char* version ) noexcept {
-			if( !module_name || !version )
-				return nullptr;
-			const Module module{ module_name };
-			const auto   factory = module ? module.export_function< sdk::create_interface_fn_t >( "CreateInterface" ) : nullptr;
-			return factory ? factory( version, nullptr ) : nullptr;
-		}
 
 		template < typename fn_t >
 		fn_t panel_call( void* panel, std::size_t slot ) noexcept {
@@ -83,8 +74,8 @@ namespace p2sr {
 	bool HideStockMenu::connect( ) noexcept {
 		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
 		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
-		m_panel                                   = create( engine.vgui_module, names.panel_interface );
-		m_engine_vgui                             = create( engine.engine_module, "VEngineVGui001" );
+		m_panel                                   = frontend::create_interface( engine.vgui_module, names.panel_interface );
+		m_engine_vgui                             = frontend::create_interface( engine.engine_module, frontend::engine_vgui_interface );
 		return m_panel && m_engine_vgui;
 	}
 
