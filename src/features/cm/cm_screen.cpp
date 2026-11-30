@@ -114,7 +114,7 @@ namespace p2sr::cm {
 
 		// the panel.
 		bound = bound && text( "eyebrow", detail.m_eyebrow, sizeof( detail.m_eyebrow ) ) && text( "name", detail.m_name, sizeof( detail.m_name ) ) &&
-		        text( "pb", detail.m_pb, sizeof( detail.m_pb ) ) && toggle( "has_pb", &detail.m_has_pb ) &&
+		        text( "pb", detail.m_pb, sizeof( detail.m_pb ) ) && toggle( "has_pb", &detail.m_has_pb ) && toggle( "needs_partner", &m_needs_partner ) &&
 		        text( "world_record", detail.m_world_record, sizeof( detail.m_world_record ) ) && text( "gap", detail.m_gap, sizeof( detail.m_gap ) ) &&
 		        toggle( "has_gap", &detail.m_has_gap ) && toggle( "gap_behind", &detail.m_gap_behind ) && text( "rank", detail.m_rank, sizeof( detail.m_rank ) ) &&
 		        text( "median", detail.m_median, sizeof( detail.m_median ) ) && text( "session", detail.m_session, sizeof( detail.m_session ) ) &&
@@ -300,7 +300,15 @@ namespace p2sr::cm {
 			cm::build_detail( *m_sources.m_store, m_sources.m_attempts, m_practice_mode, m_selected, board( ), m_detail );
 		else
 			m_detail = { };
+		m_needs_partner = m_selected >= 0 && partner_missing( cm_maps[ m_selected ] );
 		build_panel( );
+	}
+
+	// a coop chamber never starts in single player: without a partner the
+	// browser says why instead (the coop lobby, #143, replaces this).
+	bool CmScreen::partner_missing( const cm_map_t& map ) const {
+		const cm_actions_t& actions = m_sources.m_actions;
+		return map.m_mode == cm_mode_t::coop && ( !actions.m_partner || !actions.m_partner( actions.m_context ) );
 	}
 
 	// the board is asked for only while its tab shows.
@@ -429,6 +437,10 @@ namespace p2sr::cm {
 			return false;
 
 		const cm_map_t& map = cm_maps[ m_selected ];
+		if( partner_missing( map ) ) {
+			notice( partner_needed_text );
+			return false;
+		}
 		if( !actions.m_play || !actions.m_play( actions.m_context, map.m_file ) ) {
 			notice( "The chamber couldn't start" );
 			return false;
@@ -444,6 +456,10 @@ namespace p2sr::cm {
 			return false;
 
 		const cm_map_t& map = cm_maps[ m_selected ];
+		if( partner_missing( map ) ) {
+			notice( partner_needed_text );
+			return false;
+		}
 		if( !actions.m_practice || !actions.m_practice( actions.m_context, map.m_file ) ) {
 			notice( "The chamber couldn't start in practice mode" );
 			return false;
