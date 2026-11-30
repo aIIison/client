@@ -38,12 +38,14 @@ $data = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-data-" + [guid]::NewGui
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
 $log = Join-Path $data 'logs/test.log'
 $gameArgs = @('-p2sr_data', $data, '-p2sr_test', $scriptPath)
+# a profile folder of its own, so two runs on one machine never delete each other's.
+$job = 'game-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 
 $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job 'game-test'
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job
     } catch {
         Write-Error $_.Exception.Message
         exit 2
@@ -64,7 +66,7 @@ try {
     # only the game this script started, then its profile and data.
     if ($onWindows -and $started) {
         # the game's own console log (-condebug) from the test profile, with -KeepData.
-        $console = Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test/game-test/portal2/console.log'
+        $console = Join-Path ([IO.Path]::GetTempPath()) "p2sr-test/$job/portal2/console.log"
         if ($KeepData -and (Test-Path -LiteralPath $console)) { Copy-Item -LiteralPath $console -Destination (Join-Path $data 'logs/console.log') }
     }
     if ($started) { Stop-BackgroundGame $started }
