@@ -87,7 +87,7 @@ namespace p2sr::practice {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		bool bound = m_badge.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "name", m_name, sizeof( m_name ) ) && text( "file", m_file, sizeof( m_file ) ) && text( "where", m_where, sizeof( m_where ) ) &&
 		             ui.bind_integer( m_model, "chapter", &m_chapter_value ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
@@ -192,6 +192,7 @@ namespace p2sr::practice {
 			std::snprintf( m_where, sizeof( m_where ), "Map %s \xC2\xB7 %s %u", m_rows[ row ].m_number, map.m_mode == cm_mode_t::coop ? "Coop course" : "Chapter",
 			               static_cast< unsigned >( map.m_chapter ) );
 		}
+		m_backdrop.select( m_selected >= 0 ? game_maps( )[ m_selected ].m_file : nullptr );
 		publish( );
 	}
 
@@ -280,10 +281,13 @@ namespace p2sr::practice {
 		}
 	}
 
-	// only while open: a map that runs or the switch going off closes it.
+	// only while open: a map that runs or the switch going off closes it, and
+	// a quick run of selections shows its last map's picture once it settles.
 	void PracticeScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< PracticeScreen* >( context );
 		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
 			screen->close( );
+		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			screen->publish( );
 	}
 }

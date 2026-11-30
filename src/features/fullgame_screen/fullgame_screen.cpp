@@ -121,6 +121,24 @@ namespace p2sr::fullgame {
 		return nullptr;
 	}
 
+	namespace {
+		// the chapter's first chamber with a picture: a chapter may open on
+		// a map without one (a transition). null without any.
+		const char* chapter_picture_map( std::size_t chapter ) noexcept {
+			if( chapter >= cm::chapter_count )
+				return nullptr;
+
+			const cm_map_t* maps = game_maps( );
+			char            picture[ 48 ];
+			for( std::size_t index = 0; index < game_map_count; ++index ) {
+				if( cm::in_chapter( maps[ index ], chapter ) && chamber_picture( maps[ index ].m_file, picture, sizeof( picture ) ) )
+					return maps[ index ].m_file;
+			}
+
+			return nullptr;
+		}
+	}
+
 	FullgameScreen::~FullgameScreen( ) {
 		remove( );
 	}
@@ -142,7 +160,7 @@ namespace p2sr::fullgame {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		menu_view_t& view  = m_view;
-		bool         bound = m_badge.bind( ui, m_model ) && text( "name", view.m_name, sizeof( view.m_name ) ) &&
+		bool         bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "name", view.m_name, sizeof( view.m_name ) ) &&
 		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "sum_of_best", view.m_sum_of_best, sizeof( view.m_sum_of_best ) ) &&
 		             ui.bind_toggle( m_model, "has_pb", &view.m_has_pb ) && ui.bind_toggle( m_model, "has_sum_of_best", &view.m_has_sum_of_best ) &&
 		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) && ui.bind_integer( m_model, "category", &view.m_category ) &&
@@ -260,12 +278,18 @@ namespace p2sr::fullgame {
 		}
 		if( m_tab_count > 0 && cm_chapters[ static_cast< std::size_t >( m_chapter ) ].m_mode != mode )
 			m_chapter = m_tabs[ 0 ].m_index;
+		show_chapter( );
 		publish( );
 	}
 
 	void FullgameScreen::publish( ) {
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// the selected chapter's picture behind the screen.
+	void FullgameScreen::show_chapter( ) {
+		m_backdrop.select( m_chapter >= 0 ? chapter_picture_map( static_cast< std::size_t >( m_chapter ) ) : nullptr );
 	}
 
 	void FullgameScreen::notice( const char* text ) {
@@ -289,6 +313,7 @@ namespace p2sr::fullgame {
 		for( std::size_t tab = 0; tab < m_tab_count; ++tab ) {
 			if( m_tabs[ tab ].m_index == chapter ) {
 				m_chapter = chapter;
+				show_chapter( );
 				publish( );
 				return;
 			}
@@ -373,10 +398,13 @@ namespace p2sr::fullgame {
 		}
 	}
 
-	// only while open: a map that runs or the switch going off closes it.
+	// only while open: a map that runs or the switch going off closes it, and
+	// a quick run of selections shows its last chapter's picture once it settles.
 	void FullgameScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< FullgameScreen* >( context );
 		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
 			screen->close( );
+		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			screen->publish( );
 	}
 }

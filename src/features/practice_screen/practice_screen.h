@@ -1,5 +1,6 @@
 #pragma once
 
+#include "chamber_backdrop.h"
 #include "cm/cm_model.h"
 #include "config.h"
 #include "events.h"
@@ -138,5 +139,6 @@ namespace p2sr::practice {
 		char                                               m_file[ 48 ]{ };
 		char                                               m_where[ 64 ]{ };  // "Map 03 · Chapter 1"
 		screen_badge_t                                     m_badge;
+		ChamberBackdrop                                    m_backdrop;  // the selected map's picture
 	};
 }

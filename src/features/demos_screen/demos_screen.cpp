@@ -149,7 +149,7 @@ namespace p2sr::demos {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		bool bound = m_badge.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "map_label", m_map_label, sizeof( m_map_label ) ) && ui.bind_integer( m_model, "map_filter", &m_map_filter ) &&
 		             ui.bind_toggle( m_model, "pbs_only", &m_pbs_only ) && ui.bind_integer( m_model, "total", &m_total ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
 		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "can_open_folder", &m_can_open_folder ) && text( "name", m_name, sizeof( m_name ) ) &&
@@ -310,6 +310,7 @@ namespace p2sr::demos {
 			m_pb      = demo.m_pb;
 			m_missing = size == missing_file;
 		}
+		m_backdrop.select( m_selected >= 0 ? m_index[ static_cast< std::size_t >( m_selected ) ].m_map : nullptr );
 		publish( );
 	}
 
@@ -486,10 +487,13 @@ namespace p2sr::demos {
 		}
 	}
 
-	// only while open: a map that runs or the switch going off closes it.
+	// only while open: a map that runs or the switch going off closes it, and
+	// a quick run of selections shows its last map's picture once it settles.
 	void DemosScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< DemosScreen* >( context );
 		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
 			screen->close( );
+		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			screen->publish( );
 	}
 }
