@@ -185,8 +185,14 @@ namespace p2sr {
 		         why( names.world_occluder_count, "occlusion_skip: occlusion-pass signature mismatch", "occlusion_skip: not ported to this OS yet (docs/re/fixes.md)" ) );
 		require( m_vgui_screen_shadow_skip.install( m_modules ), why( names.current_view_id_store, "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch",
 		                                                              "vgui_shadow_skip: not ported to this OS yet (docs/re/fixes.md)" ) );
-		require( m_shadow_depth_reuse.install( m_modules, m_interfaces ), why( names.globals_frame, "shadow_depth_reuse: optional shadow-depth reuse unavailable",
-		                                                                       "shadow_depth_reuse: not ported to this OS yet (#215)" ) );
+		// depth reuse needs shadow_cache to tell it whose view each depth map
+		// renders for; without it every view would count as the same viewer,
+		// which is wrong in split screen. So it only installs with the cache.
+		if( names.globals_frame && !m_shadow_cache.installed( ) )
+			require( false, "shadow_depth_reuse: needs shadow_cache (it tells reuse whose view a depth map is for), which isn't installed" );
+		else
+			require( m_shadow_depth_reuse.install( m_modules, m_interfaces ), why( names.globals_frame, "shadow_depth_reuse: optional shadow-depth reuse unavailable",
+			                                                                       "shadow_depth_reuse: not ported to this OS yet" ) );
 		require( m_queued_frames.install( m_modules, m_interfaces ),
 		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable", "frame_queue_depth: not ported to this OS yet (#216)" ) );
 		require( m_load_progress.install( m_modules ), why( names.engine_vgui_update_progress, "load_progress_fps: loading-screen progress signature mismatch",
