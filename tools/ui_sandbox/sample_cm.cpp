@@ -72,7 +72,7 @@ namespace p2sr::sandbox {
 		constexpr std::size_t pb_attempt     = 11;
 
 		std::int32_t ticks( double seconds ) {
-			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( timer::default_interval_per_tick ) ) );
+			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
 		}
 
 		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks ) {

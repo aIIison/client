@@ -271,7 +271,7 @@ namespace p2sr::fullgame {
 
 		// the game.
 		char         m_map[ max_store_map ]{ };
-		float        m_interval{ timer::default_interval_per_tick };
+		float        m_interval{ default_interval_per_tick };
 		bool         m_challenge_mode{ };
 		bool         m_coop{ };
 		bool         m_practice_mode{ };

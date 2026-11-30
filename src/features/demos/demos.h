@@ -2,6 +2,7 @@
 
 #include "events.h"
 #include "store.h"
+#include "ticks.h"
 
 #include <condition_variable>
 #include <cstddef>
@@ -52,7 +53,7 @@ namespace p2sr::demos {
 	// <map>_<yyyymmdd-hhmmss>_<time|reset>.dem, with the date in UTC and the
 	// time as "9.42" or "1-35.13" (no ':' in file names on Windows).
 	// ticks < 0 means reset.
-	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = 1.0f / 60.0f );
+	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
 
 	// the demos to delete so at most keep non-PB demos remain: given the
 	// index newest first, the files beyond the limit that aren't PBs.
@@ -129,7 +130,7 @@ namespace p2sr::demos {
 		std::int64_t    m_started_at{ };
 		std::int32_t    m_finished_ticks{ -1 };
 		std::int32_t    m_previous_pb{ no_time };
-		float           m_interval{ 1.0f / 60.0f };
+		float           m_interval{ default_interval_per_tick };
 
 		// file moves and deletions run here, never on the game thread.
 		std::thread                            m_thread;
