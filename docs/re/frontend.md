@@ -118,9 +118,21 @@ inferred and say so below.
   client's UI is drawn at the same moments the stock loading screen is.
 - **Signature (Windows):** n/a, vtable slots 21, 22 and 26.
 - **Signature (Linux):** 22, 23 and 27, one later for GCC's destructor pair, as `GetPanel`
-  is. **Inferred, not read from `engine.so`** (#187): check that entries 22, 23 and 27 of
-  `0x7C1938` are the start (two arguments, called from the begin-plaque function), the finish
-  and the progress update (one integer, the two stage tables).
+  is. **Read from `engine.so`** (`3bdd4bf7…`, #187): `sub_58B400` stores the vtable
+  `0x7c1938`, and its entries are:
+  - 22 (`0x58af30`): the start. It takes the level and a flag, hands the level to GameUI
+    (its slot 10, `+40`), starts the plaque time, and picks one of two progress tables by
+    the flag (`0x9d49c0`, or `0x9d4ae0` with it set), the same two tables as on Windows.
+  - 23 (`0x58a590`): the finish. It tells GameUI the load finished (its slot 11, `+44`) and
+    clears the stage at `+164`.
+  - 27 (`0x58bac0`): the progress update. It takes one integer, runs on the main thread
+    only, repaints when the stage changed or 50 ms passed since the last one, looks the
+    stage up in the chosen table (end marker 26), and stores it at `+164`.
+
+  Both functions read `fs_report_sync_opens` around the load, as the Windows ones do. The
+  entries were read and decompiled in IDA (idalib) on a copy: REA's Ghidra provider on this
+  host reads only PE files. Not run in the game on Linux: `tests/game/loading.cfg` wasn't
+  run, because game launches are stopped on that machine (decisions log, 2026-11-30).
 - **How found:** the vtable read from the object above; its entries decompiled in a batch;
   the plaque functions found from the `SCR_BeginLoadingPlaque` and end-plaque strings and
   their references; the stage tables read as bytes and matched to slot 26's lookups.
