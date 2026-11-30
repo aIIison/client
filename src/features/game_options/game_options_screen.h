@@ -47,7 +47,8 @@ namespace p2sr::game_options {
 		//   refresh                       read every value, as opening a page does
 		//   check                         print how many shown values differ from the game's
 		//   set <variable> <value>        change an option as typing on the page does (volumes in %)
-		//   bind <command> <key>          bind a key as pressing it on the page does
+		//   bind <command> <key>          add a key to an action as pressing it on the page does
+		//   unbind <command> <key>        take one key off an action, as its remove does
 		//   clear <command>               unbind an action
 		//   keys <command>                print the keys of an action
 		// arguments counts the command itself, as the console's does.

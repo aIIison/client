@@ -2,6 +2,7 @@
 
 #include "files.h"
 #include "os.h"
+#include "screen_input.h"
 
 #include <RmlUi/Core.h>
 
@@ -314,6 +315,25 @@ namespace p2sr {
 			return Rml::Input::KI_LMENU;
 		default:
 			return Rml::Input::KI_UNKNOWN;
+		}
+	}
+
+	bool capture_input( const os::input_event_t& event, ui_capture_t& capture ) noexcept {
+		capture = { 0, -1, 0 };
+		switch( event.m_kind ) {
+		case os::input_kind_t::key_down:
+			capture.m_key_identifier = rml_key( event.m_key );
+			return capture.m_key_identifier != Rml::Input::KI_UNKNOWN;
+		case os::input_kind_t::mouse_down:
+			capture.m_button = event.m_button;
+			return event.m_button >= 0 && event.m_button <= 4;
+		case os::input_kind_t::mouse_wheel:
+			// m_wheel is positive away from the user: up.
+			capture.m_wheel = event.m_wheel > 0.0f ? -1 : event.m_wheel < 0.0f ? 1
+			                                                                   : 0;
+			return capture.m_wheel != 0;
+		default:
+			return false;
 		}
 	}
 
@@ -663,11 +683,49 @@ namespace p2sr {
 		return wanted;
 	}
 
+	bool UiBackend::deliver_capture( const os::input_event_t& event ) {
+		ui_capture_t capture{ };
+		if( !capture_input( event, capture ) )
+			return false;
+
+		for( const screen_t& screen : m_screens ) {
+			if( !screen.m_open || !screen.m_document )
+				continue;
+
+			Rml::Element* element = screen.m_document->GetElementById( ui_capture::element_id );
+			if( !element || !element->IsVisible( true ) )
+				continue;
+
+			// a click on the capture's own buttons acts on them.
+			if( capture.m_button >= 0 ) {
+				for( Rml::Element* hover = m_context->GetHoverElement( ); hover; hover = hover->GetParentNode( ) ) {
+					if( hover == element )
+						return false;
+				}
+			}
+
+			Rml::Dictionary parameters;
+			parameters[ "key_identifier" ] = capture.m_key_identifier;
+			parameters[ "button" ]         = capture.m_button;
+			parameters[ "wheel" ]          = capture.m_wheel;
+			element->DispatchEvent( ui_capture::event, parameters );
+			return true;
+		}
+
+		return false;
+	}
+
 	void UiBackend::apply_input( ) {
 		std::size_t tail = m_input_tail.load( std::memory_order_relaxed );
 		while( tail != m_input_head.load( std::memory_order_acquire ) ) {
 			const os::input_event_t& event     = m_input[ tail ];
 			const int                modifiers = static_cast< int >( event.m_modifiers );
+			// a key capture takes presses before RmlUi can act on them.
+			if( deliver_capture( event ) ) {
+				tail = ( tail + 1 ) % input_capacity;
+				continue;
+			}
+
 			switch( event.m_kind ) {
 			case os::input_kind_t::mouse_move:
 				m_context->ProcessMouseMove( event.m_x, event.m_y, modifiers );

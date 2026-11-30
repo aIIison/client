@@ -173,17 +173,18 @@ namespace p2sr::os {
 
 		case sdl_mouse_button_down:
 		case sdl_mouse_button_up: {
-			// button at 16 (1 left, 2 middle, 3 right), x at 20, y at 24.
+			// button at 16 (1 left, 2 middle, 3 right, 4 and 5 the side
+			// buttons), x at 20, y at 24.
 			const std::uint8_t button = bytes[ 16 ];
-			if( button < 1 || button > 3 )
+			if( button < 1 || button > 5 )
 				return 0;
 
-			input_event_t click = blank( type == sdl_mouse_button_down ? input_kind_t::mouse_down : input_kind_t::mouse_up );
-			click.m_button      = button == 1 ? 0 : button == 3 ? 1
-			                                                    : 2;
-			click.m_x           = fields.at< std::int32_t >( 20 );
-			click.m_y           = fields.at< std::int32_t >( 24 );
-			events[ 0 ]         = click;
+			constexpr std::int32_t buttons[]{ 0, 2, 1, 3, 4 };
+			input_event_t          click = blank( type == sdl_mouse_button_down ? input_kind_t::mouse_down : input_kind_t::mouse_up );
+			click.m_button               = buttons[ button - 1 ];
+			click.m_x                    = fields.at< std::int32_t >( 20 );
+			click.m_y                    = fields.at< std::int32_t >( 24 );
+			events[ 0 ]                  = click;
 			return 1;
 		}
 

@@ -182,6 +182,21 @@ namespace p2sr::tests {
 			    events[ 0 ].m_y != 34 )
 				return false;
 
+			// the side buttons (SDL's 4 and 5) are buttons 3 and 4; others are dropped.
+			sdl_event_t side( 0x402, 3 );
+			side.set< std::uint8_t >( 16, 5 );
+			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_kind != os::input_kind_t::mouse_up || events[ 0 ].m_button != 4 )
+				return false;
+			side.set< std::uint8_t >( 16, 4 );
+			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 3 )
+				return false;
+			side.set< std::uint8_t >( 16, 2 );
+			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 1 || events[ 0 ].m_button != 2 )
+				return false;
+			side.set< std::uint8_t >( 16, 6 );
+			if( os::decode_sdl_event( side.m_bytes, 3, events, 8 ) != 0 )
+				return false;
+
 			// a flipped wheel turns around.
 			sdl_event_t wheel( 0x403, 3 );
 			wheel.set< std::int32_t >( 20, 2 ).set< std::uint32_t >( 24, 1 );
@@ -575,7 +590,31 @@ namespace p2sr::tests {
 			       key_from_ui( 200 ) == key_none && key_from_mouse_button( 0 ) == key_mouse_1 && key_from_mouse_button( 4 ) == key_mouse_5 && key_from_mouse_button( 5 ) == key_none &&
 			       std::strcmp( engine_key_name( 11 ), "a" ) == 0 && std::strcmp( engine_key_name( 65 ), "SPACE" ) == 0 && std::strcmp( engine_key_name( 107 ), "MOUSE1" ) == 0 &&
 			       engine_key_name( key_none ) == nullptr && engine_key_name( 114 ) == nullptr && std::strcmp( key_display_name( 11 ), "A" ) == 0 &&
-			       std::strcmp( key_display_name( key_none ), "Not bound" ) == 0 && std::strcmp( key_display_name( 76 ), "Page Up" ) == 0 && std::strcmp( key_display_name( 53 ), "[" ) == 0;
+			       std::strcmp( key_display_name( key_none ), "Not bound" ) == 0 && std::strcmp( key_display_name( 76 ), "Page Up" ) == 0 && std::strcmp( key_display_name( 53 ), "[" ) == 0 &&
+			       key_named( "SPACE" ) == 65 && key_named( "mwheeldown" ) == key_wheel_down && key_named( "a" ) == 11 && key_named( "" ) == key_none && key_named( "nope" ) == key_none &&
+			       key_named( nullptr ) == key_none;
+		}
+
+		// a key capture's event arguments (key identifier, button, wheel), as
+		// RML hands them over, to engine codes.
+		bool test_capture_keys( ) {
+			using namespace settings;
+			const auto code = []( const char* key, const char* button, const char* wheel ) {
+				const char* arguments[]{ key, button, wheel };
+				return key_from_capture( arguments, 3 );
+			};
+			ui_capture_t      capture{ };
+			os::input_event_t text{ };
+			text.m_kind = os::input_kind_t::text;
+			os::input_event_t unknown{ };
+			unknown.m_kind = os::input_kind_t::key_down;
+			unknown.m_key  = os::key_t::unknown;
+			os::input_event_t still{ };
+			still.m_kind = os::input_kind_t::mouse_wheel;
+
+			return code( "1", "-1", "0" ) == 65 && code( "1.000000", "-1.000000", "0.000000" ) == 65 && code( "0", "0", "0" ) == key_mouse_1 && code( "0", "4", "0" ) == key_mouse_5 &&
+			       code( "0", "-1", "-1" ) == key_wheel_up && code( "0", "-1", "1" ) == key_wheel_down && code( "0", "-1", "0" ) == key_none && code( "0", "7", "0" ) == key_none &&
+			       !capture_input( text, capture ) && !capture_input( unknown, capture ) && !capture_input( still, capture );
 		}
 
 		// a config like a real one: two client sections, a mod registered
@@ -930,6 +969,7 @@ namespace p2sr::tests {
 		    { "hud session", test_hud_session },
 		    { "hud cost", test_hud_cost },
 		    { "settings keys", test_settings_keys },
+		    { "settings capture keys", test_capture_keys },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
 		    { "settings edits", test_settings_edits },

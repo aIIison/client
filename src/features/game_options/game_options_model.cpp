@@ -327,6 +327,11 @@ namespace p2sr::game_options {
 					if( !keys.empty( ) )
 						keys += ", ";
 					keys += key_label( code );
+					if( row.m_key_count < static_cast< std::int32_t >( row_keys ) ) {
+						row.m_key_codes[ row.m_key_count ] = code;
+						copy_text( row.m_key_names[ row.m_key_count ], key_label( code ) );
+					}
+					++row.m_key_count;
 
 					// another action on the same key: both go off together.
 					for( std::size_t other = 0; other < options_size && !row.m_conflict; ++other ) {
@@ -566,13 +571,29 @@ namespace p2sr::game_options {
 		if( code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) || !settings::engine_key_name( code ) )
 			return false;
 
+		return add_key( code );
+	}
+
+	bool GameOptionsModel::bind_escape( ) {
+		return capturing( ) && add_key( settings::key_escape );
+	}
+
+	bool GameOptionsModel::add_key( std::int32_t code ) {
 		const std::size_t index   = m_capturing;
 		const char*       command = options[ index ].m_variable;
 		m_capturing               = no_option;
+		m_last_note[ 0 ]          = '\0';
+		m_last_option             = index;
+
+		// a key the action has already: nothing to send.
+		const std::string previous = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+		if( bind_has( previous.c_str( ), command ) ) {
+			build( );
+			return true;
+		}
 
 		// what the key did before: the actions on it lose it, and the row says so.
-		const std::string previous = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-		std::string       taken;
+		std::string taken;
 		for( std::size_t other = 0; other < options_size; ++other ) {
 			if( other != index && options[ other ].m_kind == option_kind_t::key && bind_has( previous.c_str( ), options[ other ].m_variable ) ) {
 				if( !taken.empty( ) )
@@ -580,22 +601,29 @@ namespace p2sr::game_options {
 				taken += options[ other ].m_label;
 			}
 		}
-		m_last_note[ 0 ] = '\0';
-		m_last_option    = index;
 		if( !taken.empty( ) )
 			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s was on %s; that is unbound now", key_label( code ), taken.c_str( ) );
-		else if( !previous.empty( ) && previous != command )
+		else if( !previous.empty( ) )
 			std::snprintf( m_last_note.data( ), m_last_note.size( ), "%s ran \"%s\" before", key_label( code ), previous.c_str( ) );
 
-		// one key per action: its other keys let go of it, the way the stock
-		// keyboard menu rebinds.
-		bool done = true;
-		for( std::int32_t other = 1; other < static_cast< std::int32_t >( bind_code_count ); ++other ) {
-			const char* current = m_binds.m_commands[ static_cast< std::size_t >( other ) ].data( );
-			if( other != code && bind_has( current, command ) )
-				done = bind( other, bind_without( current, command ).c_str( ) ) && done;
-		}
-		done = bind( code, command ) && done;
+		// the action's other keys stay bound.
+		const bool done = bind( code, command );
+		build( );
+		return done;
+	}
+
+	bool GameOptionsModel::remove_key( std::size_t index, std::int32_t code ) {
+		if( !valid( index ) || options[ index ].m_kind != option_kind_t::key || code <= settings::key_none || code >= static_cast< std::int32_t >( bind_code_count ) )
+			return false;
+
+		const char* command = options[ index ].m_variable;
+		const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
+		if( !bind_has( current, command ) )
+			return false;
+
+		if( m_last_option == index )
+			m_last_note[ 0 ] = '\0';
+		const bool done = bind( code, bind_without( current, command ).c_str( ) );
 		build( );
 		return done;
 	}

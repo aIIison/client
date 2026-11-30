@@ -106,6 +106,15 @@ namespace p2sr::os {
 				event.m_x      = GET_X_LPARAM( lparam );
 				event.m_y      = GET_Y_LPARAM( lparam );
 				return true;
+			case WM_XBUTTONDOWN:
+			case WM_XBUTTONDBLCLK:
+			case WM_XBUTTONUP:
+				// the side buttons: Mouse 4 and Mouse 5.
+				event.m_kind   = message == WM_XBUTTONUP ? input_kind_t::mouse_up : input_kind_t::mouse_down;
+				event.m_button = GET_XBUTTON_WPARAM( wparam ) == XBUTTON2 ? 4 : 3;
+				event.m_x      = GET_X_LPARAM( lparam );
+				event.m_y      = GET_Y_LPARAM( lparam );
+				return true;
 			case WM_MOUSEWHEEL:
 				event.m_kind  = input_kind_t::mouse_wheel;
 				event.m_wheel = static_cast< float >( GET_WHEEL_DELTA_WPARAM( wparam ) ) / WHEEL_DELTA;

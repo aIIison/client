@@ -50,3 +50,27 @@ body {
 	overflow-y: auto;
 	padding-right: 12dp;
 }
+
+/* key binding, on every page that binds keys: a key row's button, and the
+   prompt a capture shows (id key-capture, see ui/screen_input.h) with its
+   own Esc and Cancel buttons. */
+.key-button.capturing {
+	border-color: #5B9DFF;
+	color: #5B9DFF;
+}
+
+.key-capture {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+	padding: 8dp 8dp 8dp 16dp;
+	border-radius: 12dp;
+	background-color: #15171B;
+	font-size: 14dp;
+	color: #B4B9C1;
+}
+
+.key-capture-text {
+	flex: 1 1 auto;
+}

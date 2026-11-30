@@ -219,27 +219,32 @@ namespace p2sr::settings {
 			screen->m_model.clear_key( argument_setting( arguments, count ) );
 			screen->publish( );
 		} );
-		// every key press on the screen: a capture takes it, otherwise Escape
-		// leaves the screen.
+		// the capture's key, mouse button or wheel notch (ui_capture), and
+		// its Cancel.
+		event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto* screen = static_cast< SettingsScreen* >( context );
+			if( screen->m_model.capturing( ) ) {
+				screen->m_model.capture_key( key_from_capture( arguments, count ) );
+				screen->publish( );
+			}
+		} );
+		event( "cancel", []( void* context, const char* const*, std::size_t ) {
+			auto* screen = static_cast< SettingsScreen* >( context );
+			screen->m_model.cancel_capture( );
+			screen->publish( );
+		} );
+		// Escape leaves the screen; a capture takes its keys before they get here.
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        screen = static_cast< SettingsScreen* >( context );
 			std::int32_t key{ };
-			if( !argument_number( arguments, count, key ) )
+			if( !argument_number( arguments, count, key ) || key != ui_key::escape )
 				return;
 
 			if( screen->m_model.capturing( ) ) {
-				screen->m_model.capture_key( key_from_ui( key ) );
+				screen->m_model.cancel_capture( );
 				screen->publish( );
-			} else if( key == ui_key::escape ) {
+			} else {
 				screen->close( );
-			}
-		} );
-		event( "mouse", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t button{ };
-			if( screen->m_model.capturing( ) && argument_number( arguments, count, button ) ) {
-				screen->m_model.capture_key( key_from_mouse_button( button ) );
-				screen->publish( );
 			}
 		} );
 		event( "profile", []( void* context, const char* const* arguments, std::size_t count ) {

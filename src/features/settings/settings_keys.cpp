@@ -1,5 +1,8 @@
 #include "settings_keys.h"
 
+#include "screen_input.h"
+#include "text.h"
+
 #include <cstddef>
 
 namespace p2sr::settings {
@@ -301,5 +304,29 @@ namespace p2sr::settings {
 
 	std::int32_t key_from_mouse_button( std::int32_t button ) noexcept {
 		return button >= 0 && button <= 4 ? key_mouse_1 + button : key_none;
+	}
+
+	std::int32_t key_from_capture( const char* const* arguments, std::size_t count ) noexcept {
+		std::int32_t key{ };
+		std::int32_t button{ -1 };
+		std::int32_t wheel{ };
+		argument_number( arguments, count, key, 0 );
+		argument_number( arguments, count, button, 1 );
+		argument_number( arguments, count, wheel, 2 );
+		if( wheel != 0 )
+			return wheel < 0 ? key_wheel_up : key_wheel_down;
+		if( button >= 0 )
+			return key_from_mouse_button( button );
+
+		return key_from_ui( key );
+	}
+
+	std::int32_t key_named( const char* name ) noexcept {
+		for( std::int32_t code = 1; name && code <= key_last; ++code ) {
+			if( equal_without_case( name, engine_names[ code ] ) )
+				return code;
+		}
+
+		return key_none;
 	}
 }
