@@ -112,4 +112,6 @@ What the numbers and the binary say:
   `unverified: needs the Linux binaries`.
 - **Risks:** a game update moves it; the scan or the unique slot fails and the row stays
   unavailable with a `p2sr_status` issue. Another tool hooking the same slot after us is never
-  overwritten (`VmtHook`).
+  overwritten (`VmtHook`). The client's own loading screen (#172) may need the same method; it
+  should then take the hook over into `src/frontend/` and hand `load_progress_fps` the call
+  instead of hooking the slot a second time.
