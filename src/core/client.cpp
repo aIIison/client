@@ -257,6 +257,22 @@ namespace p2sr {
 			};
 			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen and load_progress_fps are off" );
 		}
+		// the game's own challenge mode stats popups never show (#167); found
+		// out on the game thread: without the commands the row goes off, and
+		// p2sr_status says why.
+		HideCmPopup::sources_t popup_sources{ };
+		popup_sources.m_events  = &m_events;
+		popup_sources.m_context = this;
+		popup_sources.m_cvar    = []( void* context ) {
+            return static_cast< Client* >( context )->m_engine.cvar( );
+		};
+		popup_sources.m_failed = []( void* context, const char* why ) {
+			auto& client                                                                 = *static_cast< Client* >( context );
+			client.m_available[ static_cast< std::size_t >( feature_t::hide_cm_popup ) ] = false;
+			client.m_errors.emplace_back( std::string{ "hide_cm_popup unavailable: " } + why );
+			client.apply_enabled_state( );
+		};
+		require( feature_t::hide_cm_popup, m_hide_cm_popup.install( popup_sources ), "hide_cm_popup couldn't start" );
 		// the OS cursor shows while a client screen is open (#177); without
 		// it the game's own input context hides it at the menu. a load keeps
 		// the game's cursor: the loading screen takes no clicks.
@@ -1043,6 +1059,7 @@ namespace p2sr {
 		m_load_hooks.remove( );
 		m_loading.remove( );
 		m_hide_stock_menu.remove( );
+		m_hide_cm_popup.remove( );
 		// it only listens to frames; the UI it asks stays until the end.
 		m_menu_cursor.remove( );
 		// the takeover opens the pause menu, so its detour goes first; the
@@ -1154,6 +1171,7 @@ namespace p2sr {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
 		m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
+		m_hide_cm_popup.set_enabled( feature_active( feature_t::hide_cm_popup ) );
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		m_restart.set_auto( feature_active( feature_t::auto_restart ) );
 		m_ghost.set_enabled( feature_active( feature_t::pb_ghost ) );

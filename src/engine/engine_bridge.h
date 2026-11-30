@@ -99,6 +99,12 @@ namespace p2sr {
 		// variable isn't there. game thread, from the first frame event on.
 		const con_var_t* find_variable( const char* name ) const;
 
+		// the engine's console (VEngineCvar007), for wrapping one of the
+		// game's own commands (CommandWrap); null before the bridge reached it.
+		sdk::ICvar* cvar( ) const noexcept {
+			return m_interfaces.cvar( );
+		}
+
 		// whether a module other than the core is a Source server plugin
 		// (SAR, say). it walks the module list: for map loads, never per frame.
 		bool server_plugins_loaded( ) const;
