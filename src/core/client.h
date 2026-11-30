@@ -47,6 +47,7 @@
 #include "pause_takeover.h"
 #include "coop_lobby/coop_lobby_screen.h"
 #include "match_lobby.h"
+#include "coop/coop_link.h"
 
 #include <memory>
 #include <string>
@@ -291,6 +292,8 @@ namespace p2sr {
 		// the coop lobby, and the game's match session it drives (#143).
 		coop_lobby::CoopLobbyScreen m_coop_lobby;
 		MatchLobby                  m_match_lobby;
+		// the coop link: a P2SR partner shares the host's timer (#104).
+		coop::Link m_coop_link;
 	};
 
 	extern Client g_client;

@@ -203,6 +203,18 @@ namespace p2sr {
 			m_coop_sync_context  = context;
 		}
 
+		// a userinfo setting of this player for its P2SR partner (#104, the
+		// coop link's PB): setinfo, which the engine sends to the server on
+		// every change. false unless the partner is known to run P2SR, so a
+		// stock host never gets one; the value must be coop_line_safe. a
+		// handful per session (docs/re/coop.md, rule 7). game thread only.
+		bool set_coop_setting( const char* name, const char* value );
+
+		// the host's read of its P2SR guest's setting; "" for any other
+		// partner, and for a name this client hasn't set itself (the engine
+		// would print a developer line). game thread only.
+		const char* coop_partner_setting( const char* name ) const;
+
 		// removes every hook and command; safe to call twice. the game's own
 		// shutdown already does this while its modules are still loaded.
 		void remove( );
@@ -368,6 +380,7 @@ namespace p2sr {
 		std::int32_t end_node_model( ) const noexcept;
 		void         reset_guest( ) noexcept;
 		void         print_coop_status( print_fn_t print, void* context ) const;
+		bool         set_user_setting( const char* name, const char* value );
 
 		// p2sr_debug_events: 0 off, 1 every event but frame, 2 frame too.
 		void set_debug_events( int level );
