@@ -48,6 +48,12 @@ namespace p2sr::tests {
 		static_assert( P2SR_EVENT_ENTITY_INPUT == static_cast< int >( event_t::entity_input ) );
 		static_assert( P2SR_EVENT_PORTAL_PLACED == static_cast< int >( event_t::portal_placed ) );
 		static_assert( P2SR_EVENT_CM_FLAGS == static_cast< int >( event_t::cm_flags ) );
+		static_assert( P2SR_EVENT_TIMER_START == static_cast< int >( event_t::timer_start ) );
+		static_assert( P2SR_EVENT_TIMER_SPLIT == static_cast< int >( event_t::timer_split ) );
+		static_assert( P2SR_EVENT_TIMER_RESET == static_cast< int >( event_t::timer_reset ) );
+		static_assert( P2SR_EVENT_TIMER_FINISH == static_cast< int >( event_t::timer_finish ) );
+		static_assert( P2SR_TIMER_CHALLENGE_MODE == static_cast< int >( timer_kind_t::challenge_mode ) );
+		static_assert( P2SR_TIMER_FULLGAME == static_cast< int >( timer_kind_t::fullgame ) );
 
 		static_assert( P2SR_RUN_MODE_RUN == static_cast< int >( run_mode_t::run ) );
 		static_assert( P2SR_RUN_MODE_PRACTICE == static_cast< int >( run_mode_t::practice ) );
@@ -92,16 +98,24 @@ namespace p2sr::tests {
 		static_assert( offsetof( p2sr_mod_t, m_api_version ) == 16 );
 		static_assert( sizeof( p2sr_mod_t ) == 28 );
 
-		// v1.0's table: three header fields, then 40 functions. new functions
-		// only ever go after store_get.
+		// 1.1's timer events (#169); the double sits at 16 on every compiler.
+		static_assert( sizeof( p2sr_timer_start_event_t ) == 20 );
+		static_assert( sizeof( p2sr_timer_split_event_t ) == 28 );
+		static_assert( sizeof( p2sr_timer_reset_event_t ) == 12 );
+		static_assert( offsetof( p2sr_timer_finish_event_t, m_seconds ) == 16 );
+		static_assert( sizeof( p2sr_timer_finish_event_t ) == 24 );
+
+		// v1.0's table: three header fields, then 40 functions, ending at
+		// store_get; 1.1 appends two. new functions only ever go at the end.
 		static_assert( offsetof( p2sr_api_t, log ) == 12 );
 		static_assert( offsetof( p2sr_api_t, store_get ) == 12 + 39 * sizeof( void* ) );
-		static_assert( sizeof( p2sr_api_t ) == 12 + 40 * sizeof( void* ) );
+		static_assert( offsetof( p2sr_api_t, timer_ticks ) == 12 + 40 * sizeof( void* ) );
+		static_assert( sizeof( p2sr_api_t ) == 12 + 42 * sizeof( void* ) );
 
 		// the version packs major and minor and unpacks them again.
 		static_assert( P2SR_API_MAJOR( P2SR_API_VERSION ) == P2SR_API_VERSION_MAJOR );
 		static_assert( P2SR_API_MINOR( P2SR_API_VERSION ) == P2SR_API_VERSION_MINOR );
-		static_assert( P2SR_API_VERSION == 0x00010000u );
+		static_assert( P2SR_API_VERSION == 0x00010001u );
 
 		// the loader's check, as a function of its two inputs.
 		bool compatible( std::uint32_t client_version, std::uint32_t mod_version ) {
@@ -366,13 +380,28 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 10 } );
 			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
 			events.dispatch( cm_timer_stop_event_t{ 90, 80, true } );
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 12 } );
+			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Door", 1, 300, 120, true } );
+			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 45 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 600, 1.0f / 60.0f, 10.0 } );
 			console.run( "test_mod_count", "hello" );
 			config.set_integer( jumps, 7 );
 			bool on = stored( store, "mode" ) == "1" && stored( store, "last_map" ) == "sp_a1_intro1" && stored( store, "frames" ) == "1" && stored( store, "frame_tick" ) == "77" &&
 			          stored( store, "stop_ticks" ) == "80" && stored( store, "stop_finished" ) == "1" && stored( store, "commands" ) == "1" &&
 			          stored( store, "command_argument" ) == "hello" && stored( store, "setting_changes" ) != "(none)";
+
+			// the timer events arrive converted (1.1), and set_status shows on the mod's line.
+			on = on && stored( store, "timer_start" ) == "1 sp_a1_intro1 fullgame:sp 12" && stored( store, "timer_split" ) == "0 Door 1 300 120 1" &&
+			     stored( store, "timer_reset" ) == "1 45" && stored( store, "timer_finish" ) == "0 600 10.000 0";
 			for( const mods::mod_status_t& entry : loader.status( ) )
-				on = on && ( entry.m_id != "test_mod" || entry.m_active );
+				on = on && ( entry.m_id != "test_mod" || ( entry.m_active && entry.m_status_text == "ready" ) );
+			std::string printed;
+			loader.print_status(
+			    []( void* context, const char* line ) {
+				    *static_cast< std::string* >( context ) += std::string( line ) + "\n";
+			    },
+			    &printed );
+			on = on && printed.find( "loaded: ready" ) != std::string::npos;
 
 			// stopping calls shutdown and takes back what it registered.
 			loader.stop( );

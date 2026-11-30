@@ -117,6 +117,10 @@ Typed game events. `event_t` lists them, and each has a plain payload struct nam
 | `entity_input` | target name, class name, input name, parameter, tick | an entity receives an input on the server (triggers, #28) |
 | `portal_placed` | player, portal (0 primary, 1 secondary), position, tick | a portal is placed |
 | `cm_flags` | player, tick | a player touches the CM end flags |
+| `timer_start` | timer (CM or fullgame), map, category, tick | one of the client's timers starts a run (fired by the timer, #169) |
+| `timer_split` | timer, name, index, time, segment, trigger | the running timer splits; `trigger` when a split trigger fired it |
+| `timer_reset` | timer, time | the running timer stops without finishing |
+| `timer_finish` | timer, time in ticks, seconds per tick, seconds | the running timer reaches the end of its run |
 
 Players are 0 for the local player (or splitscreen slot 0) and 1 for the partner (or slot 1).
 Strings and pointers in a payload are borrowed for the duration of the call.

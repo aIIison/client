@@ -1,6 +1,6 @@
 #pragma once
 
-// P2SR Client mod API, version 1.0.
+// P2SR Client mod API, version 1.1.
 //
 // This is the whole contract between the client and a native mod: a mod is
 // a .dll (Windows) or .so (Linux) that exports p2sr_mod_init and talks to
@@ -39,7 +39,7 @@
 // the version this header describes. A mod built against major.minor loads
 // on any client with the same major and an equal or newer minor.
 #define P2SR_API_VERSION_MAJOR 1
-#define P2SR_API_VERSION_MINOR 0
+#define P2SR_API_VERSION_MINOR 1
 #define P2SR_API_VERSION       ( ( (uint32_t)P2SR_API_VERSION_MAJOR << 16 ) | (uint32_t)P2SR_API_VERSION_MINOR )
 
 #define P2SR_API_MAJOR( version ) ( (uint32_t)( version ) >> 16 )
@@ -129,6 +129,11 @@ typedef int32_t p2sr_value_type_t;
 #define P2SR_VALUE_DECIMAL 2
 #define P2SR_VALUE_TEXT    3
 
+// which of the client's timers a timer event or timer_ticks is about (1.1).
+typedef int32_t p2sr_timer_t;
+#define P2SR_TIMER_CHALLENGE_MODE 0  // the challenge mode timer
+#define P2SR_TIMER_FULLGAME       1  // the fullgame timer (the autosplitter)
+
 // held buttons in p2sr_player_state_t::m_buttons, the public Source SDK's
 // IN_* bit values.
 #define P2SR_BUTTON_ATTACK     ( 1u << 0 )
@@ -210,7 +215,11 @@ typedef int32_t p2sr_event_t;
 #define P2SR_EVENT_ENTITY_INPUT   11  // p2sr_entity_input_event_t
 #define P2SR_EVENT_PORTAL_PLACED  12  // p2sr_portal_placed_event_t
 #define P2SR_EVENT_CM_FLAGS       13  // p2sr_cm_flags_event_t
-#define P2SR_EVENT_COUNT          14  // the number of events in this version
+#define P2SR_EVENT_TIMER_START    14  // p2sr_timer_start_event_t (1.1)
+#define P2SR_EVENT_TIMER_SPLIT    15  // p2sr_timer_split_event_t (1.1)
+#define P2SR_EVENT_TIMER_RESET    16  // p2sr_timer_reset_event_t (1.1)
+#define P2SR_EVENT_TIMER_FINISH   17  // p2sr_timer_finish_event_t (1.1)
+#define P2SR_EVENT_COUNT          18  // the number of events in this version
 
 // a map finished loading; comes before level_start.
 typedef struct p2sr_map_loaded_event_t {
@@ -318,6 +327,46 @@ typedef struct p2sr_cm_flags_event_t {
 	int32_t  m_player;
 	int32_t  m_tick;
 } p2sr_cm_flags_event_t;
+
+// one of the client's timers started a run (1.1). The client's timers count
+// in game ticks, so loads and pauses add nothing; they are what the HUD shows
+// and the store records, unlike the game's own cm_timer events.
+typedef struct p2sr_timer_start_event_t {
+	uint32_t     m_size;
+	p2sr_timer_t m_timer;     // a P2SR_TIMER_* value
+	const char*  m_map;       // the chamber, or the category's first map
+	const char*  m_category;  // "cm" or "fullgame:<id>", e.g. "fullgame:sp"
+	int32_t      m_tick;      // the game tick the run started on
+} p2sr_timer_start_event_t;
+
+// the running timer split (1.1).
+typedef struct p2sr_timer_split_event_t {
+	uint32_t     m_size;
+	p2sr_timer_t m_timer;
+	const char*  m_name;     // the split's name as the client stores it
+	int32_t      m_index;    // 0 for the run's first split
+	int32_t      m_ticks;    // the run's time at the split
+	int32_t      m_segment;  // this segment's time, in ticks
+	p2sr_bool_t  m_trigger;  // true when a split trigger fired it; false for a fullgame map or chapter split
+} p2sr_timer_split_event_t;
+
+// the running timer stopped without finishing: a restart, the level ending,
+// a new start or a category change (1.1).
+typedef struct p2sr_timer_reset_event_t {
+	uint32_t     m_size;
+	p2sr_timer_t m_timer;
+	int32_t      m_ticks;  // the time when it was reset
+} p2sr_timer_reset_event_t;
+
+// the running timer reached the end of its run (1.1). A fullgame finish comes
+// after its last segment's split.
+typedef struct p2sr_timer_finish_event_t {
+	uint32_t     m_size;
+	p2sr_timer_t m_timer;
+	int32_t      m_ticks;              // the final time; in challenge mode the game's own count
+	float        m_interval_per_tick;  // seconds per tick for this run
+	double       m_seconds;            // the final time in seconds; at offset 16 on every compiler
+} p2sr_timer_finish_event_t;
 
 // ---------------------------------------------------------------------------
 // The mod itself.
@@ -567,6 +616,17 @@ typedef struct p2sr_api_t {
 	// bytes without the zero, or -1 when the key is missing. Reads a cache, so
 	// it never waits on disk.
 	int32_t( P2SR_CALL* store_get )( p2sr_mod_t* mod, const char* key, char* buffer, uint32_t capacity );
+
+	// --- timers (1.1) ---
+
+	// the timer's time in ticks: live while it runs, the final time once
+	// finished, 0 when idle or unknown. Cheap; fine in the frame event.
+	int32_t( P2SR_CALL* timer_ticks )( p2sr_mod_t* mod, p2sr_timer_t timer );
+
+	// one short line about the mod's state, shown next to it on the Mods page
+	// and in p2sr_status (e.g. "connected to localhost:16834"). Copied; null
+	// or "" clears it.
+	void( P2SR_CALL* set_status )( p2sr_mod_t* mod, const char* text );
 } p2sr_api_t;
 
 // ---------------------------------------------------------------------------

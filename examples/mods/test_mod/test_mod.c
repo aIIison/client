@@ -24,6 +24,7 @@ static void store_number( const char* key, int32_t value ) {
 }
 
 static void P2SR_CALL on_event( void* context, p2sr_event_t event, const void* payload ) {
+	char text[ 160 ];
 	(void)context;
 	if( event == P2SR_EVENT_LEVEL_START ) {
 		const p2sr_level_start_event_t* start = (const p2sr_level_start_event_t*)payload;
@@ -42,6 +43,23 @@ static void P2SR_CALL on_event( void* context, p2sr_event_t event, const void* p
 	} else if( event == P2SR_EVENT_MODE_CHANGED ) {
 		const p2sr_mode_changed_event_t* changed = (const p2sr_mode_changed_event_t*)payload;
 		store_number( "mode", changed->m_mode );
+	} else if( event == P2SR_EVENT_TIMER_START ) {
+		const p2sr_timer_start_event_t* start = (const p2sr_timer_start_event_t*)payload;
+		snprintf( text, sizeof( text ), "%d %s %s %d", (int)start->m_timer, start->m_map, start->m_category, (int)start->m_tick );
+		g_api->store_set( g_mod, "timer_start", text );
+	} else if( event == P2SR_EVENT_TIMER_SPLIT ) {
+		const p2sr_timer_split_event_t* split = (const p2sr_timer_split_event_t*)payload;
+		snprintf( text, sizeof( text ), "%d %s %d %d %d %d", (int)split->m_timer, split->m_name, (int)split->m_index, (int)split->m_ticks, (int)split->m_segment, (int)split->m_trigger );
+		g_api->store_set( g_mod, "timer_split", text );
+	} else if( event == P2SR_EVENT_TIMER_RESET ) {
+		const p2sr_timer_reset_event_t* reset = (const p2sr_timer_reset_event_t*)payload;
+		snprintf( text, sizeof( text ), "%d %d", (int)reset->m_timer, (int)reset->m_ticks );
+		g_api->store_set( g_mod, "timer_reset", text );
+	} else if( event == P2SR_EVENT_TIMER_FINISH ) {
+		const p2sr_timer_finish_event_t* finish = (const p2sr_timer_finish_event_t*)payload;
+		snprintf( text, sizeof( text ), "%d %d %.3f %d", (int)finish->m_timer, (int)finish->m_ticks, finish->m_seconds,
+		          (int)g_api->timer_ticks( g_mod, P2SR_TIMER_CHALLENGE_MODE ) );
+		g_api->store_set( g_mod, "timer_finish", text );
 	}
 }
 
@@ -100,6 +118,12 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += !api->add_listener( mod, P2SR_EVENT_FRAME, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_CM_TIMER_STOP, on_event, NULL );
 	failures += !api->add_listener( mod, P2SR_EVENT_MODE_CHANGED, on_event, NULL );
+	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_START, on_event, NULL );
+	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_SPLIT, on_event, NULL );
+	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_RESET, on_event, NULL );
+	failures += !api->add_listener( mod, P2SR_EVENT_TIMER_FINISH, on_event, NULL );
+	failures += api->timer_ticks( mod, P2SR_TIMER_FULLGAME ) != 0;          /* no timer in the tests */
+	failures += api->timer_ticks( mod, 7 ) != 0;                            /* no such timer */
 	failures += api->add_listener( mod, P2SR_EVENT_FRAME, on_event, NULL ); /* a pair only once */
 	failures += api->add_listener( mod, 99, on_event, NULL );               /* no such event */
 	failures += !api->add_listener( mod, P2SR_EVENT_RESTART, on_event, NULL );
@@ -210,6 +234,9 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	failures += api->set_value_integer( mod, flag, 1 ); /* wrong type */
 	failures += !api->add_ui_event( mod, "press", on_ui_event, NULL );
 	api->toast( mod, "test_mod loaded", P2SR_TOAST_SUCCESS );
+	api->set_status( mod, "first" );
+	api->set_status( mod, NULL );
+	api->set_status( mod, "ready" );
 
 	/* storage */
 	failures += !api->store_set( mod, "hello", "world" );

@@ -33,6 +33,19 @@ P2SR_C_CHECK( frame_counter_offset, offsetof( p2sr_frame_event_t, m_frame ) == 8
 P2SR_C_CHECK( setting_default_offset, offsetof( p2sr_setting_info_t, m_default ) == 24 );
 P2SR_C_CHECK( setting_size, sizeof( p2sr_setting_info_t ) == 56 );
 
+// 1.1's timer events: every one starts with its size, and the finish event's
+// double sits at 16 whether the compiler aligns it to 4 or 8.
+P2SR_C_CHECK( timer_start_size_first, offsetof( p2sr_timer_start_event_t, m_size ) == 0 );
+P2SR_C_CHECK( timer_split_size_first, offsetof( p2sr_timer_split_event_t, m_size ) == 0 );
+P2SR_C_CHECK( timer_reset_size_first, offsetof( p2sr_timer_reset_event_t, m_size ) == 0 );
+P2SR_C_CHECK( timer_finish_size_first, offsetof( p2sr_timer_finish_event_t, m_size ) == 0 );
+P2SR_C_CHECK( timer_start_size, sizeof( p2sr_timer_start_event_t ) == 20 );
+P2SR_C_CHECK( timer_split_size, sizeof( p2sr_timer_split_event_t ) == 28 );
+P2SR_C_CHECK( timer_reset_size, sizeof( p2sr_timer_reset_event_t ) == 12 );
+P2SR_C_CHECK( timer_finish_seconds_offset, offsetof( p2sr_timer_finish_event_t, m_seconds ) == 16 );
+P2SR_C_CHECK( timer_finish_size, sizeof( p2sr_timer_finish_event_t ) == 24 );
+P2SR_C_CHECK( timer_size, sizeof( p2sr_timer_t ) == 4 );
+
 // the version macros are usable in C constant expressions.
 P2SR_C_CHECK( version_major, P2SR_API_MAJOR( P2SR_API_VERSION ) == P2SR_API_VERSION_MAJOR );
 P2SR_C_CHECK( version_minor, P2SR_API_MINOR( P2SR_API_VERSION ) == P2SR_API_VERSION_MINOR );

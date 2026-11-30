@@ -1,12 +1,14 @@
 #include "mod_loader.h"
 
 #include "files.h"
+#include "fullgame/fullgame.h"
 #include "fullgame/fullgame_hud.h"
 #include "menu/menu_screen.h"
 #include "mods_screen.h"
 #include "os.h"
 #include "settings/settings_screen.h"
 #include "text.h"
+#include "timer/timer.h"
 #include "version.h"
 
 #include <algorithm>
@@ -637,6 +639,26 @@ namespace p2sr::mods {
 			return static_cast< std::int32_t >( value.size( ) );
 		}
 
+		// --- timers ---
+
+		static std::int32_t P2SR_CALL timer_ticks( p2sr_mod_t* mod, p2sr_timer_t timer ) {
+			instance_t* instance = of( mod );
+			if( !instance )
+				return 0;
+
+			const mod_services_t& sources = services( instance );
+			if( timer == P2SR_TIMER_CHALLENGE_MODE && sources.m_cm_timer )
+				return sources.m_cm_timer->ticks( );
+			if( timer == P2SR_TIMER_FULLGAME && sources.m_fullgame_timer )
+				return sources.m_fullgame_timer->ticks( );
+			return 0;
+		}
+
+		static void P2SR_CALL set_status( p2sr_mod_t* mod, const char* text ) {
+			if( instance_t* instance = of( mod ) )
+				instance->m_status.m_status_text = text ? text : "";
+		}
+
 		static p2sr_api_t table( ) {
 			p2sr_api_t api{ };
 			api.m_size                  = sizeof( api );
@@ -682,6 +704,8 @@ namespace p2sr::mods {
 			api.toast                   = &toast;
 			api.store_set               = &store_set;
 			api.store_get               = &store_get;
+			api.timer_ticks             = &timer_ticks;
+			api.set_status              = &set_status;
 			return api;
 		}
 	};
@@ -761,6 +785,21 @@ namespace p2sr::mods {
 		}
 		p2sr_cm_flags_event_t convert( const cm_flags_event_t& event ) {
 			return { sizeof( p2sr_cm_flags_event_t ), event.m_player, event.m_tick };
+		}
+		p2sr_timer_t convert( timer_kind_t timer ) {
+			return timer == timer_kind_t::fullgame ? P2SR_TIMER_FULLGAME : P2SR_TIMER_CHALLENGE_MODE;
+		}
+		p2sr_timer_start_event_t convert( const timer_start_event_t& event ) {
+			return { sizeof( p2sr_timer_start_event_t ), convert( event.m_timer ), event.m_map, event.m_category, event.m_tick };
+		}
+		p2sr_timer_split_event_t convert( const timer_split_event_t& event ) {
+			return { sizeof( p2sr_timer_split_event_t ), convert( event.m_timer ), event.m_name, event.m_index, event.m_ticks, event.m_segment, event.m_trigger ? P2SR_TRUE : P2SR_FALSE };
+		}
+		p2sr_timer_reset_event_t convert( const timer_reset_event_t& event ) {
+			return { sizeof( p2sr_timer_reset_event_t ), convert( event.m_timer ), event.m_ticks };
+		}
+		p2sr_timer_finish_event_t convert( const timer_finish_event_t& event ) {
+			return { sizeof( p2sr_timer_finish_event_t ), convert( event.m_timer ), event.m_ticks, event.m_interval_per_tick, event.m_seconds };
 		}
 	}
 
@@ -860,6 +899,10 @@ namespace p2sr::mods {
 		events.add_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this );
 		events.add_listener< portal_placed_event_t >( &on_event< portal_placed_event_t >, this );
 		events.add_listener< cm_flags_event_t >( &on_event< cm_flags_event_t >, this );
+		events.add_listener< timer_start_event_t >( &on_event< timer_start_event_t >, this );
+		events.add_listener< timer_split_event_t >( &on_event< timer_split_event_t >, this );
+		events.add_listener< timer_reset_event_t >( &on_event< timer_reset_event_t >, this );
+		events.add_listener< timer_finish_event_t >( &on_event< timer_finish_event_t >, this );
 		if( services.m_config )
 			services.m_config->add_listener( &on_setting, this );
 		m_started = true;
@@ -1015,6 +1058,7 @@ namespace p2sr::mods {
 		if( instance.m_initialised && instance.m_slot.m_mod.m_shutdown )
 			instance.m_slot.m_mod.m_shutdown( &instance.m_slot.m_mod );
 		instance.m_initialised = false;
+		instance.m_status.m_status_text.clear( );
 
 		for( auto& table : instance.m_listeners )
 			table.fill( { } );
@@ -1135,8 +1179,10 @@ namespace p2sr::mods {
 			const mod_state_t state  = mod_state( mod );
 			const std::string reason = state == mod_state_t::failed ? mod.m_error : state == mod_state_t::off ? mod.m_off
 			                                                                                                  : std::string( );
+			const std::string detail = !reason.empty( ) ? reason : state == mod_state_t::loaded ? mod.m_status_text
+			                                                                                    : std::string( );
 			std::snprintf( line, sizeof( line ), "[p2sr]     %-24s %-8s %-8s %s%s%s%s", mod.m_id.c_str( ), mod.m_version.empty( ) ? "-" : mod.m_version.c_str( ),
-			               mod.m_native ? "native" : "content", mod_state_name( state ), reason.empty( ) ? "" : ": ", reason.c_str( ),
+			               mod.m_native ? "native" : "content", mod_state_name( state ), detail.empty( ) ? "" : ": ", detail.c_str( ),
 			               switch_pending( mod ) ? ( mod.m_enabled ? " (on from the next start)" : " (off from the next start)" ) : "" );
 			print( context, line );
 		}

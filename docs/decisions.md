@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · Mod API 1.1 timer events approved
+**Decision:** the maintainer approved contract #169: an append-only mod API 1.1 with start,
+split, reset and finish events from the client's challenge mode and fullgame timers (trigger
+splits flagged), a call for a timer's live time and a call for a mod's own status line. The
+main menu's LiveSplit line stays a published value the menu reads, not an API.
+**Means:** #99 (PR #171) implements #169 in `sdk/p2sr_mod.h`, `core/events.h`, both timers and
+the mod loader, and builds the LiveSplit bridge on it. First-party mods loading from the
+client's own `mods/` folder is its own task, #174.
+
 ### 2026-11-30 · maintainer · A client loading screen
 **Decision:** a load must never look like a frozen game. The client shows its own loading
 screen during every load (map name, progress, badge), drawn by its UI without slowing the load.

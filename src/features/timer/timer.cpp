@@ -254,6 +254,9 @@ namespace p2sr::timer {
 			m_pb_split_count = store->pb_splits( m_map, cm_category, m_pb_splits.data( ), m_pb_splits.size( ) );
 			m_gold_count     = store->gold_splits( m_map, cm_category, m_golds.data( ), m_golds.size( ) );
 		}
+
+		if( m_sources.m_events )
+			m_sources.m_events->dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, m_map, cm_category, tick } );
 	}
 
 	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
@@ -274,6 +277,13 @@ namespace p2sr::timer {
 			for( std::size_t index = 0; index < m_split_count; ++index )
 				splits[ index ] = m_splits[ index ].m_split;
 			store->record_attempt( attempt, splits.data( ), m_split_count );
+		}
+
+		if( Events* events = m_sources.m_events ) {
+			if( result == attempt_result_t::finished )
+				events->dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, ticks, m_interval, static_cast< double >( ticks ) * static_cast< double >( m_interval ) } );
+			else
+				events->dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, ticks } );
 		}
 
 		if( result == attempt_result_t::reset )
@@ -298,6 +308,11 @@ namespace p2sr::timer {
 		live.m_gold         = gold ? gold->m_ticks : no_time;
 		live.m_new_gold     = is_gold( live.m_segment, live.m_gold );
 		++m_split_count;
+
+		// the CM timer's splits all come from split triggers.
+		if( m_sources.m_events )
+			m_sources.m_events->dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, live.m_split.m_name, static_cast< std::int32_t >( m_split_count - 1 ),
+			                                                   live.m_split.m_ticks, live.m_segment, true } );
 
 		return true;
 	}

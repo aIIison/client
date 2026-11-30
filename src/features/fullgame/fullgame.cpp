@@ -378,6 +378,12 @@ namespace p2sr::fullgame {
 			m_pb_split_count = store->pb_splits( m_category->m_first_map, key, m_pb_splits.data( ), m_pb_splits.size( ) );
 			m_gold_count     = store->gold_splits( m_category->m_first_map, key, m_golds.data( ), m_golds.size( ) );
 		}
+
+		if( m_sources.m_events ) {
+			char key[ max_store_category ];
+			store_category( *m_category, key, sizeof( key ) );
+			m_sources.m_events->dispatch( timer_start_event_t{ timer_kind_t::fullgame, m_category->m_first_map, key, tick } );
+		}
 	}
 
 	void Timer::end_rule( std::size_t index, std::int32_t tick ) {
@@ -420,6 +426,10 @@ namespace p2sr::fullgame {
 		live.m_gold         = gold ? gold->m_ticks : no_time;
 		live.m_new_gold     = timer::is_gold( live.m_segment, live.m_gold );
 		++m_split_count;
+
+		// fullgame splits come from map or chapter changes, never from split triggers.
+		if( m_sources.m_events )
+			m_sources.m_events->dispatch( timer_split_event_t{ timer_kind_t::fullgame, live.m_split.m_name, static_cast< std::int32_t >( m_split_count - 1 ), ticks, live.m_segment, false } );
 	}
 
 	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
@@ -440,6 +450,13 @@ namespace p2sr::fullgame {
 			for( std::size_t index = 0; index < m_split_count; ++index )
 				splits[ index ] = m_splits[ index ].m_split;
 			store->record_attempt( attempt, splits.data( ), m_split_count );
+		}
+
+		if( Events* events = m_sources.m_events ) {
+			if( result == attempt_result_t::finished )
+				events->dispatch( timer_finish_event_t{ timer_kind_t::fullgame, ticks, m_interval, static_cast< double >( ticks ) * static_cast< double >( m_interval ) } );
+			else
+				events->dispatch( timer_reset_event_t{ timer_kind_t::fullgame, ticks } );
 		}
 
 		if( result == attempt_result_t::reset )

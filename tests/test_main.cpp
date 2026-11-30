@@ -33,6 +33,7 @@ int main( ) {
 	    game_options_tests,
 	    boards_tests,
 	    frontend_tests,
+	    livesplit_tests,
 	};
 
 	bool passed = true;

@@ -5,6 +5,7 @@
 #include "timer/timer.h"
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -203,12 +204,77 @@ namespace p2sr::tests {
 			return timed && events.listener_count( event_t::frame ) == 0 && timer.state( ) == timer::timer_state_t::idle;
 		}
 
+		// what a mod sees of the client's timers (#169), as text.
+		struct timer_events_t {
+			std::string m_seen;
+
+			void listen( Events& events ) {
+				events.add_listener< timer_start_event_t >(
+				    []( void* context, const timer_start_event_t& event ) {
+					    static_cast< timer_events_t* >( context )->add( "start %d %s %s %d", static_cast< int >( event.m_timer ), event.m_map, event.m_category, event.m_tick );
+				    },
+				    this );
+				events.add_listener< timer_split_event_t >(
+				    []( void* context, const timer_split_event_t& event ) {
+					    static_cast< timer_events_t* >( context )->add( "split %d %s %d %d %d %d", static_cast< int >( event.m_timer ), event.m_name, event.m_index, event.m_ticks, event.m_segment,
+					                                                    event.m_trigger ? 1 : 0 );
+				    },
+				    this );
+				events.add_listener< timer_reset_event_t >(
+				    []( void* context, const timer_reset_event_t& event ) {
+					    static_cast< timer_events_t* >( context )->add( "reset %d %d", static_cast< int >( event.m_timer ), event.m_ticks );
+				    },
+				    this );
+				events.add_listener< timer_finish_event_t >(
+				    []( void* context, const timer_finish_event_t& event ) {
+					    static_cast< timer_events_t* >( context )->add( "finish %d %d %.2f", static_cast< int >( event.m_timer ), event.m_ticks, event.m_seconds );
+				    },
+				    this );
+			}
+
+			template < typename... arguments_t >
+			void add( const char* format, arguments_t... arguments ) {
+				char line[ 160 ];
+				std::snprintf( line, sizeof( line ), format, arguments... );
+				m_seen += std::string( line ) + ";";
+			}
+		};
+
+		// the CM timer reports its start, trigger splits, resets and finish,
+		// with the time before a reset zeroes it.
+		bool test_timer_events( ) {
+			Events         events;
+			timer::Timer   timer;
+			timer_events_t seen;
+			game_state_t   state{ };
+			if( !timer.install( { &events, nullptr, nullptr } ) )
+				return false;
+			seen.listen( events );
+
+			events.dispatch( map_loaded_event_t{ "sp_a2_laser_intro" } );
+			events.dispatch( cm_timer_start_event_t{ 100 } );
+			timer.split( "door", 400 );
+			state.m_tick = 450;
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			events.dispatch( restart_event_t{ "sp_a2_laser_intro", 450 } );
+			events.dispatch( cm_timer_start_event_t{ 500 } );
+			events.dispatch( cm_timer_stop_event_t{ 1100, 600, true } );
+
+			const char* expected = "start 0 sp_a2_laser_intro cm 100;split 0 door 0 300 300 1;reset 0 350;start 0 sp_a2_laser_intro cm 500;finish 0 600 10.00;";
+			if( seen.m_seen != expected ) {
+				std::printf( "  saw %s\n", seen.m_seen.c_str( ) );
+				return false;
+			}
+			return true;
+		}
+
 		constexpr test_t tests[]{
 		    { "timer format", test_format },
 		    { "timer comparisons", test_comparisons },
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },
 		    { "timer lifecycle", test_timer_lifecycle },
+		    { "timer events", test_timer_events },
 		};
 	}
 
