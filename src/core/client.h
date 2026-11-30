@@ -16,6 +16,7 @@
 #include "game_state.h"
 #include "hide_cm_popup.h"
 #include "hide_stock_menu.h"
+#include "map_from_challenge.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "load_hooks.h"
@@ -294,6 +295,9 @@ namespace p2sr {
 		MatchLobby                  m_match_lobby;
 		// the coop link: a P2SR partner shares the host's timer (#104).
 		coop::Link m_coop_link;
+
+		// a `map` typed or scripted in challenge mode leaves the map first (#158).
+		MapFromChallenge m_map_from_challenge;
 	};
 
 	extern Client g_client;

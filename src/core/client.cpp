@@ -253,6 +253,21 @@ namespace p2sr {
 			client.apply_enabled_state( );
 		};
 		require( feature_t::hide_cm_popup, m_hide_cm_popup.install( popup_sources ), "hide_cm_popup couldn't start" );
+		// a `map` from a challenge mode session runs as `disconnect; map` (#158).
+		MapFromChallenge::sources_t map_sources{ };
+		map_sources.m_events  = &m_events;
+		map_sources.m_state   = &m_game_state;
+		map_sources.m_context = this;
+		map_sources.m_cvar    = []( void* context ) {
+            return static_cast< Client* >( context )->m_engine.cvar( );
+		};
+		map_sources.m_run = []( void* context, const char* command ) {
+			return static_cast< Client* >( context )->run_command( command );
+		};
+		map_sources.m_failed = []( void* context, const char* why ) {
+			static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "map from challenge mode: " } + why );
+		};
+		require( m_map_from_challenge.install( map_sources ), "map from challenge mode couldn't start" );
 		// the OS cursor shows while a client screen is open (#177); without
 		// it the game's own input context hides it at the menu. a load keeps
 		// the game's cursor: the loading screen takes no clicks.
@@ -1119,6 +1134,7 @@ namespace p2sr {
 		m_loading.remove( );
 		m_hide_stock_menu.remove( );
 		m_hide_cm_popup.remove( );
+		m_map_from_challenge.remove( );
 		// it only listens to frames; the UI it asks stays until the end.
 		m_menu_cursor.remove( );
 		// the takeover opens the pause menu, so its detour goes first; the
