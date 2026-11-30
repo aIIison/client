@@ -9,6 +9,9 @@
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_target.h"
+#include "load_progress.h"
+#include "load_screen_delays.h"
+#include "load_trace.h"
 #include "material_buckets.h"
 #include "occlusion_skip.h"
 #include "pattern.h"
@@ -484,7 +487,7 @@ namespace p2sr::tests {
 			if( game.materials_end_frame && !thread_functions )
 				return false;
 
-			return fixes_supported( ) == ( game.frame_complete != nullptr );
+			return fixes_supported( ) && signatures_supported( ) == ( game.frame_complete != nullptr );
 		}
 
 		// the fixes report nothing available before they installed, the way a
@@ -505,12 +508,13 @@ namespace p2sr::tests {
 		}
 
 		// the thirteen performance rows p2boost's fix table had, in its order,
+		// then the load rows appended after them (#146),
 		// all pending approval and in the performance group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{ feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush,
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
 			                        feature_t::shadow_cull, feature_t::partner_view_fps, feature_t::shadow_depth_fps, feature_t::vgui_screen_fps,
-			                        feature_t::frame_queue_depth };
+			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps };
 			std::size_t     count = 0;
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				if( feature_table[ index ].m_group == feature_group_t::performance )
@@ -524,7 +528,83 @@ namespace p2sr::tests {
 			return count == std::size( rows ) && static_cast< std::size_t >( feature_t::frame_queue_depth ) - static_cast< std::size_t >( feature_t::frame_limiter ) == 12;
 		}
 
+		// a marked load, an unmarked one (an elevator), the CM timer landing
+		// after level_start, and the ring keeping only the newest records.
+		bool test_load_trace( ) {
+			LoadTrace trace;
+			trace.mark( 1000.0, 400 );
+			trace.frame( );
+			trace.level_end( 1010.0, 402 );
+			trace.frame( );
+			trace.map_loaded( 1500.0, "sp_a1_intro3", 3 );
+			trace.frame( );
+			trace.level_start( 1800.0, 12 );
+			trace.frame( );
+			trace.cm_timer_start( 14 );
+			trace.cm_timer_start( 99 );
+			if( trace.count( ) != 1 || trace.finished( ) != 1 )
+				return false;
+
+			const load_record_t& first = trace.record( 0 );
+			if( !first.m_marked || first.m_level_end_ms != 10.0 || first.m_map_loaded_ms != 500.0 || first.m_level_start_ms != 800.0 )
+				return false;
+			if( first.m_frames != 3 || first.m_map_loaded_tick != 3 || first.m_level_start_tick != 12 || first.m_cm_start_tick != 14 )
+				return false;
+			if( std::strcmp( first.m_map, "sp_a1_intro3" ) != 0 )
+				return false;
+
+			char line[ 256 ];
+			format_load_record( first, 1, line, sizeof( line ) );
+			if( std::strcmp( line, "load 1 sp_a1_intro3: total 800.0 ms, level_end 10.0, map_loaded 500.0, frames 3, ticks 3 12, cm_start 14, old level ticks 400 402" ) != 0 )
+				return false;
+
+			// a level_start without a load in progress is not a load.
+			trace.level_start( 1900.0, 20 );
+			if( trace.finished( ) != 1 )
+				return false;
+
+			// unmarked: the level shutting down starts the clock.
+			trace.level_end( 2000.0, 77 );
+			trace.map_loaded( 2250.0, "sp_a1_intro4", 0 );
+			trace.level_start( 2400.0, 5 );
+			const load_record_t& second = trace.record( 1 );
+			if( second.m_marked || second.m_level_end_ms != 0.0 || second.m_level_start_ms != 400.0 || second.m_cm_start_tick != -1 || second.m_start_tick != -1 || second.m_level_end_tick != 77 )
+				return false;
+			format_load_record( second, 2, line, sizeof( line ) );
+			if( !std::strstr( line, ", unmarked" ) )
+				return false;
+
+			for( int load = 0; load < 40; ++load ) {
+				trace.mark( 3000.0 + load, 0 );
+				trace.map_loaded( 3000.5 + load, "x", 0 );
+				trace.level_start( 3001.0 + load, load );
+			}
+			if( trace.count( ) != LoadTrace::max_records || trace.finished( ) != 42 || trace.record( LoadTrace::max_records - 1 ).m_level_start_tick != 39 )
+				return false;
+
+			trace.clear( );
+			return trace.count( ) == 0 && trace.finished( ) == 0;
+		}
+
+		// the repaint cap: off and the first update always paint, then one per
+		// 1 / rate.
+		bool test_load_progress( ) {
+			if( !progress_repaint_due( 10.0, 9.0, 0 ) || !progress_repaint_due( 10.0, -1.0, 4 ) )
+				return false;
+			if( progress_repaint_due( 1249.0, 1000.0, 4 ) || !progress_repaint_due( 1250.0, 1000.0, 4 ) )
+				return false;
+
+			// the loading screen cvars come as complete console lines.
+			char line[ 48 ];
+			if( !format_cvar_command( "ui_loadingscreen_fadein_time", "0", line, sizeof( line ) ) || std::strcmp( line, "ui_loadingscreen_fadein_time 0" ) != 0 )
+				return false;
+
+			return !format_cvar_command( "ui_loadingscreen_mintransition_time", "1.000000", line, 20 ) && load_screen_delay_count == 3;
+		}
+
 		constexpr test_t tests[]{
+		    { "fixes_load_trace", test_load_trace },
+		    { "fixes_load_progress", test_load_progress },
 		    { "fixes_frame_target", test_frame_target },
 		    { "fixes_phase", test_frame_phase_carry },
 		    { "fixes_qpc", test_qpc },

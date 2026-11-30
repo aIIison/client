@@ -8,6 +8,9 @@
 #include "frame_limiter.h"
 #include "frame_metrics.h"
 #include "hook.h"
+#include "load_progress.h"
+#include "load_screen_delays.h"
+#include "load_trace.h"
 #include "occlusion_skip.h"
 #include "partner_view.h"
 #include "portal2_context.h"
@@ -27,9 +30,13 @@
 namespace p2sr {
 	class Client;
 
-	// whether this OS has any fix signature at all; false on Linux until
-	// #100, so the client says so at startup instead of waiting.
+	// whether the fixes start on this OS: always, since the load rows need
+	// only the console (#146).
 	bool fixes_supported( ) noexcept;
+
+	// whether this OS has any fix signature at all; false on Linux until
+	// #100, so every signature fix stays unavailable there and says so.
+	bool signatures_supported( ) noexcept;
 
 	// a row of the performance group: what p2sr_performance switches and
 	// Fixes::apply reads.
@@ -127,6 +134,10 @@ namespace p2sr {
 		static void on_level_end( void* context, const level_end_event_t& event );
 		static void on_player_spawn( void* context, const player_spawn_event_t& event );
 		static void on_restart( void* context, const restart_event_t& event );
+		static void on_level_start( void* context, const level_start_event_t& event );
+		static void on_cm_timer_start( void* context, const cm_timer_start_event_t& event );
+
+		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 
 		// fixes.cpp
 		void install_game_thread( );
@@ -136,6 +147,7 @@ namespace p2sr {
 		void enforce_render_threading( ) noexcept;
 		void restore_render_threading( ) noexcept;
 		void performance_command( const sdk::CCommand& command );
+		void loads_command( const sdk::CCommand& command );
 		void set_performance( bool on );
 
 		Events* m_events{ };
@@ -163,6 +175,13 @@ namespace p2sr {
 		QueuedFrames         m_queued_frames;
 		ShadowDepthReuse     m_shadow_depth_reuse;
 		PartnerView          m_partner_view;
+
+		LoadScreenDelays m_load_screen_delays;
+		LoadProgress     m_load_progress;
+
+		// every load's phases, for p2sr_loads and the load benchmark.
+		LoadTrace           m_load_trace;
+		const game_state_t* m_state{ };  // the last frame's, for the tick at map_loaded
 
 		// the values apply( ) set, read by the per-frame work.
 		bool m_multicore{ };

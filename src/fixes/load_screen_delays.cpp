@@ -1,0 +1,64 @@
+#include "load_screen_delays.h"
+
+#include <cstdio>
+
+namespace p2sr {
+
+	bool format_cvar_command( const char* name, const char* value, char* out, std::size_t size ) noexcept {
+		if( !name || !value || !out || !size )
+			return false;
+
+		const int written = std::snprintf( out, size, "%s %s", name, value );
+		return written > 0 && static_cast< std::size_t >( written ) < size;
+	}
+
+	LoadScreenDelays::~LoadScreenDelays( ) {
+		remove( );
+	}
+
+	bool LoadScreenDelays::install( ConsoleCommandRegistry& commands, sdk::IVEngineClient* engine_client ) {
+		remove( );
+		if( !engine_client )
+			return false;
+
+		// every one of them, or none: a game without one of the waits would
+		// keep part of the screen's timing and the row would say nothing.
+		for( std::size_t index = 0; index < load_screen_delay_count; ++index ) {
+			const char* name = load_screen_delay_cvars[ index ];
+			con_var_t*  cvar = commands.find_variable( name );
+			if( !cvar || !commands.remove_flags( name, cvar_flag_development_only | cvar_flag_hidden ) )
+				return false;
+
+			const con_var_t* value = cvar->m_parent ? cvar->m_parent : cvar;
+			std::snprintf( m_original[ index ], max_value, "%s", value->m_string ? value->m_string : "" );
+		}
+
+		m_engine_client = engine_client;
+		return true;
+	}
+
+	void LoadScreenDelays::remove( ) {
+		if( m_engine_client && m_enabled )
+			set_all( false );
+
+		m_engine_client = nullptr;
+		m_enabled       = false;
+	}
+
+	void LoadScreenDelays::set_enabled( bool enabled ) noexcept {
+		if( !m_engine_client || enabled == m_enabled )
+			return;
+
+		set_all( enabled );
+		m_enabled = enabled;
+	}
+
+	void LoadScreenDelays::set_all( bool zero ) noexcept {
+		for( std::size_t index = 0; index < load_screen_delay_count; ++index ) {
+			char command[ 96 ];
+			if( format_cvar_command( load_screen_delay_cvars[ index ], zero ? "0" : m_original[ index ], command, sizeof( command ) ) )
+				m_engine_client->ExecuteClientCmd( command );
+		}
+	}
+
+}

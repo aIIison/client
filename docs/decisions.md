@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · The Steam crash in load tests doesn't block faster loads
+**Decision:** the crash seen during the load tests (a fatal assert in Steam's code, reached
+from a Steam callback in the game's `client.dll`, after which Steam itself went down) is not
+caused by the client, so it doesn't hold up the faster-loads work.
+**Means:** #146 (PR #150) is finished without waiting on it. The crash is tracked in #193; the
+load test and bench run challenge mode last, where it showed up most.
+
 ### 2026-11-30 · maintainer · A HUD layout editor; key binding takes every key, several per action
 **Decision:** HUD elements are moved with an easy on-screen editor that snaps and aligns them
 (to the screen and to each other), not by typing positions. The key binder must accept every
