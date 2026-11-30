@@ -20,6 +20,7 @@ namespace p2sr::mods {
 		    { "switchable", ui_value_t::toggle, offsetof( mod_row_t, m_switchable ), 0 },
 		    { "enabled", ui_value_t::toggle, offsetof( mod_row_t, m_enabled ), 0 },
 		    { "pending", ui_value_t::toggle, offsetof( mod_row_t, m_pending ), 0 },
+		    { "first_party", ui_value_t::toggle, offsetof( mod_row_t, m_first_party ), 0 },
 		    { "name", ui_value_t::text, offsetof( mod_row_t, m_name ), sizeof( mod_row_t::m_name ) },
 		    { "version", ui_value_t::text, offsetof( mod_row_t, m_version ), sizeof( mod_row_t::m_version ) },
 		    { "author", ui_value_t::text, offsetof( mod_row_t, m_author ), sizeof( mod_row_t::m_author ) },
@@ -39,6 +40,7 @@ namespace p2sr::mods {
 		row.m_switchable        = status.m_switch != invalid_setting;
 		row.m_enabled           = status.m_enabled;
 		row.m_pending           = switch_pending( status );
+		row.m_first_party       = status.m_first_party;
 		copy_text( row.m_name, status.m_name.empty( ) ? status.m_id : status.m_name );
 		copy_text( row.m_version, status.m_version );
 		copy_text( row.m_author, status.m_author );

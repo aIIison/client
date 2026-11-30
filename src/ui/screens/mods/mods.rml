@@ -7,7 +7,9 @@
 		The Mods page in Settings (task 3.10). Every row comes from the mod
 		loader through the 'mods' data model (mods/mods_screen): state is 0
 		loaded, 1 off in Run mode, 2 off, 3 error; a mod without a version never
-		got as far as its manifest, so its kind isn't known. The navigation is Settings'
+		got as far as its manifest, so its kind isn't known. A first-party mod
+		(the client's own mods/ folder, #174) is badged "Built in" and offers no
+		delete action. The navigation is Settings'
 		own (SettingsScreen::bind_navigation), bound into this model.
 	-->
 	<style>
@@ -124,6 +126,7 @@
 								<span class="setting-label">{{ mod.name }}</span><span class="mod-version" data-if="mod.version != ''">{{ mod.version }}</span>
 								<span class="badge" data-if="mod.version != '' &amp;&amp; mod.native">Native</span><span class="badge" data-if="mod.version != '' &amp;&amp; !mod.native">Content</span>
 								<span class="badge behind" data-if="mod.practice_only">Practice only</span>
+								<span class="badge" data-if="mod.first_party">Built in</span>
 							</div>
 							<div class="setting-description" data-if="mod.author != ''">by {{ mod.author }}</div>
 							<div class="mod-detail" data-if="mod.detail != ''" data-class-error="mod.state == 3">{{ mod.detail }}</div>

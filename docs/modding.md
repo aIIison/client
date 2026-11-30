@@ -42,6 +42,12 @@ version, author, kind and state (loaded, off in Run mode, off, or the error that
 has a switch for each. Mods load once, when the game starts, so a switch applies at the next
 start; the page says so. `p2sr_status` lists the same states in the console.
 
+The client ships its own **first-party** mods (the LiveSplit bridge) in a `mods/` folder next to
+its binaries. They load first, the same way, each with its own switch, and the Mods page marks
+them **Built in**: they come and go with the client, so the page never offers to delete them.
+Their writable folder is still `<user data>/mod_data/<mod id>/`. A mod in `<user data>/mods/`
+with the id of a first-party mod isn't loaded; the Mods page shows it with the reason.
+
 Launch with `-p2sr_safe` to start with every mod disabled; their switches stay as they are.
 
 ## The manifest
