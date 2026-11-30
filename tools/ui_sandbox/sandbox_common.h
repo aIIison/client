@@ -13,6 +13,7 @@
 #include "sample_game_options.h"
 #include "sample_triggers.h"
 #include "sample_pause.h"
+#include "sample_loading.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -63,6 +64,7 @@ namespace p2sr::sandbox {
 		bool         m_hud_editor{ };
 		std::string  m_hud_editor_state;  // --hud-editor [drag|hidden]
 		bool         m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
+		bool         m_loading{ };
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -157,6 +159,8 @@ namespace p2sr::sandbox {
 		SampleTriggers m_triggers;
 		// --pause: the pause menu over a challenge mode chamber.
 		SamplePause m_pause;
+		// --loading: the loading screen over a load that moves on by itself.
+		SampleLoading m_loading;
 
 		std::chrono::steady_clock::time_point m_start;
 	};

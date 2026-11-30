@@ -196,6 +196,7 @@ namespace p2sr {
 			    client.set_performance( values );
 		    },
 		    m_frame_metrics.get( ),
+		    &m_load_hooks,
 		};
 		// on an OS without the fixes' signatures (Linux until #100) every
 		// performance row just stays unavailable in p2sr_status.
@@ -220,15 +221,52 @@ namespace p2sr {
 		// unavailable in p2sr_status.
 		if( HideStockMenu::supported( ) )
 			require( feature_t::hide_stock_menu, m_hide_stock_menu.install( m_events ), "hide_stock_menu couldn't start" );
+		// the client's loading screen (#172) covers every load. the engine
+		// says when a load starts, moves on and finishes through the load
+		// hooks; frames don't run meanwhile. at the start the stock front
+		// end stays hidden under the client's screen, or is shown so the
+		// stock loading screen draws when the client's is off. the screen's
+		// frame listener comes before the menu cursor's, so the frame that
+		// closes it never shows the cursor.
+		require_ui( feature_t::loading_screen, loading::LoadingScreen::document, []( Client& client ) {
+			return client.m_loading.install( { &client.m_ui, &client.m_events,
+			                                   []( void* context ) {
+				                                   static_cast< Client* >( context )->m_hide_stock_menu.release_load( );
+			                                   },
+			                                   &client } );
+		} );
+		if( LoadHooks::supported( ) ) {
+			const load_listener_t load_listener{
+			    []( void* context, const char* level, bool local_server ) {
+				    auto&      client = *static_cast< Client* >( context );
+				    const bool hidden = client.m_hide_stock_menu.hiding( );
+				    const bool shown  = client.m_loading.begin( level, local_server );
+				    client.m_hide_stock_menu.load_started( shown );
+				    console_print( "[p2sr] loading: %s started (%s server); the stock front end was %s; %s loading screen\n", level ? level : "(no name)", local_server ? "local" : "remote",
+				                   hidden ? "hidden" : "shown", shown ? "the client's" : "the stock" );
+			    },
+			    []( void* context, std::int32_t stage ) {
+				    static_cast< Client* >( context )->m_loading.progress( stage );
+			    },
+			    []( void* context ) {
+				    auto& client = *static_cast< Client* >( context );
+				    client.m_loading.finish( );
+				    console_print( "[p2sr] loading: finished\n" );
+			    },
+			    this,
+			};
+			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen and load_progress_fps are off" );
+		}
 		// the OS cursor shows while a client screen is open (#177); without
-		// it the game's own input context hides it at the menu.
+		// it the game's own input context hides it at the menu. a load keeps
+		// the game's cursor: the loading screen takes no clicks.
 		if( MenuCursor::supported( ) )
 			require( m_menu_cursor.install(
 			             m_events,
-			             []( void* ) {
-				             return UiBackend::instance( ).wants_input( );
+			             []( void* context ) {
+				             return UiBackend::instance( ).wants_input( ) && !static_cast< Client* >( context )->m_loading.covering( );
 			             },
-			             nullptr ),
+			             this ),
 			         "menu cursor couldn't start" );
 
 		// this session's attempt stats count the timer's attempts as they
@@ -749,6 +787,7 @@ namespace p2sr {
 			client.m_practice.set_badge( badge.m_text, legal );
 			client.m_demos_screen.set_badge( badge.m_text, legal );
 			client.m_pause.set_badge( badge.m_text, legal );
+			client.m_loading.set_badge( badge.m_text, legal );
 		};
 		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
 		// a loaded native mod makes the badge "unverified mods" (plan section
@@ -999,6 +1038,10 @@ namespace p2sr {
 		// a recording still running stops when the game disconnects; Demos
 		// moves what it has and its worker finishes.
 		m_demos.remove( );
+		// the load hooks call the loading screen and hide_stock_menu, so
+		// they come out first.
+		m_load_hooks.remove( );
+		m_loading.remove( );
 		m_hide_stock_menu.remove( );
 		// it only listens to frames; the UI it asks stays until the end.
 		m_menu_cursor.remove( );
@@ -1110,6 +1153,7 @@ namespace p2sr {
 	void Client::apply_enabled_state( ) noexcept {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
+		m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		m_restart.set_auto( feature_active( feature_t::auto_restart ) );
 		m_ghost.set_enabled( feature_active( feature_t::pb_ghost ) );
@@ -1383,6 +1427,13 @@ namespace p2sr {
 		char cursor[ 160 ];
 		m_menu_cursor.status( cursor, sizeof( cursor ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   menu cursor: %s", cursor );
+		print( context, line );
+		// the load hooks go in at the first frame.
+		if( m_load_hooks.problem( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   load hooks: unavailable, %s", m_load_hooks.problem( ) );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   load hooks: %s", m_load_hooks.hooked( ) ? "hooked" : LoadHooks::supported( ) ? "waiting for the engine"
+			                                                                                                                            : "unavailable on this OS" );
 		print( context, line );
 		// the base sets: a folder that can't be written leaves the user/ sets working.
 		const triggers::base_install_t& base = m_base_triggers.result( );

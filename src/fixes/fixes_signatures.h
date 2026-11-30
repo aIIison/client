@@ -162,10 +162,6 @@ namespace p2sr::game {
 		const char* materials_memory_stack_init{ };
 		const char* materials_memory_stack_term{ };
 
-		// load progress (#146): CEngineVGui::UpdateProgressBar, which repaints
-		// the loading screen; hooked through its one vtable slot.
-		const char* engine_vgui_update_progress{ };
-
 		// the engine keeps the material system's current render context in a
 		// thread-local slot it allocated from the OS; queued frames switches it
 		// the way EndFrame does, and waits on a job's completion event. these

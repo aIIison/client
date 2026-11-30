@@ -67,6 +67,7 @@ namespace p2sr {
 		m_engine_vgui = nullptr;
 		m_connected   = false;
 		m_hiding      = false;
+		m_load_kept   = false;
 		for( vpanel_t& panel : m_panels )
 			panel = 0;
 	}
@@ -139,9 +140,25 @@ namespace p2sr {
 		}
 	}
 
+	void HideStockMenu::load_started( bool client_screen ) noexcept {
+		if( !m_events )
+			return;
+
+		// the client's loading screen draws over everything, so the panels
+		// stay as they are. hiding them at the start of a load in a map
+		// stalls the game in that load's first repaint (#172).
+		m_load_kept = client_screen;
+		if( !client_screen && m_hiding ) {
+			// frames don't run during the load, so this is the only chance
+			// to show the stock loading screen.
+			show( true );
+			m_hiding = false;
+		}
+	}
+
 	void HideStockMenu::on_frame( void* context, const frame_event_t& event ) {
 		auto* trim = static_cast< HideStockMenu* >( context );
-		if( trim->m_unavailable )
+		if( trim->m_unavailable || trim->m_load_kept )
 			return;
 
 		// a loading or running map keeps the stock loading screen and pause menu.

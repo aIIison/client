@@ -34,8 +34,14 @@ inferred and say so below.
 - **How it is hidden:** `HideStockMenu` finds both panels by name in the top two levels (once,
   retried about once a second until both exist), then hides them with
   `IPanel::SetVisible( false )` while no map is loaded or loading. It checks `IsVisible` every
-  frame and hides them again if the stock code shows them. When a map loads or runs it shows
-  them again, so the stock loading screen and the pause menu work. Hiding the parent covers
+  frame and hides them again if the stock code shows them. When a map runs it shows them
+  again, so the pause menu works. A load is decided when it starts, through the load hooks
+  (below). When the client's loading screen covers the load the panels are left as they are
+  until it closes: it draws over everything, and hiding them at the start of a load in a map
+  stalled the game in that load's first repaint, with DXVK waiting on the GPU (seen in three
+  runs; never with them left shown). Otherwise they are shown at once, so the stock loading
+  screen draws. Frames stop while the engine loads, so waiting for a frame to show them left
+  the last menu frame on screen for the whole load (#172). Hiding the parent covers
   every stock front-end window, including the workshop buttons #71 hid one by one, so that
   trim is gone (`docs/decisions.md`, "Replace the stock front end"). The `hide_workshop`
   feature row stays in the frozen `feature_table.h` and is never installed.
@@ -86,6 +92,55 @@ inferred and say so below.
   1376 panels, among them `staticPanel`, `GameUI Panel`, `GameConsole` and
   `CBaseModPanel`.
 - **Status:** verified in the game.
+
+### The load hooks: `engine_vgui_load_started_slot` (21), `engine_vgui_load_finished_slot` (22), `engine_vgui_update_progress_slot` (26)
+
+- **Module:** `engine.dll` (`49ac3268…`), the same `VEngineVGui001` object and vtable
+  (`0x1039d454`) as `GetPanel` above.
+- **Function:**
+  - 21 (`0x10218600`) is `OnLevelLoadingStarted( const char* level, bool local_server )`.
+    `SCR_BeginLoadingPlaque` (`0x100eacd0`) calls it, on the main thread, before the load
+    runs. It hands the level and whether the server is in this process to GameUI and starts
+    the progress at stage 0.
+  - 22 (`0x10216db0`) is `OnLevelLoadingFinished( )`. `SCR_EndLoadingPlaque` (`0x100ea760`)
+    reaches it once the load is done, through slot 31, whose wrapper calls 22.
+  - 26 (`0x10217960`) is `UpdateProgressBar( stage )`. The stage is an engine enum, 0 to 26.
+    It looks the stage up in one of two tables of `{ stage, percent }` pairs:
+    `0x10443c30` for a local server and `0x10443d90` for a client joining another one,
+    where connecting (stage 3) comes after stages 12 to 17. It passes the fraction to GameUI,
+    and when GameUI says the bar moved it repaints through `0x10216f10`, which calls the
+    screen update `0x10127ae0` and presents. `loading::stage_percent` uses the same two
+    tables.
+- **Why these and not frames:** while the plaque is up, `SCR_UpdateScreen` (`0x100ea960`)
+  takes its loading branch, and the load itself is one call on the main thread, so the
+  client's `FrameStageNotify` frames don't run between the start and the finish. Slot 26 is
+  the only engine call the load makes regularly, and each of its repaints presents, so the
+  client's UI is drawn at the same moments the stock loading screen is.
+- **Signature (Windows):** n/a, vtable slots 21, 22 and 26.
+- **Signature (Linux):** 22, 23 and 27, one later for GCC's destructor pair, as `GetPanel`
+  is. **Inferred, not read from `engine.so`** (#187): check that entries 22, 23 and 27 of
+  `0x7C1938` are the start (two arguments, called from the begin-plaque function), the finish
+  and the progress update (one integer, the two stage tables).
+- **How found:** the vtable read from the object above; its entries decompiled in a batch;
+  the plaque functions found from the `SCR_BeginLoadingPlaque` and end-plaque strings and
+  their references; the stage tables read as bytes and matched to slot 26's lookups.
+- **Evidence:** `ev_73a446009c92` and `ev_ad61fdab958c` (vtable), `ev_10b24edb415b` (the
+  entries decompiled), `ev_f3031ab77c77` (slot 21), `ev_a166698f07ad` (slot 22),
+  `ev_0a39f3c8d0fc` (slot 26), `ev_aa897a91cb92` and `ev_5313e2f0b973` (the repaint),
+  `ev_62a155a9bc3b`, `ev_4c8f4265708f`, `ev_6910f5b5fed5` (plaque strings and references),
+  `ev_475682b19bbc` (begin plaque), `ev_8fddb0e78b34` (end plaque), `ev_bfbe720d2344`
+  (`SCR_UpdateScreen`), `ev_485e88413c61` (the stage tables). REA (Ghidra provider); bundle
+  `research/rea/load-hooks-engine-windows.json`.
+- **Used by:** `src/frontend/load_hooks.cpp`, which swaps the three slots at the first frame
+  and hands each call to listeners: the client's loading screen and `hide_stock_menu`. A
+  progress filter can skip the engine's own update (and so its repaint and present); that is
+  for #150's `load_progress_fps`, so the slot is swapped once. `p2sr_status` shows
+  `load hooks: hooked`, `waiting for the engine` or why they are unavailable.
+- **Status:** Windows verified in the game: a map from the menu logged `the stock front end
+  was hidden` at its start (the cause of #172) and presented 16 times during a 4 s load.
+  Linux unverified (#187).
+- **Risks:** a game update that reorders `IEngineVGui`. If the interface or a slot is missing,
+  nothing is swapped, the loading screen stays off and `hide_stock_menu` falls back to frames.
 
 ### `VGUI_Panel009` slots: `panel_set_visible_slot` (14), `panel_is_visible_slot` (15), `panel_get_child_count_slot` (17), `panel_get_child_slot` (18), `panel_get_name_slot` (36)
 

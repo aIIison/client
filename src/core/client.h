@@ -17,6 +17,8 @@
 #include "hide_stock_menu.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
+#include "load_hooks.h"
+#include "loading/loading_screen.h"
 #include "menu/menu_screen.h"
 #include "menu_cursor.h"
 #include "mod_loader.h"
@@ -211,12 +213,16 @@ namespace p2sr {
 		demos::Demos                    m_demos;
 		HideStockMenu                   m_hide_stock_menu;
 		MenuCursor                      m_menu_cursor;
-		game_state_t                    m_game_state{ };
-		feature_values_t                m_features{ default_features( ) };
-		feature_flags_t                 m_available{ };
-		run_mode_t                      m_mode{ run_mode_t::run };
-		bool                            m_started{ };
-		std::vector< std::string >      m_errors;
+		// the engine's load start, progress and finish (#172), and the
+		// client's loading screen that covers every load with them.
+		LoadHooks                  m_load_hooks;
+		loading::LoadingScreen     m_loading;
+		game_state_t               m_game_state{ };
+		feature_values_t           m_features{ default_features( ) };
+		feature_flags_t            m_available{ };
+		run_mode_t                 m_mode{ run_mode_t::run };
+		bool                       m_started{ };
+		std::vector< std::string > m_errors;
 
 		// the challenge mode run (timer, split triggers, HUD), the main menu
 		// and the settings screen it opens.
