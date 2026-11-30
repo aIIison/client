@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · Hot-reloadable modpacks, later
+**Decision:** a later feature: custom asset packs (materials, models, sounds) should be
+reloadable while the game runs, ideally as plain folders instead of VPKs in a DLC folder, and
+reloading only what changed.
+**Means:** #230 (wave 4, needs RE first). The game folder stays untouched: modpacks live in the
+client's user data and are mounted at runtime.
+
 ### 2026-11-30 · maintainer · The test scripts make sure Steam is up
 **Decision:** Steam often goes down while test games start and stop, so the scripts themselves
 must check that Steam is running before every game start, not leave it to the agent.
