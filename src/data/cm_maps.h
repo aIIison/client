@@ -4,8 +4,6 @@
 #include <cstdint>
 
 namespace p2sr {
-	class Store;
-
 	enum class cm_mode_t : std::uint8_t {
 		single_player,
 		coop,
@@ -167,16 +165,5 @@ namespace p2sr {
 
 	// the chapter's name; null for an unknown chapter.
 	const char* cm_chapter_name( cm_mode_t mode, std::uint8_t chapter ) noexcept;
-
-	// the CM browser's "Sum of PBs" for one chapter.
-	struct chapter_sum_t {
-		std::int64_t  m_ticks;     // sum of the PBs that exist
-		std::uint32_t m_chambers;  // chambers in the chapter
-		std::uint32_t m_with_pb;   // chambers that have a PB
-	};
-
-	// sum the chapter's PBs in category from the store's cache. false for an
-	// unknown chapter; m_ticks is complete only when m_with_pb == m_chambers.
-	bool chapter_pb_sum( const Store& store, cm_mode_t mode, std::uint8_t chapter, const char* category, chapter_sum_t& sum );
 
 }

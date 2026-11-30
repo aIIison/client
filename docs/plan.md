@@ -366,6 +366,7 @@ Endpoints the client reads (checked 2026-11-27):
 | Chapters and maps | `GET /chapters`, `GET /chapter/{id}/maps`, `GET /maps` | built-in map table |
 | A chamber's board | `GET /map/sp/{steam_map_id}`, `GET /map/coop/{steam_map_id}`: rank, points, score (centiseconds), player name and avatar, `demo_id`, `youtube_id`, `autorender_id` | `GET /chamber/{id}/json` |
 | A player | `GET /profile/{profile_number}`, `GET /profile/scores/{profile_number}` | not used |
+| A player's runs on a map (PB history, #166) | `GET /changelog?profile_number={id}&chamber={steam_map_id}&limit=64` | not used |
 | A run's demo | `GET /demos/{demo_id}/file` (`.dem`, attachment) | `GET /getDemo?id={changelog_id}` (redirects to the file) |
 | Auto-submit (later) | `POST /api-v2/{validate-user, current-pb, top-scores, auto-submit}` with the player's submit key (SAR-compatible) | same |
 

@@ -1,5 +1,6 @@
 #include "board.h"
 
+#include "clock.h"
 #include "demos/demos.h"
 #include "json.h"
 #include "text.h"
@@ -138,6 +139,17 @@ namespace p2sr::leaderboard {
 		return demo_id > 0 ? joined( base, "/api/v1/demos/" + std::to_string( demo_id ) + "/file" ) : std::string{ };
 	}
 
+	std::string scores_url( const char* base, const char* profile ) {
+		return digits_only( profile ) ? joined( base, std::string{ "/api/v1/profile/scores/" } + profile ) : std::string{ };
+	}
+
+	std::string changelog_url( const char* base, const char* profile, const char* map ) {
+		if( !digits_only( profile ) || !digits_only( map ) )
+			return { };
+
+		return joined( base, std::string{ "/api/v1/changelog?profile_number=" } + profile + "&chamber=" + map + "&limit=" + std::to_string( max_changes ) );
+	}
+
 	std::string old_chamber_url( const char* base, const char* map ) {
 		return digits_only( map ) ? joined( base, std::string{ "/chamber/" } + map + "/json" ) : std::string{ };
 	}
@@ -254,6 +266,80 @@ namespace p2sr::leaderboard {
 		}
 
 		return true;
+	}
+
+	bool parse_scores( const char* body, std::size_t size, std::vector< score_t >& out ) {
+		out.clear( );
+		json::value_t root;
+		if( !parse_body( body, size, root, json::type_t::array ) )
+			return false;
+
+		out.reserve( root.m_items.size( ) );
+		for( const json::value_t& item : root.m_items ) {
+			const std::string map = json::text( item, "map_id" );
+			score_t           score{ };
+			score.m_score = static_cast< std::int32_t >( json::integer( item, "score", -1 ) );
+			if( !digits_only( map.c_str( ) ) || score.m_score < 0 )
+				continue;
+
+			copy_text( score.m_map, sizeof( score.m_map ), map );
+			score.m_rank = static_cast< std::int32_t >( json::integer( item, "rank" ) );
+			score.m_coop = json::boolean( item, "is_multiplayer" );
+			copy_text( score.m_timestamp, sizeof( score.m_timestamp ), json::text( item, "timestamp" ) );
+			out.push_back( score );
+		}
+
+		return true;
+	}
+
+	bool parse_changelog( const char* body, std::size_t size, std::vector< change_t >& out ) {
+		out.clear( );
+		json::value_t root;
+		if( !parse_body( body, size, root, json::type_t::array ) )
+			return false;
+
+		for( const json::value_t& item : root.m_items ) {
+			const std::string map = json::text( item, "map_id" );
+			change_t          change{ };
+			change.m_id    = json::integer( item, "id" );
+			change.m_score = static_cast< std::int32_t >( json::integer( item, "score", -1 ) );
+			if( !digits_only( map.c_str( ) ) || change.m_score < 0 || json::boolean( item, "banned" ) || !json::boolean( item, "verified", true ) )
+				continue;
+
+			copy_text( change.m_map, sizeof( change.m_map ), map );
+			copy_text( change.m_timestamp, sizeof( change.m_timestamp ), json::text( item, "timestamp" ) );
+			out.push_back( change );
+		}
+
+		return true;
+	}
+
+	std::int64_t timestamp_seconds( const char* timestamp ) noexcept {
+		// "YYYY-MM-DDTHH:MM:SS": digits everywhere but the separators.
+		constexpr const char* shape = "0000-00-00T00:00:00";
+		if( !timestamp || std::strlen( timestamp ) < std::strlen( shape ) )
+			return 0;
+		for( std::size_t index = 0; shape[ index ]; ++index ) {
+			const char character = timestamp[ index ];
+			if( shape[ index ] == '0' ? character < '0' || character > '9' : character != shape[ index ] && !( index == 10 && character == ' ' ) )
+				return 0;
+		}
+
+		const auto number = [ timestamp ]( std::size_t at, std::size_t digits ) {
+			unsigned value{ };
+			for( std::size_t index = at; index < at + digits; ++index )
+				value = value * 10 + static_cast< unsigned >( timestamp[ index ] - '0' );
+			return value;
+		};
+		const unsigned month  = number( 5, 2 );
+		const unsigned day    = number( 8, 2 );
+		const unsigned hour   = number( 11, 2 );
+		const unsigned minute = number( 14, 2 );
+		const unsigned second = number( 17, 2 );
+		if( month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60 )
+			return 0;
+
+		return civil_days( static_cast< int >( number( 0, 4 ) ), month, day ) * 86400 + hour * 3600 + minute * 60 + second;
 	}
 
 	bool parse_old_chamber( const char* body, std::size_t size, std::vector< board_entry_t >& out ) {

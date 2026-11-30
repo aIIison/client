@@ -387,7 +387,7 @@ namespace p2sr {
 			};
 			// Continue's WR and gap: what the boards know, else their cache.
 			actions.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
-				cm::board_entry_t entry{ no_time, 0 };
+				cm::board_entry_t entry{ no_time, 0, no_time };
 				if( !static_cast< Client* >( context )->m_boards.peek( map, entry ) )
 					return false;
 
@@ -491,6 +491,9 @@ namespace p2sr {
 			};
 			cm_actions.m_board_revision = []( void* context ) {
 				return static_cast< Client* >( context )->m_boards.revision( );
+			};
+			cm_actions.m_board_history = []( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity ) {
+				return static_cast< Client* >( context )->m_boards.history( map, records, capacity );
 			};
 			// without the boards the browser keeps its own panel only.
 			if( !feature_available( feature_t::leaderboards ) )

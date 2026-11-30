@@ -61,6 +61,12 @@ namespace p2sr::cm {
 		    { "count", ui_value_t::integer, offsetof( hud::reset_row_t, m_count ), 0 },
 		};
 
+		const ui_field_t history_fields[]{
+		    { "time", ui_value_t::text, offsetof( history_row_t, m_time ), sizeof( history_row_t::m_time ) },
+		    { "date", ui_value_t::text, offsetof( history_row_t, m_date ), sizeof( history_row_t::m_date ) },
+		    { "source", ui_value_t::text, offsetof( history_row_t, m_source ), sizeof( history_row_t::m_source ) },
+		};
+
 		template < std::size_t count >
 		constexpr std::size_t field_count( const ui_field_t ( & )[ count ] ) noexcept {
 			return count;
@@ -124,9 +130,13 @@ namespace p2sr::cm {
 		        toggle( "ghost_available", &m_toggles_available[ 0 ] ) && toggle( "auto_restart_available", &m_toggles_available[ 1 ] ) &&
 		        toggle( "record_demo_available", &m_toggles_available[ 2 ] ) && toggle( "can_watch", &m_can_watch );
 
+		// where the PB comes from, and the PB history.
+		bound = bound && text( "pb_note", detail.m_pb_note, sizeof( detail.m_pb_note ) ) &&
+		        ui.bind_list( m_model, "pb_history", history_fields, field_count( history_fields ), detail.m_history.data( ), sizeof( history_row_t ), &detail.m_history_count );
+
 		// the board tab.
 		boards::board_panel_t& panel = m_panel;
-		bound                        = bound && toggle( "has_board", &m_has_board ) && toggle( "board_tab", &m_board_tab ) &&
+		bound                        = bound && toggle( "has_board", &m_has_board ) && toggle( "board_tab", &m_board_tab ) && toggle( "history_tab", &m_history_tab ) &&
 		        ui.bind_list( m_model, "board_rows", board_fields, field_count( board_fields ), panel.m_rows.data( ), sizeof( boards::board_row_t ), &panel.m_count ) &&
 		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
 		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( m_model, "download_percent", &panel.m_download_percent ) &&
@@ -170,6 +180,11 @@ namespace p2sr::cm {
 			std::int32_t board{ };
 			if( argument_number( arguments, count, board ) )
 				static_cast< CmScreen* >( context )->show_board( board != 0 );
+		} );
+		event( "history_tab", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t history{ };
+			if( argument_number( arguments, count, history ) )
+				static_cast< CmScreen* >( context )->show_history( history != 0 );
 		} );
 		event( "watch_run", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t row{ };
@@ -280,7 +295,7 @@ namespace p2sr::cm {
 		m_chapter_value = static_cast< std::int32_t >( m_chapter );
 		if( m_sources.m_store ) {
 			m_row_count = build_rows( *m_sources.m_store, m_chapter, m_search, board( ), m_rows.data( ), m_rows.size( ) );
-			cm::build_summary( *m_sources.m_store, m_chapter, m_summary );
+			cm::build_summary( *m_sources.m_store, m_chapter, board( ), m_summary );
 		} else {
 			m_row_count = 0;
 			m_summary   = { };
@@ -482,11 +497,23 @@ namespace p2sr::cm {
 		return true;
 	}
 
+	// the tabs are one choice: the board or the PB history, else the runs.
 	void CmScreen::show_board( bool board ) {
-		if( board == m_board_tab || ( board && !m_has_board ) )
+		if( ( board == m_board_tab && !m_history_tab ) || ( board && !m_has_board ) )
 			return;
 
-		m_board_tab = board;
+		m_board_tab   = board;
+		m_history_tab = false;
+		build_panel( );
+		publish( );
+	}
+
+	void CmScreen::show_history( bool history ) {
+		if( history == m_history_tab )
+			return;
+
+		m_history_tab = history;
+		m_board_tab   = m_board_tab && !history;
 		build_panel( );
 		publish( );
 	}

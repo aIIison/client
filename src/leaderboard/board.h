@@ -85,6 +85,27 @@ namespace p2sr::leaderboard {
 		std::vector< map_rank_t > m_ranks;  // every map with a time, in the board's order
 	};
 
+	// the player's PB on one map, from their scores.
+	struct score_t {
+		char         m_map[ max_map_id ];
+		std::int32_t m_score;  // centiseconds
+		std::int32_t m_rank;
+		bool         m_coop;
+		char         m_timestamp[ max_timestamp ];
+	};
+
+	// one of the player's runs from the changelog: every time they improved
+	// on a map, as the board accepted it.
+	struct change_t {
+		std::int64_t m_id;
+		char         m_map[ max_map_id ];
+		std::int32_t m_score;  // centiseconds
+		char         m_timestamp[ max_timestamp ];
+	};
+
+	// the most changelog entries asked for per map.
+	inline constexpr std::int32_t max_changes{ 64 };
+
 	// --- URLs ---
 
 	// base is the board's address without a trailing slash, e.g.
@@ -97,6 +118,11 @@ namespace p2sr::leaderboard {
 	std::string coop_board_url( const char* base, const char* map );
 	std::string profile_url( const char* base, const char* profile );
 	std::string demo_url( const char* base, std::int64_t demo_id );
+
+	// the player's PB on every map, and their changelog on one map (the
+	// newest max_changes).
+	std::string scores_url( const char* base, const char* profile );
+	std::string changelog_url( const char* base, const char* profile, const char* map );
 
 	// the old boards; base is e.g. "https://board.portal2.sr".
 	std::string old_chamber_url( const char* base, const char* map );
@@ -113,6 +139,15 @@ namespace p2sr::leaderboard {
 	bool parse_sp_board( const char* body, std::size_t size, std::vector< board_entry_t >& out );
 	bool parse_coop_board( const char* body, std::size_t size, std::vector< board_entry_t >& out );
 	bool parse_profile( const char* body, std::size_t size, profile_t& out );
+	bool parse_scores( const char* body, std::size_t size, std::vector< score_t >& out );
+
+	// newest first, as the board sends it; banned and unverified runs are
+	// left out, so they never count as a PB.
+	bool parse_changelog( const char* body, std::size_t size, std::vector< change_t >& out );
+
+	// a board timestamp ("2026-06-12T17:42:44", UTC) in unix seconds; 0 when
+	// it isn't one.
+	std::int64_t timestamp_seconds( const char* timestamp ) noexcept;
 
 	// the old boards' /chamber/{id}/json, sorted by rank.
 	bool parse_old_chamber( const char* body, std::size_t size, std::vector< board_entry_t >& out );

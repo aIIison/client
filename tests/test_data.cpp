@@ -483,7 +483,7 @@ namespace p2sr::tests {
 		}
 
 		// the official CM chambers: 60 single player and 48 coop, unique
-		// file names, the right chapter sizes, and the sum of PBs per chapter.
+		// file names and the right chapter sizes.
 		bool test_cm_maps( ) {
 			const std::size_t sp_chapters[]{ 9, 8, 9, 5, 4, 6, 4, 11, 4 };
 			const std::size_t coop_chapters[]{ 6, 8, 8, 9, 8, 9 };
@@ -509,26 +509,8 @@ namespace p2sr::tests {
 					return false;
 
 			const cm_map_t* blocker = find_cm_map( "sp_a2_column_blocker" );
-			if( !blocker || std::strcmp( blocker->m_name, "Column Blocker" ) != 0 || blocker->m_chapter != 4 || find_cm_map( "sp_a2_bts6" ) ||
-			    find_cm_map( "mp_coop_lobby_3" ) || find_cm_map( nullptr ) || std::strcmp( cm_chapter_name( cm_mode_t::coop, 6 ), "Art Therapy" ) != 0 ||
-			    cm_chapter_name( cm_mode_t::single_player, 10 ) )
-				return false;
-
-			TempFolder folder{ "chapters" };
-			Store      store;
-			if( !store.open( folder.path( ) ) )
-				return false;
-
-			store.record_attempt( make_attempt( "sp_a1_intro1", "cm", attempt_result_t::finished, 835, 1, false ), nullptr, 0 );
-			store.record_attempt( make_attempt( "sp_a2_intro", "cm", attempt_result_t::finished, 1135, 2, false ), nullptr, 0 );
-			store.record_attempt( make_attempt( "sp_a2_laser_intro", "cm", attempt_result_t::finished, 700, 3, false ), nullptr, 0 );
-			store.record_attempt( make_attempt( "sp_a1_intro2", "cm", attempt_result_t::reset, 100, 4, false ), nullptr, 0 );
-			flush( store );
-
-			chapter_sum_t sum{ };
-			return chapter_pb_sum( store, cm_mode_t::single_player, 1, "cm", sum ) && sum.m_ticks == 835 + 1135 && sum.m_with_pb == 2 && sum.m_chambers == 9 &&
-			       chapter_pb_sum( store, cm_mode_t::coop, 1, "cm", sum ) && sum.m_with_pb == 0 && sum.m_chambers == 6 &&
-			       !chapter_pb_sum( store, cm_mode_t::coop, 7, "cm", sum );
+			return blocker && std::strcmp( blocker->m_name, "Column Blocker" ) == 0 && blocker->m_chapter == 4 && !find_cm_map( "sp_a2_bts6" ) && !find_cm_map( "mp_coop_lobby_3" ) &&
+			       !find_cm_map( nullptr ) && std::strcmp( cm_chapter_name( cm_mode_t::coop, 6 ), "Art Therapy" ) == 0 && !cm_chapter_name( cm_mode_t::single_player, 10 );
 		}
 
 		// a chamber's PBs, newest first, from the cache and again after a

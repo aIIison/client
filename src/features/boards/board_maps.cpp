@@ -130,4 +130,16 @@ namespace p2sr::boards {
 
 		return nullptr;
 	}
+
+	std::int32_t board_map_index( const char* steam_id ) noexcept {
+		if( !steam_id )
+			return -1;
+
+		for( std::size_t index = 0; index < board_map_count; ++index ) {
+			if( std::strcmp( board_maps[ index ].m_steam_id, steam_id ) == 0 )
+				return static_cast< std::int32_t >( index );
+		}
+
+		return -1;
+	}
 }

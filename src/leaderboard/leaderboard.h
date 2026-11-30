@@ -26,6 +26,8 @@ namespace p2sr {
 		coop_board,
 		profile,
 		demo,
+		scores,     // the player's PB on every map
+		changelog,  // the player's runs on one map
 	};
 
 	// how an answer came about. never an error dialog: the UI shows a quiet
@@ -56,6 +58,8 @@ namespace p2sr {
 		std::vector< leaderboard::board_entry_t > m_entries;
 		leaderboard::profile_t                    m_profile{ };
 		std::string                               m_demo_path;  // demo: the cached .dem, UTF-8
+		std::vector< leaderboard::score_t >       m_scores;
+		std::vector< leaderboard::change_t >      m_changes;
 	};
 
 	// reads the challenge mode boards: the new boards first, the old boards as
@@ -113,6 +117,11 @@ namespace p2sr {
 		// before anyone asked for the boards (the main menu at start-up).
 		board_request_id_t request_cached_board( const char* map, bool coop );
 		board_request_id_t request_profile( const char* profile );
+
+		// the player's PB on every map, and their runs on one map; both
+		// stay fresh for profile_ttl.
+		board_request_id_t request_scores( const char* profile );
+		board_request_id_t request_changelog( const char* profile, const char* map );
 
 		// download a run's demo into the demo cache (or find it there). from
 		// the new boards demo_id is the run's demo id; from the old boards it

@@ -30,12 +30,13 @@ namespace p2sr::tests {
 				m_store.close( );
 			}
 
-			void record( const char* map, attempt_result_t result, std::int32_t ticks ) {
+			void record( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t started_at = 0 ) {
 				attempt_t attempt{ };
 				copy_text( attempt.m_map, map );
 				copy_text( attempt.m_category, timer::cm_category );
-				attempt.m_result = result;
-				attempt.m_ticks  = ticks;
+				attempt.m_result     = result;
+				attempt.m_ticks      = ticks;
+				attempt.m_started_at = started_at;
 				m_store.record_attempt( attempt, nullptr, 0 );
 			}
 
@@ -60,8 +61,33 @@ namespace p2sr::tests {
 			if( std::strcmp( map, "sp_a1_intro2" ) != 0 )
 				return false;
 
-			entry = { 530, 142 };
+			entry = { 530, 142, no_time };
 			return true;
+		}
+
+		// the player's own board times (#166): Container Ride better than the
+		// local 835, Portal Carousel the same 565 as the local PB, Portal Gun
+		// on the board only. no WR known.
+		bool pb_board( void*, const char* map, cm::board_entry_t& entry ) {
+			std::int32_t ticks = no_time;
+			if( std::strcmp( map, "sp_a1_intro1" ) == 0 )
+				ticks = 800;
+			else if( std::strcmp( map, "sp_a1_intro2" ) == 0 )
+				ticks = 565;
+			else if( std::strcmp( map, "sp_a1_intro3" ) == 0 )
+				ticks = 400;
+			entry = { no_time, 0, ticks };
+			return ticks != no_time;
+		}
+
+		// Container Ride's changelog: 800, and 900 a year earlier.
+		std::size_t pb_board_history( void*, const char* map, cm::pb_record_t* records, std::size_t capacity ) {
+			if( std::strcmp( map, "sp_a1_intro1" ) != 0 || capacity < 2 )
+				return 0;
+
+			records[ 0 ] = { 800, 1760000000, true, false };
+			records[ 1 ] = { 900, 1730000000, true, false };
+			return 2;
 		}
 
 		bool text_is( const char* text, const char* expected ) {
@@ -79,7 +105,7 @@ namespace p2sr::tests {
 			if( !store.fill( ) )
 				return false;
 
-			const cm::board_source_t board{ &fake_board, nullptr };
+			const cm::board_source_t board{ &fake_board, nullptr, nullptr };
 			cm::chamber_row_t        rows[ cm::max_rows ]{ };
 			const std::size_t        count   = cm::build_rows( store.m_store, 0, "", board, rows, cm::max_rows );
 			const bool               chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) && text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
@@ -89,7 +115,7 @@ namespace p2sr::tests {
 			                     rows[ 7 ].m_attempts == 0 && text_is( rows[ 8 ].m_name, "Incinerator" ) && text_is( rows[ 8 ].m_number, "09" );
 
 			// no boards: every WR and gap is "—".
-			cm::build_rows( store.m_store, 0, "", { nullptr, nullptr }, rows, cm::max_rows );
+			cm::build_rows( store.m_store, 0, "", { nullptr, nullptr, nullptr }, rows, cm::max_rows );
 			const bool unboarded = text_is( rows[ 1 ].m_world_record, dash ) && !rows[ 1 ].m_has_gap;
 
 			// coop course 1 starts with Doors, numbered from 1 again.
@@ -98,11 +124,11 @@ namespace p2sr::tests {
 
 			// chapter 1 lacks PBs, so no sum; chapter 9 sums all four.
 			cm::summary_t summary{ };
-			cm::build_summary( store.m_store, 0, summary );
+			cm::build_summary( store.m_store, 0, board, summary );
 			const bool partial = text_is( summary.m_sum, dash ) && text_is( summary.m_completed, "2 / 9" );
 			char       expected[ 16 ]{ };
 			timer::format_time( 4000, expected, sizeof( expected ) );
-			cm::build_summary( store.m_store, 8, summary );
+			cm::build_summary( store.m_store, 8, board, summary );
 			const bool full = text_is( summary.m_sum, expected ) && text_is( summary.m_completed, "4 / 4" );
 
 			// a search ignores case and the chapter, and keeps game order.
@@ -156,7 +182,7 @@ namespace p2sr::tests {
 				return false;
 
 			cm::detail_t detail{ };
-			cm::build_detail( store.m_store, &session, false, 1, { &fake_board, nullptr }, detail );
+			cm::build_detail( store.m_store, &session, false, 1, { &fake_board, nullptr, nullptr }, detail );
 			bool pb_bar{ };
 			bool heights = detail.m_bar_count == attempts::max_graph_bars;
 			for( std::size_t bar = 0; bar < detail.m_bar_count; ++bar ) {
@@ -178,18 +204,86 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 			events.dispatch( cm_timer_start_event_t{ 200 } );
 			events.dispatch( cm_timer_stop_event_t{ 800, 600, true } );
-			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr }, detail );
+			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr, nullptr }, detail );
 			const bool played = text_is( detail.m_session, "This session 1/2 \xC2\xB7 50% \xC2\xB7 best 10.00" ) && text_is( detail.m_rank, dash ) &&
 			                    text_is( detail.m_gap, dash ) && !detail.m_has_gap;
 
 			// a chamber never played, and no chamber.
-			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr }, detail );
+			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr, nullptr }, detail );
 			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "Play the chamber to build history" ) && text_is( detail.m_pb, dash );
-			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr }, detail );
+			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr, nullptr }, detail );
 
 			timer.remove( );
 			session.remove( );
 			return panel && played && fresh && detail.m_index == -1;
+		}
+
+		// the better of the local and board PB, and the two histories merged
+		// newest first, each time once.
+		bool test_cm_board_pbs( ) {
+			std::int32_t ticks{ };
+			const bool   picks = cm::best_pb( no_time, no_time, ticks ) == cm::pb_source_t::none && ticks == no_time && cm::best_pb( 500, no_time, ticks ) == cm::pb_source_t::local && ticks == 500 &&
+			                   cm::best_pb( no_time, 450, ticks ) == cm::pb_source_t::board && ticks == 450 && cm::best_pb( 500, 450, ticks ) == cm::pb_source_t::board && ticks == 450 &&
+			                   cm::best_pb( 440, 450, ticks ) == cm::pb_source_t::local && ticks == 440 && cm::best_pb( 450, 450, ticks ) == cm::pb_source_t::both && ticks == 450;
+
+			// local 560 (set at 1000) and 600 (at 500); the board has 560 a
+			// little later, 580 twice, and 600 earlier than the local one.
+			pb_t local[ 2 ]{ };
+			local[ 0 ].m_ticks  = 560;
+			local[ 0 ].m_set_at = 1000;
+			local[ 1 ].m_ticks  = 600;
+			local[ 1 ].m_set_at = 500;
+			const cm::pb_record_t board[]{ { 560, 1200, true, false }, { 580, 800, true, false }, { 580, 790, true, false }, { 600, 400, true, false } };
+			cm::pb_record_t       merged[ 8 ]{ };
+			const std::size_t     count = cm::merge_history( local, 2, board, 4, merged, 8 );
+			const bool            merge = count == 3 && merged[ 0 ].m_ticks == 560 && merged[ 0 ].m_set_at == 1000 && merged[ 0 ].m_board && merged[ 0 ].m_local && merged[ 1 ].m_ticks == 580 &&
+			                   merged[ 1 ].m_set_at == 790 && merged[ 1 ].m_board && !merged[ 1 ].m_local && merged[ 2 ].m_ticks == 600 && merged[ 2 ].m_set_at == 400 && merged[ 2 ].m_local;
+			const bool cut     = cm::merge_history( local, 2, board, 4, merged, 2 ) == 2 && merged[ 1 ].m_ticks == 580;
+			const bool nothing = cm::merge_history( nullptr, 0, nullptr, 0, merged, 8 ) == 0 && cm::merge_history( local, 2, nullptr, 0, merged, 8 ) == 2 && !merged[ 0 ].m_board;
+
+			// the table, the sum and the panel with board times.
+			cm_store_t store;
+			if( !store.m_store.open( store.m_folder.path( ) ) )
+				return false;
+			store.record( "sp_a1_intro1", attempt_result_t::finished, 835, 1780000000 );
+			store.record( "sp_a1_intro2", attempt_result_t::finished, 565, 1780000000 );
+			store.m_store.close( );
+			if( !store.m_store.open( store.m_folder.path( ) ) )
+				return false;
+
+			const cm::board_source_t source{ &pb_board, nullptr, &pb_board_history };
+			cm::chamber_row_t        rows[ cm::max_rows ]{ };
+			char                     board_time[ 16 ]{ };
+			char                     board_only[ 16 ]{ };
+			timer::format_time( 800, board_time, sizeof( board_time ) );
+			timer::format_time( 400, board_only, sizeof( board_only ) );
+			const bool table = cm::build_rows( store.m_store, 0, "", source, rows, cm::max_rows ) == 9 && text_is( rows[ 0 ].m_pb, board_time ) && text_is( rows[ 1 ].m_pb, "9.41" ) &&
+			                   rows[ 2 ].m_has_pb && text_is( rows[ 2 ].m_pb, board_only ) && text_is( rows[ 2 ].m_world_record, dash ) && rows[ 2 ].m_attempts == 0 && !rows[ 3 ].m_has_pb;
+
+			cm::summary_t summary{ };
+			cm::build_summary( store.m_store, 0, source, summary );
+			const bool sum = text_is( summary.m_completed, "3 / 9" );
+
+			// Container Ride: the board's 800 is the PB; the history is the
+			// local 835 (newest) and the board's 800 and 900.
+			cm::detail_t detail{ };
+			cm::build_detail( store.m_store, nullptr, false, 0, source, detail );
+			char local_time[ 16 ]{ };
+			timer::format_time( 835, local_time, sizeof( local_time ) );
+			const bool board_pb = detail.m_pb_source == cm::pb_source_t::board && text_is( detail.m_pb, board_time ) && text_is( detail.m_pb_note, "From the boards" ) && detail.m_history_count == 3 &&
+			                      text_is( detail.m_history[ 0 ].m_time, local_time ) && text_is( detail.m_history[ 0 ].m_source, "Client" ) && text_is( detail.m_history[ 1 ].m_time, board_time ) &&
+			                      text_is( detail.m_history[ 1 ].m_source, "Board" ) && text_is( detail.m_history[ 1 ].m_date, "2025-10-09 08:53" ) && detail.m_history[ 2 ].m_date[ 0 ] != '\0';
+
+			// Portal Carousel: the same time on both; Portal Gun: the board only.
+			cm::build_detail( store.m_store, nullptr, false, 1, source, detail );
+			const bool same = detail.m_pb_source == cm::pb_source_t::both && text_is( detail.m_pb_note, "Set with the client, on the boards" ) && detail.m_history_count == 1 &&
+			                  text_is( detail.m_history[ 0 ].m_source, "Client" );
+			cm::build_detail( store.m_store, nullptr, false, 2, source, detail );
+			const bool only = detail.m_pb_source == cm::pb_source_t::board && detail.m_has_pb && detail.m_history_count == 0;
+			cm::build_detail( store.m_store, nullptr, false, 3, source, detail );
+			const bool none = detail.m_pb_source == cm::pb_source_t::none && detail.m_pb_note[ 0 ] == '\0' && !detail.m_has_pb;
+
+			return picks && merge && cut && nothing && table && sum && board_pb && same && only && none;
 		}
 
 		// what the browser asked the client to do, and the feature rows it switches.
@@ -354,6 +448,7 @@ namespace p2sr::tests {
 		    { "cm chapters", test_cm_chapters },
 		    { "cm detail", test_cm_detail },
 		    { "cm coop start", test_cm_coop_start },
+		    { "cm board pbs", test_cm_board_pbs },
 		    { "cm screen", test_cm_screen },
 		};
 	}

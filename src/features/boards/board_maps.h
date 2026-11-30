@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 // the boards name a chamber by its Steam map id ("47458" is Portal Gun);
 // the client by its map file. this is the official chambers' table, taken
@@ -19,4 +20,7 @@ namespace p2sr::boards {
 
 	// the chamber's Steam map id; null for a map without a board.
 	const char* board_map_id( const char* map ) noexcept;
+
+	// the chamber (into cm_maps) a Steam map id names; -1 for none.
+	std::int32_t board_map_index( const char* steam_id ) noexcept;
 }

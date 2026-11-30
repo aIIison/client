@@ -1,4 +1,5 @@
 #include "board.h"
+#include "clock.h"
 #include "config.h"
 #include "http.h"
 #include "json.h"
@@ -174,6 +175,62 @@ namespace p2sr::tests {
 			return false;
 		}
 
+		// the player's PB on every map they have a time on, coop included.
+		bool test_parse_scores( ) {
+			const std::string                   body = fixture( "profile_scores.json" );
+			std::vector< leaderboard::score_t > scores;
+			if( !leaderboard::parse_scores( body.data( ), body.size( ), scores ) || scores.size( ) != 108 )
+				return false;
+
+			bool turret{ };
+			bool coop{ };
+			for( const leaderboard::score_t& score : scores ) {
+				if( std::strcmp( score.m_map, "47756" ) == 0 )
+					turret = score.m_score == 1475 && score.m_rank == 1 && !score.m_coop && std::strcmp( score.m_timestamp, "2026-10-24T14:48:15" ) == 0;
+				if( std::strcmp( score.m_map, "45467" ) == 0 )
+					coop = score.m_score == 945 && score.m_coop;
+			}
+
+			return turret && coop && !leaderboard::parse_scores( "{}", 2, scores ) && scores.empty( );
+		}
+
+		// the player's runs on a map, newest first; the banned duplicate of
+		// 15.25 is left out, so is an unverified run.
+		bool test_parse_changelog( ) {
+			const std::string                    body = fixture( "changelog_sp_47756.json" );
+			std::vector< leaderboard::change_t > changes;
+			if( !leaderboard::parse_changelog( body.data( ), body.size( ), changes ) || changes.size( ) != 19 )
+				return false;
+
+			std::size_t fifteen_25{ };
+			for( const leaderboard::change_t& change : changes )
+				fifteen_25 += change.m_score == 1525 ? 1 : 0;
+
+			const std::string                    coop_body = fixture( "changelog_coop_52740.json" );
+			std::vector< leaderboard::change_t > coop;
+			const bool                           coop_read = leaderboard::parse_changelog( coop_body.data( ), coop_body.size( ), coop ) && coop.size( ) == 3 && coop[ 0 ].m_score == 3753 && coop[ 0 ].m_id == 131881;
+
+			const char                           unverified[]{ R"([{"id":1,"map_id":"47756","score":900,"timestamp":"2026-01-01T00:00:00","banned":false,"verified":false},)"
+			                                                                             R"({"id":2,"map_id":"47756","score":950,"timestamp":"2026-01-01T00:00:00","banned":false,"verified":null}])" };
+			std::vector< leaderboard::change_t > pending;
+			const bool                           skipped = leaderboard::parse_changelog( unverified, sizeof( unverified ) - 1, pending ) && pending.size( ) == 1 && pending[ 0 ].m_id == 2;
+
+			return changes[ 0 ].m_id == 366394 && changes[ 0 ].m_score == 1475 && std::strcmp( changes[ 0 ].m_map, "47756" ) == 0 &&
+			       std::strcmp( changes[ 0 ].m_timestamp, "2026-10-24T14:48:15" ) == 0 && changes.back( ).m_score == 2180 && fifteen_25 == 1 && coop_read && skipped;
+		}
+
+		// board timestamps are UTC; anything else is 0.
+		bool test_timestamps( ) {
+			int      year{ };
+			unsigned month{ }, day{ };
+			civil_date( civil_days( 2024, 2, 29 ), year, month, day );
+			const bool round_trip = year == 2024 && month == 2 && day == 29 && civil_days( 1970, 1, 1 ) == 0 && civil_days( 1969, 12, 31 ) == -1;
+
+			return round_trip && leaderboard::timestamp_seconds( "2026-10-24T14:48:15" ) == 1792853295 && leaderboard::timestamp_seconds( "1970-01-01T00:00:00" ) == 0 &&
+			       leaderboard::timestamp_seconds( "2026-10-24 14:48:15" ) == 1792853295 && leaderboard::timestamp_seconds( "2026-13-01T00:00:00" ) == 0 &&
+			       leaderboard::timestamp_seconds( "2026-10-24" ) == 0 && leaderboard::timestamp_seconds( "2026-1x-24T14:48:15" ) == 0 && leaderboard::timestamp_seconds( nullptr ) == 0;
+		}
+
 		bool test_parse_old_chamber( ) {
 			const std::string                         body = fixture( "old_chamber_47458.json" );
 			std::vector< leaderboard::board_entry_t > entries;
@@ -211,6 +268,11 @@ namespace p2sr::tests {
 			if( leaderboard::chapter_maps_url( base, 7 ) != "https://preview.portal2.sr/api/v1/chapter/7/maps" || leaderboard::demo_url( base, 166711 ) != "https://preview.portal2.sr/api/v1/demos/166711/file" )
 				return false;
 			if( leaderboard::profile_url( base, "76561198795823814" ) != "https://preview.portal2.sr/api/v1/profile/76561198795823814" )
+				return false;
+			if( leaderboard::scores_url( base, "76561198795823814" ) != "https://preview.portal2.sr/api/v1/profile/scores/76561198795823814" ||
+			    leaderboard::changelog_url( base, "76561198795823814", "47756" ) != "https://preview.portal2.sr/api/v1/changelog?profile_number=76561198795823814&chamber=47756&limit=64" )
+				return false;
+			if( !leaderboard::changelog_url( base, "7656&x=1", "47756" ).empty( ) || !leaderboard::changelog_url( base, "76561198795823814", "" ).empty( ) || !leaderboard::scores_url( base, nullptr ).empty( ) )
 				return false;
 			if( leaderboard::old_chamber_url( "https://board.portal2.sr", "47458" ) != "https://board.portal2.sr/chamber/47458/json" || leaderboard::old_demo_url( "https://board.portal2.sr", 348449 ) != "https://board.portal2.sr/getDemo?id=348449" )
 				return false;
@@ -538,6 +600,9 @@ namespace p2sr::tests {
 		    { "board sp", test_parse_sp_board },
 		    { "board coop", test_parse_coop_board },
 		    { "board profile", test_parse_profile },
+		    { "board scores", test_parse_scores },
+		    { "board changelog", test_parse_changelog },
+		    { "board timestamps", test_timestamps },
 		    { "board old chamber", test_parse_old_chamber },
 		    { "board bad bodies", test_parse_bad_bodies },
 		    { "board urls", test_urls },
