@@ -105,7 +105,7 @@ namespace p2sr::tests {
 			if( !store.fill( ) )
 				return false;
 
-			const cm::board_source_t board{ &fake_board, nullptr };
+			const cm::board_source_t board{ &fake_board, nullptr, nullptr };
 			cm::chamber_row_t        rows[ cm::max_rows ]{ };
 			const std::size_t        count   = cm::build_rows( store.m_store, 0, "", board, rows, cm::max_rows );
 			const bool               chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) && text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
@@ -115,7 +115,7 @@ namespace p2sr::tests {
 			                     rows[ 7 ].m_attempts == 0 && text_is( rows[ 8 ].m_name, "Incinerator" ) && text_is( rows[ 8 ].m_number, "09" );
 
 			// no boards: every WR and gap is "—".
-			cm::build_rows( store.m_store, 0, "", { nullptr, nullptr }, rows, cm::max_rows );
+			cm::build_rows( store.m_store, 0, "", { nullptr, nullptr, nullptr }, rows, cm::max_rows );
 			const bool unboarded = text_is( rows[ 1 ].m_world_record, dash ) && !rows[ 1 ].m_has_gap;
 
 			// coop course 1 starts with Doors, numbered from 1 again.
@@ -182,7 +182,7 @@ namespace p2sr::tests {
 				return false;
 
 			cm::detail_t detail{ };
-			cm::build_detail( store.m_store, &session, false, 1, { &fake_board, nullptr }, detail );
+			cm::build_detail( store.m_store, &session, false, 1, { &fake_board, nullptr, nullptr }, detail );
 			bool pb_bar{ };
 			bool heights = detail.m_bar_count == attempts::max_graph_bars;
 			for( std::size_t bar = 0; bar < detail.m_bar_count; ++bar ) {
@@ -204,14 +204,14 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 			events.dispatch( cm_timer_start_event_t{ 200 } );
 			events.dispatch( cm_timer_stop_event_t{ 800, 600, true } );
-			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr }, detail );
+			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr, nullptr }, detail );
 			const bool played = text_is( detail.m_session, "This session 1/2 \xC2\xB7 50% \xC2\xB7 best 10.00" ) && text_is( detail.m_rank, dash ) &&
 			                    text_is( detail.m_gap, dash ) && !detail.m_has_gap;
 
 			// a chamber never played, and no chamber.
-			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr }, detail );
+			cm::build_detail( store.m_store, nullptr, false, 0, { nullptr, nullptr, nullptr }, detail );
 			const bool fresh = detail.m_bar_count == 0 && text_is( detail.m_median, "Play the chamber to build history" ) && text_is( detail.m_pb, dash );
-			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr }, detail );
+			cm::build_detail( store.m_store, nullptr, false, -1, { nullptr, nullptr, nullptr }, detail );
 
 			timer.remove( );
 			session.remove( );

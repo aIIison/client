@@ -387,7 +387,7 @@ namespace p2sr {
 			};
 			// Continue's WR and gap: what the boards know, else their cache.
 			actions.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
-				cm::board_entry_t entry{ no_time, 0 };
+				cm::board_entry_t entry{ no_time, 0, no_time };
 				if( !static_cast< Client* >( context )->m_boards.peek( map, entry ) )
 					return false;
 

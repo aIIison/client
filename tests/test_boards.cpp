@@ -327,7 +327,7 @@ namespace p2sr::tests {
 			const bool quiet = rig.m_network.m_requests == 0;
 
 			// the menu: nothing cached yet, so nothing known, and no request.
-			cm::board_entry_t entry{ no_time, 0 };
+			cm::board_entry_t entry{ no_time, 0, no_time };
 			std::uint32_t     revision = rig.m_boards.revision( );
 			const bool        peeked   = !rig.m_boards.peek( "sp_a1_intro3", entry ) && wait_revision( rig.m_boards, revision ) && !rig.m_boards.peek( "sp_a1_intro3", entry ) && rig.m_network.m_requests == 0;
 
@@ -447,7 +447,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			cm::board_entry_t     entry{ no_time, 0 };
+			cm::board_entry_t     entry{ no_time, 0, no_time };
 			boards::board_panel_t panel{ };
 			const std::uint32_t   revision = rig.m_boards.revision( );
 			rig.m_boards.lookup( "sp_a1_intro3", entry );
@@ -496,7 +496,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			cm::board_entry_t   entry{ no_time, 0 };
+			cm::board_entry_t   entry{ no_time, 0, no_time };
 			const std::uint32_t revision = rig.m_boards.revision( );
 			rig.m_boards.lookup( "sp_a1_intro3", entry );
 			if( !wait_revision( rig.m_boards, revision ) )
