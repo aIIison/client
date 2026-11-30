@@ -6,6 +6,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/frontend/hide_cm_popup.cpp
   src/frontend/hide_stock_menu.cpp
   src/frontend/load_hooks.cpp
+  src/frontend/map_from_challenge.cpp
   src/frontend/match_lobby.cpp
   src/frontend/menu_cursor.cpp
   src/frontend/pause_takeover.cpp

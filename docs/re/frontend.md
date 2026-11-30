@@ -473,3 +473,23 @@ The copies were read with REA (Ghidra provider) and cross-checked in IDA (idalib
 - **Confidence:** observed on Windows. On Linux, inferred from the same command strings in
   `client.so` and `server.so`.
 - **Status:** verified on Windows in REA and in unit tests. In game: see the PR.
+
+### A `map` from challenge mode (`map_from_challenge`, #158)
+
+No signature or slot. The engine's own `map` command is wrapped through `VEngineCvar007`
+(`CommandWrap`, as for the challenge mode popups above).
+
+- **What happens without it** (#158, Windows): `map <name>` run while a challenge mode chamber
+  plays logs `level_end`, the server shutting down and a UGC download error, and then nothing:
+  the map never loads, and once the game hung. A `disconnect`, then `map`, loads it. The
+  client's own map starts already ran `disconnect; map` for the same reason (#140).
+- **What the wrapper does:** while the client's snapshot says challenge mode is on (a map
+  loaded, not loading), a `map` with arguments is run again as `disconnect; map <same
+  arguments>`. The `map` that this forwards goes through on a flag, because the snapshot may
+  still say challenge mode in that frame. Every other `map` runs unchanged. An argument with a
+  `;`, a quote or a line break is never forwarded. The client's own `disconnect; map` gets
+  one extra `disconnect` at the menu, which does nothing.
+- **Status:** unit tested, and verified in the game on Windows (`tests/game/map_from_challenge.cfg`):
+  with the client before this change, `map sp_a1_intro4` after a challenge mode restart never
+  reached `level_start` (180 s); with it, the wrapper left the chamber and the map loaded out of
+  challenge mode.
