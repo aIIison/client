@@ -62,7 +62,7 @@ namespace p2sr::sandbox {
 		bool         m_pause{ };
 		bool         m_hud_editor{ };
 		std::string  m_hud_editor_state;  // --hud-editor [drag|hidden]
-		bool         m_dropdown{ };  // --dropdown: --options and --settings open their first choice row's dropdown
+		bool         m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
 	};
 
 	// the command line; anything that isn't an option is the document.
