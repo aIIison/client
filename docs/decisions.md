@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · Agents may start Steam; keep working without waiting
+**Decision:** when Steam isn't running on the test machine, an agent starts it itself (quietly,
+minimised) instead of waiting for the maintainer, and keeps working. Process questions the
+docs don't settle (such as how to verify a signature when a tool fails) are the coordinator's
+call: pick the best and most efficient way and carry on.
+**Means:** AGENTS.md "Testing in the game" says an agent may start Steam with `-silent`; it
+still never closes Steam or a game it didn't start. The pause menu (#161) is verified in game
+while the client.dll facts wait for REA with a longer analysis timeout.
+
 ### 2026-11-30 · maintainer · Mod API 1.1 timer events approved
 **Decision:** the maintainer approved contract #169: an append-only mod API 1.1 with start,
 split, reset and finish events from the client's challenge mode and fullgame timers (trigger
