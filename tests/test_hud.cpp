@@ -142,6 +142,39 @@ namespace p2sr::tests {
 		// one stored layout on three screens: 16:9, ultrawide 21:9 and 5:4,
 		// with the element scaled with the screen height as the UI does
 		// (ui_dp_ratio). each anchor keeps its edge distance or its centring.
+		// an element that grows keeps its anchor point where it was: a right
+		// anchor grows to the left, a centred one both ways, a bottom one up
+		// (#261).
+		bool test_layout_growth( ) {
+			using namespace hud;
+			const float width = 1600.0f, height = 900.0f;
+			bool        ok = true;
+			for( std::size_t index = 0; index < anchor_count; ++index ) {
+				const layout_t layout{ static_cast< anchor_t >( index ), 0.01f, -0.02f };
+				const float    ax = anchor_x( layout.m_anchor ), ay = anchor_y( layout.m_anchor );
+				const box_t    small = layout_box( layout, 120.0f, 40.0f, width, height );
+				const box_t    large = layout_box( layout, 360.0f, 130.0f, width, height );
+				// the anchor point of each box, in screen pixels.
+				ok = ok && near( small.m_x + ax * small.m_width, large.m_x + ax * large.m_width ) &&
+				     near( small.m_y + ay * small.m_height, large.m_y + ay * large.m_height );
+			}
+
+			// the client's elements are anchored to the side they sit on, so
+			// each grows away from the screen edge it is near and stays on screen.
+			std::size_t          count    = 0;
+			const hud_element_t* elements = built_in_elements( count );
+			for( std::size_t index = 0; elements && index < count; ++index ) {
+				const layout_t layout = default_layout( elements[ index ] );
+				for( const float size : { 80.0f, 400.0f } ) {
+					const box_t box = layout_box( layout, size, size / 2.0f, width, height );
+					ok              = ok && box.m_x >= 0.0f && box.m_y >= 0.0f && box.m_x + box.m_width <= width && box.m_y + box.m_height <= height;
+				}
+				const box_t box = layout_box( layout, 200.0f, 100.0f, width, height );
+				ok              = ok && nearest_anchor( box, width, height ) == layout.m_anchor;
+			}
+			return ok && count == 5;
+		}
+
 		bool test_layout_anchors( ) {
 			using namespace hud;
 			const float screens[][ 2 ]{ { 1600.0f, 900.0f }, { 2560.0f, 1080.0f }, { 1280.0f, 1024.0f } };
@@ -625,6 +658,7 @@ namespace p2sr::tests {
 		    { "one_command_jump", test_one_command_jump },
 		    { "held_keys", test_held_keys },
 		    { "layout_anchors", test_layout_anchors },
+		    { "layout_growth", test_layout_growth },
 		    { "snap", test_snap },
 		    { "registry_layout", test_registry_layout },
 		    { "editor_closed_cost", test_editor_closed_cost },

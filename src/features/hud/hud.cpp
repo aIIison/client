@@ -14,14 +14,19 @@ namespace p2sr::hud {
 	namespace {
 		constexpr const char* dash = "\xE2\x80\x94";  // —
 
-		// the client's elements: documents in ui/screens/hud, default places
-		// from the mockup at 1600x900.
+		// the client's elements: documents in ui/screens/hud. Each is anchored
+		// to the side of the screen it sits on, at the mockup's 40-pixel
+		// margin (1600x900), so it grows away from that side when its content
+		// changes size (#261): the status chips and the attempt to the left,
+		// the speed both ways, the bottom ones upward.
+		constexpr float     margin_x{ 40.0f / 1600.0f };
+		constexpr float     margin_y{ 40.0f / 900.0f };
 		const hud_element_t built_in[]{
-		    { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true },
-		    { "status", "screens/hud/status.rml", "Status chips", 0.805f, 0.044f, true },
-		    { "inputs", "screens/hud/inputs.rml", "Inputs", 0.025f, 0.778f, true },
-		    { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.823f, true },
-		    { "attempt", "screens/hud/attempt.rml", "Attempt", 0.825f, 0.7f, true },
+		    { "timer", "screens/hud/timer.rml", "Timer", margin_x, margin_y, true, anchor_t::top_left },
+		    { "status", "screens/hud/status.rml", "Status chips", -margin_x, margin_y, true, anchor_t::top_right },
+		    { "inputs", "screens/hud/inputs.rml", "Inputs", margin_x, -margin_y, true, anchor_t::bottom_left },
+		    { "speed", "screens/hud/speed.rml", "Speed", 0.0f, -margin_y, true, anchor_t::bottom },
+		    { "attempt", "screens/hud/attempt.rml", "Attempt", -margin_x, -margin_y, true, anchor_t::bottom_right },
 		};
 
 		// the inputs element's keys: their names in the "hud" model and the
@@ -77,6 +82,11 @@ namespace p2sr::hud {
 		m_config    = nullptr;
 	}
 
+	const hud_element_t* built_in_elements( std::size_t& count ) noexcept {
+		count = sizeof( built_in ) / sizeof( built_in[ 0 ] );
+		return built_in;
+	}
+
 	bool HudRegistry::add( const hud_element_t& element ) {
 		if( !m_ui || !valid_identifier( element.m_id, 1, 32 ) || element.m_document.empty( ) )
 			return false;
@@ -107,7 +117,7 @@ namespace p2sr::hud {
 			};
 			entry.m_visible = setting( "_visible", "", "Shows this element over gameplay.", setting_type_t::toggle, element.m_visible ? 1.0 : 0.0, 0.0, 0.0, nullptr );
 			entry.m_anchor  = setting( "_anchor", " anchor", "The corner, edge or centre of the screen its position is measured from, so it stays in place at any resolution.", setting_type_t::choice, 0.0, 0.0,
-			                           0.0, anchor_name( anchor_t::top_left ) );
+			                           0.0, anchor_name( element.m_anchor ) );
 			entry.m_x       = setting( "_x", " position (across)", "How far its anchor point sits from the screen's, as a share of the screen width.", setting_type_t::decimal, element.m_x, -1.0, 1.0, nullptr );
 			entry.m_y       = setting( "_y", " position (down)", "How far its anchor point sits from the screen's, as a share of the screen height.", setting_type_t::decimal, element.m_y, -1.0, 1.0, nullptr );
 		}
