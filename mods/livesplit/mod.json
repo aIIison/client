@@ -1,0 +1,13 @@
+{
+  "$schema": "https://github.com/aIIison/client/raw/main/sdk/mod.schema.json",
+  "id": "livesplit",
+  "name": "LiveSplit",
+  "version": "1.0.0",
+  "author": "P2SR Client",
+  "description": "Starts, splits and stops LiveSplit or LiveSplit One with the client's challenge mode and fullgame times.",
+  "license": "GPL-3.0",
+  "api_version": "1.1",
+  "platforms": ["windows", "linux"],
+  "run_status": "allowed",
+  "native": { "windows": "bin/livesplit.dll", "linux": "bin/livesplit.so" }
+}

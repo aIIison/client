@@ -170,6 +170,7 @@ add_executable(p2sr_tests
   tests/test_game_options.cpp
   tests/test_boards.cpp
   tests/test_frontend.cpp
+  tests/test_livesplit.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)
@@ -194,4 +195,20 @@ add_dependencies(p2sr_tests hud_theme hud_value)
 target_compile_definitions(p2sr_tests PRIVATE
   P2SR_HUD_THEME_FOLDER="$<GENEX_EVAL:$<TARGET_PROPERTY:hud_theme,P2SR_MOD_FOLDER>>"
   P2SR_HUD_VALUE_FOLDER="$<GENEX_EVAL:$<TARGET_PROPERTY:hud_value,P2SR_MOD_FOLDER>>"
+)
+
+# the LiveSplit bridge (mods/livesplit, task 3.8), the client's first-party
+# mod, built with the SDK's helper. The tests compile its protocol and socket
+# code directly and load the folder the helper lays out.
+add_subdirectory(mods/livesplit)
+add_dependencies(p2sr_tests livesplit)
+if(WIN32)
+  target_sources(p2sr_tests PRIVATE mods/livesplit/src/livesplit_protocol.c mods/livesplit/src/livesplit_os_windows.c)
+  target_link_libraries(p2sr_tests PRIVATE ws2_32)
+else()
+  target_sources(p2sr_tests PRIVATE mods/livesplit/src/livesplit_protocol.c mods/livesplit/src/livesplit_os_linux.c)
+  target_link_libraries(p2sr_tests PRIVATE pthread)
+endif()
+target_compile_definitions(p2sr_tests PRIVATE
+  P2SR_LIVESPLIT_FOLDER="$<GENEX_EVAL:$<TARGET_PROPERTY:livesplit,P2SR_MOD_FOLDER>>"
 )
