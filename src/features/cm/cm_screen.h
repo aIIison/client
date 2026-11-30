@@ -31,7 +31,8 @@ namespace p2sr::cm {
 		// switch to practice mode, then start it the same way.
 		bool ( *m_practice )( void* context, const char* map );
 		// a coop session with a partner runs (coop_partner_ready); null never.
-		// without one, Play and Practice on a coop chamber only say why (#168).
+		// without one, Play and Practice on a coop chamber open the coop
+		// lobby instead (m_coop_lobby), never single player (#168).
 		bool ( *m_partner )( void* context );
 		// play the chamber's PB demo; null hides the button.
 		bool ( *m_watch )( void* context, const char* map );
@@ -56,6 +57,10 @@ namespace p2sr::cm {
 		// the player's board PBs of a chamber, newest first, for the PB
 		// history (boards::Boards::history); null lists the local ones only.
 		std::size_t ( *m_board_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
+		// a coop chamber without a partner: open the coop lobby (#143) on it
+		// to invite one, after switching to practice mode for practice.
+		// false or null: the browser only says a partner is needed.
+		bool ( *m_coop_lobby )( void* context, const char* map, bool practice );
 		void* m_context;
 	};
 
@@ -196,6 +201,7 @@ namespace p2sr::cm {
 		void          move_selection( std::int32_t step );
 		void          remember( const char* map );
 		bool          partner_missing( const cm_map_t& map ) const;
+		bool          open_lobby( const cm_map_t& map, bool practice );
 
 		board_source_t board( ) const noexcept {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };

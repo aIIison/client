@@ -1,0 +1,270 @@
+<rml>
+<head>
+	<title>Coop Lobby</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The coop lobby (#143), bound to the 'coop_lobby' data model from
+		features/coop_lobby. It follows the challenge mode browser
+		(docs/mockups/challengemode.png): the course pills, the chamber
+		table, and a card with both players, the invites and the actions.
+		role is 0 without a session, 1 the host, 2 a guest; phase 0 none,
+		1 joining, 2 the lobby, 3 starting, 4 failed. selected is the
+		chamber's index in the map list; mode 0 challenge mode, 1 practice.
+	-->
+	<style>
+		body {
+			background-color: #0E0F11;
+		}
+
+		.header {
+			height: 88dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.course-bar {
+			height: 72dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+		}
+
+		.course-name {
+			margin-left: 14dp;
+		}
+
+		.main {
+			padding: 0dp 48dp;
+			gap: 32dp;
+			align-items: stretch;
+			min-height: 0dp;
+		}
+
+		.chambers {
+			overflow-y: auto;
+		}
+
+		.table-row.locked {
+			color: #868C96;
+		}
+
+		.lobby {
+			width: 540dp;
+			flex-shrink: 0;
+			gap: 18dp;
+			margin-bottom: 20dp;
+		}
+
+		.lobby-map {
+			font-size: 28dp;
+			font-weight: 600;
+			color: #ECEDEF;
+		}
+
+		.status-line {
+			font-size: 14dp;
+			color: #B4B9C1;
+		}
+
+		.players {
+			display: flex;
+			flex-direction: column;
+			gap: 8dp;
+		}
+
+		.player {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			height: 48dp;
+			padding: 0dp 14dp;
+			gap: 12dp;
+			border-radius: 10dp;
+			background-color: #1A1D22;
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.player.empty {
+			color: #868C96;
+		}
+
+		.player-name {
+			flex: 1 1 0dp;
+			overflow: hidden;
+			white-space: nowrap;
+		}
+
+		.section {
+			display: flex;
+			flex-direction: column;
+			gap: 4dp;
+			padding-top: 14dp;
+			border-top: 1dp #FFFFFF12;
+			min-height: 0dp;
+		}
+
+		.friends {
+			display: flex;
+			flex-direction: column;
+			gap: 2dp;
+			max-height: 220dp;
+			overflow-y: auto;
+		}
+
+		.friend-row {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			height: 34dp;
+			padding: 0dp 10dp;
+			gap: 10dp;
+			border-radius: 8dp;
+			font-size: 14dp;
+			color: #B4B9C1;
+		}
+
+		.friend-row:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.friend-name {
+			flex: 1 1 0dp;
+			overflow: hidden;
+			white-space: nowrap;
+			color: #ECEDEF;
+		}
+
+		.friend-detail {
+			width: 96dp;
+			color: #868C96;
+		}
+
+		.friend-row .button.small {
+			height: 26dp;
+			line-height: 26dp;
+			padding: 0dp 10dp;
+		}
+
+		.actions {
+			margin-top: auto;
+			gap: 10dp;
+		}
+
+		.actions .primary {
+			flex: 1 1 0dp;
+		}
+
+		.footer {
+			height: 56dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+			border-top: 1dp #FFFFFF0F;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="coop_lobby" data-event-keydown="key(ev.key_identifier)">
+	<div class="row spread header">
+		<div class="row" style="gap: 20dp;">
+			<div class="button small" data-event-click="leave()"><img src="../../theme/icons/chevron-left.tga"/><span data-if="in_session">Leave</span><span data-if="!in_session">Back</span></div>
+			<div class="column" style="gap: 2dp;">
+				<span class="title-m">Coop Lobby</span>
+				<span class="body-s text-4">{{ status }}</span>
+			</div>
+		</div>
+		<div class="segmented">
+			<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Challenge mode</div>
+			<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
+		</div>
+	</div>
+
+	<div class="row spread course-bar">
+		<div class="chapters">
+			<span class="eyebrow">Course</span>
+			<div class="chapter" data-for="entry : courses" data-class-selected="entry.index == course" data-class-disabled="!can_pick" data-event-click="course(entry.index)">{{ entry.label }}</div>
+			<span class="body-s text-4 course-name">{{ course_name }}</span>
+		</div>
+	</div>
+
+	<div class="row grow main">
+		<div class="column grow">
+			<div class="table-head">
+				<span class="col-num">#</span><span class="col-name">Chamber</span>
+			</div>
+			<div class="table grow chambers">
+				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == selected" data-class-locked="!can_pick" data-event-click="pick(row.index)" data-event-dblclick="primary()">
+					<span class="col-num">{{ row.number }}</span>
+					<span class="col-name">{{ row.name }}</span>
+				</div>
+			</div>
+		</div>
+
+		<div class="card lobby">
+			<div class="column" style="gap: 4dp;">
+				<span class="eyebrow" data-if="role == 0">No lobby yet</span>
+				<span class="eyebrow" data-if="role == 1">You host</span>
+				<span class="eyebrow" data-if="role == 2">You joined</span>
+				<span class="lobby-map" data-if="lobby_map != ''">{{ lobby_map }}</span>
+				<span class="status-line">{{ status }}</span>
+			</div>
+
+			<div class="players" data-if="in_session">
+				<div class="player">
+					<span class="player-name">You</span>
+					<span class="tag" data-if="you_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
+				</div>
+				<div class="player" data-class-empty="!has_partner">
+					<span class="player-name" data-if="has_partner">{{ partner }}</span>
+					<span class="player-name" data-if="!has_partner">Waiting for a partner</span>
+					<span class="tag" data-if="partner_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
+					<span class="tag" data-if="has_partner &amp;&amp; !partner_ready">Getting ready</span>
+				</div>
+			</div>
+
+			<div class="section" data-if="invites.size &gt; 0">
+				<span class="eyebrow">Invites</span>
+				<div class="friend-row" data-for="entry : invites">
+					<span class="friend-name">{{ entry.name }}</span>
+					<div class="button small" data-event-click="accept(entry.index)">Accept</div>
+				</div>
+			</div>
+
+			<div class="section" data-if="can_invite">
+				<div class="row spread">
+					<span class="eyebrow">Invite a friend</span>
+					<div class="row" style="gap: 8dp;">
+						<div class="button small" data-event-click="invite_overlay()">Steam overlay<span class="kbd">I</span></div>
+						<div class="button small" data-if="steam" data-event-click="refresh()">Refresh<span class="kbd">R</span></div>
+					</div>
+				</div>
+				<div class="friends" data-if="friends.size &gt; 0">
+					<div class="friend-row" data-for="entry : friends">
+						<span class="friend-name">{{ entry.name }}</span>
+						<span class="friend-detail">{{ entry.detail }}</span>
+						<div class="button small" data-event-click="invite(entry.index)">Invite</div>
+					</div>
+				</div>
+				<span class="caption text-5" data-if="friends.size == 0">No friend online: invite through the Steam overlay</span>
+			</div>
+
+			<div class="row actions">
+				<div class="button primary" data-if="role == 0 || phase == 4" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Create lobby<span class="kbd on-accent">Enter</span></div>
+				<div class="button primary" data-if="role == 1 &amp;&amp; phase != 4" data-class-disabled="!can_start" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Start<span class="kbd on-accent">Enter</span></div>
+				<div class="button primary disabled" data-if="role == 2">Waiting for the host</div>
+				<div class="button" data-if="in_session" data-event-click="leave()">Leave lobby</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="row footer">
+		<div class="hints" style="gap: 22dp;">
+			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
+			<span class="hint"><span class="kbd">←→</span>Course</span>
+			<span class="hint"><span class="kbd">Enter</span>Create or start</span>
+			<span class="hint"><span class="kbd">I</span>Invite</span>
+			<span class="hint"><span class="kbd">Tab</span>Mode</span>
+			<span class="hint"><span class="kbd">Esc</span>Leave</span>
+		</div>
+	</div>
+</body>
+</rml>

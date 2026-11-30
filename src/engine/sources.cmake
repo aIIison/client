@@ -10,6 +10,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/coop_logic.cpp
   src/engine/engine_bridge.cpp
   src/engine/game_profile.cpp
+  src/engine/key_values.cpp
   src/engine/mod_console.cpp
   src/engine/world_draw.cpp
   src/engine/world_view.cpp

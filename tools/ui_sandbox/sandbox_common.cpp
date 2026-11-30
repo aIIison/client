@@ -57,7 +57,12 @@ namespace p2sr::sandbox {
 					options.m_hud_editor_state = arguments[ ++index ];
 			} else if( argument == "--dropdown" )
 				options.m_dropdown = true;
-			else if( argument == "--screenshot" && index + 1 < count )
+			else if( argument == "--coop-lobby" ) {
+				options.m_coop_lobby     = true;
+				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( screen == "host" || screen == "guest" )
+					options.m_coop_lobby_screen = arguments[ ++index ];
+			} else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
 				options.m_game = arguments[ ++index ];
@@ -98,7 +103,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_settings ), m_triggers( m_ui, m_config, m_settings ), m_pause( m_ui ), m_loading( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_settings ), m_triggers( m_ui, m_config, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -170,6 +175,9 @@ namespace p2sr::sandbox {
 		} else if( m_options.m_loading ) {
 			if( !m_loading.start( m_options.m_badge ) )
 				std::printf( "the loading screen couldn't start\n" );
+		} else if( m_options.m_coop_lobby ) {
+			if( !m_coop_lobby.start( m_options.m_coop_lobby_screen ) )
+				std::printf( "the coop lobby couldn't start\n" );
 		} else if( m_options.m_settings ) {
 			add_sample_settings( m_config );
 			if( !m_settings.install( ) || !m_settings.open( ) )
@@ -178,7 +186,7 @@ namespace p2sr::sandbox {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );
 		}
-		if( !m_options.m_hud && !m_options.m_fullgame && !m_options.m_cm && !m_options.m_fullgame_menu && !m_options.m_practice && !m_options.m_demos && !m_options.m_triggers && !m_options.m_pause && !m_options.m_loading )
+		if( !m_options.m_hud && !m_options.m_fullgame && !m_options.m_cm && !m_options.m_fullgame_menu && !m_options.m_practice && !m_options.m_demos && !m_options.m_triggers && !m_options.m_pause && !m_options.m_loading && !m_options.m_coop_lobby )
 			m_ui.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
 		for( std::size_t index = 0; index < m_options.m_hud_elements.size( ); ++index ) {
 			const std::string id = "sandbox_element_" + std::to_string( index );
@@ -243,6 +251,8 @@ namespace p2sr::sandbox {
 			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		if( m_options.m_pause )
 			m_pause.frame( );
+		if( m_options.m_coop_lobby )
+			m_coop_lobby.frame( );
 		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		if( m_options.m_hud && m_frames > 5 ) {
 			m_hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );

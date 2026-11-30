@@ -45,6 +45,8 @@
 #include "triggers/triggers_page.h"
 #include "pause/pause_screen.h"
 #include "pause_takeover.h"
+#include "coop_lobby/coop_lobby_screen.h"
+#include "match_lobby.h"
 
 #include <memory>
 #include <string>
@@ -288,6 +290,9 @@ namespace p2sr {
 		std::uint32_t  m_hud_editor_return{ };
 		// the game's own challenge mode stats popups (#167).
 		HideCmPopup m_hide_cm_popup;
+		// the coop lobby, and the game's match session it drives (#143).
+		coop_lobby::CoopLobbyScreen m_coop_lobby;
+		MatchLobby                  m_match_lobby;
 	};
 
 	extern Client g_client;

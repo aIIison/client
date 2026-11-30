@@ -453,7 +453,7 @@
 				</div>
 			</div>
 
-			<span class="session-line partner-line" data-if="needs_partner">A partner is needed: coop lobby coming soon</span>
+			<span class="session-line partner-line" data-if="needs_partner">A partner is needed: Play opens the coop lobby to invite one</span>
 			<div class="row actions">
 				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
 				<div class="button" data-event-click="practice()">Practice</div>

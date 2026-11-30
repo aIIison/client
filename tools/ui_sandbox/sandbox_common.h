@@ -14,6 +14,7 @@
 #include "sample_triggers.h"
 #include "sample_pause.h"
 #include "sample_loading.h"
+#include "sample_coop_lobby.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -65,6 +66,8 @@ namespace p2sr::sandbox {
 		std::string  m_hud_editor_state;  // --hud-editor [drag|hidden]
 		bool         m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
 		bool         m_loading{ };
+		bool         m_coop_lobby{ };
+		std::string  m_coop_lobby_screen;  // --coop-lobby [host|guest]
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -161,6 +164,8 @@ namespace p2sr::sandbox {
 		SamplePause m_pause;
 		// --loading: the loading screen over a load that moves on by itself.
 		SampleLoading m_loading;
+		// --coop-lobby: the coop lobby over a made-up Steam session.
+		SampleCoopLobby m_coop_lobby;
 
 		std::chrono::steady_clock::time_point m_start;
 	};

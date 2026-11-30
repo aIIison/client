@@ -17,4 +17,5 @@ list(APPEND P2SR_UI_SANDBOX_SOURCES
   tools/ui_sandbox/sample_triggers.cpp
   tools/ui_sandbox/sample_pause.cpp
   tools/ui_sandbox/sample_loading.cpp
+  tools/ui_sandbox/sample_coop_lobby.cpp
 )
