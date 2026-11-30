@@ -106,6 +106,12 @@ namespace p2sr {
 		board_request_id_t request_maps( );
 		board_request_id_t request_sp_board( const char* map );
 		board_request_id_t request_coop_board( const char* map );
+
+		// a map's board from the cache only, however old: never a request.
+		// it answers as sp_board or coop_board, stale once past board_ttl
+		// and offline when nothing is cached. for screens that show a time
+		// before anyone asked for the boards (the main menu at start-up).
+		board_request_id_t request_cached_board( const char* map, bool coop );
 		board_request_id_t request_profile( const char* profile );
 
 		// download a run's demo into the demo cache (or find it there). from
@@ -144,6 +150,7 @@ namespace p2sr {
 			bool                  m_old_fallback;
 			std::uint64_t         m_demo_cache_limit;
 			leaderboard::source_t m_source;
+			bool                  m_cache_only;
 		};
 
 		// a validator from an earlier answer, for conditional requests.
@@ -154,7 +161,7 @@ namespace p2sr {
 		};
 
 		// leaderboard.cpp
-		board_request_id_t queue( board_request_t request, std::string key, leaderboard::source_t source );
+		board_request_id_t queue( board_request_t request, std::string key, leaderboard::source_t source, bool cache_only = false );
 		void               run( );
 		board_result_t     process( const job_t& job );
 		void               fetch( const job_t& job, const std::string& cache_key, const std::string& url, std::int64_t ttl, board_result_t& result, leaderboard::source_t source );

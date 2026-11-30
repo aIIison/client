@@ -45,6 +45,17 @@ namespace p2sr::cm {
 		    { "pb", ui_value_t::toggle, offsetof( bar_t, m_pb ), 0 },
 		};
 
+		const ui_field_t board_fields[]{
+		    { "row", ui_value_t::integer, offsetof( boards::board_row_t, m_row ), 0 },
+		    { "rank", ui_value_t::text, offsetof( boards::board_row_t, m_rank ), sizeof( boards::board_row_t::m_rank ) },
+		    { "name", ui_value_t::text, offsetof( boards::board_row_t, m_name ), sizeof( boards::board_row_t::m_name ) },
+		    { "time", ui_value_t::text, offsetof( boards::board_row_t, m_time ), sizeof( boards::board_row_t::m_time ) },
+		    { "you", ui_value_t::toggle, offsetof( boards::board_row_t, m_you ), 0 },
+		    { "gap_before", ui_value_t::toggle, offsetof( boards::board_row_t, m_gap_before ), 0 },
+		    { "can_watch", ui_value_t::toggle, offsetof( boards::board_row_t, m_can_watch ), 0 },
+		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video ), 0 },
+		};
+
 		const ui_field_t reset_fields[]{
 		    { "name", ui_value_t::text, offsetof( hud::reset_row_t, m_name ), sizeof( hud::reset_row_t::m_name ) },
 		    { "count", ui_value_t::integer, offsetof( hud::reset_row_t, m_count ), 0 },
@@ -72,6 +83,7 @@ namespace p2sr::cm {
 			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
 		m_coop_count = chapter_count - m_single_player_count;
 		m_can_watch  = m_sources.m_actions.m_watch != nullptr;
+		m_has_board  = m_sources.m_actions.m_board_panel != nullptr;
 
 		// the mode picks which session the panel shows; the frame listener
 		// is added only while the browser is open.
@@ -112,6 +124,14 @@ namespace p2sr::cm {
 		        toggle( "ghost_available", &m_toggles_available[ 0 ] ) && toggle( "auto_restart_available", &m_toggles_available[ 1 ] ) &&
 		        toggle( "record_demo_available", &m_toggles_available[ 2 ] ) && toggle( "can_watch", &m_can_watch );
 
+		// the board tab.
+		boards::board_panel_t& panel = m_panel;
+		bound                        = bound && toggle( "has_board", &m_has_board ) && toggle( "board_tab", &m_board_tab ) &&
+		        ui.bind_list( m_model, "board_rows", board_fields, field_count( board_fields ), panel.m_rows.data( ), sizeof( boards::board_row_t ), &panel.m_count ) &&
+		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
+		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( m_model, "download_percent", &panel.m_download_percent ) &&
+		        text( "download", panel.m_download, sizeof( panel.m_download ) );
+
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
@@ -145,6 +165,26 @@ namespace p2sr::cm {
 		} );
 		event( "watch", []( void* context, const char* const*, std::size_t ) {
 			static_cast< CmScreen* >( context )->watch( );
+		} );
+		event( "board_tab", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t board{ };
+			if( argument_number( arguments, count, board ) )
+				static_cast< CmScreen* >( context )->show_board( board != 0 );
+		} );
+		event( "watch_run", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t row{ };
+			if( argument_number( arguments, count, row ) )
+				static_cast< CmScreen* >( context )->watch_run( row );
+		} );
+		event( "watch_video", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t row{ };
+			if( argument_number( arguments, count, row ) )
+				static_cast< CmScreen* >( context )->watch_video( row );
+		} );
+		event( "cancel_download", []( void* context, const char* const*, std::size_t ) {
+			const cm_actions_t& actions = static_cast< CmScreen* >( context )->m_sources.m_actions;
+			if( actions.m_cancel_download )
+				actions.m_cancel_download( actions.m_context );
 		} );
 		event( "back", []( void* context, const char* const*, std::size_t ) {
 			static_cast< CmScreen* >( context )->close( );
@@ -220,10 +260,12 @@ namespace p2sr::cm {
 	}
 
 	void CmScreen::refresh( ) {
-		const std::uint32_t revision = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
-		if( !m_built || revision != m_built_revision || m_chapter != m_built_chapter || std::strcmp( m_search, m_built_search ) != 0 ) {
-			m_built_revision = revision;
-			m_built_chapter  = m_chapter;
+		const std::uint32_t revision       = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
+		const std::uint32_t board_revision = this->board_revision( );
+		if( !m_built || revision != m_built_revision || board_revision != m_built_board_revision || m_chapter != m_built_chapter || std::strcmp( m_search, m_built_search ) != 0 ) {
+			m_built_revision       = revision;
+			m_built_board_revision = board_revision;
+			m_built_chapter        = m_chapter;
 			copy_text( m_built_search, m_search );
 			m_built = true;
 			build_table( );
@@ -258,6 +300,23 @@ namespace p2sr::cm {
 			cm::build_detail( *m_sources.m_store, m_sources.m_attempts, m_practice_mode, m_selected, board( ), m_detail );
 		else
 			m_detail = { };
+		build_panel( );
+	}
+
+	// the board is asked for only while its tab shows.
+	void CmScreen::build_panel( ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( !m_board_tab || !actions.m_board_panel || m_selected < 0 ) {
+			m_panel = { };
+			return;
+		}
+
+		actions.m_board_panel( actions.m_context, cm_maps[ m_selected ].m_file, m_panel );
+	}
+
+	std::uint32_t CmScreen::board_revision( ) const {
+		const cm_actions_t& actions = m_sources.m_actions;
+		return actions.m_board_revision ? actions.m_board_revision( actions.m_context ) : 0;
 	}
 
 	void CmScreen::read_toggles( ) {
@@ -327,7 +386,14 @@ namespace p2sr::cm {
 			play( );
 			break;
 		case ui_key::escape:
-			close( );
+			if( m_panel.m_downloading && m_sources.m_actions.m_cancel_download )
+				m_sources.m_actions.m_cancel_download( m_sources.m_actions.m_context );
+			else
+				close( );
+			break;
+		case ui_key::b:
+			if( !m_searching )
+				show_board( !m_board_tab );
 			break;
 		case ui_key::left:
 			if( !m_searching && m_chapter > 0 )
@@ -400,6 +466,42 @@ namespace p2sr::cm {
 		return true;
 	}
 
+	void CmScreen::show_board( bool board ) {
+		if( board == m_board_tab || ( board && !m_has_board ) )
+			return;
+
+		m_board_tab = board;
+		build_panel( );
+		publish( );
+	}
+
+	bool CmScreen::watch_run( std::int32_t row ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( m_selected < 0 || !actions.m_watch_run )
+			return false;
+
+		const bool started = actions.m_watch_run( actions.m_context, cm_maps[ m_selected ].m_file, row );
+		if( !started )
+			notice( m_panel.m_downloading ? "A demo is downloading already" : "This run has no demo to watch" );
+		build_panel( );
+		publish( );
+		return started;
+	}
+
+	bool CmScreen::watch_video( std::int32_t row ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( m_selected < 0 || !actions.m_watch_video )
+			return false;
+
+		if( !actions.m_watch_video( actions.m_context, cm_maps[ m_selected ].m_file, row ) ) {
+			notice( "The video couldn't be opened" );
+			return false;
+		}
+
+		notice( "The video opens in your browser" );
+		return true;
+	}
+
 	void CmScreen::toggle( toggle_t which ) {
 		const auto          index   = static_cast< std::size_t >( which );
 		const cm_actions_t& actions = m_sources.m_actions;
@@ -447,7 +549,8 @@ namespace p2sr::cm {
 			return;
 		}
 
-		if( screen->m_sources.m_store && screen->m_sources.m_store->revision( ) != screen->m_built_revision )
+		const bool store_changed = screen->m_sources.m_store && screen->m_sources.m_store->revision( ) != screen->m_built_revision;
+		if( store_changed || screen->board_revision( ) != screen->m_built_board_revision )
 			screen->refresh( );
 	}
 }

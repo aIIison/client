@@ -1,0 +1,340 @@
+#include "playback.h"
+
+#include "demos/demos.h"
+#include "hud/hud.h"
+#include "screen_input.h"
+#include "text.h"
+#include "timer/timer.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace p2sr::boards {
+	namespace {
+		const ui_field_t segment_fields[]{
+		    { "index", ui_value_t::integer, offsetof( PlaybackControls::segment_t, m_index ), 0 },
+		    { "played", ui_value_t::toggle, offsetof( PlaybackControls::segment_t, m_played ), 0 },
+		};
+
+		// the HUD element a demo has no values for.
+		constexpr const char* inputs_element = "inputs";
+	}
+
+	void format_seek_command( std::int32_t ticks, bool relative, bool pause, char* buffer, std::size_t size ) noexcept {
+		std::snprintf( buffer, size, "demo_gototick %d %d %d", static_cast< int >( ticks ), relative ? 1 : 0, pause ? 1 : 0 );
+	}
+
+	void format_speed_command( std::int32_t speed, char* buffer, std::size_t size ) noexcept {
+		const std::int32_t index = speed < 0 ? 0 : speed >= speed_count ? speed_count - 1
+		                                                                : speed;
+		std::snprintf( buffer, size, "demo_timescale %g", static_cast< double >( playback_speeds[ index ] ) );
+	}
+
+	void format_speed( std::int32_t speed, char* buffer, std::size_t size ) noexcept {
+		const std::int32_t index = speed < 0 ? 0 : speed >= speed_count ? speed_count - 1
+		                                                                : speed;
+		std::snprintf( buffer, size, "%g\xC3\x97", static_cast< double >( playback_speeds[ index ] ) );
+	}
+
+	std::int32_t playback_position( std::int32_t tick, std::int32_t base, std::int32_t total ) noexcept {
+		const std::int32_t position = tick - base;
+		if( position < 0 )
+			return 0;
+
+		return total > 0 && position > total ? total : position;
+	}
+
+	PlaybackControls::~PlaybackControls( ) {
+		remove( );
+	}
+
+	bool PlaybackControls::install( const sources_t& sources ) {
+		if( !sources.m_ui || !sources.m_events )
+			return false;
+
+		remove( );
+		m_sources = sources;
+		for( std::size_t index = 0; index < m_segments.size( ); ++index )
+			m_segments[ index ] = { static_cast< std::int32_t >( index ), false };
+
+		Ui& ui  = *m_sources.m_ui;
+		m_model = ui.create_model( "playback" );
+		if( m_model == invalid_model )
+			return false;
+
+		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
+			return ui.bind_text( m_model, name, buffer, size );
+		};
+		bool bound = text( "title", m_title, sizeof( m_title ) ) && text( "elapsed", m_elapsed, sizeof( m_elapsed ) ) && text( "length", m_length, sizeof( m_length ) ) &&
+		             text( "speed", m_speed_text, sizeof( m_speed_text ) ) && ui.bind_toggle( m_model, "paused", &m_paused ) && ui.bind_toggle( m_model, "has_length", &m_has_length ) &&
+		             ui.bind_list( m_model, "segments", segment_fields, sizeof( segment_fields ) / sizeof( segment_fields[ 0 ] ), m_segments.data( ), sizeof( segment_t ), &m_segment_count );
+
+		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
+			bound = bound && ui.bind_event( m_model, name, callback, this );
+		};
+		event( "pause", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->toggle_pause( );
+		} );
+		event( "seek", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t step{ };
+			if( argument_number( arguments, count, step ) )
+				static_cast< PlaybackControls* >( context )->seek( step * seek_step_ticks );
+		} );
+		event( "seek_to", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t segment{ };
+			if( argument_number( arguments, count, segment ) )
+				static_cast< PlaybackControls* >( context )->seek_segment( segment );
+		} );
+		event( "step", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->step( );
+		} );
+		event( "restart", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->restart( );
+		} );
+		event( "speed", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto*        controls = static_cast< PlaybackControls* >( context );
+			std::int32_t step{ };
+			if( argument_number( arguments, count, step ) )
+				controls->set_speed( controls->m_speed + ( step < 0 ? -1 : 1 ) );
+		} );
+		event( "stop", []( void* context, const char* const*, std::size_t ) {
+			static_cast< PlaybackControls* >( context )->stop( );
+		} );
+		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t key{ };
+			if( argument_number( arguments, count, key ) )
+				static_cast< PlaybackControls* >( context )->key( key );
+		} );
+
+		// the controls follow the game's own playback state, whoever started
+		// the demo: one comparison per frame while none plays.
+		bound       = bound && ui.add_screen( screen_id, document ) && m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		m_installed = bound;
+
+		return bound;
+	}
+
+	void PlaybackControls::remove( ) {
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listeners( this );
+		if( m_showing )
+			hide( );
+		if( m_sources.m_ui && m_model != invalid_model )
+			m_sources.m_ui->destroy_model( m_model );
+		m_model     = invalid_model;
+		m_installed = false;
+		m_sources   = { };
+	}
+
+	void PlaybackControls::set_demo( const char* path, const char* title ) {
+		demos::demo_header_t header{ };
+		m_next_total = path && demos::read_header( path, header ) && header.m_ticks > 0 ? header.m_ticks : 0;
+		copy_text( m_next_title, title && title[ 0 ] ? title : "" );
+	}
+
+	bool PlaybackControls::run( const char* command ) {
+		return m_sources.m_command && m_sources.m_command( m_sources.m_context, command );
+	}
+
+	bool PlaybackControls::toggle_pause( ) {
+		if( !run( "demo_togglepause" ) )
+			return false;
+
+		m_paused = !m_paused;
+		publish( );
+		return true;
+	}
+
+	bool PlaybackControls::seek( std::int32_t ticks ) {
+		char command[ 64 ];
+		format_seek_command( ticks, true, m_paused, command, sizeof( command ) );
+		return run( command );
+	}
+
+	bool PlaybackControls::seek_to( std::int32_t tick ) {
+		char               command[ 64 ];
+		const std::int32_t target = tick < 0 ? 0 : m_total > 0 && tick > m_total ? m_total
+		                                                                         : tick;
+		format_seek_command( target, false, m_paused, command, sizeof( command ) );
+		if( !run( command ) )
+			return false;
+
+		// the position re-bases once the game's tick moved to it.
+		m_seek_target = target;
+		return true;
+	}
+
+	bool PlaybackControls::seek_segment( std::int32_t segment ) {
+		if( m_total <= 0 || segment < 0 || segment >= static_cast< std::int32_t >( seek_segments ) )
+			return false;
+
+		return seek_to( static_cast< std::int32_t >( static_cast< std::int64_t >( m_total ) * segment / static_cast< std::int32_t >( seek_segments ) ) );
+	}
+
+	bool PlaybackControls::step( ) {
+		// one tick on, paused: the engine's own frame step.
+		char command[ 64 ];
+		format_seek_command( 1, true, true, command, sizeof( command ) );
+		if( !run( command ) )
+			return false;
+
+		m_paused = true;
+		publish( );
+		return true;
+	}
+
+	bool PlaybackControls::restart( ) {
+		return seek_to( 0 );
+	}
+
+	bool PlaybackControls::set_speed( std::int32_t speed ) {
+		if( speed < 0 || speed >= speed_count )
+			return false;
+
+		char command[ 64 ];
+		format_speed_command( speed, command, sizeof( command ) );
+		if( !run( command ) )
+			return false;
+
+		m_speed = speed;
+		format_speed( m_speed, m_speed_text, sizeof( m_speed_text ) );
+		publish( );
+		return true;
+	}
+
+	bool PlaybackControls::stop( ) {
+		return run( "stopdemo" );
+	}
+
+	void PlaybackControls::key( std::int32_t key ) {
+		switch( key ) {
+		case ui_key::space:
+			toggle_pause( );
+			break;
+		case ui_key::left:
+			seek( -seek_step_ticks );
+			break;
+		case ui_key::right:
+			seek( seek_step_ticks );
+			break;
+		case ui_key::up:
+			set_speed( m_speed + 1 );
+			break;
+		case ui_key::down:
+			set_speed( m_speed - 1 );
+			break;
+		case ui_key::f:
+			step( );
+			break;
+		case ui_key::r:
+			restart( );
+			break;
+		case ui_key::escape:
+			stop( );
+			break;
+		default:
+			break;
+		}
+	}
+
+	bool PlaybackControls::command( const char* control, const char* value ) {
+		if( !control )
+			return false;
+
+		const std::int32_t number = value && value[ 0 ] ? static_cast< std::int32_t >( std::atoi( value ) ) : 0;
+		if( std::strcmp( control, "pause" ) == 0 )
+			return toggle_pause( );
+		if( std::strcmp( control, "seek" ) == 0 )
+			return seek( number );
+		if( std::strcmp( control, "seek_to" ) == 0 )
+			return seek_to( number );
+		if( std::strcmp( control, "step" ) == 0 )
+			return step( );
+		if( std::strcmp( control, "restart" ) == 0 )
+			return restart( );
+		if( std::strcmp( control, "speed" ) == 0 )
+			return set_speed( number );
+		if( std::strcmp( control, "stop" ) == 0 )
+			return stop( );
+
+		return false;
+	}
+
+	// a demo started playing: the controls open at normal speed, and the
+	// inputs element, which would show nothing, steps aside.
+	void PlaybackControls::show( const game_state_t& state ) {
+		m_showing     = true;
+		m_paused      = false;
+		m_speed       = normal_speed;
+		m_base_tick   = state.m_tick;
+		m_last_tick   = state.m_tick;
+		m_seek_target = -1;
+		m_total       = m_next_total;
+		m_has_length  = m_total > 0;
+		copy_text( m_title, m_next_title[ 0 ] ? m_next_title : "Demo" );
+		m_next_total      = 0;
+		m_next_title[ 0 ] = '\0';
+		format_speed( m_speed, m_speed_text, sizeof( m_speed_text ) );
+		if( m_has_length )
+			timer::format_time( m_total, m_length, sizeof( m_length ) );
+		else
+			m_length[ 0 ] = '\0';
+		// a speed left from another demo would carry over otherwise.
+		char command[ 64 ];
+		format_speed_command( m_speed, command, sizeof( command ) );
+		run( command );
+
+		update( state.m_tick );
+		if( m_sources.m_hud )
+			m_sources.m_ui->set_hud_element_visible( inputs_element, false );
+		m_sources.m_ui->open( screen_id );
+	}
+
+	void PlaybackControls::hide( ) {
+		m_showing = false;
+		if( !m_sources.m_ui )
+			return;
+
+		m_sources.m_ui->close( screen_id );
+		if( m_sources.m_hud )
+			m_sources.m_hud->apply( );
+	}
+
+	void PlaybackControls::update( std::int32_t tick ) {
+		if( m_seek_target >= 0 && tick != m_last_tick ) {
+			m_base_tick   = tick - m_seek_target;
+			m_seek_target = -1;
+		}
+		m_last_tick = tick;
+		m_position  = playback_position( tick, m_base_tick, m_total );
+		timer::format_time( m_position, m_elapsed, sizeof( m_elapsed ) );
+
+		const std::size_t played = m_total > 0 ? static_cast< std::size_t >( static_cast< std::int64_t >( m_position ) * static_cast< std::int64_t >( seek_segments ) / m_total ) : 0;
+		for( std::size_t index = 0; index < m_segments.size( ); ++index )
+			m_segments[ index ].m_played = index < played;
+		publish( );
+	}
+
+	void PlaybackControls::publish( ) {
+		if( m_sources.m_ui && m_model != invalid_model )
+			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	void PlaybackControls::on_frame( void* context, const frame_event_t& event ) {
+		auto*               controls = static_cast< PlaybackControls* >( context );
+		const game_state_t& state    = *event.m_state;
+		const bool          playing  = state.m_demo_playback && !state.m_loading && controls->m_enabled.load( std::memory_order_relaxed );
+		if( playing != controls->m_showing ) {
+			if( playing )
+				controls->show( state );
+			else
+				controls->hide( );
+			return;
+		}
+
+		// the shown time changes only when the tick does.
+		if( playing && state.m_tick != controls->m_last_tick )
+			controls->update( state.m_tick );
+	}
+}

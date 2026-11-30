@@ -133,9 +133,14 @@ namespace p2sr::menu {
 	}
 
 	void MenuScreen::refresh( ) {
-		const char* last = m_sources.m_config && m_last_chamber != invalid_setting ? m_sources.m_config->text( m_last_chamber ) : "";
+		const char*           last    = m_sources.m_config && m_last_chamber != invalid_setting ? m_sources.m_config->text( m_last_chamber ) : "";
+		const menu_actions_t& actions = m_sources.m_actions;
+		std::int32_t          world_record{ no_time };
+		if( last[ 0 ] && ( !actions.m_world_record || !actions.m_world_record( actions.m_context, last, world_record ) ) )
+			world_record = no_time;
+		m_board_revision = actions.m_board_revision ? actions.m_board_revision( actions.m_context ) : 0;
 		if( m_sources.m_store )
-			build_view( *m_sources.m_store, last, m_sources.m_unix_time( ), no_time, m_view );
+			build_view( *m_sources.m_store, last, m_sources.m_unix_time( ), world_record, m_view );
 		else
 			m_view = { };
 		publish( );
@@ -273,5 +278,8 @@ namespace p2sr::menu {
 			screen->open( );
 		else if( !at_menu && screen->m_open )
 			screen->close( );
+		else if( screen->m_open && screen->m_sources.m_actions.m_board_revision &&
+		         screen->m_sources.m_actions.m_board_revision( screen->m_sources.m_actions.m_context ) != screen->m_board_revision )
+			screen->refresh( );
 	}
 }

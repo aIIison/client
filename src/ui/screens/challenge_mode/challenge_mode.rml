@@ -7,6 +7,9 @@
 		bound to the 'cm' data model from features/cm. chapter is the selected
 		pill (single player chapters, then coop courses); selected is the
 		chamber's index in the map list, which rows and the panel share.
+		board_tab switches the panel to the chamber's board (task 3.11):
+		board_rows are its top places and the ones around the player's, each
+		with Watch (the run's demo) and Video (its page in the browser).
 	-->
 	<style>
 		body {
@@ -155,6 +158,105 @@
 			margin-left: 5dp;
 		}
 
+		.panel-tabs {
+			align-self: flex-start;
+		}
+
+		.panel-tabs .segment {
+			height: 32dp;
+			line-height: 32dp;
+			padding: 0dp 14dp;
+			font-size: 13dp;
+		}
+
+		.board {
+			display: flex;
+			flex-direction: column;
+			gap: 2dp;
+			flex: 1 1 auto;
+			min-height: 0dp;
+			overflow-y: auto;
+			padding-top: 14dp;
+			border-top: 1dp #FFFFFF12;
+		}
+
+		.board-row {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			height: 30dp;
+			padding: 0dp 10dp;
+			gap: 10dp;
+			border-radius: 8dp;
+			font-size: 14dp;
+			color: #B4B9C1;
+		}
+
+		.board-row.you {
+			background-color: #5B9DFF1F;
+			color: #ECEDEF;
+		}
+
+		.board-gap {
+			height: 14dp;
+			line-height: 10dp;
+			padding-left: 10dp;
+			font-size: 13dp;
+			color: #5E646E;
+		}
+
+		.board-rank {
+			width: 40dp;
+			color: #868C96;
+		}
+
+		.board-name {
+			flex: 1 1 0dp;
+			overflow: hidden;
+			white-space: nowrap;
+		}
+
+		.board-time {
+			width: 72dp;
+			text-align: right;
+			color: #ECEDEF;
+		}
+
+		.board-row .button.small {
+			height: 26dp;
+			line-height: 26dp;
+			padding: 0dp 10dp;
+		}
+
+		.board-link {
+			width: 64dp;
+		}
+
+		.board-line {
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		.download {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+		}
+
+		.download-bar {
+			flex: 1 1 0dp;
+			height: 6dp;
+			border-radius: 3dp;
+			background-color: #2C3038;
+		}
+
+		.download-fill {
+			height: 6dp;
+			border-radius: 3dp;
+			background-color: #5B9DFF;
+		}
+
 		.actions {
 			margin-top: auto;
 			gap: 10dp;
@@ -222,9 +324,15 @@
 		</div>
 
 		<div class="card detail" data-if="selected &gt;= 0">
-			<div class="column" style="gap: 4dp;">
-				<span class="eyebrow">{{ eyebrow }}</span>
-				<span class="detail-name">{{ name }}</span>
+			<div class="row spread" style="align-items: flex-start;">
+				<div class="column" style="gap: 4dp;">
+					<span class="eyebrow">{{ eyebrow }}</span>
+					<span class="detail-name">{{ name }}</span>
+				</div>
+				<div class="segmented panel-tabs" data-if="has_board">
+					<div class="segment" data-class-selected="!board_tab" data-event-click="board_tab(0)">Your runs</div>
+					<div class="segment" data-class-selected="board_tab" data-event-click="board_tab(1)">Board</div>
+				</div>
 			</div>
 
 			<div class="row spread" style="align-items: flex-end; gap: 16dp;">
@@ -236,7 +344,30 @@
 				</div>
 			</div>
 
-			<div class="history">
+			<div class="board" data-if="board_tab">
+				<div class="row spread" style="align-items: baseline;">
+					<span class="session-line">Your place: {{ board_rank }}</span>
+					<span class="caption text-5">{{ board_note }}</span>
+				</div>
+				<div data-for="entry : board_rows">
+					<div class="board-gap" data-if="entry.gap_before">···</div>
+					<div class="board-row" data-class-you="entry.you">
+						<span class="mono board-rank">{{ entry.rank }}</span>
+						<span class="board-name">{{ entry.name }}</span>
+						<span class="mono board-time">{{ entry.time }}</span>
+						<div class="board-link"><div class="button small" data-if="entry.can_watch" data-event-click="watch_run(entry.row)">Watch</div></div>
+						<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
+					</div>
+				</div>
+				<div class="download" data-if="downloading">
+					<span class="board-line">{{ download }}</span>
+					<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
+					<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
+				</div>
+				<span class="board-line" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
+			</div>
+
+			<div class="history" data-if="!board_tab">
 				<div class="row spread" style="align-items: baseline;">
 					<span class="session-line">Last 16 finished attempts</span>
 					<span class="caption text-5">{{ median }}</span>
@@ -251,7 +382,7 @@
 				</div>
 			</div>
 
-			<div class="column" style="gap: 4dp;">
+			<div class="column" style="gap: 4dp;" data-if="!board_tab">
 				<div class="setting" data-class-disabled="!ghost_available" data-event-click="toggle(0)">
 					<div class="setting-text"><span class="setting-label">PB ghost</span><span class="setting-description">Race a replay of your best run</span></div>
 					<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div>
@@ -280,6 +411,7 @@
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
 			<span class="hint"><span class="kbd">Enter</span>Play</span>
 			<span class="hint"><span class="kbd">G</span>Toggle ghost</span>
+			<span class="hint" data-if="has_board"><span class="kbd">B</span>Board</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>

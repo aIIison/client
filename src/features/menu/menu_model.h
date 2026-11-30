@@ -26,7 +26,7 @@ namespace p2sr::menu {
 		char         m_continue_name[ 64 ];            // "Portal Carousel"
 		char         m_continue_detail[ 96 ];          // "Challenge Mode · Chapter 1 · last attempt 2 min ago"
 		char         m_pb[ 16 ];                       // "9.42", "-" without one
-		char         m_world_record[ 16 ];             // "-" until the leaderboard (#102) feeds it
+		char         m_world_record[ 16 ];             // "-" while the boards don't know it
 		char         m_gap[ 16 ];                      // "+0.59", "-" without both times
 		bool         m_gap_behind;                     // the gap is positive
 		std::int32_t m_attempts;
@@ -49,6 +49,6 @@ namespace p2sr::menu {
 
 	// fills the view from the store. last_map is the chamber Continue offers
 	// (empty for none); now is the current unix time, for "2 min ago".
-	// world_record_ticks is no_time until the leaderboard (#102) provides it.
+	// world_record_ticks is the boards' world record, no_time when unknown.
 	void build_view( const Store& store, const char* last_map, std::int64_t now, std::int32_t world_record_ticks, menu_view_t& view );
 }

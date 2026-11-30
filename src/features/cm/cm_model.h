@@ -24,7 +24,7 @@ namespace p2sr::cm {
 	// the reset segments the detail panel lists.
 	inline constexpr std::size_t max_reset_rows{ 8 };
 
-	// what the boards (#102) know about a chamber.
+	// what the boards know about a chamber.
 	struct board_entry_t {
 		std::int32_t m_world_record_ticks;  // no_time when unknown
 		std::int32_t m_rank;                // the player's place; 0 when unranked
@@ -42,7 +42,7 @@ namespace p2sr::cm {
 		char         m_number[ 4 ];  // "02", its place in its chapter
 		char         m_name[ 48 ];
 		char         m_pb[ 16 ];            // "9.42", "—" without one
-		char         m_world_record[ 16 ];  // "—" until the boards feed it
+		char         m_world_record[ 16 ];  // "—" while the boards don't know it
 		char         m_gap[ 16 ];           // "+0.59", "—" without both times
 		bool         m_has_pb;
 		bool         m_has_gap;

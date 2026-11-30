@@ -1,6 +1,7 @@
 #pragma once
 
 #include "attempts/attempts.h"
+#include "boards/board_panel.h"
 #include "cm_model.h"
 #include "config.h"
 #include "events.h"
@@ -28,15 +29,26 @@ namespace p2sr::cm {
 		bool ( *m_play )( void* context, const char* map );
 		// switch to practice mode, then start it the same way.
 		bool ( *m_practice )( void* context, const char* map );
-		// play the chamber's PB demo (#102); null hides the button.
+		// play the chamber's PB demo; null hides the button.
 		bool ( *m_watch )( void* context, const char* map );
-		// WR and rank from the boards (#102); null shows "—".
+		// WR and rank from the boards; null shows "—".
 		bool ( *m_board )( void* context, const char* map, board_entry_t& entry );
 		// a feature row's value and whether it installed; null shows the
 		// toggles off.
 		int ( *m_feature )( void* context, feature_t which, bool& available );
 		// set a row (Client::set_feature); false when it can't be.
 		bool ( *m_set_feature )( void* context, feature_t which, int value );
+		// the chamber's board panel (boards::Boards::panel); null hides the
+		// Board tab.
+		void ( *m_board_panel )( void* context, const char* map, boards::board_panel_t& panel );
+		// Watch and Watch video on a row of that panel, and stopping a
+		// download; false when it can't.
+		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row );
+		bool ( *m_watch_video )( void* context, const char* map, std::int32_t row );
+		void ( *m_cancel_download )( void* context );
+		// bumped when the boards' answers changed, so the table and panel
+		// are built again; null never rebuilds for the boards.
+		std::uint32_t ( *m_board_revision )( void* context );
 		void* m_context;
 	};
 
@@ -86,8 +98,9 @@ namespace p2sr::cm {
 		void set_badge( const char* text, bool legal );
 
 		// keyboard: Up/Down the chamber, Left/Right the chapter, Enter plays,
-		// G toggles the PB ghost, Escape goes back to the menu. While the
-		// search has focus only Up/Down, Enter and Escape act. key is
+		// G toggles the PB ghost, B switches between the chamber's runs and
+		// its board, Escape stops a download or goes back to the menu. While
+		// the search has focus only Up/Down, Enter and Escape act. key is
 		// RmlUi's key identifier.
 		void key( std::int32_t key );
 
@@ -100,6 +113,19 @@ namespace p2sr::cm {
 		bool practice( );
 		bool watch( );
 		void toggle( toggle_t which );
+
+		// the panel's tabs: the chamber's own runs, or its board.
+		void show_board( bool board );
+		bool watch_run( std::int32_t row );
+		bool watch_video( std::int32_t row );
+
+		bool board_shown( ) const noexcept {
+			return m_board_tab;
+		}
+
+		const boards::board_panel_t& board_panel( ) const noexcept {
+			return m_panel;
+		}
 
 		// p2sr_cm_play: select the map and play it, open or not.
 		bool play_map( const char* map );
@@ -141,14 +167,16 @@ namespace p2sr::cm {
 	private:
 		// the table and summary when the store, chapter or search changed;
 		// the panel and toggles always.
-		void refresh( );
-		void build_table( );
-		void build_detail( );
-		void read_toggles( );
-		void publish( );
-		void notice( const char* text );
-		void move_selection( std::int32_t step );
-		void remember( const char* map );
+		void          refresh( );
+		void          build_table( );
+		void          build_detail( );
+		void          build_panel( );
+		std::uint32_t board_revision( ) const;
+		void          read_toggles( );
+		void          publish( );
+		void          notice( const char* text );
+		void          move_selection( std::int32_t step );
+		void          remember( const char* map );
 
 		board_source_t board( ) const noexcept {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context };
@@ -168,6 +196,7 @@ namespace p2sr::cm {
 		bool          m_searching{ };  // the search field has focus
 		bool          m_built{ };
 		std::uint32_t m_built_revision{ };
+		std::uint32_t m_built_board_revision{ };
 		std::size_t   m_built_chapter{ };
 		char          m_built_search[ 48 ]{ };
 		std::uint32_t m_builds{ };
@@ -188,6 +217,9 @@ namespace p2sr::cm {
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
 		bool                                                              m_can_watch{ };
+		bool                                                              m_has_board{ };  // the Board tab shows
+		bool                                                              m_board_tab{ };
+		boards::board_panel_t                                             m_panel{ };
 		bool                                                              m_legal{ true };
 		char                                                              m_badge[ 40 ]{ };
 	};
