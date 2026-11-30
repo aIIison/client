@@ -257,14 +257,15 @@ namespace p2sr {
 			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen and the stock one's fix are off" );
 		}
 		// the OS cursor shows while a client screen is open (#177); without
-		// it the game's own input context hides it at the menu.
+		// it the game's own input context hides it at the menu. a load keeps
+		// the game's cursor: the loading screen takes no clicks.
 		if( MenuCursor::supported( ) )
 			require( m_menu_cursor.install(
 			             m_events,
-			             []( void* ) {
-				             return UiBackend::instance( ).wants_input( );
+			             []( void* context ) {
+				             return UiBackend::instance( ).wants_input( ) && !static_cast< Client* >( context )->m_loading.showing( );
 			             },
-			             nullptr ),
+			             this ),
 			         "menu cursor couldn't start" );
 
 		// this session's attempt stats count the timer's attempts as they
