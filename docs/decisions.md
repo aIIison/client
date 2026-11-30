@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · The test scripts make sure Steam is up
+**Decision:** Steam often goes down while test games start and stop, so the scripts themselves
+must check that Steam is running before every game start, not leave it to the agent.
+**Means:** `Start-BackgroundGame` (`scripts/lib/game_process.ps1`, used by `game_test.ps1` and
+`bench.ps1`) calls `Wait-SteamReady`: it starts Steam with `-silent` when it isn't running and
+waits until it is signed in. AGENTS.md and `docs/testing.md` say so.
+
 ### 2026-11-30 · maintainer · Merge on the local Windows check while Actions is down
 **Decision:** GitHub Actions can't start jobs (the account's payment or spending limit), and
 Linux doesn't matter for now. Until Actions works again, a PR merges once the Windows build,

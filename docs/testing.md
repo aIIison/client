@@ -14,6 +14,10 @@ pwsh scripts/game_test.ps1 -Script tests/game/smoke.cfg
 | 1 | the script failed, or gave no result within `-TimeoutSeconds` (default 300) |
 | 2 | the run couldn't start: no build, no game found, (Linux) no headless display, or another Portal 2 still running after 15 minutes |
 
+Before each game start the scripts make sure Steam is running and signed in, starting it minimised
+(`-silent`) when it isn't and waiting up to 3 minutes for it; Steam goes down now and then while
+games start and stop. A Steam that is running is never stopped or restarted.
+
 Only one game runs at a time. When another Portal 2 is running (the user's, or another agent's
 test or bench), `game_test.ps1` and `bench.ps1` wait for it to close and give up after 15 minutes;
 they never start beside it or touch it.
