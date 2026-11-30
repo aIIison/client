@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · Players never need the console
+**Decision:** every feature, option and action a player uses must be reachable from the client's
+own menus (settings rows, screen buttons, key binds). The console is for development, testing and
+scripting only.
+**Means:** new hard rule in `AGENTS.md`. #263 audits the existing `p2sr_*` commands and feature
+rows and adds the missing controls once the settings screen rework (#258) merges. Help text tells
+players where a control is, not which command to type.
+
+### 2026-11-30 · maintainer · Menus fade in and out quickly
+**Decision:** screens and menus no longer pop in: opening, closing and switching them uses a short
+fade, for example the pause menu fading in when the game pauses.
+**Means:** #260, one shared fade in the UI layer rather than per screen. The pause blur (#246)
+stays separate.
+
 ### 2026-11-30 · maintainer · Contract #234 approved: two dead feature rows go, one shutdown event
 **Decision:** the maintainer approved the contract change in #234. The `hide_workshop` and
 `no_background_map` rows leave the feature table, since nothing implements them (the stock menu

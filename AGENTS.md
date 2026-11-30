@@ -90,6 +90,9 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **The mod API is a public promise.** `sdk/p2sr_mod.h` is append-only within a major version.
   Never reorder, remove or change a published function or struct field. Mods get no hook or
   signature-scan access through the API.
+- **Players never need the console.** Everything a player uses gets a menu control (a settings row,
+  a button or a key bind). `p2sr_*` commands are for development, tests and scripts; help text never
+  tells a player to type one.
 - **Run mode is sacred.** Anything that changes gameplay (savestates, noclip, teleports,
   timescale, trigger edits) is `practice_only` in the feature table. Anything not yet approved
   by verifiers (e.g. performance fixes) is `pending_approval`.
