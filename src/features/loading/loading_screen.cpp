@@ -184,10 +184,11 @@ namespace p2sr::loading {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
-		m_model     = invalid_model;
-		m_open      = false;
-		m_installed = false;
-		m_sources   = { };
+		m_model         = invalid_model;
+		m_open          = false;
+		m_settle_frames = 0;
+		m_installed     = false;
+		m_sources       = { };
 	}
 
 	bool LoadingScreen::begin( const char* level, bool local_server ) {
@@ -206,9 +207,11 @@ namespace p2sr::loading {
 
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		// frames don't run while the engine loads; the first ones after it
-		// close the screen, so it listens only while open.
-		if( m_open )
+		// close the screen, so it listens only while open or settling.
+		if( m_open && m_settle_frames == 0 )
 			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		if( m_open )
+			m_settle_frames = 0;
 
 		return m_open;
 	}
@@ -249,16 +252,22 @@ namespace p2sr::loading {
 	}
 
 	void LoadingScreen::close( ) {
-		m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
 		m_sources.m_ui->close( screen_id );
-		m_open = false;
+		m_open          = false;
+		m_settle_frames = settle_frames;
 		if( m_sources.m_closed )
 			m_sources.m_closed( m_sources.m_context );
 	}
 
 	// only while open.
 	void LoadingScreen::on_frame( void* context, const frame_event_t& event ) {
-		auto*      screen  = static_cast< LoadingScreen* >( context );
+		auto* screen = static_cast< LoadingScreen* >( context );
+		if( !screen->m_open ) {
+			if( --screen->m_settle_frames == 0 )
+				screen->m_sources.m_events->remove_listener< frame_event_t >( &on_frame, screen );
+			return;
+		}
+
 		const bool loading = event.m_state && event.m_state->m_loading;
 		if( load_over( screen->m_finished, loading, event.m_frame_time, screen->m_idle_seconds ) )
 			screen->close( );

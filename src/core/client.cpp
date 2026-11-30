@@ -263,7 +263,7 @@ namespace p2sr {
 			require( m_menu_cursor.install(
 			             m_events,
 			             []( void* context ) {
-				             return UiBackend::instance( ).wants_input( ) && !static_cast< Client* >( context )->m_loading.showing( );
+				             return UiBackend::instance( ).wants_input( ) && !static_cast< Client* >( context )->m_loading.covering( );
 			             },
 			             this ),
 			         "menu cursor couldn't start" );

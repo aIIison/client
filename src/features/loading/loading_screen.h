@@ -92,6 +92,17 @@ namespace p2sr::loading {
 			return m_open;
 		}
 
+		// open, or closed a moment ago: the UI applies a close at a later
+		// present, and the first frames after a load may not present at all,
+		// so it still counts as an open screen for a while.
+		bool covering( ) const noexcept {
+			return m_open || m_settle_frames > 0;
+		}
+
+		// frames covering( ) stays true after the screen closes, about half
+		// a second.
+		static constexpr std::uint32_t settle_frames{ 30 };
+
 		std::int32_t percent( ) const noexcept {
 			return m_progress;
 		}
@@ -115,13 +126,14 @@ namespace p2sr::loading {
 
 		std::atomic_bool m_enabled{ true };
 
-		sources_t  m_sources{ };
-		ui_model_t m_model{ invalid_model };
-		bool       m_installed{ };
-		bool       m_open{ };
-		bool       m_finished{ };
-		bool       m_local_server{ };
-		float      m_idle_seconds{ };
+		sources_t     m_sources{ };
+		ui_model_t    m_model{ invalid_model };
+		bool          m_installed{ };
+		bool          m_open{ };
+		bool          m_finished{ };
+		bool          m_local_server{ };
+		float         m_idle_seconds{ };
+		std::uint32_t m_settle_frames{ };
 
 		// bound values.
 		map_text_t   m_text{ };

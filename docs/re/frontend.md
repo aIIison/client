@@ -36,10 +36,12 @@ inferred and say so below.
   `IPanel::SetVisible( false )` while no map is loaded or loading. It checks `IsVisible` every
   frame and hides them again if the stock code shows them. When a map runs it shows them
   again, so the pause menu works. A load is decided when it starts, through the load hooks
-  (below): the panels stay hidden when the client's loading screen covers the load, and are
-  shown at once otherwise, so the stock loading screen draws. Frames stop while the engine
-  loads, so waiting for a frame to show them left the last menu frame on screen for the
-  whole load (#172). Hiding the parent covers
+  (below). When the client's loading screen covers the load the panels are left as they are
+  until it closes: it draws over everything, and hiding them at the start of a load in a map
+  stalled the game in that load's first repaint, with DXVK waiting on the GPU (seen in three
+  runs; never with them left shown). Otherwise they are shown at once, so the stock loading
+  screen draws. Frames stop while the engine loads, so waiting for a frame to show them left
+  the last menu frame on screen for the whole load (#172). Hiding the parent covers
   every stock front-end window, including the workshop buttons #71 hid one by one, so that
   trim is gone (`docs/decisions.md`, "Replace the stock front end"). The `hide_workshop`
   feature row stays in the frozen `feature_table.h` and is never installed.

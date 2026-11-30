@@ -81,8 +81,8 @@ namespace p2sr::tests {
 		}
 
 		// a load opens it with the map, moves the bar, and the first frame
-		// after the finish closes it; no frame listener outside a load, and
-		// off keeps the stock loading screen.
+		// after the finish closes it; no frame listener outside a load and
+		// its settle frames, and off keeps the stock loading screen.
 		bool test_loading_screen( ) {
 			Ui     ui;
 			Events events;
@@ -108,7 +108,11 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
 			state.m_loading = false;
 			events.dispatch( frame_event_t{ 3, 0.016f, &state } );
-			const bool done = !screen.showing( ) && !ui.showing( loading::LoadingScreen::screen_id ) && events.listener_count( event_t::frame ) == 0 && closed == 1;
+			const bool closing = !screen.showing( ) && screen.covering( ) && !ui.showing( loading::LoadingScreen::screen_id ) && closed == 1;
+			// it covers a few more frames, until the UI has applied the close.
+			for( std::uint32_t frame = 0; frame < loading::LoadingScreen::settle_frames; ++frame )
+				events.dispatch( frame_event_t{ 10 + frame, 0.016f, &state } );
+			const bool done = !screen.covering( ) && events.listener_count( event_t::frame ) == 0;
 
 			// a remote load starts again from 0; a map that isn't official
 			// shows its file.
@@ -118,11 +122,21 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 4, 3.0f, &state } );
 			const bool abandoned = !screen.showing( ) && closed == 2;
 
+			// a load right after keeps the one listener.
+			const bool settling = screen.begin( "sp_a1_intro5", true ) && screen.covering( ) && events.listener_count( event_t::frame ) == 1;
+			state.m_loading     = true;
+			for( std::uint32_t frame = 0; frame <= loading::LoadingScreen::settle_frames; ++frame )
+				events.dispatch( frame_event_t{ 20 + frame, 0.016f, &state } );
+			const bool stays = screen.showing( ) && events.listener_count( event_t::frame ) == 1;
+			screen.remove( );
+			if( !screen.install( { &ui, &events, &count_close, &closed } ) )
+				return false;
+
 			screen.set_enabled( false );
-			const bool off = !screen.begin( "sp_a1_intro4", true ) && !screen.showing( ) && events.listener_count( event_t::frame ) == 0;
+			const bool off = !screen.begin( "sp_a1_intro4", true ) && !screen.showing( ) && !screen.covering( ) && events.listener_count( event_t::frame ) == 0;
 			screen.remove( );
 
-			return opened && moved && kept && done && again && remote && abandoned && off;
+			return opened && moved && kept && closing && done && again && remote && abandoned && settling && stays && off;
 		}
 
 		void listener_started( void*, const char*, bool ) {
