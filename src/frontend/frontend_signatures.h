@@ -5,7 +5,8 @@
 namespace p2sr::game {
 
 	// everything frontend/ needs from the game: the front-end trims (task
-	// 2.6) and the menu cursor (#177). the values for the running OS are in frontend/signatures_windows.cpp
+	// 2.6), the menu cursor (#177) and the pause menu's takeover (task 3.14).
+	// the values for the running OS are in frontend/signatures_windows.cpp
 	// and frontend/signatures_linux.cpp; a null or zero value means
 	// unavailable on that OS, and whatever needs it stays off. every value has
 	// a note in docs/re/frontend.md.
@@ -35,6 +36,16 @@ namespace p2sr::game {
 		std::size_t input_stack_enable_slot{ };
 		std::size_t input_stack_set_cursor_visible_slot{ };
 		std::size_t input_stack_set_mouse_capture_slot{ };
+		// the pause menu (task 3.14). CBaseModPanel::OnGameUIActivated in the
+		// client module: the GameUI's last step on Esc, which opens the
+		// stock in-game menu once the game has paused. its first
+		// whole instructions are moved to the detour's trampoline.
+		const char* base_mod_panel_on_game_ui_activated{ };
+		std::size_t base_mod_panel_on_game_ui_activated_prologue{ };
+
+		// IEngineVGui::IsGameUIVisible( ): the engine's GameUI is up (the
+		// game paused for it) until gameui_hide or Esc hides it again.
+		std::size_t engine_vgui_is_game_ui_visible_slot{ };
 	};
 
 	// Portal 2's values for the running OS.

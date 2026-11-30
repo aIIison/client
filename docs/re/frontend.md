@@ -1,4 +1,4 @@
-# Front-end trims and the menu cursor
+# Front-end trims, the menu cursor and the pause menu
 
 Task 2.6 (#16) and the menu cursor (#177). Format: [README](README.md).
 
@@ -8,7 +8,7 @@ Task 2.6 (#16) and the menu cursor (#177). Format: [README](README.md).
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | |
 | Windows | `bin/vgui2.dll` | `912b34cc0ef0e2258cd048ca4e7701b22eef30c675dd6d7d3979ae470eeea3c7` | |
-| Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | strings only |
+| Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | strings; the pause menu's detour |
 | Windows | `bin/vguimatsurface.dll` | `74f8f5633094a01da9321de29f1b53286147cf1e9547fbd71c4556230045bab0` | menu cursor (#177) |
 | Windows | `bin/inputsystem.dll` | `8ee9c170e64a240f020b44c00072de7879b18913bbaae259574c0b9d9a79d69b` | menu cursor (#177) |
 | Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e` (first 16) | |
@@ -232,3 +232,126 @@ test run; hiding its parent covers it whenever it opens.
 - **Risks:** a game update that reorders `IInputStackSystem`, or a context the game pushes
   after start-up (it would sit above ours and win while enabled). Without the interface the
   cursor stays the game's and `p2sr_status` says why; it never crashes the game.
+
+### The pause menu (task 3.14, #139)
+
+Binaries as in the table above (`engine.dll` `49ac3268…`, `client.dll` `1b22a500…`), copies in
+`research/rea/bin/`. Linux: not checked yet, port issue #160; until then the `pause_menu` row is
+unavailable on Linux and the stock pause menu shows there.
+
+#### How Esc pauses the game (the stock path the takeover keeps)
+
+- **Module:** `engine.dll`, `VEngineVGui001` (`CEngineVGui`, object `0x10443ea8`, vtable
+  `0x1039d454`). Slots read from the vtable: 0 destructor `0x10218860`, 1 `GetPanel`
+  `0x10216b20`, 2 `IsGameUIVisible` `0x10216d50`, 3 `ActivateGameUI` `0x102178d0`, 10 the
+  key filter `0x10217fd0`, 15 `HideGameUI` `0x10216b70`.
+- **The key filter (slot 10):** for a key press of `0x46` (Esc) or `0x14d` (the controller's
+  start button), when the GameUI isn't visible it queues the console command
+  `gameui_activate`; when it is visible and a level is loaded (`IVEngineClient` `+0xd0`, the
+  level name, isn't empty) it queues `gameui_hide`. So Esc and start are exactly those two
+  commands, and a test script can run them.
+- **`gameui_activate` and `gameui_hide`:** registered as ConCommands at `0x1033a340` and
+  `0x1033a310`; their callbacks `0x102173c0` and `0x102173b0` are three instructions each that
+  jump through the `VEngineVGui001` vtable at `+0x0c` (`ActivateGameUI`) and `+0x3c`
+  (`HideGameUI`).
+- **`ActivateGameUI`:** shows the GameUI panels (`+0x68`, `+0x6c`), hides the client's panel
+  (`+0x60`), releases the mouse to vgui, and tail-jumps to `IGameUI` slot 6 (`+0x18`), the
+  GameUI's `OnGameUIActivated` in `client.dll`. The engine doesn't pause here.
+- **`HideGameUI`:** returns at once, hiding nothing, while bit `0x4` of `+0xc4` is set.
+  Otherwise, if the game is paused and a level runs, it queues `unpause`; then, unless
+  `IVEngineClient` `+0x168` says otherwise, it hides the GameUI panels again, shows the client's
+  panel and calls `IGameUI` slot 7 (`+0x1c`), `OnGameUIHidden`. Its last step can queue
+  `setpause nomsg` again when an object at `+0x88` asks for it.
+- **Other `gameui_activate` sources:** the string has two more references besides the key
+  filter and the registration. `0x101fc920` handles the input system's events and queues
+  `gameui_activate` for event `0xd5` with value 1; `0x1009f8e0` queues it when a flag it stores
+  at `+0xd6` turns on. Both only do so while the GameUI is hidden (slot 2 returns false) and a
+  level is signed on. So the engine itself can bring the GameUI, and the pause, back right after
+  a hide; the hidden, unfocused game of a test run does (see the status below).
+- **`CGameUI::OnGameUIActivated`** (`client.dll` `0x102dfd10`, named by its VPROF string
+  `CGameUI::OnGameUIActivated`): sets its activated flag, locks the UI to the active
+  split-screen slot when it wasn't active, sends `setpause nomsg` through
+  `IVEngineClient::ClientCmd_Unrestricted` (`+0x1b0`), and, unless the level state checks that
+  follow return first (`+0xd0`, the level name, and `+0x168`), ends with a tail jump to
+  `CBaseModPanel::OnGameUIActivated` at `0x102dfe0f`. This is the pause the stock menu gets, in
+  challenge mode too; the takeover leaves it untouched.
+- **Evidence:** REA (Ghidra) on `engine.dll`: `search_strings` `gameui_`
+  (`ev_a91e4867133d`) and `setpause` (`ev_6309f5972341`), `xrefs` of `gameui_activate`
+  (`ev_9fd2c62785c4`) and `gameui_hide` (`ev_90765778545e`), `procedure_pseudo_code` of the key
+  filter (`ev_62d7c485ab26`), `ActivateGameUI` (`ev_73d275fa3881`) and `HideGameUI`
+  (`ev_ea44aa2b1f41`), `read_bytes` of the registrations (`ev_5134050e4a8c`), the callbacks
+  (`ev_864c1a4b348a`) and the vtable (`ev_c23fc14416ba`); the other `gameui_activate` sources:
+  `resolve_containing_procedure` (`ev_17de3536ceeb`, `ev_8981154a95b5`) and
+  `procedure_pseudo_code` (`ev_35423a09dbc6`, `ev_7a5004d73b78`). On `client.dll`:
+  `search_strings` `setpause nomsg` (`ev_2720afde96ff`), its `xrefs` (`ev_51d5ebd1191b`: four,
+  `0x102dfd5e` among them) and `procedure_pseudo_code` of `CGameUI::OnGameUIActivated`
+  (`ev_a6e8b2da5b60`), whose limitations record the terminal call at `0x102dfe0f`.
+- **Confidence:** observed (static), and in the game. **Status:** verified on Windows, in REA
+  and in the game (below).
+
+#### `base_mod_panel_on_game_ui_activated`, `base_mod_panel_on_game_ui_activated_prologue`
+
+- **Module:** `client.dll` (Windows); `client.so` (Linux) none yet, #160.
+- **Function:** `CBaseModPanel::OnGameUIActivated` at `0x10302300` (RVA `0x302300`). It logs
+  `[GAMEUI] CBaseModPanel::OnGameUIActivated( delay = %d )` and VPROFs
+  `CBaseModPanel::OnGameUIActivated()`. Unless an activation is delayed (`+0x4a4`) it shows
+  `CBaseModPanel`, returns for two window types (9 and 19), and otherwise opens the front screen
+  at the menu or, in a level, window type 14 through `OpenWindow` (`0x102fefa0`): the in-game
+  menu. Its two callers are the tail jump in `CGameUI::OnGameUIActivated` above and
+  `CBaseModPanel::RunFrame` (`0x10302420`), which counts `+0x4a4` down and, at zero, logs
+  `[GAMEUI] Executing delayed UI activation` and calls it. A detour on the function covers both.
+- **Used by:** `src/frontend/pause_takeover.cpp` (`PauseTakeover`), #139.
+- **Signature (Windows):** `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 74 20 A1 ? ? ? ? 83 78 30 00
+  74 15 8B 8E A4 04 00 00`, at the function's first byte. Prologue 11: `push ebp`,
+  `mov ebp, esp`, `push ecx`, `cmp dword ptr [abs32], 0`; whole instructions with no relative
+  operand, so they run unchanged in the trampoline.
+- **Signature (Linux):** none yet, port issue #160.
+- **Matches:** 1: the takeover looks it up with `Module::find`, which takes a unique match only,
+  and it hooked in the game (`takeover hooked`).
+- **How found:** the string `setpause nomsg` is referenced in four places; the one at
+  `0x102dfd5e` sits in the function whose VPROF name is `CGameUI::OnGameUIActivated`, which
+  tail-jumps to `0x10302300`. That function's own debug strings name it.
+- **What the hook does:** when the client's pause menu opens (the row is on, a map runs and
+  isn't loading, the UI shows the screen), it returns without calling the original, so no
+  stock window opens and `CBaseModPanel` stays as it was. Otherwise it calls the original
+  through the trampoline. The pause from `CGameUI::OnGameUIActivated` has already happened
+  either way. Resume runs `gameui_hide`, the same command as a second Esc.
+- **Evidence:** REA (Ghidra, with its startup deadline raised to 30 minutes for the 11 MB
+  `client.dll`, #185): `search_strings` `OnGameUIActivated` (`ev_90bf64c8d3aa`: the VPROF name
+  and both debug strings), `procedure_pseudo_code` of the function (`ev_456b3c04829c`),
+  `procedure_callers` (`ev_ded83af4d6df`: `0x102dfd10` and `0x10302420`),
+  `procedure_pseudo_code` of `RunFrame` (`ev_260d86aa17f6`), `read_bytes` of the first 32 bytes
+  (`ev_3efaf9180576`: they match the signature; the wildcards cover the two absolute
+  addresses).
+- **Confidence:** observed (static), and in the game.
+- **Status:** verified on Windows, in REA and in the game: `tests/game/pause.cfg` passes
+  (2026-11-30). Esc (`gameui_activate`) opens the client's menu with the game paused
+  (`pause menu: open, game paused, game ui up, takeover hooked`); Resume closes it and the game
+  unpauses the stock way (`silvia unpaused the game`, then `closed, game running, game ui
+  down`); with the row off the stock menu opens instead (`closed, game paused, game ui up`);
+  Restart ends the attempt as a reset and the next one starts; Exit to menu ends the map. In
+  that hidden, unfocused test game the engine re-activates the GameUI by itself soon after a
+  `gameui_hide` from the console (the other sources above). A control run with the row off
+  shows the same with the stock menu, so it is the game's behaviour, not the takeover's.
+- **Risks:** a game update that changes the function's first bytes: no match, the detour
+  isn't installed, `p2sr_status` lists `pause_menu unavailable: …` and the stock pause menu
+  stays. Another tool that detours the same bytes first: the bytes differ, the install fails
+  the same way. Any other path to the stock in-game menu goes through windows only that
+  menu opens.
+
+#### `engine_vgui_is_game_ui_visible_slot`
+
+- **Module:** `engine.dll`, `VEngineVGui001`.
+- **Function:** slot 2 (`0x10216d50`): returns whether the GameUI's root panel (`+0x68`, the
+  panel `ActivateGameUI` shows and `HideGameUI` hides) is visible, through the panel's
+  `+0x18`. The pause menu watches it while open, so a second start press or a `gameui_hide` the
+  engine ran closes the client's menu too.
+- **Signature (Windows):** n/a, vtable slot 2.
+- **Signature (Linux):** slot 3, inferred: `GetPanel` is slot 2 there (the destructor pair,
+  `engine_vgui_get_panel_slot` above), so `IsGameUIVisible` follows it. Unverified: needs the
+  Linux binaries (#160). Unused on Linux until the detour is ported.
+- **Evidence:** the vtable read above (`ev_c23fc14416ba`); REA `procedure_pseudo_code` of the
+  function (`ev_c1c16f3482a3`).
+- **Confidence:** observed on Windows, inferred on Linux.
+- **Status:** verified on Windows, in REA and in the game (the test's `p2sr_pause` lines show
+  `game ui up` and `down` following the GameUI).

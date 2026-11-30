@@ -78,6 +78,7 @@ namespace p2sr {
 		// the client's own screens (appended rows)
 		main_menu,
 		settings_screen,
+		pause_menu,
 
 		count
 	};
@@ -132,6 +133,7 @@ namespace p2sr {
 
 	    { "main_menu", 1, 1, "show the client's main menu whenever the game is at its menu", run_status_t::allowed, feature_group_t::frontend },
 	    { "settings_screen", 1, 1, "open the settings screen from the main menu", run_status_t::allowed, feature_group_t::client },
+	    { "pause_menu", 1, 1, "show the client's pause menu instead of the game's own when Esc pauses a level", run_status_t::allowed, feature_group_t::frontend },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

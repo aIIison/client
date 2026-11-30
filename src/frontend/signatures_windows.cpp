@@ -22,6 +22,12 @@ namespace p2sr::game {
 			signatures.input_stack_enable_slot             = 10;
 			signatures.input_stack_set_cursor_visible_slot = 11;
 			signatures.input_stack_set_mouse_capture_slot  = 13;
+			// client.dll: CBaseModPanel::OnGameUIActivated. push ebp; mov ebp,
+			// esp; push ecx; cmp dword ptr [global], 0 are moved: 11 bytes,
+			// no relative operand.
+			signatures.base_mod_panel_on_game_ui_activated          = "55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 74 20 A1 ? ? ? ? 83 78 30 00 74 15 8B 8E A4 04 00 00";
+			signatures.base_mod_panel_on_game_ui_activated_prologue = 11;
+			signatures.engine_vgui_is_game_ui_visible_slot          = 2;
 			return signatures;
 		}
 

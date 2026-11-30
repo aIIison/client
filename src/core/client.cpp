@@ -658,6 +658,62 @@ namespace p2sr {
 			require( m_mods_screen.install( mods_sources ), "the Mods page couldn't start: the UI refused its document or data" );
 		}
 
+		// the pause menu: Esc in a level opens it instead of the game's own,
+		// after the game paused the stock way (frontend/pause_takeover.h).
+		// Resume is the engine's gameui_hide, the stock unpause; Restart
+		// resumes, then takes the restart key's path; Exit to menu leaves the
+		// map, so the main menu shows. on an OS without the takeover's
+		// signature the row just stays unavailable and the stock menu stays.
+		if( PauseTakeover::supported( ) ) {
+			require_ui( feature_t::pause_menu, pause::PauseScreen::document, []( Client& client ) {
+				pause::pause_actions_t actions{ };
+				actions.m_context = &client;
+				actions.m_resume  = []( void* context ) {
+                    return static_cast< Client* >( context )->run_command( "gameui_hide" );
+				};
+				actions.m_restart = []( void* context ) {
+					auto& client = *static_cast< Client* >( context );
+					return client.run_command( "gameui_hide" ) && client.m_restart.request( );
+				};
+				actions.m_settings = []( void* context ) {
+					auto& client = *static_cast< Client* >( context );
+					return client.feature_active( feature_t::settings_screen ) && client.m_settings.open( );
+				};
+				actions.m_exit = []( void* context ) {
+					return static_cast< Client* >( context )->run_command( "disconnect" );
+				};
+				actions.m_quit = []( void* context ) {
+					static_cast< Client* >( context )->run_command( "quit" );
+				};
+				actions.m_set_mode = []( void* context, run_mode_t mode ) {
+					static_cast< Client* >( context )->set_mode( mode );
+				};
+				actions.m_paused = []( void* context ) {
+					return static_cast< const Client* >( context )->m_pause_takeover.game_ui_visible( );
+				};
+				if( !client.m_pause.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions } ) )
+					return false;
+
+				PauseTakeover::sources_t takeover{ };
+				takeover.m_events  = &client.m_events;
+				takeover.m_context = &client;
+				// the game's UI is up and paused; the client's menu opens only in a running map.
+				takeover.m_open = []( void* context ) {
+					auto&               client = *static_cast< Client* >( context );
+					const game_state_t& state  = client.m_game_state;
+					return client.feature_active( feature_t::pause_menu ) && state.m_map[ 0 ] && !state.m_loading && client.m_pause.open( );
+				};
+				// found out on the game thread: the row goes off, and p2sr_status says why.
+				takeover.m_failed = []( void* context, const char* why ) {
+					auto& client                                                              = *static_cast< Client* >( context );
+					client.m_available[ static_cast< std::size_t >( feature_t::pause_menu ) ] = false;
+					client.m_errors.emplace_back( std::string{ "pause_menu unavailable: " } + why );
+					client.apply_enabled_state( );
+				};
+				return client.m_pause_takeover.install( takeover );
+			} );
+		}
+
 		// run mode: the badge goes to the HUD chip and the menu tag whenever
 		// it changes (apply_enabled_state, or a game setting it reads), and
 		// p2sr_mode switches through set_mode.
@@ -677,6 +733,7 @@ namespace p2sr {
 			client.m_fullgame_menu.set_badge( badge.m_text, legal );
 			client.m_practice.set_badge( badge.m_text, legal );
 			client.m_demos_screen.set_badge( badge.m_text, legal );
+			client.m_pause.set_badge( badge.m_text, legal );
 		};
 		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
 		// a loaded native mod makes the badge "unverified mods" (plan section
@@ -888,6 +945,10 @@ namespace p2sr {
 		m_hide_stock_menu.remove( );
 		// it only listens to frames; the UI it asks stays until the end.
 		m_menu_cursor.remove( );
+		// the takeover opens the pause menu, so its detour goes first; the
+		// pause menu opens the settings screen and restarts through restart.
+		m_pause_takeover.remove( );
+		m_pause.remove( );
 		// the menu and the HUD read the timer and the triggers split it, so
 		// the timer goes last of them, before the store it records into.
 		// the browser reads the session stats and the store, and the menu opens it.
@@ -1005,6 +1066,8 @@ namespace p2sr {
 		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
 		m_trigger_tools.set_editor_enabled( feature_active( feature_t::trigger_editor ) );
 		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
+		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
+		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -1116,6 +1179,20 @@ namespace p2sr {
 			                             const char* arguments[ 3 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ) };
 			                             g_client.m_trigger_tools.command( command.ArgC( ), arguments, &console_print_line, nullptr );
 		                             } );
+		// p2sr_pause [entry]: whether the pause menu is open and the game
+		// paused; with an entry (resume, restart, settings, exit, quit) the
+		// open menu's entry is chosen first, for the game tests
+		// (tests/game/pause.cfg). gameui_activate opens the menu the way Esc does.
+		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit].", []( const sdk::CCommand& command ) {
+			const char* const names[]{ "resume", "restart", "settings", "exit", "quit" };
+			const char*       name = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			for( std::size_t entry = 0; name[ 0 ] && entry < sizeof( names ) / sizeof( names[ 0 ] ); ++entry ) {
+				if( std::strcmp( name, names[ entry ] ) == 0 && g_client.m_pause.showing( ) )
+					g_client.m_pause.activate( static_cast< pause::entry_t >( entry ) );
+			}
+			console_print( "[p2sr] pause menu: %s, game %s, game ui %s, takeover %s\n", g_client.m_pause.showing( ) ? "open" : "closed", g_client.m_game_state.m_paused ? "paused" : "running",
+			               g_client.m_pause_takeover.game_ui_visible( ) ? "up" : "down", g_client.m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
+		} );
 	}
 
 	// p2sr_feature, as p2boost_fix does for its fixes, for every row.

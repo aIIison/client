@@ -39,6 +39,8 @@
 #include "boards/playback.h"
 #include "triggers/trigger_tools.h"
 #include "triggers/triggers_page.h"
+#include "pause/pause_screen.h"
+#include "pause_takeover.h"
 
 #include <memory>
 #include <string>
@@ -262,6 +264,10 @@ namespace p2sr {
 		// the world through the engine bridge, and the Triggers page in Settings.
 		triggers::TriggerTools m_trigger_tools;
 		triggers::TriggersPage m_triggers_page;
+
+		// the pause menu, and the takeover of the game's own that opens it.
+		pause::PauseScreen m_pause;
+		PauseTakeover      m_pause_takeover;
 	};
 
 	extern Client g_client;
