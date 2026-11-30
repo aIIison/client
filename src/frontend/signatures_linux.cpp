@@ -28,9 +28,12 @@ namespace p2sr::game {
 			signatures.input_stack_set_cursor_visible_slot = 11;
 			signatures.input_stack_set_mouse_capture_slot  = 13;
 
-			// the pause menu's takeover isn't found in client.so yet (#160):
-			// without it the stock pause menu stays (docs/re/frontend.md).
-			signatures.engine_vgui_is_game_ui_visible_slot = 3;
+			// the pause menu's takeover (#160, docs/re/frontend.md):
+			// CBaseModPanel::OnGameUIActivated in client.so, and IsGameUIVisible
+			// one slot after GetPanel in engine.so.
+			signatures.base_mod_panel_on_game_ui_activated          = "83 EC 1C 8B 15 ? ? ? ? 8B 44 24 20 85 D2 74 0D 8B 15 ? ? ? ? 8B 4A 30 85 C9 75 22 8B 90 5C 04 00 00 85 D2 74 08 83 C4 1C C3";
+			signatures.base_mod_panel_on_game_ui_activated_prologue = 9;
+			signatures.engine_vgui_is_game_ui_visible_slot          = 3;
 			// one later than on Windows, as GetPanel is. not yet checked
 			// against engine.so (#187).
 			signatures.engine_vgui_load_started_slot    = 22;
