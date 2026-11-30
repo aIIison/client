@@ -117,10 +117,11 @@ def waves_svg(waves, c):
     rows, step = "", 44
     for i, (name, done, total) in enumerate(waves):
         y = 30 + i * step
+        count = f"{done} / {total} · {pct(done, total)}%" if total else "not filed yet"
         rows += (f'<text x="32" y="{y}" font-size="13" font-weight="600" fill="{c["sub"]}">Wave {i}</text>\n'
                  f'<text x="92" y="{y}" font-size="14" font-weight="600" fill="{c["text"]}">{name}</text>\n'
                  f'<text x="768" y="{y}" font-size="13" text-anchor="end" fill="{c["sub"]}">'
-                 f'{done} / {total} · {pct(done, total)}%</text>\n' + bar(32, y + 9, 736, 8, done, total, c))
+                 f'{count}</text>\n' + bar(32, y + 9, 736, 8, done, total, c))
     label = "; ".join(f"wave {i} {n}: {d} of {t}" for i, (n, d, t) in enumerate(waves))
     return svg(800, 30 + len(waves) * step, f"Progress per wave: {label}", rows, c)
 
