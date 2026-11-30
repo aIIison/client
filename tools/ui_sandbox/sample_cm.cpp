@@ -39,6 +39,28 @@ namespace p2sr::sandbox {
 		    { "sp_a2_intro", 18.92, 17.21, 22, 266 },
 		};
 
+		// the player's own board times (#166): Container Ride is better on the
+		// board than the local PB, Portal Carousel the same run, and Wakeup
+		// only on the board. Portal Carousel has a changelog too.
+		struct sample_score_t {
+			const char*  m_map;
+			const char*  m_steam_id;
+			std::int32_t m_centiseconds;
+			const char*  m_timestamp;
+		};
+
+		constexpr sample_score_t board_times[]{
+		    { "sp_a1_intro1", "62761", 1385, "2026-09-14T19:02:11" },
+		    { "sp_a1_intro2", "62758", 941, "2026-11-20T21:40:05" },
+		    { "sp_a1_wakeup", "62759", 5413, "2025-12-02T17:15:48" },
+		};
+
+		constexpr sample_score_t carousel_changes[]{
+		    { "sp_a1_intro2", "62758", 941, "2026-11-20T21:40:05" },
+		    { "sp_a1_intro2", "62758", 988, "2025-06-12T18:31:27" },
+		    { "sp_a1_intro2", "62758", 1015, "2025-03-01T14:03:59" },
+		};
+
 		// the player on the fake boards.
 		constexpr const char* sample_profile = "76561198000000042";
 
@@ -57,8 +79,9 @@ namespace p2sr::sandbox {
 			attempt_t out{ };
 			copy_text( out.m_map, map );
 			copy_text( out.m_category, timer::cm_category );
-			out.m_result = result;
-			out.m_ticks  = ticks;
+			out.m_result     = result;
+			out.m_ticks      = ticks;
+			out.m_started_at = unix_time( );
 			return out;
 		}
 	}
@@ -129,7 +152,7 @@ namespace p2sr::sandbox {
 		sources.m_store   = &m_store;
 		sources.m_config  = &m_config;
 		sources.m_events  = &m_events;
-		sources.m_actions = { &play, &practice, nullptr, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &revision, this };
+		sources.m_actions = { &play, &practice, nullptr, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &revision, &history, this };
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -206,6 +229,30 @@ namespace p2sr::sandbox {
 			const bool stale = std::strcmp( chamber.m_map, "sp_a1_wakeup" ) == 0;
 			m_boards.set_board( chamber.m_map, std::move( entries ), stale ? board_status_t::stale : board_status_t::ok, leaderboard::source_t::new_boards, unix_time( ) - ( stale ? 3 * 60 * 60 : 30 ) );
 		}
+
+		std::vector< leaderboard::score_t > scores;
+		for( const sample_score_t& time : board_times ) {
+			leaderboard::score_t score{ };
+			copy_text( score.m_map, time.m_steam_id );
+			copy_text( score.m_timestamp, time.m_timestamp );
+			score.m_score = time.m_centiseconds;
+			scores.push_back( score );
+		}
+		m_boards.set_scores( scores );
+
+		std::vector< leaderboard::change_t > changes;
+		for( const sample_score_t& time : carousel_changes ) {
+			leaderboard::change_t change{ };
+			copy_text( change.m_map, time.m_steam_id );
+			copy_text( change.m_timestamp, time.m_timestamp );
+			change.m_score = time.m_centiseconds;
+			changes.push_back( change );
+		}
+		m_boards.set_changes( "sp_a1_intro2", changes );
+	}
+
+	std::size_t SampleCm::history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity ) {
+		return static_cast< SampleCm* >( context )->m_boards.history( map, records, capacity );
 	}
 
 	void SampleCm::panel( void* context, const char* map, boards::board_panel_t& panel ) {

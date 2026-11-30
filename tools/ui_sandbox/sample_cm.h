@@ -12,7 +12,8 @@
 // ui_sandbox --cm: the challenge mode browser over a throwaway store (in a
 // temp folder, deleted on exit) filled with the mockup's chapter 1, and fake
 // boards with the mockup's WRs and ranks: made-up runners above and below
-// the player's place, which the Board tab (B) shows. Play, Practice, Watch
+// the player's place, which the Board tab (B) shows, and the player's own
+// board times and PB history. Play, Practice, Watch
 // and Video say what the game would do; the toggles switch made-up feature
 // rows.
 namespace p2sr::sandbox {
@@ -37,6 +38,7 @@ namespace p2sr::sandbox {
 		static bool          watch_run( void* context, const char* map, std::int32_t row );
 		static bool          watch_video( void* context, const char* map, std::int32_t row );
 		static std::uint32_t revision( void* context );
+		static std::size_t   history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity );
 
 		// the fake boards of the chambers above.
 		void fill_boards( );

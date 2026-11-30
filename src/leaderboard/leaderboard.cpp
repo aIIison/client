@@ -259,6 +259,18 @@ namespace p2sr {
 		return leaderboard::profile_url( "x://", profile ).empty( ) ? invalid_board_request : queue( board_request_t::profile, profile, leaderboard::source_t::new_boards );
 	}
 
+	board_request_id_t Leaderboard::request_scores( const char* profile ) {
+		return leaderboard::scores_url( "x://", profile ).empty( ) ? invalid_board_request : queue( board_request_t::scores, profile, leaderboard::source_t::new_boards );
+	}
+
+	// the key carries both ids as "<profile>/<map>"; both are digits only.
+	board_request_id_t Leaderboard::request_changelog( const char* profile, const char* map ) {
+		if( leaderboard::changelog_url( "x://", profile, map ).empty( ) )
+			return invalid_board_request;
+
+		return queue( board_request_t::changelog, std::string{ profile } + "/" + map, leaderboard::source_t::new_boards );
+	}
+
 	board_request_id_t Leaderboard::request_demo( std::int64_t demo_id, leaderboard::source_t source ) {
 		return demo_id > 0 ? queue( board_request_t::demo, std::to_string( demo_id ), source ) : invalid_board_request;
 	}
@@ -405,6 +417,16 @@ namespace p2sr {
 		case board_request_t::demo:
 			download( job, result );
 			break;
+		case board_request_t::scores:
+			fetch( job, "scores/" + job.m_key, leaderboard::scores_url( base, job.m_key.c_str( ) ), profile_ttl, result, leaderboard::source_t::new_boards );
+			break;
+		case board_request_t::changelog: {
+			const std::size_t slash = job.m_key.find( '/' );
+			const std::string profile{ job.m_key.substr( 0, slash ) };
+			const std::string map{ slash == std::string::npos ? std::string{ } : job.m_key.substr( slash + 1 ) };
+			fetch( job, "changelog/" + job.m_key, leaderboard::changelog_url( base, profile.c_str( ), map.c_str( ) ), profile_ttl, result, leaderboard::source_t::new_boards );
+			break;
+		}
 		}
 
 		return result;
@@ -512,6 +534,10 @@ namespace p2sr {
 			return leaderboard::parse_coop_board( data, size, result.m_entries );
 		case board_request_t::profile:
 			return leaderboard::parse_profile( data, size, result.m_profile );
+		case board_request_t::scores:
+			return leaderboard::parse_scores( data, size, result.m_scores );
+		case board_request_t::changelog:
+			return leaderboard::parse_changelog( data, size, result.m_changes );
 		default:
 			return false;
 		}

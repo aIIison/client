@@ -26,16 +26,50 @@ namespace p2sr::cm {
 	// the reset segments the detail panel lists.
 	inline constexpr std::size_t max_reset_rows{ 8 };
 
+	// the PB history rows the detail panel lists.
+	inline constexpr std::size_t max_history_rows{ 6 };
+
+	// the board and local PB histories merged: at most this many of each.
+	inline constexpr std::size_t max_history_sources{ 64 };
+
 	// what the boards know about a chamber.
 	struct board_entry_t {
 		std::int32_t m_world_record_ticks;  // no_time when unknown
 		std::int32_t m_rank;                // the player's place; 0 when unranked
+		std::int32_t m_pb_ticks;            // the player's own board time; no_time when unknown
+	};
+
+	// one PB of a chamber's history: a board run, a run set with the client,
+	// or both when they are the same time.
+	struct pb_record_t {
+		std::int32_t m_ticks;
+		std::int64_t m_set_at;  // unix seconds
+		bool         m_board;
+		bool         m_local;
+	};
+
+	// where the PB shown comes from.
+	enum class pb_source_t : std::uint8_t {
+		none,
+		local,  // set with the client, better than the board time (or no board time)
+		board,  // the board time, better than any local run
+		both,   // the same time on the board and set with the client
+	};
+
+	// one row of the detail panel's PB history.
+	struct history_row_t {
+		char m_time[ 16 ];
+		char m_date[ 24 ];    // "2026-11-29 14:03" UTC
+		char m_source[ 16 ];  // "Board", "Client", "Board, client"
 	};
 
 	// the boards' answer for a map; false (or a null lookup) shows "—".
+	// history gives the player's board PBs of the map, newest first; null
+	// leaves only the local ones.
 	struct board_source_t {
 		bool ( *m_lookup )( void* context, const char* map, board_entry_t& entry );
 		void* m_context;
+		std::size_t ( *m_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
 	};
 
 	// one chamber row, as RML binds it.
@@ -88,6 +122,10 @@ namespace p2sr::cm {
 		char                                           m_session[ 64 ];  // "This session 7/12 · 58% · best 9.80"
 		std::array< hud::reset_row_t, max_reset_rows > m_resets;
 		std::size_t                                    m_reset_count;
+		pb_source_t                                    m_pb_source;
+		char                                           m_pb_note[ 48 ];  // "From the boards", "Set with the client"; empty without a PB
+		std::array< history_row_t, max_history_rows >  m_history;
+		std::size_t                                    m_history_count;
 	};
 
 	// the chapter's title line: "Chapter 1 · The Courtesy Call",
@@ -108,12 +146,24 @@ namespace p2sr::cm {
 	// the pills: single player chapters, then the coop courses.
 	void build_tabs( std::array< chapter_tab_t, chapter_count >& tabs ) noexcept;
 
-	// the sum of PBs (only when every chamber has one) and the completed count.
-	void build_summary( const Store& store, std::size_t chapter, summary_t& summary );
+	// the PB a chamber shows: the better of the local and the board time
+	// (no_time for none), and where it comes from. a tie is the same run.
+	pb_source_t best_pb( std::int32_t local_ticks, std::int32_t board_ticks, std::int32_t& ticks ) noexcept;
 
-	// the panel for a chamber (into cm_maps): PB, the boards' numbers, the
-	// last finished attempts from the history graph (3.2) and this session's
-	// attempts in the current mode. session may be null.
+	// a chamber's PB history: the local PBs (newest first, as the store
+	// gives them) and the board's (newest first) merged, newest first, each
+	// time once. a board run and a local PB of the same time are one run,
+	// dated when it was first seen. returns the record count.
+	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board, std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept;
+
+	// the sum of PBs (only when every chamber has one) and the completed
+	// count, with each chamber's PB as best_pb picks it.
+	void build_summary( const Store& store, std::size_t chapter, const board_source_t& board, summary_t& summary );
+
+	// the panel for a chamber (into cm_maps): PB and where it comes from,
+	// the boards' numbers, the merged PB history, the last finished
+	// attempts from the history graph (3.2) and this session's attempts in
+	// the current mode. session may be null.
 	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index, const board_source_t& board, detail_t& detail );
 
 	// a coop map (mp_coop_*): it never starts in single player (#168).

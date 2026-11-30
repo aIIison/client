@@ -492,6 +492,9 @@ namespace p2sr {
 			cm_actions.m_board_revision = []( void* context ) {
 				return static_cast< Client* >( context )->m_boards.revision( );
 			};
+			cm_actions.m_board_history = []( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity ) {
+				return static_cast< Client* >( context )->m_boards.history( map, records, capacity );
+			};
 			// without the boards the browser keeps its own panel only.
 			if( !feature_available( feature_t::leaderboards ) )
 				cm_actions.m_board_panel = nullptr;

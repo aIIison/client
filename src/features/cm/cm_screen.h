@@ -17,7 +17,8 @@
 // the challenge mode browser (docs/mockups/challengemode.png): the main
 // menu's Challenge Mode entry opens it over the menu. Chapter pills (single
 // player, then coop), the chamber table, a search, the chapter's sum of PBs
-// and the selected chamber's panel with its history bars, three toggles and
+// and the selected chamber's panel with its history bars, its PB history
+// (the boards' and the local PBs), three toggles and
 // Play, Practice and Watch PB demo. What it does to the game goes through
 // cm_actions_t, which the client provides. It is built when it opens and
 // rebuilt only when the store or the chapter changes; while it is closed no
@@ -52,6 +53,9 @@ namespace p2sr::cm {
 		// bumped when the boards' answers changed, so the table and panel
 		// are built again; null never rebuilds for the boards.
 		std::uint32_t ( *m_board_revision )( void* context );
+		// the player's board PBs of a chamber, newest first, for the PB
+		// history (boards::Boards::history); null lists the local ones only.
+		std::size_t ( *m_board_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
 		void* m_context;
 	};
 
@@ -117,13 +121,19 @@ namespace p2sr::cm {
 		bool watch( );
 		void toggle( toggle_t which );
 
-		// the panel's tabs: the chamber's own runs, or its board.
+		// the panel's tabs: the chamber's own runs, its PB history, or its
+		// board. showing one hides the other; false for both is the runs.
 		void show_board( bool board );
+		void show_history( bool history );
 		bool watch_run( std::int32_t row );
 		bool watch_video( std::int32_t row );
 
 		bool board_shown( ) const noexcept {
 			return m_board_tab;
+		}
+
+		bool history_shown( ) const noexcept {
+			return m_history_tab;
 		}
 
 		const boards::board_panel_t& board_panel( ) const noexcept {
@@ -188,7 +198,7 @@ namespace p2sr::cm {
 		bool          partner_missing( const cm_map_t& map ) const;
 
 		board_source_t board( ) const noexcept {
-			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context };
+			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
 		}
 
 		static void on_mode_changed( void* context, const mode_changed_event_t& event );
@@ -229,6 +239,7 @@ namespace p2sr::cm {
 		bool                                                              m_has_board{ };      // the Board tab shows
 		bool                                                              m_needs_partner{ };  // a coop chamber, and no partner
 		bool                                                              m_board_tab{ };
+		bool                                                              m_history_tab{ };
 		boards::board_panel_t                                             m_panel{ };
 		bool                                                              m_legal{ true };
 		char                                                              m_badge[ 40 ]{ };

@@ -9,6 +9,7 @@
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <utility>
 
 namespace p2sr::boards {
@@ -76,11 +77,17 @@ namespace p2sr::boards {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		cancel_download( );
-		for( map_board_t& board : m_boards ) {
-			if( m_sources.m_leaderboard && board.m_request != invalid_board_request )
-				m_sources.m_leaderboard->cancel( board.m_request );
-			board = { };
+		if( Leaderboard* source = m_sources.m_leaderboard ) {
+			for( const map_board_t& board : m_boards ) {
+				source->cancel( board.m_request );
+				source->cancel( board.m_changes_request );
+			}
+			source->cancel( m_scores_request );
 		}
+		for( map_board_t& board : m_boards )
+			board = { };
+		m_scores_request = invalid_board_request;
+		forget_player( );
 		m_pending          = 0;
 		m_installed        = false;
 		m_steam_id_setting = invalid_setting;
@@ -105,6 +112,7 @@ namespace p2sr::boards {
 			return;
 
 		copy_text( m_profile, text );
+		forget_player( );
 		++m_revision;
 		if( Config* config = m_sources.m_config ) {
 			if( m_steam_id_setting != invalid_setting && config->set_text( m_steam_id_setting, text ) )
@@ -144,14 +152,61 @@ namespace p2sr::boards {
 			board.m_asked_at = now( );
 	}
 
-	bool Boards::fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const {
-		if( !board.m_known || board.m_entries.empty( ) )
-			return false;
+	// the player's times on every map, the same way: once per profile_ttl,
+	// answered from the cache within it and when offline.
+	void Boards::ask_scores( ) {
+		Leaderboard* source = m_sources.m_leaderboard;
+		if( !m_installed || !m_enabled || !source || !m_profile[ 0 ] || m_scores_request != invalid_board_request )
+			return;
+		if( m_scores_asked_at != 0 && now( ) - m_scores_asked_at < Leaderboard::profile_ttl )
+			return;
 
-		const std::int32_t you     = find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile );
-		entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score, timer::default_interval_per_tick );
-		entry.m_rank               = you >= 0 ? board.m_entries[ static_cast< std::size_t >( you ) ].m_rank : 0;
-		return true;
+		m_scores_request = source->request_scores( m_profile );
+		if( m_scores_request == invalid_board_request )
+			return;
+
+		++m_pending;
+		m_scores_asked_at = now( );
+	}
+
+	void Boards::ask_changes( std::size_t index ) {
+		map_board_t& board  = m_boards[ index ];
+		Leaderboard* source = m_sources.m_leaderboard;
+		if( !m_installed || !m_enabled || !source || !m_profile[ 0 ] || board.m_changes_request != invalid_board_request )
+			return;
+		if( board.m_changes_asked_at != 0 && now( ) - board.m_changes_asked_at < Leaderboard::profile_ttl )
+			return;
+
+		board.m_changes_request = source->request_changelog( m_profile, board_map_id( cm_maps[ index ].m_file ) );
+		if( board.m_changes_request == invalid_board_request )
+			return;
+
+		++m_pending;
+		board.m_changes_asked_at = now( );
+	}
+
+	// another player (or none): the last one's times and changelogs go, and
+	// answers still out for them are dropped when they arrive.
+	void Boards::forget_player( ) {
+		m_scores_asked_at = 0;
+		for( map_board_t& board : m_boards ) {
+			board.m_changes.clear( );
+			board.m_changes_asked_at = 0;
+			board.m_pb_ticks         = no_time;
+			board.m_pb_set_at        = 0;
+		}
+	}
+
+	bool Boards::fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const {
+		entry            = { no_time, 0, board.m_pb_ticks };
+		const bool known = board.m_known && !board.m_entries.empty( );
+		if( known ) {
+			const std::int32_t you     = find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile );
+			entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score, timer::default_interval_per_tick );
+			entry.m_rank               = you >= 0 ? board.m_entries[ static_cast< std::size_t >( you ) ].m_rank : 0;
+		}
+
+		return known || board.m_pb_ticks != no_time;
 	}
 
 	bool Boards::lookup( const char* map, cm::board_entry_t& entry ) {
@@ -159,8 +214,31 @@ namespace p2sr::boards {
 		if( !board )
 			return false;
 
+		ask_scores( );
 		ask( static_cast< std::size_t >( board - m_boards.data( ) ), false );
 		return fill_entry( *board, entry );
+	}
+
+	std::size_t Boards::history( const char* map, cm::pb_record_t* records, std::size_t capacity ) {
+		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
+		if( !board || !records )
+			return 0;
+
+		ask_scores( );
+		ask_changes( static_cast< std::size_t >( board - m_boards.data( ) ) );
+
+		// the changelog, then the current time in case the changelog isn't
+		// in yet; the browser's merge keeps each time once.
+		std::size_t count{ };
+		for( const cm::pb_record_t& change : board->m_changes ) {
+			if( count == capacity )
+				break;
+			records[ count++ ] = change;
+		}
+		if( board->m_pb_ticks != no_time && count < capacity )
+			records[ count++ ] = { board->m_pb_ticks, board->m_pb_set_at, true, false };
+
+		return count;
 	}
 
 	bool Boards::peek( const char* map, cm::board_entry_t& entry ) {
@@ -302,6 +380,33 @@ namespace p2sr::boards {
 		}
 	}
 
+	// the player's times, cached or fresh. a failure keeps what is known;
+	// so does an answer for a player who is no longer "you".
+	void Boards::take_scores( board_result_t& result ) {
+		m_scores_request = invalid_board_request;
+		if( m_pending > 0 )
+			--m_pending;
+		if( result.m_key == m_profile && ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) )
+			set_scores( result.m_scores );
+	}
+
+	void Boards::take_changes( board_result_t& result ) {
+		for( map_board_t& board : m_boards ) {
+			if( board.m_changes_request != result.m_id )
+				continue;
+
+			board.m_changes_request = invalid_board_request;
+			if( m_pending > 0 )
+				--m_pending;
+
+			const char*       map = cm_maps[ static_cast< std::size_t >( &board - m_boards.data( ) ) ].m_file;
+			const std::string key = std::string{ m_profile } + "/" + board_map_id( map );
+			if( result.m_key == key && ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) )
+				set_changes( map, result.m_changes );
+			return;
+		}
+	}
+
 	void Boards::finish_download( const board_result_t& result ) {
 		m_download = invalid_board_request;
 		++m_revision;
@@ -327,6 +432,15 @@ namespace p2sr::boards {
 			if( result.m_request == board_request_t::demo ) {
 				if( result.m_id == m_download )
 					finish_download( result );
+				continue;
+			}
+			if( result.m_request == board_request_t::scores ) {
+				if( result.m_id == m_scores_request )
+					take_scores( result );
+				continue;
+			}
+			if( result.m_request == board_request_t::changelog ) {
+				take_changes( result );
 				continue;
 			}
 			take( result );
@@ -356,6 +470,36 @@ namespace p2sr::boards {
 		board->m_fetched_at = fetched_at;
 		board->m_asked_at   = now( );
 		board->m_known      = true;
+		++m_revision;
+	}
+
+	void Boards::set_scores( const std::vector< leaderboard::score_t >& scores ) {
+		for( map_board_t& board : m_boards ) {
+			board.m_pb_ticks  = no_time;
+			board.m_pb_set_at = 0;
+		}
+		for( const leaderboard::score_t& score : scores ) {
+			const std::int32_t index = board_map_index( score.m_map );
+			if( index < 0 )
+				continue;
+
+			map_board_t& board = m_boards[ static_cast< std::size_t >( index ) ];
+			board.m_pb_ticks   = ticks_from_centiseconds( score.m_score, timer::default_interval_per_tick );
+			board.m_pb_set_at  = leaderboard::timestamp_seconds( score.m_timestamp );
+		}
+		m_scores_asked_at = now( );
+		++m_revision;
+	}
+
+	void Boards::set_changes( const char* map, const std::vector< leaderboard::change_t >& changes ) {
+		map_board_t* board = find_board( map );
+		if( !board )
+			return;
+
+		board->m_changes.clear( );
+		for( const leaderboard::change_t& change : changes )
+			board->m_changes.push_back( { ticks_from_centiseconds( change.m_score, timer::default_interval_per_tick ), leaderboard::timestamp_seconds( change.m_timestamp ), true, false } );
+		board->m_changes_asked_at = now( );
 		++m_revision;
 	}
 

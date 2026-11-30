@@ -69,11 +69,19 @@ namespace p2sr::boards {
 			return m_profile;
 		}
 
-		// WR and the player's rank for the browser's table and panel. a
-		// board older than Leaderboard::board_ttl (or never asked for) is
-		// asked for; the answer arrives a few frames later and bumps
-		// revision( ). false while nothing is known.
+		// WR, the player's rank and their own board time for the browser's
+		// table and panel. a board older than Leaderboard::board_ttl (or
+		// never asked for) is asked for, and the player's times on every
+		// map once per Leaderboard::profile_ttl; the answers arrive a few
+		// frames later and bump revision( ). offline, the cached answers
+		// stand in. false while nothing is known.
 		bool lookup( const char* map, cm::board_entry_t& entry );
+
+		// the player's board PBs of a chamber, newest first, for its PB
+		// history: their changelog on the map (asked for like lookup, once
+		// per Leaderboard::profile_ttl) and their current time. returns the
+		// record count.
+		std::size_t history( const char* map, cm::pb_record_t* records, std::size_t capacity );
 
 		// the same for the main menu, which never reaches the network: what
 		// is known, else the chamber's board from the cache (once).
@@ -109,6 +117,11 @@ namespace p2sr::boards {
 		// answered.
 		void set_board( const char* map, std::vector< leaderboard::board_entry_t > entries, board_status_t status, leaderboard::source_t source, std::int64_t fetched_at );
 
+		// the player's times on every map and their changelog on one, as
+		// if the leaderboard had answered for the current Steam ID.
+		void set_scores( const std::vector< leaderboard::score_t >& scores );
+		void set_changes( const char* map, const std::vector< leaderboard::change_t >& changes );
+
 	private:
 		// the last answer for one chamber.
 		struct map_board_t {
@@ -120,11 +133,25 @@ namespace p2sr::boards {
 			board_request_id_t                        m_request{ invalid_board_request };
 			bool                                      m_known{ };       // an answer arrived
 			bool                                      m_cache_read{ };  // peek read the cache
+
+			// the player's changelog on this chamber, as PB records.
+			std::vector< cm::pb_record_t > m_changes;
+			std::int64_t                   m_changes_asked_at{ };
+			board_request_id_t             m_changes_request{ invalid_board_request };
+
+			// the player's own time from their scores; no_time for none.
+			std::int32_t m_pb_ticks{ no_time };
+			std::int64_t m_pb_set_at{ };
 		};
 
 		map_board_t* find_board( const char* map ) noexcept;
 		void         ask( std::size_t index, bool cache_only );
+		void         ask_scores( );
+		void         ask_changes( std::size_t index );
+		void         forget_player( );
 		void         take( board_result_t& result );
+		void         take_scores( board_result_t& result );
+		void         take_changes( board_result_t& result );
 		void         finish_download( const board_result_t& result );
 		std::int64_t now( ) const;
 		bool         fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
@@ -140,6 +167,11 @@ namespace p2sr::boards {
 		std::size_t      m_pending{ };  // board requests out
 
 		std::array< map_board_t, cm_map_count > m_boards;
+
+		// the player's scores: when the network was last asked, and the
+		// request out.
+		std::int64_t       m_scores_asked_at{ };
+		board_request_id_t m_scores_request{ invalid_board_request };
 
 		// the one demo download: its request, the map and the run's title,
 		// what it last reported, and why the last one failed.
