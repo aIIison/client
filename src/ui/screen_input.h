@@ -27,6 +27,21 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t f1{ 107 };
 }
 
+// a key capture (a key binder waiting for the next key): while an element
+// with id element_id shows in an open screen, the UI hands every key press,
+// mouse button and wheel notch to it as one event named event, instead of
+// letting RmlUi act on it (Space and Enter would click the focused button,
+// Tab move the focus, a click press what is under the cursor, the wheel
+// scroll). A click inside the element itself still reaches its buttons. The
+// event carries key_identifier (RmlUi's, 0 for none), button (0 left,
+// 1 right, 2 middle, 3 and 4 the side buttons, -1 for none) and wheel (-1 up,
+// 1 down, 0 for none):
+//   <div id="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+namespace p2sr::ui_capture {
+	inline constexpr const char* element_id{ "key-capture" };
+	inline constexpr const char* event{ "keycapture" };
+}
+
 namespace p2sr {
 	// event argument index as a whole number. arguments arrive as text, and
 	// RmlUi may hand integers over as "3.000000". false, leaving value as it

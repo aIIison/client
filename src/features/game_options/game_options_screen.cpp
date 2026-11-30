@@ -27,7 +27,17 @@ namespace p2sr::game_options {
 		    { "description", ui_value_t::text, offsetof( option_row_t, m_description ), sizeof( option_row_t::m_description ) },
 		    { "value", ui_value_t::text, offsetof( option_row_t, m_value ), sizeof( option_row_t::m_value ) },
 		    { "note", ui_value_t::text, offsetof( option_row_t, m_note ), sizeof( option_row_t::m_note ) },
+		    { "key_count", ui_value_t::integer, offsetof( option_row_t, m_key_count ), 0 },
+		    { "code0", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 0 * sizeof( std::int32_t ), 0 },
+		    { "code1", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 1 * sizeof( std::int32_t ), 0 },
+		    { "code2", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 2 * sizeof( std::int32_t ), 0 },
+		    { "code3", ui_value_t::integer, offsetof( option_row_t, m_key_codes ) + 3 * sizeof( std::int32_t ), 0 },
+		    { "key0", ui_value_t::text, offsetof( option_row_t, m_key_names ) + 0 * sizeof( option_row_t::m_key_names[ 0 ] ), sizeof( option_row_t::m_key_names[ 0 ] ) },
+		    { "key1", ui_value_t::text, offsetof( option_row_t, m_key_names ) + 1 * sizeof( option_row_t::m_key_names[ 0 ] ), sizeof( option_row_t::m_key_names[ 0 ] ) },
+		    { "key2", ui_value_t::text, offsetof( option_row_t, m_key_names ) + 2 * sizeof( option_row_t::m_key_names[ 0 ] ), sizeof( option_row_t::m_key_names[ 0 ] ) },
+		    { "key3", ui_value_t::text, offsetof( option_row_t, m_key_names ) + 3 * sizeof( option_row_t::m_key_names[ 0 ] ), sizeof( option_row_t::m_key_names[ 0 ] ) },
 		};
+		static_assert( row_keys == 4, "one code and key field per shown key" );
 
 		// the option an event names; option_count( ) for none.
 		std::size_t argument_option( const char* const* arguments, std::size_t count ) {
@@ -37,17 +47,6 @@ namespace p2sr::game_options {
 
 		GameOptionsScreen& screen_of( void* context ) {
 			return *static_cast< GameOptionsScreen* >( context );
-		}
-
-		// the code the engine names so, ignoring case; key_none for none.
-		std::int32_t key_named( const char* name ) noexcept {
-			for( std::int32_t code = 1; name && code <= settings::key_last; ++code ) {
-				const char* engine = settings::engine_key_name( code );
-				if( engine && equal_without_case( name, engine ) )
-					return code;
-			}
-
-			return settings::key_none;
 		}
 	}
 
@@ -114,27 +113,39 @@ namespace p2sr::game_options {
 			screen.m_model.clear_key( argument_option( arguments, count ) );
 			screen.publish( );
 		} );
-		// every key press on the page: a capture takes it (Escape cancels),
-		// otherwise Escape leaves the page.
+		event( "remove", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			std::int32_t       code{ };
+			if( argument_number( arguments, count, code, 1 ) )
+				screen.m_model.remove_key( argument_option( arguments, count ), code );
+			screen.publish( );
+		} );
+		// the capture's key, mouse button or wheel notch (ui_capture), and
+		// its Cancel.
+		event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			if( screen.m_model.capturing( ) ) {
+				screen.m_model.capture_key( settings::key_from_capture( arguments, count ) );
+				screen.publish( );
+			}
+		} );
+		event( "cancel", []( void* context, const char* const*, std::size_t ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.cancel_capture( );
+			screen.publish( );
+		} );
+		// Escape leaves the page; a capture takes its keys before they get here.
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			std::int32_t       key{ };
-			if( !argument_number( arguments, count, key ) )
+			if( !argument_number( arguments, count, key ) || key != ui_key::escape )
 				return;
 
 			if( screen.m_model.capturing( ) ) {
-				screen.m_model.capture_key( settings::key_from_ui( key ) );
+				screen.m_model.cancel_capture( );
 				screen.publish( );
-			} else if( key == ui_key::escape ) {
+			} else {
 				screen.close( );
-			}
-		} );
-		event( "mouse", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			std::int32_t       button{ };
-			if( screen.m_model.capturing( ) && argument_number( arguments, count, button ) ) {
-				screen.m_model.capture_key( settings::key_from_mouse_button( button ) );
-				screen.publish( );
 			}
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {
@@ -238,10 +249,14 @@ namespace p2sr::game_options {
 			line( std::string( done ? "set " : "couldn't set " ) + word( 2 ) + " to " + word( 3 ) );
 		} else if( verb == "bind" && count == 4 ) {
 			const std::size_t option = m_model.find( word( 2 ) );
-			const bool        done   = m_model.begin_capture( option ) && m_model.capture_key( key_named( word( 3 ) ) );
+			const bool        done   = m_model.begin_capture( option ) && m_model.capture_key( settings::key_named( word( 3 ) ) );
 			m_model.cancel_capture( );
 			publish( );
 			line( std::string( done ? "bound " : "couldn't bind " ) + word( 3 ) + " to " + word( 2 ) );
+		} else if( verb == "unbind" && count == 4 ) {
+			const bool done = m_model.remove_key( m_model.find( word( 2 ) ), settings::key_named( word( 3 ) ) );
+			publish( );
+			line( std::string( done ? "unbound " : "couldn't unbind " ) + word( 3 ) + " from " + word( 2 ) );
 		} else if( verb == "clear" && count == 3 ) {
 			const bool done = m_model.clear_key( m_model.find( word( 2 ) ) );
 			publish( );
@@ -249,7 +264,7 @@ namespace p2sr::game_options {
 		} else if( verb == "keys" && count == 3 ) {
 			line( std::string( word( 2 ) ) + " is on: " + m_model.keys_of( word( 2 ) ) );
 		} else {
-			line( "usage: p2sr_options refresh | check | set <variable> <value> | bind <command> <key> | clear <command> | keys <command>" );
+			line( "usage: p2sr_options refresh | check | set <variable> <value> | bind <command> <key> | unbind <command> <key> | clear <command> | keys <command>" );
 		}
 	}
 }

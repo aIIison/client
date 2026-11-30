@@ -26,6 +26,18 @@ namespace p2sr {
 	// so this header needn't include RmlUi's input header. 0 is KI_UNKNOWN.
 	int rml_key( os::key_t key ) noexcept;
 
+	// what a key capture takes from one input event (screen_input.h):
+	// the key as RmlUi names it, a mouse button or a wheel notch.
+	struct ui_capture_t {
+		std::int32_t m_key_identifier;  // 0 for none
+		std::int32_t m_button;          // 0 left .. 4 the second side button; -1 for none
+		std::int32_t m_wheel;           // -1 up, 1 down, 0 for none
+	};
+
+	// false for the events a capture leaves alone: moves, releases, typed
+	// text and keys RmlUi has no name for.
+	bool capture_input( const os::input_event_t& event, ui_capture_t& capture ) noexcept;
+
 	// the file RmlUi means by path: relative to ui_folder (which ends in '/'),
 	// absolute as given, and "/p2sr/theme/<file>" in the client's theme
 	// folder from any document, a mod's included.
@@ -252,6 +264,7 @@ namespace p2sr {
 		// ui_backend.cpp
 		void        apply( ui_command_t& command );
 		void        apply_input( );
+		bool        deliver_capture( const os::input_event_t& event );
 		void        apply_dirty( );
 		void        show_toast( const std::string& text, std::int32_t kind );
 		void        expire_toasts( );

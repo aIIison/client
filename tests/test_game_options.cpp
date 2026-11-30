@@ -6,6 +6,8 @@
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
+#include "ui_backend.h"
+#include "window.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -16,14 +18,6 @@
 namespace p2sr::tests {
 	namespace {
 		using namespace game_options;
-
-		std::int32_t code_of( const char* name ) {
-			for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
-				if( std::strcmp( settings::engine_key_name( code ), name ) == 0 )
-					return code;
-			}
-			return settings::key_none;
-		}
 
 		// a made-up game: its cvars, its binds, the commands it was sent, and
 		// a video mode. "<cvar> <value>", bind and unbind lines change them,
@@ -48,7 +42,7 @@ namespace p2sr::tests {
 					const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
 					bound.assign( bind_start, std::strchr( bind_start, '"' ) );
 				}
-				m_binds[ code_of( key.c_str( ) ) ] = bound;
+				m_binds[ settings::key_named( key.c_str( ) ) ] = bound;
 			}
 
 			sources_t sources( ) {
@@ -211,12 +205,12 @@ namespace p2sr::tests {
 		// the engine's key bindings: pressing a key binds it, Escape cancels,
 		// and a key two actions share is shown.
 		bool test_bindings( ) {
-			fake_game_t game                        = sample_game( );
-			game.m_binds[ code_of( "w" ) ]          = "+forward; +remote_view";
-			game.m_binds[ code_of( "SPACE" ) ]      = "+jump";
-			game.m_binds[ code_of( "MWHEELDOWN" ) ] = "+jump";
-			game.m_binds[ code_of( "e" ) ]          = "+use";
-			game.m_binds[ code_of( "1" ) ]          = "toggle developer";
+			fake_game_t game                                    = sample_game( );
+			game.m_binds[ settings::key_named( "w" ) ]          = "+forward; +remote_view";
+			game.m_binds[ settings::key_named( "SPACE" ) ]      = "+jump";
+			game.m_binds[ settings::key_named( "MWHEELDOWN" ) ] = "+jump";
+			game.m_binds[ settings::key_named( "e" ) ]          = "+use";
+			game.m_binds[ settings::key_named( "1" ) ]          = "toggle developer";
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
@@ -228,27 +222,135 @@ namespace p2sr::tests {
 			const bool        escape = model.begin_capture( jump ) && value_is( model, "Jump", "Press a key" ) && !model.capture_key( settings::key_escape ) && !model.capturing( ) &&
 			                    game.m_log.empty( ) && value_is( model, "Jump", "Space, Wheel Down" );
 
-			// E did Use: Jump takes it, leaves its other keys, and says what it took.
-			const bool bound = model.begin_capture( jump ) && model.capture_key( code_of( "e" ) ) && game.m_log == "unbind \"SPACE\";unbind \"MWHEELDOWN\";bind \"e\" \"+jump\";" &&
-			                   value_is( model, "Jump", "E" ) && value_is( model, "Use", "Not bound" ) && std::strstr( row_of( model, "Jump" )->m_note, "Use" ) && model.keys_of( "+jump" ) == "e";
+			// E did Use: Jump takes it, keeps its other keys, and says what it took.
+			const bool bound = model.begin_capture( jump ) && model.capture_key( settings::key_named( "e" ) ) && game.m_log == "bind \"e\" \"+jump\";" &&
+			                   value_is( model, "Jump", "E, Space, Wheel Down" ) && value_is( model, "Use", "Not bound" ) && std::strstr( row_of( model, "Jump" )->m_note, "Use" ) &&
+			                   model.keys_of( "+jump" ) == "e, SPACE, MWHEELDOWN" && row_of( model, "Jump" )->m_key_count == 3 &&
+			                   row_of( model, "Jump" )->m_key_codes[ 1 ] == settings::key_named( "SPACE" ) && std::strcmp( row_of( model, "Jump" )->m_key_names[ 2 ], "Wheel Down" ) == 0;
 			game.m_log.clear( );
 
+			// a key the action has already sends nothing.
+			const bool again = model.begin_capture( jump ) && model.capture_key( settings::key_named( "SPACE" ) ) && game.m_log.empty( ) && !model.capturing( );
+
 			// a key bound to something off the list: the row says what it ran.
-			const bool other = model.begin_capture( model.find( "+use" ) ) && model.capture_key( code_of( "1" ) ) && game.m_log == "bind \"1\" \"+use\";" &&
+			const bool other = model.begin_capture( model.find( "+use" ) ) && model.capture_key( settings::key_named( "1" ) ) && game.m_log == "bind \"1\" \"+use\";" &&
 			                   std::strstr( row_of( model, "Use" )->m_note, "toggle developer" );
 			game.m_log.clear( );
 
 			// clearing one action of a shared key keeps the other on it.
 			const bool cleared = model.clear_key( model.find( "+forward" ) ) && game.m_log == "bind \"w\" \"+remote_view\";" && value_is( model, "Move forward", "Not bound" ) &&
 			                     value_is( model, "Remote view", "W" ) && !row_of( model, "Remote view" )->m_conflict;
+			game.m_log.clear( );
+
+			// removing one key unbinds only it; the action keeps the rest.
+			const bool removed = model.remove_key( jump, settings::key_named( "e" ) ) && game.m_log == "unbind \"e\";" && value_is( model, "Jump", "Space, Wheel Down" ) &&
+			                     !model.remove_key( jump, settings::key_named( "e" ) ) && !model.remove_key( jump, settings::key_none );
 
 			// the page reads the engine again when it opens: what it set, and a
 			// bind made in the console since.
-			game.m_binds[ code_of( "q" ) ] = "+jump";
+			game.m_binds[ settings::key_named( "q" ) ] = "+jump";
 			model.refresh( );
-			const bool kept = value_is( model, "Jump", "E, Q" ) && value_is( model, "Use", "1" ) && value_is( model, "Move forward", "Not bound" ) && model.mismatches( ) == 0;
+			const bool kept = value_is( model, "Jump", "Q, Space, Wheel Down" ) && value_is( model, "Use", "1" ) && value_is( model, "Move forward", "Not bound" ) && model.mismatches( ) == 0;
 
-			return shown && escape && bound && other && cleared && kept;
+			// more keys than the row shows one by one are still counted.
+			game.m_binds[ settings::key_named( "MOUSE4" ) ] = "+jump";
+			game.m_binds[ settings::key_named( "MOUSE5" ) ] = "+jump";
+			model.refresh( );
+			const bool many = row_of( model, "Jump" )->m_key_count == 5 && value_is( model, "Jump", "Q, Space, Mouse 4, Mouse 5, Wheel Down" );
+
+			if( !( shown && escape && bound && again && other && cleared && removed && kept && many ) )
+				std::printf( "\n  shown=%d escape=%d bound=%d again=%d other=%d cleared=%d removed=%d kept=%d many=%d log=%s\n", shown, escape, bound, again, other, cleared, removed, kept, many,
+				             game.m_log.c_str( ) );
+			return shown && escape && bound && again && other && cleared && removed && kept && many;
+		}
+
+		// a capture takes the events the game window delivers, the way the UI
+		// hands them over: Space, Enter, Tab, the arrows, Backspace, both wheel
+		// directions and the five mouse buttons each bind, and Jump ends up with
+		// all of them. Escape cancels.
+		bool test_capture_events( ) {
+			fake_game_t      game = sample_game( );
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+			const std::size_t jump = model.find( "+jump" );
+
+			const auto key = []( os::key_t key ) {
+				os::input_event_t event{ };
+				event.m_kind = os::input_kind_t::key_down;
+				event.m_key  = key;
+				return event;
+			};
+			const auto button = []( std::int32_t button ) {
+				os::input_event_t event{ };
+				event.m_kind   = os::input_kind_t::mouse_down;
+				event.m_button = button;
+				return event;
+			};
+			const auto wheel = []( float notches ) {
+				os::input_event_t event{ };
+				event.m_kind  = os::input_kind_t::mouse_wheel;
+				event.m_wheel = notches;
+				return event;
+			};
+			struct case_t {
+				os::input_event_t m_event;
+				const char*       m_name;
+			};
+			const case_t cases[]{
+			    { key( os::key_t::space ), "SPACE" },
+			    { key( os::key_t::enter ), "ENTER" },
+			    { key( os::key_t::tab ), "TAB" },
+			    { key( os::key_t::up ), "UPARROW" },
+			    { key( os::key_t::down ), "DOWNARROW" },
+			    { key( os::key_t::left ), "LEFTARROW" },
+			    { key( os::key_t::right ), "RIGHTARROW" },
+			    { key( os::key_t::backspace ), "BACKSPACE" },
+			    { wheel( 1.0f ), "MWHEELUP" },
+			    { wheel( -1.0f ), "MWHEELDOWN" },
+			    { button( 0 ), "MOUSE1" },
+			    { button( 1 ), "MOUSE2" },
+			    { button( 2 ), "MOUSE3" },
+			    { button( 3 ), "MOUSE4" },
+			    { button( 4 ), "MOUSE5" },
+			};
+
+			// the arguments of captured(ev.key_identifier, ev.button, ev.wheel), as text.
+			const auto deliver = [ &model ]( const os::input_event_t& event ) {
+				ui_capture_t capture{ };
+				if( !capture_input( event, capture ) )
+					return false;
+
+				const std::string key_text    = std::to_string( capture.m_key_identifier );
+				const std::string button_text = std::to_string( capture.m_button );
+				const std::string wheel_text  = std::to_string( capture.m_wheel );
+				const char*       arguments[]{ key_text.c_str( ), button_text.c_str( ), wheel_text.c_str( ) };
+				return model.capture_key( settings::key_from_capture( arguments, 3 ) );
+			};
+
+			bool every = true;
+			for( const case_t& entry : cases ) {
+				game.m_log.clear( );
+				const std::string expected = std::string( "bind \"" ) + entry.m_name + "\" \"+jump\";";
+				if( !model.begin_capture( jump ) || !deliver( entry.m_event ) || game.m_log != expected || model.capturing( ) ) {
+					std::printf( "\n  %s didn't bind: %s\n", entry.m_name, game.m_log.c_str( ) );
+					every = false;
+				}
+			}
+			const bool all = model.keys_of( "+jump" ) == "ENTER, SPACE, BACKSPACE, TAB, UPARROW, LEFTARROW, DOWNARROW, RIGHTARROW, MOUSE1, MOUSE2, MOUSE3, MOUSE4, MOUSE5, MWHEELUP, MWHEELDOWN";
+
+			// a release or a move isn't a press: the capture keeps waiting.
+			os::input_event_t release = key( os::key_t::space );
+			release.m_kind            = os::input_kind_t::key_up;
+			os::input_event_t move{ };
+			move.m_kind = os::input_kind_t::mouse_move;
+			game.m_log.clear( );
+			const bool waits = model.begin_capture( jump ) && !deliver( release ) && !deliver( move ) && model.capturing( ) && game.m_log.empty( );
+
+			const bool cancels = !deliver( key( os::key_t::escape ) ) && !model.capturing( ) && game.m_log.empty( );
+
+			if( !( every && all && waits && cancels ) )
+				std::printf( "\n  every=%d all=%d waits=%d cancels=%d keys=%s\n", every, all, waits, cancels, model.keys_of( "+jump" ).c_str( ) );
+			return every && all && waits && cancels;
 		}
 
 		// the pages in Settings: three entries with their summaries, and the
@@ -295,6 +397,7 @@ namespace p2sr::tests {
 		    { "game options values", test_values },
 		    { "game options video mode", test_video_mode },
 		    { "game options bindings", test_bindings },
+		    { "game options capture events", test_capture_events },
 		    { "game options screen", test_screen },
 		};
 	}

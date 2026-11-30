@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 // key settings hold the engine's key code (ButtonCode_t). These map the UI's
@@ -35,4 +36,13 @@ namespace p2sr::settings {
 	// the engine code for a UI mouse button (ev.button: 0 left, 1 right,
 	// 2 middle, 3 and 4 the side buttons); key_none for others.
 	std::int32_t key_from_mouse_button( std::int32_t button ) noexcept;
+
+	// the engine code for a key capture's event (ui/screen_input.h): its
+	// arguments key_identifier, button and wheel, as RML hands them over.
+	// key_none when it names nothing the engine binds.
+	std::int32_t key_from_capture( const char* const* arguments, std::size_t count ) noexcept;
+
+	// the code the engine names so ("SPACE", "mwheeldown"), ignoring case;
+	// key_none for none.
+	std::int32_t key_named( const char* name ) noexcept;
 }

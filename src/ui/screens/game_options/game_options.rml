@@ -7,8 +7,10 @@
 		The Video, Audio and Controls pages in Settings (task 3.17). One
 		document, added once per page (game_options/game_options_screen);
 		page says which one shows, and every row carries its page. kind is
-		0 a switch, 1 a number, 2 a choice, 3 a key binding. The values are the
-		game's own cvars and binds, read when the page opens. The navigation
+		0 a switch, 1 a number, 2 a choice, 3 a key binding: its keys one by one
+		(key0..key3 with their codes, key_count of them in all), each with its
+		own remove. The values are the game's own cvars and binds, read when the
+		page opens. The navigation
 		is Settings' own (SettingsScreen::bind_navigation), bound into this model.
 	-->
 	<style>
@@ -104,25 +106,46 @@
 			color: #ECEDEF;
 		}
 
-		.key-button {
-			min-width: 160dp;
-		}
-
-		.key-button.capturing {
-			border-color: #5B9DFF;
-			color: #5B9DFF;
-		}
-
-		.options-capture {
-			padding: 12dp 16dp;
-			border-radius: 12dp;
+		/* a key row: each key with its own remove, then add and clear. */
+		.key-chip {
+			display: inline-block;
+			height: 32dp;
+			line-height: 30dp;
+			box-sizing: border-box;
+			white-space: nowrap;
+			padding: 0dp 4dp 0dp 10dp;
+			border-radius: 8dp;
+			border: 1dp #FFFFFF1F;
 			background-color: #15171B;
-			font-size: 14dp;
-			color: #B4B9C1;
+			font-size: 13dp;
+			color: #ECEDEF;
+		}
+
+		.key-remove {
+			display: inline-block;
+			vertical-align: middle;
+			margin-left: 6dp;
+			width: 22dp;
+			height: 22dp;
+			line-height: 22dp;
+			border-radius: 6dp;
+			text-align: center;
+			color: #868C96;
+		}
+
+		.key-remove:hover {
+			background-color: #FFFFFF1A;
+			color: #ECEDEF;
+		}
+
+		.key-more,
+		.key-none {
+			font-size: 13dp;
+			color: #868C96;
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="game_options" data-event-show="opened()" data-event-keydown="key(ev.key_identifier)" data-event-mousedown="mouse(ev.button)">
+<body template="p2sr-screen" data-model="game_options" data-event-show="opened()" data-event-keydown="key(ev.key_identifier)">
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
@@ -142,7 +165,10 @@
 				<span class="title-s text-strong" style="flex: 1 1 auto;">{{ title }}</span>
 				<div class="button small" data-event-click="close()">Close</div>
 			</div>
-			<div class="options-capture" data-if="capturing">Press the key or mouse button to bind. Esc cancels.</div>
+			<div id="key-capture" class="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+				<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
+				<div class="button small" data-event-click="cancel()">Cancel</div>
+			</div>
 
 			<div class="settings-list">
 				<div data-for="row : rows">
@@ -163,8 +189,14 @@
 								<span class="choice-value">{{ row.value }}</span>
 								<div class="button small" data-event-click="step(row.id, 1)"><img src="../../theme/icons/chevron-right.tga"/></div>
 							</div>
-							<div class="button small key-button" data-if="row.kind == 3" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
-							<div class="button small" data-if="row.kind == 3" data-event-click="clear(row.id)">Clear</div>
+							<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>
+							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0"><span>{{ row.key0 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code0)">&#215;</div></div>
+							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 1"><span>{{ row.key1 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code1)">&#215;</div></div>
+							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 2"><span>{{ row.key2 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code2)">&#215;</div></div>
+							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 3"><span>{{ row.key3 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code3)">&#215;</div></div>
+							<span class="key-more" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 4">+{{ row.key_count - 4 }}</span>
+							<div class="button small key-button" data-if="row.kind == 3" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.capturing ? 'Press a key' : 'Add key' }}</div>
+							<div class="button small" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0" data-event-click="clear(row.id)">Clear</div>
 						</div>
 					</div>
 				</div>

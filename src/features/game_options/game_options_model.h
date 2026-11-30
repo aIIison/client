@@ -67,6 +67,10 @@ namespace p2sr::game_options {
 		void* m_context;
 	};
 
+	// the keys a key row shows one by one, each with its own remove; more
+	// are counted after them.
+	inline constexpr std::size_t row_keys{ 4 };
+
 	// one row as RML binds it (plain fields, fixed buffers).
 	struct option_row_t {
 		std::int32_t m_id;    // the option, for the events
@@ -84,6 +88,9 @@ namespace p2sr::game_options {
 		char         m_description[ 160 ];
 		char         m_value[ 48 ];  // what the control shows
 		char         m_note[ 96 ];
+		std::int32_t m_key_count;                    // a key row's keys, all of them
+		std::int32_t m_key_codes[ row_keys ];        // the first ones' engine codes
+		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
 	};
 
 	// the binds the page knows, one command per engine key code.
@@ -129,12 +136,18 @@ namespace p2sr::game_options {
 		// console's p2sr_options; option_count( ) when there is none.
 		std::size_t find( const char* name ) const noexcept;
 
-		// key rows: capture waits for the next key; Escape cancels it, a key
-		// the engine can name binds it. the key is taken from whatever held
-		// it before, and the action leaves its other keys.
+		// key rows: capture waits for the next key; Escape cancels it (the
+		// game ignores binds on Escape: a run of tests/game/options.cfg left
+		// "bind ESCAPE" without effect), a key the engine can name is added
+		// to the action's keys. the key is taken from whatever held it
+		// before; the action keeps its other keys.
 		bool begin_capture( std::size_t option );
 		bool capture_key( std::int32_t engine_code );
 		void cancel_capture( );
+
+		// unbinds one key of an action, keeping its other keys and whatever
+		// else the key does; clear_key unbinds all of them.
+		bool remove_key( std::size_t option, std::int32_t engine_code );
 		bool clear_key( std::size_t option );
 
 		bool capturing( ) const noexcept {
@@ -177,6 +190,7 @@ namespace p2sr::game_options {
 		bool run( const char* command );
 		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
 		bool bind( std::int32_t code, const char* command );
+		bool add_key( std::int32_t code );
 
 		sources_t                                        m_sources{ };
 		std::array< value_t, max_options >               m_values{ };

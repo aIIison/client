@@ -115,17 +115,12 @@
 			min-width: 96dp;
 		}
 
-		.key-button.capturing {
-			border-color: #5B9DFF;
-			color: #5B9DFF;
-		}
-
 		.reset {
 			opacity: 0.7;
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="settings" data-event-keydown="key(ev.key_identifier)" data-event-mousedown="mouse(ev.button)">
+<body template="p2sr-screen" data-model="settings" data-event-keydown="key(ev.key_identifier)">
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
@@ -149,6 +144,11 @@
 					<div class="segment" data-class-selected="profile == 2" data-event-click="profile(2)">Practice</div>
 				</div>
 				<div class="button small" data-event-click="close()">Close</div>
+			</div>
+
+			<div id="key-capture" class="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+				<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
+				<div class="button small" data-event-click="cancel()">Cancel</div>
 			</div>
 
 			<div class="settings-list">

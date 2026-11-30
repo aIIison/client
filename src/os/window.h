@@ -82,7 +82,7 @@ namespace p2sr::os {
 
 	enum class input_kind_t : std::uint8_t {
 		mouse_move,  // m_x, m_y: client-area pixels
-		mouse_down,  // m_button: 0 left, 1 right, 2 middle
+		mouse_down,  // m_button: 0 left, 1 right, 2 middle, 3 and 4 the side buttons
 		mouse_up,
 		mouse_wheel,  // m_wheel: notches, positive away from the user
 		key_down,     // m_key

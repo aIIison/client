@@ -6,16 +6,6 @@
 #include <cstring>
 
 namespace p2sr::sandbox {
-	namespace {
-		std::int32_t code_of( const char* name ) {
-			for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
-				if( std::strcmp( settings::engine_key_name( code ), name ) == 0 )
-					return code;
-			}
-			return settings::key_none;
-		}
-	}
-
 	SampleGameOptions::SampleGameOptions( Ui& ui, settings::SettingsScreen& settings )
 	    : m_ui( ui ), m_settings( settings ) {
 	}
@@ -49,7 +39,7 @@ namespace p2sr::sandbox {
 				const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
 				bound.assign( bind_start, std::strchr( bind_start, '"' ) );
 			}
-			options.m_binds[ code_of( key.c_str( ) ) ] = bound;
+			options.m_binds[ settings::key_named( key.c_str( ) ) ] = bound;
 		}
 		return true;
 	}
@@ -92,6 +82,7 @@ namespace p2sr::sandbox {
 		    { "d", "+moveright" },
 		    { "SPACE", "+jump" },
 		    { "MWHEELDOWN", "+jump" },
+		    { "MWHEELUP", "+jump" },
 		    { "SHIFT", "+duck" },
 		    { "e", "+use" },
 		    { "MOUSE1", "+attack" },
@@ -104,7 +95,7 @@ namespace p2sr::sandbox {
 		    { "`", "toggleconsole" },
 		};
 		for( const auto& bind : binds )
-			m_binds[ code_of( bind[ 0 ] ) ] = bind[ 1 ];
+			m_binds[ settings::key_named( bind[ 0 ] ) ] = bind[ 1 ];
 
 		game_options::sources_t sources{ };
 		sources.m_variable   = &variable;
