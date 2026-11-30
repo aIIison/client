@@ -1,6 +1,5 @@
 #include "coop_logic.h"
 
-#include <cmath>
 #include <cstring>
 
 namespace p2sr {
@@ -20,14 +19,6 @@ namespace p2sr {
 		default:
 			return "unknown";
 		}
-	}
-
-	std::int32_t ticks_from_centiseconds( std::int32_t centiseconds, float interval ) noexcept {
-		if( !( interval > 0.0f ) || centiseconds < 0 )
-			return 0;
-
-		const double seconds = ( static_cast< double >( centiseconds ) + 0.5 ) / 100.0;
-		return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( interval ) ) );
 	}
 
 	bool cm_end_flags_from_skin( std::int32_t skin, cm_end_flags_t& flags ) noexcept {

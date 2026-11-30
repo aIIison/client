@@ -10,6 +10,7 @@
 #include "bridge_logic.h"
 #include "console_commands.h"
 #include "coop_logic.h"
+#include "ticks.h"
 #include "detour.h"
 #include "engine_signatures.h"
 #include "functor.h"

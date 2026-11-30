@@ -2,9 +2,9 @@
 
 #include "menu/menu_model.h"
 #include "text.h"
+#include "ticks.h"
 #include "timer/timer.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -54,7 +54,7 @@ namespace p2sr::boards {
 				std::snprintf( row.m_name, sizeof( row.m_name ), "%s & %s", entry.m_runners[ 0 ].m_name, entry.m_runners[ 1 ].m_name );
 			else
 				copy_text( row.m_name, entry.m_runners[ 0 ].m_name );
-			timer::format_time( ticks_from_centiseconds( entry.m_score ), row.m_time, sizeof( row.m_time ) );
+			timer::format_time( ticks_from_centiseconds( entry.m_score, timer::default_interval_per_tick ), row.m_time, sizeof( row.m_time ) );
 
 			char url[ 160 ];
 			row.m_you        = you;
@@ -62,12 +62,6 @@ namespace p2sr::boards {
 			row.m_can_watch  = demo_runner( entry ) != nullptr;
 			row.m_has_video  = video_url( entry, url, sizeof( url ) );
 		}
-	}
-
-	std::int32_t ticks_from_centiseconds( std::int32_t centiseconds ) noexcept {
-		// a tick is 5/3 hundredths; times are rounded to hundredths, so the
-		// nearest tick is the one the time came from.
-		return static_cast< std::int32_t >( std::llround( static_cast< double >( centiseconds ) / ( static_cast< double >( timer::default_interval_per_tick ) * 100.0 ) ) );
 	}
 
 	std::int32_t find_entry( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile ) noexcept {

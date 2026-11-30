@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "engine_signatures.h"
+#include "ticks.h"
 #include "vmt.h"
 
 #include <cstdio>

@@ -611,7 +611,8 @@ Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
 - **Module:** `server.dll`, the CM result writer (part of `0x103d64a0`, at `0x103d6500`).
 - **Function:** `movss xmm0, [esi + 0x164c]` (`fNumSecondsTaken`), `mulss` by `100.0`,
   `cvttss2si`: the centiseconds the message carries are the seconds times 100, **truncated**.
-- **Used by:** `ticks_from_centiseconds( cs, interval ) = round( (cs + 0.5) / 100 / interval )`.
+- **Used by:** `ticks_from_centiseconds( cs, interval ) = round( (cs + 0.5) / 100 / interval )` in
+  `src/core/ticks.h`, shared with the boards (a board score is the same kind of centisecond time).
   With 60 ticks a second a whole tick count `t` gives `cs = floor( 5t / 3 )`, and the middle of
   the cent lands within 0.3 ticks of `t`, so it rounds back to `t`. When `5t / 3` is a whole
   number, the float sum can sit just under it and the server sends one cent less; that also

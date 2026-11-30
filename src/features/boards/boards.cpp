@@ -3,6 +3,8 @@
 #include "board_maps.h"
 #include "clock.h"
 #include "text.h"
+#include "ticks.h"
+#include "timer/timer.h"
 
 #include <cinttypes>
 #include <cstdio>
@@ -147,7 +149,7 @@ namespace p2sr::boards {
 			return false;
 
 		const std::int32_t you     = find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile );
-		entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score );
+		entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score, timer::default_interval_per_tick );
 		entry.m_rank               = you >= 0 ? board.m_entries[ static_cast< std::size_t >( you ) ].m_rank : 0;
 		return true;
 	}

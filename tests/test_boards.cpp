@@ -11,6 +11,7 @@
 #include "leaderboard.h"
 #include "store.h"
 #include "test_support.h"
+#include "ticks.h"
 #include "tests.h"
 #include "text.h"
 #include "screen_input.h"
@@ -142,10 +143,10 @@ namespace p2sr::tests {
 			bool      round_trip = true;
 			const int scores[]{ 2243, 2253, 942, 13392, 2, 0 };
 			for( const int score : scores ) {
-				timer::format_time( boards::ticks_from_centiseconds( score ), time, sizeof( time ) );
-				round_trip = round_trip && timer::ticks_to_centiseconds( boards::ticks_from_centiseconds( score ) ) == score;
+				timer::format_time( ticks_from_centiseconds( score, timer::default_interval_per_tick ), time, sizeof( time ) );
+				round_trip = round_trip && timer::ticks_to_centiseconds( ticks_from_centiseconds( score, timer::default_interval_per_tick ) ) == score;
 			}
-			timer::format_time( boards::ticks_from_centiseconds( 13392 ), time, sizeof( time ) );
+			timer::format_time( ticks_from_centiseconds( 13392, timer::default_interval_per_tick ), time, sizeof( time ) );
 
 			// YouTube with its start time, else the autorender; ids only.
 			const auto entries = sp_board( );
@@ -315,7 +316,7 @@ namespace p2sr::tests {
 			boards::board_panel_t panel{ };
 			rig.m_boards.panel( "sp_a1_intro3", panel );
 			const bool loading = panel.m_loading && panel.m_count == 0;
-			const bool arrived = wait_revision( rig.m_boards, revision ) && rig.m_boards.lookup( "sp_a1_intro3", entry ) && entry.m_world_record_ticks == boards::ticks_from_centiseconds( 2243 ) &&
+			const bool arrived = wait_revision( rig.m_boards, revision ) && rig.m_boards.lookup( "sp_a1_intro3", entry ) && entry.m_world_record_ticks == ticks_from_centiseconds( 2243, timer::default_interval_per_tick ) &&
 			                     entry.m_rank == 4 && rig.m_network.m_requests == 1 && rig.m_network.m_last_url.find( "/map/sp/47458" ) != std::string::npos;
 			rig.m_boards.panel( "sp_a1_intro3", panel );
 			const bool shown = !panel.m_loading && panel.m_count == 8 && panel.m_rows[ 3 ].m_you && std::strncmp( panel.m_rank, "#4 of ", 6 ) == 0 && panel.m_note[ 0 ] == '\0';

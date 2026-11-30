@@ -42,13 +42,6 @@ namespace p2sr {
 
 	const char* coop_partner_name( coop_partner_t partner ) noexcept;
 
-	// the ticks a ScoreboardTempUpdate time stands for. the server sends
-	// the seconds taken * 100, truncated (docs/re/coop.md), so the seconds
-	// lay somewhere in [centiseconds, centiseconds + 1) / 100; the middle of
-	// that range rounds to the tick the host's own count gives. exact for
-	// every whole tick count, the float drift's one cent short included.
-	std::int32_t ticks_from_centiseconds( std::int32_t centiseconds, float interval ) noexcept;
-
 	// which teams touched the end flags, from the end node's skin: 3 none,
 	// 2 the second team only, 1 the first only, 0 both. false for any
 	// other skin (not the node, or not coop).
