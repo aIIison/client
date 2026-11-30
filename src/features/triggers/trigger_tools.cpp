@@ -235,7 +235,7 @@ namespace p2sr::triggers {
 		if( m_sources.m_hotkeys )
 			m_sources.m_hotkeys->unbind( this );
 		if( m_drawn && m_sources.m_draw )
-			m_sources.m_draw->clear( );
+			m_sources.m_draw->clear( draw_layer_t::triggers );
 		if( m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
@@ -546,12 +546,12 @@ namespace p2sr::triggers {
 		// off: the overlay is cleared once and then left alone.
 		if( !editing && !viewing ) {
 			if( m_drawn )
-				draw->clear( );
+				draw->clear( draw_layer_t::triggers );
 			m_drawn = false;
 			return;
 		}
 
-		draw->clear( );
+		draw->clear( draw_layer_t::triggers );
 		if( editing )
 			draw_set( *draw, m_editor.set( ), m_editor.selected( ), true );
 		else

@@ -615,7 +615,7 @@ namespace p2sr {
 			return;
 		bridge->m_debug_draw = !bridge->m_debug_draw;
 		if( !bridge->m_debug_draw )
-			bridge->m_world_draw.clear( );
+			bridge->m_world_draw.clear( draw_layer_t::debug );
 		console_print( "[p2sr] p2sr_debug_draw: %s%s\n", bridge->m_debug_draw ? "on" : "off", bridge->m_screen_lines ? "" : " (nothing draws: no UI)" );
 	}
 
@@ -624,10 +624,10 @@ namespace p2sr {
 		const vector_t        centre{ player.m_position.m_x, player.m_position.m_y, player.m_position.m_z + 36.0f };
 		constexpr float       radians = 3.14159265f / 180.0f;
 		const vector_t        ahead{ centre.m_x + 150.0f * std::cos( player.m_angles.m_y * radians ), centre.m_y + 150.0f * std::sin( player.m_angles.m_y * radians ), centre.m_z };
-		m_world_draw.clear( );
-		m_world_draw.add_box( centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y, 0xFF00FFFFu );
-		m_world_draw.add_line( centre, ahead, 0xFFFFFF00u );
-		m_world_draw.add_text( ahead, "P2SR 0123", 0xFFFFFFFFu );
+		m_world_draw.clear( draw_layer_t::debug );
+		m_world_draw.add_box( draw_layer_t::debug, centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y, 0xFF00FFFFu );
+		m_world_draw.add_line( draw_layer_t::debug, centre, ahead, 0xFFFFFF00u );
+		m_world_draw.add_text( draw_layer_t::debug, ahead, "P2SR 0123", 0xFFFFFFFFu );
 	}
 
 	bool EngineBridge::run_command( const char* command ) {
