@@ -1,4 +1,4 @@
-# Front-end trims and the menu cursor
+# Front-end trims, the menu cursor and the pause menu
 
 Task 2.6 (#16) and the menu cursor (#177). Format: [README](README.md).
 
@@ -233,13 +233,13 @@ test run; hiding its parent covers it whenever it opens.
   after start-up (it would sit above ours and win while enabled). Without the interface the
   cursor stays the game's and `p2sr_status` says why; it never crashes the game.
 
-## The pause menu (task 3.14, #139)
+### The pause menu (task 3.14, #139)
 
 Binaries as in the table above (`engine.dll` `49ac3268…`, `client.dll` `1b22a500…`), copies in
 `research/rea/bin/`. Linux: not checked yet, port issue #160; until then the `pause_menu` row is
 unavailable on Linux and the stock pause menu shows there.
 
-### How Esc pauses the game (the stock path the takeover keeps)
+#### How Esc pauses the game (the stock path the takeover keeps)
 
 - **Module:** `engine.dll`, `VEngineVGui001` (`CEngineVGui`, object `0x10443ea8`, vtable
   `0x1039d454`). Slots read from the vtable: 0 destructor `0x10218860`, 1 `GetPanel`
@@ -277,7 +277,7 @@ unavailable on Linux and the stock pause menu shows there.
 - **Confidence:** observed (static). **Status:** the engine part verified in REA on Windows;
   not yet run in game.
 
-### `base_mod_panel_on_game_ui_activated`, `base_mod_panel_on_game_ui_activated_prologue`
+#### `base_mod_panel_on_game_ui_activated`, `base_mod_panel_on_game_ui_activated_prologue`
 
 - **Module:** `client.dll` (Windows); `client.so` (Linux) none yet, #160.
 - **Function:** `CBaseModPanel::OnGameUIActivated` at `0x10302300` (RVA `0x302300`). It logs
@@ -305,8 +305,10 @@ unavailable on Linux and the stock pause menu shows there.
   through the trampoline. The pause from `CGameUI::OnGameUIActivated` has already happened
   either way. Resume runs `gameui_hide`, the same command as a second Esc.
 - **Evidence:** REA's Ghidra provider didn't finish its auto-analysis of the 11 MB
-  `client.dll` within its 330 s limit (repeated tries on 2026-11-29 and 30, in a REA session
-  other agents were switching between binaries). The string addresses, their cross-references,
+  `client.dll` within its 330 s startup deadline: every query, `read_bytes` included, ended in
+  `provider_timeout` (tries on 2026-11-29 and 30, also with the session to itself). The
+  deadline is REA's `REA_GHIDRA_STARTUP_TIMEOUT_MS`, which its README says to raise for large
+  binaries. The string addresses, their cross-references,
   the disassembly of both functions and the signature's match count above were read from the
   copy in `research/rea/bin/` with `pefile` and `capstone` (a string-to-push-operand scan, a
   linear disassembly from each function's first byte, and a wildcard byte scan over the whole
@@ -322,7 +324,7 @@ unavailable on Linux and the stock pause menu shows there.
   the same way. Any other path to the stock in-game menu goes through windows only that
   menu opens.
 
-### `engine_vgui_is_game_ui_visible_slot`
+#### `engine_vgui_is_game_ui_visible_slot`
 
 - **Module:** `engine.dll`, `VEngineVGui001`.
 - **Function:** slot 2 (`0x10216d50`): returns whether the GameUI's root panel (`+0x68`, the
