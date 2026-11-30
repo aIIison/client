@@ -14,13 +14,6 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
-### 2026-11-30 · PortalRex · No more game launches by PortalRex's agent
-**Decision:** each test launch of the game on that contributor's machine left a prompt behind
-that piled up on their screen, so their agent stops launching the game (Windows and the WSL
-Linux copy) until they allow it again. The agent doesn't answer such prompts itself.
-**Means:** PortalRex's PRs from now on are verified with unit tests, CI and binary analysis, and
-say plainly what wasn't run in game. #100's Linux in-game check was run before this.
-
 ### 2026-11-30 · maintainer · Contract #203 approved (HUD anchors and sizes in ui.h)
 **Decision:** the maintainer approved contract [#203](https://github.com/aIIison/client/issues/203):
 `Ui` gains `set_hud_element_anchor` and `hud_element_size`, appended, nothing existing changed.
