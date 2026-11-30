@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "demos/demos.h"
+#include "http_body.h"
 #include "store.h"
 #include "version.h"
 
@@ -38,17 +39,6 @@ namespace p2sr {
 			const auto text = path.generic_u8string( );
 
 			return std::string{ text.begin( ), text.end( ) };
-		}
-
-		// collects a JSON body in memory, refusing anything absurdly large.
-		bool append_body( void* context, const void* data, std::size_t size ) {
-			auto* body = static_cast< std::string* >( context );
-			if( body->size( ) + size > max_body )
-				return false;
-
-			body->append( static_cast< const char* >( data ), size );
-
-			return true;
 		}
 
 		// writes a download to its .part file and checks the demo magic as
@@ -427,14 +417,15 @@ namespace p2sr {
 		}
 
 		validator_t* known = validator( cache_key );
-		std::string  body;
+		http_body_t  received{ max_body };
+		std::string& body = received.m_text;
 
 		os::http_request_t request{ };
 		request.m_url          = url.c_str( );
 		request.m_user_agent   = user_agent( );
 		request.m_timeout_ms   = request_timeout_ms;
-		request.m_sink         = append_body;
-		request.m_sink_context = &body;
+		request.m_sink         = http_body_sink;
+		request.m_sink_context = &received;
 		request.m_cancel       = &m_cancel_current;
 		if( known && have_cache ) {
 			request.m_if_none_match     = known->m_etag.c_str( );
