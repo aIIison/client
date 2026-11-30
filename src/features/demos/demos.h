@@ -19,6 +19,10 @@
 // actually recorded (the engine's record command, and where its file ends
 // up) is the engine bridge's job behind DemoRecorder; this side never
 // touches the game folder itself.
+namespace p2sr {
+	class Config;
+}
+
 namespace p2sr::demos {
 	// ---- the .dem header ----------------------------------------------------------
 
@@ -71,6 +75,10 @@ namespace p2sr::demos {
 		virtual void        stop( )                           = 0;
 		virtual std::string finished_path( const char* name ) = 0;
 	};
+
+	// how many demos that aren't personal bests are kept: the "demos_keep"
+	// setting (0 keeps them all), added to config when it isn't there yet.
+	std::size_t keep_setting( Config& config );
 
 	struct demos_sources_t {
 		Events*       m_events;

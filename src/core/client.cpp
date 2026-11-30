@@ -31,13 +31,6 @@ namespace p2sr {
 			return folder.empty( ) ? std::string{ "." } : folder;
 		}
 
-		// non-PB demos kept by default; PBs are always kept.
-		constexpr const char* demos_keep_setting{ "demos_keep" };
-		constexpr double      demos_keep_default{ 100.0 };
-
-		// the base trigger sets' online update; on by default.
-		constexpr const char* trigger_updates_setting{ "triggers_base_updates" };
-
 		// the engine bridge serves p2sr_status from the console.
 		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
 			static_cast< const Client* >( client )->print_status( print, context );
@@ -104,8 +97,7 @@ namespace p2sr {
 		m_safe_mode = startup.m_safe_mode;
 		m_errors.clear( );
 		m_available.fill( false );
-		m_triggers_status[ 0 ] = '\0';
-		m_start_map[ 0 ]       = '\0';
+		m_start_map[ 0 ] = '\0';
 		// every start is in run mode: practice is chosen again each session.
 		m_mode = run_mode_t::run;
 
@@ -197,17 +189,13 @@ namespace p2sr {
 		// automatic demos record through the bridge; the files stay in the
 		// user data folder.
 		const std::string demo_folder = ( std::filesystem::u8path( m_user_data ) / "demos" ).u8string( );
-		setting_id_t      keep        = m_config.find( demos_keep_setting );
-		if( keep == invalid_setting )
-			keep = m_config.add( { demos_keep_setting, "client", "Demos", "Demos to keep", "How many demos that aren't personal bests are kept; 0 keeps them all.",
-			                       setting_type_t::integer, demos_keep_default, 0.0, 100000.0, nullptr, false } );
 		m_demo_recorder.connect( &m_engine, demo_folder + "/recording" );
 		demos::demos_sources_t demo_sources{ };
 		demo_sources.m_events   = &m_events;
 		demo_sources.m_store    = &m_store;
 		demo_sources.m_recorder = &m_demo_recorder;
 		demo_sources.m_folder   = demo_folder;
-		demo_sources.m_keep     = static_cast< std::size_t >( keep == invalid_setting ? demos_keep_default : m_config.integer( keep ) );
+		demo_sources.m_keep     = demos::keep_setting( m_config );
 		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
 		// front-end trims; on an OS without their values the rows just stay
 		// unavailable in p2sr_status.
@@ -330,14 +318,8 @@ namespace p2sr {
 		         "map loads go unheard: no trigger set loads" );
 		// the shipped base sets are copied into user data on a worker; user/ is never touched.
 		// then, unless the setting is off, newer upstream sets are fetched online once a day.
-		setting_id_t updates = m_config.find( trigger_updates_setting );
-		if( updates == invalid_setting )
-			updates = m_config.add( { trigger_updates_setting, "client", "Triggers", "Update the community trigger sets",
-			                          "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.",
-			                          setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, false } );
 		const triggers::base_update_options_t update{ nullptr, nullptr, user_agent( ), unix_time( ), nullptr };
-		const bool                            online = updates == invalid_setting || m_config.toggle( updates );
-		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ), online ? &update : nullptr );
+		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ), triggers::base_updates_enabled( m_config ) ? &update : nullptr );
 		require( m_events.add_listener< level_start_event_t >(
 		             []( void* client, const level_start_event_t& event ) {
 			             static_cast< Client* >( client )->level_started( event.m_map );
@@ -1049,35 +1031,13 @@ namespace p2sr {
 
 	// once per map load, never during the level: the set is read from disk here.
 	void Client::map_loaded( const char* map ) {
-		m_triggers.clear( );
-		if( !feature_active( feature_t::triggers ) || !map || !map[ 0 ] ) {
-			m_triggers_status[ 0 ] = '\0';
-			return;
-		}
-
-		triggers::trigger_set_t set;
-		std::string             error;
-		if( !triggers::load_for_map( m_user_data.c_str( ), map, set, error ) ) {
-			if( error.empty( ) ) {
-				std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "no set for %s", map );
-				return;
-			}
-
-			// a broken file is the player's to fix, so they hear about it.
-			copy_text( m_triggers_status, error );
-			console_print( "[p2sr] triggers: %s\n", error.c_str( ) );
-			m_ui.toast( "This map's split triggers couldn't be read; p2sr_status says why", toast_t::warning );
-			return;
-		}
-
 		const bool coop = m_game_state.m_coop_role != coop_role_t::none;
-		if( !m_triggers.set( set, coop, timer::cm_category ) )
-			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s for %s has more than %u rules", set.m_name.c_str( ), map,
-			               static_cast< unsigned >( triggers::Matcher::max_rules ) );
-		else if( !m_triggers.active( ) )
-			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s for %s doesn't apply here (coop or category)", set.m_name.c_str( ), map );
-		else
-			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s for %s, %u rules", set.m_name.c_str( ), map, static_cast< unsigned >( set.m_rules.size( ) ) );
+		if( m_triggers.load_map( m_user_data.c_str( ), feature_active( feature_t::triggers ) ? map : nullptr, coop, timer::cm_category ) )
+			return;
+
+		// a broken file is the player's to fix, so they hear about it.
+		console_print( "[p2sr] triggers: %s\n", m_triggers.status( ) );
+		m_ui.toast( "This map's split triggers couldn't be read; p2sr_status says why", toast_t::warning );
 	}
 
 	void Client::require( bool installed, const char* error ) {
@@ -1523,7 +1483,7 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   timer: %s%s%s, %s, %u splits", timer_states[ static_cast< std::size_t >( m_timer.state( ) ) ], m_timer.map( )[ 0 ] ? " on " : "",
 		               m_timer.map( ), time, static_cast< unsigned >( m_timer.split_count( ) ) );
 		print( context, line );
-		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers_status[ 0 ] ? m_triggers_status : "no map loaded" );
+		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers.status( )[ 0 ] ? m_triggers.status( ) : "no map loaded" );
 		print( context, line );
 		m_fullgame.print_status( print, context );
 		char ghost[ 200 ];
