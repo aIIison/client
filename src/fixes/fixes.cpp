@@ -175,7 +175,7 @@ namespace p2sr {
 		require( m_vgui_screen_shadow_skip.install( m_modules ), "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch" );
 		require( m_shadow_depth_reuse.install( m_modules, m_interfaces ), "shadow_depth_reuse: optional shadow-depth reuse unavailable" );
 		require( m_queued_frames.install( m_modules, m_interfaces ), "frame_queue_depth: optional frame-queue ring unavailable" );
-		require( m_load_progress.install( m_modules ), "load_progress_fps: loading-screen progress signature mismatch" );
+		require( m_load_progress.install( m_host.m_load_hooks ), "load_progress_fps: needs the load hooks, which this OS doesn't have yet" );
 		require( m_vgui_screen_cache.install( m_modules, m_interfaces, m_vgui_screen_shadow_skip.draw_model_slot( ) ),
 		         "vgui_screen_fps: needs an in-memory atlas material (p2boost writes a .vmt into the game folder, which the client never does)" );
 

@@ -67,6 +67,7 @@ namespace p2sr {
 			installed_fn_t       m_installed;        // after install_game_thread, to read available( )
 			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
 			FrameMetrics*        m_metrics;          // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
+			LoadHooks*           m_load_hooks;       // the engine's load calls (frontend/load_hooks.h); load_progress_fps filters their progress. may be null
 		};
 
 		~Fixes( );

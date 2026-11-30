@@ -196,6 +196,7 @@ namespace p2sr {
 			    client.set_performance( values );
 		    },
 		    m_frame_metrics.get( ),
+		    &m_load_hooks,
 		};
 		// on an OS without the fixes' signatures (Linux until #100) every
 		// performance row just stays unavailable in p2sr_status.
@@ -254,7 +255,7 @@ namespace p2sr {
 			    },
 			    this,
 			};
-			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen and the stock one's fix are off" );
+			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen and load_progress_fps are off" );
 		}
 		// the OS cursor shows while a client screen is open (#177); without
 		// it the game's own input context hides it at the menu. a load keeps
