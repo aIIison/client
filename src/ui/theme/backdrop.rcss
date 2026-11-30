@@ -13,8 +13,8 @@
 	</div>
 
    The picture is strongest at the top left and gives way to the ground
-   towards the right and the bottom, where panels and lists sit; a screen
-   whose content sits on the left uses .backdrop-fade-left instead. The
+   towards the right and the bottom, where panels sit; a screen whose content
+   sits on the left uses .backdrop-fade-left instead (.wide for a wide list). The
    shade shows only over a picture, so a screen over the game (the pause
    menu) keeps the game visible for a map without one. .backdrop.instant
    switches without a crossfade (the loading screen). The main
@@ -90,6 +90,14 @@
 	width: 55%;
 	height: 100%;
 	decorator: horizontal-gradient( #0E0F11D9 #0E0F1100 );
+}
+
+/* screens with a wide list on the left (the CM browser, the coop lobby):
+   the same fade as the main menu's, reaching past the list so every
+   column stays readable. */
+.backdrop-fade-left.wide {
+	width: 85%;
+	decorator: horizontal-gradient( #0E0F11E6 #0E0F1100 );
 }
 
 .backdrop-fade-bottom {
