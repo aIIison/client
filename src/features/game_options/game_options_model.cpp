@@ -574,10 +574,6 @@ namespace p2sr::game_options {
 		return add_key( code );
 	}
 
-	bool GameOptionsModel::bind_escape( ) {
-		return capturing( ) && add_key( settings::key_escape );
-	}
-
 	bool GameOptionsModel::add_key( std::int32_t code ) {
 		const std::size_t index   = m_capturing;
 		const char*       command = options[ index ].m_variable;

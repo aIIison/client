@@ -121,18 +121,13 @@ namespace p2sr::game_options {
 			screen.publish( );
 		} );
 		// the capture's key, mouse button or wheel notch (ui_capture), and
-		// its own buttons: Esc binds Escape, Cancel stops waiting.
+		// its Cancel.
 		event( "captured", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
 			if( screen.m_model.capturing( ) ) {
 				screen.m_model.capture_key( settings::key_from_capture( arguments, count ) );
 				screen.publish( );
 			}
-		} );
-		event( "escape", []( void* context, const char* const*, std::size_t ) {
-			GameOptionsScreen& screen = screen_of( context );
-			screen.m_model.bind_escape( );
-			screen.publish( );
 		} );
 		event( "cancel", []( void* context, const char* const*, std::size_t ) {
 			GameOptionsScreen& screen = screen_of( context );

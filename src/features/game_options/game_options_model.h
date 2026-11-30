@@ -136,13 +136,13 @@ namespace p2sr::game_options {
 		// console's p2sr_options; option_count( ) when there is none.
 		std::size_t find( const char* name ) const noexcept;
 
-		// key rows: capture waits for the next key; Escape cancels it, a key
-		// the engine can name is added to the action's keys. the key is taken
-		// from whatever held it before; the action keeps its other keys.
-		// bind_escape binds Escape itself, which a capture can't take.
+		// key rows: capture waits for the next key; Escape cancels it (the
+		// game ignores binds on Escape: a run of tests/game/options.cfg left
+		// "bind ESCAPE" without effect), a key the engine can name is added
+		// to the action's keys. the key is taken from whatever held it
+		// before; the action keeps its other keys.
 		bool begin_capture( std::size_t option );
 		bool capture_key( std::int32_t engine_code );
-		bool bind_escape( );
 		void cancel_capture( );
 
 		// unbinds one key of an action, keeping its other keys and whatever

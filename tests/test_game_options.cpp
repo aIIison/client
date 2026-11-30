@@ -267,7 +267,7 @@ namespace p2sr::tests {
 		// a capture takes the events the game window delivers, the way the UI
 		// hands them over: Space, Enter, Tab, the arrows, Backspace, both wheel
 		// directions and the five mouse buttons each bind, and Jump ends up with
-		// all of them. Escape cancels; Bind Esc binds it.
+		// all of them. Escape cancels.
 		bool test_capture_events( ) {
 			fake_game_t      game = sample_game( );
 			GameOptionsModel model( game.sources( ) );
@@ -346,13 +346,11 @@ namespace p2sr::tests {
 			game.m_log.clear( );
 			const bool waits = model.begin_capture( jump ) && !deliver( release ) && !deliver( move ) && model.capturing( ) && game.m_log.empty( );
 
-			// Escape cancels; Bind Esc binds it.
 			const bool cancels = !deliver( key( os::key_t::escape ) ) && !model.capturing( ) && game.m_log.empty( );
-			const bool escape  = !model.bind_escape( ) && model.begin_capture( jump ) && model.bind_escape( ) && game.m_log == "bind \"ESCAPE\" \"+jump\";";
 
-			if( !( every && all && waits && cancels && escape ) )
-				std::printf( "\n  every=%d all=%d waits=%d cancels=%d escape=%d keys=%s\n", every, all, waits, cancels, escape, model.keys_of( "+jump" ).c_str( ) );
-			return every && all && waits && cancels && escape;
+			if( !( every && all && waits && cancels ) )
+				std::printf( "\n  every=%d all=%d waits=%d cancels=%d keys=%s\n", every, all, waits, cancels, model.keys_of( "+jump" ).c_str( ) );
+			return every && all && waits && cancels;
 		}
 
 		// the pages in Settings: three entries with their summaries, and the

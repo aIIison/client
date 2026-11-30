@@ -53,7 +53,7 @@ body {
 
 /* key binding, on every page that binds keys: a key row's button, and the
    prompt a capture shows (id key-capture, see ui/screen_input.h) with its
-   own Esc and Cancel buttons. */
+   own Cancel button. */
 .key-button.capturing {
 	border-color: #5B9DFF;
 	color: #5B9DFF;

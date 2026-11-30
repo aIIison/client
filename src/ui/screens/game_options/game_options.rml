@@ -167,7 +167,6 @@
 			</div>
 			<div id="key-capture" class="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 				<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
-				<div class="button small" data-event-click="escape()">Bind Esc</div>
 				<div class="button small" data-event-click="cancel()">Cancel</div>
 			</div>
 
