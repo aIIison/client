@@ -14,6 +14,7 @@
 #include "fullgame_screen/fullgame_screen.h"
 #include "fullgame/fullgame_hud.h"
 #include "game_state.h"
+#include "hide_cm_popup.h"
 #include "hide_stock_menu.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
@@ -285,6 +286,8 @@ namespace p2sr {
 		// order) it closed and brings back.
 		hud::HudEditor m_hud_editor;
 		std::uint32_t  m_hud_editor_return{ };
+		// the game's own challenge mode stats popups (#167).
+		HideCmPopup m_hide_cm_popup;
 	};
 
 	extern Client g_client;

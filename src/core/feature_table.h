@@ -86,6 +86,8 @@ namespace p2sr {
 
 		// the client's loading screen (#172, appended row)
 		loading_screen,
+		// the game's own challenge mode popups (#167, appended row)
+		hide_cm_popup,
 
 		count
 	};
@@ -144,6 +146,7 @@ namespace p2sr {
 	    { "load_screen_delays", 1, 1, "skip the loading screen's fade-in and minimum time on map changes and restarts", run_status_t::pending_approval, feature_group_t::performance },
 	    { "load_progress_fps", 4, 1000, "loading screen repaints per second during a load (0 = the stock rate, up to 20 a second and one per load stage)", run_status_t::pending_approval, feature_group_t::performance },
 	    { "loading_screen", 1, 1, "cover every load with the client's loading screen: the map, its chapter and the load's progress", run_status_t::allowed, feature_group_t::frontend },
+	    { "hide_cm_popup", 1, 1, "never show the game's own challenge mode stats and leaderboard popups; the score is still submitted", run_status_t::allowed, feature_group_t::frontend },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

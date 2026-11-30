@@ -410,3 +410,66 @@ unavailable on Linux and the stock pause menu shows there.
 - **Confidence:** observed on Windows, inferred on Linux.
 - **Status:** verified on Windows, in REA and in the game (the test's `p2sr_pause` lines show
   `game ui up` and `down` following the GameUI).
+
+---
+
+### Challenge mode popups (`hide_cm_popup`, #167)
+
+The game's own challenge mode stats popups are opened by two console commands of the client
+module, which the server sends. `hide_cm_popup` wraps both commands' callbacks through
+`VEngineCvar007` (`FindCommand`, then swapping `ConCommand::m_fnCommandCallback`; layout in
+`engine/console_commands.h`). There's no byte signature and no hook in code, and nothing
+OS-specific: the same names exist on both OSes.
+
+Binaries: Windows `portal2/bin/client.dll` `1b22a500…` (as in the table above), and Windows
+`portal2/bin/server.dll` `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6`.
+For Linux, `portal2/bin/linux32/client.so` (`9dd3792c3a12eeb9`, first 16) and `server.so`
+(`cf5326a759312565`) were checked by their strings only.
+The copies were read with REA (Ghidra provider) and cross-checked in IDA (idalib).
+
+- **Who opens them (server).** `server.dll` `0x103d6060`, the challenge mode stats controller's
+  Think, sends the client command `+leaderboard 4` (string `0x1068bf90`, referenced at
+  `0x103d6212`) once the level-start delay runs out, about 3.5 s into a chamber. This is the
+  popup at the start of a run. `0x103d62b0`, the controller's open-leaderboard helper called
+  from its level-end input, sends `leaderboard_open %i` (string `0x1068bfa0`, referenced at
+  `0x103d62fc`) to every fully connected player. With `1`, this is the popup when a chamber is
+  finished.
+- **The score isn't part of it.** At level end the server writes the result with its own
+  `write_leaderboard` client command (string `0x1068c004`) before it sends
+  `leaderboard_open`. Dropping the open command leaves the score submission as it is.
+- **`leaderboard_open` (client).** Registered at `0x10701ab0` with the help text
+  "Activate main leaderboard" and flags `0x40000000`. The callback is `0x103531e0`:
+  - with fewer than two arguments it does nothing;
+  - with a nonzero first argument it opens the in-game UI and the leaderboard window
+    (window types `0xe`, then `0x3b`/`0x3c`), with keys `state` 2 and `cheated` taken from the
+    second argument;
+  - with a zero first argument it closes the window (`0x10352250`).
+
+  The wrapper drops the call only when the first argument is nonzero, so a close still goes
+  through.
+- **`+leaderboard` (client).** Registered at `0x10704860` with the help text
+  "Display in game leaderboard" and flags `0x10000000` (the server may run it). The callback
+  is `0x103b1d80`: it reads a state (0 to 4, default 3) and a flag, closes an open board
+  unless the state is 2, and marks the `ChallengeStats` HUD element (`CHUDChallengeStats`)
+  to open the board on its next tick. The wrapper drops it whatever its arguments;
+  `-leaderboard` goes through. `client.so` also contains the line `+leaderboard 2 1`, which
+  the client sends itself (the cheated-session board, judging by its arguments), so that one
+  doesn't show either.
+- **Fail closed.** `CommandWrap::install` takes a command only when its callback flags say it
+  takes a `CCommand` with no callback interface, and its callback address is in executable
+  memory. A ConVar's VMT sits at that offset, in read-only data. When either command is
+  missing or fails these checks, neither is wrapped, the row goes unavailable, and
+  `p2sr_status` says why. Removing the row's hook restores the original callbacks while ours
+  are still in place.
+- **Evidence (REA, Ghidra 12.1.2):**
+  - server strings `ev_447e68c31e1f`;
+  - references to `+leaderboard 4` `ev_d388ba42798e` and to `leaderboard_open %i`
+    `ev_2c2eb3d870f6`;
+  - client references to `leaderboard_open` `ev_6ef085c5e5ba` and to `+leaderboard`
+    `ev_d0abbac85723`;
+  - the `leaderboard_open` callback's pseudocode `ev_b7e1e3e98180`.
+
+  `CHUDChallengeStats` and its tick are named in the p2decompiled project's notes.
+- **Confidence:** observed on Windows. On Linux, inferred from the same command strings in
+  `client.so` and `server.so`.
+- **Status:** verified on Windows in REA and in unit tests. In game: see the PR.
