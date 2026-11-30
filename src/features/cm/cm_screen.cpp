@@ -319,11 +319,24 @@ namespace p2sr::cm {
 		build_panel( );
 	}
 
-	// a coop chamber never starts in single player: without a partner the
-	// browser says why instead (the coop lobby, #143, replaces this).
+	// a coop chamber never starts in single player: without a partner Play
+	// and Practice open the coop lobby (#143) on it, or say why they can't.
 	bool CmScreen::partner_missing( const cm_map_t& map ) const {
 		const cm_actions_t& actions = m_sources.m_actions;
 		return map.m_mode == cm_mode_t::coop && ( !actions.m_partner || !actions.m_partner( actions.m_context ) );
+	}
+
+	// the lobby starts the chamber once a partner is in and ready; the map
+	// itself never starts from here.
+	bool CmScreen::open_lobby( const cm_map_t& map, bool practice ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( !actions.m_coop_lobby || !actions.m_coop_lobby( actions.m_context, map.m_file, practice ) ) {
+			notice( lobby_unavailable_text );
+			return false;
+		}
+
+		remember( map.m_file );
+		return true;
 	}
 
 	// the board is asked for only while its tab shows.
@@ -452,10 +465,8 @@ namespace p2sr::cm {
 			return false;
 
 		const cm_map_t& map = cm_maps[ m_selected ];
-		if( partner_missing( map ) ) {
-			notice( partner_needed_text );
-			return false;
-		}
+		if( partner_missing( map ) )
+			return open_lobby( map, false );
 		if( !actions.m_play || !actions.m_play( actions.m_context, map.m_file ) ) {
 			notice( "The chamber couldn't start" );
 			return false;
@@ -471,10 +482,8 @@ namespace p2sr::cm {
 			return false;
 
 		const cm_map_t& map = cm_maps[ m_selected ];
-		if( partner_missing( map ) ) {
-			notice( partner_needed_text );
-			return false;
-		}
+		if( partner_missing( map ) )
+			return open_lobby( map, true );
 		if( !actions.m_practice || !actions.m_practice( actions.m_context, map.m_file ) ) {
 			notice( "The chamber couldn't start in practice mode" );
 			return false;

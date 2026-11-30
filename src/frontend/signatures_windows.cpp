@@ -31,6 +31,32 @@ namespace p2sr::game {
 			signatures.engine_vgui_load_started_slot                = 21;
 			signatures.engine_vgui_load_finished_slot               = 22;
 			signatures.engine_vgui_update_progress_slot             = 26;
+
+			// the coop lobby: no signatures, only interface slots and exports.
+			signatures.matchmaking_module             = "matchmaking.dll";
+			signatures.match_framework_interface      = "MATCHFRAMEWORK_001";
+			signatures.match_framework_events_slot    = 10;
+			signatures.match_framework_session_slot   = 12;
+			signatures.match_framework_create_slot    = 15;
+			signatures.match_framework_match_slot     = 16;
+			signatures.match_framework_close_slot     = 18;
+			signatures.match_events_subscribe_slot    = 0;
+			signatures.match_events_unsubscribe_slot  = 1;
+			signatures.match_session_system_data_slot = 0;
+			signatures.match_session_settings_slot    = 1;
+			signatures.match_session_update_slot      = 2;
+			signatures.match_session_command_slot     = 3;
+			signatures.key_values_system_export       = "KeyValuesSystem";
+			signatures.key_values_symbol_slot         = 3;
+			signatures.key_values_name_slot           = 4;
+			signatures.key_values_symbol_case_slot    = 9;
+			signatures.steam_api_module               = "steam_api.dll";
+			// MSVC puts an overloaded virtual's versions in reverse order, so
+			// Run( data, io_failure, call ) comes first, as in matchmaking's own
+			// CCallback< CMatchSteamInviteListener, GameLobbyJoinRequested_t >.
+			signatures.steam_callback_run_result_slot = 0;
+			signatures.steam_callback_run_slot        = 1;
+			signatures.steam_callback_size_slot       = 2;
 			return signatures;
 		}
 

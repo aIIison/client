@@ -153,7 +153,7 @@ namespace p2sr::sandbox {
 		sources.m_store   = &m_store;
 		sources.m_config  = &m_config;
 		sources.m_events  = &m_events;
-		sources.m_actions = { &play, &practice, nullptr, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &revision, &history, this };
+		sources.m_actions = { &play, &practice, nullptr, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &revision, &history, nullptr, this };
 		if( !m_screen.install( sources ) )
 			return false;
 

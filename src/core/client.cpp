@@ -442,6 +442,8 @@ namespace p2sr {
 					return client.m_practice.open( );
 				if( std::strcmp( screen, demos::DemosScreen::screen_id ) == 0 )
 					return client.m_demos_screen.open( );
+				if( std::strcmp( screen, coop_lobby::CoopLobbyScreen::screen_id ) == 0 )
+					return client.feature_active( feature_t::coop_lobby ) && client.m_coop_lobby.open( );
 
 				return false;
 			};
@@ -511,6 +513,16 @@ namespace p2sr {
 			cm_actions.m_partner = []( void* context ) {
 				const auto& client = *static_cast< const Client* >( context );
 				return cm::coop_partner_ready( client.m_game_state.m_coop_role, client.m_engine.coop_partner( ) );
+			};
+			// without a partner, the coop lobby hosts the chamber; the map
+			// starts from there, as a coop session (#143).
+			cm_actions.m_coop_lobby = []( void* context, const char* map, bool practice ) {
+				auto& client = *static_cast< Client* >( context );
+				if( !client.feature_active( feature_t::coop_lobby ) || !client.m_coop_lobby.open( map ) )
+					return false;
+				if( practice )
+					client.set_mode( run_mode_t::practice );
+				return true;
 			};
 			cm_actions.m_feature = []( void* context, feature_t which, bool& available ) {
 				const auto& client = *static_cast< const Client* >( context );
@@ -780,6 +792,69 @@ namespace p2sr {
 					client.apply_enabled_state( );
 				};
 				return client.m_pause_takeover.install( takeover );
+			} );
+		}
+
+		// the coop lobby (#143): the CM browser's coop Play and Practice and a
+		// friend's session joined from the Steam overlay open it. it drives
+		// the game's own match session through frontend/match_lobby.h; on an
+		// OS without its values, or when the game's interfaces aren't found,
+		// the row stays unavailable and the stock coop flow stays.
+		if( MatchLobby::supported( ) ) {
+			require_ui( feature_t::coop_lobby, coop_lobby::CoopLobbyScreen::document, []( Client& client ) {
+				coop_lobby::coop_lobby_actions_t actions{ };
+				actions.m_context = &client;
+				actions.m_state   = []( void* context ) -> const lobby_state_t* {
+                    const MatchLobby& match = static_cast< Client* >( context )->m_match_lobby;
+                    return match.connected( ) ? &match.state( ) : nullptr;
+				};
+				actions.m_host = []( void* context, const char* map ) {
+					return static_cast< Client* >( context )->m_match_lobby.host( map );
+				};
+				actions.m_start = []( void* context ) {
+					return static_cast< Client* >( context )->m_match_lobby.start( );
+				};
+				actions.m_leave = []( void* context ) {
+					return static_cast< Client* >( context )->m_match_lobby.leave( );
+				};
+				actions.m_join = []( void* context, std::uint64_t id ) {
+					return static_cast< Client* >( context )->m_match_lobby.join( id );
+				};
+				actions.m_invite_overlay = []( void* context ) {
+					return static_cast< Client* >( context )->m_match_lobby.invite_overlay( );
+				};
+				actions.m_invite = []( void* context, std::uint64_t id ) {
+					return static_cast< Client* >( context )->m_match_lobby.invite( id );
+				};
+				actions.m_friends = []( void* context, lobby_friend_t* out, std::size_t capacity ) {
+					return static_cast< Client* >( context )->m_match_lobby.friends( out, capacity );
+				};
+				actions.m_invites = []( void* context, lobby_invite_t* out, std::size_t capacity ) {
+					return static_cast< Client* >( context )->m_match_lobby.invites( out, capacity );
+				};
+				actions.m_set_mode = []( void* context, run_mode_t mode ) {
+					static_cast< Client* >( context )->set_mode( mode );
+				};
+				if( !client.m_coop_lobby.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions } ) )
+					return false;
+
+				MatchLobby::sources_t sources{ };
+				sources.m_events  = &client.m_events;
+				sources.m_context = &client;
+				sources.m_changed = []( void* context ) {
+					static_cast< Client* >( context )->m_coop_lobby.changed( );
+				};
+				// found out on the game thread: the row goes off, and p2sr_status says why.
+				sources.m_failed = []( void* context, const char* why ) {
+					auto& client                                                              = *static_cast< Client* >( context );
+					client.m_available[ static_cast< std::size_t >( feature_t::coop_lobby ) ] = false;
+					client.m_errors.emplace_back( std::string{ "coop_lobby unavailable: " } + why );
+					client.apply_enabled_state( );
+				};
+				sources.m_command = []( void* context, const char* command ) {
+					return static_cast< Client* >( context )->m_engine.run_command( command );
+				};
+				return client.m_match_lobby.install( sources );
 			} );
 		}
 
@@ -1066,6 +1141,10 @@ namespace p2sr {
 		// pause menu opens the settings screen and restarts through restart.
 		m_pause_takeover.remove( );
 		m_pause.remove( );
+		// the match lobby tells the lobby screen of changes, so it goes first;
+		// it leaves any session to the game, which ends it at its own shutdown.
+		m_match_lobby.remove( );
+		m_coop_lobby.remove( );
 		// the menu and the HUD read the timer and the triggers split it, so
 		// the timer goes last of them, before the store it records into.
 		// the browser reads the session stats and the store, and the menu opens it.
@@ -1189,6 +1268,8 @@ namespace p2sr {
 		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
 		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
+		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
+		m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -1353,6 +1434,21 @@ namespace p2sr {
 			}
 			console_print( "[p2sr] pause menu: %s, game %s, game ui %s, takeover %s\n", g_client.m_pause.showing( ) ? "open" : "closed", g_client.m_game_state.m_paused ? "paused" : "running",
 			               g_client.m_pause_takeover.game_ui_visible( ) ? "up" : "down", g_client.m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
+		} );
+		// p2sr_coop_lobby [open [map]|leave|start]: the coop lobby's state;
+		// with an action, the lobby screen's own first (open hosts the
+		// chamber), for the game test (tests/game/coop_lobby.cfg).
+		client.m_engine.add_command( "p2sr_coop_lobby", "Show the coop lobby's state, or act on it: p2sr_coop_lobby [open [map]|leave|start].", []( const sdk::CCommand& command ) {
+			const char* action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			if( std::strcmp( action, "open" ) == 0 ) {
+				const bool opened = g_client.feature_active( feature_t::coop_lobby ) && g_client.m_coop_lobby.open( command.ArgC( ) > 2 ? command.Arg( 2 ) : nullptr );
+				console_print( opened ? "[p2sr] coop lobby: open\n" : "[p2sr] coop lobby: couldn't open\n" );
+			} else if( std::strcmp( action, "leave" ) == 0 ) {
+				g_client.m_coop_lobby.leave( );
+			} else if( std::strcmp( action, "start" ) == 0 ) {
+				console_print( g_client.m_coop_lobby.primary( ) ? "[p2sr] coop lobby: started\n" : "[p2sr] coop lobby: couldn't start\n" );
+			}
+			g_client.m_match_lobby.print_status( []( void*, const char* line ) { console_print( "[p2sr] %s\n", line ); }, nullptr );
 		} );
 	}
 

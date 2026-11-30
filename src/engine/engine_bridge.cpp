@@ -348,6 +348,9 @@ namespace p2sr {
 			// restores the flags.
 			if( m_bonus_challenge )
 				m_commands.remove_flags( "sv_bonus_challenge", cvar_flag_development_only | cvar_flag_hidden );
+			// the coop lobby holds the game's own auto start while it hosts
+			// (frontend/match_lobby.h); development-only, so the console couldn't.
+			m_commands.remove_flags( "ui_lobby_noautostart", cvar_flag_development_only );
 			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 			m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
 		} else {

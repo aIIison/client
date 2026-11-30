@@ -1,0 +1,538 @@
+#include "coop_lobby_screen.h"
+
+#include "cm_maps.h"
+#include "demos_screen/demos_screen.h"
+#include "screen_input.h"
+#include "text.h"
+
+#include <cstdio>
+#include <cstring>
+
+namespace p2sr::coop_lobby {
+	namespace {
+		const ui_field_t course_fields[]{
+		    { "label", ui_value_t::text, offsetof( course_row_t, m_label ), sizeof( course_row_t::m_label ) },
+		    { "index", ui_value_t::integer, offsetof( course_row_t, m_index ), 0 },
+		};
+
+		const ui_field_t chamber_fields[]{
+		    { "name", ui_value_t::text, offsetof( chamber_row_t, m_name ), sizeof( chamber_row_t::m_name ) },
+		    { "number", ui_value_t::integer, offsetof( chamber_row_t, m_number ), 0 },
+		    { "index", ui_value_t::integer, offsetof( chamber_row_t, m_index ), 0 },
+		};
+
+		const ui_field_t friend_fields[]{
+		    { "name", ui_value_t::text, offsetof( friend_row_t, m_name ), sizeof( friend_row_t::m_name ) },
+		    { "detail", ui_value_t::text, offsetof( friend_row_t, m_detail ), sizeof( friend_row_t::m_detail ) },
+		    { "index", ui_value_t::integer, offsetof( friend_row_t, m_index ), 0 },
+		};
+
+		const ui_field_t invite_fields[]{
+		    { "name", ui_value_t::text, offsetof( invite_row_t, m_name ), sizeof( invite_row_t::m_name ) },
+		    { "index", ui_value_t::integer, offsetof( invite_row_t, m_index ), 0 },
+		};
+
+		template < std::size_t count >
+		constexpr std::size_t field_count( const ui_field_t ( & )[ count ] ) noexcept {
+			return count;
+		}
+
+		// the coop chapters of cm_chapters, in order: the course pills.
+		const cm_chapter_t* coop_course( std::int32_t course ) noexcept {
+			std::int32_t at = 0;
+			for( const cm_chapter_t& chapter : cm_chapters ) {
+				if( chapter.m_mode != cm_mode_t::coop )
+					continue;
+				if( at++ == course )
+					return &chapter;
+			}
+			return nullptr;
+		}
+
+		std::int32_t map_index( const char* map ) noexcept {
+			const cm_map_t* found = map ? find_cm_map( map ) : nullptr;
+			return found && found->m_mode == cm_mode_t::coop ? static_cast< std::int32_t >( found - cm_maps ) : -1;
+		}
+
+		std::int32_t course_of( const cm_map_t& map ) noexcept {
+			std::int32_t at = 0;
+			for( const cm_chapter_t& chapter : cm_chapters ) {
+				if( chapter.m_mode != cm_mode_t::coop )
+					continue;
+				if( chapter.m_number == map.m_chapter )
+					return at;
+				++at;
+			}
+			return 0;
+		}
+	}
+
+	void build_view( const lobby_state_t& state, lobby_view_t& view ) {
+		view                 = { };
+		view.m_role          = static_cast< std::int32_t >( state.m_role );
+		view.m_phase         = static_cast< std::int32_t >( state.m_phase );
+		view.m_in_session    = state.m_role != lobby_role_t::none;
+		view.m_has_partner   = state.m_partner;
+		view.m_partner_ready = state.m_partner && state.m_partner_ready;
+		view.m_you_ready     = view.m_in_session && state.m_phase != lobby_phase_t::joining;
+		view.m_can_pick      = state.m_role != lobby_role_t::guest && state.m_phase != lobby_phase_t::joining && state.m_phase != lobby_phase_t::game;
+		view.m_can_start     = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby && view.m_partner_ready;
+		view.m_can_invite    = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby && state.m_lobby != 0;
+		copy_text( view.m_partner, state.m_partner ? state.m_partner_name : "" );
+		if( state.m_map[ 0 ] )
+			copy_text( view.m_map, demos::map_display_name( state.m_map ) );
+
+		const char* partner = state.m_partner_name[ 0 ] ? state.m_partner_name : "Your partner";
+		switch( state.m_phase ) {
+		case lobby_phase_t::joining:
+			copy_text( view.m_status, "Joining your friend's lobby" );
+			break;
+		case lobby_phase_t::failed:
+			copy_text( view.m_status, state.m_error[ 0 ] ? state.m_error : "The lobby closed" );
+			break;
+		case lobby_phase_t::game:
+			copy_text( view.m_status, "Starting the chamber" );
+			break;
+		case lobby_phase_t::lobby:
+			if( state.m_role == lobby_role_t::guest )
+				std::snprintf( view.m_status, sizeof( view.m_status ), "Waiting for %s to start", partner );
+			else if( !state.m_partner )
+				copy_text( view.m_status, "Invite a friend: the chamber starts once they're in and ready" );
+			else if( !view.m_partner_ready )
+				std::snprintf( view.m_status, sizeof( view.m_status ), "%s joined: getting ready", partner );
+			else
+				copy_text( view.m_status, "Both ready: start when you are" );
+			break;
+		default:
+			copy_text( view.m_status, "Pick a chamber and create the lobby, or accept a friend's invite" );
+			break;
+		}
+	}
+
+	CoopLobbyScreen::~CoopLobbyScreen( ) {
+		remove( );
+	}
+
+	bool CoopLobbyScreen::install( const sources_t& sources ) {
+		if( !sources.m_ui )
+			return false;
+
+		remove( );
+		m_sources      = sources;
+		m_course_count = 0;
+		for( std::int32_t course = 0; const cm_chapter_t* chapter = coop_course( course ); ++course ) {
+			if( m_course_count == course_capacity )
+				break;
+			course_row_t& row = m_courses[ m_course_count++ ];
+			std::snprintf( row.m_label, sizeof( row.m_label ), "%u", static_cast< unsigned >( course + 1 ) );
+			row.m_index = course;
+		}
+		m_course   = 0;
+		m_selected = -1;
+		build_chambers( );
+
+		if( Events* events = m_sources.m_events ) {
+			if( !events->add_listener< mode_changed_event_t >( &on_mode_changed, this ) )
+				return false;
+		}
+
+		Ui& ui  = *m_sources.m_ui;
+		m_model = ui.create_model( "coop_lobby" );
+		if( m_model == invalid_model )
+			return false;
+
+		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
+			return ui.bind_text( m_model, name, buffer, size );
+		};
+		const auto toggle = [ & ]( const char* name, bool* value ) {
+			return ui.bind_toggle( m_model, name, value );
+		};
+		lobby_view_t& view  = m_view;
+		bool          bound = ui.bind_integer( m_model, "role", &view.m_role ) && ui.bind_integer( m_model, "phase", &view.m_phase ) &&
+		             text( "status", view.m_status, sizeof( view.m_status ) ) && text( "partner", view.m_partner, sizeof( view.m_partner ) ) &&
+		             text( "lobby_map", view.m_map, sizeof( view.m_map ) ) && toggle( "has_partner", &view.m_has_partner ) && toggle( "partner_ready", &view.m_partner_ready ) &&
+		             toggle( "you_ready", &view.m_you_ready ) && toggle( "in_session", &view.m_in_session ) && toggle( "can_pick", &view.m_can_pick ) &&
+		             toggle( "can_start", &view.m_can_start ) && toggle( "can_invite", &view.m_can_invite ) && toggle( "steam", &m_steam ) &&
+		             ui.bind_integer( m_model, "course", &m_course ) && text( "course_name", m_course_name, sizeof( m_course_name ) ) && ui.bind_integer( m_model, "selected", &m_selected ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
+		             ui.bind_list( m_model, "courses", course_fields, field_count( course_fields ), m_courses.data( ), sizeof( course_row_t ), &m_course_count ) &&
+		             ui.bind_list( m_model, "chambers", chamber_fields, field_count( chamber_fields ), m_chambers.data( ), sizeof( chamber_row_t ), &m_chamber_count ) &&
+		             ui.bind_list( m_model, "friends", friend_fields, field_count( friend_fields ), m_friends.data( ), sizeof( friend_row_t ), &m_friend_count ) &&
+		             ui.bind_list( m_model, "invites", invite_fields, field_count( invite_fields ), m_invites.data( ), sizeof( invite_row_t ), &m_invite_count );
+
+		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
+			bound = bound && ui.bind_event( m_model, name, callback, this );
+		};
+		event( "course", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t course{ };
+			if( argument_number( arguments, count, course ) )
+				static_cast< CoopLobbyScreen* >( context )->select_course( course );
+		} );
+		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) )
+				static_cast< CoopLobbyScreen* >( context )->pick( index );
+		} );
+		event( "primary", []( void* context, const char* const*, std::size_t ) {
+			static_cast< CoopLobbyScreen* >( context )->primary( );
+		} );
+		event( "leave", []( void* context, const char* const*, std::size_t ) {
+			static_cast< CoopLobbyScreen* >( context )->leave( );
+		} );
+		event( "invite_overlay", []( void* context, const char* const*, std::size_t ) {
+			static_cast< CoopLobbyScreen* >( context )->key( ui_key::i );
+		} );
+		event( "invite", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t row{ };
+			if( argument_number( arguments, count, row ) && row >= 0 )
+				static_cast< CoopLobbyScreen* >( context )->invite( static_cast< std::size_t >( row ) );
+		} );
+		event( "accept", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t row{ };
+			if( argument_number( arguments, count, row ) && row >= 0 )
+				static_cast< CoopLobbyScreen* >( context )->accept( static_cast< std::size_t >( row ) );
+		} );
+		event( "refresh", []( void* context, const char* const*, std::size_t ) {
+			static_cast< CoopLobbyScreen* >( context )->key( ui_key::r );
+		} );
+		event( "mode", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto&        screen  = *static_cast< CoopLobbyScreen* >( context );
+			const auto&  actions = screen.m_sources.m_actions;
+			std::int32_t mode{ };
+			if( argument_number( arguments, count, mode ) && mode != screen.m_mode && actions.m_set_mode )
+				actions.m_set_mode( actions.m_context, mode == 0 ? run_mode_t::run : run_mode_t::practice );
+		} );
+		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t key{ };
+			if( argument_number( arguments, count, key ) )
+				static_cast< CoopLobbyScreen* >( context )->key( key );
+		} );
+
+		bound       = bound && ui.add_screen( screen_id, document );
+		m_installed = bound;
+		return bound;
+	}
+
+	void CoopLobbyScreen::remove( ) {
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listeners( this );
+		if( m_sources.m_ui && m_model != invalid_model ) {
+			m_sources.m_ui->close( screen_id );
+			m_sources.m_ui->destroy_model( m_model );
+		}
+		m_model        = invalid_model;
+		m_open         = false;
+		m_installed    = false;
+		m_sources      = { };
+		m_last_role    = lobby_role_t::none;
+		m_last_partner = false;
+		m_last_invites = 0;
+	}
+
+	const lobby_state_t* CoopLobbyScreen::state( ) const {
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		return actions.m_state ? actions.m_state( actions.m_context ) : nullptr;
+	}
+
+	bool CoopLobbyScreen::open( const char* map ) {
+		const lobby_state_t* lobby = state( );
+		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) || !lobby )
+			return false;
+
+		// a coop chamber to play: hosted on it, unless a friend's lobby runs.
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		if( map && map[ 0 ] ) {
+			if( map_index( map ) < 0 )
+				return false;
+			if( lobby->m_role != lobby_role_t::guest ) {
+				if( !actions.m_host || !actions.m_host( actions.m_context, map ) )
+					return false;
+				select_map( map );
+			}
+		}
+
+		refresh_friends( );
+		refresh( );
+		if( m_open )
+			return true;
+
+		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
+		// the map starting closes it, so it watches frames only while open.
+		if( m_open && m_sources.m_events )
+			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+
+		return m_open;
+	}
+
+	void CoopLobbyScreen::close( ) {
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+		if( m_installed && m_open )
+			m_sources.m_ui->close( screen_id );
+		m_open = false;
+	}
+
+	// the session moved on: the view follows, and a few moments get a toast.
+	void CoopLobbyScreen::changed( ) {
+		if( !m_installed )
+			return;
+
+		const lobby_state_t* lobby = state( );
+		const lobby_state_t  empty{ };
+		const lobby_state_t& now = lobby ? *lobby : empty;
+
+		const std::size_t invites_before = m_last_invites;
+		refresh( );
+		if( m_enabled.load( std::memory_order_relaxed ) && m_invite_count > invites_before ) {
+			char text[ 112 ];
+			std::snprintf( text, sizeof( text ), "%s invited you to coop: accept it in the coop lobby or the Steam overlay", m_invites[ m_invite_count - 1 ].m_name );
+			notice( text );
+		}
+		if( now.m_role == lobby_role_t::host && now.m_partner && !m_last_partner ) {
+			char text[ 96 ];
+			std::snprintf( text, sizeof( text ), "%s joined the lobby", now.m_partner_name[ 0 ] ? now.m_partner_name : "Your partner" );
+			notice( text );
+		}
+
+		// a friend's session joined from the Steam overlay opens the lobby at
+		// the menu, so the stock lobby is never needed.
+		const game_state_t* game     = m_sources.m_state;
+		const bool          at_menu  = game && game->m_map[ 0 ] == '\0' && !game->m_loading;
+		const bool          new_role = now.m_role != m_last_role;
+		m_last_role                  = now.m_role;
+		m_last_partner               = now.m_partner;
+		if( new_role && now.m_role == lobby_role_t::guest && at_menu && !m_open )
+			open( );
+	}
+
+	void CoopLobbyScreen::refresh( ) {
+		const lobby_state_t* lobby = state( );
+		build_view( lobby ? *lobby : lobby_state_t{ }, m_view );
+		m_steam = m_sources.m_actions.m_friends != nullptr;
+
+		// a guest follows the host's chamber.
+		if( lobby && lobby->m_role == lobby_role_t::guest && lobby->m_map[ 0 ] )
+			select_map( lobby->m_map );
+
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		m_invite_count                      = actions.m_invites ? actions.m_invites( actions.m_context, m_invite_ids.data( ), invite_capacity ) : 0;
+		// newest first.
+		for( std::size_t row = 0; row < m_invite_count; ++row ) {
+			const lobby_invite_t& invite = m_invite_ids[ m_invite_count - 1 - row ];
+			copy_text( m_invites[ row ].m_name, invite.m_name );
+			m_invites[ row ].m_index = static_cast< std::int32_t >( row );
+		}
+		m_last_invites = m_invite_count;
+		publish( );
+	}
+
+	void CoopLobbyScreen::refresh_friends( ) {
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		m_friend_count                      = actions.m_friends ? actions.m_friends( actions.m_context, m_friend_ids.data( ), friend_capacity ) : 0;
+		for( std::size_t row = 0; row < m_friend_count; ++row ) {
+			copy_text( m_friends[ row ].m_name, m_friend_ids[ row ].m_name );
+			copy_text( m_friends[ row ].m_detail, m_friend_ids[ row ].m_in_game ? "In Portal 2" : "Online" );
+			m_friends[ row ].m_index = static_cast< std::int32_t >( row );
+		}
+		publish( );
+	}
+
+	void CoopLobbyScreen::build_chambers( ) {
+		m_chamber_count             = 0;
+		m_course_name[ 0 ]          = '\0';
+		const cm_chapter_t* chapter = coop_course( m_course );
+		if( !chapter )
+			return;
+
+		copy_text( m_course_name, chapter->m_name );
+
+		std::int32_t number = 0;
+		for( std::size_t index = 0; index < cm_map_count && m_chamber_count < chamber_capacity; ++index ) {
+			const cm_map_t& map = cm_maps[ index ];
+			if( map.m_mode != cm_mode_t::coop || map.m_chapter != chapter->m_number )
+				continue;
+			chamber_row_t& row = m_chambers[ m_chamber_count++ ];
+			copy_text( row.m_name, map.m_name );
+			row.m_number = ++number;
+			row.m_index  = static_cast< std::int32_t >( index );
+		}
+	}
+
+	void CoopLobbyScreen::select_map( const char* map ) {
+		const std::int32_t index = map_index( map );
+		if( index < 0 || index == m_selected )
+			return;
+
+		const std::int32_t course = course_of( cm_maps[ index ] );
+		if( course != m_course ) {
+			m_course = course;
+			build_chambers( );
+		}
+		m_selected = index;
+	}
+
+	bool CoopLobbyScreen::select_course( std::int32_t course ) {
+		if( course < 0 || static_cast< std::size_t >( course ) >= m_course_count || !m_view.m_can_pick )
+			return false;
+
+		m_course = course;
+		build_chambers( );
+		publish( );
+		return true;
+	}
+
+	// a chamber of the list: the host's session moves to it at once.
+	bool CoopLobbyScreen::pick( std::int32_t map_index_value ) {
+		if( map_index_value < 0 || static_cast< std::size_t >( map_index_value ) >= cm_map_count || cm_maps[ map_index_value ].m_mode != cm_mode_t::coop )
+			return false;
+		if( !m_view.m_can_pick ) {
+			notice( "The host picks the chamber" );
+			return false;
+		}
+
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		const char*                 file    = cm_maps[ map_index_value ].m_file;
+		if( m_view.m_in_session && ( !actions.m_host || !actions.m_host( actions.m_context, file ) ) ) {
+			notice( "The chamber couldn't change" );
+			return false;
+		}
+
+		select_map( file );
+		refresh( );
+		return true;
+	}
+
+	bool CoopLobbyScreen::primary( ) {
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		if( !m_view.m_in_session || m_view.m_phase == static_cast< std::int32_t >( lobby_phase_t::failed ) ) {
+			if( m_selected < 0 ) {
+				notice( "Pick a chamber first" );
+				return false;
+			}
+			if( !actions.m_host || !actions.m_host( actions.m_context, cm_maps[ m_selected ].m_file ) ) {
+				notice( "The lobby couldn't be created" );
+				return false;
+			}
+			refresh( );
+			return true;
+		}
+		if( m_view.m_role == static_cast< std::int32_t >( lobby_role_t::guest ) ) {
+			notice( "The host starts the chamber" );
+			return false;
+		}
+		if( !m_view.m_can_start ) {
+			notice( m_view.m_has_partner ? "Your partner isn't ready yet" : "A partner is needed: invite a friend first" );
+			return false;
+		}
+		if( !actions.m_start || !actions.m_start( actions.m_context ) ) {
+			notice( "The chamber couldn't start" );
+			return false;
+		}
+		return true;
+	}
+
+	bool CoopLobbyScreen::leave( ) {
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		if( m_view.m_in_session && actions.m_leave )
+			actions.m_leave( actions.m_context );
+		close( );
+		return true;
+	}
+
+	bool CoopLobbyScreen::accept( std::size_t row ) {
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		if( row >= m_invite_count )
+			return false;
+
+		const lobby_invite_t& invite = m_invite_ids[ m_invite_count - 1 - row ];
+		if( !actions.m_join || !actions.m_join( actions.m_context, invite.m_lobby ) ) {
+			notice( "The invite couldn't be accepted" );
+			return false;
+		}
+		refresh( );
+		return true;
+	}
+
+	bool CoopLobbyScreen::invite( std::size_t row ) {
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		if( row >= m_friend_count )
+			return false;
+		if( !m_view.m_can_invite || !actions.m_invite || !actions.m_invite( actions.m_context, m_friend_ids[ row ].m_id ) ) {
+			notice( m_view.m_can_invite ? "The invite couldn't be sent" : "Create the lobby first" );
+			return false;
+		}
+
+		char text[ 96 ];
+		std::snprintf( text, sizeof( text ), "Invited %s", m_friend_ids[ row ].m_name );
+		notice( text );
+		return true;
+	}
+
+	void CoopLobbyScreen::key( std::int32_t key ) {
+		const coop_lobby_actions_t& actions = m_sources.m_actions;
+		switch( key ) {
+		case ui_key::up:
+		case ui_key::down: {
+			// the next chamber of the course, from the selected one.
+			std::size_t row = 0;
+			while( row < m_chamber_count && m_chambers[ row ].m_index != m_selected )
+				++row;
+			const std::int32_t step = key == ui_key::up ? -1 : 1;
+			const std::int32_t next = row == m_chamber_count ? 0 : static_cast< std::int32_t >( row ) + step;
+			if( next >= 0 && static_cast< std::size_t >( next ) < m_chamber_count )
+				pick( m_chambers[ static_cast< std::size_t >( next ) ].m_index );
+			break;
+		}
+		case ui_key::left:
+			select_course( m_course - 1 );
+			break;
+		case ui_key::right:
+			select_course( m_course + 1 );
+			break;
+		case ui_key::enter:
+			primary( );
+			break;
+		case ui_key::escape:
+			leave( );
+			break;
+		case ui_key::i:
+			if( !m_view.m_can_invite || !actions.m_invite_overlay || !actions.m_invite_overlay( actions.m_context ) )
+				notice( m_view.m_can_invite ? "The Steam overlay is off: invite from the friends list" : "Create the lobby first" );
+			break;
+		case ui_key::r:
+			refresh_friends( );
+			break;
+		case ui_key::tab:
+			if( actions.m_set_mode )
+				actions.m_set_mode( actions.m_context, m_mode == 0 ? run_mode_t::practice : run_mode_t::run );
+			break;
+		default:
+			break;
+		}
+	}
+
+	void CoopLobbyScreen::publish( ) {
+		if( m_sources.m_ui && m_model != invalid_model )
+			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	void CoopLobbyScreen::notice( const char* text ) {
+		if( m_sources.m_ui )
+			m_sources.m_ui->toast( text, toast_t::info );
+	}
+
+	void CoopLobbyScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {
+		auto* screen   = static_cast< CoopLobbyScreen* >( context );
+		screen->m_mode = event.m_mode == run_mode_t::run ? 0 : 1;
+		screen->publish( );
+	}
+
+	// only while open: a map running (the session started it) or the row
+	// going off closes it.
+	void CoopLobbyScreen::on_frame( void* context, const frame_event_t& event ) {
+		auto*      screen  = static_cast< CoopLobbyScreen* >( context );
+		const bool playing = event.m_state && ( event.m_state->m_map[ 0 ] != '\0' || event.m_state->m_loading );
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || playing )
+			screen->close( );
+	}
+
+}

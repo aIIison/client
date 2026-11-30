@@ -1,0 +1,208 @@
+#pragma once
+
+#include "events.h"
+#include "feature_table.h"
+#include "game_state.h"
+#include "match_lobby_state.h"
+#include "ui.h"
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+
+// the coop lobby (#143): host a coop session, invite a Steam friend or
+// accept a friend's invite, see the partner and both players' readiness,
+// pick a course and chamber, and start it in challenge mode or practice,
+// all without the stock lobby. A coop chamber's Play or Practice in the
+// challenge mode browser opens it on that chamber; a friend's session
+// joined from the Steam overlay opens it too. What it does to the game goes
+// through coop_lobby_actions_t, which the client provides from
+// frontend/match_lobby.h. Everything on the game thread.
+namespace p2sr::coop_lobby {
+
+	// what the screen asks of the client. any may be null.
+	struct coop_lobby_actions_t {
+		// the lobby as the game's session has it; null while the lobby
+		// isn't connected to the game (the screen then doesn't open).
+		const lobby_state_t* ( *m_state )( void* context );
+		bool ( *m_host )( void* context, const char* map );  // create the session on map, or change its map
+		bool ( *m_start )( void* context );                  // the host starts the map for both
+		bool ( *m_leave )( void* context );
+		bool ( *m_join )( void* context, std::uint64_t lobby );
+		bool ( *m_invite_overlay )( void* context );  // the Steam overlay's invite dialog
+		bool ( *m_invite )( void* context, std::uint64_t friend_id );
+		std::size_t ( *m_friends )( void* context, lobby_friend_t* out, std::size_t capacity );
+		std::size_t ( *m_invites )( void* context, lobby_invite_t* out, std::size_t capacity );
+		void ( *m_set_mode )( void* context, run_mode_t mode );
+		void* m_context;
+	};
+
+	// the header and the two player cards.
+	struct lobby_view_t {
+		std::int32_t m_role;   // lobby_role_t
+		std::int32_t m_phase;  // lobby_phase_t
+		char         m_status[ 112 ];
+		char         m_partner[ 64 ];
+		char         m_map[ 48 ];  // the session's chamber, by name
+		bool         m_has_partner;
+		bool         m_partner_ready;
+		bool         m_you_ready;
+		bool         m_in_session;
+		bool         m_can_pick;    // the chamber list acts: hosting, or no session yet
+		bool         m_can_start;   // the host, in the lobby, with a ready partner
+		bool         m_can_invite;  // the host, with a Steam lobby to invite to
+	};
+
+	void build_view( const lobby_state_t& state, lobby_view_t& view );
+
+	// the coop courses' pills and a course's chambers.
+	struct course_row_t {
+		char         m_label[ 8 ];  // the course's number, as the browser's pills show it
+		std::int32_t m_index;
+	};
+
+	struct chamber_row_t {
+		char         m_name[ 48 ];
+		std::int32_t m_number;  // 1-based, within the course
+		std::int32_t m_index;   // into cm_maps
+	};
+
+	struct friend_row_t {
+		char         m_name[ 64 ];
+		char         m_detail[ 24 ];  // "In Portal 2", "Online"
+		std::int32_t m_index;
+	};
+
+	struct invite_row_t {
+		char         m_name[ 64 ];
+		std::int32_t m_index;
+	};
+
+	class CoopLobbyScreen {
+	public:
+		static constexpr const char* screen_id = "coop_lobby";
+		static constexpr const char* document  = "screens/coop_lobby/coop_lobby.rml";
+
+		static constexpr std::size_t course_capacity{ 8 };
+		static constexpr std::size_t chamber_capacity{ 16 };
+		static constexpr std::size_t friend_capacity{ 24 };
+		static constexpr std::size_t invite_capacity{ 8 };
+
+		struct sources_t {
+			Ui*                  m_ui;
+			Events*              m_events;  // may be null: no mode changes, and it never closes by itself
+			const game_state_t*  m_state;   // may be null: a joined session never opens it by itself
+			coop_lobby_actions_t m_actions;
+		};
+
+		CoopLobbyScreen( ) = default;
+		~CoopLobbyScreen( );
+		CoopLobbyScreen( const CoopLobbyScreen& )            = delete;
+		CoopLobbyScreen& operator=( const CoopLobbyScreen& ) = delete;
+
+		bool install( const sources_t& sources );
+		void remove( );
+
+		// off: it doesn't open, and closes at its next frame if it is up.
+		void set_enabled( bool enabled ) noexcept {
+			m_enabled.store( enabled, std::memory_order_relaxed );
+		}
+
+		// opens the lobby. with a coop chamber it is the one to play: the
+		// session is created on it, or its map changes when this game hosts
+		// already. false when the lobby isn't connected to the game, or the
+		// session couldn't be created; the browser then says a partner is
+		// needed instead.
+		bool open( const char* map = nullptr );
+		void close( );
+		bool showing( ) const noexcept {
+			return m_open;
+		}
+
+		// the lobby's state or its invites changed (MatchLobby's changed).
+		void changed( );
+
+		// keyboard and controller: Up/Down the chamber, Left/Right the
+		// course, Enter creates the lobby or starts, I invites through the
+		// Steam overlay, R lists the friends again, Tab switches the mode,
+		// Escape leaves the lobby and closes it.
+		void key( std::int32_t key );
+
+		// the primary button: create the lobby on the chamber, or start it.
+		bool primary( );
+		bool leave( );
+		bool pick( std::int32_t map_index );
+		bool select_course( std::int32_t course );
+		bool accept( std::size_t invite );
+		bool invite( std::size_t friend_row );
+
+		const lobby_view_t& view( ) const noexcept {
+			return m_view;
+		}
+
+		std::int32_t course( ) const noexcept {
+			return m_course;
+		}
+
+		// the selected chamber's index in cm_maps; -1 none.
+		std::int32_t selected( ) const noexcept {
+			return m_selected;
+		}
+
+		std::size_t chamber_count( ) const noexcept {
+			return m_chamber_count;
+		}
+
+		std::size_t friend_count( ) const noexcept {
+			return m_friend_count;
+		}
+
+		std::size_t invite_count( ) const noexcept {
+			return m_invite_count;
+		}
+
+	private:
+		void                 refresh( );
+		void                 refresh_friends( );
+		void                 build_chambers( );
+		void                 select_map( const char* map );
+		void                 publish( );
+		void                 notice( const char* text );
+		const lobby_state_t* state( ) const;
+
+		static void on_mode_changed( void* context, const mode_changed_event_t& event );
+		static void on_frame( void* context, const frame_event_t& event );
+
+		std::atomic_bool m_enabled{ true };
+
+		sources_t  m_sources{ };
+		ui_model_t m_model{ invalid_model };
+		bool       m_open{ };
+		bool       m_installed{ };
+
+		// what changed() compares with.
+		lobby_role_t m_last_role{ lobby_role_t::none };
+		bool         m_last_partner{ };
+		std::size_t  m_last_invites{ };
+
+		// bound values.
+		lobby_view_t                                  m_view{ };
+		std::int32_t                                  m_course{ };
+		char                                          m_course_name[ 48 ]{ };
+		std::int32_t                                  m_selected{ -1 };
+		std::int32_t                                  m_mode{ };
+		bool                                          m_steam{ };
+		std::array< course_row_t, course_capacity >   m_courses{ };
+		std::size_t                                   m_course_count{ };
+		std::array< chamber_row_t, chamber_capacity > m_chambers{ };
+		std::size_t                                   m_chamber_count{ };
+		std::array< lobby_friend_t, friend_capacity > m_friend_ids{ };
+		std::array< friend_row_t, friend_capacity >   m_friends{ };
+		std::size_t                                   m_friend_count{ };
+		std::array< lobby_invite_t, invite_capacity > m_invite_ids{ };
+		std::array< invite_row_t, invite_capacity >   m_invites{ };
+		std::size_t                                   m_invite_count{ };
+	};
+
+}
