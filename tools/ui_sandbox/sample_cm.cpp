@@ -1,13 +1,16 @@
 #include "sample_cm.h"
 
+#include "clock.h"
 #include "menu/menu_screen.h"
 #include "sandbox_common.h"
 #include "text.h"
 #include "timer/timer.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -36,21 +39,18 @@ namespace p2sr::sandbox {
 		    { "sp_a2_intro", 18.92, 17.21, 22, 266 },
 		};
 
+		// the player on the fake boards.
+		constexpr const char* sample_profile = "76561198000000042";
+
+		// made-up runners for the fake boards; none is a real player.
+		constexpr const char* runner_names[]{ "Aster", "Bramble", "Cobalt", "Dune", "Ember", "Fennel", "Garnet", "Hollow", "Indigo", "Juniper", "Kestrel", "Lumen" };
+
 		// the 16 finished attempts the mockup draws; the 12th is the PB.
 		constexpr std::size_t finished_count = 16;
 		constexpr std::size_t pb_attempt     = 11;
 
 		std::int32_t ticks( double seconds ) {
 			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( timer::default_interval_per_tick ) ) );
-		}
-
-		const sample_chamber_t* find( const char* map ) {
-			for( const sample_chamber_t& chamber : chambers ) {
-				if( std::strcmp( chamber.m_map, map ) == 0 )
-					return &chamber;
-			}
-
-			return nullptr;
 		}
 
 		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks ) {
@@ -69,6 +69,7 @@ namespace p2sr::sandbox {
 
 	SampleCm::~SampleCm( ) {
 		m_screen.remove( );
+		m_boards.remove( );
 		m_store.close( );
 		if( !m_folder.empty( ) ) {
 			std::error_code error;
@@ -115,12 +116,20 @@ namespace p2sr::sandbox {
 		m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ]   = 1;
 		m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
 
+		// boards without a leaderboard: their answers are set by hand.
+		boards::boards_sources_t board_sources{ };
+		board_sources.m_config = &m_config;
+		if( !m_boards.install( board_sources ) )
+			return false;
+		m_boards.set_steam_id( std::strtoull( sample_profile, nullptr, 10 ) );
+		fill_boards( );
+
 		cm::CmScreen::sources_t sources{ };
 		sources.m_ui      = &m_ui;
 		sources.m_store   = &m_store;
 		sources.m_config  = &m_config;
 		sources.m_events  = &m_events;
-		sources.m_actions = { &play, &practice, &watch, &board, &feature, &set_feature, this };
+		sources.m_actions = { &play, &practice, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &revision, this };
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -153,13 +162,84 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleCm::board( void*, const char* map, cm::board_entry_t& entry ) {
-		const sample_chamber_t* chamber = find( map );
-		if( !chamber )
+	bool SampleCm::board( void* context, const char* map, cm::board_entry_t& entry ) {
+		return static_cast< SampleCm* >( context )->m_boards.lookup( map, entry );
+	}
+
+	// each chamber's board: the mockup's WR first, made-up runners a few
+	// hundredths apart, and the player at the mockup's rank with their PB.
+	void SampleCm::fill_boards( ) {
+		for( const sample_chamber_t& chamber : chambers ) {
+			const std::int32_t                        places  = chamber.m_rank > 0 ? chamber.m_rank + 40 : 120;
+			const double                              slowest = chamber.m_pb > 0.0 ? chamber.m_pb : chamber.m_world_record * 1.2;
+			std::vector< leaderboard::board_entry_t > entries( static_cast< std::size_t >( places ) );
+			for( std::int32_t place = 0; place < places; ++place ) {
+				leaderboard::board_entry_t& entry = entries[ static_cast< std::size_t >( place ) ];
+				const bool                  you   = place + 1 == chamber.m_rank;
+				const double                share = places > 1 ? static_cast< double >( place ) / ( places - 1 ) : 0.0;
+				entry                             = { };
+				entry.m_rank                      = place + 1;
+				entry.m_score                     = static_cast< std::int32_t >( std::lround( ( you ? chamber.m_pb : chamber.m_world_record + ( slowest - chamber.m_world_record ) * share * 1.4 ) * 100.0 ) );
+				entry.m_runner_count              = 1;
+				entry.m_portals                   = -1;
+				leaderboard::runner_t& runner     = entry.m_runners[ 0 ];
+				if( you ) {
+					copy_text( runner.m_profile, sample_profile );
+					copy_text( runner.m_name, "You" );
+				} else {
+					std::snprintf( runner.m_profile, sizeof( runner.m_profile ), "7656119800000%04d", static_cast< int >( place ) );
+					std::snprintf( runner.m_name, sizeof( runner.m_name ), "%s %d", runner_names[ static_cast< std::size_t >( place ) % ( sizeof( runner_names ) / sizeof( runner_names[ 0 ] ) ) ], static_cast< int >( place + 1 ) );
+				}
+				// most runs have a demo; some a video too.
+				runner.m_demo_id = place % 7 == 3 ? 0 : 100000 + place;
+				if( place % 3 == 0 )
+					std::snprintf( runner.m_autorender_id, sizeof( runner.m_autorender_id ), "sample%04d", static_cast< int >( place ) );
+			}
+			// the player's own time keeps the board in order.
+			std::sort( entries.begin( ), entries.end( ), []( const leaderboard::board_entry_t& left, const leaderboard::board_entry_t& right ) {
+				return left.m_score < right.m_score;
+			} );
+			for( std::size_t place = 0; place < entries.size( ); ++place )
+				entries[ place ].m_rank = static_cast< std::int32_t >( place + 1 );
+
+			// Wakeup is shown as an old answer, the way an offline board reads.
+			const bool stale = std::strcmp( chamber.m_map, "sp_a1_wakeup" ) == 0;
+			m_boards.set_board( chamber.m_map, std::move( entries ), stale ? board_status_t::stale : board_status_t::ok, leaderboard::source_t::new_boards, unix_time( ) - ( stale ? 3 * 60 * 60 : 30 ) );
+		}
+	}
+
+	void SampleCm::panel( void* context, const char* map, boards::board_panel_t& panel ) {
+		static_cast< SampleCm* >( context )->m_boards.panel( map, panel );
+	}
+
+	bool SampleCm::watch_run( void* context, const char* map, std::int32_t row ) {
+		auto*                 sample = static_cast< SampleCm* >( context );
+		boards::board_panel_t panel{ };
+		sample->m_boards.panel( map, panel );
+		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_can_watch )
 			return false;
 
-		entry = { ticks( chamber->m_world_record ), chamber->m_rank };
+		char text[ 160 ];
+		std::snprintf( text, sizeof( text ), "The game would download %s's run and play it now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_name );
+		sample->m_ui.toast( text, toast_t::success );
 		return true;
+	}
+
+	bool SampleCm::watch_video( void* context, const char* map, std::int32_t row ) {
+		auto*                 sample = static_cast< SampleCm* >( context );
+		boards::board_panel_t panel{ };
+		sample->m_boards.panel( map, panel );
+		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_has_video )
+			return false;
+
+		char text[ 160 ];
+		std::snprintf( text, sizeof( text ), "The browser would open %s's video now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_name );
+		sample->m_ui.toast( text, toast_t::success );
+		return true;
+	}
+
+	std::uint32_t SampleCm::revision( void* context ) {
+		return static_cast< SampleCm* >( context )->m_boards.revision( );
 	}
 
 	int SampleCm::feature( void* context, feature_t which, bool& available ) {

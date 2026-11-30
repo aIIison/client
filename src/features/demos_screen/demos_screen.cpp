@@ -131,6 +131,16 @@ namespace p2sr::demos {
 		m_rows.assign( max_listed, demo_row_t{ } );
 		m_maps.reserve( game_map_count );
 
+		m_watch.install( { m_sources.m_events,
+		                   []( void* context, const char* path, const char* title ) {
+			                   const demos_actions_t& actions = static_cast< DemosScreen* >( context )->m_sources.m_actions;
+			                   return actions.m_play && actions.m_play( actions.m_context, path, title );
+		                   },
+		                   []( void* context ) {
+			                   static_cast< DemosScreen* >( context )->open( );
+		                   },
+		                   this } );
+
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( "demos" );
 		if( m_model == invalid_model )
@@ -196,6 +206,7 @@ namespace p2sr::demos {
 	}
 
 	void DemosScreen::remove( ) {
+		m_watch.remove( );
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_ui && m_model != invalid_model ) {
@@ -204,7 +215,6 @@ namespace p2sr::demos {
 		}
 		m_model       = invalid_model;
 		m_open        = false;
-		m_waiting     = false;
 		m_installed   = false;
 		m_index_count = 0;
 		m_row_count   = 0;
@@ -215,7 +225,7 @@ namespace p2sr::demos {
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
-		stop_waiting( );
+		m_watch.cancel( );
 		read_index( );
 		m_confirm = static_cast< std::int32_t >( confirm_t::none );
 		build( );
@@ -231,17 +241,11 @@ namespace p2sr::demos {
 	}
 
 	void DemosScreen::close( ) {
-		if( m_sources.m_events && !m_waiting )
+		if( m_sources.m_events )
 			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
 		if( m_installed && m_open )
 			m_sources.m_ui->close( screen_id );
 		m_open = false;
-	}
-
-	void DemosScreen::stop_waiting( ) {
-		m_waiting = false;
-		if( m_sources.m_events && !m_open )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
 	}
 
 	void DemosScreen::set_badge( const char* text, bool legal ) {
@@ -351,7 +355,6 @@ namespace p2sr::demos {
 	}
 
 	bool DemosScreen::play( ) {
-		const demos_actions_t& actions = m_sources.m_actions;
 		if( m_selected < 0 )
 			return false;
 
@@ -362,22 +365,20 @@ namespace p2sr::demos {
 			return false;
 		}
 
-		const std::string path = m_folder + "/" + m_index[ selected ].m_file;
-		if( !actions.m_play || !actions.m_play( actions.m_context, path.c_str( ) ) ) {
+		const demo_t&     demo = m_index[ selected ];
+		const std::string path = m_folder + "/" + demo.m_file;
+		char              title[ 128 ];
+		char              time[ 24 ];
+		format_demo_time( demo, time, sizeof( time ) );
+		std::snprintf( title, sizeof( title ), demo.m_pb ? "%s \xC2\xB7 %s \xC2\xB7 personal best" : "%s \xC2\xB7 %s", map_display_name( demo.m_map ), time );
+		if( !m_watch.play( path.c_str( ), title ) ) {
 			if( m_sources.m_ui )
 				m_sources.m_ui->toast( "The demo couldn't play", toast_t::info );
 			return false;
 		}
 
-		// out of the way while it plays; back once it ended (on_frame).
+		// out of the way while it plays; the watch brings it back once it ended.
 		close( );
-		if( m_sources.m_events ) {
-			m_waiting     = true;
-			m_played      = false;
-			m_idle_frames = 0;
-			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
-		}
-
 		return true;
 	}
 
@@ -494,36 +495,11 @@ namespace p2sr::demos {
 		}
 	}
 
-	// while open: a map that runs or the switch going off closes it. while a
-	// demo from here plays: back once it ended and the game is at its menu;
-	// a demo that never starts, or a game that goes elsewhere, ends the wait.
+	// only while open: a map that runs or the switch going off closes it.
 	void DemosScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto*               screen = static_cast< DemosScreen* >( context );
 		const game_state_t& state  = *event.m_state;
-		const bool          on     = screen->m_enabled.load( std::memory_order_relaxed );
-		if( !screen->m_waiting ) {
-			if( !on || ( state.m_map[ 0 ] != '\0' && !state.m_loading ) )
-				screen->close( );
-			return;
-		}
-
-		if( state.m_demo_playback ) {
-			screen->m_played      = true;
-			screen->m_idle_frames = 0;
-			return;
-		}
-		if( state.m_loading )
-			return;
-
-		const bool at_menu = state.m_map[ 0 ] == '\0';
-		if( on && at_menu && screen->m_played ) {
-			screen->open( );
-			return;
-		}
-		if( ++screen->m_idle_frames > start_frames ) {
-			screen->stop_waiting( );
-			if( on && at_menu )
-				screen->open( );
-		}
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || ( state.m_map[ 0 ] != '\0' && !state.m_loading ) )
+			screen->close( );
 	}
 }

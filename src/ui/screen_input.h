@@ -8,10 +8,14 @@
 // hands them over (ev.key_identifier), and the numbers event arguments
 // carry. header-only and free of RmlUi's headers, like ui.h.
 namespace p2sr::ui_key {
+	inline constexpr std::int32_t space{ 1 };
+	inline constexpr std::int32_t b{ 13 };
 	inline constexpr std::int32_t c{ 14 };
+	inline constexpr std::int32_t f{ 17 };
 	inline constexpr std::int32_t g{ 18 };
 	inline constexpr std::int32_t o{ 26 };
 	inline constexpr std::int32_t p{ 27 };
+	inline constexpr std::int32_t r{ 29 };
 	inline constexpr std::int32_t tab{ 70 };
 	inline constexpr std::int32_t enter{ 72 };
 	inline constexpr std::int32_t escape{ 81 };

@@ -1,0 +1,152 @@
+#pragma once
+
+#include "board_panel.h"
+#include "cm/cm_model.h"
+#include "cm_maps.h"
+#include "config.h"
+#include "events.h"
+#include "leaderboard.h"
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+// the boards in the client (plan section 5): what the challenge mode browser
+// and the main menu show from the leaderboard, and Watch for a board run.
+// The leaderboard does every request and download on its worker; this side
+// only queues them, picks up the answers once per frame while some are out,
+// and keeps the last answer per chamber. Nothing is asked before a screen
+// wants a board: the browser asks when it shows a chamber, the menu only
+// reads the cache. Everything on the game thread.
+namespace p2sr::boards {
+	// what the boards ask of the client. any may be null.
+	struct boards_actions_t {
+		// play a downloaded board demo; title names the run for the
+		// playback controls.
+		bool ( *m_play )( void* context, const char* path, const char* title );
+		// open a web page in the system browser (os::open_url).
+		bool ( *m_open_url )( void* context, const char* url );
+		void* m_context;
+	};
+
+	struct boards_sources_t {
+		Leaderboard*     m_leaderboard;  // installed; null: every board is unknown
+		Events*          m_events;       // null: answers are only picked up by poll( )
+		Config*          m_config;       // null: the Steam ID isn't remembered between starts
+		boards_actions_t m_actions;
+		std::int64_t ( *m_clock )( );  // null: the system clock
+	};
+
+	class Boards {
+	public:
+		// remembers the Steam ID the game ran as, so the rank shows from the
+		// first screen of the next start, before any map loaded.
+		static constexpr const char* steam_id_setting = "leaderboard_steam_id";
+
+		Boards( ) = default;
+		~Boards( );
+		Boards( const Boards& )            = delete;
+		Boards& operator=( const Boards& ) = delete;
+
+		bool install( const boards_sources_t& sources );
+		void remove( );
+
+		bool installed( ) const noexcept {
+			return m_installed;
+		}
+
+		// the leaderboards row. off: nothing is known or asked for, and a
+		// download stops.
+		void set_enabled( bool enabled );
+
+		// the account "you" is on the boards: the Steam ID the game runs as.
+		// 0 keeps the one remembered.
+		void set_steam_id( std::uint64_t steam_id );
+
+		const char* profile( ) const noexcept {
+			return m_profile;
+		}
+
+		// WR and the player's rank for the browser's table and panel. a
+		// board older than Leaderboard::board_ttl (or never asked for) is
+		// asked for; the answer arrives a few frames later and bumps
+		// revision( ). false while nothing is known.
+		bool lookup( const char* map, cm::board_entry_t& entry );
+
+		// the same for the main menu, which never reaches the network: what
+		// is known, else the chamber's board from the cache (once).
+		bool peek( const char* map, cm::board_entry_t& entry );
+
+		// the board panel of a chamber; asks like lookup.
+		void panel( const char* map, board_panel_t& panel );
+
+		// Watch on a panel row: downloads the run's demo into the demo
+		// cache, then plays it. false for a row without a demo, or while
+		// another download runs.
+		bool watch( const char* map, std::int32_t row );
+
+		// Watch video on a panel row: opens its page in the browser.
+		bool watch_video( const char* map, std::int32_t row );
+
+		void cancel_download( );
+
+		bool downloading( ) const noexcept {
+			return m_download != invalid_board_request;
+		}
+
+		// bumped whenever what the screens show changed: an answer, the
+		// player's ID, a download's progress.
+		std::uint32_t revision( ) const noexcept {
+			return m_revision;
+		}
+
+		// picks up finished answers; the frame listener calls it.
+		void poll( );
+
+		// tests and ui_sandbox: a chamber's board as if the leaderboard had
+		// answered.
+		void set_board( const char* map, std::vector< leaderboard::board_entry_t > entries, board_status_t status, leaderboard::source_t source, std::int64_t fetched_at );
+
+	private:
+		// the last answer for one chamber.
+		struct map_board_t {
+			std::vector< leaderboard::board_entry_t > m_entries;
+			board_status_t                            m_status{ board_status_t::offline };
+			leaderboard::source_t                     m_source{ };
+			std::int64_t                              m_fetched_at{ };
+			std::int64_t                              m_asked_at{ };  // when the network was last asked; 0 never
+			board_request_id_t                        m_request{ invalid_board_request };
+			bool                                      m_known{ };       // an answer arrived
+			bool                                      m_cache_read{ };  // peek read the cache
+		};
+
+		map_board_t* find_board( const char* map ) noexcept;
+		void         ask( std::size_t index, bool cache_only );
+		void         take( board_result_t& result );
+		void         finish_download( const board_result_t& result );
+		std::int64_t now( ) const;
+		bool         fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
+
+		static void on_frame( void* context, const frame_event_t& event );
+
+		boards_sources_t m_sources{ };
+		bool             m_installed{ };
+		bool             m_enabled{ true };
+		setting_id_t     m_steam_id_setting{ invalid_setting };
+		char             m_profile[ leaderboard::max_profile ]{ };
+		std::uint32_t    m_revision{ 1 };
+		std::size_t      m_pending{ };  // board requests out
+
+		std::array< map_board_t, cm_map_count > m_boards;
+
+		// the one demo download: its request, the map and the run's title,
+		// what it last reported, and why the last one failed.
+		board_request_id_t m_download{ invalid_board_request };
+		std::int32_t       m_download_map{ -1 };
+		char               m_download_title[ 160 ]{ };
+		std::int32_t       m_download_percent{ };
+		char               m_download_note[ 96 ]{ };
+	};
+}

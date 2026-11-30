@@ -35,6 +35,11 @@ namespace p2sr::menu {
 		bool ( *m_open )( void* context, const char* screen );
 		void ( *m_set_mode )( void* context, run_mode_t mode );
 		void ( *m_quit )( void* context );
+		// the chamber's world record in ticks from the boards, which
+		// the Continue card compares the PB with; false shows "-".
+		bool ( *m_world_record )( void* context, const char* map, std::int32_t& ticks );
+		// bumped when the boards' answers changed, so the card is built again.
+		std::uint32_t ( *m_board_revision )( void* context );
 		void* m_context;
 	};
 
@@ -136,5 +141,6 @@ namespace p2sr::menu {
 		char                                   m_version[ 24 ]{ };
 		std::array< status_row_t, max_status > m_status{ };
 		std::size_t                            m_status_count{ };
+		std::uint32_t                          m_board_revision{ };
 	};
 }

@@ -248,6 +248,13 @@ namespace p2sr {
 		return leaderboard::coop_board_url( "x://", map ).empty( ) ? invalid_board_request : queue( board_request_t::coop_board, map, leaderboard::source_t::new_boards );
 	}
 
+	board_request_id_t Leaderboard::request_cached_board( const char* map, bool coop ) {
+		if( leaderboard::sp_board_url( "x://", map ).empty( ) )
+			return invalid_board_request;
+
+		return queue( coop ? board_request_t::coop_board : board_request_t::sp_board, map, leaderboard::source_t::new_boards, true );
+	}
+
 	board_request_id_t Leaderboard::request_profile( const char* profile ) {
 		return leaderboard::profile_url( "x://", profile ).empty( ) ? invalid_board_request : queue( board_request_t::profile, profile, leaderboard::source_t::new_boards );
 	}
@@ -256,7 +263,7 @@ namespace p2sr {
 		return demo_id > 0 ? queue( board_request_t::demo, std::to_string( demo_id ), source ) : invalid_board_request;
 	}
 
-	board_request_id_t Leaderboard::queue( board_request_t request, std::string key, leaderboard::source_t source ) {
+	board_request_id_t Leaderboard::queue( board_request_t request, std::string key, leaderboard::source_t source, bool cache_only ) {
 		if( !m_installed )
 			return invalid_board_request;
 
@@ -265,6 +272,7 @@ namespace p2sr {
 		job.m_request          = request;
 		job.m_key              = std::move( key );
 		job.m_source           = source;
+		job.m_cache_only       = cache_only;
 		const char* base       = m_config->text( m_base_url_setting );
 		job.m_base_url         = usable_base( base ) ? base : default_base_url;
 		job.m_old_fallback     = m_fallback_setting == invalid_setting || m_config->toggle( m_fallback_setting );
@@ -413,6 +421,14 @@ namespace p2sr {
 		if( have_cache && leaderboard::cache_fresh( cached_at, current, ttl ) && parse( job.m_request, source, cached, result ) ) {
 			result.m_status     = board_status_t::ok;
 			result.m_fetched_at = cached_at;
+			return;
+		}
+
+		// only the cache was asked for: whatever it holds, however old.
+		if( job.m_cache_only ) {
+			const bool parsed   = have_cache && parse( job.m_request, source, cached, result );
+			result.m_status     = parsed ? board_status_t::stale : board_status_t::offline;
+			result.m_fetched_at = parsed ? cached_at : 0;
 			return;
 		}
 

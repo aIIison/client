@@ -32,6 +32,10 @@
 #include "triggers/triggers.h"
 #include "ui.h"
 #include "game_options/game_options_screen.h"
+#include "leaderboard.h"
+#include "boards/boards.h"
+#include "boards/demo_watch.h"
+#include "boards/playback.h"
 
 #include <memory>
 #include <string>
@@ -172,6 +176,11 @@ namespace p2sr {
 		// frame times, 0 writes them to <user data>/logs/frame_metrics.csv.
 		void trace( bool enabled );
 
+		// client.cpp: play a demo file (an absolute path) with the playback
+		// controls showing title: the Demos screen, the CM browser's PB demo
+		// and board runs.
+		bool play_demo( const char* path, const char* title );
+
 		std::string  m_user_data;
 		bool         m_safe_mode{ };
 		Events       m_events;
@@ -234,6 +243,16 @@ namespace p2sr {
 		// the fullgame run (the autosplitter and load_removal rows) and its HUD element.
 		fullgame::Timer       m_fullgame;
 		fullgame::FullgameHud m_fullgame_hud;
+
+		// the boards (the leaderboards row): the leaderboard client and its
+		// worker, what the CM browser and the menu show from it, the CM
+		// browser's watch flow (its PB demo and board runs come back to it),
+		// and the playback controls over any demo.
+		Leaderboard              m_leaderboard;
+		boards::Boards           m_boards;
+		boards::DemoWatch        m_cm_watch;
+		boards::PlaybackControls m_playback;
+		std::string              m_demo_folder;  // <user data>/demos
 	};
 
 	extern Client g_client;

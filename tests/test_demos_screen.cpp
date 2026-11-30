@@ -92,7 +92,7 @@ namespace p2sr::tests {
 			demos::Demos* m_demos;  // may be null: deleting just logs
 		};
 
-		bool log_play( void* context, const char* path ) {
+		bool log_play( void* context, const char* path, const char* ) {
 			static_cast< actions_log_t* >( context )->m_log += "play:" + fs::u8path( path ).filename( ).u8string( ) + ";";
 			return true;
 		}

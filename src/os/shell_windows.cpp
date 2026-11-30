@@ -1,0 +1,60 @@
+#include "shell.h"
+
+#include "text_windows.h"
+
+#include <Windows.h>
+#include <objbase.h>
+#include <shellapi.h>
+
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <thread>
+#include <utility>
+
+#pragma comment( lib, "shell32.lib" )
+#pragma comment( lib, "ole32.lib" )
+
+namespace p2sr::os {
+	namespace {
+		// ShellExecuteW can take a while (it may start the browser or wake a
+		// shell extension), so it runs on a thread of its own that ends with
+		// the call. COM is set up there, as ShellExecute asks.
+		bool shell_open( std::wstring target, const wchar_t* verb ) {
+			try {
+				std::thread{ [ target = std::move( target ), verb ] {
+					const HRESULT com = CoInitializeEx( nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE );
+					ShellExecuteW( nullptr, verb, target.c_str( ), nullptr, nullptr, SW_SHOWNORMAL );
+					if( SUCCEEDED( com ) )
+						CoUninitialize( );
+				} }.detach( );
+			} catch( ... ) {
+				return false;
+			}
+
+			return true;
+		}
+	}
+
+	bool open_url( const char* url ) {
+		if( !web_url( url ) )
+			return false;
+
+		std::wstring wide = to_wide( url );
+
+		return !wide.empty( ) && shell_open( std::move( wide ), L"open" );
+	}
+
+	bool open_folder( const char* path ) {
+		if( !path || !path[ 0 ] )
+			return false;
+
+		std::error_code error;
+		if( !std::filesystem::is_directory( std::filesystem::u8path( path ), error ) )
+			return false;
+
+		std::wstring wide = to_wide_path( path );
+
+		return !wide.empty( ) && shell_open( std::move( wide ), L"explore" );
+	}
+}

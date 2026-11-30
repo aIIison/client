@@ -23,7 +23,7 @@ namespace p2sr::sandbox {
 		bool start( const std::string& badge );
 
 	private:
-		static bool play( void* context, const char* path );
+		static bool play( void* context, const char* path, const char* title );
 		static bool erase( void* context, const char* file );
 		static bool open_folder( void* context, const char* folder );
 

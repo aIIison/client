@@ -227,8 +227,9 @@ namespace p2sr::tests {
 			if( client.set_feature( feature_t::frame_limiter, 1 ) || !client.set_feature( feature_t::frame_limiter, 0 ) ||
 			    client.set_feature( feature_t::partner_view_fps, 1001 ) )
 				return false;
-			// no feature installs leaderboards yet, so its row stays off.
-			if( client.feature_active( feature_t::leaderboards ) || client.run_status( ) != run_status_t::allowed )
+			// the boards install without asking anything (#102), and their
+			// row is allowed in run mode.
+			if( !client.feature_active( feature_t::leaderboards ) || client.run_status( ) != run_status_t::allowed )
 				return false;
 
 			counter_t modes;

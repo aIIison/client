@@ -1,5 +1,6 @@
 #pragma once
 
+#include "boards/demo_watch.h"
 #include "events.h"
 #include "store.h"
 #include "ui.h"
@@ -15,8 +16,9 @@
 // and the screen comes back when the demo ends; Delete asks first, and a PB
 // demo asks twice. What it does to the game and the files goes through
 // demos_actions_t, which the client provides. Built when it opens (it reads
-// each file's size then); while it is closed no frame reaches it, except
-// while a demo it started plays. Everything on the game thread.
+// each file's size then); while it is closed no frame reaches it. Coming
+// back after a demo is the shared watch flow (boards/demo_watch.h).
+// Everything on the game thread.
 namespace p2sr::demos {
 	// the most demos the screen lists: the default keeps 100 that aren't PBs,
 	// and PBs come on top.
@@ -61,8 +63,9 @@ namespace p2sr::demos {
 	// what the screen asks of the client. open_folder may be null: the
 	// screen then has no Open folder.
 	struct demos_actions_t {
-		// play a demo file, by its absolute path.
-		bool ( *m_play )( void* context, const char* path );
+		// play a demo file, by its absolute path; title names it for the
+		// playback controls.
+		bool ( *m_play )( void* context, const char* path, const char* title );
 		// delete a demo: its file and its index row.
 		bool ( *m_delete )( void* context, const char* file );
 		// show the demos folder in the system's file manager.
@@ -77,7 +80,7 @@ namespace p2sr::demos {
 
 		// the frames a played demo may take to start before the screen gives
 		// up on it and comes back (loads don't count).
-		static constexpr std::int32_t start_frames = 300;
+		static constexpr std::int32_t start_frames = boards::DemoWatch::start_frames;
 
 		struct sources_t {
 			Ui*             m_ui;
@@ -116,7 +119,7 @@ namespace p2sr::demos {
 
 		// true while a demo started here plays: the screen comes back after it.
 		bool waiting( ) const noexcept {
-			return m_waiting;
+			return m_watch.waiting( );
 		}
 
 		void set_badge( const char* text, bool legal );
@@ -169,7 +172,6 @@ namespace p2sr::demos {
 		void read_index( );
 		void build( );
 		void publish( );
-		void stop_waiting( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -182,9 +184,7 @@ namespace p2sr::demos {
 		bool        m_installed{ };
 
 		// a demo played from here: the screen comes back once it ended.
-		bool         m_waiting{ };
-		bool         m_played{ };  // its playback was seen
-		std::int32_t m_idle_frames{ };
+		boards::DemoWatch m_watch;
 
 		// the index as it was read at open, with each file's size, and the
 		// maps in it.

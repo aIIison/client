@@ -3,11 +3,14 @@
 #include "abi.h"
 #include "hook.h"
 #include "os.h"
+#include "shell.h"
+#include "test_support.h"
 #include "user_data.h"
 #include "vmt.h"
 
 #include <cstdint>
 #include <cstring>
+#include <fstream>
 #include <string>
 
 namespace p2sr::tests {
@@ -237,6 +240,23 @@ namespace p2sr::tests {
 			return os::environment_variable( name ) == "first" && os::environment_variable( "P2SR_TEST_NOT_SET_ANYWHERE" ).empty( );
 		}
 
+		// only web pages reach the browser, and only folders the file manager.
+		// nothing valid is opened here: a test never starts a desktop program.
+		bool test_shell_refusals( ) {
+			const bool urls = os::web_url( "https://board.portal2.sr/chamber/47458" ) && os::web_url( "http://example.com" ) &&
+			                  os::web_url( "https://www.youtube.com/watch?v=F_VBWvTGH2M&t=23s" ) && !os::web_url( nullptr ) && !os::web_url( "" ) &&
+			                  !os::web_url( "https://" ) && !os::web_url( "https:///path" ) && !os::web_url( "file:///etc/passwd" ) && !os::web_url( "javascript:alert(1)" ) &&
+			                  !os::web_url( "https://a.com/ b" ) && !os::web_url( "https://a.com/\"b" ) && !os::web_url( "https://a.com/\nb" ) && !os::web_url( "C:/Windows" );
+			if( !urls || os::open_url( "file:///etc/passwd" ) || os::open_url( "https://a.com/ --flag" ) || os::open_url( nullptr ) )
+				return false;
+
+			TempFolder        folder{ "shell" };
+			const std::string file = folder.file( "demo.dem" );
+			std::ofstream{ std::filesystem::u8path( file ) } << "HL2DEMO";
+
+			return !os::open_folder( nullptr ) && !os::open_folder( "" ) && !os::open_folder( folder.file( "missing" ).c_str( ) ) && !os::open_folder( file.c_str( ) );
+		}
+
 		constexpr test_t tests[]{
 		    { "protection_flags", test_protection_flags },
 		    { "query", test_query },
@@ -247,6 +267,7 @@ namespace p2sr::tests {
 		    { "member_hook_abi", test_member_hook_abi },
 		    { "register_thunk", test_register_thunk },
 		    { "environment_default", test_environment_default },
+		    { "shell_refusals", test_shell_refusals },
 		};
 	}
 

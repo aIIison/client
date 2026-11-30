@@ -10,6 +10,7 @@
 #include "ui_backend.h"
 #include "version.h"
 #include "os.h"
+#include "shell.h"
 
 #include <cstdio>
 #include <cstring>
@@ -316,6 +317,33 @@ namespace p2sr {
 			return client.m_settings.install( );
 		} );
 
+		// the boards: the leaderboard's worker starts here but asks nothing
+		// until a screen wants a board (the CM browser, when it shows a
+		// chamber; the menu only reads the cache). a board run's demo plays
+		// through the CM browser's watch flow, a video opens in the browser.
+		m_demo_folder = demo_folder;
+		boards::boards_sources_t boards_sources{ };
+		boards_sources.m_leaderboard = &m_leaderboard;
+		boards_sources.m_events      = &m_events;
+		boards_sources.m_config      = &m_config;
+		boards_sources.m_actions     = { []( void* context, const char* path, const char* title ) {
+                                        return static_cast< Client* >( context )->m_cm_watch.play( path, title );
+                                    },
+		                                 []( void*, const char* url ) {
+                                         return os::open_url( url );
+                                     },
+		                                 this };
+		require( feature_t::leaderboards, m_leaderboard.install( m_config, m_store, m_user_data.c_str( ) ) && m_boards.install( boards_sources ),
+		         "leaderboards unavailable: the board worker couldn't start or no room for its frame listener" );
+		// "you" on the boards is the Steam ID the game runs as, known once a map loads.
+		require( m_events.add_listener< level_start_event_t >(
+		             []( void* client, const level_start_event_t& ) {
+			             auto& self = *static_cast< Client* >( client );
+			             self.m_boards.set_steam_id( self.m_engine.local_steam_id( ) );
+		             },
+		             this ),
+		         "level starts go unheard: the boards don't know your Steam ID" );
+
 		// the main menu shows whenever the game is at its own menu (#16 stops
 		// the game drawing that one). what it asks of the game goes through
 		// the engine bridge.
@@ -347,6 +375,18 @@ namespace p2sr {
 			actions.m_quit = []( void* context ) {
 				static_cast< Client* >( context )->m_engine.run_command( "quit" );
 			};
+			// Continue's WR and gap: what the boards know, else their cache.
+			actions.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
+				cm::board_entry_t entry{ no_time, 0 };
+				if( !static_cast< Client* >( context )->m_boards.peek( map, entry ) )
+					return false;
+
+				ticks = entry.m_world_record_ticks;
+				return true;
+			};
+			actions.m_board_revision = []( void* context ) {
+				return static_cast< Client* >( context )->m_boards.revision( );
+			};
 
 			menu::MenuScreen::sources_t sources{ };
 			sources.m_ui      = &client.m_ui;
@@ -359,8 +399,29 @@ namespace p2sr {
 
 		// the challenge mode browser opens from the menu and follows its row.
 		// Play starts the chamber the way Continue does; Practice switches
-		// the mode first, visibly. the boards (#102) fill WR, rank and Watch.
+		// the mode first, visibly. the boards fill WR, gap, rank and the
+		// Board tab; Watch PB demo and a board run's Watch play through the
+		// browser's watch flow, which opens the browser again at the end.
 		if( feature_available( feature_t::main_menu ) ) {
+			m_cm_watch.install( { &m_events,
+			                      []( void* context, const char* path, const char* title ) {
+				                      return static_cast< Client* >( context )->play_demo( path, title );
+			                      },
+			                      []( void* context ) {
+				                      static_cast< Client* >( context )->m_cm.open( );
+			                      },
+			                      this } );
+			// the controls show over any demo; the inputs element steps aside.
+			boards::PlaybackControls::sources_t playback_sources{ };
+			playback_sources.m_ui      = &m_ui;
+			playback_sources.m_events  = &m_events;
+			playback_sources.m_hud     = feature_available( feature_t::hud ) ? &m_hud.registry( ) : nullptr;
+			playback_sources.m_context = this;
+			playback_sources.m_command = []( void* context, const char* command ) {
+				return static_cast< Client* >( context )->m_engine.run_command( command );
+			};
+			require( m_playback.install( playback_sources ), "the playback controls couldn't start: the UI refused their document or data" );
+
 			cm::cm_actions_t cm_actions{ };
 			cm_actions.m_context = this;
 			cm_actions.m_play    = []( void* context, const char* map ) {
@@ -379,6 +440,47 @@ namespace p2sr {
 			cm_actions.m_set_feature = []( void* context, feature_t which, int value ) {
 				return static_cast< Client* >( context )->set_feature( which, value );
 			};
+			// the newest PB demo of the chamber in the demo index.
+			cm_actions.m_watch = []( void* context, const char* map ) {
+				auto&                 client = *static_cast< Client* >( context );
+				std::vector< demo_t > found( 64 );
+				const std::size_t     count = client.m_store.demos( map, found.data( ), found.size( ) );
+				for( std::size_t index = 0; index < count; ++index ) {
+					const demo_t& demo = found[ index ];
+					if( !demo.m_pb )
+						continue;
+
+					char            time[ 24 ];
+					char            title[ 128 ];
+					const cm_map_t* chamber = find_cm_map( map );
+					timer::format_time( demo.m_ticks, time, sizeof( time ) );
+					std::snprintf( title, sizeof( title ), "%s \xC2\xB7 your PB \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
+					return client.m_cm_watch.play( ( client.m_demo_folder + "/" + demo.m_file ).c_str( ), title );
+				}
+
+				return false;
+			};
+			cm_actions.m_board = []( void* context, const char* map, cm::board_entry_t& entry ) {
+				return static_cast< Client* >( context )->m_boards.lookup( map, entry );
+			};
+			cm_actions.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
+				static_cast< Client* >( context )->m_boards.panel( map, panel );
+			};
+			cm_actions.m_watch_run = []( void* context, const char* map, std::int32_t row ) {
+				return static_cast< Client* >( context )->m_boards.watch( map, row );
+			};
+			cm_actions.m_watch_video = []( void* context, const char* map, std::int32_t row ) {
+				return static_cast< Client* >( context )->m_boards.watch_video( map, row );
+			};
+			cm_actions.m_cancel_download = []( void* context ) {
+				static_cast< Client* >( context )->m_boards.cancel_download( );
+			};
+			cm_actions.m_board_revision = []( void* context ) {
+				return static_cast< Client* >( context )->m_boards.revision( );
+			};
+			// without the boards the browser keeps its own panel only.
+			if( !feature_available( feature_t::leaderboards ) )
+				cm_actions.m_board_panel = nullptr;
 
 			cm::CmScreen::sources_t cm_sources{ };
 			cm_sources.m_ui       = &m_ui;
@@ -428,21 +530,25 @@ namespace p2sr {
 			require( m_practice.install( practice_sources ), "the Practice screen couldn't start: the UI refused its document or data" );
 
 			// the Demos screen lists the demo index; Play goes through the
-			// bridge's play_demo (an absolute path into user data), and Delete
-			// through Demos, which forgets the row and removes the file on its
-			// worker. Open folder waits for an OS call (#153).
+			// bridge's play_demo (an absolute path into user data) with the
+			// playback controls, Delete through Demos, which forgets the row
+			// and removes the file on its worker, and Open folder through the
+			// system's file manager.
 			demos::DemosScreen::sources_t demos_sources{ };
 			demos_sources.m_ui      = &m_ui;
 			demos_sources.m_store   = &m_store;
 			demos_sources.m_events  = &m_events;
 			demos_sources.m_folder  = demo_folder.c_str( );
-			demos_sources.m_actions = { []( void* context, const char* path ) {
-				                           return static_cast< Client* >( context )->m_engine.play_demo( path );
+			demos_sources.m_actions = { []( void* context, const char* path, const char* title ) {
+				                           return static_cast< Client* >( context )->play_demo( path, title );
 			                           },
 			                            []( void* context, const char* file ) {
 				                            return static_cast< Client* >( context )->m_demos.delete_demo( file );
 			                            },
-			                            nullptr, this };
+			                            []( void*, const char* folder ) {
+				                            return os::open_folder( folder );
+			                            },
+			                            this };
 			require( m_demos_screen.install( demos_sources ), "the Demos screen couldn't start: the UI refused its document or data" );
 		}
 
@@ -607,6 +713,12 @@ namespace p2sr {
 		m_start_map[ 0 ] = '\0';
 	}
 
+	// the controls learn the demo's title and length before it plays.
+	bool Client::play_demo( const char* path, const char* title ) {
+		m_playback.set_demo( path, title );
+		return m_engine.play_demo( path );
+	}
+
 	// p2boost's p2boost_trace: the buffer keeps earlier traces, and stopping
 	// writes all of it to the user data folder, never next to the game.
 	void Client::trace( bool enabled ) {
@@ -703,12 +815,20 @@ namespace p2sr {
 		// the timer goes last of them, before the store it records into.
 		// the browser reads the session stats and the store, and the menu opens it.
 		m_cm.remove( );
+		// the browser's watch flow opens it again, and the controls run
+		// engine commands, so both go with the browser.
+		m_cm_watch.remove( );
+		m_playback.remove( );
 		m_fullgame_menu.remove( );
 		m_practice.remove( );
 		// the Demos screen deletes through Demos (removed above); a Delete
 		// after that just fails, since it needs Demos' worker.
 		m_demos_screen.remove( );
 		m_menu.remove( );
+		// the boards after the screens that ask them; the leaderboard's
+		// worker stops before the store its cache writes into.
+		m_boards.remove( );
+		m_leaderboard.remove( );
 		// the fullgame element sits in the HUD's registry and reads the
 		// fullgame timer, so it goes before both.
 		m_fullgame_hud.remove( );
@@ -802,6 +922,8 @@ namespace p2sr {
 		m_fullgame_menu.set_enabled( feature_active( feature_t::main_menu ) );
 		m_practice.set_enabled( feature_active( feature_t::main_menu ) );
 		m_demos_screen.set_enabled( feature_active( feature_t::main_menu ) );
+		m_playback.set_enabled( feature_active( feature_t::main_menu ) );
+		m_boards.set_enabled( feature_active( feature_t::leaderboards ) );
 		m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) );
 		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
 		// the matcher has no switch: off, it holds no set (the next map load
@@ -882,6 +1004,22 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_demos_play", "Play a recorded demo through the Demos screen: p2sr_demos_play <file>.", []( const sdk::CCommand& command ) {
 			const char* file = command.Arg( 1 );
 			console_print( g_client.m_demos_screen.play_file( file ) ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n", file );
+		} );
+		// p2sr_playback <control> [value] and p2sr_cm_watch_latest: the
+		// playback controls and the CM browser's watch flow, for the game
+		// test (tests/game/watch.cfg).
+		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|stop.", []( const sdk::CCommand& command ) {
+			const bool done = g_client.m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
+			console_print( done ? "[p2sr] playback: %s %s\n" : "[p2sr] playback: %s %s didn't run\n", command.Arg( 1 ), command.Arg( 2 ) );
+		} );
+		client.m_engine.add_command( "p2sr_cm_watch_latest", "Watch the newest recorded demo through the challenge mode browser's watch flow.", []( const sdk::CCommand& ) {
+			demo_t            newest{ };
+			const std::size_t count  = g_client.m_store.demos( nullptr, &newest, 1 );
+			const bool        played = count == 1 && g_client.m_cm_watch.play( ( g_client.m_demo_folder + "/" + newest.m_file ).c_str( ), newest.m_file );
+			if( played )
+				console_print( "[p2sr] cm browser: watching %s\n", newest.m_file );
+			else
+				console_print( "[p2sr] cm browser: no demo to watch\n" );
 		} );
 		// p2sr_options: the game options pages' reads and edits, for the
 		// game test (tests/game/options.cfg).

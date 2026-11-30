@@ -11,4 +11,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/window_windows.cpp
   src/os/window_linux.cpp
   src/os/window_sdl.cpp
+  src/os/shell_windows.cpp
+  src/os/shell_linux.cpp
 )

@@ -102,7 +102,7 @@ namespace p2sr::sandbox {
 		return m_screen.open( );
 	}
 
-	bool SampleDemos::play( void* context, const char* path ) {
+	bool SampleDemos::play( void* context, const char* path, const char* ) {
 		char text[ 400 ];
 		std::snprintf( text, sizeof( text ), "The game would play %s now", std::filesystem::u8path( path ).filename( ).u8string( ).c_str( ) );
 		static_cast< SampleDemos* >( context )->m_ui.toast( text, toast_t::success );
