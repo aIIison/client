@@ -17,10 +17,9 @@ off and lists it under `p2sr_status` issues. Offsets read out of a signature
 (`xref_*`) are only read after the signature matched, and slots are only
 written after the slot is verified to point into the right module.
 
-Linux: no value exists yet (task 3.9). `src/fixes/signatures_linux.cpp`
-leaves every field null or 0, so `fixes_supported( )` is false, the client
-reports "performance fixes unavailable on this OS" at startup, and no fix
-installs.
+Linux: task 3.9 (#100). The values are in `src/fixes/signatures_linux.cpp`,
+and the "Linux" section below says which rows run on Linux and why the rest
+don't.
 
 ## Binaries
 
@@ -31,6 +30,8 @@ installs.
 | Windows | `bin/inputsystem.dll` | `8ee9c170e64a240f020b44c00072de7879b18913bbaae259574c0b9d9a79d69b` | hashed from the local install; p2boost doesn't record it |
 | Windows | `bin/materialsystem.dll` | `b8f69f58a3c9b2021343d9e961fbbbdccf571f2c7fd59301e58dbea90953c449` | hashed from the local install; p2boost doesn't record it |
 | Windows | `bin/vguimatsurface.dll` | `74f8f5633094a01da9321de29f1b53286147cf1e9547fbd71c4556230045bab0` | hashed from the local install; p2boost doesn't record it |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | stripped; #100 |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` | stripped (RTTI names kept); #100 |
 | Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | the D3D9 device the partner view would use (docs/re/renderer.md) |
 
 ## Layouts and constants kept in code
@@ -55,6 +56,37 @@ signature they belong to matched, so a Linux build never reads them.
   (p2boost).
 - `xinput_device_not_connected` (`1167`, `fixes/xinput_throttle.h`):
   ERROR_DEVICE_NOT_CONNECTED, a public Windows value.
+
+## Linux
+
+Each of the 13 performance rows on Linux (#100). The Linux binaries are stripped. Every Linux
+value was found by matching the Windows function in IDA (idalib) on copies of the binaries
+(hashes above) through strings, RTTI names, vtables and code shape. REA's Ghidra provider on
+this host reads only PE files, and its IDA provider isn't set up here, so the Linux evidence is
+IDA's (addresses below) rather than REA evidence IDs. Each Linux signature matches exactly once in
+its module, and `tests/test_fixes.cpp` checks it against the recorded Linux bytes.
+
+| Row | Linux | Why, or what |
+|---|---|---|
+| `multicore` | runs | only `mat_queue_mode` and the engine client; installs once any Linux signature exists |
+| `occlusion_skip` | runs | `world_occluder_count`, `occluded_renderables_call`, `occluded_renderables` below |
+| `vgui_shadow_skip` | runs | `vgui_screen_draw_model`, `current_view_id_store` below |
+| `xinput_throttle` | doesn't apply | Linux has no XInput; `p2sr_status`: "not applicable here: this OS has no XInput" |
+| `frame_limiter` | not ported, #212 | a register-level call-site patch; GCC keeps the host state and target interval elsewhere |
+| `shadow_cache`, `shadow_cull` | not ported, #213 | many slots and ClientShadow_t offsets to find and check against GCC's layout |
+| `flashlight_flush` | not ported, #214 | `ClearAllFlashlightMaterialBuckets` is inlined into its three callers on Linux |
+| `shadow_depth_reuse`, `shadow_depth_fps` | not ported, #215 | CViewRender slots shift (two-slot virtual destructor); CViewSetup offsets to check |
+| `frame_queue_depth` | not ported, #216 | Windows-only layouts in `material_system.h` and kernel32 TLS functions |
+| `partner_view_fps` | unavailable on every OS | needs display hooks not ported yet (same reason on Windows) |
+| `vgui_screen_fps` | unavailable on every OS | needs an in-memory atlas material (same reason on Windows) |
+
+The rows not ported say so in `p2sr_status` with their issue: "not ported to this OS yet (#n)".
+
+Checked in game on Linux (WSL, hidden Xvfb copy through `p2sr`, before game launches were
+stopped on this machine): after `p2sr_performance 1` and `map sp_a1_intro3`, `multicore`,
+`occlusion_skip` (416 passes skipped) and `vgui_shadow_skip` (0 draws skipped) are active, and the
+other rows list the reasons above. A Windows run of the same map showed `occlusion_skip` skipping
+and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shadow depth view.
 
 ## Notes
 
@@ -550,11 +582,11 @@ signature they belong to matched, so a Linux build never reads them.
 
 ### world_occluder_count
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` `0x4fd9d8`, in the function that also references `-buildmodelforworld` and `-buildcubemaps` (`0x4fd990`); it loads `host_state.worldbrush` (`0xbb3e5c`) after eight member stores.
 - **Function:** RecomputeOccluderEdgeList loading host_state.worldbrush and reading its numoccluders (engine `0x10105b2b`).
 - **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
 - **Signature (Windows):** `A1 ? ? ? ? 8B 50 24 8B 58 2C 89 55 D8 8B 50 3C 8B 40 28 48`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `A1 ? ? ? ? C7 87 CC 00 00 00 00 00 00 00 C7 87 FC 00 00 00 00 00 00 00 C7 87 E0 00 00 00 00 00 00 00 C7 87 70 01 00 00 00 00 00 00 C7 87 84 01 00 00 00 00 00 00 C7 87 84 02 00 00 00 00 00 00 C7 87 98 02 00 00 00 00 00 00 C7 87 AC 02 00 00 00 00 00 00 8B 58 24 8B 50 2C 89 5D ? 8B 58 3C 8B 40 28` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -564,11 +596,11 @@ signature they belong to matched, so a Linux build never reads them.
 
 ### xref_world_brush_pointer
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the `A1` operand of `world_occluder_count`.
 - **Function:** the worldbrush pointer's address operand (`A1 imm32`, `0x1043f02c`).
 - **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
 - **Signature (Windows):** n/a, an offset into `world_occluder_count`: `xref_world_brush_pointer` = 1.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_world_brush_pointer` = 1 (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `world_occluder_count` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -578,11 +610,11 @@ signature they belong to matched, so a Linux build never reads them.
 
 ### world_occluder_count_offset
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: numoccluders, `mov eax, [eax+28h]` at engine.so `0x4fda39`: the same offset as on Windows.
 - **Function:** numoccluders in the world brush (`mov eax, [eax+28h]`).
 - **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
 - **Signature (Windows):** n/a, a field offset: `world_occluder_count_offset` = 0x28.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `world_occluder_count_offset` = 0x28 (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -592,11 +624,11 @@ signature they belong to matched, so a Linux build never reads them.
 
 ### occluded_renderables_call
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0x953a21`: the only caller of ExtractOccludedRenderables (cdecl, `this` pushed last).
 - **Function:** the only call to ExtractOccludedRenderables, inside CClientLeafSystem::BuildRenderablesList (client `0x100e66ba`).
 - **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
 - **Signature (Windows):** `8B 55 FC 52 56 50 8B CF E8 ? ? ? ? 8B 8D ? ? ? ? 8B 95`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `8B BD ? ? ? ? 57 56 50 53 E8 ? ? ? ? 83 C4 0C FF B5 ? ? ? ? FF 75 ? 57 56 50` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -606,11 +638,11 @@ signature they belong to matched, so a Linux build never reads them.
 
 ### xref_occluded_renderables_call
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: the `E8` call in `occluded_renderables_call`.
 - **Function:** offset of the E8 call in `occluded_renderables_call`; the call-site patch replaces those 5 bytes.
 - **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
 - **Signature (Windows):** n/a, an offset into `occluded_renderables_call`: `xref_occluded_renderables_call` = 8.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_occluded_renderables_call` = 10 (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `occluded_renderables_call` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -620,11 +652,11 @@ signature they belong to matched, so a Linux build never reads them.
 
 ### occluded_renderables
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: client.so `0x9516c0`, ExtractOccludedRenderables: the only function referencing `r_occlusion` (a static ConVarRef behind `__cxa_guard_acquire`); the same 28-byte record loop and flag byte at +27 as Windows.
 - **Function:** ExtractOccludedRenderables itself (client `0x100e21c0`); install checks the call targets exactly this function.
 - **Used by:** `src/fixes/occlusion_skip.cpp: OcclusionSkip` (#21).
 - **Signature (Windows):** `55 8B EC 83 EC 08 F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 33 C0 39 41 30 75 09 8B 45 08 8B E5 5D C2 0C 00`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 1C 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 8B 7D 0C 8B 40 30 85 C0 0F 84` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -634,11 +666,11 @@ signature they belong to matched, so a Linux build never reads them.
 
 ### vgui_screen_draw_model
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: client.so `0xa5cfe0`: the non-virtual thunk (`sub [esp+4], 4; jmp`) to C_VGuiScreen::DrawModel (`0xa5ce40`). It is slot 9 of C_VGuiScreen's IClientRenderable vtable (offset-to-top -4, at `0x1254f88`, found through the typeinfo for `12C_VGuiScreen`), the same slot as on Windows. The pattern runs into the next function to make it unique; the thunk is in that one slot only.
 - **Function:** C_VGuiScreen::DrawModel, renderable vtable slot 9, found through its one vtable entry (`Module::unique_slot`).
 - **Used by:** `src/fixes/vgui_screen_shadow_skip.cpp: VguiScreenShadowSkip::install` (#21).
 - **Signature (Windows):** `55 8B EC 51 53 56 8B F1 8D 8E ? ? 00 00 E8 ? ? ? ? 8B D8 85 DB 75 0A 5E 33 C0 5B 8B E5 5D C2 08 00 8A 8E ? ? 00 00 8B 03 8B 40 6C`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `83 6C 24 04 04 E9 ? ? ? ? 8D B6 00 00 00 00 8B 44 24 04 8B 0D ? ? ? ? 8B 80 FC 0A 00 00` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -648,11 +680,11 @@ signature they belong to matched, so a Linux build never reads them.
 
 ### current_view_id_store
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: client.so `0xd9a450`: the byte getter before CurrentViewID( ), whose `mov eax, [g_CurrentViewID]` reads `0x018b5174`. The getters sit in the same order as on Windows (six vector getters, a byte setter, a byte getter, then CurrentViewID at client.dll `0x101e5620`, which reads `0x10937f40`, the address the Windows `current_view_id_store` writes).
 - **Function:** SetupCurrentView storing its view id into g_CurrentViewID (`89 3D imm32`).
 - **Used by:** `src/fixes/vgui_screen_shadow_skip.cpp: VguiScreenShadowSkip::install` (#21).
 - **Signature (Windows):** `8B 40 68 8D 55 0C 52 89 3D ? ? ? ? FF D0 8B 0D ? ? ? ?`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `0F B6 05 ? ? ? ? C3 8D B4 26 00 00 00 00 90 A1 ? ? ? ? C3` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -662,11 +694,11 @@ signature they belong to matched, so a Linux build never reads them.
 
 ### xref_current_view_id
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: the `A1` operand in `current_view_id_store`.
 - **Function:** the g_CurrentViewID address operand; VIEW_SHADOW_DEPTH_TEXTURE is 7 (`game::view_shadow_depth_texture`).
 - **Used by:** `src/fixes/vgui_screen_shadow_skip.cpp: VguiScreenShadowSkip::install` (#21).
 - **Signature (Windows):** n/a, an offset into `current_view_id_store`: `xref_current_view_id` = 9.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_current_view_id` = 17 (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `current_view_id_store` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
