@@ -1057,6 +1057,9 @@ namespace p2sr {
 
 	// once per map load, never during the level: the set is read from disk here.
 	void Client::map_loaded( const char* map ) {
+		// a key let go during the load never reached us; without this the
+		// next press of a hotkey would count as a repeat and do nothing.
+		m_hotkeys.release_all( );
 		const bool coop = m_game_state.m_coop_role != coop_role_t::none;
 		if( m_triggers.load_map( m_user_data.c_str( ), feature_active( feature_t::triggers ) ? map : nullptr, coop, timer::cm_category ) )
 			return;
