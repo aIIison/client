@@ -1,8 +1,539 @@
+#include "coop/coop_link.h"
+#include "events.h"
+#include "store.h"
+#include "test_support.h"
 #include "tests.h"
+#include "text.h"
+#include "ticks.h"
+#include "timer/timer.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
 
 namespace p2sr::tests {
-	// coop tests go here, in this file only.
+	namespace {
+		constexpr const char* coop_map{ "mp_coop_doors" };
+
+		// one coop player on the client: its own events, store, timer and
+		// link, and its end of a fake channel. the host's lines queue in
+		// m_sent until the test delivers them, in any order it likes.
+		struct player_t {
+			TempFolder     m_folder{ "coop" };
+			Events         m_events;
+			Store          m_store;
+			timer::Timer   m_timer;
+			coop::Link     m_link;
+			game_state_t   m_state{ };
+			std::uint64_t  m_frame{ };
+			coop_role_t    m_role{ coop_role_t::none };
+			coop_partner_t m_partner{ coop_partner_t::p2sr };
+			player_t*      m_other{ };
+
+			std::vector< std::string > m_sent;      // lines the host's link sent
+			std::size_t                m_sends{ };  // every send it tried, sent or not
+			std::string                m_setting;   // its p2sr_coop_pb
+			std::size_t                m_settings{ };
+
+			static std::int64_t fixed_clock( ) {
+				return 1700000000;
+			}
+
+			bool install( coop_role_t role ) {
+				m_role                      = role;
+				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_challenge_mode    = true;
+				m_state.m_coop_role         = role;
+
+				coop::link_sources_t sources{ };
+				sources.m_events  = &m_events;
+				sources.m_timer   = &m_timer;
+				sources.m_context = this;
+				sources.m_session = 7;
+				sources.m_role    = []( void* context ) {
+                    return static_cast< player_t* >( context )->m_role;
+				};
+				sources.m_partner = []( void* context ) {
+					return static_cast< player_t* >( context )->m_partner;
+				};
+				// as the engine bridge: only a host whose guest runs P2SR sends.
+				sources.m_send = []( void* context, const char* line ) {
+					auto& player = *static_cast< player_t* >( context );
+					++player.m_sends;
+					if( player.m_role != coop_role_t::host || player.m_partner != coop_partner_t::p2sr || !coop_line_safe( line ) )
+						return false;
+					player.m_sent.emplace_back( line );
+					return true;
+				};
+				sources.m_set_setting = []( void* context, const char* name, const char* value ) {
+					auto& player = *static_cast< player_t* >( context );
+					++player.m_settings;
+					if( player.m_partner != coop_partner_t::p2sr || std::strcmp( name, coop::pb_setting ) != 0 || !coop_line_safe( value ) )
+						return false;
+					player.m_setting = value;
+					return true;
+				};
+				sources.m_partner_setting = []( void* context, const char* ) {
+					const auto& player = *static_cast< const player_t* >( context );
+					return player.m_role == coop_role_t::host && player.m_other ? player.m_other->m_setting.c_str( ) : "";
+				};
+
+				return m_store.open( m_folder.path( ) ) && m_timer.install( { &m_events, &m_store, &fixed_clock } ) && m_link.install( sources );
+			}
+
+			void load( const char* map ) {
+				copy_text( m_state.m_map, map );
+				m_events.dispatch( map_loaded_event_t{ map } );
+				m_events.dispatch( level_start_event_t{ map, m_state.m_tick } );
+			}
+
+			void level_end( ) {
+				m_events.dispatch( level_end_event_t{ m_state.m_map, m_state.m_tick } );
+			}
+
+			void frame( std::int32_t tick ) {
+				m_state.m_tick = tick;
+				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+			}
+
+			// the game's own CM timer, as the engine bridge reports it.
+			void start( std::int32_t tick ) {
+				frame( tick );
+				m_events.dispatch( cm_timer_start_event_t{ tick } );
+			}
+
+			void stop( std::int32_t tick, std::int32_t ticks, bool finished ) {
+				frame( tick );
+				m_events.dispatch( cm_timer_stop_event_t{ tick, ticks, finished } );
+			}
+
+			// the store's writes land on its worker; reopening waits for them.
+			bool flush( ) {
+				m_store.close( );
+				return m_store.open( m_folder.path( ) );
+			}
+
+			// the attempts this player's store holds for the chamber.
+			bool stats( chamber_stats_t& stats ) {
+				return flush( ) && m_store.chamber( coop_map, timer::cm_category, stats );
+			}
+		};
+
+		// a host and a guest both on the client, in the same chamber.
+		struct pair_t {
+			player_t m_host;
+			player_t m_guest;
+
+			bool install( ) {
+				m_host.m_other  = &m_guest;
+				m_guest.m_other = &m_host;
+				if( !m_host.install( coop_role_t::host ) || !m_guest.install( coop_role_t::guest ) )
+					return false;
+				m_host.load( coop_map );
+				m_guest.load( coop_map );
+				return true;
+			}
+
+			// the line the host sent at index, as the guest's command gets it:
+			// split on spaces after "p2sr_coop_sync".
+			bool deliver( std::size_t index ) {
+				return index < m_host.m_sent.size( ) && deliver_text( m_host.m_sent[ index ] );
+			}
+
+			bool deliver_text( const std::string& line ) {
+				std::vector< std::string > words;
+				std::size_t                begin{ };
+				while( begin <= line.size( ) ) {
+					const std::size_t end = line.find( ' ', begin );
+					words.push_back( line.substr( begin, end == std::string::npos ? std::string::npos : end - begin ) );
+					if( end == std::string::npos )
+						break;
+					begin = end + 1;
+				}
+
+				std::vector< const char* > arguments;
+				for( const std::string& word : words )
+					arguments.push_back( word.c_str( ) );
+				return m_guest.m_link.receive( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) );
+			}
+
+			// every line not delivered yet, in order.
+			std::size_t m_delivered{ };
+			void        deliver_all( ) {
+                for( ; m_delivered < m_host.m_sent.size( ); ++m_delivered )
+                    deliver( m_delivered );
+			}
+		};
+
+		bool line_is( const coop::sync_line_t& line, const char* expected ) {
+			char text[ max_coop_line + 1 ];
+			return coop::format_sync_line( line, text, sizeof( text ) ) == std::strlen( expected ) && text_is( text, expected ) && coop_line_safe( text );
+		}
+
+		bool parses( std::vector< const char* > arguments, coop::sync_line_t& line ) {
+			return coop::parse_sync_line( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ), line );
+		}
+
+		// every line kind round-trips, names stay one token, and anything off
+		// the format is refused.
+		bool test_coop_lines( ) {
+			coop::sync_line_t start{ };
+			start.m_kind     = coop::sync_kind_t::start;
+			start.m_session  = 7;
+			start.m_attempt  = 3;
+			start.m_tick     = 41250;
+			start.m_pb_ticks = no_time;
+
+			coop::sync_line_t split{ };
+			split.m_kind     = coop::sync_kind_t::split;
+			split.m_session  = 7;
+			split.m_attempt  = 3;
+			split.m_index    = 1;
+			split.m_ticks    = 612;
+			split.m_pb_ticks = 650;
+			copy_text( split.m_name, "Door (left): 50%" );
+
+			coop::sync_line_t stop{ };
+			stop.m_kind     = coop::sync_kind_t::stop;
+			stop.m_session  = 7;
+			stop.m_attempt  = 3;
+			stop.m_ticks    = 1054;
+			stop.m_finished = true;
+			stop.m_splits   = 2;
+
+			const bool formatted = line_is( start, "start 7 3 41250 -1" ) && line_is( split, "split 7 3 1 612 650 Door%20%28left%29%3A%2050%25" ) && line_is( stop, "stop 7 3 1054 1 2" );
+
+			coop::sync_line_t line{ };
+			const bool        round_trip = parses( { "split", "7", "3", "1", "612", "650", "Door%20%28left%29%3A%2050%25" }, line ) && line.m_kind == coop::sync_kind_t::split &&
+			                        line.m_index == 1 && line.m_ticks == 612 && line.m_pb_ticks == 650 && text_is( line.m_name, "Door (left): 50%" ) &&
+			                        parses( { "start", "7", "3", "41250", "-1" }, line ) && line.m_tick == 41250 && line.m_pb_ticks == no_time &&
+			                        parses( { "stop", "4294967295", "3", "1054", "0", "2" }, line ) && line.m_session == 4294967295u && !line.m_finished && line.m_splits == 2;
+
+			const bool strict = !parses( { "start", "7", "3", "41250" }, line ) && !parses( { "start", "0", "3", "1", "-1" }, line ) && !parses( { "start", "7", "3", "-5", "-1" }, line ) &&
+			                    !parses( { "start", "7", "3", "1x", "-1" }, line ) && !parses( { "split", "7", "3", "64", "1", "1", "a" }, line ) &&
+			                    !parses( { "split", "7", "3", "0", "1", "1", "a b" }, line ) && !parses( { "split", "7", "3", "0", "1", "1", "%2" }, line ) &&
+			                    !parses( { "split", "7", "3", "0", "1", "1", "%00" }, line ) && !parses( { "stop", "7", "3", "1", "2", "0" }, line ) &&
+			                    !parses( { "stop", "7", "3", "1", "1", "65" }, line ) && !parses( { "pause", "7", "3", "1" }, line ) && !parses( { "start", "7", "3", "99999999999", "-1" }, line );
+
+			// a long name is cut at a whole character to fit the channel.
+			std::memset( split.m_name, ' ', sizeof( split.m_name ) - 1 );
+			split.m_name[ sizeof( split.m_name ) - 1 ] = '\0';
+			char              text[ max_coop_line + 1 ];
+			const std::size_t length = coop::format_sync_line( split, text, sizeof( text ) );
+			const bool        cut    = length > 0 && length <= max_coop_line && coop_line_safe( text ) && ( length - std::strlen( "split 7 3 1 612 650 " ) ) % 3 == 0;
+
+			return formatted && round_trip && strict && cut;
+		}
+
+		// the PB setting carries the map and the times, and is only taken
+		// for the chamber it names.
+		bool test_coop_pb_setting( ) {
+			const split_t splits[]{ { "a", 300 }, { "b", no_time }, { "c", 900 } };
+			char          value[ coop::max_pb_setting + 1 ];
+			const bool    formatted = coop::format_pb_setting( "workshop/12/mp,x", 1200, splits, 3, value, sizeof( value ) ) > 0 && text_is( value, "workshop%2F12%2Fmp%2Cx,1200,300,-1,900" );
+
+			std::int32_t pb{ };
+			std::int32_t times[ 4 ]{ };
+			std::size_t  count{ };
+			const bool   parsed = coop::parse_pb_setting( value, "workshop/12/mp,x", pb, times, 4, count ) && pb == 1200 && count == 3 && times[ 0 ] == 300 && times[ 1 ] == no_time &&
+			                    times[ 2 ] == 900 && !coop::parse_pb_setting( value, "mp_coop_doors", pb, times, 4, count ) &&
+			                    coop::parse_pb_setting( "mp_coop_doors,-1", "mp_coop_doors", pb, times, 4, count ) && pb == no_time && count == 0 &&
+			                    !coop::parse_pb_setting( "", "mp_coop_doors", pb, times, 4, count ) && !coop::parse_pb_setting( "mp_coop_doors,", "mp_coop_doors", pb, times, 4, count ) &&
+			                    !coop::parse_pb_setting( "mp_coop_doors,1,x", "mp_coop_doors", pb, times, 4, count );
+
+			// as many split times as fit the setting.
+			split_t many[ max_store_splits ]{ };
+			for( split_t& split : many )
+				split.m_ticks = 1234567;
+			const std::size_t length = coop::format_pb_setting( coop_map, 1234567, many, max_store_splits, value, sizeof( value ) );
+			const bool        fits   = length > 0 && length <= coop::max_pb_setting && coop::parse_pb_setting( value, coop_map, pb, times, 4, count ) && count == 4;
+
+			return formatted && parsed && fits;
+		}
+
+		// a whole run: the guest's own start comes first and is moved to the
+		// host's tick, its own trigger can't split, its own finish waits for
+		// the host's stop, and it records the host's splits and time. the
+		// second attempt shares each side's PB.
+		bool test_coop_link_run( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			guest.start( 996 );  // a snapshot early: its own count rebuilt a few ticks off
+			host.start( 1000 );
+			host.m_timer.split( "door", 1300 );
+			guest.m_timer.split( "door", 1302 );  // before the host's start arrived: its own
+			const bool local = guest.m_timer.split_count( ) == 1 && !guest.m_timer.following( );
+			pair.deliver_all( );
+			guest.frame( 1400 );
+			const bool corrected = guest.m_timer.following( ) && guest.m_timer.ticks( ) == 400 && guest.m_timer.split_count( ) == 1 &&
+			                       guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 300 && !guest.m_timer.split( "door", 1500 );
+
+			host.m_timer.split( "button", 1600 );
+			guest.stop( 1610, 650, true );  // the guest's own ScoreboardTempUpdate comes first
+			guest.frame( 1620 );
+			const bool held = guest.m_timer.state( ) == timer::timer_state_t::running && guest.m_timer.ticks( ) == 650;
+			host.stop( 1650, 650, true );
+			pair.deliver_all( );
+			const bool finished = guest.m_timer.state( ) == timer::timer_state_t::finished && guest.m_timer.ticks( ) == 650 && guest.m_timer.split_count( ) == 2 &&
+			                      text_is( guest.m_timer.splits( )[ 1 ].m_split.m_name, "button" ) && guest.m_timer.splits( )[ 1 ].m_split.m_ticks == 600;
+			const bool few = host.m_sent.size( ) == 4 && host.m_link.lines( ) == 4 && guest.m_link.lines( ) == 4 && guest.m_link.dropped( ) == 0;
+			if( !local || !corrected || !held || !finished || !few )
+				return false;
+
+			// the second attempt: the host's lines bring its PB, the guest's
+			// setting brings the guest's to the host.
+			host.level_end( );
+			guest.level_end( );
+			if( !host.flush( ) || !guest.flush( ) )
+				return false;
+			host.load( coop_map );
+			guest.load( coop_map );
+			host.start( 5000 );
+			pair.deliver_all( );
+			host.m_timer.split( "door", 5280 );
+			pair.deliver_all( );
+			const bool pbs = guest.m_link.partner_pb_ticks( ) == 650 && guest.m_link.partner_pb_split( 0 ) == 300 && guest.m_link.partner_delta( 0 ) == -20 &&
+			                 host.m_link.partner_pb_ticks( ) == 650 && host.m_link.partner_pb_split( 1 ) == 600 && host.m_link.partner_delta( 0 ) == -20 &&
+			                 text_is( guest.m_setting.c_str( ), "mp_coop_doors,650,300,600" ) && guest.m_timer.splits( )[ 0 ].m_pb_delta == -20;
+			host.stop( 5600, 600, true );
+			guest.stop( 5600, 600, true );
+			pair.deliver_all( );
+
+			chamber_stats_t host_stats{ };
+			chamber_stats_t guest_stats{ };
+			split_t         guest_splits[ max_store_splits ]{ };
+			const bool      stored = host.stats( host_stats ) && guest.stats( guest_stats ) && guest_stats.m_attempts == 2 && guest_stats.m_finished == 2 &&
+			                    guest_stats.m_pb_ticks == 600 && host_stats.m_pb_ticks == 600 &&
+			                    guest.m_store.pb_splits( coop_map, timer::cm_category, guest_splits, max_store_splits ) == 1 && guest_splits[ 0 ].m_ticks == 280;
+
+			// the PB setting changed once per PB: the first attempt had none.
+			return pbs && stored && guest.m_settings == 2 && host.m_settings == 2;
+		}
+
+		// lines that come out of order still apply in order: a split waits
+		// for the start, the stop for every split; a start that comes while
+		// the guest still loads waits for its level.
+		bool test_coop_link_reorder( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			host.start( 200 );
+			host.m_timer.split( "a", 300 );
+			host.m_timer.split( "b", 450 );
+			host.stop( 600, 400, true );
+			const bool sent = host.m_sent.size( ) == 4;
+
+			pair.deliver( 3 );
+			pair.deliver( 2 );
+			const bool waiting = guest.m_timer.state( ) == timer::timer_state_t::idle;
+			pair.deliver( 1 );
+			pair.deliver( 0 );
+			const bool applied = guest.m_timer.state( ) == timer::timer_state_t::finished && guest.m_timer.ticks( ) == 400 && guest.m_timer.split_count( ) == 2 &&
+			                     text_is( guest.m_timer.splits( )[ 0 ].m_split.m_name, "a" ) && guest.m_timer.splits( )[ 1 ].m_split.m_ticks == 250;
+
+			// the next attempt's start reaches a guest still loading the level.
+			host.level_end( );
+			guest.level_end( );
+			host.load( coop_map );
+			host.start( 900 );
+			pair.deliver( 4 );
+			const bool loading = guest.m_timer.state( ) == timer::timer_state_t::finished;
+			guest.load( coop_map );
+			guest.frame( 960 );
+			const bool started = guest.m_timer.state( ) == timer::timer_state_t::running && guest.m_timer.following( ) && guest.m_timer.ticks( ) == 60;
+
+			return sent && waiting && applied && loading && started;
+		}
+
+		// a line for an older attempt, or for one whose level already ended,
+		// is dropped and changes nothing.
+		bool test_coop_link_late( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			host.start( 100 );
+			host.m_timer.split( "a", 200 );                              // line 1, held back
+			host.m_events.dispatch( restart_event_t{ coop_map, 250 } );  // line 2: stop, reset
+			host.start( 300 );                                           // line 3
+			pair.deliver( 0 );
+			pair.deliver( 3 );
+			const bool second = guest.m_timer.state( ) == timer::timer_state_t::running && guest.m_timer.split_count( ) == 0;
+			const bool stale  = !pair.deliver( 1 ) && !pair.deliver( 2 ) && guest.m_link.dropped( ) == 2 && guest.m_timer.state( ) == timer::timer_state_t::running &&
+			                   guest.m_timer.split_count( ) == 0;
+
+			// the level ends on both; the host's stop for it comes after.
+			host.m_timer.split( "a", 400 );  // line 4
+			pair.deliver( 4 );
+			host.level_end( );  // line 5: stop, reset
+			guest.level_end( );
+			const bool closed = guest.m_timer.state( ) == timer::timer_state_t::idle && !pair.deliver( 5 ) && guest.m_link.dropped( ) == 3;
+
+			// a new local attempt isn't ended by the old attempt's stop.
+			guest.load( coop_map );
+			guest.start( 900 );
+			const bool kept = !pair.deliver( 5 ) && guest.m_timer.state( ) == timer::timer_state_t::running && !guest.m_timer.following( );
+
+			return second && stale && closed && kept;
+		}
+
+		// a disconnect mid-run: the host stops sending, the guest's attempt
+		// ends with its level, and a partner known only mid-attempt still
+		// gets that attempt from its start.
+		bool test_coop_link_disconnect( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			host.start( 100 );
+			guest.start( 102 );
+			pair.deliver_all( );
+			host.m_partner = coop_partner_t::unknown;  // the guest dropped
+			host.m_timer.split( "a", 300 );
+			host.stop( 400, 300, false );
+			const bool silent = host.m_sent.size( ) == 1;
+
+			guest.m_role = coop_role_t::none;
+			guest.level_end( );
+			chamber_stats_t stats{ };
+			const bool      ended = guest.m_timer.state( ) == timer::timer_state_t::idle && guest.stats( stats ) && stats.m_attempts == 1 && stats.m_finished == 0;
+
+			// the guest comes back; the host knows it again only after the start.
+			guest.m_role = coop_role_t::guest;
+			guest.load( coop_map );
+			host.level_end( );
+			host.load( coop_map );
+			host.start( 1000 );
+			guest.start( 1003 );
+			const bool unknown = host.m_sent.size( ) == 1;
+			host.m_partner     = coop_partner_t::p2sr;
+			host.m_timer.split( "a", 1200 );
+			pair.deliver_all( );
+			guest.frame( 1210 );
+			const bool caught_up = host.m_sent.size( ) == 3 && guest.m_timer.following( ) && guest.m_timer.ticks( ) == 210 && guest.m_timer.split_count( ) == 1 &&
+			                       guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 200;
+
+			// an attempt the guest never got the start of stays its own.
+			host.level_end( );  // the stop of the last one
+			guest.level_end( );
+			host.load( coop_map );
+			guest.load( coop_map );
+			const std::size_t before = host.m_sent.size( );
+			host.m_partner           = coop_partner_t::unknown;
+			host.start( 2000 );
+			host.m_partner = coop_partner_t::p2sr;
+			host.stop( 2300, 300, true );
+			const bool none = before == 4 && host.m_sent.size( ) == before;
+
+			return silent && ended && unknown && caught_up && none;
+		}
+
+		// with a stock partner nothing is sent or set, and a guest without the
+		// hello times alone: its own splits and finish count.
+		bool test_coop_link_stock( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+			host.m_partner  = coop_partner_t::stock;
+			guest.m_partner = coop_partner_t::unknown;
+
+			host.start( 100 );
+			host.m_timer.split( "a", 200 );
+			host.stop( 300, 200, true );
+			const bool silent = host.m_sends == 0 && host.m_settings == 0 && host.m_sent.empty( );
+
+			// a line that reaches a guest without the hello is ignored.
+			guest.start( 103 );
+			const bool ignored = !pair.deliver_text( "start 7 1 100 -1" ) && guest.m_link.lines( ) == 0;
+			const bool local   = guest.m_timer.split( "a", 205 ) && guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 102 && !guest.m_timer.following( );
+			guest.stop( 305, 200, true );
+			const bool alone = guest.m_timer.state( ) == timer::timer_state_t::finished && guest.m_timer.ticks( ) == 200 && guest.m_settings == 0;
+
+			// switched off, a linked pair times alone too.
+			pair_t off;
+			if( !off.install( ) )
+				return false;
+			off.m_host.m_link.set_enabled( false );
+			off.m_guest.m_link.set_enabled( false );
+			off.m_host.start( 100 );
+			const bool quiet = off.m_host.m_sends == 0 && !off.deliver_text( "start 7 1 100 -1" );
+
+			return silent && ignored && local && alone && quiet;
+		}
+
+		// the guest's synced final time is the official one: for recorded
+		// ScoreboardTempUpdate times (the coop board's centiseconds) the
+		// host's finish, sent over the link, shows to the centisecond on
+		// the guest.
+		bool test_coop_final_time( ) {
+			const std::string           board = read_text( fixture_path( "fixtures/leaderboard/map_coop_47825.json" ) );
+			std::vector< std::int32_t > recorded;
+			for( std::size_t at = board.find( "\"score\":" ); at != std::string::npos; at = board.find( "\"score\":", at + 1 ) )
+				recorded.push_back( std::atoi( board.c_str( ) + at + 8 ) );
+			// and the cents a float sum can lose: 5t/3 whole for t = 3, 6, 600.
+			recorded.push_back( 5 );
+			recorded.push_back( 10 );
+			recorded.push_back( 1000 );
+			if( recorded.size( ) < 8 )
+				return false;
+
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t&    host  = pair.m_host;
+			player_t&    guest = pair.m_guest;
+			std::int32_t tick  = 1000;
+			for( const std::int32_t centiseconds : recorded ) {
+				const std::int32_t ticks = ticks_from_centiseconds( centiseconds, host.m_state.m_interval_per_tick );
+				host.start( tick );
+				guest.start( tick + 2 );
+				pair.deliver_all( );
+				host.stop( tick + ticks, ticks, true );
+				guest.stop( tick + ticks + 2, ticks_from_centiseconds( centiseconds, guest.m_state.m_interval_per_tick ), true );
+				pair.deliver_all( );
+				if( guest.m_timer.state( ) != timer::timer_state_t::finished || guest.m_timer.ticks( ) != host.m_timer.ticks( ) ||
+				    ticks_to_centiseconds( guest.m_timer.ticks( ), guest.m_timer.interval_per_tick( ) ) != centiseconds ) {
+					std::printf( "  %d cs: guest %d ticks\n", centiseconds, guest.m_timer.ticks( ) );
+					return false;
+				}
+				tick += ticks + 1000;
+				host.level_end( );
+				guest.level_end( );
+				host.load( coop_map );
+				guest.load( coop_map );
+			}
+
+			return true;
+		}
+
+		constexpr test_t tests[]{
+		    { "coop lines", test_coop_lines },
+		    { "coop pb setting", test_coop_pb_setting },
+		    { "coop link run", test_coop_link_run },
+		    { "coop link reorder", test_coop_link_reorder },
+		    { "coop link late", test_coop_link_late },
+		    { "coop link disconnect", test_coop_link_disconnect },
+		    { "coop link stock", test_coop_link_stock },
+		    { "coop final time", test_coop_final_time },
+		};
+	}
+
 	test_table_t coop_tests( ) noexcept {
-		return { };
+		return make_table( tests );
 	}
 }

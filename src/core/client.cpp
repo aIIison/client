@@ -310,6 +310,32 @@ namespace p2sr {
 		// attempt races it.
 		require( feature_t::pb_ghost, timer_ready && m_ghost.install( { &m_events, &m_timer, m_user_data.c_str( ), m_screen_lines ? &m_engine.world_draw( ) : nullptr } ),
 		         timer_ready ? "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" : "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
+		// the coop link (#104): with a partner on the client too, both show
+		// the host's timer. it follows the CM timer and talks through the
+		// engine bridge's coop channel (#103), whose lines it takes as a guest.
+		coop::link_sources_t link_sources{ };
+		link_sources.m_events  = &m_events;
+		link_sources.m_timer   = &m_timer;
+		link_sources.m_context = this;
+		link_sources.m_role    = []( void* context ) {
+            return static_cast< Client* >( context )->m_game_state.m_coop_role;
+		};
+		link_sources.m_partner = []( void* context ) {
+			return static_cast< Client* >( context )->m_engine.coop_partner( );
+		};
+		link_sources.m_send = []( void* context, const char* line ) {
+			return static_cast< Client* >( context )->m_engine.send_coop_sync( line );
+		};
+		link_sources.m_set_setting = []( void* context, const char* name, const char* value ) {
+			return static_cast< Client* >( context )->m_engine.set_coop_setting( name, value );
+		};
+		link_sources.m_partner_setting = []( void* context, const char* name ) {
+			return static_cast< Client* >( context )->m_engine.coop_partner_setting( name );
+		};
+		require( feature_t::coop_link, timer_ready && m_coop_link.install( link_sources ),
+		         timer_ready ? "coop_link couldn't start: no room for its event listeners" : "coop_link unavailable: it shares the CM timer, which couldn't start" );
+		if( feature_available( feature_t::coop_link ) )
+			m_engine.set_coop_sync_listener( &coop::Link::sync_listener, &m_coop_link );
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {
 			             static_cast< Client* >( client )->map_loaded( event.m_map );
@@ -1133,6 +1159,8 @@ namespace p2sr {
 		m_hotkeys.remove( );
 		// the ghost reads the timer, so it goes before it; its queued writes land first.
 		m_ghost.remove( );
+		// the coop link follows the timer; the bridge, removed first, no longer calls it.
+		m_coop_link.remove( );
 		m_timer.remove( );
 		// the fullgame timer records into the store too.
 		m_fullgame.remove( );
@@ -1222,6 +1250,7 @@ namespace p2sr {
 		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
+		m_coop_link.set_enabled( feature_active( feature_t::coop_link ) );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -1485,6 +1514,7 @@ namespace p2sr {
 		print( context, line );
 		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers.status( )[ 0 ] ? m_triggers.status( ) : "no map loaded" );
 		print( context, line );
+		m_coop_link.print_status( print, context );
 		m_fullgame.print_status( print, context );
 		char ghost[ 200 ];
 		m_ghost.status( ghost, sizeof( ghost ) );

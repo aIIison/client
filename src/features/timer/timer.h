@@ -114,8 +114,31 @@ namespace p2sr::timer {
 		}
 
 		// a split from the triggers (or a mod): name and the tick it fired.
-		// false when no attempt runs, the name is empty, or the table is full.
+		// false when no attempt runs, the name is empty, the table is full,
+		// or the attempt follows a coop host's (its splits are the host's).
 		bool split( const char* name, std::int32_t tick );
+
+		// a coop guest whose host runs the client takes the host's times
+		// (#104, features/coop). follow_start starts an attempt at the
+		// host's start tick, or moves a running local start there and drops
+		// its local splits; from then on the attempt follows the host: the
+		// guest's own split triggers don't split it, and the guest's own
+		// finish is held, shown but not recorded, until the host's stop or
+		// the level's end. false when the timer is off.
+		bool follow_start( std::int32_t tick );
+
+		// the host's split: its name and the run's time at it, in ticks.
+		// false unless a followed attempt runs.
+		bool follow_split( const char* name, std::int32_t ticks );
+
+		// the host's end of the attempt with its final time in ticks. false
+		// unless a followed attempt runs.
+		bool follow_stop( std::int32_t ticks, bool finished );
+
+		// the running (or last) attempt follows a coop host.
+		bool following( ) const noexcept {
+			return m_following;
+		}
 
 		timer_state_t state( ) const noexcept {
 			return m_state;
@@ -180,6 +203,13 @@ namespace p2sr::timer {
 		// writes the attempt and leaves running; finished keeps the time shown.
 		void end( attempt_result_t result, std::int32_t ticks );
 
+		// ends the running attempt without a stop: finished with a held
+		// finish when there is one, else reset.
+		void end_running( );
+
+		// one split at the run's time ticks, compared to the PB and golds.
+		bool add_split( const char* name, std::int32_t ticks );
+
 		// set_enabled( ): read by the event handlers.
 		std::atomic_bool m_enabled{ true };
 
@@ -194,6 +224,11 @@ namespace p2sr::timer {
 		bool            m_practice_mode{ };  // the mode right now is practice
 		bool            m_coop{ };
 		bool            m_challenge_mode{ };
+
+		// the attempt follows a coop host (follow_start), and the guest's
+		// own finish waiting for the host's stop; no_time without one.
+		bool         m_following{ };
+		std::int32_t m_held_finish{ no_time };
 
 		// the comparison, loaded from the store when an attempt starts.
 		std::int32_t                            m_pb_ticks{ no_time };

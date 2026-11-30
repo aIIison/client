@@ -60,14 +60,10 @@ namespace p2sr {
 
 		// the setting: setinfo makes it a userinfo ConVar the engine owns, and
 		// every change of it goes to the server, so it is set once per game.
-		char             setting[ 16 ];
-		const con_var_t* current = m_commands.find_variable( coop_setting );
+		char setting[ 16 ];
 		std::snprintf( setting, sizeof( setting ), "%d", coop_protocol );
-		if( hello && ( !current || std::strcmp( current->value_text( ), setting ) != 0 ) ) {
-			char command[ 96 ];
-			std::snprintf( command, sizeof( command ), "setinfo %s %s", coop_setting, setting );
-			run_command( command );
-		}
+		if( hello )
+			set_user_setting( coop_setting, setting );
 
 		if( !m_engine_server )
 			add_problem( "coop: the engine's server interface wasn't found; as a host, a P2SR guest is taken for stock" );
@@ -195,6 +191,34 @@ namespace p2sr {
 		std::snprintf( command, sizeof( command ), "%s %s", coop_sync_command, line );
 		m_engine_server->ClientCommand( m_server_globals->m_edicts + static_cast< std::size_t >( guest_client ) * sdk::edict_size, command );
 		return true;
+	}
+
+	// setinfo, only when the value changes: each change goes to the server.
+	bool EngineBridge::set_user_setting( const char* name, const char* value ) {
+		const con_var_t* current = m_commands.find_variable( name );
+		if( current && std::strcmp( current->value_text( ), value ) == 0 )
+			return true;
+
+		char      command[ max_coop_line + 64 ];
+		const int written = std::snprintf( command, sizeof( command ), "setinfo %s \"%s\"", name, value );
+		return written > 0 && static_cast< std::size_t >( written ) < sizeof( command ) && run_command( command );
+	}
+
+	bool EngineBridge::set_coop_setting( const char* name, const char* value ) {
+		if( m_hooks_removed || m_role == coop_role_t::none || m_coop.partner( ) != coop_partner_t::p2sr || !coop_line_safe( name ) || !coop_line_safe( value ) ||
+		    std::strchr( name, ' ' ) )
+			return false;
+
+		return set_user_setting( name, value );
+	}
+
+	const char* EngineBridge::coop_partner_setting( const char* name ) const {
+		if( m_hooks_removed || m_role != coop_role_t::host || m_coop.partner( ) != coop_partner_t::p2sr || !m_engine_server || !m_server_active || !name ||
+		    !m_commands.find_variable( name ) )
+			return "";
+
+		const char* value = m_engine_server->GetClientConVarValue( guest_client, name );
+		return value ? value : "";
 	}
 
 	// a guest's events from its own client entities. the server sends the

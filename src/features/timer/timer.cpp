@@ -162,9 +162,11 @@ namespace p2sr::timer {
 	void Timer::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
-		m_sources = { };
-		m_state   = timer_state_t::idle;
-		m_ticks   = 0;
+		m_sources     = { };
+		m_state       = timer_state_t::idle;
+		m_ticks       = 0;
+		m_following   = false;
+		m_held_finish = no_time;
 	}
 
 	void Timer::on_map_loaded( void* context, const map_loaded_event_t& event ) {
@@ -191,6 +193,12 @@ namespace p2sr::timer {
 			return;
 		}
 
+		// a held finish is the time shown until the host's stop.
+		if( timer->m_held_finish != no_time ) {
+			timer->m_ticks = timer->m_held_finish;
+			return;
+		}
+
 		// ticks, never wall clock: the game's tick since the start.
 		const std::int32_t elapsed = state.m_tick - timer->m_start_tick;
 		timer->m_ticks             = elapsed > 0 ? elapsed : 0;
@@ -199,9 +207,14 @@ namespace p2sr::timer {
 	void Timer::on_start( void* context, const cm_timer_start_event_t& event ) {
 		auto* timer = static_cast< Timer* >( context );
 
-		// a start while running means the game restarted without a stop.
-		if( timer->m_state == timer_state_t::running )
-			timer->end( attempt_result_t::reset, timer->m_ticks );
+		// a start while running means the game restarted without a stop. a
+		// coop guest's own start of an attempt that already follows the
+		// host's is the same start, seen a snapshot later.
+		if( timer->m_state == timer_state_t::running ) {
+			if( timer->m_following && timer->m_held_finish == no_time )
+				return;
+			timer->end_running( );
+		}
 		if( timer->m_enabled.load( std::memory_order_relaxed ) )
 			timer->start( event.m_tick );
 	}
@@ -211,6 +224,18 @@ namespace p2sr::timer {
 		if( timer->m_state != timer_state_t::running )
 			return;
 
+		// a coop guest's own finish of the host's attempt waits for the
+		// host's stop, which brings the host's last splits before it.
+		if( timer->m_following ) {
+			if( !event.m_finished ) {
+				timer->end_running( );
+				return;
+			}
+			timer->m_held_finish = event.m_ticks;
+			timer->m_ticks       = event.m_ticks;
+			return;
+		}
+
 		// the game's own count is the official time.
 		timer->end( event.m_finished ? attempt_result_t::finished : attempt_result_t::reset, event.m_ticks );
 	}
@@ -218,13 +243,13 @@ namespace p2sr::timer {
 	void Timer::on_restart( void* context, const restart_event_t& ) {
 		auto* timer = static_cast< Timer* >( context );
 		if( timer->m_state == timer_state_t::running )
-			timer->end( attempt_result_t::reset, timer->m_ticks );
+			timer->end_running( );
 	}
 
 	void Timer::on_level_end( void* context, const level_end_event_t& ) {
 		auto* timer = static_cast< Timer* >( context );
 		if( timer->m_state == timer_state_t::running )
-			timer->end( attempt_result_t::reset, timer->m_ticks );
+			timer->end_running( );
 	}
 
 	void Timer::start( std::int32_t tick ) {
@@ -234,6 +259,8 @@ namespace p2sr::timer {
 		m_split_count = 0;
 		m_started_at  = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
 		m_practice    = m_practice_mode;
+		m_following   = false;
+		m_held_finish = no_time;
 
 		// the comparison comes from the store's cache: read once here, never per tick.
 		m_pb_ticks       = no_time;
@@ -252,8 +279,9 @@ namespace p2sr::timer {
 	}
 
 	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
-		m_ticks = ticks;
-		m_state = result == attempt_result_t::finished ? timer_state_t::finished : timer_state_t::idle;
+		m_ticks       = ticks;
+		m_state       = result == attempt_result_t::finished ? timer_state_t::finished : timer_state_t::idle;
+		m_held_finish = no_time;
 
 		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
 			attempt_t attempt{ };
@@ -282,17 +310,63 @@ namespace p2sr::timer {
 			m_ticks = 0;
 	}
 
+	void Timer::end_running( ) {
+		if( m_held_finish != no_time )
+			end( attempt_result_t::finished, m_held_finish );
+		else
+			end( attempt_result_t::reset, m_ticks );
+	}
+
 	bool Timer::split( const char* name, std::int32_t tick ) {
-		if( m_state != timer_state_t::running || !name || !name[ 0 ] || m_split_count >= m_splits.size( ) )
+		if( m_state != timer_state_t::running || m_following )
+			return false;
+
+		return add_split( name, tick - m_start_tick );
+	}
+
+	bool Timer::follow_start( std::int32_t tick ) {
+		// the guest's own start came first: the host's tick is the start, and
+		// the host's splits, all of them, replace any taken locally.
+		if( m_state == timer_state_t::running && !m_following ) {
+			m_start_tick  = tick;
+			m_split_count = 0;
+			m_following   = true;
+			return true;
+		}
+
+		// a new attempt of the host's while its last one still runs here.
+		if( m_state == timer_state_t::running )
+			end_running( );
+		if( !m_enabled.load( std::memory_order_relaxed ) )
+			return false;
+
+		start( tick );
+		m_following = true;
+		return true;
+	}
+
+	bool Timer::follow_split( const char* name, std::int32_t ticks ) {
+		return m_state == timer_state_t::running && m_following && add_split( name, ticks );
+	}
+
+	bool Timer::follow_stop( std::int32_t ticks, bool finished ) {
+		if( m_state != timer_state_t::running || !m_following )
+			return false;
+
+		end( finished ? attempt_result_t::finished : attempt_result_t::reset, ticks );
+		return true;
+	}
+
+	bool Timer::add_split( const char* name, std::int32_t ticks ) {
+		if( !name || !name[ 0 ] || m_split_count >= m_splits.size( ) )
 			return false;
 
 		live_split_t& live = m_splits[ m_split_count ];
 		live               = { };
 		copy_text( live.m_split.m_name, name );
 
-		const std::int32_t elapsed = tick - m_start_tick;
-		live.m_split.m_ticks       = elapsed > 0 ? elapsed : 0;
-		live.m_segment             = m_split_count == 0 ? live.m_split.m_ticks : live.m_split.m_ticks - m_splits[ m_split_count - 1 ].m_split.m_ticks;
+		live.m_split.m_ticks = ticks > 0 ? ticks : 0;
+		live.m_segment       = m_split_count == 0 ? live.m_split.m_ticks : live.m_split.m_ticks - m_splits[ m_split_count - 1 ].m_split.m_ticks;
 
 		const split_t* pb   = find_split( m_pb_splits.data( ), m_pb_split_count, name );
 		const split_t* gold = find_split( m_golds.data( ), m_gold_count, name );
