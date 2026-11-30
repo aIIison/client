@@ -2,6 +2,7 @@
 
 #include "coop_logic.h"
 #include "events.h"
+#include "fullgame/fullgame.h"
 #include "game_state.h"
 #include "store.h"
 #include "timer/timer.h"
@@ -19,8 +20,10 @@
 // also shares its PB for the chamber, the host in its lines and the guest in
 // a userinfo setting the host reads, so each side can compare the shared run
 // with the partner's PB. a handful of lines per attempt, nothing per frame,
-// and nothing ever goes to a stock partner. the protocol is the free
-// functions below plus Link's state, so the tests run it over a fake channel.
+// and nothing ever goes to a stock partner. coop fullgame runs follow the
+// host's fullgame timer the same way (#237): a guest sees no entity inputs,
+// so its own can't start or end one. the protocol is the free functions
+// below plus Link's state, so the tests run it over a fake channel.
 namespace p2sr::coop {
 	// the userinfo setting each P2SR player keeps its PB for the chamber in,
 	// once both know each other: "<map>,<pb>,<split 0>,<split 1>,...", ticks,
@@ -40,23 +43,38 @@ namespace p2sr::coop {
 	// line for an older attempt is dropped. ticks are server ticks (start) or
 	// the run's time (split, stop), never wall clock. pb is the host's PB, -1
 	// without one; the name is one escaped token.
+	//
+	// the host's fullgame run (#237), numbered apart from its CM attempts:
+	//   fullgame_start <session> <attempt> <tick> <category>
+	//   fullgame_split <session> <attempt> <index> <ticks> <name>
+	//   fullgame_level <session> <attempt> <splits> <ticks> <tick> <map>
+	//   fullgame_stop <session> <attempt> <ticks> <finished> <splits>
+	// a level line comes with each level the run goes on in: the run's time
+	// is ticks at server tick tick on map (a level's ticks start over), after
+	// that many splits. the category is fullgame::category_t's id. a client
+	// without these kinds refuses them, so the protocol stays the same.
 	enum class sync_kind_t : std::uint8_t {
 		start,
 		split,
 		stop,
+		fullgame_start,
+		fullgame_split,
+		fullgame_level,
+		fullgame_stop,
 	};
 
 	struct sync_line_t {
 		sync_kind_t   m_kind;
 		std::uint32_t m_session;
 		std::uint32_t m_attempt;
-		std::int32_t  m_tick;                          // start: the server tick the attempt started on
+		std::int32_t  m_tick;                          // start: the server tick the attempt started on; fullgame_level: the tick its time is at
 		std::int32_t  m_index;                         // split: 0 for the attempt's first
-		std::int32_t  m_ticks;                         // split: the run's time at it; stop: the final time
+		std::int32_t  m_ticks;                         // split: the run's time at it; stop: the final time; fullgame_level: the run's time at m_tick
 		std::int32_t  m_pb_ticks;                      // start: the host's PB; split: the host's PB time at this split; no_time without
-		std::int32_t  m_splits;                        // stop: how many splits the attempt had
+		std::int32_t  m_splits;                        // stop: how many splits the attempt had; fullgame_level: splits before it
 		bool          m_finished;                      // stop: reached the end
-		char          m_name[ max_store_split_name ];  // split
+		char          m_name[ max_store_split_name ];  // split; fullgame_start: the category's id
+		char          m_map[ max_store_map ];          // fullgame_level
 	};
 
 	// text as one console token: letters, digits, '_', '.' and '-' stay,
@@ -111,6 +129,9 @@ namespace p2sr::coop {
 
 		// the host's session id; 0 takes it from the clock.
 		std::uint32_t m_session;
+
+		// the fullgame timer (#237); may be null: CM runs only.
+		fullgame::Timer* m_fullgame;
 	};
 
 	class Link {
@@ -172,6 +193,7 @@ namespace p2sr::coop {
 
 	private:
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
+		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_level_end( void* context, const level_end_event_t& event );
 		static void on_timer_start( void* context, const timer_start_event_t& event );
 		static void on_timer_split( void* context, const timer_split_event_t& event );
@@ -191,6 +213,13 @@ namespace p2sr::coop {
 
 		// the guest: applies what it has of the host's attempt, in order.
 		void guest_advance( );
+
+		// the same for a fullgame run; a role change ends a followed one.
+		void host_fullgame_flush( );
+		void host_fullgame_stop( std::int32_t ticks, bool finished );
+		bool guest_fullgame_receive( const sync_line_t& line );
+		void guest_fullgame_advance( );
+		void fullgame_role_changed( );
 
 		// shares this player's PB once per change; the host reads the guest's.
 		void publish_pb( );
@@ -242,6 +271,51 @@ namespace p2sr::coop {
 		};
 		guest_attempt_t m_guest{ };
 		bool            m_in_level{ };
+
+		// the host's fullgame run as sent: the latest level line waits
+		// until the splits before it went out.
+		struct host_fullgame_t {
+			std::uint32_t m_attempt;
+			bool          m_running;
+			std::int32_t  m_start_tick;
+			bool          m_start_sent;
+			std::size_t   m_splits_sent;
+			bool          m_level;
+			bool          m_level_sent;
+			std::int32_t  m_level_splits;
+			std::int32_t  m_level_ticks;
+			std::int32_t  m_level_tick;
+			char          m_level_map[ max_store_map ];
+			bool          m_stop_sent;
+		};
+		host_fullgame_t m_host_fullgame{ };
+
+		// the guest's view of the host's fullgame run, applied in order: a
+		// split waits for the start, the level line for the splits before
+		// it (only the latest one counts), the stop for every split.
+		struct guest_fullgame_t {
+			bool                                          m_known;
+			std::uint32_t                                 m_session;
+			std::uint32_t                                 m_attempt;
+			bool                                          m_start;
+			std::int32_t                                  m_start_tick;
+			char                                          m_category[ max_store_split_name ];
+			bool                                          m_start_applied;
+			std::array< guest_split_t, max_store_splits > m_splits;
+			std::size_t                                   m_applied;
+			bool                                          m_level;
+			bool                                          m_level_applied;
+			std::int32_t                                  m_level_splits;
+			std::int32_t                                  m_level_ticks;
+			std::int32_t                                  m_level_tick;
+			char                                          m_level_map[ max_store_map ];
+			bool                                          m_stop;
+			std::int32_t                                  m_stop_ticks;
+			bool                                          m_stop_finished;
+			std::int32_t                                  m_stop_splits;
+			bool                                          m_stop_applied;
+		};
+		guest_fullgame_t m_guest_fullgame{ };
 
 		// the partner's PB for the chamber, see partner_pb_ticks.
 		std::int32_t                                 m_partner_pb{ no_time };
