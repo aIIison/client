@@ -315,6 +315,47 @@ namespace p2sr {
 		};
 		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
+		// the practice tools (3.6): each checks its row and run mode when used,
+		// so nothing here depends on the mode at start.
+		practice::practice_sources_t tool_sources{ };
+		tool_sources.m_events    = &m_events;
+		tool_sources.m_config    = &m_config;
+		tool_sources.m_hotkeys   = &m_hotkeys;
+		tool_sources.m_state     = &m_game_state;
+		tool_sources.m_user_data = m_user_data.c_str( );
+		tool_sources.m_context   = this;
+		tool_sources.m_run       = []( void* client, const char* command ) {
+            return static_cast< Client* >( client )->run_command( command );
+		};
+		tool_sources.m_teleport = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+			return static_cast< Client* >( client )->m_engine.teleport( 0, position, angles, velocity );
+		};
+		tool_sources.m_cvar = []( void* client, const char* name, float& value ) {
+			const con_var_t* variable = static_cast< Client* >( client )->m_engine.find_variable( name );
+			if( variable )
+				value = variable->value_float( );
+			return variable != nullptr;
+		};
+		tool_sources.m_toast = []( void* client, const char* text ) {
+			static_cast< Client* >( client )->m_ui.toast( text, toast_t::success );
+		};
+		tool_sources.m_mode = []( void* client ) {
+			return static_cast< Client* >( client )->m_mode;
+		};
+		tool_sources.m_row = []( void* client, feature_t row ) {
+			const auto&       self  = *static_cast< Client* >( client );
+			const std::size_t index = static_cast< std::size_t >( row );
+			return index < feature_count && self.m_features[ index ] != 0 && self.m_available[ index ];
+		};
+		const bool practice_ready = m_practice_tools.install( tool_sources );
+		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
+			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;
+		require( practice_ready, "practice tools unavailable: their key settings or listeners couldn't be added" );
+		// savestates (the game's own save and load, redirected to <user
+		// data>/savestates/) stay unavailable: the engine writes every save
+		// through its default write path, so there is no safe redirect yet
+		// (docs/re/practice.md).
+
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
 		const bool timer_ready = feature_available( feature_t::cm_timer );
@@ -1176,6 +1217,7 @@ namespace p2sr {
 		// restart reads the timer; the key listener goes before the hotkeys it
 		// calls. at process exit the backend may be gone before the client.
 		m_restart.remove( );
+		m_practice_tools.remove( );
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).set_key_listener( nullptr, nullptr );
 		m_hotkeys.remove( );
@@ -1374,6 +1416,23 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_options", "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.", []( const sdk::CCommand& command ) {
 			const char* arguments[ 4 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ), command.Arg( 3 ) };
 			g_client.m_game_options.command( command.ArgC( ), arguments, &console_print_line, nullptr );
+		} );
+		// the practice tools' commands (3.6); each says why when it can't act.
+		client.m_engine.add_command( "p2sr_bookmark", "Practice: save or load a bookmark: p2sr_bookmark save|load [1-9].", []( const sdk::CCommand& command ) {
+			const char* arguments[ 3 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ) };
+			g_client.m_practice_tools.bookmark( command.ArgC( ), arguments, &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_noclip", "Practice: noclip on or off: p2sr_noclip [0|1].", []( const sdk::CCommand& command ) {
+			const char* arguments[ 2 ]{ command.Arg( 0 ), command.Arg( 1 ) };
+			g_client.m_practice_tools.noclip( command.ArgC( ), arguments, &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_timescale", "Practice: the game's speed: p2sr_timescale <0.1 to 10>.", []( const sdk::CCommand& command ) {
+			const char* arguments[ 2 ]{ command.Arg( 0 ), command.Arg( 1 ) };
+			g_client.m_practice_tools.timescale( command.ArgC( ), arguments, &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_segment", "Practice: loop a segment: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop.", []( const sdk::CCommand& command ) {
+			const char* arguments[ 4 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ), command.Arg( 3 ) };
+			g_client.m_practice_tools.segment( command.ArgC( ), arguments, &console_print_line, nullptr );
 		} );
 		// p2sr_restart: the restart key's command, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {

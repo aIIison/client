@@ -32,6 +32,7 @@
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "hotkeys/hotkeys.h"
+#include "practice/practice.h"
 #include "restart/restart.h"
 #include "ghost/ghost.h"
 #include "timer/timer.h"
@@ -244,6 +245,7 @@ namespace p2sr {
 		cm::CmScreen             m_cm;                             // the challenge mode browser the menu opens
 		fullgame::FullgameScreen m_fullgame_menu;                  // the Fullgame screen the menu opens
 		practice::PracticeScreen m_practice;                       // the Practice screen the menu opens
+		practice::Practice       m_practice_tools;                 // bookmarks, noclip, timescale, segment loops (3.6)
 		demos::DemosScreen       m_demos_screen;                   // the Demos screen the menu opens
 		attempts::SessionStats   m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                     m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
