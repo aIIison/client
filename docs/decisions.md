@@ -28,6 +28,14 @@ fade, for example the pause menu fading in when the game pauses.
 **Means:** #260, one shared fade in the UI layer rather than per screen. The pause blur (#246)
 stays separate.
 
+### 2026-11-30 · maintainer · HUD elements stay at their anchor whatever their size
+**Decision:** the maintainer saw HUD elements end up out of place when their content changed
+size. An element has to stay attached to its anchor point at any size: one at the right edge
+grows to the left, a centred one grows both ways, one at the bottom grows upward.
+**Means:** [#261](https://github.com/aIIison/client/issues/261): the client's own elements are
+anchored to the corner or edge they sit at by default instead of all hanging from their top-left
+corner, and configs still holding the old top-left defaults move to the new ones.
+
 ### 2026-11-30 · maintainer · Contract #234 approved: two dead feature rows go, one shutdown event
 **Decision:** the maintainer approved the contract change in #234. The `hide_workshop` and
 `no_background_map` rows leave the feature table, since nothing implements them (the stock menu

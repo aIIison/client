@@ -27,7 +27,8 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleHud::start( const std::string& badge, bool coop ) {
+	bool SampleHud::start( const std::string& badge, bool coop, bool grow ) {
+		m_grow = grow;
 		std::error_code error;
 		const auto      path = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_hud_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
 		std::filesystem::create_directories( path, error );
@@ -124,7 +125,7 @@ namespace p2sr::sandbox {
 		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro2" );
 		m_state.m_interval_per_tick = 1.0f / 60.0f;
 		m_state.m_challenge_mode    = true;
-		m_state.m_demo_recording    = true;
+		m_state.m_demo_recording    = !grow;
 		m_state.m_player.m_known    = true;
 		m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
 		m_events.dispatch( cm_timer_start_event_t{ 1000 } );
@@ -144,6 +145,11 @@ namespace p2sr::sandbox {
 		// a scroll-wheel jump every one and a half seconds: one command,
 		// one frame, which the HUD keeps lit for hud_inputs_hold.
 		m_state.m_player.m_buttons_seen = m_state.m_player.m_buttons | ( m_frame % 90 == 0 ? button_jump : 0u );
+		// --hud long: the run jumps ten minutes on and a demo starts.
+		if( m_grow && m_frame == 240 ) {
+			m_state.m_tick += 600 * 60;
+			m_state.m_demo_recording = true;
+		}
 		m_events.dispatch( frame_event_t{ m_frame, 1.0f / 60.0f, &m_state } );
 
 		// the editor opens once the HUD shows the run's values.

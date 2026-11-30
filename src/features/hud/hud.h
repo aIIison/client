@@ -33,16 +33,20 @@ namespace p2sr::hud {
 		std::string m_id;        // snake_case; the settings are hud_<id>_visible, _anchor, _x and _y
 		std::string m_document;  // RML path, relative to the UI folder or absolute
 		std::string m_label;     // shown in the settings screen and the HUD editor
-		float       m_x{ };      // default top-left corner, fractions of the screen
+		float       m_x{ };      // default offset from the anchor, fractions of the screen
 		float       m_y{ };
 		bool        m_visible{ true };
+
+		// the default anchor: the screen point the element stays attached to
+		// as it grows or shrinks. an element at the right edge grows to the
+		// left only when it is anchored there. top left (m_x and m_y its
+		// top-left corner) for a mod's element, as the mod API places them.
+		anchor_t m_anchor{ anchor_t::top_left };
 	};
 
-	// an element's default place: its top-left corner at (m_x, m_y). the
-	// anchor setting defaults to top left, so positions saved before anchors
-	// existed keep meaning what they meant.
+	// an element's default place: its default anchor and offset.
 	inline layout_t default_layout( const hud_element_t& element ) noexcept {
-		return { anchor_t::top_left, element.m_x, element.m_y };
+		return { element.m_anchor, element.m_x, element.m_y };
 	}
 
 	// elements with their settings: toggled and positioned through the
