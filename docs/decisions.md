@@ -21,6 +21,15 @@ caused by the client, so it doesn't hold up the faster-loads work.
 **Means:** #146 (PR #150) is finished without waiting on it. The crash is tracked in #193; the
 load test and bench run challenge mode last, where it showed up most.
 
+### 2026-11-30 · maintainer · Faster builds; a live progress view in the README
+**Decision:** the build is too slow and should be made faster. The README should show how far
+the project is (a percentage and progress visuals) and keep itself up to date as work lands.
+**Means:** first-party targets compile their files in parallel with MSVC (`/MP`) and
+`scripts/build.ps1` builds independent projects at once (`--parallel`): a clean Windows build
+went from about 209 s to 55 s on a 28-core machine; rebuilds after a small change take a few
+seconds. Precompiled headers saved only about 5 s more and were left out. #194 adds the README
+progress section and the workflow that keeps it current.
+
 ### 2026-11-30 · maintainer · A HUD layout editor; key binding takes every key, several per action
 **Decision:** HUD elements are moved with an easy on-screen editor that snaps and aligns them
 (to the screen and to each other), not by typing positions. The key binder must accept every

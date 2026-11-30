@@ -13,7 +13,8 @@ Push-Location $repo
 try {
     & cmake --preset $configure
     if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
-    & cmake --build --preset $build
+    # --parallel also builds independent projects at once; MSBuild otherwise runs them in turn.
+    & cmake --build --preset $build --parallel
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
     if (-not $SkipTests) {
         & ctest --preset $build
