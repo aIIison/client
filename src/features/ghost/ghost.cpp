@@ -339,7 +339,11 @@ namespace p2sr::ghost {
 			std::lock_guard lock{ m_mutex };
 			copy_text( problem, m_problem );
 		}
-		const char* drawing = !m_sources.m_draw ? "; not drawn: no UI" : m_shown ? "; racing it now" : "";
+		const char* drawing = "";
+		if( !m_sources.m_draw )
+			drawing = "; not drawn: no UI";
+		else if( m_shown )
+			drawing = "; racing it now";
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( buffer, size, "off" );
 		else if( problem[ 0 ] )
