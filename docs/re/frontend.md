@@ -43,8 +43,8 @@ inferred and say so below.
   screen draws. Frames stop while the engine loads, so waiting for a frame to show them left
   the last menu frame on screen for the whole load (#172). Hiding the parent covers
   every stock front-end window, including the workshop buttons #71 hid one by one, so that
-  trim is gone (`docs/decisions.md`, "Replace the stock front end"). The `hide_workshop`
-  feature row stays in the frozen `feature_table.h` and is never installed.
+  trim is gone (`docs/decisions.md`, "Replace the stock front end"), and so is its
+  `hide_workshop` feature row (#234).
 - **Status:** verified in the game on Windows and Linux. On Linux (native Portal 2 in WSL,
   hidden on Xvfb) the trim logged `found the stock front end` and the game kept running. On
   Windows the trim found both panels 8 s after launch,

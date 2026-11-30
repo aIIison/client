@@ -8,7 +8,6 @@
 #include "frame_limiter.h"
 #include "frame_metrics.h"
 #include "hold_fov.h"
-#include "hook.h"
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
@@ -23,7 +22,6 @@
 #include "vgui_screen_shadow_skip.h"
 #include "xinput_throttle.h"
 
-#include <atomic>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -124,15 +122,7 @@ namespace p2sr {
 		}
 
 	private:
-		using client_void_fn_t = void( P2SR_THISCALL* )( void* self );
-
 		static Fixes* m_instance;
-
-		// the client's Shutdown original. it outlives remove( ): when another
-		// tool hooked on top of ours, our function stays in its chain.
-		static std::atomic< client_void_fn_t > m_original_client_shutdown;
-
-		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
 
 		static void P2SR_CDECL PerformanceCommand( const sdk::CCommand& command );
 
@@ -144,6 +134,7 @@ namespace p2sr {
 		static void on_restart( void* context, const restart_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_cm_timer_start( void* context, const cm_timer_start_event_t& event );
+		static void on_client_shutdown( void* context, const client_shutdown_event_t& event );
 
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 
@@ -171,7 +162,6 @@ namespace p2sr {
 		Portal2Interfaces      m_interfaces;
 		ConsoleCommandRegistry m_commands;
 		IDirect3DDevice9*      m_device{ };
-		VmtHook                m_client_shutdown;
 
 		FrameLimiter         m_frame_limiter;
 		ProjectedShadowCache m_shadow_cache;

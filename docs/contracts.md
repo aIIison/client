@@ -89,7 +89,7 @@ the **run status** and the group.
 
 The table already has a row for every feature the plan names: the client features, the practice
 tools, p2boost's thirteen performance fixes (names, defaults, maxima and help copied from
-p2boost, all `pending_approval`) and the four front-end trims. A task implements its rows; it
+p2boost, all `pending_approval`) and the front-end trims. A task implements its rows; it
 doesn't rename them or change their run status, default or maximum: that needs a `contract`
 issue, and a run status change also needs the verifiers. **Appending** a new row (and its
 `feature_t` value) at the end of the table is allowed in a feature PR, like the `Client` edit
@@ -121,6 +121,7 @@ Typed game events. `event_t` lists them, and each has a plain payload struct nam
 | `timer_split` | timer, name, index, time, segment, trigger | the running timer splits; `trigger` when a split trigger fired it |
 | `timer_reset` | timer, time | the running timer stops without finishing |
 | `timer_finish` | timer, time in ticks, seconds per tick, seconds | the running timer reaches the end of its run |
+| `client_shutdown` | none | the game quits: the client's `Shutdown` is about to run and the bridge's hooks come out right after; listeners (the fixes) take their own hooks out now. Internal, not in the mod API (#234) |
 
 Players are 0 for the local player (or splitscreen slot 0) and 1 for the partner (or slot 1).
 Strings and pointers in a payload are borrowed for the duration of the call.

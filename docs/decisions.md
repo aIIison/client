@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · Contract #234 approved: two dead feature rows go, one shutdown event
+**Decision:** the maintainer approved the contract change in #234. The `hide_workshop` and
+`no_background_map` rows leave the feature table, since nothing implements them (the stock menu
+is hidden as a whole and the menu background is skipped by a launch switch). The client's
+`Shutdown` is hooked once, by the engine bridge, which raises a new internal `client_shutdown`
+event; the fixes listen to it instead of hooking the same slot themselves.
+**Means:** `core/feature_table.h` loses both rows (saved values for them are ignored;
+`lean_mounts` stays until #16 closes). `core/events.h` gains `client_shutdown` at the end,
+documented in `docs/contracts.md`; the mod API doesn't mirror it, so `sdk/p2sr_mod.h` and mods
+are unchanged. `docs/re/frontend.md` no longer says the `hide_workshop` row stays.
+
 ### 2026-11-30 · maintainer · Readable, uncrowded screens; the pause menu blurs the game
 **Decision:** text over chamber pictures must stay readable, so list screens fade the picture from
 the left like the main menu. Long lists scroll with proper row spacing instead of being crammed,

@@ -291,11 +291,14 @@ namespace p2sr {
 	void EngineBridge::install_client( ) {
 		// the level hooks: map_loaded and level_start follow the client's
 		// level init, level_end its level shutdown, and the client's shutdown
-		// takes every hook out while the game's modules are still loaded.
+		// fires client_shutdown, then takes every hook out while the game's
+		// modules are still loaded.
 		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
 		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ), std::memory_order_release );
-		if( !m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ) )
-			add_problem( "engine bridge: the client's Shutdown couldn't be hooked; hooks stay in at quit" );
+		if( m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ) )
+			m_hooked[ static_cast< std::size_t >( event_t::client_shutdown ) ] = true;
+		else
+			add_problem( "engine bridge: the client's Shutdown couldn't be hooked; hooks stay in at quit and client_shutdown is off" );
 
 		m_original_level_init_post_entity.store( reinterpret_cast< client_void_fn_t >( *base_client->LevelInitPostEntitySlot( ) ), std::memory_order_release );
 		m_original_level_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->LevelShutdownSlot( ) ), std::memory_order_release );
@@ -871,13 +874,16 @@ namespace p2sr {
 		m_original_frame_stage_notify.load( std::memory_order_acquire )( self, stage );
 	}
 
-	// the game quits: take every hook and command out while the modules
-	// they live in are still loaded.
+	// the game quits: client_shutdown lets the rest of the client (the
+	// fixes) take its hooks out first, then every hook and command of the
+	// bridge goes, while the modules they live in are still loaded.
 	void P2SR_THISCALL_HOOK EngineBridge::ClientShutdown( void* self P2SR_EDX ) {
 		const client_void_fn_t original = m_original_client_shutdown.load( std::memory_order_acquire );
 		EngineBridge*          bridge   = m_instance;
-		if( bridge && !bridge->m_hooks_removed )
+		if( bridge && !bridge->m_hooks_removed ) {
+			bridge->m_events->dispatch( client_shutdown_event_t{ } );
 			bridge->remove_hooks( );
+		}
 
 		original( self );
 	}
