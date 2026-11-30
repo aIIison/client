@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · Readable, uncrowded screens; the pause menu blurs the game
+**Decision:** text over chamber pictures must stay readable, so list screens fade the picture from
+the left like the main menu. Long lists scroll with proper row spacing instead of being crammed,
+content never spills out of its box (it scrolls, with the scrollbar clear of the content), and tab
+labels never wrap. The pause menu shows no chamber picture; it blurs the paused game behind it.
+**Means:** #240 (left fade on the CM browser and coop lobby), #245 (rows don't shrink, the CM
+detail panel scrolls inside its card, tabs keep their width, no pause picture), and #246 (the
+pause menu blurs the game frame once when it opens).
+
 ### 2026-11-30 · maintainer · Hot-reloadable modpacks, later
 **Decision:** a later feature: custom asset packs (materials, models, sounds) should be
 reloadable while the game runs, ideally as plain folders instead of VPKs in a DLC folder, and
