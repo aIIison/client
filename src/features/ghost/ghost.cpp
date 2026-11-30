@@ -4,6 +4,7 @@
 #include "text.h"
 #include "timer/timer.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -59,6 +60,7 @@ namespace p2sr::ghost {
 			return;
 
 		m_sources.m_events->remove_listeners( this );
+		hide( );
 		// queued writes still land: a PB set just before quitting keeps its ghost.
 		{
 			std::lock_guard lock{ m_mutex };
@@ -259,17 +261,23 @@ namespace p2sr::ghost {
 
 	void Ghost::on_frame( void* context, const frame_event_t& event ) {
 		auto* ghost = static_cast< Ghost* >( context );
-		// switched off: this branch is the whole cost.
-		if( !ghost->m_enabled.load( std::memory_order_relaxed ) )
+		// switched off: this branch is the whole cost, after one frame that
+		// takes a showing ghost away.
+		if( !ghost->m_enabled.load( std::memory_order_relaxed ) ) {
+			if( ghost->m_shown )
+				ghost->hide( );
 			return;
+		}
 		if( ghost->m_load_done.load( std::memory_order_acquire ) )
 			ghost->take_loaded( );
 		ghost->frame( *event.m_state );
 	}
 
 	void Ghost::frame( const game_state_t& state ) {
-		if( !m_recording )
+		if( !m_recording ) {
+			hide( );
 			return;
+		}
 
 		// one sample per tick of the local player; frames that repeat a tick
 		// add nothing, frames that skip ticks just leave a gap.
@@ -281,13 +289,45 @@ namespace p2sr::ghost {
 		}
 
 		// the ghost runs in step with the attempt's tick, drawn only here.
-		if( !m_ghost_ready || !m_sources.m_draw || std::strcmp( m_ghost_header.m_map, m_map ) != 0 )
+		if( !m_ghost_ready || !m_sources.m_draw || std::strcmp( m_ghost_header.m_map, m_map ) != 0 ) {
+			hide( );
 			return;
-		vector_t position{ }, angles{ };
-		if( sample_at( m_ghost.data( ), m_ghost.size( ), static_cast< double >( tick ), m_cursor, position, angles ) ) {
-			m_sources.m_draw( m_sources.m_draw_context, position, angles );
-			++m_drawn;
 		}
+		vector_t position{ }, angles{ };
+		if( !sample_at( m_ghost.data( ), m_ghost.size( ), static_cast< double >( tick ), m_cursor, position, angles ) ) {
+			hide( );
+			return;
+		}
+		m_sources.m_draw->clear( draw_layer_t::ghost );
+		draw_ghost( *m_sources.m_draw, position, angles );
+		m_shown = true;
+		++m_drawn;
+	}
+
+	// off, between attempts or on another map: the layer is cleared once.
+	void Ghost::hide( ) noexcept {
+		if( m_shown && m_sources.m_draw )
+			m_sources.m_draw->clear( draw_layer_t::ghost );
+		m_shown = false;
+	}
+
+	namespace {
+		// the standing player's hull and eye height, in units.
+		constexpr vector_t      player_size{ 32.0f, 32.0f, 72.0f };
+		constexpr float         eye_height{ 64.0f };
+		constexpr float         view_length{ 48.0f };
+		constexpr std::uint32_t ghost_colour{ 0xFFFFA040u };  // orange
+	}
+
+	void draw_ghost( WorldDraw& draw, const vector_t& position, const vector_t& angles ) noexcept {
+		constexpr float radians = 3.14159265f / 180.0f;
+		const float     pitch = angles.m_x * radians, yaw = angles.m_y * radians;
+		const vector_t  centre{ position.m_x, position.m_y, position.m_z + player_size.m_z / 2.0f };
+		const vector_t  eye{ position.m_x, position.m_y, position.m_z + eye_height };
+		const vector_t  ahead{ eye.m_x + view_length * std::cos( pitch ) * std::cos( yaw ), eye.m_y + view_length * std::cos( pitch ) * std::sin( yaw ),
+                              eye.m_z - view_length * std::sin( pitch ) };
+		draw.add_box( draw_layer_t::ghost, centre, player_size, angles.m_y, ghost_colour );
+		draw.add_line( draw_layer_t::ghost, eye, ahead, ghost_colour );
 	}
 
 	void Ghost::status( char* buffer, std::size_t size ) const noexcept {
@@ -299,7 +339,7 @@ namespace p2sr::ghost {
 			std::lock_guard lock{ m_mutex };
 			copy_text( problem, m_problem );
 		}
-		const char* drawing = m_sources.m_draw ? "" : "; it can't be drawn yet (world drawing comes with #91)";
+		const char* drawing = !m_sources.m_draw ? "; not drawn: no UI" : m_shown ? "; racing it now" : "";
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( buffer, size, "off" );
 		else if( problem[ 0 ] )

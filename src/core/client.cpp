@@ -326,9 +326,9 @@ namespace p2sr {
 		require( feature_t::triggers, timer_ready && m_triggers.install( m_events, triggers::timer_listener( m_timer ) ),
 		         timer_ready ? "triggers couldn't start: no room for their event listeners" : "triggers unavailable: they split the CM timer, which couldn't start" );
 		// the PB ghost listens after the timer, so the timer has judged the
-		// attempt when the ghost sees it end. world drawing comes with #91;
-		// until then nothing is drawn and p2sr_status says so.
-		require( feature_t::pb_ghost, timer_ready && m_ghost.install( { &m_events, &m_timer, m_user_data.c_str( ), nullptr, nullptr } ),
+		// attempt when the ghost sees it end. it draws into the world while an
+		// attempt races it.
+		require( feature_t::pb_ghost, timer_ready && m_ghost.install( { &m_events, &m_timer, m_user_data.c_str( ), m_screen_lines ? &m_engine.world_draw( ) : nullptr } ),
 		         timer_ready ? "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" : "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {
