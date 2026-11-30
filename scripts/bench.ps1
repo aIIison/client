@@ -17,7 +17,7 @@ param(
     # What -Preset loads times, each once per variant and round: "cm" a
     # challenge mode restart_level, "elevator" the changelevel an elevator
     # runs, "save" loading a save, "coop" a split-screen coop changelevel.
-    # In the order given; challenge mode goes last by default (#158).
+    # In the order given; challenge mode goes last by default (#158, #193).
     [ValidateSet('cm', 'elevator', 'save', 'coop')][string[]]$LoadScenario = @('elevator', 'save', 'coop', 'cm'),
     [ValidateRange(1, 50)][int]$Rounds = 5,
     [ValidateRange(3, 120)][int]$Seconds = 10,
