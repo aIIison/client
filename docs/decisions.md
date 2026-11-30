@@ -14,6 +14,11 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · README progress updates hourly
+**Decision:** the README progress section shouldn't add a commit for every closed issue or
+merge; updating it about once an hour is enough.
+**Means:** `.github/workflows/progress.yml` runs hourly and on demand only (#199).
+
 ### 2026-11-30 · maintainer · Choice settings use dropdowns
 **Decision:** settings with a list of values, such as the resolution, are picked from a dropdown
 rather than stepped through one value at a time.
