@@ -317,7 +317,13 @@ namespace p2sr {
 		m_interfaces.connect( m_modules );
 		m_engine_client = m_interfaces.engine_client( );
 		if( !m_engine_client )
-			add_problem( "engine bridge: no engine client interface; level, frame and demo events are off" );
+			add_problem( "engine bridge: no engine client interface; level, frame and demo events and the key bindings are off" );
+
+		// the video config the game options read; a plain static in the
+		// material system, so finding it once is enough.
+		m_material_system = m_interfaces.material_system( );
+		if( !m_material_system || !m_material_system->GetCurrentConfigForVideoCard( ) )
+			add_problem( "engine bridge: the material system's video config wasn't found; the display mode stays unknown" );
 
 		if( m_commands.connect( m_interfaces.cvar( ) ) ) {
 			m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.", &StatusCommand );
@@ -330,6 +336,8 @@ namespace p2sr {
 			m_cheats          = m_commands.find_variable( "sv_cheats" );
 			m_commands.add( "p2sr_debug_draw", "Draw a box around the player, a line along the view and a label, following the player (again: off). Checks world drawing.", &DebugDrawCommand );
 			m_commands.add( "p2sr_debug_project", "Project a point in front of the player to the screen and cast the screen centre back (world drawing check).", &DebugProjectCommand );
+			m_commands.add( "p2sr_debug_binds", "Print every key binding the engine holds, by key code (checks the game options' binds).", &DebugBindsCommand );
+			m_commands.add( "p2sr_debug_video_mode", "Print the video mode the material system holds (checks the game options' display mode).", &DebugVideoModeCommand );
 			m_commands.add( "p2sr_debug_teleport", "Move the local player: p2sr_debug_teleport <x> <y> <z>. Needs sv_cheats 1, as setpos does.", &DebugTeleportCommand );
 			// the game's own challenge mode menu sets it; development-only and
 			// hidden, so the console couldn't. visible, the client's menu and
@@ -757,10 +765,11 @@ namespace p2sr {
 		set_debug_events( 0 );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );
-		m_engine_client  = nullptr;
-		m_server_globals = nullptr;
-		m_client_globals = nullptr;
-		m_demo_recorder  = nullptr;
+		m_engine_client   = nullptr;
+		m_material_system = nullptr;
+		m_server_globals  = nullptr;
+		m_client_globals  = nullptr;
+		m_demo_recorder   = nullptr;
 		for( std::size_t index = 0; index < event_count; ++index ) {
 			m_hooked[ index ] = false;
 			if( m_events && static_cast< event_t >( index ) != event_t::mode_changed )
@@ -1190,6 +1199,56 @@ namespace p2sr {
 		}
 
 		bridge->m_trace( bridge->m_trace_context, text[ 0 ] == '1' );
+	}
+
+	const char* EngineBridge::key_binding( std::int32_t code ) const noexcept {
+		if( !m_engine_client || m_hooks_removed || code < 0 || code >= sdk::IVEngineClient::button_code_count )
+			return nullptr;
+		return m_engine_client->Key_BindingForKey( code );
+	}
+
+	bool EngineBridge::video_mode( std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) const noexcept {
+		if( !m_material_system || m_hooks_removed )
+			return false;
+		const sdk::MaterialSystemConfig* config = m_material_system->GetCurrentConfigForVideoCard( );
+		return config && video_mode_from_config( *config, width, height, windowed, borderless );
+	}
+
+	// one line per bound code, for comparing with the engine's own
+	// key_listboundkeys (tests/game/engine_options.cfg).
+	void P2SR_CDECL EngineBridge::DebugBindsCommand( const sdk::CCommand& ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || !bridge->m_engine_client ) {
+			console_print( "[p2sr] p2sr_debug_binds: the engine client isn't there\n" );
+			return;
+		}
+
+		int bound = 0;
+		for( std::int32_t code = 0; code < sdk::IVEngineClient::button_code_count; ++code ) {
+			const char* binding = bridge->key_binding( code );
+			if( !binding || !binding[ 0 ] )
+				continue;
+			console_print( "[p2sr] bind %d \"%s\"\n", code, binding );
+			++bound;
+		}
+		console_print( "[p2sr] p2sr_debug_binds: %d keys bound\n", bound );
+	}
+
+	void P2SR_CDECL EngineBridge::DebugVideoModeCommand( const sdk::CCommand& ) {
+		EngineBridge* bridge = m_instance;
+		std::int32_t  width{ };
+		std::int32_t  height{ };
+		bool          windowed{ };
+		bool          borderless{ };
+		if( !bridge || !bridge->video_mode( width, height, windowed, borderless ) ) {
+			console_print( "[p2sr] p2sr_debug_video_mode: unknown (p2sr_status)\n" );
+			return;
+		}
+
+		const char* display = "fullscreen";
+		if( windowed )
+			display = borderless ? "windowed without border" : "windowed";
+		console_print( "[p2sr] video mode %d x %d, %s\n", width, height, display );
 	}
 
 	bool EngineBridge::console_visible( ) const noexcept {

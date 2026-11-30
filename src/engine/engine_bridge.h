@@ -117,9 +117,19 @@ namespace p2sr {
 		// a .dem the console line can carry. game thread only.
 		bool play_demo( const char* path );
 
-		// the mod API's console (mods/mod_loader.h): mod commands and cvars,
-		// registered once the bridge reached the console. it lives as long as
-		// the bridge.
+		// the command bound to an engine key code (ButtonCode_t), as
+		// IVEngineClient::Key_BindingForKey answers it: the engine's own
+		// string, valid until the bind changes. null for no bind, a code out
+		// of range, or before the engine is there. game thread only; for
+		// screens that read the binds when they open, never per frame.
+		const char* key_binding( std::int32_t code ) const noexcept;
+
+		// the material system's current video mode: the size, whether the
+		// game runs windowed, and whether that window has no border. false
+		// before the engine is there or when the material system wasn't
+		// found (p2sr_status says so). game thread only; never per frame.
+		bool video_mode( std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) const noexcept;
+
 		// the engine's world-to-screen matrix and the screen size in pixels;
 		// false before the engine is there. game thread only.
 		bool view( view_matrix_t& matrix, float& width, float& height ) const noexcept;
@@ -134,6 +144,9 @@ namespace p2sr {
 			m_screen_lines = lines;
 		}
 
+		// the mod API's console (mods/mod_loader.h): mod commands and cvars,
+		// registered once the bridge reached the console. it lives as long as
+		// the bridge.
 		mods::ModConsole& mod_console( ) noexcept {
 			return m_mod_console;
 		}
@@ -252,6 +265,8 @@ namespace p2sr {
 		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
 		void                   debug_draw_frame( ) noexcept;
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
 
 		// engine_bridge.cpp
@@ -313,6 +328,7 @@ namespace p2sr {
 		bool                     m_debug_draw{ };    // p2sr_debug_draw
 		ScreenLines*             m_screen_lines{ };  // after m_commands: it removes its commands first
 		sdk::IVEngineClient*     m_engine_client{ };
+		sdk::IMaterialSystem*    m_material_system{ };
 		sdk::server_globals_t*   m_server_globals{ };
 		sdk::client_globals_t**  m_client_globals{ };
 		con_var_t*               m_bonus_challenge{ };
