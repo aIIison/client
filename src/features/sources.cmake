@@ -8,6 +8,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/ghost/ghost.cpp
   src/features/ghost/ghost_format.cpp
   src/features/hud/hud.cpp
+  src/features/hud/hud_editor.cpp
+  src/features/hud/hud_layout.cpp
   src/features/menu/menu_model.cpp
   src/features/menu/menu_screen.cpp
   src/features/run_mode/run_mode.cpp

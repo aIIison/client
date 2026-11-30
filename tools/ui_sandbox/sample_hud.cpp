@@ -15,6 +15,7 @@ namespace p2sr::sandbox {
 	}
 
 	SampleHud::~SampleHud( ) {
+		m_editor.remove( );
 		m_hud.remove( );
 		m_timer.remove( );
 		m_attempts.remove( );
@@ -110,5 +111,39 @@ namespace p2sr::sandbox {
 		// one frame, which the HUD keeps lit for hud_inputs_hold.
 		m_state.m_player.m_buttons_seen = m_state.m_player.m_buttons | ( m_frame % 90 == 0 ? button_jump : 0u );
 		m_events.dispatch( frame_event_t{ m_frame, 1.0f / 60.0f, &m_state } );
+
+		// the editor opens once the HUD shows the run's values.
+		if( m_edit && m_frame == 5 )
+			m_editor.open( );
+
+		// once the editor has sizes: the speed element taken by its middle
+		// and held 200 px up, 5 px right of the centre line, which it snaps to.
+		if( m_edit_state != "drag" || m_editor.dragging( ) || m_frame < 20 )
+			return;
+		for( std::size_t index = 0; index < m_editor.item_count( ); ++index ) {
+			const hud::editor_item_t& item = m_editor.items( )[ index ];
+			if( std::strcmp( m_hud.registry( ).element( index )->m_id.c_str( ), "speed" ) != 0 || !item.m_measured )
+				continue;
+
+			const float x = item.m_left + item.m_width * 0.5f;
+			const float y = item.m_top + item.m_height * 0.5f;
+			m_editor.press( x, y );
+			m_editor.move( m_editor.screen_width( ) * 0.5f + 5.0f, y - 200.0f, false );
+		}
+	}
+
+	bool SampleHud::edit( const std::string& state ) {
+		m_edit_state = state;
+		if( !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ) )
+			return false;
+		if( state == "hidden" ) {
+			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
+				if( m_hud.registry( ).element( index )->m_id == "attempt" )
+					m_hud.registry( ).set_visible( index, false );
+			}
+		}
+
+		m_edit = true;
+		return true;
 	}
 }

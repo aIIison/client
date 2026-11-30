@@ -1,0 +1,203 @@
+#pragma once
+
+#include "config.h"
+#include "events.h"
+#include "hud.h"
+#include "hud_layout.h"
+#include "ui.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// the HUD layout editor (#189): every HUD element, the client's and mods',
+// dragged into place over the game or the menu. Elements snap to the
+// screen's edges, centre lines and safe margin and to each other, with
+// guides for what they line up with (Alt drags freely); arrow keys nudge
+// the selected one (Shift for ten pixels). Each drop saves the element's
+// anchor and offset (hud_layout.h) in its settings; Done saves the config,
+// Cancel puts back the layout from when the editor opened. While it is
+// closed nothing of it runs: it listens to frames only while open.
+// Everything on the game thread.
+namespace p2sr::hud {
+	// one element as the editor's document binds it ({{ item.label }}).
+	struct editor_item_t {
+		std::int32_t m_index;
+		char         m_label[ 48 ];
+		float        m_left;  // its box in screen pixels
+		float        m_top;
+		float        m_width;
+		float        m_height;
+		bool         m_visible;   // its setting; hidden ones show dimmed
+		bool         m_shown;     // drawn in the editor: visible, or hidden ones are shown
+		bool         m_selected;  // the arrows move it
+		bool         m_measured;  // the UI has laid it out, so it has a size
+	};
+
+	// one guide line while dragging: vertical at x = position, else horizontal at y.
+	struct editor_guide_t {
+		bool  m_vertical;
+		float m_position;
+	};
+
+	class HudEditor {
+	public:
+		static constexpr const char* screen_id = "hud_editor";
+		static constexpr const char* document  = "screens/hud_editor/hud_editor.rml";
+
+		static constexpr std::size_t max_items{ 32 };
+
+		// pixels an arrow key moves the selected element; ten with Shift.
+		static constexpr float nudge_step{ 1.0f };
+		static constexpr float nudge_step_large{ 10.0f };
+
+		// an element's content size and the screen's in pixels; false while
+		// it has none. Ui::hud_element_size unless a test sets its own.
+		using measure_fn_t = bool ( * )( void* context, const char* id, float& width, float& height, float& screen_width, float& screen_height );
+
+		// called once the editor closed; saved is false after Cancel.
+		using closed_fn_t = void ( * )( void* context, bool saved );
+
+		struct sources_t {
+			Ui*     m_ui;
+			Config* m_config;  // may be null: Done saves nothing
+			Events* m_events;  // may be null: call refresh( ) every frame yourself
+			Hud*    m_hud;
+		};
+
+		HudEditor( ) = default;
+		~HudEditor( );
+		HudEditor( const HudEditor& )            = delete;
+		HudEditor& operator=( const HudEditor& ) = delete;
+
+		bool install( const sources_t& sources );
+		void remove( );
+
+		// opens over the HUD. closed( context, saved ) runs when it closes, to
+		// bring back the screen that opened it. false when not installed or
+		// the UI refused the screen.
+		bool open( closed_fn_t closed = nullptr, void* context = nullptr );
+
+		// keep the layout and save the config; or put back the one from when it opened.
+		void done( );
+		void cancel( );
+
+		bool showing( ) const noexcept {
+			return m_open;
+		}
+
+		// the measure the editor uses instead of the UI's; null goes back to the UI.
+		void set_measure( measure_fn_t measure, void* context ) noexcept {
+			m_measure         = measure;
+			m_measure_context = context;
+		}
+
+		// input, as the document hands it over: positions in screen pixels.
+		// press picks the topmost element under the point (or none), and
+		// starts dragging it; free is Alt, which turns snapping off.
+		void press( float x, float y );
+		void move( float x, float y, bool free );
+		void release( float x, float y, bool free );
+		void key( std::int32_t key, bool shift );
+		void select( std::int32_t index );
+		void set_show_hidden( bool show );
+		void toggle_visible( );
+		void reset_selected( );
+		void reset_all( );
+
+		// the elements' sizes again from the UI, and the screen's; the frame
+		// listener calls it while the editor is open.
+		void refresh( );
+
+		std::size_t item_count( ) const noexcept {
+			return m_item_count;
+		}
+
+		const editor_item_t* items( ) const noexcept {
+			return m_items.data( );
+		}
+
+		std::size_t guide_count( ) const noexcept {
+			return m_guide_count;
+		}
+
+		const editor_guide_t* guides( ) const noexcept {
+			return m_guides.data( );
+		}
+
+		std::int32_t selected( ) const noexcept {
+			return m_selected;
+		}
+
+		bool dragging( ) const noexcept {
+			return m_dragging;
+		}
+
+		// the screen in pixels as last measured; 0 before the first measure.
+		float screen_width( ) const noexcept {
+			return m_screen_width;
+		}
+
+		float screen_height( ) const noexcept {
+			return m_screen_height;
+		}
+
+	private:
+		// an element's place and visibility when the editor opened, for Cancel.
+		struct saved_t {
+			std::string m_id;
+			layout_t    m_layout;
+			bool        m_visible;
+		};
+
+		HudRegistry& registry( ) const noexcept {
+			return m_sources.m_hud->registry( );
+		}
+
+		void  close( bool saved );
+		void  publish( );
+		void  describe( );
+		void  show_element( std::size_t index );
+		void  commit( std::size_t index, const box_t& box );
+		box_t item_box( std::size_t index ) const noexcept;
+
+		static void on_frame( void* context, const frame_event_t& event );
+
+		sources_t    m_sources{ };
+		ui_model_t   m_model{ invalid_model };
+		bool         m_installed{ };
+		bool         m_open{ };
+		measure_fn_t m_measure{ };
+		void*        m_measure_context{ };
+		closed_fn_t  m_closed{ };
+		void*        m_closed_context{ };
+
+		std::vector< saved_t > m_saved;
+
+		// the screen in pixels, from the last measure.
+		float m_screen_width{ };
+		float m_screen_height{ };
+
+		// a drag: the grabbed element, where in it the pointer holds it, and
+		// its layout while it moves (saved on release).
+		bool         m_dragging{ };
+		std::int32_t m_selected{ -1 };
+		float        m_grab_x{ };
+		float        m_grab_y{ };
+		layout_t     m_live{ };
+
+		// bound values.
+		std::array< editor_item_t, max_items >   m_items{ };
+		std::size_t                              m_item_count{ };
+		std::array< editor_guide_t, max_guides > m_guides{ };
+		std::size_t                              m_guide_count{ };
+		bool                                     m_show_hidden{ true };
+		bool                                     m_has_selection{ };
+		bool                                     m_selected_visible{ };
+		bool                                     m_toolbar_bottom{ };
+		char                                     m_selected_label[ 48 ]{ };
+		char                                     m_selected_detail[ 64 ]{ };
+	};
+}

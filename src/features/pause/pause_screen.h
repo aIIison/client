@@ -18,13 +18,15 @@
 // the client provides. While it is closed no frame reaches it. Everything on
 // the game thread.
 namespace p2sr::pause {
-	// the menu's entries, in order.
+	// the menu's entries. the menu shows HUD layout after Settings, and
+	// the arrows follow that order.
 	enum class entry_t : std::int32_t {
 		resume,
 		restart,
 		settings,
 		exit_to_menu,
 		quit,
+		hud_layout,
 		count
 	};
 
@@ -38,6 +40,7 @@ namespace p2sr::pause {
 		void ( *m_set_mode )( void* context, run_mode_t mode );
 		bool ( *m_paused )( void* context );  // the game's UI is still up; null: always
 		void* m_context;
+		bool ( *m_hud_layout )( void* context );  // open the HUD layout editor in place of the menu
 	};
 
 	// the header: where the player is, and whether Restart can act.

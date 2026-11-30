@@ -47,7 +47,13 @@ namespace p2sr::sandbox {
 					options.m_triggers_screen = arguments[ ++index ];
 			} else if( argument == "--pause" )
 				options.m_pause = true;
-			else if( argument == "--screenshot" && index + 1 < count )
+			else if( argument == "--hud-editor" ) {
+				options.m_hud           = true;
+				options.m_hud_editor    = true;
+				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( state == "drag" || state == "hidden" )
+					options.m_hud_editor_state = arguments[ ++index ];
+			} else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
 				options.m_game = arguments[ ++index ];
@@ -121,6 +127,8 @@ namespace p2sr::sandbox {
 		if( m_options.m_hud ) {
 			if( !m_hud.start( m_options.m_badge ) )
 				std::printf( "the HUD couldn't start\n" );
+			else if( m_options.m_hud_editor && !m_hud.edit( m_options.m_hud_editor_state ) )
+				std::printf( "the HUD layout editor couldn't start\n" );
 		} else if( m_options.m_fullgame ) {
 			if( !m_fullgame.start( ) )
 				std::printf( "the fullgame HUD element couldn't start\n" );

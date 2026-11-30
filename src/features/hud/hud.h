@@ -4,6 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
+#include "hud_layout.h"
 #include "store.h"
 #include "timer/timer.h"
 #include "ui.h"
@@ -25,13 +26,20 @@ namespace p2sr::hud {
 	// one element: an RML document drawn over gameplay. Its values come from
 	// whatever data models it binds (the client's "hud" model, or a mod's own).
 	struct hud_element_t {
-		std::string m_id;        // snake_case; the settings are hud_<id>_visible, _x and _y
+		std::string m_id;        // snake_case; the settings are hud_<id>_visible, _anchor, _x and _y
 		std::string m_document;  // RML path, relative to the UI folder or absolute
 		std::string m_label;     // shown in the settings screen and the HUD editor
 		float       m_x{ };      // default top-left corner, fractions of the screen
 		float       m_y{ };
 		bool        m_visible{ true };
 	};
+
+	// an element's default place: its top-left corner at (m_x, m_y). the
+	// anchor setting defaults to top left, so positions saved before anchors
+	// existed keep meaning what they meant.
+	inline layout_t default_layout( const hud_element_t& element ) noexcept {
+		return { anchor_t::top_left, element.m_x, element.m_y };
+	}
 
 	// elements with their settings: toggled and positioned through the
 	// config, applied whenever a setting changes. Mods add elements the same
@@ -58,15 +66,41 @@ namespace p2sr::hud {
 			return m_elements.size( );
 		}
 
+		// the HUD layout editor's view, by index in the order elements were
+		// added (mods' elements included). an index past count( ) reads the
+		// defaults and changes nothing.
+		const hud_element_t* element( std::size_t index ) const noexcept;
+		layout_t             layout( std::size_t index ) const noexcept;
+		bool                 visible( std::size_t index ) const noexcept;
+
+		// saved in the element's settings (kept here without a config) and
+		// shown. false for a bad index or an offset the settings refuse.
+		bool set_layout( std::size_t index, const layout_t& layout );
+		bool set_visible( std::size_t index, bool visible );
+
+		// the element's place and visibility back to its defaults.
+		void reset( std::size_t index );
+
+		// shown without saving, while the editor drags an element or shows a
+		// hidden one; apply( ) puts the saved state back.
+		void show( std::size_t index, const layout_t& layout, bool visible );
+
 	private:
 		struct entry_t {
 			hud_element_t m_element;
 			setting_id_t  m_visible{ invalid_setting };
+			setting_id_t  m_anchor{ invalid_setting };
 			setting_id_t  m_x{ invalid_setting };
 			setting_id_t  m_y{ invalid_setting };
+
+			// without a config: what set_layout and set_visible saved.
+			layout_t m_layout;
+			bool     m_shown{ true };
 		};
 
 		void        apply( const entry_t& entry );
+		layout_t    layout( const entry_t& entry ) const noexcept;
+		bool        visible( const entry_t& entry ) const noexcept;
 		static void on_setting( void* context, setting_id_t setting );
 
 		Ui*                    m_ui{ };
@@ -158,6 +192,16 @@ namespace p2sr::hud {
 		// unchanged one pushes nothing.
 		void set_badge( const char* text, bool legal );
 
+		// the HUD layout editor: the HUD shows over whatever is on screen, with
+		// sample splits, resets and chamber name where it has none, so every
+		// element has its usual size; the frame path pushes nothing until it
+		// ends, and then everything is shown afresh.
+		void set_preview( bool preview );
+
+		bool preview( ) const noexcept {
+			return m_preview;
+		}
+
 		HudRegistry& registry( ) noexcept {
 			return m_registry;
 		}
@@ -247,6 +291,8 @@ namespace p2sr::hud {
 		ui_model_t    m_model{ invalid_model };
 		bool          m_visible{ };
 		bool          m_first{ true };
+		bool          m_preview{ };
+		bool          m_preview_chamber{ };  // the chamber name is the preview's sample
 		std::uint64_t m_pushes{ };
 
 		// timer

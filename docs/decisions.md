@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · Contract #203 approved (HUD anchors and sizes in ui.h)
+**Decision:** the maintainer approved contract [#203](https://github.com/aIIison/client/issues/203):
+`Ui` gains `set_hud_element_anchor` and `hud_element_size`, appended, nothing existing changed.
+**Means:** the HUD layout editor (#189, PR #202) anchors elements to a corner or edge and snaps
+them using their measured sizes. `docs/contracts.md` describes the two calls.
+
 ### 2026-11-30 · maintainer · README progress updates hourly
 **Decision:** the README progress section shouldn't add a commit for every closed issue or
 merge; updating it about once an hour is enough.

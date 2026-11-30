@@ -16,6 +16,7 @@
 #include "game_state.h"
 #include "hide_stock_menu.h"
 #include "hud/hud.h"
+#include "hud/hud_editor.h"
 #include "menu/menu_screen.h"
 #include "menu_cursor.h"
 #include "mod_loader.h"
@@ -186,6 +187,11 @@ namespace p2sr {
 		// and board runs.
 		bool play_demo( const char* path, const char* title );
 
+		// client.cpp: the HUD layout editor, from Settings, the pause menu or
+		// p2sr_hud_edit. the screens that would cover the HUD close while it
+		// is open and come back when it closes.
+		bool open_hud_editor( );
+
 		std::string  m_user_data;
 		bool         m_safe_mode{ };
 		Events       m_events;
@@ -268,6 +274,11 @@ namespace p2sr {
 		// the pause menu, and the takeover of the game's own that opens it.
 		pause::PauseScreen m_pause;
 		PauseTakeover      m_pause_takeover;
+
+		// the HUD layout editor, and which screens (bits in open_hud_editor's
+		// order) it closed and brings back.
+		hud::HudEditor m_hud_editor;
+		std::uint32_t  m_hud_editor_return{ };
 	};
 
 	extern Client g_client;

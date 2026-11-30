@@ -8,7 +8,19 @@
 
 namespace p2sr::pause {
 	namespace {
-		constexpr std::int32_t last_entry = static_cast< std::int32_t >( entry_t::quit );
+		// the entries as the menu shows them, top to bottom.
+		constexpr entry_t shown[]{ entry_t::resume, entry_t::restart, entry_t::settings, entry_t::hud_layout, entry_t::exit_to_menu, entry_t::quit };
+		static_assert( sizeof( shown ) / sizeof( shown[ 0 ] ) == static_cast< std::size_t >( entry_t::count ), "every entry is shown once" );
+
+		constexpr std::int32_t last_entry = static_cast< std::int32_t >( entry_t::count ) - 1;
+
+		// an entry's place in the menu; the end for an unknown one.
+		std::size_t shown_at( std::int32_t entry ) noexcept {
+			std::size_t place{ };
+			while( place < sizeof( shown ) / sizeof( shown[ 0 ] ) && static_cast< std::int32_t >( shown[ place ] ) != entry )
+				++place;
+			return place;
+		}
 	}
 
 	void build_view( const game_state_t& state, pause_view_t& view ) {
@@ -147,7 +159,9 @@ namespace p2sr::pause {
 	}
 
 	void PauseScreen::move_focus( std::int32_t step ) {
-		for( std::int32_t focus = m_focus + step; focus >= 0 && focus <= last_entry; focus += step ) {
+		const auto count = static_cast< std::int32_t >( sizeof( shown ) / sizeof( shown[ 0 ] ) );
+		for( std::int32_t place = static_cast< std::int32_t >( shown_at( m_focus ) ) + step; place >= 0 && place < count; place += step ) {
+			const auto focus = static_cast< std::int32_t >( shown[ place ] );
 			if( focus != static_cast< std::int32_t >( entry_t::restart ) || m_view.m_can_restart ) {
 				set_focus( focus );
 				return;
@@ -213,6 +227,11 @@ namespace p2sr::pause {
 		case entry_t::quit:
 			if( actions.m_quit )
 				actions.m_quit( context );
+			break;
+		case entry_t::hud_layout:
+			set_focus( static_cast< std::int32_t >( entry ) );
+			if( !actions.m_hud_layout || !actions.m_hud_layout( context ) )
+				notice( "The HUD layout editor isn't available" );
 			break;
 		default:
 			break;

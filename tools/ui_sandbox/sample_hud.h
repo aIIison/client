@@ -4,6 +4,7 @@
 #include "config.h"
 #include "events.h"
 #include "hud/hud.h"
+#include "hud/hud_editor.h"
 #include "store.h"
 #include "timer/timer.h"
 #include "ui.h"
@@ -28,6 +29,12 @@ namespace p2sr::sandbox {
 		bool start( const std::string& badge );
 		void tick( );
 
+		// --hud-editor [drag|hidden]: the HUD layout editor over the sample
+		// run. drag holds the speed element mid-drag, snapped to the screen's
+		// centre line with its guide; hidden hides the attempt element first,
+		// so it shows dimmed. after start( ); it opens a few frames later.
+		bool edit( const std::string& state );
+
 	private:
 		Ui&                    m_ui;
 		Config&                m_config;
@@ -36,6 +43,9 @@ namespace p2sr::sandbox {
 		attempts::SessionStats m_attempts;
 		timer::Timer           m_timer;
 		hud::Hud               m_hud;
+		hud::HudEditor         m_editor;
+		bool                   m_edit{ };
+		std::string            m_edit_state;
 		game_state_t           m_state{ };
 		std::string            m_folder;
 		std::uint64_t          m_frame{ };

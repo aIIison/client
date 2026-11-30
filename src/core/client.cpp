@@ -327,6 +327,17 @@ namespace p2sr {
 			return client.m_settings.install( );
 		} );
 
+		// the HUD layout editor moves the HUD's elements, mods' included;
+		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.
+		if( feature_available( feature_t::hud ) ) {
+			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
+			m_settings.set_hud_layout(
+			    []( void* context ) {
+				    return static_cast< Client* >( context )->open_hud_editor( );
+			    },
+			    this );
+		}
+
 		// the boards: the leaderboard's worker starts here but asks nothing
 		// until a screen wants a board (the CM browser, when it shows a
 		// chamber; the menu only reads the cache). a board run's demo plays
@@ -692,6 +703,9 @@ namespace p2sr {
 				actions.m_paused = []( void* context ) {
 					return static_cast< const Client* >( context )->m_pause_takeover.game_ui_visible( );
 				};
+				actions.m_hud_layout = []( void* context ) {
+					return static_cast< Client* >( context )->open_hud_editor( );
+				};
 				if( !client.m_pause.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions } ) )
 					return false;
 
@@ -798,6 +812,48 @@ namespace p2sr {
 			m_errors.emplace_back( std::string{ name } + " unavailable: ui/" + document + " is missing" );
 		else
 			require( which, install( *this ), ( std::string{ name } + " couldn't start: the UI refused its document or data" ).c_str( ) );
+	}
+
+	bool Client::open_hud_editor( ) {
+		if( m_hud_editor.showing( ) )
+			return true;
+		if( !feature_available( feature_t::hud ) )
+			return false;
+
+		// the main menu stays open for itself (its frame check would open it
+		// again at once), so only its document closes; the pause menu and
+		// Settings close the usual way and open again the usual way.
+		m_hud_editor_return = 0;
+		if( m_ui.showing( menu::MenuScreen::screen_id ) ) {
+			m_hud_editor_return |= 1u;
+			m_ui.close( menu::MenuScreen::screen_id );
+		}
+		if( m_pause.showing( ) ) {
+			m_hud_editor_return |= 2u;
+			m_pause.close( );
+		}
+		if( m_ui.showing( settings::SettingsScreen::screen_id ) ) {
+			m_hud_editor_return |= 4u;
+			m_settings.close( );
+		}
+
+		const auto back = []( void* context, bool ) {
+			auto& client = *static_cast< Client* >( context );
+			// the menu only while the game is still at it; the pause menu
+			// closes itself at its next frame if the game was resumed meanwhile.
+			if( ( client.m_hud_editor_return & 1u ) && client.m_game_state.m_map[ 0 ] == '\0' )
+				client.m_ui.open( menu::MenuScreen::screen_id );
+			if( client.m_hud_editor_return & 2u )
+				client.m_pause.open( );
+			if( client.m_hud_editor_return & 4u )
+				client.m_settings.open( );
+			client.m_hud_editor_return = 0;
+		};
+		if( m_hud_editor.open( back, this ) )
+			return true;
+
+		back( this, false );
+		return false;
 	}
 
 	// challenge mode starts the way the game's challenge mode menu does.
@@ -968,6 +1024,8 @@ namespace p2sr {
 		// worker stops before the store its cache writes into.
 		m_boards.remove( );
 		m_leaderboard.remove( );
+		// the HUD layout editor edits the HUD's registry.
+		m_hud_editor.remove( );
 		// the fullgame element sits in the HUD's registry and reads the
 		// fullgame timer, so it goes before both.
 		m_fullgame_hud.remove( );
@@ -1180,12 +1238,52 @@ namespace p2sr {
 			                             const char* arguments[ 3 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ) };
 			                             g_client.m_trigger_tools.command( command.ArgC( ), arguments, &console_print_line, nullptr );
 		                             } );
+		// p2sr_hud_edit [done|cancel|drag x y to_x to_y [free]]: open the HUD
+		// layout editor, close the open one keeping or dropping its changes,
+		// or drag in it the way the mouse does (screen pixels; free is Alt),
+		// for the game tests (tests/game/hud_editor.cfg). then its state and
+		// every element it measured.
+		client.m_engine.add_command( "p2sr_hud_edit", "Open the HUD layout editor, close it, or drag in it: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]].", []( const sdk::CCommand& command ) {
+			hud::HudEditor& editor = g_client.m_hud_editor;
+			const char*     action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			int             point[ 4 ]{ };
+			if( std::strcmp( action, "done" ) == 0 )
+				editor.done( );
+			else if( std::strcmp( action, "cancel" ) == 0 )
+				editor.cancel( );
+			else if( std::strcmp( action, "drag" ) == 0 ) {
+				const bool free  = command.ArgC( ) == 7 && std::strcmp( command.Arg( 6 ), "free" ) == 0;
+				bool       valid = editor.showing( ) && ( command.ArgC( ) == 6 || free );
+				for( int index = 0; index < 4; ++index )
+					valid = valid && parse_value( command.Arg( 2 + index ), point[ index ] );
+				if( !valid ) {
+					console_print( "[p2sr] usage: p2sr_hud_edit drag <x> <y> <to x> <to y> [free], with the editor open\n" );
+					return;
+				}
+				editor.press( static_cast< float >( point[ 0 ] ), static_cast< float >( point[ 1 ] ) );
+				editor.move( static_cast< float >( point[ 2 ] ), static_cast< float >( point[ 3 ] ), free );
+				editor.release( static_cast< float >( point[ 2 ] ), static_cast< float >( point[ 3 ] ), free );
+			} else if( action[ 0 ] ) {
+				console_print( "[p2sr] usage: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]]\n" );
+				return;
+			} else if( !g_client.open_hud_editor( ) )
+				console_print( "[p2sr] the HUD layout editor isn't available: see p2sr_status\n" );
+
+			console_print( "[p2sr] hud editor: %s, %u elements, screen %.0fx%.0f\n", editor.showing( ) ? "open" : "closed", static_cast< unsigned >( g_client.m_hud.registry( ).count( ) ),
+			               editor.screen_width( ), editor.screen_height( ) );
+			for( std::size_t index = 0; editor.showing( ) && index < editor.item_count( ); ++index ) {
+				const hud::editor_item_t& item   = editor.items( )[ index ];
+				const hud::layout_t       layout = g_client.m_hud.registry( ).layout( index );
+				console_print( "[p2sr]   %s: %s at %.0f,%.0f %.0fx%.0f, %s %+.4f %+.4f%s\n", g_client.m_hud.registry( ).element( index )->m_id.c_str( ), item.m_measured ? "measured" : "not measured",
+				               item.m_left, item.m_top, item.m_width, item.m_height, hud::anchor_name( layout.m_anchor ), layout.m_x, layout.m_y, item.m_visible ? "" : ", hidden" );
+			}
+		} );
 		// p2sr_pause [entry]: whether the pause menu is open and the game
-		// paused; with an entry (resume, restart, settings, exit, quit) the
+		// paused; with an entry (resume, restart, settings, exit, quit, hud_layout) the
 		// open menu's entry is chosen first, for the game tests
 		// (tests/game/pause.cfg). gameui_activate opens the menu the way Esc does.
-		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit].", []( const sdk::CCommand& command ) {
-			const char* const names[]{ "resume", "restart", "settings", "exit", "quit" };
+		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit|hud_layout].", []( const sdk::CCommand& command ) {
+			const char* const names[]{ "resume", "restart", "settings", "exit", "quit", "hud_layout" };
 			const char*       name = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
 			for( std::size_t entry = 0; name[ 0 ] && entry < sizeof( names ) / sizeof( names[ 0 ] ); ++entry ) {
 				if( std::strcmp( name, names[ entry ] ) == 0 && g_client.m_pause.showing( ) )

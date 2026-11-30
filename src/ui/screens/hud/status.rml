@@ -5,7 +5,12 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<!-- Run/Practice with the legal status, and the demo recording chip. -->
 	<style>
+		/* the chips at the document's corner, as wide as they are, as in
+		   the HUD template, so the layout editor measures them. */
 		body {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
 			background-color: transparent;
 		}
 	</style>
