@@ -34,6 +34,12 @@ namespace p2sr::game {
 			signatures.current_view_id_store  = "0F B6 05 ? ? ? ? C3 8D B4 26 00 00 00 00 90 A1 ? ? ? ? C3";
 			signatures.xref_current_view_id   = 17;
 
+			// load progress (#151): CEngineVGui::UpdateProgressBar from its first
+			// load through the GameUI check, the only entry at slot 27 of
+			// VEngineVGui001's vtable (docs/re/loads.md).
+			signatures.engine_vgui_update_progress = "8B 15 ? ? ? ? 85 D2 74 4E 57 56 53 83 EC 10 E8 ? ? ? ? 84 C0 74 31 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 A4 00 00 00 "
+			                                         "83 C4 10 84 C0 75 19 A1 ? ? ? ? 85 C0 74 10 8B 44 24 20 8B 98";
+
 			// not ported (docs/re/fixes.md, "Linux"): frame_limiter (#212),
 			// shadow_cache and shadow_cull (#213), flashlight_flush (#214,
 			// inlined into its three callers), shadow_depth_reuse and

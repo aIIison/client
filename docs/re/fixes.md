@@ -79,6 +79,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `frame_queue_depth` | not ported, #216 | Windows-only layouts in `material_system.h` and kernel32 TLS functions |
 | `partner_view_fps` | unavailable on every OS | needs display hooks not ported yet (same reason on Windows) |
 | `vgui_screen_fps` | unavailable on every OS | needs an in-memory atlas material (same reason on Windows) |
+| `load_progress_fps` | runs | `engine_vgui_update_progress` (docs/re/loads.md, #151) |
 
 The rows not ported say so in `p2sr_status` with their issue: "not ported to this OS yet (#n)".
 

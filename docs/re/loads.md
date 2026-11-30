@@ -13,8 +13,8 @@ Task #146. Format: [README](README.md). The fixes and their numbers are in
 Copies in `research/rea/bin/` were opened; the game folder was only read. Evidence bundle:
 `research/rea/loads-engine-windows.json` (gitignored).
 
-Linux: no Linux binaries were available on the machine this was done on (no native Linux
-install, no WSL distro with the game). Nothing below is checked on Linux; see each note.
+Linux: `engine_vgui_update_progress` was read from `bin/linux32/engine.so` for #151; the
+rest below isn't checked on Linux yet. See each note.
 
 ---
 
@@ -79,7 +79,7 @@ What the numbers and the binary say:
 
 ### `engine_vgui_update_progress`
 
-- **Module:** `bin/engine.dll` (Windows); Linux: none yet, port issue linked in the PR.
+- **Module:** `bin/engine.dll` (Windows); `bin/linux32/engine.so` (`3bdd4bf7…`, Linux, #151).
 - **Function:** `CEngineVGui::UpdateProgressBar( progress )` at `0x10217960` (RVA `0x217960`),
   the only entry at slot 26 of CEngineVGui's vtable (`0x1039d454`, the vtable the constructor at
   `0x10342b35` stores into the `VEngineVGui001` object at `0x10443ea8`). It returns at once
@@ -93,8 +93,17 @@ What the numbers and the binary say:
   in `engine.dll` (`Module::unique_slot`); that slot is swapped.
 - **Signature (Windows):** `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 0F 84 ? ? ? ? FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 90 A4 00 00 00 FF D2 84 C0 0F 85 ? ? ? ? 83 3D ? ? ? ? 00 0F 84 ? ? ? ? 8B 86 9C 00 00 00`
   (the prologue through the read of the last progress at `+0x9c`).
-- **Signature (Linux):** none yet (no Linux binary to analyse); SAR's offsets put the slot one
-  later on Linux (27), which is a hint, not a check.
+- **Signature (Linux):** `8B 15 ? ? ? ? 85 D2 74 4E 57 56 53 83 EC 10 E8 ? ? ? ? 84 C0 74 31 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 A4 00 00 00 83 C4 10 84 C0 75 19 A1 ? ? ? ? 85 C0 74 10 8B 44 24 20 8B 98`
+  (#151). `UpdateProgressBar` is `0x58bac0` in `engine.so`. It is the only entry at slot 27
+  of the `VEngineVGui001` vtable `0x7c1938` (at `0x7c19a4`, the function's only reference),
+  one later than on Windows for GCC's destructor pair, as SAR's offsets suggested. The body
+  matches the Windows one: it returns unless the GameUI is up and it is on the main thread,
+  then repaints when the stage changed or 50 ms passed. The last stage is at `+0xa4` on Linux
+  (Windows `+0x9c`), which the hook doesn't read. The signature runs from its first load
+  through the GameUI check and the start of the stage read. It matches once (byte scan of
+  `engine.so`). Found from the vtable read for #187 (docs/re/frontend.md, "The load
+  hooks") and decompiled in IDA (idalib) on a copy; REA's Ghidra provider on this host reads
+  only PE files.
 - **Matches:** 1 in the hashed `engine.dll` (byte scan of the file); the function's address
   appears once in the module (`0x1039d4bc`, slot 26).
 - **How found:** `VEngineVGui001` (`0x1039e074`) is referenced once, by the interface
@@ -110,8 +119,9 @@ What the numbers and the binary say:
   draws and presents a frame (it is what the repaint loop calls; not decompiled further).
 - **Status:** `verified` on Windows (static), and in the game through `tests/game/fast_loads.ps1`
   (the hook installs, loads finish and count the same ticks; one changelevel with the row on
-  let 8 repaints through and skipped about 14,000 calls). Linux:
-  `unverified: needs the Linux binaries`.
+  let 8 repaints through and skipped about 14,000 calls). Linux: `verified` statically
+  (#151); not run in the game there (game launches are stopped on that machine, decisions
+  log 2026-11-30), so no Linux bench.
 - **Risks:** a game update moves it; the scan or the unique slot fails and the row stays
   unavailable with a `p2sr_status` issue. Another tool hooking the same slot after us is never
   overwritten (`VmtHook`). The client's own loading screen (#172) may need the same method; it

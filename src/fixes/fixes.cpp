@@ -190,7 +190,7 @@ namespace p2sr {
 		require( m_queued_frames.install( m_modules, m_interfaces ),
 		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable", "frame_queue_depth: not ported to this OS yet (#216)" ) );
 		require( m_load_progress.install( m_modules ), why( names.engine_vgui_update_progress, "load_progress_fps: loading-screen progress signature mismatch",
-		                                                    "load_progress_fps: not ported to this OS yet (#151)" ) );
+		                                                    "load_progress_fps: not ported to this OS yet" ) );
 		require( m_vgui_screen_cache.install( m_modules, m_interfaces, m_vgui_screen_shadow_skip.draw_model_slot( ) ),
 		         "vgui_screen_fps: needs an in-memory atlas material (p2boost writes a .vmt into the game folder, which the client never does)" );
 
