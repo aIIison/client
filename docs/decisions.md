@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · A HUD layout editor; key binding takes every key, several per action
+**Decision:** HUD elements are moved with an easy on-screen editor that snaps and aligns them
+(to the screen and to each other), not by typing positions. The key binder must accept every
+key, Space and the mouse wheel included, and let one action have several keys.
+**Means:** #189 (HUD layout editor with snapping, guides and resolution-proof anchoring) and
+#188 (key binding: every key and mouse input binds, several keys per action).
+
 ### 2026-11-30 · maintainer · Agents may start Steam; keep working without waiting
 **Decision:** when Steam isn't running on the test machine, an agent starts it itself (quietly,
 minimised) instead of waiting for the maintainer, and keeps working. Process questions the
