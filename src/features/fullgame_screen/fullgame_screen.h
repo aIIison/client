@@ -1,5 +1,6 @@
 #pragma once
 
+#include "chamber_backdrop.h"
 #include "cm/cm_model.h"
 #include "config.h"
 #include "events.h"
@@ -132,6 +133,7 @@ namespace p2sr::fullgame {
 		void              refresh( );
 		void              publish( );
 		void              notice( const char* text );
+		void              show_chapter( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -150,5 +152,6 @@ namespace p2sr::fullgame {
 		std::size_t                                        m_tab_count{ };
 		std::int32_t                                       m_chapter{ };  // into cm_chapters
 		screen_badge_t                                     m_badge;
+		ChamberBackdrop                                    m_backdrop;  // the selected chapter's picture
 	};
 }

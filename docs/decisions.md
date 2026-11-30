@@ -31,6 +31,15 @@ every load the way SAR does.
 allowed in runs) that skips the client's own `cl_fov` reset at its source
 (`docs/re/fov.md`). Linux signatures: #232.
 
+### 2026-11-30 · maintainer · Chamber pictures on the practice, demos and fullgame screens
+**Decision:** the blurred chamber pictures that sit behind the CM browser should also sit behind
+the practice map selector (the selected map), the demos screen (the selected demo's map) and the
+fullgame screen (the selected chapter), with the same left-to-right fade so the lists stay
+readable. A selection without a picture keeps the plain background.
+**Means:** [#243](https://github.com/aIIison/client/issues/243): the three screens reuse
+`features/chamber_backdrop.*` and `theme/backdrop.rcss` (`.backdrop-fade-left.wide`) the way the
+CM browser does.
+
 ### 2026-11-30 · maintainer · Hot-reloadable modpacks, later
 **Decision:** a later feature: custom asset packs (materials, models, sounds) should be
 reloadable while the game runs, ideally as plain folders instead of VPKs in a DLC folder, and

@@ -2,11 +2,13 @@
 <head>
 	<title>Fullgame</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<!--
 		The Fullgame screen (task 3.2), bound to the 'fullgame_menu' data model
 		from features/fullgame_screen. category is the selected category's
 		index (categories[].index); chapter is the selected chapter pill
-		(chapters[].index, into the challenge mode chapter list).
+		(chapters[].index, into the challenge mode chapter list). The selected
+		chapter's picture sits behind it all (backdrop, #243).
 	-->
 	<style>
 		body {
@@ -70,6 +72,11 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="fullgame_menu" data-event-keydown="key(ev.key_identifier)">
+	<div class="backdrop">
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+	</div>
 	<div class="row spread header">
 		<div class="row" style="gap: 20dp;">
 			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>

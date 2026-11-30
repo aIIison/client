@@ -1,6 +1,7 @@
 #pragma once
 
 #include "boards/demo_watch.h"
+#include "chamber_backdrop.h"
 #include "events.h"
 #include "store.h"
 #include "ui.h"
@@ -215,5 +216,6 @@ namespace p2sr::demos {
 		bool                      m_pb{ };
 		bool                      m_missing{ };
 		screen_badge_t            m_badge;
+		ChamberBackdrop           m_backdrop;  // the selected demo's map
 	};
 }
