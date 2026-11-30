@@ -79,7 +79,7 @@ namespace p2sr::run_mode {
 		if( mode == run_mode_t::practice )
 			return true;
 
-		console_print( "[p2sr] %s is a practice tool and is off in run mode; switch with p2sr_mode practice\n", tool ? tool : "this" );
+		console_print( "[p2sr] %s is a practice tool and is off in run mode; switch with Run / Practice in the pause menu\n", tool ? tool : "this" );
 		return false;
 	}
 

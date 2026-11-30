@@ -276,7 +276,7 @@ namespace p2sr::triggers {
 		if( !run_mode::require_practice( mode, editor_tool ) )
 			say( "The trigger editor is a practice tool: switch to Practice mode to use it." );
 		else
-			say( "The trigger editor is switched off (p2sr_feature trigger_editor 1)." );
+			say( "The trigger editor is switched off: switch it on in Settings, under Practice." );
 
 		return false;
 	}
@@ -408,7 +408,7 @@ namespace p2sr::triggers {
 		if( m_sources.m_state && m_sources.m_state->m_coop_role == coop_role_t::guest )
 			reason = "As a coop guest, entity inputs run only on the host's server, so they can't be picked here. Zones still work.";
 		else
-			reason = "Entity inputs can't be seen in this game session (p2sr_status says why). Zones still work.";
+			reason = "Entity inputs can't be seen in this game session. Zones still work.";
 
 		return false;
 	}

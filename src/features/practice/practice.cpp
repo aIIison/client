@@ -74,7 +74,7 @@ namespace p2sr::practice {
 	bool Practice::allowed( feature_t row, const char* tool, print_fn_t print, void* context ) const {
 		char line[ 160 ];
 		if( !m_installed || !m_sources.m_row( m_sources.m_context, row ) ) {
-			std::snprintf( line, sizeof( line ), "[p2sr] %s is off: switch it on with p2sr_feature %s 1", tool, feature_table[ static_cast< std::size_t >( row ) ].m_name );
+			std::snprintf( line, sizeof( line ), "[p2sr] %s is off: switch it on in Settings, under Practice", tool );
 			say( print, context, line );
 			return false;
 		}
@@ -131,7 +131,7 @@ namespace p2sr::practice {
 			return false;
 		}
 		if( !m_sources.m_teleport ) {
-			say( print, context, "[p2sr] bookmarks can't load: the engine's teleport isn't available (p2sr_status says why)" );
+			say( print, context, "[p2sr] bookmarks can't load: the engine's teleport isn't available in this game session" );
 			return false;
 		}
 		if( !m_sources.m_teleport( m_sources.m_context, &bookmark->m_position, &bookmark->m_angles, &bookmark->m_velocity ) ) {
@@ -210,7 +210,7 @@ namespace p2sr::practice {
 
 	bool Practice::start_segment( const segment_t& segment, print_fn_t print, void* context ) {
 		if( !m_sources.m_teleport ) {
-			say( print, context, "[p2sr] segment: the engine's teleport isn't available (p2sr_status says why)" );
+			say( print, context, "[p2sr] segment: the engine's teleport isn't available in this game session" );
 			return false;
 		}
 		m_loop.start( segment, m_sources.m_state->m_tick );
@@ -244,7 +244,7 @@ namespace p2sr::practice {
 
 		if( equal_without_case( verb, "again" ) ) {
 			if( !m_loop.running( ) )
-				say( print, context, "[p2sr] no segment loops; start one with p2sr_segment bookmarks|splits" );
+				say( print, context, "[p2sr] no segment loop is running" );
 			else if( to_segment_start( ) )
 				m_loop.restart( m_sources.m_state->m_tick );
 			return;

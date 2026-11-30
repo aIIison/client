@@ -45,4 +45,19 @@ namespace p2sr::sandbox {
 		for( const setting_info_t& sample : samples )
 			config.add( sample );
 	}
+
+	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows ) {
+		settings::FeatureSettings::sources_t sources{ };
+		sources.m_apply     = []( void*, feature_t, int ) {};
+		sources.m_available = []( void*, feature_t which ) {
+			return which != feature_t::hold_fov && which != feature_t::shadow_depth_reuse;
+		};
+		sources.m_reason = []( void*, feature_t which ) {
+			return which == feature_t::hold_fov ? "the client's cl_fov reset wasn't found on this build" : "optional shadow-depth reuse unavailable";
+		};
+		sources.m_mode = []( void* ) {
+			return run_mode_t::run;
+		};
+		rows.install( config, sources );
+	}
 }

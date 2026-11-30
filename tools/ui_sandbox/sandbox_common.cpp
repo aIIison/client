@@ -23,9 +23,11 @@ namespace p2sr::sandbox {
 					options.m_hud_coop = true;
 					++index;
 				}
-			} else if( argument == "--settings" )
+			} else if( argument == "--settings" ) {
 				options.m_settings = true;
-			else if( argument == "--menu" )
+				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' && std::string{ arguments[ index + 1 ] }.find( ".rml" ) == std::string::npos )
+					options.m_settings_section = arguments[ ++index ];
+			} else if( argument == "--menu" )
 				options.m_menu = true;
 			else if( argument == "--mods" )
 				options.m_mods = true;
@@ -187,8 +189,12 @@ namespace p2sr::sandbox {
 		} else if( m_options.m_settings ) {
 			// every page the game adds to the navigation; the list shows.
 			add_sample_settings( m_config );
+			add_sample_feature_settings( m_config, m_feature_settings );
+			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 			if( !m_settings.install( ) || !m_game_options.start( "video" ) || !m_mods.start( ) || !m_triggers.start( "page" ) || !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );
+			else if( !m_options.m_settings_section.empty( ) && !m_settings.select_section( m_options.m_settings_section.c_str( ) ) )
+				std::printf( "no settings section %s\n", m_options.m_settings_section.c_str( ) );
 		} else {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );

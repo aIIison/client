@@ -15,6 +15,7 @@
 #include "sample_pause.h"
 #include "sample_loading.h"
 #include "sample_coop_lobby.h"
+#include "settings/feature_settings.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -52,6 +53,7 @@ namespace p2sr::sandbox {
 		bool         m_hud{ };
 		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
 		bool         m_settings{ };
+		std::string  m_settings_section;  // --settings [section]: that section of the list, e.g. Performance
 		bool         m_menu{ };
 		bool         m_mods{ };
 		bool         m_fullgame{ };
@@ -139,8 +141,9 @@ namespace p2sr::sandbox {
 		std::uint64_t m_hud_frames{ };
 
 		// --settings: the settings screen over a fake config instead of a document.
-		Config                   m_config;
-		settings::SettingsScreen m_settings;
+		Config                    m_config;
+		settings::FeatureSettings m_feature_settings;  // the feature rows, over made-up feature states
+		settings::SettingsScreen  m_settings;
 
 		// --menu: the main menu over a sample store; F1 opens the settings screen.
 		SampleMenu m_menu;

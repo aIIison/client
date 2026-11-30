@@ -20,7 +20,7 @@ namespace p2sr::settings {
 		// together: running a chamber or a run first, then what you see
 		// and keep, then the menus. any other section follows in the order
 		// its first setting was added.
-		constexpr const char* section_order[]{ "Timer", "Challenge mode", "Fullgame", "Practice", "Triggers", "HUD", "Demos", "Leaderboards", "Menu" };
+		constexpr const char* section_order[]{ "Timer", "Challenge mode", "Fullgame", "Practice", "Triggers", "HUD", "Demos", "Leaderboards", "Features", "Menu", "Performance" };
 		// a decimal setting steps by the smallest of these that crosses its
 		// range in at most max_steps presses.
 		constexpr double decimal_steps[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
@@ -177,6 +177,18 @@ namespace p2sr::settings {
 			break;
 		}
 		}
+
+		if( m_row_state ) {
+			char note[ sizeof( row.m_note ) ]{ };
+			row.m_locked = m_row_state( m_row_state_context, setting, note, sizeof( note ) );
+			if( note[ 0 ] )
+				copy_text( row.m_note, note );
+		}
+	}
+
+	bool SettingsModel::locked( setting_id_t setting ) const {
+		char note[ sizeof( row_t::m_note ) ]{ };
+		return m_row_state && m_row_state( m_row_state_context, setting, note, sizeof( note ) );
 	}
 
 	std::vector< std::string > SettingsModel::sections_of( const std::string& owner, bool searching ) const {
@@ -317,7 +329,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::toggle( setting_id_t setting ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || info->m_type != setting_type_t::toggle )
+		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
 
 		return changed( m_config.set_toggle( setting, !m_config.toggle( setting ) ) );
@@ -325,7 +337,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::set_value( setting_id_t setting, const char* text ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || !text )
+		if( !info || !text || locked( setting ) )
 			return false;
 
 		// a choice takes its id; the config refuses one it doesn't offer.
@@ -366,7 +378,7 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::choose( setting_id_t setting, std::size_t index ) {
-		if( index >= choice_count( setting ) )
+		if( index >= choice_count( setting ) || locked( setting ) )
 			return false;
 
 		return changed( m_config.set_text( setting, m_config.info( setting )->m_choices[ index ].m_id ) );
@@ -374,7 +386,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::step( setting_id_t setting, std::int32_t direction ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || direction == 0 )
+		if( !info || direction == 0 || locked( setting ) )
 			return false;
 
 		// a choice moves to the previous or next one, wrapping around.
@@ -403,6 +415,8 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::reset( setting_id_t setting ) {
+		if( locked( setting ) )
+			return false;
 		if( m_capturing == setting )
 			m_capturing = invalid_setting;
 
@@ -411,7 +425,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::begin_capture( setting_id_t setting ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || info->m_type != setting_type_t::key )
+		if( !info || info->m_type != setting_type_t::key || locked( setting ) )
 			return false;
 
 		m_capturing = setting;
@@ -446,7 +460,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::clear_key( setting_id_t setting ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || info->m_type != setting_type_t::key )
+		if( !info || info->m_type != setting_type_t::key || locked( setting ) )
 			return false;
 
 		if( m_capturing == setting )

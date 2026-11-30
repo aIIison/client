@@ -126,6 +126,28 @@ namespace p2sr {
 		// settings and history come first: features read their settings and
 		// write attempts while they install.
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
+		// the feature rows' saved values, before anything reads them; the
+		// settings screen shows each row with why it can't be used.
+		settings::FeatureSettings::sources_t feature_sources{ };
+		feature_sources.m_context = this;
+		feature_sources.m_apply   = []( void* context, feature_t which, int value ) {
+            auto& client                                             = *static_cast< Client* >( context );
+            client.m_features[ static_cast< std::size_t >( which ) ] = value;
+            // during start-up, startup( ) applies them all at the end.
+            if( client.m_started )
+                client.apply_enabled_state( );
+		};
+		feature_sources.m_available = []( void* context, feature_t which ) {
+			return static_cast< const Client* >( context )->feature_available( which );
+		};
+		feature_sources.m_reason = []( void* context, feature_t which ) {
+			return settings::feature_reason( which, static_cast< const Client* >( context )->m_errors );
+		};
+		feature_sources.m_mode = []( void* context ) {
+			return static_cast< const Client* >( context )->m_mode;
+		};
+		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
+		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
 		// one session per client start: the menu's "This session" and the
 		// chambers' session attempts and best count from here.
@@ -1151,6 +1173,7 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 		m_events.remove_listeners( this );
+		m_feature_settings.remove( );
 		// the badge goes to the HUD and the menu, so it goes before them.
 		m_run_mode.remove( );
 		// the trigger tools hold hotkey bindings, world shapes and a page in
@@ -1274,6 +1297,8 @@ namespace p2sr {
 
 		m_features[ index ] = value;
 		apply_enabled_state( );
+		// a menu's switch or p2sr_feature: the settings row follows and is saved.
+		m_feature_settings.set( which, value );
 		return true;
 	}
 
@@ -1363,8 +1388,10 @@ namespace p2sr {
 	// are reapplied once.
 	void Client::set_performance( const feature_values_t& values ) {
 		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( performance_row( index ) )
+			if( performance_row( index ) ) {
 				m_features[ index ] = values[ index ];
+				m_feature_settings.set( static_cast< feature_t >( index ), values[ index ] );
+			}
 		}
 
 		apply_enabled_state( );
