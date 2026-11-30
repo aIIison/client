@@ -7,17 +7,36 @@
 		#hud-content {
 			width: 320dp;
 		}
+
+		/* the coop partner's delta (features/hud, coop::Link) under this player's. */
+		.deltas {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-end;
+		}
+
+		.partner-delta {
+			font-size: 12dp;
+			opacity: 0.8;
+		}
+
+		.hud-delta.partner-delta {
+			font-size: 14dp;
+		}
 	</style>
 </head>
 <body template="p2sr-hud" data-model="hud">
 	<div class="row spread"><span class="hud-title">{{ chamber }}</span><span class="badge" data-if="challenge_mode">CM</span></div>
-	<div class="row spread" style="align-items: baseline;"><span class="hud-time">{{ time }}</span><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span></div>
+	<div class="row spread" style="align-items: baseline;"><span class="hud-time">{{ time }}</span><div class="deltas"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="hud-delta partner-delta" data-if="partner" data-class-ahead="partner_ahead" data-class-behind="partner_behind">Partner {{ partner_delta }}</span></div></div>
 	<div class="hud-divider" data-if="splits.size &gt; 0"/>
 	<div class="column" style="gap: 8dp;">
 		<div class="split" data-for="split : splits" data-class-current="split.current">
 			<span class="split-name">{{ split.name }}</span>
 			<span class="split-time">{{ split.time }}</span>
-			<span class="split-delta" data-class-ahead="split.ahead" data-class-behind="split.behind">{{ split.delta }}</span>
+			<div class="deltas">
+				<span class="split-delta" data-class-ahead="split.ahead" data-class-behind="split.behind">{{ split.delta }}</span>
+				<span class="split-delta partner-delta" data-if="split.partner" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind">{{ split.partner_delta }}</span>
+			</div>
 		</div>
 	</div>
 </body>

@@ -50,6 +50,7 @@ namespace p2sr::sandbox {
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
 		bool         m_hud{ };
+		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
 		bool         m_settings{ };
 		bool         m_menu{ };
 		bool         m_mods{ };

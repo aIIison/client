@@ -17,6 +17,7 @@ namespace p2sr::sandbox {
 	SampleHud::~SampleHud( ) {
 		m_editor.remove( );
 		m_hud.remove( );
+		m_link.remove( );
 		m_timer.remove( );
 		m_attempts.remove( );
 		m_store.close( );
@@ -26,7 +27,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleHud::start( const std::string& badge ) {
+	bool SampleHud::start( const std::string& badge, bool coop ) {
 		std::error_code error;
 		const auto      path = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_hud_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
 		std::filesystem::create_directories( path, error );
@@ -73,6 +74,38 @@ namespace p2sr::sandbox {
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
+		// --hud coop: this player hosts, and the partner on the client has a
+		// PB of 10.00 with Entry at 1.83 and Button at 5.33.
+		if( coop ) {
+			const split_t partner[]{ { "Entry", 110 }, { "Button", 320 }, { "Exit", 600 } };
+			char          value[ coop::max_pb_setting + 1 ];
+			if( !coop::format_pb_setting( "sp_a1_intro2", 600, partner, 3, value, sizeof( value ) ) )
+				return false;
+			m_partner_pb = value;
+
+			coop::link_sources_t link{ };
+			link.m_events  = &m_events;
+			link.m_timer   = &m_timer;
+			link.m_context = this;
+			link.m_role    = []( void* ) {
+                return coop_role_t::host;
+			};
+			link.m_partner = []( void* ) {
+				return coop_partner_t::p2sr;
+			};
+			link.m_send = []( void*, const char* ) {
+				return true;
+			};
+			link.m_set_setting = []( void*, const char*, const char* ) {
+				return true;
+			};
+			link.m_partner_setting = []( void* context, const char* ) {
+				return static_cast< SampleHud* >( context )->m_partner_pb.c_str( );
+			};
+			if( !m_link.install( link ) )
+				return false;
+		}
+
 		hud::hud_sources_t sources{ };
 		sources.m_ui       = &m_ui;
 		sources.m_config   = &m_config;
@@ -80,6 +113,7 @@ namespace p2sr::sandbox {
 		sources.m_store    = &m_store;
 		sources.m_timer    = &m_timer;
 		sources.m_attempts = &m_attempts;
+		sources.m_link     = coop ? &m_link : nullptr;
 		if( !m_hud.install( sources ) )
 			return false;
 

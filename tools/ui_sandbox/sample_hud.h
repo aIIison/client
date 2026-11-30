@@ -2,6 +2,7 @@
 
 #include "attempts/attempts.h"
 #include "config.h"
+#include "coop/coop_link.h"
 #include "events.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
@@ -16,7 +17,8 @@
 // three splits, a session of a few finished and reset attempts, a running
 // timer and a game state that moves, so every element shows something; the
 // jump key flashes for a one-command (scroll-wheel) jump every 1.5 s.
-// tick( ) advances it one frame.
+// tick( ) advances it one frame. --hud coop plays it as a coop host whose
+// partner runs the client too, so each split shows the partner's delta.
 namespace p2sr::sandbox {
 	class SampleHud {
 	public:
@@ -25,8 +27,8 @@ namespace p2sr::sandbox {
 		SampleHud( const SampleHud& )            = delete;
 		SampleHud& operator=( const SampleHud& ) = delete;
 
-		// badge: the --badge state the status chip shows.
-		bool start( const std::string& badge );
+		// badge: the --badge state the status chip shows; coop: --hud coop.
+		bool start( const std::string& badge, bool coop );
 		void tick( );
 
 		// --hud-editor [drag|hidden]: the HUD layout editor over the sample
@@ -42,6 +44,8 @@ namespace p2sr::sandbox {
 		Store                  m_store;
 		attempts::SessionStats m_attempts;
 		timer::Timer           m_timer;
+		coop::Link             m_link;
+		std::string            m_partner_pb;  // the partner's p2sr_coop_pb
 		hud::Hud               m_hud;
 		hud::HudEditor         m_editor;
 		bool                   m_edit{ };

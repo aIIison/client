@@ -1,6 +1,7 @@
 #include "hud.h"
 
 #include "cm_maps.h"
+#include "coop/coop_link.h"
 #include "text.h"
 
 #include <algorithm>
@@ -30,6 +31,24 @@ namespace p2sr::hud {
 		static_assert( sizeof( key_names ) / sizeof( key_names[ 0 ] ) == Hud::key_count && sizeof( key_buttons ) / sizeof( key_buttons[ 0 ] ) == Hud::key_count,
 		               "one name and one button per key" );
 		static_assert( key_buttons[ Hud::key_jump ] == button_jump, "key_jump is the jump key" );
+
+		// the coop partner's delta at the attempt's split index: the shared
+		// run's time there against the partner's PB time at it, worked out
+		// and formatted as this player's own is, so both subtract the times
+		// as shown. hidden without a linked partner or a PB time there.
+		void partner_values( const coop::Link* link, const timer::Timer& timer, std::size_t index, char* text, std::size_t size, bool& shown, bool& ahead, bool& behind ) noexcept {
+			std::int64_t centiseconds{ };
+			shown = link && index < timer.split_count( ) &&
+			        timer::delta_centiseconds( timer.splits( )[ index ].m_split.m_ticks, link->partner_pb_split( index ), centiseconds, timer.interval_per_tick( ) );
+			ahead = behind = false;
+			text[ 0 ]      = '\0';
+			if( !shown )
+				return;
+
+			timer::format_delta_centiseconds( centiseconds, text, size );
+			ahead  = centiseconds < 0;
+			behind = centiseconds > 0;
+		}
 	}
 
 	// ---- registry -----------------------------------------------------------------
@@ -310,6 +329,10 @@ namespace p2sr::hud {
 		    { "current", ui_value_t::toggle, offsetof( split_row_t, m_current ), 0 },
 		    { "ahead", ui_value_t::toggle, offsetof( split_row_t, m_ahead ), 0 },
 		    { "behind", ui_value_t::toggle, offsetof( split_row_t, m_behind ), 0 },
+		    { "partner_delta", ui_value_t::text, offsetof( split_row_t, m_partner_delta ), sizeof( split_row_t::m_partner_delta ) },
+		    { "partner", ui_value_t::toggle, offsetof( split_row_t, m_partner ), 0 },
+		    { "partner_ahead", ui_value_t::toggle, offsetof( split_row_t, m_partner_ahead ), 0 },
+		    { "partner_behind", ui_value_t::toggle, offsetof( split_row_t, m_partner_behind ), 0 },
 		};
 		const ui_field_t reset_fields[]{
 		    { "name", ui_value_t::text, offsetof( reset_row_t, m_name ), sizeof( reset_row_t::m_name ) },
@@ -318,6 +341,8 @@ namespace p2sr::hud {
 		bool bound = ui.bind_text( m_model, "chamber", m_chamber, sizeof( m_chamber ) ) && ui.bind_toggle( m_model, "challenge_mode", &m_challenge_mode ) &&
 		             ui.bind_text( m_model, "time", m_time, sizeof( m_time ) ) && ui.bind_text( m_model, "delta", m_delta, sizeof( m_delta ) ) &&
 		             ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
+		             ui.bind_text( m_model, "partner_delta", m_partner_delta, sizeof( m_partner_delta ) ) && ui.bind_toggle( m_model, "partner", &m_partner ) &&
+		             ui.bind_toggle( m_model, "partner_ahead", &m_partner_ahead ) && ui.bind_toggle( m_model, "partner_behind", &m_partner_behind ) &&
 		             ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), m_splits.data( ), sizeof( split_row_t ), &m_split_count ) &&
 		             ui.bind_integer( m_model, "speed", &m_speed ) && ui.bind_integer( m_model, "horizontal", &m_horizontal ) && ui.bind_integer( m_model, "vertical", &m_vertical ) &&
 		             ui.bind_integer( m_model, "fill", &m_fill ) && ui.bind_integer( m_model, "attempt", &m_attempt ) &&
@@ -445,6 +470,7 @@ namespace p2sr::hud {
 					row.m_ahead  = centiseconds < 0;
 					row.m_behind = centiseconds > 0;
 				}
+				partner_values( m_sources.m_link, timer, index, row.m_partner_delta, sizeof( row.m_partner_delta ), row.m_partner, row.m_partner_ahead, row.m_partner_behind );
 			} else {
 				copy_text( row.m_time, dash );
 				timer::format_time( pb[ index ].m_ticks, row.m_delta, sizeof( row.m_delta ), interval );
@@ -457,10 +483,14 @@ namespace p2sr::hud {
 	void Hud::update_timer( const game_state_t& state ) {
 		const timer::Timer& timer = *m_sources.m_timer;
 
-		const auto timer_state = static_cast< std::int32_t >( timer.state( ) );
-		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state ) {
+		// the partner's PB comes with the run's start and splits, but the host
+		// may learn it from the guest's setting only later.
+		const auto         timer_state = static_cast< std::int32_t >( timer.state( ) );
+		const std::int32_t partner_pb  = m_sources.m_link ? m_sources.m_link->partner_pb_ticks( ) : no_time;
+		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state || partner_pb != m_last_partner_pb ) {
 			m_last_split_count = timer.split_count( );
 			m_last_timer_state = timer_state;
+			m_last_partner_pb  = partner_pb;
 			update_splits( );
 
 			// the pace: the last split's delta against the PB.
@@ -477,6 +507,17 @@ namespace p2sr::hud {
 			push( "delta" );
 			push( "delta_ahead" );
 			push( "delta_behind" );
+
+			// the partner's pace under it, at the same split; pushed only while
+			// shown or just hidden, so without a partner it costs nothing.
+			const bool shown = m_partner;
+			partner_values( last ? m_sources.m_link : nullptr, timer, timer.split_count( ) - 1, m_partner_delta, sizeof( m_partner_delta ), m_partner, m_partner_ahead, m_partner_behind );
+			if( m_partner || shown ) {
+				push( "partner_delta" );
+				push( "partner" );
+				push( "partner_ahead" );
+				push( "partner_behind" );
+			}
 		}
 
 		// the time changes every tick while running; formatted only then.
@@ -504,7 +545,9 @@ namespace p2sr::hud {
 			if( m_preview_chamber )
 				copy_text( m_chamber, "Chamber" );
 			if( m_split_count == 0 ) {
-				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, true, false }, { "Button", "5.12", "+0.11", false, false, true }, { "Exit", "", "9.41", true, false, false } };
+				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, true, false, "", false, false, false },
+				                             { "Button", "5.12", "+0.11", false, false, true, "", false, false, false },
+				                             { "Exit", "", "9.41", true, false, false, "", false, false, false } };
 				for( const split_row_t& sample : samples )
 					m_splits[ m_split_count++ ] = sample;
 				copy_text( m_splits[ 2 ].m_time, dash );
@@ -527,6 +570,7 @@ namespace p2sr::hud {
 		m_reset_row_count  = 0;
 		m_last_split_count = static_cast< std::size_t >( -1 );
 		m_last_timer_state = -1;
+		m_last_partner_pb  = no_time;
 		m_first            = true;
 		refresh_attempts( );
 		m_sources.m_ui->set_hud_visible( m_visible );

@@ -22,6 +22,10 @@
 // from the game state, the timer and the session's attempt stats.
 // Everything on the game thread; the frame path allocates nothing and
 // pushes only values that changed.
+namespace p2sr::coop {
+	class Link;
+}
+
 namespace p2sr::hud {
 	// one element: an RML document drawn over gameplay. Its values come from
 	// whatever data models it binds (the client's "hud" model, or a mod's own).
@@ -117,6 +121,14 @@ namespace p2sr::hud {
 		bool m_current;      // the next split to reach
 		bool m_ahead;        // reached faster than the PB
 		bool m_behind;       // reached slower than the PB
+
+		// the coop partner's delta at a reached split against their own PB
+		// (coop::Link::partner_delta), shown under this player's; m_partner
+		// is false without a linked partner or their PB time there.
+		char m_partner_delta[ 16 ];
+		bool m_partner;
+		bool m_partner_ahead;
+		bool m_partner_behind;
 	};
 
 	// the speed the element shows: horizontal and vertical in units per
@@ -162,6 +174,7 @@ namespace p2sr::hud {
 		Store*                        m_store;     // may be null: no attempt number
 		timer::Timer*                 m_timer;     // may be null: the timer element shows nothing
 		const attempts::SessionStats* m_attempts;  // may be null: no session numbers
+		const coop::Link*             m_link;      // may be null: no coop partner's deltas
 	};
 
 	class Hud {
@@ -214,6 +227,11 @@ namespace p2sr::hud {
 
 		const char* delta_text( ) const noexcept {
 			return m_delta;
+		}
+
+		// the coop partner's pace under this player's; "" without one.
+		const char* partner_delta_text( ) const noexcept {
+			return m_partner ? m_partner_delta : "";
 		}
 
 		std::int32_t speed( ) const noexcept {
@@ -303,7 +321,12 @@ namespace p2sr::hud {
 		char         m_delta[ 16 ]{ };
 		bool         m_delta_ahead{ };
 		bool         m_delta_behind{ };
+		char         m_partner_delta[ 16 ]{ };
+		bool         m_partner{ };
+		bool         m_partner_ahead{ };
+		bool         m_partner_behind{ };
 		std::int32_t m_last_ticks{ -1 };
+		std::int32_t m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
 		std::size_t  m_last_split_count{ static_cast< std::size_t >( -1 ) };
 		std::int32_t m_last_timer_state{ -1 };
 
