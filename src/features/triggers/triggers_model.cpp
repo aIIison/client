@@ -16,10 +16,10 @@ namespace p2sr::triggers {
 		static_assert( sizeof( action_names ) / sizeof( action_names[ 0 ] ) == static_cast< std::size_t >( action_t::count ), "a name per action" );
 
 		constexpr double degrees_to_radians = 3.14159265358979323846 / 180.0;
+	}
 
-		bool uses_zone( rule_kind_t kind ) noexcept {
-			return kind == rule_kind_t::zone || kind == rule_kind_t::portal || kind == rule_kind_t::jump;
-		}
+	bool has_zone( rule_kind_t kind ) noexcept {
+		return kind == rule_kind_t::zone || kind == rule_kind_t::portal || kind == rule_kind_t::jump;
 	}
 
 	const char* kind_name( rule_kind_t kind ) noexcept {
@@ -131,7 +131,7 @@ namespace p2sr::triggers {
 				error = where + "an entity rule needs an input name and a target or class name";
 				return false;
 			}
-			if( uses_zone( rule.m_kind ) && ( !( rule.m_zone.m_size.m_x > 0.0f ) || !( rule.m_zone.m_size.m_y > 0.0f ) || !( rule.m_zone.m_size.m_z > 0.0f ) ) ) {
+			if( has_zone( rule.m_kind ) && ( !( rule.m_zone.m_size.m_x > 0.0f ) || !( rule.m_zone.m_size.m_y > 0.0f ) || !( rule.m_zone.m_size.m_z > 0.0f ) ) ) {
 				error = where + "the zone needs a size above zero on every axis";
 				return false;
 			}

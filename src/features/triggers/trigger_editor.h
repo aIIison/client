@@ -1,0 +1,213 @@
+#pragma once
+
+#include "events.h"
+#include "game_state.h"
+#include "triggers.h"
+#include "world_draw.h"
+#include "world_view.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+// the trigger editor's logic (task 3.13): a copy of one map's trigger set
+// that the editor changes (zones dropped at the player and dragged with the
+// mouse, entity inputs picked from the ones that just fired, renamed,
+// reordered, start/split/stop), saved to the user's own file only. Pure
+// logic with no UI or engine, so the tests drive it; trigger_tools.h puts
+// it on the screen and in the world.
+namespace p2sr::triggers {
+	// ---- zones ------------------------------------------------------------------
+
+	// a zone dropped where the player stands: a little wider than the
+	// player, from the feet up to above the head.
+	inline constexpr vector_t dropped_zone_size{ 64.0f, 64.0f, 80.0f };
+
+	// dragging a face never makes a zone thinner than this on any axis.
+	inline constexpr float min_zone_size{ 1.0f };
+
+	// what one turn of a zone rotates it by, in degrees.
+	inline constexpr float rotate_step{ 15.0f };
+
+	// the zone dropped for a player whose feet are at feet.
+	zone_t zone_at( const vector_t& feet ) noexcept;
+
+	// a zone's drag handles: the centre of each face, in the zone's own
+	// turned axes (right is +x, front +y, top +z), and the centre, which
+	// moves the whole zone across the floor.
+	enum class handle_t : std::uint8_t {
+		right,
+		left,
+		front,
+		back,
+		top,
+		bottom,
+		centre,
+		count
+	};
+
+	// where a handle is in the world.
+	vector_t handle_point( const zone_t& zone, handle_t handle ) noexcept;
+
+	// the handle nearest the screen point x, y within radius pixels, as the
+	// view projects them; handle_t::count when none is that close.
+	handle_t pick_handle( const zone_t& zone, const view_matrix_t& view, float width, float height, float x, float y, float radius ) noexcept;
+
+	// drags a handle to the mouse ray: a face slides along its axis to the
+	// point of that axis nearest the ray while the opposite face stays put
+	// (never thinner than min_zone_size); the centre moves in the horizontal
+	// plane through it. false, changing nothing, when the ray runs along the
+	// axis or misses the plane.
+	bool drag_handle( zone_t& zone, handle_t handle, const vector_t& ray_origin, const vector_t& ray_direction ) noexcept;
+
+	// ---- the inputs that just fired -------------------------------------------------
+
+	// one entity input as the editor lists it; fixed buffers, so logging
+	// one never allocates.
+	struct logged_input_t {
+		char         m_target_name[ 64 ];
+		char         m_class_name[ 64 ];
+		char         m_input_name[ 48 ];
+		char         m_parameter[ 48 ];
+		std::int32_t m_tick;
+	};
+
+	// the newest distinct entity inputs: the same input firing again moves
+	// to the front instead of pushing others out. game thread; never
+	// allocates.
+	class InputLog {
+	public:
+		static constexpr std::size_t capacity{ 32 };
+
+		void add( const entity_input_event_t& event ) noexcept;
+
+		void clear( ) noexcept {
+			m_count = 0;
+		}
+
+		std::size_t count( ) const noexcept {
+			return m_count;
+		}
+
+		// 0 is the newest; index must be below count( ).
+		const logged_input_t& newest( std::size_t index ) const noexcept {
+			return m_inputs[ index ];
+		}
+
+	private:
+		logged_input_t m_inputs[ capacity ]{ };
+		std::size_t    m_count{ };
+	};
+
+	// ---- the set being edited ---------------------------------------------------
+
+	// where the edited set was read from.
+	enum class set_origin_t : std::uint8_t {
+		none,  // the map had no set: a new one
+		base,  // the base set; saving makes it the user's own
+		user,  // the user's own file
+	};
+
+	class Editor {
+	public:
+		// edits map's set: a copy of set, or a new set named after the map
+		// when set is null. the first rule is selected, if any.
+		void begin( const char* map, const trigger_set_t* set, set_origin_t origin );
+		void end( );
+
+		bool editing( ) const noexcept {
+			return !m_map.empty( );
+		}
+
+		const std::string& map( ) const noexcept {
+			return m_map;
+		}
+
+		const trigger_set_t& set( ) const noexcept {
+			return m_set;
+		}
+
+		set_origin_t origin( ) const noexcept {
+			return m_origin;
+		}
+
+		// changed since begin( ) or the last save( ).
+		bool dirty( ) const noexcept {
+			return m_dirty;
+		}
+
+		// the selected rule; -1 for none.
+		std::int32_t selected( ) const noexcept {
+			return m_selected;
+		}
+
+		// false for an index out of range (the selection stays).
+		bool select( std::int32_t index ) noexcept;
+
+		// the selected rule's zone, or null when it has none.
+		const zone_t* selected_zone( ) const noexcept;
+
+		// a split zone at a player whose feet are at feet, named "Split <n>"
+		// with the first free n, added at the end and selected. false when
+		// the set has Matcher::max_rules rules.
+		bool add_zone( const vector_t& feet );
+
+		// an entity rule for a logged input, named after its target and
+		// input, added at the end and selected. false when the set is full
+		// or the input names no input or entity.
+		bool add_input( const logged_input_t& input );
+
+		// removes a rule; rules that waited for it no longer wait.
+		bool remove( std::size_t index );
+
+		// moves a rule by places (negative: up), keeping it selected. false
+		// when it would leave the list.
+		bool reorder( std::size_t index, std::int32_t by );
+
+		// false for an empty name or one another rule has. rules that wait
+		// for it follow the new name.
+		bool rename( std::size_t index, const char* name );
+
+		bool set_action( std::size_t index, action_t action );
+
+		// zones only: false for a rule without one or a size not above zero.
+		bool set_zone( std::size_t index, const zone_t& zone );
+		bool move_zone( std::size_t index, const vector_t& by );
+		bool rotate_zone( std::size_t index, float degrees );
+
+		// writes the set to user_path( user_data, map ), making the user
+		// folder when needed; never anything under triggers/base. false with
+		// the reason for a set validate refuses or a file that couldn't be
+		// written. afterwards the origin is user and nothing is dirty.
+		bool save( const char* user_data, std::string& error );
+
+	private:
+		rule_t* zone_rule( std::size_t index ) noexcept;
+		bool    name_taken( const std::string& name, std::size_t except ) const noexcept;
+
+		// name, or name with " 2", " 3", ... until no rule has it.
+		std::string unique_name( const std::string& name ) const;
+
+		std::string   m_map;
+		trigger_set_t m_set;
+		set_origin_t  m_origin{ set_origin_t::none };
+		bool          m_dirty{ };
+		std::int32_t  m_selected{ -1 };
+	};
+
+	// ---- the world overlay ------------------------------------------------------
+
+	// the overlay's colours, 0xAARRGGBB.
+	inline constexpr std::uint32_t zone_colour{ 0xFF35D0E0 };
+	inline constexpr std::uint32_t portal_colour{ 0xFFFF9A4D };
+	inline constexpr std::uint32_t selected_colour{ 0xFFFFE14D };
+	inline constexpr std::uint32_t handle_colour{ 0xFFFFFFFF };
+
+	// how big a drag handle is drawn, in world units.
+	inline constexpr float handle_size{ 6.0f };
+
+	// adds the set's zones with their names to draw; the selected rule's in
+	// its own colour, with its drag handles when handles is set. stops
+	// quietly when draw is full. never allocates.
+	void draw_set( WorldDraw& draw, const trigger_set_t& set, std::int32_t selected, bool handles ) noexcept;
+}

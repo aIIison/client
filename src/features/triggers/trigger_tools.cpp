@@ -1,0 +1,752 @@
+#include "trigger_tools.h"
+
+#include "run_mode/run_mode.h"
+#include "screen_input.h"
+#include "settings/settings_keys.h"
+#include "text.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <system_error>
+
+namespace p2sr::triggers {
+	namespace {
+		const ui_field_t rule_fields[]{
+		    { "index", ui_value_t::integer, offsetof( editor_rule_row_t, m_index ), 0 },
+		    { "selected", ui_value_t::toggle, offsetof( editor_rule_row_t, m_selected ), 0 },
+		    { "zone", ui_value_t::toggle, offsetof( editor_rule_row_t, m_zone ), 0 },
+		    { "name", ui_value_t::text, offsetof( editor_rule_row_t, m_name ), sizeof( editor_rule_row_t::m_name ) },
+		    { "kind", ui_value_t::text, offsetof( editor_rule_row_t, m_kind ), sizeof( editor_rule_row_t::m_kind ) },
+		    { "action", ui_value_t::text, offsetof( editor_rule_row_t, m_action ), sizeof( editor_rule_row_t::m_action ) },
+		};
+
+		const ui_field_t input_fields[]{
+		    { "index", ui_value_t::integer, offsetof( editor_input_row_t, m_index ), 0 },
+		    { "name", ui_value_t::text, offsetof( editor_input_row_t, m_name ), sizeof( editor_input_row_t::m_name ) },
+		    { "detail", ui_value_t::text, offsetof( editor_input_row_t, m_detail ), sizeof( editor_input_row_t::m_detail ) },
+		};
+
+		// what the practice-only message calls the tools.
+		constexpr const char* editor_tool{ "the trigger editor" };
+		constexpr const char* view_tool{ "the trigger view" };
+
+		// an action as the panel shows it; inherit is the set's default.
+		const char* action_label( action_t action, action_t fallback ) noexcept {
+			switch( action == action_t::inherit ? fallback : action ) {
+			case action_t::start:
+			case action_t::force_start:
+				return "Start";
+			case action_t::stop:
+				return "Stop";
+			case action_t::pause:
+				return "Pause";
+			case action_t::resume:
+				return "Resume";
+			default:
+				return "Split";
+			}
+		}
+
+		const char* kind_label( rule_kind_t kind ) noexcept {
+			switch( kind ) {
+			case rule_kind_t::zone:
+				return "Zone";
+			case rule_kind_t::portal:
+				return "Portal";
+			case rule_kind_t::jump:
+				return "Jump";
+			case rule_kind_t::entity:
+				return "Input";
+			case rule_kind_t::load:
+				return "Load";
+			case rule_kind_t::flags:
+				return "Flags";
+			case rule_kind_t::end:
+				return "End";
+			default:
+				return "Fly";
+			}
+		}
+
+		// a number from the panel's mouse events (whole pixels).
+		bool argument_float( const char* const* arguments, std::size_t count, std::size_t index, float& value ) noexcept {
+			std::int32_t number{ };
+			if( !argument_number( arguments, count, number, index ) )
+				return false;
+
+			value = static_cast< float >( number );
+			return true;
+		}
+
+		setting_id_t key_setting( Config& config, const char* name, const char* label, const char* description, std::int32_t key ) {
+			const setting_id_t found = config.find( name );
+			if( found != invalid_setting )
+				return found;
+
+			setting_info_t info{ };
+			info.m_name        = name;
+			info.m_owner       = "client";
+			info.m_section     = "Triggers";
+			info.m_label       = label;
+			info.m_description = description;
+			info.m_type        = setting_type_t::key;
+			info.m_default     = key;
+			return config.add( info );
+		}
+	}
+
+	TriggerTools::~TriggerTools( ) {
+		remove( );
+	}
+
+	bool TriggerTools::install( const tools_sources_t& sources ) {
+		remove( );
+		if( !sources.m_events || !sources.m_state || !sources.m_user_data )
+			return false;
+
+		m_sources = sources;
+		bool ok   = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
+		if( sources.m_config && sources.m_hotkeys ) {
+			m_editor_key = key_setting( *sources.m_config, editor_key_setting, "Trigger editor", "Open the split trigger editor on this map (Practice mode).", default_editor_key );
+			m_zone_key   = key_setting( *sources.m_config, zone_key_setting, "Drop a split zone", "Drop a split zone where you stand, for the trigger editor (Practice mode).", default_zone_key );
+			ok           = ok && sources.m_hotkeys->bind( m_editor_key, &on_editor_key, this ) && sources.m_hotkeys->bind( m_zone_key, &on_zone_key, this );
+		}
+		if( sources.m_ui )
+			ok = ok && bind_panel( );
+
+		m_installed = true;
+		if( !ok )
+			remove( );
+
+		return ok;
+	}
+
+	bool TriggerTools::bind_panel( ) {
+		Ui& ui = *m_sources.m_ui;
+		m_rule_rows.assign( Matcher::max_rules, editor_rule_row_t{ } );
+		m_input_rows.assign( InputLog::capacity, editor_input_row_t{ } );
+		m_model = ui.create_model( "trigger_editor" );
+		if( m_model == invalid_model )
+			return false;
+
+		bool bound = ui.bind_list( m_model, "rules", rule_fields, sizeof( rule_fields ) / sizeof( rule_fields[ 0 ] ), m_rule_rows.data( ), sizeof( editor_rule_row_t ), &m_rule_count ) &&
+		             ui.bind_list( m_model, "inputs", input_fields, sizeof( input_fields ) / sizeof( input_fields[ 0 ] ), m_input_rows.data( ), sizeof( editor_input_row_t ), &m_input_count ) &&
+		             ui.bind_text( m_model, "title", m_title, sizeof( m_title ) ) && ui.bind_text( m_model, "origin", m_origin, sizeof( m_origin ) ) &&
+		             ui.bind_text( m_model, "message", m_message, sizeof( m_message ) ) && ui.bind_text( m_model, "inputs_reason", m_inputs_reason, sizeof( m_inputs_reason ) ) &&
+		             ui.bind_text( m_model, "selected_name", m_selected_name, sizeof( m_selected_name ) ) &&
+		             ui.bind_text( m_model, "selected_kind", m_selected_kind, sizeof( m_selected_kind ) ) && ui.bind_text( m_model, "zone_text", m_zone_text, sizeof( m_zone_text ) ) &&
+		             ui.bind_integer( m_model, "selected_action", &m_selected_action ) && ui.bind_toggle( m_model, "dirty", &m_dirty ) &&
+		             ui.bind_toggle( m_model, "has_selection", &m_has_selection ) && ui.bind_toggle( m_model, "selected_zone", &m_selected_zone ) &&
+		             ui.bind_toggle( m_model, "can_pick", &m_can_pick );
+
+		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
+			bound = bound && ui.bind_event( m_model, name, callback, this );
+		};
+		event( "select", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto&        tools = *static_cast< TriggerTools* >( context );
+			std::int32_t index{ -1 };
+			if( argument_number( arguments, count, index ) && tools.m_editor.select( index ) ) {
+				tools.redraw( );
+				tools.publish( );
+			}
+		} );
+		event( "up", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggerTools* >( context )->reorder( -1 );
+		} );
+		event( "down", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggerTools* >( context )->reorder( 1 );
+		} );
+		event( "remove", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggerTools* >( context )->remove_selected( );
+		} );
+		event( "rename", []( void* context, const char* const* arguments, std::size_t count ) {
+			if( count > 0 && arguments[ 0 ] )
+				static_cast< TriggerTools* >( context )->rename( arguments[ 0 ] );
+		} );
+		event( "action", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t action{ -1 };
+			if( argument_number( arguments, count, action ) && action >= 0 && action < static_cast< std::int32_t >( action_t::count ) )
+				static_cast< TriggerTools* >( context )->set_action( static_cast< action_t >( action ) );
+		} );
+		event( "rotate", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t direction{ };
+			if( argument_number( arguments, count, direction ) && direction != 0 )
+				static_cast< TriggerTools* >( context )->rotate( direction > 0 ? rotate_step : -rotate_step );
+		} );
+		event( "drop", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggerTools* >( context )->drop_zone( );
+		} );
+		event( "pick", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ -1 };
+			if( argument_number( arguments, count, index ) && index >= 0 )
+				static_cast< TriggerTools* >( context )->pick_input( static_cast< std::size_t >( index ) );
+		} );
+		event( "save", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggerTools* >( context )->save( );
+		} );
+		event( "stop", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggerTools* >( context )->stop( );
+		} );
+		event( "close", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggerTools* >( context )->close( );
+		} );
+		event( "press", []( void* context, const char* const* arguments, std::size_t count ) {
+			float x{ };
+			float y{ };
+			if( argument_float( arguments, count, 0, x ) && argument_float( arguments, count, 1, y ) )
+				static_cast< TriggerTools* >( context )->press( x, y );
+		} );
+		event( "drag", []( void* context, const char* const* arguments, std::size_t count ) {
+			float x{ };
+			float y{ };
+			if( argument_float( arguments, count, 0, x ) && argument_float( arguments, count, 1, y ) )
+				static_cast< TriggerTools* >( context )->drag( x, y );
+		} );
+		event( "release", []( void* context, const char* const*, std::size_t ) {
+			static_cast< TriggerTools* >( context )->release( );
+		} );
+		// Escape or the editor key closes the panel; the zone key works in it too.
+		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto&        tools = *static_cast< TriggerTools* >( context );
+			std::int32_t key{ };
+			if( !argument_number( arguments, count, key ) )
+				return;
+
+			const std::int32_t code   = settings::key_from_ui( key );
+			Config*            config = tools.m_sources.m_config;
+			if( key == ui_key::escape || ( config && tools.m_editor_key != invalid_setting && code != settings::key_none && code == config->key( tools.m_editor_key ) ) )
+				tools.close( );
+			else if( config && tools.m_zone_key != invalid_setting && code != settings::key_none && code == config->key( tools.m_zone_key ) )
+				tools.drop_zone( );
+		} );
+
+		return bound && ui.add_screen( screen_id, document );
+	}
+
+	void TriggerTools::remove( ) {
+		if( !m_installed )
+			return;
+
+		if( m_logging )
+			m_sources.m_events->remove_listener< entity_input_event_t >( &on_entity_input, this );
+		m_sources.m_events->remove_listener< map_loaded_event_t >( &on_map_loaded, this );
+		if( m_sources.m_hotkeys )
+			m_sources.m_hotkeys->unbind( this );
+		if( m_drawn && m_sources.m_draw )
+			m_sources.m_draw->clear( );
+		if( m_model != invalid_model ) {
+			m_sources.m_ui->close( screen_id );
+			m_sources.m_ui->destroy_model( m_model );
+		}
+		m_editor.end( );
+		m_inputs.clear( );
+		m_view_set    = { };
+		m_view_loaded = false;
+		m_logging     = false;
+		m_drawn       = false;
+		m_model       = invalid_model;
+		m_installed   = false;
+	}
+
+	void TriggerTools::set_editor_enabled( bool enabled ) {
+		m_editor_enabled.store( enabled, std::memory_order_relaxed );
+		if( !enabled && m_editor.editing( ) )
+			stop( );
+	}
+
+	void TriggerTools::set_view_enabled( bool enabled ) {
+		if( m_view_enabled.exchange( enabled, std::memory_order_relaxed ) == enabled )
+			return;
+
+		load_view( );
+		redraw( );
+	}
+
+	// ---- the session ----------------------------------------------------------------
+
+	bool TriggerTools::allowed( ) {
+		if( !m_installed )
+			return false;
+		if( m_editor_enabled.load( std::memory_order_relaxed ) )
+			return true;
+
+		const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
+		if( !run_mode::require_practice( mode, editor_tool ) )
+			say( "The trigger editor is a practice tool: switch to Practice mode to use it." );
+		else
+			say( "The trigger editor is switched off (p2sr_feature trigger_editor 1)." );
+
+		return false;
+	}
+
+	bool TriggerTools::begin( ) {
+		if( m_editor.editing( ) )
+			return true;
+		if( !allowed( ) )
+			return false;
+		if( !m_map[ 0 ] ) {
+			say( "Load a map to edit its split triggers." );
+			return false;
+		}
+
+		// the set the matcher would use: the user's file, else the base set.
+		trigger_set_t   set;
+		std::string     error;
+		std::error_code exists_error;
+		if( load_for_map( m_sources.m_user_data, m_map, set, error ) ) {
+			const bool user = std::filesystem::is_regular_file( std::filesystem::u8path( user_path( m_sources.m_user_data, m_map ) ), exists_error );
+			m_editor.begin( m_map, &set, user ? set_origin_t::user : set_origin_t::base );
+		} else if( error.empty( ) )
+			m_editor.begin( m_map, nullptr, set_origin_t::none );
+		else {
+			// a broken file is shown rather than replaced by an empty set.
+			say( ( "Your set for this map can't be read; fix it or revert it on the Triggers page: " + error ).c_str( ) );
+			return false;
+		}
+
+		// the inputs that fire from now on can become splits.
+		if( !m_logging )
+			m_logging = m_sources.m_events->add_listener< entity_input_event_t >( &on_entity_input, this );
+		m_message[ 0 ] = '\0';
+		redraw( );
+		publish( );
+		return true;
+	}
+
+	bool TriggerTools::edit( ) {
+		if( !begin( ) )
+			return false;
+
+		return open( );
+	}
+
+	void TriggerTools::stop( ) {
+		if( m_logging )
+			m_sources.m_events->remove_listener< entity_input_event_t >( &on_entity_input, this );
+		m_logging = false;
+		m_drag    = handle_t::count;
+		m_editor.end( );
+		close( );
+		redraw( );
+		publish( );
+	}
+
+	bool TriggerTools::drop_zone( ) {
+		if( !begin( ) )
+			return false;
+		if( !m_editor.add_zone( m_sources.m_state->m_player.m_position ) ) {
+			say( "The set is full; remove a rule first." );
+			return false;
+		}
+
+		char text[ 128 ];
+		std::snprintf( text, sizeof( text ), "Added %s where you stand. Save to use it.", m_editor.set( ).m_rules.back( ).m_name.c_str( ) );
+		say( text );
+		redraw( );
+		publish( );
+		return true;
+	}
+
+	bool TriggerTools::rename( const char* name ) {
+		const std::int32_t selected = m_editor.selected( );
+		if( selected < 0 || !m_editor.rename( static_cast< std::size_t >( selected ), name ) )
+			return false;
+
+		// the name field keeps what is typed; the list and the label follow.
+		redraw( );
+		publish( );
+		return true;
+	}
+
+	bool TriggerTools::set_action( action_t action ) {
+		const std::int32_t selected = m_editor.selected( );
+		if( selected < 0 || !m_editor.set_action( static_cast< std::size_t >( selected ), action ) )
+			return false;
+
+		publish( );
+		return true;
+	}
+
+	bool TriggerTools::rotate( float degrees ) {
+		const std::int32_t selected = m_editor.selected( );
+		if( selected < 0 || !m_editor.rotate_zone( static_cast< std::size_t >( selected ), degrees ) )
+			return false;
+
+		redraw( );
+		publish_selection( );
+		return true;
+	}
+
+	bool TriggerTools::reorder( std::int32_t by ) {
+		const std::int32_t selected = m_editor.selected( );
+		if( selected < 0 || !m_editor.reorder( static_cast< std::size_t >( selected ), by ) )
+			return false;
+
+		redraw( );
+		publish( );
+		return true;
+	}
+
+	bool TriggerTools::remove_selected( ) {
+		const std::int32_t selected = m_editor.selected( );
+		if( selected < 0 || !m_editor.remove( static_cast< std::size_t >( selected ) ) )
+			return false;
+
+		redraw( );
+		publish( );
+		return true;
+	}
+
+	bool TriggerTools::inputs_available( const char*& reason ) const noexcept {
+		reason = "";
+		if( m_sources.m_events && m_sources.m_events->available( event_t::entity_input ) )
+			return true;
+
+		// docs/re/coop.md: entity inputs run only in the host's server.dll.
+		if( m_sources.m_state && m_sources.m_state->m_coop_role == coop_role_t::guest )
+			reason = "As a coop guest, entity inputs run only on the host's server, so they can't be picked here. Zones still work.";
+		else
+			reason = "Entity inputs can't be seen in this game session (p2sr_status says why). Zones still work.";
+
+		return false;
+	}
+
+	bool TriggerTools::pick_input( std::size_t index ) {
+		const char* reason{ };
+		if( !inputs_available( reason ) ) {
+			say( reason );
+			return false;
+		}
+		if( !m_editor.editing( ) || index >= m_inputs.count( ) || !m_editor.add_input( m_inputs.newest( index ) ) ) {
+			say( "That input can't become a split (the set may be full)." );
+			return false;
+		}
+
+		char text[ 128 ];
+		std::snprintf( text, sizeof( text ), "Added %s. Save to use it.", m_editor.set( ).m_rules.back( ).m_name.c_str( ) );
+		say( text );
+		redraw( );
+		publish( );
+		return true;
+	}
+
+	bool TriggerTools::save( ) {
+		std::string error;
+		if( !m_editor.editing( ) || !m_editor.save( m_sources.m_user_data, error ) ) {
+			say( error.empty( ) ? "Nothing is being edited." : ( "Not saved: " + error ).c_str( ) );
+			return false;
+		}
+
+		// test at once: the matcher and the view read the saved file again.
+		if( m_sources.m_reload )
+			m_sources.m_reload( m_sources.m_context );
+		load_view( );
+		say( "Saved to your own set; the next attempt uses it." );
+		publish( );
+		return true;
+	}
+
+	// ---- the mouse in the world ---------------------------------------------------------
+
+	void TriggerTools::press( float x, float y ) {
+		m_drag = handle_t::count;
+		view_matrix_t view{ };
+		float         width{ };
+		float         height{ };
+		if( !m_editor.editing( ) || !m_sources.m_view || !m_sources.m_view( m_sources.m_context, view, width, height ) )
+			return;
+
+		// a handle of the selected zone first, else another zone's centre selects it.
+		if( const zone_t* zone = m_editor.selected_zone( ) )
+			m_drag = pick_handle( *zone, view, width, height, x, y, handle_pick_radius );
+		if( m_drag != handle_t::count )
+			return;
+
+		const trigger_set_t& set = m_editor.set( );
+		for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
+			const rule_t& rule = set.m_rules[ index ];
+			float         screen_x{ };
+			float         screen_y{ };
+			if( !has_zone( rule.m_kind ) || !world_to_screen( view, rule.m_zone.m_center, width, height, screen_x, screen_y ) )
+				continue;
+			if( ( screen_x - x ) * ( screen_x - x ) + ( screen_y - y ) * ( screen_y - y ) > handle_pick_radius * handle_pick_radius )
+				continue;
+
+			m_editor.select( static_cast< std::int32_t >( index ) );
+			m_drag = handle_t::centre;
+			redraw( );
+			publish( );
+			return;
+		}
+	}
+
+	void TriggerTools::drag( float x, float y ) {
+		const zone_t* current = m_editor.selected_zone( );
+		view_matrix_t view{ };
+		float         width{ };
+		float         height{ };
+		if( m_drag == handle_t::count || !current || !m_sources.m_view || !m_sources.m_view( m_sources.m_context, view, width, height ) )
+			return;
+
+		vector_t origin{ };
+		vector_t direction{ };
+		zone_t   zone = *current;
+		if( !screen_ray( view, x, y, width, height, origin, direction ) || !drag_handle( zone, m_drag, origin, direction ) )
+			return;
+
+		m_editor.set_zone( static_cast< std::size_t >( m_editor.selected( ) ), zone );
+		redraw( );
+		publish_selection( );
+	}
+
+	void TriggerTools::release( ) noexcept {
+		m_drag = handle_t::count;
+	}
+
+	// ---- the panel and the overlay ----------------------------------------------------
+
+	bool TriggerTools::open( ) {
+		if( m_model == invalid_model || !m_editor.editing( ) )
+			return false;
+
+		publish( );
+		return m_sources.m_ui->open( screen_id );
+	}
+
+	void TriggerTools::close( ) {
+		m_drag = handle_t::count;
+		if( m_model != invalid_model )
+			m_sources.m_ui->close( screen_id );
+	}
+
+	void TriggerTools::load_view( ) {
+		m_view_set    = { };
+		m_view_loaded = false;
+		if( !m_view_enabled.load( std::memory_order_relaxed ) || !m_map[ 0 ] )
+			return;
+
+		std::string error;
+		m_view_loaded = load_for_map( m_sources.m_user_data, m_map, m_view_set, error );
+	}
+
+	void TriggerTools::redraw( ) {
+		WorldDraw* draw = m_sources.m_draw;
+		if( !draw )
+			return;
+
+		const bool editing = m_editor.editing( );
+		const bool viewing = m_view_enabled.load( std::memory_order_relaxed ) && m_view_loaded;
+		// off: the overlay is cleared once and then left alone.
+		if( !editing && !viewing ) {
+			if( m_drawn )
+				draw->clear( );
+			m_drawn = false;
+			return;
+		}
+
+		draw->clear( );
+		if( editing )
+			draw_set( *draw, m_editor.set( ), m_editor.selected( ), true );
+		else
+			draw_set( *draw, m_view_set, -1, false );
+		m_drawn = true;
+	}
+
+	void TriggerTools::say( const char* text ) {
+		copy_text( m_message, text );
+		if( m_model == invalid_model )
+			return;
+
+		m_sources.m_ui->dirty( m_model, "message" );
+		// from a key or the console the panel may be closed: a toast says it then.
+		if( !m_sources.m_ui->showing( screen_id ) )
+			m_sources.m_ui->toast( text, toast_t::info );
+	}
+
+	void TriggerTools::publish_selection( ) {
+		const trigger_set_t& set      = m_editor.set( );
+		const std::int32_t   selected = m_editor.selected( );
+		m_has_selection               = selected >= 0;
+		m_selected_zone               = m_editor.selected_zone( ) != nullptr;
+		m_zone_text[ 0 ]              = '\0';
+		if( m_has_selection ) {
+			const rule_t& rule = set.m_rules[ static_cast< std::size_t >( selected ) ];
+			const action_t action = rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action;
+			m_selected_action     = static_cast< std::int32_t >( action == action_t::force_start ? action_t::start : action );
+			copy_text( m_selected_name, rule.m_name.c_str( ) );
+			copy_text( m_selected_kind, kind_label( rule.m_kind ) );
+			if( m_selected_zone ) {
+				const zone_t& zone = rule.m_zone;
+				std::snprintf( m_zone_text, sizeof( m_zone_text ), "%.0f %.0f %.0f  \xC2\xB7  %.0f \xC3\x97 %.0f \xC3\x97 %.0f  \xC2\xB7  %.0f\xC2\xB0", zone.m_center.m_x, zone.m_center.m_y,
+				               zone.m_center.m_z, zone.m_size.m_x, zone.m_size.m_y, zone.m_size.m_z, zone.m_angle );
+			} else if( rule.m_kind == rule_kind_t::entity )
+				std::snprintf( m_zone_text, sizeof( m_zone_text ), "%s %s", rule.m_target_name.empty( ) ? rule.m_class_name.c_str( ) : rule.m_target_name.c_str( ), rule.m_input_name.c_str( ) );
+		}
+		m_dirty = m_editor.dirty( );
+		if( m_model == invalid_model )
+			return;
+
+		m_sources.m_ui->dirty( m_model, "zone_text" );
+		m_sources.m_ui->dirty( m_model, "dirty" );
+	}
+
+	void TriggerTools::publish( ) {
+		const trigger_set_t& set = m_editor.set( );
+		m_rule_count             = 0;
+		if( !m_rule_rows.empty( ) ) {
+			for( std::size_t index = 0; index < set.m_rules.size( ) && index < m_rule_rows.size( ); ++index ) {
+				const rule_t&      rule = set.m_rules[ index ];
+				editor_rule_row_t& row  = m_rule_rows[ index ];
+				row.m_index             = static_cast< std::int32_t >( index );
+				row.m_selected          = static_cast< std::int32_t >( index ) == m_editor.selected( );
+				row.m_zone              = has_zone( rule.m_kind );
+				copy_text( row.m_name, rule.m_name.c_str( ) );
+				copy_text( row.m_kind, kind_label( rule.m_kind ) );
+				copy_text( row.m_action, action_label( rule.m_action, set.m_default_action ) );
+				++m_rule_count;
+			}
+		}
+
+		const char* reason{ };
+		m_can_pick    = inputs_available( reason );
+		copy_text( m_inputs_reason, reason );
+		m_input_count = 0;
+		for( std::size_t index = 0; index < m_inputs.count( ) && index < m_input_rows.size( ); ++index ) {
+			const logged_input_t& input = m_inputs.newest( index );
+			editor_input_row_t&   row   = m_input_rows[ index ];
+			row.m_index                 = static_cast< std::int32_t >( index );
+			std::snprintf( row.m_name, sizeof( row.m_name ), "%s %s", input.m_target_name[ 0 ] ? input.m_target_name : input.m_class_name, input.m_input_name );
+			std::snprintf( row.m_detail, sizeof( row.m_detail ), "%s%s%s", input.m_class_name, input.m_parameter[ 0 ] ? "  \xC2\xB7  " : "", input.m_parameter );
+			++m_input_count;
+		}
+
+		if( m_editor.editing( ) )
+			std::snprintf( m_title, sizeof( m_title ), "%s  \xC2\xB7  %s", set.m_name.c_str( ), m_editor.map( ).c_str( ) );
+		else
+			m_title[ 0 ] = '\0';
+		switch( m_editor.origin( ) ) {
+		case set_origin_t::user:
+			copy_text( m_origin, "Your own set" );
+			break;
+		case set_origin_t::base:
+			copy_text( m_origin, "The base set: saving makes it your own" );
+			break;
+		default:
+			copy_text( m_origin, "A new set: drop a zone or pick an input" );
+			break;
+		}
+		publish_selection( );
+		if( m_model != invalid_model )
+			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// ---- events and keys ------------------------------------------------------------
+
+	void TriggerTools::on_map_loaded( void* context, const map_loaded_event_t& event ) {
+		auto&             tools = *static_cast< TriggerTools* >( context );
+		const char*       map   = event.m_map ? event.m_map : "";
+		const bool        same  = std::strcmp( map, tools.m_map ) == 0;
+		copy_text( tools.m_map, map );
+
+		// a restart keeps the edit; another map ends it.
+		if( tools.m_editor.editing( ) && !same ) {
+			const bool dirty = tools.m_editor.dirty( );
+			tools.stop( );
+			if( dirty )
+				tools.say( "The map changed: unsaved trigger edits were dropped." );
+		}
+		if( !same )
+			tools.m_inputs.clear( );
+		tools.load_view( );
+		tools.redraw( );
+	}
+
+	void TriggerTools::on_entity_input( void* context, const entity_input_event_t& event ) {
+		auto& tools = *static_cast< TriggerTools* >( context );
+		tools.m_inputs.add( event );
+		// the list shows the newest only while the panel is open.
+		if( tools.m_model == invalid_model || !tools.m_sources.m_ui->showing( screen_id ) )
+			return;
+
+		tools.publish( );
+	}
+
+	void TriggerTools::on_editor_key( void* context ) {
+		static_cast< TriggerTools* >( context )->edit( );
+	}
+
+	void TriggerTools::on_zone_key( void* context ) {
+		static_cast< TriggerTools* >( context )->drop_zone( );
+	}
+
+	// ---- p2sr_trigger ---------------------------------------------------------------
+
+	void TriggerTools::command( int arguments, const char* const* argument, print_fn_t print, void* context ) {
+		if( !print )
+			return;
+
+		char        line[ 320 ];
+		const char* verb  = arguments > 1 && argument[ 1 ] ? argument[ 1 ] : "";
+		const char* value = arguments > 2 && argument[ 2 ] ? argument[ 2 ] : "";
+		const auto  done  = [ & ]( bool ok ) {
+            std::snprintf( line, sizeof( line ), "[p2sr] trigger editor: %s %s", verb, ok ? "done" : "refused" );
+            print( context, line );
+            if( m_message[ 0 ] ) {
+                std::snprintf( line, sizeof( line ), "[p2sr]   %s", m_message );
+                print( context, line );
+            }
+		};
+		m_message[ 0 ] = '\0';
+
+		if( std::strcmp( verb, "edit" ) == 0 )
+			done( edit( ) || m_editor.editing( ) );
+		else if( std::strcmp( verb, "zone" ) == 0 )
+			done( drop_zone( ) && ( !value[ 0 ] || rename( value ) ) );
+		else if( std::strcmp( verb, "pick" ) == 0 )
+			done( value[ 0 ] && pick_input( static_cast< std::size_t >( std::strtoul( value, nullptr, 10 ) ) ) );
+		else if( std::strcmp( verb, "rename" ) == 0 )
+			done( rename( value ) );
+		else if( std::strcmp( verb, "action" ) == 0 ) {
+			action_t action{ };
+			done( parse_action( value, action ) && set_action( action ) );
+		} else if( std::strcmp( verb, "rotate" ) == 0 )
+			done( value[ 0 ] && rotate( static_cast< float >( std::atof( value ) ) ) );
+		else if( std::strcmp( verb, "save" ) == 0 )
+			done( save( ) );
+		else if( std::strcmp( verb, "done" ) == 0 ) {
+			stop( );
+			done( true );
+		} else if( std::strcmp( verb, "view" ) == 0 ) {
+			const bool on = std::strcmp( value, "0" ) != 0;
+			const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
+			done( ( !on || run_mode::require_practice( mode, view_tool ) ) && m_sources.m_set_view && m_sources.m_set_view( m_sources.m_context, on ) );
+		} else if( std::strcmp( verb, "inputs" ) == 0 ) {
+			const char* reason{ };
+			if( !inputs_available( reason ) ) {
+				std::snprintf( line, sizeof( line ), "[p2sr] trigger editor: %s", reason );
+				print( context, line );
+			}
+			for( std::size_t index = 0; index < m_inputs.count( ); ++index ) {
+				const logged_input_t& input = m_inputs.newest( index );
+				std::snprintf( line, sizeof( line ), "[p2sr]   %zu: %s (%s) %s %s", index, input.m_target_name, input.m_class_name, input.m_input_name, input.m_parameter );
+				print( context, line );
+			}
+		} else if( std::strcmp( verb, "list" ) == 0 ) {
+			if( !m_editor.editing( ) ) {
+				print( context, "[p2sr] trigger editor: not editing; p2sr_trigger edit starts" );
+				return;
+			}
+			const trigger_set_t& set = m_editor.set( );
+			std::snprintf( line, sizeof( line ), "[p2sr] trigger editor: %s for %s, %zu rules%s", set.m_name.c_str( ), m_editor.map( ).c_str( ), set.m_rules.size( ), m_editor.dirty( ) ? ", unsaved" : "" );
+			print( context, line );
+			for( std::size_t index = 0; index < set.m_rules.size( ); ++index ) {
+				const rule_t& rule = set.m_rules[ index ];
+				std::snprintf( line, sizeof( line ), "[p2sr]   %zu: %s (%s, %s)", index, rule.m_name.c_str( ), kind_name( rule.m_kind ), action_label( rule.m_action, set.m_default_action ) );
+				print( context, line );
+			}
+		} else
+			print( context, "[p2sr] p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1" );
+	}
+}
