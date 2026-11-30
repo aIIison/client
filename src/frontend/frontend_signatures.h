@@ -5,8 +5,9 @@
 namespace p2sr::game {
 
 	// everything frontend/ needs from the game: the front-end trims (task
-	// 2.6), the menu cursor (#177) and the pause menu's takeover (task 3.14).
-	// the values for the running OS are in frontend/signatures_windows.cpp
+	// 2.6), the menu cursor (#177), the pause menu's takeover (task 3.14) and
+	// the load hooks (#172). the values for the running OS are in
+	// frontend/signatures_windows.cpp
 	// and frontend/signatures_linux.cpp; a null or zero value means
 	// unavailable on that OS, and whatever needs it stays off. every value has
 	// a note in docs/re/frontend.md.
@@ -46,6 +47,15 @@ namespace p2sr::game {
 		// IEngineVGui::IsGameUIVisible( ): the engine's GameUI is up (the
 		// game paused for it) until gameui_hide or Esc hides it again.
 		std::size_t engine_vgui_is_game_ui_visible_slot{ };
+
+		// IEngineVGui's loading screen methods (VEngineVGui001), which the
+		// engine calls on the main thread for every load:
+		// OnLevelLoadingStarted( const char* level, bool local_server ) from
+		// the start of the loading plaque, OnLevelLoadingFinished( ) from its
+		// end, and UpdateProgressBar( int stage ) as the load moves on.
+		std::size_t engine_vgui_load_started_slot{ };
+		std::size_t engine_vgui_load_finished_slot{ };
+		std::size_t engine_vgui_update_progress_slot{ };
 	};
 
 	// Portal 2's values for the running OS.

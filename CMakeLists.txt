@@ -176,6 +176,7 @@ add_executable(p2sr_tests
   tests/test_frontend.cpp
   tests/test_livesplit.cpp
   tests/test_pause.cpp
+  tests/test_loading.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)

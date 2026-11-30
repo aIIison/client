@@ -1,0 +1,75 @@
+<rml>
+<head>
+	<title>Loading</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The client's loading screen (#172), bound to the 'loading' data model
+		from features/loading. It covers every load: name and where are the
+		map's name and chapter, file its file, progress the engine's progress
+		in percent. Nothing on it moves by itself: the engine repaints it as
+		the load goes on. z-index keeps it above any screen still open when
+		the load starts.
+	-->
+	<style>
+		body {
+			background-color: #0E0F11;
+			z-index: 100;
+		}
+
+		.header {
+			height: 88dp;
+			padding: 0dp 48dp;
+			flex-shrink: 0;
+		}
+
+		.main {
+			padding: 0dp 96dp;
+			justify-content: flex-end;
+		}
+
+		.map {
+			gap: 8dp;
+		}
+
+		.map-name {
+			font-size: 44dp;
+			font-weight: 600;
+			color: #ECEDEF;
+		}
+
+		.progress {
+			padding: 48dp 96dp 72dp 96dp;
+			gap: 12dp;
+			flex-shrink: 0;
+		}
+
+		.progress .meter {
+			width: 100%;
+		}
+
+		.percent {
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="loading">
+	<div class="row spread header">
+		<span class="eyebrow">Loading</span>
+		<div class="tag large"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
+	</div>
+
+	<div class="column grow main">
+		<div class="column map">
+			<span class="eyebrow" data-if="where != ''">{{ where }}</span>
+			<span class="map-name">{{ name }}</span>
+			<span class="body-s text-4 mono" data-if="file != name">{{ file }}</span>
+		</div>
+	</div>
+
+	<div class="column progress">
+		<div class="meter"><div class="meter-fill" data-style-width="progress + '%'"/></div>
+		<span class="percent mono">{{ progress }}%</span>
+	</div>
+</body>
+</rml>

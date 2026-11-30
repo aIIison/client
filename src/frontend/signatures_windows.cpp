@@ -28,6 +28,9 @@ namespace p2sr::game {
 			signatures.base_mod_panel_on_game_ui_activated          = "55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 74 20 A1 ? ? ? ? 83 78 30 00 74 15 8B 8E A4 04 00 00";
 			signatures.base_mod_panel_on_game_ui_activated_prologue = 11;
 			signatures.engine_vgui_is_game_ui_visible_slot          = 2;
+			signatures.engine_vgui_load_started_slot    = 21;
+			signatures.engine_vgui_load_finished_slot   = 22;
+			signatures.engine_vgui_update_progress_slot = 26;
 			return signatures;
 		}
 

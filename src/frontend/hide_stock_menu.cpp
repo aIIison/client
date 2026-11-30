@@ -67,6 +67,7 @@ namespace p2sr {
 		m_engine_vgui = nullptr;
 		m_connected   = false;
 		m_hiding      = false;
+		m_load_hidden = false;
 		for( vpanel_t& panel : m_panels )
 			panel = 0;
 	}
@@ -139,14 +140,53 @@ namespace p2sr {
 		}
 	}
 
+	// connected, with both panels found. until they exist they are looked
+	// for about once a second, or now when search_now.
+	bool HideStockMenu::ready( bool search_now ) noexcept {
+		if( m_unavailable )
+			return false;
+		if( !m_connected ) {
+			m_connected   = connect( );
+			m_unavailable = !m_connected;
+			if( !m_connected )
+				return false;
+		}
+		if( m_panels[ 0 ] && m_panels[ panel_count - 1 ] )
+			return true;
+		if( ( m_frames++ % find_interval_frames != 0 && !search_now ) || !find_panels( ) )
+			return false;
+
+		console_print( "[p2sr] hide_stock_menu: found the stock front end\n" );
+		return true;
+	}
+
+	void HideStockMenu::load_started( bool client_screen ) noexcept {
+		if( !m_events )
+			return;
+
+		m_load_hidden = client_screen;
+		if( client_screen ) {
+			if( ready( true ) ) {
+				show( false );
+				m_hiding = true;
+			}
+		} else if( m_hiding ) {
+			// frames don't run during the load, so this is the only chance
+			// to show the stock loading screen.
+			show( true );
+			m_hiding = false;
+		}
+	}
+
 	void HideStockMenu::on_frame( void* context, const frame_event_t& event ) {
 		auto* trim = static_cast< HideStockMenu* >( context );
 		if( trim->m_unavailable )
 			return;
 
-		// a loading or running map keeps the stock loading screen and pause menu.
+		// a running map keeps the pause menu; a map that loads keeps the
+		// stock loading screen, unless the client's own covers the load.
 		const bool in_level = event.m_state && ( event.m_state->m_map[ 0 ] != '\0' || event.m_state->m_loading );
-		const bool hide     = trim->m_enabled.load( std::memory_order_relaxed ) && !in_level;
+		const bool hide     = ( trim->m_enabled.load( std::memory_order_relaxed ) && !in_level ) || trim->m_load_hidden;
 		if( !hide ) {
 			if( trim->m_hiding ) {
 				trim->show( true );
@@ -155,17 +195,8 @@ namespace p2sr {
 			return;
 		}
 
-		if( !trim->m_connected ) {
-			trim->m_connected   = trim->connect( );
-			trim->m_unavailable = !trim->m_connected;
-			if( !trim->m_connected )
-				return;
-		}
-		if( !trim->m_panels[ 0 ] || !trim->m_panels[ panel_count - 1 ] ) {
-			if( trim->m_frames++ % find_interval_frames != 0 || !trim->find_panels( ) )
-				return;
-			console_print( "[p2sr] hide_stock_menu: found the stock front end\n" );
-		}
+		if( !trim->ready( false ) )
+			return;
 
 		trim->show( false );
 		trim->m_hiding = true;

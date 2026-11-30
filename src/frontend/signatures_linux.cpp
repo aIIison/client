@@ -31,6 +31,11 @@ namespace p2sr::game {
 			// the pause menu's takeover isn't found in client.so yet (#160):
 			// without it the stock pause menu stays (docs/re/frontend.md).
 			signatures.engine_vgui_is_game_ui_visible_slot = 3;
+			// one later than on Windows, as GetPanel is. not yet checked
+			// against engine.so (#187).
+			signatures.engine_vgui_load_started_slot    = 22;
+			signatures.engine_vgui_load_finished_slot   = 23;
+			signatures.engine_vgui_update_progress_slot = 27;
 			return signatures;
 		}
 
