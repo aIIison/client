@@ -80,6 +80,9 @@ namespace p2sr {
 		m_vertex_shader.abandon( );
 		m_textured_shader.abandon( );
 		m_colour_shader.abandon( );
+		m_backdrop[ 0 ].abandon( );
+		m_backdrop[ 1 ].abandon( );
+		m_backdrop_resolve.abandon( );
 	}
 
 	bool D3d9RenderInterface::device_alive( ) const noexcept {
@@ -102,7 +105,117 @@ namespace p2sr {
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
 		m_colour_shader.reset( );
+		release_backdrop( );
 		m_in_frame = false;
+	}
+
+	void D3d9RenderInterface::release_backdrop( ) noexcept {
+		m_backdrop[ 0 ].reset( );
+		m_backdrop[ 1 ].reset( );
+		m_backdrop_resolve.reset( );
+		m_backdrop_width  = 0;
+		m_backdrop_height = 0;
+		m_backdrop_ready  = false;
+	}
+
+	bool D3d9RenderInterface::capture_backdrop( std::int32_t width, std::int32_t height ) {
+		if( !m_in_frame || width <= 0 || height <= 0 )
+			return false;
+
+		m_backdrop_ready                = false;
+		const std::int32_t small_width  = width / 4 > 0 ? width / 4 : 1;
+		const std::int32_t small_height = height / 4 > 0 ? height / 4 : 1;
+		if( !m_backdrop[ 0 ] || small_width != m_backdrop_width || small_height != m_backdrop_height ) {
+			release_backdrop( );
+			for( com_ptr< IDirect3DTexture9 >& texture : m_backdrop ) {
+				if( FAILED( m_device->CreateTexture( static_cast< UINT >( small_width ), static_cast< UINT >( small_height ), 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8,
+				                                     D3DPOOL_DEFAULT, texture.put( ), nullptr ) ) ) {
+					release_backdrop( );
+					return false;
+				}
+			}
+			m_backdrop_width  = small_width;
+			m_backdrop_height = small_height;
+		}
+
+		com_ptr< IDirect3DSurface9 > back_buffer, first;
+		if( FAILED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) || FAILED( m_backdrop[ 0 ]->GetSurfaceLevel( 0, first.put( ) ) ) )
+			return false;
+
+		// the game's frame at a quarter of its size; a multisampled back
+		// buffer is resolved at full size first.
+		if( FAILED( m_device->StretchRect( back_buffer.get( ), nullptr, first.get( ), nullptr, D3DTEXF_LINEAR ) ) ) {
+			D3DSURFACE_DESC description{ };
+			if( FAILED( back_buffer->GetDesc( &description ) ) )
+				return false;
+			if( !m_backdrop_resolve && FAILED( m_device->CreateRenderTarget( description.Width, description.Height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE,
+			                                                                 m_backdrop_resolve.put( ), nullptr ) ) )
+				return false;
+			if( FAILED( m_device->StretchRect( back_buffer.get( ), nullptr, m_backdrop_resolve.get( ), nullptr, D3DTEXF_NONE ) ) ||
+			    FAILED( m_device->StretchRect( m_backdrop_resolve.get( ), nullptr, first.get( ), nullptr, D3DTEXF_LINEAR ) ) )
+				return false;
+		}
+
+		// the passes add four quarter-weight samples each.
+		m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+		m_device->SetRenderState( D3DRS_SRCBLEND, D3DBLEND_ONE );
+		m_device->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_ONE );
+		m_device->SetPixelShader( m_textured_shader.get( ) );
+		const D3DVIEWPORT9 small_viewport{ 0, 0, static_cast< DWORD >( small_width ), static_cast< DWORD >( small_height ), 0.0f, 1.0f };
+		m_device->SetViewport( &small_viewport );
+		const D3DMATRIX small_projection = ui_projection( static_cast< float >( small_width ), static_cast< float >( small_height ) );
+		m_device->SetVertexShaderConstantF( 0, &small_projection._11, 4 );
+		const float no_offset[ 4 ]{ };
+		m_device->SetVertexShaderConstantF( 4, no_offset, 1 );
+
+		// widening offsets (Kawase's blur): a soft blur from few passes.
+		blur_pass( m_backdrop[ 0 ].get( ), m_backdrop[ 1 ].get( ), 0.5f );
+		blur_pass( m_backdrop[ 1 ].get( ), m_backdrop[ 0 ].get( ), 1.5f );
+		blur_pass( m_backdrop[ 0 ].get( ), m_backdrop[ 1 ].get( ), 2.5f );
+		blur_pass( m_backdrop[ 1 ].get( ), m_backdrop[ 0 ].get( ), 3.5f );
+		blur_pass( m_backdrop[ 0 ].get( ), m_backdrop[ 1 ].get( ), 4.5f );
+
+		// back to the frame: the back buffer, its size and RmlUi's blending.
+		m_device->SetRenderTarget( 0, back_buffer.get( ) );
+		const D3DVIEWPORT9 viewport{ 0, 0, static_cast< DWORD >( width ), static_cast< DWORD >( height ), 0.0f, 1.0f };
+		m_device->SetViewport( &viewport );
+		m_device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
+		m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
+		m_device->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA );
+		m_device->SetTexture( 0, nullptr );
+		m_textured = true;
+
+		m_backdrop_ready = true;
+		return true;
+	}
+
+	void D3d9RenderInterface::blur_pass( IDirect3DTexture9* source, IDirect3DTexture9* target, float offset ) {
+		com_ptr< IDirect3DSurface9 > surface;
+		if( FAILED( target->GetSurfaceLevel( 0, surface.put( ) ) ) )
+			return;
+
+		m_device->SetRenderTarget( 0, surface.get( ) );
+		m_device->SetTexture( 0, source );
+
+		const float    width  = static_cast< float >( m_backdrop_width );
+		const float    height = static_cast< float >( m_backdrop_height );
+		const D3DCOLOR weight = to_d3d_colour( 64, 64, 64, 64 );
+		const float    du = offset / width, dv = offset / height;
+		const float    corners[ 4 ][ 2 ]{ { -du, -dv }, { du, -dv }, { -du, dv }, { du, dv } };
+		// the first sample replaces what the target held, the others add.
+		bool first = true;
+		for( const auto& corner : corners ) {
+			m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, first ? FALSE : TRUE );
+			first               = false;
+			const float       u = corner[ 0 ], v = corner[ 1 ];
+			const ui_vertex_t quad[ 4 ]{
+			    { 0.0f, 0.0f, 0.0f, weight, u, v },
+			    { width, 0.0f, 0.0f, weight, 1.0f + u, v },
+			    { 0.0f, height, 0.0f, weight, u, 1.0f + v },
+			    { width, height, 0.0f, weight, 1.0f + u, 1.0f + v },
+			};
+			m_device->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, quad, sizeof( ui_vertex_t ) );
+		}
 	}
 
 	bool D3d9RenderInterface::create_shaders( ) {
@@ -268,9 +381,17 @@ namespace p2sr {
 		const float offset[ 4 ]{ translation.x, translation.y, 0.0f, 0.0f };
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
 
+		// the backdrop draws nothing until a capture succeeded.
+		IDirect3DTexture9* bound = reinterpret_cast< IDirect3DTexture9* >( texture );
+		if( texture == backdrop_handle( ) ) {
+			if( !m_backdrop_ready )
+				return;
+			bound = m_backdrop[ 1 ].get( );
+		}
+
 		// without a texture the vertex colour is used as is.
 		const bool textured = texture != 0;
-		m_device->SetTexture( 0, textured ? reinterpret_cast< IDirect3DTexture9* >( texture ) : nullptr );
+		m_device->SetTexture( 0, textured ? bound : nullptr );
 		if( textured != m_textured ) {
 			m_device->SetPixelShader( textured ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 			m_textured = textured;
@@ -292,6 +413,15 @@ namespace p2sr {
 	}
 
 	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) {
+		// the backdrop's handle stands for whatever texture holds it now.
+		// RmlUi passes the path without its leading slash.
+		const char*       name   = backdrop_source + 1;
+		const std::size_t length = std::strlen( name );
+		if( source.size( ) >= length && source.compare( source.size( ) - length, length, name ) == 0 ) {
+			texture_dimensions = { 16, 9 };
+			return backdrop_handle( );
+		}
+
 		Rml::FileInterface*   files = Rml::GetFileInterface( );
 		const Rml::FileHandle file  = files ? files->Open( source ) : 0;
 		if( !file )
@@ -321,7 +451,8 @@ namespace p2sr {
 
 	void D3d9RenderInterface::ReleaseTexture( Rml::TextureHandle texture ) {
 		// RmlUi may release its textures at process exit, after DXVK is gone.
-		if( texture && device_alive( ) )
+		// the backdrop's handle isn't a texture RmlUi owns.
+		if( texture && texture != backdrop_handle( ) && device_alive( ) )
 			reinterpret_cast< IDirect3DTexture9* >( texture )->Release( );
 	}
 

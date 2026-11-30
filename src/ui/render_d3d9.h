@@ -72,6 +72,22 @@ namespace p2sr {
 			m_shutting_down = true;
 		}
 
+		// the game's frame behind a screen, blurred (#246): an image source a
+		// document's decorator names, e.g. the pause menu's
+		// "decorator: image( /p2sr/backdrop fill )". It shows the last
+		// capture_backdrop( ), or nothing until one succeeded.
+		static constexpr const char* backdrop_source{ "/p2sr/backdrop" };
+
+		// between begin_frame and end_frame, before anything is drawn: copy
+		// the back buffer at a quarter of its size and blur it in a few
+		// passes, then go back to drawing on the back buffer. The work runs
+		// once per call, never per frame. false when the device refused a
+		// step; the backdrop then shows nothing.
+		bool capture_backdrop( std::int32_t width, std::int32_t height );
+
+		// free the backdrop's textures.
+		void release_backdrop( ) noexcept;
+
 		// Rml::RenderInterface
 		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) override;
 		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation, Rml::TextureHandle texture ) override;
@@ -96,6 +112,17 @@ namespace p2sr {
 		// looked up once set_shutting_down( ) was called.
 		bool device_alive( ) const noexcept;
 
+		// one blur pass: source drawn four times into target, each offset
+		// diagonally by offset texels and sampled bilinearly, so each pass
+		// averages 16 texels.
+		void blur_pass( IDirect3DTexture9* source, IDirect3DTexture9* target, float offset );
+
+		// the handle RmlUi holds for the backdrop: this object's address,
+		// never a texture, so it stays valid while the texture is remade.
+		Rml::TextureHandle backdrop_handle( ) const noexcept {
+			return reinterpret_cast< Rml::TextureHandle >( this );
+		}
+
 		IDirect3DDevice9*                 m_device{ };
 		com_ptr< IDirect3DStateBlock9 >   m_state_block;
 		com_ptr< IDirect3DSurface9 >      m_saved_target;
@@ -108,5 +135,14 @@ namespace p2sr {
 		bool                              m_textured{ true };
 		bool                              m_shutting_down{ };
 		std::unique_ptr< ui_vertex_t[] >  m_line_vertices;  // 2 per line, ScreenLines::capacity lines
+
+		// the backdrop: two render targets the passes go back and forth
+		// between (the result ends in the second), and a full-size copy for a
+		// multisampled back buffer, which can't be scaled directly.
+		com_ptr< IDirect3DTexture9 > m_backdrop[ 2 ];
+		com_ptr< IDirect3DSurface9 > m_backdrop_resolve;
+		std::int32_t                 m_backdrop_width{ };
+		std::int32_t                 m_backdrop_height{ };
+		bool                         m_backdrop_ready{ };
 	};
 }

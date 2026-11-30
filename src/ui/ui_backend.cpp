@@ -532,6 +532,12 @@ namespace p2sr {
 			}
 			for( ui_command_t& command : commands )
 				apply( command );
+
+			// the last screen closed: the blurred game frame goes with it.
+			if( m_open_screens.load( std::memory_order_relaxed ) == 0 ) {
+				m_render->release_backdrop( );
+				m_backdrop_wanted = false;
+			}
 		}
 
 		// the back buffer can change without a Reset we saw (a video mode set
@@ -550,6 +556,7 @@ namespace p2sr {
 			m_width  = width;
 			m_height = height;
 			m_context->SetDimensions( { width, height } );
+			m_backdrop_wanted = m_backdrop_wanted || m_open_screens.load( std::memory_order_relaxed ) > 0;
 			m_context->SetDensityIndependentPixelRatio( ui_dp_ratio( height ) );
 		}
 
@@ -574,6 +581,15 @@ namespace p2sr {
 				m_context->Update( );
 		}
 		if( m_render->begin_frame( width, height ) ) {
+			// before anything of ours is drawn, the back buffer holds only the
+			// game's frame.
+			if( m_backdrop_wanted ) {
+				m_backdrop_wanted  = false;
+				const auto started = std::chrono::steady_clock::now( );
+				m_render->capture_backdrop( width, height );
+				const auto duration = std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - started ).count( );
+				m_backdrop_us.store( static_cast< std::uint32_t >( duration ), std::memory_order_relaxed );
+			}
 			m_render->draw_lines( lines, line_count );
 			if( documents )
 				m_context->Render( );
@@ -922,7 +938,8 @@ namespace p2sr {
 				}
 				if( screen.m_document && !screen.m_open ) {
 					screen.m_document->Show( );
-					screen.m_open = true;
+					m_backdrop_wanted = true;
+					screen.m_open     = true;
 					return;
 				}
 				break;

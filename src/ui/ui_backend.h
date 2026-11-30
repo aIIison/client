@@ -196,6 +196,13 @@ namespace p2sr {
 			return m_warnings.load( std::memory_order_relaxed );
 		}
 
+		// how long the last backdrop capture took on the presenting thread,
+		// in microseconds (#246): the copy and the blur passes, sent to the
+		// GPU once per screen that opens. 0 before the first.
+		std::uint32_t backdrop_us( ) const noexcept {
+			return m_backdrop_us.load( std::memory_order_relaxed );
+		}
+
 		// save the back buffer, UI included, as a 32-bit BMP once the UI has
 		// been drawing for delay_ms more milliseconds: the in-game check for
 		// -p2sr_ui_test and the background test runner (#26). Requests run in
@@ -334,6 +341,12 @@ namespace p2sr {
 		std::int32_t                           m_width{ };
 		std::int32_t                           m_height{ };
 		bool                                   m_rml_started{ };
+
+		// a screen opened or the size changed while one is open: the next
+		// frame copies and blurs the game's frame for documents that show
+		// it (D3d9RenderInterface::backdrop_source). render thread only.
+		bool                         m_backdrop_wanted{ };
+		std::atomic< std::uint32_t > m_backdrop_us{ };
 		struct capture_t {
 			std::string                           m_path;
 			std::chrono::milliseconds             m_delay;

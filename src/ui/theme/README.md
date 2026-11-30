@@ -135,4 +135,7 @@ Nothing here animates or transitions except the chamber backdrop's crossfade and
 menu's slow drift (an opacity transition and a transform animation, neither needs layout), so
 static content is laid out once and only changes when its data does. The backdrop's blur is
 baked into its pictures for the same reason. The HUD panels are translucent but have no backdrop blur: a blur would cost a
-full-screen pass every frame. The ground grid is a decorator, built into geometry once.
+full-screen pass every frame. The pause menu's blurred game frame (`decorator: image( /p2sr/backdrop
+fill )`, #246) is blurred once when a screen opens, at a quarter of the screen's size, and then
+drawn as one textured quad; it shows nothing when the copy fails. The ground grid is a decorator,
+built into geometry once.
