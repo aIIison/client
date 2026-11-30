@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "bridge_logic.h"
 #include "console_commands.h"
+#include "coop_logic.h"
 #include "detour.h"
 #include "engine_signatures.h"
 #include "functor.h"
@@ -112,6 +113,25 @@ namespace p2sr::tests {
 			static_assert( sdk::IBaseClientDLL::frame_stage_notify_slot == 35 );
 			static_assert( sdk::IServerGameDLL::game_frame_slot == 4 );
 			static_assert( sdk::IPlayerInfoManager::get_global_vars_slot == 1 );
+			// the coop guest's (docs/re/coop.md): no destructor in these
+			// interfaces, so the same on both compilers.
+			static_assert( sdk::IBaseClientDLL::get_all_classes_slot == 8 );
+			static_assert( sdk::IBaseClientDLL::dispatch_user_message_slot == 36 );
+			static_assert( sdk::IClientEntityList::get_client_networkable_slot == 0 );
+			static_assert( sdk::IClientEntityList::get_client_entity_slot == 3 );
+			static_assert( sdk::IClientEntityList::get_highest_entity_index_slot == 6 );
+			static_assert( sdk::IClientEntityList::networkable_get_client_class_slot == 2 );
+			static_assert( sdk::IVEngineServer::client_command_slot == 39 );
+			static_assert( sdk::IVEngineServer::get_client_convar_value_slot == 55 );
+			// ScoreboardTempUpdate is the 61st user message on both sides; the
+			// model lookup sits after the destructor (one slot on MSVC, two on
+			// GCC) or is unavailable.
+			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
+			if( signatures.scoreboard_message_type != 60 )
+				return false;
+			const std::size_t model_index = signatures.model_info_get_model_index_slot;
+			if( model_index != 0 && model_index != 2 && model_index != 3 )
+				return false;
 			// MSVC: after IHandleEntity's three slots and GetCollideable and
 			// GetNetworkable; GCC adds a destructor pair in front.
 			const std::size_t base_entity = game::portal2_engine_signatures( ).server_unknown_get_base_entity_slot;
@@ -207,6 +227,174 @@ namespace p2sr::tests {
 			return ticks_from_seconds( seconds, interval ) == 60 * 60 && ticks_from_seconds( 0.0f, interval ) == 0 &&
 			       ticks_from_seconds( interval * 0.4f, interval ) == 0 && ticks_from_seconds( interval * 0.6f, interval ) == 1 &&
 			       ticks_from_seconds( 1.0f, 0.0f ) == 0 && ticks_from_seconds( -1.0f, interval ) == 0;
+		}
+
+		// a ScoreboardTempUpdate time back to ticks: the server truncates the
+		// seconds * 100, and the float sum of the intervals may sit just under
+		// a whole cent, one cent short.
+		bool test_ticks_from_centiseconds( ) {
+			constexpr float interval = 1.0f / 60.0f;
+			for( std::int32_t ticks = 0; ticks <= 1000000; ++ticks ) {
+				const auto centiseconds = static_cast< std::int32_t >( static_cast< std::int64_t >( ticks ) * 100 / 60 );
+				if( ticks_from_centiseconds( centiseconds, interval ) != ticks )
+					return false;
+				if( ticks && ticks % 3 == 0 && ticks_from_centiseconds( centiseconds - 1, interval ) != ticks )
+					return false;
+			}
+
+			// the game's own float sum for a minute, as the server sends it.
+			float seconds = 0.0f;
+			for( int tick = 0; tick < 60 * 60; ++tick )
+				seconds += interval;
+			return ticks_from_centiseconds( static_cast< std::int32_t >( seconds * 100.0f ), interval ) == 60 * 60 &&
+			       ticks_from_centiseconds( 100, 0.0f ) == 0 && ticks_from_centiseconds( -1, interval ) == 0;
+		}
+
+		// the end node's skin: 3 none, 2 the second team, 1 the first, 0 both.
+		bool test_cm_end_flags( ) {
+			cm_end_flags_t flags{ true, true };
+			if( !cm_end_flags_from_skin( 3, flags ) || flags.m_first || flags.m_second )
+				return false;
+			if( !cm_end_flags_from_skin( 2, flags ) || flags.m_first || !flags.m_second )
+				return false;
+			if( !cm_end_flags_from_skin( 1, flags ) || !flags.m_first || flags.m_second )
+				return false;
+			if( !cm_end_flags_from_skin( 0, flags ) || !flags.m_first || !flags.m_second )
+				return false;
+			return !cm_end_flags_from_skin( 4, flags ) && !cm_end_flags_from_skin( -1, flags );
+		}
+
+		// networked fields from synthetic receive tables: own fields first,
+		// nested offsets add up, a path walks into an embedded table.
+		bool test_recv_prop_offset( ) {
+			sdk::recv_prop_t stats_props[ 2 ]{ };
+			stats_props[ 0 ].m_name   = "iNumPortalsPlaced";
+			stats_props[ 0 ].m_offset = 4;
+			stats_props[ 1 ].m_name   = "fNumSecondsTaken";
+			stats_props[ 1 ].m_offset = 0xc;
+			sdk::recv_table_t stats{ stats_props, 2, nullptr, "DT_PortalPlayerStatistics", false, false };
+
+			sdk::recv_prop_t base_props[ 2 ]{ };
+			base_props[ 0 ].m_name   = "m_iTeamNum";
+			base_props[ 0 ].m_offset = 0xf0;
+			base_props[ 1 ].m_name   = "m_nSkin";
+			base_props[ 1 ].m_offset = 0x200;
+			sdk::recv_table_t base{ base_props, 2, nullptr, "DT_BaseEntity", false, false };
+
+			sdk::recv_prop_t player_props[ 3 ]{ };
+			player_props[ 0 ].m_name       = "baseclass";
+			player_props[ 0 ].m_data_table = &base;
+			player_props[ 1 ].m_name       = "m_StatsThisLevel";
+			player_props[ 1 ].m_data_table = &stats;
+			player_props[ 1 ].m_offset     = 0x23c8;
+			player_props[ 2 ].m_name       = "m_nSkin";
+			player_props[ 2 ].m_offset     = 0x300;
+			sdk::recv_table_t player{ player_props, 3, nullptr, "DT_Portal_Player", false, false };
+
+			return recv_prop_offset( &player, "m_StatsThisLevel.fNumSecondsTaken" ) == 0x23c8 + 0xc &&
+			       recv_prop_offset( &player, "m_StatsThisLevel.iNumPortalsPlaced" ) == 0x23c8 + 4 && recv_prop_offset( &player, "m_iTeamNum" ) == 0xf0 &&
+			       recv_prop_offset( &player, "m_nSkin" ) == 0x300 && recv_prop_offset( &player, "m_StatsThisLevel" ) == 0x23c8 &&
+			       recv_prop_offset( &player, "m_StatsThisLevel.m_iTeamNum" ) == -1 && recv_prop_offset( &player, "m_nSkin.x" ) == -1 &&
+			       recv_prop_offset( &player, "m_iTeam" ) == -1 && recv_prop_offset( &player, ".m_nSkin" ) == -1 && recv_prop_offset( &player, "" ) == -1 &&
+			       recv_prop_offset( nullptr, "m_nSkin" ) == -1;
+		}
+
+		bool test_find_client_class( ) {
+			sdk::client_class_t portal{ nullptr, nullptr, "CProp_Portal", nullptr, nullptr, 2 };
+			sdk::client_class_t animating{ nullptr, nullptr, "CBaseAnimating", nullptr, &portal, 1 };
+			sdk::client_class_t player{ nullptr, nullptr, "CPortal_Player", nullptr, &animating, 0 };
+			return find_client_class( &player, "CProp_Portal" ) == &portal && find_client_class( &player, "CPortal_Player" ) == &player &&
+			       !find_client_class( &player, "CProp_Portal2" ) && !find_client_class( nullptr, "CProp_Portal" ) && !find_client_class( &player, nullptr );
+		}
+
+		// the setting's value and the host's sync lines.
+		bool test_coop_text( ) {
+			std::int32_t protocol{ };
+			if( !parse_coop_protocol( "1", protocol ) || protocol != 1 || !parse_coop_protocol( "12", protocol ) || protocol != 12 )
+				return false;
+			for( const char* bad : { "", "0", "01", "-1", "1a", " 1", "99999999999" } ) {
+				if( parse_coop_protocol( bad, protocol ) )
+					return false;
+			}
+			if( parse_coop_protocol( nullptr, protocol ) )
+				return false;
+
+			if( !coop_line_safe( "start 120 sp_a1_intro1" ) )
+				return false;
+			for( const char* bad : { "", "a;quit", "a\"b", "a\nb", "a\tb" } ) {
+				if( coop_line_safe( bad ) )
+					return false;
+			}
+			std::string line( max_coop_line, 'a' );
+			if( !coop_line_safe( line.c_str( ) ) )
+				return false;
+			line += 'a';
+			return !coop_line_safe( line.c_str( ) ) && !coop_line_safe( nullptr ) && handle_index( 0x00050003u ) == 3;
+		}
+
+		// the host learns from the setting and says hello once; a stock guest
+		// is taken for stock after ten seconds; a guest that leaves is asked again.
+		bool test_coop_partner_host( ) {
+			CoopPartnerTracker coop;
+			coop.frame( coop_role_t::none, false, false, 0.0f );
+			if( coop.partner( ) != coop_partner_t::none )
+				return false;
+
+			coop.frame( coop_role_t::host, false, false, 1.0f );
+			if( coop.partner( ) != coop_partner_t::unknown || coop.host_setting( "1" ) )
+				return false;
+			coop.frame( coop_role_t::host, false, true, 2.0f );
+			if( coop.host_setting( "" ) || coop.partner( ) != coop_partner_t::unknown )
+				return false;
+			coop.frame( coop_role_t::host, false, true, 11.9f );
+			if( coop.partner( ) != coop_partner_t::unknown )
+				return false;
+			coop.frame( coop_role_t::host, false, true, 12.0f );
+			if( coop.partner( ) != coop_partner_t::stock || coop.protocol( ) != 0 )
+				return false;
+
+			// a late setting still counts; the hello goes once.
+			if( !coop.host_setting( "1" ) || coop.partner( ) != coop_partner_t::p2sr || coop.protocol( ) != 1 || coop.host_setting( "1" ) )
+				return false;
+			if( coop.host_setting( "" ) || coop.partner( ) != coop_partner_t::stock )
+				return false;
+
+			// the guest left: the next one is asked and greeted again.
+			coop.frame( coop_role_t::host, false, false, 13.0f );
+			if( coop.partner( ) != coop_partner_t::unknown )
+				return false;
+			coop.frame( coop_role_t::host, false, true, 14.0f );
+			if( !coop.host_setting( "2" ) || coop.protocol( ) != 2 )
+				return false;
+
+			// splitscreen has no channel.
+			coop.frame( coop_role_t::host, true, true, 15.0f );
+			return coop.partner( ) == coop_partner_t::splitscreen && !coop.host_setting( "1" ) && !coop.guest_hello( 1 ) && coop.protocol( ) == 0;
+		}
+
+		// the guest counts only the time it plays, and the hello wins.
+		bool test_coop_partner_guest( ) {
+			CoopPartnerTracker coop;
+			coop.frame( coop_role_t::guest, false, false, 0.0f );
+			if( coop.partner( ) != coop_partner_t::unknown || coop.host_setting( "1" ) )
+				return false;
+			coop.frame( coop_role_t::guest, false, true, 30.0f );
+			coop.frame( coop_role_t::guest, false, false, 35.0f );
+			coop.frame( coop_role_t::guest, false, true, 50.0f );
+			coop.frame( coop_role_t::guest, false, true, 59.0f );
+			if( coop.partner( ) != coop_partner_t::unknown )
+				return false;
+			if( coop.guest_hello( 0 ) || !coop.guest_hello( 1 ) || coop.partner( ) != coop_partner_t::p2sr || coop.protocol( ) != 1 )
+				return false;
+			coop.frame( coop_role_t::guest, false, true, 70.0f );
+			if( coop.partner( ) != coop_partner_t::p2sr )
+				return false;
+
+			// a new connection starts over, and a silent host is stock.
+			coop.frame( coop_role_t::none, false, false, 71.0f );
+			coop.frame( coop_role_t::guest, false, true, 72.0f );
+			coop.frame( coop_role_t::guest, false, true, 82.0f );
+			return coop.partner( ) == coop_partner_t::stock && std::strcmp( coop_partner_name( coop_partner_t::stock ), "stock" ) == 0;
 		}
 
 		bool test_map_names( ) {
@@ -323,6 +511,18 @@ namespace p2sr::tests {
 			timer.finish( 2.0f * interval, 31, interval );
 			const cm_timer_change_t again = timer.sample( true, interval, 40, interval );
 			return !again.m_stopped && again.m_started && again.m_start_tick == 39;
+		}
+
+		// a coop finish takes the ticks the official result stands for.
+		bool test_cm_timer_finish_ticks( ) {
+			constexpr float interval = 1.0f / 60.0f;
+			CmTimerTracker  timer;
+			if( timer.finish_ticks( 10, 5 ).m_stopped )
+				return false;
+
+			timer.sample( true, interval, 100, interval );
+			const cm_timer_change_t stop = timer.finish_ticks( 1234, 1300 );
+			return stop.m_stopped && stop.m_finished && stop.m_ticks == 1234 && stop.m_stop_tick == 1300 && !timer.running( ) && !timer.finish_ticks( 1, 1301 ).m_stopped;
 		}
 
 		// every level event fires exactly once, and restart only for the same
@@ -686,10 +886,18 @@ namespace p2sr::tests {
 		    { "bridge_slots", test_bridge_slots },
 		    { "bridge_signatures", test_bridge_signatures },
 		    { "ticks_from_seconds", test_ticks_from_seconds },
+		    { "ticks_from_centiseconds", test_ticks_from_centiseconds },
+		    { "cm_end_flags", test_cm_end_flags },
+		    { "recv_prop_offset", test_recv_prop_offset },
+		    { "find_client_class", test_find_client_class },
+		    { "coop_text", test_coop_text },
+		    { "coop_partner_host", test_coop_partner_host },
+		    { "coop_partner_guest", test_coop_partner_guest },
 		    { "map_names", test_map_names },
 		    { "variant_text", test_variant_text },
 		    { "cm_timer", test_cm_timer },
 		    { "cm_timer_reset", test_cm_timer_reset },
+		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },
 		    { "level_tracker", test_level_tracker },
 		    { "detour", test_detour },
 		    { "player_info_and_demos", test_player_info_and_demos },
