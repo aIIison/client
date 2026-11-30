@@ -8,10 +8,6 @@
 
 namespace p2sr::practice {
 	namespace {
-		bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept {
-			return chapter < cm::chapter_count && map.m_mode == cm_chapters[ chapter ].m_mode && map.m_chapter == cm_chapters[ chapter ].m_number;
-		}
-
 		const ui_field_t row_fields[]{
 		    { "index", ui_value_t::integer, offsetof( map_row_t, m_index ), 0 },
 		    { "number", ui_value_t::text, offsetof( map_row_t, m_number ), sizeof( map_row_t::m_number ) },
@@ -29,7 +25,7 @@ namespace p2sr::practice {
 		const cm_map_t* maps = game_maps( );
 		std::size_t     count{ };
 		for( std::size_t index = 0; index < game_map_count && count < capacity; ++index ) {
-			if( !in_chapter( maps[ index ], chapter ) )
+			if( !cm::in_chapter( maps[ index ], chapter ) )
 				continue;
 
 			map_row_t& row = rows[ count++ ];
@@ -49,7 +45,7 @@ namespace p2sr::practice {
 				continue;
 
 			for( std::size_t candidate = 0; candidate < cm::chapter_count; ++candidate ) {
-				if( in_chapter( maps[ entry ], candidate ) ) {
+				if( cm::in_chapter( maps[ entry ], candidate ) ) {
 					chapter = candidate;
 					index   = static_cast< std::int32_t >( entry );
 					return true;

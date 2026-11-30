@@ -13,15 +13,6 @@
 
 namespace p2sr::fullgame {
 	namespace {
-		constexpr const char* none_text = "\xE2\x80\x94";
-
-		void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept {
-			if( ticks == no_time )
-				copy_text( buffer, size, none_text );
-			else
-				timer::format_time( ticks, buffer, size );
-		}
-
 		const ui_field_t category_fields[]{
 		    { "index", ui_value_t::integer, offsetof( category_row_t, m_index ), 0 },
 		    { "name", ui_value_t::text, offsetof( category_row_t, m_name ), sizeof( category_row_t::m_name ) },
@@ -97,13 +88,13 @@ namespace p2sr::fullgame {
 			view.m_category = row.m_index;
 			copy_text( view.m_name, category.m_name );
 			view.m_has_pb = stats.m_pb_ticks != no_time;
-			format_or_none( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
+			cm::format_or_none( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 			view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
 			std::array< split_t, max_store_splits > golds{ };
 			const std::size_t                       gold_count  = store.gold_splits( category.m_first_map, key, golds.data( ), golds.size( ) );
 			const std::int32_t                      sum_of_best = timer::sum_of_best( golds.data( ), gold_count );
 			view.m_has_sum_of_best                              = sum_of_best != no_time;
-			format_or_none( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
+			cm::format_or_none( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 		}
 
 		// Continue: the newest save, and how old it is.
@@ -123,7 +114,7 @@ namespace p2sr::fullgame {
 
 		const cm_map_t* maps = game_maps( );
 		for( std::size_t index = 0; index < game_map_count; ++index ) {
-			if( maps[ index ].m_mode == cm_chapters[ chapter ].m_mode && maps[ index ].m_chapter == cm_chapters[ chapter ].m_number )
+			if( cm::in_chapter( maps[ index ], chapter ) )
 				return maps[ index ].m_file;
 		}
 
