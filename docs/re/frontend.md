@@ -258,9 +258,19 @@ test run; hiding its parent covers it whenever it opens.
 - **Signature (Windows):** n/a, the interface string and vtable slots.
 - **Signature (Linux):** the same slots: `IAppSystem` has no virtual destructor, so GCC adds
   no destructor pair (as for `VMaterialSystem080`, whose Windows slots the bridge uses on
-  Linux). **Unverified: needs `bin/linux32/inputsystem.so`** (#179): find
-  `InputStackSystemVersion001`, its factory and vtable, and check that entries 8, 10, 11 and
-  13 push, enable, set visibility and set capture as above.
+  Linux). **Read from `bin/linux32/inputsystem.so`** (`68637105…`, #179): the
+  initializer `0xda70` registers `InputStackSystemVersion001` with its factory `0xfea0`, for
+  the global object `0x514a4`, whose vtable is `0x37358` (16 entries). Its entries are:
+  - 8 (`0x101f0`): push. It allocates an 8-byte context with enabled and cursor visible on
+    (`+4`, `+5`) and capture off (`+6`), puts it on top of the stack and recomputes.
+  - 10 (`0x10160`): enable (`+4`). Turning a context off also turns its capture off, through
+    slot 13 (`+52` in the vtable).
+  - 11 (`0x10080`): cursor visible (`+5`).
+  - 13 (`0x100e0`): mouse capture (`+6`).
+
+  All four end in the same recompute (`0xffe0`), as on Windows. Read and decompiled in IDA
+  (idalib) on a copy: REA's Ghidra provider on this host reads only PE files. Not run in the
+  game on Linux (game launches are stopped on that machine, decisions log 2026-11-30).
 - **How found:** in `vguimatsurface.dll`, `VGUI_Surface031`'s factory gives the surface
   object and its constructor the vtable (`0x100c4ed4`); `CalculateMouseVisible` was matched by
   its popup walk and its calls to slots 55, 64 and 65; its end calls slot 10 of the global
@@ -281,9 +291,9 @@ test run; hiding its parent covers it whenever it opens.
   `ev_b4aaf4ff8357` and `ev_7be4e970b91b` (interface table), `ev_203d951a9516` (references),
   `ev_264c57c71225`, `ev_25a43d75a3bc`, `ev_94c03fe7425a`, `ev_adff3093dcaf` (the pushes and
   pops).
-- **Confidence:** observed on Windows; the Linux slots are inferred.
+- **Confidence:** observed on Windows and on Linux (statically).
 - **Status:** Windows verified statically; not yet seen in the game (the maintainer checks by
-  hand, #177). Linux unverified (#179).
+  hand, #177). Linux verified statically (#179); not run in the game there.
 - **Risks:** a game update that reorders `IInputStackSystem`, or a context the game pushes
   after start-up (it would sit above ours and win while enabled). Without the interface the
   cursor stays the game's and `p2sr_status` says why; it never crashes the game.
