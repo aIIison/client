@@ -29,8 +29,8 @@ namespace p2sr::game_options {
 		key,     // a key binding: press a key to bind it
 	};
 
-	// the display modes mat_setvideomode sets; unknown until the engine says
-	// (#154) or the player picks one.
+	// the display modes mat_setvideomode sets; unknown when the engine can't
+	// say (p2sr_status says why), until the player picks one.
 	enum class display_mode_t : std::int32_t {
 		unknown = -1,
 		fullscreen,
@@ -60,13 +60,9 @@ namespace p2sr::game_options {
 		// the current video mode; false when not even the size is known.
 		bool ( *m_video_mode )( void* context, video_mode_t& mode );
 
-		// the command bound to an engine key code (empty for none); null
-		// until the engine offers it (#154). Then the binds come from
-		// m_config_file and the ones set here.
+		// the command bound to an engine key code (null or empty for none),
+		// as the engine holds it now; binds made in the console count too.
 		const char* ( *m_binding )( void* context, std::int32_t code );
-
-		// the game's config.cfg, only ever read; may be null.
-		const char* m_config_file;
 
 		void* m_context;
 	};
@@ -97,11 +93,6 @@ namespace p2sr::game_options {
 	struct bind_table_t {
 		std::array< std::array< char, max_bind_length >, bind_code_count > m_commands{ };
 	};
-
-	// the bind lines of a config file ("bind "KEY" "command"", "unbind KEY",
-	// "unbindall") into binds, by the engine's key names in any case. keys
-	// it can't name (a controller's) are left out; other lines are ignored.
-	void parse_binds( const std::string& text, bind_table_t& binds );
 
 	// whether a bind holds the command as one of its ';'-separated parts.
 	bool bind_has( const char* bind, const char* command ) noexcept;
@@ -191,9 +182,8 @@ namespace p2sr::game_options {
 		std::array< value_t, max_options >               m_values{ };
 		video_mode_t                                     m_video{ };
 		bool                                             m_video_known{ };
-		display_mode_t                                   m_display{ display_mode_t::unknown };  // picked here, until the engine says
+		display_mode_t                                   m_display{ display_mode_t::unknown };  // picked here when the engine can't say
 		bind_table_t                                     m_binds{ };
-		std::array< bool, bind_code_count >              m_set_here{ };  // binds this page set, kept over a config re-read
 		std::size_t                                      m_capturing{ no_option };
 		std::array< char, 96 >                           m_last_note{ };  // what the last bind replaced
 		std::size_t                                      m_last_option{ no_option };

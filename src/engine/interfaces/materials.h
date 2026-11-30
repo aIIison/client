@@ -203,10 +203,48 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VMaterialSystem080 owns material reloads and render contexts.
+	// MaterialSystem_Config_t, the material system's current video config:
+	// only the video mode's size and the flags are read. The engine's
+	// mat_setvideomode sets the windowed and no-border flags, and OverrideConfig
+	// copies the whole config into the material system's own
+	// (docs/re/engine_events.md).
+	class MaterialSystemConfig final {
+	public:
+		static constexpr std::size_t width_offset{ 0x0 };
+		static constexpr std::size_t height_offset{ 0x4 };
+		static constexpr std::size_t flags_offset{ 0x34 };
+
+		static constexpr std::uint32_t flag_windowed{ 1u << 0 };
+		static constexpr std::uint32_t flag_no_window_border{ 1u << 17 };
+
+		int Width( ) const noexcept {
+			return read< int >( width_offset );
+		}
+
+		int Height( ) const noexcept {
+			return read< int >( height_offset );
+		}
+
+		std::uint32_t Flags( ) const noexcept {
+			return read< std::uint32_t >( flags_offset );
+		}
+
+	private:
+		template < typename value_t >
+		value_t read( std::size_t offset ) const noexcept {
+			value_t value{ };
+			std::memcpy( &value, reinterpret_cast< const std::uint8_t* >( this ) + offset, sizeof( value ) );
+			return value;
+		}
+	};
+
+	// VMaterialSystem080 owns material reloads, render contexts and the
+	// video config.
 	class IMaterialSystem final : public Interface {
 	public:
 		static constexpr const char* version{ "VMaterialSystem080" };
+		// returns the material system's one config (mov eax, offset; ret).
+		static constexpr std::size_t get_current_config_slot{ 21 };
 		static constexpr std::size_t reload_textures_slot{ 79 };
 		static constexpr std::size_t reload_materials_slot{ 80 };
 		static constexpr std::size_t get_render_context_slot{ 113 };
@@ -215,6 +253,11 @@ namespace p2sr::sdk {
 		// format, depth mode, texture flags, rt flags ).
 		static constexpr std::size_t find_material_slot{ 82 };
 		static constexpr std::size_t create_named_render_target_slot{ 97 };
+
+		const MaterialSystemConfig* GetCurrentConfigForVideoCard( ) {
+			using function_t = const MaterialSystemConfig*(P2SR_THISCALL*)( void* );
+			return invoke< get_current_config_slot, function_t >( );
+		}
 
 		IMaterial* FindMaterial( const char* name, const char* group, bool complain, const char* filter ) {
 			using function_t = IMaterial*(P2SR_THISCALL*)( void*, const char*, const char*, bool, const char* );

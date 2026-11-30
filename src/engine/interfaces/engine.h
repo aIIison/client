@@ -4,8 +4,8 @@
 
 namespace p2sr::sdk {
 
-	// VEngineClient015: screen size, client count, level and demo state, and
-	// console commands. Portal 2 has one slot more than the Alien Swarm SDK
+	// VEngineClient015: screen size, client count, key bindings, level and
+	// demo state, and console commands. Portal 2 has one slot more than the Alien Swarm SDK
 	// between IsDrawingLoadingImage and GetLevelName, and one fewer again
 	// before ExecuteClientCmd (docs/re/engine_events.md).
 	class IVEngineClient final : public Interface {
@@ -17,6 +17,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t get_local_player_slot{ 12 };
 		static constexpr std::size_t world_to_screen_matrix_slot{ 37 };
 		static constexpr std::size_t get_max_clients_slot{ 20 };
+		static constexpr std::size_t key_binding_for_key_slot{ 22 };
 		static constexpr std::size_t is_in_game_slot{ 25 };
 		static constexpr std::size_t is_connected_slot{ 26 };
 		static constexpr std::size_t is_drawing_loading_image_slot{ 27 };
@@ -28,6 +29,9 @@ namespace p2sr::sdk {
 		static constexpr std::size_t client_cmd_unrestricted_slot{ 108 };
 		static constexpr std::size_t active_split_screen_slot{ 127 };
 		static constexpr std::size_t is_split_screen_active_slot{ 132 };
+		// the engine's ButtonCode_t count: Key_BindingForKey answers null for a
+		// code at or past it (docs/re/engine_events.md).
+		static constexpr int button_code_count{ 0x2a3 };
 
 		bool Con_IsVisible( ) {
 			using function_t = bool( P2SR_THISCALL* )( void* );
@@ -91,6 +95,13 @@ namespace p2sr::sdk {
 		void GetScreenSize( int& width, int& height ) {
 			using function_t = void( P2SR_THISCALL* )( void*, int&, int& );
 			invoke< get_screen_size_slot, function_t >( width, height );
+		}
+
+		// the command bound to a key code (ButtonCode_t), the engine's own
+		// string; null when nothing is bound.
+		const char* Key_BindingForKey( int code ) {
+			using function_t = const char*(P2SR_THISCALL*)( void*, int );
+			return invoke< key_binding_for_key_slot, function_t >( code );
 		}
 
 		int GetMaxClients( ) {

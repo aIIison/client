@@ -11,8 +11,9 @@ Task 1.3 (#8). Feeds every feature that listens to `core/events.h` or reads
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | image base `0x10000000` |
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | image base `0x10000000`; the game reports "Portal 2 build 23973718" |
 | Windows | `portal2/bin/matchmaking.dll` | `3173517b0fe3055b44ba5d1ca4ecd69ebec1f073bf918d3c615bac625c7a280e` | image base `0x10000000`; added for #85 |
+| Windows | `bin/materialsystem.dll` | `b8f69f58a3c9b2021343d9e961fbbbdccf571f2c7fd59301e58dbea90953c449` | image base `0x10000000`; added for #154 |
 
-All four were copied to `research/rea/bin/` and only the copies were opened.
+All of them were copied to `research/rea/bin/` and only the copies were opened.
 
 Evidence bundle: `research/rea/engine_events_server_dll.evidence.json`. It holds the
 `server.dll` records and the `engine.dll` records (interface string and its registration).
@@ -849,3 +850,95 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
   player's view projected to exactly `640 360`, and the centre's ray started 7 units ahead of the
   eye (the near plane) and pointed along the view.
 - **Status:** verified in the game on Windows; Linux static only.
+
+## Key bindings and the video mode (#154)
+
+The game options pages (`features/game_options/`, #142) read the binds and the display mode
+when a page opens: `EngineBridge::key_binding( code )` and `EngineBridge::video_mode( width,
+height, windowed, borderless )`. Both are public interfaces, no signature. Evidence bundle:
+`research/rea/engine_options.evidence.json` (REA, Ghidra 12.1.2, on the `engine.dll` and
+`materialsystem.dll` copies listed above).
+
+### `key_binding_for_key_slot` (22) and `button_code_count` (`VEngineClient015`)
+
+- **Module:** `engine.dll`, `CEngineClient` (vtable `0x103553f4`).
+- **Function:** slot 22 (`0x1007a070`) passes its one argument to `0x101a7d30` and returns
+  what that returns. `0x101a7d30` is the whole key binding lookup: a code below `0x2a3` (675,
+  the engine's `ButtonCode_t` count) returns the binding pointer of the `{ binding, flags }`
+  pair at `0x1068ecf8 + code * 8`, anything else null. That is `Key_BindingForKey(
+  ButtonCode_t )` of the public SDK's `cdll_int.h`, at the same index as in the Source SDK 2013
+  order (20 `GetMaxClients`, 21 `Key_LookupBinding`, 22 `Key_BindingForKey`, then the key trap
+  pair before 25 `IsInGame`). Slot 21 (`0x1007a050`) is its counterpart: it calls
+  `0x101a89a0( binding, -1, 0, -1 )`, which finds the key bound to a command and returns its
+  name through the input system, so 21 is `Key_LookupBinding( const char* )`.
+- **Used by:** `EngineBridge::key_binding( )` (null for a negative code or one at or past
+  `button_code_count`, and before the engine is there) and the debug command
+  `p2sr_debug_binds`.
+- **Signature (Windows / Linux):** n/a, slot 22 of `VEngineClient015`. `IVEngineClient` has no
+  virtual destructor, so Linux keeps the Windows index (see [Linux](#vengineclient015-slots-enginesso)).
+- **How found:** the vtable from the `VEngineClient015` note above, read with `read_bytes`;
+  slots 21 and 22 disassembled, then their callees decompiled.
+- **Evidence:** `ev_a2bd325f7eae` (vtable), `ev_6a0b9c80bf73` (slot 21), `ev_b62153e958a1`
+  (slot 22), `ev_8b0a5872d644` (the lookup with its bound), `ev_37767622e828` (slot 21's
+  callee).
+- **Confidence:** observed (Windows). **Status:** verified on Windows (static; game run:
+  see below). Linux: unverified, needs the Linux binaries or `tests/game/engine_options.cfg`
+  run on Linux (port issue #163).
+- **Risks:** an engine update that inserts a slot before 22 would make the getter call
+  another method. It takes one int and the neighbours (21, 23, 24) take a string or nothing,
+  so the in-game check (a bind made in the console shows at once) catches it.
+
+### `get_current_config_slot` (21, `VMaterialSystem080`) and the config layout
+
+- **Module:** `materialsystem.dll`, `CMaterialSystem`; its constructor `0x10018310` stores the
+  primary vtable `0x1009c804` (`c7 06 04 c8 09 10`).
+- **Function:** slot 21 (`0x1000bb10`) is `mov eax, 0x10101780; ret`: it returns the material
+  system's one `MaterialSystem_Config_t`, which makes it `GetCurrentConfigForVideoCard( )`.
+  Two other slots write that same object:
+  - slot 20 (`0x100113a0`, `OverrideConfig`) copies a whole config into it (`mov ecx, 0x19;
+    mov edi, 0x10101780; rep movsd`: 100 bytes);
+  - slot 30 (`0x1000f160`, `SetMode( window, config )`) copies the size and the format and
+    refresh rate (`+0x0` to `+0xf`) and sets the windowed bit from the config's flags.
+- **The layout read:** width `+0x0` and height `+0x4` (the `MaterialVideoMode_t` at the
+  start), flags `+0x34`. The flag bits come from the engine: `mat_setvideomode`'s handler
+  (`0x100f6a50`, registered at `0x1033142e`) parses `<width> <height> <windowed> [noborder]`
+  (the fourth defaults to the current window's own no-border state, `CVideoMode` slot 17,
+  `mov al, [ecx+0x2035]`) and calls `CVideoMode` slot 6 (`0x101faac0`, vtable `0x1039524c`,
+  found from the `.?AVCVideoMode_MaterialSystem@@` RTTI). Slot 6 copies the engine's config
+  pointer (`0x10616ee4`, 0x19 dwords), stores width and height at `+0x0` and `+0x4`, and in
+  the flags at `+0x34` sets or clears **bit 0** for windowed and **bit 17** (`0x20000`) for no
+  border, then hands the config to the material system. `sdk::MaterialSystemConfig`
+  (`interfaces/materials.h`) holds these offsets and bits; `video_mode_from_config( )`
+  (`bridge_logic.h`) reads them, and borderless counts only while windowed.
+- **Used by:** `EngineBridge::video_mode( )` and the debug command `p2sr_debug_video_mode`. The
+  bridge looks for the config once at install; without the material system interface or its
+  config the getter returns false and `p2sr_status` lists "the material system's video config
+  wasn't found; the display mode stays unknown".
+- **Signature (Windows / Linux):** n/a, slot 21 of `VMaterialSystem080`, and the offsets.
+  Linux: unverified, needs the Linux binaries. The bridge's other material system slots (79,
+  80, 82, 97, 113) use the Windows indices on Linux too; a GCC destructor pair in `IAppSystem`
+  would shift all of them, which the same run would show.
+- **How found:** `search_strings` `mat_setvideomode` in `engine.dll`, its one xref, the
+  `ConCommand` registration bytes (`push` of the handler), the handler decompiled; the
+  `CVideoMode_MaterialSystem` RTTI type descriptor, its object locator and the vtable after
+  it; slots 6 and 17 decompiled. In `materialsystem.dll`: the constructor named in
+  [loader.md](loader.md), its vtable store, the vtable read, slots 20, 21 and 30.
+- **Evidence:** `engine.dll`: `ev_7006bd1af9f7` (string), `ev_60321d1f6957` (xref),
+  `ev_7565f15cbc7e` (registration), `ev_63d933ce603a` (handler), `ev_3bca7a4af2a9` (RTTI
+  strings), `ev_4b7bd5c1e9f6` and `ev_44a648496f56` (descriptor and locator xrefs),
+  `ev_b360184d06f4` (`CVideoMode` vtable), `ev_714712f4af7d` (slot 6), `ev_ce76e1674b1a`
+  (slot 17). `materialsystem.dll`: `ev_3f71a453269a` (constructor), `ev_fdb76098f419`
+  (vtable), `ev_485103542755` (slot 21), `ev_c749e78471ce` (slot 20), `ev_33193f4b8ec6`
+  (slot 30).
+- **Confidence:** observed (Windows). **Status:** verified on Windows (static; game run: see
+  below). Linux: unverified (port issue #163).
+- **Risks:** a different config layout (an update, or Linux) would give a wrong size or mode;
+  the size is checked against what the game was started with in the game run, and a size of 0
+  makes the getter return false.
+
+### In the game
+
+`tests/game/engine_options.cfg` prints the engine's own `key_listboundkeys` next to
+`p2sr_debug_binds`, binds `KP_5` (code 42) in the console, reads it back, unbinds it, and
+prints the video mode.
+

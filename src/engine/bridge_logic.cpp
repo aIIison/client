@@ -208,4 +208,16 @@ namespace p2sr {
 
 		return buttons;
 	}
+
+	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) noexcept {
+		if( config.Width( ) <= 0 || config.Height( ) <= 0 )
+			return false;
+
+		const std::uint32_t flags = config.Flags( );
+		width                     = config.Width( );
+		height                    = config.Height( );
+		windowed                  = ( flags & sdk::MaterialSystemConfig::flag_windowed ) != 0;
+		borderless                = windowed && ( flags & sdk::MaterialSystemConfig::flag_no_window_border ) != 0;
+		return true;
+	}
 }

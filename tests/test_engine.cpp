@@ -103,6 +103,8 @@ namespace p2sr::tests {
 			static_assert( sdk::IVEngineClient::is_recording_demo_slot == 79 );
 			static_assert( sdk::IVEngineClient::is_paused_slot == 86 );
 			static_assert( sdk::IVEngineClient::is_split_screen_active_slot == 132 );
+			static_assert( sdk::IVEngineClient::key_binding_for_key_slot == 22 );
+			static_assert( sdk::IMaterialSystem::get_current_config_slot == 21 );
 			static_assert( sdk::IBaseClientDLL::shutdown_slot == 4 );
 			static_assert( sdk::IBaseClientDLL::level_init_post_entity_slot == 6 );
 			static_assert( sdk::IBaseClientDLL::level_shutdown_slot == 7 );
@@ -421,6 +423,42 @@ namespace p2sr::tests {
 			return !play_demo_command( nullptr, command, sizeof( command ) ) && !play_demo_command( "long_name.dem", tiny, sizeof( tiny ) );
 		}
 
+		void set_config_word( std::uint8_t* config, std::size_t offset, std::uint32_t value ) {
+			std::memcpy( config + offset, &value, sizeof( value ) );
+		}
+
+		// the video mode from a material system config: the size at 0 and 4,
+		// windowed (bit 0) and no border (bit 17) in the flags at 0x34 (#154).
+		bool test_video_mode_from_config( ) {
+			alignas( 4 ) std::uint8_t config[ 0x64 ]{ };
+			const auto&               view = *reinterpret_cast< const sdk::MaterialSystemConfig* >( config );
+
+			std::int32_t width{ };
+			std::int32_t height{ };
+			bool         windowed{ };
+			bool         borderless{ };
+			if( video_mode_from_config( view, width, height, windowed, borderless ) )
+				return false;
+
+			set_config_word( config, sdk::MaterialSystemConfig::width_offset, 1280 );
+			set_config_word( config, sdk::MaterialSystemConfig::height_offset, 720 );
+			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x10 );
+			if( !video_mode_from_config( view, width, height, windowed, borderless ) || width != 1280 || height != 720 || windowed || borderless )
+				return false;
+
+			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x11 );
+			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || borderless )
+				return false;
+
+			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x20011 );
+			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || !borderless )
+				return false;
+
+			// fullscreen keeps a no-border flag from before; it means nothing there.
+			set_config_word( config, sdk::MaterialSystemConfig::flags_offset, 0x20010 );
+			return video_mode_from_config( view, width, height, windowed, borderless ) && !windowed && !borderless;
+		}
+
 		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterCommand,
 		// UnregisterCommand, FindCommand) over a list, and listdemo, whose
 		// command VMT the registry borrows.
@@ -659,6 +697,7 @@ namespace p2sr::tests {
 		    { "world_view", test_world_view },
 		    { "world_draw", test_world_draw },
 		    { "batch_buttons", test_batch_buttons },
+		    { "video_mode_from_config", test_video_mode_from_config },
 		};
 	}
 

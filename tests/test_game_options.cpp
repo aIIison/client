@@ -17,14 +17,41 @@ namespace p2sr::tests {
 	namespace {
 		using namespace game_options;
 
-		// a made-up game: its cvars, the commands it was sent, and a video mode.
-		// "<cvar> <value>" lines change the cvar, as the console would.
-		struct fake_game_t {
-			std::map< std::string, float > m_variables;
-			std::string                    m_log;
-			video_mode_t                   m_mode{ 1920, 1080, display_mode_t::unknown };
+		std::int32_t code_of( const char* name ) {
+			for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
+				if( std::strcmp( settings::engine_key_name( code ), name ) == 0 )
+					return code;
+			}
+			return settings::key_none;
+		}
 
-			sources_t sources( const char* config_file ) {
+		// a made-up game: its cvars, its binds, the commands it was sent, and
+		// a video mode. "<cvar> <value>", bind and unbind lines change them,
+		// as the console would.
+		struct fake_game_t {
+			std::map< std::string, float >        m_variables;
+			std::map< std::int32_t, std::string > m_binds;
+			std::string                           m_log;
+			video_mode_t                          m_mode{ 1920, 1080, display_mode_t::unknown };
+
+			// bind "<key>" "<command>" and unbind "<key>", as the pages send them.
+			void apply_bind( const char* command ) {
+				const bool bind = std::strncmp( command, "bind \"", 6 ) == 0;
+				if( !bind && std::strncmp( command, "unbind \"", 8 ) != 0 )
+					return;
+
+				const char*       key_start = std::strchr( command, '"' ) + 1;
+				const char*       key_end   = std::strchr( key_start, '"' );
+				const std::string key( key_start, key_end );
+				std::string       bound;
+				if( bind ) {
+					const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
+					bound.assign( bind_start, std::strchr( bind_start, '"' ) );
+				}
+				m_binds[ code_of( key.c_str( ) ) ] = bound;
+			}
+
+			sources_t sources( ) {
 				sources_t sources{ };
 				sources.m_variable = []( void* context, const char* name, float& value ) {
 					auto&      game  = *static_cast< fake_game_t* >( context );
@@ -39,6 +66,7 @@ namespace p2sr::tests {
 					auto& game = *static_cast< fake_game_t* >( context );
 					game.m_log += command;
 					game.m_log += ";";
+					game.apply_bind( command );
 					const char* space = std::strchr( command, ' ' );
 					if( space ) {
 						const std::string name( command, space );
@@ -51,8 +79,12 @@ namespace p2sr::tests {
 					mode = static_cast< fake_game_t* >( context )->m_mode;
 					return true;
 				};
-				sources.m_config_file = config_file;
-				sources.m_context     = this;
+				sources.m_binding = []( void* context, std::int32_t code ) -> const char* {
+					const auto& binds = static_cast< fake_game_t* >( context )->m_binds;
+					const auto  found = binds.find( code );
+					return found == binds.end( ) ? nullptr : found->second.c_str( );
+				};
+				sources.m_context = this;
 				return sources;
 			}
 		};
@@ -79,14 +111,6 @@ namespace p2sr::tests {
 			return game;
 		}
 
-		std::int32_t code_of( const char* name ) {
-			for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
-				if( std::strcmp( settings::engine_key_name( code ), name ) == 0 )
-					return code;
-			}
-			return settings::key_none;
-		}
-
 		const option_row_t* row_of( const GameOptionsModel& model, const char* label ) {
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
 				if( !model.rows( )[ index ].m_heading && std::strcmp( model.rows( )[ index ].m_label, label ) == 0 )
@@ -104,25 +128,6 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the bind lines of a config.cfg, as the game writes them, and the odd hand-written one.
-		bool test_parse_binds( ) {
-			bind_table_t binds{ };
-			parse_binds( "bind \"a\" \"+moveleft\"\nbind \"SPACE\" \"+jump\"\r\nbind w \"+forward; +remote_view\"\n"
-			             "// bind \"b\" \"nope\"\nbind \"A_BUTTON\" \"+jump\"\nbind \"q\"\nbind \"MOUSE1\" \"+attack\" // fire\n",
-			             binds );
-			const auto bind = [ &binds ]( const char* name ) {
-				return std::string( binds.m_commands[ static_cast< std::size_t >( code_of( name ) ) ].data( ) );
-			};
-			const bool read = bind( "a" ) == "+moveleft" && bind( "SPACE" ) == "+jump" && bind( "w" ) == "+forward; +remote_view" && bind( "b" ).empty( ) && bind( "q" ).empty( ) && bind( "MOUSE1" ) == "+attack";
-
-			parse_binds( "unbind space\nbind \"MWHEELDOWN\" \"+jump\"", binds );
-			const bool changed = bind( "SPACE" ).empty( ) && bind( "MWHEELDOWN" ) == "+jump" && bind( "a" ) == "+moveleft";
-			parse_binds( "unbindall\nbind e +use", binds );
-			const bool cleared = bind( "a" ).empty( ) && bind( "e" ) == "+use";
-
-			return read && changed && cleared;
-		}
-
 		bool test_bind_parts( ) {
 			return bind_has( "+forward; +remote_view", "+remote_view" ) && bind_has( " +jump ", "+jump" ) && !bind_has( "+jumpscript", "+jump" ) && !bind_has( "", "+jump" ) &&
 			       bind_without( "+forward; +remote_view", "+forward" ) == "+remote_view" && bind_without( "+jump", "+jump" ).empty( ) &&
@@ -133,7 +138,7 @@ namespace p2sr::tests {
 		// menu's command and the row follows it.
 		bool test_values( ) {
 			fake_game_t      game = sample_game( );
-			GameOptionsModel model( game.sources( nullptr ) );
+			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
 			const bool shown = value_is( model, "Brightness", "2.2" ) && value_is( model, "FPS cap", "300" ) && value_is( model, "Anti-aliasing", "4x MSAA" ) &&
@@ -171,7 +176,7 @@ namespace p2sr::tests {
 		// the mode go out together, as mat_setvideomode takes them.
 		bool test_video_mode( ) {
 			fake_game_t      game = sample_game( );
-			GameOptionsModel model( game.sources( nullptr ) );
+			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
 			const bool unknown = value_is( model, "Resolution", "1920 x 1080" ) && row_of( model, "Resolution" )->m_disabled && value_is( model, "Display mode", "Unknown" ) &&
@@ -203,16 +208,16 @@ namespace p2sr::tests {
 			return unknown && blocked && picked && larger && borderless && odd;
 		}
 
-		// key bindings from config.cfg: pressing a key binds it, Escape
-		// cancels, and a key two actions share is shown.
+		// the engine's key bindings: pressing a key binds it, Escape cancels,
+		// and a key two actions share is shown.
 		bool test_bindings( ) {
-			TempFolder        folder( "game_options" );
-			const std::string config = folder.file( "config.cfg" );
-			if( !write_file( config, "bind \"w\" \"+forward; +remote_view\"\nbind \"SPACE\" \"+jump\"\nbind \"MWHEELDOWN\" \"+jump\"\nbind \"e\" \"+use\"\nbind \"1\" \"toggle developer\"\n" ) )
-				return false;
-
-			fake_game_t      game = sample_game( );
-			GameOptionsModel model( game.sources( config.c_str( ) ) );
+			fake_game_t game                        = sample_game( );
+			game.m_binds[ code_of( "w" ) ]          = "+forward; +remote_view";
+			game.m_binds[ code_of( "SPACE" ) ]      = "+jump";
+			game.m_binds[ code_of( "MWHEELDOWN" ) ] = "+jump";
+			game.m_binds[ code_of( "e" ) ]          = "+use";
+			game.m_binds[ code_of( "1" ) ]          = "toggle developer";
+			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
 			const option_row_t* forward = row_of( model, "Move forward" );
@@ -237,9 +242,11 @@ namespace p2sr::tests {
 			const bool cleared = model.clear_key( model.find( "+forward" ) ) && game.m_log == "bind \"w\" \"+remote_view\";" && value_is( model, "Move forward", "Not bound" ) &&
 			                     value_is( model, "Remote view", "W" ) && !row_of( model, "Remote view" )->m_conflict;
 
-			// the page reads the file again when it opens, and keeps what it set.
+			// the page reads the engine again when it opens: what it set, and a
+			// bind made in the console since.
+			game.m_binds[ code_of( "q" ) ] = "+jump";
 			model.refresh( );
-			const bool kept = value_is( model, "Jump", "E" ) && value_is( model, "Use", "1" ) && value_is( model, "Move forward", "Not bound" );
+			const bool kept = value_is( model, "Jump", "E, Q" ) && value_is( model, "Use", "1" ) && value_is( model, "Move forward", "Not bound" ) && model.mismatches( ) == 0;
 
 			return shown && escape && bound && other && cleared && kept;
 		}
@@ -252,7 +259,7 @@ namespace p2sr::tests {
 			settings::SettingsScreen settings( config, ui );
 			fake_game_t              game = sample_game( );
 			GameOptionsScreen        screen;
-			if( !settings.install( ) || !screen.install( game.sources( nullptr ), ui, settings ) )
+			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
 			const bool pages = settings.page_count( ) == 3 && std::strcmp( settings.pages( )[ 0 ].m_id, "video" ) == 0 && std::strcmp( settings.pages( )[ 2 ].m_label, "Controls" ) == 0;
@@ -284,7 +291,6 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "game options binds file", test_parse_binds },
 		    { "game options bind parts", test_bind_parts },
 		    { "game options values", test_values },
 		    { "game options video mode", test_video_mode },

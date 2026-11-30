@@ -224,10 +224,8 @@ namespace p2sr {
 		mods::ModsScreen m_mods_screen;
 
 		// the game's own options (video, audio, controls) as Settings pages;
-		// the binds come from the game's config.cfg, only ever read, until
-		// the engine offers them (#154).
+		// values, binds and the video mode come from the engine bridge.
 		game_options::GameOptionsScreen m_game_options;
-		std::string                     m_game_config;
 
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.

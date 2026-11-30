@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game_state.h"
+#include "interfaces/materials.h"
 #include "interfaces/server.h"
 
 #include <cstddef>
@@ -132,4 +133,11 @@ namespace p2sr {
 	// the newest and, after dropped packets, that many backups are the ones
 	// the server runs. none while paused: the server clears their buttons.
 	std::uint32_t batch_buttons( const std::uint8_t* commands, std::int32_t count, std::int32_t total, std::int32_t dropped, bool paused ) noexcept;
+
+	// ---- game options (#154) ----------------------------------------------------
+
+	// the video mode a material system config holds: its size, whether the
+	// game runs windowed, and whether that window has no border (only ever
+	// true while windowed). false while the size isn't set.
+	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) noexcept;
 }
