@@ -151,7 +151,7 @@ namespace p2sr::fullgame {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		menu_view_t& view  = m_view;
-		bool         bound = text( "badge", m_badge, sizeof( m_badge ) ) && ui.bind_toggle( m_model, "legal", &m_legal ) && text( "name", view.m_name, sizeof( view.m_name ) ) &&
+		bool         bound = m_badge.bind( ui, m_model ) && text( "name", view.m_name, sizeof( view.m_name ) ) &&
 		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "sum_of_best", view.m_sum_of_best, sizeof( view.m_sum_of_best ) ) &&
 		             ui.bind_toggle( m_model, "has_pb", &view.m_has_pb ) && ui.bind_toggle( m_model, "has_sum_of_best", &view.m_has_sum_of_best ) &&
 		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) && ui.bind_integer( m_model, "category", &view.m_category ) &&
@@ -237,29 +237,20 @@ namespace p2sr::fullgame {
 		if( m_open )
 			return true;
 
-		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		// a map that starts closes it, so it watches frames only while open.
-		if( m_open && m_sources.m_events )
-			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
 		return m_open;
 	}
 
 	void FullgameScreen::close( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-		if( m_installed && m_open )
-			m_sources.m_ui->close( screen_id );
+		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 	}
 
 	void FullgameScreen::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
-			return;
-
-		copy_text( m_badge, text );
-		m_legal = legal;
-		publish( );
+		if( m_badge.set( text, legal ) )
+			publish( );
 	}
 
 	void FullgameScreen::refresh( ) {
@@ -394,7 +385,7 @@ namespace p2sr::fullgame {
 	// only while open: a map that runs or the switch going off closes it.
 	void FullgameScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< FullgameScreen* >( context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || ( event.m_state->m_map[ 0 ] != '\0' && !event.m_state->m_loading ) )
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
 			screen->close( );
 	}
 }

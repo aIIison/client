@@ -4,6 +4,7 @@
 #include "events.h"
 #include "store.h"
 #include "ui.h"
+#include "screen_shared.h"
 
 #include <atomic>
 #include <cstddef>
@@ -212,7 +213,6 @@ namespace p2sr::demos {
 		char                      m_size[ 16 ]{ };
 		bool                      m_pb{ };
 		bool                      m_missing{ };
-		bool                      m_legal{ true };
-		char                      m_badge[ 40 ]{ };
+		screen_badge_t            m_badge;
 	};
 }

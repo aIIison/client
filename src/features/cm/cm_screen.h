@@ -8,6 +8,7 @@
 #include "feature_table.h"
 #include "store.h"
 #include "ui.h"
+#include "screen_shared.h"
 
 #include <array>
 #include <atomic>
@@ -247,7 +248,6 @@ namespace p2sr::cm {
 		bool                                                              m_board_tab{ };
 		bool                                                              m_history_tab{ };
 		boards::board_panel_t                                             m_panel{ };
-		bool                                                              m_legal{ true };
-		char                                                              m_badge[ 40 ]{ };
+		screen_badge_t                                                    m_badge;
 	};
 }

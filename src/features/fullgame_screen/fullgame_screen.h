@@ -6,6 +6,7 @@
 #include "fullgame/fullgame.h"
 #include "store.h"
 #include "ui.h"
+#include "screen_shared.h"
 
 #include <array>
 #include <atomic>
@@ -147,7 +148,6 @@ namespace p2sr::fullgame {
 		std::array< cm::chapter_tab_t, cm::chapter_count > m_tabs{ };  // the category's mode: single player chapters or coop courses
 		std::size_t                                        m_tab_count{ };
 		std::int32_t                                       m_chapter{ };  // into cm_chapters
-		bool                                               m_legal{ true };
-		char                                               m_badge[ 40 ]{ };
+		screen_badge_t                                     m_badge;
 	};
 }

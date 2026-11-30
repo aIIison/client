@@ -110,7 +110,7 @@ namespace p2sr::cm {
 			return ui.bind_toggle( m_model, name, value );
 		};
 		detail_t& detail = m_detail;
-		bool      bound  = text( "badge", m_badge, sizeof( m_badge ) ) && toggle( "legal", &m_legal ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		bool      bound  = m_badge.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "search", m_search, sizeof( m_search ) ) && ui.bind_integer( m_model, "chapter", &m_chapter_value ) &&
 		             ui.bind_integer( m_model, "selected", &m_selected ) && text( "sum", m_summary.m_sum, sizeof( m_summary.m_sum ) ) &&
 		             text( "completed", m_summary.m_completed, sizeof( m_summary.m_completed ) ) &&
@@ -248,30 +248,21 @@ namespace p2sr::cm {
 		}
 
 		refresh( );
-		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		// the store and the game are watched only while it is open.
-		if( m_open && m_sources.m_events )
-			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
 		return m_open;
 	}
 
 	void CmScreen::close( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-		if( m_installed && m_open )
-			m_sources.m_ui->close( screen_id );
+		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open      = false;
 		m_searching = false;
 	}
 
 	void CmScreen::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
-			return;
-
-		copy_text( m_badge, text );
-		m_legal = legal;
-		publish( );
+		if( m_badge.set( text, legal ) )
+			publish( );
 	}
 
 	void CmScreen::refresh( ) {
@@ -596,7 +587,7 @@ namespace p2sr::cm {
 	// off closes the browser, and a store that caught up rebuilds it.
 	void CmScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< CmScreen* >( context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || ( event.m_state->m_map[ 0 ] != '\0' && !event.m_state->m_loading ) ) {
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
 			screen->close( );
 			return;
 		}
