@@ -547,11 +547,11 @@ namespace p2sr::tests {
 			const bool back = mods::switch_pending( loader.status( )[ 0 ] ) && loader.status( )[ 0 ].m_enabled;
 			loader.stop( );
 
-			// the settings list counts and shows only its own settings.
+			// the settings list leaves out the mod switches: one section, one setting.
 			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
 			settings::SettingsModel list( config );
 			list.rebuild( );
-			bool hidden = list.total( ) == 1;
+			bool hidden = *list.section_count( ) == 1 && *list.row_count( ) == 2;
 			for( std::size_t index = 0; index < *list.row_count( ); ++index )
 				hidden = hidden && std::strcmp( list.rows( )[ index ].m_label, "x" ) != 0;
 
@@ -605,8 +605,7 @@ namespace p2sr::tests {
 			                   rows[ 1 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::off_in_run ) && std::strstr( rows[ 1 ].m_detail, "Practice" ) &&
 			                   rows[ 2 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::failed ) && std::strcmp( rows[ 2 ].m_detail, "mod.json isn't valid JSON" ) == 0 &&
 			                   !rows[ 2 ].m_switchable && std::strcmp( screen.status_text( ), "2 loaded, 1 failed" ) == 0;
-			const bool page = settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0 &&
-			                  std::strcmp( settings.pages( )[ 0 ].m_subtitle, "2 loaded, 1 failed" ) == 0;
+			const bool page = settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
 
 			// switching the loaded mod off waits for the next start; the broken one has no switch.
 			const bool toggled = screen.toggle( 0 ) && !config.toggle( config.find( "mods.jumps" ) ) && screen.rows( )[ 0 ].m_pending &&

@@ -724,24 +724,76 @@ namespace p2sr::tests {
 			return outline;
 		}
 
+		// the navigation's sections as "index:label".
+		std::string sections_outline( const settings::SettingsModel& model ) {
+			std::string outline;
+			for( std::size_t index = 0; index < *model.section_count( ); ++index ) {
+				const settings::section_t& section = model.sections( )[ index ];
+				outline += std::to_string( section.m_index ) + ":" + section.m_label + "|";
+			}
+
+			return outline;
+		}
+
+		// the row with a label in what the model shows now.
+		const settings::row_t* settings_row( const settings::SettingsModel& model, const char* label ) {
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				if( std::strcmp( model.rows( )[ index ].m_label, label ) == 0 )
+					return &model.rows( )[ index ];
+			}
+
+			return nullptr;
+		}
+
+		// the navigation: the client's sections in section order, unknown
+		// ones (an empty section is "General") after them as added, then
+		// each mod as one entry. one section shows at a time, the first at
+		// the start; a mod shows all its sections under headings.
+		bool test_settings_sections( ) {
+			Config config;
+			add_settings_fixture( config );
+			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const bool listed = sections_outline( model ) == "0:Timer|1:Fullgame|2:HUD|3:General|4:Binds|5:alpha|6:zeta|";
+			const bool first  = model.selected( ) == 0 && settings_outline( model ) == "0:Timer|2:Show the timer|2:Decimal places|";
+			const bool hud    = model.select( 2 ) && model.selected( ) == 2 && settings_outline( model ) == "0:HUD|2:HUD scale|";
+			const bool mod    = model.select( 5 ) && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|";
+			const bool out    = !model.select( 7 ) && model.selected( ) == 5;
+
+			// a new section keeps the selection on its section, by name.
+			config.add( { "timer_extra", "client", "Challenge mode", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			model.rebuild( );
+			const bool kept = model.selected( ) == 6 && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|" && model.sections( )[ 1 ].m_label == std::string( "Challenge mode" );
+
+			return listed && first && hud && mod && out && kept;
+		}
+
+		// values as text, ranges, the per-profile flag and a key conflict.
 		bool test_settings_rows( ) {
 			Config config;
 			add_settings_fixture( config );
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			// the client first with its sections in order (an empty section is
-			// "General"), then the mods by id.
-			const std::string expected = "0:Client|1:Timer|2:Show the timer|2:Decimal places|1:HUD|2:HUD scale|1:General|2:Demo name|1:Binds|2:Restart|"
-			                             "0:alpha|1:Binds|2:Reset alpha|0:zeta|1:Display|2:Show zeta|";
-			if( settings_outline( model ) != expected || model.shown( ) != 7 || model.total( ) != 7 )
-				return false;
+			const settings::row_t* shown  = settings_row( model, "Show the timer" );
+			const settings::row_t* digits = settings_row( model, "Decimal places" );
+			const bool             timer  = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits && std::strcmp( digits->m_value, "3" ) == 0 &&
+			                   std::strcmp( digits->m_note, "0 to 3" ) == 0 && digits->m_per_profile;
+			model.select( 1 );
+			const settings::row_t* scale = settings_row( model, "HUD scale" );
+			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && std::strcmp( scale->m_note, "0.5 to 2" ) == 0;
+			model.select( 2 );
+			const settings::row_t* name    = settings_row( model, "Demo name" );
+			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
+			model.select( 3 );
+			const settings::row_t* restart = settings_row( model, "Restart" );
+			const bool             binds   = restart && std::strcmp( restart->m_value, "S" ) == 0 && restart->m_conflict && std::strcmp( restart->m_note, "Also bound to Reset alpha" ) == 0;
+			model.select( 4 );
+			const settings::row_t* reset = settings_row( model, "Reset alpha" );
 
-			// values as text, ranges, the per-profile flag and a key conflict.
-			const settings::row_t* rows = model.rows( );
-			return rows[ 2 ].m_on && std::strcmp( rows[ 2 ].m_value, "On" ) == 0 && std::strcmp( rows[ 3 ].m_value, "3" ) == 0 && std::strcmp( rows[ 3 ].m_note, "0 to 3" ) == 0 &&
-			       rows[ 3 ].m_per_profile && std::strcmp( rows[ 5 ].m_value, "1" ) == 0 && std::strcmp( rows[ 5 ].m_note, "0.5 to 2" ) == 0 && std::strcmp( rows[ 7 ].m_value, "run" ) == 0 &&
-			       std::strcmp( rows[ 9 ].m_value, "S" ) == 0 && rows[ 9 ].m_conflict && std::strcmp( rows[ 9 ].m_note, "Also bound to Reset alpha" ) == 0 && rows[ 12 ].m_conflict;
+			return timer && hud && general && binds && reset && reset->m_conflict;
 		}
 
 		bool test_settings_search( ) {
@@ -749,17 +801,23 @@ namespace p2sr::tests {
 			add_settings_fixture( config );
 			settings::SettingsModel model( config );
 
-			// matches labels, descriptions and owners, without case; headings
-			// stay only for groups with matches.
+			// matches labels, descriptions and owners, without case, across
+			// every section; headings stay only for groups with matches.
 			model.set_query( "SCALES" );
-			const bool description = settings_outline( model ) == "0:Client|1:HUD|2:HUD scale|" && model.shown( ) == 1;
+			const bool description = settings_outline( model ) == "0:Client|1:HUD|2:HUD scale|" && model.selected( ) == -1;
 			model.set_query( "zeta" );
 			const bool owner = settings_outline( model ) == "0:zeta|1:Display|2:Show zeta|";
+			model.set_query( "s" );
+			const bool every = settings_outline( model ).rfind( "0:Client|1:Timer|2:Show the timer|", 0 ) == 0 && *model.row_count( ) == 16;
 			model.set_query( "nothing like this" );
-			const bool none = *model.row_count( ) == 0 && model.shown( ) == 0;
+			const bool none = *model.row_count( ) == 0;
+
+			// picking a section ends the search; an empty search goes back to it.
+			const bool picked = model.select( 1 ) && !model.query( )[ 0 ] && settings_outline( model ) == "0:HUD|2:HUD scale|";
+			model.set_query( "zeta" );
 			model.set_query( "" );
 
-			return description && owner && none && model.shown( ) == 7;
+			return description && owner && every && none && picked && model.selected( ) == 1 && settings_outline( model ) == "0:HUD|2:HUD scale|";
 		}
 
 		// a choice row shows its label; step wraps around, set takes an id,
@@ -776,7 +834,7 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const settings::row_t& row    = model.rows( )[ 2 ];
+			const settings::row_t& row    = model.rows( )[ 1 ];
 			const bool             shown  = row.m_type == static_cast< std::int32_t >( setting_type_t::choice ) && std::strcmp( row.m_value, "Personal best" ) == 0 && !row.m_note[ 0 ];
 			const bool             back   = model.step( compare, -1 ) && std::strcmp( config.text( compare ), "none" ) == 0 && std::strcmp( row.m_value, "Nothing" ) == 0;
 			const bool             around = model.step( compare, 1 ) && model.step( compare, 1 ) && std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && model.current_choice( compare ) == 1;
@@ -977,11 +1035,17 @@ namespace p2sr::tests {
 			const setting_id_t scale  = config.find( "hud_scale" );
 			model.set_value( digits, "1" );
 			model.set_value( scale, "2" );
+			model.set_query( "a" );
+			const settings::row_t* digits_row = settings_row( model, "Decimal places" );
+			const settings::row_t* scale_row  = settings_row( model, "HUD scale" );
+			if( !digits_row || !scale_row )
+				return false;
+
 			model.set_profile( config_profile_t::practice );
-			const bool switched = config.profile( ) == config_profile_t::practice && std::strcmp( model.rows( )[ 3 ].m_value, "3" ) == 0 && std::strcmp( model.rows( )[ 5 ].m_value, "2" ) == 0;
+			const bool switched = config.profile( ) == config_profile_t::practice && std::strcmp( digits_row->m_value, "3" ) == 0 && std::strcmp( scale_row->m_value, "2" ) == 0;
 			model.set_profile( config_profile_t::challenge_mode );
 
-			return switched && std::strcmp( model.rows( )[ 3 ].m_value, "1" ) == 0;
+			return switched && std::strcmp( digits_row->m_value, "1" ) == 0;
 		}
 
 		// - and + move a number by its step and stop at the range's ends.
@@ -996,7 +1060,8 @@ namespace p2sr::tests {
 			const bool         whole  = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) && model.step( digits, 1 ) && config.integer( digits ) == 3;
 
 			// 0.5 to 2 crosses in 30 presses of 0.05.
-			const bool decimal = model.rows( )[ 5 ].m_step == 0.05f && model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f && model.step( scale, -1 ) &&
+			model.select( 1 );
+			const bool decimal = model.rows( )[ 1 ].m_step == 0.05f && model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f && model.step( scale, -1 ) &&
 			                     model.step( scale, -1 ) && std::fabs( config.decimal( scale ) - 0.95f ) < 1e-6f;
 			for( int press = 0; press < 40; ++press )
 				model.step( scale, -1 );
@@ -1229,6 +1294,7 @@ namespace p2sr::tests {
 		    { "hud cost", test_hud_cost },
 		    { "settings keys", test_settings_keys },
 		    { "settings capture keys", test_capture_keys },
+		    { "settings sections", test_settings_sections },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
 		    { "settings edits", test_settings_edits },

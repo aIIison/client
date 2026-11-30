@@ -97,15 +97,11 @@
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
-			<div class="menu-item" data-event-click="settings()">
-				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">{{ settings_status }}</div></div>
+			<div class="settings-nav-list">
+				<div class="nav-page" data-event-click="settings()">Client</div>
+				<div class="nav-page" data-for="page : pages" data-class-selected="page.id == 'mods'" data-event-click="page(page.index)">{{ page.label }}</div>
 			</div>
-			<div data-for="page : pages">
-				<div class="menu-item" data-class-selected="page.id == 'mods'" data-event-click="page(page.index)">
-					<div class="menu-text"><div class="menu-title">{{ page.label }}</div><div class="menu-subtitle">{{ page.subtitle }}</div></div>
-				</div>
-			</div>
-			<div class="hints" style="margin-top: auto;"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
+			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
 
 		<div class="settings-main">

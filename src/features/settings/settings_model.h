@@ -5,6 +5,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 // what the settings screen shows, built from the config's metadata: nothing
 // here knows a particular setting. Portable and UI-free, so the tests drive
@@ -36,18 +38,50 @@ namespace p2sr::settings {
 		char         m_note[ 96 ];   // conflict or range note
 	};
 
+	// one entry under the settings list's page in the navigation: a section
+	// of the client's own settings, or a mod with all of its sections.
+	struct section_t {
+		std::int32_t m_index;  // its place in the list, for select( index )
+		char         m_label[ 48 ];
+	};
+
 	class SettingsModel {
 	public:
 		// generous: every client setting plus a few mods' worth.
 		static constexpr std::size_t max_rows{ 256 };
+		static constexpr std::size_t max_sections{ 32 };
 
 		explicit SettingsModel( Config& config );
 
-		// rebuilds the rows from the config, the search and the capture state.
+		// rebuilds the sections and rows from the config, the selected
+		// section, the search and the capture state.
 		void rebuild( );
 
-		// filters by label, description, name, section and owner, without case.
+		// filters by label, description, name, section and owner, without
+		// case. a search lists matches from every section; an empty one goes
+		// back to the selected section.
 		void set_query( const char* query );
+
+		const char* query( ) const noexcept {
+			return m_query;
+		}
+
+		// shows one section's rows and ends a search. false out of range.
+		bool select( std::size_t section );
+
+		// the section shown; -1 while a search lists every section's matches.
+		std::int32_t selected( ) const noexcept {
+			return m_query[ 0 ] ? -1 : m_selected;
+		}
+
+		const section_t* sections( ) const noexcept {
+			return m_sections.data( );
+		}
+
+		// the live count RML reads; stable address.
+		const std::size_t* section_count( ) const noexcept {
+			return &m_section_count;
+		}
 
 		// edits; each saves the config. false for an unknown id, a wrong
 		// type or a value the setting doesn't accept. a choice is set by id.
@@ -94,27 +128,30 @@ namespace p2sr::settings {
 		// it itself (SettingsScreen::add_page); the list leaves it out.
 		static bool listed( const setting_info_t& info ) noexcept;
 
-		// settings shown and settings in total, for the status line.
-		std::size_t shown( ) const noexcept {
-			return m_shown;
-		}
-
-		std::size_t total( ) const noexcept {
-			return m_total;
-		}
-
 	private:
-		void add_heading( row_kind_t kind, const char* label );
-		void add_setting( setting_id_t setting, const setting_info_t& info );
-		bool matches( const setting_info_t& info ) const noexcept;
-		bool changed( bool result );
+		// a section entry's owner, and its section ("" for a whole mod).
+		struct section_key_t {
+			std::string m_owner;
+			std::string m_section;
+		};
 
-		Config&                       m_config;
-		std::array< row_t, max_rows > m_rows{ };
-		std::size_t                   m_count{ };
-		std::size_t                   m_shown{ };
-		std::size_t                   m_total{ };
-		char                          m_query[ 64 ]{ };
-		setting_id_t                  m_capturing{ invalid_setting };
+		void                       build_sections( );
+		void                       add_heading( row_kind_t kind, const char* label );
+		void                       add_setting( setting_id_t setting, const setting_info_t& info );
+		void                       add_settings( const std::string& owner, const std::string& section );
+		std::vector< std::string > sections_of( const std::string& owner, bool searching ) const;
+		bool                       matches( const setting_info_t& info ) const noexcept;
+		bool                       changed( bool result );
+
+		Config&                                   m_config;
+		std::array< row_t, max_rows >             m_rows{ };
+		std::size_t                               m_count{ };
+		std::array< section_t, max_sections >     m_sections{ };
+		std::array< section_key_t, max_sections > m_keys{ };
+		std::size_t                               m_section_count{ };
+		std::int32_t                              m_selected{ };
+		section_key_t                             m_selection{ };  // kept by name, so it survives new settings
+		char                                      m_query[ 64 ]{ };
+		setting_id_t                              m_capturing{ invalid_setting };
 	};
 }

@@ -206,11 +206,6 @@ namespace p2sr::game_options {
 			return &m_count;
 		}
 
-		// a page's line under its label in the navigation.
-		const char* summary( page_t page ) const noexcept {
-			return m_summaries[ static_cast< std::size_t >( page ) ].data( );
-		}
-
 	private:
 		struct value_t {
 			bool  m_present;
@@ -241,6 +236,5 @@ namespace p2sr::game_options {
 		std::size_t                                                 m_last_option{ no_option };
 		std::array< option_row_t, max_rows >                        m_rows{ };
 		std::size_t                                                 m_count{ };
-		std::array< std::array< char, 64 >, page_count >            m_summaries{ };
 	};
 }

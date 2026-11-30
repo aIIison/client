@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,11 @@ namespace p2sr::settings {
 	namespace {
 		constexpr const char* client_owner    = "client";
 		constexpr const char* default_section = "General";
+		// sections in the order the navigation lists them, related ones
+		// together: running a chamber or a run first, then what you see
+		// and keep, then the menus. any other section follows in the order
+		// its first setting was added.
+		constexpr const char* section_order[]{ "Timer", "Challenge mode", "Fullgame", "Practice", "Triggers", "HUD", "Demos", "Leaderboards", "Menu" };
 		// a decimal setting steps by the smallest of these that crosses its
 		// range in at most max_steps presses.
 		constexpr double decimal_steps[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
@@ -48,6 +54,13 @@ namespace p2sr::settings {
 
 		const char* section_of( const setting_info_t& info ) noexcept {
 			return info.m_section && info.m_section[ 0 ] ? info.m_section : default_section;
+		}
+
+		std::size_t section_rank( const std::string& section ) noexcept {
+			std::size_t rank = 0;
+			while( rank < std::size( section_order ) && section != section_order[ rank ] )
+				++rank;
+			return rank;
 		}
 
 		// numbers without trailing zeros: 0.5, 2, 1.25.
@@ -166,20 +179,36 @@ namespace p2sr::settings {
 		}
 	}
 
-	void SettingsModel::rebuild( ) {
-		m_count = 0;
-		m_shown = 0;
-		m_total = 0;
+	std::vector< std::string > SettingsModel::sections_of( const std::string& owner, bool searching ) const {
+		// in the order their first setting was added, then by section_order.
+		std::vector< std::string > sections;
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			m_total += info && listed( *info ) ? 1 : 0;
+			if( info && owner == info->m_owner && ( searching ? matches( *info ) : listed( *info ) ) &&
+			    std::find( sections.begin( ), sections.end( ), section_of( *info ) ) == sections.end( ) )
+				sections.emplace_back( section_of( *info ) );
 		}
+		std::stable_sort( sections.begin( ), sections.end( ), []( const std::string& left, const std::string& right ) {
+			return section_rank( left ) < section_rank( right );
+		} );
 
+		return sections;
+	}
+
+	void SettingsModel::add_settings( const std::string& owner, const std::string& section ) {
+		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
+			const setting_info_t* info = m_config.info( setting );
+			if( info && owner == info->m_owner && section == section_of( *info ) && matches( *info ) )
+				add_setting( setting, *info );
+		}
+	}
+
+	void SettingsModel::build_sections( ) {
 		// the owners in order: the client first, then each mod by id.
 		std::vector< std::string > owners;
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( info && matches( *info ) && std::find( owners.begin( ), owners.end( ), info->m_owner ) == owners.end( ) )
+			if( info && listed( *info ) && std::find( owners.begin( ), owners.end( ), info->m_owner ) == owners.end( ) )
 				owners.emplace_back( info->m_owner );
 		}
 		std::sort( owners.begin( ), owners.end( ), []( const std::string& left, const std::string& right ) {
@@ -188,28 +217,89 @@ namespace p2sr::settings {
 			return left < right;
 		} );
 
-		for( const std::string& owner : owners ) {
-			add_heading( row_kind_t::owner, owner == client_owner ? "Client" : owner.c_str( ) );
+		// each of the client's sections, then each mod as one entry.
+		m_section_count = 0;
+		const auto add  = [ this ]( const std::string& owner, const std::string& section, const std::string& label ) {
+            if( m_section_count >= max_sections )
+                return;
 
-			// sections in the order their first setting was added.
-			std::vector< std::string > sections;
-			for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
-				const setting_info_t* info = m_config.info( setting );
-				if( info && owner == info->m_owner && matches( *info ) && std::find( sections.begin( ), sections.end( ), section_of( *info ) ) == sections.end( ) )
-					sections.emplace_back( section_of( *info ) );
+            section_t& entry = m_sections[ m_section_count ];
+            entry.m_index    = static_cast< std::int32_t >( m_section_count );
+            copy_text( entry.m_label, label.c_str( ) );
+            m_keys[ m_section_count++ ] = { owner, section };
+		};
+		for( const std::string& owner : owners ) {
+			if( owner != client_owner ) {
+				add( owner, { }, owner );
+				continue;
 			}
 
-			for( const std::string& section : sections ) {
-				add_heading( row_kind_t::section, section.c_str( ) );
-				for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
-					const setting_info_t* info = m_config.info( setting );
-					if( info && owner == info->m_owner && section == section_of( *info ) && matches( *info ) ) {
-						add_setting( setting, *info );
-						++m_shown;
-					}
+			for( const std::string& section : sections_of( owner, false ) )
+				add( owner, section, section );
+		}
+
+		// the selection by name; the first section when it's gone.
+		m_selected = 0;
+		for( std::size_t index = 0; index < m_section_count; ++index ) {
+			if( m_keys[ index ].m_owner == m_selection.m_owner && m_keys[ index ].m_section == m_selection.m_section )
+				m_selected = static_cast< std::int32_t >( index );
+		}
+		if( m_section_count > 0 )
+			m_selection = m_keys[ static_cast< std::size_t >( m_selected ) ];
+	}
+
+	void SettingsModel::rebuild( ) {
+		build_sections( );
+		m_count = 0;
+
+		// a search: every owner and section with a match, under headings.
+		if( m_query[ 0 ] ) {
+			for( std::size_t index = 0; index < m_section_count; ++index ) {
+				const std::string& owner = m_keys[ index ].m_owner;
+				if( index > 0 && owner == m_keys[ index - 1 ].m_owner )
+					continue;
+
+				const std::vector< std::string > sections = sections_of( owner, true );
+				if( sections.empty( ) )
+					continue;
+
+				add_heading( row_kind_t::owner, owner == client_owner ? "Client" : owner.c_str( ) );
+				for( const std::string& section : sections ) {
+					add_heading( row_kind_t::section, section.c_str( ) );
+					add_settings( owner, section );
 				}
 			}
+			return;
 		}
+
+		// the selected section under its name; a mod under its id, with its
+		// sections as headings.
+		if( m_section_count == 0 )
+			return;
+
+		const section_key_t& key = m_keys[ static_cast< std::size_t >( m_selected ) ];
+		if( !key.m_section.empty( ) ) {
+			add_heading( row_kind_t::owner, key.m_section.c_str( ) );
+			add_settings( key.m_owner, key.m_section );
+			return;
+		}
+
+		add_heading( row_kind_t::owner, key.m_owner.c_str( ) );
+		for( const std::string& section : sections_of( key.m_owner, false ) ) {
+			add_heading( row_kind_t::section, section.c_str( ) );
+			add_settings( key.m_owner, section );
+		}
+	}
+
+	bool SettingsModel::select( std::size_t section ) {
+		if( section >= m_section_count )
+			return false;
+
+		m_selection  = m_keys[ section ];
+		m_query[ 0 ] = '\0';
+		rebuild( );
+
+		return true;
 	}
 
 	void SettingsModel::set_query( const char* query ) {

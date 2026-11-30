@@ -185,7 +185,7 @@ namespace p2sr::tests {
 			model.refresh( );
 
 			const bool unknown = value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) && row_of( model, "Resolution" )->m_disabled && value_is( model, "Display mode", "Unknown" ) &&
-			                     !model.step( model.find( "" ), 1 ) && std::strcmp( model.summary( page_t::video ), "1920 x 1080" ) == 0;
+			                     !model.step( model.find( "" ), 1 );
 			std::size_t resolution = GameOptionsModel::option_count( );
 			std::size_t display    = resolution;
 			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
@@ -523,7 +523,6 @@ namespace p2sr::tests {
 			};
 			const char* refresh[]{ "p2sr_options", "refresh" };
 			screen.command( 2, refresh, print, &printed );
-			const bool subtitles = std::strcmp( settings.pages( )[ 1 ].m_subtitle, "Volume 35%" ) == 0 && std::strcmp( settings.pages( )[ 2 ].m_subtitle, "Sensitivity 0.42" ) == 0;
 
 			const char* set[]{ "p2sr_options", "set", "volume", "50" };
 			const char* check[]{ "p2sr_options", "check" };
@@ -536,11 +535,11 @@ namespace p2sr::tests {
 			screen.command( 3, keys, print, &printed );
 			const bool console = printed == "[p2sr] game options: set volume to 50\n[p2sr] game options: 0 values differ from the game's\n"
 			                                "[p2sr] game options: bound SPACE to +jump\n[p2sr] game options: +jump is on: SPACE\n" &&
-			                     game.m_variables[ "volume" ] == 0.5f && std::strcmp( settings.pages( )[ 1 ].m_subtitle, "Volume 50%" ) == 0;
+			                     game.m_variables[ "volume" ] == 0.5f;
 
 			screen.remove( );
 			const bool removed = !screen.showing( );
-			return pages && subtitles && console && removed;
+			return pages && console && removed;
 		}
 
 		constexpr test_t tests[]{
