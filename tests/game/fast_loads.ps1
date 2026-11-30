@@ -64,12 +64,18 @@ for ($kind = 0; $kind -lt $kinds.Count; $kind += 3) {
             Rows       = $states[$index]
             Ms         = [double]$match.Groups[3].Value
             OldLevel   = [int]$match.Groups[8].Value - [int]$match.Groups[7].Value
+            MapLoaded  = [int]$match.Groups[4].Value
             LevelStart = $levelStart
             CmAfter    = if ($cm -ge 0) { $cm - $levelStart } else { $null }
         }
     })
-    $rows | Format-Table @{ n = 'load'; e = { $kinds[$kind] } }, Rows, Ms, OldLevel, LevelStart, CmAfter -AutoSize | Out-String | Write-Host
-    foreach ($field in 'OldLevel', 'LevelStart', 'CmAfter') {
+    $rows | Format-Table @{ n = 'load'; e = { $kinds[$kind] } }, Rows, Ms, OldLevel, MapLoaded, LevelStart, CmAfter -AutoSize | Out-String | Write-Host
+    # a save load restores the save's tick, then runs a few ticks behind the
+    # loading screen before the player gets control; how many depends on
+    # real time, so it varies with the rows off too (2 to 6 ticks in a row of
+    # stock loads of one save). Its restored tick is what must not change.
+    $fields = if ($kinds[$kind] -eq 'save') { @('OldLevel', 'MapLoaded') } else { @('OldLevel', 'MapLoaded', 'LevelStart', 'CmAfter') }
+    foreach ($field in $fields) {
         $values = @($rows | ForEach-Object { $_.$field } | Select-Object -Unique)
         if ($values.Count -gt 1) {
             Write-Host "FAIL: $($kinds[$kind]) loads counted different $field ticks: $($values -join ', ')"
