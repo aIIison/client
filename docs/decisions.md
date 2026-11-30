@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · README progress updates hourly
+**Decision:** the README progress section shouldn't add a commit for every closed issue or
+merge; updating it about once an hour is enough.
+**Means:** `.github/workflows/progress.yml` runs hourly and on demand only (#199).
+
+### 2026-11-30 · maintainer · Choice settings use dropdowns
+**Decision:** settings with a list of values, such as the resolution, are picked from a dropdown
+rather than stepped through one value at a time.
+**Means:** #198 (a shared dropdown for every choice row on the game options and settings
+screens; the resolution list comes from the display's real modes), after the key binder (#195).
+
 ### 2026-11-30 · maintainer · The Steam crash in load tests doesn't block faster loads
 **Decision:** the crash seen during the load tests (a fatal assert in Steam's code, reached
 from a Steam callback in the game's `client.dll`, after which Steam itself went down) is not

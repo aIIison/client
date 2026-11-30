@@ -4,13 +4,11 @@ name: Progress
 # when something changed, as github-actions[bot]. The push cannot start the Build workflow:
 # Build only runs on pull requests, release tags and manual dispatch, and a push made with
 # GITHUB_TOKEN never triggers other workflows anyway.
+# Hourly, not on every issue or merge, so main gets at most one progress commit an hour
+# (maintainer, 2026-11-30).
 on:
-  issues:
-    types: [closed, reopened, labeled, unlabeled]
-  pull_request_target:
-    types: [closed]
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -24,9 +22,6 @@ concurrency:
 
 jobs:
   update:
-    # For pull requests only a merge counts. pull_request_target runs this file from the
-    # default branch, and the job never checks out or runs code from the PR.
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.merged
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
