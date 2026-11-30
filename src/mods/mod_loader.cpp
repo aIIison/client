@@ -1,12 +1,10 @@
 #include "mod_loader.h"
 
+#include "client_ids.h"
 #include "files.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_hud.h"
-#include "menu/menu_screen.h"
-#include "mods_screen.h"
 #include "os.h"
-#include "settings/settings_screen.h"
 #include "text.h"
 #include "timer/timer.h"
 #include "version.h"
@@ -27,18 +25,6 @@ namespace p2sr::mods {
 		constexpr std::size_t max_listeners_per_event{ 16 };
 		constexpr std::size_t max_store_key{ 64 };
 		constexpr std::size_t max_store_value{ 4096 };
-
-		// the names the client binds a data model or a screen under; a mod's
-		// data model is named after its id, so these ids stay the client's.
-		// the screens' own constants, plus the "hud" and "menu" models.
-		constexpr std::array< const char*, 6 > reserved_ids{ menu::MenuScreen::screen_id, settings::SettingsScreen::screen_id, ModsScreen::screen_id,
-		                                                     fullgame::FullgameHud::model_name, "hud", "menu" };
-
-		bool reserved_id( const std::string& id ) {
-			return std::any_of( reserved_ids.begin( ), reserved_ids.end( ), [ & ]( const char* name ) {
-				return id == name;
-			} );
-		}
 	}
 
 	// one mod folder that got as far as a manifest.
@@ -424,6 +410,8 @@ namespace p2sr::mods {
 				return P2SR_FALSE;
 
 			const std::string id = instance->prefixed( info->m_id );
+			if( client_id( id ) )
+				return P2SR_FALSE;
 			if( std::find( instance->m_screens.begin( ), instance->m_screens.end( ), id ) != instance->m_screens.end( ) )
 				return P2SR_FALSE;
 			if( Ui* ui = services( instance ).m_ui; ui && !ui->add_screen( id.c_str( ), ( instance->m_folder + "/" + info->m_document ).c_str( ) ) )
@@ -955,7 +943,7 @@ namespace p2sr::mods {
 		failed.m_practice_only = manifest.m_run_status == mod_run_status_t::practice_only;
 		if( manifest.m_id != folder_name )
 			return fail( "the folder must be named after the mod id (" + manifest.m_id + ")" );
-		if( reserved_id( manifest.m_id ) )
+		if( client_id( manifest.m_id ) )
 			return fail( "the id \"" + manifest.m_id + "\" is reserved for the client's own screens and data" );
 
 		// the Mods screen's switch; read once, so a change waits for the next start.

@@ -54,9 +54,10 @@ namespace p2sr::mods {
 
 	class ModsScreen {
 	public:
-		static constexpr const char* page_id   = "mods";
-		static constexpr const char* screen_id = "mods";
-		static constexpr const char* document  = "screens/mods/mods.rml";
+		static constexpr const char* page_id    = "mods";
+		static constexpr const char* screen_id  = "mods";
+		static constexpr const char* model_name = "mods";
+		static constexpr const char* document   = "screens/mods/mods.rml";
 		static constexpr std::size_t max_mods{ 64 };
 
 		ModsScreen( ) = default;

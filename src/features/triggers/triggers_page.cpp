@@ -168,7 +168,7 @@ namespace p2sr::triggers {
 		m_rows.assign( max_rows, page_row_t{ } );
 		std::snprintf( m_folder, sizeof( m_folder ), "%s/triggers", m_user_data.c_str( ) );
 		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( "triggers" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

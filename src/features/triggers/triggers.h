@@ -20,6 +20,10 @@
 //
 // Sets are loaded when a map loads, so loading may allocate; matching an
 // event never does.
+namespace p2sr {
+	class Config;
+}
+
 namespace p2sr::triggers {
 	// the format version this build reads and writes.
 	inline constexpr int format_version{ 1 };
@@ -250,6 +254,10 @@ namespace p2sr::triggers {
 	// triggers/user/ is never read or written. blocking: call it on a worker.
 	bool update_base( const char* user_data, const base_update_options_t& options, base_update_t& result );
 
+	// whether the online update is on: the "triggers_base_updates" setting, on by
+	// default, added to config when it isn't there yet.
+	bool base_updates_enabled( Config& config );
+
 	// runs install_base once on a worker, then update_base when given
 	// options, so startup never waits on disk or the network.
 	class BaseInstaller {
@@ -334,6 +342,17 @@ namespace p2sr::triggers {
 		bool set( const trigger_set_t& set, bool coop, const char* category );
 		void clear( );
 
+		// a map loaded: read its set from disk (the user's file, else the base set) and
+		// match it, judged for this session like set( ). a null or empty map only clears.
+		// false when the set's file is broken, which the player should hear about;
+		// status( ) says why. not for the frame path: it reads the disk.
+		bool load_map( const char* user_data, const char* map, bool coop, const char* category );
+
+		// the loaded map's set in a line, for p2sr_status; empty before any map.
+		const char* status( ) const noexcept {
+			return m_status;
+		}
+
 		bool active( ) const noexcept {
 			return m_active;
 		}
@@ -377,6 +396,7 @@ namespace p2sr::triggers {
 		std::vector< rule_state_t > m_states;
 		bool                        m_active{ };
 		bool                        m_running{ };
+		char                        m_status[ 160 ]{ };
 		std::int32_t                m_start_tick{ };
 		bool                        m_jump_held[ 2 ]{ };
 	};

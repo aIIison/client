@@ -2,6 +2,7 @@
 
 #include "address.h"
 #include "clock.h"
+#include "config.h"
 #include "text.h"
 #include "ticks.h"
 
@@ -103,6 +104,17 @@ namespace p2sr::demos {
 
 	Demos::~Demos( ) {
 		remove( );
+	}
+
+	std::size_t keep_setting( Config& config ) {
+		constexpr const char* name{ "demos_keep" };
+		constexpr double      fallback{ 100.0 };
+
+		setting_id_t keep = config.find( name );
+		if( keep == invalid_setting )
+			keep = config.add( { name, "client", "Demos", "Demos to keep", "How many demos that aren't personal bests are kept; 0 keeps them all.", setting_type_t::integer,
+			                     fallback, 0.0, 100000.0, nullptr, false } );
+		return keep == invalid_setting ? static_cast< std::size_t >( fallback ) : static_cast< std::size_t >( config.integer( keep ) );
 	}
 
 	bool Demos::install( const demos_sources_t& sources ) {

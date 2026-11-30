@@ -41,6 +41,8 @@ namespace p2sr {
 	};
 
 	const char* coop_partner_name( coop_partner_t partner ) noexcept;
+	// "host", "guest" or "none".
+	const char* coop_role_name( coop_role_t role ) noexcept;
 
 	// which teams touched the end flags, from the end node's skin: 3 none,
 	// 2 the second team only, 1 the first only, 0 both. false for any

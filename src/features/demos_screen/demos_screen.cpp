@@ -142,7 +142,7 @@ namespace p2sr::demos {
 		                   this } );
 
 		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( "demos" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

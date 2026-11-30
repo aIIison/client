@@ -1,4 +1,4 @@
-#include "boards/board_maps.h"
+#include "board_maps.h"
 #include "boards/board_panel.h"
 #include "boards/boards.h"
 #include "boards/demo_watch.h"

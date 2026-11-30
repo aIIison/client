@@ -299,6 +299,7 @@ namespace p2sr {
 		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
 		void                   debug_draw_frame( ) noexcept;
+		void                   add_debug_commands( );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );

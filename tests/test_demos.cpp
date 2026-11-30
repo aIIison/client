@@ -1,4 +1,5 @@
 #include "demos/demos.h"
+#include "config.h"
 #include "events.h"
 #include "store.h"
 #include "test_support.h"
@@ -168,11 +169,21 @@ namespace p2sr::tests {
 			return ok && pruned && indexed && coexist && disabled;
 		}
 
+		// the setting is added on first use, read as set, and rejects nothing it should keep.
+		bool test_keep_setting( ) {
+			Config             config;
+			bool               ok      = demos::keep_setting( config ) == 100;
+			const setting_id_t setting = config.find( "demos_keep" );
+			ok                         = ok && setting != invalid_setting && config.set_integer( setting, 7 ) && demos::keep_setting( config ) == 7;
+			return ok && config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "demos header", test_header },
 		    { "demos names", test_names },
 		    { "demos prune", test_prune },
 		    { "demos recording", test_recording },
+		    { "demos keep setting", test_keep_setting },
 		};
 	}
 

@@ -33,7 +33,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/triggers/triggers_update.cpp
   src/features/game_options/game_options_model.cpp
   src/features/game_options/game_options_screen.cpp
-  src/features/boards/board_maps.cpp
   src/features/boards/board_panel.cpp
   src/features/boards/boards.cpp
   src/features/boards/demo_watch.cpp

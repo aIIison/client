@@ -134,7 +134,7 @@ namespace p2sr::fullgame {
 		m_saves   = sources.m_saves ? sources.m_saves : "";
 
 		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( "fullgame_menu" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

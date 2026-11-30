@@ -166,6 +166,7 @@ namespace p2sr::hud {
 
 	class Hud {
 	public:
+		static constexpr const char* model_name{ "hud" };
 		static constexpr std::size_t max_splits{ 16 };
 
 		Hud( ) = default;

@@ -55,8 +55,9 @@ namespace p2sr::pause {
 
 	class PauseScreen {
 	public:
-		static constexpr const char* screen_id = "pause";
-		static constexpr const char* document  = "screens/pause/pause.rml";
+		static constexpr const char* screen_id  = "pause";
+		static constexpr const char* model_name = "pause";
+		static constexpr const char* document   = "screens/pause/pause.rml";
 
 		struct sources_t {
 			Ui*                 m_ui;

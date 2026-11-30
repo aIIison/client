@@ -81,7 +81,7 @@ namespace p2sr::mods {
 		m_sources = sources;
 		copy_text( m_folder, sources.m_folder );
 		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( "mods" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

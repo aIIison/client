@@ -46,8 +46,9 @@ namespace p2sr::loading {
 
 	class LoadingScreen {
 	public:
-		static constexpr const char* screen_id = "loading";
-		static constexpr const char* document  = "screens/loading/loading.rml";
+		static constexpr const char* screen_id  = "loading";
+		static constexpr const char* model_name = "loading";
+		static constexpr const char* document   = "screens/loading/loading.rml";
 
 		struct sources_t {
 			Ui*     m_ui;

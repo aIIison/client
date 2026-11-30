@@ -80,8 +80,9 @@ namespace p2sr::triggers {
 
 	class TriggerTools {
 	public:
-		static constexpr const char* screen_id = "trigger_editor";
-		static constexpr const char* document  = "screens/triggers/editor.rml";
+		static constexpr const char* screen_id  = "trigger_editor";
+		static constexpr const char* model_name = "trigger_editor";
+		static constexpr const char* document   = "screens/triggers/editor.rml";
 
 		using print_fn_t = void ( * )( void* context, const char* line );
 
