@@ -38,6 +38,9 @@ game's `console.log`) and prints where it is.
      priority, and it is muted in the Windows mixer from its first sound. It also stays out of
      the way of other Source games: they would otherwise make each other reload their GPU
      resources whenever one of them creates its device. See `scripts/lib/game_launcher.cs`.
+   - **Both:** the game's network sockets bind to 127.0.0.1 only (`-ip 127.0.0.1`, added by
+     `Start-BackgroundGame`), so a test copy never asks Windows Firewall for access. Each build
+     folder's `p2sr.exe` would otherwise be a new program and prompt the player again.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
      isn't installed, with no sound (`-nosound`, the SDL dummy audio driver). Nothing appears on
      the player's screen.

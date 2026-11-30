@@ -151,6 +151,13 @@ function Start-BackgroundGame {
     )
     Wait-NoOtherGame $WaitSeconds
     Wait-SteamReady
+    # the game's sockets (its server, client and HLTV ports) bind to the ip
+    # ConVar's address, or to every address without one (engine
+    # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
+    # would come too late). Bound to loopback only, a test copy never asks
+    # Windows Firewall for access; otherwise every build folder's p2sr.exe is
+    # a new program and prompts the player.
+    $ArgumentList = @($ArgumentList) + @('-ip', '127.0.0.1')
     # what Steam sets for the game; without it the stock game outside Steam
     # asks Steam to start it again. The child inherits it.
     $env:SteamAppId = '620'

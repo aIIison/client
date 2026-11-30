@@ -89,6 +89,13 @@ must check that Steam is running before every game start, not leave it to the ag
 `bench.ps1`) calls `Wait-SteamReady`: it starts Steam with `-silent` when it isn't running and
 waits until it is signed in. AGENTS.md and `docs/testing.md` say so.
 
+### 2026-11-30 · PortalRex · Test copies never trigger a firewall prompt
+**Decision:** every hidden test copy started from a new build folder made Windows Firewall ask
+the player for access, and the prompts piled up. Test copies must never do that.
+**Means:** `scripts/lib/game_process.ps1` starts every test copy (game tests, benches) with
+`-ip 127.0.0.1`, so the game's sockets bind to loopback only and Windows has nothing to ask
+about. `docs/testing.md` says so.
+
 ### 2026-11-30 · maintainer · Merge on the local Windows check while Actions is down
 **Decision:** GitHub Actions can't start jobs (the account's payment or spending limit), and
 Linux doesn't matter for now. Until Actions works again, a PR merges once the Windows build,
