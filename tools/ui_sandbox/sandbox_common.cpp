@@ -185,8 +185,9 @@ namespace p2sr::sandbox {
 			if( !m_coop_lobby.start( m_options.m_coop_lobby_screen ) )
 				std::printf( "the coop lobby couldn't start\n" );
 		} else if( m_options.m_settings ) {
+			// every page the game adds to the navigation; the list shows.
 			add_sample_settings( m_config );
-			if( !m_settings.install( ) || !m_settings.open( ) )
+			if( !m_settings.install( ) || !m_game_options.start( "video" ) || !m_mods.start( ) || !m_triggers.start( "page" ) || !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );
 		} else {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );

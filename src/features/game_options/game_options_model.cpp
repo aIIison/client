@@ -403,33 +403,6 @@ namespace p2sr::game_options {
 			}
 			}
 		}
-
-		// the navigation's lines.
-		char text[ 64 ];
-		if( m_video_known && m_display != display_mode_t::unknown )
-			std::snprintf( text, sizeof( text ), "%d x %d, %s", m_video.m_width, m_video.m_height, m_display == display_mode_t::fullscreen ? "fullscreen" : "windowed" );
-		else if( m_video_known )
-			std::snprintf( text, sizeof( text ), "%d x %d", m_video.m_width, m_video.m_height );
-		else
-			copy_text( text, "Resolution, quality, FPS cap" );
-		copy_text( m_summaries[ 0 ].data( ), m_summaries[ 0 ].size( ), text );
-
-		const std::size_t volume = find( "volume" );
-		if( valid( volume ) && m_values[ volume ].m_present )
-			std::snprintf( text, sizeof( text ), "Volume %d%%", static_cast< int >( std::lround( m_values[ volume ].m_value * 100.0f ) ) );
-		else
-			copy_text( text, "Volume, music, voice" );
-		copy_text( m_summaries[ 1 ].data( ), m_summaries[ 1 ].size( ), text );
-
-		const std::size_t sensitivity = find( "sensitivity" );
-		if( valid( sensitivity ) && m_values[ sensitivity ].m_present ) {
-			char number[ 16 ];
-			format_fixed( number, sizeof( number ), m_values[ sensitivity ].m_value, 2 );
-			std::snprintf( text, sizeof( text ), "Sensitivity %s", number );
-		} else {
-			copy_text( text, "Mouse and keys" );
-		}
-		copy_text( m_summaries[ 2 ].data( ), m_summaries[ 2 ].size( ), text );
 	}
 
 	std::size_t GameOptionsModel::find( const char* name ) const noexcept {

@@ -39,6 +39,15 @@ event; the fixes listen to it instead of hooking the same slot themselves.
 documented in `docs/contracts.md`; the mod API doesn't mirror it, so `sdk/p2sr_mod.h` and mods
 are unchanged. `docs/re/frontend.md` no longer says the `hide_workshop` row stays.
 
+### 2026-11-30 · maintainer · A tidier settings menu
+**Decision:** the settings screen should be better organized. The side navigation lists each
+page by name only, with no line of subtitle text under it, and the open page's sub-sections are
+listed beneath it so a player can go straight to one.
+**Means:** [#258](https://github.com/aIIison/client/issues/258): the client's settings become a
+"Client" page whose sections (and each mod with settings) sit under it in the navigation, one
+section shown at a time; the page subtitles and the settings count are gone from every Settings
+page's navigation.
+
 ### 2026-11-30 · maintainer · Readable, uncrowded screens; the pause menu blurs the game
 **Decision:** text over chamber pictures must stay readable, so list screens fade the picture from
 the left like the main menu. Long lists scroll with proper row spacing instead of being crammed,

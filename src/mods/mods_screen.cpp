@@ -154,17 +154,12 @@ namespace p2sr::mods {
 			++m_count;
 		}
 
-		// the navigation's line for the page: the same summary, shorter.
-		char summary[ 64 ];
 		if( mods.empty( ) )
-			copy_text( summary, "No mods" );
+			copy_text( m_status, "No mods" );
 		else if( failed > 0 )
-			std::snprintf( summary, sizeof( summary ), "%zu loaded, %zu failed", loaded, failed );
+			std::snprintf( m_status, sizeof( m_status ), "%zu loaded, %zu failed", loaded, failed );
 		else
-			std::snprintf( summary, sizeof( summary ), "%zu of %zu loaded", loaded, mods.size( ) );
-		copy_text( m_status, summary );
-		if( m_sources.m_settings )
-			m_sources.m_settings->set_page_subtitle( page_id, m_sources.m_safe_mode ? "Safe mode" : summary );
+			std::snprintf( m_status, sizeof( m_status ), "%zu of %zu loaded", loaded, mods.size( ) );
 
 		// mods load once per start, so the screen always says when a switch counts.
 		if( m_sources.m_safe_mode )

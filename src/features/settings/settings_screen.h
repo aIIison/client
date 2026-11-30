@@ -12,15 +12,15 @@
 // the settings screen: binds SettingsModel to the UI as the "settings" data
 // model and screen (screens/settings/settings.rml). Whoever owns the Config
 // and Ui creates one and opens it (the main menu, #11; ui_sandbox --settings).
-// Pages (Mods, later Triggers) sit after the settings list in the
-// navigation, each its own screen. All calls on the game thread.
+// The navigation lists the settings list's page ("Client") with its sections
+// under it, then the other pages (Video, Mods, Triggers...), each its own
+// screen. All calls on the game thread.
 namespace p2sr::settings {
 	// one page in the navigation, as RML binds it ({{ page.label }}).
 	struct page_t {
 		std::int32_t m_index;  // its place in the list, for page( index )
 		char         m_id[ 32 ];
 		char         m_label[ 32 ];
-		char         m_subtitle[ 64 ];
 		char         m_screen[ 48 ];
 	};
 
@@ -49,11 +49,8 @@ namespace p2sr::settings {
 		// false for a full table or empty text.
 		bool add_page( const char* id, const char* label, const char* screen );
 
-		// the line under the page's label in the navigation.
-		void set_page_subtitle( const char* id, const char* subtitle );
-
 		// a page's document shows the same navigation: this binds the pages
-		// ("pages", "settings_status") and the events "settings( )" and
+		// ("pages") and the events "settings( )" and
 		// "page( index )" into the page's own data model. false when the UI
 		// refused them.
 		bool bind_navigation( ui_model_t model );
@@ -104,8 +101,9 @@ namespace p2sr::settings {
 
 		// bound scalars.
 		std::int32_t m_profile{ };
+		std::int32_t m_section{ };
 		bool         m_capturing{ };
-		char         m_status[ 64 ]{ };
+		char         m_query[ 64 ]{ };
 		bool         m_has_hud_layout{ };
 
 		open_fn_t m_hud_layout{ };
