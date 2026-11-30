@@ -68,7 +68,8 @@ namespace p2sr::mods {
 			copy_text( row.m_detail, "Practice only: it runs in Practice mode." );
 			break;
 		default:
-			copy_text( row.m_detail, status.m_description );
+			// the mod's own line (set_status), else what it is.
+			copy_text( row.m_detail, status.m_status_text.empty( ) ? status.m_description : status.m_status_text );
 			break;
 		}
 		if( row.m_pending )

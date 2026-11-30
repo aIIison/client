@@ -21,6 +21,14 @@
 // built on the client's own contracts, keeps practice-only mods off in Run
 // mode, and honours safe mode. A mod that fails to load is listed with the
 // reason and changes nothing else.
+namespace p2sr::timer {
+	class Timer;
+}
+
+namespace p2sr::fullgame {
+	class Timer;
+}
+
 namespace p2sr::mods {
 	// console commands and cvars live in the engine; the engine bridge
 	// provides this (the tests use a fake). Names arrive with the mod id
@@ -61,6 +69,10 @@ namespace p2sr::mods {
 		// the HUD's registry: mod HUD elements get the same visibility and
 		// position settings as the client's. null adds them to m_ui directly.
 		hud::HudRegistry* m_hud;
+
+		// what timer_ticks reads; null when that timer couldn't start (it reads 0).
+		const timer::Timer*    m_cm_timer;
+		const fullgame::Timer* m_fullgame_timer;
 	};
 
 	// one mod folder as the Mods screen lists it.
@@ -80,6 +92,8 @@ namespace p2sr::mods {
 		bool         m_practice_only;              // off in Run mode
 		bool         m_enabled;                    // the switch now: what the next start does
 		bool         m_enabled_at_start;           // the switch when this start read it
+
+		std::string m_status_text;  // the loaded mod's own line (set_status); empty when none
 	};
 
 	// what the Mods screen and p2sr_status show for a mod.

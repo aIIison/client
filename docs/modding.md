@@ -358,6 +358,13 @@ header. The promise:
   of a client struct that is newer than the minor you build against.
 - **A new major version is rare and announced**, with a migration note in this guide.
 
+What each minor version added:
+
+| Version | Added |
+|---|---|
+| 1.0 | The first API |
+| 1.1 | The client's own timers for challenge mode and fullgame: `TIMER_START`, `TIMER_SPLIT` (trigger splits flagged), `TIMER_RESET` and `TIMER_FINISH` events, `timer_ticks` (the live time, loads excluded) and `set_status` (a line next to the mod on the Mods page and in `p2sr_status`) (#169) |
+
 The mod's own `version` is yours: bump it however you like.
 
 ## Run legality

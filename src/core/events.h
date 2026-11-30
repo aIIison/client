@@ -10,7 +10,8 @@
 namespace p2sr {
 
 	// every game event the engine bridge produces. features and mods listen;
-	// only engine/ (and the client, for mode_changed) dispatch.
+	// only engine/ (and the client, for mode_changed, and the timers, for
+	// timer_*) dispatch.
 	enum class event_t : std::uint8_t {
 		map_loaded,
 		level_start,
@@ -26,6 +27,10 @@ namespace p2sr {
 		entity_input,
 		portal_placed,
 		cm_flags,
+		timer_start,
+		timer_split,
+		timer_reset,
+		timer_finish,
 		count
 	};
 
@@ -46,6 +51,10 @@ namespace p2sr {
 	    "entity_input",
 	    "portal_placed",
 	    "cm_flags",
+	    "timer_start",
+	    "timer_split",
+	    "timer_reset",
+	    "timer_finish",
 	};
 	static_assert( sizeof( event_names ) / sizeof( event_names[ 0 ] ) == event_count, "every event needs a name" );
 
@@ -175,6 +184,53 @@ namespace p2sr {
 
 		std::int32_t m_player;
 		std::int32_t m_tick;
+	};
+
+	// which of the client's timers a timer event comes from.
+	enum class timer_kind_t : std::uint8_t {
+		challenge_mode,  // features/timer (the CM timer)
+		fullgame,        // features/fullgame (the autosplitter)
+	};
+
+	// one of the client's timers started a run.
+	struct timer_start_event_t {
+		static constexpr event_t type{ event_t::timer_start };
+
+		timer_kind_t m_timer;
+		const char*  m_map;       // the chamber, or the category's first map
+		const char*  m_category;  // the store category: "cm" or "fullgame:<id>"
+		std::int32_t m_tick;      // the game tick the run started on
+	};
+
+	// the running timer split.
+	struct timer_split_event_t {
+		static constexpr event_t type{ event_t::timer_split };
+
+		timer_kind_t m_timer;
+		const char*  m_name;     // the split's name as stored
+		std::int32_t m_index;    // 0 for the run's first split
+		std::int32_t m_ticks;    // the run's time at the split
+		std::int32_t m_segment;  // this segment's time
+		bool         m_trigger;  // a split trigger rule fired it; false for a fullgame map or chapter split
+	};
+
+	// the running timer stopped without finishing (restart, level end, a new
+	// start, category change).
+	struct timer_reset_event_t {
+		static constexpr event_t type{ event_t::timer_reset };
+
+		timer_kind_t m_timer;
+		std::int32_t m_ticks;  // the time when it was reset
+	};
+
+	// the running timer reached the end of its run.
+	struct timer_finish_event_t {
+		static constexpr event_t type{ event_t::timer_finish };
+
+		timer_kind_t m_timer;
+		std::int32_t m_ticks;              // the final time; for CM the game's own count
+		float        m_interval_per_tick;  // seconds per tick for this run
+		double       m_seconds;            // m_ticks * m_interval_per_tick
 	};
 
 	// typed listeners: plain function pointers plus a void* context, kept in

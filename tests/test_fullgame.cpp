@@ -5,6 +5,7 @@
 #include "test_support.h"
 #include "tests.h"
 
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -173,6 +174,70 @@ namespace p2sr::tests {
 			       gold_count == 3 && timer::find_split( golds, gold_count, "Container Ride" )->m_ticks == 50;
 		}
 
+		// what a mod sees of the fullgame timer (#169): its start, map splits
+		// (never trigger splits), the finish and a reset, as text.
+		bool test_fullgame_events( ) {
+			rig_t       rig;
+			std::string seen;
+			if( !rig.install( nullptr ) )
+				return false;
+
+			struct context_t {
+				std::string* m_seen;
+			} context{ &seen };
+			rig.m_events.add_listener< timer_start_event_t >(
+			    []( void* context, const timer_start_event_t& event ) {
+				    char line[ 128 ];
+				    std::snprintf( line, sizeof( line ), "start %d %s %s %d;", static_cast< int >( event.m_timer ), event.m_map, event.m_category, event.m_tick );
+				    *static_cast< context_t* >( context )->m_seen += line;
+			    },
+			    &context );
+			rig.m_events.add_listener< timer_split_event_t >(
+			    []( void* context, const timer_split_event_t& event ) {
+				    char line[ 128 ];
+				    std::snprintf( line, sizeof( line ), "split %d %s %d %d %d %d;", static_cast< int >( event.m_timer ), event.m_name, event.m_index, event.m_ticks, event.m_segment,
+				                   event.m_trigger ? 1 : 0 );
+				    *static_cast< context_t* >( context )->m_seen += line;
+			    },
+			    &context );
+			rig.m_events.add_listener< timer_reset_event_t >(
+			    []( void* context, const timer_reset_event_t& event ) {
+				    char line[ 64 ];
+				    std::snprintf( line, sizeof( line ), "reset %d %d;", static_cast< int >( event.m_timer ), event.m_ticks );
+				    *static_cast< context_t* >( context )->m_seen += line;
+			    },
+			    &context );
+			rig.m_events.add_listener< timer_finish_event_t >(
+			    []( void* context, const timer_finish_event_t& event ) {
+				    char line[ 64 ];
+				    std::snprintf( line, sizeof( line ), "finish %d %d %.2f;", static_cast< int >( event.m_timer ), event.m_ticks, event.m_seconds );
+				    *static_cast< context_t* >( context )->m_seen += line;
+			    },
+			    &context );
+
+			rig.load( "sp_a1_intro1", 100 );
+			rig.input( "camera_intro", "TeleportToView", "", 200 );
+			rig.level_end( 300 );
+			rig.load( "sp_a1_intro2", 1000 );
+			rig.level_end( 1050 );
+			rig.load( "sp_a4_finale4", 0 );
+			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+
+			// a new run, then a category change resets it.
+			rig.load( "sp_a1_intro1", 0 );
+			rig.input( "camera_intro", "TeleportToView", "", 10 );
+			rig.frame( 70 );
+			rig.m_timer.set_category( "coop_amc", false );
+
+			const char* expected = "start 1 sp_a1_intro1 fullgame:sp 200;split 1 Container Ride 0 100 100 0;split 1 Portal Carousel 1 150 50 0;split 1 Finale 4 2 240 90 0;"
+			                       "finish 1 240 4.00;start 1 sp_a1_intro1 fullgame:sp 10;reset 1 60;";
+			if( seen != expected ) {
+				std::printf( "  saw %s\n", seen.c_str( ) );
+				return false;
+			}
+			return true;
+		}
+
 		// per-chapter splits, loads counted without load removal, the timed
 		// menu of the SLA category, coop's two endings, and the switches.
 		bool test_fullgame_options( ) {
@@ -276,6 +341,7 @@ namespace p2sr::tests {
 		    { "fullgame run", test_fullgame_run },
 		    { "fullgame options", test_fullgame_options },
 		    { "fullgame category setting", test_fullgame_category_setting },
+		    { "fullgame events", test_fullgame_events },
 		};
 	}
 
