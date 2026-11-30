@@ -3,7 +3,6 @@
 #include "clock.h"
 #include "text.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -50,13 +49,6 @@ namespace p2sr::timer {
 			buffer[ 1 ] = '\0';
 			return 1;
 		}
-	}
-
-	std::int64_t ticks_to_centiseconds( std::int64_t ticks, float interval_per_tick ) noexcept {
-		const double exact = static_cast< double >( ticks < 0 ? -ticks : ticks ) * static_cast< double >( interval_per_tick ) * 100.0;
-		const auto   centi = static_cast< std::int64_t >( std::llround( exact ) );
-
-		return ticks < 0 ? -centi : centi;
 	}
 
 	bool delta_centiseconds( std::int32_t current, std::int32_t reference, std::int64_t& centiseconds, float interval_per_tick ) noexcept {

@@ -27,19 +27,38 @@ namespace p2sr::tests {
 			       std::strcmp( text, expected ) == 0;
 		}
 
-		// times round to hundredths; deltas are the difference of the times as shown.
+		// times truncate to hundredths like the game; deltas are the difference
+		// of the times as shown.
 		bool test_format( ) {
 			char       small[ 4 ]{ 'x', 'x', 'x', 'x' };
 			const bool too_small = timer::format_time( 5708, small, sizeof( small ) ) == 0 && small[ 0 ] == '\0';
 
 			std::int64_t unused{ };
-			return formats( timer::format_time, 565, "9.42" ) && formats( timer::format_time, 5708, "1:35.13" ) && formats( timer::format_time, 223407, "1:02:03.45" ) &&
+			return formats( timer::format_time, 565, "9.41" ) && formats( timer::format_time, 5708, "1:35.13" ) && formats( timer::format_time, 223407, "1:02:03.45" ) &&
 			       formats( timer::format_time, 0, "0.00" ) && formats( timer::format_time, 3600, "1:00.00" ) && formats( timer::format_time, -60, "-1.00" ) &&
-			       formats( timer::format_time, no_time, "-" ) && formats_delta( 565, 530, "+0.59" ) && formats_delta( 557, 565, "-0.14" ) && formats_delta( 565, 565, "0.00" ) &&
-			       formats_delta( 6000, 2400, "+1:00.00" ) && formats( timer::format_delta, -3, "-0.05" ) && formats( timer::format_delta, 0, "0.00" ) &&
-			       formats( timer::format_delta, no_time, "-" ) && !timer::delta_centiseconds( 565, no_time, unused ) && too_small &&
-			       timer::ticks_to_centiseconds( 1 ) == 2 && timer::ticks_to_centiseconds( 3 ) == 5 && timer::ticks_to_centiseconds( 60 ) == 100 &&
-			       timer::ticks_to_centiseconds( 120, 1.0f / 30.0f ) == 400;
+			       formats( timer::format_time, 1, "0.01" ) && formats( timer::format_time, -2, "-0.03" ) && formats( timer::format_time, no_time, "-" ) &&
+			       formats_delta( 565, 530, "+0.58" ) && formats_delta( 557, 565, "-0.13" ) && formats_delta( 565, 565, "0.00" ) && formats_delta( 6000, 2400, "+1:00.00" ) &&
+			       formats( timer::format_delta, -3, "-0.05" ) && formats( timer::format_delta, -4, "-0.06" ) && formats( timer::format_delta, 0, "0.00" ) &&
+			       formats( timer::format_delta, no_time, "-" ) && !timer::delta_centiseconds( 565, no_time, unused ) && too_small;
+		}
+
+		// the game's value for every tick count: the whole ticks times the
+		// interval times 100, truncated. the float interval 1/60 sits just off
+		// 1/60, and an exact multiple must not lose a cent to it.
+		bool test_ticks_to_centiseconds( ) {
+			// the interval as the engine hands it over, a float worked out at run time.
+			volatile float ticks_per_second = 60.0f;
+			const float    interval         = 1.0f / ticks_per_second;
+			for( std::int64_t ticks = 0; ticks <= 1000000; ++ticks ) {
+				const std::int64_t expected = ticks * 100 / 60;
+				if( ticks_to_centiseconds( ticks, interval ) != expected || ticks_to_centiseconds( ticks, timer::default_interval_per_tick ) != expected ||
+				    ticks_to_centiseconds( -ticks, interval ) != -expected )
+					return false;
+			}
+
+			return ticks_to_centiseconds( 1, interval ) == 1 && ticks_to_centiseconds( 2, interval ) == 3 && ticks_to_centiseconds( 3, interval ) == 5 &&
+			       ticks_to_centiseconds( 120, 1.0f / 30.0f ) == 400 && ticks_to_centiseconds( 1, 1.0f / 30.0f ) == 3 && ticks_to_centiseconds( 100, 0.0f ) == 0 &&
+			       ticks_to_centiseconds( 2, 0.0125f ) == 2;
 		}
 
 		bool test_comparisons( ) {
@@ -270,6 +289,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "timer format", test_format },
+		    { "ticks to centiseconds", test_ticks_to_centiseconds },
 		    { "timer comparisons", test_comparisons },
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },

@@ -3,7 +3,34 @@
 #include <cmath>
 #include <cstdint>
 
+// the one pair of conversions between game ticks and the centiseconds the
+// game and the boards show. the timer, the HUD, the boards and the demo
+// names all go through these, so a time reads the same everywhere.
 namespace p2sr {
+	// a tick count in hundredths of a second as the game shows it: the CM
+	// result writer truncates, cvttss2si( seconds * 100.0f ) in
+	// ScoreboardTempUpdate (docs/re/coop.md), so 1 tick at 60 a second is
+	// 1.67 and reads 0.01. a whole tick rate (1 / interval, 60 for Portal 2)
+	// is divided out in integers: the float interval 1/60 isn't exact, and
+	// an exact multiple like 3 ticks must stay 5, never 4.99 truncated to 4.
+	// any other interval truncates the double product. negative counts
+	// truncate toward zero like the game; 0 for no interval.
+	inline std::int64_t ticks_to_centiseconds( std::int64_t ticks, float interval ) noexcept {
+		if( !( interval > 0.0f ) )
+			return 0;
+
+		const std::int64_t whole = ticks < 0 ? -ticks : ticks;
+		const double       rate  = std::round( 1.0 / static_cast< double >( interval ) );
+
+		std::int64_t centiseconds;
+		if( rate >= 1.0 && std::fabs( rate * static_cast< double >( interval ) - 1.0 ) < 1e-6 )
+			centiseconds = whole * 100 / static_cast< std::int64_t >( rate );
+		else
+			centiseconds = static_cast< std::int64_t >( static_cast< double >( whole ) * static_cast< double >( interval ) * 100.0 );
+
+		return ticks < 0 ? -centiseconds : centiseconds;
+	}
+
 	// the ticks a time in centiseconds stands for. the game turns its seconds
 	// into centiseconds by truncating (ScoreboardTempUpdate and the boards,
 	// docs/re/coop.md), so the seconds lie in [centiseconds, centiseconds + 1)

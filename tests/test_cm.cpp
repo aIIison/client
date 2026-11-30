@@ -39,7 +39,7 @@ namespace p2sr::tests {
 				m_store.record_attempt( attempt, nullptr, 0 );
 			}
 
-			// chapter 1: Container Ride and Portal Carousel (9.42, three
+			// chapter 1: Container Ride and Portal Carousel (9.41, three
 			// attempts) have PBs. chapter 9: every chamber has one.
 			bool fill( ) {
 				if( !m_store.open( m_folder.path( ) ) )
@@ -84,8 +84,8 @@ namespace p2sr::tests {
 			const std::size_t        count   = cm::build_rows( store.m_store, 0, "", board, rows, cm::max_rows );
 			const bool               chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) && text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
 			                     text_is( rows[ 0 ].m_world_record, dash ) && !rows[ 0 ].m_has_gap && text_is( rows[ 0 ].m_gap, dash ) && rows[ 0 ].m_attempts == 1 &&
-			                     text_is( rows[ 1 ].m_pb, "9.42" ) && text_is( rows[ 1 ].m_world_record, "8.83" ) && rows[ 1 ].m_has_gap && rows[ 1 ].m_gap_behind &&
-			                     text_is( rows[ 1 ].m_gap, "+0.59" ) && rows[ 1 ].m_attempts == 3 && !rows[ 7 ].m_has_pb && text_is( rows[ 7 ].m_pb, dash ) &&
+			                     text_is( rows[ 1 ].m_pb, "9.41" ) && text_is( rows[ 1 ].m_world_record, "8.83" ) && rows[ 1 ].m_has_gap && rows[ 1 ].m_gap_behind &&
+			                     text_is( rows[ 1 ].m_gap, "+0.58" ) && rows[ 1 ].m_attempts == 3 && !rows[ 7 ].m_has_pb && text_is( rows[ 7 ].m_pb, dash ) &&
 			                     rows[ 7 ].m_attempts == 0 && text_is( rows[ 8 ].m_name, "Incinerator" ) && text_is( rows[ 8 ].m_number, "09" );
 
 			// no boards: every WR and gap is "—".
@@ -163,8 +163,8 @@ namespace p2sr::tests {
 				pb_bar  = pb_bar || detail.m_bars[ bar ].m_pb;
 				heights = heights && ( detail.m_bars[ bar ].m_pb ? detail.m_bars[ bar ].m_height == 22 : detail.m_bars[ bar ].m_height >= 28 && detail.m_bars[ bar ].m_height <= 94 );
 			}
-			const bool panel = text_is( detail.m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) && text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.42" ) &&
-			                   text_is( detail.m_world_record, "8.83" ) && text_is( detail.m_gap, "+0.59" ) && text_is( detail.m_rank, "#142" ) && pb_bar && heights &&
+			const bool panel = text_is( detail.m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) && text_is( detail.m_name, "Portal Carousel" ) && text_is( detail.m_pb, "9.41" ) &&
+			                   text_is( detail.m_world_record, "8.83" ) && text_is( detail.m_gap, "+0.58" ) && text_is( detail.m_rank, "#142" ) && pb_bar && heights &&
 			                   detail.m_bars[ attempts::max_graph_bars - 1 ].m_height == 94 && std::strstr( detail.m_median, "highlighted bar is your PB" ) &&
 			                   text_is( detail.m_session, "No attempts this session" ) && detail.m_reset_count == 0;
 

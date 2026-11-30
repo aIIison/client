@@ -2,6 +2,7 @@
 
 #include "events.h"
 #include "store.h"
+#include "ticks.h"
 
 #include <array>
 #include <atomic>
@@ -23,14 +24,15 @@ namespace p2sr::timer {
 
 	// ---- times --------------------------------------------------------------
 
-	// a tick count in hundredths of a second, rounded to the nearest (half
-	// away from zero): 565 ticks at 1/60 s is 941.67, shown 9.42. A tick is
-	// 1.67 hundredths, so not every hundredth is a possible time.
-	std::int64_t ticks_to_centiseconds( std::int64_t ticks, float interval_per_tick = default_interval_per_tick ) noexcept;
+	// times show in hundredths truncated like the game's own result
+	// (ticks_to_centiseconds in ticks.h): 565 ticks at 1/60 s is 941.67,
+	// shown 9.41. A tick is 1.67 hundredths, so not every hundredth is a
+	// possible time.
 
-	// the difference between two times as they are shown: each rounded to
-	// hundredths first, so a split shown 9.42 against a PB shown 8.83 reads
-	// +0.59. false when either time is no_time.
+	// the difference between two times as they are shown: each truncated to
+	// hundredths first, so a split shown 9.41 against a PB shown 8.83 reads
+	// +0.58, the gap a reader works out from the two shown times. false when
+	// either time is no_time.
 	bool delta_centiseconds( std::int32_t current, std::int32_t reference, std::int64_t& centiseconds, float interval_per_tick = default_interval_per_tick ) noexcept;
 
 	// a time into a caller's buffer: "9.42", "1:35.13", "1:02:03.45"; "-"
@@ -43,7 +45,7 @@ namespace p2sr::timer {
 	// "0.00" when it is zero.
 	std::size_t format_delta_centiseconds( std::int64_t centiseconds, char* buffer, std::size_t size ) noexcept;
 
-	// a tick difference, rounded like a time.
+	// a tick difference, truncated toward zero like a time.
 	std::size_t format_delta( std::int32_t ticks, char* buffer, std::size_t size, float interval_per_tick = default_interval_per_tick ) noexcept;
 
 	// ---- comparisons ----------------------------------------------------------

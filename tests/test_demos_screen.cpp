@@ -75,7 +75,7 @@ namespace p2sr::tests {
 
 			const std::size_t all = demos::build_rows( index, sizes, 3, nullptr, false, rows, 4 );
 			bool              ok  = all == 3 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 1 && rows[ 2 ].m_index == 2 && rows[ 0 ].m_pb && !rows[ 0 ].m_missing && rows[ 1 ].m_missing &&
-			          text_is( rows[ 0 ].m_map, "Portal Carousel" ) && text_is( rows[ 0 ].m_time, "9.42" ) && text_is( rows[ 1 ].m_time, "Reset" ) &&
+			          text_is( rows[ 0 ].m_map, "Portal Carousel" ) && text_is( rows[ 0 ].m_time, "9.41" ) && text_is( rows[ 1 ].m_time, "Reset" ) &&
 			          text_is( rows[ 1 ].m_size, "Missing" ) && text_is( rows[ 2 ].m_size, "3.0 MB" ) && text_is( rows[ 0 ].m_date, "2026-11-29 14:00" );
 
 			const std::size_t map = demos::build_rows( index, sizes, 3, "sp_a1_intro2", false, rows, 4 );
