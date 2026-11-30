@@ -272,9 +272,10 @@ unavailable on Linux and the stock pause menu shows there.
   (`ev_9fd2c62785c4`) and `gameui_hide` (`ev_90765778545e`), `procedure_pseudo_code` of the key
   filter (`ev_62d7c485ab26`), `ActivateGameUI` (`ev_73d275fa3881`) and `HideGameUI`
   (`ev_ea44aa2b1f41`), `read_bytes` of the registrations (`ev_5134050e4a8c`), the callbacks
-  (`ev_864c1a4b348a`) and the vtable (`ev_c23fc14416ba`).
-- **Confidence:** observed (static). **Status:** verified on Windows; see the in-game status
-  below.
+  (`ev_864c1a4b348a`) and the vtable (`ev_c23fc14416ba`). The `client.dll` part
+  (`CGameUI::OnGameUIActivated`) was read outside REA, as the next section says.
+- **Confidence:** observed (static). **Status:** the engine part verified in REA on Windows;
+  not yet run in game.
 
 ### `base_mod_panel_on_game_ui_activated`, `base_mod_panel_on_game_ui_activated_prologue`
 
@@ -303,8 +304,18 @@ unavailable on Linux and the stock pause menu shows there.
   stock window opens and `CBaseModPanel` stays as it was. Otherwise it calls the original
   through the trampoline. The pause from `CGameUI::OnGameUIActivated` has already happened
   either way. Resume runs `gameui_hide`, the same command as a second Esc.
-- **Evidence:** see the status line below.
-- **Confidence:** observed (static).
+- **Evidence:** REA's Ghidra provider didn't finish its auto-analysis of the 11 MB
+  `client.dll` within its 330 s limit (repeated tries on 2026-11-29 and 30, in a REA session
+  other agents were switching between binaries). The string addresses, their cross-references,
+  the disassembly of both functions and the signature's match count above were read from the
+  copy in `research/rea/bin/` with `pefile` and `capstone` (a string-to-push-operand scan, a
+  linear disassembly from each function's first byte, and a wildcard byte scan over the whole
+  file).
+- **Confidence:** observed (static), outside REA.
+- **Status:** unverified in REA: redo `search_strings` `CBaseModPanel::OnGameUIActivated`,
+  `xrefs` of it and of `setpause nomsg`, `procedure_pseudo_code` of `0x102dfd10` and
+  `0x10302300`, and `read_bytes` of the prologue once REA can analyse `client.dll`. Not yet
+  run in game: `tests/game/pause.cfg` checks the takeover, the pause and Resume.
 - **Risks:** a game update that changes the function's first bytes: no match, the detour
   isn't installed, `p2sr_status` lists `pause_menu unavailable: …` and the stock pause menu
   stays. Another tool that detours the same bytes first: the bytes differ, the install fails
@@ -322,5 +333,7 @@ unavailable on Linux and the stock pause menu shows there.
 - **Signature (Linux):** slot 3, inferred: `GetPanel` is slot 2 there (the destructor pair,
   `engine_vgui_get_panel_slot` above), so `IsGameUIVisible` follows it. Unverified: needs the
   Linux binaries (#160). Unused on Linux until the detour is ported.
-- **Evidence:** the vtable read above (`ev_c23fc14416ba`); the function's disassembly.
+- **Evidence:** the vtable read above (`ev_c23fc14416ba`); the function's disassembly, read
+  with `capstone` from the copy.
 - **Confidence:** observed on Windows, inferred on Linux.
+- **Status:** verified on Windows (the slot in REA); not yet run in game.
