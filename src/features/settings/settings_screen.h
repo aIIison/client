@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "dropdown.h"
 #include "settings_model.h"
 #include "ui.h"
 
@@ -80,6 +81,11 @@ namespace p2sr::settings {
 			return m_model;
 		}
 
+		// the choice rows' dropdown; its owner is the setting.
+		Dropdown& dropdown( ) noexcept {
+			return m_dropdown;
+		}
+
 	private:
 		// pushes everything the document shows after the model changed.
 		void publish( );
@@ -92,6 +98,7 @@ namespace p2sr::settings {
 		Config&       m_config;
 		Ui&           m_ui;
 		SettingsModel m_model;
+		Dropdown      m_dropdown;
 		ui_model_t    m_handle{ invalid_model };
 		bool          m_listening{ };
 

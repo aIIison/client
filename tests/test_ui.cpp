@@ -10,6 +10,9 @@
 #include "store.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
+#include "settings/settings_screen.h"
+#include "dropdown.h"
+#include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -678,8 +681,9 @@ namespace p2sr::tests {
 			return description && owner && none && model.shown( ) == 7;
 		}
 
-		// a choice row shows the label and its place; step wraps around, set
-		// takes an id, and only offered ids are taken.
+		// a choice row shows its label; step wraps around, set takes an id,
+		// and only offered ids are taken. the dropdown's list is the offered
+		// entries, and picking one does what stepping to it does.
 		bool test_settings_choice( ) {
 			constexpr setting_choice_t choices[]{ { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
 			setting_info_t             info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb", false };
@@ -691,15 +695,165 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const settings::row_t& row   = model.rows( )[ 2 ];
-			const bool             shown = row.m_type == static_cast< std::int32_t >( setting_type_t::choice ) && std::strcmp( row.m_value, "Personal best" ) == 0 &&
-			                   std::strcmp( row.m_note, "1 of 3" ) == 0;
-			const bool back   = model.step( compare, -1 ) && std::strcmp( config.text( compare ), "none" ) == 0 && std::strcmp( row.m_value, "Nothing" ) == 0;
-			const bool around = model.step( compare, 1 ) && model.step( compare, 1 ) && std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && std::strcmp( row.m_note, "2 of 3" ) == 0;
-			const bool picked = model.set_value( compare, "none" ) && !model.set_value( compare, "golds" ) && !model.toggle( compare ) && model.reset( compare ) &&
+			const settings::row_t& row    = model.rows( )[ 2 ];
+			const bool             shown  = row.m_type == static_cast< std::int32_t >( setting_type_t::choice ) && std::strcmp( row.m_value, "Personal best" ) == 0 && !row.m_note[ 0 ];
+			const bool             back   = model.step( compare, -1 ) && std::strcmp( config.text( compare ), "none" ) == 0 && std::strcmp( row.m_value, "Nothing" ) == 0;
+			const bool             around = model.step( compare, 1 ) && model.step( compare, 1 ) && std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && model.current_choice( compare ) == 1;
+			const bool             picked = model.set_value( compare, "none" ) && !model.set_value( compare, "golds" ) && !model.toggle( compare ) && model.reset( compare ) &&
 			                    std::strcmp( row.m_value, "Personal best" ) == 0;
 
-			return shown && back && around && picked;
+			const bool list = model.choice_count( compare ) == 3 && std::strcmp( model.choice_label( compare, 1 ), "Sum of best" ) == 0 && !model.choice_label( compare, 3 ) &&
+			                  model.choice_count( invalid_setting ) == 0;
+			const bool chosen = model.choose( compare, 2 ) && std::strcmp( config.text( compare ), "none" ) == 0 && std::strcmp( row.m_value, "Nothing" ) == 0 && !model.choose( compare, 3 );
+
+			return shown && back && around && picked && list && chosen;
+		}
+
+		// a made-up page behind a dropdown: rows 0 (twenty entries) and 1
+		// (none), with the picks and steps it was sent.
+		struct dropdown_page_t {
+			std::string m_log;
+			Dropdown    m_dropdown;
+
+			dropdown_page_t( ) {
+				Dropdown::source_t source{ };
+				source.m_fill = []( void*, std::int32_t owner, Dropdown& dropdown ) {
+					const char* names[]{ "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett",
+					                     "Kilo", "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango" };
+					if( owner != 0 )
+						return false;
+
+					for( std::size_t index = 0; index < 20; ++index )
+						dropdown.add( names[ index ], index == 12 );
+					return true;
+				};
+				source.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
+					static_cast< dropdown_page_t* >( context )->m_log += "pick " + std::to_string( owner ) + " " + std::to_string( index ) + ";";
+				};
+				source.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
+					static_cast< dropdown_page_t* >( context )->m_log += "step " + std::to_string( owner ) + " " + std::to_string( direction ) + ";";
+				};
+				source.m_context = this;
+				m_dropdown.set_source( source );
+			}
+		};
+
+		// the list opens on the current entry, scrolled into view; keys move,
+		// jump and pick, Escape and a click outside close it, the wheel
+		// scrolls, and Left and Right step a closed row.
+		bool test_dropdown( ) {
+			dropdown_page_t page;
+			Dropdown&       dropdown = page.m_dropdown;
+
+			const bool none   = !dropdown.open( 1 ) && !dropdown.open( -1 ) && !dropdown.showing( ) && *dropdown.item_count( ) == 0;
+			const bool opened = dropdown.open( 0 ) && dropdown.owner( ) == 0 && dropdown.count( ) == 20 && dropdown.highlighted( ) == 12 && dropdown.first( ) == 8 &&
+			                    *dropdown.item_count( ) == Dropdown::shown_items && dropdown.items( )[ 4 ].m_current && dropdown.items( )[ 4 ].m_highlighted &&
+			                    std::strcmp( dropdown.items( )[ 4 ].m_label, "Mike" ) == 0 && dropdown.items( )[ 0 ].m_index == 8;
+
+			// Down past the shown entries scrolls; Home and End go to the ends.
+			dropdown.captured( ui_key::down, -1, 0 );
+			dropdown.captured( ui_key::down, -1, 0 );
+			dropdown.captured( ui_key::down, -1, 0 );
+			dropdown.captured( ui_key::down, -1, 0 );
+			const bool moved = dropdown.highlighted( ) == 16 && dropdown.first( ) == 9 && dropdown.items( )[ 7 ].m_highlighted;
+			dropdown.captured( ui_key::end, -1, 0 );
+			const bool end = dropdown.highlighted( ) == 19 && dropdown.first( ) == 12;
+			dropdown.captured( ui_key::home, -1, 0 );
+			dropdown.captured( ui_key::up, -1, 0 );
+			const bool home = dropdown.highlighted( ) == 0 && dropdown.first( ) == 0;
+			dropdown.captured( ui_key::page_down, -1, 0 );
+			const bool paged = dropdown.highlighted( ) == Dropdown::shown_items;
+
+			// a letter jumps to the next entry starting with it, wrapping.
+			dropdown.captured( ui_key::a + ( 't' - 'a' ), -1, 0 );
+			const bool jumped = dropdown.highlighted( ) == 19;
+			dropdown.captured( ui_key::a + ( 'k' - 'a' ), -1, 0 );
+			const bool wrapped = dropdown.highlighted( ) == 10 && dropdown.first( ) <= 10 && dropdown.first( ) + Dropdown::shown_items > 10;
+			dropdown.captured( ui_key::digit_0 + 7, -1, 0 );
+			const bool no_match = dropdown.highlighted( ) == 10;
+
+			// the wheel scrolls without moving the highlight; the mouse moves it.
+			const std::size_t first = dropdown.first( );
+			dropdown.captured( 0, -1, 1 );
+			const bool wheel = dropdown.first( ) == first + 1 && dropdown.highlighted( ) == 10;
+			dropdown.hover( 11 );
+			const bool hovered = dropdown.highlighted( ) == 11 && page.m_log.empty( );
+
+			// Enter picks the highlighted entry and closes the list.
+			dropdown.captured( ui_key::enter, -1, 0 );
+			const bool picked = page.m_log == "pick 0 11;" && !dropdown.showing( ) && *dropdown.item_count( ) == 0;
+			page.m_log.clear( );
+
+			// Escape and a click outside close it with nothing picked; keys
+			// reach a closed list no more.
+			dropdown.open( 0 );
+			dropdown.captured( ui_key::escape, -1, 0 );
+			const bool escaped = !dropdown.showing( ) && page.m_log.empty( );
+			dropdown.open( 0 );
+			dropdown.captured( 0, 0, 0 );
+			const bool outside = !dropdown.showing( ) && page.m_log.empty( );
+			dropdown.captured( ui_key::enter, -1, 0 );
+			dropdown.pick( 3 );
+			const bool closed = page.m_log.empty( );
+
+			// Space picks too; a click picks the entry under it.
+			dropdown.open( 0 );
+			dropdown.captured( ui_key::space, -1, 0 );
+			dropdown.open( 0 );
+			dropdown.pick( 2 );
+			const bool space = page.m_log == "pick 0 12;pick 0 2;";
+			page.m_log.clear( );
+
+			// on a closed row Left and Right step; other keys do nothing.
+			dropdown.key( 0, ui_key::left );
+			dropdown.key( 0, ui_key::right );
+			dropdown.key( 0, ui_key::up );
+			const bool stepped = page.m_log == "step 0 -1;step 0 1;";
+
+			if( !( none && opened && moved && end && home && paged && jumped && wrapped && no_match && wheel && hovered && picked && escaped && outside && closed && space && stepped ) )
+				std::printf( "\n  none=%d opened=%d moved=%d end=%d home=%d paged=%d jumped=%d wrapped=%d no_match=%d wheel=%d hovered=%d picked=%d escaped=%d outside=%d closed=%d space=%d stepped=%d\n",
+				             none, opened, moved, end, home, paged, jumped, wrapped, no_match, wheel, hovered, picked, escaped, outside, closed, space, stepped );
+			return none && opened && moved && end && home && paged && jumped && wrapped && no_match && wheel && hovered && picked && escaped && outside && closed && space && stepped;
+		}
+
+		// the settings screen's choice rows open the dropdown over the model:
+		// picking applies the entry as stepping does, Left and Right step.
+		bool test_settings_dropdown( ) {
+			constexpr setting_choice_t choices[]{ { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
+			setting_info_t             info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb", false };
+			info.m_choices      = choices;
+			info.m_choice_count = 3;
+			setting_info_t toggle{ "timer_show", "client", "Timer", "Show timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 1.0, "", false };
+
+			Ui                       ui;
+			Config                   config;
+			const setting_id_t       compare = config.add( info );
+			const setting_id_t       show    = config.add( toggle );
+			settings::SettingsScreen screen( config, ui );
+			if( !screen.install( ) )
+				return false;
+
+			Dropdown&  dropdown = screen.dropdown( );
+			const bool listed   = !dropdown.open( static_cast< std::int32_t >( show ) ) && dropdown.open( static_cast< std::int32_t >( compare ) ) && dropdown.count( ) == 3 &&
+			                    dropdown.highlighted( ) == 0 && std::strcmp( dropdown.label( 2 ), "Nothing" ) == 0;
+			dropdown.captured( ui_key::down, -1, 0 );
+			dropdown.captured( ui_key::enter, -1, 0 );
+			const bool picked = std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && !dropdown.showing( );
+
+			dropdown.key( static_cast< std::int32_t >( compare ), ui_key::left );
+			const bool stepped = std::strcmp( config.text( compare ), "pb" ) == 0;
+
+			// typing jumps; Escape leaves the value as it was.
+			dropdown.open( static_cast< std::int32_t >( compare ) );
+			dropdown.captured( ui_key::a + ( 'n' - 'a' ), -1, 0 );
+			const bool jumped = dropdown.highlighted( ) == 2;
+			dropdown.captured( ui_key::escape, -1, 0 );
+			const bool kept = std::strcmp( config.text( compare ), "pb" ) == 0 && !dropdown.showing( );
+
+			// leaving the screen closes an open list.
+			dropdown.open( static_cast< std::int32_t >( compare ) );
+			screen.close( );
+			return listed && picked && stepped && jumped && kept && !dropdown.showing( );
 		}
 
 		bool test_settings_edits( ) {
@@ -986,6 +1140,8 @@ namespace p2sr::tests {
 		    { "settings search", test_settings_search },
 		    { "settings edits", test_settings_edits },
 		    { "settings choice", test_settings_choice },
+		    { "dropdown", test_dropdown },
+		    { "settings dropdown", test_settings_dropdown },
 		    { "settings profiles", test_settings_profiles },
 		    { "settings steps", test_settings_steps },
 		    { "menu formats", test_menu_formats },

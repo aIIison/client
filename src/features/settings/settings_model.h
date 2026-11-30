@@ -33,7 +33,7 @@ namespace p2sr::settings {
 		char         m_label[ 64 ];
 		char         m_description[ 192 ];
 		char         m_value[ 64 ];  // the value as text (text, key, numbers; a choice's label)
-		char         m_note[ 96 ];   // conflict, range or choice position note
+		char         m_note[ 96 ];   // conflict or range note
 	};
 
 	class SettingsModel {
@@ -58,6 +58,14 @@ namespace p2sr::settings {
 		// the previous or next entry for a choice, wrapping around.
 		bool step( setting_id_t setting, std::int32_t direction );
 		bool reset( setting_id_t setting );
+
+		// a choice setting's list, for its dropdown: the entries offered now
+		// (0 for any other setting), each one's label and the current one.
+		// choose picks an entry as step( ) does.
+		std::size_t choice_count( setting_id_t setting ) const noexcept;
+		const char* choice_label( setting_id_t setting, std::size_t index ) const noexcept;
+		std::size_t current_choice( setting_id_t setting ) const noexcept;
+		bool        choose( setting_id_t setting, std::size_t index );
 
 		// the bind editor: capture waits for the next key on one key setting;
 		// Escape cancels, anything else the engine can bind is taken.

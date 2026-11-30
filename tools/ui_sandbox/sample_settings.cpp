@@ -10,7 +10,7 @@ namespace p2sr::sandbox {
 			return { name, "client", section, label, description, type, value, minimum, maximum, nullptr, false };
 		}
 
-		// a choice the settings screen shows as a switcher.
+		// a choice the settings screen shows as a dropdown.
 		constexpr setting_choice_t comparisons[]{
 		    { "pb", "Personal best" },
 		    { "sum_of_best", "Sum of best" },

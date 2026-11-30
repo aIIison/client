@@ -1,0 +1,26 @@
+<!--
+	Template for a choice row's dropdown (p2sr-dropdown): the row's value as a
+	button and the list it opens. Inject it with an inline template element
+	whose src is p2sr-dropdown, inside a data-for over rows named row (row.id
+	and row.value), in a document that links this
+	file with a template link and binds a Dropdown (ui/dropdown.h) into its
+	model. The open list carries the key capture id, so it takes the keys, the
+	wheel and clicks outside it. Keep markup out of this comment: RmlUi finds
+	the template's head and body by searching for their tags. A row that
+	can't change now goes in an element with the disabled class.
+-->
+<template name="p2sr-dropdown">
+<head>
+</head>
+<body>
+	<div class="dropdown">
+		<div class="dropdown-button" data-class-open="dropdown_owner == row.id" data-event-click="dropdown_open(row.id)" data-event-keydown="dropdown_key(row.id, ev.key_identifier)">{{ row.value }}<img src="/p2sr/theme/icons/chevron-down.tga"/></div>
+		<div id="key-capture" class="dropdown-list" data-if="dropdown_owner == row.id" data-event-keycapture="dropdown_captured(ev.key_identifier, ev.button, ev.wheel)">
+			<div class="dropdown-item" data-for="item : dropdown_items" data-class-current="item.current" data-class-highlighted="item.highlighted" data-event-mouseover="dropdown_hover(item.index)" data-event-click="dropdown_pick(item.index)">{{ item.label }}</div>
+			<div class="dropdown-track" data-if="dropdown_scrolls">
+				<div class="dropdown-thumb" data-style-top="dropdown_thumb_top + '%'" data-style-height="dropdown_thumb_size + '%'"/>
+			</div>
+		</div>
+	</div>
+</body>
+</template>

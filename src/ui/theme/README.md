@@ -10,6 +10,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `components.rcss` | The components, with their states |
 | `screen.rml` | Template for full-window screens (`p2sr-screen`) |
 | `hud.rml` | Template for HUD elements (`p2sr-hud`) |
+| `dropdown.rml` | Template for a choice row's dropdown (`p2sr-dropdown`), driven by `ui/dropdown.h` |
 | `gallery.rml` | Every component in every state |
 | `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
 | `icons/` | 48 px white icons on transparent, uncompressed 32-bit TGA |
@@ -84,6 +85,7 @@ Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times a
 | Button | `.button.primary`, `.button.secondary`, sizes `.medium` and `.small` |
 | Segmented control | `.segmented`, `.segment` |
 | Toggle | `.toggle` (`.on`) with a `.toggle-knob` child; `.setting` row |
+| Dropdown | `.dropdown`, `.dropdown-button` (`.open`), `.dropdown-list`, `.dropdown-item` (`.current`, `.highlighted`), `.dropdown-track`, `.dropdown-thumb` |
 | Table row | `.table`, `.table-head`, `.table-row`; columns `.col-num`, `.col-name`, `.col-time` (`.lead`), `.col-count` |
 | Chapter pill | `.chapters`, `.chapter` |
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
@@ -114,7 +116,9 @@ These differ from browsers and bite anyone porting CSS:
 - **No user-agent stylesheet.** Every element is inline until a rule says otherwise;
   `theme.rcss` makes the usual block elements block.
 - **The template loader searches the raw file for tags.** Keep tag names out of comments in
-  `screen.rml` and `hud.rml`.
+  `screen.rml`, `hud.rml` and `dropdown.rml`.
+- **Images in an injected template resolve against the document that injects it**, so
+  `dropdown.rml` names its icon by the `/p2sr/theme/` path.
 - **The variable fonts render 500 and 600 like 400** with RmlUi's FreeType build, so the
   static instances are shipped instead.
 - **`@font-face` paths are relative to the UI folder**, the parent of `theme/`, not to the

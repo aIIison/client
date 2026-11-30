@@ -1091,3 +1091,117 @@
 .toast.error {
 	border-color: #FF5C5C59;
 }
+
+/* ---------------------------------------------------------------------
+   Dropdown: a choice row's value as a button, and the list it opens
+   under it (template p2sr-dropdown in dropdown.rml, controller
+   ui/dropdown.h). The list shows eight entries at a time; the controller
+   scrolls them, so the list never overflows and needs no RmlUi scrollbar.
+   --------------------------------------------------------------------- */
+.dropdown {
+	position: relative;
+	display: block;
+	width: 240dp;
+}
+
+.dropdown-button {
+	display: block;
+	height: 36dp;
+	line-height: 34dp;
+	padding: 0dp 36dp 0dp 12dp;
+	box-sizing: border-box;
+	border-radius: 10dp;
+	border: 1dp #FFFFFF14;
+	background-color: #15171B;
+	color: #ECEDEF;
+	font-size: 14dp;
+	white-space: nowrap;
+	overflow: hidden;
+	tab-index: auto;
+}
+
+.dropdown-button:hover,
+.dropdown-button.is-hover {
+	background-color: #1A1D22;
+	border-color: #FFFFFF1F;
+}
+
+.dropdown-button:focus,
+.dropdown-button.open {
+	border-color: #5B9DFF59;
+}
+
+.dropdown-button img {
+	position: absolute;
+	right: 12dp;
+	top: 9dp;
+	width: 16dp;
+	height: 16dp;
+	image-color: #9BA1AB;
+}
+
+/* a row that can't change now: the dropdown sits in a .disabled element. */
+.disabled > .dropdown .dropdown-button {
+	opacity: 0.4;
+	pointer-events: none;
+	tab-index: none;
+}
+
+/* the open list: over the rows below it, never clipped by a scrolling
+   ancestor (clip: none). */
+.dropdown-list {
+	position: absolute;
+	top: 40dp;
+	left: 0dp;
+	right: 0dp;
+	z-index: 100;
+	clip: none;
+	padding: 4dp;
+	border-radius: 10dp;
+	border: 1dp #FFFFFF1F;
+	background-color: #1A1D22;
+}
+
+.dropdown-item {
+	display: block;
+	height: 32dp;
+	line-height: 32dp;
+	padding: 0dp 10dp;
+	margin-right: 8dp;
+	border-radius: 6dp;
+	color: #C9CDD3;
+	font-size: 14dp;
+	white-space: nowrap;
+	overflow: hidden;
+}
+
+.dropdown-item.current {
+	color: #5B9DFF;
+	font-weight: 600;
+}
+
+.dropdown-item.highlighted {
+	background-color: #5B9DFF1F;
+	color: #FFFFFF;
+}
+
+.dropdown-item.current.highlighted {
+	color: #5B9DFF;
+}
+
+/* where the shown entries sit in a longer list. */
+.dropdown-track {
+	position: absolute;
+	top: 6dp;
+	bottom: 6dp;
+	right: 4dp;
+	width: 4dp;
+}
+
+.dropdown-thumb {
+	position: absolute;
+	left: 0dp;
+	right: 0dp;
+	border-radius: 2dp;
+	background-color: #FFFFFF33;
+}

@@ -136,13 +136,9 @@ namespace p2sr::settings {
 			break;
 
 		case setting_type_t::choice: {
-			// the label, and where it sits ("2 of 5") for the switcher.
-			const std::size_t count = offered_count( info );
-			if( count > 0 ) {
-				const std::size_t index = choice_index( info, m_config.text( setting ) );
-				copy_text( row.m_value, info.m_choices[ index ].m_label ? info.m_choices[ index ].m_label : info.m_choices[ index ].m_id );
-				std::snprintf( row.m_note, sizeof( row.m_note ), "%zu of %zu", index + 1, count );
-			}
+			// the label the dropdown shows.
+			const char* label = choice_label( setting, current_choice( setting ) );
+			copy_text( row.m_value, label ? label : "" );
 			break;
 		}
 
@@ -262,6 +258,30 @@ namespace p2sr::settings {
 		return changed( m_config.set_decimal( setting, static_cast< float >( number ) ) );
 	}
 
+	std::size_t SettingsModel::choice_count( setting_id_t setting ) const noexcept {
+		const setting_info_t* info = m_config.info( setting );
+		return info && info->m_type == setting_type_t::choice ? offered_count( *info ) : 0;
+	}
+
+	const char* SettingsModel::choice_label( setting_id_t setting, std::size_t index ) const noexcept {
+		if( index >= choice_count( setting ) )
+			return nullptr;
+
+		const setting_choice_t& choice = m_config.info( setting )->m_choices[ index ];
+		return choice.m_label ? choice.m_label : choice.m_id;
+	}
+
+	std::size_t SettingsModel::current_choice( setting_id_t setting ) const noexcept {
+		return choice_count( setting ) > 0 ? choice_index( *m_config.info( setting ), m_config.text( setting ) ) : 0;
+	}
+
+	bool SettingsModel::choose( setting_id_t setting, std::size_t index ) {
+		if( index >= choice_count( setting ) )
+			return false;
+
+		return changed( m_config.set_text( setting, m_config.info( setting )->m_choices[ index ].m_id ) );
+	}
+
 	bool SettingsModel::step( setting_id_t setting, std::int32_t direction ) {
 		const setting_info_t* info = m_config.info( setting );
 		if( !info || direction == 0 )
@@ -269,13 +289,12 @@ namespace p2sr::settings {
 
 		// a choice moves to the previous or next one, wrapping around.
 		if( info->m_type == setting_type_t::choice ) {
-			const std::size_t count = offered_count( *info );
+			const std::size_t count = choice_count( setting );
 			if( count == 0 )
 				return false;
 
-			const std::size_t index = choice_index( *info, m_config.text( setting ) );
-			const std::size_t next  = direction < 0 ? ( index + count - 1 ) % count : ( index + 1 ) % count;
-			return changed( m_config.set_text( setting, info->m_choices[ next ].m_id ) );
+			const std::size_t index = current_choice( setting );
+			return choose( setting, direction < 0 ? ( index + count - 1 ) % count : ( index + 1 ) % count );
 		}
 
 		if( info->m_type == setting_type_t::integer ) {

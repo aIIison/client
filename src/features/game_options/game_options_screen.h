@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dropdown.h"
 #include "game_options_model.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
@@ -58,6 +59,11 @@ namespace p2sr::game_options {
 			return m_model;
 		}
 
+		// the choice rows' dropdown; its owner is the option.
+		Dropdown& dropdown( ) noexcept {
+			return m_dropdown;
+		}
+
 	private:
 		// the model changed: the document and the navigation show it.
 		void publish( );
@@ -66,6 +72,7 @@ namespace p2sr::game_options {
 		void opened( );
 
 		GameOptionsModel          m_model;
+		Dropdown                  m_dropdown;
 		Ui*                       m_ui{ };
 		settings::SettingsScreen* m_settings{ };
 		ui_model_t                m_handle{ invalid_model };

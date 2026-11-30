@@ -1,5 +1,7 @@
 #pragma once
 
+#include "display.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +27,7 @@ namespace p2sr::game_options {
 	enum class option_kind_t : std::int32_t {
 		toggle,  // a switch
 		number,  // - and +, or a typed value
-		choice,  // previous and next through a list
+		choice,  // one of a list, picked from a dropdown
 		key,     // a key binding: press a key to bind it
 	};
 
@@ -101,6 +103,14 @@ namespace p2sr::game_options {
 		std::array< std::array< char, max_bind_length >, bind_code_count > m_commands{ };
 	};
 
+	// the usual name of a size's aspect ratio ("16:9"; "21:9" for the
+	// ultrawides around it); null for any other.
+	const char* aspect_name( std::int32_t width, std::int32_t height ) noexcept;
+
+	// a resolution as the list shows it: "1920 × 1080 (16:9)"; an unusual
+	// ratio shows reduced when its terms are small ("1280 × 768 (5:3)").
+	void resolution_label( char* buffer, std::size_t size, std::int32_t width, std::int32_t height ) noexcept;
+
 	// whether a bind holds the command as one of its ';'-separated parts.
 	bool bind_has( const char* bind, const char* command ) noexcept;
 
@@ -126,11 +136,35 @@ namespace p2sr::game_options {
 		// variable the game doesn't have is left out.
 		void refresh( );
 
+		// the sizes the display offers (os::display_sizes), for Resolution
+		// from the next refresh( ) on; none keeps a fixed list of common ones.
+		void set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept;
+
 		// edits; each runs the game's command at once. false for an unknown
 		// option, a wrong kind or a value out of range.
 		bool toggle( std::size_t option );
 		bool step( std::size_t option, std::int32_t direction );
 		bool set_value( std::size_t option, const char* text );
+
+		// a choice row's list, for its dropdown: how many entries it has (0
+		// when it can't change now: not shown, not a choice, or Resolution
+		// before the display mode is known), each one's label, and the one
+		// the game holds (choice_count( ) for none, e.g. a custom value).
+		// choose applies an entry as step( ) does.
+		std::size_t choice_count( std::size_t option ) const noexcept;
+		bool        choice_label( std::size_t option, std::size_t index, char* buffer, std::size_t size ) const noexcept;
+		std::size_t current_choice( std::size_t option ) const noexcept;
+		bool        choose( std::size_t option, std::size_t index );
+
+		// the Resolution list: the display's sizes (or the fixed ones) and
+		// the current size, sorted.
+		const os::display_size_t* resolutions( ) const noexcept {
+			return m_resolutions.data( );
+		}
+
+		std::size_t resolution_count( ) const noexcept {
+			return m_resolution_count;
+		}
 
 		// an option by its variable (or a key row by its command), for the
 		// console's p2sr_options; option_count( ) when there is none.
@@ -192,17 +226,21 @@ namespace p2sr::game_options {
 		bool bind( std::int32_t code, const char* command );
 		bool add_key( std::int32_t code );
 
-		sources_t                                        m_sources{ };
-		std::array< value_t, max_options >               m_values{ };
-		video_mode_t                                     m_video{ };
-		bool                                             m_video_known{ };
-		display_mode_t                                   m_display{ display_mode_t::unknown };  // picked here when the engine can't say
-		bind_table_t                                     m_binds{ };
-		std::size_t                                      m_capturing{ no_option };
-		std::array< char, 96 >                           m_last_note{ };  // what the last bind replaced
-		std::size_t                                      m_last_option{ no_option };
-		std::array< option_row_t, max_rows >             m_rows{ };
-		std::size_t                                      m_count{ };
-		std::array< std::array< char, 64 >, page_count > m_summaries{ };
+		sources_t                                                   m_sources{ };
+		std::array< value_t, max_options >                          m_values{ };
+		video_mode_t                                                m_video{ };
+		bool                                                        m_video_known{ };
+		std::array< os::display_size_t, os::max_display_sizes >     m_display_sizes{ };
+		std::size_t                                                 m_display_size_count{ };
+		std::array< os::display_size_t, os::max_display_sizes + 1 > m_resolutions{ };
+		std::size_t                                                 m_resolution_count{ };
+		display_mode_t                                              m_display{ display_mode_t::unknown };  // picked here when the engine can't say
+		bind_table_t                                                m_binds{ };
+		std::size_t                                                 m_capturing{ no_option };
+		std::array< char, 96 >                                      m_last_note{ };  // what the last bind replaced
+		std::size_t                                                 m_last_option{ no_option };
+		std::array< option_row_t, max_rows >                        m_rows{ };
+		std::size_t                                                 m_count{ };
+		std::array< std::array< char, 64 >, page_count >            m_summaries{ };
 	};
 }

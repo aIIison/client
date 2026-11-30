@@ -1,5 +1,6 @@
 #include "game_options_screen.h"
 
+#include "display.h"
 #include "screen_input.h"
 #include "settings/settings_keys.h"
 #include "text.h"
@@ -65,9 +66,36 @@ namespace p2sr::game_options {
 
 		m_ui       = &ui;
 		m_settings = &settings;
+
+		// a choice row's dropdown picks and steps through the model, as the
+		// rows' other controls do.
+		Dropdown::source_t dropdown{ };
+		dropdown.m_fill = []( void* context, std::int32_t owner, Dropdown& list ) {
+			const GameOptionsModel& model   = screen_of( context ).m_model;
+			const auto              option  = static_cast< std::size_t >( owner );
+			const std::size_t       count   = model.choice_count( option );
+			const std::size_t       current = model.current_choice( option );
+			char                    label[ 64 ];
+			for( std::size_t index = 0; index < count && model.choice_label( option, index, label, sizeof( label ) ); ++index )
+				list.add( label, index == current );
+			return count > 0;
+		};
+		dropdown.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.choose( static_cast< std::size_t >( owner ), index );
+			screen.publish( );
+		};
+		dropdown.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.step( static_cast< std::size_t >( owner ), direction );
+			screen.publish( );
+		};
+		dropdown.m_context = this;
+
 		bool bound = ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( option_row_t ), m_model.row_count( ) ) &&
 		             ui.bind_integer( m_handle, "page", &m_page ) && ui.bind_text( m_handle, "page_id", m_page_id, sizeof( m_page_id ) ) &&
-		             ui.bind_text( m_handle, "title", m_title, sizeof( m_title ) ) && ui.bind_toggle( m_handle, "capturing", &m_capturing );
+		             ui.bind_text( m_handle, "title", m_title, sizeof( m_title ) ) && ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
+		             m_dropdown.bind( ui, m_handle, dropdown );
 
 		// each event edits the model, then the page shows the result.
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -93,15 +121,6 @@ namespace p2sr::game_options {
 			if( count >= 2 )
 				screen.m_model.set_value( argument_option( arguments, count ), arguments[ 1 ] );
 			screen.publish( );
-		} );
-		// a key on a focused choice: Left and Right pick the previous or next one.
-		event( "choose", []( void* context, const char* const* arguments, std::size_t count ) {
-			GameOptionsScreen& screen = screen_of( context );
-			std::int32_t       key{ };
-			if( argument_number( arguments, count, key, 1 ) && ( key == ui_key::left || key == ui_key::right ) ) {
-				screen.m_model.step( argument_option( arguments, count ), key == ui_key::left ? -1 : 1 );
-				screen.publish( );
-			}
 		} );
 		event( "capture", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
@@ -166,6 +185,7 @@ namespace p2sr::game_options {
 			return;
 
 		m_model.cancel_capture( );
+		m_dropdown.close( );
 		m_settings->unbind_navigation( m_handle );
 		for( const char* screen : screen_ids )
 			m_ui->close( screen );
@@ -193,6 +213,11 @@ namespace p2sr::game_options {
 			}
 		}
 		m_model.cancel_capture( );
+		m_dropdown.close( );
+
+		// the display's sizes for Resolution, read again in case it changed.
+		os::display_size_t sizes[ os::max_display_sizes ];
+		m_model.set_display_sizes( sizes, os::display_sizes( sizes, os::max_display_sizes ) );
 		m_model.refresh( );
 		publish( );
 	}
@@ -214,6 +239,7 @@ namespace p2sr::game_options {
 			return;
 
 		m_model.cancel_capture( );
+		m_dropdown.close( );
 		for( const char* screen : screen_ids )
 			m_ui->close( screen );
 	}

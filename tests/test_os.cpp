@@ -1,6 +1,7 @@
 #include "tests.h"
 
 #include "abi.h"
+#include "display.h"
 #include "hook.h"
 #include "os.h"
 #include "shell.h"
@@ -9,6 +10,7 @@
 #include "vmt.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <string>
@@ -257,6 +259,36 @@ namespace p2sr::tests {
 			return !os::open_folder( nullptr ) && !os::open_folder( "" ) && !os::open_folder( folder.file( "missing" ).c_str( ) ) && !os::open_folder( file.c_str( ) );
 		}
 
+		// sizes join a list sorted by width, then height, once each.
+		bool test_display_size_list( ) {
+			os::display_size_t sizes[ 4 ];
+			std::size_t        count{ };
+			const bool         added = os::add_display_size( sizes, 4, count, 1920, 1080 ) && os::add_display_size( sizes, 4, count, 1280, 720 ) &&
+			                   os::add_display_size( sizes, 4, count, 1920, 1200 ) && !os::add_display_size( sizes, 4, count, 1280, 720 ) &&
+			                   !os::add_display_size( sizes, 4, count, 0, 720 ) && !os::add_display_size( nullptr, 4, count, 800, 600 );
+			const bool full   = os::add_display_size( sizes, 4, count, 800, 600 ) && !os::add_display_size( sizes, 4, count, 640, 480 ) && count == 4;
+			const bool sorted = sizes[ 0 ].m_width == 800 && sizes[ 1 ].m_width == 1280 && sizes[ 2 ].m_height == 1080 && sizes[ 3 ].m_height == 1200;
+
+			return added && full && sorted;
+		}
+
+		// the display's sizes, when this machine can say (a display on
+		// Windows; SDL2 loaded on Linux): sorted, unique and large enough.
+		bool test_display_sizes( ) {
+			os::display_size_t sizes[ os::max_display_sizes ];
+			const std::size_t  count = os::display_sizes( sizes, os::max_display_sizes );
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( sizes[ index ].m_width < os::min_display_width || sizes[ index ].m_height < os::min_display_height )
+					return false;
+				if( index > 0 && ( sizes[ index - 1 ].m_width > sizes[ index ].m_width ||
+				                   ( sizes[ index - 1 ].m_width == sizes[ index ].m_width && sizes[ index - 1 ].m_height >= sizes[ index ].m_height ) ) )
+					return false;
+			}
+			std::printf( "  (%zu display sizes) ", count );
+
+			return count <= os::max_display_sizes && os::display_sizes( nullptr, 4 ) == 0 && os::display_sizes( sizes, 0 ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "protection_flags", test_protection_flags },
 		    { "query", test_query },
@@ -268,6 +300,8 @@ namespace p2sr::tests {
 		    { "register_thunk", test_register_thunk },
 		    { "environment_default", test_environment_default },
 		    { "shell_refusals", test_shell_refusals },
+		    { "display_size_list", test_display_size_list },
+		    { "display_sizes", test_display_sizes },
 		};
 	}
 

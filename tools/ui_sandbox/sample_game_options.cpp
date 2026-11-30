@@ -55,6 +55,15 @@ namespace p2sr::sandbox {
 		return found == binds.end( ) ? "" : found->second.c_str( );
 	}
 
+	void SampleGameOptions::open_dropdown( ) {
+		const game_options::GameOptionsModel& model = m_screen.model( );
+		for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+			const game_options::option_row_t& row = model.rows( )[ index ];
+			if( row.m_page == static_cast< std::int32_t >( m_page ) && row.m_kind == static_cast< std::int32_t >( game_options::option_kind_t::choice ) && m_screen.dropdown( ).open( row.m_id ) )
+				return;
+		}
+	}
+
 	bool SampleGameOptions::start( const std::string& page ) {
 		// a runner's setup, from the game's defaults with a few changes.
 		m_variables = {
@@ -106,11 +115,11 @@ namespace p2sr::sandbox {
 		if( !m_screen.install( sources, m_ui, m_settings ) )
 			return false;
 
-		game_options::page_t shown = game_options::page_t::video;
+		m_page = game_options::page_t::video;
 		if( page == "audio" )
-			shown = game_options::page_t::audio;
+			m_page = game_options::page_t::audio;
 		else if( page == "controls" )
-			shown = game_options::page_t::controls;
-		return m_screen.open( shown );
+			m_page = game_options::page_t::controls;
+		return m_screen.open( m_page );
 	}
 }

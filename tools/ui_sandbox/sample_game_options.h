@@ -22,6 +22,10 @@ namespace p2sr::sandbox {
 		// opens the one named (video for anything else).
 		bool start( const std::string& page );
 
+		// opens the first choice row's dropdown on the page showing
+		// (Resolution on Video).
+		void open_dropdown( );
+
 	private:
 		static bool        variable( void* context, const char* name, float& value );
 		static bool        command( void* context, const char* command );
@@ -33,5 +37,6 @@ namespace p2sr::sandbox {
 		std::map< std::string, float >        m_variables;
 		std::map< std::int32_t, std::string > m_binds;
 		game_options::GameOptionsScreen       m_screen;
+		game_options::page_t                  m_page{ };
 	};
 }
