@@ -108,7 +108,9 @@ What the numbers and the binary say:
   method, the repaint `ev_aa897a91cb92`. Bundle `research/rea/loads-engine-windows.json`.
 - **Confidence:** `observed` (static) for the body and the slot; `inferred` that `0x10127ae0`
   draws and presents a frame (it is what the repaint loop calls; not decompiled further).
-- **Status:** `verified` on Windows (static); in the game, see the PR's measurements. Linux:
+- **Status:** `verified` on Windows (static), and in the game through `tests/game/fast_loads.ps1`
+  (the hook installs, loads finish and count the same ticks; one changelevel with the row on
+  let 8 repaints through and skipped about 14,000 calls). Linux:
   `unverified: needs the Linux binaries`.
 - **Risks:** a game update moves it; the scan or the unique slot fails and the row stays
   unavailable with a `p2sr_status` issue. Another tool hooking the same slot after us is never

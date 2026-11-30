@@ -556,7 +556,25 @@ through (default 4); the others return at once, and the next repaint shows the n
 
 ### Results
 
-The before/after table is in the PR (#150) until it is repeated here.
+Windows, `scripts/bench.ps1 -Preset loads` (own desktop, `fps_max 0`), warm loads, total time from
+the command to the first controllable frame:
+
+| Load | Rows off | `load_screen_delays` on |
+|---|---:|---:|
+| CM `restart_level` | ~5.8-6.0 s | ~0.6-0.7 s |
+| `changelevel` (elevator) | ~6.0-6.2 s | ~0.8-1.0 s |
+| save load | ~0.8-1.1 s | ~0.7-1.0 s |
+| coop `changelevel` | ~1.3 s | ~1.2 s |
+
+These come from a few rounds each, not the usual five: the runs kept ending in a Steam crash
+unrelated to the client (#193). `load_progress_fps` alone made no difference that showed above
+the noise in those runs; with `load_screen_delays` on the screen is up for well under a second.
+
+**Timing.** `tests/game/fast_loads.ps1` passes: with both rows on and off, a changelevel and a CM
+restart count the same ticks (old level after the command, the new level's start, the CM timer's
+start), and a save load restores the same tick. A save load's first controllable tick varies by a
+few ticks in the stock game itself (after the restore, ticks run behind the loading screen for as
+long as it takes in real time), with or without the rows.
 
 ## Investigated and rejected
 
