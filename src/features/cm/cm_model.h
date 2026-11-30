@@ -20,6 +20,15 @@ namespace p2sr::cm {
 	// single player chapters first, then the coop courses (cm_chapters).
 	inline constexpr std::size_t chapter_count{ sizeof( cm_chapters ) / sizeof( cm_chapters[ 0 ] ) };
 
+	// the empty value, as the mockups draw it.
+	inline constexpr const char* none_text{ "\xE2\x80\x94" };
+
+	// a time as the timer shows it, or none_text for no_time.
+	void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept;
+
+	// whether the chamber is in the chapter (into cm_chapters).
+	bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept;
+
 	// a search can match every chamber.
 	inline constexpr std::size_t max_rows{ cm_map_count };
 

@@ -83,14 +83,6 @@ namespace p2sr::tests {
 			return 2;
 		}
 
-		bool text_is( const char* text, const char* expected ) {
-			if( std::strcmp( text, expected ) == 0 )
-				return true;
-
-			std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
-			return false;
-		}
-
 		// rows per chapter in game order, PB, attempts and gap; the sum only
 		// for a chapter where every chamber has a PB; a search across chapters.
 		bool test_cm_rows( ) {
@@ -170,7 +162,7 @@ namespace p2sr::tests {
 			timer::Timer           timer;
 			attempts::SessionStats session;
 			game_state_t           state{ };
-			state.m_interval_per_tick = timer::default_interval_per_tick;
+			state.m_interval_per_tick = default_interval_per_tick;
 			if( !session.install( { &events, &timer } ) || !timer.install( { &events, nullptr, nullptr } ) )
 				return false;
 

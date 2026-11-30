@@ -46,19 +46,11 @@ namespace p2sr {
 		// a whole non-negative decimal number; anything else is rejected
 		// rather than coerced (docs/style.md).
 		bool parse_value( const char* text, int& value ) noexcept {
-			if( !text || !text[ 0 ] )
+			std::int32_t parsed{ };
+			if( !parse_whole( text, parsed ) || parsed < 0 )
 				return false;
 
-			long parsed{ };
-			for( const char* character = text; *character; ++character ) {
-				if( *character < '0' || *character > '9' )
-					return false;
-				parsed = parsed * 10 + ( *character - '0' );
-				if( parsed > 1000000 )
-					return false;
-			}
-
-			value = static_cast< int >( parsed );
+			value = parsed;
 			return true;
 		}
 

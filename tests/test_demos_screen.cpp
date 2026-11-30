@@ -22,14 +22,6 @@ namespace p2sr::tests {
 
 		constexpr std::int64_t now = 1795960800;  // 2026-11-29 14:00 UTC
 
-		bool text_is( const char* text, const char* expected ) {
-			if( std::strcmp( text, expected ) == 0 )
-				return true;
-
-			std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
-			return false;
-		}
-
 		demo_t make_demo( const char* map, std::int32_t ticks, std::int64_t recorded_at, bool pb ) {
 			demo_t demo{ };
 			copy_text( demo.m_file, demos::file_name( map, recorded_at, ticks ) );

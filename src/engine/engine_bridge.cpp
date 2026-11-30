@@ -663,9 +663,9 @@ namespace p2sr {
 
 			    // a server plugin answers CreateInterface with one of these
 			    // (Source SDK 2013, engine/iserverplugin.h); no game module does.
-			    const auto factory = reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( module.m_base, "CreateInterface" ) );
+			    const sdk::InterfaceFactory factory{ reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( module.m_base, "CreateInterface" ) ) };
 			    for( const char* name : { "ISERVERPLUGINCALLBACKS003", "ISERVERPLUGINCALLBACKS002", "ISERVERPLUGINCALLBACKS001" } )
-				    search.m_found = search.m_found || ( factory && factory( name, nullptr ) );
+				    search.m_found = search.m_found || factory.get( name );
 			    return !search.m_found;
 		    },
 		    &search );

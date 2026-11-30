@@ -709,9 +709,10 @@ namespace p2sr::triggers {
 			done( edit( ) || m_editor.editing( ) );
 		else if( std::strcmp( verb, "zone" ) == 0 )
 			done( drop_zone( ) && ( !value[ 0 ] || rename( value ) ) );
-		else if( std::strcmp( verb, "pick" ) == 0 )
-			done( value[ 0 ] && pick_input( static_cast< std::size_t >( std::strtoul( value, nullptr, 10 ) ) ) );
-		else if( std::strcmp( verb, "rename" ) == 0 )
+		else if( std::strcmp( verb, "pick" ) == 0 ) {
+			std::int32_t input{ };
+			done( parse_whole( value, input ) && input >= 0 && pick_input( static_cast< std::size_t >( input ) ) );
+		} else if( std::strcmp( verb, "rename" ) == 0 )
 			done( rename( value ) );
 		else if( std::strcmp( verb, "action" ) == 0 ) {
 			action_t action{ };

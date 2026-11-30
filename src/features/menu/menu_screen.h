@@ -5,6 +5,7 @@
 #include "menu_model.h"
 #include "store.h"
 #include "ui.h"
+#include "screen_shared.h"
 
 #include <array>
 #include <atomic>
@@ -136,8 +137,7 @@ namespace p2sr::menu {
 		menu_view_t                            m_view{ };
 		std::int32_t                           m_focus{ };
 		std::int32_t                           m_mode{ };
-		bool                                   m_legal{ true };
-		char                                   m_badge[ 40 ]{ };
+		screen_badge_t                         m_badge;
 		char                                   m_version[ 24 ]{ };
 		std::array< status_row_t, max_status > m_status{ };
 		std::size_t                            m_status_count{ };

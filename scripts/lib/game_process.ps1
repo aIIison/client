@@ -81,15 +81,15 @@ function Get-ChildProcessId([int]$ProcessId) {
     }
 }
 
-# one game at a time: another Portal 2 is either the user's (never run beside
-# it or touch it) or another agent's test, which ends on its own. Waits for it
-# to go away, then gives up with an error so the caller skips its run.
+# one game at a time: another Portal 2 (or our boot binary running it) is either
+# the user's (never run beside it or touch it) or another agent's test, which
+# ends on its own. Waits for it to go away, then gives up with an error so the
+# caller skips its run.
 function Wait-NoOtherGame([int]$TimeoutSeconds = 900) {
-    $names = @('portal2', 'portal2_linux')
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $told = $false
     while ($true) {
-        $other = @(Get-Process -Name $names -ErrorAction SilentlyContinue)
+        $other = Get-RunningGame
         if (-not $other) { return }
         if ((Get-Date) -ge $deadline) {
             throw "another Portal 2 is running (pid $($other[0].Id)); not starting a second one. Run again once it has closed."
@@ -143,11 +143,13 @@ function Start-BackgroundGame {
         [string]$Boot = '',
         [string[]]$ArgumentList = @(),
         [string]$Job = 'bench',
+        # how long to wait for another game to close before giving up.
+        [int]$WaitSeconds = 900,
         # Windows: run on a desktop of its own instead of the user's, where the
         # game is the active window and doesn't throttle itself (benchmarks).
         [switch]$OwnDesktop
     )
-    Wait-NoOtherGame
+    Wait-NoOtherGame $WaitSeconds
     Wait-SteamReady
     # what Steam sets for the game; without it the stock game outside Steam
     # asks Steam to start it again. The child inherits it.
@@ -219,22 +221,4 @@ function Get-ForegroundProcessId {
         return [P2srForeground]::ProcessId()
     }
     return 0
-}
-
-# waits until no Portal 2 is running, so a run never shares the machine with
-# another agent's or the user's game. Returns false on timeout.
-function Wait-NoRunningGame([int]$TimeoutSeconds, [int]$PollSeconds = 15) {
-    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-    $said = $false
-    while ((Get-RunningGame).Count) {
-        if ((Get-Date) -ge $deadline) {
-            return $false
-        }
-        if (-not $said) {
-            Write-Host 'Portal 2 is already running; waiting for it to close.'
-            $said = $true
-        }
-        [Threading.Thread]::Sleep($PollSeconds * 1000)
-    }
-    return $true
 }

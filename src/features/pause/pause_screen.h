@@ -4,6 +4,7 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "ui.h"
+#include "screen_shared.h"
 
 #include <atomic>
 #include <cstddef>
@@ -122,10 +123,9 @@ namespace p2sr::pause {
 		bool       m_installed{ };
 
 		// bound values.
-		pause_view_t m_view{ };
-		std::int32_t m_focus{ };
-		std::int32_t m_mode{ };
-		bool         m_legal{ true };
-		char         m_badge[ 40 ]{ };
+		pause_view_t   m_view{ };
+		std::int32_t   m_focus{ };
+		std::int32_t   m_mode{ };
+		screen_badge_t m_badge;
 	};
 }

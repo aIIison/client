@@ -72,8 +72,8 @@ namespace p2sr::menu {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		menu_view_t& view  = m_view;
-		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && ui.bind_toggle( m_model, "legal", &m_legal ) &&
-		             text( "badge", m_badge, sizeof( m_badge ) ) && text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
+		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) &&
+		             text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
 		             text( "continue_name", view.m_continue_name, sizeof( view.m_continue_name ) ) && text( "continue_detail", view.m_continue_detail, sizeof( view.m_continue_detail ) ) &&
 		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "world_record", view.m_world_record, sizeof( view.m_world_record ) ) && text( "gap", view.m_gap, sizeof( view.m_gap ) ) &&
 		             ui.bind_toggle( m_model, "gap_behind", &view.m_gap_behind ) && ui.bind_integer( m_model, "attempts", &view.m_attempts ) &&
@@ -176,12 +176,8 @@ namespace p2sr::menu {
 	}
 
 	void MenuScreen::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
-			return;
-
-		copy_text( m_badge, text );
-		m_legal = legal;
-		publish( );
+		if( m_badge.set( text, legal ) )
+			publish( );
 	}
 
 	void MenuScreen::set_focus( std::int32_t focus ) {

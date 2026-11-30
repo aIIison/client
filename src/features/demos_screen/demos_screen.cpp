@@ -149,7 +149,7 @@ namespace p2sr::demos {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		bool bound = text( "badge", m_badge, sizeof( m_badge ) ) && ui.bind_toggle( m_model, "legal", &m_legal ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		bool bound = m_badge.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "map_label", m_map_label, sizeof( m_map_label ) ) && ui.bind_integer( m_model, "map_filter", &m_map_filter ) &&
 		             ui.bind_toggle( m_model, "pbs_only", &m_pbs_only ) && ui.bind_integer( m_model, "total", &m_total ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
 		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "can_open_folder", &m_can_open_folder ) && text( "name", m_name, sizeof( m_name ) ) &&
@@ -232,29 +232,20 @@ namespace p2sr::demos {
 		if( m_open )
 			return true;
 
-		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		// a map that starts closes it, so it watches frames only while open.
-		if( m_open && m_sources.m_events )
-			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
 		return m_open;
 	}
 
 	void DemosScreen::close( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-		if( m_installed && m_open )
-			m_sources.m_ui->close( screen_id );
+		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 	}
 
 	void DemosScreen::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
-			return;
-
-		copy_text( m_badge, text );
-		m_legal = legal;
-		publish( );
+		if( m_badge.set( text, legal ) )
+			publish( );
 	}
 
 	// the store's index and each file's size; the map filter stays when its
@@ -497,9 +488,8 @@ namespace p2sr::demos {
 
 	// only while open: a map that runs or the switch going off closes it.
 	void DemosScreen::on_frame( void* context, const frame_event_t& event ) {
-		auto*               screen = static_cast< DemosScreen* >( context );
-		const game_state_t& state  = *event.m_state;
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || ( state.m_map[ 0 ] != '\0' && !state.m_loading ) )
+		auto* screen = static_cast< DemosScreen* >( context );
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
 			screen->close( );
 	}
 }

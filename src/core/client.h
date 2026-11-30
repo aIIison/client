@@ -50,7 +50,6 @@
 
 #include <memory>
 #include <string>
-#include <memory>
 #include <vector>
 
 namespace p2sr {

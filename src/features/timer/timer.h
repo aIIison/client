@@ -19,9 +19,6 @@ namespace p2sr::timer {
 	// the category challenge mode attempts are stored under.
 	inline constexpr const char* cm_category = "cm";
 
-	// Portal 2 runs 60 ticks a second; game_state_t says so per tick too.
-	inline constexpr float default_interval_per_tick{ 1.0f / 60.0f };
-
 	// ---- times --------------------------------------------------------------
 
 	// times show in hundredths truncated like the game's own result

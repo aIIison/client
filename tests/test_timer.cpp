@@ -17,7 +17,7 @@ namespace p2sr::tests {
 
 		bool formats( std::size_t ( *format )( std::int32_t, char*, std::size_t, float ), std::int32_t ticks, const char* expected ) {
 			char text[ 32 ]{ };
-			return format( ticks, text, sizeof( text ), timer::default_interval_per_tick ) == std::strlen( expected ) && std::strcmp( text, expected ) == 0;
+			return format( ticks, text, sizeof( text ), default_interval_per_tick ) == std::strlen( expected ) && std::strcmp( text, expected ) == 0;
 		}
 
 		bool formats_delta( std::int32_t current, std::int32_t reference, const char* expected ) {
@@ -51,7 +51,7 @@ namespace p2sr::tests {
 			const float    interval         = 1.0f / ticks_per_second;
 			for( std::int64_t ticks = 0; ticks <= 1000000; ++ticks ) {
 				const std::int64_t expected = ticks * 100 / 60;
-				if( ticks_to_centiseconds( ticks, interval ) != expected || ticks_to_centiseconds( ticks, timer::default_interval_per_tick ) != expected ||
+				if( ticks_to_centiseconds( ticks, interval ) != expected || ticks_to_centiseconds( ticks, default_interval_per_tick ) != expected ||
 				    ticks_to_centiseconds( -ticks, interval ) != -expected )
 					return false;
 			}
@@ -215,7 +215,7 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_start_event_t{ 10 } );
 			state.m_tick = 70;
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			const bool timed = timer.ticks( ) == 60 && std::strcmp( timer.map( ), "mp_coop_doors" ) == 0 && timer.interval_per_tick( ) == timer::default_interval_per_tick;
+			const bool timed = timer.ticks( ) == 60 && std::strcmp( timer.map( ), "mp_coop_doors" ) == 0 && timer.interval_per_tick( ) == default_interval_per_tick;
 
 			timer.remove( );
 			events.dispatch( cm_timer_start_event_t{ 100 } );

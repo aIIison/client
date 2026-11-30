@@ -145,10 +145,10 @@ namespace p2sr::tests {
 			bool      round_trip = true;
 			const int scores[]{ 2243, 2253, 941, 13391, 1, 0 };
 			for( const int score : scores ) {
-				timer::format_time( ticks_from_centiseconds( score, timer::default_interval_per_tick ), time, sizeof( time ) );
-				round_trip = round_trip && ticks_to_centiseconds( ticks_from_centiseconds( score, timer::default_interval_per_tick ), timer::default_interval_per_tick ) == score;
+				timer::format_time( ticks_from_centiseconds( score, default_interval_per_tick ), time, sizeof( time ) );
+				round_trip = round_trip && ticks_to_centiseconds( ticks_from_centiseconds( score, default_interval_per_tick ), default_interval_per_tick ) == score;
 			}
-			timer::format_time( ticks_from_centiseconds( 13391, timer::default_interval_per_tick ), time, sizeof( time ) );
+			timer::format_time( ticks_from_centiseconds( 13391, default_interval_per_tick ), time, sizeof( time ) );
 
 			// YouTube with its start time, else the autorender; ids only.
 			const auto entries = sp_board( );
@@ -343,7 +343,7 @@ namespace p2sr::tests {
 			                                 [ & ] {
 				                                 return rig.m_boards.lookup( "sp_a1_intro3", entry ) && entry.m_world_record_ticks != no_time && rig.m_network.m_requests == 2;
 			                                 } ) &&
-			                     entry.m_world_record_ticks == ticks_from_centiseconds( 2243, timer::default_interval_per_tick ) && entry.m_rank == 4 &&
+			                     entry.m_world_record_ticks == ticks_from_centiseconds( 2243, default_interval_per_tick ) && entry.m_rank == 4 &&
 			                     rig.m_network.m_urls.find( "/map/sp/47458" ) != std::string::npos && rig.m_network.m_urls.find( "/profile/scores/76561198254956991" ) != std::string::npos;
 			rig.m_boards.panel( "sp_a1_intro3", panel );
 			const bool shown = !panel.m_loading && panel.m_count == 8 && panel.m_rows[ 3 ].m_you && std::strncmp( panel.m_rank, "#4 of ", 6 ) == 0 && panel.m_note[ 0 ] == '\0';
@@ -391,13 +391,13 @@ namespace p2sr::tests {
 			// i spider: Turret Intro 14.75 on the board, and a coop time.
 			rig.m_boards.set_steam_id( 76561198795823814ULL );
 			cm::board_entry_t  entry{ no_time, 0 };
-			const std::int32_t turret = ticks_from_centiseconds( 1475, timer::default_interval_per_tick );
+			const std::int32_t turret = ticks_from_centiseconds( 1475, default_interval_per_tick );
 			const bool         times  = wait_until( rig.m_boards,
 			                                        [ & ] {
                                                rig.m_boards.lookup( "sp_a2_turret_intro", entry );
                                                return board_pb( "sp_a2_turret_intro" ) != no_time;
                                            } ) &&
-			                   board_pb( "sp_a2_turret_intro" ) == turret && board_pb( "mp_coop_paint_longjump_intro" ) == ticks_from_centiseconds( 3753, timer::default_interval_per_tick );
+			                   board_pb( "sp_a2_turret_intro" ) == turret && board_pb( "mp_coop_paint_longjump_intro" ) == ticks_from_centiseconds( 3753, default_interval_per_tick );
 
 			// the history: the current time at once, then the changelog
 			// (19 runs, the banned one left out) with it.
@@ -410,7 +410,7 @@ namespace p2sr::tests {
                                                  count = rig.m_boards.history( "sp_a2_turret_intro", records, 64 );
                                                  return count > 1;
                                              } ) &&
-			                     count == 20 && records[ 0 ].m_ticks == turret && records[ 18 ].m_ticks == ticks_from_centiseconds( 2180, timer::default_interval_per_tick ) &&
+			                     count == 20 && records[ 0 ].m_ticks == turret && records[ 18 ].m_ticks == ticks_from_centiseconds( 2180, default_interval_per_tick ) &&
 			                     rig.m_network.m_urls.find( "/changelog?profile_number=76561198795823814&chamber=47756&limit=64" ) != std::string::npos;
 
 			// coop chambers have a changelog too.

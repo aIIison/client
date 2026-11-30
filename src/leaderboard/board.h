@@ -20,7 +20,9 @@ namespace p2sr::leaderboard {
 		old_boards,  // board.portal2.sr, the fallback
 	};
 
-	// a chapter of single player or coop challenge mode.
+	// a chapter of single player or coop challenge mode. with map_t and
+	// parse_chapters/parse_maps, only tests/test_boards.cpp reads these, to
+	// check the chamber table against the boards' own lists.
 	struct chapter_t {
 		std::int32_t m_id;
 		std::int32_t m_game_id;
@@ -61,30 +63,6 @@ namespace p2sr::leaderboard {
 		char         m_timestamp[ max_timestamp ];  // UTC, ISO 8601 without zone
 	};
 
-	// a player's points and place on one of the profile's boards.
-	struct standing_t {
-		float        m_points;
-		std::int32_t m_score;  // the sum of their times, centiseconds
-		std::int32_t m_runs;   // maps with a time
-		std::int32_t m_place;  // place by points
-		std::int32_t m_score_place;
-	};
-
-	// a map and the player's rank on it.
-	struct map_rank_t {
-		char         m_map[ max_map_id ];
-		std::int32_t m_rank;
-	};
-
-	struct profile_t {
-		char                      m_profile[ max_profile ];
-		char                      m_name[ max_name ];
-		standing_t                m_single_player;
-		standing_t                m_coop;
-		standing_t                m_overall;
-		std::vector< map_rank_t > m_ranks;  // every map with a time, in the board's order
-	};
-
 	// the player's PB on one map, from their scores.
 	struct score_t {
 		char         m_map[ max_map_id ];
@@ -111,12 +89,8 @@ namespace p2sr::leaderboard {
 	// base is the board's address without a trailing slash, e.g.
 	// "https://preview.portal2.sr". map and profile ids are passed as they
 	// come from the board (digits only); anything else gives an empty URL.
-	std::string chapters_url( const char* base );
-	std::string chapter_maps_url( const char* base, std::int32_t chapter );
-	std::string maps_url( const char* base );
 	std::string sp_board_url( const char* base, const char* map );
 	std::string coop_board_url( const char* base, const char* map );
-	std::string profile_url( const char* base, const char* profile );
 	std::string demo_url( const char* base, std::int64_t demo_id );
 
 	// the player's PB on every map, and their changelog on one map (the
@@ -134,11 +108,9 @@ namespace p2sr::leaderboard {
 	// are skipped rather than failing the whole answer.
 
 	bool parse_chapters( const char* body, std::size_t size, std::vector< chapter_t >& out );
-	bool parse_chapter_maps( const char* body, std::size_t size, std::vector< std::string >& out );  // Steam map ids in board order
 	bool parse_maps( const char* body, std::size_t size, std::vector< map_t >& out );
 	bool parse_sp_board( const char* body, std::size_t size, std::vector< board_entry_t >& out );
 	bool parse_coop_board( const char* body, std::size_t size, std::vector< board_entry_t >& out );
-	bool parse_profile( const char* body, std::size_t size, profile_t& out );
 	bool parse_scores( const char* body, std::size_t size, std::vector< score_t >& out );
 
 	// newest first, as the board sends it; banned and unverified runs are

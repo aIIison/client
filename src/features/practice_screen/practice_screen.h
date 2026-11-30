@@ -5,6 +5,7 @@
 #include "events.h"
 #include "game_maps.h"
 #include "ui.h"
+#include "screen_shared.h"
 
 #include <array>
 #include <atomic>
@@ -135,7 +136,6 @@ namespace p2sr::practice {
 		char                                               m_name[ 48 ]{ };
 		char                                               m_file[ 48 ]{ };
 		char                                               m_where[ 64 ]{ };  // "Map 03 · Chapter 1"
-		bool                                               m_legal{ true };
-		char                                               m_badge[ 40 ]{ };
+		screen_badge_t                                     m_badge;
 	};
 }

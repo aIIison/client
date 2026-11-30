@@ -1,4 +1,4 @@
-﻿#include "frontend_signatures.h"
+#include "frontend_signatures.h"
 
 namespace p2sr::game {
 
