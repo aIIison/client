@@ -738,7 +738,6 @@ namespace p2sr::tests {
 			auto metrics = std::make_unique< FrameMetrics >( );
 			metrics->set_tracing( true );
 			metrics->set_simulating( true );
-			metrics->set_focused( true );
 			metrics->record_frame( );
 			wait_a_millisecond( );
 			metrics->record_shadow_update( 0.25, true );
@@ -755,22 +754,7 @@ namespace p2sr::tests {
 			return std::count( text.begin( ), text.end( ), '\n' ) == 3;
 		}
 
-		bool test_overlay_metrics( ) {
-			auto metrics = std::make_unique< FrameMetrics >( );
-			metrics->set_overlay_collection( true );
-			metrics->set_simulating( true );
-			metrics->record_frame( );
-			wait_a_millisecond( );
-			metrics->record_shadow_update( 0.1, true );
-			metrics->record_frame( );
-
-			const overlay_metrics_t result = metrics->overlay_metrics( 1000.0 );
-			return result.m_average_ms > 0.0 && result.m_shadow_updates == 1 && result.m_shadow_hits == 1 && result.m_graph_count == 1 &&
-			       result.m_dropped_frames == 0 && std::isfinite( result.m_p99_ms ) &&
-			       metrics->overlay_metrics( 0.0 ).m_dropped_frames == 1;
-		}
-
-		// collection is dormant until tracing or the overlay asks for it.
+		// collection is dormant until tracing asks for it.
 		bool test_metrics_dormant( ) {
 			auto metrics = std::make_unique< FrameMetrics >( );
 			metrics->record_frame( );
@@ -783,7 +767,6 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "files", test_files },
 		    { "frame_metrics", test_metrics },
-		    { "frame_metrics_overlay", test_overlay_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },
 		    { "text copy", test_text_copy },
 		    { "text helpers", test_text_helpers },
