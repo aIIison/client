@@ -14,11 +14,16 @@ namespace p2sr::game {
 	// are p2boost's game_profile.h fields, carried over unchanged.
 	struct fixes_signatures_t {
 		// frame limiter: the CEngine::Frame tail that clears the limiter's
-		// accumulated interval; the call site is xref_frame_complete into it.
-		// frame_accumulator is that float's offset in the host state (esi) and
+		// accumulated interval; the call site is xref_frame_complete into it,
+		// and the clear is frame_complete_length bytes (the signature holds
+		// them all). frame_accumulator is that float's offset in the host
+		// state, which is in the register at frame_host_register (an offset
+		// into os::registers_t: esi on Windows, ebx on Linux), and
 		// frame_target_local the target interval's local below ebp.
 		const char*    frame_complete{ };
 		std::ptrdiff_t xref_frame_complete{ };
+		std::ptrdiff_t frame_complete_length{ };
+		std::ptrdiff_t frame_host_register{ };
 		std::ptrdiff_t frame_accumulator{ };
 		std::ptrdiff_t frame_target_local{ };
 
