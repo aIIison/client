@@ -103,6 +103,17 @@ namespace p2sr::coop {
 		std::int32_t time_from_line( std::int32_t ticks ) noexcept {
 			return ticks < 0 ? no_time : ticks;
 		}
+
+		// a line's last word, text as one token, after the written characters
+		// of buffer; the new length, or -1 when nothing of it fits (a split's
+		// name is cut to fit instead).
+		int append_token( const char* text, char* buffer, std::size_t limit, int written ) noexcept {
+			if( written < 0 || static_cast< std::size_t >( written ) >= limit )
+				return -1;
+
+			const std::size_t token = encode_token( text, buffer + written, limit - static_cast< std::size_t >( written ) );
+			return token ? written + static_cast< int >( token ) : -1;
+		}
 	}
 
 	std::size_t encode_token( const char* text, char* buffer, std::size_t size ) noexcept {
@@ -148,18 +159,32 @@ namespace p2sr::coop {
 			written = std::snprintf( buffer, limit, "start %u %u %d %d", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_tick,
 			                         line_time( line.m_pb_ticks ) );
 			break;
-		case sync_kind_t::split: {
+		case sync_kind_t::split:
 			written = std::snprintf( buffer, limit, "split %u %u %d %d %d ", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_index,
 			                         line.m_ticks, line_time( line.m_pb_ticks ) );
-			if( written < 0 || static_cast< std::size_t >( written ) >= limit )
-				break;
-			const std::size_t name = encode_token( line.m_name, buffer + written, limit - static_cast< std::size_t >( written ) );
-			written                = name ? written + static_cast< int >( name ) : -1;
+			written = append_token( line.m_name, buffer, limit, written );
 			break;
-		}
 		case sync_kind_t::stop:
 			written = std::snprintf( buffer, limit, "stop %u %u %d %d %d", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_ticks,
 			                         line.m_finished ? 1 : 0, line.m_splits );
+			break;
+		case sync_kind_t::fullgame_start:
+			written = std::snprintf( buffer, limit, "fullgame_start %u %u %d ", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_tick );
+			written = append_token( line.m_name, buffer, limit, written );
+			break;
+		case sync_kind_t::fullgame_split:
+			written = std::snprintf( buffer, limit, "fullgame_split %u %u %d %d ", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ), line.m_index,
+			                         line.m_ticks );
+			written = append_token( line.m_name, buffer, limit, written );
+			break;
+		case sync_kind_t::fullgame_level:
+			written = std::snprintf( buffer, limit, "fullgame_level %u %u %d %d %d ", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ),
+			                         line.m_splits, line.m_ticks, line.m_tick );
+			written = append_token( line.m_map, buffer, limit, written );
+			break;
+		case sync_kind_t::fullgame_stop:
+			written = std::snprintf( buffer, limit, "fullgame_stop %u %u %d %d %d", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ),
+			                         line.m_ticks, line.m_finished ? 1 : 0, line.m_splits );
 			break;
 		}
 
@@ -194,6 +219,27 @@ namespace p2sr::coop {
 				return false;
 		} else if( std::strcmp( arguments[ 0 ], "stop" ) == 0 ) {
 			parsed.m_kind = sync_kind_t::stop;
+			if( count != 6 || !parse_int( arguments[ 3 ], 0, parsed.m_ticks ) || !parse_int( arguments[ 4 ], 0, finished ) || finished > 1 ||
+			    !parse_int( arguments[ 5 ], 0, parsed.m_splits ) || parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) )
+				return false;
+			parsed.m_finished = finished == 1;
+		} else if( std::strcmp( arguments[ 0 ], "fullgame_start" ) == 0 ) {
+			parsed.m_kind = sync_kind_t::fullgame_start;
+			if( count != 5 || !parse_int( arguments[ 3 ], 0, parsed.m_tick ) || !decode_token( arguments[ 4 ], parsed.m_name, sizeof( parsed.m_name ) ) || !parsed.m_name[ 0 ] )
+				return false;
+		} else if( std::strcmp( arguments[ 0 ], "fullgame_split" ) == 0 ) {
+			parsed.m_kind = sync_kind_t::fullgame_split;
+			if( count != 6 || !parse_int( arguments[ 3 ], 0, parsed.m_index ) || parsed.m_index >= static_cast< std::int32_t >( max_store_splits ) ||
+			    !parse_int( arguments[ 4 ], 0, parsed.m_ticks ) || !decode_token( arguments[ 5 ], parsed.m_name, sizeof( parsed.m_name ) ) || !parsed.m_name[ 0 ] )
+				return false;
+		} else if( std::strcmp( arguments[ 0 ], "fullgame_level" ) == 0 ) {
+			parsed.m_kind = sync_kind_t::fullgame_level;
+			if( count != 7 || !parse_int( arguments[ 3 ], 0, parsed.m_splits ) || parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) ||
+			    !parse_int( arguments[ 4 ], 0, parsed.m_ticks ) || !parse_int( arguments[ 5 ], 0, parsed.m_tick ) ||
+			    !decode_token( arguments[ 6 ], parsed.m_map, sizeof( parsed.m_map ) ) || !parsed.m_map[ 0 ] )
+				return false;
+		} else if( std::strcmp( arguments[ 0 ], "fullgame_stop" ) == 0 ) {
+			parsed.m_kind = sync_kind_t::fullgame_stop;
 			if( count != 6 || !parse_int( arguments[ 3 ], 0, parsed.m_ticks ) || !parse_int( arguments[ 4 ], 0, finished ) || finished > 1 ||
 			    !parse_int( arguments[ 5 ], 0, parsed.m_splits ) || parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) )
 				return false;
@@ -294,7 +340,8 @@ namespace p2sr::coop {
 		}
 
 		Events&    events = *m_sources.m_events;
-		const bool added  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_end_event_t >( &on_level_end, this ) &&
+		const bool added  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< level_start_event_t >( &on_level_start, this ) &&
+		                   events.add_listener< level_end_event_t >( &on_level_end, this ) &&
 		                   events.add_listener< timer_start_event_t >( &on_timer_start, this ) && events.add_listener< timer_split_event_t >( &on_timer_split, this ) &&
 		                   events.add_listener< timer_finish_event_t >( &on_timer_finish, this ) && events.add_listener< timer_reset_event_t >( &on_timer_reset, this );
 		if( !added )
@@ -310,6 +357,8 @@ namespace p2sr::coop {
 		m_role           = coop_role_t::none;
 		m_host           = { };
 		m_guest          = { };
+		m_host_fullgame  = { };
+		m_guest_fullgame = { };
 		m_in_level       = false;
 		m_lines          = 0;
 		m_dropped        = 0;
@@ -343,6 +392,7 @@ namespace p2sr::coop {
 		m_host.m_attempt            = attempt;
 		m_guest                     = { };
 		clear_partner_pb( );
+		fullgame_role_changed( );
 	}
 
 	void Link::clear_partner_pb( ) {
@@ -429,6 +479,8 @@ namespace p2sr::coop {
 		sync_line_t line{ };
 		if( !linked( coop_role_t::guest ) || !parse_sync_line( count, arguments, line ) )
 			return false;
+		if( line.m_kind >= sync_kind_t::fullgame_start )
+			return guest_fullgame_receive( line );
 
 		// the run id: a new host session starts over, an older attempt's
 		// line, or one of an attempt whose level already ended, is stale.
@@ -469,6 +521,8 @@ namespace p2sr::coop {
 			attempt.m_stop_finished = line.m_finished;
 			attempt.m_stop_splits   = line.m_splits;
 			break;
+		default:
+			return false;
 		}
 
 		++m_lines;
@@ -499,6 +553,175 @@ namespace p2sr::coop {
 			attempt.m_stop_applied = true;
 			timer.follow_stop( attempt.m_stop_ticks, attempt.m_stop_finished );
 		}
+	}
+
+	// ---- fullgame runs ---------------------------------------------------------------
+
+	// as host_flush: a guest known only mid-run gets the start, every split
+	// and the latest level line with the next line.
+	void Link::host_fullgame_flush( ) {
+		const fullgame::Timer* timer = m_sources.m_fullgame;
+		host_fullgame_t&       host  = m_host_fullgame;
+		if( !timer || !linked( coop_role_t::host ) || !host.m_attempt )
+			return;
+
+		sync_line_t line{ };
+		line.m_session = m_sources.m_session;
+		line.m_attempt = host.m_attempt;
+		if( !host.m_start_sent ) {
+			if( !host.m_running )
+				return;
+			line.m_kind = sync_kind_t::fullgame_start;
+			line.m_tick = host.m_start_tick;
+			copy_text( line.m_name, timer->category( ).m_id );
+			if( !host_send( line ) )
+				return;
+			host.m_start_sent = true;
+		}
+
+		for( ; host.m_splits_sent < timer->split_count( ); ++host.m_splits_sent ) {
+			const timer::live_split_t& split = timer->splits( )[ host.m_splits_sent ];
+			line.m_kind                      = sync_kind_t::fullgame_split;
+			line.m_index                     = static_cast< std::int32_t >( host.m_splits_sent );
+			line.m_ticks                     = split.m_split.m_ticks;
+			copy_text( line.m_name, split.m_split.m_name );
+			if( !host_send( line ) )
+				return;
+		}
+
+		if( host.m_level && !host.m_level_sent && static_cast< std::size_t >( host.m_level_splits ) <= host.m_splits_sent ) {
+			line.m_kind   = sync_kind_t::fullgame_level;
+			line.m_splits = host.m_level_splits;
+			line.m_ticks  = host.m_level_ticks;
+			line.m_tick   = host.m_level_tick;
+			copy_text( line.m_map, host.m_level_map );
+			host.m_level_sent = host_send( line );
+		}
+	}
+
+	void Link::host_fullgame_stop( std::int32_t ticks, bool finished ) {
+		host_fullgame_t& host = m_host_fullgame;
+		if( !host.m_running )
+			return;
+
+		host.m_running = false;
+		if( !host.m_start_sent || host.m_stop_sent )
+			return;
+
+		host_fullgame_flush( );
+		if( !linked( coop_role_t::host ) )
+			return;
+
+		sync_line_t line{ };
+		line.m_kind      = sync_kind_t::fullgame_stop;
+		line.m_session   = m_sources.m_session;
+		line.m_attempt   = host.m_attempt;
+		line.m_ticks     = ticks;
+		line.m_finished  = finished;
+		line.m_splits    = static_cast< std::int32_t >( host.m_splits_sent );
+		host.m_stop_sent = host_send( line );
+	}
+
+	bool Link::guest_fullgame_receive( const sync_line_t& line ) {
+		if( !m_sources.m_fullgame )
+			return false;
+
+		// the run id, as for CM attempts; a fullgame run spans levels, so
+		// only an older run's lines are stale.
+		guest_fullgame_t& run = m_guest_fullgame;
+		if( !run.m_known || line.m_session != run.m_session || line.m_attempt > run.m_attempt ) {
+			run           = { };
+			run.m_known   = true;
+			run.m_session = line.m_session;
+			run.m_attempt = line.m_attempt;
+		} else if( line.m_attempt < run.m_attempt ) {
+			++m_dropped;
+			return false;
+		}
+
+		switch( line.m_kind ) {
+		case sync_kind_t::fullgame_start:
+			run.m_start      = true;
+			run.m_start_tick = line.m_tick;
+			copy_text( run.m_category, line.m_name );
+			break;
+		case sync_kind_t::fullgame_split: {
+			guest_split_t& split = run.m_splits[ static_cast< std::size_t >( line.m_index ) ];
+			split.m_received     = true;
+			split.m_ticks        = line.m_ticks;
+			copy_text( split.m_name, line.m_name );
+			break;
+		}
+		case sync_kind_t::fullgame_level:
+			// only the latest level counts: after more splits, or later in
+			// the same split (levels between chapter splits).
+			if( static_cast< std::size_t >( line.m_splits ) < run.m_applied ||
+			    ( run.m_level && ( line.m_splits < run.m_level_splits || ( line.m_splits == run.m_level_splits && line.m_ticks < run.m_level_ticks ) ) ) ) {
+				++m_dropped;
+				return false;
+			}
+			run.m_level         = true;
+			run.m_level_applied = false;
+			run.m_level_splits  = line.m_splits;
+			run.m_level_ticks   = line.m_ticks;
+			run.m_level_tick    = line.m_tick;
+			copy_text( run.m_level_map, line.m_map );
+			break;
+		case sync_kind_t::fullgame_stop:
+			run.m_stop          = true;
+			run.m_stop_ticks    = line.m_ticks;
+			run.m_stop_finished = line.m_finished;
+			run.m_stop_splits   = line.m_splits;
+			break;
+		default:
+			return false;
+		}
+
+		++m_lines;
+		guest_fullgame_advance( );
+		return true;
+	}
+
+	void Link::guest_fullgame_advance( ) {
+		guest_fullgame_t& run   = m_guest_fullgame;
+		fullgame::Timer&  timer = *m_sources.m_fullgame;
+		if( !run.m_known )
+			return;
+
+		if( run.m_start && !run.m_start_applied ) {
+			if( !timer.follow_start( run.m_category, run.m_start_tick ) )
+				return;
+			run.m_start_applied = true;
+		}
+		if( !run.m_start_applied )
+			return;
+
+		for( ; run.m_applied < run.m_splits.size( ) && run.m_splits[ run.m_applied ].m_received; ++run.m_applied )
+			timer.follow_split( run.m_splits[ run.m_applied ].m_name, run.m_splits[ run.m_applied ].m_ticks );
+
+		if( run.m_level && !run.m_level_applied && static_cast< std::size_t >( run.m_level_splits ) <= run.m_applied ) {
+			run.m_level_applied = true;
+			if( static_cast< std::size_t >( run.m_level_splits ) == run.m_applied )
+				timer.follow_level( run.m_level_ticks, run.m_level_tick, run.m_level_map );
+		}
+
+		if( run.m_stop && !run.m_stop_applied && run.m_applied >= static_cast< std::size_t >( run.m_stop_splits ) ) {
+			run.m_stop_applied = true;
+			timer.follow_stop( run.m_stop_ticks, run.m_stop_finished );
+		}
+	}
+
+	void Link::fullgame_role_changed( ) {
+		// the host is gone (or this player hosts now): a followed run gets
+		// no more lines, so it ends here as a reset.
+		fullgame::Timer* timer = m_sources.m_fullgame;
+		if( timer && timer->following( ) && timer->state( ) == timer::timer_state_t::running )
+			timer->follow_stop( timer->ticks( ), false );
+
+		const std::uint32_t attempt = m_host_fullgame.m_attempt;
+		m_host_fullgame             = { };
+		m_host_fullgame.m_attempt   = attempt;
+		m_guest_fullgame            = { };
 	}
 
 	// ---- the PB --------------------------------------------------------------------
@@ -541,6 +764,26 @@ namespace p2sr::coop {
 		link->guest_advance( );
 	}
 
+	void Link::on_level_start( void* context, const level_start_event_t& event ) {
+		auto* link = static_cast< Link* >( context );
+		link->follow_role( );
+
+		// the host's fullgame run goes on in this level: the guest counts
+		// from the host's time here, whenever its own load ends.
+		const fullgame::Timer* timer = link->m_sources.m_fullgame;
+		host_fullgame_t&       host  = link->m_host_fullgame;
+		if( link->m_role != coop_role_t::host || !host.m_running || !timer || timer->state( ) != timer::timer_state_t::running )
+			return;
+
+		host.m_level        = true;
+		host.m_level_sent   = false;
+		host.m_level_splits = static_cast< std::int32_t >( timer->split_count( ) );
+		host.m_level_ticks  = timer->ticks( );
+		host.m_level_tick   = event.m_tick;
+		copy_text( host.m_level_map, event.m_map );
+		link->host_fullgame_flush( );
+	}
+
 	void Link::on_level_end( void* context, const level_end_event_t& ) {
 		auto* link = static_cast< Link* >( context );
 		link->follow_role( );
@@ -554,6 +797,21 @@ namespace p2sr::coop {
 
 	void Link::on_timer_start( void* context, const timer_start_event_t& event ) {
 		auto* link = static_cast< Link* >( context );
+		if( event.m_timer == timer_kind_t::fullgame ) {
+			link->follow_role( );
+			if( link->m_role != coop_role_t::host || !link->m_sources.m_fullgame )
+				return;
+
+			// numbered apart from CM attempts; the guest drops an older run's lines.
+			host_fullgame_t&    host    = link->m_host_fullgame;
+			const std::uint32_t attempt = host.m_attempt + 1;
+			host                        = { };
+			host.m_attempt              = attempt;
+			host.m_running              = true;
+			host.m_start_tick           = event.m_tick;
+			link->host_fullgame_flush( );
+			return;
+		}
 		if( event.m_timer != timer_kind_t::challenge_mode )
 			return;
 
@@ -578,6 +836,8 @@ namespace p2sr::coop {
 
 	void Link::on_timer_split( void* context, const timer_split_event_t& event ) {
 		auto* link = static_cast< Link* >( context );
+		if( event.m_timer == timer_kind_t::fullgame && link->m_role == coop_role_t::host )
+			link->host_fullgame_flush( );
 		if( event.m_timer != timer_kind_t::challenge_mode || link->m_role != coop_role_t::host )
 			return;
 
@@ -590,12 +850,16 @@ namespace p2sr::coop {
 		auto* link = static_cast< Link* >( context );
 		if( event.m_timer == timer_kind_t::challenge_mode && link->m_role == coop_role_t::host )
 			link->host_stop( event.m_ticks, true );
+		else if( event.m_timer == timer_kind_t::fullgame && link->m_role == coop_role_t::host )
+			link->host_fullgame_stop( event.m_ticks, true );
 	}
 
 	void Link::on_timer_reset( void* context, const timer_reset_event_t& event ) {
 		auto* link = static_cast< Link* >( context );
 		if( event.m_timer == timer_kind_t::challenge_mode && link->m_role == coop_role_t::host )
 			link->host_stop( event.m_ticks, false );
+		else if( event.m_timer == timer_kind_t::fullgame && link->m_role == coop_role_t::host )
+			link->host_fullgame_stop( event.m_ticks, false );
 	}
 
 	void Link::print_status( print_fn_t print, void* context ) const {
@@ -612,12 +876,12 @@ namespace p2sr::coop {
 		else if( !m_enabled.load( std::memory_order_relaxed ) )
 			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: off, each player times alone" );
 		else if( role == coop_role_t::host )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: host, attempt %u, %u lines sent, partner PB %s", static_cast< unsigned >( m_host.m_attempt ),
-			               static_cast< unsigned >( m_lines ), m_partner_pb == no_time ? "unknown" : "known" );
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: host, attempt %u, fullgame run %u, %u lines sent, partner PB %s", static_cast< unsigned >( m_host.m_attempt ),
+			               static_cast< unsigned >( m_host_fullgame.m_attempt ), static_cast< unsigned >( m_lines ), m_partner_pb == no_time ? "unknown" : "known" );
 		else
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: guest, following the host's attempt %u, %u lines taken, %u stale, partner PB %s",
-			               static_cast< unsigned >( m_guest.m_attempt ), static_cast< unsigned >( m_lines ), static_cast< unsigned >( m_dropped ),
-			               m_partner_pb == no_time ? "unknown" : "known" );
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop link: guest, following the host's attempt %u and fullgame run %u, %u lines taken, %u stale, partner PB %s",
+			               static_cast< unsigned >( m_guest.m_attempt ), static_cast< unsigned >( m_guest_fullgame.m_attempt ), static_cast< unsigned >( m_lines ),
+			               static_cast< unsigned >( m_dropped ), m_partner_pb == no_time ? "unknown" : "known" );
 		print( context, line );
 	}
 }

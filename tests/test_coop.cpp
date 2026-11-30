@@ -1,5 +1,6 @@
 #include "coop/coop_link.h"
 #include "events.h"
+#include "fullgame/fullgame.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -21,16 +22,17 @@ namespace p2sr::tests {
 		// link, and its end of a fake channel. the host's lines queue in
 		// m_sent until the test delivers them, in any order it likes.
 		struct player_t {
-			TempFolder     m_folder{ "coop" };
-			Events         m_events;
-			Store          m_store;
-			timer::Timer   m_timer;
-			coop::Link     m_link;
-			game_state_t   m_state{ };
-			std::uint64_t  m_frame{ };
-			coop_role_t    m_role{ coop_role_t::none };
-			coop_partner_t m_partner{ coop_partner_t::p2sr };
-			player_t*      m_other{ };
+			TempFolder      m_folder{ "coop" };
+			Events          m_events;
+			Store           m_store;
+			timer::Timer    m_timer;
+			coop::Link      m_link;
+			fullgame::Timer m_fullgame;  // installed after the link, as in the client
+			game_state_t    m_state{ };
+			std::uint64_t   m_frame{ };
+			coop_role_t     m_role{ coop_role_t::none };
+			coop_partner_t  m_partner{ coop_partner_t::p2sr };
+			player_t*       m_other{ };
 
 			std::vector< std::string > m_sent;      // lines the host's link sent
 			std::size_t                m_sends{ };  // every send it tried, sent or not
@@ -80,7 +82,9 @@ namespace p2sr::tests {
 					return player.m_role == coop_role_t::host && player.m_other ? player.m_other->m_setting.c_str( ) : "";
 				};
 
-				return m_store.open( m_folder.path( ) ) && m_timer.install( { &m_events, &m_store, &fixed_clock } ) && m_link.install( sources );
+				sources.m_fullgame = &m_fullgame;
+				return m_store.open( m_folder.path( ) ) && m_timer.install( { &m_events, &m_store, &fixed_clock } ) && m_link.install( sources ) &&
+				       m_fullgame.install( { &m_events, &m_store, nullptr, &fixed_clock } );
 			}
 
 			void load( const char* map ) {
@@ -521,6 +525,233 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// ---- fullgame runs (#237) ----------------------------------------------------
+
+		// the fullgame line kinds round-trip, and anything off their format
+		// is refused, as an older client refuses them all.
+		bool test_coop_fullgame_lines( ) {
+			coop::sync_line_t start{ };
+			start.m_kind    = coop::sync_kind_t::fullgame_start;
+			start.m_session = 7;
+			start.m_attempt = 2;
+			start.m_tick    = 4410;
+			copy_text( start.m_name, "coop_amc" );
+
+			coop::sync_line_t split{ };
+			split.m_kind    = coop::sync_kind_t::fullgame_split;
+			split.m_session = 7;
+			split.m_attempt = 2;
+			split.m_index   = 3;
+			split.m_ticks   = 9000;
+			copy_text( split.m_name, "Doors (2)" );
+
+			coop::sync_line_t level{ };
+			level.m_kind    = coop::sync_kind_t::fullgame_level;
+			level.m_session = 7;
+			level.m_attempt = 2;
+			level.m_splits  = 4;
+			level.m_ticks   = 9000;
+			level.m_tick    = 12;
+			copy_text( level.m_map, "mp_coop_race_2" );
+
+			coop::sync_line_t stop{ };
+			stop.m_kind     = coop::sync_kind_t::fullgame_stop;
+			stop.m_session  = 7;
+			stop.m_attempt  = 2;
+			stop.m_ticks    = 99000;
+			stop.m_finished = true;
+			stop.m_splits   = 40;
+
+			const bool formatted = line_is( start, "fullgame_start 7 2 4410 coop_amc" ) && line_is( split, "fullgame_split 7 2 3 9000 Doors%20%282%29" ) &&
+			                       line_is( level, "fullgame_level 7 2 4 9000 12 mp_coop_race_2" ) && line_is( stop, "fullgame_stop 7 2 99000 1 40" );
+
+			coop::sync_line_t line{ };
+			const bool        round_trip = parses( { "fullgame_start", "7", "2", "4410", "coop_amc" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_start && line.m_tick == 4410 &&
+			                        text_is( line.m_name, "coop_amc" ) && parses( { "fullgame_split", "7", "2", "3", "9000", "Doors%20%282%29" }, line ) &&
+			                        line.m_kind == coop::sync_kind_t::fullgame_split && line.m_index == 3 && text_is( line.m_name, "Doors (2)" ) &&
+			                        parses( { "fullgame_level", "7", "2", "4", "9000", "12", "mp_coop_race_2" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_level &&
+			                        line.m_splits == 4 && line.m_ticks == 9000 && line.m_tick == 12 && text_is( line.m_map, "mp_coop_race_2" ) &&
+			                        parses( { "fullgame_stop", "7", "2", "99000", "0", "40" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_stop && !line.m_finished;
+
+			const bool strict = !parses( { "fullgame_start", "7", "2", "4410" }, line ) && !parses( { "fullgame_start", "7", "2", "4410", "" }, line ) &&
+			                    !parses( { "fullgame_split", "7", "2", "64", "1", "a" }, line ) && !parses( { "fullgame_level", "7", "2", "65", "1", "1", "m" }, line ) &&
+			                    !parses( { "fullgame_level", "7", "2", "1", "1", "-1", "m" }, line ) && !parses( { "fullgame_stop", "7", "2", "1", "2", "0" }, line ) &&
+			                    !parses( { "fullgame_pause", "7", "2", "1" }, line );
+
+			return formatted && round_trip && strict;
+		}
+
+		// the host's coop fullgame run on a guest: it follows the host's
+		// start in the host's category, keeps counting through a longer load
+		// of its own until the host's level line sets the time, takes the
+		// splits, and records the host's run and final time.
+		bool test_coop_fullgame_run( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+			if( !host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+			host.load( "mp_coop_start" );
+			guest.load( "mp_coop_start" );
+
+			host.frame( 100 );
+			host.m_fullgame.start( 100 );  // the start rule, which only the host sees
+			pair.deliver_all( );
+			guest.frame( 130 );
+			const bool started = guest.m_fullgame.following( ) && guest.m_fullgame.state( ) == timer::timer_state_t::running &&
+			                     text_is( guest.m_fullgame.category( ).m_id, "coop_amc" ) && guest.m_fullgame.ticks( ) == 30;
+
+			// the next map: the host is back at tick 5, the guest only at 40.
+			host.frame( 400 );
+			guest.frame( 400 );
+			host.level_end( );
+			guest.level_end( );
+			host.m_state.m_tick = 5;
+			host.load( "mp_coop_doors" );
+			guest.m_state.m_tick = 40;
+			guest.load( "mp_coop_doors" );
+			guest.frame( 70 );
+			const bool own = guest.m_fullgame.ticks( ) == 330 && guest.m_fullgame.split_count( ) == 0;
+			pair.deliver_all( );
+			host.frame( 70 );
+			guest.frame( 70 );
+			const bool synced = host.m_fullgame.ticks( ) == 365 && guest.m_fullgame.ticks( ) == 365 && guest.m_fullgame.split_count( ) == 1 &&
+			                    text_is( guest.m_fullgame.splits( )[ 0 ].m_split.m_name, host.m_fullgame.splits( )[ 0 ].m_split.m_name ) &&
+			                    guest.m_fullgame.splits( )[ 0 ].m_split.m_ticks == 300;
+
+			// the end rule fires on the host.
+			host.m_fullgame.end_rule( 0, 200 );
+			pair.deliver_all( );
+			chamber_stats_t stats{ };
+			const bool      finished = guest.m_fullgame.state( ) == timer::timer_state_t::finished && guest.m_fullgame.ticks( ) == 495 && guest.m_fullgame.split_count( ) == 2 &&
+			                      guest.m_fullgame.splits( )[ 1 ].m_split.m_ticks == 495 && guest.flush( ) &&
+			                      guest.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) && stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 495;
+			const bool counted = host.m_sent.size( ) == 5 && guest.m_link.dropped( ) == 0;
+			if( !( started && own && synced && finished && counted ) )
+				std::printf( "  started=%d own=%d synced=%d finished=%d counted=%d guest=%d host=%d sent=%u\n", started, own, synced, finished, counted, guest.m_fullgame.ticks( ),
+				             host.m_fullgame.ticks( ), static_cast< unsigned >( host.m_sent.size( ) ) );
+
+			return started && own && synced && finished && counted;
+		}
+
+		// fullgame lines that come out of order apply in order, an older
+		// run's lines are dropped, and a level line waits for the splits
+		// before it.
+		bool test_coop_fullgame_reorder( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+			host.load( "mp_coop_start" );
+			guest.load( "mp_coop_start" );
+
+			host.frame( 100 );
+			host.m_fullgame.set_category( "coop_any", false );
+			host.m_fullgame.start( 100 );  // line 0
+			host.frame( 300 );
+			host.level_end( );
+			host.m_state.m_tick = 5;
+			host.load( "mp_coop_doors" );        // lines 1 (split) and 2 (level)
+			host.m_fullgame.end_rule( 0, 105 );  // lines 3 (split) and 4 (stop)
+			guest.level_end( );
+			guest.m_state.m_tick = 8;
+			guest.load( "mp_coop_doors" );
+			for( std::size_t index = 4; index > 0; --index )
+				pair.deliver( index );
+			const bool waiting = guest.m_fullgame.state( ) == timer::timer_state_t::idle;
+			pair.deliver( 0 );
+			const bool applied = guest.m_fullgame.state( ) == timer::timer_state_t::finished && guest.m_fullgame.ticks( ) == 300 && guest.m_fullgame.split_count( ) == 2 &&
+			                     guest.m_fullgame.splits( )[ 1 ].m_split.m_ticks == 300 && text_is( guest.m_fullgame.category( ).m_id, "coop_any" );
+
+			// the host's next run, a new game; the first one's lines are stale now.
+			host.level_end( );
+			guest.level_end( );
+			host.m_state.m_tick  = 0;
+			guest.m_state.m_tick = 0;
+			host.load( "mp_coop_start" );
+			guest.load( "mp_coop_start" );
+			host.frame( 200 );
+			host.m_fullgame.start( 200 );  // line 5
+			pair.deliver( 5 );
+			const bool second = guest.m_fullgame.state( ) == timer::timer_state_t::running && guest.m_fullgame.following( ) && guest.m_fullgame.split_count( ) == 0;
+			const bool stale  = !pair.deliver( 1 ) && !pair.deliver( 4 ) && guest.m_link.dropped( ) == 2 && guest.m_fullgame.split_count( ) == 0;
+
+			// the next map's level line comes before its split: it waits.
+			host.frame( 260 );
+			host.level_end( );
+			guest.frame( 262 );
+			guest.level_end( );
+			host.m_state.m_tick = 3;
+			host.load( "mp_coop_race_2" );  // lines 6 (split) and 7 (level)
+			guest.m_state.m_tick = 30;
+			guest.load( "mp_coop_race_2" );
+			pair.deliver( 7 );
+			guest.frame( 40 );
+			const bool held = guest.m_fullgame.split_count( ) == 0 && guest.m_fullgame.ticks( ) == 72;  // its own count: 62 + 10
+			pair.deliver( 6 );
+			guest.frame( 40 );
+			const bool caught_up = guest.m_fullgame.split_count( ) == 1 && guest.m_fullgame.splits( )[ 0 ].m_split.m_ticks == 60 && guest.m_fullgame.ticks( ) == 97;
+			if( !( waiting && applied && second && stale && held && caught_up ) )
+				std::printf( "  waiting=%d applied=%d second=%d stale=%d held=%d caught_up=%d ticks=%d sent=%u\n", waiting, applied, second, stale, held, caught_up,
+				             guest.m_fullgame.ticks( ), static_cast< unsigned >( host.m_sent.size( ) ) );
+
+			return waiting && applied && second && stale && held && caught_up;
+		}
+
+		// a disconnect mid-run ends the guest's followed run as a reset, and
+		// nothing of the host's comes in after it.
+		bool test_coop_fullgame_disconnect( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+			host.load( "mp_coop_start" );
+			guest.load( "mp_coop_start" );
+			host.m_fullgame.set_category( "coop_amc", false );
+			host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+			guest.frame( 250 );
+			const bool following = guest.m_fullgame.following( ) && guest.m_fullgame.ticks( ) == 150;
+
+			guest.m_role = coop_role_t::none;
+			guest.level_end( );
+			chamber_stats_t stats{ };
+			const bool      ended = guest.m_fullgame.state( ) == timer::timer_state_t::idle && guest.flush( ) &&
+			                   guest.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) && stats.m_attempts == 1 && stats.m_finished == 0;
+
+			host.m_fullgame.end_rule( 0, 300 );
+			const bool refused = !pair.deliver( host.m_sent.size( ) - 1 ) && guest.m_fullgame.state( ) == timer::timer_state_t::idle;
+
+			return following && ended && refused;
+		}
+
+		// with a stock partner nothing of a fullgame run is sent, and a guest
+		// without the hello takes no fullgame line: its timer stays its own.
+		bool test_coop_fullgame_stock( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+			host.m_partner  = coop_partner_t::stock;
+			guest.m_partner = coop_partner_t::unknown;
+			host.load( "mp_coop_start" );
+			guest.load( "mp_coop_start" );
+
+			host.m_fullgame.set_category( "coop_amc", false );
+			host.m_fullgame.start( 100 );
+			host.m_fullgame.end_rule( 0, 200 );
+			const bool silent  = host.m_sends == 0 && host.m_sent.empty( );
+			const bool ignored = !pair.deliver_text( "fullgame_start 7 1 100 coop_amc" ) && guest.m_link.lines( ) == 0 &&
+			                     guest.m_fullgame.state( ) == timer::timer_state_t::idle && !guest.m_fullgame.following( );
+
+			return silent && ignored;
+		}
+
 		constexpr test_t tests[]{
 		    { "coop lines", test_coop_lines },
 		    { "coop pb setting", test_coop_pb_setting },
@@ -530,6 +761,11 @@ namespace p2sr::tests {
 		    { "coop link disconnect", test_coop_link_disconnect },
 		    { "coop link stock", test_coop_link_stock },
 		    { "coop final time", test_coop_final_time },
+		    { "coop fullgame lines", test_coop_fullgame_lines },
+		    { "coop fullgame run", test_coop_fullgame_run },
+		    { "coop fullgame reorder", test_coop_fullgame_reorder },
+		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },
+		    { "coop fullgame stock", test_coop_fullgame_stock },
 		};
 	}
 

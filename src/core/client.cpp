@@ -332,6 +332,8 @@ namespace p2sr {
 		link_sources.m_partner_setting = []( void* context, const char* name ) {
 			return static_cast< Client* >( context )->m_engine.coop_partner_setting( name );
 		};
+		// coop fullgame runs too (#237); the timer refuses to follow until it is installed below.
+		link_sources.m_fullgame = &m_fullgame;
 		require( feature_t::coop_link, timer_ready && m_coop_link.install( link_sources ),
 		         timer_ready ? "coop_link couldn't start: no room for its event listeners" : "coop_link unavailable: it shares the CM timer, which couldn't start" );
 		if( feature_available( feature_t::coop_link ) )
