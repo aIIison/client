@@ -1268,21 +1268,22 @@ namespace p2sr {
 		const bool  menu_on[]{ feature_active( feature_t::auto_demos ), feature_active( feature_t::triggers ) };
 		m_menu.set_status( menu_status, menu_on, 2 );
 		m_run_mode.update( m_mode, m_features, m_available );
-		// the performance rows: each fix gets its row's value while the row is
-		// active (on, installed, allowed in this mode), else 0.
-		feature_values_t performance{ };
+		// the rows fixes/ serves (the performance rows and hold_fov): each fix
+		// gets its row's value while the row is active (on, installed, allowed
+		// in this mode), else 0.
+		feature_values_t fixes{ };
 		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( performance_row( index ) && feature_active( static_cast< feature_t >( index ) ) )
-				performance[ index ] = m_features[ index ];
+			if( fixes_row( index ) && feature_active( static_cast< feature_t >( index ) ) )
+				fixes[ index ] = m_features[ index ];
 		}
-		m_fixes.apply( performance );
+		m_fixes.apply( fixes );
 	}
 
 	// the fixes installed on the game thread: their rows become available,
 	// their failures join the install failures, and every fix gets its row.
 	void Client::fixes_installed( ) {
 		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( performance_row( index ) )
+			if( fixes_row( index ) )
 				m_available[ index ] = m_fixes.available( static_cast< feature_t >( index ) );
 		}
 		for( std::size_t index = 0; index < m_fixes.problem_count( ); ++index )
