@@ -883,7 +883,7 @@ height, windowed, borderless )`. Both are public interfaces, no signature. Evide
   callee).
 - **Confidence:** observed (Windows). **Status:** verified on Windows (static; game run:
   see below). Linux: unverified, needs the Linux binaries or `tests/game/engine_options.cfg`
-  run on Linux.
+  run on Linux (port issue #163).
 - **Risks:** an engine update that inserts a slot before 22 would make the getter call
   another method. It takes one int and the neighbours (21, 23, 24) take a string or nothing,
   so the in-game check (a bind made in the console shows at once) catches it.
@@ -931,7 +931,7 @@ height, windowed, borderless )`. Both are public interfaces, no signature. Evide
   (vtable), `ev_485103542755` (slot 21), `ev_c749e78471ce` (slot 20), `ev_33193f4b8ec6`
   (slot 30).
 - **Confidence:** observed (Windows). **Status:** verified on Windows (static; game run: see
-  below). Linux: unverified.
+  below). Linux: unverified (port issue #163).
 - **Risks:** a different config layout (an update, or Linux) would give a wrong size or mode;
   the size is checked against what the game was started with in the game run, and a size of 0
   makes the getter return false.
