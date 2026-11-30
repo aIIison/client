@@ -1,6 +1,7 @@
-# data/: SQLite store, config file and the CM map table (task 1.4).
+# data/: SQLite store, config file and the CM map table and its board ids (task 1.4).
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/data/board_maps.cpp
   src/data/cm_maps.cpp
   src/data/config.cpp
   src/data/config_file.cpp
