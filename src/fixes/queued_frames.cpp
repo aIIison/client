@@ -13,7 +13,8 @@
 
 namespace p2sr {
 
-	QueuedFrames* QueuedFrames::m_instance{ };
+	QueuedFrames*                          QueuedFrames::m_instance{ };
+	std::atomic< QueuedFrames::void_fn_t > QueuedFrames::m_force_single_original{ };
 
 	namespace {
 		using namespace material_system;
@@ -92,14 +93,15 @@ namespace p2sr {
 		if( !m_tls_get_value || !m_tls_set_value || !m_wait_for_object )
 			return false;
 
-		const Module& module      = modules.m_material_system;
-		const Address end_frame   = module.find( game->materials_end_frame );
-		const Address begin_frame = module.find( game->materials_begin_frame );
-		const Address ctor        = module.find( game->materials_queued_context_ctor );
-		const Address lock_data   = module.find( game->materials_lock_render_data );
-		const Address stack_init  = module.find( game->materials_memory_stack_init );
-		const Address stack_term  = module.find( game->materials_memory_stack_term );
-		if( !end_frame || !begin_frame || !ctor || !lock_data || !stack_init || !stack_term )
+		const Module& module       = modules.m_material_system;
+		const Address end_frame    = module.find( game->materials_end_frame );
+		const Address begin_frame  = module.find( game->materials_begin_frame );
+		const Address ctor         = module.find( game->materials_queued_context_ctor );
+		const Address lock_data    = module.find( game->materials_lock_render_data );
+		const Address stack_init   = module.find( game->materials_memory_stack_init );
+		const Address stack_term   = module.find( game->materials_memory_stack_term );
+		const Address force_single = module.find( game->materials_force_single_threaded );
+		if( !end_frame || !begin_frame || !ctor || !lock_data || !stack_init || !stack_term || !force_single )
 			return false;
 
 		const Address render_data_index  = lock_data.add( lock_render_data_index ).at< Address >( );
@@ -192,6 +194,16 @@ namespace p2sr {
 			m_materials = nullptr;
 			return false;
 		}
+		// without the drain before ForceSingleThreaded a save can leave a
+		// frame in the private context (#201), so the ring needs both.
+		if( !m_force_single.install( force_single.as< void* >( ), game->materials_force_single_threaded_prologue, reinterpret_cast< void* >( &ForceSingleThreaded ) ) ) {
+			m_begin_frame.remove( );
+			m_end_frame.remove( );
+			m_instance  = nullptr;
+			m_materials = nullptr;
+			return false;
+		}
+		m_force_single_original.store( reinterpret_cast< void_fn_t >( m_force_single.trampoline( ) ), std::memory_order_release );
 		return true;
 	}
 
@@ -205,6 +217,8 @@ namespace p2sr {
 			m_third_stack = false;
 		}
 		m_end_frame.remove( );
+		if( m_force_single.remove( ) )
+			m_force_single_original.store( nullptr, std::memory_order_release );
 		if( m_private ) {
 			if( m_context_shutdown )
 				m_context_shutdown( m_private );
@@ -379,6 +393,13 @@ namespace p2sr {
 		// EndFrame's own per-frame hooks on the recording context and the system.
 		vfunc< void_fn_t >( recording, vmt_context_end_frame_hook )( recording );
 		vfunc< set_fn_t >( self, vmt_materials_frame_hook )( self, 0 );
+		// the system hook applies config changes, through ForceSingleThreaded
+		// when they need it, which drained the ring: the engine then skips the
+		// flip, and its single-threaded tail runs in the next EndFrame.
+		if( !m_active ) {
+			materials.add( in_end_frame ).as< std::uint8_t* >( )[ 0 ] = 0;
+			return;
+		}
 
 		// the next recording context: the one whose job is oldest (or none).
 		std::size_t next = recording_index;
@@ -531,6 +552,22 @@ namespace p2sr {
 			std::memcpy( slot, engine_stack, render_data_stack_size );
 		}
 		index = flipped ? target : recorded;
+	}
+
+	// CMaterialSystem::ForceSingleThreaded (a save, a load, a config change)
+	// waits for m_pActiveAsyncJob, replays and shuts down the engine's two
+	// queued contexts and renders on the hardware context from then on; the
+	// private third is not among them. A frame being recorded into it would
+	// stay in its call queue, and its replay after the ring resumes ran
+	// functors whose objects were long gone (#201). Draining first waits for
+	// every job and replays that frame here, in order, as the engine does
+	// with its own two.
+	void P2SR_THISCALL_HOOK QueuedFrames::ForceSingleThreaded( void* self P2SR_EDX ) {
+		QueuedFrames* ring = m_instance;
+		if( ring && ring->m_active && self == ring->m_materials && ring->m_in_main_thread( ) )
+			ring->drain( self );
+		if( const void_fn_t original = m_force_single_original.load( std::memory_order_acquire ) )
+			original( self );
 	}
 
 	void P2SR_THISCALL_HOOK QueuedFrames::EndFrame( void* self P2SR_EDX ) {

@@ -162,6 +162,12 @@ namespace p2sr::game {
 		const char* materials_memory_stack_init{ };
 		const char* materials_memory_stack_term{ };
 
+		// CMaterialSystem::ForceSingleThreaded, which a save, a load or a
+		// config change calls outside EndFrame; queued frames detours it to
+		// drain the ring first. the prologue is the byte count the detour moves.
+		const char* materials_force_single_threaded{ };
+		std::size_t materials_force_single_threaded_prologue{ };
+
 		// the engine keeps the material system's current render context in a
 		// thread-local slot it allocated from the OS; queued frames switches it
 		// the way EndFrame does, and waits on a job's completion event. these
