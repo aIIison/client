@@ -521,6 +521,11 @@ namespace p2sr::triggers {
 			m_sources.m_ui->close( screen_id );
 	}
 
+	void TriggerTools::refresh_view( ) {
+		load_view( );
+		redraw( );
+	}
+
 	void TriggerTools::load_view( ) {
 		m_view_set    = { };
 		m_view_loaded = false;

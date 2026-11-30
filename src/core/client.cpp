@@ -684,6 +684,7 @@ namespace p2sr {
 		const auto reload_triggers = []( void* context ) {
 			auto& client = *static_cast< Client* >( context );
 			client.map_loaded( client.m_game_state.m_map );
+			client.m_trigger_tools.refresh_view( );
 		};
 		triggers::tools_sources_t trigger_sources{ };
 		trigger_sources.m_events    = &m_events;

@@ -129,6 +129,10 @@ namespace p2sr::triggers {
 		// stops editing; unsaved changes are dropped.
 		void stop( );
 
+		// the loaded map's set changed on disk (the Triggers page reverted
+		// it): the view reads it again.
+		void refresh_view( );
+
 		// the panel's mouse in the world: a press picks a handle of the
 		// selected zone (or selects a zone by its centre), a move drags it.
 		void press( float x, float y );
