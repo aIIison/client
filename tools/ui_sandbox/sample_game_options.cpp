@@ -55,7 +55,7 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleGameOptions::video_mode( void*, game_options::video_mode_t& mode ) {
-		mode = { 1920, 1080, game_options::display_mode_t::unknown };
+		mode = { 1920, 1080, game_options::display_mode_t::fullscreen };
 		return true;
 	}
 

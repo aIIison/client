@@ -474,7 +474,6 @@ namespace p2sr {
 		// page opens and changed through console commands, as the stock menu
 		// does; the game writes its config itself.
 		if( feature_available( feature_t::settings_screen ) ) {
-			m_game_config = folder_of( os::executable_path( ) ) + "/portal2/cfg/config.cfg";
 			game_options::sources_t options{ };
 			options.m_variable = []( void* context, const char* name, float& value ) {
 				const con_var_t* variable = static_cast< Client* >( context )->m_engine.find_variable( name );
@@ -487,19 +486,32 @@ namespace p2sr {
 			options.m_command = []( void* context, const char* command ) {
 				return static_cast< Client* >( context )->m_engine.run_command( command );
 			};
-			// the size is the engine's; the display mode waits for #154.
+			// the material system's video mode; without it (p2sr_status says
+			// why) the screen size, with the display mode unknown.
 			options.m_video_mode = []( void* context, game_options::video_mode_t& mode ) {
+				const EngineBridge& engine = static_cast< Client* >( context )->m_engine;
+				bool                windowed{ };
+				bool                borderless{ };
+				if( engine.video_mode( mode.m_width, mode.m_height, windowed, borderless ) ) {
+					mode.m_display = game_options::display_mode_t::fullscreen;
+					if( windowed )
+						mode.m_display = borderless ? game_options::display_mode_t::borderless : game_options::display_mode_t::windowed;
+					return true;
+				}
+
 				view_matrix_t matrix{ };
 				float         width{ };
 				float         height{ };
-				if( !static_cast< Client* >( context )->m_engine.view( matrix, width, height ) )
+				if( !engine.view( matrix, width, height ) )
 					return false;
 
 				mode = { static_cast< std::int32_t >( width ), static_cast< std::int32_t >( height ), game_options::display_mode_t::unknown };
 				return true;
 			};
-			options.m_config_file = m_game_config.c_str( );
-			options.m_context     = this;
+			options.m_binding = []( void* context, std::int32_t code ) {
+				return static_cast< Client* >( context )->m_engine.key_binding( code );
+			};
+			options.m_context = this;
 			require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
 		}
 

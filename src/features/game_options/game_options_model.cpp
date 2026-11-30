@@ -1,6 +1,5 @@
 #include "game_options_model.h"
 
-#include "files.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
@@ -148,42 +147,6 @@ namespace p2sr::game_options {
 			return count;
 		}
 
-		// the code the engine names so, ignoring case; key_none for none.
-		std::int32_t key_code( const std::string& name ) noexcept {
-			for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
-				const char* engine = settings::engine_key_name( code );
-				if( engine && equal_without_case( name, engine ) )
-					return code;
-			}
-
-			return settings::key_none;
-		}
-
-		// the words of a config line: quoted or blank-separated, up to a "//".
-		std::size_t words( const std::string& line, std::string* out, std::size_t capacity ) {
-			std::size_t count{ };
-			std::size_t at{ };
-			while( at < line.size( ) && count < capacity ) {
-				while( at < line.size( ) && ( line[ at ] == ' ' || line[ at ] == '\t' ) )
-					++at;
-				if( at >= line.size( ) || line.compare( at, 2, "//" ) == 0 )
-					break;
-
-				std::string& word = out[ count++ ];
-				word.clear( );
-				if( line[ at ] == '"' ) {
-					const std::size_t end = line.find( '"', at + 1 );
-					word                  = line.substr( at + 1, end == std::string::npos ? std::string::npos : end - at - 1 );
-					at                    = end == std::string::npos ? line.size( ) : end + 1;
-				} else {
-					while( at < line.size( ) && line[ at ] != ' ' && line[ at ] != '\t' )
-						word += line[ at++ ];
-				}
-			}
-
-			return count;
-		}
-
 		void set_bind( bind_table_t& binds, std::int32_t code, const char* command ) noexcept {
 			auto& slot = binds.m_commands[ static_cast< std::size_t >( code ) ];
 			copy_text( slot.data( ), slot.size( ), command );
@@ -197,37 +160,6 @@ namespace p2sr::game_options {
 
 		bool valid( std::size_t option ) noexcept {
 			return option < options_size;
-		}
-	}
-
-	void parse_binds( const std::string& text, bind_table_t& binds ) {
-		std::size_t start{ };
-		while( start < text.size( ) ) {
-			std::size_t end = text.find( '\n', start );
-			if( end == std::string::npos )
-				end = text.size( );
-
-			std::string       parts[ 3 ];
-			const std::size_t count = words( trim( text.substr( start, end - start ) ), parts, 3 );
-			start                   = end + 1;
-			if( count == 0 )
-				continue;
-
-			if( equal_without_case( parts[ 0 ], "unbindall" ) ) {
-				binds = { };
-				continue;
-			}
-			if( count < 2 )
-				continue;
-
-			const std::int32_t code = key_code( parts[ 1 ] );
-			if( code == settings::key_none )
-				continue;
-
-			if( equal_without_case( parts[ 0 ], "bind" ) && count == 3 )
-				set_bind( binds, code, parts[ 2 ].c_str( ) );
-			else if( equal_without_case( parts[ 0 ], "unbind" ) )
-				set_bind( binds, code, "" );
 		}
 	}
 
@@ -299,21 +231,12 @@ namespace p2sr::game_options {
 	}
 
 	void GameOptionsModel::read_binds( ) {
-		if( m_sources.m_binding ) {
-			for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code )
-				set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
+		m_binds = { };
+		if( !m_sources.m_binding )
 			return;
-		}
 
-		// the config the game read at its start, then what this page set since.
-		bind_table_t read{ };
-		std::string  text;
-		if( m_sources.m_config_file && read_file( m_sources.m_config_file, text ) )
-			parse_binds( text, read );
-		for( std::size_t code = 0; code < bind_code_count; ++code ) {
-			if( !m_set_here[ code ] )
-				m_binds.m_commands[ code ] = read.m_commands[ code ];
-		}
+		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code )
+			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
 	}
 
 	void GameOptionsModel::refresh( ) {
@@ -611,7 +534,6 @@ namespace p2sr::game_options {
 			return false;
 
 		set_bind( m_binds, code, command );
-		m_set_here[ static_cast< std::size_t >( code ) ] = true;
 		return true;
 	}
 
