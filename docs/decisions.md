@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · Merge on the local Windows check while Actions is down
+**Decision:** GitHub Actions can't start jobs (the account's payment or spending limit), and
+Linux doesn't matter for now. Until Actions works again, a PR merges once the Windows build,
+unit tests and format check pass locally; Linux isn't a merge gate.
+**Means:** the coordinator rebases each PR on `main` and runs `scripts/build.ps1` and
+`scripts/format.ps1 -Check` on Windows before merging. Linux build breaks are fixed later. The
+CI rule in AGENTS.md (both OSes must pass) applies again as soon as Actions runs.
+
 ### 2026-11-30 · maintainer · Contract #203 approved (HUD anchors and sizes in ui.h)
 **Decision:** the maintainer approved contract [#203](https://github.com/aIIison/client/issues/203):
 `Ui` gains `set_hud_element_anchor` and `hud_element_size`, appended, nothing existing changed.
