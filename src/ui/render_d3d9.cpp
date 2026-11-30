@@ -179,8 +179,8 @@ namespace p2sr {
 
 		// the vertex shader takes the projection in c0-c3 (rows) and each
 		// draw's translation in c4.
-		const D3DMATRIX projection = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
-		device->SetVertexShaderConstantF( 0, &projection._11, 4 );
+		m_projection = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
+		device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
 
 		device->BeginScene( );
 		m_in_frame = true;
@@ -302,8 +302,8 @@ namespace p2sr {
 		files->Close( file );
 
 		image_t image;
-		if( read != bytes.size( ) || !decode_tga( bytes.data( ), bytes.size( ), image ) ) {
-			Rml::Log::Message( Rml::Log::LT_WARNING, "can't load image %s: only uncompressed or RLE TGA files are supported", source.c_str( ) );
+		if( read != bytes.size( ) || !decode_image( bytes.data( ), bytes.size( ), image ) ) {
+			Rml::Log::Message( Rml::Log::LT_WARNING, "can't load image %s: only TGA (uncompressed or RLE) and baseline JPEG files are supported", source.c_str( ) );
 			return 0;
 		}
 
@@ -323,6 +323,32 @@ namespace p2sr {
 		// RmlUi may release its textures at process exit, after DXVK is gone.
 		if( texture && device_alive( ) )
 			reinterpret_cast< IDirect3DTexture9* >( texture )->Release( );
+	}
+
+	D3DMATRIX ui_transformed_projection( const float* transform, const D3DMATRIX& projection ) noexcept {
+		// RmlUi's matrices are column-major and multiply column vectors; the
+		// shader multiplies a row vector, so transform's storage already is
+		// its transpose: the combined matrix is that times the projection.
+		D3DMATRIX combined{ };
+		for( int row = 0; row < 4; ++row ) {
+			for( int column = 0; column < 4; ++column ) {
+				float sum{ };
+				for( int index = 0; index < 4; ++index )
+					sum += transform[ row * 4 + index ] * projection.m[ index ][ column ];
+				combined.m[ row ][ column ] = sum;
+			}
+		}
+
+		return combined;
+	}
+
+	void D3d9RenderInterface::SetTransform( const Rml::Matrix4f* transform ) {
+		if( !m_in_frame )
+			return;
+
+		// null goes back to plain screen space.
+		const D3DMATRIX matrix = transform ? ui_transformed_projection( transform->data( ), m_projection ) : m_projection;
+		m_device->SetVertexShaderConstantF( 0, &matrix._11, 4 );
 	}
 
 	void D3d9RenderInterface::EnableScissorRegion( bool enable ) {

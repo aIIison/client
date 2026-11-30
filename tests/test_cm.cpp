@@ -1,4 +1,5 @@
 #include "attempts/attempts.h"
+#include "chamber_backdrop.h"
 #include "cm/cm_model.h"
 #include "cm/cm_screen.h"
 #include "config.h"
@@ -10,6 +11,7 @@
 #include "text.h"
 #include "timer/timer.h"
 #include "ui.h"
+#include "ui_image.h"
 
 #include <chrono>
 #include <cstdio>
@@ -431,7 +433,73 @@ namespace p2sr::tests {
 			return maps && host && refused;
 		}
 
+		// every chamber's picture is shipped, decodes, and is named by its
+		// board id; anything else has none (#228).
+		bool test_chamber_pictures( ) {
+			char picture[ 48 ];
+			if( !chamber_picture( "sp_a1_intro3", picture, sizeof( picture ) ) || !text_is( picture, "/p2sr/theme/chambers/47458.jpg" ) )
+				return false;
+			if( chamber_picture( "sp_a2_bts6", picture, sizeof( picture ) ) || picture[ 0 ] || chamber_picture( "", picture, sizeof( picture ) ) ||
+			    chamber_picture( nullptr, picture, sizeof( picture ) ) || chamber_picture( "sp_a1_intro3", picture, 12 ) || picture[ 0 ] )
+				return false;
+
+			for( const cm_map_t& map : cm_maps ) {
+				if( !chamber_picture( map.m_file, picture, sizeof( picture ) ) )
+					return false;
+
+				// "/p2sr/theme/" is the theme folder, src/ui/theme here.
+				const std::string bytes = read_text( fixture_path( ( std::string{ "../src/ui/theme/" } + ( picture + std::strlen( "/p2sr/theme/" ) ) ).c_str( ) ) );
+				image_t           image;
+				if( !decode_jpeg( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image ) || image.m_width != 512 || image.m_height != 133 ) {
+					std::printf( "  %s: %s doesn't decode to 512x133\n", map.m_file, picture );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		// a change shows at once, changes right after it wait until they
+		// settle; the slideshow leads with the given chamber, never repeats
+		// within a round and drifts only while it cycles.
+		bool test_chamber_backdrop( ) {
+			ChamberBackdrop backdrop;
+			const bool      first = backdrop.select( "sp_a1_intro3" ) && backdrop.front( ) == 1 && text_is( backdrop.decorator( 1 ), "image( /p2sr/theme/chambers/47458.jpg cover center center )" ) &&
+			                   text_is( backdrop.decorator( 0 ), "none" ) && backdrop.motion( 1 ) == 0;
+			const bool quick = !backdrop.select( "sp_a1_intro4" ) && !backdrop.select( "sp_a1_intro5" ) && text_is( backdrop.map( ), "sp_a1_intro3" ) && !backdrop.tick( 0.1f ) &&
+			                   !backdrop.select( "sp_a1_intro5" );
+			const bool settled = backdrop.tick( 0.1f ) && text_is( backdrop.map( ), "sp_a1_intro5" ) && backdrop.front( ) == 0 && !backdrop.tick( 1.0f ) && !backdrop.select( "sp_a1_intro5" );
+			// show( ) doesn't wait; a map without a picture shows the plain background.
+			const bool plain = backdrop.select( "sp_a1_intro6" ) && backdrop.show( "sp_a2_bts6" ) && text_is( backdrop.decorator( backdrop.front( ) ), "none" ) && !backdrop.show( "sp_a2_bts6" );
+
+			const bool started = backdrop.start_slideshow( "mp_coop_doors", 7u, true ) && text_is( backdrop.map( ), "mp_coop_doors" ) && backdrop.cycling( ) &&
+			                     backdrop.motion( backdrop.front( ) ) == 1;
+			std::string seen   = std::string{ backdrop.map( ) } + ";";
+			bool        unique = true;
+			bool        drifts = true;
+			for( std::size_t slide = 1; slide < cm_map_count; ++slide ) {
+				const std::int32_t layer  = backdrop.front( ) == 0 ? 1 : 0;
+				const std::int32_t before = backdrop.motion( layer );
+				if( !backdrop.tick( ChamberBackdrop::slide_seconds ) )
+					return false;
+
+				const std::string map = std::string{ backdrop.map( ) } + ";";
+				unique                = unique && seen.find( ";" + map ) == std::string::npos && seen.find( map ) != 0;
+				drifts                = drifts && backdrop.front( ) == layer && backdrop.motion( layer ) != before && backdrop.motion( layer ) != 0;
+				seen += map;
+			}
+
+			// stopped, nothing moves; without cycling a random still picture.
+			const bool stopped = backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 && !backdrop.tick( 60.0f );
+			const bool still   = backdrop.start_slideshow( "sp_a2_bts6", 7u, false ) && find_cm_map( backdrop.map( ) ) && !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
+			                   !backdrop.tick( 60.0f );
+
+			return first && quick && settled && plain && started && unique && drifts && stopped && still;
+		}
+
 		constexpr test_t tests[]{
+		    { "chamber pictures", test_chamber_pictures },
+		    { "chamber backdrop", test_chamber_backdrop },
 		    { "cm rows", test_cm_rows },
 		    { "cm chapters", test_cm_chapters },
 		    { "cm detail", test_cm_detail },

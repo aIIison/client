@@ -28,6 +28,10 @@ namespace p2sr {
 	// D3D9's half-pixel offset, row-major as D3DMATRIX stores it.
 	D3DMATRIX ui_projection( float width, float height ) noexcept;
 
+	// projection after an RmlUi transform (16 floats, RmlUi's column-major
+	// storage): what the vertex shader takes while an element is transformed.
+	D3DMATRIX ui_transformed_projection( const float* transform, const D3DMATRIX& projection ) noexcept;
+
 	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the
 	// system's D3D9 in ui_sandbox. fixed-function only (DXVK supports it), so
 	// no shaders ship with the client. buffers and textures live in the
@@ -77,6 +81,10 @@ namespace p2sr {
 		void                        ReleaseTexture( Rml::TextureHandle texture ) override;
 		void                        EnableScissorRegion( bool enable ) override;
 		void                        SetScissorRegion( Rml::Rectanglei region ) override;
+		// transformed elements (the menu backgrounds' slow pan and zoom, #228).
+		// clip masks aren't drawn, so a transformed element isn't clipped
+		// by an ancestor's overflow.
+		void SetTransform( const Rml::Matrix4f* transform ) override;
 
 	private:
 		// the UI's shaders, made once per device; false if the device refuses.
@@ -95,6 +103,7 @@ namespace p2sr {
 		com_ptr< IDirect3DVertexShader9 > m_vertex_shader;
 		com_ptr< IDirect3DPixelShader9 >  m_textured_shader;
 		com_ptr< IDirect3DPixelShader9 >  m_colour_shader;
+		D3DMATRIX                         m_projection{ };  // this frame's, without a transform
 		bool                              m_in_frame{ };
 		bool                              m_textured{ true };
 		bool                              m_shutting_down{ };

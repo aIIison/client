@@ -14,6 +14,8 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `gallery.rml` | Every component in every state |
 | `fonts/` | Inter and JetBrains Mono, static TrueType, SIL OFL 1.1 |
 | `icons/` | 48 px white icons on transparent, uncompressed 32-bit TGA |
+| `backdrop.rcss` | The chamber backdrop: a chamber's picture behind a screen, fading into the ground (#228) |
+| `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
 
 ## Using it
 
@@ -124,10 +126,13 @@ These differ from browsers and bite anyone porting CSS:
 - **`@font-face` paths are relative to the UI folder**, the parent of `theme/`, not to the
   stylesheet, so `theme.rcss` names `theme/fonts/...`. Everything else in RCSS and RML (links,
   images, templates) is relative to the file that names it.
-- **Images are TGA.** RmlUi's backends decode uncompressed TGA without an extra library.
+- **Images are TGA or baseline JPEG.** The render interface decodes them itself
+  (`ui/ui_image.h`): TGA for icons, baseline JPEG (no progressive scans) for the chamber pictures.
 
 ## Performance
 
-Nothing here animates or transitions, so static content is laid out once and only changes when
-its data does. The HUD panels are translucent but have no backdrop blur: a blur would cost a
+Nothing here animates or transitions except the chamber backdrop's crossfade and the main
+menu's slow drift (an opacity transition and a transform animation, neither needs layout), so
+static content is laid out once and only changes when its data does. The backdrop's blur is
+baked into its pictures for the same reason. The HUD panels are translucent but have no backdrop blur: a blur would cost a
 full-screen pass every frame. The ground grid is a decorator, built into geometry once.

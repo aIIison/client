@@ -2,6 +2,7 @@
 
 #include "attempts/attempts.h"
 #include "boards/board_panel.h"
+#include "chamber_backdrop.h"
 #include "cm_model.h"
 #include "config.h"
 #include "events.h"
@@ -249,5 +250,6 @@ namespace p2sr::cm {
 		bool                                                              m_history_tab{ };
 		boards::board_panel_t                                             m_panel{ };
 		screen_badge_t                                                    m_badge;
+		ChamberBackdrop                                                   m_backdrop;  // the selected chamber's picture
 	};
 }

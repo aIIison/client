@@ -3,11 +3,11 @@
 // UiBackend and D3D9 render interface the game uses, on the system's D3D9
 // instead of DXVK.
 //
-//   ui_sandbox [document.rml] [--hud | --settings | --menu] [--width W] [--height H] [--hidden] [--screenshot out.bmp]
+//   ui_sandbox [document.rml] [--hud | --settings | --menu] [--width W] [--height H] [--hidden] [--screenshot out.bmp] [--wait seconds]
 //
 // --hidden never shows the window; --screenshot saves the back buffer as a
-// BMP after half a second and exits. Without a document it opens the UI test
-// document (ui/test/test.rml next to the executable). --settings opens the
+// BMP after half a second, or --wait seconds, and exits. Without a document
+// it opens the UI test document (ui/test/test.rml next to the executable). --settings opens the
 // settings screen over a fake config (sample_settings.cpp) instead; --menu
 // the main menu over a sample store (sample_menu.cpp).
 
@@ -77,8 +77,11 @@ int main( int count, char** arguments ) {
 	parameters.hDeviceWindow        = window;
 	parameters.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
 	IDirect3DDevice9* device{ };
-	if( FAILED( direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &parameters, &device ) ) ) {
-		std::printf( "couldn't create a D3D9 device\n" );
+	const HRESULT     created = direct3d->CreateDevice( D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &parameters, &device );
+	if( FAILED( created ) ) {
+		// a D3D9 device can't be made while another program (a game) holds
+		// the display in exclusive fullscreen; try again once it doesn't.
+		std::printf( created == D3DERR_DEVICELOST ? "couldn't create a D3D9 device: another program is in exclusive fullscreen\n" : "couldn't create a D3D9 device\n" );
 		direct3d->Release( );
 		return 1;
 	}

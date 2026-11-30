@@ -1,5 +1,6 @@
 #pragma once
 
+#include "chamber_backdrop.h"
 #include "events.h"
 #include "ui.h"
 
@@ -137,10 +138,11 @@ namespace p2sr::loading {
 		std::uint32_t m_settle_frames{ };
 
 		// bound values.
-		map_text_t   m_text{ };
-		char         m_file[ 48 ]{ };
-		std::int32_t m_progress{ };
-		bool         m_legal{ true };
-		char         m_badge[ 40 ]{ };
+		map_text_t      m_text{ };
+		char            m_file[ 48 ]{ };
+		std::int32_t    m_progress{ };
+		bool            m_legal{ true };
+		char            m_badge[ 40 ]{ };
+		ChamberBackdrop m_backdrop;  // the loading map's picture
 	};
 }

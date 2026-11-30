@@ -2,6 +2,7 @@
 <head>
 	<title>Challenge Mode</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<!--
 		The challenge mode browser (task 3.1, docs/mockups/challengemode.png),
 		bound to the 'cm' data model from features/cm. chapter is the selected
@@ -12,7 +13,8 @@
 		with Watch (the run's demo) and Video (its page in the browser).
 		The PB is the better of the player's board time and their local PB;
 		pb_note says which. history_tab shows pb_history, the board's and
-		the local PBs merged (#166).
+		the local PBs merged (#166). The selected chamber's picture sits
+		behind it all (backdrop, #228).
 	-->
 	<style>
 		body {
@@ -317,6 +319,11 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="cm" data-event-keydown="key(ev.key_identifier)">
+	<div class="backdrop">
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-right"/><div class="backdrop-fade-bottom"/></div>
+	</div>
 	<div class="row spread header">
 		<div class="row" style="gap: 20dp;">
 			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>

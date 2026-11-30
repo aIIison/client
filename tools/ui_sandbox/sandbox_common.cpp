@@ -74,6 +74,8 @@ namespace p2sr::sandbox {
 				options.m_stylesheet = arguments[ ++index ];
 			else if( argument == "--unstyle" )
 				options.m_unstyle = true;
+			else if( argument == "--wait" && index + 1 < count )
+				options.m_wait = static_cast< float >( std::atof( arguments[ ++index ] ) );
 			else if( argument == "--width" && index + 1 < count )
 				options.m_width = std::atoi( arguments[ ++index ] );
 			else if( argument == "--height" && index + 1 < count )
@@ -253,16 +255,19 @@ namespace p2sr::sandbox {
 			m_pause.frame( );
 		if( m_options.m_coop_lobby )
 			m_coop_lobby.frame( );
+		if( m_options.m_menu )
+			m_menu.frame( static_cast< float >( seconds - m_last_frame ) );
+		m_last_frame = seconds;
 		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		if( m_options.m_hud && m_frames > 5 ) {
 			m_hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
 			++m_hud_frames;
 		}
 
-		// fonts and images load on the first frames; half a second covers
-		// them even on a software Vulkan driver.
+		// fonts and images load on the first frames; half a second (the
+		// default --wait) covers them even on a software Vulkan driver.
 		bool running = true;
-		if( !m_options.m_screenshot.empty( ) && seconds > 0.5 && m_frames >= 10 ) {
+		if( !m_options.m_screenshot.empty( ) && seconds > m_options.m_wait && m_frames >= 10 ) {
 			std::printf( save_back_buffer( m_device, m_options.m_screenshot.c_str( ) ) ? "saved %s\n" : "couldn't save %s\n", m_options.m_screenshot.c_str( ) );
 			running = false;
 		}

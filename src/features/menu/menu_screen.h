@@ -1,5 +1,6 @@
 #pragma once
 
+#include "chamber_backdrop.h"
 #include "config.h"
 #include "events.h"
 #include "menu_model.h"
@@ -51,6 +52,9 @@ namespace p2sr::menu {
 
 		// the config setting that remembers the chamber Continue offers.
 		static constexpr const char* last_chamber_setting = "menu_last_chamber";
+		// the config setting that cycles the chamber pictures behind the
+		// menu (#228); off shows one still picture.
+		static constexpr const char* cycle_pictures_setting = "menu_cycle_pictures";
 
 		static constexpr std::size_t max_status{ 6 };
 
@@ -106,6 +110,11 @@ namespace p2sr::menu {
 			return m_view;
 		}
 
+		// the chamber pictures behind the menu.
+		const ChamberBackdrop& backdrop( ) const noexcept {
+			return m_backdrop;
+		}
+
 		run_mode_t mode( ) const noexcept {
 			return m_mode == 0 ? run_mode_t::run : run_mode_t::practice;
 		}
@@ -130,6 +139,7 @@ namespace p2sr::menu {
 		sources_t    m_sources{ };
 		ui_model_t   m_model{ invalid_model };
 		setting_id_t m_last_chamber{ invalid_setting };
+		setting_id_t m_cycle_pictures{ invalid_setting };
 		bool         m_open{ };
 		bool         m_installed{ };
 
@@ -142,5 +152,6 @@ namespace p2sr::menu {
 		std::array< status_row_t, max_status > m_status{ };
 		std::size_t                            m_status_count{ };
 		std::uint32_t                          m_board_revision{ };
+		ChamberBackdrop                        m_backdrop;
 	};
 }

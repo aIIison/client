@@ -45,6 +45,7 @@ namespace p2sr::sandbox {
 		std::string                m_stylesheet;
 		bool                       m_unstyle{ };
 
+		float        m_wait{ 0.5f };  // --wait: seconds before --screenshot
 		std::int32_t m_width{ 1600 };
 		std::int32_t m_height{ 900 };
 		bool         m_hidden{ };
@@ -168,6 +169,7 @@ namespace p2sr::sandbox {
 		SampleCoopLobby m_coop_lobby;
 
 		std::chrono::steady_clock::time_point m_start;
+		double                                m_last_frame{ };  // seconds since m_start
 	};
 
 }
