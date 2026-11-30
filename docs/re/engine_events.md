@@ -105,7 +105,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 
   | Slot | Function | How it's used | Status |
   |---|---|---|---|
-  | 12 | `GetLocalPlayer` | added for #27, not used yet | verified (script) |
+  | 12 | `GetLocalPlayer` | the coop guest's own player entity (#103) | verified (script) |
   | 20 | `GetMaxClients` (already in main) | coop role | verified in game (role `none` in single-player) |
   | 25 | `IsInGame` | `level_start` gate | verified in game |
   | 26 | `IsConnected` | menu and restart detection | verified in game |
@@ -396,7 +396,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Used by:** `EngineBridge::EndNodeTouch` fires `cm_flags` on each player's first touch per
   level. After the original, when it isn't the sad horn, is single-player and is in challenge
   mode, it calls `CmTimerTracker::finish`, which fires `cm_timer_stop finished=1` at that
-  tick. The hook goes through the handler's one vtable slot (`Module::unique_slot`).
+  tick. In coop the finish comes from `ScoreboardTempUpdate` instead (coop.md, #103). The hook goes through the handler's one vtable slot (`Module::unique_slot`).
 - **Signature (Windows):** `55 8B EC 83 EC 0C 56 57 8B 7D 08 8B 07 8B 90 54 01 00 00 8B F1 8B CF FF D2 84 C0 0F 84 ? ? ? ? 80 BE ? ? ? ? 00`.
   `xref_cm_end_touch_sad_horn = 35`: the `cmp byte [esi+disp32], 0` displacement, `0x4b2`.
 - **Signature (Linux):** see [Linux](#linux) (#61).
@@ -411,8 +411,9 @@ minute each. "Verified in game" below means the run printed the event or state d
   `cm_timer_stop finished=1` were never seen: reaching the flags needs a played run. Check by
   hand: start a map from the Challenge Mode menu with `p2sr_debug_events 1`, finish it, and
   compare `cm_timer_stop ticks=` with the time the game shows: `ticks * 1/60` s, to the tick.
-- **Risks:** the coop path is left to the game; the bridge only finishes the timer in
-  single-player. Coop CM finish is part of #27.
+- **Risks:** the bridge finishes the timer here only in single player; coop (host,
+  splitscreen and guest) finishes from the official result, `ScoreboardTempUpdate`
+  ([coop.md](coop.md#the-finish-time-scoreboardtempupdate-to-ticks)).
 
 ### Player and entity offsets
 
@@ -581,16 +582,21 @@ identified. Neither touches the session or the server.
   Bundle: `research/rea/cm_start.evidence.json`.
 - **Confidence:** observed.
 
-## What the client sees as a coop guest (#27)
+## What the client sees as a coop guest (#27, #103)
 
-On a guest the local server doesn't run, so the bridge can't see:
+On a guest the local server doesn't run, so:
 
-- `player_spawn`, `cm_timer_start`, `cm_timer_stop`, `entity_input`, `portal_placed` and
-  `cm_flags` are reported unavailable (`Events::available`), and `p2sr_status` says so;
+- `cm_timer_start`, `cm_timer_stop`, `portal_placed` (the local player's) and `cm_flags` come
+  from the client's own entities and the `ScoreboardTempUpdate` message instead
+  (`src/engine/coop_bridge.cpp`; every fact in [coop.md](coop.md#the-clients-coop-code-103));
+  each is unavailable when its source wasn't found, with the reason in `p2sr_status`;
+- `player_spawn` and `entity_input` are reported unavailable (`Events::available`), and
+  `p2sr_status` says so;
 - `game_state_t` players are marked unknown;
 - tick and interval come from the client's globals (`client_hud_update`).
 
-What a guest can fire from client-side data is #27's job.
+The role is `host` once the local server ran a frame since the client connected, so a host
+stays the host through a level change while its server is between levels.
 
 ## Linux
 

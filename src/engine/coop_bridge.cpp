@@ -39,7 +39,8 @@ namespace p2sr {
 		}
 
 		const char* role_name( coop_role_t role ) noexcept {
-			return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest" : "none";
+			return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest"
+			                                                                       : "none";
 		}
 
 	}
@@ -63,8 +64,8 @@ namespace p2sr {
 
 		// the setting: setinfo makes it a userinfo ConVar the engine owns, and
 		// every change of it goes to the server, so it is set once per game.
-		char              setting[ 16 ];
-		const con_var_t*  current = m_commands.find_variable( coop_setting );
+		char             setting[ 16 ];
+		const con_var_t* current = m_commands.find_variable( coop_setting );
 		std::snprintf( setting, sizeof( setting ), "%d", coop_protocol );
 		if( hello && ( !current || std::strcmp( current->value_text( ), setting ) != 0 ) ) {
 			char command[ 96 ];
@@ -110,8 +111,8 @@ namespace p2sr {
 			add_problem( "coop: the client's user messages couldn't be hooked; a coop run never stops finished" );
 
 		// what a guest can fire, and why not.
-		const bool entities = m_entity_list && m_engine_client;
-		const bool timer    = entities && fields.m_seconds_taken > 0 && m_bonus_challenge;
+		const bool entities                                                     = m_entity_list && m_engine_client;
+		const bool timer                                                        = entities && fields.m_seconds_taken > 0 && m_bonus_challenge;
 		m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_start ) ] = timer;
 		m_guest_source[ static_cast< std::size_t >( event_t::cm_timer_stop ) ]  = timer && scoreboard;
 		if( !timer )
@@ -122,7 +123,7 @@ namespace p2sr {
 		if( !m_guest_source[ static_cast< std::size_t >( event_t::portal_placed ) ] )
 			add_problem( "coop guest: the client's portal fields weren't found; portal_placed is off as a guest" );
 
-		const bool node_fields = entities && fields.m_base_animating && fields.m_skin > 0 && fields.m_model_index > 0 && fields.m_team > 0;
+		const bool node_fields                                            = entities && fields.m_base_animating && fields.m_skin > 0 && fields.m_model_index > 0 && fields.m_team > 0;
 		m_guest_source[ static_cast< std::size_t >( event_t::cm_flags ) ] = node_fields && m_model_info && m_signatures->model_info_get_model_index_slot;
 		if( !node_fields )
 			add_problem( "coop guest: the client's end node fields weren't found; cm_flags is off as a guest" );

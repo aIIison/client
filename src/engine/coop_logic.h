@@ -77,7 +77,7 @@ namespace p2sr {
 	// most max_coop_line characters, printable and without a quote or a
 	// semicolon, so it stays one command.
 	inline constexpr std::size_t max_coop_line{ 200 };
-	bool coop_line_safe( const char* text ) noexcept;
+	bool                         coop_line_safe( const char* text ) noexcept;
 
 	// an entity handle's entity index: its low 16 bits (docs/re/coop.md,
 	// "Client entities").

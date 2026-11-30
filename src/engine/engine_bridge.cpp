@@ -17,18 +17,18 @@
 namespace p2sr {
 	EngineBridge* EngineBridge::m_instance{ };
 
-	std::atomic< EngineBridge::frame_stage_notify_fn_t >   EngineBridge::m_original_frame_stage_notify{ };
-	std::atomic< EngineBridge::client_void_fn_t >          EngineBridge::m_original_client_shutdown{ };
-	std::atomic< EngineBridge::client_void_fn_t >          EngineBridge::m_original_level_init_post_entity{ };
-	std::atomic< EngineBridge::client_void_fn_t >          EngineBridge::m_original_level_shutdown{ };
-	std::atomic< EngineBridge::game_frame_fn_t >           EngineBridge::m_original_game_frame{ };
-	std::atomic< EngineBridge::start_recording_fn_t >      EngineBridge::m_original_start_recording{ };
-	std::atomic< EngineBridge::stop_recording_fn_t >       EngineBridge::m_original_stop_recording{ };
-	std::atomic< EngineBridge::accept_input_fn_t >         EngineBridge::m_original_accept_input{ };
-	std::atomic< EngineBridge::accept_input_pointer_fn_t > EngineBridge::m_original_accept_input_pointer{ };
-	std::atomic< EngineBridge::portal_placement_fn_t >     EngineBridge::m_original_portal_placement{ };
-	std::atomic< EngineBridge::end_touch_fn_t >            EngineBridge::m_original_end_touch{ };
-	std::atomic< EngineBridge::process_usercmds_fn_t >     EngineBridge::m_original_process_usercmds{ };
+	std::atomic< EngineBridge::frame_stage_notify_fn_t >    EngineBridge::m_original_frame_stage_notify{ };
+	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_client_shutdown{ };
+	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_level_init_post_entity{ };
+	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_level_shutdown{ };
+	std::atomic< EngineBridge::game_frame_fn_t >            EngineBridge::m_original_game_frame{ };
+	std::atomic< EngineBridge::start_recording_fn_t >       EngineBridge::m_original_start_recording{ };
+	std::atomic< EngineBridge::stop_recording_fn_t >        EngineBridge::m_original_stop_recording{ };
+	std::atomic< EngineBridge::accept_input_fn_t >          EngineBridge::m_original_accept_input{ };
+	std::atomic< EngineBridge::accept_input_pointer_fn_t >  EngineBridge::m_original_accept_input_pointer{ };
+	std::atomic< EngineBridge::portal_placement_fn_t >      EngineBridge::m_original_portal_placement{ };
+	std::atomic< EngineBridge::end_touch_fn_t >             EngineBridge::m_original_end_touch{ };
+	std::atomic< EngineBridge::process_usercmds_fn_t >      EngineBridge::m_original_process_usercmds{ };
 	std::atomic< EngineBridge::dispatch_user_message_fn_t > EngineBridge::m_original_dispatch_user_message{ };
 
 	namespace {

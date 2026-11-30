@@ -73,12 +73,12 @@ namespace p2sr {
 		}
 
 	private:
-		sdk::ICvar*           m_cvar{ };
-		sdk::IVEngineClient*  m_engine_client{ };
-		sdk::IVModelRender*   m_model_render{ };
-		sdk::IBaseClientDLL*  m_base_client{ };
-		sdk::IMaterialSystem* m_material_system{ };
-		sdk::ISurface*        m_surface{ };
+		sdk::ICvar*             m_cvar{ };
+		sdk::IVEngineClient*    m_engine_client{ };
+		sdk::IVModelRender*     m_model_render{ };
+		sdk::IBaseClientDLL*    m_base_client{ };
+		sdk::IMaterialSystem*   m_material_system{ };
+		sdk::ISurface*          m_surface{ };
 		sdk::IVEngineServer*    m_engine_server{ };
 		sdk::IVModelInfoClient* m_model_info{ };
 		sdk::IClientEntityList* m_entity_list{ };

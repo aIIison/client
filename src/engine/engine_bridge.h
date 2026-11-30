@@ -237,18 +237,18 @@ namespace p2sr {
 		// the frame stage Source calls first in every frame (cdll_int.h).
 		static constexpr int frame_start{ 0 };
 
-		using frame_stage_notify_fn_t   = void( P2SR_THISCALL* )( void* self, int stage );
-		using client_void_fn_t          = void( P2SR_THISCALL* )( void* self );
-		using game_frame_fn_t           = void( P2SR_THISCALL* )( void* self, bool simulating );
-		using start_recording_fn_t      = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
-		using stop_recording_fn_t       = void( P2SR_THISCALL* )( void* self );
-		using accept_input_fn_t         = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
-		using accept_input_pointer_fn_t = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, const sdk::variant_t* value, int output );
-		using portal_placement_fn_t     = void( P2SR_THISCALL* )( void* self );
-		using end_touch_fn_t            = void( P2SR_THISCALL* )( void* self, void* other );
-		using ui_game_data_fn_t         = void*(P2SR_CDECL*)( );
-		using start_single_player_fn_t  = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
-		using process_usercmds_fn_t     = void( P2SR_THISCALL* )( void* self, std::uint8_t* commands, int count, int total, int dropped, bool paused );
+		using frame_stage_notify_fn_t    = void( P2SR_THISCALL* )( void* self, int stage );
+		using client_void_fn_t           = void( P2SR_THISCALL* )( void* self );
+		using game_frame_fn_t            = void( P2SR_THISCALL* )( void* self, bool simulating );
+		using start_recording_fn_t       = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
+		using stop_recording_fn_t        = void( P2SR_THISCALL* )( void* self );
+		using accept_input_fn_t          = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
+		using accept_input_pointer_fn_t  = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, const sdk::variant_t* value, int output );
+		using portal_placement_fn_t      = void( P2SR_THISCALL* )( void* self );
+		using end_touch_fn_t             = void( P2SR_THISCALL* )( void* self, void* other );
+		using ui_game_data_fn_t          = void*(P2SR_CDECL*)( );
+		using start_single_player_fn_t   = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
+		using process_usercmds_fn_t      = void( P2SR_THISCALL* )( void* self, std::uint8_t* commands, int count, int total, int dropped, bool paused );
 		using dispatch_user_message_fn_t = bool( P2SR_THISCALL* )( void* self, int type, void* data );
 
 		static EngineBridge* m_instance;
@@ -256,18 +256,18 @@ namespace p2sr {
 		// the hooked functions' originals. they outlive remove( ): when
 		// another tool hooked on top of ours, our function stays in its chain
 		// and must keep forwarding.
-		static std::atomic< frame_stage_notify_fn_t >   m_original_frame_stage_notify;
-		static std::atomic< client_void_fn_t >          m_original_client_shutdown;
-		static std::atomic< client_void_fn_t >          m_original_level_init_post_entity;
-		static std::atomic< client_void_fn_t >          m_original_level_shutdown;
-		static std::atomic< game_frame_fn_t >           m_original_game_frame;
-		static std::atomic< start_recording_fn_t >      m_original_start_recording;
-		static std::atomic< stop_recording_fn_t >       m_original_stop_recording;
-		static std::atomic< accept_input_fn_t >         m_original_accept_input;
-		static std::atomic< accept_input_pointer_fn_t > m_original_accept_input_pointer;
-		static std::atomic< portal_placement_fn_t >     m_original_portal_placement;
-		static std::atomic< end_touch_fn_t >            m_original_end_touch;
-		static std::atomic< process_usercmds_fn_t >     m_original_process_usercmds;
+		static std::atomic< frame_stage_notify_fn_t >    m_original_frame_stage_notify;
+		static std::atomic< client_void_fn_t >           m_original_client_shutdown;
+		static std::atomic< client_void_fn_t >           m_original_level_init_post_entity;
+		static std::atomic< client_void_fn_t >           m_original_level_shutdown;
+		static std::atomic< game_frame_fn_t >            m_original_game_frame;
+		static std::atomic< start_recording_fn_t >       m_original_start_recording;
+		static std::atomic< stop_recording_fn_t >        m_original_stop_recording;
+		static std::atomic< accept_input_fn_t >          m_original_accept_input;
+		static std::atomic< accept_input_pointer_fn_t >  m_original_accept_input_pointer;
+		static std::atomic< portal_placement_fn_t >      m_original_portal_placement;
+		static std::atomic< end_touch_fn_t >             m_original_end_touch;
+		static std::atomic< process_usercmds_fn_t >      m_original_process_usercmds;
 		static std::atomic< dispatch_user_message_fn_t > m_original_dispatch_user_message;
 
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
@@ -461,7 +461,7 @@ namespace p2sr {
 		seen_portal_t                         m_seen_portals[ 4 ]{ };
 		std::int32_t                          m_end_node_index{ -1 };
 		const void*                           m_end_node{ };
-		std::uint32_t                         m_end_node_search{ };  // frames until the next search
+		std::uint32_t                         m_end_node_search{ };        // frames until the next search
 		std::int32_t                          m_scoreboard_portals{ -1 };  // the last ScoreboardTempUpdate
 		std::int32_t                          m_scoreboard_centiseconds{ -1 };
 	};

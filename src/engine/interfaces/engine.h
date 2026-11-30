@@ -191,7 +191,7 @@ namespace p2sr::sdk {
 		// stream. a varargs member, so cdecl with this first on both
 		// compilers; the line always goes through "%s".
 		void ClientCommand( void* edict, const char* line ) {
-			using function_t = void( P2SR_CDECL* )( void*, void*, const char*, ... );
+			using function_t  = void( P2SR_CDECL* )( void*, void*, const char*, ... );
 			const auto target = method( client_command_slot ).as< function_t >( );
 			target( this, edict, "%s", line );
 		}

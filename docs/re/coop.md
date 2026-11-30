@@ -1,6 +1,8 @@
 # Coop: playing with a stock partner
 
 Task 2.11 (#27). Feeds task 3.12 (coop) and the engine bridge (#8, [engine_events.md](engine_events.md)).
+What the client now does with it as a guest and in the channel (#103) is under
+[The client's coop code](#the-clients-coop-code-103).
 Format: [README](README.md).
 
 The first half answers the issue's questions; every answer points at an evidence section in the
@@ -138,16 +140,17 @@ What the client must never do, so a stock partner keeps working:
 
 **Recommended: one userinfo setting, answered by a command.**
 
-1. The client registers `p2sr_coop` (name to be fixed in task 3.12) as a client cvar with
-   `FCVAR_USERINFO` (`0x200`), set to the client's coop protocol version, for example `1`. The
+1. The client sets `p2sr_coop` to its coop protocol version, `1`, with `setinfo`, which makes
+   it an engine-owned cvar with `FCVAR_USERINFO` (`0x200`)
+   ([setinfo](#the-detection-setting-setinfo-p2sr_coop-1)). The
    engine sends it to the server with the rest of the userinfo at connect and whenever it
    changes.
 2. **A stock host** stores it in the guest's settings and never reads it: no message, no error,
    on either side ([userinfo](#userinfo-settings-what-a-server-does-with-a-key-it-doesnt-know)).
 3. **A P2SR host** reads `GetClientConVarValue( guest, "p2sr_coop" )` when the guest connects
-   (and after settings change). A non-empty value means the guest runs P2SR. The host registers
-   the same cvar itself, so the lookup for a stock guest returns `""` without even a developer
-   message.
+   (and after settings change). A protocol number means the guest runs P2SR. The host has
+   the same setting itself, so the lookup for a stock guest returns `""` without even a
+   developer message.
 4. The host answers through `IVEngineServer::ClientCommand( guest, "p2sr_coop_hello <version>" )`.
    The guest's `p2sr_coop_hello` command is registered with `FCVAR_SERVER_CAN_EXECUTE`, so it
    runs silently ([server commands](#commands-a-server-sends-to-a-client)). The host only sends
@@ -404,8 +407,8 @@ the REA records above, and worth re-checking in REA once it can load the module.
   end of a CM run, so a guest receives the official time and portal count without any help
   from the host. A guest-side reader can take the values from these globals or, better, hook the
   handler in `engine/` (through an issue), since it runs once per message.
-- **Signatures:** none are added by this note. A task that reads these globals adds the
-  signature for each OS with its own `docs/re/` note.
+- **Signatures:** none. #103 reads the message one step earlier, at `IBaseClientDLL`
+  slot 36, without a signature ([DispatchUserMessage](#ibaseclientdll-slot-36-dispatchusermessage-and-the-bf_read-it-gets)).
 - **Not traced:** how the client handles the `write_leaderboard` KeyValues. The name isn't a
   string in `client.dll` or `engine.dll`, so the lookup is by hashed or symbol name somewhere
   else. The guest doesn't need it: `ScoreboardTempUpdate` carries the same two numbers.
@@ -420,6 +423,230 @@ in REA.
 
 ---
 
+## The client's coop code (#103)
+
+What `src/engine/coop_bridge.cpp` and `coop_logic.cpp` use, one note per fact. The first three
+`engine.dll` functions were read in REA (`procedure_assembly`, evidence ids below). REA was
+shared with other agents during this task: an earlier `read_bytes` on `engine.dll` timed out
+twice, and opening `client.dll` or `server.dll` would have switched another agent's active
+target, so the `client.dll` and `server.dll` facts and the rest of `engine.dll` come from a
+capstone disassembly of the copied files (same hashes as the table above). That listing is in
+`research/rea/coop_guest_script.txt`; those facts say "(script)". Worth re-checking in REA once
+it can load `client.dll` alone.
+
+Linux: no Linux binaries were available on this machine. Every Linux claim here is
+**unverified: needs the Linux binaries**, tracked in #165. The interfaces without a destructor
+keep their Windows slots (as engine_events.md found for every such interface so far), so the
+code uses them on both OSes; the model lookup, which sits after a destructor, is left off on
+Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
+
+### The detection setting: `setinfo p2sr_coop 1`
+
+- **Module:** `engine.dll` (Windows), `engine.so` (Linux).
+- **Function:** the `setinfo` console command's handler, `0x1009a2e0`, RVA `0x9a2e0` (registered
+  at `0x1032ee20`, help text "Adds a new user info value", flags `0x40000000`). It takes exactly
+  two arguments. For a name nobody registered, it allocates a `ConVar` (`0x58` bytes) with
+  flags `0x200` (`FCVAR_USERINFO`) and the help text "Custom user info value"
+  (`0x1009a3d2`..`0x1009a408`), sets the value through the cvar's `IConVar` part
+  (`+0x18`, slot 3), and, when the client is connected (signon state `+0x68 >= 2`), sends the
+  pair to the server in a `NET_SetConVar` (`0x1009a41f`..`0x1009a44e`). A name that is a command
+  or a cvar without `0x200` is refused with a console line.
+- **Used by:** `EngineBridge::install_coop` runs `setinfo p2sr_coop 1` once per game when the
+  setting isn't already `1`; the engine then sends it with the userinfo at every connect
+  ([userinfo](#userinfo-settings-what-a-server-does-with-a-key-it-doesnt-know)). The setting is
+  the engine's own `ConVar`, so the client never registers a userinfo or replicated cvar itself
+  (rule 3). It is set at start-up, before any connection, so it costs one pair per connection
+  (rule 7).
+- **Signature (Windows / Linux):** none; it is a console command line.
+- **Matches:** n/a.
+- **How found:** the string "Adds a new user info value" to its `ConCommand` registration, then
+  the handler pointer in it.
+- **Evidence:** REA `procedure_assembly` `ev_799e0ba70e09` (the handler).
+- **Confidence:** observed (static). That a P2SR host then reads `1` is inferred from the
+  `GetUserSetting` note above. **Status:** verified (static, Windows); Linux unverified (#165).
+- **Risks:** if the command fails (a name clash with a mod's cvar), the host never sees the
+  setting and takes the guest for stock: nothing is sent, nothing breaks.
+
+### `VEngineServer022` slots 39 and 55 (`ClientCommand`, `GetClientConVarValue`)
+
+- **Module:** `engine.dll`. Interface string `0x1037a478`, registered at `0x10333c60`; the
+  factory `0x1013f0b0` returns the object `0x10438174`, vtable `0x10379904`.
+- **Function:**
+  - Slot 55, `0x10140da0`: `GetClientConVarValue( client, name )`, stdcall-style `ret 8`. The
+    client number must be in `1..max clients`; it reads entry `client - 1` of the server's client
+    list and calls that client's `GetUserSetting` (`+0x50`). So the number is 1-based, the
+    player's entity index: the online guest is `2`.
+  - Slot 39, `0x101409f0`: `ClientCommand( edict, format, ... )`, a varargs member (plain `ret`,
+    caller cleans up, `this` on the stack). It formats into a 1 KiB buffer `0x1066ea68`, refuses
+    an empty line ("ClientCommand, 0 length string supplied."), turns the edict into a client
+    number (`0x101dc3c0`) and sends a `NET_StringCmd` (vtable `0x10351a9c`) on that client's
+    reliable channel (client vtable `+0x74`).
+- **Used by:** `EngineBridge::coop_game_frame` (the host reads its guest's `p2sr_coop` once
+  every 60 server ticks and sends `p2sr_coop_hello 1` once per guest) and
+  `EngineBridge::send_coop_sync`. The line always goes through `"%s"`. The calls are made only
+  by a host whose guest's setting parsed as a protocol number (rule 4).
+- **Signature (Windows):** none; interface slots (`sdk::IVEngineServer`). No destructor in the
+  interface, so the slots are the same with GCC (Linux unverified, #165).
+- **Matches:** n/a. **How found:** the interface string, its registration, the factory's object
+  and its vtable.
+- **Evidence:** REA `search_strings` `ev_51f8c143cd93`, `xrefs` `ev_fe397c952f1a`,
+  `procedure_assembly` `ev_371a77d9b4af` (slot 55) and `ev_92cfdd955fa0` (slot 39); the vtable
+  entries in the script listing.
+- **Confidence:** observed (static). **Status:** verified (static, Windows); unverified in game
+  (needs two machines).
+- **Risks:** a wrong slot would call the wrong engine function on the host. The test
+  `bridge_slots` pins them; if the interface is missing the host takes every guest for stock and
+  says so in `p2sr_status`.
+
+### `IBaseClientDLL` slot 36 (`DispatchUserMessage`) and the `bf_read` it gets
+
+- **Module:** `engine.dll` (the caller) and `client.dll` (the callee).
+- **Function:** the engine's user message handler `0x101e7510` (RVA `0x1e7510`) builds a
+  `bf_read` named "UserMessage(read)" over a 512-byte stack buffer, copies the message's bits
+  into it, starts it again on `(bits + 7) / 8` bytes (`0x10286aa0`), and calls
+  `g_ClientDLL` (`[0x105001d8]`) vtable `+0x90`, slot 36, with the message type
+  (`[msg + 0x10]`) and the `bf_read`. In `client.dll` slot 36 is `0x100d1ab0`, which forwards
+  to the user message dispatcher (`0x1093688c` → `0x101c39a0`). `0x10286aa0` stores the data
+  pointer at `+0x20` and the size in bytes at `+0x0c` (`sdk::bit_read_data`,
+  `sdk::bit_read_data_bytes`).
+- **Used by:** `EngineBridge::DispatchUserMessage` (a vtable hook): for `ScoreboardTempUpdate`
+  with exactly 8 bytes it copies portals and centiseconds before calling the game, then
+  finishes the coop CM timer (`on_scoreboard`). It never changes the message.
+- **Signature (Windows):** none; interface slot. `scoreboard_message_type = 60`: the client's
+  user message registrations (`0x101c3e10`, 63 call sites from `0x102b4dcd`) register
+  `ScoreboardTempUpdate` 61st (`0x102b5205`, name `0x107c6a6c`), in the same order as the
+  server's `RegisterUserMessages` (`0x10375550`, 61st entry `0x10375990`, size 8). The type
+  number is the registration index, so both sides agree on 60.
+- **Signature (Linux):** the same slot and type number expected (same code); unverified, #165.
+- **Matches:** n/a.
+- **How found:** the "UserMessage(read)" string to the engine handler, its call through
+  `g_ClientDLL`, then `VClient016`'s vtable `0x10768d74` in `client.dll`; the registration
+  order by walking both registration functions.
+- **Evidence:** REA `procedure_assembly` `ev_b253e386ac74` (engine handler); script listing for
+  `client.dll` slot 36 and the registrations.
+- **Confidence:** observed (static). **Status:** verified (static, Windows); the message on a
+  real guest is unverified (needs two machines).
+- **Risks:** a different message order in a game update would make type 60 another message;
+  the hook then reads nothing (the size must be 8) or a wrong time. Re-check the order on each
+  update. Without the hook, `cm_timer_stop` is reported unavailable on a guest.
+
+### `IBaseClientDLL` slot 8 (`GetAllClasses`) and the receive tables
+
+- **Module:** `client.dll`.
+- **Function:** slot 8, `0x100d17a0`, returns the head of the client's `ClientClass` list
+  (`mov eax, [0x109ae13c]`). The layouts the code reads:
+  - `ClientClass`: network name `+0x08`, table `+0x0c`, next `+0x10`, class id `+0x14`;
+  - `RecvTable`: props `+0x00`, count `+0x04`, name `+0x0c`;
+  - `RecvProp` (`0x3c` bytes): name `+0x00`, type `+0x04`, nested table `+0x28`, offset `+0x2c`.
+  These are the public SDK's `client_class.h` / `dt_recv.h` layouts; the `RecvProp` and
+  `RecvTable` constructors (`0x1010c520`, `0x1010c4f0`) write the same offsets.
+- **Used by:** `install_coop` finds, through `find_client_class` and `recv_prop_offset`:
+  `CPortal_Player` `m_StatsThisLevel.fNumSecondsTaken` (client `0x23c8 + 0xc`),
+  `m_StatsThisLevel.iNumPortalsPlaced` (`0x23c8 + 4`) and `m_iTeamNum`; `CBaseAnimating`
+  `m_nSkin` and `m_nModelIndex`; `CProp_Portal` `m_vecOrigin`, `m_bIsPortal2` (`0x1050`),
+  `m_bActivated` (`0x34f0`) and `m_hFiredByPlayer` (`0x351c`). Offsets are read at run time, so
+  nothing per OS is stored; a missing field turns off only the guest event that needs it, with
+  the reason in `p2sr_status`.
+- **Signature (Windows / Linux):** none; interface slot (no destructor: same on both).
+- **How found:** `VClient016`'s vtable; `DT_PortalPlayerStatistics` set up at `0x103a1fc0`
+  (props at `+4` and `+0xc`), `m_StatsThisLevel` as a data table prop at `0x10277b3e`, the
+  portal fields at their `RecvProp` calls (`m_hFiredByPlayer` at `0x10285f01`).
+- **Evidence:** script listing.
+- **Confidence:** observed (static, script). **Status:** verified (static, Windows); Linux
+  unverified (#165); the values on a real guest unverified.
+- **Risks:** the static asserts in `interfaces/client.h` pin the layout; a game update that
+  renames a field turns the event off rather than reading a wrong offset.
+
+### `VClientEntityList003` slots 0, 3, 6 and `GetClientClass` (slot 2)
+
+- **Module:** `client.dll`. `CClientEntityList` (RTTI type descriptor `0x1092a970`); the
+  `IClientEntityList` vtable is `0x10769848`, at offset `0x20014` of the object.
+- **Function:** slot 0 `GetClientNetworkable( index )` (`0x100ddf50`, reads the entry at
+  `index * 8 + 0x28`); slot 3 `GetClientEntity( index )` (`0x100ddfb0`); slot 6
+  `GetHighestEntityIndex` (`0x101aeb30`, `mov eax, [ecx + 0x24]`). Slot 2,
+  `GetClientUnknownFromHandle`, shows the handle layout: the entity index is the low 16 bits
+  (`and eax, 0xffff`) and the serial the high 16 (`shr edx, 0x10`), which is `handle_index`.
+  On an entity's networkable, slot 2 is `GetClientClass`: `C_BaseAnimating`'s networkable
+  vtable `0x10745414` slot 2 (`0x100599e0`) returns the `ClientClass` `0x1092379c`, named
+  `CBaseAnimating`.
+- **Used by:** the guest's `cm_timer_start` (its own player entity), `portal_placed` (a scan of
+  `CProp_Portal` networkables, only on frames where the portal count went up) and `cm_flags`
+  (the end node search, twice a second until it is found).
+- **Signature (Windows / Linux):** none; interface slots, no destructor (same on both,
+  unverified on Linux, #165).
+- **How found:** the interface string `VClientEntityList003` to its object, then the RTTI.
+- **Evidence:** script listing.
+- **Confidence:** observed (static, script). **Status:** verified (static, Windows).
+- **Risks:** a wrong slot reads the wrong entity; the guest's events are checked by the human
+  test in #103.
+
+### `model_info_get_model_index_slot` (`VModelInfoClient004`)
+
+- **Module:** `engine.dll`.
+- **Function:** the client model info: string `0x1038cc5c`, factory `0x101b5da0`, object
+  `0x10441580`, vtable `0x1038caac`. Slot 0 is the destructor (`0x101b4fd0`), slot 1
+  `GetModel` (`0x101b5920`), slot 2 `GetModelIndex( name )` (`0x101b5940`, → `0x100ab990`: the
+  name is looked up in the client state's model precache string table, `+0x4f14`, through its
+  `FindStringIndex`, `+0x30`; not found (`0xffff`) returns `-1`), slot 3 `GetModelName`.
+- **Used by:** `EngineBridge::end_node_model` looks up
+  `models/props/stopwatch_finish_line.mdl`, the model the end node precaches and sets
+  (`server.dll` vtable `0x1067d804` slots 24 and 25, `0x103b08c0` and `0x103aff50`). The node
+  networks as a plain `CBaseAnimating` (its `GetServerClass`, slot 9 `0x100bfeb0`, returns the
+  `ServerClass` `0x107b9834` named `CBaseAnimating`), so the guest finds it by class and model
+  index, then reads its `m_nSkin` ([coop flags](#the-coop-cm-flags-challenge_mode_end_node)).
+- **Signature (Windows):** `model_info_get_model_index_slot = 2`.
+- **Signature (Linux):** none yet: GCC adds a second destructor slot, so it is likely 3, but it
+  wasn't checked; `0` (unavailable) until #165. `cm_flags` is off on a Linux guest and
+  `p2sr_status` says why.
+- **Matches:** n/a.
+- **How found:** the interface string to its factory and object, then the vtable; slot 2's
+  call into the precache table.
+- **Evidence:** script listing.
+- **Confidence:** observed (static, script). **Status:** verified (static, Windows).
+- **Risks:** a wrong slot returns a wrong index: no entity matches and `cm_flags` never fires on
+  a guest; nothing else depends on it.
+
+### The finish time: `ScoreboardTempUpdate` to ticks
+
+- **Module:** `server.dll`, the CM result writer (part of `0x103d64a0`, at `0x103d6500`).
+- **Function:** `movss xmm0, [esi + 0x164c]` (`fNumSecondsTaken`), `mulss` by `100.0`,
+  `cvttss2si`: the centiseconds the message carries are the seconds times 100, **truncated**.
+- **Used by:** `ticks_from_centiseconds( cs, interval ) = round( (cs + 0.5) / 100 / interval )`.
+  With 60 ticks a second a whole tick count `t` gives `cs = floor( 5t / 3 )`, and the middle of
+  the cent lands within 0.3 ticks of `t`, so it rounds back to `t`. When `5t / 3` is a whole
+  number, the float sum can sit just under it and the server sends one cent less; that also
+  lands within 0.3 ticks. The test `ticks_from_centiseconds` checks every tick count up to
+  1,000,000 both ways. In coop (host, splitscreen and guest) the bridge finishes the timer with
+  these ticks (`CmTimerTracker::finish_ticks`), so the client's final ticks are the official
+  result's. Single player still finishes in `EndNodeTouch` (engine_events.md).
+- **Signature:** none; the writer was found in #27 (above).
+- **Evidence:** script listing; the writer's REA record `ev_477716b813d3` (above).
+- **Confidence:** observed (static, script). **Status:** verified (static, Windows).
+- **Risks:** the client's timer turns ticks back into centiseconds with rounding
+  (`features/timer`, `ticks_to_centiseconds`), while the game truncates; for about a third of
+  tick counts the shown time is then one centisecond above the game's. That is the timer's
+  display, on host and guest alike, and has its own issue.
+
+### `sv_bonus_challenge` on a guest
+
+- **Module:** `server.dll`, registration at `0x10565180`, flags `0x2012`
+  (`FCVAR_REPLICATED | FCVAR_HIDDEN | FCVAR_DEVELOPMENTONLY`).
+- **Used by:** the guest reads challenge mode from the same cvar as the host
+  (`EngineBridge::challenge_mode`); as a replicated cvar, the host's value is sent to the guest.
+- **Confidence:** inferred (from the flag and the client's replicated cvar handling above); not
+  seen on a guest. **Status:** unverified: needs a live online coop CM run.
+- **Risks:** if the guest's copy stayed `0`, its timer would never start and `cm_timer_stop`
+  would ignore the scoreboard; the human check in #103 shows it at once.
+
+### What a guest leaves off
+
+`entity_input` and `player_spawn` need the server; on a guest they stay unavailable and
+`p2sr_status` says so (`coop guest ... are off as a guest`). `portal_placed` on a guest is the
+local player's only, with `player 0` and the portal's networked position; the partner's are not
+visible.
+
+---
+
 ## Unverified, and how to check it
 
 | Claim | Why it's unverified | Check |
@@ -431,4 +658,6 @@ in REA.
 | `client.dll` facts | script disassembly only, REA timed out | reopen in REA when the provider can load `client.dll` |
 | The guest's own CM statistics restart on the guest's spawn | inferred from the server update code | in coop, compare both players' `fNumSecondsTaken` at the end |
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |
+| The guest's events and the scoreboard finish (#103): start tick, `portal_placed`, `cm_flags`, final time | no two-machine session; Steam wasn't running for the splitscreen test either | the human check in #103; `tests/game/coop_splitscreen.cfg` and `p2sr_debug_coop` for splitscreen |
+| `sv_bonus_challenge` reaches a guest | inferred from its `FCVAR_REPLICATED` flag | `p2sr_status` on a guest in a coop CM map shows challenge mode on |
 | Every Linux claim | no Linux REA host | redo each section on the Linux binaries (`server.so`, `engine.so`, `client.so`) |
