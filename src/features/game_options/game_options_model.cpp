@@ -49,12 +49,9 @@ namespace p2sr::game_options {
 		constexpr choice_t three_levels[]{ { "Low", 0.0f }, { "Medium", 1.0f }, { "High", 2.0f } };
 		constexpr choice_t display_choices[]{ { "Fullscreen", 0.0f }, { "Windowed", 1.0f }, { "Windowed, no border", 2.0f } };
 
-		// the resolutions offered; the current one joins them when it isn't here.
-		struct resolution_t {
-			std::int32_t m_width;
-			std::int32_t m_height;
-		};
-		constexpr resolution_t resolutions[]{
+		// the resolutions offered when the display's can't be read; the
+		// current one always joins them.
+		constexpr os::display_size_t fallback_resolutions[]{
 		    { 1280, 720 },
 		    { 1280, 800 },
 		    { 1366, 768 },
@@ -136,15 +133,23 @@ namespace p2sr::game_options {
 			return option.m_choice_count;
 		}
 
-		// the offered resolution at or nearest above the size.
-		std::size_t resolution_of( std::int32_t width, std::int32_t height ) noexcept {
-			const std::size_t count = std::size( resolutions );
-			for( std::size_t index = 0; index < count; ++index ) {
-				if( resolutions[ index ].m_width == width && resolutions[ index ].m_height == height )
-					return index;
+		// the usual aspect ratios, and how far a size may be from one (1366 x
+		// 768 is 16:9, 3440 x 1440 and 2560 x 1080 are 21:9).
+		struct aspect_t {
+			const char* m_name;
+			double      m_ratio;
+		};
+		constexpr aspect_t aspects[]{ { "4:3", 4.0 / 3.0 }, { "5:4", 5.0 / 4.0 }, { "3:2", 3.0 / 2.0 }, { "16:10", 16.0 / 10.0 }, { "16:9", 16.0 / 9.0 }, { "21:9", 21.0 / 9.0 }, { "32:9", 32.0 / 9.0 } };
+		constexpr double   aspect_tolerance = 0.03;
+
+		std::int32_t greatest_divisor( std::int32_t left, std::int32_t right ) noexcept {
+			while( right != 0 ) {
+				const std::int32_t rest = left % right;
+				left                    = right;
+				right                   = rest;
 			}
 
-			return count;
+			return left;
 		}
 
 		void set_bind( bind_table_t& binds, std::int32_t code, const char* command ) noexcept {
@@ -208,6 +213,36 @@ namespace p2sr::game_options {
 		return result;
 	}
 
+	const char* aspect_name( std::int32_t width, std::int32_t height ) noexcept {
+		if( width <= 0 || height <= 0 )
+			return nullptr;
+
+		const double ratio = static_cast< double >( width ) / height;
+		for( const aspect_t& aspect : aspects ) {
+			if( std::fabs( ratio / aspect.m_ratio - 1.0 ) <= aspect_tolerance )
+				return aspect.m_name;
+		}
+
+		return nullptr;
+	}
+
+	void resolution_label( char* buffer, std::size_t size, std::int32_t width, std::int32_t height ) noexcept {
+		if( !buffer || size == 0 )
+			return;
+
+		// U+00D7, the multiplication sign, in UTF-8. a ratio that isn't a
+		// usual one says something when its terms are small ("5:3");
+		// 683:384 doesn't.
+		const char*        aspect  = aspect_name( width, height );
+		const std::int32_t divisor = width > 0 && height > 0 ? greatest_divisor( width, height ) : 1;
+		if( aspect )
+			std::snprintf( buffer, size, "%d \xC3\x97 %d (%s)", width, height, aspect );
+		else if( width / divisor <= 32 && height / divisor <= 32 )
+			std::snprintf( buffer, size, "%d \xC3\x97 %d (%d:%d)", width, height, width / divisor, height / divisor );
+		else
+			std::snprintf( buffer, size, "%d \xC3\x97 %d", width, height );
+	}
+
 	GameOptionsModel::GameOptionsModel( const sources_t& sources )
 	    : m_sources( sources ) {
 	}
@@ -239,12 +274,28 @@ namespace p2sr::game_options {
 			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
 	}
 
+	void GameOptionsModel::set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept {
+		m_display_size_count = 0;
+		for( std::size_t index = 0; sizes && index < count && m_display_size_count < m_display_sizes.size( ); ++index )
+			m_display_sizes[ m_display_size_count++ ] = sizes[ index ];
+	}
+
 	void GameOptionsModel::refresh( ) {
 		video_mode_t mode{ 0, 0, display_mode_t::unknown };
 		m_video_known = m_sources.m_video_mode && m_sources.m_video_mode( m_sources.m_context, mode ) && mode.m_width > 0 && mode.m_height > 0;
 		m_video       = mode;
 		if( mode.m_display != display_mode_t::unknown )
 			m_display = mode.m_display;
+
+		// the display's sizes, or the common ones, and the current size.
+		const bool                display = m_display_size_count > 0;
+		const os::display_size_t* sizes   = display ? m_display_sizes.data( ) : fallback_resolutions;
+		const std::size_t         count   = display ? m_display_size_count : std::size( fallback_resolutions );
+		m_resolution_count                = 0;
+		for( std::size_t index = 0; index < count; ++index )
+			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count, sizes[ index ].m_width, sizes[ index ].m_height );
+		if( m_video_known )
+			os::add_display_size( m_resolutions.data( ), m_resolutions.size( ), m_resolution_count, m_video.m_width, m_video.m_height );
 		read( );
 		read_binds( );
 		build( );
@@ -293,7 +344,7 @@ namespace p2sr::game_options {
 
 			case option_kind_t::choice:
 				if( option.m_special == special_t::resolution ) {
-					std::snprintf( row.m_value, sizeof( row.m_value ), "%d x %d", m_video.m_width, m_video.m_height );
+					resolution_label( row.m_value, sizeof( row.m_value ), m_video.m_width, m_video.m_height );
 					if( m_display == display_mode_t::unknown ) {
 						row.m_disabled = true;
 						copy_text( row.m_note, "Pick a display mode first: the game doesn't say which one it runs in." );
@@ -457,33 +508,76 @@ namespace p2sr::game_options {
 		if( option.m_kind != option_kind_t::choice )
 			return false;
 
-		if( option.m_special == special_t::resolution ) {
-			const std::size_t count   = std::size( resolutions );
-			std::size_t       current = resolution_of( m_video.m_width, m_video.m_height );
-			std::size_t       next{ };
-			if( current == count ) {
-				// not offered: the first one past it in the direction.
-				std::size_t above = 0;
-				while( above < count && static_cast< std::int64_t >( resolutions[ above ].m_width ) * resolutions[ above ].m_height <= static_cast< std::int64_t >( m_video.m_width ) * m_video.m_height )
-					++above;
-				next = direction > 0 ? ( above < count ? above : 0 ) : ( above > 0 ? above - 1 : count - 1 );
-			} else {
-				next = direction > 0 ? ( current + 1 ) % count : ( current + count - 1 ) % count;
-			}
-			return set_video_mode( resolutions[ next ].m_width, resolutions[ next ].m_height, m_display );
-		}
-		if( option.m_special == special_t::display ) {
-			const std::int32_t count   = 3;
-			const std::int32_t current = static_cast< std::int32_t >( m_display );
-			const std::int32_t next    = current < 0 ? ( direction > 0 ? 0 : count - 1 ) : ( current + ( direction > 0 ? 1 : count - 1 ) ) % count;
-			return set_video_mode( m_video.m_width, m_video.m_height, static_cast< display_mode_t >( next ) );
-		}
+		// the previous or next entry, wrapping; from a value off the list
+		// the first or the last.
+		const std::size_t count = choice_count( index );
+		if( count == 0 )
+			return false;
 
-		const std::size_t count   = option.m_choice_count;
-		const std::size_t current = choice_of( option, value );
-		const std::size_t next    = current == count ? 0 : direction > 0 ? ( current + 1 ) % count
-		                                                                 : ( current + count - 1 ) % count;
-		return apply( index, option.m_choices[ next ].m_value );
+		const std::size_t current = current_choice( index );
+		const std::size_t next    = current >= count ? ( direction > 0 ? 0 : count - 1 ) : direction > 0 ? ( current + 1 ) % count
+		                                                                                                 : ( current + count - 1 ) % count;
+		return choose( index, next );
+	}
+
+	std::size_t GameOptionsModel::choice_count( std::size_t index ) const noexcept {
+		if( !valid( index ) || !m_values[ index ].m_present || options[ index ].m_kind != option_kind_t::choice )
+			return 0;
+
+		switch( options[ index ].m_special ) {
+		case special_t::resolution:
+			return m_display == display_mode_t::unknown ? 0 : m_resolution_count;
+		case special_t::display:
+			return std::size( display_choices );
+		default:
+			return options[ index ].m_choice_count;
+		}
+	}
+
+	bool GameOptionsModel::choice_label( std::size_t index, std::size_t choice, char* buffer, std::size_t size ) const noexcept {
+		if( !buffer || size == 0 || choice >= choice_count( index ) )
+			return false;
+
+		if( options[ index ].m_special == special_t::resolution )
+			resolution_label( buffer, size, m_resolutions[ choice ].m_width, m_resolutions[ choice ].m_height );
+		else if( options[ index ].m_special == special_t::display )
+			copy_text( buffer, size, display_choices[ choice ].m_label );
+		else
+			copy_text( buffer, size, options[ index ].m_choices[ choice ].m_label );
+		return true;
+	}
+
+	std::size_t GameOptionsModel::current_choice( std::size_t index ) const noexcept {
+		const std::size_t count = choice_count( index );
+		if( count == 0 )
+			return count;
+
+		switch( options[ index ].m_special ) {
+		case special_t::resolution:
+			for( std::size_t choice = 0; choice < count; ++choice ) {
+				if( m_resolutions[ choice ].m_width == m_video.m_width && m_resolutions[ choice ].m_height == m_video.m_height )
+					return choice;
+			}
+			return count;
+		case special_t::display:
+			return m_display == display_mode_t::unknown ? count : static_cast< std::size_t >( m_display );
+		default:
+			return choice_of( options[ index ], m_values[ index ].m_value );
+		}
+	}
+
+	bool GameOptionsModel::choose( std::size_t index, std::size_t choice ) {
+		if( choice >= choice_count( index ) )
+			return false;
+
+		switch( options[ index ].m_special ) {
+		case special_t::resolution:
+			return set_video_mode( m_resolutions[ choice ].m_width, m_resolutions[ choice ].m_height, m_display );
+		case special_t::display:
+			return set_video_mode( m_video.m_width, m_video.m_height, static_cast< display_mode_t >( choice ) );
+		default:
+			return apply( index, options[ index ].m_choices[ choice ].m_value );
+		}
 	}
 
 	bool GameOptionsModel::set_value( std::size_t index, const char* text ) {

@@ -2,12 +2,13 @@
 <head>
 	<title>Game options</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/rcss" href="../settings/settings.rcss"/>
 	<!--
 		The Video, Audio and Controls pages in Settings (task 3.17). One
 		document, added once per page (game_options/game_options_screen);
 		page says which one shows, and every row carries its page. kind is
-		0 a switch, 1 a number, 2 a choice, 3 a key binding: its keys one by one
+		0 a switch, 1 a number, 2 a choice (a dropdown, ui/dropdown.h), 3 a key binding: its keys one by one
 		(key0..key3 with their codes, key_count of them in all), each with its
 		own remove. The values are the game's own cvars and binds, read when the
 		page opens. The navigation
@@ -67,43 +68,6 @@
 			width: 16dp;
 			font-size: 13dp;
 			color: #868C96;
-		}
-
-		/* a choice: the label between previous and next. Focused (Tab),
-		   Left and Right switch it too. */
-		.choice {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 8dp;
-			padding: 2dp;
-			border-radius: 12dp;
-			border: 1dp transparent;
-			tab-index: auto;
-		}
-
-		.choice:focus {
-			border-color: #5B9DFF;
-		}
-
-		.choice.disabled {
-			opacity: 0.5;
-		}
-
-		.choice .button.small {
-			padding: 0dp 10dp;
-			tab-index: none;
-		}
-
-		.choice .button.small img {
-			margin-right: 0dp;
-		}
-
-		.choice-value {
-			min-width: 200dp;
-			text-align: center;
-			font-size: 14dp;
-			color: #ECEDEF;
 		}
 
 		/* a key row: each key with its own remove, then add and clear. */
@@ -184,11 +148,7 @@
 							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
 							<input type="text" class="number-field" data-if="row.kind == 1" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
 							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
-							<div class="choice" data-if="row.kind == 2" data-class-disabled="row.disabled" data-event-keydown="choose(row.id, ev.key_identifier)">
-								<div class="button small" data-event-click="step(row.id, -1)"><img src="../../theme/icons/chevron-left.tga"/></div>
-								<span class="choice-value">{{ row.value }}</span>
-								<div class="button small" data-event-click="step(row.id, 1)"><img src="../../theme/icons/chevron-right.tga"/></div>
-							</div>
+							<div data-if="row.kind == 2" data-class-disabled="row.disabled"><template src="p2sr-dropdown"/></div>
 							<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>
 							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0"><span>{{ row.key0 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code0)">&#215;</div></div>
 							<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 1"><span>{{ row.key1 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code1)">&#215;</div></div>

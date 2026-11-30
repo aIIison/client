@@ -15,6 +15,14 @@
 #include <utility>
 
 namespace p2sr {
+	// screen_input.h spells RmlUi's key identifiers without its headers.
+	static_assert( ui_key::space == Rml::Input::KI_SPACE && ui_key::digit_0 == Rml::Input::KI_0 && ui_key::digit_9 == Rml::Input::KI_9 && ui_key::a == Rml::Input::KI_A &&
+	               ui_key::z == Rml::Input::KI_Z && ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
+	               ui_key::numpad_enter == Rml::Input::KI_NUMPADENTER && ui_key::tab == Rml::Input::KI_TAB && ui_key::enter == Rml::Input::KI_RETURN &&
+	               ui_key::escape == Rml::Input::KI_ESCAPE && ui_key::page_up == Rml::Input::KI_PRIOR && ui_key::page_down == Rml::Input::KI_NEXT &&
+	               ui_key::end == Rml::Input::KI_END && ui_key::home == Rml::Input::KI_HOME && ui_key::up == Rml::Input::KI_UP && ui_key::down == Rml::Input::KI_DOWN &&
+	               ui_key::left == Rml::Input::KI_LEFT && ui_key::right == Rml::Input::KI_RIGHT );
+
 	namespace {
 		std::atomic< UiBackend::log_fn_t > g_log_sink{ };
 
@@ -334,6 +342,26 @@ namespace p2sr {
 			return capture.m_wheel != 0;
 		default:
 			return false;
+		}
+	}
+
+	namespace {
+		// the first shown element with the id under element, skipping hidden
+		// subtrees: rows built by data-for repeat an id, and data-if hides all
+		// but one. walks the tree like GetElementById does, without allocating.
+		Rml::Element* shown_element( Rml::Element* element, const char* id ) {
+			if( !element || !element->IsVisible( ) )
+				return nullptr;
+			if( element->GetId( ) == id )
+				return element;
+
+			const int children = element->GetNumChildren( );
+			for( int index = 0; index < children; ++index ) {
+				if( Rml::Element* found = shown_element( element->GetChild( index ), id ) )
+					return found;
+			}
+
+			return nullptr;
 		}
 	}
 
@@ -789,8 +817,8 @@ namespace p2sr {
 			if( !screen.m_open || !screen.m_document )
 				continue;
 
-			Rml::Element* element = screen.m_document->GetElementById( ui_capture::element_id );
-			if( !element || !element->IsVisible( true ) )
+			Rml::Element* element = shown_element( screen.m_document, ui_capture::element_id );
+			if( !element )
 				continue;
 
 			// a click on the capture's own buttons acts on them.

@@ -62,6 +62,7 @@ namespace p2sr::sandbox {
 		bool         m_pause{ };
 		bool         m_hud_editor{ };
 		std::string  m_hud_editor_state;  // --hud-editor [drag|hidden]
+		bool         m_dropdown{ };  // --dropdown: --options and --settings open their first choice row's dropdown
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -111,6 +112,9 @@ namespace p2sr::sandbox {
 
 		const options_t&  m_options;
 		IDirect3DDevice9* m_device{ };
+
+		// --dropdown: opens the first choice row's dropdown on the screen showing.
+		void open_dropdown( );
 
 		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
 		// a frame count and a list.

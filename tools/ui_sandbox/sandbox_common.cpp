@@ -53,7 +53,9 @@ namespace p2sr::sandbox {
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( state == "drag" || state == "hidden" )
 					options.m_hud_editor_state = arguments[ ++index ];
-			} else if( argument == "--screenshot" && index + 1 < count )
+			} else if( argument == "--dropdown" )
+				options.m_dropdown = true;
+			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
 				options.m_game = arguments[ ++index ];
@@ -195,6 +197,22 @@ namespace p2sr::sandbox {
 		m_device->Reset( &parameters );
 	}
 
+	void Sandbox::open_dropdown( ) {
+		if( m_options.m_game_options ) {
+			m_game_options.open_dropdown( );
+			return;
+		}
+
+		const settings::SettingsModel& model = m_settings.model( );
+		for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+			const settings::row_t& row = model.rows( )[ index ];
+			if( row.m_kind == static_cast< std::int32_t >( settings::row_kind_t::setting ) && row.m_type == static_cast< std::int32_t >( setting_type_t::choice ) ) {
+				m_settings.dropdown( ).open( row.m_id );
+				return;
+			}
+		}
+	}
+
 	bool Sandbox::frame( const D3DPRESENT_PARAMETERS& parameters ) {
 		const double seconds = std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
 		++m_frames;
@@ -203,6 +221,9 @@ namespace p2sr::sandbox {
 		m_ui.dirty( m_model, "frames" );
 		if( m_options.m_unstyle && m_frames == 5 )
 			m_ui.remove_stylesheet( "sandbox" );
+		// once the page has shown and read its values.
+		if( m_options.m_dropdown && m_frames == 5 )
+			open_dropdown( );
 
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
 		// --hud: the HUD's frame (its update and the UI's draw) is timed.

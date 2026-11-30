@@ -1,7 +1,10 @@
 #include "config.h"
+#include "display.h"
+#include "dropdown.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
 #include "settings/settings_keys.h"
+#include "screen_input.h"
 #include "settings/settings_screen.h"
 #include "test_support.h"
 #include "tests.h"
@@ -173,7 +176,7 @@ namespace p2sr::tests {
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
-			const bool unknown = value_is( model, "Resolution", "1920 x 1080" ) && row_of( model, "Resolution" )->m_disabled && value_is( model, "Display mode", "Unknown" ) &&
+			const bool unknown = value_is( model, "Resolution", "1920 \xC3\x97 1080 (16:9)" ) && row_of( model, "Resolution" )->m_disabled && value_is( model, "Display mode", "Unknown" ) &&
 			                     !model.step( model.find( "" ), 1 ) && std::strcmp( model.summary( page_t::video ), "1920 x 1080" ) == 0;
 			std::size_t resolution = GameOptionsModel::option_count( );
 			std::size_t display    = resolution;
@@ -189,11 +192,11 @@ namespace p2sr::tests {
 			const bool picked = model.step( display, 1 ) && game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;" && value_is( model, "Display mode", "Fullscreen" ) &&
 			                    !row_of( model, "Resolution" )->m_disabled;
 			game.m_log.clear( );
-			const bool larger = model.step( resolution, 1 ) && game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;" && value_is( model, "Resolution", "1920 x 1200" );
+			const bool larger = model.step( resolution, 1 ) && game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;" && value_is( model, "Resolution", "1920 \xC3\x97 1200 (16:10)" );
 			game.m_log.clear( );
 			const bool borderless = model.step( display, -1 ) && game.m_log == "mat_setvideomode 1920 1200 1 1;mat_savechanges;" && value_is( model, "Display mode", "Windowed, no border" );
 
-			// a size that isn't offered steps to the nearest one past it.
+			// a size that isn't offered joins the list in its place: the next is the one past it.
 			game.m_mode = { 1000, 700, display_mode_t::windowed };
 			model.refresh( );
 			game.m_log.clear( );
@@ -262,6 +265,146 @@ namespace p2sr::tests {
 				std::printf( "\n  shown=%d escape=%d bound=%d again=%d other=%d cleared=%d removed=%d kept=%d many=%d log=%s\n", shown, escape, bound, again, other, cleared, removed, kept, many,
 				             game.m_log.c_str( ) );
 			return shown && escape && bound && again && other && cleared && removed && kept && many;
+		}
+
+		// the option a row with this label shows; option_count( ) for none.
+		std::size_t option_of( const GameOptionsModel& model, const char* label ) {
+			const option_row_t* row = row_of( model, label );
+			return row ? static_cast< std::size_t >( row->m_id ) : GameOptionsModel::option_count( );
+		}
+
+		// sizes as the Resolution list names them, with the usual aspect ratio.
+		bool test_resolution_labels( ) {
+			char       label[ 48 ];
+			const auto named = [ &label ]( std::int32_t width, std::int32_t height, const char* expected ) {
+				resolution_label( label, sizeof( label ), width, height );
+				if( std::strcmp( label, expected ) == 0 )
+					return true;
+
+				std::printf( "\n  %d x %d is '%s', expected '%s'\n", width, height, label, expected );
+				return false;
+			};
+
+			return named( 1920, 1080, "1920 \xC3\x97 1080 (16:9)" ) && named( 1366, 768, "1366 \xC3\x97 768 (16:9)" ) && named( 1680, 1050, "1680 \xC3\x97 1050 (16:10)" ) &&
+			       named( 1024, 768, "1024 \xC3\x97 768 (4:3)" ) && named( 1280, 1024, "1280 \xC3\x97 1024 (5:4)" ) && named( 2560, 1080, "2560 \xC3\x97 1080 (21:9)" ) &&
+			       named( 3440, 1440, "3440 \xC3\x97 1440 (21:9)" ) && named( 5120, 1440, "5120 \xC3\x97 1440 (32:9)" ) && named( 1280, 768, "1280 \xC3\x97 768 (5:3)" ) &&
+			       named( 1000, 701, "1000 \xC3\x97 701" ) && !aspect_name( 0, 1080 ) && !aspect_name( 1280, 768 );
+		}
+
+		// Resolution lists the display's sizes, deduplicated and sorted, with
+		// the current one always in; the fixed list when the display can't say.
+		bool test_resolution_list( ) {
+			fake_game_t game = sample_game( );
+			game.m_mode      = { 1600, 1024, display_mode_t::fullscreen };
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			// the fixed list, with the current size sorted in.
+			const std::size_t resolution = option_of( model, "Resolution" );
+			const bool        fallback   = model.resolution_count( ) == 14 && model.resolutions( )[ 0 ].m_width == 1280 && model.resolutions( )[ 13 ].m_width == 3840 &&
+			                      model.choice_count( resolution ) == 14 && model.current_choice( resolution ) == 5;
+
+			// the display's sizes, in any order and with repeats (each refresh
+			// rate is its own mode), as os::display_sizes would hand them over.
+			os::display_size_t sizes[ os::max_display_sizes ];
+			std::size_t        count{ };
+			const std::int32_t modes[][ 2 ]{ { 1920, 1080 }, { 800, 600 }, { 1920, 1080 }, { 2560, 1440 }, { 1280, 720 }, { 1024, 768 }, { 1280, 720 } };
+			for( const auto& mode : modes )
+				os::add_display_size( sizes, os::max_display_sizes, count, mode[ 0 ], mode[ 1 ] );
+			model.set_display_sizes( sizes, count );
+			model.refresh( );
+
+			char       label[ 48 ];
+			const bool display = model.resolution_count( ) == 6 && model.resolutions( )[ 0 ].m_width == 800 && model.resolutions( )[ 3 ].m_width == 1600 &&
+			                     model.resolutions( )[ 5 ].m_width == 2560 && model.current_choice( resolution ) == 3 && model.choice_label( resolution, 4, label, sizeof( label ) ) &&
+			                     std::strcmp( label, "1920 \xC3\x97 1080 (16:9)" ) == 0 && !model.choice_label( resolution, 6, label, sizeof( label ) );
+
+			// none read: back to the fixed list.
+			model.set_display_sizes( nullptr, 0 );
+			model.refresh( );
+			const bool again = model.resolution_count( ) == 14;
+
+			return fallback && display && again;
+		}
+
+		// a dropdown's pick runs exactly what stepping to the same entry runs.
+		bool test_choose( ) {
+			fake_game_t      stepped_game = sample_game( );
+			fake_game_t      chosen_game  = sample_game( );
+			GameOptionsModel stepped( stepped_game.sources( ) );
+			GameOptionsModel chosen( chosen_game.sources( ) );
+			stepped.refresh( );
+			chosen.refresh( );
+
+			// Anti-aliasing holds 4x MSAA (2): the next is 8x MSAA (3).
+			const std::size_t antialias = stepped.find( "mat_antialias" );
+			const bool        list      = chosen.choice_count( antialias ) == 4 && chosen.current_choice( antialias ) == 2;
+			const bool        same      = stepped.step( antialias, 1 ) && chosen.choose( antialias, 3 ) && stepped_game.m_log == chosen_game.m_log &&
+			                  chosen_game.m_log == "mat_antialias 8;mat_savechanges;" && value_is( chosen, "Anti-aliasing", "8x MSAA" ) && !chosen.choose( antialias, 4 );
+
+			// the display mode and the size go out together, as the arrows sent them.
+			stepped_game.m_log.clear( );
+			chosen_game.m_log.clear( );
+			const std::size_t display = option_of( chosen, "Display mode" );
+			const bool        unknown = chosen.current_choice( display ) == 3 && chosen.choice_count( option_of( chosen, "Resolution" ) ) == 0;
+			const bool        video   = stepped.step( display, 1 ) && chosen.choose( display, 0 ) && stepped_game.m_log == chosen_game.m_log &&
+			                   chosen_game.m_log == "mat_setvideomode 1920 1080 0 0;mat_savechanges;";
+			stepped_game.m_log.clear( );
+			chosen_game.m_log.clear( );
+			const std::size_t resolution = option_of( chosen, "Resolution" );
+			const std::size_t current    = chosen.current_choice( resolution );
+			const bool        sized      = stepped.step( resolution, 1 ) && chosen.choose( resolution, current + 1 ) && stepped_game.m_log == chosen_game.m_log &&
+			                   chosen_game.m_log == "mat_setvideomode 1920 1200 0 0;mat_savechanges;";
+
+			// rows that aren't choices have no list.
+			const bool others = chosen.choice_count( chosen.find( "volume" ) ) == 0 && chosen.choice_count( chosen.find( "+jump" ) ) == 0 && !chosen.choose( chosen.find( "volume" ), 0 );
+
+			if( !( list && same && unknown && video && sized && others ) )
+				std::printf( "\n  list=%d same=%d unknown=%d video=%d sized=%d others=%d log=%s\n", list, same, unknown, video, sized, others, chosen_game.m_log.c_str( ) );
+			return list && same && unknown && video && sized && others;
+		}
+
+		// the pages' choice rows open the dropdown over the model: the keys
+		// pick what the arrows stepped to, Left and Right still step.
+		bool test_screen_dropdown( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen settings( config, ui );
+			fake_game_t              game = sample_game( );
+			GameOptionsScreen        screen;
+			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
+				return false;
+
+			std::string printed;
+			const auto  print = []( void* context, const char* line ) {
+                *static_cast< std::string* >( context ) += line;
+			};
+			const char* refresh[]{ "p2sr_options", "refresh" };
+			screen.command( 2, refresh, print, &printed );
+
+			const GameOptionsModel& model     = screen.model( );
+			Dropdown&               dropdown  = screen.dropdown( );
+			const auto              antialias = static_cast< std::int32_t >( model.find( "mat_antialias" ) );
+			const bool              listed    = dropdown.open( antialias ) && dropdown.count( ) == 4 && dropdown.highlighted( ) == 2 && std::strcmp( dropdown.label( 3 ), "8x MSAA" ) == 0;
+			dropdown.captured( ui_key::down, -1, 0 );
+			dropdown.captured( ui_key::enter, -1, 0 );
+			const bool picked = game.m_log == "mat_antialias 8;mat_savechanges;" && value_is( model, "Anti-aliasing", "8x MSAA" ) && !dropdown.showing( );
+			game.m_log.clear( );
+
+			dropdown.key( antialias, ui_key::left );
+			const bool stepped = game.m_log == "mat_antialias 4;mat_savechanges;";
+
+			// Resolution waits for a display mode; key and number rows have no list.
+			const bool closed = !dropdown.open( static_cast< std::int32_t >( option_of( model, "Resolution" ) ) ) && !dropdown.open( static_cast< std::int32_t >( model.find( "volume" ) ) ) &&
+			                    !dropdown.open( static_cast< std::int32_t >( model.find( "+jump" ) ) );
+
+			// leaving the page closes an open list.
+			dropdown.open( antialias );
+			screen.close( );
+			const bool left = !dropdown.showing( );
+			screen.remove( );
+
+			return listed && picked && stepped && closed && left;
 		}
 
 		// a capture takes the events the game window delivers, the way the UI
@@ -398,6 +541,10 @@ namespace p2sr::tests {
 		    { "game options video mode", test_video_mode },
 		    { "game options bindings", test_bindings },
 		    { "game options capture events", test_capture_events },
+		    { "game options resolution labels", test_resolution_labels },
+		    { "game options resolution list", test_resolution_list },
+		    { "game options choose", test_choose },
+		    { "game options dropdown", test_screen_dropdown },
 		    { "game options screen", test_screen },
 		};
 	}

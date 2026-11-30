@@ -163,10 +163,34 @@ namespace p2sr::settings {
 		if( m_handle == invalid_model )
 			return false;
 
+		// a choice row's dropdown picks and steps through the model, as the
+		// rows' other controls do.
+		Dropdown::source_t dropdown{ };
+		dropdown.m_fill = []( void* context, std::int32_t owner, Dropdown& list ) {
+			const SettingsModel& model   = static_cast< SettingsScreen* >( context )->m_model;
+			const auto           setting = static_cast< setting_id_t >( owner );
+			const std::size_t    count   = model.choice_count( setting );
+			const std::size_t    current = model.current_choice( setting );
+			for( std::size_t index = 0; index < count; ++index )
+				list.add( model.choice_label( setting, index ), index == current );
+			return count > 0;
+		};
+		dropdown.m_pick = []( void* context, std::int32_t owner, std::size_t index ) {
+			auto* screen = static_cast< SettingsScreen* >( context );
+			screen->m_model.choose( static_cast< setting_id_t >( owner ), index );
+			screen->publish( );
+		};
+		dropdown.m_step = []( void* context, std::int32_t owner, std::int32_t direction ) {
+			auto* screen = static_cast< SettingsScreen* >( context );
+			screen->m_model.step( static_cast< setting_id_t >( owner ), direction );
+			screen->publish( );
+		};
+		dropdown.m_context = this;
+
 		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.row_count( ) ) &&
 		             m_ui.bind_integer( m_handle, "profile", &m_profile ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
 		             m_ui.bind_text( m_handle, "status", m_status, sizeof( m_status ) ) && m_ui.bind_toggle( m_handle, "hud_layout", &m_has_hud_layout ) &&
-		             bind_navigation( m_handle );
+		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown );
 
 		// each event edits the model, then the screen shows the result.
 		const auto event = [ this, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -194,16 +218,6 @@ namespace p2sr::settings {
 			if( argument_number( arguments, count, direction, 1 ) )
 				screen->m_model.step( argument_setting( arguments, count ), direction );
 			screen->publish( );
-		} );
-		// a key on a focused choice switcher: Left and Right pick the
-		// previous or next choice.
-		event( "choose", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t key{ };
-			if( argument_number( arguments, count, key, 1 ) && ( key == ui_key::left || key == ui_key::right ) ) {
-				screen->m_model.step( argument_setting( arguments, count ), key == ui_key::left ? -1 : 1 );
-				screen->publish( );
-			}
 		} );
 		event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
@@ -291,6 +305,7 @@ namespace p2sr::settings {
 
 	void SettingsScreen::close( ) {
 		m_model.cancel_capture( );
+		m_dropdown.close( );
 		m_ui.close( screen_id );
 	}
 }

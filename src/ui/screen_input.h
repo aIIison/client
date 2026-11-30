@@ -9,6 +9,9 @@
 // carry. header-only and free of RmlUi's headers, like ui.h.
 namespace p2sr::ui_key {
 	inline constexpr std::int32_t space{ 1 };
+	inline constexpr std::int32_t digit_0{ 2 };
+	inline constexpr std::int32_t digit_9{ 11 };
+	inline constexpr std::int32_t a{ 12 };
 	inline constexpr std::int32_t b{ 13 };
 	inline constexpr std::int32_t c{ 14 };
 	inline constexpr std::int32_t f{ 17 };
@@ -16,19 +19,42 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t o{ 26 };
 	inline constexpr std::int32_t p{ 27 };
 	inline constexpr std::int32_t r{ 29 };
+	inline constexpr std::int32_t z{ 37 };
+	inline constexpr std::int32_t numpad_0{ 51 };
+	inline constexpr std::int32_t numpad_9{ 60 };
+	inline constexpr std::int32_t numpad_enter{ 61 };
 	inline constexpr std::int32_t tab{ 70 };
 	inline constexpr std::int32_t enter{ 72 };
 	inline constexpr std::int32_t escape{ 81 };
+	inline constexpr std::int32_t page_up{ 86 };
+	inline constexpr std::int32_t page_down{ 87 };
+	inline constexpr std::int32_t end{ 88 };
+	inline constexpr std::int32_t home{ 89 };
 	inline constexpr std::int32_t left{ 90 };
 	inline constexpr std::int32_t up{ 91 };
 	inline constexpr std::int32_t right{ 92 };
 	inline constexpr std::int32_t down{ 93 };
 	inline constexpr std::int32_t del{ 99 };
 	inline constexpr std::int32_t f1{ 107 };
+
+	// the letter or digit a key types, lowercase ('a', '7'); 0 for any other
+	// key. for type-to-jump in lists.
+	inline char character( std::int32_t key ) noexcept {
+		if( key >= a && key <= z )
+			return static_cast< char >( 'a' + ( key - a ) );
+		if( key >= digit_0 && key <= digit_9 )
+			return static_cast< char >( '0' + ( key - digit_0 ) );
+		if( key >= numpad_0 && key <= numpad_9 )
+			return static_cast< char >( '0' + ( key - numpad_0 ) );
+
+		return 0;
+	}
 }
 
-// a key capture (a key binder waiting for the next key): while an element
-// with id element_id shows in an open screen, the UI hands every key press,
+// a key capture (a key binder waiting for the next key, an open dropdown):
+// while an element with id element_id shows in an open screen (the first
+// shown one: hidden elements may carry the id too, e.g. every row's dropdown
+// list in a data-for), the UI hands every key press,
 // mouse button and wheel notch to it as one event named event, instead of
 // letting RmlUi act on it (Space and Enter would click the focused button,
 // Tab move the focus, a click press what is under the cursor, the wheel
