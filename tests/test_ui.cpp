@@ -797,7 +797,19 @@ namespace p2sr::tests {
 			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "-" ) == 0 && view.m_recent_count == 3;
 			menu::build_view( store.m_store, "sp_a1_intro2", 0, no_time, view );
 
-			return card && recent && empty && std::strcmp( view.m_world_record, "-" ) == 0 && std::strcmp( view.m_gap, "-" ) == 0;
+			const bool unknown = std::strcmp( view.m_world_record, "-" ) == 0 && std::strcmp( view.m_gap, "-" ) == 0;
+
+			// the player's board PBs (#182): Portal Carousel's 9.00 (540
+			// ticks) beats the local 9.41 and is the card's PB and gap;
+			// Portal Gun has only a board time.
+			const board_pb_t pbs[]{ { "sp_a1_intro2", 540, 1700000000 }, { "sp_a1_intro3", 400, 1700000000 } };
+			store.m_store.set_board_pbs( "cm", pbs, 2 );
+			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
+			const bool board = std::strcmp( view.m_pb, "9.00" ) == 0 && std::strcmp( view.m_gap, "+0.17" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
+			menu::build_view( store.m_store, "sp_a1_intro3", 0, no_time, view );
+			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0 && view.m_attempts == 0;
+
+			return card && recent && empty && unknown && board && board_only;
 		}
 
 		// what the menu asked the client to do.

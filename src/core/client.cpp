@@ -343,6 +343,7 @@ namespace p2sr {
                                          return os::open_url( url );
                                      },
 		                                 this };
+		boards_sources.m_store       = &m_store;
 		require( feature_t::leaderboards, m_leaderboard.install( m_config, m_store, m_user_data.c_str( ) ) && m_boards.install( boards_sources ),
 		         "leaderboards unavailable: the board worker couldn't start or no room for its frame listener" );
 		// "you" on the boards is the Steam ID the game runs as, known once a map loads.
@@ -387,7 +388,7 @@ namespace p2sr {
 			};
 			// Continue's WR and gap: what the boards know, else their cache.
 			actions.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
-				cm::board_entry_t entry{ no_time, 0, no_time };
+				cm::board_entry_t entry{ no_time, 0 };
 				if( !static_cast< Client* >( context )->m_boards.peek( map, entry ) )
 					return false;
 

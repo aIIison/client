@@ -142,6 +142,7 @@ namespace p2sr::sandbox {
 		// boards without a leaderboard: their answers are set by hand.
 		boards::boards_sources_t board_sources{ };
 		board_sources.m_config = &m_config;
+		board_sources.m_store  = &m_store;
 		if( !m_boards.install( board_sources ) )
 			return false;
 		m_boards.set_steam_id( std::strtoull( sample_profile, nullptr, 10 ) );

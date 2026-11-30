@@ -354,6 +354,8 @@ namespace p2sr {
 			bool                                    m_erase;  // mod value removed
 		};
 
+		// m_stats.m_pb_ticks is the local PB here; chamber( ) folds the
+		// board's in and fills the two fields it came from.
 		struct chamber_t {
 			std::string                 m_map;
 			std::string                 m_category;
@@ -370,6 +372,13 @@ namespace p2sr {
 			std::vector< demo_t >    m_demos;       // newest first
 			session_stats_t          m_session;
 			bool                     m_in_session;
+		};
+
+		// the player's board time on one chamber, from set_board_pbs.
+		struct board_time_t {
+			std::string  m_category;
+			std::string  m_map;
+			std::int32_t m_ticks;
 		};
 
 		using mod_key_t = std::pair< std::string, std::string >;
@@ -398,6 +407,11 @@ namespace p2sr {
 		std::mutex m_cache_mutex;
 		cache_t    m_cache{ };
 
+		// the player's board PBs, sorted by category and map. the game thread
+		// sets them under the cache lock; they live outside m_cache, so a
+		// reload from disk keeps them.
+		std::vector< board_time_t > m_board_pbs;
+
 		std::mutex                         m_mod_mutex;
 		std::map< mod_key_t, std::string > m_mod_values;
 
@@ -411,7 +425,25 @@ namespace p2sr {
 		sqlite3*   m_reader{ };
 
 		static chamber_stats_t empty_stats( ) noexcept {
-			return { no_time, 0, 0, 0, 0, no_time };
+			return { no_time, 0, 0, 0, 0, no_time, no_time, no_time };
+		}
+
+		// the faster of two times, either of which may be no_time.
+		static std::int32_t better_time( std::int32_t left, std::int32_t right ) noexcept {
+			if( left == no_time )
+				return right;
+			if( right == no_time )
+				return left;
+
+			return std::min( left, right );
+		}
+
+		// under the cache lock.
+		std::int32_t board_pb( const char* map, const char* category ) const noexcept {
+			for( const board_time_t& time : m_board_pbs )
+				if( time.m_map == map && time.m_category == category )
+					return time.m_ticks;
+			return no_time;
 		}
 
 		static chamber_t* find_chamber( cache_t& cache, const char* map, const char* category ) noexcept {
@@ -1128,6 +1160,7 @@ namespace p2sr {
 		{
 			const std::lock_guard lock{ impl.m_cache_mutex };
 			impl.m_cache = { };
+			impl.m_board_pbs.clear( );
 		}
 		{
 			const std::lock_guard lock{ impl.m_mod_mutex };
@@ -1190,11 +1223,14 @@ namespace p2sr {
 
 		const std::lock_guard    lock{ m_impl->m_cache_mutex };
 		const impl_t::chamber_t* chamber = m_impl->find_chamber( map, category );
-		if( !chamber )
-			return false;
+		if( chamber )
+			stats = chamber->m_stats;
 
-		stats = chamber->m_stats;
-		return true;
+		// the PB is the better of the local one and the board's.
+		stats.m_local_pb_ticks = stats.m_pb_ticks;
+		stats.m_board_pb_ticks = m_impl->board_pb( map, category );
+		stats.m_pb_ticks       = impl_t::better_time( stats.m_local_pb_ticks, stats.m_board_pb_ticks );
+		return chamber || stats.m_board_pb_ticks != no_time;
 	}
 
 	bool Store::session( session_stats_t& stats ) const {
@@ -1357,6 +1393,51 @@ namespace p2sr {
 
 		value = found->second;
 		return true;
+	}
+
+	void Store::set_board_pbs( const char* category, const board_pb_t* pbs, std::size_t count ) {
+		if( !category || !category[ 0 ] || ( count && !pbs ) || !opened( ) )
+			return;
+
+		// the other categories' times stay; this one's are replaced, each
+		// map once at its best time.
+		std::vector< impl_t::board_time_t > times;
+		{
+			const std::lock_guard lock{ m_impl->m_cache_mutex };
+			for( const impl_t::board_time_t& time : m_impl->m_board_pbs )
+				if( time.m_category != category )
+					times.push_back( time );
+		}
+		for( std::size_t index = 0; index < count; ++index ) {
+			const board_pb_t& pb = pbs[ index ];
+			if( !pb.m_map[ 0 ] || pb.m_ticks < 0 )
+				continue;
+
+			const std::string map   = field( pb.m_map, sizeof( pb.m_map ) );
+			const auto        known = std::find_if( times.begin( ), times.end( ), [ & ]( const impl_t::board_time_t& time ) {
+                return time.m_category == category && time.m_map == map;
+            } );
+			if( known == times.end( ) )
+				times.push_back( { category, map, pb.m_ticks } );
+			else
+				known->m_ticks = std::min( known->m_ticks, pb.m_ticks );
+		}
+		std::sort( times.begin( ), times.end( ), []( const impl_t::board_time_t& left, const impl_t::board_time_t& right ) {
+			return left.m_category != right.m_category ? left.m_category < right.m_category : left.m_map < right.m_map;
+		} );
+
+		// screens rebuild only when a time changed.
+		{
+			const std::lock_guard lock{ m_impl->m_cache_mutex };
+			const bool            same = std::equal( times.begin( ), times.end( ), m_impl->m_board_pbs.begin( ), m_impl->m_board_pbs.end( ), []( const impl_t::board_time_t& left, const impl_t::board_time_t& right ) {
+                return left.m_category == right.m_category && left.m_map == right.m_map && left.m_ticks == right.m_ticks;
+            } );
+			if( same )
+				return;
+
+			m_impl->m_board_pbs = std::move( times );
+		}
+		m_impl->m_revision.fetch_add( 1, std::memory_order_release );
 	}
 
 }

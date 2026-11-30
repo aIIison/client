@@ -295,7 +295,7 @@ namespace p2sr::cm {
 		m_chapter_value = static_cast< std::int32_t >( m_chapter );
 		if( m_sources.m_store ) {
 			m_row_count = build_rows( *m_sources.m_store, m_chapter, m_search, board( ), m_rows.data( ), m_rows.size( ) );
-			cm::build_summary( *m_sources.m_store, m_chapter, board( ), m_summary );
+			cm::build_summary( *m_sources.m_store, m_chapter, m_summary );
 		} else {
 			m_row_count = 0;
 			m_summary   = { };

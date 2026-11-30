@@ -43,19 +43,20 @@ namespace p2sr::cm {
 		}
 
 		board_entry_t lookup( const board_source_t& board, const char* map ) {
-			board_entry_t entry{ no_time, 0, no_time };
+			board_entry_t entry{ no_time, 0 };
 			if( !board.m_lookup || !board.m_lookup( board.m_context, map, entry ) )
-				entry = { no_time, 0, no_time };
+				entry = { no_time, 0 };
 
 			return entry;
 		}
 
-		// the chamber's local stats and the PB it shows with the board's time.
-		pb_source_t chamber_pb( const Store& store, const char* map, const board_entry_t& entry, chamber_stats_t& stats, std::int32_t& ticks ) {
-			stats = { no_time, 0, 0, 0, 0, no_time };
+		// the chamber's stats, its PB (the store folds the board's in) and
+		// where the PB comes from.
+		pb_source_t chamber_pb( const Store& store, const char* map, chamber_stats_t& stats, std::int32_t& ticks ) {
 			store.chamber( map, timer::cm_category, stats );
+			ticks = stats.m_pb_ticks;
 
-			return best_pb( stats.m_pb_ticks, entry.m_pb_ticks, ticks );
+			return pb_source( stats );
 		}
 
 		const char* source_text( const pb_record_t& record ) noexcept {
@@ -134,7 +135,7 @@ namespace p2sr::cm {
 			chamber_stats_t     stats{ };
 			std::int32_t        pb{ };
 			const board_entry_t entry = lookup( board, map.m_file );
-			chamber_pb( store, map.m_file, entry, stats, pb );
+			chamber_pb( store, map.m_file, stats, pb );
 			row.m_has_pb   = pb != no_time;
 			row.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
 			format_or_none( pb, row.m_pb, sizeof( row.m_pb ) );
@@ -145,17 +146,13 @@ namespace p2sr::cm {
 		return count;
 	}
 
-	pb_source_t best_pb( std::int32_t local_ticks, std::int32_t board_ticks, std::int32_t& ticks ) noexcept {
-		ticks = local_ticks;
-		if( local_ticks == no_time && board_ticks == no_time )
+	pb_source_t pb_source( const chamber_stats_t& stats ) noexcept {
+		if( stats.m_pb_ticks == no_time )
 			return pb_source_t::none;
-		if( board_ticks == no_time || ( local_ticks != no_time && local_ticks < board_ticks ) )
-			return pb_source_t::local;
-		if( local_ticks == board_ticks )
+		if( stats.m_pb_ticks == stats.m_local_pb_ticks && stats.m_pb_ticks == stats.m_board_pb_ticks )
 			return pb_source_t::both;
 
-		ticks = board_ticks;
-		return pb_source_t::board;
+		return stats.m_pb_ticks == stats.m_local_pb_ticks ? pb_source_t::local : pb_source_t::board;
 	}
 
 	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board, std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept {
@@ -205,7 +202,7 @@ namespace p2sr::cm {
 		}
 	}
 
-	void build_summary( const Store& store, std::size_t chapter, const board_source_t& board, summary_t& summary ) {
+	void build_summary( const Store& store, std::size_t chapter, summary_t& summary ) {
 		summary = { };
 		if( chapter >= chapter_count ) {
 			copy_text( summary.m_sum, none_text );
@@ -223,7 +220,7 @@ namespace p2sr::cm {
 			++chambers;
 			chamber_stats_t stats{ };
 			std::int32_t    pb{ };
-			if( chamber_pb( store, map.m_file, lookup( board, map.m_file ), stats, pb ) != pb_source_t::none ) {
+			if( chamber_pb( store, map.m_file, stats, pb ) != pb_source_t::none ) {
 				sum += pb;
 				++with_pb;
 			}
@@ -250,7 +247,7 @@ namespace p2sr::cm {
 		chamber_stats_t     stats{ };
 		std::int32_t        pb{ };
 		const board_entry_t entry = lookup( board, map.m_file );
-		detail.m_pb_source        = chamber_pb( store, map.m_file, entry, stats, pb );
+		detail.m_pb_source        = chamber_pb( store, map.m_file, stats, pb );
 		detail.m_has_pb           = pb != no_time;
 		format_or_none( pb, detail.m_pb, sizeof( detail.m_pb ) );
 		format_or_none( entry.m_world_record_ticks, detail.m_world_record, sizeof( detail.m_world_record ) );

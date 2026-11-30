@@ -301,6 +301,7 @@ namespace p2sr::tests {
 				sources.m_leaderboard = &m_leaderboard;
 				sources.m_config      = &m_config;
 				sources.m_clock       = &board_clock_plain;
+				sources.m_store       = &m_store;
 				sources.m_actions     = { []( void* context, const char* path, const char* title ) {
                                          auto* log     = static_cast< boards_log_t* >( context );
                                          log->m_played = path;
@@ -327,7 +328,7 @@ namespace p2sr::tests {
 			const bool quiet = rig.m_network.m_requests == 0;
 
 			// the menu: nothing cached yet, so nothing known, and no request.
-			cm::board_entry_t entry{ no_time, 0, no_time };
+			cm::board_entry_t entry{ no_time, 0 };
 			std::uint32_t     revision = rig.m_boards.revision( );
 			const bool        peeked   = !rig.m_boards.peek( "sp_a1_intro3", entry ) && wait_revision( rig.m_boards, revision ) && !rig.m_boards.peek( "sp_a1_intro3", entry ) && rig.m_network.m_requests == 0;
 
@@ -372,23 +373,31 @@ namespace p2sr::tests {
 		}
 
 		// the player's own times: the PB from their scores on every chamber,
-		// the history from their changelog on the one shown, each asked for
-		// once per time-to-live; offline, the cache stands in; another
-		// Steam ID drops them.
+		// which the store takes as their board PBs (#182), the history from
+		// their changelog on the one shown, each asked for once per
+		// time-to-live; offline, the cache stands in; another Steam ID or
+		// the boards switched off drops them.
 		bool test_boards_player_pbs( ) {
 			boards_rig_t rig;
 			if( !rig.start( ) )
 				return false;
 
+			const auto board_pb = [ & ]( const char* map ) {
+				chamber_stats_t stats{ };
+				rig.m_store.chamber( map, timer::cm_category, stats );
+				return stats.m_board_pb_ticks;
+			};
+
 			// i spider: Turret Intro 14.75 on the board, and a coop time.
 			rig.m_boards.set_steam_id( 76561198795823814ULL );
-			cm::board_entry_t  entry{ no_time, 0, no_time };
+			cm::board_entry_t  entry{ no_time, 0 };
 			const std::int32_t turret = ticks_from_centiseconds( 1475, timer::default_interval_per_tick );
 			const bool         times  = wait_until( rig.m_boards,
 			                                        [ & ] {
-                                               return rig.m_boards.lookup( "sp_a2_turret_intro", entry ) && entry.m_pb_ticks != no_time;
+                                               rig.m_boards.lookup( "sp_a2_turret_intro", entry );
+                                               return board_pb( "sp_a2_turret_intro" ) != no_time;
                                            } ) &&
-			                   entry.m_pb_ticks == turret && rig.m_boards.lookup( "mp_coop_paint_longjump_intro", entry ) && entry.m_pb_ticks == ticks_from_centiseconds( 3753, timer::default_interval_per_tick );
+			                   board_pb( "sp_a2_turret_intro" ) == turret && board_pb( "mp_coop_paint_longjump_intro" ) == ticks_from_centiseconds( 3753, timer::default_interval_per_tick );
 
 			// the history: the current time at once, then the changelog
 			// (19 runs, the banned one left out) with it.
@@ -421,7 +430,7 @@ namespace p2sr::tests {
 
 			// another player: nothing known of them until their answers come.
 			rig.m_boards.set_steam_id( 76561198254956991ULL );
-			const bool dropped = ( !rig.m_boards.lookup( "sp_a2_turret_intro", entry ) || entry.m_pb_ticks == no_time ) && rig.m_boards.history( "sp_a2_turret_intro", records, 64 ) == 0;
+			const bool dropped = board_pb( "sp_a2_turret_intro" ) == no_time && rig.m_boards.history( "sp_a2_turret_intro", records, 64 ) == 0;
 
 			// offline, later: i spider again, from the cache; nothing errors.
 			wait_until( rig.m_boards, [ & ] {
@@ -432,11 +441,19 @@ namespace p2sr::tests {
 			rig.m_boards.set_steam_id( 76561198795823814ULL );
 			const bool offline = wait_until( rig.m_boards,
 			                                 [ & ] {
-				                                 return rig.m_boards.lookup( "sp_a2_turret_intro", entry ) && entry.m_pb_ticks == turret && rig.m_boards.history( "sp_a2_turret_intro", records, 64 ) == 20;
+				                                 rig.m_boards.lookup( "sp_a2_turret_intro", entry );
+				                                 return board_pb( "sp_a2_turret_intro" ) == turret && rig.m_boards.history( "sp_a2_turret_intro", records, 64 ) == 20;
 			                                 } ) &&
 			                     !rig.m_leaderboard.online( );
 
-			return times && now && changes && coop && once && dropped && offline;
+			// the leaderboards row off takes them out of the store; on brings
+			// them back.
+			rig.m_boards.set_enabled( false );
+			const bool off = board_pb( "sp_a2_turret_intro" ) == no_time;
+			rig.m_boards.set_enabled( true );
+			const bool on = board_pb( "sp_a2_turret_intro" ) == turret;
+
+			return times && now && changes && coop && once && dropped && offline && off && on;
 		}
 
 		// offline with nothing cached: a quiet note, no places; a later
@@ -447,7 +464,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			cm::board_entry_t     entry{ no_time, 0, no_time };
+			cm::board_entry_t     entry{ no_time, 0 };
 			boards::board_panel_t panel{ };
 			const std::uint32_t   revision = rig.m_boards.revision( );
 			rig.m_boards.lookup( "sp_a1_intro3", entry );
@@ -496,7 +513,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			cm::board_entry_t   entry{ no_time, 0, no_time };
+			cm::board_entry_t   entry{ no_time, 0 };
 			const std::uint32_t revision = rig.m_boards.revision( );
 			rig.m_boards.lookup( "sp_a1_intro3", entry );
 			if( !wait_revision( rig.m_boards, revision ) )

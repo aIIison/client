@@ -32,11 +32,11 @@ namespace p2sr::cm {
 	// the board and local PB histories merged: at most this many of each.
 	inline constexpr std::size_t max_history_sources{ 64 };
 
-	// what the boards know about a chamber.
+	// what the boards know about a chamber. the player's own board time is
+	// the store's (chamber_stats_t::m_board_pb_ticks).
 	struct board_entry_t {
 		std::int32_t m_world_record_ticks;  // no_time when unknown
 		std::int32_t m_rank;                // the player's place; 0 when unranked
-		std::int32_t m_pb_ticks;            // the player's own board time; no_time when unknown
 	};
 
 	// one PB of a chamber's history: a board run, a run set with the client,
@@ -146,9 +146,9 @@ namespace p2sr::cm {
 	// the pills: single player chapters, then the coop courses.
 	void build_tabs( std::array< chapter_tab_t, chapter_count >& tabs ) noexcept;
 
-	// the PB a chamber shows: the better of the local and the board time
-	// (no_time for none), and where it comes from. a tie is the same run.
-	pb_source_t best_pb( std::int32_t local_ticks, std::int32_t board_ticks, std::int32_t& ticks ) noexcept;
+	// where the PB the store gives a chamber (the better of the local and
+	// the board time) comes from. a tie is the same run.
+	pb_source_t pb_source( const chamber_stats_t& stats ) noexcept;
 
 	// a chamber's PB history: the local PBs (newest first, as the store
 	// gives them) and the board's (newest first) merged, newest first, each
@@ -157,8 +157,8 @@ namespace p2sr::cm {
 	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board, std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept;
 
 	// the sum of PBs (only when every chamber has one) and the completed
-	// count, with each chamber's PB as best_pb picks it.
-	void build_summary( const Store& store, std::size_t chapter, const board_source_t& board, summary_t& summary );
+	// count, with each chamber's PB as the store gives it.
+	void build_summary( const Store& store, std::size_t chapter, summary_t& summary );
 
 	// the panel for a chamber (into cm_maps): PB and where it comes from,
 	// the boards' numbers, the merged PB history, the last finished
