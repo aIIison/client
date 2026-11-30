@@ -102,6 +102,37 @@ function Wait-NoOtherGame([int]$TimeoutSeconds = 900) {
     }
 }
 
+# the game needs a running, signed-in Steam, and Steam goes down now and then
+# while games start and stop. Starts it minimised when it isn't running and
+# waits until it is signed in; never stops or restarts a running Steam.
+function Wait-SteamReady([int]$TimeoutSeconds = 180) {
+    $running = { [bool](Get-Process -Name 'steam' -ErrorAction SilentlyContinue) }
+    $signedIn = {
+        if (-not $onWindows) { return $true }
+        $active = Get-ItemProperty 'HKCU:\Software\Valve\Steam\ActiveProcess' -ErrorAction SilentlyContinue
+        return [bool]($active -and $active.ActiveUser)
+    }
+    if ((& $running) -and (& $signedIn)) { return }
+    if (-not (& $running)) {
+        Write-Host 'Steam is not running; starting it minimised'
+        if ($onWindows) {
+            $exe = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamExe
+            if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { $exe = 'C:\Program Files (x86)\Steam\steam.exe' }
+            Start-Process -FilePath $exe -ArgumentList '-silent'
+        } else {
+            Start-Process -FilePath 'steam' -ArgumentList '-silent'
+        }
+    }
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while (-not ((& $running) -and (& $signedIn))) {
+        if ((Get-Date) -ge $deadline) { throw "Steam isn't running and signed in after $TimeoutSeconds s; sign in to Steam and run again." }
+        Start-Sleep -Seconds 2
+    }
+    # a Steam that just started keeps loading for a while after sign-in; a game
+    # started too early asks it to start the game again.
+    Start-Sleep -Seconds 10
+}
+
 # starts the game in <GameRoot> without it ever reaching the user's screen.
 # -Boot is our boot binary, or empty for the stock game. Returns an object
 # for the functions below; its Id is the process to measure (on Linux, found
@@ -117,6 +148,7 @@ function Start-BackgroundGame {
         [switch]$OwnDesktop
     )
     Wait-NoOtherGame
+    Wait-SteamReady
     # what Steam sets for the game; without it the stock game outside Steam
     # asks Steam to start it again. The child inherits it.
     $env:SteamAppId = '620'

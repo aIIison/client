@@ -116,8 +116,9 @@ their way.
   capture on the user's desktop. Drive the game through console commands, `-p2sr_test` scripts
   and the net console, and read results from logs (`-condebug`, our log), not screenshots of their screen.
 - Close the game you started when the test ends, and never close a game you didn't start.
-- If Steam isn't running, start it yourself, minimised: `Start-Process "C:\Program Files (x86)\Steam\steam.exe" -ArgumentList "-silent"`
-  on Windows (`steam -silent` on Linux). Never close or restart a Steam you didn't start.
+- `game_test.ps1` and `bench.ps1` make sure Steam is running and signed in before every game
+  start: they start it minimised (`-silent`) when it isn't and wait for it. Never close or
+  restart a Steam you didn't start.
 - If a check truly needs a human to look or play, stop and ask in the issue or chat instead.
 
 ## Reverse engineering: use REA
