@@ -124,6 +124,16 @@ namespace p2sr::game {
 			signatures.tls_get_value_export   = "TlsGetValue";
 			signatures.tls_set_value_export   = "TlsSetValue";
 			signatures.wait_for_object_export = "WaitForSingleObject";
+
+			signatures.fov_layout_add     = "55 8B EC 83 EC 2C 53 56 57 33 FF 8D 45 D4 50 89 7D D4 89 7D D8 89 7D DC 89 7D E0 89 7D E4 E8 ? ? ? ? 8B 0D ? ? ? ? 89 3D";
+			signatures.fov_layout_remove  = "55 8B EC 8B 4D 08 83 EC 2C 57 33 FF 33 C0 8B FF 39 0C 85 ? ? ? ? 74 0B 40 83 F8 02 75 F1";
+			signatures.fov_search_length  = 0x400;
+			signatures.fov_cvar_ref       = "F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8";
+			signatures.xref_fov_cvar_name = 17;
+			signatures.xref_fov_cvar_ref  = 22;
+			signatures.fov_write          = "8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 FF D0";
+			signatures.xref_fov_write_ref = 2;
+			signatures.fov_write_call     = 24;
 			return signatures;
 		}
 

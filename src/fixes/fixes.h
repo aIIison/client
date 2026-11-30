@@ -7,6 +7,7 @@
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_metrics.h"
+#include "hold_fov.h"
 #include "hook.h"
 #include "load_progress.h"
 #include "load_screen_delays.h"
@@ -38,10 +39,16 @@ namespace p2sr {
 	// #100, so every signature fix stays unavailable there and says so.
 	bool signatures_supported( ) noexcept;
 
-	// a row of the performance group: what p2sr_performance switches and
-	// Fixes::apply reads.
+	// a row of the performance group: what p2sr_performance switches.
 	inline bool performance_row( std::size_t index ) noexcept {
 		return feature_table[ index ].m_group == feature_group_t::performance;
+	}
+
+	// a row Fixes owns and Fixes::apply reads: every performance row, and
+	// hold_fov (#210), a fix that isn't about performance, so
+	// p2sr_performance leaves it alone.
+	inline bool fixes_row( std::size_t index ) noexcept {
+		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -179,6 +186,9 @@ namespace p2sr {
 
 		LoadScreenDelays m_load_screen_delays;
 		LoadProgress     m_load_progress;
+
+		// the game's cl_fov reset on every load (#210).
+		HoldFov m_hold_fov;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

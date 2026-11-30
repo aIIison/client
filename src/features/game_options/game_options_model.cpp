@@ -84,6 +84,7 @@ namespace p2sr::game_options {
 		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Effect detail", "Particles, decals and other effects.", "cpu_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
 		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Model and texture detail", "The resolution of textures and models.", "gpu_mem_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
 		    { page_t::video, option_kind_t::toggle, special_t::none, nullptr, "Motion blur", "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, 1, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "View", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, 5.0f, false, 0, false, nullptr, 0 },
 		    // audio
 		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Master volume", "Every sound the game makes.", "volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
 		    { page_t::audio, option_kind_t::number, special_t::none, nullptr, "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },

@@ -97,6 +97,7 @@ namespace p2sr::tests {
 			    { "gpu_level", 3.0f },
 			    { "cpu_level", 2.0f },
 			    { "mat_motion_blur_enabled", 1.0f },
+			    { "cl_fov", 90.0f },
 			    { "volume", 0.35f },
 			    { "snd_musicvolume", 0.0f },
 			    { "voice_scale", 1.0f },
@@ -158,6 +159,13 @@ namespace p2sr::tests {
 			// a choice off the list goes to the first one; then it steps on.
 			const bool choice = model.step( model.find( "mat_forceaniso" ), 1 ) && value_is( model, "Anisotropic filtering", "Off" ) && model.step( model.find( "mat_forceaniso" ), -1 ) &&
 			                    value_is( model, "Anisotropic filtering", "16x" ) && model.step( model.find( "gpu_level" ), 1 ) && value_is( model, "Shader detail", "Low" );
+			// the field of view (#210) is a plain cvar: no mat_savechanges, and
+			// held to 45..140.
+			game.m_log.clear( );
+			const std::size_t fov_index = model.find( "cl_fov" );
+			const bool        fov       = value_is( model, "Field of view", "90" ) && model.step( fov_index, 1 ) && game.m_log == "cl_fov 95;" &&
+			                 value_is( model, "Field of view", "95" ) && !model.set_value( fov_index, "150" ) && !model.set_value( fov_index, "40" ) &&
+			                 model.set_value( fov_index, "120" ) && game.m_variables[ "cl_fov" ] == 120.0f;
 			const bool matches = model.mismatches( ) == 0;
 
 			// a change made elsewhere shows as a difference until the page reads again.
@@ -166,7 +174,7 @@ namespace p2sr::tests {
 			model.refresh( );
 			const bool again = model.mismatches( ) == 0 && value_is( model, "Mouse sensitivity", "1.50" );
 
-			return shown && missing && video && audio && fps && invert && choice && matches && differs && again;
+			return shown && missing && video && audio && fps && invert && choice && fov && matches && differs && again;
 		}
 
 		// the display mode isn't known until it is picked; then the size and

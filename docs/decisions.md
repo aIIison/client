@@ -23,6 +23,14 @@ labels never wrap. The pause menu shows no chamber picture; it blurs the paused 
 detail panel scrolls inside its card, tabs keep their width, no pause picture), and #246 (the
 pause menu blurs the game frame once when it opens).
 
+### 2026-11-30 · maintainer · An FOV setting that stays put
+**Decision:** players should be able to set their field of view in the client's menu and have
+it hold. The maintainer prefers removing the reason `cl_fov` resets over re-applying it after
+every load the way SAR does.
+**Means:** #210: a Field of view row on the Video page, and the `hold_fov` fix (client group,
+allowed in runs) that skips the client's own `cl_fov` reset at its source
+(`docs/re/fov.md`). Linux signatures: #232.
+
 ### 2026-11-30 · maintainer · Hot-reloadable modpacks, later
 **Decision:** a later feature: custom asset packs (materials, models, sounds) should be
 reloadable while the game runs, ideally as plain folders instead of VPKs in a DLC folder, and
