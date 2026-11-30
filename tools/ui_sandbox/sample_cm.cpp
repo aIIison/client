@@ -53,15 +53,6 @@ namespace p2sr::sandbox {
 			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( timer::default_interval_per_tick ) ) );
 		}
 
-		const sample_chamber_t* find( const char* map ) {
-			for( const sample_chamber_t& chamber : chambers ) {
-				if( std::strcmp( chamber.m_map, map ) == 0 )
-					return &chamber;
-			}
-
-			return nullptr;
-		}
-
 		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks ) {
 			attempt_t out{ };
 			copy_text( out.m_map, map );
