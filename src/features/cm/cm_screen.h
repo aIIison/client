@@ -29,6 +29,9 @@ namespace p2sr::cm {
 		bool ( *m_play )( void* context, const char* map );
 		// switch to practice mode, then start it the same way.
 		bool ( *m_practice )( void* context, const char* map );
+		// a coop session with a partner runs (coop_partner_ready); null never.
+		// without one, Play and Practice on a coop chamber only say why (#168).
+		bool ( *m_partner )( void* context );
 		// play the chamber's PB demo; null hides the button.
 		bool ( *m_watch )( void* context, const char* map );
 		// WR and rank from the boards; null shows "—".
@@ -154,6 +157,11 @@ namespace p2sr::cm {
 			return m_detail;
 		}
 
+		// the selected chamber is coop and no partner is there to play it.
+		bool needs_partner( ) const noexcept {
+			return m_needs_partner;
+		}
+
 		bool toggle_value( toggle_t which ) const noexcept {
 			return m_toggles[ static_cast< std::size_t >( which ) ];
 		}
@@ -177,6 +185,7 @@ namespace p2sr::cm {
 		void          notice( const char* text );
 		void          move_selection( std::int32_t step );
 		void          remember( const char* map );
+		bool          partner_missing( const cm_map_t& map ) const;
 
 		board_source_t board( ) const noexcept {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context };
@@ -217,7 +226,8 @@ namespace p2sr::cm {
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles{ };
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
 		bool                                                              m_can_watch{ };
-		bool                                                              m_has_board{ };  // the Board tab shows
+		bool                                                              m_has_board{ };      // the Board tab shows
+		bool                                                              m_needs_partner{ };  // a coop chamber, and no partner
 		bool                                                              m_board_tab{ };
 		boards::board_panel_t                                             m_panel{ };
 		bool                                                              m_legal{ true };

@@ -208,4 +208,12 @@ namespace p2sr::cm {
 		const std::size_t                       split_count = store.pb_splits( map.m_file, timer::cm_category, splits.data( ), splits.size( ) );
 		detail.m_reset_count                                = hud::reset_rows( chamber->m_counts, splits.data( ), split_count, detail.m_resets.data( ), detail.m_resets.size( ) );
 	}
+
+	bool coop_map( const char* map ) noexcept {
+		return map && std::strncmp( map, "mp_coop_", 8 ) == 0;
+	}
+
+	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept {
+		return role == coop_role_t::host && ( partner == coop_partner_t::stock || partner == coop_partner_t::p2sr || partner == coop_partner_t::splitscreen );
+	}
 }

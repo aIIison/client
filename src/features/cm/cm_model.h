@@ -2,6 +2,8 @@
 
 #include "attempts/attempts.h"
 #include "cm_maps.h"
+#include "coop_logic.h"
+#include "game_state.h"
 #include "hud/hud.h"
 #include "store.h"
 
@@ -113,4 +115,16 @@ namespace p2sr::cm {
 	// last finished attempts from the history graph (3.2) and this session's
 	// attempts in the current mode. session may be null.
 	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index, const board_source_t& board, detail_t& detail );
+
+	// a coop map (mp_coop_*): it never starts in single player (#168).
+	bool coop_map( const char* map ) noexcept;
+
+	// a coop map starts only as the host of a coop session whose partner is
+	// there and known (splitscreen counts). a guest can't start maps, and an
+	// unknown partner may not have joined yet.
+	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept;
+
+	// what the browser shows on a coop chamber without a partner; the coop
+	// lobby (#143) replaces it.
+	inline constexpr const char* partner_needed_text{ "A partner is needed: coop lobby coming soon" };
 }

@@ -442,6 +442,10 @@ namespace p2sr {
 				client.set_mode( run_mode_t::practice );
 				return client.start_map( map, true );
 			};
+			cm_actions.m_partner = []( void* context ) {
+				const auto& client = *static_cast< const Client* >( context );
+				return cm::coop_partner_ready( client.m_game_state.m_coop_role, client.m_engine.coop_partner( ) );
+			};
 			cm_actions.m_feature = []( void* context, feature_t which, bool& available ) {
 				const auto& client = *static_cast< const Client* >( context );
 				available          = client.feature_available( which );
@@ -744,14 +748,22 @@ namespace p2sr {
 		if( !map || ( challenge ? !find_cm_map( map ) : !find_cm_map( map ) && !find_transition_map( map ) ) )
 			return false;
 
-		if( challenge && m_engine.start_challenge_mode( map ) )
+		// a coop map never starts in single player (#168): only the host of
+		// a coop session with its partner there starts one, and changelevel
+		// keeps the partner where disconnect and the challenge mode menu's
+		// path would drop them.
+		const bool coop = cm::coop_map( map );
+		if( coop && !cm::coop_partner_ready( m_game_state.m_coop_role, m_engine.coop_partner( ) ) )
+			return false;
+
+		if( !coop && challenge && m_engine.start_challenge_mode( map ) )
 			return true;
 
 		// a map command straight from a challenge mode session ends in a
 		// fatal error in client.dll (seen in game, #140); leaving the map
 		// first doesn't. at the menu it does nothing.
 		char command[ 96 ];
-		std::snprintf( command, sizeof( command ), "disconnect; map %s", map );
+		std::snprintf( command, sizeof( command ), "%s %s", coop ? "changelevel" : "disconnect; map", map );
 		if( !m_engine.run_command( command ) )
 			return false;
 

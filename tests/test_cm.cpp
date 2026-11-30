@@ -196,6 +196,7 @@ namespace p2sr::tests {
 		struct cm_actions_log_t {
 			std::string      m_log;
 			feature_values_t m_values{ };
+			bool             m_partner{ };
 
 			cm::cm_actions_t actions( ) {
 				cm::cm_actions_t out{ };
@@ -207,6 +208,9 @@ namespace p2sr::tests {
 				out.m_practice = []( void* context, const char* map ) {
 					static_cast< cm_actions_log_t* >( context )->m_log += std::string( "practice:" ) + map + " ";
 					return true;
+				};
+				out.m_partner = []( void* context ) {
+					return static_cast< cm_actions_log_t* >( context )->m_partner;
 				};
 				// auto_restart isn't installed: it can't be switched on.
 				out.m_feature = []( void* context, feature_t which, bool& available ) {
@@ -316,18 +320,40 @@ namespace p2sr::tests {
 			screen.key( 81 );
 			const bool escaped = !screen.showing( ) && !ui.showing( cm::CmScreen::screen_id );
 
-			// the console's play selects the chamber, open or not.
-			const bool console = screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 && screen.selected( ) == 60 && !screen.play_map( "nope" );
+			// the console's play selects the chamber, open or not; a coop
+			// chamber says it needs a partner and never asks to start until
+			// there is one (#168), and single player chambers don't care.
+			const std::size_t asked = log.m_log.size( );
+			const bool        alone = !screen.play_map( "mp_coop_doors" ) && screen.chapter( ) == 9 && screen.selected( ) == 60 && screen.needs_partner( ) && !screen.practice( ) &&
+			                   log.m_log.size( ) == asked;
+			log.m_partner        = true;
+			const bool partnered = screen.play_map( "mp_coop_doors" ) && !screen.needs_partner( ) && log.m_log.find( "play:mp_coop_doors" ) == asked;
+			log.m_partner        = false;
+			const bool single    = screen.play_map( "sp_a1_intro2" ) && !screen.needs_partner( );
+			const bool console   = alone && partnered && single && !screen.play_map( "nope" );
 
 			screen.remove( );
 			return opened && closed && once && down && top && next && back && searched && coop && remembered && ghost && switches && practiced && log.m_log.find( expected ) == 0 &&
 			       rebuilt && left && escaped && console && events.listener_count( event_t::mode_changed ) == 0;
 		}
 
+		// coop maps start only as the host of a session whose partner is
+		// known to be there (#168).
+		bool test_cm_coop_start( ) {
+			const bool maps = cm::coop_map( "mp_coop_doors" ) && cm::coop_map( "mp_coop_lobby_3" ) && !cm::coop_map( "sp_a1_intro1" ) && !cm::coop_map( nullptr );
+			const bool host = cm::coop_partner_ready( coop_role_t::host, coop_partner_t::stock ) && cm::coop_partner_ready( coop_role_t::host, coop_partner_t::p2sr ) &&
+			                  cm::coop_partner_ready( coop_role_t::host, coop_partner_t::splitscreen );
+			const bool refused = !cm::coop_partner_ready( coop_role_t::none, coop_partner_t::none ) && !cm::coop_partner_ready( coop_role_t::host, coop_partner_t::unknown ) &&
+			                     !cm::coop_partner_ready( coop_role_t::host, coop_partner_t::none ) && !cm::coop_partner_ready( coop_role_t::guest, coop_partner_t::p2sr );
+
+			return maps && host && refused;
+		}
+
 		constexpr test_t tests[]{
 		    { "cm rows", test_cm_rows },
 		    { "cm chapters", test_cm_chapters },
 		    { "cm detail", test_cm_detail },
+		    { "cm coop start", test_cm_coop_start },
 		    { "cm screen", test_cm_screen },
 		};
 	}
