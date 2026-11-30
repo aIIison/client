@@ -307,6 +307,23 @@ namespace p2sr {
 		return true;
 	}
 
+	bool Ui::set_hud_element_anchor( const char* id, float x, float y ) {
+		if( !valid_name( id ) || x < 0.0f || x > 1.0f || y < 0.0f || y > 1.0f )
+			return false;
+
+		ui_command_t anchor = command( ui_command_t::kind_t::hud_anchor );
+		anchor.m_name       = id;
+		anchor.m_x          = x;
+		anchor.m_y          = y;
+		UiBackend::instance( ).queue( std::move( anchor ) );
+
+		return true;
+	}
+
+	bool Ui::hud_element_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const {
+		return valid_name( id ) && UiBackend::instance( ).hud_size( id, width, height, screen_width, screen_height );
+	}
+
 	void Ui::set_hud_visible( bool visible ) noexcept {
 		m_impl->m_hud_visible = visible;
 		UiBackend::instance( ).set_hud_visible( visible );

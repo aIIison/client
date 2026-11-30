@@ -154,7 +154,11 @@
 			<div class="settings-list">
 				<div data-for="row : rows">
 					<div class="owner-heading" data-if="row.kind == 0">{{ row.label }}</div>
-					<div class="eyebrow section-heading" data-if="row.kind == 1">{{ row.label }}</div>
+					<div class="eyebrow section-heading" data-if="row.kind == 1 &amp;&amp; !(hud_layout &amp;&amp; row.label == 'HUD')">{{ row.label }}</div>
+					<div class="row spread section-heading" data-if="row.kind == 1 &amp;&amp; hud_layout &amp;&amp; row.label == 'HUD'">
+						<span class="eyebrow">{{ row.label }}</span>
+						<div class="button small" data-event-click="hud_layout()">Edit layout</div>
+					</div>
 					<div class="setting" data-if="row.kind == 2">
 						<div class="setting-text">
 							<div class="setting-label">{{ row.label }} <span class="badge" data-if="row.per_profile">Per profile</span></div>

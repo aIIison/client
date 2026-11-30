@@ -63,6 +63,11 @@ namespace p2sr::settings {
 		// open the list (-1) or a page, closing whichever was showing.
 		bool show( std::int32_t page );
 
+		// the "Edit layout" button on the HUD section's heading: open runs the
+		// HUD layout editor (#189). null takes the button away.
+		using open_fn_t = bool ( * )( void* context );
+		void set_hud_layout( open_fn_t open, void* context );
+
 		std::size_t page_count( ) const noexcept {
 			return m_page_count;
 		}
@@ -94,6 +99,10 @@ namespace p2sr::settings {
 		std::int32_t m_profile{ };
 		bool         m_capturing{ };
 		char         m_status[ 64 ]{ };
+		bool         m_has_hud_layout{ };
+
+		open_fn_t m_hud_layout{ };
+		void*     m_hud_layout_context{ };
 
 		// the pages and every model showing them (the list's, then each page's).
 		std::array< page_t, max_pages >         m_pages{ };

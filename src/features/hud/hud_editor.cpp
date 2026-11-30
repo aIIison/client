@@ -1,0 +1,478 @@
+#include "hud_editor.h"
+
+#include "screen_input.h"
+#include "text.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdio>
+#include <cstring>
+
+namespace p2sr::hud {
+	namespace {
+		bool measure_ui( void* context, const char* id, float& width, float& height, float& screen_width, float& screen_height ) {
+			return static_cast< Ui* >( context )->hud_element_size( id, width, height, screen_width, screen_height );
+		}
+
+		bool same( const editor_item_t& a, const editor_item_t& b ) noexcept {
+			return a.m_index == b.m_index && std::strcmp( a.m_label, b.m_label ) == 0 && a.m_left == b.m_left && a.m_top == b.m_top && a.m_width == b.m_width && a.m_height == b.m_height &&
+			       a.m_visible == b.m_visible && a.m_shown == b.m_shown && a.m_selected == b.m_selected && a.m_measured == b.m_measured;
+		}
+
+		// a modifier flag from the event's arguments ("1" or "0").
+		bool flag( const char* const* arguments, std::size_t count, std::size_t index ) noexcept {
+			std::int32_t value{ };
+			return argument_number( arguments, count, value, index ) && value != 0;
+		}
+
+		// x and y, the event's first two arguments after skip.
+		bool point( const char* const* arguments, std::size_t count, float& x, float& y, std::size_t skip = 0 ) noexcept {
+			std::int32_t left{ }, top{ };
+			if( !argument_number( arguments, count, left, skip ) || !argument_number( arguments, count, top, skip + 1 ) )
+				return false;
+
+			x = static_cast< float >( left );
+			y = static_cast< float >( top );
+			return true;
+		}
+	}
+
+	HudEditor::~HudEditor( ) {
+		remove( );
+	}
+
+	bool HudEditor::install( const sources_t& sources ) {
+		if( !sources.m_ui || !sources.m_hud )
+			return false;
+
+		remove( );
+		m_sources = sources;
+		Ui& ui    = *sources.m_ui;
+		m_model   = ui.create_model( "hud_editor" );
+		if( m_model == invalid_model )
+			return false;
+
+		const ui_field_t item_fields[]{
+		    { "index", ui_value_t::integer, offsetof( editor_item_t, m_index ), 0 },
+		    { "label", ui_value_t::text, offsetof( editor_item_t, m_label ), sizeof( editor_item_t::m_label ) },
+		    { "left", ui_value_t::decimal, offsetof( editor_item_t, m_left ), 0 },
+		    { "top", ui_value_t::decimal, offsetof( editor_item_t, m_top ), 0 },
+		    { "width", ui_value_t::decimal, offsetof( editor_item_t, m_width ), 0 },
+		    { "height", ui_value_t::decimal, offsetof( editor_item_t, m_height ), 0 },
+		    { "visible", ui_value_t::toggle, offsetof( editor_item_t, m_visible ), 0 },
+		    { "shown", ui_value_t::toggle, offsetof( editor_item_t, m_shown ), 0 },
+		    { "selected", ui_value_t::toggle, offsetof( editor_item_t, m_selected ), 0 },
+		    { "measured", ui_value_t::toggle, offsetof( editor_item_t, m_measured ), 0 },
+		};
+		const ui_field_t guide_fields[]{
+		    { "vertical", ui_value_t::toggle, offsetof( editor_guide_t, m_vertical ), 0 },
+		    { "position", ui_value_t::decimal, offsetof( editor_guide_t, m_position ), 0 },
+		};
+		bool bound = ui.bind_list( m_model, "items", item_fields, sizeof( item_fields ) / sizeof( item_fields[ 0 ] ), m_items.data( ), sizeof( editor_item_t ), &m_item_count ) &&
+		             ui.bind_list( m_model, "guides", guide_fields, sizeof( guide_fields ) / sizeof( guide_fields[ 0 ] ), m_guides.data( ), sizeof( editor_guide_t ), &m_guide_count ) &&
+		             ui.bind_toggle( m_model, "show_hidden", &m_show_hidden ) && ui.bind_toggle( m_model, "has_selection", &m_has_selection ) &&
+		             ui.bind_toggle( m_model, "selected_visible", &m_selected_visible ) && ui.bind_toggle( m_model, "toolbar_bottom", &m_toolbar_bottom ) &&
+		             ui.bind_text( m_model, "selected_label", m_selected_label, sizeof( m_selected_label ) ) &&
+		             ui.bind_text( m_model, "selected_detail", m_selected_detail, sizeof( m_selected_detail ) );
+
+		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
+			bound = bound && ui.bind_event( m_model, name, callback, this );
+		};
+		event( "press", []( void* context, const char* const* arguments, std::size_t count ) {
+			float x{ }, y{ };
+			if( point( arguments, count, x, y ) )
+				static_cast< HudEditor* >( context )->press( x, y );
+		} );
+		event( "move", []( void* context, const char* const* arguments, std::size_t count ) {
+			float x{ }, y{ };
+			if( point( arguments, count, x, y ) )
+				static_cast< HudEditor* >( context )->move( x, y, flag( arguments, count, 2 ) );
+		} );
+		event( "release", []( void* context, const char* const* arguments, std::size_t count ) {
+			float x{ }, y{ };
+			if( point( arguments, count, x, y ) )
+				static_cast< HudEditor* >( context )->release( x, y, flag( arguments, count, 2 ) );
+		} );
+		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t key{ };
+			if( argument_number( arguments, count, key ) )
+				static_cast< HudEditor* >( context )->key( key, flag( arguments, count, 1 ) );
+		} );
+		event( "show_hidden", []( void* context, const char* const*, std::size_t ) {
+			auto* editor = static_cast< HudEditor* >( context );
+			editor->set_show_hidden( !editor->m_show_hidden );
+		} );
+		event( "toggle_visible", []( void* context, const char* const*, std::size_t ) {
+			static_cast< HudEditor* >( context )->toggle_visible( );
+		} );
+		event( "reset", []( void* context, const char* const*, std::size_t ) {
+			static_cast< HudEditor* >( context )->reset_selected( );
+		} );
+		event( "reset_all", []( void* context, const char* const*, std::size_t ) {
+			static_cast< HudEditor* >( context )->reset_all( );
+		} );
+		event( "done", []( void* context, const char* const*, std::size_t ) {
+			static_cast< HudEditor* >( context )->done( );
+		} );
+		event( "cancel", []( void* context, const char* const*, std::size_t ) {
+			static_cast< HudEditor* >( context )->cancel( );
+		} );
+
+		bound       = bound && ui.add_screen( screen_id, document );
+		m_installed = bound;
+
+		return bound;
+	}
+
+	void HudEditor::remove( ) {
+		// going away, not closing for someone: nothing is called back.
+		m_closed = nullptr;
+		if( m_open )
+			close( false );
+		if( m_sources.m_ui && m_model != invalid_model )
+			m_sources.m_ui->destroy_model( m_model );
+		m_model     = invalid_model;
+		m_installed = false;
+		m_sources   = { };
+		m_saved.clear( );
+	}
+
+	bool HudEditor::open( closed_fn_t closed, void* context ) {
+		if( !m_installed )
+			return false;
+		if( m_open )
+			return true;
+
+		// what Cancel goes back to.
+		HudRegistry& elements = registry( );
+		m_saved.clear( );
+		for( std::size_t index = 0; index < elements.count( ); ++index )
+			m_saved.push_back( { elements.element( index )->m_id, elements.layout( index ), elements.visible( index ) } );
+
+		m_closed         = closed;
+		m_closed_context = context;
+		m_selected       = -1;
+		m_dragging       = false;
+		m_guide_count    = 0;
+		m_show_hidden    = true;
+		m_item_count     = 0;
+		m_sources.m_hud->set_preview( true );
+		for( std::size_t index = 0; index < elements.count( ); ++index )
+			show_element( index );
+
+		Ui& ui = *m_sources.m_ui;
+		if( !ui.open( screen_id ) && !ui.showing( screen_id ) ) {
+			m_sources.m_hud->set_preview( false );
+			elements.apply( );
+			return false;
+		}
+		m_open = true;
+		// sizes arrive from the UI's next frames and follow any resize, so
+		// it measures every frame, but only while open.
+		if( m_sources.m_events )
+			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		refresh( );
+		describe( );
+		publish( );
+
+		return true;
+	}
+
+	void HudEditor::done( ) {
+		if( !m_open )
+			return;
+
+		if( m_sources.m_config )
+			m_sources.m_config->save( );
+		close( true );
+	}
+
+	void HudEditor::cancel( ) {
+		if( !m_open )
+			return;
+
+		// by id: a mod may have come or gone since.
+		HudRegistry& elements = registry( );
+		for( const saved_t& saved : m_saved ) {
+			for( std::size_t index = 0; index < elements.count( ); ++index ) {
+				if( elements.element( index )->m_id != saved.m_id )
+					continue;
+
+				elements.set_layout( index, saved.m_layout );
+				elements.set_visible( index, saved.m_visible );
+			}
+		}
+		if( m_sources.m_config )
+			m_sources.m_config->save( );
+		close( false );
+	}
+
+	void HudEditor::close( bool saved ) {
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+		if( m_installed )
+			m_sources.m_ui->close( screen_id );
+		m_open     = false;
+		m_dragging = false;
+		m_sources.m_hud->set_preview( false );
+		registry( ).apply( );
+
+		const closed_fn_t closed = m_closed;
+		m_closed                 = nullptr;
+		if( closed )
+			closed( m_closed_context, saved );
+	}
+
+	void HudEditor::publish( ) {
+		if( m_sources.m_ui && m_model != invalid_model )
+			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	void HudEditor::show_element( std::size_t index ) {
+		const HudRegistry& elements = registry( );
+		const bool         live     = m_dragging && static_cast< std::int32_t >( index ) == m_selected;
+		registry( ).show( index, live ? m_live : elements.layout( index ), elements.visible( index ) || m_show_hidden );
+	}
+
+	box_t HudEditor::item_box( std::size_t index ) const noexcept {
+		if( index >= m_item_count || !m_items[ index ].m_measured || !m_items[ index ].m_shown )
+			return { };
+
+		const editor_item_t& item = m_items[ index ];
+		return { item.m_left, item.m_top, item.m_width, item.m_height };
+	}
+
+	void HudEditor::refresh( ) {
+		const HudRegistry& elements = registry( );
+		const std::size_t  count    = std::min( elements.count( ), max_items );
+		bool               changed  = count != m_item_count;
+		for( std::size_t index = 0; index < count; ++index ) {
+			const hud_element_t* element = elements.element( index );
+			editor_item_t        item{ };
+			item.m_index = static_cast< std::int32_t >( index );
+			copy_text( item.m_label, element->m_label );
+			item.m_visible  = elements.visible( index );
+			item.m_shown    = item.m_visible || m_show_hidden;
+			item.m_selected = static_cast< std::int32_t >( index ) == m_selected;
+
+			float width{ }, height{ }, screen_width{ }, screen_height{ };
+			if( m_measure ? m_measure( m_measure_context, element->m_id.c_str( ), width, height, screen_width, screen_height )
+			              : measure_ui( m_sources.m_ui, element->m_id.c_str( ), width, height, screen_width, screen_height ) ) {
+				m_screen_width       = screen_width;
+				m_screen_height      = screen_height;
+				const bool     live  = m_dragging && item.m_selected;
+				const layout_t place = live ? m_live : elements.layout( index );
+				const box_t    box   = layout_box( place, width, height, screen_width, screen_height );
+				item.m_left          = box.m_x;
+				item.m_top           = box.m_y;
+				item.m_width         = box.m_width;
+				item.m_height        = box.m_height;
+				item.m_measured      = true;
+			}
+			if( !same( item, m_items[ index ] ) ) {
+				m_items[ index ] = item;
+				changed          = true;
+			}
+		}
+		m_item_count = count;
+		if( m_selected >= static_cast< std::int32_t >( count ) )
+			select( -1 );
+		if( !changed )
+			return;
+
+		describe( );
+		publish( );
+	}
+
+	void HudEditor::describe( ) {
+		const bool any  = m_selected >= 0 && static_cast< std::size_t >( m_selected ) < m_item_count;
+		m_has_selection = any;
+		if( !any ) {
+			m_selected_label[ 0 ]  = '\0';
+			m_selected_detail[ 0 ] = '\0';
+			m_selected_visible     = false;
+			m_toolbar_bottom       = false;
+			return;
+		}
+
+		// the anchor it is measured from and how far from it, in pixels.
+		const auto           index = static_cast< std::size_t >( m_selected );
+		const editor_item_t& item  = m_items[ index ];
+		const layout_t       place = m_dragging ? m_live : registry( ).layout( index );
+		copy_text( m_selected_label, item.m_label );
+		std::snprintf( m_selected_detail, sizeof( m_selected_detail ), "%s \xC2\xB7 %+.0f, %+.0f px", anchor_label( place.m_anchor ), place.m_x * m_screen_width,
+		               place.m_y * m_screen_height );
+		m_selected_visible = item.m_visible;
+
+		// the toolbar sits at the top centre, unless the element is there.
+		const box_t box  = item_box( index );
+		m_toolbar_bottom = box.m_height > 0.0f && box.m_y < m_screen_height * 0.2f && box.m_x < m_screen_width * 0.75f && box.m_x + box.m_width > m_screen_width * 0.25f;
+	}
+
+	void HudEditor::select( std::int32_t index ) {
+		if( index < 0 || static_cast< std::size_t >( index ) >= m_item_count || !m_items[ static_cast< std::size_t >( index ) ].m_shown )
+			index = -1;
+		m_selected = index;
+		m_dragging = false;
+		for( std::size_t item = 0; item < m_item_count; ++item )
+			m_items[ item ].m_selected = static_cast< std::int32_t >( item ) == index;
+		describe( );
+		publish( );
+	}
+
+	void HudEditor::press( float x, float y ) {
+		std::array< box_t, max_items > boxes{ };
+		for( std::size_t index = 0; index < m_item_count; ++index )
+			boxes[ index ] = item_box( index );
+		const std::int32_t hit = hit_box( boxes.data( ), m_item_count, x, y );
+		select( hit );
+		if( hit < 0 )
+			return;
+
+		const box_t& box = boxes[ static_cast< std::size_t >( hit ) ];
+		m_dragging       = true;
+		m_grab_x         = x - box.m_x;
+		m_grab_y         = y - box.m_y;
+		m_live           = registry( ).layout( static_cast< std::size_t >( hit ) );
+	}
+
+	void HudEditor::move( float x, float y, bool free ) {
+		if( !m_dragging || m_selected < 0 )
+			return;
+
+		const auto  index = static_cast< std::size_t >( m_selected );
+		const box_t held  = item_box( index );
+		const box_t moved{ x - m_grab_x, y - m_grab_y, held.m_width, held.m_height };
+
+		std::array< box_t, max_items > others{ };
+		std::size_t                    other_count{ };
+		for( std::size_t other = 0; other < m_item_count; ++other ) {
+			const box_t box = item_box( other );
+			if( other != index && box.m_width > 0.0f )
+				others[ other_count++ ] = box;
+		}
+
+		const float  margin   = free ? 0.0f : safe_margin_share * m_screen_height;
+		const float  distance = free ? 0.0f : snap_distance_share * m_screen_height;
+		const snap_t snap     = snap_box( moved, others.data( ), other_count, m_screen_width, m_screen_height, margin, distance );
+		m_live                = box_layout( snap.m_box, nearest_anchor( snap.m_box, m_screen_width, m_screen_height ), m_screen_width, m_screen_height );
+		registry( ).show( index, m_live, true );
+
+		m_items[ index ].m_left = snap.m_box.m_x;
+		m_items[ index ].m_top  = snap.m_box.m_y;
+		m_guide_count           = snap.m_guide_count;
+		for( std::size_t guide = 0; guide < snap.m_guide_count; ++guide )
+			m_guides[ guide ] = { snap.m_guides[ guide ].m_vertical, snap.m_guides[ guide ].m_position };
+		describe( );
+		publish( );
+	}
+
+	void HudEditor::release( float x, float y, bool free ) {
+		if( !m_dragging || m_selected < 0 )
+			return;
+
+		move( x, y, free );
+		m_dragging    = false;
+		m_guide_count = 0;
+		commit( static_cast< std::size_t >( m_selected ), item_box( static_cast< std::size_t >( m_selected ) ) );
+	}
+
+	void HudEditor::commit( std::size_t index, const box_t& box ) {
+		const box_t inside = clamp_box( box, m_screen_width, m_screen_height );
+		registry( ).set_layout( index, box_layout( inside, nearest_anchor( inside, m_screen_width, m_screen_height ), m_screen_width, m_screen_height ) );
+		show_element( index );
+		refresh( );
+		describe( );
+		publish( );
+	}
+
+	void HudEditor::key( std::int32_t key, bool shift ) {
+		const float step = shift ? nudge_step_large : nudge_step;
+		float       x{ }, y{ };
+		switch( key ) {
+		case ui_key::escape:
+			cancel( );
+			return;
+		case ui_key::enter:
+			done( );
+			return;
+		case ui_key::tab:
+			// the next element drawn, round to the first.
+			for( std::size_t step_count = 1; step_count <= m_item_count; ++step_count ) {
+				const std::size_t next = ( static_cast< std::size_t >( m_selected + 1 ) + step_count - 1 ) % m_item_count;
+				if( m_items[ next ].m_shown ) {
+					select( static_cast< std::int32_t >( next ) );
+					break;
+				}
+			}
+			return;
+		case ui_key::r:
+			reset_selected( );
+			return;
+		case ui_key::left:
+			x = -step;
+			break;
+		case ui_key::right:
+			x = step;
+			break;
+		case ui_key::up:
+			y = -step;
+			break;
+		case ui_key::down:
+			y = step;
+			break;
+		default:
+			return;
+		}
+
+		const box_t box = item_box( static_cast< std::size_t >( m_selected ) );
+		if( m_selected < 0 || m_dragging || box.m_width <= 0.0f )
+			return;
+
+		commit( static_cast< std::size_t >( m_selected ), { box.m_x + x, box.m_y + y, box.m_width, box.m_height } );
+	}
+
+	void HudEditor::set_show_hidden( bool show ) {
+		m_show_hidden = show;
+		for( std::size_t index = 0; index < registry( ).count( ); ++index )
+			show_element( index );
+		if( m_selected >= 0 && !show && !registry( ).visible( static_cast< std::size_t >( m_selected ) ) )
+			m_selected = -1;
+		refresh( );
+		describe( );
+		publish( );
+	}
+
+	void HudEditor::toggle_visible( ) {
+		if( m_selected < 0 )
+			return;
+
+		const auto index = static_cast< std::size_t >( m_selected );
+		registry( ).set_visible( index, !registry( ).visible( index ) );
+		show_element( index );
+		refresh( );
+	}
+
+	void HudEditor::reset_selected( ) {
+		if( m_selected < 0 || m_dragging )
+			return;
+
+		const auto index = static_cast< std::size_t >( m_selected );
+		registry( ).reset( index );
+		show_element( index );
+		refresh( );
+	}
+
+	void HudEditor::reset_all( ) {
+		m_dragging = false;
+		for( std::size_t index = 0; index < registry( ).count( ); ++index ) {
+			registry( ).reset( index );
+			show_element( index );
+		}
+		refresh( );
+	}
+
+	void HudEditor::on_frame( void* context, const frame_event_t& ) {
+		static_cast< HudEditor* >( context )->refresh( );
+	}
+}

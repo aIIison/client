@@ -6,7 +6,8 @@
 		The pause menu (task 3.14), over the paused game, bound to the 'pause'
 		data model from features/pause. focus is the highlighted entry: 0
 		Resume, 1 Restart chamber, 2 Settings, 3 Exit to menu, 4 Quit to
-		desktop. can_restart is false outside a challenge mode chamber.
+		desktop, 5 HUD layout (shown after Settings). can_restart is false
+		outside a challenge mode chamber.
 	-->
 	<style>
 		/* the paused game stays faintly visible behind the menu; no blur, which
@@ -73,6 +74,11 @@
 			<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, profiles</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 2"/>
+		</div>
+		<div class="menu-item" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">
+			<div class="menu-icon"><img src="../../theme/icons/target.tga"/></div>
+			<div class="menu-text"><div class="menu-title">HUD layout</div><div class="menu-subtitle">Drag the HUD's elements into place</div></div>
+			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 5"/>
 		</div>
 		<div class="menu-separator"/>
 		<div class="menu-link" data-class-focused="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">Exit to menu</div>

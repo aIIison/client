@@ -110,6 +110,18 @@ namespace p2sr {
 		// a TrueType font face every document can use by family name.
 		bool add_font( const char* path );
 
+		// the HUD layout editor (#189). which point of the element
+		// set_hud_element_position places, as fractions of the element's own
+		// size: (0, 0) its top-left corner, the default; (1, 0) its top-right;
+		// (0.5, 1) the middle of its bottom edge. the UI keeps that point in
+		// place when the element's content or the screen changes size.
+		bool set_hud_element_anchor( const char* id, float x, float y );
+
+		// the element's content size and the screen's, in pixels, as of the
+		// last frame drawn while a screen was open (the editor is one). false
+		// for an unknown id, or before such a frame laid the element out.
+		bool hud_element_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const;
+
 	private:
 		// ui/ui.cpp: the implementing task owns this type.
 		struct impl_t;

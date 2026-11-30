@@ -165,7 +165,8 @@ namespace p2sr::settings {
 
 		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.row_count( ) ) &&
 		             m_ui.bind_integer( m_handle, "profile", &m_profile ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             m_ui.bind_text( m_handle, "status", m_status, sizeof( m_status ) ) && bind_navigation( m_handle );
+		             m_ui.bind_text( m_handle, "status", m_status, sizeof( m_status ) ) && m_ui.bind_toggle( m_handle, "hud_layout", &m_has_hud_layout ) &&
+		             bind_navigation( m_handle );
 
 		// each event edits the model, then the screen shows the result.
 		const auto event = [ this, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -258,6 +259,11 @@ namespace p2sr::settings {
 		event( "close", []( void* context, const char* const*, std::size_t ) {
 			static_cast< SettingsScreen* >( context )->close( );
 		} );
+		event( "hud_layout", []( void* context, const char* const*, std::size_t ) {
+			auto* screen = static_cast< SettingsScreen* >( context );
+			if( screen->m_hud_layout )
+				screen->m_hud_layout( screen->m_hud_layout_context );
+		} );
 
 		// changes made elsewhere (a mod, a console command) show up too.
 		m_listening = m_config.add_listener( &on_config_changed, this );
@@ -266,6 +272,14 @@ namespace p2sr::settings {
 		publish( );
 
 		return bound;
+	}
+
+	void SettingsScreen::set_hud_layout( open_fn_t open, void* context ) {
+		m_hud_layout         = open;
+		m_hud_layout_context = context;
+		m_has_hud_layout     = open != nullptr;
+		if( m_handle != invalid_model )
+			m_ui.dirty( m_handle, "hud_layout" );
 	}
 
 	bool SettingsScreen::open( ) {

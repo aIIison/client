@@ -4,9 +4,14 @@
 #include "events.h"
 #include "game_state.h"
 #include "hud/hud.h"
+#include "hud/hud_editor.h"
+#include "hud/hud_layout.h"
+#include "screen_input.h"
 #include "ui.h"
 
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace p2sr::tests {
 	namespace {
@@ -120,10 +125,359 @@ namespace p2sr::tests {
 			return held && !rig.m_hud.key( 0 ) && !rig.m_hud.key( 5 );
 		}
 
+		bool near( float a, float b, float tolerance = 0.01f ) {
+			return std::fabs( a - b ) <= tolerance;
+		}
+
+		bool same_box( const hud::box_t& a, const hud::box_t& b ) {
+			return near( a.m_x, b.m_x ) && near( a.m_y, b.m_y ) && near( a.m_width, b.m_width ) && near( a.m_height, b.m_height );
+		}
+
+		// one stored layout on three screens: 16:9, ultrawide 21:9 and 5:4,
+		// with the element scaled with the screen height as the UI does
+		// (ui_dp_ratio). each anchor keeps its edge distance or its centring.
+		bool test_layout_anchors( ) {
+			using namespace hud;
+			const float screens[][ 2 ]{ { 1600.0f, 900.0f }, { 2560.0f, 1080.0f }, { 1280.0f, 1024.0f } };
+			bool        ok = true;
+			for( const auto& screen : screens ) {
+				const float width  = screen[ 0 ];
+				const float height = screen[ 1 ];
+				const float scale  = height / 900.0f;
+				const float w      = 320.0f * scale;
+				const float h      = 90.0f * scale;
+
+				// top right, 2.5% in from the right and 4% down: the right edge
+				// stays 2.5% of the width from the screen's right edge.
+				const box_t right = layout_box( { anchor_t::top_right, -0.025f, 0.04f }, w, h, width, height );
+				ok                = ok && near( width - ( right.m_x + right.m_width ), 0.025f * width ) && near( right.m_y, 0.04f * height );
+
+				// bottom centre, 5% up: centred, the bottom edge 5% above the screen's.
+				const box_t bottom = layout_box( { anchor_t::bottom, 0.0f, -0.05f }, w, h, width, height );
+				ok                 = ok && near( bottom.m_x + bottom.m_width * 0.5f, width * 0.5f ) && near( height - ( bottom.m_y + bottom.m_height ), 0.05f * height );
+
+				// top left: the old top-left fractions, unchanged.
+				const box_t left = layout_box( { anchor_t::top_left, 0.025f, 0.044f }, w, h, width, height );
+				ok               = ok && near( left.m_x, 0.025f * width ) && near( left.m_y, 0.044f * height );
+
+				// any anchor gives back the box it was measured from.
+				for( std::size_t anchor = 0; anchor < anchor_count; ++anchor ) {
+					const box_t    box{ 0.3f * width, 0.6f * height, w, h };
+					const layout_t layout = box_layout( box, static_cast< anchor_t >( anchor ), width, height );
+					ok                    = ok && same_box( layout_box( layout, w, h, width, height ), box );
+				}
+			}
+
+			// anchors by name, the choice list and the nearest anchor by thirds.
+			anchor_t   named{ };
+			const bool names = anchor_named( "bottom_right", named ) && named == anchor_t::bottom_right && !anchor_named( "middle", named ) &&
+			                   std::strcmp( anchor_choices( )[ 4 ].m_id, "center" ) == 0 && std::strcmp( anchor_label( anchor_t::top ), "Top" ) == 0 && anchor_x( anchor_t::right ) == 1.0f &&
+			                   anchor_y( anchor_t::right ) == 0.5f && anchor_name( anchor_t::count ) == nullptr;
+			const bool thirds = nearest_anchor( { 1400.0f, 20.0f, 160.0f, 40.0f }, 1600.0f, 900.0f ) == anchor_t::top_right &&
+			                    nearest_anchor( { 700.0f, 800.0f, 200.0f, 60.0f }, 1600.0f, 900.0f ) == anchor_t::bottom &&
+			                    nearest_anchor( { 40.0f, 400.0f, 100.0f, 100.0f }, 1600.0f, 900.0f ) == anchor_t::left;
+
+			return ok && names && thirds;
+		}
+
+		// snapping to the screen's edges, centre and safe margin and to other
+		// boxes, the guides for each, Alt (distance 0), and clamping.
+		bool test_snap( ) {
+			using namespace hud;
+			const float width = 1600.0f, height = 900.0f, margin = 40.0f, distance = 8.0f;
+
+			// 5 px from the left edge: snaps onto it, with a vertical guide at 0.
+			snap_t     snap = snap_box( { 5.0f, 300.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
+			const bool edge = near( snap.m_box.m_x, 0.0f ) && near( snap.m_box.m_y, 300.0f ) && snap.m_guide_count == 1 && snap.m_guides[ 0 ].m_vertical &&
+			                  near( snap.m_guides[ 0 ].m_position, 0.0f ) && snap.m_guides[ 0 ].m_source == guide_source_t::screen_edge;
+
+			// centre 6 px right of the screen's centre: centred.
+			snap              = snap_box( { 706.0f, 300.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
+			const bool centre = near( snap.m_box.m_x, 700.0f ) && snap.m_guide_count == 1 && snap.m_guides[ 0 ].m_source == guide_source_t::screen_center;
+
+			// bottom edge 3 px past the safe margin: onto it, horizontal guide at 860.
+			snap              = snap_box( { 300.0f, 763.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
+			const bool safety = near( snap.m_box.m_y, 760.0f ) && snap.m_guide_count == 1 && !snap.m_guides[ 0 ].m_vertical && near( snap.m_guides[ 0 ].m_position, 860.0f ) &&
+			                    snap.m_guides[ 0 ].m_source == guide_source_t::safe_margin;
+
+			// another element: its right edge (520) and top (200); both snap.
+			const box_t other[]{ { 300.0f, 200.0f, 220.0f, 80.0f } };
+			snap             = snap_box( { 524.0f, 202.0f, 150.0f, 60.0f }, other, 1, width, height, margin, distance );
+			bool both_guides = snap.m_guide_count == 2;
+			for( std::size_t index = 0; index < snap.m_guide_count; ++index )
+				both_guides = both_guides && snap.m_guides[ index ].m_source == guide_source_t::element;
+			const bool element = near( snap.m_box.m_x, 520.0f ) && near( snap.m_box.m_y, 200.0f ) && both_guides;
+
+			// out of reach of everything: stays, no guides.
+			snap             = snap_box( { 250.0f, 333.0f, 200.0f, 100.0f }, other, 1, width, height, margin, distance );
+			const bool stays = near( snap.m_box.m_x, 250.0f ) && near( snap.m_box.m_y, 333.0f ) && snap.m_guide_count == 0;
+
+			// Alt: no snapping and no guides, even 2 px from an edge.
+			snap            = snap_box( { 2.0f, 300.0f, 200.0f, 100.0f }, other, 1, width, height, 0.0f, 0.0f );
+			const bool free = near( snap.m_box.m_x, 2.0f ) && snap.m_guide_count == 0;
+
+			// dragged past the corner: back on the screen, snapping or not.
+			snap               = snap_box( { 1500.0f, -60.0f, 200.0f, 100.0f }, nullptr, 0, width, height, 0.0f, 0.0f );
+			const bool clamped = same_box( snap.m_box, { 1400.0f, 0.0f, 200.0f, 100.0f } ) && same_box( clamp_box( { -50.0f, 870.0f, 200.0f, 100.0f }, width, height ), { 0.0f, 800.0f, 200.0f, 100.0f } ) &&
+			                     same_box( clamp_box( { 30.0f, 30.0f, 2000.0f, 100.0f }, width, height ), { 0.0f, 30.0f, 2000.0f, 100.0f } );
+
+			// the topmost box under a point; empty boxes are never hit.
+			const box_t boxes[]{ { 0.0f, 0.0f, 100.0f, 100.0f }, { 50.0f, 50.0f, 100.0f, 100.0f }, { 60.0f, 60.0f, 0.0f, 0.0f } };
+			const bool  hits = hit_box( boxes, 3, 70.0f, 70.0f ) == 1 && hit_box( boxes, 3, 10.0f, 10.0f ) == 0 && hit_box( boxes, 3, 300.0f, 10.0f ) == -1 && hit_box( nullptr, 0, 1.0f, 1.0f ) == -1;
+
+			return edge && centre && safety && element && stays && free && clamped && hits;
+		}
+
+		// the registry's settings: an anchor next to the offsets, old values
+		// read as top-left fractions, set_layout and reset; a mod's element
+		// (added the way the mod loader does) gets the same.
+		bool test_registry_layout( ) {
+			Config           config;
+			Ui               ui;
+			hud::HudRegistry registry;
+			registry.install( ui, &config );
+			const bool added = registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } ) &&
+			                   registry.add( { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.2f, true } );
+
+			const setting_id_t anchor = config.find( "hud_timer_anchor" );
+			const setting_id_t x      = config.find( "hud_timer_x" );
+			const bool         fresh  = added && anchor != invalid_setting && std::strcmp( config.text( anchor ), "top_left" ) == 0 && registry.layout( 0 ).m_anchor == hud::anchor_t::top_left &&
+			                   near( registry.layout( 0 ).m_x, 0.025f ) && config.info( anchor )->m_choice_count == hud::anchor_count;
+
+			// a value saved before anchors: still the top-left corner.
+			const bool old = config.set_decimal( x, 0.3f ) && near( registry.layout( 0 ).m_x, 0.3f ) && registry.layout( 0 ).m_anchor == hud::anchor_t::top_left;
+
+			// a layout anchored to the bottom right, then back to the defaults.
+			const bool set = registry.set_layout( 1, { hud::anchor_t::bottom_right, -0.02f, -0.05f } ) &&
+			                 std::strcmp( config.text( config.find( "hud_hud_value_chip_anchor" ) ), "bottom_right" ) == 0 && near( config.decimal( config.find( "hud_hud_value_chip_x" ) ), -0.02f ) &&
+			                 registry.layout( 1 ).m_anchor == hud::anchor_t::bottom_right;
+			const bool refuse = !registry.set_layout( 1, { hud::anchor_t::top_left, 1.5f, 0.0f } ) && !registry.set_layout( 7, { } );
+			const bool hidden = registry.set_visible( 1, false ) && !registry.visible( 1 );
+			registry.reset( 1 );
+			const bool reset = registry.layout( 1 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 1 ).m_x, 0.4f ) && near( registry.layout( 1 ).m_y, 0.2f ) && registry.visible( 1 );
+
+			// without a config the registry keeps the layout itself.
+			hud::HudRegistry bare;
+			bare.install( ui, nullptr );
+			const bool kept = bare.add( { "bare", "x.rml", "Bare", 0.1f, 0.1f, true } ) && bare.set_layout( 0, { hud::anchor_t::center, 0.0f, 0.1f } ) &&
+			                  bare.layout( 0 ).m_anchor == hud::anchor_t::center && near( bare.layout( 0 ).m_y, 0.1f );
+			bare.remove( );
+			registry.remove( );
+
+			return fresh && old && set && refuse && hidden && reset && kept;
+		}
+
+		// sizes as the UI would measure them on a 1600x900 screen.
+		struct measured_t {
+			std::uint32_t m_calls{ };
+
+			static bool measure( void* context, const char* id, float& width, float& height, float& screen_width, float& screen_height ) {
+				auto* self = static_cast< measured_t* >( context );
+				++self->m_calls;
+				screen_width  = 1600.0f;
+				screen_height = 900.0f;
+				width         = std::strcmp( id, "speed" ) == 0 ? 320.0f : 240.0f;
+				height        = 100.0f;
+				return true;
+			}
+		};
+
+		struct editor_rig_t {
+			Events         m_events;
+			Config         m_config;
+			Ui             m_ui;
+			hud::Hud       m_hud;
+			hud::HudEditor m_editor;
+			measured_t     m_measured;
+			game_state_t   m_state{ };
+			std::uint32_t  m_closed{ };
+			bool           m_saved{ };
+
+			~editor_rig_t( ) {
+				m_editor.remove( );
+				m_hud.remove( );
+			}
+
+			bool start( ) {
+				hud::hud_sources_t sources{ };
+				sources.m_ui     = &m_ui;
+				sources.m_config = &m_config;
+				sources.m_events = &m_events;
+				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ) )
+					return false;
+
+				// a mod's element joins like the mod loader adds it.
+				m_editor.set_measure( &measured_t::measure, &m_measured );
+				return m_hud.registry( ).add( { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.4f, true } );
+			}
+
+			bool open( ) {
+				return m_editor.open(
+				    []( void* context, bool saved ) {
+					    auto* rig = static_cast< editor_rig_t* >( context );
+					    ++rig->m_closed;
+					    rig->m_saved = saved;
+				    },
+				    this );
+			}
+
+			void frame( ) {
+				m_events.dispatch( frame_event_t{ 0, 0.016f, &m_state } );
+			}
+
+			std::size_t find( const char* id ) {
+				for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
+					if( m_hud.registry( ).element( index )->m_id == id )
+						return index;
+				}
+				return static_cast< std::size_t >( -1 );
+			}
+
+			hud::box_t box( std::size_t index ) {
+				const hud::editor_item_t& item = m_editor.items( )[ index ];
+				return { item.m_left, item.m_top, item.m_width, item.m_height };
+			}
+		};
+
+		// the editor costs nothing closed: frames never reach it; open, it
+		// measures every frame and shows sample values; closed again, nothing.
+		bool test_editor_closed_cost( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			for( int frame = 0; frame < 10; ++frame )
+				rig.frame( );
+			const bool closed = rig.m_measured.m_calls == 0 && !rig.m_editor.showing( ) && !rig.m_hud.preview( );
+
+			const bool          opened = rig.open( ) && rig.m_editor.showing( ) && rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( ) && rig.m_hud.split_count( ) == 3;
+			const std::uint32_t before = rig.m_measured.m_calls;
+			rig.frame( );
+			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == 6;
+
+			rig.m_editor.done( );
+			const std::uint32_t after = rig.m_measured.m_calls;
+			for( int frame = 0; frame < 10; ++frame )
+				rig.frame( );
+			const bool quiet = rig.m_measured.m_calls == after && !rig.m_hud.preview( ) && rig.m_hud.split_count( ) == 0 && rig.m_closed == 1 && rig.m_saved &&
+			                   !rig.m_ui.showing( hud::HudEditor::screen_id );
+
+			return closed && opened && measuring && quiet;
+		}
+
+		// a drag moves the element live, snaps it to the screen edge with a
+		// guide, Alt drags freely, nothing leaves the screen, and the drop
+		// saves it anchored to the nearest region. arrows nudge.
+		bool test_editor_drag( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudEditor&   editor = rig.m_editor;
+			const std::size_t chip   = rig.find( "hud_value_chip" );
+			const hud::box_t  start  = rig.box( chip );  // 640, 360, 240x100
+
+			// grab its middle, drag towards the right edge, 5 px short of it.
+			editor.press( start.m_x + 120.0f, start.m_y + 50.0f );
+			const bool grabbed = editor.dragging( ) && editor.selected( ) == static_cast< std::int32_t >( chip );
+			editor.move( 1600.0f - 5.0f - 120.0f, 400.0f, false );
+			const hud::box_t snapped = rig.box( chip );
+			const bool       snap    = near( snapped.m_x + snapped.m_width, 1600.0f ) && editor.guide_count( ) >= 1 && editor.guides( )[ 0 ].m_vertical &&
+			                  near( editor.guides( )[ 0 ].m_position, 1600.0f );
+
+			// with Alt, 5 px short stays 5 px short; past the edge stays on screen.
+			editor.move( 1600.0f - 5.0f - 120.0f, 400.0f, true );
+			const bool free = near( rig.box( chip ).m_x + 240.0f, 1595.0f ) && editor.guide_count( ) == 0;
+			editor.move( 2400.0f, -300.0f, true );
+			const bool inside = near( rig.box( chip ).m_x, 1360.0f ) && near( rig.box( chip ).m_y, 0.0f );
+
+			// dropped at the top right: saved anchored there, the right edge on the screen's.
+			editor.release( 2400.0f, -300.0f, true );
+			const hud::layout_t saved   = rig.m_hud.registry( ).layout( chip );
+			const bool          dropped = !editor.dragging( ) && editor.guide_count( ) == 0 && saved.m_anchor == hud::anchor_t::top_right && near( saved.m_x, 0.0f, 0.0001f ) &&
+			                     near( saved.m_y, 0.0f, 0.0001f ) && std::strcmp( rig.m_config.text( rig.m_config.find( "hud_hud_value_chip_anchor" ) ), "top_right" ) == 0;
+
+			// arrows: 1 px, 10 with Shift; clamped at the edge.
+			editor.key( ui_key::left, false );
+			editor.key( ui_key::down, true );
+			const hud::box_t nudged = rig.box( chip );
+			editor.key( ui_key::right, true );
+			const bool nudge = near( nudged.m_x, 1359.0f ) && near( nudged.m_y, 10.0f ) && near( rig.box( chip ).m_x, 1360.0f );
+
+			// a click on nothing selects nothing and drags nothing.
+			editor.press( 800.0f, 450.0f );
+			const bool empty = editor.selected( ) == -1 && !editor.dragging( );
+
+			return grabbed && snap && free && inside && dropped && nudge && empty;
+		}
+
+		// snapping to another element (the speed element's left edge), Reset
+		// for one element, Cancel back to the layout from the start, hidden
+		// elements shown and toggled.
+		bool test_editor_reset_cancel( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			const std::size_t chip     = rig.find( "hud_value_chip" );
+			const std::size_t speed    = rig.find( "speed" );
+			const std::size_t timer    = rig.find( "timer" );
+			registry.set_visible( rig.find( "attempt" ), false );
+			const hud::layout_t before = registry.layout( timer );
+			if( !rig.open( ) )
+				return false;
+
+			// the hidden element is listed, dimmed, while hidden ones show.
+			const hud::editor_item_t& attempt = rig.m_editor.items( )[ rig.find( "attempt" ) ];
+			const bool                listed  = attempt.m_shown && !attempt.m_visible && attempt.m_measured;
+
+			// drag the chip so its left edge lands 4 px off the speed element's.
+			const hud::box_t target = rig.box( speed );
+			const hud::box_t held   = rig.box( chip );
+			rig.m_editor.press( held.m_x + 10.0f, held.m_y + 10.0f );
+			rig.m_editor.move( target.m_x + 4.0f + 10.0f, 500.0f, false );
+			bool guide = false;
+			for( std::size_t index = 0; index < rig.m_editor.guide_count( ); ++index )
+				guide = guide || ( rig.m_editor.guides( )[ index ].m_vertical && near( rig.m_editor.guides( )[ index ].m_position, target.m_x ) );
+			const bool aligned = near( rig.box( chip ).m_x, target.m_x ) && guide;
+			rig.m_editor.release( target.m_x + 4.0f + 10.0f, 500.0f, false );
+
+			// Reset puts the selected element back.
+			rig.m_editor.reset_selected( );
+			const bool reset = registry.layout( chip ).m_anchor == hud::anchor_t::top_left && near( registry.layout( chip ).m_x, 0.4f );
+
+			// move the timer, hide it, then Cancel: as it was, hidden attempt included.
+			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
+			rig.m_editor.key( ui_key::down, true );
+			rig.m_editor.toggle_visible( );
+			const bool moved = !near( registry.layout( timer ).m_y, before.m_y, 0.0001f ) && !registry.visible( timer );
+			rig.m_editor.key( ui_key::escape, false );
+			const hud::layout_t after     = registry.layout( timer );
+			const bool          cancelled = !rig.m_editor.showing( ) && rig.m_closed == 1 && !rig.m_saved && after.m_anchor == before.m_anchor && near( after.m_x, before.m_x, 0.0001f ) &&
+			                       near( after.m_y, before.m_y, 0.0001f ) && registry.visible( timer ) && !registry.visible( rig.find( "attempt" ) );
+
+			// Reset all, then Enter keeps it.
+			registry.set_layout( timer, { hud::anchor_t::bottom_right, -0.1f, -0.1f } );
+			const bool again = rig.open( );
+			rig.m_editor.reset_all( );
+			rig.m_editor.key( ui_key::enter, false );
+			const bool all = again && registry.layout( timer ).m_anchor == hud::anchor_t::top_left && near( registry.layout( timer ).m_x, 0.025f ) && registry.visible( rig.find( "attempt" ) ) &&
+			                 rig.m_closed == 2 && rig.m_saved;
+
+			return listed && aligned && reset && moved && cancelled && all;
+		}
+
 		constexpr test_t tests[]{
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
 		    { "held_keys", test_held_keys },
+		    { "layout_anchors", test_layout_anchors },
+		    { "snap", test_snap },
+		    { "registry_layout", test_registry_layout },
+		    { "editor_closed_cost", test_editor_closed_cost },
+		    { "editor_drag", test_editor_drag },
+		    { "editor_reset_cancel", test_editor_reset_cancel },
 		};
 	}
 

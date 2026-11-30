@@ -1,0 +1,197 @@
+<rml>
+<head>
+	<title>HUD layout</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The HUD layout editor (#189), bound to the 'hud_editor' data model from
+		features/hud/hud_editor. The HUD's own documents draw under this one;
+		each item is a frame over an element, in screen pixels. The stage takes
+		the presses (the editor finds the element under the pointer itself),
+		the body follows the pointer while an element is dragged. Guides show
+		what the dragged element lines up with.
+	-->
+	<style>
+		body {
+			background-color: transparent;
+		}
+
+		.stage {
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			width: 100%;
+			height: 100%;
+			background-color: #0E0F1133;
+			cursor: move;
+		}
+
+		/* data-for copies sit at the stage's corner, so the items inside
+		   them are placed in stage pixels. */
+		.slot {
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+		}
+
+		/* a guide's copy spans the stage, so its line can too. */
+		.slot.fill {
+			width: 100%;
+			height: 100%;
+		}
+
+		.item {
+			position: absolute;
+			box-sizing: border-box;
+			border: 1dp #FFFFFF59;
+			border-radius: 14dp;
+			background-color: #5B9DFF0F;
+		}
+
+		.item:hover {
+			border-color: #FFFFFFA6;
+		}
+
+		.item.selected {
+			border: 2dp #5B9DFF;
+			background-color: #5B9DFF1F;
+		}
+
+		.item.hidden {
+			background-color: #0E0F11B8;
+			border-color: #FFFFFF33;
+		}
+
+		.item-label {
+			position: absolute;
+			left: 0dp;
+			top: -24dp;
+			height: 20dp;
+			line-height: 20dp;
+			padding: 0dp 8dp;
+			border-radius: 6dp;
+			background-color: #0E0F11D9;
+			font-size: 12dp;
+			color: #C9CDD3;
+			white-space: nowrap;
+		}
+
+		.item.selected .item-label {
+			background-color: #5B9DFF;
+			color: #0B0C0E;
+			font-weight: 600;
+		}
+
+		.guide {
+			position: absolute;
+			background-color: #FF5BD1;
+		}
+
+		.guide.vertical {
+			top: 0dp;
+			width: 1px;
+			height: 100%;
+		}
+
+		.guide.horizontal {
+			left: 0dp;
+			width: 100%;
+			height: 1px;
+		}
+
+		.toolbar {
+			position: absolute;
+			z-index: 1;
+			left: 50%;
+			top: 24dp;
+			width: 900dp;
+			margin-left: -450dp;
+			display: flex;
+			flex-direction: column;
+			gap: 12dp;
+			padding: 16dp 20dp;
+			box-sizing: border-box;
+			border-radius: 14dp;
+			border: 1dp #FFFFFF1F;
+			background-color: #0E0F11F2;
+		}
+
+		.toolbar.bottom {
+			top: auto;
+			bottom: 24dp;
+		}
+
+		.toolbar-row {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+		}
+
+		.toolbar-title {
+			flex: 1 1 auto;
+		}
+
+		.switch {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+			font-size: 13dp;
+			color: #C9CDD3;
+		}
+
+		.selection {
+			min-height: 36dp;
+			padding-top: 12dp;
+			border-top: 1dp #FFFFFF0F;
+		}
+
+		.hints {
+			flex-wrap: wrap;
+			gap: 16dp;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="hud_editor" data-event-keydown="key(ev.key_identifier, ev.shift_key)" data-event-mousemove="move(ev.mouse_x, ev.mouse_y, ev.alt_key)" data-event-mouseup="release(ev.mouse_x, ev.mouse_y, ev.alt_key)">
+	<div class="stage" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)">
+		<div class="slot" data-for="item : items">
+			<div class="item" data-if="item.shown &amp;&amp; item.measured" data-class-selected="item.selected" data-class-hidden="!item.visible" data-style-left="item.left + 'px'" data-style-top="item.top + 'px'" data-style-width="item.width + 'px'" data-style-height="item.height + 'px'">
+				<span class="item-label">{{ item.label }}<span data-if="!item.visible"> · hidden</span></span>
+			</div>
+		</div>
+		<div class="slot fill" data-for="guide : guides">
+			<div class="guide vertical" data-if="guide.vertical" data-style-left="guide.position + 'px'"/>
+			<div class="guide horizontal" data-if="!guide.vertical" data-style-top="guide.position + 'px'"/>
+		</div>
+	</div>
+
+	<div class="toolbar" data-class-bottom="toolbar_bottom">
+		<div class="toolbar-row">
+			<div class="column toolbar-title">
+				<span class="title-m">HUD layout</span>
+				<span class="body-s text-4">Drag an element. It snaps to the screen and to the others.</span>
+			</div>
+			<div class="switch" data-event-click="show_hidden()"><div class="toggle" data-class-on="show_hidden"><div class="toggle-knob"/></div><span>Show hidden</span></div>
+			<div class="button small" data-event-click="reset_all()">Reset all</div>
+			<div class="button small" data-event-click="cancel()">Cancel</div>
+			<div class="button small primary" data-event-click="done()">Done</div>
+		</div>
+		<div class="toolbar-row selection">
+			<span class="body-s text-4" data-if="!has_selection">Click an element to select it.</span>
+			<span class="strong" data-if="has_selection">{{ selected_label }}</span>
+			<span class="mono body-s text-3 toolbar-title" data-if="has_selection">{{ selected_detail }}</span>
+			<div class="switch" data-if="has_selection" data-event-click="toggle_visible()"><div class="toggle" data-class-on="selected_visible"><div class="toggle-knob"/></div><span>Visible</span></div>
+			<div class="button small" data-if="has_selection" data-event-click="reset()">Reset</div>
+		</div>
+		<div class="hints">
+			<span class="hint"><span class="kbd">←↑↓→</span>Nudge</span>
+			<span class="hint"><span class="kbd">Shift</span>×10</span>
+			<span class="hint"><span class="kbd">Alt</span>No snapping</span>
+			<span class="hint"><span class="kbd">Tab</span>Next</span>
+			<span class="hint"><span class="kbd">R</span>Reset</span>
+			<span class="hint"><span class="kbd">Enter</span>Done</span>
+			<span class="hint"><span class="kbd">Esc</span>Cancel</span>
+		</div>
+	</div>
+</body>
+</rml>

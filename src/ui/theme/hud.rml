@@ -12,12 +12,17 @@
 	<link type="text/rcss" href="theme.rcss"/>
 	<link type="text/rcss" href="components.rcss"/>
 	<style>
+		/* the panel sits at the document's corner, sized to its content, so
+		   the HUD layer and the layout editor measure what shows. */
 		body {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
 			background-color: transparent;
 		}
 
 		#hud-content {
-			display: inline-flex;
+			display: flex;
 		}
 	</style>
 </head>

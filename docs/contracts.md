@@ -238,6 +238,11 @@ values are read once per frame and only the ones marked dirty are pushed.
   `set_hud_element_visible( )`, `set_hud_element_position( id, x, y )` (fractions of the
   screen), `set_hud_visible( )`, `hud_visible( )`. The HUD system (#14) owns the element
   registry and saved positions on top of these.
+- HUD layout editor (#189, appended): `set_hud_element_anchor( id, x, y )` picks the point of
+  the element (fractions of its own size) that `set_hud_element_position` places, top-left by
+  default; the UI keeps that point in place when the content or the screen changes size.
+  `hud_element_size( id, width, height, screen_width, screen_height )` gives the content's and
+  the screen's size in pixels, measured on frames drawn while a screen is open.
 - Theming (#126): `add_stylesheet( id, path )` applies an RCSS file after the client's theme
   to every document, screens, HUD elements and toasts, current and future; adding an id again
   replaces it and `remove_stylesheet( id )` restores the documents. `add_font( path )` loads a

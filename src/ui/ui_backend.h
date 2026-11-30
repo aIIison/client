@@ -72,6 +72,7 @@ namespace p2sr {
 			add_stylesheet,
 			remove_stylesheet,
 			add_font,
+			hud_anchor,
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -206,6 +207,11 @@ namespace p2sr {
 		using log_fn_t = void ( * )( const char* line );
 		static void set_log_sink( log_fn_t sink ) noexcept;
 
+		// a HUD element's content size and the screen's, in pixels, as the
+		// last frame drawn with a screen open measured them (the HUD layout
+		// editor's). false for an unknown id or one not measured yet.
+		bool hud_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const;
+
 	private:
 		struct variable_t {
 			char             m_name[ 64 ]{ };
@@ -245,6 +251,23 @@ namespace p2sr {
 			float                 m_x{ };
 			float                 m_y{ };
 			style_t               m_style;
+
+			// set_hud_element_anchor: the point of the content that sits at
+			// (m_x, m_y). anchored elements are placed in pixels from their
+			// measured content size, for the screen size they were placed at.
+			float        m_anchor_x{ };
+			float        m_anchor_y{ };
+			float        m_width{ };
+			float        m_height{ };
+			std::int32_t m_placed_width{ };
+			std::int32_t m_placed_height{ };
+		};
+
+		// one measured HUD element, published for hud_size( ).
+		struct hud_size_t {
+			std::string m_id;
+			float       m_width{ };
+			float       m_height{ };
 		};
 
 		// one add_stylesheet, in the order they were added.
@@ -273,6 +296,8 @@ namespace p2sr {
 		void        restyle_all( ) const;
 		std::string resolve( const std::string& path ) const;
 		bool        visible( ) const noexcept;
+		void        place_hud( hud_t& element ) const;
+		bool        measure_hud( );
 
 		std::mutex                  m_frame_mutex;    // held while a frame runs
 		std::mutex                  m_command_mutex;  // guards m_commands
@@ -317,5 +342,13 @@ namespace p2sr {
 
 		std::vector< capture_t > m_captures;  // guarded by m_command_mutex
 		std::atomic_bool         m_capture_pending{ };
+
+		// what hud_size( ) answers from: written by the render thread (with
+		// try_lock, only when a measurement changed), read by the game thread.
+		mutable std::mutex        m_size_mutex;
+		std::vector< hud_size_t > m_sizes;
+		std::int32_t              m_size_width{ };
+		std::int32_t              m_size_height{ };
+		bool                      m_sizes_stale{ };  // render thread only: a change not published yet
 	};
 }

@@ -538,8 +538,13 @@ namespace p2sr {
 		// only a test run waiting for a capture times the frame.
 		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
 		const auto before = timed ? std::chrono::steady_clock::now( ) : std::chrono::steady_clock::time_point{ };
-		if( documents )
+		if( documents ) {
 			m_context->Update( );
+			// an anchored element that changed size moved: laid out again
+			// before drawing, so it never shows a frame out of place.
+			if( measure_hud( ) )
+				m_context->Update( );
+		}
 		if( m_render->begin_frame( width, height ) ) {
 			m_render->draw_lines( lines, line_count );
 			if( documents )
@@ -566,6 +571,98 @@ namespace p2sr {
 				m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
 			}
 		}
+	}
+
+	void UiBackend::place_hud( hud_t& element ) const {
+		element.m_document->SetProperty( "position", "absolute" );
+		element.m_placed_width  = m_width;
+		element.m_placed_height = m_height;
+		// top-left anchored, as every element was before anchors: shares of
+		// the screen, which RmlUi keeps right through any resize itself.
+		if( element.m_anchor_x == 0.0f && element.m_anchor_y == 0.0f ) {
+			element.m_document->SetProperty( "left", Rml::ToString( element.m_x * 100.0f ) + "%" );
+			element.m_document->SetProperty( "top", Rml::ToString( element.m_y * 100.0f ) + "%" );
+			return;
+		}
+
+		const float left = element.m_x * static_cast< float >( m_width ) - element.m_anchor_x * element.m_width;
+		const float top  = element.m_y * static_cast< float >( m_height ) - element.m_anchor_y * element.m_height;
+		element.m_document->SetProperty( "left", Rml::ToString( left ) + "px" );
+		element.m_document->SetProperty( "top", Rml::ToString( top ) + "px" );
+	}
+
+	// the size of a HUD document's content: its body fills the screen, so
+	// what counts is how far its children reach from its corner.
+	namespace {
+		Rml::Vector2f content_size( Rml::ElementDocument* document ) {
+			const Rml::Vector2f origin = document->GetAbsoluteOffset( Rml::BoxArea::Border );
+			Rml::Vector2f       extent{ 0.0f, 0.0f };
+			for( int index = 0; index < document->GetNumChildren( ); ++index ) {
+				Rml::Element*       child  = document->GetChild( index );
+				const Rml::Vector2f offset = child->GetAbsoluteOffset( Rml::BoxArea::Border ) - origin;
+				const Rml::Vector2f size   = child->GetBox( ).GetSize( Rml::BoxArea::Border );
+				extent.x                   = std::max( extent.x, offset.x + size.x );
+				extent.y                   = std::max( extent.y, offset.y + size.y );
+			}
+
+			return extent;
+		}
+	}
+
+	// after a layout: anchored elements follow their content's size and the
+	// screen's; with a screen open (the HUD editor) every element is
+	// measured and published for hud_size( ). top-left elements cost nothing
+	// while no screen is open. true when an element moved.
+	bool UiBackend::measure_hud( ) {
+		const bool publish = m_open_screens.load( std::memory_order_relaxed ) > 0;
+		bool       moved{ };
+		for( hud_t& element : m_hud ) {
+			const bool anchored = element.m_anchor_x != 0.0f || element.m_anchor_y != 0.0f;
+			if( !element.m_document || ( !anchored && !publish ) )
+				continue;
+
+			const Rml::Vector2f size    = content_size( element.m_document );
+			const bool          resized = size.x != element.m_width || size.y != element.m_height;
+			element.m_width             = size.x;
+			element.m_height            = size.y;
+			m_sizes_stale               = m_sizes_stale || ( publish && resized );
+			if( anchored && ( resized || element.m_placed_width != m_width || element.m_placed_height != m_height ) ) {
+				place_hud( element );
+				moved = true;
+			}
+		}
+		if( publish && ( m_size_width != m_width || m_size_height != m_height ) )
+			m_sizes_stale = true;
+
+		// the game thread may be reading; try again next frame.
+		if( m_sizes_stale ) {
+			const std::unique_lock lock{ m_size_mutex, std::try_to_lock };
+			if( lock.owns_lock( ) ) {
+				m_sizes.clear( );
+				for( const hud_t& element : m_hud )
+					m_sizes.push_back( { element.m_id, element.m_width, element.m_height } );
+				m_size_width  = m_width;
+				m_size_height = m_height;
+				m_sizes_stale = false;
+			}
+		}
+
+		return moved;
+	}
+
+	bool UiBackend::hud_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const {
+		const std::lock_guard lock{ m_size_mutex };
+		for( const hud_size_t& size : m_sizes ) {
+			if( size.m_id == id && size.m_width > 0.0f && size.m_height > 0.0f ) {
+				width         = size.m_width;
+				height        = size.m_height;
+				screen_width  = static_cast< float >( m_size_width );
+				screen_height = static_cast< float >( m_size_height );
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	void UiBackend::request_capture( const char* path, std::uint32_t delay_ms ) {
@@ -923,6 +1020,7 @@ namespace p2sr {
 				if( it->m_document )
 					it->m_document->Close( );
 				m_hud.erase( it );
+				m_sizes_stale = true;
 				break;
 			}
 			break;
@@ -945,9 +1043,17 @@ namespace p2sr {
 
 				element.m_x = command.m_x;
 				element.m_y = command.m_y;
-				element.m_document->SetProperty( "position", "absolute" );
-				element.m_document->SetProperty( "left", Rml::ToString( command.m_x * 100.0f ) + "%" );
-				element.m_document->SetProperty( "top", Rml::ToString( command.m_y * 100.0f ) + "%" );
+				place_hud( element );
+			}
+			break;
+		case kind_t::hud_anchor:
+			for( hud_t& element : m_hud ) {
+				if( element.m_id != command.m_name || !element.m_document )
+					continue;
+
+				element.m_anchor_x = command.m_x;
+				element.m_anchor_y = command.m_y;
+				place_hud( element );
 			}
 			break;
 		case kind_t::add_stylesheet: {
