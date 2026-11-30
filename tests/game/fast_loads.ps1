@@ -44,9 +44,9 @@ foreach ($line in Get-Content -LiteralPath $console) {
     }
 }
 
-# the cfg's loads in order: three CM restarts (off, on, off), then three
-# changelevels and three save loads the same way.
-$kinds = @('cm', 'cm', 'cm', 'changelevel', 'changelevel', 'changelevel', 'save', 'save', 'save')
+# the cfg's loads in order: three changelevels (off, on, off), then three
+# save loads and three CM restarts the same way.
+$kinds = @('changelevel', 'changelevel', 'changelevel', 'save', 'save', 'save', 'cm', 'cm', 'cm')
 $states = @('off', 'on', 'off') * 3
 $timed = @($records.Values | Where-Object { $_.Value -notmatch 'unmarked' })
 $failed = $false
