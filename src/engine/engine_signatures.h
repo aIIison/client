@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 namespace p2sr::game {
 
@@ -111,6 +112,15 @@ namespace p2sr::game {
 		// (docs/re/input_hud.md, #145). null: the bridge sees one per tick.
 		const char* player_process_usercmds{ };
 		std::size_t player_process_usercmds_prologue{ };
+
+		// a coop guest (#103, docs/re/coop.md). IVModelInfoClient::
+		// GetModelIndex, a slot later on GCC for the destructor pair; 0:
+		// unavailable, and the guest's cm_flags stays off.
+		std::size_t model_info_get_model_index_slot{ };
+		// ScoreboardTempUpdate's user message type: its place in the game's
+		// RegisterUserMessages, which server and client share. -1: unknown,
+		// and coop finishes aren't seen.
+		std::int32_t scoreboard_message_type{ -1 };
 
 		// server entity fields, as byte offsets into the entity.
 		std::ptrdiff_t entity_class_name{ };       // string_t m_iClassname

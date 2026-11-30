@@ -62,6 +62,12 @@ namespace p2sr::game {
 			// player_process_usercmds isn't found on Linux yet (#152,
 			// docs/re/input_hud.md): the bridge sees one user command per tick there.
 
+			// docs/re/coop.md: the message order is the game's shared code,
+			// so it is the same as on Windows (unverified on Linux, #165).
+			// GetModelIndex's slot isn't checked on Linux yet: the guest's
+			// cm_flags stays off there until #165.
+			signatures.scoreboard_message_type = 60;
+
 			signatures.entity_class_name      = 0x68;
 			signatures.entity_flags           = 0xd4;
 			signatures.entity_target_name     = 0xd8;

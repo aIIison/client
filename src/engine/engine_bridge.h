@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "bridge_logic.h"
 #include "console_commands.h"
+#include "coop_logic.h"
 #include "detour.h"
 #include "events.h"
 #include "frame_metrics.h"
@@ -171,6 +172,31 @@ namespace p2sr {
 			return m_start_single_player && !m_hooks_removed;
 		}
 
+		// coop (#103, docs/re/coop.md): the partner as the detection channel
+		// knows it, and its coop protocol (0 unless it runs P2SR).
+		coop_partner_t coop_partner( ) const noexcept {
+			return m_coop.partner( );
+		}
+
+		std::int32_t coop_partner_protocol( ) const noexcept {
+			return m_coop.protocol( );
+		}
+
+		// the host's half of the channel: one line for the guest's
+		// p2sr_coop_sync, which runs it as "p2sr_coop_sync <line>". false
+		// unless this is the host of a guest known to run P2SR and the line
+		// is coop_line_safe; a stock guest never gets a command. a handful
+		// per attempt, never per frame (its reliable stream). game thread only.
+		bool send_coop_sync( const char* line );
+
+		// the guest's half: every sync line from a P2SR host, its arguments
+		// after the command name. null stops. game thread only.
+		using coop_sync_fn_t = void ( * )( void* context, std::int32_t count, const char* const* arguments );
+		void set_coop_sync_listener( coop_sync_fn_t listener, void* context ) noexcept {
+			m_coop_sync_listener = listener;
+			m_coop_sync_context  = context;
+		}
+
 		// removes every hook and command; safe to call twice. the game's own
 		// shutdown already does this while its modules are still loaded.
 		void remove( );
@@ -223,6 +249,7 @@ namespace p2sr {
 		using ui_game_data_fn_t         = void*(P2SR_CDECL*)( );
 		using start_single_player_fn_t  = void( P2SR_THISCALL* )( void* self, const char* map, const char* save, const char* play );
 		using process_usercmds_fn_t     = void( P2SR_THISCALL* )( void* self, std::uint8_t* commands, int count, int total, int dropped, bool paused );
+		using dispatch_user_message_fn_t = bool( P2SR_THISCALL* )( void* self, int type, void* data );
 
 		static EngineBridge* m_instance;
 
@@ -241,6 +268,7 @@ namespace p2sr {
 		static std::atomic< portal_placement_fn_t >     m_original_portal_placement;
 		static std::atomic< end_touch_fn_t >            m_original_end_touch;
 		static std::atomic< process_usercmds_fn_t >     m_original_process_usercmds;
+		static std::atomic< dispatch_user_message_fn_t > m_original_dispatch_user_message;
 
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
 		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
@@ -257,6 +285,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK PortalPlacement( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
 		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, std::uint8_t* commands, int count, int total, int dropped, bool paused );
+		static bool P2SR_THISCALL_HOOK DispatchUserMessage( void* self P2SR_EDX, int type, void* data );
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
@@ -268,6 +297,9 @@ namespace p2sr {
 		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugCoopCommand( const sdk::CCommand& command );
 
 		// engine_bridge.cpp
 		void watch( );
@@ -294,6 +326,41 @@ namespace p2sr {
 		void*        player_entity( std::int32_t number ) const noexcept;
 		std::int32_t player_number( const void* entity ) const noexcept;
 		float        seconds_taken( ) const noexcept;
+
+		// the networked fields a coop guest reads from client entities, as
+		// offsets into the entity; -1 where the client has none.
+		struct client_fields_t {
+			const sdk::client_class_t* m_base_animating{ };
+			const sdk::client_class_t* m_portal{ };
+			std::int32_t               m_seconds_taken{ -1 };     // CPortal_Player m_StatsThisLevel.fNumSecondsTaken
+			std::int32_t               m_portals_placed{ -1 };    // CPortal_Player m_StatsThisLevel.iNumPortalsPlaced
+			std::int32_t               m_team{ -1 };              // CPortal_Player m_iTeamNum
+			std::int32_t               m_skin{ -1 };              // CBaseAnimating m_nSkin
+			std::int32_t               m_model_index{ -1 };       // CBaseAnimating m_nModelIndex
+			std::int32_t               m_portal_origin{ -1 };     // CProp_Portal m_vecOrigin
+			std::int32_t               m_portal_secondary{ -1 };  // CProp_Portal m_bIsPortal2
+			std::int32_t               m_portal_activated{ -1 };  // CProp_Portal m_bActivated
+			std::int32_t               m_portal_fired_by{ -1 };   // CProp_Portal m_hFiredByPlayer
+		};
+
+		// one of the local player's portals and where it was last seen.
+		struct seen_portal_t {
+			std::int32_t m_index{ -1 };
+			vector_t     m_origin{ };
+		};
+
+		// coop_bridge.cpp
+		void         install_coop( );
+		void         coop_frame( bool playing );
+		void         coop_game_frame( );
+		void         guest_frame( );
+		void         guest_portals( const void* player, std::int32_t local, std::int32_t tick );
+		void         guest_flags( const void* player, std::int32_t tick );
+		void         on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
+		void*        client_entity( std::int32_t index ) const noexcept;
+		std::int32_t end_node_model( ) const noexcept;
+		void         reset_guest( ) noexcept;
+		void         print_coop_status( print_fn_t print, void* context ) const;
 
 		// p2sr_debug_events: 0 off, 1 every event but frame, 2 frame too.
 		void set_debug_events( int level );
@@ -354,10 +421,13 @@ namespace p2sr {
 		Detour  m_accept_input;
 		Detour  m_portal_placement;
 		Detour  m_process_usercmds;
+		VmtHook m_dispatch_user_message;
 
 		// which events have their hooks in; available( ) also needs the
-		// server for the server-only ones.
+		// server for the server-only ones, or on a coop guest the guest's
+		// own source for them.
 		bool m_hooked[ event_count ]{ };
+		bool m_guest_source[ event_count ]{ };
 
 		// frame and level state.
 		LevelTracker                          m_level;
@@ -365,6 +435,7 @@ namespace p2sr {
 		std::uint64_t                         m_frame{ };
 		std::chrono::steady_clock::time_point m_last_frame{ };
 		bool                                  m_server_active{ };  // GameFrame ran since the level loaded
+		bool                                  m_server_seen{ };    // GameFrame ran since the client connected: the role is host
 		coop_role_t                           m_role{ coop_role_t::none };
 		player_state_t                        m_server_players[ 2 ]{ };
 		bool                                  m_alive[ 2 ]{ };
@@ -372,6 +443,27 @@ namespace p2sr {
 		std::uint32_t                         m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		char                                  m_demo_name[ 260 ]{ };
 		int                                   m_debug_events{ };
+
+		// coop (coop_bridge.cpp).
+		CoopPartnerTracker                    m_coop;
+		std::chrono::steady_clock::time_point m_coop_epoch{ };
+		coop_sync_fn_t                        m_coop_sync_listener{ };
+		void*                                 m_coop_sync_context{ };
+		sdk::IVEngineServer*                  m_engine_server{ };
+		sdk::IClientEntityList*               m_entity_list{ };
+		sdk::IVModelInfoClient*               m_model_info{ };
+		client_fields_t                       m_client_fields;
+		std::uint32_t                         m_host_poll{ };              // server ticks until the guest's setting is read again
+		bool                                  m_guest_primed{ };           // the guest's portal count was read this level
+		std::int32_t                          m_guest_portals{ };          // the local player's portals placed, last seen
+		std::int32_t                          m_guest_pending_portals{ };  // placements whose portal wasn't seen moving yet
+		std::uint32_t                         m_guest_pending_frames{ };
+		seen_portal_t                         m_seen_portals[ 4 ]{ };
+		std::int32_t                          m_end_node_index{ -1 };
+		const void*                           m_end_node{ };
+		std::uint32_t                         m_end_node_search{ };  // frames until the next search
+		std::int32_t                          m_scoreboard_portals{ -1 };  // the last ScoreboardTempUpdate
+		std::int32_t                          m_scoreboard_centiseconds{ -1 };
 	};
 
 }

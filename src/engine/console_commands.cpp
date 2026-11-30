@@ -7,8 +7,8 @@ namespace p2sr {
 	    : m_name{ command_name }, m_help{ command_help }, m_flags{ command_flags } {
 	}
 
-	con_command_t::con_command_t( const char* command_name, const char* command_help, callback_fn_t command_callback )
-	    : con_command_base_t{ command_name, command_help, 0 }, m_callback{ command_callback }, m_callback_flags{ new_callback } {
+	con_command_t::con_command_t( const char* command_name, const char* command_help, callback_fn_t command_callback, int command_flags )
+	    : con_command_base_t{ command_name, command_help, command_flags }, m_callback{ command_callback }, m_callback_flags{ new_callback } {
 	}
 
 	bool ConsoleCommandRegistry::connect( sdk::ICvar* cvar ) {
@@ -29,12 +29,12 @@ namespace p2sr {
 		return m_command_vmt != nullptr;
 	}
 
-	bool ConsoleCommandRegistry::add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion ) {
+	bool ConsoleCommandRegistry::add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion, int flags ) {
 		// Source expects the object layout declared in console_commands.h.
 		if( !m_cvar || !m_command_vmt || !callback )
 			return false;
 
-		auto command   = std::make_unique< con_command_t >( name, help, callback );
+		auto command   = std::make_unique< con_command_t >( name, help, callback, flags );
 		command->m_vmt = m_command_vmt;
 		if( completion ) {
 			command->m_completion_callback = completion;

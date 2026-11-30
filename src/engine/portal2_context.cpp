@@ -37,6 +37,9 @@ namespace p2sr {
 		m_base_client     = client.get< sdk::IBaseClientDLL >( );
 		m_material_system = materials.get< sdk::IMaterialSystem >( );
 		m_surface         = surface.get< sdk::ISurface >( );
+		m_engine_server   = engine.get< sdk::IVEngineServer >( );
+		m_model_info      = engine.get< sdk::IVModelInfoClient >( );
+		m_entity_list     = client.get< sdk::IClientEntityList >( );
 
 		if( m_cvar )
 			return;
@@ -55,6 +58,9 @@ namespace p2sr {
 		m_base_client     = nullptr;
 		m_material_system = nullptr;
 		m_surface         = nullptr;
+		m_engine_server   = nullptr;
+		m_model_info      = nullptr;
+		m_entity_list     = nullptr;
 	}
 
 	IDirect3DDevice9* find_dxvk_device( const portal2_modules_t& modules ) noexcept {

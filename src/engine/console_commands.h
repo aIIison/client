@@ -39,7 +39,7 @@ namespace p2sr {
 		static constexpr std::uint8_t has_completion{ 0x01 };
 		static constexpr std::uint8_t new_callback{ 0x02 };
 
-		con_command_t( const char* name, const char* help, callback_fn_t callback );
+		con_command_t( const char* name, const char* help, callback_fn_t callback, int flags = 0 );
 
 		callback_fn_t            m_callback{ };
 		completion_callback_fn_t m_completion_callback{ };
@@ -65,6 +65,12 @@ namespace p2sr {
 		int value_integer( ) const noexcept {
 			return m_parent ? m_parent->m_integer : m_integer;
 		}
+
+		// the value as text; never null.
+		const char* value_text( ) const noexcept {
+			const char* text = m_parent ? m_parent->m_string : m_string;
+			return text ? text : "";
+		}
 	};
 
 	static_assert( sizeof( con_command_base_t ) == 24, "Portal 2 ConCommandBase ABI changed" );
@@ -75,13 +81,20 @@ namespace p2sr {
 	constexpr int cvar_flag_development_only{ 1 << 1 };
 	constexpr int cvar_flag_hidden{ 1 << 4 };
 	constexpr int cvar_flag_cheat{ 1 << 14 };
+	// a ConVar the engine sends to the server with the player's settings
+	// (docs/re/coop.md, "Userinfo settings").
+	constexpr int cvar_flag_userinfo{ 1 << 9 };
+	// a command a remote server may run on this client; without it the
+	// engine refuses the server's command with a warning (docs/re/coop.md).
+	constexpr int cvar_flag_server_can_execute{ 1 << 28 };
 
 	class ConsoleCommandRegistry {
 	public:
 		using callback_fn_t   = con_command_t::callback_fn_t;
 		using completion_fn_t = con_command_t::completion_callback_fn_t;
 		bool connect( sdk::ICvar* cvar );
-		bool add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion = nullptr );
+		// flags are cvar_flag_* values; none by default.
+		bool add( const char* name, const char* help, callback_fn_t callback, completion_fn_t completion = nullptr, int flags = 0 );
 		bool remove_flags( const char* name, int flags );
 		// unregisters and frees one command this registry added; false when it
 		// added none of that name.

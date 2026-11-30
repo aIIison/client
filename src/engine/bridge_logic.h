@@ -51,6 +51,10 @@ namespace p2sr {
 		// the player reached the end flags with this value: the chamber is done.
 		cm_timer_change_t finish( float seconds, std::int32_t tick, float interval ) noexcept;
 
+		// the chamber is done and the game counted this many ticks: a coop
+		// guest learns them from ScoreboardTempUpdate (coop_logic.h).
+		cm_timer_change_t finish_ticks( std::int32_t ticks, std::int32_t tick ) noexcept;
+
 		// the level ends; a running attempt stops unfinished.
 		cm_timer_change_t level_end( std::int32_t tick ) noexcept;
 

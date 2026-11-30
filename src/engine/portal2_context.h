@@ -60,6 +60,18 @@ namespace p2sr {
 			return m_surface;
 		}
 
+		sdk::IVEngineServer* engine_server( ) const noexcept {
+			return m_engine_server;
+		}
+
+		sdk::IVModelInfoClient* model_info( ) const noexcept {
+			return m_model_info;
+		}
+
+		sdk::IClientEntityList* entity_list( ) const noexcept {
+			return m_entity_list;
+		}
+
 	private:
 		sdk::ICvar*           m_cvar{ };
 		sdk::IVEngineClient*  m_engine_client{ };
@@ -67,6 +79,9 @@ namespace p2sr {
 		sdk::IBaseClientDLL*  m_base_client{ };
 		sdk::IMaterialSystem* m_material_system{ };
 		sdk::ISurface*        m_surface{ };
+		sdk::IVEngineServer*    m_engine_server{ };
+		sdk::IVModelInfoClient* m_model_info{ };
+		sdk::IClientEntityList* m_entity_list{ };
 	};
 
 	// resolve the one live D3D9 device stored by Portal 2's Vulkan shader API.

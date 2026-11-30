@@ -118,8 +118,15 @@ namespace p2sr {
 		if( !m_running )
 			return { };
 
-		m_seconds  = seconds;
-		m_ticks    = ticks_from_seconds( seconds, interval );
+		m_seconds = seconds;
+		return finish_ticks( ticks_from_seconds( seconds, interval ), tick );
+	}
+
+	cm_timer_change_t CmTimerTracker::finish_ticks( std::int32_t ticks, std::int32_t tick ) noexcept {
+		if( !m_running )
+			return { };
+
+		m_ticks    = ticks;
 		m_finished = true;
 		return stop( tick, true );
 	}
