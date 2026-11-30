@@ -388,7 +388,8 @@ namespace p2sr::triggers {
 				continue;
 
 			const bool          chosen = static_cast< std::int32_t >( index ) == selected;
-			const std::uint32_t colour = chosen ? selected_colour : rule.m_kind == rule_kind_t::portal ? portal_colour : zone_colour;
+			const std::uint32_t colour = chosen ? selected_colour : rule.m_kind == rule_kind_t::portal ? portal_colour
+			                                                                                           : zone_colour;
 			const zone_t&       zone   = rule.m_zone;
 			const vector_t      label{ zone.m_center.m_x, zone.m_center.m_y, zone.m_center.m_z + zone.m_size.m_z / 2.0f };
 			if( !draw.add_box( zone.m_center, zone.m_size, zone.m_angle, colour ) || !draw.add_text( label, rule.m_name.c_str( ), colour ) )

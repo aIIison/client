@@ -40,7 +40,7 @@ namespace p2sr::triggers {
 				if( name.size( ) <= length || name.compare( name.size( ) - length, length, set_extension ) != 0 )
 					continue;
 
-				const std::string map = name.substr( 0, name.size( ) - length );
+				const std::string map   = name.substr( 0, name.size( ) - length );
 				auto              found = std::find_if( entries.begin( ), entries.end( ), [ &map ]( const set_entry_t& entry ) {
                     return entry.m_map == map;
                 } );
@@ -131,7 +131,8 @@ namespace p2sr::triggers {
 
 		const cm_map_t*         chamber    = find_cm_map( row.m_map );
 		const transition_map_t* transition = chamber ? nullptr : find_transition_map( row.m_map );
-		copy_text( row.m_title, chamber ? chamber->m_name : transition ? transition->m_name : row.m_map );
+		copy_text( row.m_title, chamber ? chamber->m_name : transition ? transition->m_name
+		                                                               : row.m_map );
 		copy_text( row.m_state, entry.m_user ? "Your set" : "Base set" );
 
 		const bool has_commit = commit && commit[ 0 ];
@@ -161,8 +162,8 @@ namespace p2sr::triggers {
 		if( !sources.m_ui || !sources.m_user_data )
 			return false;
 
-		m_sources = sources;
-		m_user_data = sources.m_user_data;
+		m_sources             = sources;
+		m_user_data           = sources.m_user_data;
 		m_sources.m_user_data = m_user_data.c_str( );
 		m_rows.assign( max_rows, page_row_t{ } );
 		std::snprintf( m_folder, sizeof( m_folder ), "%s/triggers", m_user_data.c_str( ) );
@@ -251,7 +252,8 @@ namespace p2sr::triggers {
 		else
 			std::snprintf( m_status, sizeof( m_status ), "%zu maps, %zu of yours", entries.size( ), yours );
 		if( m_sources.m_settings )
-			m_sources.m_settings->set_page_subtitle( page_id, yours ? m_status : commit.m_commit.empty( ) ? "Base sets" : "Base sets only" );
+			m_sources.m_settings->set_page_subtitle( page_id, yours ? m_status : commit.m_commit.empty( ) ? "Base sets"
+			                                                                                              : "Base sets only" );
 
 		m_sources.m_ui->dirty_all( m_model );
 	}

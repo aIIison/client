@@ -572,7 +572,7 @@ namespace p2sr::triggers {
 		m_selected_zone               = m_editor.selected_zone( ) != nullptr;
 		m_zone_text[ 0 ]              = '\0';
 		if( m_has_selection ) {
-			const rule_t& rule = set.m_rules[ static_cast< std::size_t >( selected ) ];
+			const rule_t&  rule   = set.m_rules[ static_cast< std::size_t >( selected ) ];
 			const action_t action = rule.m_action == action_t::inherit ? set.m_default_action : rule.m_action;
 			m_selected_action     = static_cast< std::int32_t >( action == action_t::force_start ? action_t::start : action );
 			copy_text( m_selected_name, rule.m_name.c_str( ) );
@@ -610,7 +610,7 @@ namespace p2sr::triggers {
 		}
 
 		const char* reason{ };
-		m_can_pick    = inputs_available( reason );
+		m_can_pick = inputs_available( reason );
 		copy_text( m_inputs_reason, reason );
 		m_input_count = 0;
 		for( std::size_t index = 0; index < m_inputs.count( ) && index < m_input_rows.size( ); ++index ) {
@@ -645,9 +645,9 @@ namespace p2sr::triggers {
 	// ---- events and keys ------------------------------------------------------------
 
 	void TriggerTools::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		auto&             tools = *static_cast< TriggerTools* >( context );
-		const char*       map   = event.m_map ? event.m_map : "";
-		const bool        same  = std::strcmp( map, tools.m_map ) == 0;
+		auto&       tools = *static_cast< TriggerTools* >( context );
+		const char* map   = event.m_map ? event.m_map : "";
+		const bool  same  = std::strcmp( map, tools.m_map ) == 0;
 		copy_text( tools.m_map, map );
 
 		// a restart keeps the edit; another map ends it.
@@ -719,7 +719,7 @@ namespace p2sr::triggers {
 			stop( );
 			done( true );
 		} else if( std::strcmp( verb, "view" ) == 0 ) {
-			const bool on = std::strcmp( value, "0" ) != 0;
+			const bool       on   = std::strcmp( value, "0" ) != 0;
 			const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
 			done( ( !on || run_mode::require_practice( mode, view_tool ) ) && m_sources.m_set_view && m_sources.m_set_view( m_sources.m_context, on ) );
 		} else if( std::strcmp( verb, "inputs" ) == 0 ) {

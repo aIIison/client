@@ -54,7 +54,7 @@ namespace p2sr::triggers {
 	// one input that just fired, in the panel's list.
 	struct editor_input_row_t {
 		std::int32_t m_index;
-		char         m_name[ 120 ];   // target (or class) and input
+		char         m_name[ 120 ];    // target (or class) and input
 		char         m_detail[ 120 ];  // class and parameter
 	};
 

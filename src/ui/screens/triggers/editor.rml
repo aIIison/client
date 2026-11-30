@@ -77,6 +77,12 @@
 			flex: 1 1 auto;
 		}
 
+		.rule-action {
+			font-size: 12dp;
+			font-weight: 600;
+			color: #5B9DFF;
+		}
+
 		.rule-kind {
 			width: 52dp;
 			font-size: 12dp;
@@ -156,7 +162,7 @@
 			<div class="section">SPLITS, IN ORDER</div>
 			<div data-for="rule : rules">
 				<div class="rule" data-class-selected="rule.selected" data-event-click="select(rule.index)">
-					<span class="rule-kind">{{ rule.kind }}</span><span class="rule-name">{{ rule.name }}</span><span class="tag">{{ rule.action }}</span>
+					<span class="rule-kind">{{ rule.kind }}</span><span class="rule-name">{{ rule.name }}</span><span class="rule-action">{{ rule.action }}</span>
 				</div>
 			</div>
 			<div class="controls">

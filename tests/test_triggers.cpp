@@ -936,7 +936,7 @@ namespace p2sr::tests {
 			ok = ok && editor.add_input( input_of( "door", "prop_door", "Open" ) ) && editor.add_input( input_of( "", "logic_auto", "OnMapSpawn" ) ) &&
 			     editor.add_input( input_of( "door", "prop_door", "Open", "1" ) ) && !editor.add_input( input_of( "door", "prop_door", "" ) );
 			const std::vector< rule_t >& rules = editor.set( ).m_rules;
-			ok = ok && rules.size( ) == 3 && rules[ 0 ].m_name == "door Open" && rules[ 0 ].m_target_name == "door" && rules[ 0 ].m_class_name.empty( ) &&
+			ok                                 = ok && rules.size( ) == 3 && rules[ 0 ].m_name == "door Open" && rules[ 0 ].m_target_name == "door" && rules[ 0 ].m_class_name.empty( ) &&
 			     !rules[ 0 ].m_has_parameter && rules[ 1 ].m_name == "logic_auto OnMapSpawn" && rules[ 1 ].m_class_name == "logic_auto" && rules[ 2 ].m_name == "door Open 2" &&
 			     rules[ 2 ].m_has_parameter && rules[ 2 ].m_parameter == "1" && editor.selected( ) == 2 && editor.dirty( );
 
@@ -946,7 +946,7 @@ namespace p2sr::tests {
 			// renaming keeps names unique and moves "after" references along.
 			editor.add_zone( { 0.0f, 0.0f, 0.0f } );
 			const_cast< trigger_set_t& >( editor.set( ) ).m_rules[ 5 ].m_after = "door Open";
-			ok = ok && !editor.rename( 0, "Split 1" ) && !editor.rename( 0, "" ) && editor.rename( 0, "Door" ) && rules[ 0 ].m_name == "Door" && rules[ 5 ].m_after == "Door";
+			ok                                                                 = ok && !editor.rename( 0, "Split 1" ) && !editor.rename( 0, "" ) && editor.rename( 0, "Door" ) && rules[ 0 ].m_name == "Door" && rules[ 5 ].m_after == "Door";
 
 			// reordering moves the rule and keeps it selected.
 			ok = ok && editor.reorder( 5, -5 ) && rules[ 0 ].m_name == "Split 3" && rules[ 1 ].m_name == "Door" && editor.selected( ) == 0 && !editor.reorder( 0, -1 ) &&
@@ -989,12 +989,12 @@ namespace p2sr::tests {
 			Editor editor;
 			editor.begin( "mp_coop_doors", &loaded, set_origin_t::base );
 			const std::size_t added = loaded.m_rules.size( );
-			ok = ok && editor.add_zone( { 10.0f, 20.0f, 30.0f } ) && editor.rotate_zone( added, 45.0f ) && editor.rename( added, "Ledge" ) && editor.reorder( added, -1 );
+			ok                      = ok && editor.add_zone( { 10.0f, 20.0f, 30.0f } ) && editor.rotate_zone( added, 45.0f ) && editor.rename( added, "Ledge" ) && editor.reorder( added, -1 );
 
 			// the user folder doesn't exist yet: saving makes it.
-			ok = ok && editor.save( folder.c_str( ), error ) && editor.origin( ) == set_origin_t::user && !editor.dirty( );
+			ok                          = ok && editor.save( folder.c_str( ), error ) && editor.origin( ) == set_origin_t::user && !editor.dirty( );
 			const std::string user_text = read_text( user_path( folder.c_str( ), "mp_coop_doors" ) );
-			ok = ok && user_text == write_set( editor.set( ) ) && read_text( base_path( folder.c_str( ), "mp_coop_doors" ) ) == base_before;
+			ok                          = ok && user_text == write_set( editor.set( ) ) && read_text( base_path( folder.c_str( ), "mp_coop_doors" ) ) == base_before;
 
 			// the round trip: what loads is what was edited, and the user file wins.
 			trigger_set_t reloaded;
@@ -1046,7 +1046,7 @@ namespace p2sr::tests {
 			write_file( user_path( folder.c_str( ), "sp_mine" ), write_set( doors ) );
 
 			const std::vector< set_entry_t > sets = list_sets( folder.c_str( ) );
-			ok = ok && sets.size( ) == 3 && sets[ 0 ].m_map == "mp_coop_doors" && sets[ 0 ].m_user && sets[ 0 ].m_base && sets[ 1 ].m_map == "sp_a1_intro1" && !sets[ 1 ].m_user &&
+			ok                                    = ok && sets.size( ) == 3 && sets[ 0 ].m_map == "mp_coop_doors" && sets[ 0 ].m_user && sets[ 0 ].m_base && sets[ 1 ].m_map == "sp_a1_intro1" && !sets[ 1 ].m_user &&
 			     sets[ 1 ].m_base && sets[ 2 ].m_map == "sp_mine" && sets[ 2 ].m_user && !sets[ 2 ].m_base && list_sets( root.file( "nothing" ).c_str( ) ).empty( );
 
 			page_row_t row;
@@ -1062,7 +1062,7 @@ namespace p2sr::tests {
 			ok = ok && export_user_set( folder.c_str( ), "mp_coop_doors", path, error ) && path == root.file( "triggers/export/mp_coop_doors.cfg" );
 			std::vector< trigger_set_t > imported;
 			const std::string            exported = read_text( path );
-			ok = ok && import_sar( exported.data( ), exported.size( ), imported, error ) && imported.size( ) == 1 && imported[ 0 ].m_rules.size( ) == 2 &&
+			ok                                    = ok && import_sar( exported.data( ), exported.size( ), imported, error ) && imported.size( ) == 1 && imported[ 0 ].m_rules.size( ) == 2 &&
 			     !export_user_set( folder.c_str( ), "sp_a1_intro1", path, error );
 
 			// revert deletes the user file only: the base set is active again.
@@ -1082,7 +1082,7 @@ namespace p2sr::tests {
 			sources.m_ui        = &ui;
 			sources.m_user_data = folder.c_str( );
 			sources.m_state     = &state;
-			ok = ok && page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 2 ].m_current && page.rows( )[ 2 ].m_user && !page.revert( 1 ) && page.export_set( 2 ) &&
+			ok                  = ok && page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 2 ].m_current && page.rows( )[ 2 ].m_user && !page.revert( 1 ) && page.export_set( 2 ) &&
 			     page.revert( 2 ) && page.row_count( ) == 2;
 			page.remove( );
 
@@ -1156,7 +1156,7 @@ namespace p2sr::tests {
 			fixture->m_mode = run_mode_t::practice;
 			tools.set_editor_enabled( true );
 			fixture->m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
-			ok = ok && tools.drop_zone( ) && tools.editor( ).editing( ) && tools.editor( ).set( ).m_rules.size( ) == 1 && fixture->m_draw.count( ) == 2 + 7 && tools.drawing( );
+			ok                                   = ok && tools.drop_zone( ) && tools.editor( ).editing( ) && tools.editor( ).set( ).m_rules.size( ) == 1 && fixture->m_draw.count( ) == 2 + 7 && tools.drawing( );
 			fixture->command( tools, "rename", "Ledge" );
 			fixture->command( tools, "action", "stop" );
 			fixture->command( tools, "save" );

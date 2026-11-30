@@ -1,0 +1,52 @@
+#pragma once
+
+#include "config.h"
+#include "events.h"
+#include "game_state.h"
+#include "screen_lines.h"
+#include "settings/settings_screen.h"
+#include "triggers/trigger_tools.h"
+#include "triggers/triggers_page.h"
+#include "ui.h"
+#include "world_draw.h"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+// ui_sandbox --triggers [page|editor]: the Triggers page in Settings over a
+// made-up user data folder (base sets at a commit, two of the player's own),
+// or the trigger editor's panel in practice mode on sp_a1_intro3 with a few
+// entity inputs that just fired. The editor draws its zones through the
+// world overlay with a fixed camera, so dragging a handle with the mouse
+// works here as in game. The folder is a temporary one, removed at the end.
+namespace p2sr::sandbox {
+	class SampleTriggers {
+	public:
+		SampleTriggers( Ui& ui, Config& config, settings::SettingsScreen& settings );
+		~SampleTriggers( );
+		SampleTriggers( const SampleTriggers& )            = delete;
+		SampleTriggers& operator=( const SampleTriggers& ) = delete;
+
+		// the settings screen is installed already; editor opens the panel,
+		// anything else the page.
+		bool start( const std::string& screen );
+
+		// once a frame: the overlay's shapes into the UI's lines.
+		void tick( std::int32_t width, std::int32_t height );
+
+	private:
+		Ui&                            m_ui;
+		Config&                        m_config;
+		settings::SettingsScreen&      m_settings;
+		Events                         m_events;
+		game_state_t                   m_state{ };
+		std::string                    m_folder;
+		std::unique_ptr< WorldDraw >   m_draw;
+		std::unique_ptr< ScreenLines > m_lines;
+		float                          m_width{ 1600.0f };
+		float                          m_height{ 900.0f };
+		triggers::TriggersPage         m_page;
+		triggers::TriggerTools         m_tools;
+	};
+}

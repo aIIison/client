@@ -75,6 +75,62 @@ default) is off; then the client makes no request at all.
   reads `up to date`, `updated to <commit>`, `checked within the last day` or `off`.
 - **Stopping.** Quitting cancels a download in flight; the next due check starts over.
 
+## Making and managing sets in game
+
+Everything here is in `src/features/triggers/`: `trigger_editor.h` is the editing logic (pure,
+unit tested), `trigger_tools.h` the editor panel, the world overlay, the keys and
+`p2sr_trigger`, and `triggers_page.h` the Triggers page.
+
+### The trigger editor (Practice mode)
+
+The `trigger_editor` row is practice only: in Run mode the keys and `p2sr_trigger` refuse with
+the practice tools' message, and switching to Run mode while editing stops the edit.
+
+- **F7** (*Settings → Triggers → Trigger editor*) opens the editor panel on the loaded map's
+  set: your own file if there is one, else the base set, else a new set named after the map.
+  A user file that can't be read is not replaced; the editor says why.
+- **F8** (*Drop a split zone*) drops a zone where you stand (64 × 64 × 80 units, from your
+  feet up), named `Split <n>`, starting an edit if none runs. The panel has the same button.
+- In the panel, the game shows through on the left. Click near a handle of the selected zone
+  (the small boxes on each face and at its centre) and drag: a face moves along its axis while
+  the opposite face stays, the centre moves the zone across the floor. Clicking another zone's
+  centre selects it. *Turn left* and *Turn right* rotate the zone by 15 degrees.
+- *Inputs that just fired* lists the newest distinct entity inputs since the edit started;
+  clicking one adds an `entity` rule for it (by target name, or by class when the entity has
+  no name; with its parameter). As a coop guest of a stock host entity inputs only run on the
+  host's server ([docs/re/coop.md](re/coop.md)), so the list says so and stays empty; zones
+  still work.
+- Rules can be renamed (rules that wait for one with `after` follow the new name), moved up
+  and down, removed (rules that waited for it no longer wait), and set to Start, Split or Stop.
+- **Save and test** validates the set and writes `<user data>/triggers/user/<map>.triggers.json`
+  in the format below (never anything under `triggers/base/`). The matcher reads the map's set
+  again at once, so the next attempt uses it. *Hide* (or Esc) closes the panel and keeps
+  editing; *Stop editing* drops unsaved changes. A restart keeps the edit; loading another map
+  ends it.
+
+From the console, `p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action
+start|split|stop|rotate <degrees>|list|save|done|view 0|1` does the same on the selected rule.
+
+### The world overlay and the trigger view
+
+While editing, every zone, portal and jump rule of the set is drawn in the world with its
+name: zones in cyan, portal zones in orange, the selected rule in yellow with its handles. With
+the `trigger_view` row on (practice only; `p2sr_trigger view 1`), the loaded map's set is drawn
+the same way while not editing. The overlay uses the engine bridge's world drawing, whose
+shapes stay until cleared: it is redrawn only when the set, the selection or a switch changes,
+so it does no work per frame, and with both rows off nothing is drawn at all. Walls don't hide
+the lines (world_draw.h).
+
+### The Triggers page (Settings)
+
+Lists every map with a set in user data: which set is active (*Your set* or *Base set*), the
+base set's commit, and *Loaded now* for the current map. Both buttons work in Run mode too:
+
+- **Revert to base** deletes only your file for that map; the base set (if any) is active
+  again, at once for the loaded map.
+- **Export for SAR** writes your set in SAR's syntax (`export_sar`) to
+  `<user data>/triggers/export/<map>.cfg`.
+
 ## The format
 
 ```json
