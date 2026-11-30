@@ -14,8 +14,7 @@
 
 namespace p2sr {
 
-	Fixes*                                 Fixes::m_instance{ };
-	std::atomic< Fixes::client_void_fn_t > Fixes::m_original_client_shutdown{ };
+	Fixes* Fixes::m_instance{ };
 
 	namespace {
 		int value( const feature_values_t& values, feature_t which ) noexcept {
@@ -75,8 +74,10 @@ namespace p2sr {
 		m_instance      = this;
 
 		// the first frame installs on the game thread; the rest are p2boost's
-		// LevelInit, LevelShutdown and client-lifecycle callbacks.
+		// LevelInit, LevelShutdown and client-lifecycle callbacks, and the
+		// game's client shutdown, which takes every fix out.
 		events.add_listener< frame_event_t >( &on_frame, this );
+		events.add_listener< client_shutdown_event_t >( &on_client_shutdown, this );
 		events.add_listener< map_loaded_event_t >( &on_map_loaded, this );
 		events.add_listener< level_end_event_t >( &on_level_end, this );
 		events.add_listener< player_spawn_event_t >( &on_player_spawn, this );
@@ -141,13 +142,9 @@ namespace p2sr {
 
 		install_fixes( );
 
-		// take every fix out at the game's own client shutdown, while the
-		// modules they patch are still loaded.
-		if( sdk::IBaseClientDLL* base_client = m_interfaces.base_client( ) ) {
-			m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ), std::memory_order_release );
-			require( m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ),
-			         "performance fixes: the client's Shutdown couldn't be hooked; fixes stay in at quit" );
-		}
+		// every fix comes out at the game's own client shutdown, while the
+		// modules they patch are still loaded (on_client_shutdown).
+		require( m_events->available( event_t::client_shutdown ), "performance fixes: the engine bridge has no client_shutdown event; fixes stay in at quit" );
 
 		if( m_host.m_client && m_host.m_installed )
 			m_host.m_installed( *m_host.m_client );
@@ -225,7 +222,6 @@ namespace p2sr {
 		m_vgui_screen_shadow_skip.remove( );
 		m_shadow_depth_reuse.remove( );
 		m_frame_limiter.remove( );
-		m_client_shutdown.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );
 		m_device          = nullptr;
@@ -535,6 +531,14 @@ namespace p2sr {
 			fixes->m_load_trace.cm_timer_start( event.m_tick );
 	}
 
+	// the game quits: take every fix out while the modules it patches are
+	// still loaded.
+	void Fixes::on_client_shutdown( void* context, const client_shutdown_event_t& ) {
+		auto* fixes = static_cast< Fixes* >( context );
+		if( fixes->m_installed && !fixes->m_hooks_removed )
+			fixes->remove_hooks( );
+	}
+
 	// p2sr_loads: every kept load, the last one, or mark the start of the
 	// next (the load benchmark sends "p2sr_loads mark; restart_level").
 	void Fixes::loads_command( const sdk::CCommand& command ) {
@@ -563,18 +567,6 @@ namespace p2sr {
 			format_load_record( m_load_trace.record( index ), m_load_trace.finished( ) - count + index + 1, line, sizeof( line ) );
 			console_print( "[p2sr] %s\n", line );
 		}
-	}
-
-	// the game quits: take every fix out while the modules it patches are
-	// still loaded.
-	void P2SR_THISCALL_HOOK Fixes::ClientShutdown( void* self P2SR_EDX ) {
-		const client_void_fn_t original = m_original_client_shutdown.load( std::memory_order_acquire );
-		Fixes*                 fixes    = m_instance;
-		if( fixes && fixes->m_installed && !fixes->m_hooks_removed )
-			fixes->remove_hooks( );
-
-		if( original )
-			original( self );
 	}
 
 	void P2SR_CDECL Fixes::LoadsCommand( const sdk::CCommand& command ) {
