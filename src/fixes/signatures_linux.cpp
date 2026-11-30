@@ -12,6 +12,28 @@ namespace p2sr::game {
 		fixes_signatures_t portal2_linux( ) noexcept {
 			fixes_signatures_t signatures{ };
 
+			// flashlight buckets (#214): ClearAllFlashlightMaterialBuckets is
+			// inlined at the end of two CShadowMgr functions (engine.so
+			// 0x5317c0 and 0x531660), with the shadow manager in ebx. The first
+			// signature (0x5317fb, after the 0x5317c0 function's own reset)
+			// holds the two RemoveAll calls; each site runs to its function's
+			// epilogue. The CShadowMgr and FlashlightInfo_t offsets match Windows.
+			signatures.flashlight_bucket_flush                 = "75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 "
+			                                                     "83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?";
+			signatures.xref_flashlight_elements_remove_all     = 55;
+			signatures.xref_flashlight_sort_ids_remove_all     = 63;
+			signatures.flashlight_bucket_flush_epilogue        = 0x5a;
+			signatures.flashlight_bucket_flush_second          = "80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 "
+			                                                     "01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?";
+			signatures.flashlight_bucket_flush_second_epilogue = 0x5e;
+			signatures.flashlight_bucket_flush_push            = 0x53;  // push ebx
+			signatures.shadow_flashlight_states                = 0x14190;
+			signatures.shadow_flashlight_head                  = 0x1419c;
+			signatures.shadow_single_pass_flashlight           = 0x141b8;
+			signatures.flashlight_state_size                   = 0x300;
+			signatures.flashlight_state_next                   = 0x2f2;
+			signatures.flashlight_material_buckets             = 0x240;
+
 			// occlusion skip: RecomputeOccluderEdgeList's load of
 			// host_state.worldbrush (the -buildmodelforworld function), the
 			// client's one call to ExtractOccludedRenderables (cdecl, this
@@ -35,8 +57,7 @@ namespace p2sr::game {
 			signatures.xref_current_view_id   = 17;
 
 			// not ported (docs/re/fixes.md, "Linux"): frame_limiter (#212),
-			// shadow_cache and shadow_cull (#213), flashlight_flush (#214,
-			// inlined into its three callers), shadow_depth_reuse and
+			// shadow_cache and shadow_cull (#213), shadow_depth_reuse and
 			// shadow_depth_fps (#215), frame_queue_depth (#216). partner_view_fps
 			// and vgui_screen_fps are unavailable on every OS for now;
 			// xinput_throttle doesn't apply (no XInput).

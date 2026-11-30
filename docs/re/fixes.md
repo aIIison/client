@@ -74,7 +74,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `xinput_throttle` | doesn't apply | Linux has no XInput; `p2sr_status`: "not applicable here: this OS has no XInput" |
 | `frame_limiter` | not ported, #212 | a register-level call-site patch; GCC keeps the host state and target interval elsewhere |
 | `shadow_cache`, `shadow_cull` | not ported, #213 | many slots and ClientShadow_t offsets to find and check against GCC's layout |
-| `flashlight_flush` | not ported, #214 | `ClearAllFlashlightMaterialBuckets` is inlined into its three callers on Linux |
+| `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
 | `shadow_depth_reuse`, `shadow_depth_fps` | not ported, #215 | CViewRender slots shift (two-slot virtual destructor); CViewSetup offsets to check |
 | `frame_queue_depth` | not ported, #216 | Windows-only layouts in `material_system.h` and kernel32 TLS functions |
 | `partner_view_fps` | unavailable on every OS | needs display hooks not ported yet (same reason on Windows) |
@@ -428,11 +428,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### flashlight_bucket_flush
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the clear has no callers as a function on Linux (a stray copy at `0x531740` is unreferenced); it is inlined at the end of two CShadowMgr functions, `0x5317c0` (a vtable entry, also called from `0x531860`) and `0x531660`. Both sites are rewritten to `push ebx; call ClearAll; add esp, 4; jmp <epilogue>`: the first at `0x5317fb` (after its function's own reset of `+0x1418c`), epilogue `0x5a` on, and `flashlight_bucket_flush_second` at `0x5316d7`, epilogue `0x5e` on (`flashlight_bucket_flush_push` = `0x53`, push ebx).
 - **Function:** CShadowMgr::ClearAllFlashlightMaterialBuckets, matched in full (engine `0x101222c0`), so every offset it uses is pinned by its own bytes; the entry is replaced with a jump after checking `53 8B D9 80 BB`.
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** `53 8B D9 80 BB B8 41 01 00 00 75 59 0F B7 83 9C 41 01 00 B9 FF FF 00 00 66 3B C1 74 48 8B 8B 90 41 01 00 56 57 0F B7 C0 8D 34 40 C1 E6 08 FF 84 31 8C 02 00 00 8D BC 31 40 02 00 00 8D 4F 30 E8 ? ? ? ? 8B CF E8 ? ? ? ? 8B 8B 90 41 01 00 0F B7 84 31 F2 02 00 00 BA FF FF 00 00 66 3B C2 75 C2 5F 5E 5B C3`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?`; second site `80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?` (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -442,11 +442,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_flashlight_elements_remove_all
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the first call in the first site, to `0x538910` (its argument is the state + `0x270`, the elements list).
 - **Function:** the rel32 of the m_Elements multilist RemoveAll call (to `0x10120bd0`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, an offset into `flashlight_bucket_flush`: `xref_flashlight_elements_remove_all` = 64.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_flashlight_elements_remove_all` = 55 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a (read only after `flashlight_bucket_flush` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -456,11 +456,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_flashlight_sort_ids_remove_all
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the second call, to `0x5389a0` (the state + `0x240`, the used sort ids).
 - **Function:** the rel32 of the m_UsedSortIDs RemoveAll call (to `0x10094e30`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, an offset into `flashlight_bucket_flush`: `xref_flashlight_sort_ids_remove_all` = 71.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_flashlight_sort_ids_remove_all` = 63 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a (read only after `flashlight_bucket_flush` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -470,11 +470,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### shadow_flashlight_states
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`mov eax, [ebx+14190h]`).
 - **Function:** CShadowMgr::m_FlashlightStates, the FlashlightInfo_t node array (16-byte aligned); appears as `mov ecx, [ebx+14190h]` in the signature.
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `shadow_flashlight_states` = 0x14190.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `shadow_flashlight_states` = 0x14190 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -484,11 +484,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### shadow_flashlight_head
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`movzx edx, word [ebx+1419Ch]`).
 - **Function:** the head index of that list (`movzx eax, word [ebx+1419Ch]`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `shadow_flashlight_head` = 0x1419c.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `shadow_flashlight_head` = 0x1419c (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -498,11 +498,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### shadow_single_pass_flashlight
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`cmp byte [ebx+141B8h], 0`).
 - **Function:** m_bSinglePassFlashlightStateEnabled (`cmp byte [ebx+141B8h], 0`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `shadow_single_pass_flashlight` = 0x141b8.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `shadow_single_pass_flashlight` = 0x141b8 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -512,11 +512,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### flashlight_state_size
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same stride (`lea esi, [edx+edx*2]; shl esi, 8`: `0x300`).
 - **Function:** the FlashlightInfo_t node stride (`lea esi, [eax*3]; shl esi, 8`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `flashlight_state_size` = 0x300.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `flashlight_state_size` = 0x300 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -526,11 +526,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### flashlight_state_next
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`movzx edx, word [eax+esi+2F2h]`).
 - **Function:** the node's next index (`movzx eax, word [ecx+esi+2F2h]`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `flashlight_state_next` = 0x2f2.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `flashlight_state_next` = 0x2f2 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -540,11 +540,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### flashlight_material_buckets
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`lea edi, [eax+240h]`; the flush count at `+0x28c`, the elements at `+0x270`, as on Windows).
 - **Function:** the node's CMaterialsBuckets (`lea edi, [ecx+esi+240h]`); its layout is `fixes/material_buckets.h`.
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `flashlight_material_buckets` = 0x240.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `flashlight_material_buckets` = 0x240 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
