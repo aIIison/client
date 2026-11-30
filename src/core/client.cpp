@@ -368,6 +368,7 @@ namespace p2sr {
 			sources.m_store    = &client.m_store;
 			sources.m_timer    = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
 			sources.m_attempts = &client.m_attempts;
+			sources.m_link     = client.feature_available( feature_t::coop_link ) ? &client.m_coop_link : nullptr;
 			return client.m_hud.install( sources );
 		} );
 
