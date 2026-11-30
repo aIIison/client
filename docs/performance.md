@@ -647,20 +647,22 @@ save 1–2%.
 
 - `src/fixes/fixes.{h,cpp}`: the owner, `Fixes`: install on the game thread,
   the event mapping, `available( )` per row, `apply( )` from the feature
-  values, cache invalidation, `p2sr_performance` and `p2sr_trace`.
+  values, cache invalidation and `p2sr_performance`. `p2sr_trace` is the engine
+  bridge's command; `Client::trace` writes the file.
 - `src/fixes/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*` and
   `load_progress.*`: the load rows (#146).
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache` and `shadow_cull`,
   `shadow_depth_reuse` `shadow_depth_reuse` and `shadow_depth_fps`).
-- `src/fixes/frame_metrics.*`, `frame_target.h`: the frame trace.
+- `src/core/frame_metrics.*`, `qpc.h`: the frame trace and the clock; `src/fixes/frame_target.h`: the frame
+  target.
 - `src/fixes/fixes_signatures.h`, `signatures_windows.cpp`,
   `signatures_linux.cpp`: every signature, offset and slot.
 - `src/fixes/` helpers p2boost kept elsewhere: engine layouts
   (`client_shadow.h`, `client_view.h`, `material_buckets.h`,
   `material_system.h`, `surface_drawing.h`, `view_render.h`), timing and math
-  (`qpc.h`, `math_types.h`, `projected_frustum.*`), D3D9 helpers
+  (`math_types.h`, `projected_frustum.*`), D3D9 helpers
   (`d3d9_util.h`) and `display_hooks.h`. Only the fixes use them.
 - `src/core/client.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
 - `tests/test_fixes.cpp`: p2boost's tests for the exact algorithms and the
