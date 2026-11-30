@@ -38,10 +38,7 @@ namespace p2sr {
 		}
 
 		bool whole_number( const std::string& text, std::int32_t& value ) {
-			char*      end    = nullptr;
-			const long parsed = std::strtol( text.c_str( ), &end, 10 );
-			value             = static_cast< std::int32_t >( parsed );
-			return !text.empty( ) && *end == '\0' && parsed >= 0;
+			return parse_whole( text.c_str( ), value ) && value >= 0;
 		}
 	}
 

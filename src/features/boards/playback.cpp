@@ -242,19 +242,21 @@ namespace p2sr::boards {
 		if( !control )
 			return false;
 
-		const std::int32_t number = value && value[ 0 ] ? static_cast< std::int32_t >( std::atoi( value ) ) : 0;
+		// the value is the number of seek, seek_to and speed; text that isn't one is refused.
+		std::int32_t number{ };
+		const bool   numeric = !value || !value[ 0 ] || parse_whole( value, number );
 		if( std::strcmp( control, "pause" ) == 0 )
 			return toggle_pause( );
 		if( std::strcmp( control, "seek" ) == 0 )
-			return seek( number );
+			return numeric && seek( number );
 		if( std::strcmp( control, "seek_to" ) == 0 )
-			return seek_to( number );
+			return numeric && seek_to( number );
 		if( std::strcmp( control, "step" ) == 0 )
 			return step( );
 		if( std::strcmp( control, "restart" ) == 0 )
 			return restart( );
 		if( std::strcmp( control, "speed" ) == 0 )
-			return set_speed( number );
+			return numeric && set_speed( number );
 		if( std::strcmp( control, "stop" ) == 0 )
 			return stop( );
 

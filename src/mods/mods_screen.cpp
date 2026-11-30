@@ -1,5 +1,6 @@
 #include "mods_screen.h"
 
+#include "screen_input.h"
 #include "text.h"
 
 #include <cstdio>
@@ -27,19 +28,6 @@ namespace p2sr::mods {
 		    { "note", ui_value_t::text, offsetof( mod_row_t, m_note ), sizeof( mod_row_t::m_note ) },
 		};
 
-		// event arguments arrive as text; RmlUi may hand integers over as "3.000000".
-		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index ) {
-			if( count == 0 || !arguments[ 0 ] )
-				return false;
-
-			char*      end    = nullptr;
-			const long parsed = std::strtol( arguments[ 0 ], &end, 10 );
-			if( end == arguments[ 0 ] || ( *end != '\0' && *end != '.' ) || parsed < 0 )
-				return false;
-
-			index = static_cast< std::size_t >( parsed );
-			return true;
-		}
 	}
 
 	void mod_row( const mod_status_t& status, mod_row_t& row ) noexcept {
@@ -105,13 +93,13 @@ namespace p2sr::mods {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
 		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( argument_index( arguments, count, index ) )
-				static_cast< ModsScreen* >( context )->toggle( index );
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) && index >= 0 )
+				static_cast< ModsScreen* >( context )->toggle( static_cast< std::size_t >( index ) );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t key{ };
-			if( argument_index( arguments, count, key ) && key == ui_escape )
+			std::int32_t key{ };
+			if( argument_number( arguments, count, key ) && key == ui_escape )
 				static_cast< ModsScreen* >( context )->close( );
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {

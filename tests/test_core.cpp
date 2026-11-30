@@ -681,6 +681,22 @@ namespace p2sr::tests {
 
 		// the numbers read and write '.' in any locale: the game may switch
 		// the C library to one with a ',' decimal point.
+		bool test_parse_whole( ) {
+			std::int32_t value{ 7 };
+			if( !parse_whole( "42", value ) || value != 42 || !parse_whole( "-5", value ) || value != -5 || !parse_whole( "3.000000", value ) || value != 3 )
+				return false;
+			if( !parse_whole( "2147483647", value ) || value != 2147483647 || !parse_whole( "-2147483648", value ) || value != -2147483647 - 1 )
+				return false;
+
+			value = 7;
+			for( const char* bad : { "", "-", "abc", "12x", " 1", "+1", "1e3", ".5", "2147483648", "99999999999999999999" } ) {
+				if( parse_whole( bad, value ) || value != 7 )
+					return false;
+			}
+
+			return !parse_whole( nullptr, value );
+		}
+
 		bool test_text_numbers( ) {
 			if( !numbers_round_trip( ) )
 				return false;
