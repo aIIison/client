@@ -45,7 +45,7 @@ namespace p2sr {
 
 		// stops listening. our context is never popped: the stack's pop takes
 		// whatever is on top, which may not be ours, and at shutdown the
-		// input system may already be gone.
+		// input system may already be gone. installing again reuses it.
 		void remove( );
 
 		// the client's cursor is on right now.

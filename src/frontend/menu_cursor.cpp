@@ -55,21 +55,18 @@ namespace p2sr {
 
 	void MenuCursor::remove( ) {
 		// the input system isn't called here: the client shuts down when the
-		// process exits, after the game unloaded it.
+		// process exits, after the game unloaded it. our context and whether
+		// it is on stay as they are, so installing again reuses it.
 		if( m_events )
 			m_events->remove_listeners( this );
 		m_events         = nullptr;
 		m_wanted         = nullptr;
 		m_wanted_context = nullptr;
-		m_input_stack    = nullptr;
-		m_input_context  = nullptr;
-		m_shown          = false;
 	}
 
-	// the input stack and our context on it, pushed once: every context the
-	// game pushes is pushed while it starts, before the first frame, so ours
-	// is the topmost and the game's pops (at shutdown) never meet it first
-	// mid-session.
+	// the input stack and our context on it, pushed once. the game pushes
+	// all of its contexts while it starts, before any client screen opens,
+	// so ours is the topmost, and it pops only at shutdown.
 	bool MenuCursor::connect( ) noexcept {
 		const game::engine_signatures_t&   engine = game::portal2_engine_signatures( );
 		const game::frontend_signatures_t& names  = game::portal2_frontend_signatures( );
