@@ -2,13 +2,19 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "triggers/trigger_editor.h"
+#include "triggers/trigger_tools.h"
 #include "triggers/triggers.h"
+#include "triggers/triggers_page.h"
+#include "ui.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -827,6 +833,370 @@ namespace p2sr::tests {
 			return ok && result.m_updated && maps > 100 && result.m_commit == manifest.m_commit;
 		}
 
+		// ---- the editor (3.13) ------------------------------------------------------
+
+		bool near( float value, float expected ) {
+			return std::fabs( value - expected ) < 0.01f;
+		}
+
+		bool near( const vector_t& value, const vector_t& expected ) {
+			return near( value.m_x, expected.m_x ) && near( value.m_y, expected.m_y ) && near( value.m_z, expected.m_z );
+		}
+
+		// test_engine.cpp's camera: at (10, 20, 30) looking along +x, 90
+		// degrees wide, near 4 and far 4096, on a 1280 x 720 screen.
+		view_matrix_t camera( ) {
+			const float near_plane = 4.0f, far_plane = 4096.0f;
+			const float a = far_plane / ( far_plane - near_plane ), b = -near_plane * far_plane / ( far_plane - near_plane );
+			return { { { 0, -1, 0, 20 }, { 0, 0, 1, -30 }, { a, 0, 0, -10 * a + b }, { 1, 0, 0, -10 } } };
+		}
+
+		// dropping, moving, resizing (dragging faces) and turning zones.
+		bool test_editor_zones( ) {
+			const zone_t dropped = zone_at( { 100.0f, 200.0f, 0.0f } );
+			bool         ok      = near( dropped.m_center, { 100.0f, 200.0f, 40.0f } ) && near( dropped.m_size, dropped_zone_size ) && dropped.m_angle == 0.0f &&
+			          in_zone( dropped, { 100.0f, 200.0f, 1.0f } ) && in_zone( dropped, { 100.0f, 200.0f, 72.0f } );
+
+			// handles sit on the faces, in the zone's own turned axes.
+			const zone_t turned{ { 0.0f, 0.0f, 0.0f }, { 100.0f, 50.0f, 20.0f }, 90.0f };
+			ok = ok && near( handle_point( turned, handle_t::right ), { 0.0f, 50.0f, 0.0f } ) && near( handle_point( turned, handle_t::front ), { -25.0f, 0.0f, 0.0f } ) &&
+			     near( handle_point( turned, handle_t::top ), { 0.0f, 0.0f, 10.0f } ) && near( handle_point( turned, handle_t::centre ), { 0.0f, 0.0f, 0.0f } );
+
+			// the right face follows a ray crossing its axis at y = 80; the left face stays at -50.
+			zone_t zone = turned;
+			ok          = ok && drag_handle( zone, handle_t::right, { 30.0f, 80.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } ) && near( zone.m_size.m_x, 130.0f ) &&
+			     near( zone.m_center, { 0.0f, 15.0f, 0.0f } ) && near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } );
+			// past the opposite face the zone keeps min_zone_size.
+			ok = ok && drag_handle( zone, handle_t::right, { 0.0f, -500.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } ) && near( zone.m_size.m_x, min_zone_size ) &&
+			     near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } );
+			// a ray along the axis can't say where the face goes.
+			ok = ok && !drag_handle( zone, handle_t::top, { 0.0f, 0.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } );
+			// the top face goes up; the centre slides across the floor plane.
+			zone = turned;
+			ok   = ok && drag_handle( zone, handle_t::top, { 50.0f, 0.0f, 40.0f }, { -1.0f, 0.0f, 0.0f } ) && near( zone.m_size.m_z, 50.0f ) && near( zone.m_center.m_z, 15.0f );
+			ok   = ok && drag_handle( zone, handle_t::centre, { 300.0f, 300.0f, 115.0f }, { 0.0f, 0.0f, -1.0f } ) && near( zone.m_center, { 300.0f, 300.0f, 15.0f } ) &&
+			     !drag_handle( zone, handle_t::centre, { 0.0f, 0.0f, 0.0f }, { 1.0f, 0.0f, 0.0f } );
+
+			// on screen: the handle nearest the click, within the radius.
+			const view_matrix_t view = camera( );
+			const zone_t        ahead{ { 110.0f, 20.0f, 30.0f }, { 40.0f, 40.0f, 40.0f }, 0.0f };
+			float               x{ };
+			float               y{ };
+			ok = ok && world_to_screen( view, handle_point( ahead, handle_t::top ), 1280, 720, x, y ) && pick_handle( ahead, view, 1280, 720, x + 3.0f, y, 16.0f ) == handle_t::top &&
+			     pick_handle( ahead, view, 1280, 720, 640.0f, 360.0f, 16.0f ) == handle_t::centre && pick_handle( ahead, view, 1280, 720, 10.0f, 10.0f, 16.0f ) == handle_t::count;
+
+			// the editor keeps zones of zone rules only, and angles in [0, 360).
+			Editor editor;
+			editor.begin( "sp_test", nullptr, set_origin_t::none );
+			ok = ok && editor.add_zone( { 0.0f, 0.0f, 0.0f } ) && editor.move_zone( 0, { 10.0f, 0.0f, 0.0f } ) && near( editor.set( ).m_rules[ 0 ].m_zone.m_center.m_x, 10.0f ) &&
+			     editor.rotate_zone( 0, -rotate_step ) && near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 345.0f ) && editor.rotate_zone( 0, 30.0f ) &&
+			     near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 15.0f ) && !editor.set_zone( 0, { { }, { 0.0f, 1.0f, 1.0f }, 0.0f } );
+			rule_t load;
+			load.m_name = "Start";
+			trigger_set_t with_load;
+			with_load.m_name = "Test";
+			with_load.m_maps = { "sp_test" };
+			with_load.m_rules.push_back( load );
+			editor.begin( "sp_test", &with_load, set_origin_t::base );
+			ok = ok && !editor.move_zone( 0, { 1.0f, 0.0f, 0.0f } ) && !editor.rotate_zone( 0, 15.0f ) && !editor.dirty( ) && editor.selected_zone( ) == nullptr;
+
+			return ok;
+		}
+
+		logged_input_t input_of( const char* target, const char* class_name, const char* input, const char* parameter = "" ) {
+			logged_input_t logged{ };
+			copy_text( logged.m_target_name, target );
+			copy_text( logged.m_class_name, class_name );
+			copy_text( logged.m_input_name, input );
+			copy_text( logged.m_parameter, parameter );
+			return logged;
+		}
+
+		// picking inputs, renaming, reordering, actions and removing.
+		bool test_editor_rules( ) {
+			// the log keeps the newest distinct inputs; a repeat moves to the front.
+			InputLog log;
+			log.add( { "door", "prop_door", "Open", "", 1 } );
+			log.add( { "", "logic_auto", "OnMapSpawn", "", 2 } );
+			log.add( { "door", "prop_door", "Open", "", 3 } );
+			bool ok = log.count( ) == 2 && std::strcmp( log.newest( 0 ).m_target_name, "door" ) == 0 && log.newest( 0 ).m_tick == 3 &&
+			          std::strcmp( log.newest( 1 ).m_class_name, "logic_auto" ) == 0;
+			for( std::int32_t tick = 0; tick < 40; ++tick ) {
+				const std::string name = "relay_" + std::to_string( tick );
+				log.add( { name.c_str( ), "logic_relay", "Trigger", "", tick } );
+			}
+			ok = ok && log.count( ) == InputLog::capacity && std::strcmp( log.newest( 0 ).m_target_name, "relay_39" ) == 0 &&
+			     std::strcmp( log.newest( InputLog::capacity - 1 ).m_target_name, "relay_8" ) == 0;
+
+			Editor editor;
+			editor.begin( "sp_test", nullptr, set_origin_t::none );
+			ok = ok && editor.editing( ) && editor.set( ).m_name == "sp_test" && editor.set( ).m_maps.size( ) == 1 && editor.selected( ) == -1;
+
+			// a named entity is matched by name, an unnamed one by class; the parameter is kept.
+			ok = ok && editor.add_input( input_of( "door", "prop_door", "Open" ) ) && editor.add_input( input_of( "", "logic_auto", "OnMapSpawn" ) ) &&
+			     editor.add_input( input_of( "door", "prop_door", "Open", "1" ) ) && !editor.add_input( input_of( "door", "prop_door", "" ) );
+			const std::vector< rule_t >& rules = editor.set( ).m_rules;
+			ok                                 = ok && rules.size( ) == 3 && rules[ 0 ].m_name == "door Open" && rules[ 0 ].m_target_name == "door" && rules[ 0 ].m_class_name.empty( ) &&
+			     !rules[ 0 ].m_has_parameter && rules[ 1 ].m_name == "logic_auto OnMapSpawn" && rules[ 1 ].m_class_name == "logic_auto" && rules[ 2 ].m_name == "door Open 2" &&
+			     rules[ 2 ].m_has_parameter && rules[ 2 ].m_parameter == "1" && editor.selected( ) == 2 && editor.dirty( );
+
+			// zones are named after the first free split number.
+			ok = ok && editor.add_zone( { 0.0f, 0.0f, 0.0f } ) && editor.add_zone( { 0.0f, 0.0f, 0.0f } ) && rules[ 3 ].m_name == "Split 1" && rules[ 4 ].m_name == "Split 2";
+
+			// renaming keeps names unique and moves "after" references along.
+			editor.add_zone( { 0.0f, 0.0f, 0.0f } );
+			const_cast< trigger_set_t& >( editor.set( ) ).m_rules[ 5 ].m_after = "door Open";
+			ok                                                                 = ok && !editor.rename( 0, "Split 1" ) && !editor.rename( 0, "" ) && editor.rename( 0, "Door" ) && rules[ 0 ].m_name == "Door" && rules[ 5 ].m_after == "Door";
+
+			// reordering moves the rule and keeps it selected.
+			ok = ok && editor.reorder( 5, -5 ) && rules[ 0 ].m_name == "Split 3" && rules[ 1 ].m_name == "Door" && editor.selected( ) == 0 && !editor.reorder( 0, -1 ) &&
+			     !editor.reorder( 0, 6 ) && editor.reorder( 0, 1 ) && rules[ 1 ].m_name == "Split 3";
+
+			// start, split or stop.
+			ok = ok && editor.set_action( 0, action_t::start ) && rules[ 0 ].m_action == action_t::start && editor.set_action( 5, action_t::stop ) && !editor.set_action( 9, action_t::stop );
+
+			// removing a rule frees the rules that waited for it.
+			ok = ok && editor.remove( 0 ) && rules[ 0 ].m_name == "Split 3" && rules[ 0 ].m_after.empty( ) && rules.size( ) == 5 && editor.select( 4 ) && editor.remove( 4 ) &&
+			     editor.selected( ) == 3 && !editor.remove( 9 );
+
+			// a full set takes no more.
+			Editor full;
+			full.begin( "sp_test", nullptr, set_origin_t::none );
+			for( std::size_t index = 0; index < Matcher::max_rules; ++index )
+				full.add_zone( { 0.0f, 0.0f, 0.0f } );
+			ok = ok && full.set( ).m_rules.size( ) == Matcher::max_rules && !full.add_zone( { } ) && !full.add_input( input_of( "a", "b", "c" ) );
+
+			editor.end( );
+			return ok && !editor.editing( ) && editor.set( ).m_rules.empty( );
+		}
+
+		// saving writes the user's file in the format of docs/triggers.md and
+		// never the base set; the matcher uses it for the next attempt.
+		bool test_editor_save( ) {
+			TempFolder        root{ "triggers_editor" };
+			const std::string folder = root.path( );
+			std::error_code   error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
+
+			trigger_set_t doors;
+			bool          ok = import_fixture( "doors.cfg", doors );
+			write_file( base_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
+			const std::string base_before = read_text( base_path( folder.c_str( ), "mp_coop_doors" ) );
+
+			trigger_set_t loaded;
+			std::string   error;
+			ok = ok && load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error );
+			Editor editor;
+			editor.begin( "mp_coop_doors", &loaded, set_origin_t::base );
+			const std::size_t added = loaded.m_rules.size( );
+			ok                      = ok && editor.add_zone( { 10.0f, 20.0f, 30.0f } ) && editor.rotate_zone( added, 45.0f ) && editor.rename( added, "Ledge" ) && editor.reorder( added, -1 );
+
+			// the user folder doesn't exist yet: saving makes it.
+			ok                          = ok && editor.save( folder.c_str( ), error ) && editor.origin( ) == set_origin_t::user && !editor.dirty( );
+			const std::string user_text = read_text( user_path( folder.c_str( ), "mp_coop_doors" ) );
+			ok                          = ok && user_text == write_set( editor.set( ) ) && read_text( base_path( folder.c_str( ), "mp_coop_doors" ) ) == base_before;
+
+			// the round trip: what loads is what was edited, and the user file wins.
+			trigger_set_t reloaded;
+			ok = ok && load_for_map( folder.c_str( ), "mp_coop_doors", reloaded, error ) && write_set( reloaded ) == user_text && reloaded.m_rules.size( ) == added + 1;
+			ok = ok && reloaded.m_rules[ added - 1 ].m_name == "Ledge" && reloaded.m_rules[ added - 1 ].m_kind == rule_kind_t::zone &&
+			     near( reloaded.m_rules[ added - 1 ].m_zone.m_angle, 45.0f ) && near( reloaded.m_rules[ added - 1 ].m_zone.m_center, { 10.0f, 20.0f, 70.0f } );
+
+			// a set validate refuses isn't written.
+			Editor empty;
+			empty.begin( "sp_empty", nullptr, set_origin_t::none );
+			ok = ok && !empty.save( folder.c_str( ), error ) && !error.empty( ) && !fs::exists( fs::u8path( user_path( folder.c_str( ), "sp_empty" ) ), error_code );
+
+			// test at once: the matcher reads the saved set and the next attempt splits on the new zone.
+			Editor fresh;
+			fresh.begin( "sp_fresh", nullptr, set_origin_t::none );
+			rule_t start;
+			start.m_name   = "Start";
+			start.m_action = action_t::force_start;
+			const_cast< trigger_set_t& >( fresh.set( ) ).m_rules.push_back( start );
+			ok = ok && fresh.add_zone( { 500.0f, 0.0f, 0.0f } ) && fresh.save( folder.c_str( ), error );
+			trigger_set_t saved;
+			recorder_t    recorder;
+			Events        events;
+			Matcher       matcher;
+			ok = ok && load_for_map( folder.c_str( ), "sp_fresh", saved, error ) && matcher.install( events, recorder.listener( ) ) && matcher.set( saved, false, "cm" );
+			matcher.on_level_start( 1 );
+			matcher.on_state( state_at( 2, { 500.0f, 0.0f, 10.0f }, { }, false ) );
+			if( recorder.m_log != "start@1 Split 1@2 " )
+				std::printf( "  matcher: %s\n", recorder.m_log.c_str( ) );
+
+			return ok && recorder.m_log == "start@1 Split 1@2 ";
+		}
+
+		// the Triggers page's work: listing, revert and export.
+		bool test_triggers_page( ) {
+			TempFolder        root{ "triggers_page" };
+			const std::string folder = root.path( );
+			std::error_code   error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
+			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
+
+			trigger_set_t doors;
+			bool          ok = import_fixture( "doors.cfg", doors );
+			write_file( base_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
+			write_file( base_path( folder.c_str( ), "sp_a1_intro1" ), write_set( doors ) );
+			write_file( root.file( "triggers/base/upstream.json" ), write_upstream( { "a3c5992aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 1 } ) );
+			doors.m_rules.resize( 2 );
+			write_file( user_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
+			write_file( user_path( folder.c_str( ), "sp_mine" ), write_set( doors ) );
+
+			const std::vector< set_entry_t > sets = list_sets( folder.c_str( ) );
+			ok                                    = ok && sets.size( ) == 3 && sets[ 0 ].m_map == "mp_coop_doors" && sets[ 0 ].m_user && sets[ 0 ].m_base && sets[ 1 ].m_map == "sp_a1_intro1" && !sets[ 1 ].m_user &&
+			     sets[ 1 ].m_base && sets[ 2 ].m_map == "sp_mine" && sets[ 2 ].m_user && !sets[ 2 ].m_base && list_sets( root.file( "nothing" ).c_str( ) ).empty( );
+
+			page_row_t row;
+			page_row( sets[ 0 ], "a3c5992aaaa", "mp_coop_doors", row );
+			ok = ok && row.m_user && row.m_current && std::strcmp( row.m_title, "Doors" ) == 0 && std::strcmp( row.m_state, "Your set" ) == 0 &&
+			     std::strstr( row.m_detail, "a3c5992" ) && !std::strstr( row.m_detail, "a3c5992a" );
+			page_row( sets[ 1 ], "a3c5992aaaa", "mp_coop_doors", row );
+			ok = ok && !row.m_user && !row.m_current && std::strcmp( row.m_state, "Base set" ) == 0;
+
+			// export writes SAR's syntax; it imports back to the same rules.
+			std::string path;
+			std::string error;
+			ok = ok && export_user_set( folder.c_str( ), "mp_coop_doors", path, error ) && path == root.file( "triggers/export/mp_coop_doors.cfg" );
+			std::vector< trigger_set_t > imported;
+			const std::string            exported = read_text( path );
+			ok                                    = ok && import_sar( exported.data( ), exported.size( ), imported, error ) && imported.size( ) == 1 && imported[ 0 ].m_rules.size( ) == 2 &&
+			     !export_user_set( folder.c_str( ), "sp_a1_intro1", path, error );
+
+			// revert deletes the user file only: the base set is active again.
+			const std::string base_before = read_text( base_path( folder.c_str( ), "mp_coop_doors" ) );
+			trigger_set_t     loaded;
+			ok = ok && revert_to_base( folder.c_str( ), "mp_coop_doors", error ) && !fs::exists( fs::u8path( user_path( folder.c_str( ), "mp_coop_doors" ) ), error_code ) &&
+			     read_text( base_path( folder.c_str( ), "mp_coop_doors" ) ) == base_before && load_for_map( folder.c_str( ), "mp_coop_doors", loaded, error ) &&
+			     loaded.m_rules.size( ) == 10 && !revert_to_base( folder.c_str( ), "mp_coop_doors", error ) && !revert_to_base( folder.c_str( ), "sp_a1_intro1", error ) &&
+			     fs::exists( fs::u8path( base_path( folder.c_str( ), "sp_a1_intro1" ) ), error_code );
+
+			// the page lists the same, with a UI that has no backend.
+			Ui             ui;
+			game_state_t   state{ };
+			TriggersPage   page;
+			page_sources_t sources{ };
+			copy_text( state.m_map, "sp_mine" );
+			sources.m_ui        = &ui;
+			sources.m_user_data = folder.c_str( );
+			sources.m_state     = &state;
+			ok                  = ok && page.install( sources ) && page.row_count( ) == 3 && page.rows( )[ 2 ].m_current && page.rows( )[ 2 ].m_user && !page.revert( 1 ) && page.export_set( 2 ) &&
+			     page.revert( 2 ) && page.row_count( ) == 2;
+			page.remove( );
+
+			return ok;
+		}
+
+		// what the trigger tools are given in the tests.
+		struct tools_fixture_t {
+			Config       m_config;
+			Events       m_events;
+			WorldDraw    m_draw;
+			game_state_t m_state{ };
+			run_mode_t   m_mode{ run_mode_t::run };
+			int          m_reloads{ };
+			int          m_view_requests{ };
+			std::string  m_printed;
+
+			tools_sources_t sources( const char* user_data ) {
+				tools_sources_t out{ };
+				out.m_events    = &m_events;
+				out.m_config    = &m_config;
+				out.m_state     = &m_state;
+				out.m_user_data = user_data;
+				out.m_draw      = &m_draw;
+				out.m_mode      = []( void* context ) {
+                    return static_cast< tools_fixture_t* >( context )->m_mode;
+				};
+				out.m_set_view = []( void* context, bool ) {
+					++static_cast< tools_fixture_t* >( context )->m_view_requests;
+					return true;
+				};
+				out.m_reload = []( void* context ) {
+					++static_cast< tools_fixture_t* >( context )->m_reloads;
+				};
+				out.m_context = this;
+				return out;
+			}
+
+			void command( TriggerTools& tools, const char* verb, const char* value = nullptr ) {
+				const char* arguments[ 3 ]{ "p2sr_trigger", verb, value };
+				tools.command( value ? 3 : 2, arguments, &print, this );
+			}
+
+			static void print( void* context, const char* line ) {
+				static_cast< tools_fixture_t* >( context )->m_printed += std::string{ line } + "\n";
+			}
+		};
+
+		// the tools: the practice-only gate, the console, the overlay, and
+		// entity inputs on a coop guest.
+		bool test_trigger_tools( ) {
+			TempFolder        root{ "trigger_tools" };
+			const std::string folder = root.path( );
+			// a WorldDraw is too big for a test's stack.
+			auto         fixture = std::make_unique< tools_fixture_t >( );
+			TriggerTools tools;
+			bool         ok = tools.install( fixture->sources( folder.c_str( ) ) );
+
+			// nothing is drawn or edited while both are off, even with a map loaded.
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			ok = ok && fixture->m_draw.count( ) == 0 && !tools.drawing( );
+
+			// run mode: the editor and the view refuse with the practice message.
+			tools.set_editor_enabled( false );
+			fixture->command( tools, "edit" );
+			fixture->command( tools, "view", "1" );
+			ok = ok && !tools.editor( ).editing( ) && fixture->m_printed.find( "edit refused" ) != std::string::npos &&
+			     fixture->m_printed.find( "view refused" ) != std::string::npos && fixture->m_view_requests == 0 && !tools.drop_zone( ) && std::strstr( tools.message( ), "Practice" );
+
+			// practice: a zone dropped at the player is drawn, with its name and handles.
+			fixture->m_mode = run_mode_t::practice;
+			tools.set_editor_enabled( true );
+			fixture->m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
+			ok                                   = ok && tools.drop_zone( ) && tools.editor( ).editing( ) && tools.editor( ).set( ).m_rules.size( ) == 1 && fixture->m_draw.count( ) == 2 + 7 && tools.drawing( );
+			fixture->command( tools, "rename", "Ledge" );
+			fixture->command( tools, "action", "stop" );
+			fixture->command( tools, "save" );
+			trigger_set_t loaded;
+			std::string   error;
+			ok = ok && fixture->m_reloads == 1 && load_for_map( folder.c_str( ), "sp_test", loaded, error ) && loaded.m_rules.size( ) == 1 && loaded.m_rules[ 0 ].m_name == "Ledge" &&
+			     loaded.m_rules[ 0 ].m_action == action_t::stop && !tools.editor( ).dirty( );
+
+			// entity inputs are picked while they can be seen; a coop guest can't see them.
+			fixture->m_events.set_available( event_t::entity_input, true );
+			fixture->m_events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 5 } );
+			ok = ok && tools.inputs( ).count( ) == 1 && tools.pick_input( 0 ) && tools.editor( ).set( ).m_rules.size( ) == 2;
+			fixture->m_events.set_available( event_t::entity_input, false );
+			fixture->m_state.m_coop_role = coop_role_t::guest;
+			const char* reason{ };
+			ok = ok && !tools.inputs_available( reason ) && std::strstr( reason, "coop guest" ) && !tools.pick_input( 0 ) && std::strstr( tools.message( ), "Zones still work" ) &&
+			     tools.drop_zone( );
+
+			// another map ends the edit; with the view off the overlay is cleared.
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_other" } );
+			ok = ok && !tools.editor( ).editing( ) && fixture->m_draw.count( ) == 0 && !tools.drawing( ) && tools.inputs( ).count( ) == 0;
+
+			// the view draws the loaded map's set (box and label) and clears when off.
+			tools.set_view_enabled( true );
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			ok = ok && tools.drawing( ) && fixture->m_draw.count( ) == 2;
+			tools.set_view_enabled( false );
+			ok = ok && fixture->m_draw.count( ) == 0 && !tools.drawing( );
+
+			// leaving practice mode while editing stops the edit.
+			ok = ok && tools.drop_zone( ) && tools.editor( ).editing( );
+			tools.set_editor_enabled( false );
+			ok = ok && !tools.editor( ).editing( ) && fixture->m_draw.count( ) == 0;
+			if( !ok )
+				std::printf( "%s  message: %s\n", fixture->m_printed.c_str( ), tools.message( ) );
+
+			tools.remove( );
+			return ok && !tools.installed( );
+		}
+
 		constexpr test_t tests[]{
 		    { "triggers names and numbers", test_names_and_numbers },
 		    { "triggers zones and names", test_zones_and_names },
@@ -843,6 +1213,11 @@ namespace p2sr::tests {
 		    { "triggers base update worker", test_base_update_worker },
 		    { "triggers base update live", test_base_update_live },
 		    { "triggers full set", test_full_set },
+		    { "triggers editor zones", test_editor_zones },
+		    { "triggers editor rules", test_editor_rules },
+		    { "triggers editor save", test_editor_save },
+		    { "triggers page", test_triggers_page },
+		    { "triggers tools", test_trigger_tools },
 		};
 	}
 

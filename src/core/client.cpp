@@ -679,6 +679,49 @@ namespace p2sr {
 			    return static_cast< const mods::ModLoader* >( loader )->unverified_loaded( );
 		    },
 		    &m_mods );
+
+		// the trigger editor and the trigger view: zones drawn in the world
+		// through the bridge, keys through the hotkeys, and a save that the
+		// matcher reads at once (map_loaded again), so the next attempt uses
+		// it. the Triggers page joins Settings and works in both modes.
+		const auto reload_triggers = []( void* context ) {
+			auto& client = *static_cast< Client* >( context );
+			client.map_loaded( client.m_game_state.m_map );
+			client.m_trigger_tools.refresh_view( );
+		};
+		triggers::tools_sources_t trigger_sources{ };
+		trigger_sources.m_events    = &m_events;
+		trigger_sources.m_config    = &m_config;
+		trigger_sources.m_hotkeys   = &m_hotkeys;
+		trigger_sources.m_ui        = m_render.installed( ) ? &m_ui : nullptr;
+		trigger_sources.m_state     = &m_game_state;
+		trigger_sources.m_user_data = m_user_data.c_str( );
+		trigger_sources.m_draw      = m_screen_lines ? &m_engine.world_draw( ) : nullptr;
+		trigger_sources.m_view      = []( void* context, view_matrix_t& matrix, float& width, float& height ) {
+            return static_cast< const Client* >( context )->m_engine.view( matrix, width, height );
+		};
+		trigger_sources.m_mode = []( void* context ) {
+			return static_cast< const Client* >( context )->m_mode;
+		};
+		trigger_sources.m_set_view = []( void* context, bool on ) {
+			return static_cast< Client* >( context )->set_feature( feature_t::trigger_view, on ? 1 : 0 );
+		};
+		trigger_sources.m_reload  = reload_triggers;
+		trigger_sources.m_context = this;
+		const bool tools_ready    = m_trigger_tools.install( trigger_sources );
+		require( feature_t::trigger_editor, tools_ready, "trigger_editor couldn't start: its keys, listener or panel were refused" );
+		require( feature_t::trigger_view, tools_ready, "trigger_view couldn't start: the trigger editor's tools were refused" );
+		if( feature_available( feature_t::settings_screen ) ) {
+			triggers::page_sources_t page_sources{ };
+			page_sources.m_ui        = &m_ui;
+			page_sources.m_events    = &m_events;
+			page_sources.m_settings  = &m_settings;
+			page_sources.m_user_data = m_user_data.c_str( );
+			page_sources.m_state     = &m_game_state;
+			page_sources.m_reload    = reload_triggers;
+			page_sources.m_context   = this;
+			require( m_triggers_page.install( page_sources ), "the Triggers page couldn't start: the UI refused its document or data" );
+		}
 	}
 
 	void Client::require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) ) {
@@ -808,6 +851,10 @@ namespace p2sr {
 		m_events.remove_listeners( this );
 		// the badge goes to the HUD and the menu, so it goes before them.
 		m_run_mode.remove( );
+		// the trigger tools hold hotkey bindings, world shapes and a page in
+		// Settings, so they go before the hotkeys, the settings and the UI.
+		m_triggers_page.remove( );
+		m_trigger_tools.remove( );
 
 		// mods next: they hold HUD elements in the HUD's registry, settings
 		// listeners and store writes, so they unload before any feature or
@@ -941,6 +988,8 @@ namespace p2sr {
 		m_boards.set_enabled( feature_active( feature_t::leaderboards ) );
 		m_fullgame.set_enabled( feature_active( feature_t::autosplitter ) );
 		m_fullgame.set_load_removal( feature_active( feature_t::load_removal ) );
+		m_trigger_tools.set_editor_enabled( feature_active( feature_t::trigger_editor ) );
+		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -1046,6 +1095,12 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
 			g_client.m_restart.request( );
 		} );
+		// p2sr_trigger: the trigger editor from the console, and the game test (tests/game/trigger_editor.cfg).
+		client.m_engine.add_command( "p2sr_trigger", "Edit this map's split triggers: p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action <a>|rotate <deg>|list|save|done|view 0|1.",
+		                             []( const sdk::CCommand& command ) {
+			                             const char* arguments[ 3 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ) };
+			                             g_client.m_trigger_tools.command( command.ArgC( ), arguments, &console_print_line, nullptr );
+		                             } );
 	}
 
 	// p2sr_feature, as p2boost_fix does for its fixes, for every row.

@@ -1,0 +1,119 @@
+<rml>
+<head>
+	<title>Triggers</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<!--
+		The Triggers page in Settings (task 3.13). Every map with a split
+		trigger set in user data comes from the 'triggers' data model
+		(features/triggers/triggers_page): set.user is the player's own set,
+		which wins over the base set and can be reverted (only the player's
+		file is deleted) or exported to SAR's cfg syntax. The navigation is
+		Settings' own (SettingsScreen::bind_navigation), bound into this model.
+	-->
+	<style>
+		.triggers-heading {
+			display: flex;
+			flex-direction: row;
+			align-items: baseline;
+			flex: 1 1 auto;
+			gap: 16dp;
+		}
+
+		.triggers-notice {
+			padding: 12dp 16dp;
+			border-radius: 12dp;
+			background-color: #15171B;
+			font-size: 14dp;
+			color: #B4B9C1;
+		}
+
+		.triggers-empty {
+			padding: 24dp 4dp;
+			font-size: 15dp;
+			color: #9BA1AB;
+		}
+
+		.trigger-set {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 24dp;
+			padding: 12dp 4dp;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.trigger-text {
+			display: flex;
+			flex-direction: column;
+			flex: 1 1 auto;
+			gap: 4dp;
+			min-width: 0dp;
+		}
+
+		.trigger-map {
+			margin-left: 10dp;
+			font-family: "JetBrains Mono";
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+
+		.trigger-title .badge {
+			margin-left: 8dp;
+		}
+
+		.trigger-controls {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+			flex-shrink: 0;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="triggers" data-event-keydown="key(ev.key_identifier)">
+	<div class="settings-page">
+		<div class="settings-nav">
+			<div class="settings-title">Settings</div>
+			<div class="menu-item" data-event-click="settings()">
+				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">{{ settings_status }}</div></div>
+			</div>
+			<div data-for="page : pages">
+				<div class="menu-item" data-class-selected="page.id == 'triggers'" data-event-click="page(page.index)">
+					<div class="menu-text"><div class="menu-title">{{ page.label }}</div><div class="menu-subtitle">{{ page.subtitle }}</div></div>
+				</div>
+			</div>
+			<div class="hints" style="margin-top: auto;"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
+		</div>
+
+		<div class="settings-main">
+			<div class="settings-bar">
+				<div class="triggers-heading"><span class="title-s text-strong">Triggers</span><span class="status">{{ status }}</span></div>
+				<div class="button small" data-event-click="close()">Close</div>
+			</div>
+			<div class="triggers-notice" data-if="notice != ''">{{ notice }}</div>
+			<div class="triggers-notice" data-if="notice == ''">Your own set for a map always wins over the base set. Make one in game with the trigger editor (Practice mode). Reverting deletes only your file.</div>
+
+			<div class="settings-list">
+				<div class="triggers-empty" data-if="sets.size == 0">No trigger sets yet. They live in {{ folder }}.</div>
+				<div data-for="set : sets">
+					<div class="trigger-set">
+						<div class="trigger-text">
+							<div class="trigger-title">
+								<span class="setting-label">{{ set.title }}</span><span class="trigger-map">{{ set.map }}</span>
+								<span class="badge accent" data-if="set.user">{{ set.state }}</span><span class="badge" data-if="!set.user">{{ set.state }}</span>
+								<span class="badge behind" data-if="set.current">Loaded now</span>
+							</div>
+							<div class="setting-description">{{ set.detail }}</div>
+						</div>
+						<div class="trigger-controls" data-if="set.user">
+							<div class="button small" data-event-click="export(set.index)">Export for SAR</div>
+							<div class="button small" data-event-click="revert(set.index)">Revert to base</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

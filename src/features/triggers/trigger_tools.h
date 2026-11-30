@@ -1,0 +1,226 @@
+#pragma once
+
+#include "config.h"
+#include "events.h"
+#include "feature_table.h"
+#include "game_state.h"
+#include "hotkeys/hotkeys.h"
+#include "trigger_editor.h"
+#include "ui.h"
+#include "world_draw.h"
+#include "world_view.h"
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// the trigger editor and the trigger view (task 3.13), both practice only:
+// - the editor (row trigger_editor): a key drops a split zone where the
+//   player stands, another opens the editor panel (screens/triggers/
+//   editor.rml), where zone faces are dragged with the mouse in the world,
+//   entity inputs that just fired become splits, and rules are renamed,
+//   reordered and set to start, split or stop. Saving writes
+//   <user data>/triggers/user/<map>.triggers.json and has the matcher read
+//   it at once, so the next attempt uses it. p2sr_trigger does the same
+//   from the console.
+// - the view (row trigger_view): the loaded map's zones and their names
+//   drawn in the world.
+// Both draw through WorldDraw, whose shapes stay until cleared: the overlay
+// is redrawn only when the set, the selection or a switch changes, so it
+// has no per-frame work at all, and while both are off nothing is drawn or
+// listened to but map loads. All calls on the game thread.
+namespace p2sr::triggers {
+	// the key settings and their defaults (the engine's codes for F7 and F8).
+	inline constexpr const char*  editor_key_setting{ "trigger_editor_key" };
+	inline constexpr const char*  zone_key_setting{ "trigger_zone_key" };
+	inline constexpr std::int32_t default_editor_key{ 98 };
+	inline constexpr std::int32_t default_zone_key{ 99 };
+
+	// how near a drag handle a click must be, in pixels.
+	inline constexpr float handle_pick_radius{ 16.0f };
+
+	// one rule in the panel's list.
+	struct editor_rule_row_t {
+		std::int32_t m_index;
+		bool         m_selected;
+		bool         m_zone;
+		char         m_name[ 64 ];
+		char         m_kind[ 16 ];
+		char         m_action[ 16 ];
+	};
+
+	// one input that just fired, in the panel's list.
+	struct editor_input_row_t {
+		std::int32_t m_index;
+		char         m_name[ 120 ];    // target (or class) and input
+		char         m_detail[ 120 ];  // class and parameter
+	};
+
+	struct tools_sources_t {
+		Events*             m_events;
+		Config*             m_config;   // the key settings; null: no keys
+		hotkeys::Hotkeys*   m_hotkeys;  // null: no keys
+		Ui*                 m_ui;       // the panel; null: the console command only
+		const game_state_t* m_state;    // where the player stands and the coop role
+		const char*         m_user_data;
+		WorldDraw*          m_draw;  // the overlay; null draws nothing
+
+		// the engine's view, for dragging with the mouse; null: no dragging.
+		bool ( *m_view )( void* context, view_matrix_t& matrix, float& width, float& height );
+		// the current mode, for the practice-only message.
+		run_mode_t ( *m_mode )( void* context );
+		// the trigger_view row switched from p2sr_trigger view; false when refused.
+		bool ( *m_set_view )( void* context, bool on );
+		// the matcher reads the map's set again: a saved edit applies to the next attempt.
+		void ( *m_reload )( void* context );
+		void* m_context;
+	};
+
+	class TriggerTools {
+	public:
+		static constexpr const char* screen_id = "trigger_editor";
+		static constexpr const char* document  = "screens/triggers/editor.rml";
+
+		using print_fn_t = void ( * )( void* context, const char* line );
+
+		TriggerTools( ) = default;
+		~TriggerTools( );
+		TriggerTools( const TriggerTools& )            = delete;
+		TriggerTools& operator=( const TriggerTools& ) = delete;
+
+		// adds the key settings and binds them, listens for map loads, and
+		// registers the panel when there is a Ui. false when the listener,
+		// the keys or the panel were refused.
+		bool install( const tools_sources_t& sources );
+		void remove( );
+
+		bool installed( ) const noexcept {
+			return m_installed;
+		}
+
+		// the rows, from the client's apply_enabled_state. turning the
+		// editor off stops editing (unsaved changes are dropped).
+		void set_editor_enabled( bool enabled );
+		void set_view_enabled( bool enabled );
+
+		// opens the editor panel on the loaded map's set, starting an edit
+		// when none runs. refuses in run mode with the practice message.
+		bool edit( );
+
+		// drops a split zone at the player, starting an edit when none runs.
+		bool drop_zone( );
+
+		// the selected rule.
+		bool rename( const char* name );
+		bool set_action( action_t action );
+		bool rotate( float degrees );
+		bool reorder( std::int32_t by );
+		bool remove_selected( );
+
+		// a logged input (0 is the newest) as a new split. false, with the
+		// reason in message( ), when inputs can't be seen (a coop guest).
+		bool pick_input( std::size_t index );
+
+		// writes the user's file and reloads it into the matcher.
+		bool save( );
+
+		// stops editing; unsaved changes are dropped.
+		void stop( );
+
+		// the loaded map's set changed on disk (the Triggers page reverted
+		// it): the view reads it again.
+		void refresh_view( );
+
+		// the panel's mouse in the world: a press picks a handle of the
+		// selected zone (or selects a zone by its centre), a move drags it.
+		void press( float x, float y );
+		void drag( float x, float y );
+		void release( ) noexcept;
+
+		bool open( );
+		void close( );
+
+		// whether entity inputs can be picked; reason says why not.
+		bool inputs_available( const char*& reason ) const noexcept;
+
+		// p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action
+		// start|split|stop|rotate <degrees>|list|save|done|view 0|1.
+		// arguments counts the command's name, as the console's does.
+		void command( int arguments, const char* const* argument, print_fn_t print, void* context );
+
+		const Editor& editor( ) const noexcept {
+			return m_editor;
+		}
+
+		const InputLog& inputs( ) const noexcept {
+			return m_inputs;
+		}
+
+		const char* message( ) const noexcept {
+			return m_message;
+		}
+
+		// whether the overlay holds shapes of ours.
+		bool drawing( ) const noexcept {
+			return m_drawn;
+		}
+
+		const trigger_set_t& view_set( ) const noexcept {
+			return m_view_set;
+		}
+
+	private:
+		static void on_map_loaded( void* context, const map_loaded_event_t& event );
+		static void on_entity_input( void* context, const entity_input_event_t& event );
+		static void on_editor_key( void* context );
+		static void on_zone_key( void* context );
+
+		// trigger_tools.cpp
+		bool begin( );
+		bool allowed( );
+		void load_view( );
+		void redraw( );
+		void publish( );
+		void publish_selection( );
+		void say( const char* text );
+		bool bind_panel( );
+
+		tools_sources_t  m_sources{ };
+		bool             m_installed{ };
+		std::atomic_bool m_editor_enabled{ };
+		std::atomic_bool m_view_enabled{ };
+		char             m_map[ max_map_name ]{ };  // the map loaded last
+
+		Editor        m_editor;
+		InputLog      m_inputs;
+		bool          m_logging{ };  // the entity_input listener is in, while editing
+		trigger_set_t m_view_set;    // the loaded map's set, while the view is on
+		bool          m_view_loaded{ };
+		bool          m_drawn{ };  // our shapes are in the overlay
+		handle_t      m_drag{ handle_t::count };
+		setting_id_t  m_editor_key{ invalid_setting };
+		setting_id_t  m_zone_key{ invalid_setting };
+
+		// the panel's data model; the rows are made at install and never
+		// resized, so the UI's pointers to them stay valid.
+		ui_model_t                        m_model{ invalid_model };
+		std::vector< editor_rule_row_t >  m_rule_rows;
+		std::size_t                       m_rule_count{ };
+		std::vector< editor_input_row_t > m_input_rows;
+		std::size_t                       m_input_count{ };
+		char                              m_title[ 160 ]{ };
+		char                              m_origin[ 96 ]{ };
+		char                              m_message[ 256 ]{ };
+		char                              m_inputs_reason[ 160 ]{ };
+		char                              m_selected_name[ 64 ]{ };
+		char                              m_selected_kind[ 16 ]{ };
+		char                              m_zone_text[ 128 ]{ };
+		std::int32_t                      m_selected_action{ };
+		bool                              m_dirty{ };
+		bool                              m_has_selection{ };
+		bool                              m_selected_zone{ };
+		bool                              m_can_pick{ };
+	};
+}

@@ -1,0 +1,153 @@
+#include "sample_triggers.h"
+
+#include "files.h"
+#include "text.h"
+#include "triggers/triggers.h"
+#include "ui_backend.h"
+
+#include <chrono>
+#include <filesystem>
+#include <system_error>
+
+namespace p2sr::sandbox {
+	namespace {
+		// a fixed camera standing back from the sample zones, looking along
+		// +x, 90 degrees wide, as the engine's world-to-screen matrix gives it.
+		view_matrix_t camera( float width, float height ) {
+			const float near_plane = 4.0f, far_plane = 4096.0f;
+			const float a = far_plane / ( far_plane - near_plane ), b = -near_plane * far_plane / ( far_plane - near_plane );
+			const float aspect = height > 0.0f ? width / height : 1.0f;
+			const float x = -150.0f, y = 0.0f, z = 160.0f;
+			return { { { 0, -1, 0, y }, { 0, 0, aspect, -z * aspect }, { a, 0, 0, -x * a + b }, { 1, 0, 0, -x } } };
+		}
+
+		triggers::rule_t zone_rule( const char* name, triggers::rule_kind_t kind, const triggers::zone_t& zone ) {
+			triggers::rule_t rule;
+			rule.m_name = name;
+			rule.m_kind = kind;
+			rule.m_zone = zone;
+			return rule;
+		}
+
+		// a base set like the community's, for the sample chamber.
+		triggers::trigger_set_t sample_set( const char* map, const char* name ) {
+			triggers::trigger_set_t set;
+			set.m_name                    = name;
+			set.m_maps                    = { map };
+			set.m_conditions.m_categories = { "cm" };
+			triggers::rule_t start;
+			start.m_name   = "Start";
+			start.m_action = triggers::action_t::force_start;
+			set.m_rules.push_back( start );
+			set.m_rules.push_back( zone_rule( "Ledge", triggers::rule_kind_t::zone, { { 250.0f, -140.0f, 40.0f }, { 64.0f, 64.0f, 80.0f }, 0.0f } ) );
+			set.m_rules.push_back( zone_rule( "Wall portal", triggers::rule_kind_t::portal, { { 420.0f, 160.0f, 64.0f }, { 128.0f, 2.0f, 128.0f }, 0.0f } ) );
+			triggers::rule_t door;
+			door.m_name        = "Door";
+			door.m_kind        = triggers::rule_kind_t::entity;
+			door.m_target_name = "@exit_door";
+			door.m_input_name  = "Open";
+			set.m_rules.push_back( door );
+			set.m_rules.push_back( zone_rule( "Exit", triggers::rule_kind_t::zone, { { 560.0f, 0.0f, 40.0f }, { 96.0f, 160.0f, 80.0f }, 30.0f } ) );
+			return set;
+		}
+	}
+
+	SampleTriggers::SampleTriggers( Ui& ui, Config& config, settings::SettingsScreen& settings )
+	    : m_ui( ui ), m_config( config ), m_settings( settings ) {
+	}
+
+	SampleTriggers::~SampleTriggers( ) {
+		m_tools.remove( );
+		m_page.remove( );
+		if( m_lines )
+			UiBackend::instance( ).set_screen_lines( nullptr );
+		if( !m_folder.empty( ) ) {
+			std::error_code error;
+			std::filesystem::remove_all( std::filesystem::u8path( m_folder ), error );
+		}
+	}
+
+	bool SampleTriggers::start( const std::string& screen ) {
+		std::error_code error;
+		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
+		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_triggers_" + std::to_string( stamp ) );
+		m_folder              = path.u8string( );
+		std::filesystem::create_directories( path / "triggers" / "base", error );
+		std::filesystem::create_directories( path / "triggers" / "user", error );
+
+		// base sets for a few chambers at a commit, and two of the player's own.
+		const char* base_maps[][ 2 ]{ { "sp_a1_intro1", "Container Ride" }, { "sp_a1_intro2", "Portal Carousel" }, { "sp_a1_intro3", "Portal Gun" }, { "sp_a1_intro4", "Smooth Jazz" }, { "sp_a2_laser_intro", "Laser Intro" }, { "mp_coop_doors", "Doors" }, { "mp_coop_race_2", "Buttons" } };
+		for( const auto& map : base_maps )
+			write_file( triggers::base_path( m_folder.c_str( ), map[ 0 ] ), triggers::write_set( sample_set( map[ 0 ], map[ 1 ] ) ) );
+		write_file( m_folder + "/triggers/base/" + triggers::upstream_file, triggers::write_upstream( { "a3c59923d2f0b1c4e5f60718293a4b5c6d7e8f90", 1764000000 } ) );
+		write_file( triggers::user_path( m_folder.c_str( ), "sp_a1_intro4" ), triggers::write_set( sample_set( "sp_a1_intro4", "Intro 4 (mine)" ) ) );
+		write_file( triggers::user_path( m_folder.c_str( ), "sp_my_workshop_map" ), triggers::write_set( sample_set( "sp_my_workshop_map", "Workshop" ) ) );
+
+		copy_text( m_state.m_map, "sp_a1_intro3" );
+		m_state.m_player.m_position = { 380.0f, -40.0f, 0.0f };
+		m_state.m_player.m_known    = true;
+
+		triggers::page_sources_t page{ };
+		page.m_ui        = &m_ui;
+		page.m_events    = &m_events;
+		page.m_settings  = &m_settings;
+		page.m_user_data = m_folder.c_str( );
+		page.m_state     = &m_state;
+		if( !m_page.install( page ) )
+			return false;
+		if( screen != "editor" )
+			return m_page.open( );
+
+		// the editor: practice mode, the chamber loaded, the overlay drawn
+		// through the UI's lines with the fixed camera.
+		m_draw.reset( new WorldDraw{ } );
+		m_lines.reset( new ScreenLines{ } );
+		UiBackend::instance( ).set_screen_lines( m_lines.get( ) );
+		triggers::tools_sources_t tools{ };
+		tools.m_events    = &m_events;
+		tools.m_config    = &m_config;
+		tools.m_ui        = &m_ui;
+		tools.m_state     = &m_state;
+		tools.m_user_data = m_folder.c_str( );
+		tools.m_draw      = m_draw.get( );
+		tools.m_view      = []( void* context, view_matrix_t& matrix, float& width, float& height ) {
+            const auto& sample = *static_cast< const SampleTriggers* >( context );
+            width              = sample.m_width;
+            height             = sample.m_height;
+            matrix             = camera( width, height );
+            return true;
+		};
+		tools.m_mode = []( void* ) {
+			return run_mode_t::practice;
+		};
+		tools.m_context = this;
+		if( !m_tools.install( tools ) )
+			return false;
+
+		m_tools.set_editor_enabled( true );
+		m_tools.set_view_enabled( true );
+		m_events.set_available( event_t::entity_input, true );
+		m_events.dispatch( map_loaded_event_t{ m_state.m_map } );
+		if( !m_tools.edit( ) )
+			return false;
+
+		// inputs that fired while playing, oldest first.
+		m_events.dispatch( entity_input_event_t{ "", "logic_auto", "OnMapSpawn", "", 10 } );
+		m_events.dispatch( entity_input_event_t{ "@arrival_elevator", "func_tracktrain", "StartForward", "", 30 } );
+		m_events.dispatch( entity_input_event_t{ "button_1", "prop_floor_button", "PressIn", "", 640 } );
+		m_events.dispatch( entity_input_event_t{ "@exit_door", "prop_testchamber_door", "Open", "", 702 } );
+		m_events.dispatch( entity_input_event_t{ "exit_relay", "logic_relay", "Trigger", "0.5", 705 } );
+		m_tools.drop_zone( );
+
+		return true;
+	}
+
+	void SampleTriggers::tick( std::int32_t width, std::int32_t height ) {
+		if( !m_draw || !m_lines )
+			return;
+
+		m_width  = static_cast< float >( width );
+		m_height = static_cast< float >( height );
+		m_draw->frame( m_lines.get( ), camera( m_width, m_height ), m_width, m_height );
+	}
+}

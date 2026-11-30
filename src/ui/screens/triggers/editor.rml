@@ -1,0 +1,216 @@
+<rml>
+<head>
+	<title>Trigger editor</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The trigger editor's panel (task 3.13), bound to the 'trigger_editor'
+		data model from features/triggers/trigger_tools. The game shows
+		through the left side: a press there picks a drag handle of the
+		selected zone (or a zone's centre), and moving the mouse drags it;
+		the zones themselves are drawn in the world by the overlay. The panel
+		on the right lists the rules, the selected one's controls and the
+		entity inputs that just fired. selected_action is action_t: 1 start,
+		3 split, 4 stop.
+	-->
+	<style>
+		body {
+			background-color: transparent;
+		}
+
+		.editor {
+			display: flex;
+			flex-direction: row;
+			height: 100%;
+		}
+
+		.world {
+			flex: 1 1 auto;
+			height: 100%;
+		}
+
+		.panel {
+			display: flex;
+			flex-direction: column;
+			flex: 0 0 440dp;
+			margin: 24dp;
+			padding: 20dp;
+			gap: 14dp;
+			border-radius: 14dp;
+			background-color: #0E0F11E6;
+			border: 1dp #FFFFFF14;
+			overflow-y: auto;
+		}
+
+		.panel-title {
+			font-size: 18dp;
+			font-weight: 700;
+			color: #FFFFFF;
+		}
+
+		.section {
+			font-size: 12dp;
+			font-weight: 600;
+			color: #9BA1AB;
+			margin-top: 6dp;
+		}
+
+		.rule {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 10dp;
+			padding: 6dp 10dp;
+			border-radius: 8dp;
+			font-size: 14dp;
+			color: #ECEDEF;
+		}
+
+		.rule:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.rule.selected {
+			background-color: #FFE14D26;
+		}
+
+		.rule-name {
+			flex: 1 1 auto;
+		}
+
+		.rule-action {
+			font-size: 12dp;
+			font-weight: 600;
+			color: #5B9DFF;
+		}
+
+		.rule-kind {
+			width: 52dp;
+			font-size: 12dp;
+			color: #9BA1AB;
+		}
+
+		.text-field {
+			flex: 1 1 auto;
+			height: 34dp;
+			padding: 8dp 12dp;
+			box-sizing: border-box;
+			border-radius: 8dp;
+			border: 1dp #FFFFFF1F;
+			background-color: #15171B;
+			color: #ECEDEF;
+			font-size: 14dp;
+		}
+
+		.text-field:focus {
+			border-color: #5B9DFF;
+		}
+
+		.controls {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 8dp;
+		}
+
+		.detail {
+			font-family: "JetBrains Mono";
+			font-size: 12dp;
+			color: #B4B9C1;
+		}
+
+		.input {
+			display: flex;
+			flex-direction: column;
+			padding: 6dp 10dp;
+			border-radius: 8dp;
+		}
+
+		.input:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.input-name {
+			font-size: 13dp;
+			color: #ECEDEF;
+		}
+
+		.message {
+			font-size: 13dp;
+			color: #FF9A4D;
+		}
+
+		.reason {
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="trigger_editor" data-event-keydown="key(ev.key_identifier)" data-event-mouseup="release()">
+	<div class="editor">
+		<div class="world" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)" data-event-mousemove="drag(ev.mouse_x, ev.mouse_y)"/>
+		<div class="panel">
+			<div class="row spread">
+				<span class="panel-title">Trigger editor</span>
+				<span class="badge behind" data-if="dirty">Unsaved</span>
+			</div>
+			<div class="column">
+				<span class="text-strong">{{ title }}</span>
+				<span class="caption text-3">{{ origin }}</span>
+			</div>
+
+			<div class="section">SPLITS, IN ORDER</div>
+			<div data-for="rule : rules">
+				<div class="rule" data-class-selected="rule.selected" data-event-click="select(rule.index)">
+					<span class="rule-kind">{{ rule.kind }}</span><span class="rule-name">{{ rule.name }}</span><span class="rule-action">{{ rule.action }}</span>
+				</div>
+			</div>
+			<div class="controls">
+				<div class="button small" data-event-click="drop()">Zone where I stand</div>
+				<div class="button small" data-class-disabled="!has_selection" data-event-click="up()">Up</div>
+				<div class="button small" data-class-disabled="!has_selection" data-event-click="down()">Down</div>
+				<div class="button small" data-class-disabled="!has_selection" data-event-click="remove()">Remove</div>
+			</div>
+
+			<div class="column" data-if="has_selection">
+				<div class="section">SELECTED · {{ selected_kind }}</div>
+				<div class="controls">
+					<input type="text" class="text-field" data-attr-value="selected_name" data-event-change="rename(ev.value)"/>
+				</div>
+				<div class="controls">
+					<div class="segmented">
+						<div class="segment" data-class-selected="selected_action == 1" data-event-click="action(1)">Start</div>
+						<div class="segment" data-class-selected="selected_action == 3" data-event-click="action(3)">Split</div>
+						<div class="segment" data-class-selected="selected_action == 4" data-event-click="action(4)">Stop</div>
+					</div>
+				</div>
+				<div class="controls" data-if="selected_zone">
+					<div class="button small" data-event-click="rotate(-1)">Turn left</div>
+					<div class="button small" data-event-click="rotate(1)">Turn right</div>
+					<span class="caption text-3">Drag a face's handle in the world to resize, the centre to move.</span>
+				</div>
+				<span class="detail">{{ zone_text }}</span>
+			</div>
+
+			<div class="section">INPUTS THAT JUST FIRED</div>
+			<span class="reason" data-if="!can_pick">{{ inputs_reason }}</span>
+			<span class="reason" data-if="can_pick &amp;&amp; inputs.size == 0">Play the map: entity inputs show here as they fire. Click one to split on it.</span>
+			<div data-if="can_pick">
+				<div data-for="input : inputs">
+					<div class="input" data-event-click="pick(input.index)">
+						<span class="input-name">{{ input.name }}</span><span class="detail">{{ input.detail }}</span>
+					</div>
+				</div>
+			</div>
+
+			<span class="message" data-if="message != ''">{{ message }}</span>
+			<div class="controls">
+				<div class="button small primary" data-event-click="save()">Save and test</div>
+				<div class="button small" data-event-click="close()">Hide</div>
+				<div class="button small" data-event-click="stop()">Stop editing</div>
+			</div>
+			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Hide; zones stay drawn</span></div>
+		</div>
+	</div>
+</body>
+</rml>

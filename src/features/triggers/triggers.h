@@ -120,6 +120,9 @@ namespace p2sr::triggers {
 
 	// ---- matching helpers -------------------------------------------------------
 
+	// whether a rule kind has a zone: zone, portal and jump.
+	bool has_zone( rule_kind_t kind ) noexcept;
+
 	// whether point is inside the zone (see zone_t).
 	bool in_zone( const zone_t& zone, const vector_t& point ) noexcept;
 

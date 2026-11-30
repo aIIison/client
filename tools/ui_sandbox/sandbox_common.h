@@ -11,6 +11,7 @@
 #include "sample_mods.h"
 #include "sample_practice.h"
 #include "sample_game_options.h"
+#include "sample_triggers.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -55,6 +56,8 @@ namespace p2sr::sandbox {
 		bool         m_demos{ };
 		bool         m_game_options{ };
 		std::string  m_options_page;  // --options [video|audio|controls]
+		bool         m_triggers{ };
+		std::string  m_triggers_screen;  // --triggers [page|editor]
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -142,6 +145,8 @@ namespace p2sr::sandbox {
 		SampleDemos m_demos;
 		// --options: the game options pages in Settings over a made-up game.
 		SampleGameOptions m_game_options;
+		// --triggers: the Triggers page in Settings, or the trigger editor over a made-up chamber.
+		SampleTriggers m_triggers;
 
 		std::chrono::steady_clock::time_point m_start;
 	};

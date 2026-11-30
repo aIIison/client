@@ -37,6 +37,8 @@
 #include "boards/boards.h"
 #include "boards/demo_watch.h"
 #include "boards/playback.h"
+#include "triggers/trigger_tools.h"
+#include "triggers/triggers_page.h"
 
 #include <memory>
 #include <string>
@@ -255,6 +257,11 @@ namespace p2sr {
 		boards::DemoWatch        m_cm_watch;
 		boards::PlaybackControls m_playback;
 		std::string              m_demo_folder;  // <user data>/demos
+
+		// the trigger editor and the trigger view (practice only), drawn in
+		// the world through the engine bridge, and the Triggers page in Settings.
+		triggers::TriggerTools m_trigger_tools;
+		triggers::TriggersPage m_triggers_page;
 	};
 
 	extern Client g_client;
