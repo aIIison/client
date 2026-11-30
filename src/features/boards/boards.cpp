@@ -199,9 +199,8 @@ namespace p2sr::boards {
 		push_pbs( );
 	}
 
-	// the player's board times are the store's board PBs, so the menu, the
-	// HUD and the timer compare against them too; none while the boards are
-	// off.
+	// the player's board times are the store's board PBs, so the browser,
+	// the menu and the timer use them too; none while the boards are off.
 	void Boards::push_pbs( ) {
 		Store* store = m_sources.m_store;
 		if( !store )

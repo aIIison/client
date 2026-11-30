@@ -577,9 +577,9 @@ namespace p2sr::tests {
 			// the same times again change nothing; another category leaves
 			// "cm" alone.
 			store.set_board_pbs( "cm", pbs, 5 );
-			const bool             same = after != before && store.revision( ) == after;
-			const board_pb_t       other{ "sp_a2_column_blocker", 900, 0 };
-			const split_t          exit{ "exit", 950 };
+			const bool       same = after != before && store.revision( ) == after;
+			const board_pb_t other{ "sp_a2_column_blocker", 900, 0 };
+			const split_t    exit{ "exit", 950 };
 			store.set_board_pbs( "glitchless", &other, 1 );
 			store.record_attempt( make_attempt( "sp_a2_column_blocker", "glitchless", attempt_result_t::finished, 950, 1010, false ), &exit, 1 );
 			flush( store );
@@ -616,7 +616,7 @@ namespace p2sr::tests {
 			store.set_board_pbs( "cm", pbs, 5 );
 			store.close( );
 			store.set_board_pbs( "cm", pbs, 5 );
-			const bool closed = !store.chamber( "sp_a2_laser_intro", "cm", stats );
+			const bool closed   = !store.chamber( "sp_a2_laser_intro", "cm", stats );
 			const bool reopened = store.open( folder.path( ) ) && !store.chamber( "sp_a2_laser_intro", "cm", stats ) && store.chamber( "sp_a2_column_blocker", "cm", stats ) &&
 			                      stats.m_pb_ticks == 540 && stats.m_local_pb_ticks == 540 && stats.m_board_pb_ticks == no_time;
 
