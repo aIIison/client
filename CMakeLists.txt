@@ -158,6 +158,7 @@ add_executable(p2sr_tests
   tests/test_demos.cpp
   tests/test_triggers.cpp
   tests/test_restart.cpp
+  tests/test_practice.cpp
   tests/test_ghost.cpp
   tests/test_coop.cpp
   tests/test_ui.cpp
