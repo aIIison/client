@@ -314,7 +314,7 @@ unavailable on Linux and the stock pause menu shows there.
   linear disassembly from each function's first byte, and a wildcard byte scan over the whole
   file).
 - **Confidence:** observed (static), outside REA.
-- **Status:** unverified in REA: redo `search_strings` `CBaseModPanel::OnGameUIActivated`,
+- **Status:** unverified in REA (#185, once REA's raised deadline applies): redo `search_strings` `CBaseModPanel::OnGameUIActivated`,
   `xrefs` of it and of `setpause nomsg`, `procedure_pseudo_code` of `0x102dfd10` and
   `0x10302300`, and `read_bytes` of the prologue once REA can analyse `client.dll`. Not yet
   run in game: `tests/game/pause.cfg` checks the takeover, the pause and Resume.
