@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · A client loading screen
+**Decision:** a load must never look like a frozen game. The client shows its own loading
+screen during every load (map name, progress, badge), drawn by its UI without slowing the load.
+**Means:** #172 builds it (and fixes the stock loading screen staying hidden after the stock
+front end is hidden); #146 doesn't add one and keeps its load fixes compatible.
+
 ### 2026-11-30 · maintainer · Board PBs, coop through a partner, no stock CM popup, a visible cursor
 **Decision:** after playing the client, the maintainer asked for four changes:
 - the mouse cursor must be visible in every client menu (marked critical);
