@@ -1,5 +1,6 @@
 #pragma once
 
+#include "chamber_backdrop.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -204,6 +205,7 @@ namespace p2sr::coop_lobby {
 		std::array< lobby_invite_t, invite_capacity > m_invite_ids{ };
 		std::array< invite_row_t, invite_capacity >   m_invites{ };
 		std::size_t                                   m_invite_count{ };
+		ChamberBackdrop                               m_backdrop;  // the selected chamber's picture
 	};
 
 }

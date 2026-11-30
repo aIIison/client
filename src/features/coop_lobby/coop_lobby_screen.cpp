@@ -154,6 +154,7 @@ namespace p2sr::coop_lobby {
 		             toggle( "you_ready", &view.m_you_ready ) && toggle( "in_session", &view.m_in_session ) && toggle( "can_pick", &view.m_can_pick ) &&
 		             toggle( "can_start", &view.m_can_start ) && toggle( "can_invite", &view.m_can_invite ) && toggle( "steam", &m_steam ) &&
 		             ui.bind_integer( m_model, "course", &m_course ) && text( "course_name", m_course_name, sizeof( m_course_name ) ) && ui.bind_integer( m_model, "selected", &m_selected ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
+		             m_backdrop.bind( ui, m_model ) &&
 		             ui.bind_list( m_model, "courses", course_fields, field_count( course_fields ), m_courses.data( ), sizeof( course_row_t ), &m_course_count ) &&
 		             ui.bind_list( m_model, "chambers", chamber_fields, field_count( chamber_fields ), m_chambers.data( ), sizeof( chamber_row_t ), &m_chamber_count ) &&
 		             ui.bind_list( m_model, "friends", friend_fields, field_count( friend_fields ), m_friends.data( ), sizeof( friend_row_t ), &m_friend_count ) &&
@@ -511,6 +512,8 @@ namespace p2sr::coop_lobby {
 	}
 
 	void CoopLobbyScreen::publish( ) {
+		// every change publishes, so the picture follows the selection.
+		m_backdrop.select( m_selected >= 0 ? cm_maps[ m_selected ].m_file : nullptr );
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}
@@ -533,6 +536,8 @@ namespace p2sr::coop_lobby {
 		const bool playing = event.m_state && ( event.m_state->m_map[ 0 ] != '\0' || event.m_state->m_loading );
 		if( !screen->m_enabled.load( std::memory_order_relaxed ) || playing )
 			screen->close( );
+		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			screen->publish( );
 	}
 
 }

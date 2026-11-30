@@ -1,5 +1,6 @@
 #pragma once
 
+#include "chamber_backdrop.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -124,9 +125,10 @@ namespace p2sr::pause {
 		bool       m_installed{ };
 
 		// bound values.
-		pause_view_t   m_view{ };
-		std::int32_t   m_focus{ };
-		std::int32_t   m_mode{ };
-		screen_badge_t m_badge;
+		pause_view_t    m_view{ };
+		std::int32_t    m_focus{ };
+		std::int32_t    m_mode{ };
+		screen_badge_t  m_badge;
+		ChamberBackdrop m_backdrop;  // the paused chamber's picture
 	};
 }

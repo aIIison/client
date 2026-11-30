@@ -52,7 +52,7 @@ namespace p2sr::pause {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) &&
+		bool bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
 		             ui.bind_text( m_model, "map", m_view.m_map, sizeof( m_view.m_map ) ) &&
 		             ui.bind_text( m_model, "detail", m_view.m_detail, sizeof( m_view.m_detail ) ) && ui.bind_toggle( m_model, "can_restart", &m_view.m_can_restart );
 
@@ -109,6 +109,8 @@ namespace p2sr::pause {
 			build_view( *m_sources.m_state, m_view );
 		else
 			m_view = { };
+		// a chamber with a picture fades from the paused game into it.
+		m_backdrop.show( m_sources.m_state ? m_sources.m_state->m_map : nullptr );
 		m_focus = static_cast< std::int32_t >( entry_t::resume );
 		publish( );
 		if( m_open )

@@ -21,6 +21,16 @@ reloading only what changed.
 **Means:** #230 (wave 4, needs RE first). The game folder stays untouched: modpacks live in the
 client's user data and are mounted at runtime.
 
+### 2026-11-30 · maintainer · Chamber pictures behind the menus
+**Decision:** the maintainer supplied a picture of every challenge mode chamber. Blurred, they
+go behind the CM browser and the other screens that are about one chamber, fading into the
+theme's normal background so the content stays readable. The main menu slowly cycles through
+them.
+**Means:** [#228](https://github.com/aIIison/client/issues/228): a shared chamber backdrop
+(`features/chamber_backdrop.h`, `theme/backdrop.rcss`) fed by pictures that
+`scripts/chamber_images.py` blurs and shrinks; the originals aren't committed. The pictures
+are Valve's content, listed in their own row of `THIRD_PARTY_NOTICES.md`.
+
 ### 2026-11-30 · maintainer · The test scripts make sure Steam is up
 **Decision:** Steam often goes down while test games start and stop, so the scripts themselves
 must check that Steam is running before every game start, not leave it to the agent.

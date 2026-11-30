@@ -110,7 +110,7 @@ namespace p2sr::cm {
 			return ui.bind_toggle( m_model, name, value );
 		};
 		detail_t& detail = m_detail;
-		bool      bound  = m_badge.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		bool      bound  = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "search", m_search, sizeof( m_search ) ) && ui.bind_integer( m_model, "chapter", &m_chapter_value ) &&
 		             ui.bind_integer( m_model, "selected", &m_selected ) && text( "sum", m_summary.m_sum, sizeof( m_summary.m_sum ) ) &&
 		             text( "completed", m_summary.m_completed, sizeof( m_summary.m_completed ) ) &&
@@ -307,6 +307,7 @@ namespace p2sr::cm {
 		else
 			m_detail = { };
 		m_needs_partner = m_selected >= 0 && partner_missing( cm_maps[ m_selected ] );
+		m_backdrop.select( m_selected >= 0 ? cm_maps[ m_selected ].m_file : nullptr );
 		build_panel( );
 	}
 
@@ -595,5 +596,8 @@ namespace p2sr::cm {
 		const bool store_changed = screen->m_sources.m_store && screen->m_sources.m_store->revision( ) != screen->m_built_revision;
 		if( store_changed || screen->board_revision( ) != screen->m_built_board_revision )
 			screen->refresh( );
+		// a quick run of selections shows its last chamber's picture once it settles.
+		if( screen->m_backdrop.tick( event.m_frame_time ) )
+			screen->publish( );
 	}
 }

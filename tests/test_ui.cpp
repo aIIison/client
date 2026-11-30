@@ -109,6 +109,87 @@ namespace p2sr::tests {
 			       !decode_tga( sixteen.data( ), sixteen.size( ), image ) && !decode_tga( overrun.data( ), overrun.size( ), image ) && !decode_tga( nullptr, 0, image );
 		}
 
+		// a checked-in JPEG under tests/fixtures/ui. They were made with
+		// Pillow: 16x16 quadrants (red, green, blue, white) at 4:4:4 and
+		// 4:2:0, the same as a progressive file, a 21x13 colour ramp at
+		// 4:2:0 with a restart marker after every MCU, and a 9x9 greyscale
+		// image, 200 above row 4 and 100 below.
+		bool decode_fixture( const char* name, image_t& image ) {
+			const std::string bytes = read_text( fixture_path( ( std::string{ "fixtures/ui/" } + name ).c_str( ) ) );
+			return decode_image( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image );
+		}
+
+		// the pixel at x, y is near the expected colour (JPEG is lossy, and
+		// libjpeg's IDCT and chroma upsampling differ from ours a little).
+		bool pixel_near( const image_t& image, std::int32_t x, std::int32_t y, int red, int green, int blue, int tolerance ) {
+			const std::uint8_t* pixel   = &image.m_pixels[ ( static_cast< std::size_t >( y ) * image.m_width + x ) * 4 ];
+			const bool          matches = std::abs( pixel[ 0 ] - red ) <= tolerance && std::abs( pixel[ 1 ] - green ) <= tolerance && std::abs( pixel[ 2 ] - blue ) <= tolerance && pixel[ 3 ] == 255;
+			if( !matches )
+				std::printf( "  pixel %d,%d is %d %d %d, expected about %d %d %d\n", x, y, pixel[ 0 ], pixel[ 1 ], pixel[ 2 ], red, green, blue );
+
+			return matches;
+		}
+
+		bool test_jpeg_quadrants( ) {
+			for( const char* name : { "quadrants_444.jpg", "quadrants_420.jpg" } ) {
+				image_t image;
+				if( !decode_fixture( name, image ) || image.m_width != 16 || image.m_height != 16 || image.m_pixels.size( ) != 16 * 16 * 4 )
+					return false;
+				if( !pixel_near( image, 3, 3, 220, 40, 40, 10 ) || !pixel_near( image, 12, 3, 40, 200, 60, 10 ) || !pixel_near( image, 3, 12, 50, 80, 230, 10 ) ||
+				    !pixel_near( image, 12, 12, 240, 240, 240, 10 ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		bool test_jpeg_restart_and_grey( ) {
+			image_t ramp;
+			image_t grey;
+
+			// expected values are Pillow's decode of the same files.
+			return decode_fixture( "restart.jpg", ramp ) && ramp.m_width == 21 && ramp.m_height == 13 && pixel_near( ramp, 0, 0, 0, 2, 121, 12 ) &&
+			       pixel_near( ramp, 20, 12, 239, 214, 134, 12 ) && pixel_near( ramp, 10, 6, 120, 108, 130, 12 ) && decode_fixture( "gray.jpg", grey ) && grey.m_width == 9 &&
+			       grey.m_height == 9 && pixel_near( grey, 4, 1, 200, 200, 200, 6 ) && pixel_near( grey, 4, 7, 100, 100, 100, 6 );
+		}
+
+		bool test_jpeg_rejects( ) {
+			image_t image;
+			if( decode_fixture( "progressive.jpg", image ) || !image.m_pixels.empty( ) )
+				return false;
+
+			// cut inside the tables, nothing but the start marker, and noise
+			// after it; a cut inside the coded data must not read past the end.
+			const std::string whole = read_text( fixture_path( "fixtures/ui/quadrants_444.jpg" ) );
+			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( whole.data( ) );
+			std::uint8_t      noise[ 64 ]{ 0xFF, 0xD8 };
+			for( std::size_t index = 2; index < sizeof( noise ); ++index )
+				noise[ index ] = static_cast< std::uint8_t >( index * 37 );
+			if( whole.size( ) < 300 || decode_jpeg( bytes, 100, image ) || decode_jpeg( bytes, 2, image ) || decode_jpeg( noise, sizeof( noise ), image ) || decode_jpeg( nullptr, 0, image ) )
+				return false;
+
+			decode_jpeg( bytes, whole.size( ) - 40, image );
+			return true;
+		}
+
+		// a transform goes into the projection: identity changes nothing, a
+		// translation moves the result by its offset in clip space.
+		bool test_transform_projection( ) {
+			const D3DMATRIX projection = ui_projection( 1600.0f, 900.0f );
+			// column-major, as RmlUi stores it: the translation is in 12..14.
+			float           identity[ 16 ]{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+			const D3DMATRIX same = ui_transformed_projection( identity, projection );
+			if( std::memcmp( &same, &projection, sizeof( D3DMATRIX ) ) != 0 )
+				return false;
+
+			identity[ 12 ]          = 800.0f;
+			const D3DMATRIX moved   = ui_transformed_projection( identity, projection );
+			const float     clip_x  = 0.5f * moved._11 + 0.5f * moved._21 + moved._41;
+			const float     plain_x = 800.5f * projection._11 + projection._41;
+
+			return std::fabs( clip_x - plain_x ) < 1e-5f;
+		}
+
 		bool test_premultiply( ) {
 			std::uint8_t pixels[]{ 255, 128, 0, 0, 200, 100, 50, 255, 255, 255, 255, 64 };
 			premultiply_alpha( pixels, 3 );
@@ -1066,11 +1147,19 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 			const bool shown = screen.showing( ) && ui.showing( menu::MenuScreen::screen_id ) && screen.view( ).m_has_continue &&
 			                   std::strcmp( screen.view( ).m_continue_name, "Portal Carousel" ) == 0;
+			// the pictures behind it start at the Continue chamber and drift.
+			const ChamberBackdrop& backdrop = screen.backdrop( );
+			const bool             pictures = std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) != 0;
 			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id );
-			state.m_map[ 0 ]  = '\0';
+			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id ) && !backdrop.cycling( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0;
+			// with the cycling setting off the menu comes back to one still picture.
+			const setting_id_t cycle = config.find( menu::MenuScreen::cycle_pictures_setting );
+			config.set_toggle( cycle, false );
+			state.m_map[ 0 ] = '\0';
 			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+			const bool still = cycle != invalid_setting && screen.showing( ) && !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
+			                   std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0;
 
 			// Up stops at the top, Down walks to Quit and stops, Right and Left
 			// reach the Continue card and come back.
@@ -1098,7 +1187,7 @@ namespace p2sr::tests {
 				std::printf( "  got: %s\n", log.m_log.c_str( ) );
 
 			screen.remove( );
-			return shown && hidden && top && bottom && card && stays && back && practice && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
+			return shown && pictures && hidden && still && top && bottom && card && stays && back && practice && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
 			       events.listener_count( event_t::frame ) == 0;
 		}
 
@@ -1118,8 +1207,12 @@ namespace p2sr::tests {
 		    { "ui tga uncompressed", test_tga_uncompressed },
 		    { "ui tga rle", test_tga_rle },
 		    { "ui tga rejects", test_tga_rejects },
+		    { "ui jpeg quadrants", test_jpeg_quadrants },
+		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
+		    { "ui jpeg rejects", test_jpeg_rejects },
 		    { "ui premultiply", test_premultiply },
 		    { "ui projection", test_projection },
+		    { "ui transform projection", test_transform_projection },
 		    { "ui colour", test_colour },
 		    { "ui keys", test_keys },
 		    { "ui sdl keys", test_sdl_keys },
