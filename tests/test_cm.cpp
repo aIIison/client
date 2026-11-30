@@ -61,23 +61,16 @@ namespace p2sr::tests {
 			if( std::strcmp( map, "sp_a1_intro2" ) != 0 )
 				return false;
 
-			entry = { 530, 142, no_time };
+			entry = { 530, 142 };
 			return true;
 		}
 
-		// the player's own board times (#166): Container Ride better than the
-		// local 835, Portal Carousel the same 565 as the local PB, Portal Gun
-		// on the board only. no WR known.
-		bool pb_board( void*, const char* map, cm::board_entry_t& entry ) {
-			std::int32_t ticks = no_time;
-			if( std::strcmp( map, "sp_a1_intro1" ) == 0 )
-				ticks = 800;
-			else if( std::strcmp( map, "sp_a1_intro2" ) == 0 )
-				ticks = 565;
-			else if( std::strcmp( map, "sp_a1_intro3" ) == 0 )
-				ticks = 400;
-			entry = { no_time, 0, ticks };
-			return ticks != no_time;
+		// the player's own board times (#166, in the store since #182):
+		// Container Ride better than the local 835, Portal Carousel the same
+		// 565 as the local PB, Portal Gun on the board only.
+		void set_board_pbs( Store& store ) {
+			const board_pb_t pbs[]{ { "sp_a1_intro1", 800, 1760000000 }, { "sp_a1_intro2", 565, 1780000000 }, { "sp_a1_intro3", 400, 1770000000 } };
+			store.set_board_pbs( timer::cm_category, pbs, 3 );
 		}
 
 		// Container Ride's changelog: 800, and 900 a year earlier.
@@ -124,11 +117,11 @@ namespace p2sr::tests {
 
 			// chapter 1 lacks PBs, so no sum; chapter 9 sums all four.
 			cm::summary_t summary{ };
-			cm::build_summary( store.m_store, 0, board, summary );
+			cm::build_summary( store.m_store, 0, summary );
 			const bool partial = text_is( summary.m_sum, dash ) && text_is( summary.m_completed, "2 / 9" );
 			char       expected[ 16 ]{ };
 			timer::format_time( 4000, expected, sizeof( expected ) );
-			cm::build_summary( store.m_store, 8, board, summary );
+			cm::build_summary( store.m_store, 8, summary );
 			const bool full = text_is( summary.m_sum, expected ) && text_is( summary.m_completed, "4 / 4" );
 
 			// a search ignores case and the chapter, and keeps game order.
@@ -218,13 +211,15 @@ namespace p2sr::tests {
 			return panel && played && fresh && detail.m_index == -1;
 		}
 
-		// the better of the local and board PB, and the two histories merged
-		// newest first, each time once.
+		// where the store's PB (the better of the local and board PB) comes
+		// from, and the two histories merged newest first, each time once.
 		bool test_cm_board_pbs( ) {
-			std::int32_t ticks{ };
-			const bool   picks = cm::best_pb( no_time, no_time, ticks ) == cm::pb_source_t::none && ticks == no_time && cm::best_pb( 500, no_time, ticks ) == cm::pb_source_t::local && ticks == 500 &&
-			                   cm::best_pb( no_time, 450, ticks ) == cm::pb_source_t::board && ticks == 450 && cm::best_pb( 500, 450, ticks ) == cm::pb_source_t::board && ticks == 450 &&
-			                   cm::best_pb( 440, 450, ticks ) == cm::pb_source_t::local && ticks == 440 && cm::best_pb( 450, 450, ticks ) == cm::pb_source_t::both && ticks == 450;
+			const auto source_of = []( std::int32_t pb, std::int32_t local, std::int32_t board ) {
+				return cm::pb_source( { pb, 0, 0, 0, 0, no_time, local, board } );
+			};
+			const bool picks = source_of( no_time, no_time, no_time ) == cm::pb_source_t::none && source_of( 500, 500, no_time ) == cm::pb_source_t::local &&
+			                   source_of( 450, no_time, 450 ) == cm::pb_source_t::board && source_of( 450, 500, 450 ) == cm::pb_source_t::board &&
+			                   source_of( 440, 440, 450 ) == cm::pb_source_t::local && source_of( 450, 450, 450 ) == cm::pb_source_t::both;
 
 			// local 560 (set at 1000) and 600 (at 500); the board has 560 a
 			// little later, 580 twice, and 600 earlier than the local one.
@@ -251,7 +246,8 @@ namespace p2sr::tests {
 			if( !store.m_store.open( store.m_folder.path( ) ) )
 				return false;
 
-			const cm::board_source_t source{ &pb_board, nullptr, &pb_board_history };
+			set_board_pbs( store.m_store );
+			const cm::board_source_t source{ nullptr, nullptr, &pb_board_history };
 			cm::chamber_row_t        rows[ cm::max_rows ]{ };
 			char                     board_time[ 16 ]{ };
 			char                     board_only[ 16 ]{ };
@@ -261,7 +257,7 @@ namespace p2sr::tests {
 			                   rows[ 2 ].m_has_pb && text_is( rows[ 2 ].m_pb, board_only ) && text_is( rows[ 2 ].m_world_record, dash ) && rows[ 2 ].m_attempts == 0 && !rows[ 3 ].m_has_pb;
 
 			cm::summary_t summary{ };
-			cm::build_summary( store.m_store, 0, source, summary );
+			cm::build_summary( store.m_store, 0, summary );
 			const bool sum = text_is( summary.m_completed, "3 / 9" );
 
 			// Container Ride: the board's 800 is the PB; the history is the

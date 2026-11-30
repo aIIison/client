@@ -287,6 +287,43 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// the timer's PB is the store's, so a better board time (#182) is
+		// what it compares against; the splits stay the local PB's, since the
+		// boards have none.
+		bool test_timer_board_pb( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a2_column_blocker" );
+
+			rig.start( 1000 );
+			rig.m_timer.split( "a", 1300 );
+			rig.stop( 1900, 900, true );
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			const board_pb_t pbs[]{ { "sp_a2_column_blocker", 850, 1700000000 }, { "sp_a2_laser_intro", 700, 1700000000 } };
+			rig.m_store.set_board_pbs( timer::cm_category, pbs, 2 );
+			rig.start( 3000 );
+			const bool board = rig.m_timer.pb_ticks( ) == 850 && rig.m_timer.pb_split_count( ) == 1 && rig.m_timer.pb_splits( )[ 0 ].m_ticks == 300;
+			rig.stop( 3950, 950, true );
+
+			// a chamber with only a board time.
+			rig.load( "sp_a2_laser_intro" );
+			rig.start( 5000 );
+			const bool only = rig.m_timer.pb_ticks( ) == 700 && rig.m_timer.pb_split_count( ) == 0;
+			rig.stop( 5100, 100, false );
+
+			// without the board times, the local PB again.
+			rig.m_store.set_board_pbs( timer::cm_category, nullptr, 0 );
+			rig.load( "sp_a2_column_blocker" );
+			rig.start( 7000 );
+			const bool local = rig.m_timer.pb_ticks( ) == 900;
+
+			return board && only && local;
+		}
+
 		constexpr test_t tests[]{
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },
@@ -295,6 +332,7 @@ namespace p2sr::tests {
 		    { "timer endings", test_timer_endings },
 		    { "timer lifecycle", test_timer_lifecycle },
 		    { "timer events", test_timer_events },
+		    { "timer board pb", test_timer_board_pb },
 		};
 	}
 

@@ -200,10 +200,18 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
 - Writes: `begin_session( )`, `record_attempt( attempt, splits, count )`, `record_demo( )`,
   `forget_demo( )`.
 - Reads for the mockups: `chamber( map, category )` gives PB, attempts, finished, last attempt,
-  session attempts and session best (CM browser table and detail, main menu, HUD);
+  session attempts and session best (CM browser table and detail, main menu, HUD, timer);
   `history( ... )` the last finished times for the attempt bars; `pb_splits( )` and
   `gold_splits( )` for the HUD; `session( )` and `recent_pbs( )` for the main menu; `demos( )`
   for the demo index. WR and board rank come from the leaderboard cache.
+- The player's board PBs (#182): `set_board_pbs( category, pbs, count )` replaces a category's
+  `board_pb_t` records (map, time, when set); count 0 clears them. `features/boards` pushes the
+  player's `/profile/scores` times into `"cm"`. They live in memory only and a closed store
+  ignores them. `chamber( )` then gives the local PB (`m_local_pb_ticks`, the best finished
+  run-mode attempt), the board PB (`m_board_pb_ticks`) and, in `m_pb_ticks`, the better of the
+  two; it is true for a chamber with only a board time. A change bumps `revision( )`.
+  `pb_splits( )`, `gold_splits( )`, `recent_pbs( )` and `pb_history( )` stay local-only: the
+  boards have no splits.
 - Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.

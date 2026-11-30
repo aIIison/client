@@ -102,6 +102,7 @@ namespace p2sr::boards {
 		m_enabled = enabled;
 		if( !enabled )
 			cancel_download( );
+		push_pbs( );
 		++m_revision;
 	}
 
@@ -195,18 +196,40 @@ namespace p2sr::boards {
 			board.m_pb_ticks         = no_time;
 			board.m_pb_set_at        = 0;
 		}
+		push_pbs( );
+	}
+
+	// the player's board times are the store's board PBs, so the browser,
+	// the menu and the timer use them too; none while the boards are off.
+	void Boards::push_pbs( ) {
+		Store* store = m_sources.m_store;
+		if( !store )
+			return;
+
+		std::vector< board_pb_t > pbs;
+		for( std::size_t index = 0; m_enabled && index < cm_map_count; ++index ) {
+			const map_board_t& board = m_boards[ index ];
+			if( board.m_pb_ticks == no_time )
+				continue;
+
+			board_pb_t pb{ };
+			copy_text( pb.m_map, cm_maps[ index ].m_file );
+			pb.m_ticks  = board.m_pb_ticks;
+			pb.m_set_at = board.m_pb_set_at;
+			pbs.push_back( pb );
+		}
+		store->set_board_pbs( timer::cm_category, pbs.data( ), pbs.size( ) );
 	}
 
 	bool Boards::fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const {
-		entry            = { no_time, 0, board.m_pb_ticks };
-		const bool known = board.m_known && !board.m_entries.empty( );
-		if( known ) {
-			const std::int32_t you     = find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile );
-			entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score, timer::default_interval_per_tick );
-			entry.m_rank               = you >= 0 ? board.m_entries[ static_cast< std::size_t >( you ) ].m_rank : 0;
-		}
+		entry = { no_time, 0 };
+		if( !board.m_known || board.m_entries.empty( ) )
+			return false;
 
-		return known || board.m_pb_ticks != no_time;
+		const std::int32_t you     = find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile );
+		entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score, timer::default_interval_per_tick );
+		entry.m_rank               = you >= 0 ? board.m_entries[ static_cast< std::size_t >( you ) ].m_rank : 0;
+		return true;
 	}
 
 	bool Boards::lookup( const char* map, cm::board_entry_t& entry ) {
@@ -488,6 +511,7 @@ namespace p2sr::boards {
 			board.m_pb_set_at  = leaderboard::timestamp_seconds( score.m_timestamp );
 		}
 		m_scores_asked_at = now( );
+		push_pbs( );
 		++m_revision;
 	}
 

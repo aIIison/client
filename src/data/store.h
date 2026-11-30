@@ -47,12 +47,14 @@ namespace p2sr {
 	// panel, the main menu and the HUD show. WR and board rank come from the
 	// leaderboard cache, not from here.
 	struct chamber_stats_t {
-		std::int32_t  m_pb_ticks;            // no_time without a finished run-mode attempt
+		std::int32_t  m_pb_ticks;            // the better of m_local_pb_ticks and m_board_pb_ticks; no_time without either
 		std::uint32_t m_attempts;            // every attempt, finished or reset
 		std::uint32_t m_finished;            // finished attempts
 		std::int64_t  m_last_attempt_at;     // 0 when never played
 		std::uint32_t m_session_attempts;    // attempts in the current session
 		std::int32_t  m_session_best_ticks;  // no_time without a finished attempt this session
+		std::int32_t  m_local_pb_ticks;      // the best finished run-mode attempt; no_time without one
+		std::int32_t  m_board_pb_ticks;      // the player's board time; no_time when the boards don't know one
 	};
 
 	// the session the client started with (the main menu's "This session").
@@ -79,6 +81,14 @@ namespace p2sr {
 		std::int32_t m_ticks;
 		std::int64_t m_recorded_at;
 		bool         m_pb;  // kept forever, never pruned
+	};
+
+	// the player's PB on the boards for one chamber (features/boards fills it
+	// from the boards' /profile/scores answer, cached or fresh).
+	struct board_pb_t {
+		char         m_map[ max_store_map ];
+		std::int32_t m_ticks;
+		std::int64_t m_set_at;
 	};
 
 	// the run history: attempts, PBs, splits, sessions, the demo index, the
@@ -135,6 +145,11 @@ namespace p2sr {
 		// each mod's key/value namespace; a mod's values are cached when it loads.
 		void mod_set( const char* mod_id, const char* key, const char* value );
 		bool mod_get( const char* mod_id, const char* key, std::string& value ) const;
+
+		// replace the player's board PBs for a category ("cm"); count 0 clears them
+		// (another Steam ID, the boards switched off). kept in memory only: the
+		// boards' own cache brings them back on the next start. game thread.
+		void set_board_pbs( const char* category, const board_pb_t* pbs, std::size_t count );
 
 	private:
 		// data/store.cpp: the implementing task owns this type, so the database

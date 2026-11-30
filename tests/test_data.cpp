@@ -78,6 +78,7 @@ namespace p2sr::tests {
 			static_assert( std::is_trivially_copyable_v< chamber_stats_t > );
 			static_assert( std::is_trivially_copyable_v< demo_t > );
 			static_assert( std::is_trivially_copyable_v< pb_t > );
+			static_assert( std::is_trivially_copyable_v< board_pb_t > );
 
 			Store store;
 			if( store.open( nullptr ) || store.open( "" ) || store.open( "p2sr_test_data_missing_folder" ) || store.opened( ) )
@@ -87,6 +88,8 @@ namespace p2sr::tests {
 			const split_t   split{ "exit", 565 };
 			store.record_attempt( attempt, &split, 1 );
 			store.mod_set( "test", "key", "value" );
+			const board_pb_t board{ "sp_a2_column_blocker", 500, 0 };
+			store.set_board_pbs( "cm", &board, 1 );
 			store.close( );
 
 			chamber_stats_t stats{ };
@@ -94,6 +97,7 @@ namespace p2sr::tests {
 			std::string     body;
 			std::int64_t    fetched_at{ };
 			return !store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_pb_ticks == no_time && stats.m_session_best_ticks == no_time &&
+			       stats.m_local_pb_ticks == no_time && stats.m_board_pb_ticks == no_time &&
 			       store.history( "sp_a2_column_blocker", "cm", history, max_store_history ) == 0 && !store.cached_response( "map/sp/1", body, fetched_at ) &&
 			       !store.mod_get( "test", "key", body );
 		}
@@ -544,6 +548,81 @@ namespace p2sr::tests {
 			return store.open( folder.path( ) ) && check( store );
 		}
 
+		// the player's board PBs (#182): chamber( ) gives the better of the
+		// local and the board PB, and both on their own. the local PB, its
+		// splits and its history stay the client's own runs. count 0 brings
+		// back the local-only PBs; the times live in memory until close.
+		bool test_store_board_pbs( ) {
+			TempFolder folder{ "board_pbs" };
+			Store      store;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			record( store, attempt_result_t::finished, 120, 300, 600, 1000 );
+			flush( store );
+
+			// a board-only chamber, a repeated map (its best counts) and
+			// entries without a map or a time, which are skipped.
+			const std::uint32_t before = store.revision( );
+			const board_pb_t    pbs[]{ { "sp_a2_column_blocker", 560, 1700000000 }, { "sp_a2_laser_intro", 700, 1700000000 }, { "", 100, 0 }, { "sp_a2_laser_intro", 650, 1700000100 }, { "sp_a2_bts1", no_time, 0 } };
+			store.set_board_pbs( "cm", pbs, 5 );
+			const std::uint32_t after = store.revision( );
+
+			chamber_stats_t stats{ };
+			const bool      board = store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_pb_ticks == 560 && stats.m_local_pb_ticks == 600 && stats.m_board_pb_ticks == 560 &&
+			                   stats.m_attempts == 1 && store.chamber( "sp_a2_laser_intro", "cm", stats ) && stats.m_pb_ticks == 650 && stats.m_local_pb_ticks == no_time &&
+			                   stats.m_board_pb_ticks == 650 && stats.m_attempts == 0 && !store.chamber( "sp_a2_bts1", "cm", stats ) && stats.m_pb_ticks == no_time &&
+			                   !store.chamber( "sp_a2_column_blocker", "glitchless", stats );
+
+			// the same times again change nothing; another category leaves
+			// "cm" alone.
+			store.set_board_pbs( "cm", pbs, 5 );
+			const bool       same = after != before && store.revision( ) == after;
+			const board_pb_t other{ "sp_a2_column_blocker", 900, 0 };
+			const split_t    exit{ "exit", 950 };
+			store.set_board_pbs( "glitchless", &other, 1 );
+			store.record_attempt( make_attempt( "sp_a2_column_blocker", "glitchless", attempt_result_t::finished, 950, 1010, false ), &exit, 1 );
+			flush( store );
+			const bool categories = store.chamber( "sp_a2_column_blocker", "glitchless", stats ) && stats.m_pb_ticks == 900 && stats.m_local_pb_ticks == 950 &&
+			                        store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_board_pb_ticks == 560;
+
+			// a local run between the two is a local PB with its splits and
+			// history, yet the PB stays the board's; a faster one is the PB.
+			record( store, attempt_result_t::finished, 110, 280, 580, 1020 );
+			flush( store );
+			split_t    splits[ max_store_splits ]{ };
+			pb_t       history[ 4 ]{ };
+			const bool slower = store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_pb_ticks == 560 && stats.m_local_pb_ticks == 580 &&
+			                    store.pb_splits( "sp_a2_column_blocker", "cm", splits, max_store_splits ) == 3 && splits[ 2 ].m_ticks == 580 &&
+			                    store.pb_history( "sp_a2_column_blocker", "cm", history, 4 ) == 2 && history[ 0 ].m_ticks == 580;
+			record( store, attempt_result_t::finished, 100, 250, 540, 1030 );
+			flush( store );
+			const bool faster = store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_pb_ticks == 540 && stats.m_local_pb_ticks == 540 && stats.m_board_pb_ticks == 560;
+
+			// bad input is ignored.
+			store.set_board_pbs( nullptr, pbs, 1 );
+			store.set_board_pbs( "", pbs, 1 );
+			store.set_board_pbs( "cm", nullptr, 3 );
+			const bool ignored = store.chamber( "sp_a2_laser_intro", "cm", stats ) && stats.m_pb_ticks == 650;
+
+			// count 0: local only again, and a revision for the screens.
+			const std::uint32_t cleared_from = store.revision( );
+			store.set_board_pbs( "cm", nullptr, 0 );
+			const bool cleared = store.revision( ) != cleared_from && !store.chamber( "sp_a2_laser_intro", "cm", stats ) && store.chamber( "sp_a2_column_blocker", "cm", stats ) &&
+			                     stats.m_pb_ticks == 540 && stats.m_board_pb_ticks == no_time && store.chamber( "sp_a2_column_blocker", "glitchless", stats ) && stats.m_pb_ticks == 900;
+
+			// in memory only: a reopened store has none until the boards
+			// push them again, and a closed one ignores them.
+			store.set_board_pbs( "cm", pbs, 5 );
+			store.close( );
+			store.set_board_pbs( "cm", pbs, 5 );
+			const bool closed   = !store.chamber( "sp_a2_laser_intro", "cm", stats );
+			const bool reopened = store.open( folder.path( ) ) && !store.chamber( "sp_a2_laser_intro", "cm", stats ) && store.chamber( "sp_a2_column_blocker", "cm", stats ) &&
+			                      stats.m_pb_ticks == 540 && stats.m_local_pb_ticks == 540 && stats.m_board_pb_ticks == no_time;
+
+			return board && same && categories && slower && faster && ignored && cleared && closed && reopened;
+		}
+
 		constexpr test_t tests[]{
 		    { "store_closed", test_store_closed },
 		    { "store_history", test_store_history },
@@ -558,6 +637,7 @@ namespace p2sr::tests {
 		    { "store_board_cache", test_store_board_cache },
 		    { "store_mod_values", test_store_mod_values },
 		    { "store_bad_input", test_store_bad_input },
+		    { "store_board_pbs", test_store_board_pbs },
 		    { "cm_maps", test_cm_maps },
 		};
 	}

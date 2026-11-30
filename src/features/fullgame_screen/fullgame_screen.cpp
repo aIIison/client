@@ -81,7 +81,7 @@ namespace p2sr::fullgame {
 			copy_text( row.m_name, category.m_name );
 
 			store_category( category, key, sizeof( key ) );
-			chamber_stats_t stats{ no_time, 0, 0, 0, 0, no_time };
+			chamber_stats_t stats{ };
 			store.chamber( category.m_first_map, key, stats );
 			char pb[ 16 ]{ };
 			timer::format_time( stats.m_pb_ticks, pb, sizeof( pb ) );

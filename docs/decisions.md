@@ -30,6 +30,16 @@ went from about 209 s to 55 s on a 28-core machine; rebuilds after a small chang
 seconds. Precompiled headers saved only about 5 s more and were left out. #194 adds the README
 progress section and the workflow that keeps it current.
 
+### 2026-11-30 · maintainer · Store contract #182 approved
+**Decision:** the maintainer approved contract [#182](https://github.com/aIIison/client/issues/182):
+the store takes the player's board PBs, and a chamber's PB becomes the better of the local and
+the board time, with both also given on their own. Splits, golds and PB history stay local.
+**Means:** `data/store.h` gains `board_pb_t`, `set_board_pbs` and two `chamber_stats_t` fields
+(append only); `features/boards` pushes the player's board times into the store, and
+`features/cm` reads them from there instead of merging on its own. The main menu's Continue
+card, the timer (and with it the ghost and auto-restart) compare against the board PB with no
+change in their folders. `docs/contracts.md` describes the new calls.
+
 ### 2026-11-30 · maintainer · A HUD layout editor; key binding takes every key, several per action
 **Decision:** HUD elements are moved with an easy on-screen editor that snaps and aligns them
 (to the screen and to each other), not by typing positions. The key binder must accept every

@@ -37,6 +37,7 @@ namespace p2sr::boards {
 		Config*          m_config;       // null: the Steam ID isn't remembered between starts
 		boards_actions_t m_actions;
 		std::int64_t ( *m_clock )( );  // null: the system clock
+		Store* m_store;                // null: the player's board PBs stay out of the store's chamber PBs
 	};
 
 	class Boards {
@@ -69,12 +70,13 @@ namespace p2sr::boards {
 			return m_profile;
 		}
 
-		// WR, the player's rank and their own board time for the browser's
-		// table and panel. a board older than Leaderboard::board_ttl (or
-		// never asked for) is asked for, and the player's times on every
-		// map once per Leaderboard::profile_ttl; the answers arrive a few
-		// frames later and bump revision( ). offline, the cached answers
-		// stand in. false while nothing is known.
+		// WR and the player's rank for the browser's table and panel. a
+		// board older than Leaderboard::board_ttl (or never asked for) is
+		// asked for, and the player's times on every map once per
+		// Leaderboard::profile_ttl, which go to the store as their board
+		// PBs (Store::set_board_pbs); the answers arrive a few frames later
+		// and bump revision( ). offline, the cached answers stand in. false
+		// while nothing is known.
 		bool lookup( const char* map, cm::board_entry_t& entry );
 
 		// the player's board PBs of a chamber, newest first, for its PB
@@ -149,6 +151,7 @@ namespace p2sr::boards {
 		void         ask_scores( );
 		void         ask_changes( std::size_t index );
 		void         forget_player( );
+		void         push_pbs( );
 		void         take( board_result_t& result );
 		void         take_scores( board_result_t& result );
 		void         take_changes( board_result_t& result );
