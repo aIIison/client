@@ -3,6 +3,7 @@
 
 #include "address.h"
 #include "client_view.h"
+#include "detour.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "fixes_signatures.h"
@@ -475,7 +476,7 @@ namespace p2sr::tests {
 			    !signature_holds( game.surface_finish_drawing, 0 ) || !signature_holds( game.materials_end_frame, 0 ) ||
 			    !signature_holds( game.materials_begin_frame, 0 ) || !signature_holds( game.materials_queued_context_ctor, 0 ) ||
 			    !signature_holds( game.materials_lock_render_data, 0 ) || !signature_holds( game.materials_memory_stack_init, 0 ) ||
-			    !signature_holds( game.materials_memory_stack_term, 0 ) )
+			    !signature_holds( game.materials_memory_stack_term, 0 ) || !signature_holds( game.materials_force_single_threaded, 0 ) )
 				return false;
 
 			// the frame-limiter call site is the 8-byte clear it replaces.
@@ -485,6 +486,13 @@ namespace p2sr::tests {
 			// the queued-frames OS functions come as one set.
 			const bool thread_functions = game.thread_module && game.tls_get_value_export && game.tls_set_value_export && game.wait_for_object_export;
 			if( game.materials_end_frame && !thread_functions )
+				return false;
+
+			// the ring needs the ForceSingleThreaded detour, whose moved bytes
+			// fit the detour and lie inside the signature (#201).
+			const std::size_t prologue = game.materials_force_single_threaded_prologue;
+			if( game.materials_end_frame && ( !game.materials_force_single_threaded || prologue < Detour::min_prologue || prologue > Detour::max_prologue ||
+			                                  pattern::parse( game.materials_force_single_threaded ).size( ) < prologue ) )
 				return false;
 
 			return fixes_supported( ) && signatures_supported( ) == ( game.frame_complete != nullptr );

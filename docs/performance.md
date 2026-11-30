@@ -495,6 +495,17 @@ VProf active, a focus loss) drains the ring: every job is waited for, a
 frame recorded into the third context is replayed inline as mode 1 does,
 and the engine's `EndFrame` runs unchanged.
 
+`save` and `load` switch threading off between frames through
+`CMaterialSystem::ForceSingleThreaded`, which replays and shuts down only
+the engine's two contexts. When the third was the one recording (one save
+in three), its half-recorded frame stayed in its call queue (`BeginQueue`
+never clears it) and was replayed after the ring resumed, about a second
+later, through functors whose objects were gone: a null or garbage vtable
+on a worker thread (#201). A detour on `ForceSingleThreaded` now drains the
+ring first, so that frame is replayed in order before the engine's two; a
+config change that forces single-threaded from inside a ring frame ends
+that frame the way the engine's `EndFrame` does, without the flip.
+
 **Visual effect.** None; the display can lag the simulation by up to one
 extra frame (about 1.3 ms at 750 FPS). `p2sr_feature frame_queue_depth 1`
 restores the engine's two-context flip.
