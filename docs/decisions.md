@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-11-30 · maintainer · Board PBs, coop through a partner, no stock CM popup, a visible cursor
+**Decision:** after playing the client, the maintainer asked for four changes:
+- the mouse cursor must be visible in every client menu (marked critical);
+- a player's PB is their PB on the boards, not only runs set with the client, and the PB
+  history per chamber comes from the boards too;
+- coop needs the client's own invite-a-partner screens: starting a coop challenge mode map must
+  never drop the player into it alone in single player;
+- the game's own challenge mode stats popup is hidden, as SourceAutoRecord can do.
+**Means:** the cursor fix is in progress (its own bug issue and PR); #166 (board PBs and
+history), #168 (coop maps never start in single player, until the lobby exists), #143 (the coop
+lobby, with the new criteria in its comments) and #167 (hide the CM stats popup).
+
 ### 2026-11-29 · maintainer · Input HUD shows the game's inputs; loads as fast as possible
 **Decision:** the input HUD shows the game's own inputs (the `+jump`-style actions), so a
 jump bound to the scroll wheel shows like any other jump. Loads (map changes, restarts, save
