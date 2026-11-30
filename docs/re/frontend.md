@@ -129,7 +129,8 @@ inferred and say so below.
   `ev_0a39f3c8d0fc` (slot 26), `ev_aa897a91cb92` and `ev_5313e2f0b973` (the repaint),
   `ev_62a155a9bc3b`, `ev_4c8f4265708f`, `ev_6910f5b5fed5` (plaque strings and references),
   `ev_475682b19bbc` (begin plaque), `ev_8fddb0e78b34` (end plaque), `ev_bfbe720d2344`
-  (`SCR_UpdateScreen`), `ev_485e88413c61` (the stage tables). REA (Ghidra provider).
+  (`SCR_UpdateScreen`), `ev_485e88413c61` (the stage tables). REA (Ghidra provider); bundle
+  `research/rea/load-hooks-engine-windows.json`.
 - **Used by:** `src/frontend/load_hooks.cpp`, which swaps the three slots at the first frame
   and hands each call to listeners: the client's loading screen and `hide_stock_menu`. A
   progress filter can skip the engine's own update (and so its repaint and present); that is
