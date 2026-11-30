@@ -76,8 +76,9 @@ namespace p2sr::demos {
 
 	class DemosScreen {
 	public:
-		static constexpr const char* screen_id = "demos";
-		static constexpr const char* document  = "screens/demos/demos.rml";
+		static constexpr const char* screen_id  = "demos";
+		static constexpr const char* model_name = "demos";
+		static constexpr const char* document   = "screens/demos/demos.rml";
 
 		// the frames a played demo may take to start before the screen gives
 		// up on it and comes back (loads don't count).

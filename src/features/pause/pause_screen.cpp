@@ -48,7 +48,7 @@ namespace p2sr::pause {
 			m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode_changed, this );
 
 		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( "pause" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

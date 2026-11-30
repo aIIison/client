@@ -74,8 +74,9 @@ namespace p2sr::fullgame {
 
 	class FullgameScreen {
 	public:
-		static constexpr const char* screen_id = "fullgame";
-		static constexpr const char* document  = "screens/fullgame_menu/fullgame_menu.rml";
+		static constexpr const char* screen_id  = "fullgame";
+		static constexpr const char* model_name = "fullgame_menu";
+		static constexpr const char* document   = "screens/fullgame_menu/fullgame_menu.rml";
 
 		struct sources_t {
 			Ui*                m_ui;

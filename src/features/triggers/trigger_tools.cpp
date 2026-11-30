@@ -127,7 +127,7 @@ namespace p2sr::triggers {
 		Ui& ui = *m_sources.m_ui;
 		m_rule_rows.assign( Matcher::max_rules, editor_rule_row_t{ } );
 		m_input_rows.assign( InputLog::capacity, editor_input_row_t{ } );
-		m_model = ui.create_model( "trigger_editor" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

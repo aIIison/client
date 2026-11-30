@@ -299,7 +299,7 @@ namespace p2sr::hud {
 		m_sources = sources;
 		Ui& ui    = *sources.m_ui;
 
-		m_model = ui.create_model( "hud" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

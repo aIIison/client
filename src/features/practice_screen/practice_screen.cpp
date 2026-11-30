@@ -80,7 +80,7 @@ namespace p2sr::practice {
 		}
 
 		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( "practice" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

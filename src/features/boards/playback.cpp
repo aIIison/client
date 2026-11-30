@@ -59,7 +59,7 @@ namespace p2sr::boards {
 			m_segments[ index ] = { static_cast< std::int32_t >( index ), false };
 
 		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( "playback" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 

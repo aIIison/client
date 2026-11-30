@@ -81,8 +81,9 @@ namespace p2sr::coop_lobby {
 
 	class CoopLobbyScreen {
 	public:
-		static constexpr const char* screen_id = "coop_lobby";
-		static constexpr const char* document  = "screens/coop_lobby/coop_lobby.rml";
+		static constexpr const char* screen_id  = "coop_lobby";
+		static constexpr const char* model_name = "coop_lobby";
+		static constexpr const char* document   = "screens/coop_lobby/coop_lobby.rml";
 
 		static constexpr std::size_t course_capacity{ 8 };
 		static constexpr std::size_t chamber_capacity{ 16 };

@@ -1,6 +1,7 @@
 # mods/: mod loader and API implementation (task 2.9) and the Mods page (task 3.10).
 # list every file explicitly.
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/mods/client_ids.cpp
   src/mods/mod_api_check.c
   src/mods/mod_loader.cpp
   src/mods/mod_manifest.cpp

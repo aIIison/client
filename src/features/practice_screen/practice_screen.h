@@ -46,8 +46,9 @@ namespace p2sr::practice {
 
 	class PracticeScreen {
 	public:
-		static constexpr const char* screen_id = "practice";
-		static constexpr const char* document  = "screens/practice/practice.rml";
+		static constexpr const char* screen_id  = "practice";
+		static constexpr const char* model_name = "practice";
+		static constexpr const char* document   = "screens/practice/practice.rml";
 
 		// the config setting that remembers the last map started here.
 		static constexpr const char* last_map_setting = "practice_last_map";
