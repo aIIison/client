@@ -2,14 +2,12 @@
 <head>
 	<title>Pause menu</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
-	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<!--
 		The pause menu (task 3.14), over the paused game, bound to the 'pause'
 		data model from features/pause. focus is the highlighted entry: 0
 		Resume, 1 Restart chamber, 2 Settings, 3 Exit to menu, 4 Quit to
 		desktop, 5 HUD layout (shown after Settings). can_restart is false
-		outside a challenge mode chamber. A chamber with a picture fades from
-		the paused game into it (backdrop, #228); any other map stays visible.
+		outside a challenge mode chamber.
 	-->
 	<style>
 		/* the paused game stays faintly visible behind the menu; no blur, which
@@ -47,11 +45,6 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="pause" data-event-keydown="key(ev.key_identifier)">
-	<div class="backdrop">
-		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
-		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
-		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left"/><div class="backdrop-fade-bottom"/></div>
-	</div>
 	<div class="row spread header">
 		<div class="column" style="gap: 2dp;">
 			<span class="title-m">Paused</span>

@@ -15,8 +15,8 @@
    The picture is strongest at the top left and gives way to the ground
    towards the right and the bottom, where panels sit; a screen whose content
    sits on the left uses .backdrop-fade-left instead (.wide for a wide list). The
-   shade shows only over a picture, so a screen over the game (the pause
-   menu) keeps the game visible for a map without one. .backdrop.instant
+   shade shows only over a picture. The pause menu has no backdrop: it shows
+   the paused game. .backdrop.instant
    switches without a crossfade (the loading screen). The main
    menu's .backdrop.slideshow crossfades slowly, lets each picture drift
    (data-class-drift / drift-back from backdrop_motion_a / _b, the second
