@@ -1,0 +1,119 @@
+#pragma once
+
+#include "game_state.h"
+#include "interfaces/client.h"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace p2sr {
+
+	// the engine bridge's coop decisions (#103, docs/re/coop.md), kept apart
+	// from the hooks so the tests can drive them without the game. nothing
+	// here allocates.
+
+	// the userinfo setting every P2SR client sets: a P2SR host reads it from
+	// its guest, a stock host stores it and never reads it. its value is the
+	// coop protocol.
+	inline constexpr const char*  coop_setting{ "p2sr_coop" };
+	inline constexpr std::int32_t coop_protocol{ 1 };
+
+	// the guest's commands a P2SR host sends, and only to a guest whose
+	// setting it read: the hello once the host knows, then the sync lines.
+	inline constexpr const char* coop_hello_command{ "p2sr_coop_hello" };
+	inline constexpr const char* coop_sync_command{ "p2sr_coop_sync" };
+
+	// the challenge mode end node's model; the node networks as a plain
+	// CBaseAnimating, so a guest finds it by this (server.dll's precache).
+	inline constexpr const char* cm_end_node_model{ "models/props/stopwatch_finish_line.mdl" };
+
+	// the two coop teams; the end node keeps one flag per team.
+	inline constexpr std::int32_t coop_team_first{ 2 };
+	inline constexpr std::int32_t coop_team_second{ 3 };
+
+	// who plays with us.
+	enum class coop_partner_t : std::uint8_t {
+		none,         // no coop
+		unknown,      // coop, not known yet
+		stock,        // the partner doesn't run P2SR (or hasn't said so)
+		p2sr,         // the partner runs P2SR and both sides know it
+		splitscreen,  // both players on this client
+	};
+
+	const char* coop_partner_name( coop_partner_t partner ) noexcept;
+
+	// which teams touched the end flags, from the end node's skin: 3 none,
+	// 2 the second team only, 1 the first only, 0 both. false for any
+	// other skin (not the node, or not coop).
+	struct cm_end_flags_t {
+		bool m_first;   // coop_team_first touched
+		bool m_second;  // coop_team_second touched
+	};
+
+	bool cm_end_flags_from_skin( std::int32_t skin, cm_end_flags_t& flags ) noexcept;
+
+	// the offset of a networked field in a client class, from its receive
+	// table: a name, or "a.b" for a field of an embedded table. a table's
+	// own fields are searched before its nested ones, nested offsets add
+	// up. -1 when it isn't there.
+	std::int32_t recv_prop_offset( const sdk::recv_table_t* table, const char* path ) noexcept;
+
+	// a networked class by its network name in GetAllClasses' list; null
+	// when it isn't there.
+	const sdk::client_class_t* find_client_class( const sdk::client_class_t* head, const char* name ) noexcept;
+
+	// a coop protocol number: a whole number from 1 up, nothing else. false
+	// for anything else, the empty value a stock guest has included.
+	bool parse_coop_protocol( const char* text, std::int32_t& protocol ) noexcept;
+
+	// a sync line the host may put on the guest's console: not empty, at
+	// most max_coop_line characters, printable and without a quote or a
+	// semicolon, so it stays one command.
+	inline constexpr std::size_t max_coop_line{ 200 };
+	bool                         coop_line_safe( const char* text ) noexcept;
+
+	// an entity handle's entity index: its low 16 bits (docs/re/coop.md,
+	// "Client entities").
+	inline constexpr std::int32_t handle_index( std::uint32_t handle ) noexcept {
+		return static_cast< std::int32_t >( handle & 0xffffu );
+	}
+
+	// knows whether the partner runs P2SR. the host reads its guest's
+	// setting and says hello once it knows; the guest waits for the hello
+	// and takes the partner for stock when none came in stock_after_seconds
+	// of play. a role change starts over.
+	class CoopPartnerTracker {
+	public:
+		static constexpr float stock_after_seconds{ 10.0f };
+
+		// once per frame. present: the host sees its guest's player, the
+		// guest is in the game itself. now: seconds from any fixed start.
+		void frame( coop_role_t role, bool splitscreen, bool present, float now ) noexcept;
+
+		// the host read its guest's setting. true: send the hello now (once
+		// per time the guest is there).
+		bool host_setting( const char* value ) noexcept;
+
+		// the guest got the host's hello. false when this isn't a guest.
+		bool guest_hello( std::int32_t protocol ) noexcept;
+
+		coop_partner_t partner( ) const noexcept {
+			return m_partner;
+		}
+
+		// the partner's coop protocol; 0 unless the partner runs P2SR.
+		std::int32_t protocol( ) const noexcept {
+			return m_partner == coop_partner_t::p2sr ? m_protocol : 0;
+		}
+
+	private:
+		coop_role_t    m_role{ coop_role_t::none };
+		bool           m_splitscreen{ };
+		coop_partner_t m_partner{ coop_partner_t::none };
+		std::int32_t   m_protocol{ };
+		bool           m_present{ };
+		float          m_present_since{ };
+		bool           m_hello_sent{ };
+	};
+
+}

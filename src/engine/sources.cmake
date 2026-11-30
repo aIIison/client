@@ -6,6 +6,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge_logic.cpp
   src/engine/console.cpp
   src/engine/console_commands.cpp
+  src/engine/coop_bridge.cpp
+  src/engine/coop_logic.cpp
   src/engine/engine_bridge.cpp
   src/engine/game_profile.cpp
   src/engine/mod_console.cpp

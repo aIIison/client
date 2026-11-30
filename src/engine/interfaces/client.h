@@ -2,7 +2,93 @@
 
 #include "interface.h"
 
+#include <cstddef>
+#include <cstdint>
+
 namespace p2sr::sdk {
+
+	// the client's networked-variable tables, as the public SDK's dt_recv.h
+	// and client_class.h lay them out. Portal 2's RecvProp constructors and
+	// RecvTable constructor write these offsets (docs/re/coop.md, "Client
+	// entities"). plain data with no virtuals, so the same on both compilers.
+	struct recv_table_t;
+
+	struct recv_prop_t {
+		const char*   m_name;
+		std::int32_t  m_type;
+		std::int32_t  m_flags;
+		std::int32_t  m_string_buffer_size;
+		bool          m_inside_array;
+		const void*   m_extra_data;
+		recv_prop_t*  m_array_prop;
+		void*         m_array_length_proxy;
+		void*         m_proxy;
+		void*         m_data_table_proxy;
+		recv_table_t* m_data_table;  // a nested table (a base class or an embedded struct); null for a value
+		std::int32_t  m_offset;      // bytes from the start of the enclosing object
+		std::int32_t  m_element_stride;
+		std::int32_t  m_elements;
+		const char*   m_parent_array_name;
+	};
+
+	struct recv_table_t {
+		recv_prop_t* m_props;
+		std::int32_t m_prop_count;
+		void*        m_decoder;
+		const char*  m_name;
+		bool         m_initialized;
+		bool         m_in_main_list;
+	};
+
+	struct client_class_t {
+		void*           m_create;
+		void*           m_create_event;
+		const char*     m_network_name;  // the server class name, e.g. "CPortal_Player"
+		recv_table_t*   m_table;
+		client_class_t* m_next;
+		std::int32_t    m_class_id;
+	};
+
+	static_assert( sizeof( recv_prop_t ) == 0x3c, "Portal 2 RecvProp ABI changed" );
+	static_assert( offsetof( recv_prop_t, m_data_table ) == 0x28, "Portal 2 RecvProp ABI changed" );
+	static_assert( offsetof( recv_prop_t, m_offset ) == 0x2c, "Portal 2 RecvProp ABI changed" );
+	static_assert( offsetof( recv_table_t, m_name ) == 0x0c, "Portal 2 RecvTable ABI changed" );
+	static_assert( offsetof( client_class_t, m_next ) == 0x10, "Portal 2 ClientClass ABI changed" );
+
+	// the bf_read the engine hands DispatchUserMessage, freshly started on
+	// the message's own bytes: the data pointer at 0x20 and its size in
+	// bytes at 0x0c (the engine's bf_read StartReading, docs/re/coop.md).
+	inline constexpr std::size_t bit_read_data_bytes{ 0x0c };
+	inline constexpr std::size_t bit_read_data{ 0x20 };
+
+	// VClientEntityList003: the client's entities by index. no destructor
+	// in the interface, so the slots are the same on both compilers.
+	class IClientEntityList final : public Interface {
+	public:
+		static constexpr const char* version{ "VClientEntityList003" };
+		static constexpr std::size_t get_client_networkable_slot{ 0 };
+		static constexpr std::size_t get_client_entity_slot{ 3 };
+		static constexpr std::size_t get_highest_entity_index_slot{ 6 };
+		// IClientNetworkable::GetClientClass, on what GetClientNetworkable returns.
+		static constexpr std::size_t networkable_get_client_class_slot{ 2 };
+
+		// the entity's IClientNetworkable; null for a free index.
+		void* GetClientNetworkable( int index ) {
+			using function_t = void*(P2SR_THISCALL*)( void*, int );
+			return invoke< get_client_networkable_slot, function_t >( index );
+		}
+
+		// the entity itself (its C_BaseEntity, where the networked fields are).
+		void* GetClientEntity( int index ) {
+			using function_t = void*(P2SR_THISCALL*)( void*, int );
+			return invoke< get_client_entity_slot, function_t >( index );
+		}
+
+		int GetHighestEntityIndex( ) {
+			using function_t = int( P2SR_THISCALL* )( void* );
+			return invoke< get_highest_entity_index_slot, function_t >( );
+		}
+	};
 
 	// VClient016 receives entity lifecycle stages on host and remote clients.
 	class IBaseClientDLL final : public Interface {
@@ -13,8 +99,12 @@ namespace p2sr::sdk {
 		static constexpr std::size_t shutdown_slot{ 4 };
 		static constexpr std::size_t level_init_post_entity_slot{ 6 };
 		static constexpr std::size_t level_shutdown_slot{ 7 };
+		static constexpr std::size_t get_all_classes_slot{ 8 };
 		static constexpr std::size_t hud_update_slot{ 11 };
 		static constexpr std::size_t frame_stage_notify_slot{ 35 };
+		// DispatchUserMessage( type, bf_read& ): every user message the
+		// server sends reaches the client here (docs/re/coop.md).
+		static constexpr std::size_t dispatch_user_message_slot{ 36 };
 		// what the engine's record command asks the client first
 		// (docs/re/engine_events.md, "Recording a demo to a path").
 		static constexpr std::size_t can_record_demo_slot{ 50 };
@@ -42,6 +132,16 @@ namespace p2sr::sdk {
 
 		void** FrameStageNotifySlot( ) noexcept {
 			return method_slot( frame_stage_notify_slot );
+		}
+
+		void** DispatchUserMessageSlot( ) noexcept {
+			return method_slot( dispatch_user_message_slot );
+		}
+
+		// the head of the client's list of networked classes.
+		client_class_t* GetAllClasses( ) {
+			using function_t = client_class_t*(P2SR_THISCALL*)( void* );
+			return invoke< get_all_classes_slot, function_t >( );
 		}
 
 		// false, with the reason in error, when the client won't record now.

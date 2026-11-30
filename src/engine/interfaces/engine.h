@@ -170,4 +170,39 @@ namespace p2sr::sdk {
 		}
 	};
 
+	// VEngineServer022: the server side of the engine. the two calls the
+	// coop channel needs (docs/re/coop.md, "The detection channel"); no
+	// destructor in the interface, so the slots are the same on both
+	// compilers.
+	class IVEngineServer final : public Interface {
+	public:
+		static constexpr const char* version{ "VEngineServer022" };
+		static constexpr std::size_t client_command_slot{ 39 };
+		static constexpr std::size_t get_client_convar_value_slot{ 55 };
+
+		// a client's userinfo setting as its last NET_SetConVar gave it, by
+		// client index (1-based, the player's entity index); "" when unset.
+		const char* GetClientConVarValue( int client, const char* name ) {
+			using function_t = const char*(P2SR_THISCALL*)( void*, int, const char* );
+			return invoke< get_client_convar_value_slot, function_t >( client, name );
+		}
+
+		// sends the client a console command line through its reliable
+		// stream. a varargs member, so cdecl with this first on both
+		// compilers; the line always goes through "%s".
+		void ClientCommand( void* edict, const char* line ) {
+			using function_t  = void( P2SR_CDECL* )( void*, void*, const char*, ... );
+			const auto target = method( client_command_slot ).as< function_t >( );
+			target( this, edict, "%s", line );
+		}
+	};
+
+	// VModelInfoClient004: models by precache index. the interface has a
+	// virtual destructor, so GetModelIndex's slot is per compiler and lives
+	// in engine_signatures_t (model_info_get_model_index_slot).
+	class IVModelInfoClient final : public Interface {
+	public:
+		static constexpr const char* version{ "VModelInfoClient004" };
+	};
+
 }

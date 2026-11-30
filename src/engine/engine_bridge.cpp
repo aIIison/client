@@ -17,18 +17,19 @@
 namespace p2sr {
 	EngineBridge* EngineBridge::m_instance{ };
 
-	std::atomic< EngineBridge::frame_stage_notify_fn_t >   EngineBridge::m_original_frame_stage_notify{ };
-	std::atomic< EngineBridge::client_void_fn_t >          EngineBridge::m_original_client_shutdown{ };
-	std::atomic< EngineBridge::client_void_fn_t >          EngineBridge::m_original_level_init_post_entity{ };
-	std::atomic< EngineBridge::client_void_fn_t >          EngineBridge::m_original_level_shutdown{ };
-	std::atomic< EngineBridge::game_frame_fn_t >           EngineBridge::m_original_game_frame{ };
-	std::atomic< EngineBridge::start_recording_fn_t >      EngineBridge::m_original_start_recording{ };
-	std::atomic< EngineBridge::stop_recording_fn_t >       EngineBridge::m_original_stop_recording{ };
-	std::atomic< EngineBridge::accept_input_fn_t >         EngineBridge::m_original_accept_input{ };
-	std::atomic< EngineBridge::accept_input_pointer_fn_t > EngineBridge::m_original_accept_input_pointer{ };
-	std::atomic< EngineBridge::portal_placement_fn_t >     EngineBridge::m_original_portal_placement{ };
-	std::atomic< EngineBridge::end_touch_fn_t >            EngineBridge::m_original_end_touch{ };
-	std::atomic< EngineBridge::process_usercmds_fn_t >     EngineBridge::m_original_process_usercmds{ };
+	std::atomic< EngineBridge::frame_stage_notify_fn_t >    EngineBridge::m_original_frame_stage_notify{ };
+	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_client_shutdown{ };
+	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_level_init_post_entity{ };
+	std::atomic< EngineBridge::client_void_fn_t >           EngineBridge::m_original_level_shutdown{ };
+	std::atomic< EngineBridge::game_frame_fn_t >            EngineBridge::m_original_game_frame{ };
+	std::atomic< EngineBridge::start_recording_fn_t >       EngineBridge::m_original_start_recording{ };
+	std::atomic< EngineBridge::stop_recording_fn_t >        EngineBridge::m_original_stop_recording{ };
+	std::atomic< EngineBridge::accept_input_fn_t >          EngineBridge::m_original_accept_input{ };
+	std::atomic< EngineBridge::accept_input_pointer_fn_t >  EngineBridge::m_original_accept_input_pointer{ };
+	std::atomic< EngineBridge::portal_placement_fn_t >      EngineBridge::m_original_portal_placement{ };
+	std::atomic< EngineBridge::end_touch_fn_t >             EngineBridge::m_original_end_touch{ };
+	std::atomic< EngineBridge::process_usercmds_fn_t >      EngineBridge::m_original_process_usercmds{ };
+	std::atomic< EngineBridge::dispatch_user_message_fn_t > EngineBridge::m_original_dispatch_user_message{ };
 
 	namespace {
 		using get_base_entity_fn_t = void*(P2SR_THISCALL*)( void* self );
@@ -174,7 +175,8 @@ namespace p2sr {
 		m_hooks_removed     = false;
 		m_game_thread_ready = false;
 		for( std::size_t index = 0; index < event_count; ++index ) {
-			m_hooked[ index ] = false;
+			m_hooked[ index ]       = false;
+			m_guest_source[ index ] = false;
 			if( static_cast< event_t >( index ) != event_t::mode_changed )
 				events.set_available( static_cast< event_t >( index ), false );
 		}
@@ -236,6 +238,7 @@ namespace p2sr {
 		char line[ 512 ];
 		std::snprintf( line, sizeof( line ), "[p2sr]   engine bridge  %s", bridge_state_text( state( ) ) );
 		print( context, line );
+		print_coop_status( print, context );
 		if( const std::uint64_t steam_id = local_steam_id( ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]   steam id       %llu", static_cast< unsigned long long >( steam_id ) );
 			print( context, line );
@@ -357,6 +360,7 @@ namespace p2sr {
 			install_demo_recorder( );
 		}
 		install_server( );
+		install_coop( );
 
 		update_availability( );
 		set_state( bridge_state_t::running );
@@ -747,6 +751,7 @@ namespace p2sr {
 
 		// the server first: its hooks reach into the client's state.
 		m_end_touch.remove( );
+		m_dispatch_user_message.remove( );
 		m_process_usercmds.remove( );
 		m_portal_placement.remove( );
 		m_accept_input.remove( );
@@ -770,15 +775,22 @@ namespace p2sr {
 		m_server_globals  = nullptr;
 		m_client_globals  = nullptr;
 		m_demo_recorder   = nullptr;
+		m_engine_server   = nullptr;
+		m_entity_list     = nullptr;
+		m_model_info      = nullptr;
+		m_end_node        = nullptr;
 		for( std::size_t index = 0; index < event_count; ++index ) {
-			m_hooked[ index ] = false;
+			m_hooked[ index ]       = false;
+			m_guest_source[ index ] = false;
 			if( m_events && static_cast< event_t >( index ) != event_t::mode_changed )
 				m_events->set_available( static_cast< event_t >( index ), false );
 		}
 	}
 
 	// an event can fire when its hook is in, and, for the server-only ones,
-	// when the server runs in this process (single player or coop host).
+	// when the server runs in this process (single player or coop host). a
+	// coop guest fires some of those from what the client sees instead
+	// (coop_bridge.cpp); the rest stay off there.
 	void EngineBridge::update_availability( ) {
 		if( !m_events )
 			return;
@@ -787,7 +799,8 @@ namespace p2sr {
 			const auto event = static_cast< event_t >( index );
 			if( event == event_t::mode_changed )
 				continue;
-			m_events->set_available( event, m_hooked[ index ] && !( server_only( event ) && m_role == coop_role_t::guest ) );
+			const bool guest = m_role == coop_role_t::guest && server_only( event );
+			m_events->set_available( event, guest ? m_guest_source[ index ] : m_hooked[ index ] );
 		}
 	}
 
@@ -845,6 +858,7 @@ namespace p2sr {
 			const bool in_game   = connected && m_engine_client->IsInGame( );
 			const bool loading   = m_engine_client->IsDrawingLoadingImage( );
 			refresh_state( connected, in_game, loading );
+			coop_frame( in_game && !loading );
 
 			// the frame trace: one relaxed load while it isn't recording.
 			if( m_metrics && m_metrics->collecting( ) ) {
@@ -878,11 +892,15 @@ namespace p2sr {
 
 	void EngineBridge::refresh_state( bool connected, bool in_game, bool loading ) {
 		game_state_t& state = *m_game_state;
-		if( !connected )
+		if( !connected ) {
 			m_server_active = false;
+			m_server_seen   = false;
+		}
 
+		// a host's server stops between levels, its connection doesn't: the
+		// role holds until the client disconnects.
 		const std::int32_t max_clients = connected ? m_engine_client->GetMaxClients( ) : 1;
-		const coop_role_t  role        = max_clients > 1 ? ( m_server_active ? coop_role_t::host : coop_role_t::guest ) : coop_role_t::none;
+		const coop_role_t  role        = max_clients > 1 ? ( m_server_seen ? coop_role_t::host : coop_role_t::guest ) : coop_role_t::none;
 		if( role != m_role ) {
 			m_role = role;
 			update_availability( );
@@ -907,7 +925,8 @@ namespace p2sr {
 		}
 
 		// the players come from the server's last tick. a coop guest doesn't
-		// see the server, so its players stay unknown until #103.
+		// see the server, so its players stay unknown; its events come from
+		// the client's entities instead (coop_bridge.cpp).
 		if( m_server_active ) {
 			std::int32_t local = 0;
 			if( state.m_splitscreen ) {
@@ -931,8 +950,11 @@ namespace p2sr {
 
 	void EngineBridge::on_game_frame( ) {
 		m_server_active = true;
+		m_server_seen   = true;
 		if( !m_level.loaded( ) )
 			return;
+
+		coop_game_frame( );
 
 		const std::int32_t tick = m_server_globals->m_tick_count;
 		sample_players( tick );
@@ -1016,6 +1038,7 @@ namespace p2sr {
 			bridge->m_alive[ 0 ] = bridge->m_alive[ 1 ] = false;
 			bridge->m_flags_touched[ 0 ] = bridge->m_flags_touched[ 1 ] = false;
 			bridge->m_buttons_seen[ 0 ] = bridge->m_buttons_seen[ 1 ] = 0;
+			bridge->reset_guest( );
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
 			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
 		}

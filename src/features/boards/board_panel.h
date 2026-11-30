@@ -43,10 +43,6 @@ namespace p2sr::boards {
 		char                                      m_download[ 96 ];    // "Downloading the demo · 45%", or why the last download failed
 	};
 
-	// a board time in centiseconds as game ticks at 60 a second, the way the
-	// client keeps times; formatted again it reads the same.
-	std::int32_t ticks_from_centiseconds( std::int32_t centiseconds ) noexcept;
-
 	// the entry holding profile (a SteamID64 as text) as a runner; -1 for
 	// none or an empty profile.
 	std::int32_t find_entry( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile ) noexcept;

@@ -61,6 +61,10 @@ namespace p2sr::game {
 			signatures.player_process_usercmds          = "55 8B EC 83 EC 10 53 56 8B D9 8B 83 ? ? ? ? 57 50 8D 8B ? ? ? ? E8 ? ? ? ? 8B 93 ? ? ? ? 8D 0C C0 8B 45 10 8D 34 8A 8D 48 FF";
 			signatures.player_process_usercmds_prologue = 6;
 
+			// docs/re/coop.md.
+			signatures.model_info_get_model_index_slot = 2;
+			signatures.scoreboard_message_type         = 60;
+
 			signatures.entity_class_name      = 0x60;
 			signatures.entity_flags           = 0xcc;
 			signatures.entity_target_name     = 0xd0;
