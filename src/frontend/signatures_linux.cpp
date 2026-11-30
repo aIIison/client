@@ -17,6 +17,16 @@ namespace p2sr::game {
 			signatures.panel_get_child_count_slot = 18;
 			signatures.panel_get_child_slot       = 19;
 			signatures.panel_get_name_slot        = 37;
+
+			// IInputStackSystem derives from IAppSystem, which has no virtual
+			// destructor, so it keeps the Windows slots, as the material
+			// system's interface does. not yet checked against inputsystem.so
+			// (#179).
+			signatures.input_stack_interface               = "InputStackSystemVersion001";
+			signatures.input_stack_push_slot               = 8;
+			signatures.input_stack_enable_slot             = 10;
+			signatures.input_stack_set_cursor_visible_slot = 11;
+			signatures.input_stack_set_mouse_capture_slot  = 13;
 			return signatures;
 		}
 

@@ -5,7 +5,7 @@
 namespace p2sr::game {
 
 	// everything frontend/ needs from the game: the front-end trims (task
-	// 2.6). the values for the running OS are in frontend/signatures_windows.cpp
+	// 2.6) and the menu cursor (#177). the values for the running OS are in frontend/signatures_windows.cpp
 	// and frontend/signatures_linux.cpp; a null or zero value means
 	// unavailable on that OS, and whatever needs it stays off. every value has
 	// a note in docs/re/frontend.md.
@@ -24,6 +24,17 @@ namespace p2sr::game {
 		std::size_t panel_get_child_count_slot{ };
 		std::size_t panel_get_child_slot{ };
 		std::size_t panel_get_name_slot{ };
+
+		// the input system's IInputStackSystem: a stack of input contexts,
+		// each with its own cursor visibility and mouse capture; the topmost
+		// enabled one decides the cursor. the menu cursor pushes one of its
+		// own (visible, not captured) and enables it while a client screen
+		// is open.
+		const char* input_stack_interface{ };
+		std::size_t input_stack_push_slot{ };
+		std::size_t input_stack_enable_slot{ };
+		std::size_t input_stack_set_cursor_visible_slot{ };
+		std::size_t input_stack_set_mouse_capture_slot{ };
 	};
 
 	// Portal 2's values for the running OS.
