@@ -66,6 +66,10 @@ function(p2sr_configure_target target)
   if(MSVC)
     target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601)
     target_compile_options(${target} PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8 /external:W0)
+    # compile a target's files in parallel; the VS generator otherwise builds them one by one.
+    if(CMAKE_GENERATOR MATCHES "Visual Studio")
+      target_compile_options(${target} PRIVATE /MP)
+    endif()
   else()
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -fvisibility=hidden)
     # the game ships its own runtime libraries; ours must never clash with them.
