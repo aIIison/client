@@ -1,5 +1,6 @@
 #pragma once
 
+#include "screen_fade.h"
 #include "screen_lines.h"
 #include "render_d3d9.h"
 #include "ui.h"
@@ -241,6 +242,7 @@ namespace p2sr {
 			Rml::ElementDocument* m_document{ };
 			bool                  m_open{ };
 			style_t               m_style;
+			ScreenFade            m_fade;  // a closed screen stays drawn, taking no input, until it has faded out
 		};
 
 		struct hud_t {
@@ -298,6 +300,8 @@ namespace p2sr {
 		bool        visible( ) const noexcept;
 		void        place_hud( hud_t& element ) const;
 		bool        measure_hud( );
+		void        start_fade( screen_t& screen, bool show );
+		void        step_fades( float elapsed );
 
 		std::mutex                  m_frame_mutex;    // held while a frame runs
 		std::mutex                  m_command_mutex;  // guards m_commands
@@ -334,6 +338,11 @@ namespace p2sr {
 		std::int32_t                           m_width{ };
 		std::int32_t                           m_height{ };
 		bool                                   m_rml_started{ };
+
+		// a screen is fading (#260): only then are fades stepped, from the
+		// time of the last step.
+		bool                                  m_fading{ };
+		std::chrono::steady_clock::time_point m_fade_time{ };
 		struct capture_t {
 			std::string                           m_path;
 			std::chrono::milliseconds             m_delay;

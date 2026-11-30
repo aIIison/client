@@ -486,6 +486,7 @@ namespace p2sr {
 		m_toasts.clear( );
 		m_render.reset( );
 		m_open_screens.store( 0, std::memory_order_relaxed );
+		m_fading = false;
 	}
 
 	void UiBackend::device_lost( ) {
@@ -495,7 +496,7 @@ namespace p2sr {
 	}
 
 	bool UiBackend::visible( ) const noexcept {
-		if( !m_toasts.empty( ) || m_open_screens.load( std::memory_order_relaxed ) > 0 )
+		if( !m_toasts.empty( ) || m_fading || m_open_screens.load( std::memory_order_relaxed ) > 0 )
 			return true;
 		if( !m_hud_visible.load( std::memory_order_relaxed ) )
 			return false;
@@ -520,6 +521,15 @@ namespace p2sr {
 		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };
 		if( !frame.owns_lock( ) || !m_context )
 			return;
+
+		// the time since the last fade step; a fade that starts below counts
+		// from now.
+		float elapsed{ };
+		if( m_fading ) {
+			const auto now = std::chrono::steady_clock::now( );
+			elapsed        = std::chrono::duration< float >( now - m_fade_time ).count( );
+			m_fade_time    = now;
+		}
 
 		if( has_commands ) {
 			std::vector< ui_command_t > commands;
@@ -556,6 +566,8 @@ namespace p2sr {
 		apply_input( );
 		apply_dirty( );
 		expire_toasts( );
+		if( m_fading )
+			step_fades( elapsed );
 		// world drawing's lines show even with every document hidden.
 		std::size_t          line_count = 0;
 		const screen_line_t* lines      = m_screen_lines ? m_screen_lines->read( line_count ) : nullptr;
@@ -599,6 +611,46 @@ namespace p2sr {
 				m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
 			}
 		}
+	}
+
+	void UiBackend::start_fade( screen_t& screen, bool show ) {
+		if( !m_fading )
+			m_fade_time = std::chrono::steady_clock::now( );
+		m_fading = true;
+		if( show ) {
+			screen.m_fade.show( );
+			return;
+		}
+
+		// closed now: Hide gives focus back to the screen below and tells
+		// the document; it stays drawn while it fades, taking no input.
+		screen.m_open = false;
+		screen.m_document->Hide( );
+		screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Visible ) );
+		screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
+		screen.m_fade.hide( );
+	}
+
+	void UiBackend::step_fades( float elapsed ) {
+		bool fading{ };
+		for( screen_t& screen : m_screens ) {
+			if( !screen.m_document || !screen.m_fade.moving( ) )
+				continue;
+
+			if( screen.m_fade.step( elapsed ) ) {
+				screen.m_document->SetProperty( Rml::PropertyId::Opacity, Rml::Property( screen.m_fade.opacity( ), Rml::Unit::NUMBER ) );
+				fading = true;
+				continue;
+			}
+
+			// done: shown takes its own opacity back, hidden is hidden.
+			screen.m_document->RemoveProperty( Rml::PropertyId::Opacity );
+			if( !screen.m_open ) {
+				screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
+				screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+			}
+		}
+		m_fading = fading;
 	}
 
 	void UiBackend::place_hud( hud_t& element ) const {
@@ -909,7 +961,7 @@ namespace p2sr {
 		using kind_t = ui_command_t::kind_t;
 		switch( command.m_kind ) {
 		case kind_t::add_screen:
-			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false, nullptr } );
+			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false, nullptr, {} } );
 			break;
 		case kind_t::open:
 			for( screen_t& screen : m_screens ) {
@@ -921,8 +973,13 @@ namespace p2sr {
 					screen.m_style    = adopt( screen.m_document );
 				}
 				if( screen.m_document && !screen.m_open ) {
+					// from transparent, or from where a fade out got to.
+					if( !screen.m_fade.drawn( ) )
+						screen.m_document->SetProperty( Rml::PropertyId::Opacity, Rml::Property( 0.0f, Rml::Unit::NUMBER ) );
+					screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
 					screen.m_document->Show( );
 					screen.m_open = true;
+					start_fade( screen, true );
 					return;
 				}
 				break;
@@ -933,18 +990,15 @@ namespace p2sr {
 		case kind_t::close:
 			for( screen_t& screen : m_screens ) {
 				if( screen.m_id == command.m_name && screen.m_open ) {
-					screen.m_document->Hide( );
-					screen.m_open = false;
+					start_fade( screen, false );
 					m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
 				}
 			}
 			break;
 		case kind_t::close_all:
 			for( screen_t& screen : m_screens ) {
-				if( screen.m_open ) {
-					screen.m_document->Hide( );
-					screen.m_open = false;
-				}
+				if( screen.m_open )
+					start_fade( screen, false );
 			}
 			m_open_screens.store( 0, std::memory_order_relaxed );
 			break;

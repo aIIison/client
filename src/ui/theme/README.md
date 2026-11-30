@@ -133,6 +133,9 @@ These differ from browsers and bite anyone porting CSS:
 
 Nothing here animates or transitions except the chamber backdrop's crossfade and the main
 menu's slow drift (an opacity transition and a transform animation, neither needs layout), so
-static content is laid out once and only changes when its data does. The backdrop's blur is
+static content is laid out once and only changes when its data does. Screens fade in and out
+in 0.12 s when they open and close, a page switch included (#260): the UI backend sets the
+document's opacity while the fade runs and does nothing for it otherwise, so a screen needs no
+style of its own for it. A closing screen takes no input while it fades. The backdrop's blur is
 baked into its pictures for the same reason. The HUD panels are translucent but have no backdrop blur: a blur would cost a
 full-screen pass every frame. The ground grid is a decorator, built into geometry once.

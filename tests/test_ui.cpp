@@ -12,6 +12,7 @@
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
 #include "dropdown.h"
+#include "screen_fade.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
@@ -373,6 +374,34 @@ namespace p2sr::tests {
 
 		// what RmlUi's file names open: the UI folder, absolute paths and the
 		// theme from anywhere, including the form RmlUi passes for a link.
+		// a screen fades in and out over ScreenFade::seconds, eased, and turns
+		// back from where it is when closed half way in (#260).
+		bool test_screen_fade( ) {
+			constexpr float step = ScreenFade::seconds / 4.0f;
+			ScreenFade      fade;
+			bool            ok = !fade.drawn( ) && !fade.moving( ) && fade.opacity( ) == 0.0f;
+
+			// in: four even steps, eased so the first moves less than a quarter.
+			fade.show( );
+			ok = ok && fade.drawn( ) && fade.moving( ) && fade.step( 0.0f ) && fade.opacity( ) == 0.0f;
+			ok = ok && fade.step( step ) && fade.opacity( ) > 0.0f && fade.opacity( ) < 0.25f;
+			ok = ok && fade.step( step ) && std::fabs( fade.opacity( ) - 0.5f ) < 0.001f;
+			ok = ok && fade.step( step ) && fade.opacity( ) > 0.75f;
+			ok = ok && !fade.step( step ) && fade.opacity( ) == 1.0f && !fade.moving( ) && fade.drawn( );
+
+			// out, closed half way: back in from there, half the time.
+			fade.hide( );
+			ok = ok && fade.drawn( ) && fade.step( 2.0f * step ) && std::fabs( fade.opacity( ) - 0.5f ) < 0.001f;
+			fade.show( );
+			ok = ok && !fade.step( 2.0f * step ) && fade.opacity( ) == 1.0f;
+
+			// a long frame finishes it; a negative one (a clock step) does nothing.
+			fade.hide( );
+			ok = ok && fade.step( -1.0f ) && fade.opacity( ) == 1.0f;
+			ok = ok && !fade.step( 10.0f ) && !fade.drawn( ) && fade.opacity( ) == 0.0f;
+			return ok;
+		}
+
 		bool test_ui_file_paths( ) {
 			const std::string root = "C:/p2sr/ui/";
 
@@ -1221,6 +1250,7 @@ namespace p2sr::tests {
 		    { "ui without device", test_ui_without_device },
 		    { "ui lists", test_ui_lists },
 		    { "ui file paths", test_ui_file_paths },
+		    { "ui screen fade", test_screen_fade },
 		    { "hud speed", test_hud_speed },
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },
