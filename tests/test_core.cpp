@@ -609,6 +609,14 @@ namespace p2sr::tests {
 			const bool mismatch = wrong_map.finished( ) && !wrong_map.passed( ) && g_test_log.back( ).find( "expected \"sp_a2_bts1\"" ) != std::string::npos;
 			wrong_map.remove( );
 
+			// demo playback, off in this state.
+			TestMode playback;
+			playback.install_text( events, "p2sr_expect_state demo_playback 0\np2sr_expect_state demo_playback 1\n", &record_log, &record_command );
+			for( int index = 0; index < 3; ++index )
+				events.dispatch( frame );
+			const bool playback_checked = playback.finished( ) && !playback.passed( ) && g_test_log.back( ).find( "demo_playback is \"0\"" ) != std::string::npos;
+			playback.remove( );
+
 			// an event that never comes, with a short limit.
 			TestMode never;
 			never.install_text( events, "p2sr_wait_event cm_flags 0.05\n", &record_log, &record_command );
@@ -638,7 +646,7 @@ namespace p2sr::tests {
 			TestMode   bad;
 			const bool unreadable = !bad.install( events, "no/such/script.cfg", &record_log, &record_command ) && g_test_log.back( ).find( "can't read" ) != std::string::npos;
 
-			return mismatch && timeout && explicit_fail && engine && unreadable;
+			return mismatch && playback_checked && timeout && explicit_fail && engine && unreadable;
 		}
 
 		bool test_text_copy( ) {
