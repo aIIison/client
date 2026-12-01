@@ -74,19 +74,16 @@ namespace p2sr::sdk {
 
 		// the entity's IClientNetworkable; null for a free index.
 		void* GetClientNetworkable( int index ) {
-			using function_t = void*(P2SR_THISCALL*)( void*, int );
-			return invoke< get_client_networkable_slot, function_t >( index );
+			return call_virtual< void*, int >( this, get_client_networkable_slot, index );
 		}
 
 		// the entity itself (its C_BaseEntity, where the networked fields are).
 		void* GetClientEntity( int index ) {
-			using function_t = void*(P2SR_THISCALL*)( void*, int );
-			return invoke< get_client_entity_slot, function_t >( index );
+			return call_virtual< void*, int >( this, get_client_entity_slot, index );
 		}
 
 		int GetHighestEntityIndex( ) {
-			using function_t = int( P2SR_THISCALL* )( void* );
-			return invoke< get_highest_entity_index_slot, function_t >( );
+			return call_virtual< int >( this, get_highest_entity_index_slot );
 		}
 	};
 
@@ -140,19 +137,16 @@ namespace p2sr::sdk {
 
 		// the head of the client's list of networked classes.
 		client_class_t* GetAllClasses( ) {
-			using function_t = client_class_t*(P2SR_THISCALL*)( void* );
-			return invoke< get_all_classes_slot, function_t >( );
+			return call_virtual< client_class_t* >( this, get_all_classes_slot );
 		}
 
 		// false, with the reason in error, when the client won't record now.
 		bool CanRecordDemo( char* error, int size ) {
-			using function_t = bool( P2SR_THISCALL* )( void*, char*, int );
-			return invoke< can_record_demo_slot, function_t >( error, size );
+			return call_virtual< bool, char*, int >( this, can_record_demo_slot, error, size );
 		}
 
 		void OnDemoRecordStart( const char* name ) {
-			using function_t = void( P2SR_THISCALL* )( void*, const char* );
-			invoke< on_demo_record_start_slot, function_t >( name );
+			call_virtual< void, const char* >( this, on_demo_record_start_slot, name );
 		}
 	};
 

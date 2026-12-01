@@ -1468,6 +1468,11 @@ namespace p2sr {
 		if( !m_started )
 			return;
 
+		// at process exit this runs after the game unloaded its modules. every
+		// CommandWrap, hook and patch below then leaves that memory alone
+		// (ModuleWatch, #369), so the order here only follows what the
+		// features need of each other.
+
 		// the FOVs the player ends the session with, before the engine goes.
 		remember_fovs( );
 		m_remembered_fov.remove( );

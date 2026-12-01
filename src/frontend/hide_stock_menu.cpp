@@ -22,18 +22,7 @@ namespace p2sr {
 		// keeps its stack on the stack.
 		constexpr std::size_t max_panels{ 128 };
 
-		using vpanel_t         = std::uintptr_t;
-		using get_panel_fn_t   = vpanel_t( P2SR_THISCALL* )( void* self, int type );
-		using set_visible_fn_t = void( P2SR_THISCALL* )( void* self, vpanel_t panel, bool visible );
-		using is_visible_fn_t  = bool( P2SR_THISCALL* )( void* self, vpanel_t panel );
-		using child_count_fn_t = int( P2SR_THISCALL* )( void* self, vpanel_t panel );
-		using child_fn_t       = vpanel_t( P2SR_THISCALL* )( void* self, vpanel_t panel, int index );
-		using name_fn_t        = const char*(P2SR_THISCALL*)( void* self, vpanel_t panel );
-
-		template < typename fn_t >
-		fn_t panel_call( void* panel, std::size_t slot ) noexcept {
-			return vfunc< fn_t >( panel, static_cast< std::ptrdiff_t >( slot ) );
-		}
+		using vpanel_t = std::uintptr_t;
 
 	}
 
@@ -83,13 +72,9 @@ namespace p2sr {
 	// the panels by name in the top max_depth levels below the root, with a
 	// fixed stack: no allocation. true once every one is found.
 	bool HideStockMenu::find_panels( ) noexcept {
-		const game::frontend_signatures_t& names       = game::portal2_frontend_signatures( );
-		const auto                         get_panel   = panel_call< get_panel_fn_t >( m_engine_vgui, names.engine_vgui_get_panel_slot );
-		const auto                         child_count = panel_call< child_count_fn_t >( m_panel, names.panel_get_child_count_slot );
-		const auto                         child       = panel_call< child_fn_t >( m_panel, names.panel_get_child_slot );
-		const auto                         get_name    = panel_call< name_fn_t >( m_panel, names.panel_get_name_slot );
+		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
 
-		const vpanel_t root = get_panel( m_engine_vgui, names.gameui_panel_type );
+		const vpanel_t root = call_virtual< vpanel_t >( m_engine_vgui, names.engine_vgui_get_panel_slot, names.gameui_panel_type );
 		if( !root )
 			return false;
 
@@ -102,7 +87,7 @@ namespace p2sr {
 			--top;
 			const vpanel_t panel = stack[ top ];
 			const int      depth = depths[ top ];
-			const char*    name  = get_name( m_panel, panel );
+			const char*    name  = call_virtual< const char* >( m_panel, names.panel_get_name_slot, panel );
 			for( std::size_t index = 0; index < panel_count; ++index ) {
 				if( !m_panels[ index ] && name && std::strcmp( name, panel_names[ index ] ) == 0 )
 					m_panels[ index ] = panel;
@@ -110,9 +95,9 @@ namespace p2sr {
 			if( depth >= max_depth )
 				continue;
 
-			const int count = child_count( m_panel, panel );
+			const int count = call_virtual< int >( m_panel, names.panel_get_child_count_slot, panel );
 			for( int index = 0; index < count && top < max_panels; ++index ) {
-				const vpanel_t next = child( m_panel, panel, index );
+				const vpanel_t next = call_virtual< vpanel_t >( m_panel, names.panel_get_child_slot, panel, index );
 				if( next ) {
 					stack[ top ]    = next;
 					depths[ top++ ] = depth + 1;
@@ -130,13 +115,11 @@ namespace p2sr {
 	void HideStockMenu::show( bool visible ) noexcept {
 		if( !m_connected )
 			return;
-		const game::frontend_signatures_t& names       = game::portal2_frontend_signatures( );
-		const auto                         set_visible = panel_call< set_visible_fn_t >( m_panel, names.panel_set_visible_slot );
-		const auto                         is_visible  = panel_call< is_visible_fn_t >( m_panel, names.panel_is_visible_slot );
+		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
 		for( const vpanel_t panel : m_panels ) {
 			// the stock code shows its windows again as it opens them, so this checks every frame.
-			if( panel && is_visible( m_panel, panel ) != visible )
-				set_visible( m_panel, panel, visible );
+			if( panel && call_virtual< bool >( m_panel, names.panel_is_visible_slot, panel ) != visible )
+				call_virtual< void, vpanel_t, bool >( m_panel, names.panel_set_visible_slot, panel, visible );
 		}
 	}
 

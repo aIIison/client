@@ -18,35 +18,29 @@ namespace p2sr::sdk {
 		static constexpr std::size_t remove_console_display_func_slot{ 23 };
 
 		void RegisterCommand( void* command ) {
-			using function_t = void( P2SR_THISCALL* )( void*, void* );
-			invoke< register_command_slot, function_t >( command );
+			call_virtual< void, void* >( this, register_command_slot, command );
 		}
 
 		void UnregisterCommand( void* command ) {
-			using function_t = void( P2SR_THISCALL* )( void*, void* );
-			invoke< unregister_command_slot, function_t >( command );
+			call_virtual< void, void* >( this, unregister_command_slot, command );
 		}
 
 		void* FindCommand( const char* name ) {
-			using function_t = void*(P2SR_THISCALL*)( void*, const char* );
-			return invoke< find_command_slot, function_t >( name );
+			return call_virtual< void*, const char* >( this, find_command_slot, name );
 		}
 
 		// the variable of that name; null for a command or an unknown name.
 		void* FindVar( const char* name ) {
-			using function_t = void*(P2SR_THISCALL*)( void*, const char* );
-			return invoke< find_var_slot, function_t >( name );
+			return call_virtual< void*, const char* >( this, find_var_slot, name );
 		}
 
 		// display is an IConsoleDisplayFunc: a VMT of ColorPrint, Print and DPrint.
 		void InstallConsoleDisplayFunc( void* display ) {
-			using function_t = void( P2SR_THISCALL* )( void*, void* );
-			invoke< install_console_display_func_slot, function_t >( display );
+			call_virtual< void, void* >( this, install_console_display_func_slot, display );
 		}
 
 		void RemoveConsoleDisplayFunc( void* display ) {
-			using function_t = void( P2SR_THISCALL* )( void*, void* );
-			invoke< remove_console_display_func_slot, function_t >( display );
+			call_virtual< void, void* >( this, remove_console_display_func_slot, display );
 		}
 	};
 

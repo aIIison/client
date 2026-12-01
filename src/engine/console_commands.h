@@ -111,6 +111,7 @@ namespace p2sr {
 		struct restored_flags_t {
 			con_command_base_t* m_command{ };
 			int                 m_original{ };
+			ModuleWatch         m_owner;
 		};
 
 		sdk::ICvar*                                     m_cvar        = nullptr;
@@ -122,7 +123,8 @@ namespace p2sr {
 	// one engine-owned console command whose callback is swapped for ours
 	// (#167): the original stays callable, so the wrapper decides per call
 	// whether the command goes through. remove( ) puts the original back
-	// while ours is still the one in place. Game thread only.
+	// while ours is still the one in place and the command's module is
+	// still loaded. Game thread only.
 	class CommandWrap {
 	public:
 		using callback_fn_t = con_command_t::callback_fn_t;
@@ -152,6 +154,7 @@ namespace p2sr {
 
 	private:
 		con_command_t* m_command{ };
+		ModuleWatch    m_owner;
 		callback_fn_t  m_original{ };
 		callback_fn_t  m_callback{ };
 	};

@@ -30,10 +30,6 @@ namespace p2sr {
 	std::atomic< EngineBridge::dispatch_user_message_fn_t > EngineBridge::m_original_dispatch_user_message{ };
 
 	namespace {
-		using get_base_entity_fn_t = void*(P2SR_THISCALL*)( void* self );
-		using recorder_int_fn_t    = int( P2SR_THISCALL* )( void* self );
-		using recorder_bool_fn_t   = bool( P2SR_THISCALL* )( void* self );
-
 		// the search path id of the folder demos are recorded into.
 		constexpr const char* demo_path_id{ "P2SR_DEMOS" };
 		// and of the folder savestates are kept in (#208).
@@ -400,8 +396,7 @@ namespace p2sr {
 		// the checks and calls of the engine's DemoRecord, in its order
 		// (docs/re/engine_events.md). the start goes through the hooked slot,
 		// so demo_start fires as for any recording.
-		const auto is_recording = vfunc< recorder_bool_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_is_recording_slot ) );
-		if( is_recording( m_demo_recorder ) || ( m_engine_client && m_engine_client->IsPlayingDemo( ) ) )
+		if( demo_recording( m_demo_recorder ) || ( m_engine_client && m_engine_client->IsPlayingDemo( ) ) )
 			return false;
 
 		// the folder the demo goes to has to be a search path first.
@@ -416,8 +411,8 @@ namespace p2sr {
 		}
 
 		base_client->OnDemoRecordStart( path );
-		vfunc< start_recording_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_start_recording_slot ) )( m_demo_recorder, path, false );
-		return is_recording( m_demo_recorder );
+		call_virtual< int, const char*, bool >( m_demo_recorder, m_signatures->demo_recorder_start_recording_slot, path, false );
+		return demo_recording( m_demo_recorder );
 	}
 
 	bool EngineBridge::allow_writes_to( const char* folder ) {
@@ -468,13 +463,16 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::demo_recording( void* recorder ) const noexcept {
+		return call_virtual< bool >( recorder, m_signatures->demo_recorder_is_recording_slot );
+	}
+
 	void EngineBridge::stop_recording( ) {
 		if( !m_demo_recorder || m_hooks_removed )
 			return;
 
-		const auto is_recording = vfunc< recorder_bool_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_is_recording_slot ) );
-		if( is_recording( m_demo_recorder ) )
-			vfunc< stop_recording_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_stop_recording_slot ) )( m_demo_recorder );
+		if( demo_recording( m_demo_recorder ) )
+			call_virtual< void >( m_demo_recorder, m_signatures->demo_recorder_stop_recording_slot );
 	}
 
 	// ClientCmd_Unrestricted queues the line, so commands like map run where
@@ -493,8 +491,7 @@ namespace p2sr {
 		char command[ 600 ];
 		if( !m_demo_recorder || m_hooks_removed || !play_demo_command( path, command, sizeof( command ) ) )
 			return false;
-		const auto is_recording = vfunc< recorder_bool_fn_t >( m_demo_recorder, static_cast< std::ptrdiff_t >( m_signatures->demo_recorder_is_recording_slot ) );
-		if( is_recording( m_demo_recorder ) )
+		if( demo_recording( m_demo_recorder ) )
 			return false;
 		return run_command( command );
 	}
@@ -507,8 +504,7 @@ namespace p2sr {
 		if( !entity )
 			return false;
 
-		using teleport_fn_t = void( P2SR_THISCALL* )( void* self, const vector_t* position, const vector_t* angles, const vector_t* velocity, bool slow_high_accuracy );
-		vfunc< teleport_fn_t >( entity, static_cast< std::ptrdiff_t >( m_signatures->base_entity_teleport_slot ) )( entity, position, angles, velocity, true );
+		call_virtual< void, const vector_t*, const vector_t*, const vector_t*, bool >( entity, m_signatures->base_entity_teleport_slot, position, angles, velocity, true );
 		return true;
 	}
 
@@ -759,7 +755,7 @@ namespace p2sr {
 			return nullptr;
 
 		void* unknown = read< void* >( edict, sdk::edict_unknown_offset );
-		return unknown ? vfunc< get_base_entity_fn_t >( unknown, static_cast< std::ptrdiff_t >( m_signatures->server_unknown_get_base_entity_slot ) )( unknown ) : nullptr;
+		return unknown ? call_virtual< void* >( unknown, m_signatures->server_unknown_get_base_entity_slot ) : nullptr;
 	}
 
 	std::int32_t EngineBridge::player_number( const void* entity ) const noexcept {
@@ -1020,8 +1016,7 @@ namespace p2sr {
 			return result;
 
 		// the recorder refuses some starts (during playback, for one).
-		const auto is_recording = vfunc< recorder_bool_fn_t >( self, static_cast< std::ptrdiff_t >( bridge->m_signatures->demo_recorder_is_recording_slot ) );
-		if( is_recording( self ) ) {
+		if( bridge->demo_recording( self ) ) {
 			copy_text( bridge->m_demo_name, name );
 			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->current_tick( ) } );
 		}
@@ -1035,9 +1030,9 @@ namespace p2sr {
 		int           ticks{ };
 		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder ) {
 			// the engine calls this on every disconnect, recording or not.
-			was_recording = vfunc< recorder_bool_fn_t >( self, static_cast< std::ptrdiff_t >( bridge->m_signatures->demo_recorder_is_recording_slot ) )( self );
+			was_recording = bridge->demo_recording( self );
 			if( was_recording )
-				ticks = vfunc< recorder_int_fn_t >( self, static_cast< std::ptrdiff_t >( bridge->m_signatures->demo_recorder_get_recording_tick_slot ) )( self );
+				ticks = call_virtual< int >( self, bridge->m_signatures->demo_recorder_get_recording_tick_slot );
 		}
 
 		m_original_stop_recording.load( std::memory_order_acquire )( self );

@@ -56,12 +56,10 @@ namespace p2sr {
 	}
 
 	bool PauseTakeover::game_ui_visible( ) const noexcept {
-		using visible_fn_t = bool( P2SR_THISCALL* )( void* self );
 		if( !m_engine_vgui )
 			return false;
 
-		const std::size_t slot = game::portal2_frontend_signatures( ).engine_vgui_is_game_ui_visible_slot;
-		return vfunc< visible_fn_t >( m_engine_vgui, static_cast< std::ptrdiff_t >( slot ) )( m_engine_vgui );
+		return call_virtual< bool >( m_engine_vgui, game::portal2_frontend_signatures( ).engine_vgui_is_game_ui_visible_slot );
 	}
 
 	void PauseTakeover::fail( const char* why ) {

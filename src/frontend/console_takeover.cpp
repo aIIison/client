@@ -82,9 +82,8 @@ namespace p2sr {
 
 		// -console showed the panel before the hooks went in: the client's
 		// console takes its place.
-		using visible_fn_t = bool( P2SR_THISCALL* )( void* self );
-		if( vfunc< visible_fn_t >( panel, static_cast< std::ptrdiff_t >( names.game_console_is_visible_slot ) )( panel ) && take( ) )
-			vfunc< method_fn_t >( panel, static_cast< std::ptrdiff_t >( names.game_console_hide_slot ) )( panel );
+		if( call_virtual< bool >( panel, names.game_console_is_visible_slot ) && take( ) )
+			call_virtual< void >( panel, names.game_console_hide_slot );
 
 		console_print( "[p2sr] console: the console key opens the client's console\n" );
 		return true;

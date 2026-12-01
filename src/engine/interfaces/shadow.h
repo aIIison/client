@@ -13,13 +13,11 @@ namespace p2sr::sdk {
 		// the stock depth selector passes (handle, null, 0) for every light it
 		// culls, so a culled light never samples a depth slot reused this frame.
 		void SetFlashlightDepthTexture( unsigned short handle, void* texture, unsigned char stencil_bit ) {
-			using function_t = void( P2SR_THISCALL* )( void*, unsigned short, void*, unsigned char );
-			invoke< set_flashlight_depth_texture_slot, function_t >( handle, texture, stencil_bit );
+			call_virtual< void, unsigned short, void*, unsigned char >( this, set_flashlight_depth_texture_slot, handle, texture, stencil_bit );
 		}
 
 		const void* GetFlashlightState( unsigned short handle ) {
-			using function_t = const void*(P2SR_THISCALL*)( void*, unsigned short );
-			return invoke< get_flashlight_state_slot, function_t >( handle );
+			return call_virtual< const void*, unsigned short >( this, get_flashlight_state_slot, handle );
 		}
 
 		// client BuildFlashlight tests this before any leaf enumeration and, when
@@ -28,8 +26,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t leafless_flashlight_mode_slot{ 29 };
 
 		bool LeaflessFlashlightMode( ) {
-			using function_t = bool( P2SR_THISCALL* )( void* );
-			return invoke< leafless_flashlight_mode_slot, function_t >( );
+			return call_virtual< bool >( this, leafless_flashlight_mode_slot );
 		}
 	};
 
