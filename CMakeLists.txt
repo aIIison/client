@@ -105,6 +105,9 @@ target_link_libraries(p2sr_core_lib PRIVATE sqlite3)
 # the UI (task 1.2): RmlUi, and DXVK-native's <d3d9.h> on Linux. public, so
 # ui_sandbox and the tests include the UI headers the same way.
 target_link_libraries(p2sr_core_lib PUBLIC rmlui dxvk_native_headers)
+# the world overlay's labels (#388) rasterise the theme's font with the
+# FreeType RmlUi uses.
+target_link_libraries(p2sr_core_lib PRIVATE freetype)
 target_include_directories(p2sr_core_lib PUBLIC ${P2SR_INCLUDE_DIRECTORIES})
 if(MSVC)
   target_compile_options(p2sr_core_lib PRIVATE /guard:cf)

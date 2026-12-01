@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · What the client draws in the world must match the menus
+**Decision:** the in-world drawing (trigger zones and their labels, the ghost, practice markers,
+debug drawing) still looked unpolished next to the menus, and has to reach the same quality:
+labels in the UI's own font, smooth edges with a steady pixel weight, soft fills under crisp
+outlines, theme colours, labels that never overlap, fades instead of pops, and the selected thing
+highlighted like UI focus.
+**Means:** [#388](https://github.com/aIIison/client/issues/388): `engine/world_draw` builds
+anti-aliased triangles (`core/overlay_shapes.h`) and labels; the UI draws the labels as pills in
+Inter (`ui/world_labels.h`). docs/style.md has a "World overlay" part under UI. Showing what a
+wall hides needs the scene's depth, which is gone by the time the UI draws; that is
+[#408](https://github.com/aIIison/client/issues/408).
+
 ### 2026-12-01 · maintainer · Fullgame and coop fullgame get the same care as challenge mode
 **Decision:** fullgame runs, single player and coop, are to be as well supported as challenge
 mode. A coop fullgame run must be startable from the client; chapter and course runs are timed

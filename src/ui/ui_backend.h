@@ -6,6 +6,7 @@
 #include "render_d3d9.h"
 #include "ui.h"
 #include "window.h"
+#include "world_labels.h"
 
 #include <array>
 #include <atomic>
@@ -175,7 +176,8 @@ namespace p2sr {
 			return m_open_screens.load( std::memory_order_relaxed ) > 0;
 		}
 
-		// world drawing's lines (#91), drawn every frame under the documents.
+		// the world drawing (#91, #388): its triangles and labels, drawn every
+		// frame under the documents.
 		// set once at startup; null draws none.
 		void set_screen_lines( ScreenLines* lines ) noexcept {
 			m_screen_lines = lines;
@@ -394,6 +396,7 @@ namespace p2sr {
 
 		// render thread only.
 		std::unique_ptr< D3d9RenderInterface > m_render;
+		WorldLabels                            m_world_labels;
 		Rml::Context*                          m_context{ };
 		Rml::ElementDocument*                  m_toast_document{ };
 		style_t                                m_toast_style;

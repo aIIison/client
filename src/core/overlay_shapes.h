@@ -1,0 +1,98 @@
+#pragma once
+
+#include "screen_lines.h"
+
+#include <cstddef>
+#include <cstdint>
+
+// the world overlay's flat shapes on the screen (#388): anti-aliased lines of
+// a constant pixel weight, filled convex shapes with a border (rounded
+// rectangles, circles), the label layout and the colour maths both the
+// world drawing (game thread) and the UI's label pills (presenting thread)
+// use. Pure maths on fixed buffers: nothing allocates.
+namespace p2sr {
+	// colour with its alpha scaled by factor (0 to 1).
+	std::uint32_t scale_alpha( std::uint32_t colour, float factor ) noexcept;
+
+	namespace overlay {
+		// how the UI moves (docs/style.md, Motion): 0.12 s, quadratic-out.
+		inline constexpr float fade_seconds{ 0.12f };
+		float                  ease_out( float progress ) noexcept;
+
+		// 0 at from, 1 at to, eased in between.
+		float smooth( float from, float to, float value ) noexcept;
+
+		// top drawn over bottom (straight alpha, 0xAARRGGBB) as one colour.
+		std::uint32_t over( std::uint32_t top, std::uint32_t bottom ) noexcept;
+
+		// where triangles go: a fixed array of capacity triangles, count
+		// written so far.
+		struct triangle_sink_t {
+			shape_vertex_t* m_vertices;
+			std::size_t     m_count;
+			std::size_t     m_capacity;
+
+			bool room( std::size_t triangles ) const noexcept {
+				return m_count <= m_capacity && m_capacity - m_count >= triangles;
+			}
+
+			void add( const shape_vertex_t& a, const shape_vertex_t& b, const shape_vertex_t& c ) noexcept {
+				m_vertices[ m_count * 3 ]     = a;
+				m_vertices[ m_count * 3 + 1 ] = b;
+				m_vertices[ m_count * 3 + 2 ] = c;
+				++m_count;
+			}
+		};
+
+		// a line from x0, y0 to x1, y1, width pixels across with a pixel of
+		// feather either side, its ends squared off by half its width so
+		// lines meeting at a corner close it. false without room for
+		// line_triangles.
+		inline constexpr std::size_t line_triangles{ 6 };
+		bool                         add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour ) noexcept;
+
+		// a point on a convex outline and the way it faces (outward, unit length).
+		struct edge_point_t {
+			float m_x;
+			float m_y;
+			float m_nx;
+			float m_ny;
+		};
+
+		// a rounded rectangle's outline, clockwise on the screen from its top
+		// left corner; radius is cut to half the shorter side.
+		inline constexpr std::size_t corner_steps{ 6 };
+		inline constexpr std::size_t rounded_points{ 4 * ( corner_steps + 1 ) };
+		void                         rounded_outline( float left, float top, float right, float bottom, float radius, edge_point_t ( &points )[ rounded_points ] ) noexcept;
+
+		// a circle's outline of count points.
+		void circle_outline( float x, float y, float radius, edge_point_t* points, std::size_t count ) noexcept;
+
+		// a filled convex shape: fill inside, a border of border_width
+		// pixels along the outline (none at 0), and a pixel of feather to
+		// nothing outside it. The triangles it takes for an outline of
+		// points.
+		constexpr std::size_t shape_triangles( std::size_t points, bool border ) noexcept {
+			return points + ( border ? points * 2 : 0 ) + points * 2;
+		}
+		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill, std::uint32_t border, float border_width ) noexcept;
+
+		// a label's box on the screen: m_x, m_y its top left where it wants
+		// to be. layout_labels sets m_shift (how far up it moved) and
+		// m_placed.
+		struct label_box_t {
+			float m_x;
+			float m_y;
+			float m_width;
+			float m_height;
+			float m_shift;
+			bool  m_placed;
+		};
+
+		// lays boxes out in order, the first with the most say: each moves
+		// up just far enough to keep gap pixels from every box placed before
+		// it. One that would have to move more than max_shift isn't placed,
+		// so labels never overlap.
+		void layout_labels( label_box_t* boxes, std::size_t count, float gap, float max_shift ) noexcept;
+	}
+}

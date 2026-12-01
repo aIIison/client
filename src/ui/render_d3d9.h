@@ -25,7 +25,7 @@ namespace p2sr {
 		return ( static_cast< D3DCOLOR >( alpha ) << 24 ) | ( static_cast< D3DCOLOR >( red ) << 16 ) | ( static_cast< D3DCOLOR >( green ) << 8 ) | blue;
 	}
 
-	// a world drawing colour (straight 0xAARRGGBB, screen_line_t) as D3D9's
+	// a world drawing colour (straight 0xAARRGGBB, shape_vertex_t) as D3D9's
 	// premultiplied ARGB.
 	inline D3DCOLOR line_colour( std::uint32_t colour ) noexcept {
 		const std::uint32_t alpha   = colour >> 24;
@@ -44,8 +44,8 @@ namespace p2sr {
 	D3DMATRIX ui_transformed_projection( const float* transform, const D3DMATRIX& projection ) noexcept;
 
 	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the
-	// system's D3D9 in ui_sandbox. fixed-function only (DXVK supports it), so
-	// no shaders ship with the client. buffers and textures live in the
+	// system's D3D9 in ui_sandbox. its few small shaders are precompiled into
+	// ui_shaders.h from shaders/ui.hlsl. buffers and textures live in the
 	// managed pool and survive Reset; only the state block is recreated.
 	// every call is on the thread that presents.
 	class D3d9RenderInterface final : public Rml::RenderInterface {
@@ -69,12 +69,11 @@ namespace p2sr {
 		bool begin_frame( std::int32_t width, std::int32_t height );
 		void end_frame( );
 
-		// screen lines (world drawing, #91) between begin_frame and end_frame,
-		// in back buffer pixels. the vertices go through a buffer made once.
-		void draw_lines( const screen_line_t* lines, std::size_t count );
-		// filled triangles of the world drawing (#371), three vertices each,
-		// the same way; drawn before the lines.
-		void draw_triangles( const shape_vertex_t* vertices, std::size_t triangles );
+		// the world overlay's triangles (#91, #388) between begin_frame and
+		// end_frame, in back buffer pixels over everything: the texture (0
+		// for none) modulated by their colours, m_u and m_v its coordinates.
+		// the vertices go through a buffer made once.
+		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture );
 
 		// before IDirect3DDevice9::Reset: drop default-pool objects.
 		void device_lost( ) noexcept;
@@ -159,8 +158,9 @@ namespace p2sr {
 		void             release_layers( ) noexcept;
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
-		// the untextured colour shader with no offset, for the world drawing.
-		void untextured( );
+		// the world overlay's vertices in the device's format, into
+		// m_vertices (made on first use): how many triangles fit.
+		std::size_t world_vertices( const shape_vertex_t* vertices, std::size_t triangles );
 
 		// whether the module that made the device (DXVK's d3d9) is still
 		// loaded. at process exit the game unloads it before the client's
@@ -205,8 +205,7 @@ namespace p2sr {
 		bool                             m_in_frame{ };
 		bool                             m_textured{ true };
 		bool                             m_shutting_down{ };
-		std::unique_ptr< ui_vertex_t[] > m_line_vertices;      // 2 per line, ScreenLines::capacity lines
-		std::unique_ptr< ui_vertex_t[] > m_triangle_vertices;  // 3 per triangle, ScreenLines::triangle_capacity triangles
+		std::unique_ptr< ui_vertex_t[] > m_vertices;  // 3 per triangle, ScreenLines::triangle_capacity triangles
 
 		// the backdrop: two render targets the passes go back and forth
 		// between (the result ends in the second), and a full-size copy for a
