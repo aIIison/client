@@ -1,0 +1,133 @@
+#include "progress_reset.h"
+
+namespace p2sr::coop_lobby {
+
+	const char* reset_status_text( bool resetting, reset_mark_t you, reset_mark_t partner, bool guest ) noexcept {
+		if( resetting )
+			return "Resetting: the run's first map loads, then the lobby comes back";
+		if( you == reset_mark_t::reset && partner == reset_mark_t::reset )
+			return guest ? "Reset by the host, for both of you" : "Reset for both of you";
+		if( you == reset_mark_t::reset && partner == reset_mark_t::unconfirmed )
+			return "Reset. Your partner's game got it too, but can't confirm it without the client";
+		if( you == reset_mark_t::reset )
+			return "Yours is reset. Reset again once your partner is in, for both of you";
+		if( guest )
+			return "Not reset: the host resets progress for both of you";
+
+		return "Not reset since the last run: online runs start from reset progress";
+	}
+
+	const char* reset_notice( reset_mark_t partner, bool online ) noexcept {
+		switch( partner ) {
+		case reset_mark_t::reset:
+			return online ? "Coop progress reset for both of you" : "Coop progress reset for both players";
+		case reset_mark_t::unconfirmed:
+			return "Coop progress reset. Your partner doesn't run the client: the game reset theirs too, but their game can't confirm it";
+		default:
+			return "Your coop progress is reset. Reset again once your partner is in, for both of you";
+		}
+	}
+
+	bool ProgressReset::begin( ) {
+		if( active( ) || !m_actions.m_command || !m_actions.m_leave_map )
+			return false;
+
+		m_phase   = reset_phase_t::loading;
+		m_failure = "";
+		m_elapsed = 0.0f;
+		m_sent    = false;
+		// a new number per pass, never 0, so a late answer to an older pass
+		// never confirms this one.
+		if( ++m_request == 0 )
+			m_request = 1;
+		return true;
+	}
+
+	bool ProgressReset::frame( const reset_frame_t& frame ) {
+		switch( m_phase ) {
+		case reset_phase_t::idle:
+			return false;
+		case reset_phase_t::loading:
+			// a partner on another computer is in once its player is there;
+			// splitscreen's is there with the map.
+			if( frame.m_host_in_map && ( frame.m_partner_present || frame.m_partner == coop_partner_t::splitscreen ) ) {
+				run( );
+				return m_phase == reset_phase_t::idle;
+			}
+			m_elapsed += frame.m_frame_time;
+			if( m_elapsed >= load_seconds ) {
+				fail( "The reset couldn't run: the course didn't load for both of you" );
+				return true;
+			}
+			return false;
+		case reset_phase_t::settling:
+			settle( frame );
+			return false;
+		case reset_phase_t::leaving:
+			m_elapsed += frame.m_frame_time;
+			if( !frame.m_at_menu && m_elapsed < leave_seconds )
+				return false;
+			m_phase = reset_phase_t::idle;
+			return true;
+		}
+		return false;
+	}
+
+	// the game's own commands, on this game's server: they reach every
+	// player in it.
+	void ProgressReset::run( ) {
+		for( const char* command : reset_progress_commands ) {
+			if( !m_actions.m_command( m_actions.m_context, command ) ) {
+				fail( "The reset couldn't run: the game refused its command" );
+				return;
+			}
+		}
+		m_you     = reset_mark_t::reset;
+		m_partner = reset_mark_t::none;
+		m_phase   = reset_phase_t::settling;
+		m_elapsed = 0.0f;
+	}
+
+	// the commands' messages reach the partner's game a moment later, on the
+	// same ordered stream as the link's line, so the partner's answer means
+	// its progress is written. without a client partner nothing can answer.
+	void ProgressReset::settle( const reset_frame_t& frame ) {
+		m_elapsed += frame.m_frame_time;
+		const coop_partner_t partner = frame.m_partner;
+		if( !m_sent && partner == coop_partner_t::p2sr && m_actions.m_send )
+			m_sent = m_actions.m_send( m_actions.m_context, m_request );
+
+		const bool confirmed = m_sent && m_actions.m_confirmed && m_actions.m_confirmed( m_actions.m_context, m_request );
+		const bool known     = partner == coop_partner_t::none || partner == coop_partner_t::stock || partner == coop_partner_t::splitscreen;
+		const bool settled   = m_elapsed >= settle_seconds && ( confirmed || known || m_elapsed >= confirm_seconds );
+		if( frame.m_host_in_map && !settled )
+			return;
+
+		if( confirmed || partner == coop_partner_t::splitscreen )
+			m_partner = reset_mark_t::reset;
+		else if( partner != coop_partner_t::none )
+			m_partner = reset_mark_t::unconfirmed;
+
+		// the menu, so the next session reads the reset progress.
+		m_phase   = reset_phase_t::leaving;
+		m_elapsed = 0.0f;
+		if( frame.m_host_in_map )
+			m_actions.m_leave_map( m_actions.m_context );
+	}
+
+	void ProgressReset::reset_by_host( ) noexcept {
+		m_you     = reset_mark_t::reset;
+		m_partner = reset_mark_t::reset;
+	}
+
+	void ProgressReset::clear( ) noexcept {
+		m_you     = reset_mark_t::none;
+		m_partner = reset_mark_t::none;
+	}
+
+	void ProgressReset::fail( const char* why ) noexcept {
+		m_phase   = reset_phase_t::idle;
+		m_failure = why;
+	}
+
+}

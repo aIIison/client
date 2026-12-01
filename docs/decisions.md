@@ -14,6 +14,25 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Coop runs reset progress from the lobby, the game's own way
+**Decision:** a coop campaign run's lobby gets a Reset progress step, so the full progress reset
+the rules ask for before every online coop run needs no console. It runs the game's own commands,
+and the client writes nothing of the progress itself. A run can still start without it, with a
+notice. Because it wipes everyone's coop progress for good, the first press only asks: a
+confirm panel says it resets everyone in the game, the partner included, and can't be undone,
+and only its button runs it (review on #445).
+**Means:** [#399](https://github.com/aIIison/client/issues/399), docs/re/coop.md "Coop progress
+reset (#399)". The commands are `mp_mark_all_maps_incomplete` and `mp_lock_all_taunts` (the
+rules' names carry a `coop_` the game doesn't have); they only act on a running coop server and
+reset every player in it, so the host resets both: with the partner in the lobby, the run's first
+map loads for both, the commands run, a partner on the client confirms over the coop link, then
+the menu comes back (the match session keeps the progress it was created with), the lobby hosts
+the run again and invites the partner again. Alone it resets in a splitscreen game of its own. A
+stock partner is reset by the host's game too, but can't confirm it, and the lobby says so. The
+player's own progress isn't restored afterwards. In-game tests of it reset the coop progress of
+the account the game runs on, so they are run only on an account that may lose it.
+
+
 ### 2026-12-01 · maintainer · Practice shows the map's triggers too
 **Decision:** in Practice mode the trigger view is to show every trigger a run depends on: our
 split zones and also the map's own trigger entities that entity-input rules hang on, drawn from
