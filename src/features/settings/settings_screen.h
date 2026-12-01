@@ -66,6 +66,15 @@ namespace p2sr::settings {
 		using open_fn_t = bool ( * )( void* context );
 		void set_hud_layout( open_fn_t open, void* context );
 
+		// show the section with this label in the list; false when none has it.
+		bool select_section( const char* label );
+
+		// rows whose state the config doesn't hold (FeatureSettings): see
+		// SettingsModel::set_row_state.
+		void set_row_state( SettingsModel::row_state_fn_t row_state, void* context ) noexcept {
+			m_model.set_row_state( row_state, context );
+		}
+
 		std::size_t page_count( ) const noexcept {
 			return m_page_count;
 		}

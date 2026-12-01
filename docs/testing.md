@@ -65,6 +65,7 @@ engine draws its first frame.
 | `p2sr_expect_state map <name>` | fails unless the current map is `<name>` |
 | `p2sr_expect_state challenge_mode 0\|1` | fails unless challenge mode is off or on |
 | `p2sr_expect_state loading 0\|1` | fails unless the game is or isn't loading |
+| `p2sr_expect_state demo_playback 0\|1` | fails unless a demo is or isn't playing |
 | `p2sr_pass` | ends the test as passed |
 | `p2sr_fail <message>` | ends the test as failed with that message |
 

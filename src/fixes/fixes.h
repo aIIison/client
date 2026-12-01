@@ -106,6 +106,12 @@ namespace p2sr {
 		// what one fix has done so far, for p2sr_feature; empty when nothing.
 		void describe( feature_t which, char* out, std::size_t size ) const;
 
+		// p2sr_performance and the settings' switch for every performance
+		// row: off remembers each row's value and switches them off, on
+		// brings back what off remembered (else the defaults). only once
+		// installed( ).
+		void set_performance( bool on );
+
 		// a performance row was set by hand (p2sr_feature): p2sr_performance 1
 		// brings back the defaults, not what p2sr_performance 0 remembered.
 		void forget_saved_performance( ) noexcept {
@@ -147,7 +153,6 @@ namespace p2sr {
 		void restore_render_threading( ) noexcept;
 		void performance_command( const sdk::CCommand& command );
 		void loads_command( const sdk::CCommand& command );
-		void set_performance( bool on );
 
 		Events* m_events{ };
 		host_t  m_host{ };

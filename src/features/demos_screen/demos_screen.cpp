@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "cm_maps.h"
+#include "demos/demos.h"
 #include "game_maps.h"
 #include "screen_input.h"
 #include "text.h"
@@ -83,13 +84,6 @@ namespace p2sr::demos {
 			return "Other";
 
 		return chamber->m_mode == cm_mode_t::coop ? "Coop" : "Challenge mode";
-	}
-
-	bool reset_demo( const char* file ) noexcept {
-		constexpr const char suffix[]{ "_reset.dem" };
-		const std::size_t    length = file ? std::strlen( file ) : 0;
-
-		return length >= sizeof( suffix ) - 1 && std::strcmp( file + length - ( sizeof( suffix ) - 1 ), suffix ) == 0;
 	}
 
 	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count, const char* map, bool pbs_only, demo_row_t* rows, std::size_t capacity ) {

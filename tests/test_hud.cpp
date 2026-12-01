@@ -186,6 +186,80 @@ namespace p2sr::tests {
 			return ok && names && thirds;
 		}
 
+		// #261: an element whose content grows or shrinks stays attached to
+		// its anchor. for every anchor, a small and a large element at the
+		// same layout put their anchor point on the same screen spot, so a
+		// right-anchored one grows to the left, a centred one both ways and a
+		// bottom-anchored one upward.
+		bool test_anchor_resize( ) {
+			using namespace hud;
+			const float sizes[][ 2 ]{ { 120.0f, 40.0f }, { 360.0f, 130.0f }, { 0.0f, 0.0f } };
+			const float width = 1600.0f, height = 900.0f;
+			bool        ok = true;
+			for( std::size_t index = 0; index < anchor_count; ++index ) {
+				const auto     anchor = static_cast< anchor_t >( index );
+				const float    ax     = anchor_x( anchor );
+				const float    ay     = anchor_y( anchor );
+				const layout_t layout{ anchor, ( 0.5f - ax ) * 0.05f, ( 0.5f - ay ) * 0.08f };
+				const float    spot_x = ( ax + layout.m_x ) * width;
+				const float    spot_y = ( ay + layout.m_y ) * height;
+				for( const auto& size : sizes ) {
+					const box_t box = layout_box( layout, size[ 0 ], size[ 1 ], width, height );
+					ok              = ok && near( box.m_x + ax * box.m_width, spot_x ) && near( box.m_y + ay * box.m_height, spot_y );
+				}
+			}
+
+			return ok;
+		}
+
+		// the client's elements anchored where they sit, 2.5% and 40 of 900
+		// pixels in from the screen's edges; a config still holding an old
+		// top-left default moves to the new one, a position the player chose
+		// stays.
+		bool test_default_anchors( ) {
+			Events             events;
+			Config             config;
+			Ui                 ui;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_config = &config;
+			sources.m_events = &events;
+
+			hud::Hud   hud;
+			const auto find = [ & ]( const char* id ) {
+				for( std::size_t index = 0; index < hud.registry( ).count( ); ++index ) {
+					if( hud.registry( ).element( index )->m_id == id )
+						return index;
+				}
+				return static_cast< std::size_t >( -1 );
+			};
+			const auto at = [ & ]( const char* id, hud::anchor_t anchor, float x, float y ) {
+				const hud::layout_t layout = hud.registry( ).layout( find( id ) );
+				return layout.m_anchor == anchor && near( layout.m_x, x, 0.0001f ) && near( layout.m_y, y, 0.0001f );
+			};
+			if( !hud.install( sources ) )
+				return false;
+
+			const bool anchored = at( "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) && at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
+			                      at( "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) && at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+			                      at( "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f ) &&
+			                      std::strcmp( config.text( config.find( "hud_status_anchor" ) ), "top_right" ) == 0;
+
+			// a config saved with the old defaults, and one element the player moved.
+			hud.registry( ).set_layout( find( "status" ), { hud::anchor_t::top_left, 0.805f, 0.044f } );
+			hud.registry( ).set_layout( find( "speed" ), { hud::anchor_t::top_left, 0.4f, 0.823f } );
+			hud.registry( ).set_layout( find( "attempt" ), { hud::anchor_t::top_left, 0.5f, 0.5f } );
+			hud.remove( );
+			if( !hud.install( sources ) )
+				return false;
+
+			const bool moved = at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) && at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+			                   at( "attempt", hud::anchor_t::top_left, 0.5f, 0.5f );
+			hud.remove( );
+
+			return anchored && moved;
+		}
+
 		// snapping to the screen's edges, centre and safe margin and to other
 		// boxes, the guides for each, Alt (distance 0), and clamping.
 		bool test_snap( ) {
@@ -625,6 +699,8 @@ namespace p2sr::tests {
 		    { "one_command_jump", test_one_command_jump },
 		    { "held_keys", test_held_keys },
 		    { "layout_anchors", test_layout_anchors },
+		    { "anchor_resize", test_anchor_resize },
+		    { "default_anchors", test_default_anchors },
 		    { "snap", test_snap },
 		    { "registry_layout", test_registry_layout },
 		    { "editor_closed_cost", test_editor_closed_cost },

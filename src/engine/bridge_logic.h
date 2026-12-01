@@ -124,9 +124,10 @@ namespace p2sr {
 
 	// the playdemo line for a demo at path: true and the command in out when
 	// path ends in .dem (any case) and has no character that would break the
-	// console line (quote, semicolon, newline). playdemo adds .dem itself, so
-	// the command names the path without it; an absolute path plays from
-	// anywhere, the user data folder included.
+	// console line (quote, semicolon, newline). The command keeps the .dem:
+	// playdemo adds it only to a name without an extension, so a name with
+	// another dot ("..._2.83") would lose it (#282). An absolute path plays
+	// from anywhere, the user data folder included.
 	bool play_demo_command( const char* path, char* out, std::size_t size ) noexcept;
 
 	// ---- user commands (#145) ---------------------------------------------------
