@@ -32,6 +32,10 @@ namespace p2sr::coop {
 	inline constexpr const char* pb_setting{ "p2sr_coop_pb" };
 	inline constexpr std::size_t max_pb_setting{ 200 };
 
+	// the guest's answer to a progress reset: "<session>.<request>" of the
+	// host's line it took. one setting per reset.
+	inline constexpr const char* reset_setting{ "p2sr_coop_reset" };
+
 	// ---- sync lines ----------------------------------------------------------
 
 	// a host line, after "p2sr_coop_sync ":
@@ -58,6 +62,13 @@ namespace p2sr::coop {
 	// (#444): the guest's level counts from it (Timer::follow_resume). the
 	// category is fullgame::category_t's id. a client without these kinds
 	// refuses them, so the protocol stays the same; kinds are only appended.
+	//
+	// the host's progress reset (#399), numbered by its own requests:
+	//   reset_progress <session> <request>
+	// it comes after the reset's own messages on the same ordered stream, so
+	// a guest that has it has its progress written; it answers in its
+	// reset_setting. a client without this kind refuses it and never
+	// answers, so its host shows the partner as unconfirmed.
 	enum class sync_kind_t : std::uint8_t {
 		start,
 		split,
@@ -66,13 +77,14 @@ namespace p2sr::coop {
 		fullgame_split,
 		fullgame_level,
 		fullgame_stop,
+		reset_progress,
 		fullgame_resume,
 	};
 
 	struct sync_line_t {
 		sync_kind_t   m_kind;
 		std::uint32_t m_session;
-		std::uint32_t m_attempt;
+		std::uint32_t m_attempt;                       // reset_progress: the host's request
 		std::int32_t  m_tick;                          // start: the server tick the attempt started on; fullgame_level, fullgame_resume: the tick its time is at
 		std::int32_t  m_index;                         // split: 0 for the attempt's first
 		std::int32_t  m_ticks;                         // split: the run's time at it; stop: the final time; fullgame_level, fullgame_resume: the run's time at m_tick
@@ -171,6 +183,22 @@ namespace p2sr::coop {
 			static_cast< Link* >( context )->receive( count, arguments );
 		}
 
+		// the host's half of a progress reset (#399): asks its P2SR guest to
+		// confirm request, after the game's own reset ran. false unless the
+		// guest runs P2SR and the line went out.
+		bool send_reset( std::uint32_t request );
+
+		// the guest's answer to request came.
+		bool reset_confirmed( std::uint32_t request ) const;
+
+		// the guest's half: called when the host's reset line came, so the
+		// guest's lobby shows its progress as reset. null stops.
+		using reset_fn_t = void ( * )( void* context );
+		void set_reset_listener( reset_fn_t listener, void* context ) noexcept {
+			m_reset_listener = listener;
+			m_reset_context  = context;
+		}
+
 		// the partner's PB for the chamber running, and its time at the
 		// shared attempt's split index; no_time when unknown. the partner's
 		// delta at a split is the attempt's time there minus that.
@@ -233,8 +261,13 @@ namespace p2sr::coop {
 		void read_partner_pb( );
 		void clear_partner_pb( );
 
+		// the reset's answer, "<session>.<request>", into buffer.
+		void reset_answer( std::uint32_t session, std::uint32_t request, char* buffer, std::size_t size ) const;
+
 		std::atomic_bool m_enabled{ true };
 		link_sources_t   m_sources{ };
+		reset_fn_t       m_reset_listener{ };
+		void*            m_reset_context{ };
 		coop_role_t      m_role{ coop_role_t::none };
 		std::uint32_t    m_lines{ };
 		std::uint32_t    m_dropped{ };
