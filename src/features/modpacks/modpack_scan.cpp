@@ -43,10 +43,10 @@ namespace p2sr::modpacks {
 			return true;
 		}
 
-		// what a modpack's folder holds: its loose materials and its own VPKs'
-		// directory files, sorted.
+		// what a modpack's folder holds: the loose files it packs (packed_loose)
+		// and its own VPKs' directory files, sorted.
 		struct pack_files_t {
-			std::vector< loose_file_t > m_materials;
+			std::vector< loose_file_t > m_loose;
 			std::vector< fs::path >     m_vpks;
 		};
 
@@ -67,7 +67,7 @@ namespace p2sr::modpacks {
 						files.m_vpks.push_back( it->path( ) );
 					continue;
 				}
-				if( path.compare( 0, 10, "materials/" ) != 0 ) {
+				if( !packed_loose( path ) ) {
 					++info.m_unused;
 					continue;
 				}
@@ -75,22 +75,27 @@ namespace p2sr::modpacks {
 				std::error_code stamp_error;
 				loose_file_t    file{ relative, { path, it->file_size( stamp_error ), write_stamp( *it, stamp_error ) } };
 				if( !stamp_error )
-					files.m_materials.push_back( std::move( file ) );
+					files.m_loose.push_back( std::move( file ) );
 			}
 
 			// one file per path: a second spelling of a path (Linux tells
 			// case apart) loses.
-			std::sort( files.m_materials.begin( ), files.m_materials.end( ), []( const loose_file_t& left, const loose_file_t& right ) {
+			std::sort( files.m_loose.begin( ), files.m_loose.end( ), []( const loose_file_t& left, const loose_file_t& right ) {
 				return left.m_state.m_path != right.m_state.m_path ? left.m_state.m_path < right.m_state.m_path : left.m_source < right.m_source;
 			} );
-			files.m_materials.erase( std::unique( files.m_materials.begin( ), files.m_materials.end( ),
-			                                      []( const loose_file_t& left, const loose_file_t& right ) {
-				                                      return left.m_state.m_path == right.m_state.m_path;
-			                                      } ),
-			                         files.m_materials.end( ) );
+			files.m_loose.erase( std::unique( files.m_loose.begin( ), files.m_loose.end( ),
+			                                  []( const loose_file_t& left, const loose_file_t& right ) {
+				                                  return left.m_state.m_path == right.m_state.m_path;
+			                                  } ),
+			                     files.m_loose.end( ) );
 			std::sort( files.m_vpks.begin( ), files.m_vpks.end( ) );
-			info.m_materials = files.m_materials.size( );
-			info.m_vpks      = files.m_vpks.size( );
+			for( const loose_file_t& file : files.m_loose ) {
+				if( model_file( file.m_state.m_path ) )
+					++info.m_models;
+				else
+					++info.m_materials;
+			}
+			info.m_vpks = files.m_vpks.size( );
 
 			return files;
 		}
@@ -183,7 +188,7 @@ namespace p2sr::modpacks {
 				if( !read_file( folder + "/" + file.m_source, bytes, max_loose_file ) )
 					return fail( file.m_source + " can't be read" );
 				if( offset + bytes.size( ) > std::numeric_limits< std::uint32_t >::max( ) )
-					return fail( "its loose materials are more than 4 GB" );
+					return fail( "its loose files are more than 4 GB" );
 
 				entries.push_back( { file.m_state.m_path, crc32( bytes.data( ), bytes.size( ) ), static_cast< std::uint32_t >( bytes.size( ) ), static_cast< std::uint32_t >( offset ) } );
 				archive.write( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
@@ -196,7 +201,7 @@ namespace p2sr::modpacks {
 
 		const std::string directory = write_vpk_directory( entries );
 		if( directory.empty( ) )
-			return fail( "a material's path is too long for a VPK" );
+			return fail( "a file's path is too long for a VPK" );
 		if( !write_file( directory_path.u8string( ), directory ) )
 			return fail( "the cache folder can't be written" );
 
@@ -229,11 +234,11 @@ namespace p2sr::modpacks {
 				continue;
 			}
 
-			// its loose materials first: they win over its own VPKs, so a
-			// file being edited shows over the packed one.
-			if( !files.m_materials.empty( ) ) {
+			// its loose files first: they win over its own VPKs, so a file
+			// being edited shows over the packed one.
+			if( !files.m_loose.empty( ) ) {
 				const auto built = std::find_if( job.m_mounted.begin( ), job.m_mounted.end( ), [ & ]( const mount_t& mount ) {
-					return mount.m_built && mount.m_pack == pack.m_name && same_files( mount.m_files, files.m_materials );
+					return mount.m_built && mount.m_pack == pack.m_name && same_files( mount.m_files, files.m_loose );
 				} );
 				mount_t    mount;
 				if( built != job.m_mounted.end( ) ) {
@@ -243,9 +248,9 @@ namespace p2sr::modpacks {
 					mount.m_built = true;
 					mount.m_stamp = ++result.m_generation;
 					mount.m_base  = ( cache / fs::u8path( pack.m_name + "_" + std::to_string( mount.m_stamp ) ) ).generic_u8string( );
-					for( const loose_file_t& file : files.m_materials )
+					for( const loose_file_t& file : files.m_loose )
 						mount.m_files.push_back( file.m_state );
-					if( !build_vpk( folder.generic_u8string( ), files.m_materials, mount.m_base, info.m_error ) )
+					if( !build_vpk( folder.generic_u8string( ), files.m_loose, mount.m_base, info.m_error ) )
 						mount.m_files.clear( );
 				}
 				if( !mount.m_files.empty( ) ) {

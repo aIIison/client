@@ -75,7 +75,8 @@ namespace p2sr::fullgame {
 	// order: a new game always, a save when its file is there.
 	using saves_found_t = std::array< bool, start_choice_count >;
 
-	// the run saves (#393) in run_saves, the client's folder for them; a
+	// the run saves (#393) in run_saves, the client folder's saves/, where
+	// the packages and install.ps1 bundle the approved ones (#398); a
 	// folder that is null, empty or missing has none. It reads the folder,
 	// so it runs when the screen opens, never per frame.
 	saves_found_t find_run_saves( const char* run_saves );
@@ -96,7 +97,7 @@ namespace p2sr::fullgame {
 		std::size_t                                   m_start_count;
 		std::int32_t                                  m_start;  // the chosen start, into start_choices
 		bool                                          m_has_start_note;
-		char                                          m_start_note[ 640 ];  // where to put the saves the client doesn't have
+		char                                          m_start_note[ 640 ];  // which saves this client is missing
 		bool                                          m_playable;           // Play and Practice can start it
 		char                                          m_unavailable[ 96 ];  // why not, when not
 		bool                                          m_has_continue;
@@ -106,10 +107,9 @@ namespace p2sr::fullgame {
 	// the view from the store: the current category's group and that
 	// group's categories (experimental ones only with experimental), the
 	// current one's PB, sum of best and attempts, the start choice with the
-	// saves the client has (found; run_saves is their folder, which the
-	// note names), and the save Continue loads.
-	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const char* run_saves,
-	                      const save_t& save, menu_view_t& view );
+	// saves the client has (found), and the save Continue loads.
+	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const save_t& save,
+	                      menu_view_t& view );
 
 	// what the screen asks of the client. any may be null.
 	struct fullgame_actions_t {
@@ -136,7 +136,7 @@ namespace p2sr::fullgame {
 			Config*            m_config;     // the category and start (the fullgame timer's settings); may be null: the defaults
 			Events*            m_events;     // may be null: it never closes by itself
 			const char*        m_saves;      // the game's save folder; null or empty: no Continue
-			const char*        m_run_saves;  // the client's run save folder (#393); null or empty: no save starts
+			const char*        m_run_saves;  // the bundled run saves' folder (#393, #398); null or empty: no save starts
 			fullgame_actions_t m_actions;
 		};
 

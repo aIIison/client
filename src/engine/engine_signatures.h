@@ -166,6 +166,14 @@ namespace p2sr::game {
 		std::size_t file_system_remove_vpk_file_slot{ };
 		std::size_t file_system_async_finish_all_slot{ };
 		std::size_t material_system_reload_files_slot{ };
+
+		// modpack models (#415, docs/re/modpacks.md): the engine command whose
+		// callback reloads every loaded studio model from the file system
+		// (r_flushlod: the client's and the server's model caches dropped,
+		// the model cache flushed but for collision, every loaded model read
+		// again), called directly. null: not known on this OS, and a changed
+		// model shows when the game loads it again.
+		const char* model_reload_command{ };
 	};
 
 	// Portal 2's values for the running OS.

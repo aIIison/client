@@ -186,6 +186,12 @@ namespace p2sr {
 		// and the theme), triggers/base/ and the first-party mods sit there.
 		static std::string core_folder( );
 
+		// the approved run saves (#393, #398) the packages and install.ps1
+		// bundle in the client folder (scripts/lib/run_saves.ps1); only read.
+		static std::string run_saves_folder( ) {
+			return core_folder( ) + "/saves";
+		}
+
 		// client.cpp: the mods, started last so they see every client setting
 		// and HUD element.
 		void install_mods( );

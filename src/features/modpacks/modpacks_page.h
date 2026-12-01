@@ -1,6 +1,5 @@
 #pragma once
 
-#include "events.h"
 #include "modpacks.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
@@ -33,10 +32,9 @@ namespace p2sr::modpacks {
 
 	struct page_sources_t {
 		Ui*                       m_ui;
-		Events*                   m_events;    // mode_changed shows "off in Run mode" again; may be null
 		settings::SettingsScreen* m_settings;  // the page joins its navigation; may be null
 		Modpacks*                 m_modpacks;
-		// why the modpacks are off ("Off in Run mode..."), or null while
+		// why the modpacks are off ("switched off for this client"), or null while
 		// they are on.
 		const char* ( *m_off_reason )( void* context );
 		void* m_context;
@@ -78,8 +76,6 @@ namespace p2sr::modpacks {
 		}
 
 	private:
-		static void on_mode( void* context, const mode_changed_event_t& event );
-
 		page_sources_t m_sources{ };
 		ui_model_t     m_model{ invalid_model };
 		// max_rows of each, made once by install, on the heap: the Client
@@ -91,6 +87,5 @@ namespace p2sr::modpacks {
 		char                       m_notice[ 256 ]{ };
 		char                       m_folder[ 260 ]{ };
 		bool                       m_busy{ };
-		bool                       m_listening{ };
 	};
 }

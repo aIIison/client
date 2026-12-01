@@ -164,7 +164,7 @@ namespace p2sr::tests {
 			const fullgame::saves_found_t   found{ true, true, true };
 			const fullgame::start_choice_t& start = fullgame::start_choices[ 0 ];
 			const auto                      ids   = [ & ]( const char* id, bool experimental ) {
-                fullgame::build_menu_view( store.m_store, *category( id ), experimental, start, found, "", save, view );
+                fullgame::build_menu_view( store.m_store, *category( id ), experimental, start, found, save, view );
                 return row_ids( view );
 			};
 
@@ -195,7 +195,7 @@ namespace p2sr::tests {
 			fullgame::menu_view_t         view{ };
 			fullgame::save_t              save{ };
 			const fullgame::saves_found_t found{ true, true, true };
-			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, fullgame::start_choices[ 0 ], found, "", save, view );
+			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, fullgame::start_choices[ 0 ], found, save, view );
 			// Single Player: PB 10000 ticks (2:46.66), golds 5000 + 4000.
 			char pb[ 16 ]{ };
 			timer::format_time( 10000, pb, sizeof( pb ) );
@@ -208,7 +208,7 @@ namespace p2sr::tests {
 			                !view.m_has_continue && text_is( view.m_continue, "No save yet" );
 
 			// Chapter 3: its own run only, under fullgame:sp_ch3.
-			fullgame::build_menu_view( store.m_store, *category( "sp_ch3" ), false, fullgame::start_choices[ 0 ], found, "", save, view );
+			fullgame::build_menu_view( store.m_store, *category( "sp_ch3" ), false, fullgame::start_choices[ 0 ], found, save, view );
 			char chapter_pb[ 16 ]{ };
 			timer::format_time( 3000, chapter_pb, sizeof( chapter_pb ) );
 			char chapter_row[ 24 ]{ };
@@ -218,12 +218,12 @@ namespace p2sr::tests {
 			                     text_is( view.m_categories[ 1 ].m_pb, "No PB yet" );
 
 			// a coop category has no runs.
-			fullgame::build_menu_view( store.m_store, *category( "coop_all" ), true, fullgame::start_choices[ 0 ], found, "", save, view );
+			fullgame::build_menu_view( store.m_store, *category( "coop_all" ), true, fullgame::start_choices[ 0 ], found, save, view );
 			const bool coop = view.m_category == 3 && !view.m_has_pb && text_is( view.m_pb, dash ) && !view.m_has_sum_of_best && text_is( view.m_sum_of_best, dash ) &&
 			                  view.m_attempts == 0;
 
 			save = { true, "quick", 300 };
-			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, fullgame::start_choices[ 0 ], found, "", save, view );
+			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, fullgame::start_choices[ 0 ], found, save, view );
 			const bool resume = view.m_has_continue && std::strncmp( view.m_continue, "quick \xC2\xB7 ", 8 ) == 0;
 
 			return sp && chapter && coop && resume;
@@ -241,19 +241,18 @@ namespace p2sr::tests {
 			const fullgame::save_t          save{ };
 			const fullgame::saves_found_t   found{ true, false, true };
 			const fullgame::start_choice_t& vault = *fullgame::find_start_choice( "vault" );
-			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, vault, found, "data/saves", save, view );
-			// the file's path with the OS's separators.
-			const std::string note  = "No Container Ride save yet: copy one to " + std::filesystem::u8path( "data/saves/p2sr_containerride.sav" ).make_preferred( ).u8string( ) + ".";
-			const bool        shown = view.m_start_choice && view.m_start_count == fullgame::start_choice_count && view.m_start == 2 && view.m_starts[ 0 ].m_available &&
+			fullgame::build_menu_view( store.m_store, fullgame::categories[ 0 ], false, vault, found, save, view );
+			const char* note  = "The Container Ride save is missing from this client: reinstall it to add it.";
+			const bool  shown = view.m_start_choice && view.m_start_count == fullgame::start_choice_count && view.m_start == 2 && view.m_starts[ 0 ].m_available &&
 			                   !view.m_starts[ 1 ].m_available && view.m_starts[ 2 ].m_available && text_is( view.m_starts[ 1 ].m_name, "Container Ride save" ) &&
-			                   view.m_has_start_note && text_is( view.m_start_note, note.c_str( ) ) && view.m_playable;
+			                   view.m_has_start_note && text_is( view.m_start_note, note ) && view.m_playable;
 
-			fullgame::build_menu_view( store.m_store, *category( "sp_ch1" ), false, vault, found, "data/saves", save, view );
+			fullgame::build_menu_view( store.m_store, *category( "sp_ch1" ), false, vault, found, save, view );
 			const bool chapter_one = view.m_start_choice && view.m_has_start_note;
-			fullgame::build_menu_view( store.m_store, *category( "sp_ch2" ), false, vault, found, "data/saves", save, view );
+			fullgame::build_menu_view( store.m_store, *category( "sp_ch2" ), false, vault, found, save, view );
 			const bool chapter_two = !view.m_start_choice && !view.m_has_start_note;
 
-			fullgame::build_menu_view( store.m_store, *category( "solo_c2" ), false, vault, found, "data/saves", save, view );
+			fullgame::build_menu_view( store.m_store, *category( "solo_c2" ), false, vault, found, save, view );
 			const bool solo = !view.m_playable && text_is( view.m_unavailable, fullgame::solo_unavailable_text );
 
 			return shown && chapter_one && chapter_two && solo;
@@ -405,9 +404,9 @@ namespace p2sr::tests {
 			const bool container = screen.select_start( 1 ) && text_is( config.text( fixture.m_start ), "container_ride" ) && screen.view( ).m_start == 1 && screen.play( ) &&
 			                       screen.practice( ) && fixture.take( ) == "load p2sr_containerride;practice load p2sr_containerride;";
 
-			// no Vault save: the choice is off and says where one goes.
+			// no Vault save: the choice is off and says it is missing.
 			const bool refused = !screen.select_start( 2 ) && text_is( config.text( fixture.m_start ), "container_ride" ) && !screen.view( ).m_starts[ 2 ].m_available &&
-			                     std::strstr( screen.view( ).m_start_note, "p2sr_vault.sav" ) != nullptr;
+			                     std::strstr( screen.view( ).m_start_note, "Vault save is missing" ) != nullptr;
 
 			// chosen before the save went away: Play says so and starts nothing.
 			config.set_text( fixture.m_start, "vault" );

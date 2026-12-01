@@ -65,9 +65,10 @@ if ($source -ne $target) {
         if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination (Join-Path $target $name) -Force }
     }
     # the UI documents, styles and fonts, the base trigger sets, the
-    # first-party mods (the LiveSplit bridge, #174) and the newer DXVK (#383)
-    # sit next to the core; each replaces the one an older install left.
-    foreach ($name in 'ui', 'triggers', 'mods', 'dxvk') {
+    # first-party mods (the LiveSplit bridge, #174), the newer DXVK (#383) and
+    # the approved run saves (#398) sit next to the core; each replaces the
+    # one an older install left.
+    foreach ($name in 'ui', 'triggers', 'mods', 'dxvk', 'saves') {
         $from = Join-Path $source $name
         if (-not (Test-Path -LiteralPath $from)) { continue }
         $to = Join-Path $target $name
@@ -79,6 +80,18 @@ if ($source -ne $target) {
     if (-not (Test-Path -LiteralPath (Join-Path $source 'dxvk')) -and (Test-Path -LiteralPath $dxvkScript)) {
         . $dxvkScript
         Copy-BundledDxvk -Repository $repo -ClientFolder $target
+    }
+    # nor the run saves: the repository's script fetches the approved ones.
+    # Without them the build still installs; the Fullgame screen says they
+    # are missing.
+    $savesScript = Join-Path $PSScriptRoot 'lib/run_saves.ps1'
+    if (-not (Test-Path -LiteralPath (Join-Path $source 'saves')) -and (Test-Path -LiteralPath $savesScript)) {
+        . $savesScript
+        try {
+            Copy-BundledRunSaves -Repository $repo -ClientFolder $target
+        } catch {
+            Write-Warning "The run saves weren't added: $_"
+        }
     }
 }
 if ($IsLinux) {

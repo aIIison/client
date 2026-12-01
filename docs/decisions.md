@@ -26,11 +26,50 @@ the Practice screen's last map, the Steam ID the boards follow and the boards' a
 hidden settings (`menu.last_chamber`, `practice.last_map`, `leaderboards.steam_id`,
 `leaderboards.base_url`); the client still keeps and uses them. The Video page's FPS cap row
 runs from 30 to 999, and `game_options/remembered_cvar.h` keeps `fps_max` beside `cl_fov` and
-`cl_viewmodelfov` (`game_options.fps_max`, written at every level start and at shutdown, set
-again on the first frame); load_uncap's 0 during a load is never kept. The `newer_dxvk` row
+`cl_viewmodelfov` (`game_options.fps_max`, written when the page sets it, at every level start and at
+shutdown, set again on the first frame); load_uncap's 0 during a load is never kept. The `newer_dxvk` row
 defaults to on (the maintainer's own issue stands in for the contract issue a default change
 needs), so a run that loads it is `pending_approval` until verifiers approve the build; the
 Linux side still waits on #389. The audit of every option is in the PR.
+
+### 2026-12-01 · maintainer · Ghosts stand on the floor
+**Decision:** ghosts were drawn about 64 units into the ground and have to stand on the floor,
+for ghosts from the player's own runs and from board demos alike, crouched or not.
+**Means:** [#430](https://github.com/aIIison/client/issues/430): a Portal 2 demo's recorded view
+origin is the player's origin (the feet), not the eye, standing or ducked, as a hidden run
+showed (the demo's height equals the player's origin height on the floor, and does not change
+when ducking). The ghost took it for an eye and subtracted 64. Board-demo ghost samples now keep
+the position as read; local samples were already right (they record the origin). The same
+mistaken offset is still in `boards/board_runs.cpp` (the run path and split replay) and the
+`demos` doc comments; that is [#430](https://github.com/aIIison/client/issues/430)'s follow-up
+outside this scope.
+### 2026-12-01 · maintainer · Modpacks load in runs too
+**Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
+Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved
+client features have: the badge says not verified while modpacks are on, and attempts still
+count, as with the performance fixes. This reverses the "practice only" part of the entry below.
+**Means:** [#415](https://github.com/aIIison/client/issues/415): the `modpacks` row in
+`core/feature_table.h` is `pending_approval` instead of `practice_only` (a run status change the
+maintainer asked for directly, outside a `contract` issue); `run_mode::counting_reasons` already
+leaves that status out of what stops an attempt counting. The Modpacks page's "In runs" row and
+`docs/re/modpacks.md` ("Run mode") say so. The badge's reason still reads "Performance fixes: not
+verified", the text every `pending_approval` row shares.
+### 2026-12-01 · maintainer · The approved run saves ship with the client
+**Decision:** the Vault and Container Ride saves are the ones published in speedrun.com's Portal 2
+resources. They are cleared for use and the client ships them by default. Custom saves are not
+offered: the player neither imports their own nor makes one, and there is no download button in
+the client. The files are fetched when the client is packaged or installed, checked against
+pinned hashes, and never committed. This replaces an earlier, unmerged plan in which the client
+would neither ship nor download the community's saves.
+**Means:** [#398](https://github.com/aIIison/client/issues/398): `scripts/lib/run_saves.ps1`
+(called by `package.ps1`, so the release workflow too, and by `install.ps1`) downloads both from
+this repository's `run-saves` prerelease, which holds the speedrun.com downloads unchanged since
+speedrun.com refuses scripts. It checks each SHA-256, takes the `.sav` out of each zip and puts
+them in the client folder as `saves/p2sr_vault.sav` and `saves/p2sr_containerride.sav`. The save
+redirect (#393) loads run saves from there instead of `<user data>/saves`. The Fullgame screen's
+save starts are on whenever the files are there; a build without them greys the start out and
+says it is missing. THIRD_PARTY_NOTICES.md credits the authors (Mlugg, Canteven) and names the
+sources.
 
 ### 2026-12-01 · maintainer · Coop level timing approved; run mode follows the speedrun rules
 **Decision:** two calls. First, the contract change for coop level timing (#392) is approved:

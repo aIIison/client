@@ -99,7 +99,12 @@ namespace p2sr::tests {
 
 			// a fix that failed to install doesn't count.
 			available[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = false;
-			return strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed;
+			if( strictest_run_status( values, available, run_mode_t::run ) != run_status_t::allowed )
+				return false;
+
+			// modpacks load in runs too, awaiting approval like the fixes.
+			values[ static_cast< std::size_t >( feature_t::modpacks ) ] = 1;
+			return feature_active( feature_t::modpacks, 1, true, run_mode_t::run ) && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::pending_approval;
 		}
 
 		struct counter_t {
@@ -255,8 +260,9 @@ namespace p2sr::tests {
 			    client.set_feature( feature_t::partner_view_fps, 1001 ) )
 				return false;
 			// the boards install without asking anything (#102), and their
-			// row is allowed in run mode.
-			if( !client.feature_active( feature_t::leaderboards ) || client.run_status( ) != run_status_t::allowed )
+			// row is allowed in run mode. modpacks, on by default, await
+			// approval (#415): off, so only the boards' row counts here.
+			if( !client.set_feature( feature_t::modpacks, 0 ) || !client.feature_active( feature_t::leaderboards ) || client.run_status( ) != run_status_t::allowed )
 				return false;
 
 			counter_t modes;
@@ -323,7 +329,9 @@ namespace p2sr::tests {
 			Client client;
 			if( !client.startup( { temp.path( ), false, false } ) || !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
 				return false;
-			if( client.feature( feature_t::newer_dxvk ) != 0 || !client.feature_available( feature_t::newer_dxvk ) || client.run_status( ) != run_status_t::allowed )
+			// modpacks (on by default, awaiting approval) off: only newer_dxvk counts here.
+			if( !client.set_feature( feature_t::modpacks, 0 ) || client.feature( feature_t::newer_dxvk ) != 0 || !client.feature_available( feature_t::newer_dxvk ) ||
+			    client.run_status( ) != run_status_t::allowed )
 				return false;
 
 			std::string status;
