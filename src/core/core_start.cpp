@@ -13,11 +13,11 @@
 
 namespace p2sr {
 	namespace {
-		// the user data folder this run uses: the default until start_core
-		// read -p2sr_data. a function's static, as the library entries log
-		// before the core's globals are constructed.
+		// the user data folder this run uses (use_user_data). a function's
+		// static, as the library entries log before the core's globals are
+		// constructed.
 		std::string& user_data_in_use( ) {
-			static std::string folder = os::user_data_folder( );
+			static std::string folder;
 			return folder;
 		}
 
@@ -50,9 +50,12 @@ namespace p2sr {
 			os::append_file( folder + "/logs/p2sr.log", line, length );
 	}
 
+	void use_user_data( const boot::launch_options_t& options ) {
+		user_data_in_use( ) = os::user_data_folder( options.m_data );
+	}
+
 	bool start_core( const boot::launch_options_t& options ) {
-		if( !options.m_data.empty( ) )
-			user_data_in_use( ) = options.m_data;
+		use_user_data( options );
 		const std::string user_data = user_data_in_use( );
 		const bool        started   = g_client.startup( { user_data.c_str( ), options.m_safe, !options.m_test_script.empty( ) } );
 		early_log( started ? "[p2sr] client started" : "[p2sr] client couldn't start: no user data folder" );

@@ -66,12 +66,16 @@ namespace p2sr {
 		// client can't start here: the core's own C++ globals (g_client among
 		// them) may not be constructed yet, as their order against this
 		// function isn't defined. it starts from __libc_start_main below.
-		__attribute__( ( constructor ) ) void load( ) {
+		// glibc hands a constructor the program's arguments.
+		__attribute__( ( constructor ) ) void load( int count, char** arguments, char** environment ) {
+			static_cast< void >( environment );
 			if( !in_game( ) )
 				return;
 
 			g_in_game = true;
 			leave_preload( );
+			// a test run's log stays in its own -p2sr_data folder.
+			use_user_data( boot::parse_launch_options( std::vector< std::string >( arguments, arguments + count ) ) );
 
 			// loaded by p2sr, engine.so comes much later (LauncherMain); if
 			// it is already here, something else loaded us and the log says so.

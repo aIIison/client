@@ -503,7 +503,7 @@ namespace p2sr {
 			return;
 		}
 		fixes->m_state = event.m_state;
-		fixes->m_load_trace.frame( );
+		fixes->m_load_trace.frame( event.m_state->m_tick, event.m_state->m_loading );
 
 		// a load runs from the plaque going up (the load hooks) until the
 		// player is in the level or back at the menu.

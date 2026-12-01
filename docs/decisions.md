@@ -14,12 +14,6 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
-### 2026-12-01 · maintainer · No benchmark for uncapped loads
-**Decision:** the maintainer knows from experience that loads are faster with `fps_max` lifted,
-so the `load_uncap` fix needs no load-time benchmark. Its restore logic is covered by unit tests
-and one hidden game test instead.
-**Means:** [#355](https://github.com/aIIison/client/issues/355) ships without before and after
-numbers; performance.md says so. Benchmark runs for it were stopped.
 ### 2026-12-01 · maintainer · Loads run uncapped
 **Decision:** like SourceAutoRecord, the client lifts the frame cap while a level loads and puts
 the player's own cap back once the load is over, however it ends. It is on by default, as one of
@@ -29,7 +23,34 @@ performance group (on, `pending_approval`, *Settings → Client → Performance*
 `fps_max` is 0; the player's exact value comes back on the first frame after it, in a level or at
 the menu, when the row goes off and when the game shuts down. `fps_max` isn't archived, so no
 config the game writes holds the 0 (docs/re/loads.md). Like the other fixes, it doesn't stop a
-run from counting.
+run from counting. The maintainer knows from experience that it makes loads faster, so it
+ships without a load-time benchmark (the entry below); unit tests and one hidden game test
+cover the restore.
+
+### 2026-12-01 · maintainer · Spend as little time as possible; test just enough
+**Decision:** everything should take the least time it can. Testing stays necessary, but only
+as much as it takes to show a change works; long series of runs and benchmarks for something
+already known are waste. Uncapping fps_max during loads is known to make loads faster and
+needs no benchmark.
+**Means:** AGENTS.md: a new "Keep it lean" rule under Testing in the game (unit tests plus
+one hidden game run per acceptance check, one rerun only after a known flaky crash), and
+`performance` PRs take one short bench session, or none for a fix the maintainer vouches for.
+
+### 2026-12-01 · maintainer · Board run and WR comparisons work on every chamber
+**Decision:** comparing against a board run or the WR gives live feedback on every challenge
+mode chamber, not only those whose split rules are all zones. The boards already publish each
+run's split times (read from its demo when they render it), so those are the first source. A
+run's own demo comes next, and a pace against the run's path covers runs the boards hold no
+splits for.
+**Means:** the boards' `changelog/<id>/segments` answer is fetched through the leaderboard's
+request queue and cache and matched by name onto the chamber's split rules on the worker thread
+([#356](https://github.com/aIIison/client/issues/356)). Without segments, the run's demo
+replays the zone rules (#304); a demo that replays no split gives a pace from its recorded
+path. The HUD names what it compares against, with the target time ("vs name (WR) 16.31"), and
+"Board run" with no run picked measures against the WR. The ghost is left for later. The
+source works for any board entry, so #360 can use it for the player's own run.
+`docs/triggers.md` describes the order.
+
 ### 2026-12-01 · maintainer · A HUD layout per mode, picked automatically
 **Decision:** the HUD gets one layout per mode, Challenge mode, Fullgame and Practice, and the
 client picks the one that fits what the player is doing. Coop needs no layout of its own: coop
@@ -48,6 +69,7 @@ back to their defaults. `Ui::set_hud_element_visible` now fades an element in an
 signature change), and the fullgame timer element no longer hides itself in challenge mode.
 `ui_sandbox --hud cm|fullgame|practice` shows each layout; `p2sr_hud_layout` and `p2sr_pause mode`
 serve `tests/game/hud_layouts.cfg`.
+
 ### 2026-12-01 · maintainer · Lean mounts are dropped
 **Decision:** the client won't skip the game's extra content mounts at startup. The gain isn't
 worth it, and DLC and other mounted content should keep working whatever happens with

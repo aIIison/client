@@ -1,7 +1,9 @@
 #pragma once
 
 #include "board.h"
+#include "demos/demo_positions.h"
 #include "store.h"
+#include "timer/timer.h"
 
 #include <array>
 #include <condition_variable>
@@ -10,46 +12,62 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
-// the split times of a run from a chamber's board (#304), worked out from its
-// demo the way #256 does it: where the player was on each tick of the demo,
-// replayed through the chamber's split triggers. The timer compares against
-// them when it compares against the WR or a run chosen on the Board tab.
-// Reading and replaying run on RunReader's worker; the game thread only hands
-// it a downloaded demo and picks the answer up, and keeps the answers in a
-// RunCache it never grows.
+namespace p2sr::triggers {
+	struct trigger_set_t;
+}
+
+// the split times of a run from a chamber's board (#304, #356). First the
+// boards' own: the segments they read from the run's demo when it carries
+// SAR's mtrigger data, matched to the chamber's split rules by name. Else
+// worked out from its demo the way #256 does it: where the player was on
+// each tick, replayed through the chamber's split triggers, which works for
+// zone rules only. Else, for the pace, the path the player took in the
+// demo. The timer compares against them when it compares against the WR or
+// a run chosen on the Board tab. Matching, reading and replaying run on
+// RunReader's worker; the game thread only hands it the boards' answer or a
+// downloaded demo and picks the result up, and keeps the results in a
+// RunCache that never allocates.
 namespace p2sr::boards {
 	// how far a run's splits got. anything but ready leaves the comparison
-	// at the run's final time, with "-" for every split.
+	// at the run's final time, with "-" for every split; path_only adds the
+	// pace against where the run went.
 	enum class run_status_t : std::uint8_t {
 		unknown,          // never asked for
+		fetching,         // the boards are asked for its segments
+		matching,         // the worker matches the boards' segments to the split rules
 		downloading,      // its demo is downloading
 		reading,          // the worker reads and replays it
-		ready,            // the splits are known
+		ready,            // the splits are known (m_from_board says from where)
+		path_only,        // no splits, but its path: the timer shows the pace
 		no_demo,          // the board has no demo of it
 		offline,          // the demo couldn't be downloaded: the boards are offline
 		download_failed,  // the board didn't send a demo
 		unreadable,       // the file isn't a demo that can be read
 		no_triggers,      // the chamber has no split triggers
 		not_replayable,   // its split triggers need more than where the player was
+		unmatched,        // the boards' segments name none of the split rules; the demo is next
 	};
 
-	// what the Board tab says about a run's splits: "3 splits from the run's
-	// demo", "Downloading the run's demo", or why only the final time
-	// compares. never empty.
-	void format_run_status( run_status_t status, std::size_t split_count, char* buffer, std::size_t size ) noexcept;
+	// what the Board tab says about a run's splits: "3 splits from the
+	// board", "3 splits from the run's demo", "Downloading the run's demo",
+	// or why only the final time compares. never empty.
+	void format_run_status( run_status_t status, std::size_t split_count, bool from_board, char* buffer, std::size_t size ) noexcept;
 
-	// a run on a chamber's board: the chamber (into cm_maps), and the demo
-	// that holds it on the board it came from. a run without a demo has
-	// demo id 0.
+	// a run on a chamber's board: the chamber (into cm_maps), the demo that
+	// holds it on the board it came from, and its changelog id there (the
+	// new boards keep its segments under it). a run without a demo has demo
+	// id 0.
 	struct run_key_t {
 		std::int32_t          m_map;
 		std::int64_t          m_demo;
 		leaderboard::source_t m_source;
+		std::int64_t          m_changelog;
 	};
 
 	inline bool same_run( const run_key_t& left, const run_key_t& right ) noexcept {
-		return left.m_map == right.m_map && left.m_demo == right.m_demo && left.m_source == right.m_source;
+		return left.m_map == right.m_map && left.m_demo == right.m_demo && left.m_source == right.m_source && left.m_changelog == right.m_changelog;
 	}
 
 	// one run's splits as the cache keeps them.
@@ -58,11 +76,28 @@ namespace p2sr::boards {
 		run_status_t                            m_status;
 		std::array< split_t, max_store_splits > m_splits;
 		std::size_t                             m_count;
-		std::uint32_t                           m_used;  // 0: the slot is free
+		bool                                    m_from_board;  // the splits are the boards' segments
+		std::vector< timer::path_point_t >      m_path;        // path_only: where the run went
+		std::uint32_t                           m_used;        // 0: the slot is free
 	};
 
+	// the boards' segments of a run as splits of a chamber's set (#356): a
+	// segment named "<set name> - <rule>" (or "<any category> - <rule>", or
+	// just "<rule>") is the split of that split rule, at the segments' ticks
+	// added up to its end, so segments the set doesn't have (an older or
+	// newer category) still count toward the time. when no name matches but
+	// there is one segment per split rule plus the final one, they match in
+	// order. returns the split count in run order; 0 when nothing matches.
+	std::size_t match_segments( const triggers::trigger_set_t& set, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity );
+
+	// the same with the map's set (user file, else base, as
+	// triggers::load_for_map). reads files: never on the game thread.
+	run_status_t board_splits( const char* user_data, const char* map, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity,
+	                           std::size_t& split_count );
+
 	// the runs whose splits are known or on their way, per map and run,
-	// least recently used out first. a fixed table: it never allocates.
+	// least recently used out first. a fixed table: the paths are moved in,
+	// never copied.
 	class RunCache {
 	public:
 		static constexpr std::size_t capacity = 8;
@@ -83,15 +118,23 @@ namespace p2sr::boards {
 		std::uint32_t                        m_clock{ };
 	};
 
+	// the path a player took in a demo, for the pace: ticks from the first
+	// position, feet, at most timer::max_path_points (every few positions
+	// kept for a longer run). path is replaced.
+	void demo_path( const demos::demo_position_t* positions, std::size_t count, std::vector< timer::path_point_t >& path );
+
 	// works out a demo's split times for a map: reads where the player was
 	// on each tick (demos::read_positions_file), takes the standing eye
 	// height off, and replays the map's split set (user file, else base, as
-	// triggers::load_for_map) for challenge mode. reads files: never on the
-	// game thread.
-	run_status_t replay_demo( const char* path, const char* user_data, const char* map, split_t* splits, std::size_t capacity, std::size_t& count );
+	// triggers::load_for_map) for challenge mode. when no split can be
+	// replayed, path gets the run's path (path_only). reads files: never on
+	// the game thread.
+	run_status_t replay_demo( const char* path, const char* user_data, const char* map, split_t* splits, std::size_t capacity, std::size_t& count,
+	                          std::vector< timer::path_point_t >& run_path );
 
-	// reads and replays downloaded demos on its own thread, one at a time,
-	// in order. the game thread never waits on it.
+	// matches the boards' segments and reads and replays downloaded demos
+	// on its own thread, one at a time, in order. the game thread never
+	// waits on it.
 	class RunReader {
 	public:
 		static constexpr std::size_t queue_size = 4;
@@ -111,9 +154,14 @@ namespace p2sr::boards {
 		// can't start.
 		bool read( const run_key_t& key, std::string& path );
 
-		// moves a finished read, oldest first, into its run's cache entry.
-		// false when none is done, or the worker happens to hold the queue.
-		bool take( RunCache& cache );
+		// queues the boards' segments of a run to match with the map's
+		// split rules; swapped in like read's path.
+		bool match( const run_key_t& key, std::vector< leaderboard::segment_t >& segments );
+
+		// moves a finished job, oldest first, into its run's cache entry and
+		// says which run it was. false when none is done, or the worker
+		// happens to hold the queue.
+		bool take( RunCache& cache, run_key_t& key );
 
 		// reads queued or running.
 		std::size_t pending( ) const noexcept {
@@ -132,12 +180,15 @@ namespace p2sr::boards {
 			slot_t                                  m_state;
 			std::uint32_t                           m_order;
 			run_key_t                               m_key;
-			std::string                             m_path;
+			std::string                             m_path;      // a demo to read; empty for segments
+			std::vector< leaderboard::segment_t >   m_segments;  // the boards' segments to match
 			run_status_t                            m_status;
 			std::array< split_t, max_store_splits > m_splits;
 			std::size_t                             m_count;
+			std::vector< timer::path_point_t >      m_run_path;
 		};
 
+		bool queue( const run_key_t& key, std::string& path, std::vector< leaderboard::segment_t >& segments );
 		void work( );
 
 		std::string                     m_user_data;

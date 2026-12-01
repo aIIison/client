@@ -231,11 +231,34 @@ commands with the same options (their order may differ). Every category file in 
 portal2-mtriggers commit round-trips; the tests check the copies in `tests/data/triggers/`,
 and the whole set when a checkout is in `.tools/portal2-mtriggers`.
 
-## Split times for a recorded run (#256)
+## Split times for a recorded run (#256, #356)
 
 A comparison against a run from a chamber's board (the WR, or a run chosen with *Compare*
-on the CM browser's Board tab, #304) shows that run's own split times when they can be
-worked out from its demo.
+on the CM browser's Board tab, #304; "Board run" with no run picked measures against the WR)
+takes that run's split times from the first of these that has them:
+
+1. **The boards' segments.** The new boards read each run's SourceAutoRecord split data when
+   they render its demo and publish it at `changelog/<id>/segments`: a list of
+   `"<Category> - <Rule>"` names with the ticks (60 a second) spent in each, summing to the
+   score. `boards::match_segments` takes the name after the set's name (else after the first
+   " - "), matches it exactly to a split rule of the chamber's set, and gives that
+   rule the segments' running total. Each rule is matched once; segments named for rules the
+   set doesn't have (an older or newer mtriggers file, the closing "Flags") only add their
+   ticks. When no name matches but there is one segment per split rule plus the closing one,
+   they are taken in order. Older runs and runs without SAR data answer `null`.
+2. **The run's demo**, replayed with the zone rules (below).
+3. **The run's path.** A demo that replays no split still says where the runner was on each
+   tick. The timer keeps that path (`timer::path_point_t`, at most 8192 points) and, once per
+   game tick, finds the point nearest the player around the last one matched
+   (`timer::match_path`); the pace is the attempt's time minus that point's, and the HUD shows
+   it as the delta while no split delta is known.
+4. Otherwise only the run's final time.
+
+The fetch goes through the leaderboard's request queue and cache, the matching and the demo
+work run on `boards::RunReader`'s worker, and the timer reloads the comparison when
+`Boards::runs_revision()` moves, so a run that arrives mid-attempt is used at once. Any board
+entry's run is read the same way (`Boards::fill_run`).
+
 `demos::read_positions` reads where the recording player's eye was on each packet frame
 (each frame's first command info holds the view origin, 4 bytes in), and
 `triggers::replay_splits` runs the map's set over those positions: the level starts on the
@@ -255,5 +278,5 @@ set), so the game thread never reads a file. The result is kept per map and run
 (`boards::RunCache`), and the timer takes it through `timer_sources_t::m_board_run` when an
 attempt starts. Recorded runs hold a position every second tick, so a replayed split can be a
 tick off the live one. In the pinned community set only Propulsion Flings
-(`sp_a3_speed_flings`) splits on zones alone; every other chamber compares by the run's
-final time, and the Board tab says why.
+(`sp_a3_speed_flings`) splits on zones alone, which is why the boards' segments come first;
+the Board tab says where a run's splits came from.

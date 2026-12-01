@@ -1037,14 +1037,17 @@ namespace p2sr::tests {
 		// after level_start, and the ring keeping only the newest records.
 		bool test_load_trace( ) {
 			LoadTrace trace;
+			// the old level runs on to 402 in the frames before the load
+			// begins (#207); the load itself adds none.
 			trace.mark( 1000.0, 400 );
-			trace.frame( );
+			trace.frame( 402, false );
+			trace.frame( 402, true );
 			trace.level_end( 1010.0, 402 );
-			trace.frame( );
+			trace.frame( 0, true );
 			trace.map_loaded( 1500.0, "sp_a1_intro3", 3 );
-			trace.frame( );
+			trace.frame( 3, false );
 			trace.level_start( 1800.0, 12 );
-			trace.frame( );
+			trace.frame( 12, false );
 			trace.cm_timer_start( 14 );
 			trace.cm_timer_start( 99 );
 			if( trace.count( ) != 1 || trace.finished( ) != 1 )
@@ -1053,14 +1056,14 @@ namespace p2sr::tests {
 			const load_record_t& first = trace.record( 0 );
 			if( !first.m_marked || first.m_level_end_ms != 10.0 || first.m_map_loaded_ms != 500.0 || first.m_level_start_ms != 800.0 )
 				return false;
-			if( first.m_frames != 3 || first.m_map_loaded_tick != 3 || first.m_level_start_tick != 12 || first.m_cm_start_tick != 14 )
+			if( first.m_frames != 4 || first.m_map_loaded_tick != 3 || first.m_level_start_tick != 12 || first.m_cm_start_tick != 14 || first.m_load_tick != 402 )
 				return false;
 			if( std::strcmp( first.m_map, "sp_a1_intro3" ) != 0 )
 				return false;
 
 			char line[ 256 ];
 			format_load_record( first, 1, line, sizeof( line ) );
-			if( std::strcmp( line, "load 1 sp_a1_intro3: total 800.0 ms, level_end 10.0, map_loaded 500.0, frames 3, ticks 3 12, cm_start 14, old level ticks 400 402" ) != 0 )
+			if( std::strcmp( line, "load 1 sp_a1_intro3: total 800.0 ms, level_end 10.0, map_loaded 500.0, frames 4, ticks 3 12, cm_start 14, old level ticks 400 402, load began at 402" ) != 0 )
 				return false;
 
 			// a level_start without a load in progress is not a load.
@@ -1073,10 +1076,20 @@ namespace p2sr::tests {
 			trace.map_loaded( 2250.0, "sp_a1_intro4", 0 );
 			trace.level_start( 2400.0, 5 );
 			const load_record_t& second = trace.record( 1 );
-			if( second.m_marked || second.m_level_end_ms != 0.0 || second.m_level_start_ms != 400.0 || second.m_cm_start_tick != -1 || second.m_start_tick != -1 || second.m_level_end_tick != 77 )
+			if( second.m_marked || second.m_level_end_ms != 0.0 || second.m_level_start_ms != 400.0 || second.m_cm_start_tick != -1 || second.m_start_tick != -1 || second.m_level_end_tick != 77 || second.m_load_tick != -1 )
 				return false;
 			format_load_record( second, 2, line, sizeof( line ) );
 			if( !std::strstr( line, ", unmarked" ) )
+				return false;
+
+			// a level that shuts down before any frame loads begins the load there.
+			trace.mark( 2500.0, 90 );
+			trace.frame( 92, false );
+			trace.level_end( 2510.0, 92 );
+			trace.frame( 0, true );
+			trace.map_loaded( 2600.0, "sp_a1_intro4", 0 );
+			trace.level_start( 2700.0, 94 );
+			if( trace.record( 2 ).m_load_tick != 92 )
 				return false;
 
 			for( int load = 0; load < 40; ++load ) {
@@ -1084,7 +1097,7 @@ namespace p2sr::tests {
 				trace.map_loaded( 3000.5 + load, "x", 0 );
 				trace.level_start( 3001.0 + load, load );
 			}
-			if( trace.count( ) != LoadTrace::max_records || trace.finished( ) != 42 || trace.record( LoadTrace::max_records - 1 ).m_level_start_tick != 39 )
+			if( trace.count( ) != LoadTrace::max_records || trace.finished( ) != 43 || trace.record( LoadTrace::max_records - 1 ).m_level_start_tick != 39 )
 				return false;
 
 			trace.clear( );
