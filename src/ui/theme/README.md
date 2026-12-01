@@ -93,7 +93,10 @@ Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times a
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
 | Badge | `.badge` (`.accent`, `.behind`), `.tag` (`.large`, `.hud`), `.dot` (`.off`, `.recording`), `.status` |
 | HUD panel | `.hud-panel` (`.compact`, `.tight`, `.row`), `.hud-title`, `.hud-time`, `.hud-delta`, `.hud-divider`, `.split` (`.current`), `.key` (`.down`, `.short`, `.mouse`), `.meter`, `.meter-fill` |
-| Toast | `.toasts`, `.toast` (`.success`, `.warning`, `.error`), `.toast-mark`, `.toast-text` |
+| Toast | `.toasts`, `.toast` (`.success`, `.warning`, `.error`, `.leaving`), `.toast-mark`, `.toast-text` |
+| Text field | `.text-field` (`.number`) |
+| Empty state | `.empty-state` |
+| Motion | `.reveal`, `.swap` (with `.hidden`), `.appear` |
 
 States are the same on every interactive component: `:hover` (or `.is-hover`), `:active` (or
 `.is-active`), `.selected`, and `.disabled` (or `:disabled` on form controls). The `.is-` classes
@@ -135,10 +138,12 @@ These differ from browsers and bite anyone porting CSS:
 
 ## Performance
 
-Nothing here animates or transitions except the chamber backdrop's crossfade, the main
-menu's slow drift (an opacity transition and a transform animation, neither needs layout) and
-the 0.12 s fade of a screen opening or closing (a layer composited with a changing opacity), so
-static content is laid out once and only changes when its data does. The backdrop's blur is
+Nothing pops (docs/style.md, UI): hover, focus and selection tween their colours in 0.12 s,
+panels and overlays fade through `.reveal` and `.swap`, toasts rise in and fade out in 0.2 s, and
+a screen fades as it opens or closes (a layer composited with a changing opacity). The chamber
+backdrop crossfades and the main menu drifts slowly. All of these animate opacity, colour, a
+transform or the toggle knob's absolute `left`, never anything that reflows, and run only while something changes, so a still screen costs nothing
+per frame and static content is laid out once. HUD readouts don't transition. The backdrop's blur is
 baked into its pictures for the same reason. The HUD panels are translucent but have no backdrop blur: a blur would cost a
 full-screen pass every frame. The pause menu's blurred game frame (`decorator: image( /p2sr/backdrop
 fill )`, #246) is blurred once when a screen opens, at a quarter of the screen's size, and then

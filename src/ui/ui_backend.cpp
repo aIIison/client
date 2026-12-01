@@ -114,13 +114,17 @@ namespace p2sr {
 		FileInterface*   g_files{ };
 		TextHitEvents*   g_events{ };
 
-		// the toast container, styled by the theme's .toasts and .toast.
+		// the toast container, styled by the theme's .toasts and .toast. Its
+		// z-index keeps toasts above the screens, which come to the front
+		// as they open.
 		constexpr const char* toast_rml{
 		    "<rml><head><link type=\"text/rcss\" href=\"theme/theme.rcss\"/><link type=\"text/rcss\" href=\"theme/components.rcss\"/>"
-		    "<style>body { background-color: transparent; pointer-events: none; } #toasts { width: 420dp; } .toast-text { flex: 0 1 auto; }</style></head>"
+		    "<style>body { background-color: transparent; pointer-events: none; z-index: 1000; } #toasts { width: 420dp; } .toast-text { flex: 0 1 auto; }</style></head>"
 		    "<body class=\"hud\"><div id=\"toasts\" class=\"toasts\"/></body></rml>" };
 
 		constexpr double toast_seconds{ 4.0 };
+		// how long a toast takes to fade out: the theme's .toast transition.
+		constexpr double toast_fade_seconds{ 0.2 };
 
 		constexpr const char* toast_classes[]{ "toast", "toast success", "toast warning", "toast error" };
 	}
@@ -354,9 +358,11 @@ namespace p2sr {
 	namespace {
 		// the first shown element with the id under element, skipping hidden
 		// subtrees: rows built by data-for repeat an id, and data-if hides all
-		// but one. walks the tree like GetElementById does, without allocating.
+		// but one. an element fading out (the theme's .reveal.hidden) counts
+		// as hidden already. walks the tree like GetElementById does, without
+		// allocating.
 		Rml::Element* shown_element( Rml::Element* element, const char* id ) {
-			if( !element || !element->IsVisible( ) )
+			if( !element || !element->IsVisible( ) || element->IsClassSet( ui_capture::hidden_class ) )
 				return nullptr;
 			if( element->GetId( ) == id )
 				return element;
@@ -1548,7 +1554,15 @@ namespace p2sr {
 				continue;
 			}
 
+			// first it fades out, then it goes.
 			auto* element = static_cast< Rml::Element* >( it->m_element );
+			if( !it->m_leaving ) {
+				element->SetClass( "leaving", true );
+				it->m_leaving = true;
+				it->m_expires = now + toast_fade_seconds;
+				++it;
+				continue;
+			}
 			if( element->GetParentNode( ) )
 				element->GetParentNode( )->RemoveChild( element );
 			it = m_toasts.erase( it );

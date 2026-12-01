@@ -44,6 +44,7 @@
 			flex: 1 1 0dp;
 			border-radius: 3dp;
 			background-color: #2C3038;
+			transition: background-color 0.12s quadratic-out;
 		}
 
 		.seek-step:hover {

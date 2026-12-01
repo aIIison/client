@@ -1,0 +1,48 @@
+#pragma once
+
+#include "timer/timer.h"
+
+#include <cstddef>
+#include <cstdint>
+
+// how every screen writes numbers, times, dates and counts (docs/style.md,
+// UI). Screens and HUD models format through these and never on their own,
+// so the same value reads the same everywhere. Times and deltas themselves
+// come from the timer (timer::format_time, timer::format_delta_centiseconds);
+// these add what a screen shows around them. Each writes into a caller's
+// buffer, always terminated, and never allocates.
+namespace p2sr::display {
+	// a value that isn't there (no PB, no WR, no rank), as the mockups draw it.
+	inline constexpr const char* missing_text{ "\xE2\x80\x94" };
+
+	// a time as the timer shows it ("9.42", "1:35.13"), or missing_text for
+	// no_time.
+	void format_time( std::int32_t ticks, char* buffer, std::size_t size, float interval_per_tick = default_interval_per_tick ) noexcept;
+
+	// a time against another ("+0.59", "-0.14"), behind when it is slower;
+	// missing_text and false when either is no_time. the gap to the WR, the
+	// delta to the PB.
+	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind ) noexcept;
+
+	// a chamber's number within its chapter or course, two digits: "01", "12".
+	void format_chamber_number( std::size_t number, char* buffer, std::size_t size ) noexcept;
+
+	// a place on a board: "#12"; missing_text for 0 or less (unranked).
+	void format_rank( std::int32_t rank, char* buffer, std::size_t size ) noexcept;
+
+	// part of a whole: "7 / 12".
+	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept;
+
+	// a date and time, UTC, to the minute: "2026-11-30 14:05".
+	void format_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept;
+
+	// how long ago: "just now", "2 min ago", "3 h ago", "yesterday", "5 days ago".
+	void format_ago( std::int64_t seconds, char* buffer, std::size_t size ) noexcept;
+
+	// a length of time spent: "45 s", "12 min", "1 h 12 min".
+	void format_duration( std::int64_t seconds, char* buffer, std::size_t size ) noexcept;
+
+	// a file's size: "12 KB", "2.4 MB", "1.1 GB"; "Missing" for a negative size
+	// (the file is gone).
+	void format_size( std::int64_t bytes, char* buffer, std::size_t size ) noexcept;
+}

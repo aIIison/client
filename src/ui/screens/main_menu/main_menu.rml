@@ -41,8 +41,10 @@
 			text-align: right;
 		}
 
+		/* the theme's empty state, inside the card's own padding. */
 		.empty-note {
 			margin-top: 12dp;
+			padding: 0dp;
 		}
 	</style>
 </head>
@@ -57,7 +59,7 @@
 	<div class="row spread" style="height: 88dp; padding: 0dp 64dp; flex-shrink: 0;">
 		<div class="row" style="gap: 14dp;">
 			<img class="logo" src="../../theme/icons/p2sr.tga"/>
-			<div class="row" style="gap: 10dp; align-items: baseline;"><span style="font-size: 19dp; font-weight: 700;">P2SR</span><span class="body-s text-4">Speedrun client</span></div>
+			<div class="row" style="gap: 10dp; align-items: baseline;"><span style="font-size: 18dp; font-weight: 700;">P2SR</span><span class="body-s text-4">Speedrun client</span></div>
 		</div>
 		<div class="row" style="gap: 16dp;">
 			<div class="tag"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
@@ -72,48 +74,48 @@
 		<div class="column" style="width: 540dp; flex-shrink: 0; gap: 6dp;">
 			<div class="menu-item" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
 				<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Challenge Mode</div><div class="menu-subtitle">All chambers, PBs, ghosts, instant restart</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 0"/>
+				<div class="menu-text"><div class="menu-title">Challenge mode</div><div class="menu-subtitle">All chambers, PBs, ghosts, instant restart</div></div>
+				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
 			<div class="menu-item" data-class-selected="focus == 1" data-event-mouseover="focus(1)" data-event-click="select(1)">
 				<div class="menu-icon"><img src="../../theme/icons/flag.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Fullgame</div><div class="menu-subtitle">Autosplits, load removal, categories</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 1"/>
+				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
 			<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
 				<div class="menu-icon"><img src="../../theme/icons/target.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Practice</div><div class="menu-subtitle">Savestates, triggers, segment loops</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 2"/>
+				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
 			<div class="menu-item" data-class-selected="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">
 				<div class="menu-icon"><img src="../../theme/icons/demo.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Demos</div><div class="menu-subtitle">Auto-recorded runs and playback</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 3"/>
+				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
 			<div class="menu-item" data-class-selected="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">
 				<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, mods</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 4"/>
+				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
 			<div class="menu-separator"/>
 			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop</div>
 		</div>
 
 		<div class="column grow" style="gap: 20dp;">
-			<div class="card continue-card" data-class-focused="focus == 6" data-if="has_continue" data-event-mouseover="focus(6)">
+			<div class="card continue-card swap" data-class-focused="focus == 6" data-class-hidden="!has_continue" data-event-mouseover="focus(6)">
 				<div class="row spread" style="align-items: flex-start;">
 					<div class="card-head"><div class="eyebrow">Continue</div><div class="card-title">{{ continue_name }}</div><div class="card-subtitle">{{ continue_detail }}</div></div>
 					<div class="button primary medium" data-event-click="select(6)">Resume<span class="kbd on-accent" data-if="focus == 6">Enter</span></div>
 				</div>
 				<div class="card-section">
-					<div class="stat"><div class="stat-label">Personal best</div><div class="stat-value">{{ pb }}</div></div>
-					<div class="stat"><div class="stat-label">World record</div><div class="stat-value">{{ world_record }}</div></div>
-					<div class="stat"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="gap_behind" data-class-ahead="!gap_behind &amp;&amp; gap != '-'">{{ gap }}</div></div>
+					<div class="stat"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="pb == '—'">{{ pb }}</div></div>
+					<div class="stat"><div class="stat-label">World record</div><div class="stat-value" data-class-empty="world_record == '—'">{{ world_record }}</div></div>
+					<div class="stat"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="gap_behind" data-class-ahead="!gap_behind &amp;&amp; gap != '—'" data-class-empty="gap == '—'">{{ gap }}</div></div>
 					<div class="stat"><div class="stat-label">Attempts</div><div class="stat-value">{{ attempts }}</div></div>
 				</div>
 			</div>
-			<div class="card" data-if="!has_continue">
-				<div class="card-head"><div class="eyebrow">Continue</div><div class="card-title">Nothing played yet</div><div class="card-subtitle">Pick a chamber in Challenge Mode; it shows up here next time.</div></div>
+			<div class="card swap" data-class-hidden="has_continue">
+				<div class="card-head"><div class="eyebrow">Continue</div><div class="card-title">Nothing played yet</div><div class="card-subtitle">Pick a chamber in Challenge mode; it shows up here next time.</div></div>
 			</div>
 
 			<div class="row" style="gap: 20dp; align-items: stretch;">
@@ -130,7 +132,7 @@
 						<span class="mono strong text body-l recent-time">{{ row.time }}</span>
 						<span class="mono ahead body-s recent-delta">{{ row.delta }}</span>
 					</div>
-					<div class="body-s text-5 empty-note" data-if="recent.size == 0">Your PBs will show up here.</div>
+					<div class="empty-state empty-note swap" data-class-hidden="recent.size != 0">No PBs yet. They show up here.</div>
 				</div>
 			</div>
 		</div>

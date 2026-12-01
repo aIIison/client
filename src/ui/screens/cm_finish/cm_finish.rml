@@ -92,7 +92,7 @@
 
 		<div class="card-section">
 			<div class="stat small" style="align-items: flex-start; flex: 1 1 0dp;"><div class="stat-label">Sum of best</div><div class="stat-value">{{ sum_of_best }}</div></div>
-			<div class="stat small"><div class="stat-label">WR</div><div class="stat-value">{{ world_record }}</div></div>
+			<div class="stat small"><div class="stat-label">World record</div><div class="stat-value">{{ world_record }}</div></div>
 			<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">{{ rank }}</div></div>
 		</div>
 

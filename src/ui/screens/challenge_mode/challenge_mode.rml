@@ -1,6 +1,6 @@
 <rml>
 <head>
-	<title>Challenge Mode</title>
+	<title>Challenge mode</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
@@ -48,20 +48,11 @@
 			image-color: #868C96;
 		}
 
+		/* the theme's text field, taller, with room for the icon. */
 		.search-field {
 			width: 300dp;
 			height: 44dp;
 			padding: 12dp 14dp 0dp 42dp;
-			box-sizing: border-box;
-			border-radius: 10dp;
-			border: 1dp #FFFFFF14;
-			background-color: #15171B;
-			color: #ECEDEF;
-			font-size: 14dp;
-		}
-
-		.search-field:focus {
-			border-color: #5B9DFF;
 		}
 
 		.chapter-bar {
@@ -303,7 +294,7 @@
 		.board-row {
 			border-width: 1dp;
 			border-color: #FFFFFF00;
-			transition: background-color border-color 0.2s cubic-in-out;
+			transition: background-color border-color 0.12s quadratic-out;
 		}
 
 		.board-row.compared {
@@ -315,7 +306,7 @@
 		}
 
 		.board-row .button.small.compare {
-			transition: background-color border-color color 0.2s cubic-in-out;
+			transition: background-color border-color color 0.12s quadratic-out;
 		}
 
 		.board-row .button.small.compare.on {
@@ -331,7 +322,7 @@
 			padding: 8dp 10dp;
 			border-radius: 8dp;
 			background-color: #FFFFFF00;
-			transition: background-color 0.25s cubic-in-out;
+			transition: background-color 0.2s quadratic-out;
 		}
 
 		.compare-run.comparing {
@@ -344,7 +335,7 @@
 
 		.compare-run .caption {
 			opacity: 0.6;
-			transition: opacity 0.25s cubic-in-out;
+			transition: opacity 0.2s quadratic-out;
 		}
 
 		.compare-run.comparing .caption {
@@ -411,13 +402,13 @@
 		<div class="row" style="gap: 20dp;">
 			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
 			<div class="column" style="gap: 2dp;">
-				<span class="title-m">Challenge Mode</span>
+				<span class="title-m">Challenge mode</span>
 				<span class="body-s text-4">{{ subtitle }}</span>
 			</div>
 		</div>
 		<div class="row" style="gap: 14dp;">
 			<div class="search-box">
-				<input type="text" class="search-field" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
+				<input type="text" class="text-field search-field" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
 				<img class="search-icon" src="../../theme/icons/search.tga"/>
 			</div>
 			<div class="tag large"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
@@ -451,11 +442,11 @@
 					<span class="col-count" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap">{{ row.gap }}</span>
 					<span class="col-count">{{ row.attempts }}</span>
 				</div>
-				<div class="body-s text-5" style="padding: 16dp 17dp;" data-if="rows.size == 0">No chamber matches the search.</div>
+				<div class="empty-state swap" data-class-hidden="rows.size != 0">No chamber matches the search.</div>
 			</div>
 		</div>
 
-		<div class="card detail" data-if="selected &gt;= 0">
+		<div class="card detail swap" data-class-hidden="selected &lt; 0">
 			<div class="row spread" style="align-items: flex-start;">
 				<div class="column" style="gap: 4dp; flex: 1 1 0dp; min-width: 0dp;">
 					<span class="eyebrow">{{ eyebrow }}</span>
@@ -472,13 +463,13 @@
 				<div class="row spread" style="align-items: flex-end; gap: 16dp;">
 					<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="!has_pb">{{ pb }}</div><div class="caption text-5" data-if="pb_note != ''">{{ pb_note }}</div></div>
 					<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
-						<div class="stat small"><div class="stat-label">WR</div><div class="stat-value">{{ world_record }}</div></div>
-						<div class="stat small"><div class="stat-label">Gap</div><div class="stat-value" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap">{{ gap }}</div></div>
+						<div class="stat small"><div class="stat-label">World record</div><div class="stat-value">{{ world_record }}</div></div>
+						<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap">{{ gap }}</div></div>
 						<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">{{ rank }}</div></div>
 					</div>
 				</div>
 
-				<div class="board" data-if="board_tab">
+				<div class="board swap" data-class-hidden="!board_tab">
 					<div class="row spread" style="align-items: baseline;">
 						<span class="session-line">Your place: {{ board_rank }}</span>
 						<span class="caption text-5">{{ board_note }}</span>
@@ -498,7 +489,7 @@
 							<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
 						</div>
 					</div>
-					<div class="download" data-if="downloading">
+					<div class="download swap" data-class-hidden="!downloading">
 						<span class="board-line">{{ download }}</span>
 						<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
 						<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
@@ -506,7 +497,7 @@
 					<span class="board-line" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
 				</div>
 
-				<div class="history" data-if="!board_tab &amp;&amp; !history_tab">
+				<div class="history swap" data-class-hidden="board_tab || history_tab">
 					<div class="row spread" style="align-items: baseline;">
 						<span class="session-line">Last 16 finished attempts</span>
 						<span class="caption text-5">{{ median }}</span>
@@ -514,14 +505,14 @@
 					<div class="bars" data-if="bars.size &gt; 0">
 						<div class="bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height + 'dp'"><span/></div>
 					</div>
-					<div class="no-history" data-if="bars.size == 0">No finished attempts yet</div>
+					<div class="no-history swap" data-class-hidden="bars.size != 0">No finished attempts yet.</div>
 					<span class="session-line">{{ session }}</span>
 					<div class="reset-list" data-if="resets.size &gt; 0">
 						<span data-for="reset : resets"><span class="text-4">{{ reset.name }}</span><span class="mono reset-count">{{ reset.count }}</span></span>
 					</div>
 				</div>
 
-				<div class="pb-history" data-if="history_tab">
+				<div class="pb-history swap" data-class-hidden="!history_tab">
 					<div class="row spread" style="align-items: baseline;">
 						<span class="session-line">Your PBs, newest first</span>
 						<span class="caption text-5">From the boards and this client</span>
@@ -531,7 +522,7 @@
 						<span class="pb-date">{{ entry.date }}</span>
 						<span class="pb-source">{{ entry.source }}</span>
 					</div>
-					<div class="no-history" data-if="pb_history.size == 0">No PB yet</div>
+					<div class="no-history swap" data-class-hidden="pb_history.size != 0">No PB yet.</div>
 				</div>
 
 				<div class="column" style="gap: 4dp;" data-if="!board_tab">

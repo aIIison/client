@@ -32,26 +32,10 @@ namespace p2sr::tests {
 			return demo;
 		}
 
-		// sizes, dates, names and categories as the rows show them.
+		// names and categories as the rows show them (sizes and dates:
+		// test_ui's display formats).
 		bool test_formats( ) {
-			char size[ 16 ]{ };
-			char date[ 24 ]{ };
-			demos::format_size( 0, size, sizeof( size ) );
-			bool ok = text_is( size, "0 KB" );
-			demos::format_size( 1500, size, sizeof( size ) );
-			ok = ok && text_is( size, "2 KB" );
-			demos::format_size( 2516582, size, sizeof( size ) );
-			ok = ok && text_is( size, "2.4 MB" );
-			demos::format_size( 1181116006LL, size, sizeof( size ) );
-			ok = ok && text_is( size, "1.1 GB" );
-			demos::format_size( demos::missing_file, size, sizeof( size ) );
-			ok = ok && text_is( size, "Missing" );
-			demos::format_date( now + 59 * 60 + 59, date, sizeof( date ) );
-			ok = ok && text_is( date, "2026-11-29 14:59" );
-			demos::format_date( 0, date, sizeof( date ) );
-			ok = ok && text_is( date, "1970-01-01 00:00" );
-
-			return ok && text_is( demos::map_display_name( "sp_a1_intro2" ), "Portal Carousel" ) && text_is( demos::map_display_name( "sp_a2_bts6" ), "Tube Ride" ) &&
+			return text_is( demos::map_display_name( "sp_a1_intro2" ), "Portal Carousel" ) && text_is( demos::map_display_name( "sp_a2_bts6" ), "Tube Ride" ) &&
 			       text_is( demos::map_display_name( "my_workshop_map" ), "my_workshop_map" ) && text_is( demos::demo_category( "sp_a1_intro2" ), "Challenge mode" ) &&
 			       text_is( demos::demo_category( "mp_coop_doors" ), "Coop" ) && text_is( demos::demo_category( "sp_a2_bts6" ), "Other" ) &&
 			       demos::reset_demo( "sp_a1_intro2_20261129-140000_reset.dem" ) && !demos::reset_demo( "sp_a1_intro2_20261129-140000_9.42.dem" ) && !demos::reset_demo( "" ) &&

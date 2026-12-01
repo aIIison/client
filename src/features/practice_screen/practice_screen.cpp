@@ -1,5 +1,6 @@
 #include "practice_screen.h"
 
+#include "display_format.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -30,7 +31,7 @@ namespace p2sr::practice {
 
 			map_row_t& row = rows[ count++ ];
 			row.m_index    = static_cast< std::int32_t >( index );
-			std::snprintf( row.m_number, sizeof( row.m_number ), "%02u", static_cast< unsigned >( count ) );
+			display::format_chamber_number( count, row.m_number, sizeof( row.m_number ) );
 			copy_text( row.m_name, maps[ index ].m_name );
 			copy_text( row.m_file, maps[ index ].m_file );
 		}

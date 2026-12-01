@@ -45,6 +45,7 @@
 			border: 1dp #FFFFFF59;
 			border-radius: 14dp;
 			background-color: #5B9DFF0F;
+			transition: background-color border-color 0.12s quadratic-out;
 		}
 
 		.item:hover {

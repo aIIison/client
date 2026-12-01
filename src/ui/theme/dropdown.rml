@@ -15,7 +15,7 @@
 <body>
 	<div class="dropdown">
 		<div class="dropdown-button" data-class-open="dropdown_owner == row.id" data-event-click="dropdown_open(row.id)" data-event-keydown="dropdown_key(row.id, ev.key_identifier)">{{ row.value }}<img src="/p2sr/theme/icons/chevron-down.tga"/></div>
-		<div id="key-capture" class="dropdown-list" data-if="dropdown_owner == row.id" data-event-keycapture="dropdown_captured(ev.key_identifier, ev.button, ev.wheel)">
+		<div id="key-capture" class="dropdown-list reveal" data-class-hidden="dropdown_owner != row.id" data-event-keycapture="dropdown_captured(ev.key_identifier, ev.button, ev.wheel)">
 			<div class="dropdown-item" data-for="item : dropdown_items" data-class-current="item.current" data-class-highlighted="item.highlighted" data-event-mouseover="dropdown_hover(item.index)" data-event-click="dropdown_pick(item.index)">{{ item.label }}</div>
 			<div class="dropdown-track" data-if="dropdown_scrolls">
 				<div class="dropdown-thumb" data-style-top="dropdown_thumb_top + '%'" data-style-height="dropdown_thumb_size + '%'"/>

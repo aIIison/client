@@ -30,11 +30,6 @@
 			color: #B4B9C1;
 		}
 
-		.triggers-empty {
-			padding: 24dp 4dp;
-			font-size: 15dp;
-			color: #9BA1AB;
-		}
 
 		.trigger-set {
 			display: flex;
@@ -103,7 +98,7 @@
 				<div class="owner-heading" data-if="subsection == 1">Base sets</div>
 				<div class="setting-description" data-if="subsection == 0">The sets you made or changed in the trigger editor. Each one replaces its map's base set.</div>
 				<div class="setting-description" data-if="subsection == 1">The sets from portal2-mtriggers, for every map you haven't made your own set for.</div>
-				<div class="triggers-empty" data-if="sets.size == 0">No trigger sets yet. They live in {{ folder }}.</div>
+				<div class="empty-state swap" data-class-hidden="sets.size != 0">No trigger sets yet. They live in {{ folder }}.</div>
 				<div data-for="set : sets">
 					<div class="trigger-set" data-if="set.user == (subsection == 0)">
 						<div class="trigger-text">

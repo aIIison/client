@@ -175,7 +175,7 @@ namespace p2sr::hud {
 	struct split_row_t {
 		char m_name[ 64 ];
 		char m_time[ 16 ];   // this attempt's time at the split; "—" when not reached
-		char m_delta[ 16 ];  // against the comparison (Timer::compare_splits); for splits ahead, its time; "-" without one
+		char m_delta[ 16 ];  // against the comparison (Timer::compare_splits); for splits ahead, its time; "—" without one
 		bool m_current;      // the next split to reach
 		bool m_ahead;        // reached faster than the comparison
 		bool m_behind;       // reached slower than the comparison
@@ -208,7 +208,7 @@ namespace p2sr::hud {
 	// whose resets all came before any split: the total says it all.
 	std::size_t reset_rows( const attempts::attempt_counts_t& counts, const split_t* splits, std::size_t split_count, reset_row_t* rows, std::size_t capacity ) noexcept;
 
-	// the session's finished attempts: "7/12 · 58%"; "-" without attempts.
+	// the session's finished attempts: "7 / 12 · 58%"; "—" without attempts.
 	std::size_t format_finished( const attempts::attempt_counts_t& counts, char* buffer, std::size_t size ) noexcept;
 
 	// how long the inputs element keeps a press lit at least, by default:
@@ -445,8 +445,8 @@ namespace p2sr::hud {
 
 		// attempt: the session's numbers are those of the current mode.
 		std::int32_t                          m_attempt{ };
-		char                                  m_session_best[ 16 ]{ "-" };
-		char                                  m_finished[ 32 ]{ "-" };
+		char                                  m_session_best[ 16 ]{ "\xE2\x80\x94" };
+		char                                  m_finished[ 32 ]{ "\xE2\x80\x94" };
 		std::int32_t                          m_resets{ };
 		std::array< reset_row_t, max_splits > m_reset_rows{ };
 		std::size_t                           m_reset_row_count{ };

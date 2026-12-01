@@ -220,8 +220,9 @@ namespace p2sr {
 	}
 
 	void Dropdown::publish( ) {
-		m_item_count = 0;
+		// a closed list keeps the entries it showed while it fades out.
 		if( m_owner != no_owner ) {
+			m_item_count = 0;
 			for( std::size_t index = m_first; index < m_count && m_item_count < shown_items; ++index ) {
 				dropdown_item_t& item = m_items[ m_item_count++ ];
 				item.m_index          = static_cast< std::int32_t >( index );

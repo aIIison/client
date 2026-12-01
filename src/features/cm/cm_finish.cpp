@@ -1,5 +1,6 @@
 #include "cm_finish.h"
 
+#include "display_format.h"
 #include "run_mode/run_mode.h"
 #include "text.h"
 
@@ -87,8 +88,8 @@ namespace p2sr::cm {
 		const char* reason = not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
 		const bool  counts = reason == nullptr;
 		timer::format_time( input.m_ticks, view.m_time, sizeof( view.m_time ) );
-		format_or_none( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
-		view.m_has_delta = format_gap( input.m_ticks, input.m_previous_pb, view.m_delta, sizeof( view.m_delta ), view.m_behind );
+		display::format_time( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
+		view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta, sizeof( view.m_delta ), view.m_behind );
 		view.m_new_pb    = counts && input.m_saved && ( input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb );
 
 		// golds: set only by an attempt that counts.
@@ -104,15 +105,12 @@ namespace p2sr::cm {
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "No new golds \xC2\xB7 %zu split%s", input.m_split_count, plural );
 		else
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds, golds == 1 ? "" : "s", input.m_split_count, plural );
-		format_or_none( input.m_sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
+		display::format_time( input.m_sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 
 		// what the boards know: their WR and the player's place before this run.
 		const board_entry_t board = input.m_board_known ? input.m_board : board_entry_t{ no_time, 0 };
-		format_or_none( board.m_world_record_ticks, view.m_world_record, sizeof( view.m_world_record ) );
-		if( board.m_rank > 0 )
-			std::snprintf( view.m_rank, sizeof( view.m_rank ), "#%d", static_cast< int >( board.m_rank ) );
-		else
-			copy_text( view.m_rank, none_text );
+		display::format_time( board.m_world_record_ticks, view.m_world_record, sizeof( view.m_world_record ) );
+		display::format_rank( board.m_rank, view.m_rank, sizeof( view.m_rank ) );
 
 		// saved, and what happens with the boards.
 		view.m_saved = counts && input.m_saved;

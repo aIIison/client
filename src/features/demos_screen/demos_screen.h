@@ -41,12 +41,6 @@ namespace p2sr::demos {
 		bool         m_missing;
 	};
 
-	// "812 KB", "2.4 MB", "1.1 GB"; "Missing" for missing_file.
-	void format_size( std::int64_t bytes, char* buffer, std::size_t size ) noexcept;
-
-	// "2026-11-29 14:03" in UTC.
-	void format_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept;
-
 	// the map's name for people ("Portal Carousel"), else the file name.
 	const char* map_display_name( const char* map ) noexcept;
 

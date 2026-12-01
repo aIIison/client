@@ -17,10 +17,57 @@
 	and center their text with line-height; the rest expect element
 	children, as in the examples.
 
-	Values come only from the tokens in theme.rcss. No transitions or
-	animations: static content lays out once and is never touched again
-	until its data changes.
+	Values come only from the tokens in theme.rcss.
+
+	Motion (docs/style.md, UI): nothing pops. Every state change of a
+	component fades its colours, and anything that appears or disappears
+	fades. Two durations, one easing, the same as the screen fade:
+	  fast    0.12s quadratic-out  hover, press, focus, selection, toggles,
+	                               popups opening and closing
+	  medium  0.2s  quadratic-out  toasts, things that slide
+	A transition runs only while a value changes, so a still screen costs
+	nothing. HUD readouts (timer, splits, inputs, speed) are values, not
+	controls: they change at once, so they never lag behind the game.
 */
+
+/* ---------------------------------------------------------------------
+   Motion helpers. Bind data-class-hidden instead of data-if, so the
+   element can fade (data-if switches display at once).
+   .reveal   fades in and out: popups, prompts, menus, banners.
+             <div class="dropdown-list reveal" data-class-hidden="!open">
+   .swap     fades in and leaves at once: content that replaces other
+             content in place (tabs, sub-sections, empty states), so
+             the two never take space together.
+   .appear   fades in when created: rows of a list that come and go.
+   A hidden .reveal ignores the mouse and key captures while it fades out.
+   --------------------------------------------------------------------- */
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+.reveal {
+	transition: opacity display 0.12s quadratic-out;
+}
+
+.swap {
+	transition: opacity 0.12s quadratic-out;
+}
+
+.reveal.hidden,
+.swap.hidden {
+	display: none;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.appear {
+	animation: 0.12s quadratic-out appear;
+}
 
 /* ---------------------------------------------------------------------
    Menu item: a main menu entry with an icon tile, title and subtitle.
@@ -40,6 +87,7 @@
 	border: 1dp transparent;
 	color: #ECEDEF;
 	tab-index: auto;
+	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 .menu-icon {
@@ -52,12 +100,14 @@
 	border-radius: 11dp;
 	background-color: #1A1D22;
 	color: #C9CDD3;
+	transition: background-color color 0.12s quadratic-out;
 }
 
 .menu-icon img {
 	width: 22dp;
 	height: 22dp;
 	image-color: #C9CDD3;
+	transition: image-color 0.12s quadratic-out;
 }
 
 .menu-text {
@@ -75,14 +125,17 @@
 .menu-subtitle {
 	font-size: 14dp;
 	color: #9BA1AB;
+	transition: color 0.12s quadratic-out;
 }
 
-/* the chevron only shows on the selected item. */
+/* the chevron only shows on the selected item; it fades, so it keeps
+   its place on every item. */
 .menu-chevron {
-	display: none;
 	width: 20dp;
 	height: 20dp;
 	image-color: #FFFFFF;
+	opacity: 0;
+	transition: opacity 0.12s quadratic-out;
 }
 
 .menu-item:hover,
@@ -122,7 +175,7 @@
 }
 
 .menu-item.selected .menu-chevron {
-	display: inline-block;
+	opacity: 1;
 }
 
 .menu-item.disabled,
@@ -142,6 +195,7 @@
 	font-weight: 500;
 	color: #9BA1AB;
 	tab-index: auto;
+	transition: color 0.12s quadratic-out;
 }
 
 .menu-link:hover,
@@ -321,6 +375,7 @@
 	font-weight: 500;
 	white-space: nowrap;
 	tab-index: auto;
+	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 /* an icon leads the label; a kbd hint follows it. */
@@ -330,6 +385,7 @@
 	margin-right: 12dp;
 	vertical-align: middle;
 	image-color: #ECEDEF;
+	transition: image-color 0.12s quadratic-out;
 }
 
 .button .kbd {
@@ -464,6 +520,7 @@
 	font-size: 14dp;
 	font-weight: 600;
 	tab-index: auto;
+	transition: background-color color 0.12s quadratic-out;
 }
 
 .segment:hover,
@@ -502,8 +559,10 @@
 	border-radius: 12dp;
 	background-color: #2C3038;
 	tab-index: auto;
+	transition: background-color 0.12s quadratic-out;
 }
 
+/* the knob slides; only it moves, nothing around it lays out again. */
 .toggle-knob {
 	position: absolute;
 	top: 3dp;
@@ -512,6 +571,7 @@
 	height: 18dp;
 	border-radius: 9dp;
 	background-color: #FFFFFF;
+	transition: left background-color 0.12s quadratic-out;
 }
 
 .toggle.on {
@@ -616,6 +676,7 @@
 	border: 1dp transparent;
 	color: #ECEDEF;
 	tab-index: auto;
+	transition: background-color border-color 0.12s quadratic-out;
 }
 
 .col-num {
@@ -731,6 +792,7 @@
 	font-size: 14dp;
 	font-weight: 600;
 	tab-index: auto;
+	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 .chapter:hover,
@@ -1064,8 +1126,20 @@
 
 /* ---------------------------------------------------------------------
    Toast: a short message in the corner. The dot says the kind: .info,
-   .success, .warning or .error. .toasts stacks them bottom right.
+   .success, .warning or .error. .toasts stacks them bottom right. A toast
+   rises and fades in, and fades out (.leaving) before the UI removes it.
    --------------------------------------------------------------------- */
+@keyframes toast-in {
+	from {
+		opacity: 0;
+		transform: translateY(12dp);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0dp);
+	}
+}
+
 .toasts {
 	position: absolute;
 	right: 40dp;
@@ -1090,6 +1164,12 @@
 	background-color: #15171B;
 	color: #ECEDEF;
 	font-size: 14dp;
+	animation: 0.2s quadratic-out toast-in;
+	transition: opacity 0.2s quadratic-out;
+}
+
+.toast.leaving {
+	opacity: 0;
 }
 
 .toast-mark {
@@ -1146,6 +1226,7 @@
 	white-space: nowrap;
 	overflow: hidden;
 	tab-index: auto;
+	transition: background-color border-color 0.12s quadratic-out;
 }
 
 .dropdown-button:hover,
@@ -1154,9 +1235,10 @@
 	border-color: #FFFFFF1F;
 }
 
+/* the focus ring every control shares: an accent border. */
 .dropdown-button:focus,
 .dropdown-button.open {
-	border-color: #5B9DFF59;
+	border-color: #5B9DFF;
 }
 
 .dropdown-button img {
@@ -1176,7 +1258,7 @@
 }
 
 /* the open list: over the rows below it, never clipped by a scrolling
-   ancestor (clip: none). */
+   ancestor (clip: none). It fades in and out (.reveal in dropdown.rml). */
 .dropdown-list {
 	position: absolute;
 	top: 40dp;
@@ -1201,6 +1283,7 @@
 	font-size: 14dp;
 	white-space: nowrap;
 	overflow: hidden;
+	transition: background-color color 0.12s quadratic-out;
 }
 
 .dropdown-item.current {
@@ -1232,4 +1315,46 @@
 	right: 0dp;
 	border-radius: 2dp;
 	background-color: #FFFFFF33;
+}
+
+/* ---------------------------------------------------------------------
+   Text field: every typed value (search, names, numbers). A screen sets
+   only its width; .number centres a short number in the mono font.
+   <input type="text" class="text-field"/>
+   --------------------------------------------------------------------- */
+.text-field {
+	height: 36dp;
+	padding: 8dp 12dp;
+	box-sizing: border-box;
+	border-radius: 10dp;
+	border: 1dp #FFFFFF14;
+	background-color: #15171B;
+	color: #ECEDEF;
+	font-size: 14dp;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.text-field:hover {
+	border-color: #FFFFFF1F;
+}
+
+.text-field:focus {
+	border-color: #5B9DFF;
+}
+
+.text-field.number {
+	font-family: "JetBrains Mono";
+	font-size: 13dp;
+	text-align: center;
+}
+
+/* ---------------------------------------------------------------------
+   Empty state: what a list says when it has nothing to show. One
+   sentence, ending with a period ("No mods yet."), lined up with the
+   list's rows.
+   --------------------------------------------------------------------- */
+.empty-state {
+	padding: 16dp 17dp;
+	font-size: 14dp;
+	color: #868C96;
 }
