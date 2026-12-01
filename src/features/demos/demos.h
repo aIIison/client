@@ -149,7 +149,8 @@ namespace p2sr::demos {
 		// into the demos folder under its final name, so the run-finished
 		// panel's Watch demo (#326, #350) plays it at once. its path, or
 		// empty when no finished attempt was recorded since the map (or the
-		// attempt) started. the move runs on the worker: flush( ) before
+		// attempt) started. leaving the map keeps it, so Watch demo plays it
+		// from the menu (#426). the move runs on the worker: flush( ) before
 		// opening the file.
 		const std::string& finished_demo( ) const noexcept {
 			return m_finished;

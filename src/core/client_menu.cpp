@@ -172,8 +172,9 @@ namespace p2sr {
 		finish_actions.m_leave   = member_callback< &Client::leave_map >;
 		finish_actions.m_browser = member_callback< &Client::m_cm, &cm::CmScreen::open >;
 		// the attempt's demo, filed at the finish (#350), through the
-		// browser's watch flow, which opens the browser again at the end.
-		finish_actions.m_watch = []( void* context, const char* map ) {
+		// browser's watch flow, which opens the browser again at the end;
+		// the panel asks from the menu, the map left (#426).
+		finish_actions.m_watch = []( void* context, const char* title ) {
 			auto&             client = *static_cast< Client* >( context );
 			const std::string path   = client.m_demos.finished_demo( );
 			if( path.empty( ) )
@@ -181,11 +182,6 @@ namespace p2sr {
 
 			// its move into the demos folder lands first.
 			client.m_demos.flush( );
-			char            time[ 16 ];
-			char            title[ 128 ];
-			const cm_map_t* chamber = find_cm_map( map );
-			timer::format_time( client.m_timer.ticks( ), time, sizeof( time ), client.m_timer.interval_per_tick( ) );
-			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
 			const bool played = client.m_cm_watch.play( path.c_str( ), title );
 			console_print( "[p2sr] run finished: watch demo %s: %s\n", played ? "plays" : "couldn't play", path.c_str( ) );
 			return played;
