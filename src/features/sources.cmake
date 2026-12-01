@@ -49,6 +49,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/boards/boards.cpp
   src/features/boards/demo_watch.cpp
   src/features/boards/playback.cpp
+  src/features/triggers/map_triggers.cpp
   src/features/triggers/trigger_editor.cpp
   src/features/triggers/trigger_tools.cpp
   src/features/triggers/triggers_page.cpp

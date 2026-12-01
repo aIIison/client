@@ -33,6 +33,17 @@ player's own progress isn't restored afterwards. In-game tests of it reset the c
 the account the game runs on, so they are run only on an account that may lose it.
 
 
+### 2026-12-01 · maintainer · Practice shows the map's triggers too
+**Decision:** in Practice mode the trigger view is to show every trigger a run depends on: our
+split zones and also the map's own trigger entities that entity-input rules hang on, drawn from
+the entity's collision box. Showing all of a map's `trigger_*` entities is an extra that the
+player switches on. It uses the world overlay's look from #411.
+**Means:** [#429](https://github.com/aIIison/client/issues/429): the engine bridge reads the
+server's entities at level start (`engine/map_entities.h`, `docs/re/map_triggers.md`), the
+trigger view draws the tied ones in the accent blue with the rule's name, and *Settings →
+Triggers → Show every map trigger* adds the others in grey. `docs/triggers.md` and the World
+overlay colours in `docs/style.md` say so. Linux draws zones only until #442.
+
 ### 2026-12-01 · maintainer · The HUD works for the coop guest
 **Decision:** playing coop as orange, the player who doesn't host, the HUD was dead. Every HUD
 element has to work for the guest as it does for the host: the timer, splits, speed, inputs and
@@ -46,6 +57,7 @@ buttons from the client's own `+`/`-` button commands; the partner's networked p
 (docs/re/coop.md, "A guest's own player"). The guest's timer events were already its own
 (#103), and comparisons are local. Splitscreen keeps the server's players; the one HUD there
 follows the first player, and a HUD per screen half is a separate question.
+
 ### 2026-12-01 · maintainer · Every gameplay key is a game bind on one Binds page
 **Decision:** Each gameplay action, the client's included, is a console command, and its key is
 the game's own bind of that command. One Binds page sets, clears and reads those binds; no

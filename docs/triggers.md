@@ -115,7 +115,7 @@ selected rule; players use the keys and the panel.
 ### The world overlay and the trigger view
 
 While editing, every zone, portal and jump rule of the set is drawn in the world with its
-name: zones in cyan, portal zones in orange, the selected rule in yellow with its handles. With
+name: zones in mint, portal zones in orange, the selected rule in the accent blue with its handles. With
 the `trigger_view` row on (practice only; *Settings → Triggers → Show triggers*), the loaded map's set is drawn
 the same way while not editing, from the map's load, hit or not. The overlay uses the engine
 bridge's world drawing, whose shapes stay until cleared: it is redrawn only when a map loads or
@@ -124,6 +124,22 @@ map shows over the menu, a loading screen or the next map. It does no work per f
 both rows off nothing is drawn at all. Walls don't hide the lines (world_draw.h).
 `p2sr_trigger state` prints what the view holds and draws, for the game tests
 (`tests/game/trigger_view.cfg`).
+
+**The map's own triggers (#429).** An entity rule fires on a map entity's input, so the view
+also draws the map entities it is tied to, as boxes from their collision bounds, in the accent
+blue and labelled with the rule's name: the rule's own entity when it has a box (a door, a
+trigger), and every entity with a box whose outputs send that input to it (the trigger or
+button the player touches), followed back through entities without a box (a relay) up to three
+steps. Names match without case and with a trailing `*`, as the engine does. With *Settings →
+Triggers → Show every map trigger* on, every other `trigger_*` entity is drawn too, grey and
+without a label, so it never crowds the splits' names; it also works on a map without a set.
+The entities are read from the server once the level starts (and after a restart), only while
+the view or the editor is on, and forgotten when the level ends; positions aren't followed
+after that, so a moving trigger stays where it started. Only entities with an edict are seen:
+a relay without one (most `logic_*` entities) breaks the chain back to the trigger. A coop
+guest has no server, so it draws its zones only; on Linux the entity fields aren't checked yet
+(#442) and the view draws zones only. `p2sr_trigger state` says which and why, and lists each
+tied entity (`tests/game/map_triggers.cfg`). Offsets: [re/map_triggers.md](re/map_triggers.md).
 
 The HUD's splits panel lists the loaded set's split rules, in order, from the level's start:
 the ones this attempt reached with their time and delta, the others with the comparison's
