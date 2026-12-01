@@ -46,7 +46,7 @@ namespace p2sr::mods {
 		}
 	};
 
-	// "windows" or "linux": the OS this build runs on (mod_platform_<os>.cpp).
+	// "windows" or "linux": the OS this build runs on (the P2SR_MOD_PLATFORM build define).
 	const char* current_platform( ) noexcept;
 
 	// read and check a manifest against the schema's rules: required keys,

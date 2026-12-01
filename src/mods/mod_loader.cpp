@@ -1,12 +1,10 @@
 #include "mod_loader.h"
 
+#include "client_ids.h"
 #include "files.h"
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_hud.h"
-#include "menu/menu_screen.h"
-#include "mods_screen.h"
 #include "os.h"
-#include "settings/settings_screen.h"
 #include "text.h"
 #include "timer/timer.h"
 #include "version.h"
@@ -27,18 +25,6 @@ namespace p2sr::mods {
 		constexpr std::size_t max_listeners_per_event{ 16 };
 		constexpr std::size_t max_store_key{ 64 };
 		constexpr std::size_t max_store_value{ 4096 };
-
-		// the names the client binds a data model or a screen under; a mod's
-		// data model is named after its id, so these ids stay the client's.
-		// the screens' own constants, plus the "hud" and "menu" models.
-		constexpr std::array< const char*, 6 > reserved_ids{ menu::MenuScreen::screen_id, settings::SettingsScreen::screen_id, ModsScreen::screen_id,
-		                                                     fullgame::FullgameHud::model_name, "hud", "menu" };
-
-		bool reserved_id( const std::string& id ) {
-			return std::any_of( reserved_ids.begin( ), reserved_ids.end( ), [ & ]( const char* name ) {
-				return id == name;
-			} );
-		}
 	}
 
 	// one mod folder that got as far as a manifest.
@@ -424,6 +410,8 @@ namespace p2sr::mods {
 				return P2SR_FALSE;
 
 			const std::string id = instance->prefixed( info->m_id );
+			if( client_id( id ) )
+				return P2SR_FALSE;
 			if( std::find( instance->m_screens.begin( ), instance->m_screens.end( ), id ) != instance->m_screens.end( ) )
 				return P2SR_FALSE;
 			if( Ui* ui = services( instance ).m_ui; ui && !ui->add_screen( id.c_str( ), ( instance->m_folder + "/" + info->m_document ).c_str( ) ) )
@@ -907,28 +895,35 @@ namespace p2sr::mods {
 			services.m_config->add_listener( &on_setting, this );
 		m_started = true;
 
-		// every folder in <user data>/mods, in name order.
-		std::vector< std::string > folders;
-		std::error_code            error;
-		const fs::path             mods = fs::u8path( std::string( services.m_user_data ? services.m_user_data : "" ) + "/mods" );
-		if( services.m_user_data && fs::is_directory( mods, error ) ) {
-			for( const fs::directory_entry& entry : fs::directory_iterator( mods, error ) ) {
-				if( entry.is_directory( error ) )
-					folders.push_back( entry.path( ).filename( ).u8string( ) );
+		// every folder in <client>/mods, then in <user data>/mods, each in name order.
+		const auto folders = []( const char* root ) {
+			std::vector< std::string > names;
+			std::error_code            error;
+			const fs::path             mods = fs::u8path( std::string( root ? root : "" ) + "/mods" );
+			if( root && fs::is_directory( mods, error ) ) {
+				for( const fs::directory_entry& entry : fs::directory_iterator( mods, error ) ) {
+					if( entry.is_directory( error ) )
+						names.push_back( entry.path( ).filename( ).u8string( ) );
+				}
 			}
-		}
-		std::sort( folders.begin( ), folders.end( ) );
-		for( const std::string& folder : folders )
-			load( folder );
+			std::sort( names.begin( ), names.end( ) );
+			return names;
+		};
+		m_first_party = folders( services.m_client_folder );
+		for( const std::string& folder : m_first_party )
+			load( services.m_client_folder, folder, true );
+		for( const std::string& folder : folders( services.m_user_data ) )
+			load( services.m_user_data, folder, false );
 
 		return true;
 	}
 
-	void ModLoader::load( const std::string& folder_name ) {
+	void ModLoader::load( const std::string& root, const std::string& folder_name, bool first_party ) {
 		mod_status_t failed{ };
 		failed.m_id               = folder_name;
-		const std::string folder  = std::string( m_services.m_user_data ) + "/mods/" + folder_name;
+		const std::string folder  = root + "/mods/" + folder_name;
 		failed.m_enabled_at_start = true;
+		failed.m_first_party      = first_party;
 		// an error, or a reason it stays off (error false); either way it is listed.
 		const auto fail = [ & ]( const std::string& reason, bool error = true ) {
 			( error ? failed.m_error : failed.m_off ) = reason;
@@ -955,8 +950,11 @@ namespace p2sr::mods {
 		failed.m_practice_only = manifest.m_run_status == mod_run_status_t::practice_only;
 		if( manifest.m_id != folder_name )
 			return fail( "the folder must be named after the mod id (" + manifest.m_id + ")" );
-		if( reserved_id( manifest.m_id ) )
+		if( client_id( manifest.m_id ) )
 			return fail( "the id \"" + manifest.m_id + "\" is reserved for the client's own screens and data" );
+		// a first-party mod keeps its id: the user's copy is refused, never loaded twice.
+		if( !first_party && std::find( m_first_party.begin( ), m_first_party.end( ), manifest.m_id ) != m_first_party.end( ) )
+			return fail( "a mod with the id \"" + manifest.m_id + "\" ships with the client; this copy stays off (remove it from " + root + "/mods)" );
 
 		// the Mods screen's switch; read once, so a change waits for the next start.
 		if( m_services.m_config ) {
@@ -984,6 +982,10 @@ namespace p2sr::mods {
 					return fail( "the file " + file + " is missing" );
 			}
 		}
+
+		// a first-party mod's writable folder is in the user data too.
+		if( !m_services.m_user_data )
+			return fail( "no user data folder for its mod_data folder" );
 
 		instance_t& instance   = *add_instance( );
 		instance.m_manifest    = manifest;
@@ -1100,6 +1102,7 @@ namespace p2sr::mods {
 			unload( **it );
 		m_mods.clear( );
 		m_failed.clear( );
+		m_first_party.clear( );
 		if( m_started ) {
 			m_services.m_events->remove_listeners( this );
 			if( m_services.m_config )
@@ -1128,7 +1131,8 @@ namespace p2sr::mods {
 
 	bool ModLoader::unverified_loaded( ) const noexcept {
 		for( const std::unique_ptr< instance_t >& instance : m_mods ) {
-			if( instance->m_status.m_loaded && instance->m_manifest.native( ) )
+			// a first-party mod ships and is verified with the client itself.
+			if( instance->m_status.m_loaded && instance->m_manifest.native( ) && !instance->m_status.m_first_party )
 				return true;
 		}
 		return false;

@@ -8,10 +8,12 @@
 #include "render_hook.h"
 #include "config.h"
 #include "store.h"
+#include "settings/feature_settings.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
 #include "dropdown.h"
+#include "screen_fade.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
@@ -107,6 +109,87 @@ namespace p2sr::tests {
 
 			return !decode_tga( truncated.data( ), truncated.size( ), image ) && image.m_pixels.empty( ) && !decode_tga( mapped.data( ), mapped.size( ), image ) &&
 			       !decode_tga( sixteen.data( ), sixteen.size( ), image ) && !decode_tga( overrun.data( ), overrun.size( ), image ) && !decode_tga( nullptr, 0, image );
+		}
+
+		// a checked-in JPEG under tests/fixtures/ui. They were made with
+		// Pillow: 16x16 quadrants (red, green, blue, white) at 4:4:4 and
+		// 4:2:0, the same as a progressive file, a 21x13 colour ramp at
+		// 4:2:0 with a restart marker after every MCU, and a 9x9 greyscale
+		// image, 200 above row 4 and 100 below.
+		bool decode_fixture( const char* name, image_t& image ) {
+			const std::string bytes = read_text( fixture_path( ( std::string{ "fixtures/ui/" } + name ).c_str( ) ) );
+			return decode_image( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image );
+		}
+
+		// the pixel at x, y is near the expected colour (JPEG is lossy, and
+		// libjpeg's IDCT and chroma upsampling differ from ours a little).
+		bool pixel_near( const image_t& image, std::int32_t x, std::int32_t y, int red, int green, int blue, int tolerance ) {
+			const std::uint8_t* pixel   = &image.m_pixels[ ( static_cast< std::size_t >( y ) * image.m_width + x ) * 4 ];
+			const bool          matches = std::abs( pixel[ 0 ] - red ) <= tolerance && std::abs( pixel[ 1 ] - green ) <= tolerance && std::abs( pixel[ 2 ] - blue ) <= tolerance && pixel[ 3 ] == 255;
+			if( !matches )
+				std::printf( "  pixel %d,%d is %d %d %d, expected about %d %d %d\n", x, y, pixel[ 0 ], pixel[ 1 ], pixel[ 2 ], red, green, blue );
+
+			return matches;
+		}
+
+		bool test_jpeg_quadrants( ) {
+			for( const char* name : { "quadrants_444.jpg", "quadrants_420.jpg" } ) {
+				image_t image;
+				if( !decode_fixture( name, image ) || image.m_width != 16 || image.m_height != 16 || image.m_pixels.size( ) != 16 * 16 * 4 )
+					return false;
+				if( !pixel_near( image, 3, 3, 220, 40, 40, 10 ) || !pixel_near( image, 12, 3, 40, 200, 60, 10 ) || !pixel_near( image, 3, 12, 50, 80, 230, 10 ) ||
+				    !pixel_near( image, 12, 12, 240, 240, 240, 10 ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		bool test_jpeg_restart_and_grey( ) {
+			image_t ramp;
+			image_t grey;
+
+			// expected values are Pillow's decode of the same files.
+			return decode_fixture( "restart.jpg", ramp ) && ramp.m_width == 21 && ramp.m_height == 13 && pixel_near( ramp, 0, 0, 0, 2, 121, 12 ) &&
+			       pixel_near( ramp, 20, 12, 239, 214, 134, 12 ) && pixel_near( ramp, 10, 6, 120, 108, 130, 12 ) && decode_fixture( "gray.jpg", grey ) && grey.m_width == 9 &&
+			       grey.m_height == 9 && pixel_near( grey, 4, 1, 200, 200, 200, 6 ) && pixel_near( grey, 4, 7, 100, 100, 100, 6 );
+		}
+
+		bool test_jpeg_rejects( ) {
+			image_t image;
+			if( decode_fixture( "progressive.jpg", image ) || !image.m_pixels.empty( ) )
+				return false;
+
+			// cut inside the tables, nothing but the start marker, and noise
+			// after it; a cut inside the coded data must not read past the end.
+			const std::string whole = read_text( fixture_path( "fixtures/ui/quadrants_444.jpg" ) );
+			const auto*       bytes = reinterpret_cast< const std::uint8_t* >( whole.data( ) );
+			std::uint8_t      noise[ 64 ]{ 0xFF, 0xD8 };
+			for( std::size_t index = 2; index < sizeof( noise ); ++index )
+				noise[ index ] = static_cast< std::uint8_t >( index * 37 );
+			if( whole.size( ) < 300 || decode_jpeg( bytes, 100, image ) || decode_jpeg( bytes, 2, image ) || decode_jpeg( noise, sizeof( noise ), image ) || decode_jpeg( nullptr, 0, image ) )
+				return false;
+
+			decode_jpeg( bytes, whole.size( ) - 40, image );
+			return true;
+		}
+
+		// a transform goes into the projection: identity changes nothing, a
+		// translation moves the result by its offset in clip space.
+		bool test_transform_projection( ) {
+			const D3DMATRIX projection = ui_projection( 1600.0f, 900.0f );
+			// column-major, as RmlUi stores it: the translation is in 12..14.
+			float           identity[ 16 ]{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+			const D3DMATRIX same = ui_transformed_projection( identity, projection );
+			if( std::memcmp( &same, &projection, sizeof( D3DMATRIX ) ) != 0 )
+				return false;
+
+			identity[ 12 ]          = 800.0f;
+			const D3DMATRIX moved   = ui_transformed_projection( identity, projection );
+			const float     clip_x  = 0.5f * moved._11 + 0.5f * moved._21 + moved._41;
+			const float     plain_x = 800.5f * projection._11 + projection._41;
+
+			return std::fabs( clip_x - plain_x ) < 1e-5f;
 		}
 
 		bool test_premultiply( ) {
@@ -222,6 +305,40 @@ namespace p2sr::tests {
 
 			return os::decode_sdl_event( focus.m_bytes, 3, events, 8 ) == 1 && events[ 0 ].m_kind == os::input_kind_t::focus_lost && os::decode_sdl_event( moved.m_bytes, 3, events, 8 ) == 0 &&
 			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 && os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
+		}
+
+		// a screen fades in over screen_fade_seconds, eased out, and back
+		// out the same way; turned round midway it starts where it is and
+		// takes only the share of the time that is left to cover.
+		bool test_screen_fade( ) {
+			const double  length = screen_fade_seconds;
+			screen_fade_t fade;
+			if( fade.opacity( 0.0 ) != 0.0f || !fade.done( 0.0 ) )
+				return false;
+
+			fade.start( 1.0f, 10.0 );
+			const float early = fade.opacity( 10.0 + length * 0.25 );
+			const float half  = fade.opacity( 10.0 + length * 0.5 );
+			if( fade.opacity( 10.0 ) != 0.0f || fade.done( 10.0 + length * 0.5 ) || std::fabs( half - 0.75f ) > 1e-4f || early <= 0.0f || early >= half )
+				return false;
+			if( !fade.done( 10.0 + length ) || fade.opacity( 10.0 + length ) != 1.0f || fade.opacity( 99.0 ) != 1.0f )
+				return false;
+
+			// closing: from 1 down to 0 in the full time.
+			fade.start( 0.0f, 20.0 );
+			if( fade.opacity( 20.0 ) != 1.0f || std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || !fade.done( 20.0 + length ) || fade.opacity( 20.0 + length ) != 0.0f )
+				return false;
+
+			// opened again halfway through closing: from 0.25, in 0.75 of the time.
+			fade.start( 1.0f, 20.0 + length * 0.5 );
+			const double end = 20.0 + length * 0.5 + length * 0.75;
+			if( std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || fade.done( end - 1e-6 ) || !fade.done( end ) || fade.opacity( end ) != 1.0f )
+				return false;
+
+			// a fade to where it already is ends at once.
+			fade.start( 1.0f, 30.0 );
+
+			return fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f && length >= 0.1 && length <= 0.15;
 		}
 
 		bool test_dp_ratio( ) {
@@ -380,6 +497,7 @@ namespace p2sr::tests {
 			hud::Hud               m_hud;
 			game_state_t           m_state{ };
 			std::uint64_t          m_frame{ };
+			std::int32_t           m_world_record{ no_time };
 
 			~hud_rig_t( ) {
 				m_hud.remove( );
@@ -411,7 +529,15 @@ namespace p2sr::tests {
 				sources.m_store    = &m_store;
 				sources.m_timer    = &m_timer;
 				sources.m_attempts = &m_attempts;
-				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_hud.install( sources ) )
+				// the boards' WR is m_world_record.
+				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
+				timer_sources.m_config       = &m_config;
+				timer_sources.m_world_record = []( void* context, const char*, std::int32_t& ticks ) {
+					ticks = static_cast< hud_rig_t* >( context )->m_world_record;
+					return ticks != no_time;
+				};
+				timer_sources.m_context = this;
+				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) || !m_hud.install( sources ) )
 					return false;
 
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
@@ -486,6 +612,72 @@ namespace p2sr::tests {
 				             rig.m_hud.time_text( ) );
 
 			return menu && loading && shown && idle && key && tick && splits && practice && hidden;
+		}
+
+		// the splits panel against each comparison (#250): its label, the
+		// deltas, the splits ahead, gold colouring and the finished line.
+		bool test_hud_comparison( ) {
+			hud_rig_t rig;
+			rig.m_world_record = 540;  // 9.00
+			if( !rig.start( ) )
+				return false;
+
+			// a reset with a faster Entry: its gold is 100, Button's stays 183.
+			attempt_t reset{ };
+			std::snprintf( reset.m_map, sizeof( reset.m_map ), "sp_a1_intro2" );
+			std::snprintf( reset.m_category, sizeof( reset.m_category ), "cm" );
+			reset.m_result = attempt_result_t::reset;
+			reset.m_ticks  = 200;
+			const split_t entry[]{ { "Entry", 100 } };
+			rig.m_store.record_attempt( reset, entry, 1 );
+			const std::string folder = rig.m_folder.path( );
+			rig.m_store.close( );
+			if( !rig.m_store.open( folder.c_str( ) ) )
+				return false;
+
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
+			rig.m_timer.set_comparison( timer::comparison_t::best_segments );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+			rig.m_timer.split( "Entry", 1115 );
+			rig.m_timer.split( "Button", 1292 );
+			rig.m_state.m_tick = 1438;
+			rig.frame( );
+
+			// best segments: Entry 1.66, Button 1.66 + 3.05 = 4.71, Exit 9.11.
+			// Button's segment (2.95) beats its gold, Entry's doesn't.
+			const hud::split_row_t* rows = rig.m_hud.splits( );
+			const bool              best = std::strcmp( rig.m_hud.comparison_text( ), "vs Best segments" ) == 0 && rig.m_hud.split_count( ) == 3 &&
+			                  std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 && rows[ 0 ].m_behind && !rows[ 0 ].m_gold && std::strcmp( rows[ 1 ].m_delta, "+0.15" ) == 0 &&
+			                  rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "9.11" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "+0.15" ) == 0;
+
+			// nothing changed: nothing pushed but the time.
+			const std::uint64_t before = rig.m_hud.pushes( );
+			rig.frame( );
+			const bool idle = rig.m_hud.pushes( ) == before;
+
+			// switched to the WR mid-attempt: no split times, so "-".
+			rig.m_timer.set_comparison( timer::comparison_t::world_record );
+			rig.frame( );
+			const bool world = std::strcmp( rig.m_hud.comparison_text( ), "vs WR" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "-" ) == 0 && !rows[ 0 ].m_ahead && !rows[ 0 ].m_behind &&
+			                   rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "-" ) == 0 && rig.m_hud.delta_text( )[ 0 ] == '\0';
+
+			// the finish compares against the WR's time: 9.33 against 9.00.
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 1560, 560, true } );
+			rig.frame( );
+			const bool finished = std::strcmp( rig.m_hud.delta_text( ), "+0.33" ) == 0 && std::strcmp( rig.m_hud.time_text( ), "9.33" ) == 0;
+
+			// and against the PB's (9.41) once switched back.
+			rig.m_timer.set_comparison( timer::comparison_t::personal_best );
+			rig.frame( );
+			const bool personal = std::strcmp( rig.m_hud.comparison_text( ), "vs PB" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
+			                      std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead;
+			if( !( best && idle && world && finished && personal ) )
+				std::printf( "  best=%d idle=%d world=%d finished=%d personal=%d label=%s delta=%s rows=%s %s %s\n", best, idle, world, finished, personal, rig.m_hud.comparison_text( ),
+				             rig.m_hud.delta_text( ), rows[ 0 ].m_delta, rows[ 1 ].m_delta, rows[ 2 ].m_delta );
+
+			return best && idle && world && finished && personal;
 		}
 
 		// segment names from the PB's splits, and the finished line.
@@ -643,24 +835,208 @@ namespace p2sr::tests {
 			return outline;
 		}
 
+		// the navigation's sections as "index:label".
+		std::string sections_outline( const settings::SettingsModel& model ) {
+			std::string outline;
+			for( std::size_t index = 0; index < *model.section_count( ); ++index ) {
+				const settings::section_t& section = model.sections( )[ index ];
+				outline += std::to_string( section.m_index ) + ":" + section.m_label + "|";
+			}
+
+			return outline;
+		}
+
+		// the row with a label in what the model shows now.
+		const settings::row_t* settings_row( const settings::SettingsModel& model, const char* label ) {
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				if( std::strcmp( model.rows( )[ index ].m_label, label ) == 0 )
+					return &model.rows( )[ index ];
+			}
+
+			return nullptr;
+		}
+
+		// the navigation: the client's sections in section order, unknown
+		// ones (an empty section is "General") after them as added, then
+		// each mod as one entry. one section shows at a time, the first at
+		// the start; a mod shows all its sections under headings.
+		bool test_settings_sections( ) {
+			Config config;
+			add_settings_fixture( config );
+			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const bool listed = sections_outline( model ) == "0:Timer|1:Fullgame|2:HUD|3:General|4:Binds|5:alpha|6:zeta|";
+			const bool first  = model.selected( ) == 0 && settings_outline( model ) == "0:Timer|2:Show the timer|2:Decimal places|";
+			const bool hud    = model.select( 2 ) && model.selected( ) == 2 && settings_outline( model ) == "0:HUD|2:HUD scale|";
+			const bool mod    = model.select( 5 ) && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|";
+			const bool out    = !model.select( 7 ) && model.selected( ) == 5;
+
+			// a new section keeps the selection on its section, by name.
+			config.add( { "timer_extra", "client", "Challenge mode", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			model.rebuild( );
+			const bool kept = model.selected( ) == 6 && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|" && model.sections( )[ 1 ].m_label == std::string( "Challenge mode" );
+
+			return listed && first && hud && mod && out && kept;
+		}
+
+		// values as text, ranges, the per-profile flag and a key conflict.
 		bool test_settings_rows( ) {
 			Config config;
 			add_settings_fixture( config );
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			// the client first with its sections in order (an empty section is
-			// "General"), then the mods by id.
-			const std::string expected = "0:Client|1:Timer|2:Show the timer|2:Decimal places|1:HUD|2:HUD scale|1:General|2:Demo name|1:Binds|2:Restart|"
-			                             "0:alpha|1:Binds|2:Reset alpha|0:zeta|1:Display|2:Show zeta|";
-			if( settings_outline( model ) != expected || model.shown( ) != 7 || model.total( ) != 7 )
-				return false;
+			const settings::row_t* shown  = settings_row( model, "Show the timer" );
+			const settings::row_t* digits = settings_row( model, "Decimal places" );
+			const bool             timer  = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits && std::strcmp( digits->m_value, "3" ) == 0 &&
+			                   std::strcmp( digits->m_note, "0 to 3" ) == 0 && digits->m_per_profile;
+			model.select( 1 );
+			const settings::row_t* scale = settings_row( model, "HUD scale" );
+			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && std::strcmp( scale->m_note, "0.5 to 2" ) == 0;
+			model.select( 2 );
+			const settings::row_t* name    = settings_row( model, "Demo name" );
+			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
+			model.select( 3 );
+			const settings::row_t* restart = settings_row( model, "Restart" );
+			const bool             binds   = restart && std::strcmp( restart->m_value, "S" ) == 0 && restart->m_conflict && std::strcmp( restart->m_note, "Also bound to Reset alpha" ) == 0;
+			model.select( 4 );
+			const settings::row_t* reset = settings_row( model, "Reset alpha" );
 
-			// values as text, ranges, the per-profile flag and a key conflict.
-			const settings::row_t* rows = model.rows( );
-			return rows[ 2 ].m_on && std::strcmp( rows[ 2 ].m_value, "On" ) == 0 && std::strcmp( rows[ 3 ].m_value, "3" ) == 0 && std::strcmp( rows[ 3 ].m_note, "0 to 3" ) == 0 &&
-			       rows[ 3 ].m_per_profile && std::strcmp( rows[ 5 ].m_value, "1" ) == 0 && std::strcmp( rows[ 5 ].m_note, "0.5 to 2" ) == 0 && std::strcmp( rows[ 7 ].m_value, "run" ) == 0 &&
-			       std::strcmp( rows[ 9 ].m_value, "S" ) == 0 && rows[ 9 ].m_conflict && std::strcmp( rows[ 9 ].m_note, "Also bound to Reset alpha" ) == 0 && rows[ 12 ].m_conflict;
+			return timer && hud && general && binds && reset && reset->m_conflict;
+		}
+
+		// a feature row's problem among the client's errors, without the
+		// row's name; a group's problem for the group's rows (#263).
+		bool test_feature_reason( ) {
+			const std::vector< std::string > errors{ "hold_fov_extra: not this one", "hold_fov: the reset wasn't found", "hud unavailable: the UI can't draw",
+			                                         "performance fixes: no signatures for this OS yet" };
+			const char*                      fov         = settings::feature_reason( feature_t::hold_fov, errors );
+			const char*                      hud         = settings::feature_reason( feature_t::hud, errors );
+			const char*                      performance = settings::feature_reason( feature_t::shadow_cull, errors );
+			return fov && std::strcmp( fov, "the reset wasn't found" ) == 0 && hud && std::strcmp( hud, "the UI can't draw" ) == 0 && performance &&
+			       std::strcmp( performance, "no signatures for this OS yet" ) == 0 && !settings::feature_reason( feature_t::pb_ghost, errors ) &&
+			       !settings::feature_reason( feature_t::count, errors );
+		}
+
+		// the switchable feature rows as settings rows (#263): saved values
+		// reach the client, a player's edit applies, a console change follows
+		// without applying twice, and a row that can't be used is locked with
+		// its reason and no reset; a practice tool only in practice mode.
+		// each switch sits with its feature's settings, one switch turns
+		// every performance row off and on (#289), and a wide rate steps in
+		// large steps or takes a typed value.
+		bool test_feature_settings( ) {
+			struct client_t {
+				feature_values_t           values{ default_features( ) };
+				run_mode_t                 mode{ run_mode_t::run };
+				int                        applied{ };
+				settings::FeatureSettings* rows{ };
+			} client;
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context = &client;
+			sources.m_apply   = []( void* context, feature_t which, int value ) {
+                auto& self                                         = *static_cast< client_t* >( context );
+                self.values[ static_cast< std::size_t >( which ) ] = value;
+                ++self.applied;
+			};
+			sources.m_available = []( void*, feature_t which ) {
+				return which != feature_t::hold_fov;
+			};
+			sources.m_reason = []( void*, feature_t which ) {
+				return which == feature_t::hold_fov ? "the reset wasn't found" : static_cast< const char* >( nullptr );
+			};
+			sources.m_mode = []( void* context ) {
+				return static_cast< client_t* >( context )->mode;
+			};
+			// what Fixes::set_performance does through the client: every
+			// performance row to 0, or back to its default.
+			sources.m_set_performance = []( void* context, bool on ) {
+				auto& self = *static_cast< client_t* >( context );
+				for( std::size_t index = 0; index < feature_count; ++index ) {
+					if( feature_table[ index ].m_group != feature_group_t::performance )
+						continue;
+
+					self.values[ index ] = on ? feature_table[ index ].m_default : 0;
+					self.rows->set( static_cast< feature_t >( index ), self.values[ index ] );
+				}
+			};
+
+			Config                    config;
+			settings::FeatureSettings rows;
+			client.rows = &rows;
+			bool ok     = rows.install( config, sources );
+
+			// a setting per row a player switches; none that would switch off
+			// the way into the menus. every saved value went to the client.
+			std::size_t listed = 0;
+			for( std::size_t index = 0; index < feature_count; ++index )
+				listed += settings::FeatureSettings::listed( static_cast< feature_t >( index ) ) ? 1 : 0;
+			const setting_id_t ghost = config.find( "feature_pb_ghost" );
+			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
+			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 3;
+			const setting_info_t* rate_info = config.info( rate );
+			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
+			     std::strcmp( config.info( ghost )->m_description, "Race a replay of your best run." ) == 0;
+
+			// each switch with the settings it belongs to.
+			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
+			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_hold_fov" ) )->m_section, "Fixes" ) == 0;
+
+			// the player's edit, through the settings list.
+			settings::SettingsModel model( config );
+			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+			model.set_query( "PB ghost" );
+			ok = ok && model.toggle( ghost ) && client.values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] == 1;
+
+			// p2sr_feature: the setting follows, nothing is applied again.
+			const int applied = client.applied;
+			ok                = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.applied == applied && !rows.set( feature_t::main_menu, 0 );
+
+			// a row that couldn't start: locked, with why.
+			model.set_query( "Keep my field of view" );
+			const settings::row_t* fov = settings_row( model, "Keep my field of view" );
+			ok                         = ok && fov && fov->m_locked && std::strcmp( fov->m_note, "Unavailable: the reset wasn't found" ) == 0 && !model.toggle( config.find( "feature_hold_fov" ) );
+
+			// a practice tool: locked in run mode, free in practice mode.
+			model.set_query( "Noclip" );
+			const settings::row_t* noclip = settings_row( model, "Noclip" );
+			ok                            = ok && noclip && noclip->m_locked && std::strncmp( noclip->m_note, "Practice mode only", 18 ) == 0;
+			client.mode                   = run_mode_t::practice;
+			model.rebuild( );
+			noclip = settings_row( model, "Noclip" );
+			ok     = ok && noclip && !noclip->m_locked && !noclip->m_note[ 0 ] && model.toggle( config.find( "feature_noclip" ) );
+
+			// a fix not approved for runs yet: a note, not locked.
+			model.set_query( "Skip unseen shadow depth maps" );
+			const settings::row_t* cull = settings_row( model, "Skip unseen shadow depth maps" );
+			ok                          = ok && cull && !cull->m_locked && std::strncmp( cull->m_note, "Not approved for runs", 21 ) == 0;
+
+			// a locked row can't be reset either.
+			ok = ok && !model.reset( config.find( "feature_hold_fov" ) );
+
+			// the switch for all performance rows: off switches every one
+			// off, and it follows the rows (one row on is on again).
+			const setting_id_t all     = config.find( settings::FeatureSettings::performance_setting );
+			const auto         rate_at = static_cast< std::size_t >( feature_t::partner_view_fps );
+			model.set_query( "All performance fixes" );
+			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
+			ok                             = ok && all != invalid_setting && all_row && !all_row->m_locked && config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
+			     client.values[ rate_at ] == 0 && config.integer( rate ) == 0 && !config.toggle( config.find( "feature_shadow_cull" ) );
+			ok = ok && rows.set( feature_t::shadow_cull, 1 ) && config.toggle( all ) && rows.set( feature_t::shadow_cull, 0 ) && !config.toggle( all ) && model.toggle( all ) && config.toggle( all ) &&
+			     client.values[ rate_at ] == 120 && config.integer( rate ) == 120;
+
+			// a rate up to 1000 steps by 50 on a grid and takes a typed value.
+			model.set_query( "Partner view rate" );
+			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
+			ok                              = ok && rate_row && rate_row->m_step == 50.0f && model.step( rate, 1 ) && config.integer( rate ) == 150 && model.set_value( rate, "144" ) &&
+			     config.integer( rate ) == 144 && model.step( rate, -1 ) && config.integer( rate ) == 100 && client.values[ rate_at ] == 100;
+
+			rows.remove( );
+			return ok;
 		}
 
 		bool test_settings_search( ) {
@@ -668,17 +1044,23 @@ namespace p2sr::tests {
 			add_settings_fixture( config );
 			settings::SettingsModel model( config );
 
-			// matches labels, descriptions and owners, without case; headings
-			// stay only for groups with matches.
+			// matches labels, descriptions and owners, without case, across
+			// every section; headings stay only for groups with matches.
 			model.set_query( "SCALES" );
-			const bool description = settings_outline( model ) == "0:Client|1:HUD|2:HUD scale|" && model.shown( ) == 1;
+			const bool description = settings_outline( model ) == "0:Client|1:HUD|2:HUD scale|" && model.selected( ) == -1;
 			model.set_query( "zeta" );
 			const bool owner = settings_outline( model ) == "0:zeta|1:Display|2:Show zeta|";
+			model.set_query( "s" );
+			const bool every = settings_outline( model ).rfind( "0:Client|1:Timer|2:Show the timer|", 0 ) == 0 && *model.row_count( ) == 16;
 			model.set_query( "nothing like this" );
-			const bool none = *model.row_count( ) == 0 && model.shown( ) == 0;
+			const bool none = *model.row_count( ) == 0;
+
+			// picking a section ends the search; an empty search goes back to it.
+			const bool picked = model.select( 1 ) && !model.query( )[ 0 ] && settings_outline( model ) == "0:HUD|2:HUD scale|";
+			model.set_query( "zeta" );
 			model.set_query( "" );
 
-			return description && owner && none && model.shown( ) == 7;
+			return description && owner && every && none && picked && model.selected( ) == 1 && settings_outline( model ) == "0:HUD|2:HUD scale|";
 		}
 
 		// a choice row shows its label; step wraps around, set takes an id,
@@ -695,7 +1077,7 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const settings::row_t& row    = model.rows( )[ 2 ];
+			const settings::row_t& row    = model.rows( )[ 1 ];
 			const bool             shown  = row.m_type == static_cast< std::int32_t >( setting_type_t::choice ) && std::strcmp( row.m_value, "Personal best" ) == 0 && !row.m_note[ 0 ];
 			const bool             back   = model.step( compare, -1 ) && std::strcmp( config.text( compare ), "none" ) == 0 && std::strcmp( row.m_value, "Nothing" ) == 0;
 			const bool             around = model.step( compare, 1 ) && model.step( compare, 1 ) && std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && model.current_choice( compare ) == 1;
@@ -896,11 +1278,17 @@ namespace p2sr::tests {
 			const setting_id_t scale  = config.find( "hud_scale" );
 			model.set_value( digits, "1" );
 			model.set_value( scale, "2" );
+			model.set_query( "a" );
+			const settings::row_t* digits_row = settings_row( model, "Decimal places" );
+			const settings::row_t* scale_row  = settings_row( model, "HUD scale" );
+			if( !digits_row || !scale_row )
+				return false;
+
 			model.set_profile( config_profile_t::practice );
-			const bool switched = config.profile( ) == config_profile_t::practice && std::strcmp( model.rows( )[ 3 ].m_value, "3" ) == 0 && std::strcmp( model.rows( )[ 5 ].m_value, "2" ) == 0;
+			const bool switched = config.profile( ) == config_profile_t::practice && std::strcmp( digits_row->m_value, "3" ) == 0 && std::strcmp( scale_row->m_value, "2" ) == 0;
 			model.set_profile( config_profile_t::challenge_mode );
 
-			return switched && std::strcmp( model.rows( )[ 3 ].m_value, "1" ) == 0;
+			return switched && std::strcmp( digits_row->m_value, "1" ) == 0;
 		}
 
 		// - and + move a number by its step and stop at the range's ends.
@@ -915,7 +1303,8 @@ namespace p2sr::tests {
 			const bool         whole  = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) && model.step( digits, 1 ) && config.integer( digits ) == 3;
 
 			// 0.5 to 2 crosses in 30 presses of 0.05.
-			const bool decimal = model.rows( )[ 5 ].m_step == 0.05f && model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f && model.step( scale, -1 ) &&
+			model.select( 1 );
+			const bool decimal = model.rows( )[ 1 ].m_step == 0.05f && model.step( scale, 1 ) && std::fabs( config.decimal( scale ) - 1.05f ) < 1e-6f && model.step( scale, -1 ) &&
 			                     model.step( scale, -1 ) && std::fabs( config.decimal( scale ) - 0.95f ) < 1e-6f;
 			for( int press = 0; press < 40; ++press )
 				model.step( scale, -1 );
@@ -1066,11 +1455,19 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 			const bool shown = screen.showing( ) && ui.showing( menu::MenuScreen::screen_id ) && screen.view( ).m_has_continue &&
 			                   std::strcmp( screen.view( ).m_continue_name, "Portal Carousel" ) == 0;
+			// the pictures behind it start at the Continue chamber and drift.
+			const ChamberBackdrop& backdrop = screen.backdrop( );
+			const bool             pictures = std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) != 0;
 			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id );
-			state.m_map[ 0 ]  = '\0';
+			const bool hidden = !screen.showing( ) && !ui.showing( menu::MenuScreen::screen_id ) && !backdrop.cycling( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0;
+			// with the cycling setting off the menu comes back to one still picture.
+			const setting_id_t cycle = config.find( menu::MenuScreen::cycle_pictures_setting );
+			config.set_toggle( cycle, false );
+			state.m_map[ 0 ] = '\0';
 			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
+			const bool still = cycle != invalid_setting && screen.showing( ) && !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
+			                   std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0;
 
 			// Up stops at the top, Down walks to Quit and stops, Right and Left
 			// reach the Continue card and come back.
@@ -1098,7 +1495,7 @@ namespace p2sr::tests {
 				std::printf( "  got: %s\n", log.m_log.c_str( ) );
 
 			screen.remove( );
-			return shown && hidden && top && bottom && card && stays && back && practice && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
+			return shown && pictures && hidden && still && top && bottom && card && stays && back && practice && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
 			       events.listener_count( event_t::frame ) == 0;
 		}
 
@@ -1118,26 +1515,35 @@ namespace p2sr::tests {
 		    { "ui tga uncompressed", test_tga_uncompressed },
 		    { "ui tga rle", test_tga_rle },
 		    { "ui tga rejects", test_tga_rejects },
+		    { "ui jpeg quadrants", test_jpeg_quadrants },
+		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
+		    { "ui jpeg rejects", test_jpeg_rejects },
 		    { "ui premultiply", test_premultiply },
 		    { "ui projection", test_projection },
+		    { "ui transform projection", test_transform_projection },
 		    { "ui colour", test_colour },
 		    { "ui keys", test_keys },
 		    { "ui sdl keys", test_sdl_keys },
 		    { "ui sdl events", test_sdl_events },
 		    { "ui dp ratio", test_dp_ratio },
+		    { "ui screen fade", test_screen_fade },
 		    { "ui without device", test_ui_without_device },
 		    { "ui lists", test_ui_lists },
 		    { "ui file paths", test_ui_file_paths },
 		    { "hud speed", test_hud_speed },
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },
+		    { "hud comparison", test_hud_comparison },
 		    { "hud reset rows", test_hud_reset_rows },
 		    { "hud session", test_hud_session },
 		    { "hud cost", test_hud_cost },
 		    { "settings keys", test_settings_keys },
 		    { "settings capture keys", test_capture_keys },
+		    { "settings sections", test_settings_sections },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
+		    { "settings feature reason", test_feature_reason },
+		    { "settings feature rows", test_feature_settings },
 		    { "settings edits", test_settings_edits },
 		    { "settings choice", test_settings_choice },
 		    { "dropdown", test_dropdown },

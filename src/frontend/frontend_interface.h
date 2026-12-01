@@ -1,5 +1,6 @@
 #pragma once
 
+#include "interface_factory.h"
 #include "module.h"
 #include "sdk.h"
 
@@ -17,8 +18,7 @@ namespace p2sr::frontend {
 			return nullptr;
 
 		const Module module{ module_name };
-		const auto   factory = module ? module.export_function< sdk::create_interface_fn_t >( "CreateInterface" ) : nullptr;
-		return factory ? factory( version, nullptr ) : nullptr;
+		return module ? sdk::InterfaceFactory{ module }.get( version ) : nullptr;
 	}
 
 }

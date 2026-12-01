@@ -1,0 +1,305 @@
+#include "feature_settings.h"
+
+#include "text.h"
+
+#include <cctype>
+#include <cstdio>
+#include <cstring>
+
+namespace p2sr::settings {
+	namespace {
+		// a row's section and label in the settings list: each switch leads
+		// the section of the settings it belongs to (the client adds these
+		// before the features add theirs). every row a player switches has
+		// one; the rest are left out (FeatureSettings::listed).
+		struct row_label_t {
+			feature_t   m_feature;
+			const char* m_section;
+			const char* m_label;
+		};
+
+		constexpr row_label_t row_labels[]{
+		    { feature_t::cm_timer, "Timer", "Challenge mode timer" },
+		    { feature_t::auto_restart, "Challenge mode", "Restart behind PB pace" },
+		    { feature_t::pb_ghost, "Challenge mode", "PB ghost" },
+		    { feature_t::coop_link, "Challenge mode", "Coop link" },
+		    { feature_t::autosplitter, "Fullgame", "Fullgame autosplitter" },
+		    { feature_t::load_removal, "Fullgame", "Load removal" },
+		    { feature_t::savestates, "Practice", "Savestates" },
+		    { feature_t::teleports, "Practice", "Bookmarks" },
+		    { feature_t::noclip, "Practice", "Noclip" },
+		    { feature_t::timescale, "Practice", "Timescale" },
+		    { feature_t::segment_loops, "Practice", "Segment loops" },
+		    { feature_t::triggers, "Triggers", "Split triggers" },
+		    { feature_t::trigger_view, "Triggers", "Show triggers" },
+		    { feature_t::trigger_editor, "Triggers", "Trigger editor" },
+		    { feature_t::hud, "HUD", "HUD" },
+		    { feature_t::auto_demos, "Demos", "Auto demos" },
+		    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
+		    { feature_t::console, "Console", "Client console" },
+		    { feature_t::hide_stock_menu, "Menu", "Hide the game's main menu" },
+		    { feature_t::lean_mounts, "Menu", "Lean content mounts" },
+		    { feature_t::loading_screen, "Menu", "Client loading screen" },
+		    { feature_t::hide_cm_popup, "Menu", "Hide challenge mode popups" },
+		    { feature_t::coop_lobby, "Menu", "Client coop lobby" },
+		    { feature_t::hold_fov, "Fixes", "Keep my field of view" },
+
+		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter" },
+		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache" },
+		    { feature_t::multicore, "Performance", "Keep multicore rendering" },
+		    { feature_t::flashlight_flush, "Performance", "Faster flashlight flush" },
+		    { feature_t::xinput_throttle, "Performance", "Fewer controller probes" },
+		    { feature_t::occlusion_skip, "Performance", "Skip empty occlusion pass" },
+		    { feature_t::vgui_shadow_skip, "Performance", "No shadows from in-world screens" },
+		    { feature_t::shadow_depth_reuse, "Performance", "Reuse shadow depth maps" },
+		    { feature_t::shadow_cull, "Performance", "Skip unseen shadow depth maps" },
+		    { feature_t::partner_view_fps, "Performance", "Partner view rate" },
+		    { feature_t::shadow_depth_fps, "Performance", "Shadow depth refresh rate" },
+		    { feature_t::vgui_screen_fps, "Performance", "In-world screen rate" },
+		    { feature_t::frame_queue_depth, "Performance", "Render queue depth" },
+		    { feature_t::load_screen_delays, "Performance", "Skip loading screen delays" },
+		    { feature_t::load_progress_fps, "Performance", "Loading screen repaint rate" },
+		};
+
+		const row_label_t* row_of( feature_t which ) noexcept {
+			for( const row_label_t& row : row_labels ) {
+				if( row.m_feature == which )
+					return &row;
+			}
+
+			return nullptr;
+		}
+
+		bool performance_row( feature_t which ) noexcept {
+			return feature_info( which ).m_group == feature_group_t::performance;
+		}
+
+		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
+
+		// what the config keeps a pointer to for as long as it lives: the
+		// setting names ("feature_<row>") and the descriptions (the row's
+		// help as a sentence). static, so they outlive any Config.
+		char setting_names[ feature_count ][ 48 ]{ };
+		char descriptions[ feature_count ][ 256 ]{ };
+
+		void fill_texts( std::size_t index ) noexcept {
+			std::snprintf( setting_names[ index ], sizeof( setting_names[ index ] ), "feature_%s", feature_table[ index ].m_name );
+			std::snprintf( descriptions[ index ], sizeof( descriptions[ index ] ), "%s.", feature_table[ index ].m_help );
+			descriptions[ index ][ 0 ] = static_cast< char >( std::toupper( static_cast< unsigned char >( descriptions[ index ][ 0 ] ) ) );
+		}
+
+		// "name: text", "name unavailable: text" or "name text": the text
+		// after the name.
+		const char* after_prefix( const char* line, const char* name ) noexcept {
+			const std::size_t length = std::strlen( name );
+			if( std::strncmp( line, name, length ) != 0 || ( line[ length ] != ':' && line[ length ] != ' ' ) )
+				return nullptr;
+
+			constexpr const char unavailable[]{ " unavailable:" };
+			const char*          rest = line + length;
+			if( std::strncmp( rest, unavailable, sizeof( unavailable ) - 1 ) == 0 )
+				rest += sizeof( unavailable ) - 1;
+			while( *rest == ':' || *rest == ' ' )
+				++rest;
+			return rest;
+		}
+	}
+
+	const char* feature_reason( feature_t which, const std::vector< std::string >& errors ) noexcept {
+		const auto index = static_cast< std::size_t >( which );
+		if( index >= feature_count )
+			return nullptr;
+
+		for( const std::string& error : errors ) {
+			if( const char* rest = after_prefix( error.c_str( ), feature_table[ index ].m_name ) )
+				return rest;
+		}
+
+		// a whole group that didn't install says so once.
+		if( feature_table[ index ].m_group == feature_group_t::performance ) {
+			for( const std::string& error : errors ) {
+				if( const char* rest = after_prefix( error.c_str( ), "performance fixes" ) )
+					return rest;
+			}
+		}
+
+		return nullptr;
+	}
+
+	FeatureSettings::~FeatureSettings( ) {
+		remove( );
+	}
+
+	bool FeatureSettings::listed( feature_t which ) noexcept {
+		return row_of( which ) != nullptr;
+	}
+
+	bool FeatureSettings::install( Config& config, const sources_t& sources ) {
+		if( m_installed )
+			return true;
+
+		m_config  = &config;
+		m_sources = sources;
+		m_ids.fill( invalid_setting );
+		m_performance = invalid_setting;
+		bool ok       = true;
+		for( const row_label_t& label : row_labels ) {
+			const auto            index = static_cast< std::size_t >( label.m_feature );
+			const feature_info_t& row   = feature_table[ index ];
+			// the switch for every performance row leads their section.
+			if( performance_row( label.m_feature ) && m_performance == invalid_setting && m_sources.m_set_performance ) {
+				m_performance = config.find( performance_setting );
+				if( m_performance == invalid_setting )
+					m_performance = config.add( { performance_setting, "client", label.m_section, "All performance fixes",
+					                              "Switches every performance fix below off, or back on, at once: off before a run that has to be verified.",
+					                              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
+				ok = ok && m_performance != invalid_setting;
+			}
+
+			fill_texts( index );
+			const bool     toggle = row.m_maximum <= 1;
+			setting_info_t info{ setting_names[ index ],
+			                     "client",
+			                     label.m_section,
+			                     label.m_label,
+			                     descriptions[ index ],
+			                     toggle ? setting_type_t::toggle : setting_type_t::integer,
+			                     static_cast< double >( row.m_default ),
+			                     0.0,
+			                     toggle ? 0.0 : static_cast< double >( row.m_maximum ),
+			                     nullptr,
+			                     false };
+			// a client started again finds its settings still there.
+			m_ids[ index ] = config.find( info.m_name );
+			if( m_ids[ index ] == invalid_setting )
+				m_ids[ index ] = config.add( info );
+			if( m_ids[ index ] == invalid_setting ) {
+				ok = false;
+				continue;
+			}
+
+			// the saved value, which the config applied as the setting was added.
+			if( m_sources.m_apply )
+				m_sources.m_apply( m_sources.m_context, label.m_feature, value( index ) );
+		}
+
+		ok          = config.add_listener( &on_change, this ) && ok;
+		m_installed = true;
+		follow_performance( );
+		return ok;
+	}
+
+	void FeatureSettings::remove( ) {
+		if( !m_installed )
+			return;
+
+		m_config->remove_listener( &on_change, this );
+		m_installed = false;
+	}
+
+	feature_t FeatureSettings::feature_of( setting_id_t setting ) const noexcept {
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			if( m_ids[ index ] == setting && setting != invalid_setting )
+				return static_cast< feature_t >( index );
+		}
+
+		return feature_t::count;
+	}
+
+	int FeatureSettings::value( std::size_t index ) const noexcept {
+		return feature_table[ index ].m_maximum <= 1 ? ( m_config->toggle( m_ids[ index ] ) ? 1 : 0 ) : m_config->integer( m_ids[ index ] );
+	}
+
+	bool FeatureSettings::follow_performance( ) {
+		if( m_performance == invalid_setting )
+			return false;
+
+		bool on{ };
+		for( std::size_t index = 0; index < feature_count; ++index )
+			on = on || ( performance_row( static_cast< feature_t >( index ) ) && m_ids[ index ] != invalid_setting && value( index ) != 0 );
+
+		m_writing          = true;
+		const bool written = m_config->toggle( m_performance ) != on && m_config->set_toggle( m_performance, on );
+		m_writing          = false;
+		return written;
+	}
+
+	bool FeatureSettings::set( feature_t which, int value ) {
+		const auto index = static_cast< std::size_t >( which );
+		if( !m_installed || index >= feature_count || m_ids[ index ] == invalid_setting )
+			return false;
+
+		m_writing     = true;
+		const bool ok = feature_table[ index ].m_maximum <= 1 ? m_config->set_toggle( m_ids[ index ], value != 0 ) : m_config->set_integer( m_ids[ index ], value );
+		m_writing     = false;
+		follow_performance( );
+		if( ok )
+			m_config->save( );
+		return ok;
+	}
+
+	void FeatureSettings::on_change( void* context, setting_id_t setting ) {
+		auto& self = *static_cast< FeatureSettings* >( context );
+		if( self.m_writing )
+			return;
+
+		// the switch for all of them does what p2sr_performance does: each
+		// row comes back through set( ). when nothing could change, the
+		// switch goes back to what the rows say.
+		if( setting == self.m_performance ) {
+			self.m_sources.m_set_performance( self.m_sources.m_context, self.m_config->toggle( setting ) );
+			if( self.follow_performance( ) )
+				self.m_config->save( );
+			return;
+		}
+
+		const feature_t which = self.feature_of( setting );
+		if( which == feature_t::count )
+			return;
+
+		if( self.m_sources.m_apply )
+			self.m_sources.m_apply( self.m_sources.m_context, which, self.value( static_cast< std::size_t >( which ) ) );
+		if( performance_row( which ) )
+			self.follow_performance( );
+	}
+
+	bool FeatureSettings::row_state( void* context, setting_id_t setting, char* note, std::size_t size ) {
+		const auto&      self        = *static_cast< const FeatureSettings* >( context );
+		const sources_t& sources     = self.m_sources;
+		const auto       unavailable = [ & ]( feature_t which ) {
+            const char* reason = sources.m_reason ? sources.m_reason( sources.m_context, which ) : nullptr;
+            std::snprintf( note, size, "Unavailable: %s", reason && reason[ 0 ] ? reason : "it couldn't start in this game session" );
+            return true;
+		};
+
+		// the switch for all of them works while any of them does.
+		if( setting == self.m_performance && setting != invalid_setting ) {
+			for( std::size_t index = 0; index < feature_count; ++index ) {
+				const auto which = static_cast< feature_t >( index );
+				if( performance_row( which ) && self.m_ids[ index ] != invalid_setting && ( !sources.m_available || sources.m_available( sources.m_context, which ) ) ) {
+					copy_text( note, size, pending_note );
+					return false;
+				}
+			}
+
+			return unavailable( feature_t::frame_limiter );
+		}
+
+		const feature_t which = self.feature_of( setting );
+		if( which == feature_t::count )
+			return false;
+
+		if( sources.m_available && !sources.m_available( sources.m_context, which ) )
+			return unavailable( which );
+
+		const run_status_t status = feature_info( which ).m_run_status;
+		const run_mode_t   mode   = sources.m_mode ? sources.m_mode( sources.m_context ) : run_mode_t::run;
+		if( status == run_status_t::practice_only && mode == run_mode_t::run ) {
+			copy_text( note, size, "Practice mode only: switch with Run / Practice in the pause menu" );
+			return true;
+		}
+		if( status == run_status_t::pending_approval )
+			copy_text( note, size, pending_note );
+		return false;
+	}
+}

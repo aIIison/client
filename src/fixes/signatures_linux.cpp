@@ -39,7 +39,8 @@ namespace p2sr::game {
 			// inlined into its three callers), shadow_depth_reuse and
 			// shadow_depth_fps (#215), frame_queue_depth (#216). partner_view_fps
 			// and vgui_screen_fps are unavailable on every OS for now;
-			// xinput_throttle doesn't apply (no XInput).
+			// xinput_throttle doesn't apply (no XInput); hold_fov's fov_* fields:
+			// #232.
 			return signatures;
 		}
 

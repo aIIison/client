@@ -8,10 +8,6 @@
 
 namespace p2sr::practice {
 	namespace {
-		bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept {
-			return chapter < cm::chapter_count && map.m_mode == cm_chapters[ chapter ].m_mode && map.m_chapter == cm_chapters[ chapter ].m_number;
-		}
-
 		const ui_field_t row_fields[]{
 		    { "index", ui_value_t::integer, offsetof( map_row_t, m_index ), 0 },
 		    { "number", ui_value_t::text, offsetof( map_row_t, m_number ), sizeof( map_row_t::m_number ) },
@@ -29,7 +25,7 @@ namespace p2sr::practice {
 		const cm_map_t* maps = game_maps( );
 		std::size_t     count{ };
 		for( std::size_t index = 0; index < game_map_count && count < capacity; ++index ) {
-			if( !in_chapter( maps[ index ], chapter ) )
+			if( !cm::in_chapter( maps[ index ], chapter ) )
 				continue;
 
 			map_row_t& row = rows[ count++ ];
@@ -49,7 +45,7 @@ namespace p2sr::practice {
 				continue;
 
 			for( std::size_t candidate = 0; candidate < cm::chapter_count; ++candidate ) {
-				if( in_chapter( maps[ entry ], candidate ) ) {
+				if( cm::in_chapter( maps[ entry ], candidate ) ) {
 					chapter = candidate;
 					index   = static_cast< std::int32_t >( entry );
 					return true;
@@ -79,19 +75,19 @@ namespace p2sr::practice {
 		if( Config* config = m_sources.m_config ) {
 			m_last_map = config->find( last_map_setting );
 			if( m_last_map == invalid_setting )
-				m_last_map = config->add( { last_map_setting, "client", "Practice", "Last practice map", "The map the Practice screen started last; it opens there.",
+				m_last_map = config->add( { last_map_setting, "client", "Menu", "Last practice map", "The map the Practice screen started last; it opens there.",
 				                            setting_type_t::text, 0.0, 0.0, 0.0, "", false } );
 		}
 
 		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( "practice" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		bool bound = text( "badge", m_badge, sizeof( m_badge ) ) && ui.bind_toggle( m_model, "legal", &m_legal ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "name", m_name, sizeof( m_name ) ) && text( "file", m_file, sizeof( m_file ) ) && text( "where", m_where, sizeof( m_where ) ) &&
 		             ui.bind_integer( m_model, "chapter", &m_chapter_value ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
 		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( map_row_t ), &m_row_count ) &&
@@ -157,29 +153,20 @@ namespace p2sr::practice {
 		if( m_open )
 			return true;
 
-		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		// a map that starts closes it, so it watches frames only while open.
-		if( m_open && m_sources.m_events )
-			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
 		return m_open;
 	}
 
 	void PracticeScreen::close( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-		if( m_installed && m_open )
-			m_sources.m_ui->close( screen_id );
+		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 	}
 
 	void PracticeScreen::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
-			return;
-
-		copy_text( m_badge, text );
-		m_legal = legal;
-		publish( );
+		if( m_badge.set( text, legal ) )
+			publish( );
 	}
 
 	// the chapter's rows, and the selection's card; the selection stays when
@@ -205,6 +192,7 @@ namespace p2sr::practice {
 			std::snprintf( m_where, sizeof( m_where ), "Map %s \xC2\xB7 %s %u", m_rows[ row ].m_number, map.m_mode == cm_mode_t::coop ? "Coop course" : "Chapter",
 			               static_cast< unsigned >( map.m_chapter ) );
 		}
+		m_backdrop.select( m_selected >= 0 ? game_maps( )[ m_selected ].m_file : nullptr );
 		publish( );
 	}
 
@@ -293,10 +281,13 @@ namespace p2sr::practice {
 		}
 	}
 
-	// only while open: a map that runs or the switch going off closes it.
+	// only while open: a map that runs or the switch going off closes it, and
+	// a quick run of selections shows its last map's picture once it settles.
 	void PracticeScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< PracticeScreen* >( context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || ( event.m_state->m_map[ 0 ] != '\0' && !event.m_state->m_loading ) )
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
 			screen->close( );
+		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			screen->publish( );
 	}
 }

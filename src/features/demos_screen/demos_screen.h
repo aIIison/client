@@ -1,9 +1,11 @@
 #pragma once
 
 #include "boards/demo_watch.h"
+#include "chamber_backdrop.h"
 #include "events.h"
 #include "store.h"
 #include "ui.h"
+#include "screen_shared.h"
 
 #include <atomic>
 #include <cstddef>
@@ -52,9 +54,6 @@ namespace p2sr::demos {
 	// else "Other". The index keeps no category, so it comes from the map.
 	const char* demo_category( const char* map ) noexcept;
 
-	// true for a demo of an attempt that was reset (its name ends in _reset.dem).
-	bool reset_demo( const char* file ) noexcept;
-
 	// the rows of index (newest first) that pass the filters: map (null or
 	// empty for every map) and PBs only. sizes holds each entry's file
 	// size, missing_file when it isn't there. returns the row count.
@@ -75,8 +74,9 @@ namespace p2sr::demos {
 
 	class DemosScreen {
 	public:
-		static constexpr const char* screen_id = "demos";
-		static constexpr const char* document  = "screens/demos/demos.rml";
+		static constexpr const char* screen_id  = "demos";
+		static constexpr const char* model_name = "demos";
+		static constexpr const char* document   = "screens/demos/demos.rml";
 
 		// the frames a played demo may take to start before the screen gives
 		// up on it and comes back (loads don't count).
@@ -212,7 +212,7 @@ namespace p2sr::demos {
 		char                      m_size[ 16 ]{ };
 		bool                      m_pb{ };
 		bool                      m_missing{ };
-		bool                      m_legal{ true };
-		char                      m_badge[ 40 ]{ };
+		screen_badge_t            m_badge;
+		ChamberBackdrop           m_backdrop;  // the selected demo's map
 	};
 }

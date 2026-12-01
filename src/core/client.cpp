@@ -31,13 +31,6 @@ namespace p2sr {
 			return folder.empty( ) ? std::string{ "." } : folder;
 		}
 
-		// non-PB demos kept by default; PBs are always kept.
-		constexpr const char* demos_keep_setting{ "demos_keep" };
-		constexpr double      demos_keep_default{ 100.0 };
-
-		// the base trigger sets' online update; on by default.
-		constexpr const char* trigger_updates_setting{ "triggers_base_updates" };
-
 		// the engine bridge serves p2sr_status from the console.
 		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
 			static_cast< const Client* >( client )->print_status( print, context );
@@ -46,19 +39,11 @@ namespace p2sr {
 		// a whole non-negative decimal number; anything else is rejected
 		// rather than coerced (docs/style.md).
 		bool parse_value( const char* text, int& value ) noexcept {
-			if( !text || !text[ 0 ] )
+			std::int32_t parsed{ };
+			if( !parse_whole( text, parsed ) || parsed < 0 )
 				return false;
 
-			long parsed{ };
-			for( const char* character = text; *character; ++character ) {
-				if( *character < '0' || *character > '9' )
-					return false;
-				parsed = parsed * 10 + ( *character - '0' );
-				if( parsed > 1000000 )
-					return false;
-			}
-
-			value = static_cast< int >( parsed );
+			value = parsed;
 			return true;
 		}
 
@@ -112,8 +97,7 @@ namespace p2sr {
 		m_safe_mode = startup.m_safe_mode;
 		m_errors.clear( );
 		m_available.fill( false );
-		m_triggers_status[ 0 ] = '\0';
-		m_start_map[ 0 ]       = '\0';
+		m_start_map[ 0 ] = '\0';
 		// every start is in run mode: practice is chosen again each session.
 		m_mode = run_mode_t::run;
 
@@ -142,6 +126,36 @@ namespace p2sr {
 		// settings and history come first: features read their settings and
 		// write attempts while they install.
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
+		// the feature rows' saved values, before anything reads them; the
+		// settings screen shows each row with why it can't be used.
+		settings::FeatureSettings::sources_t feature_sources{ };
+		feature_sources.m_context = this;
+		feature_sources.m_apply   = []( void* context, feature_t which, int value ) {
+            auto& client                                             = *static_cast< Client* >( context );
+            client.m_features[ static_cast< std::size_t >( which ) ] = value;
+            // a performance row set by hand ends what switching them all off remembered.
+            if( performance_row( static_cast< std::size_t >( which ) ) )
+                client.m_fixes.forget_saved_performance( );
+            // during start-up, startup( ) applies them all at the end.
+            if( client.m_started )
+                client.apply_enabled_state( );
+		};
+		feature_sources.m_available = []( void* context, feature_t which ) {
+			return static_cast< const Client* >( context )->feature_available( which );
+		};
+		feature_sources.m_reason = []( void* context, feature_t which ) {
+			return settings::feature_reason( which, static_cast< const Client* >( context )->m_errors );
+		};
+		feature_sources.m_mode = []( void* context ) {
+			return static_cast< const Client* >( context )->m_mode;
+		};
+		feature_sources.m_set_performance = []( void* context, bool on ) {
+			auto& client = *static_cast< Client* >( context );
+			if( client.m_fixes.installed( ) )
+				client.m_fixes.set_performance( on );
+		};
+		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
+		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
 		// one session per client start: the menu's "This session" and the
 		// chambers' session attempts and best count from here.
@@ -196,6 +210,7 @@ namespace p2sr {
 			    client.set_performance( values );
 		    },
 		    m_frame_metrics.get( ),
+		    &m_load_hooks,
 		};
 		// on an OS without the fixes' signatures (Linux until #100) every
 		// performance row just stays unavailable in p2sr_status.
@@ -204,31 +219,95 @@ namespace p2sr {
 		// automatic demos record through the bridge; the files stay in the
 		// user data folder.
 		const std::string demo_folder = ( std::filesystem::u8path( m_user_data ) / "demos" ).u8string( );
-		setting_id_t      keep        = m_config.find( demos_keep_setting );
-		if( keep == invalid_setting )
-			keep = m_config.add( { demos_keep_setting, "client", "Demos", "Demos to keep", "How many demos that aren't personal bests are kept; 0 keeps them all.",
-			                       setting_type_t::integer, demos_keep_default, 0.0, 100000.0, nullptr, false } );
 		m_demo_recorder.connect( &m_engine, demo_folder + "/recording" );
 		demos::demos_sources_t demo_sources{ };
 		demo_sources.m_events   = &m_events;
 		demo_sources.m_store    = &m_store;
 		demo_sources.m_recorder = &m_demo_recorder;
 		demo_sources.m_folder   = demo_folder;
-		demo_sources.m_keep     = static_cast< std::size_t >( keep == invalid_setting ? demos_keep_default : m_config.integer( keep ) );
+		demo_sources.m_keep     = demos::keep_setting( m_config );
 		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
 		// front-end trims; on an OS without their values the rows just stay
 		// unavailable in p2sr_status.
 		if( HideStockMenu::supported( ) )
 			require( feature_t::hide_stock_menu, m_hide_stock_menu.install( m_events ), "hide_stock_menu couldn't start" );
+		// the client's loading screen (#172) covers every load. the engine
+		// says when a load starts, moves on and finishes through the load
+		// hooks; frames don't run meanwhile. at the start the stock front
+		// end stays hidden under the client's screen, or is shown so the
+		// stock loading screen draws when the client's is off. the screen's
+		// frame listener comes before the menu cursor's, so the frame that
+		// closes it never shows the cursor.
+		require_ui( feature_t::loading_screen, loading::LoadingScreen::document, []( Client& client ) {
+			return client.m_loading.install( { &client.m_ui, &client.m_events,
+			                                   []( void* context ) {
+				                                   static_cast< Client* >( context )->m_hide_stock_menu.release_load( );
+			                                   },
+			                                   &client } );
+		} );
+		if( LoadHooks::supported( ) ) {
+			const load_listener_t load_listener{
+			    []( void* context, const char* level, bool local_server ) {
+				    auto&      client = *static_cast< Client* >( context );
+				    const bool hidden = client.m_hide_stock_menu.hiding( );
+				    const bool shown  = client.m_loading.begin( level, local_server );
+				    client.m_hide_stock_menu.load_started( shown );
+				    console_print( "[p2sr] loading: %s started (%s server); the stock front end was %s; %s loading screen\n", level ? level : "(no name)", local_server ? "local" : "remote",
+				                   hidden ? "hidden" : "shown", shown ? "the client's" : "the stock" );
+			    },
+			    []( void* context, std::int32_t stage ) {
+				    static_cast< Client* >( context )->m_loading.progress( stage );
+			    },
+			    []( void* context ) {
+				    auto& client = *static_cast< Client* >( context );
+				    client.m_loading.finish( );
+				    console_print( "[p2sr] loading: finished\n" );
+			    },
+			    this,
+			};
+			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen and load_progress_fps are off" );
+		}
+		// the game's own challenge mode stats popups never show (#167); found
+		// out on the game thread: without the commands the row goes off, and
+		// p2sr_status says why.
+		HideCmPopup::sources_t popup_sources{ };
+		popup_sources.m_events  = &m_events;
+		popup_sources.m_context = this;
+		popup_sources.m_cvar    = []( void* context ) {
+            return static_cast< Client* >( context )->m_engine.cvar( );
+		};
+		popup_sources.m_failed = []( void* context, const char* why ) {
+			auto& client                                                                 = *static_cast< Client* >( context );
+			client.m_available[ static_cast< std::size_t >( feature_t::hide_cm_popup ) ] = false;
+			client.m_errors.emplace_back( std::string{ "hide_cm_popup unavailable: " } + why );
+			client.apply_enabled_state( );
+		};
+		require( feature_t::hide_cm_popup, m_hide_cm_popup.install( popup_sources ), "hide_cm_popup couldn't start" );
+		// a `map` from a challenge mode session runs as `disconnect; map` (#158).
+		MapFromChallenge::sources_t map_sources{ };
+		map_sources.m_events  = &m_events;
+		map_sources.m_state   = &m_game_state;
+		map_sources.m_context = this;
+		map_sources.m_cvar    = []( void* context ) {
+            return static_cast< Client* >( context )->m_engine.cvar( );
+		};
+		map_sources.m_run = []( void* context, const char* command ) {
+			return static_cast< Client* >( context )->run_command( command );
+		};
+		map_sources.m_failed = []( void* context, const char* why ) {
+			static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "map from challenge mode: " } + why );
+		};
+		require( m_map_from_challenge.install( map_sources ), "map from challenge mode couldn't start" );
 		// the OS cursor shows while a client screen is open (#177); without
-		// it the game's own input context hides it at the menu.
+		// it the game's own input context hides it at the menu. a load keeps
+		// the game's cursor: the loading screen takes no clicks.
 		if( MenuCursor::supported( ) )
 			require( m_menu_cursor.install(
 			             m_events,
-			             []( void* ) {
-				             return UiBackend::instance( ).wants_input( );
+			             []( void* context ) {
+				             return UiBackend::instance( ).wants_input( ) && !static_cast< Client* >( context )->m_loading.covering( );
 			             },
-			             nullptr ),
+			             this ),
 			         "menu cursor couldn't start" );
 
 		// this session's attempt stats count the timer's attempts as they
@@ -236,8 +315,21 @@ namespace p2sr {
 		require( m_attempts.install( { &m_events, &m_timer } ), "session attempt stats unavailable: no room for their event listeners" );
 
 		// the challenge mode timer follows the bridge's cm_timer events and
-		// records each attempt with its splits in the store.
-		require( feature_t::cm_timer, m_timer.install( { &m_events, &m_store, nullptr } ), "cm_timer couldn't start: no room for its event listeners" );
+		// records each attempt with its splits in the store. its splits
+		// compare against what timer_compare picks; the WR comes from what
+		// the boards (installed later) know when an attempt starts.
+		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
+		timer_sources.m_config       = &m_config;
+		timer_sources.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
+			cm::board_entry_t entry{ no_time, 0 };
+			if( !static_cast< Client* >( context )->m_boards.lookup( map, entry ) )
+				return false;
+
+			ticks = entry.m_world_record_ticks;
+			return true;
+		};
+		timer_sources.m_context = this;
+		require( feature_t::cm_timer, m_timer.install( timer_sources ), "cm_timer couldn't start: no room for its event listeners" );
 		// gameplay hotkeys act only in a map with the console closed; the UI
 		// hands over the keys no open screen took.
 		require( m_hotkeys.install(
@@ -266,16 +358,85 @@ namespace p2sr {
 		};
 		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
+		// the practice tools (3.6): each checks its row and run mode when used,
+		// so nothing here depends on the mode at start.
+		practice::practice_sources_t tool_sources{ };
+		tool_sources.m_events    = &m_events;
+		tool_sources.m_config    = &m_config;
+		tool_sources.m_hotkeys   = &m_hotkeys;
+		tool_sources.m_state     = &m_game_state;
+		tool_sources.m_user_data = m_user_data.c_str( );
+		tool_sources.m_context   = this;
+		tool_sources.m_run       = []( void* client, const char* command ) {
+            return static_cast< Client* >( client )->run_command( command );
+		};
+		tool_sources.m_teleport = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+			return static_cast< Client* >( client )->m_engine.teleport( 0, position, angles, velocity );
+		};
+		tool_sources.m_cvar = []( void* client, const char* name, float& value ) {
+			const con_var_t* variable = static_cast< Client* >( client )->m_engine.find_variable( name );
+			if( variable )
+				value = variable->value_float( );
+			return variable != nullptr;
+		};
+		tool_sources.m_toast = []( void* client, const char* text ) {
+			static_cast< Client* >( client )->m_ui.toast( text, toast_t::success );
+		};
+		tool_sources.m_mode = []( void* client ) {
+			return static_cast< Client* >( client )->m_mode;
+		};
+		tool_sources.m_row = []( void* client, feature_t row ) {
+			const auto&       self  = *static_cast< Client* >( client );
+			const std::size_t index = static_cast< std::size_t >( row );
+			return index < feature_count && self.m_features[ index ] != 0 && self.m_available[ index ];
+		};
+		const bool practice_ready = m_practice_tools.install( tool_sources );
+		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
+			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;
+		require( practice_ready, "practice tools unavailable: their key settings or listeners couldn't be added" );
+		// savestates (the game's own save and load, redirected to <user
+		// data>/savestates/) stay unavailable: the engine writes every save
+		// through its default write path, so there is no safe redirect yet
+		// (docs/re/practice.md).
+
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
 		const bool timer_ready = feature_available( feature_t::cm_timer );
 		require( feature_t::triggers, timer_ready && m_triggers.install( m_events, triggers::timer_listener( m_timer ) ),
 		         timer_ready ? "triggers couldn't start: no room for their event listeners" : "triggers unavailable: they split the CM timer, which couldn't start" );
 		// the PB ghost listens after the timer, so the timer has judged the
-		// attempt when the ghost sees it end. world drawing comes with #91;
-		// until then nothing is drawn and p2sr_status says so.
-		require( feature_t::pb_ghost, timer_ready && m_ghost.install( { &m_events, &m_timer, m_user_data.c_str( ), nullptr, nullptr } ),
+		// attempt when the ghost sees it end. it draws into the world while an
+		// attempt races it.
+		require( feature_t::pb_ghost, timer_ready && m_ghost.install( { &m_events, &m_timer, m_user_data.c_str( ), m_screen_lines ? &m_engine.world_draw( ) : nullptr } ),
 		         timer_ready ? "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" : "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
+		// the coop link (#104): with a partner on the client too, both show
+		// the host's timer. it follows the CM timer and talks through the
+		// engine bridge's coop channel (#103), whose lines it takes as a guest.
+		coop::link_sources_t link_sources{ };
+		link_sources.m_events  = &m_events;
+		link_sources.m_timer   = &m_timer;
+		link_sources.m_context = this;
+		link_sources.m_role    = []( void* context ) {
+            return static_cast< Client* >( context )->m_game_state.m_coop_role;
+		};
+		link_sources.m_partner = []( void* context ) {
+			return static_cast< Client* >( context )->m_engine.coop_partner( );
+		};
+		link_sources.m_send = []( void* context, const char* line ) {
+			return static_cast< Client* >( context )->m_engine.send_coop_sync( line );
+		};
+		link_sources.m_set_setting = []( void* context, const char* name, const char* value ) {
+			return static_cast< Client* >( context )->m_engine.set_coop_setting( name, value );
+		};
+		link_sources.m_partner_setting = []( void* context, const char* name ) {
+			return static_cast< Client* >( context )->m_engine.coop_partner_setting( name );
+		};
+		// coop fullgame runs too (#237); the timer refuses to follow until it is installed below.
+		link_sources.m_fullgame = &m_fullgame;
+		require( feature_t::coop_link, timer_ready && m_coop_link.install( link_sources ),
+		         timer_ready ? "coop_link couldn't start: no room for its event listeners" : "coop_link unavailable: it shares the CM timer, which couldn't start" );
+		if( feature_available( feature_t::coop_link ) )
+			m_engine.set_coop_sync_listener( &coop::Link::sync_listener, &m_coop_link );
 		require( m_events.add_listener< map_loaded_event_t >(
 		             []( void* client, const map_loaded_event_t& event ) {
 			             static_cast< Client* >( client )->map_loaded( event.m_map );
@@ -284,14 +445,8 @@ namespace p2sr {
 		         "map loads go unheard: no trigger set loads" );
 		// the shipped base sets are copied into user data on a worker; user/ is never touched.
 		// then, unless the setting is off, newer upstream sets are fetched online once a day.
-		setting_id_t updates = m_config.find( trigger_updates_setting );
-		if( updates == invalid_setting )
-			updates = m_config.add( { trigger_updates_setting, "client", "Triggers", "Update the community trigger sets",
-			                          "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.",
-			                          setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, false } );
 		const triggers::base_update_options_t update{ nullptr, nullptr, user_agent( ), unix_time( ), nullptr };
-		const bool                            online = updates == invalid_setting || m_config.toggle( updates );
-		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ), online ? &update : nullptr );
+		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ), triggers::base_updates_enabled( m_config ) ? &update : nullptr );
 		require( m_events.add_listener< level_start_event_t >(
 		             []( void* client, const level_start_event_t& event ) {
 			             static_cast< Client* >( client )->level_started( event.m_map );
@@ -314,6 +469,7 @@ namespace p2sr {
 			sources.m_store    = &client.m_store;
 			sources.m_timer    = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
 			sources.m_attempts = &client.m_attempts;
+			sources.m_link     = client.feature_available( feature_t::coop_link ) ? &client.m_coop_link : nullptr;
 			return client.m_hud.install( sources );
 		} );
 
@@ -388,6 +544,8 @@ namespace p2sr {
 					return client.m_practice.open( );
 				if( std::strcmp( screen, demos::DemosScreen::screen_id ) == 0 )
 					return client.m_demos_screen.open( );
+				if( std::strcmp( screen, coop_lobby::CoopLobbyScreen::screen_id ) == 0 )
+					return client.feature_active( feature_t::coop_lobby ) && client.m_coop_lobby.open( );
 
 				return false;
 			};
@@ -457,6 +615,16 @@ namespace p2sr {
 			cm_actions.m_partner = []( void* context ) {
 				const auto& client = *static_cast< const Client* >( context );
 				return cm::coop_partner_ready( client.m_game_state.m_coop_role, client.m_engine.coop_partner( ) );
+			};
+			// without a partner, the coop lobby hosts the chamber; the map
+			// starts from there, as a coop session (#143).
+			cm_actions.m_coop_lobby = []( void* context, const char* map, bool practice ) {
+				auto& client = *static_cast< Client* >( context );
+				if( !client.feature_active( feature_t::coop_lobby ) || !client.m_coop_lobby.open( map ) )
+					return false;
+				if( practice )
+					client.set_mode( run_mode_t::practice );
+				return true;
 			};
 			cm_actions.m_feature = []( void* context, feature_t which, bool& available ) {
 				const auto& client = *static_cast< const Client* >( context );
@@ -599,6 +767,9 @@ namespace p2sr {
 		// timer_ticks reads the timers that started.
 		mod_services.m_cm_timer       = feature_available( feature_t::cm_timer ) ? &m_timer : nullptr;
 		mod_services.m_fullgame_timer = feature_available( feature_t::autosplitter ) ? &m_fullgame : nullptr;
+		// first-party mods (the LiveSplit bridge) ship in the client's own mods/ folder.
+		static const std::string client_folder = core_folder( );
+		mod_services.m_client_folder           = client_folder.c_str( );
 		require( m_mods.start( mod_services ), "mods unavailable: the loader couldn't start" );
 		for( const mods::mod_status_t& mod : m_mods.status( ) ) {
 			if( mods::mod_state( mod ) == mods::mod_state_t::failed ) {
@@ -729,6 +900,123 @@ namespace p2sr {
 			} );
 		}
 
+		// the coop lobby (#143): the CM browser's coop Play and Practice and a
+		// friend's session joined from the Steam overlay open it. it drives
+		// the game's own match session through frontend/match_lobby.h; on an
+		// OS without its values, or when the game's interfaces aren't found,
+		// the row stays unavailable and the stock coop flow stays.
+		if( MatchLobby::supported( ) ) {
+			require_ui( feature_t::coop_lobby, coop_lobby::CoopLobbyScreen::document, []( Client& client ) {
+				coop_lobby::coop_lobby_actions_t actions{ };
+				actions.m_context = &client;
+				actions.m_state   = []( void* context ) -> const lobby_state_t* {
+                    const MatchLobby& match = static_cast< Client* >( context )->m_match_lobby;
+                    return match.connected( ) ? &match.state( ) : nullptr;
+				};
+				actions.m_host = []( void* context, const char* map ) {
+					return static_cast< Client* >( context )->m_match_lobby.host( map );
+				};
+				actions.m_start = []( void* context ) {
+					return static_cast< Client* >( context )->m_match_lobby.start( );
+				};
+				actions.m_leave = []( void* context ) {
+					return static_cast< Client* >( context )->m_match_lobby.leave( );
+				};
+				actions.m_join = []( void* context, std::uint64_t id ) {
+					return static_cast< Client* >( context )->m_match_lobby.join( id );
+				};
+				actions.m_invite_overlay = []( void* context ) {
+					return static_cast< Client* >( context )->m_match_lobby.invite_overlay( );
+				};
+				actions.m_invite = []( void* context, std::uint64_t id ) {
+					return static_cast< Client* >( context )->m_match_lobby.invite( id );
+				};
+				actions.m_friends = []( void* context, lobby_friend_t* out, std::size_t capacity ) {
+					return static_cast< Client* >( context )->m_match_lobby.friends( out, capacity );
+				};
+				actions.m_invites = []( void* context, lobby_invite_t* out, std::size_t capacity ) {
+					return static_cast< Client* >( context )->m_match_lobby.invites( out, capacity );
+				};
+				actions.m_set_mode = []( void* context, run_mode_t mode ) {
+					static_cast< Client* >( context )->set_mode( mode );
+				};
+				if( !client.m_coop_lobby.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions } ) )
+					return false;
+
+				MatchLobby::sources_t sources{ };
+				sources.m_events  = &client.m_events;
+				sources.m_context = &client;
+				sources.m_changed = []( void* context ) {
+					static_cast< Client* >( context )->m_coop_lobby.changed( );
+				};
+				// found out on the game thread: the row goes off, and p2sr_status says why.
+				sources.m_failed = []( void* context, const char* why ) {
+					auto& client                                                              = *static_cast< Client* >( context );
+					client.m_available[ static_cast< std::size_t >( feature_t::coop_lobby ) ] = false;
+					client.m_errors.emplace_back( std::string{ "coop_lobby unavailable: " } + why );
+					client.apply_enabled_state( );
+				};
+				sources.m_command = []( void* context, const char* command ) {
+					return static_cast< Client* >( context )->m_engine.run_command( command );
+				};
+				return client.m_match_lobby.install( sources );
+			} );
+		}
+
+		// the client's console (#276): the game's console output, captured
+		// by the engine bridge, and the game's console underneath. the
+		// console key opens it through the UI's shortcut listener over every
+		// screen; the takeover sends showconsole, toggleconsole and -console
+		// to it, so the game's panel never shows. without the capture it
+		// doesn't open and the game's own console stays (p2sr_status says why).
+		require_ui( feature_t::console, console::Console::document, []( Client& client ) {
+			console::console_sources_t sources{ };
+			sources.m_ui      = &client.m_ui;
+			sources.m_events  = &client.m_events;
+			sources.m_config  = &client.m_config;
+			sources.m_context = &client;
+			sources.m_log     = []( void* context ) {
+                return static_cast< Client* >( context )->m_engine.console_log( );
+			};
+			sources.m_commands = []( void* context, console_command_visit_fn_t visit, void* visit_context ) {
+				return static_cast< const Client* >( context )->m_engine.visit_console_commands( visit, visit_context );
+			};
+			sources.m_value = []( void* context, const char* name ) {
+				return static_cast< const Client* >( context )->m_engine.console_variable( name );
+			};
+			sources.m_binding = []( void* context, std::int32_t code ) {
+				return static_cast< const Client* >( context )->m_engine.key_binding( code );
+			};
+			// echoed the way the game's console echoes what is typed.
+			sources.m_run = []( void* context, const char* line ) {
+				console_print( "] %s\n", line );
+				static_cast< Client* >( context )->run_command( line );
+			};
+			sources.m_history_path = client.m_user_data + "/console_history.txt";
+			if( !client.m_console.install( sources ) )
+				return false;
+
+			UiBackend::instance( ).set_shortcut_listener( &console::Console::on_shortcut, &client.m_console );
+			if( !ConsoleTakeover::supported( ) ) {
+				client.m_errors.emplace_back( "console: the game's console panel can't be hidden on this OS yet; the console key opens the client's console" );
+				return true;
+			}
+
+			ConsoleTakeover::sources_t takeover{ };
+			takeover.m_events  = &client.m_events;
+			takeover.m_context = &client;
+			takeover.m_open    = []( void* context ) {
+                auto& client = *static_cast< Client* >( context );
+                return client.feature_active( feature_t::console ) && client.m_console.open( );
+			};
+			// the client's console still opens with its key; only a scripted
+			// showconsole may show the game's panel then.
+			takeover.m_failed = []( void* context, const char* why ) {
+				static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "console: " } + why );
+			};
+			return client.m_console_takeover.install( takeover );
+		} );
+
 		// run mode: the badge goes to the HUD chip and the menu tag whenever
 		// it changes (apply_enabled_state, or a game setting it reads), and
 		// p2sr_mode switches through set_mode.
@@ -749,6 +1037,7 @@ namespace p2sr {
 			client.m_practice.set_badge( badge.m_text, legal );
 			client.m_demos_screen.set_badge( badge.m_text, legal );
 			client.m_pause.set_badge( badge.m_text, legal );
+			client.m_loading.set_badge( badge.m_text, legal );
 		};
 		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
 		// a loaded native mod makes the badge "unverified mods" (plan section
@@ -927,35 +1216,18 @@ namespace p2sr {
 
 	// once per map load, never during the level: the set is read from disk here.
 	void Client::map_loaded( const char* map ) {
-		m_triggers.clear( );
-		if( !feature_active( feature_t::triggers ) || !map || !map[ 0 ] ) {
-			m_triggers_status[ 0 ] = '\0';
-			return;
-		}
-
-		triggers::trigger_set_t set;
-		std::string             error;
-		if( !triggers::load_for_map( m_user_data.c_str( ), map, set, error ) ) {
-			if( error.empty( ) ) {
-				std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "no set for %s", map );
-				return;
-			}
-
-			// a broken file is the player's to fix, so they hear about it.
-			copy_text( m_triggers_status, error );
-			console_print( "[p2sr] triggers: %s\n", error.c_str( ) );
-			m_ui.toast( "This map's split triggers couldn't be read; p2sr_status says why", toast_t::warning );
-			return;
-		}
-
+		// a key let go during the load never reached us; without this the
+		// next press of a hotkey would count as a repeat and do nothing.
+		m_hotkeys.release_all( );
 		const bool coop = m_game_state.m_coop_role != coop_role_t::none;
-		if( !m_triggers.set( set, coop, timer::cm_category ) )
-			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s for %s has more than %u rules", set.m_name.c_str( ), map,
-			               static_cast< unsigned >( triggers::Matcher::max_rules ) );
-		else if( !m_triggers.active( ) )
-			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s for %s doesn't apply here (coop or category)", set.m_name.c_str( ), map );
-		else
-			std::snprintf( m_triggers_status, sizeof( m_triggers_status ), "%s for %s, %u rules", set.m_name.c_str( ), map, static_cast< unsigned >( set.m_rules.size( ) ) );
+		if( m_triggers.load_map( m_user_data.c_str( ), feature_active( feature_t::triggers ) ? map : nullptr, coop, timer::cm_category ) )
+			return;
+
+		// a broken file is the player's to fix, so they hear about it.
+		console_print( "[p2sr] triggers: %s\n", m_triggers.status( ) );
+		char toast[ 192 ];
+		std::snprintf( toast, sizeof( toast ), "This map's split triggers couldn't be read: %s", m_triggers.status( ) );
+		m_ui.toast( toast, toast_t::warning );
 	}
 
 	void Client::require( bool installed, const char* error ) {
@@ -978,6 +1250,7 @@ namespace p2sr {
 		// below after they are gone.
 		m_engine.remove( );
 		m_events.remove_listeners( this );
+		m_feature_settings.remove( );
 		// the badge goes to the HUD and the menu, so it goes before them.
 		m_run_mode.remove( );
 		// the trigger tools hold hotkey bindings, world shapes and a page in
@@ -999,13 +1272,29 @@ namespace p2sr {
 		// a recording still running stops when the game disconnects; Demos
 		// moves what it has and its worker finishes.
 		m_demos.remove( );
+		// the load hooks call the loading screen and hide_stock_menu, so
+		// they come out first.
+		m_load_hooks.remove( );
+		m_loading.remove( );
 		m_hide_stock_menu.remove( );
+		m_hide_cm_popup.remove( );
+		m_map_from_challenge.remove( );
 		// it only listens to frames; the UI it asks stays until the end.
 		m_menu_cursor.remove( );
 		// the takeover opens the pause menu, so its detour goes first; the
 		// pause menu opens the settings screen and restarts through restart.
 		m_pause_takeover.remove( );
 		m_pause.remove( );
+		// the takeover opens the console, so its hooks go first; the console's
+		// key reaches it through the UI backend, which stops calling it here.
+		m_console_takeover.remove( );
+		if( UiBackend::alive( ) )
+			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
+		m_console.remove( );
+		// the match lobby tells the lobby screen of changes, so it goes first;
+		// it leaves any session to the game, which ends it at its own shutdown.
+		m_match_lobby.remove( );
+		m_coop_lobby.remove( );
 		// the menu and the HUD read the timer and the triggers split it, so
 		// the timer goes last of them, before the store it records into.
 		// the browser reads the session stats and the store, and the menu opens it.
@@ -1037,11 +1326,14 @@ namespace p2sr {
 		// restart reads the timer; the key listener goes before the hotkeys it
 		// calls. at process exit the backend may be gone before the client.
 		m_restart.remove( );
+		m_practice_tools.remove( );
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).set_key_listener( nullptr, nullptr );
 		m_hotkeys.remove( );
 		// the ghost reads the timer, so it goes before it; its queued writes land first.
 		m_ghost.remove( );
+		// the coop link follows the timer; the bridge, removed first, no longer calls it.
+		m_coop_link.remove( );
 		m_timer.remove( );
 		// the fullgame timer records into the store too.
 		m_fullgame.remove( );
@@ -1088,6 +1380,8 @@ namespace p2sr {
 
 		m_features[ index ] = value;
 		apply_enabled_state( );
+		// a menu's switch or p2sr_feature: the settings row follows and is saved.
+		m_feature_settings.set( which, value );
 		return true;
 	}
 
@@ -1110,6 +1404,8 @@ namespace p2sr {
 	void Client::apply_enabled_state( ) noexcept {
 		m_demos.set_enabled( feature_active( feature_t::auto_demos ) );
 		m_hide_stock_menu.set_enabled( feature_active( feature_t::hide_stock_menu ) );
+		m_loading.set_enabled( feature_active( feature_t::loading_screen ) );
+		m_hide_cm_popup.set_enabled( feature_active( feature_t::hide_cm_popup ) );
 		m_timer.set_enabled( feature_active( feature_t::cm_timer ) );
 		m_restart.set_auto( feature_active( feature_t::auto_restart ) );
 		m_ghost.set_enabled( feature_active( feature_t::pb_ghost ) );
@@ -1127,6 +1423,11 @@ namespace p2sr {
 		m_trigger_tools.set_view_enabled( feature_active( feature_t::trigger_view ) );
 		m_pause_takeover.set_enabled( feature_active( feature_t::pause_menu ) );
 		m_pause.set_enabled( feature_active( feature_t::pause_menu ) );
+		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
+		m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
+		m_coop_link.set_enabled( feature_active( feature_t::coop_link ) );
+		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
+		m_console.set_enabled( feature_active( feature_t::console ) );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -1144,21 +1445,22 @@ namespace p2sr {
 		const bool  menu_on[]{ feature_active( feature_t::auto_demos ), feature_active( feature_t::triggers ) };
 		m_menu.set_status( menu_status, menu_on, 2 );
 		m_run_mode.update( m_mode, m_features, m_available );
-		// the performance rows: each fix gets its row's value while the row is
-		// active (on, installed, allowed in this mode), else 0.
-		feature_values_t performance{ };
+		// the rows fixes/ serves (the performance rows and hold_fov): each fix
+		// gets its row's value while the row is active (on, installed, allowed
+		// in this mode), else 0.
+		feature_values_t fixes{ };
 		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( performance_row( index ) && feature_active( static_cast< feature_t >( index ) ) )
-				performance[ index ] = m_features[ index ];
+			if( fixes_row( index ) && feature_active( static_cast< feature_t >( index ) ) )
+				fixes[ index ] = m_features[ index ];
 		}
-		m_fixes.apply( performance );
+		m_fixes.apply( fixes );
 	}
 
 	// the fixes installed on the game thread: their rows become available,
 	// their failures join the install failures, and every fix gets its row.
 	void Client::fixes_installed( ) {
 		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( performance_row( index ) )
+			if( fixes_row( index ) )
 				m_available[ index ] = m_fixes.available( static_cast< feature_t >( index ) );
 		}
 		for( std::size_t index = 0; index < m_fixes.problem_count( ); ++index )
@@ -1171,8 +1473,10 @@ namespace p2sr {
 	// are reapplied once.
 	void Client::set_performance( const feature_values_t& values ) {
 		for( std::size_t index = 0; index < feature_count; ++index ) {
-			if( performance_row( index ) )
+			if( performance_row( index ) ) {
 				m_features[ index ] = values[ index ];
+				m_feature_settings.set( static_cast< feature_t >( index ), values[ index ] );
+			}
 		}
 
 		apply_enabled_state( );
@@ -1213,6 +1517,23 @@ namespace p2sr {
 			const bool done = g_client.m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
 			console_print( done ? "[p2sr] playback: %s %s\n" : "[p2sr] playback: %s %s didn't run\n", command.Arg( 1 ), command.Arg( 2 ) );
 		} );
+		// p2sr_ui_probe <screen> [action]: what clicks on the screen's
+		// elements reach, and a click on the element with that action
+		// ("play()"), for the game tests (tests/game/demo_menu.cfg); the
+		// report comes with the next p2sr_ui_probe, after a frame ran it.
+		client.m_engine.add_command( "p2sr_ui_probe", "Check what clicks on an open screen reach: p2sr_ui_probe <screen> [action to click]; without a screen, print the last report.", []( const sdk::CCommand& command ) {
+			std::string report;
+			if( UiBackend::instance( ).probe_report( report ) ) {
+				for( std::size_t start = 0, end; start < report.size( ); start = end + 1 ) {
+					end = report.find( '\n', start );
+					console_print( "%s\n", report.substr( start, end - start ).c_str( ) );
+					if( end == std::string::npos )
+						break;
+				}
+			}
+			if( command.ArgC( ) > 1 )
+				UiBackend::instance( ).request_probe( command.Arg( 1 ), command.Arg( 2 ) );
+		} );
 		client.m_engine.add_command( "p2sr_cm_watch_latest", "Watch the newest recorded demo through the challenge mode browser's watch flow.", []( const sdk::CCommand& ) {
 			demo_t            newest{ };
 			const std::size_t count  = g_client.m_store.demos( nullptr, &newest, 1 );
@@ -1228,9 +1549,36 @@ namespace p2sr {
 			const char* arguments[ 4 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ), command.Arg( 3 ) };
 			g_client.m_game_options.command( command.ArgC( ), arguments, &console_print_line, nullptr );
 		} );
+		// the practice tools' commands (3.6); each says why when it can't act.
+		client.m_engine.add_command( "p2sr_bookmark", "Practice: save or load a bookmark: p2sr_bookmark save|load [1-9].", []( const sdk::CCommand& command ) {
+			const char* arguments[ 3 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ) };
+			g_client.m_practice_tools.bookmark( command.ArgC( ), arguments, &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_noclip", "Practice: noclip on or off: p2sr_noclip [0|1].", []( const sdk::CCommand& command ) {
+			const char* arguments[ 2 ]{ command.Arg( 0 ), command.Arg( 1 ) };
+			g_client.m_practice_tools.noclip( command.ArgC( ), arguments, &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_timescale", "Practice: the game's speed: p2sr_timescale <0.1 to 10>.", []( const sdk::CCommand& command ) {
+			const char* arguments[ 2 ]{ command.Arg( 0 ), command.Arg( 1 ) };
+			g_client.m_practice_tools.timescale( command.ArgC( ), arguments, &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_segment", "Practice: loop a segment: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop.", []( const sdk::CCommand& command ) {
+			const char* arguments[ 4 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ), command.Arg( 3 ) };
+			g_client.m_practice_tools.segment( command.ArgC( ), arguments, &console_print_line, nullptr );
+		} );
 		// p2sr_restart: the restart key's command, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
 			g_client.m_restart.request( );
+		} );
+		// p2sr_compare: what the timer's splits compare against (timer_compare).
+		client.m_engine.add_command( "p2sr_compare", "Show or pick what the timer's splits compare against: p2sr_compare [pb|best|wr].", []( const sdk::CCommand& command ) {
+			char line[ 160 ];
+			if( command.ArgC( ) > 1 && !timer::compare_command( g_client.m_timer, command.Arg( 1 ), line, sizeof( line ) ) ) {
+				console_print( "%s\n", line );
+				return;
+			}
+			timer::format_comparison( g_client.m_timer, line, sizeof( line ) );
+			console_print( "%s\n", line );
 		} );
 		// p2sr_trigger: the trigger editor from the console, and the game test (tests/game/trigger_editor.cfg).
 		client.m_engine.add_command( "p2sr_trigger", "Edit this map's split triggers: p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action <a>|rotate <deg>|list|save|done|view 0|1.",
@@ -1291,6 +1639,55 @@ namespace p2sr {
 			}
 			console_print( "[p2sr] pause menu: %s, game %s, game ui %s, takeover %s\n", g_client.m_pause.showing( ) ? "open" : "closed", g_client.m_game_state.m_paused ? "paused" : "running",
 			               g_client.m_pause_takeover.game_ui_visible( ) ? "up" : "down", g_client.m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
+		} );
+		// p2sr_console [open|close|type <text>|submit|filter <text>]: the
+		// client's console's state after the action, for the game test
+		// (tests/game/console.cfg). type and submit go through the screen's
+		// own input, as typing and Enter do; showconsole opens it the way the
+		// console key's bind does.
+		client.m_engine.add_command( "p2sr_console", "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter <text>].", []( const sdk::CCommand& command ) {
+			console::Console& console = g_client.m_console;
+			const char*       action  = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			std::string       text;
+			for( int index = 2; index < command.ArgC( ); ++index )
+				text += ( index > 2 ? " " : "" ) + std::string{ command.Arg( index ) };
+			if( std::strcmp( action, "open" ) == 0 ) {
+				if( g_client.feature_active( feature_t::console ) )
+					console.open( );
+			} else if( std::strcmp( action, "close" ) == 0 )
+				console.close( );
+			else if( std::strcmp( action, "type" ) == 0 )
+				console.set_input( text.c_str( ) );
+			else if( std::strcmp( action, "submit" ) == 0 )
+				console.submit( );
+			else if( std::strcmp( action, "filter" ) == 0 )
+				console.set_filter( text.c_str( ) );
+			// the state as of the next frame's work, which runs a submitted line.
+			console.frame( );
+
+			const ConsoleLog* log = g_client.m_engine.console_log( );
+			console_print( "[p2sr] console: %s, game console %s, takeover %s, capture %s (%zu lines), %zu shown, %zu suggestions%s%s, %zu history\n", console.showing( ) ? "open" : "closed",
+			               g_client.m_engine.console_visible( ) ? "visible" : "hidden", g_client.m_console_takeover.hooked( ) ? "hooked" : "not hooked", log ? "on" : "off",
+			               log ? log->count( ) : 0, console.row_count( ), console.suggestion_count( ), console.suggestion_count( ) ? ", first " : "",
+			               console.suggestion_count( ) ? console.suggestions( )[ 0 ].m_name : "", console.history_size( ) );
+			// the three newest shown lines, oldest first; the state line above isn't among them yet.
+			for( std::size_t index = console.row_count( ) < 3 ? console.row_count( ) : 3; index > 0; --index )
+				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );
+		} );
+		// p2sr_coop_lobby [open [map]|leave|start]: the coop lobby's state;
+		// with an action, the lobby screen's own first (open hosts the
+		// chamber), for the game test (tests/game/coop_lobby.cfg).
+		client.m_engine.add_command( "p2sr_coop_lobby", "Show the coop lobby's state, or act on it: p2sr_coop_lobby [open [map]|leave|start].", []( const sdk::CCommand& command ) {
+			const char* action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			if( std::strcmp( action, "open" ) == 0 ) {
+				const bool opened = g_client.feature_active( feature_t::coop_lobby ) && g_client.m_coop_lobby.open( command.ArgC( ) > 2 ? command.Arg( 2 ) : nullptr );
+				console_print( opened ? "[p2sr] coop lobby: open\n" : "[p2sr] coop lobby: couldn't open\n" );
+			} else if( std::strcmp( action, "leave" ) == 0 ) {
+				g_client.m_coop_lobby.leave( );
+			} else if( std::strcmp( action, "start" ) == 0 ) {
+				console_print( g_client.m_coop_lobby.primary( ) ? "[p2sr] coop lobby: started\n" : "[p2sr] coop lobby: couldn't start\n" );
+			}
+			g_client.m_match_lobby.print_status( []( void*, const char* line ) { console_print( "[p2sr] %s\n", line ); }, nullptr );
 		} );
 	}
 
@@ -1373,8 +1770,9 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   timer: %s%s%s, %s, %u splits", timer_states[ static_cast< std::size_t >( m_timer.state( ) ) ], m_timer.map( )[ 0 ] ? " on " : "",
 		               m_timer.map( ), time, static_cast< unsigned >( m_timer.split_count( ) ) );
 		print( context, line );
-		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers_status[ 0 ] ? m_triggers_status : "no map loaded" );
+		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers.status( )[ 0 ] ? m_triggers.status( ) : "no map loaded" );
 		print( context, line );
+		m_coop_link.print_status( print, context );
 		m_fullgame.print_status( print, context );
 		char ghost[ 200 ];
 		m_ghost.status( ghost, sizeof( ghost ) );
@@ -1383,6 +1781,13 @@ namespace p2sr {
 		char cursor[ 160 ];
 		m_menu_cursor.status( cursor, sizeof( cursor ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   menu cursor: %s", cursor );
+		print( context, line );
+		// the load hooks go in at the first frame.
+		if( m_load_hooks.problem( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   load hooks: unavailable, %s", m_load_hooks.problem( ) );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   load hooks: %s", m_load_hooks.hooked( ) ? "hooked" : LoadHooks::supported( ) ? "waiting for the engine"
+			                                                                                                                            : "unavailable on this OS" );
 		print( context, line );
 		// the base sets: a folder that can't be written leaves the user/ sets working.
 		const triggers::base_install_t& base = m_base_triggers.result( );

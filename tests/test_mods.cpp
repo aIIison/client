@@ -1,4 +1,5 @@
 #include "../sdk/p2sr_mod.h"
+#include "client_ids.h"
 #include "config.h"
 #include "events.h"
 #include "feature_table.h"
@@ -33,7 +34,8 @@ namespace p2sr::tests {
 
 		// the C mirrors use the client's own numbering, so the loader (#23)
 		// converts by casting. a change to either side breaks the build here.
-		static_assert( P2SR_EVENT_COUNT == event_count );
+		// client_shutdown, the last event, is internal and not mirrored (#234).
+		static_assert( P2SR_EVENT_COUNT == static_cast< int >( event_t::client_shutdown ) && event_count == P2SR_EVENT_COUNT + 1 );
 		static_assert( P2SR_EVENT_MAP_LOADED == static_cast< int >( event_t::map_loaded ) );
 		static_assert( P2SR_EVENT_LEVEL_START == static_cast< int >( event_t::level_start ) );
 		static_assert( P2SR_EVENT_LEVEL_END == static_cast< int >( event_t::level_end ) );
@@ -545,15 +547,102 @@ namespace p2sr::tests {
 			const bool back = mods::switch_pending( loader.status( )[ 0 ] ) && loader.status( )[ 0 ].m_enabled;
 			loader.stop( );
 
-			// the settings list counts and shows only its own settings.
+			// the settings list leaves out the mod switches: one section, one setting.
 			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
 			settings::SettingsModel list( config );
 			list.rebuild( );
-			bool hidden = list.total( ) == 1;
+			bool hidden = *list.section_count( ) == 1 && *list.row_count( ) == 2;
 			for( std::size_t index = 0; index < *list.row_count( ); ++index )
 				hidden = hidden && std::strcmp( list.rows( )[ index ].m_label, "x" ) != 0;
 
 			return loaded && switched && kept && back && hidden;
+		}
+
+		// first-party mods (#174): the client folder's mods load like the
+		// user's, are marked first-party, and a user mod with the same id is
+		// refused with a reason instead of loading twice.
+		bool test_first_party( ) {
+			mod_folder_t client;
+			client.write( "builtin", "mod.json", manifest( "builtin", "" ) );
+			client.write( "shared", "mod.json", manifest( "shared", "" ) );
+			mod_folder_t user;
+			user.write( "shared", "mod.json", manifest( "shared", "" ) );
+			user.write( "own", "mod.json", manifest( "own", "" ) );
+
+			Events            events;
+			Config            config;
+			const std::string client_path = client.path( ), user_path = user.path( );
+
+			mods::mod_services_t services{ };
+			services.m_events        = &events;
+			services.m_config        = &config;
+			services.m_user_data     = user_path.c_str( );
+			services.m_client_folder = client_path.c_str( );
+
+			mods::ModLoader loader;
+			if( !loader.start( services ) )
+				return false;
+			const std::vector< mods::mod_status_t > all  = loader.status( );
+			const auto                              find = [ & ]( const char* id, bool first_party ) -> const mods::mod_status_t* {
+                for( const mods::mod_status_t& mod : all ) {
+                    if( mod.m_id == id && mod.m_first_party == first_party )
+                        return &mod;
+                }
+                return nullptr;
+			};
+			const mods::mod_status_t* builtin = find( "builtin", true );
+			const mods::mod_status_t* shared  = find( "shared", true );
+			const mods::mod_status_t* clash   = find( "shared", false );
+			const mods::mod_status_t* own     = find( "own", false );
+			const bool                loaded  = all.size( ) == 4 && builtin && builtin->m_loaded && shared && shared->m_loaded && own && own->m_loaded;
+			const bool                refused = clash && !clash->m_loaded && mods::mod_state( *clash ) == mods::mod_state_t::failed &&
+			                     clash->m_error.find( "ships with the client" ) != std::string::npos && clash->m_switch == invalid_setting;
+			const bool switchable = builtin && builtin->m_switch != invalid_setting && config.find( "mods.builtin" ) == builtin->m_switch;
+
+			// the Mods page shows it as built in.
+			mods::mod_row_t row{ };
+			if( builtin )
+				mods::mod_row( *builtin, row );
+			mods::mod_row_t own_row{ };
+			if( own )
+				mods::mod_row( *own, own_row );
+			const bool shown = row.m_first_party && !own_row.m_first_party;
+			loader.stop( );
+
+			// without a client folder only the user's mods load.
+			services.m_client_folder = nullptr;
+			loader.start( services );
+			bool only_user = loader.status( ).size( ) == 2;
+			for( const mods::mod_status_t& mod : loader.status( ) )
+				only_user = only_user && !mod.m_first_party && mod.m_loaded;
+			loader.stop( );
+
+			// a native first-party mod ships with the client: it doesn't turn
+			// the run badge to "unverified mods"; the same mod as a user's does.
+			mod_folder_t native;
+			if( !native.install_test_mod( ) )
+				return false;
+			const std::string    native_path = native.path( );
+			FakeConsole          console;
+			mods::mod_services_t bare{ };
+			bare.m_events        = &events;
+			bare.m_console       = &console;
+			bare.m_client_folder = native_path.c_str( );
+			loader.start( bare );
+			const bool         no_data = loader.status( ).size( ) == 1 && !loader.status( )[ 0 ].m_loaded && loader.status( )[ 0 ].m_error.find( "user data" ) != std::string::npos;
+			const mod_folder_t empty_user;
+			const std::string  empty_path = empty_user.path( );
+			bare.m_user_data              = empty_path.c_str( );
+			loader.start( bare );
+			const bool verified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded && loader.status( )[ 0 ].m_first_party && !loader.unverified_loaded( );
+			loader.stop( );
+			bare.m_client_folder = nullptr;
+			bare.m_user_data     = native_path.c_str( );
+			loader.start( bare );
+			const bool unverified = loader.status( ).size( ) == 1 && loader.status( )[ 0 ].m_loaded && loader.unverified_loaded( );
+			loader.stop( );
+
+			return loaded && refused && switchable && shown && only_user && no_data && verified && unverified;
 		}
 
 		std::vector< mods::mod_status_t > sample_status( Config& config ) {
@@ -603,8 +692,7 @@ namespace p2sr::tests {
 			                   rows[ 1 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::off_in_run ) && std::strstr( rows[ 1 ].m_detail, "Practice" ) &&
 			                   rows[ 2 ].m_state == static_cast< std::int32_t >( mods::mod_state_t::failed ) && std::strcmp( rows[ 2 ].m_detail, "mod.json isn't valid JSON" ) == 0 &&
 			                   !rows[ 2 ].m_switchable && std::strcmp( screen.status_text( ), "2 loaded, 1 failed" ) == 0;
-			const bool page = settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0 &&
-			                  std::strcmp( settings.pages( )[ 0 ].m_subtitle, "2 loaded, 1 failed" ) == 0;
+			const bool page = settings.page_count( ) == 1 && std::strcmp( settings.pages( )[ 0 ].m_id, "mods" ) == 0;
 
 			// switching the loaded mod off waits for the next start; the broken one has no switch.
 			const bool toggled = screen.toggle( 0 ) && !config.toggle( config.find( "mods.jumps" ) ) && screen.rows( )[ 0 ].m_pending &&
@@ -618,6 +706,20 @@ namespace p2sr::tests {
 			return shown && page && toggled && again;
 		}
 
+		// every name the client binds is reserved, whole ids and a mod's "<id>_<name>" screens alike.
+		bool test_client_ids( ) {
+			const std::vector< std::string >& ids = mods::client_ids( );
+			bool                              ok  = ids.size( ) >= 30;
+			for( const std::string& id : ids )
+				ok = ok && mods::client_id( id );
+
+			// a mod "main" with a screen "menu" would shadow the main menu, and a mod
+			// "game_options" with "video" the first game options page.
+			ok = ok && mods::client_id( "main_menu" ) && mods::client_id( "game_options_video" ) && mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) &&
+			     mods::client_id( "trigger_editor" ) && mods::client_id( "hud" ) && mods::client_id( "settings" );
+			return ok && !mods::client_id( "theme" ) && !mods::client_id( "theme_about" );
+		}
+
 		constexpr test_t tests[]{
 		    { "mod api compatibility", test_compatibility },
 		    { "mod api has field", test_has_field },
@@ -625,9 +727,11 @@ namespace p2sr::tests {
 		    { "mod api entry point", test_entry_point },
 		    { "mod manifest", test_manifest },
 		    { "mod loader", test_loader },
+		    { "mod client ids", test_client_ids },
 		    { "mod safe mode", test_safe_mode },
 		    { "mod examples", test_examples },
 		    { "mod switch", test_switch },
+		    { "mod first party", test_first_party },
 		    { "mods screen", test_mods_screen },
 		};
 	}

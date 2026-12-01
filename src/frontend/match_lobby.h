@@ -1,0 +1,189 @@
+#pragma once
+
+#include "abi.h"
+#include "events.h"
+#include "key_values.h"
+#include "match_lobby_state.h"
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+
+namespace p2sr {
+
+	// the coop lobby's way into the game: the match session the stock coop
+	// lobby runs on, driven without the stock lobby window
+	// (docs/re/coop_lobby.md). Hosting creates the session the game's own
+	// "play online" does (coop_challenge, a private Steam lobby); joining is
+	// the call the game's own invite accept makes; Start is the session's
+	// own Start command, which loads the map for both players. The session
+	// talks to a stock partner exactly as the stock lobby would, so a
+	// partner needs no client. Invites go through the Steam overlay or
+	// Steam's friends list and lobby invite.
+	//
+	// While this game hosts, the game's own auto start (when the guest says
+	// it is ready) is held with ui_lobby_noautostart, so the host picks the
+	// map and starts. Everything on the game thread; with any interface
+	// missing it stays off and the stock flow is untouched.
+	class MatchLobby {
+	public:
+		// the lobby's state, an invite or the connection changed.
+		using changed_fn_t = void ( * )( void* context );
+		// it couldn't connect to the game; why, as one sentence.
+		using failed_fn_t = void ( * )( void* context, const char* why );
+		// a console line, run the way the console runs it (EngineBridge::run_command).
+		using command_fn_t = bool ( * )( void* context, const char* command );
+
+		struct sources_t {
+			Events*      m_events;
+			changed_fn_t m_changed;  // may be null
+			failed_fn_t  m_failed;   // may be null
+			command_fn_t m_command;  // may be null: the game's auto start stays
+			void*        m_context;
+		};
+
+		static constexpr std::size_t   max_invites{ 8 };
+		static constexpr std::uint32_t find_interval_frames{ 60 };
+		// the Steam app ID friends play Portal 2 under.
+		static constexpr std::uint32_t portal2_app_id{ 620 };
+
+		// true when the running OS has the values it needs.
+		static bool supported( ) noexcept;
+
+		MatchLobby( ) = default;
+		~MatchLobby( );
+		MatchLobby( const MatchLobby& )            = delete;
+		MatchLobby& operator=( const MatchLobby& ) = delete;
+
+		// listens to frames until the matchmaking module is loaded, then
+		// connects once. false on an unsupported OS.
+		bool install( const sources_t& sources );
+		void remove( );
+
+		// off: it acts on nothing and leaves the game's auto start alone.
+		void set_enabled( bool enabled ) noexcept {
+			m_enabled.store( enabled, std::memory_order_relaxed );
+		}
+
+		// the match framework is reached and its events come in.
+		bool connected( ) const noexcept {
+			return m_subscription != nullptr;
+		}
+
+		// Steam's friends and invites are reachable.
+		bool steam( ) const noexcept {
+			return m_friends != nullptr;
+		}
+
+		const lobby_state_t& state( ) const noexcept {
+			return m_state;
+		}
+
+		// host a private coop session on map (a coop_challenge session), or
+		// change the map of the one this game hosts. false when it isn't
+		// connected, or this game is a guest.
+		bool host( const char* map );
+
+		// the host starts the map for both: the session's Start command.
+		// false unless this game hosts and the partner is ready.
+		bool start( );
+
+		// leave or close the session, whichever this game has.
+		bool leave( );
+
+		// join a friend's session by its Steam lobby, as the game's own
+		// invite accept does.
+		bool join( std::uint64_t lobby );
+
+		// the Steam overlay's invite dialog for the hosted lobby.
+		bool invite_overlay( );
+
+		// invite one friend to the hosted lobby through Steam.
+		bool invite( std::uint64_t friend_id );
+
+		// the online friends, those playing Portal 2 first, then by name.
+		std::size_t friends( lobby_friend_t* out, std::size_t capacity ) const;
+
+		// the invites Steam announced since install, newest last.
+		std::size_t invites( lobby_invite_t* out, std::size_t capacity ) const;
+		void        forget_invite( std::uint64_t lobby ) noexcept;
+
+		// reading a session's settings into state, without the game; tests
+		// call it with their own trees. system is the session's system
+		// data, settings its settings; either may be null.
+		static void read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system, const sdk::key_values_t* settings, lobby_state_t& state );
+
+		// the client's p2sr_status lines.
+		using print_fn_t = void ( * )( void* context, const char* line );
+		void print_status( print_fn_t print, void* context ) const;
+
+	private:
+		// an object the game or Steam calls through its vtable: the events
+		// sink (IMatchEventsSink, one slot: OnEvent( event )) and the invite
+		// callback (Steam's CCallbackBase: flags at 4, the callback's ID at 8).
+		struct sink_t {
+			void* const* m_vmt;
+			MatchLobby*  m_lobby;
+		};
+
+		struct steam_callback_t {
+			void* const* m_vmt;
+			std::uint8_t m_flags;
+			std::int32_t m_id;
+			MatchLobby*  m_lobby;
+		};
+
+		static void P2SR_THISCALL_HOOK         OnEvent( void* self P2SR_EDX, sdk::key_values_t* event );
+		static void P2SR_THISCALL_HOOK         RunInvite( void* self P2SR_EDX, void* data );
+		static void P2SR_THISCALL_HOOK         RunInviteResult( void* self P2SR_EDX, void* data, bool io_failure, std::uint64_t call );
+		static std::int32_t P2SR_THISCALL_HOOK InviteSize( void* self P2SR_EDX );
+		static void                            run_invite( void* self, const void* data );
+		static void                            on_frame( void* context, const frame_event_t& event );
+
+		bool  connect( );
+		void  connect_steam( );
+		void  fail( const char* why );
+		void  on_event( const sdk::key_values_t* event );
+		void  on_invite( std::uint64_t from, std::uint64_t lobby );
+		void  refresh( );
+		void  hold_auto_start( bool hold );
+		void* session( ) const noexcept;
+		// builds settings from KeyValues text and hands them to a framework or
+		// session slot that only reads or copies them.
+		bool call_with( void* object, std::size_t slot, const char* root, const char* text );
+		bool usable( ) const noexcept {
+			return m_enabled.load( std::memory_order_relaxed ) && m_subscription;
+		}
+
+		sources_t        m_sources{ };
+		std::atomic_bool m_enabled{ true };
+		std::uint32_t    m_frames{ };
+		bool             m_gave_up{ };
+		bool             m_dirty{ };
+
+		// the game's side.
+		void*              m_framework{ };
+		void*              m_subscription{ };
+		void*              m_key_values_system{ };
+		sdk::key_symbols_t m_symbols{ };
+		void*              m_sink_vmt[ 1 ]{ };
+		sink_t             m_sink{ };
+		bool               m_holding{ };  // ui_lobby_noautostart is 1 because of us
+
+		// Steam's flat API, and the invite callback registered with it.
+		void*            m_friends{ };
+		void*            m_matchmaking{ };
+		void*            m_utils{ };
+		void*            m_callback_vmt[ 3 ]{ };
+		steam_callback_t m_callback{ };
+
+		lobby_state_t  m_state{ };
+		bool           m_joining{ };        // join( ) asked; no session seen yet
+		bool           m_partner_ready{ };  // the guest's ClientReadyToStart came
+		bool           m_failed{ };         // the session reported an error; it is closed next frame
+		char           m_error[ 96 ]{ };
+		lobby_invite_t m_invites[ max_invites ]{ };
+		std::size_t    m_invite_count{ };
+	};
+
+}

@@ -1,0 +1,44 @@
+#pragma once
+
+#include <cmath>
+
+namespace p2sr {
+	// how long a screen takes to fade all the way in or out (#260): short
+	// enough that menus still feel instant.
+	inline constexpr double screen_fade_seconds{ 0.12 };
+
+	// a screen's opacity as it fades in when it opens and out when it
+	// closes; UiBackend applies it to the screen's document. a fade that
+	// turns round midway (a closing screen opened again) starts from where
+	// it is and keeps the same speed. times are in seconds. a new fade
+	// starts at 0, a closed screen.
+	struct screen_fade_t {
+		float  m_from{ };
+		float  m_to{ };
+		double m_start{ };
+		double m_length{ };
+
+		// fade towards target (1 shown, 0 gone) from now.
+		void start( float target, double now ) noexcept {
+			m_from   = opacity( now );
+			m_to     = target;
+			m_start  = now;
+			m_length = screen_fade_seconds * std::fabs( static_cast< double >( m_to - m_from ) );
+		}
+
+		bool done( double now ) const noexcept {
+			return now >= m_start + m_length;
+		}
+
+		// eased out: the screen arrives quickly and settles.
+		float opacity( double now ) const noexcept {
+			if( done( now ) )
+				return m_to;
+
+			const double share = now <= m_start ? 0.0 : ( now - m_start ) / m_length;
+			const double eased = 1.0 - ( 1.0 - share ) * ( 1.0 - share );
+
+			return m_from + static_cast< float >( ( m_to - m_from ) * eased );
+		}
+	};
+}

@@ -425,6 +425,8 @@
 .segmented {
 	display: inline-flex;
 	flex-direction: row;
+	/* keeps its width next to long text; its labels never wrap. */
+	flex-shrink: 0;
 	gap: 4dp;
 	padding: 4dp;
 	border-radius: 12dp;
@@ -434,6 +436,7 @@
 
 .segment {
 	display: block;
+	white-space: nowrap;
 	height: 40dp;
 	line-height: 40dp;
 	text-align: center;
@@ -573,6 +576,8 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
+	/* a long list scrolls; it never squeezes its rows to fit. */
+	flex-shrink: 0;
 }
 
 .table-head {
@@ -977,6 +982,11 @@
 
 .split-delta.behind {
 	color: #FF9A4D;
+}
+
+/* a segment that beat its gold (best segment), whatever the comparison. */
+.split-delta.gold {
+	color: #F2C14E;
 }
 
 .split.current .split-name {

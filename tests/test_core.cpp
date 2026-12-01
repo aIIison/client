@@ -609,6 +609,14 @@ namespace p2sr::tests {
 			const bool mismatch = wrong_map.finished( ) && !wrong_map.passed( ) && g_test_log.back( ).find( "expected \"sp_a2_bts1\"" ) != std::string::npos;
 			wrong_map.remove( );
 
+			// demo playback, off in this state.
+			TestMode playback;
+			playback.install_text( events, "p2sr_expect_state demo_playback 0\np2sr_expect_state demo_playback 1\n", &record_log, &record_command );
+			for( int index = 0; index < 3; ++index )
+				events.dispatch( frame );
+			const bool playback_checked = playback.finished( ) && !playback.passed( ) && g_test_log.back( ).find( "demo_playback is \"0\"" ) != std::string::npos;
+			playback.remove( );
+
 			// an event that never comes, with a short limit.
 			TestMode never;
 			never.install_text( events, "p2sr_wait_event cm_flags 0.05\n", &record_log, &record_command );
@@ -638,7 +646,7 @@ namespace p2sr::tests {
 			TestMode   bad;
 			const bool unreadable = !bad.install( events, "no/such/script.cfg", &record_log, &record_command ) && g_test_log.back( ).find( "can't read" ) != std::string::npos;
 
-			return mismatch && timeout && explicit_fail && engine && unreadable;
+			return mismatch && playback_checked && timeout && explicit_fail && engine && unreadable;
 		}
 
 		bool test_text_copy( ) {
@@ -681,6 +689,22 @@ namespace p2sr::tests {
 
 		// the numbers read and write '.' in any locale: the game may switch
 		// the C library to one with a ',' decimal point.
+		bool test_parse_whole( ) {
+			std::int32_t value{ 7 };
+			if( !parse_whole( "42", value ) || value != 42 || !parse_whole( "-5", value ) || value != -5 || !parse_whole( "3.000000", value ) || value != 3 )
+				return false;
+			if( !parse_whole( "2147483647", value ) || value != 2147483647 || !parse_whole( "-2147483648", value ) || value != -2147483647 - 1 )
+				return false;
+
+			value = 7;
+			for( const char* bad : { "", "-", "abc", "12x", " 1", "+1", "1e3", ".5", "2147483648", "99999999999999999999" } ) {
+				if( parse_whole( bad, value ) || value != 7 )
+					return false;
+			}
+
+			return !parse_whole( nullptr, value );
+		}
+
 		bool test_text_numbers( ) {
 			if( !numbers_round_trip( ) )
 				return false;
@@ -738,7 +762,6 @@ namespace p2sr::tests {
 			auto metrics = std::make_unique< FrameMetrics >( );
 			metrics->set_tracing( true );
 			metrics->set_simulating( true );
-			metrics->set_focused( true );
 			metrics->record_frame( );
 			wait_a_millisecond( );
 			metrics->record_shadow_update( 0.25, true );
@@ -755,22 +778,7 @@ namespace p2sr::tests {
 			return std::count( text.begin( ), text.end( ), '\n' ) == 3;
 		}
 
-		bool test_overlay_metrics( ) {
-			auto metrics = std::make_unique< FrameMetrics >( );
-			metrics->set_overlay_collection( true );
-			metrics->set_simulating( true );
-			metrics->record_frame( );
-			wait_a_millisecond( );
-			metrics->record_shadow_update( 0.1, true );
-			metrics->record_frame( );
-
-			const overlay_metrics_t result = metrics->overlay_metrics( 1000.0 );
-			return result.m_average_ms > 0.0 && result.m_shadow_updates == 1 && result.m_shadow_hits == 1 && result.m_graph_count == 1 &&
-			       result.m_dropped_frames == 0 && std::isfinite( result.m_p99_ms ) &&
-			       metrics->overlay_metrics( 0.0 ).m_dropped_frames == 1;
-		}
-
-		// collection is dormant until tracing or the overlay asks for it.
+		// collection is dormant until tracing asks for it.
 		bool test_metrics_dormant( ) {
 			auto metrics = std::make_unique< FrameMetrics >( );
 			metrics->record_frame( );
@@ -783,7 +791,6 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "files", test_files },
 		    { "frame_metrics", test_metrics },
-		    { "frame_metrics_overlay", test_overlay_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },
 		    { "text copy", test_text_copy },
 		    { "text helpers", test_text_helpers },

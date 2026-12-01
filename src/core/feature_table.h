@@ -70,9 +70,7 @@ namespace p2sr {
 		frame_queue_depth,
 
 		// frontend
-		no_background_map,
 		hide_stock_menu,
-		hide_workshop,
 		lean_mounts,
 
 		// the client's own screens (appended rows)
@@ -83,6 +81,17 @@ namespace p2sr {
 		// faster loads (#146, appended rows)
 		load_screen_delays,
 		load_progress_fps,
+
+		// the client's loading screen (#172, appended row)
+		loading_screen,
+		// the game's own challenge mode popups (#167, appended row)
+		hide_cm_popup,
+		// the coop lobby (#143, appended row)
+		coop_lobby,
+		// the game's cl_fov reset (#210, appended row)
+		hold_fov,
+		// the client's console in place of the game's (#276, appended row)
+		console,
 
 		count
 	};
@@ -130,9 +139,7 @@ namespace p2sr {
 	    { "vgui_screen_fps", 0, 1000, "opt-in: in-world screens (lobby boards, signs) repaint at most this often and are drawn from a cached texture in between (0 = off); glowing or translucent screen art composites differently", run_status_t::pending_approval, feature_group_t::performance },
 	    { "frame_queue_depth", 2, 2, "frames the render thread may run behind the game (1 = the engine's one)", run_status_t::pending_approval, feature_group_t::performance },
 
-	    { "no_background_map", 1, 1, "skip the menu background map at startup and when returning to the menu", run_status_t::allowed, feature_group_t::frontend },
 	    { "hide_stock_menu", 1, 1, "hide the game's own main menu behind ours", run_status_t::allowed, feature_group_t::frontend },
-	    { "hide_workshop", 1, 1, "remove the workshop and puzzle maker entry points", run_status_t::allowed, feature_group_t::frontend },
 	    { "lean_mounts", 1, 1, "skip content mounts no official map needs, at runtime", run_status_t::pending_approval, feature_group_t::frontend },
 
 	    { "main_menu", 1, 1, "show the client's main menu whenever the game is at its menu", run_status_t::allowed, feature_group_t::frontend },
@@ -140,6 +147,11 @@ namespace p2sr {
 	    { "pause_menu", 1, 1, "show the client's pause menu instead of the game's own when Esc pauses a level", run_status_t::allowed, feature_group_t::frontend },
 	    { "load_screen_delays", 1, 1, "skip the loading screen's fade-in and minimum time on map changes and restarts", run_status_t::pending_approval, feature_group_t::performance },
 	    { "load_progress_fps", 4, 1000, "loading screen repaints per second during a load (0 = the stock rate, up to 20 a second and one per load stage)", run_status_t::pending_approval, feature_group_t::performance },
+	    { "loading_screen", 1, 1, "cover every load with the client's loading screen: the map, its chapter and the load's progress", run_status_t::allowed, feature_group_t::frontend },
+	    { "hide_cm_popup", 1, 1, "never show the game's own challenge mode stats and leaderboard popups; the score is still submitted", run_status_t::allowed, feature_group_t::frontend },
+	    { "coop_lobby", 1, 1, "host, invite, join and start coop chambers from the client's coop lobby instead of the game's own", run_status_t::allowed, feature_group_t::frontend },
+	    { "hold_fov", 1, 1, "keep the field of view you set (cl_fov) through every load instead of the game putting it back to 90", run_status_t::allowed, feature_group_t::client },
+	    { "console", 1, 1, "show the client's own console instead of the game's: its output with a filter, a command history and completion", run_status_t::allowed, feature_group_t::frontend },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

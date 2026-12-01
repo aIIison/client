@@ -13,9 +13,12 @@ namespace p2sr {
 	// it under two panels, which are hidden with vgui's own SetVisible:
 	// CBaseModPanel (every stock front-end window: the start screen, the main
 	// menu with its workshop buttons, the footer) and the GameUI Background
-	// Panel. while a map loads or runs they are shown again, so the loading
-	// screen and the pause menu work. nothing in the game's files changes
-	// (docs/re/frontend.md).
+	// Panel. while a map runs they are shown again, so the pause menu works.
+	// a load is told apart by the load hooks (load_hooks.h), not by frames,
+	// which don't run while the engine loads: at its start the panels are
+	// shown, so the stock loading screen works, or left as they are while the
+	// client's own loading screen covers the load (#172). nothing in the
+	// game's files changes (docs/re/frontend.md).
 	class HideStockMenu {
 	public:
 		// the panels it hides, by name, and the depth below vgui's root where they sit.
@@ -43,6 +46,18 @@ namespace p2sr {
 			return m_hiding;
 		}
 
+		// a load started (from the load hooks, on the game thread, with no
+		// frame until it ends). client_screen: the client's loading screen
+		// covers it, so the stock front end is left as it is (hidden from the
+		// menu, shown in a map) until release_load( ), row on or off.
+		// otherwise it is shown now, so its loading screen draws.
+		void load_started( bool client_screen ) noexcept;
+
+		// the client's loading screen closed: frames decide again.
+		void release_load( ) noexcept {
+			m_load_kept = false;
+		}
+
 	private:
 		using vpanel_t = std::uintptr_t;
 
@@ -60,6 +75,7 @@ namespace p2sr {
 		bool             m_unavailable{ };  // an interface is missing: stays off
 		std::atomic_bool m_enabled{ true };
 		bool             m_hiding{ };
+		bool             m_load_kept{ };  // the client's loading screen covers a load
 		std::uint32_t    m_frames{ };
 	};
 

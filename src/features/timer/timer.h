@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config.h"
 #include "events.h"
 #include "store.h"
 #include "ticks.h"
@@ -18,9 +19,6 @@
 namespace p2sr::timer {
 	// the category challenge mode attempts are stored under.
 	inline constexpr const char* cm_category = "cm";
-
-	// Portal 2 runs 60 ticks a second; game_state_t says so per tick too.
-	inline constexpr float default_interval_per_tick{ 1.0f / 60.0f };
 
 	// ---- times --------------------------------------------------------------
 
@@ -73,6 +71,65 @@ namespace p2sr::timer {
 	std::int32_t sum_of_best( const std::int32_t* best, std::size_t count ) noexcept;
 	std::int32_t sum_of_best( const split_t* golds, std::size_t count ) noexcept;
 
+	// ---- what the splits compare against ------------------------------------
+
+	// the setting that picks it (Settings, Timer; the CM browser's panel;
+	// p2sr_compare). its choices are comparison_choices( ), stored by id.
+	inline constexpr const char* compare_setting = "timer_compare";
+
+	enum class comparison_t : std::uint8_t {
+		personal_best,  // the PB run's splits and final time ("pb", the default)
+		best_segments,  // the golds added up split by split; the final is the sum of best ("best")
+		world_record,   // the board's WR time; the boards have no splits ("wr")
+		count
+	};
+
+	inline constexpr std::size_t comparison_count{ static_cast< std::size_t >( comparison_t::count ) };
+
+	// the setting's entries, in comparison_t order.
+	const setting_choice_t* comparison_choices( ) noexcept;
+
+	// "pb", "best", "wr"; null for a bad value.
+	const char* comparison_id( comparison_t comparison ) noexcept;
+
+	// what the HUD's splits panel calls it: "PB", "Best segments", "WR".
+	const char* comparison_short_label( comparison_t comparison ) noexcept;
+
+	// the comparison with this id; false for anything else.
+	bool comparison_named( const char* id, comparison_t& comparison ) noexcept;
+
+	// what a comparison is built from: the PB's splits and time, the golds
+	// (best segments in route order) and the board's WR time.
+	struct comparison_source_t {
+		const split_t* m_pb_splits;
+		std::size_t    m_pb_split_count;
+		std::int32_t   m_pb_ticks;
+		const split_t* m_golds;
+		std::size_t    m_gold_count;
+		std::int32_t   m_world_record_ticks;
+	};
+
+	// the splits (cumulative, route order) and final time an attempt is
+	// measured against. personal_best copies the PB. best_segments adds the
+	// golds up, so each split is the fastest it could be with every segment
+	// so far at its gold, and the final is the sum of best. world_record
+	// names the route's splits (the PB's, else the golds') without times,
+	// so they show "-", and the final is the WR. returns the split count;
+	// final_ticks is no_time when unknown.
+	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) noexcept;
+
+	class Timer;
+
+	// p2sr_compare <id>: picks the comparison. false, with why in line, for
+	// an unknown id; "run" (another run's splits) waits for the store to
+	// read one attempt's splits (#254).
+	bool compare_command( Timer& timer, const char* id, char* line, std::size_t size );
+
+	// p2sr_compare without arguments: the comparison, its splits and final
+	// time, and the splits shown now, with the map: "[p2sr] compare: pb on
+	// sp_a1_intro3, 3 splits, final 9.41; this attempt 0 splits".
+	std::size_t format_comparison( const Timer& timer, char* line, std::size_t size );
+
 	// ---- the live timer -------------------------------------------------------
 
 	enum class timer_state_t : std::uint8_t {
@@ -98,6 +155,15 @@ namespace p2sr::timer {
 		// wall clock for the attempt's start timestamp only, never for times;
 		// null uses the system clock. the tests pass a fake.
 		std::int64_t ( *m_unix_time )( );
+
+		// compare_setting lives here; null compares against the PB unless
+		// set_comparison( ) picks another.
+		Config* m_config{ };
+
+		// the board's WR time of a map, from what the boards already know;
+		// false when unknown. null: the WR comparison has no final time.
+		bool ( *m_world_record )( void* context, const char* map, std::int32_t& ticks ){ };
+		void* m_context{ };
 	};
 
 	class Timer {
@@ -117,8 +183,31 @@ namespace p2sr::timer {
 		}
 
 		// a split from the triggers (or a mod): name and the tick it fired.
-		// false when no attempt runs, the name is empty, or the table is full.
+		// false when no attempt runs, the name is empty, the table is full,
+		// or the attempt follows a coop host's (its splits are the host's).
 		bool split( const char* name, std::int32_t tick );
+
+		// a coop guest whose host runs the client takes the host's times
+		// (#104, features/coop). follow_start starts an attempt at the
+		// host's start tick, or moves a running local start there and drops
+		// its local splits; from then on the attempt follows the host: the
+		// guest's own split triggers don't split it, and the guest's own
+		// finish is held, shown but not recorded, until the host's stop or
+		// the level's end. false when the timer is off.
+		bool follow_start( std::int32_t tick );
+
+		// the host's split: its name and the run's time at it, in ticks.
+		// false unless a followed attempt runs.
+		bool follow_split( const char* name, std::int32_t ticks );
+
+		// the host's end of the attempt with its final time in ticks. false
+		// unless a followed attempt runs.
+		bool follow_stop( std::int32_t ticks, bool finished );
+
+		// the running (or last) attempt follows a coop host.
+		bool following( ) const noexcept {
+			return m_following;
+		}
 
 		timer_state_t state( ) const noexcept {
 			return m_state;
@@ -156,6 +245,37 @@ namespace p2sr::timer {
 		// sum of best for the current chamber, golds updated by this attempt.
 		std::int32_t chamber_sum_of_best( ) const noexcept;
 
+		// what the splits are measured against (build_comparison): loaded
+		// at the start of each attempt and when the setting changes, never
+		// per tick. the HUD shows these; pb_splits( ) and pb_ticks( ) stay
+		// the PB's for the ghost, auto-restart and the coop link.
+		comparison_t comparison( ) const noexcept {
+			return m_comparison;
+		}
+
+		const split_t* compare_splits( ) const noexcept {
+			return m_compare_splits.data( );
+		}
+
+		std::size_t compare_split_count( ) const noexcept {
+			return m_compare_split_count;
+		}
+
+		// the final time it is measured against; no_time when unknown.
+		std::int32_t compare_ticks( ) const noexcept {
+			return m_compare_ticks;
+		}
+
+		// bumped whenever what the HUD shows changes without a split or a
+		// state change: a new comparison, a map change.
+		std::uint32_t revision( ) const noexcept {
+			return m_revision;
+		}
+
+		// picks the comparison: saved in the setting when there is a config
+		// (its listener reloads it), else applied directly.
+		void set_comparison( comparison_t comparison );
+
 		const char* map( ) const noexcept {
 			return m_map;
 		}
@@ -177,11 +297,26 @@ namespace p2sr::timer {
 		static void on_level_end( void* context, const level_end_event_t& event );
 		static void on_mode_changed( void* context, const mode_changed_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
+		static void on_setting( void* context, setting_id_t setting );
 
 		void start( std::int32_t tick );
 
+		// a different map: the last attempt's time and splits and the old
+		// chamber's comparison go, so the new map starts clean.
+		void clear( );
+
+		// the comparison from the setting and the loaded PB, golds and WR.
+		void load_comparison( );
+
 		// writes the attempt and leaves running; finished keeps the time shown.
 		void end( attempt_result_t result, std::int32_t ticks );
+
+		// ends the running attempt without a stop: finished with a held
+		// finish when there is one, else reset.
+		void end_running( );
+
+		// one split at the run's time ticks, compared to the PB and golds.
+		bool add_split( const char* name, std::int32_t ticks );
 
 		// set_enabled( ): read by the event handlers.
 		std::atomic_bool m_enabled{ true };
@@ -198,12 +333,27 @@ namespace p2sr::timer {
 		bool            m_coop{ };
 		bool            m_challenge_mode{ };
 
+		// the attempt follows a coop host (follow_start), and the guest's
+		// own finish waiting for the host's stop; no_time without one.
+		bool         m_following{ };
+		std::int32_t m_held_finish{ no_time };
+
 		// the comparison, loaded from the store when an attempt starts.
 		std::int32_t                            m_pb_ticks{ no_time };
 		std::array< split_t, max_store_splits > m_pb_splits{ };
 		std::size_t                             m_pb_split_count{ };
 		std::array< split_t, max_store_splits > m_golds{ };
 		std::size_t                             m_gold_count{ };
+
+		// what the splits are measured against (load_comparison).
+		setting_id_t                            m_compare_setting{ invalid_setting };
+		bool                                    m_listening{ };
+		comparison_t                            m_chosen{ comparison_t::personal_best };  // without a config
+		comparison_t                            m_comparison{ comparison_t::personal_best };
+		std::array< split_t, max_store_splits > m_compare_splits{ };
+		std::size_t                             m_compare_split_count{ };
+		std::int32_t                            m_compare_ticks{ no_time };
+		std::uint32_t                           m_revision{ };
 
 		std::array< live_split_t, max_store_splits > m_splits{ };
 		std::size_t                                  m_split_count{ };

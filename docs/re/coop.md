@@ -195,6 +195,37 @@ host with a stock guest: nothing new on either console with `developer 1`. Both 
 - **With a stock partner:** no sync; each player times locally from what it can see, and a guest
   uses `ScoreboardTempUpdate` for the final time.
 
+**As built (#104, `src/features/coop/coop_link.cpp`, `coop::Link`).** The host's CM timer
+events become lines for `p2sr_coop_sync` (`EngineBridge::send_coop_sync`):
+`start <session> <attempt> <tick> <pb>`, `split <session> <attempt> <index> <ticks> <pb at split>
+<name>` and `stop <session> <attempt> <ticks> <finished> <splits>`. The run id is the host
+link's session (new each time the host's client starts) plus an attempt number that counts the
+host's attempts across maps, so it needs no map: a line for an older attempt, or for one whose
+level already ended on the guest, is dropped. A split's time and the final time are the run's
+ticks as the host's timer has them (the final one from `ScoreboardTempUpdate` through
+`ticks_from_centiseconds`); the start is the server tick. The name is one token: bytes other
+than letters, digits, `_`, `.` and `-` go as `%XX`, since the engine's command parser breaks on
+spaces and `{}()':`. Every line fits `max_coop_line`.
+- The guest applies the lines in order whatever order they arrive in: a split waits for the
+  start, the stop for every split it counts, and a start that arrives while the guest still
+  loads waits for its level. The host's start moves a local start that came first and replaces
+  its local splits; from then on the guest's own split triggers don't split, and its own finish
+  (its `ScoreboardTempUpdate`, which comes before the host's stop on the same reliable stream)
+  is shown but held until the host's stop or the level's end (`Timer::follow_*`).
+- The host sends nothing for an attempt until its guest is known; a guest known only mid-attempt
+  gets the start with the next line while the attempt still runs, and an attempt whose start
+  never went out stays the guest's own.
+- **The partner's PB:** the host's PB rides in its lines (`start` and each `split`). The
+  guest's goes in a second userinfo setting, `p2sr_coop_pb` = `<map>,<pb>,<split 0>,...` (ticks,
+  `-1` for none, as many splits as fit 200 characters), set with `setinfo` only once the partner
+  is known to run P2SR and only when the map or the PB changes, so a session spends a few of the
+  1000 settings at most. The host reads it with `GetClientConVarValue` at its start, splits and
+  stop, and only once it has set the setting itself (the engine prints a developer line for a
+  name the server has no cvar of). Both sides then have `partner_pb_ticks`,
+  `partner_pb_split( index )` and `partner_delta( index )`; showing them is the HUD's.
+- `p2sr_status` prints `coop link: ...` with the role, the attempt and the lines sent, taken and
+  dropped. **Unverified: needs a live online coop session with both players on the client.**
+
 ---
 
 ## Windows: what crosses the network
@@ -482,8 +513,9 @@ Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
     number (`0x101dc3c0`) and sends a `NET_StringCmd` (vtable `0x10351a9c`) on that client's
     reliable channel (client vtable `+0x74`).
 - **Used by:** `EngineBridge::coop_game_frame` (the host reads its guest's `p2sr_coop` once
-  every 60 server ticks and sends `p2sr_coop_hello 1` once per guest) and
-  `EngineBridge::send_coop_sync`. The line always goes through `"%s"`. The calls are made only
+  every 60 server ticks and sends `p2sr_coop_hello 1` once per guest),
+  `EngineBridge::send_coop_sync` and `EngineBridge::coop_partner_setting` (the coop link's
+  `p2sr_coop_pb`, #104). The line always goes through `"%s"`. The calls are made only
   by a host whose guest's setting parsed as a protocol number (rule 4).
 - **Signature (Windows):** none; interface slots (`sdk::IVEngineServer`). No destructor in the
   interface, so the slots are the same with GCC (Linux unverified, #165).

@@ -35,6 +35,12 @@ namespace p2sr::sdk {
 			return result && result->valid( ) ? result : nullptr;
 		}
 
+		// an interface by version string, unchecked and untyped; null when the
+		// factory is missing or doesn't have it.
+		void* get( const char* version ) const noexcept {
+			return m_factory && version ? m_factory( version, nullptr ) : nullptr;
+		}
+
 	private:
 		create_interface_fn_t m_factory{ };
 	};

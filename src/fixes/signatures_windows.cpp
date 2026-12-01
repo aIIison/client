@@ -116,15 +116,24 @@ namespace p2sr::game {
 			signatures.materials_lock_render_data    = "55 8B EC 51 A1 ? ? ? ? 53 56 8D 34 80 8B 04 F5 ? ? ? ? 89 4D FC 8B 4D 08 8D 34 F5 ? ? ? ? 3B C8 0F 46 C8";
 			signatures.materials_memory_stack_init   = "55 8B EC 8B 45 0C 83 EC 24 53 56 8B F1 8B 4D 18 83 C1 03 57 8B 7D 08 83 E1 FC C6 46 11 00 89 46 18 89 4E 1C";
 			signatures.materials_memory_stack_term   = "53 56 8B F1 8B 4E 0C 33 DB 3B CB 74 ? 3B 4E 04 73 ? 8B 56 1C 4A 8B C2 F7 D0 23 C2 03 C1 3B C1 72 ? 3B 06 77 ? 89 06 38 5E 11";
-
-			// CEngineVGui::UpdateProgressBar's prologue through its first field
-			// read (the last progress at +0x9c). docs/re/loads.md.
-			signatures.engine_vgui_update_progress = "55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 0F 84 ? ? ? ? FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 90 A4 00 00 00 FF D2 84 C0 0F 85 ? ? ? ? 83 3D ? ? ? ? 00 0F 84 ? ? ? ? 8B 86 9C 00 00 00";
+			// push edi; mov edi, ecx; call [ThreadInMainThread]: 9 bytes, none relative.
+			signatures.materials_force_single_threaded          = "57 8B F9 FF 15 ? ? ? ? 84 C0 75 0E 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 8B 07 8B 50 38 8B CF FF D2 85 C0 0F 84 ? ? ? ? 8B 8F BC 2B 00 00";
+			signatures.materials_force_single_threaded_prologue = 9;
 
 			signatures.thread_module          = "kernel32.dll";
 			signatures.tls_get_value_export   = "TlsGetValue";
 			signatures.tls_set_value_export   = "TlsSetValue";
 			signatures.wait_for_object_export = "WaitForSingleObject";
+
+			signatures.fov_layout_add     = "55 8B EC 83 EC 2C 53 56 57 33 FF 8D 45 D4 50 89 7D D4 89 7D D8 89 7D DC 89 7D E0 89 7D E4 E8 ? ? ? ? 8B 0D ? ? ? ? 89 3D";
+			signatures.fov_layout_remove  = "55 8B EC 8B 4D 08 83 EC 2C 57 33 FF 33 C0 8B FF 39 0C 85 ? ? ? ? 74 0B 40 83 F8 02 75 F1";
+			signatures.fov_search_length  = 0x400;
+			signatures.fov_cvar_ref       = "F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8";
+			signatures.xref_fov_cvar_name = 17;
+			signatures.xref_fov_cvar_ref  = 22;
+			signatures.fov_write          = "8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 FF D0";
+			signatures.xref_fov_write_ref = 2;
+			signatures.fov_write_call     = 24;
 			return signatures;
 		}
 

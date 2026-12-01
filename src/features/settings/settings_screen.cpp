@@ -5,7 +5,6 @@
 #include "text.h"
 
 #include <cstddef>
-#include <cstdio>
 #include <cstring>
 
 namespace p2sr::settings {
@@ -19,6 +18,7 @@ namespace p2sr::settings {
 		    { "per_profile", ui_value_t::toggle, offsetof( row_t, m_per_profile ), 0 },
 		    { "capturing", ui_value_t::toggle, offsetof( row_t, m_capturing ), 0 },
 		    { "conflict", ui_value_t::toggle, offsetof( row_t, m_conflict ), 0 },
+		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
 		    { "minimum", ui_value_t::decimal, offsetof( row_t, m_minimum ), 0 },
 		    { "maximum", ui_value_t::decimal, offsetof( row_t, m_maximum ), 0 },
@@ -33,7 +33,11 @@ namespace p2sr::settings {
 		    { "index", ui_value_t::integer, offsetof( page_t, m_index ), 0 },
 		    { "id", ui_value_t::text, offsetof( page_t, m_id ), sizeof( page_t::m_id ) },
 		    { "label", ui_value_t::text, offsetof( page_t, m_label ), sizeof( page_t::m_label ) },
-		    { "subtitle", ui_value_t::text, offsetof( page_t, m_subtitle ), sizeof( page_t::m_subtitle ) },
+		};
+
+		const ui_field_t section_fields[]{
+		    { "index", ui_value_t::integer, offsetof( section_t, m_index ), 0 },
+		    { "label", ui_value_t::text, offsetof( section_t, m_label ), sizeof( section_t::m_label ) },
 		};
 
 		setting_id_t argument_setting( const char* const* arguments, std::size_t count ) {
@@ -61,24 +65,22 @@ namespace p2sr::settings {
 
 	void SettingsScreen::publish( ) {
 		m_profile   = static_cast< std::int32_t >( m_config.profile( ) );
+		m_section   = m_model.selected( );
 		m_capturing = m_model.capturing( );
-		if( m_model.shown( ) == m_model.total( ) )
-			std::snprintf( m_status, sizeof( m_status ), "%zu settings", m_model.total( ) );
-		else
-			std::snprintf( m_status, sizeof( m_status ), "%zu of %zu settings", m_model.shown( ), m_model.total( ) );
+		copy_text( m_query, m_model.query( ) );
 
 		m_ui.dirty( m_handle, "rows" );
+		m_ui.dirty( m_handle, "sections" );
+		m_ui.dirty( m_handle, "section" );
+		m_ui.dirty( m_handle, "query" );
 		m_ui.dirty( m_handle, "profile" );
 		m_ui.dirty( m_handle, "capturing" );
-		m_ui.dirty( m_handle, "status" );
 		publish_navigation( );
 	}
 
 	void SettingsScreen::publish_navigation( ) {
-		for( std::size_t index = 0; index < m_navigation_count; ++index ) {
+		for( std::size_t index = 0; index < m_navigation_count; ++index )
 			m_ui.dirty( m_navigation[ index ], "pages" );
-			m_ui.dirty( m_navigation[ index ], "settings_status" );
-		}
 	}
 
 	bool SettingsScreen::add_page( const char* id, const char* label, const char* screen ) {
@@ -104,15 +106,6 @@ namespace p2sr::settings {
 		return true;
 	}
 
-	void SettingsScreen::set_page_subtitle( const char* id, const char* subtitle ) {
-		for( std::size_t index = 0; index < m_page_count; ++index ) {
-			if( id && std::strcmp( m_pages[ index ].m_id, id ) == 0 ) {
-				copy_text( m_pages[ index ].m_subtitle, subtitle );
-				publish_navigation( );
-			}
-		}
-	}
-
 	bool SettingsScreen::bind_navigation( ui_model_t model ) {
 		if( model == invalid_model || m_navigation_count >= m_navigation.size( ) )
 			return false;
@@ -126,8 +119,7 @@ namespace p2sr::settings {
 				static_cast< SettingsScreen* >( context )->show( page );
 		};
 		const bool bound = m_ui.bind_list( model, "pages", page_fields, sizeof( page_fields ) / sizeof( page_fields[ 0 ] ), m_pages.data( ), sizeof( page_t ), &m_page_count ) &&
-		                   m_ui.bind_text( model, "settings_status", m_status, sizeof( m_status ) ) && m_ui.bind_event( model, "settings", open_list, this ) &&
-		                   m_ui.bind_event( model, "page", open_page, this );
+		                   m_ui.bind_event( model, "settings", open_list, this ) && m_ui.bind_event( model, "page", open_page, this );
 		if( bound )
 			m_navigation[ m_navigation_count++ ] = model;
 
@@ -141,6 +133,17 @@ namespace p2sr::settings {
 				return;
 			}
 		}
+	}
+
+	bool SettingsScreen::select_section( const char* label ) {
+		for( std::size_t index = 0; label && index < *m_model.section_count( ); ++index ) {
+			if( std::strcmp( m_model.sections( )[ index ].m_label, label ) == 0 && m_model.select( index ) ) {
+				publish( );
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	bool SettingsScreen::show( std::int32_t page ) {
@@ -188,8 +191,11 @@ namespace p2sr::settings {
 		dropdown.m_context = this;
 
 		bool bound = m_ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( row_t ), m_model.row_count( ) ) &&
+		             m_ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( section_t ),
+		                             m_model.section_count( ) ) &&
+		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
 		             m_ui.bind_integer( m_handle, "profile", &m_profile ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             m_ui.bind_text( m_handle, "status", m_status, sizeof( m_status ) ) && m_ui.bind_toggle( m_handle, "hud_layout", &m_has_hud_layout ) &&
+		             m_ui.bind_toggle( m_handle, "hud_layout", &m_has_hud_layout ) &&
 		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown );
 
 		// each event edits the model, then the screen shows the result.
@@ -200,6 +206,12 @@ namespace p2sr::settings {
 			auto* screen = static_cast< SettingsScreen* >( context );
 			screen->m_model.set_query( count > 0 ? arguments[ 0 ] : "" );
 			screen->publish( );
+		} );
+		event( "section", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto*        screen = static_cast< SettingsScreen* >( context );
+			std::int32_t section{ };
+			if( argument_number( arguments, count, section ) && section >= 0 && screen->m_model.select( static_cast< std::size_t >( section ) ) )
+				screen->publish( );
 		} );
 		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );

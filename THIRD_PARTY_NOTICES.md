@@ -17,6 +17,7 @@ in the files named in each section.
 | Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
+| Chamber pictures (images) | supplied 2026-11 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
 
 To update a library, download the new official archive, verify it the same way, replace the
 folder's files with the same selection, and update its section here.
@@ -172,3 +173,14 @@ because the client installs them at runtime into the user data folder (`docs/tri
   source file in its `source`. The full-set test checks that the conversion loses nothing.
 - **License:** the Unlicense, a public-domain dedication with no conditions; the text is the
   `UNLICENSE` file at that commit and https://unlicense.org/.
+
+## Chamber pictures (images)
+
+The menus' chamber backgrounds (#228). These aren't code and aren't covered by the client's
+GPL-3.0 license.
+
+- **Source:** 108 screenshots of Portal 2's challenge mode chambers, one per chamber, supplied
+  by the maintainer for this purpose. The originals are not in the repository.
+- **Content:** Portal 2 and everything shown in it are by Valve Corporation.
+- **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each blurred, downscaled to 512x133 and
+  re-encoded by `scripts/chamber_images.py`; the script is the only way they are made.
