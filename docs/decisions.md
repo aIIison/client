@@ -20,7 +20,43 @@ or seen, in the part of the screen it covers.
 **Means:** [#315](https://github.com/aIIison/client/issues/315): the bar is one compact line.
 It fades out and lets clicks through while an element is dragged, moves to the bottom edge
 when the selected or dragged element reaches into its strip at the top, and H (shown on the
-bar) hides and shows it, with a small hint in a corner while it is hidden. The fade, the move between edges and the hint all tween with RCSS transitions in the screen fade's 0.12 s (#331).
+bar) hides and shows it, with a small hint in a corner while it is hidden. The fade, the move
+between edges and the hint all tween with RCSS transitions in the screen fade's 0.12 s (#331).
+
+### 2026-12-01 · maintainer · The portal gun field of view holds through loads, with no switch
+**Decision:** the client keeps the portal gun field of view the player sets, as it does the
+field of view. Like that fix, it only changes how this client draws the view, so it is allowed
+in runs, and it has no Settings switch: it is simply on. The Video page keeps its row for
+setting the portal gun field of view.
+**Means:** [#248](https://github.com/aIIison/client/issues/248) /
+[#300](https://github.com/aIIison/client/pull/300): `hold_viewmodel_fov` is a feature table row,
+on by default, `allowed`, fails closed and is listed by `p2sr_status`, with no row in Settings.
+The Video page's *Portal gun field of view* row sets `cl_viewmodelfov` (40 to 90).
+
+### 2026-12-01 · maintainer · One consistent look, and nothing pops
+**Decision:** the screens must agree with each other on how they show things, such as chamber
+numbers with two digits everywhere. Every visible change is animated, either a fade or a tween;
+nothing appears, disappears or jumps abruptly.
+**Means:** a hard rule in AGENTS.md. [#331](https://github.com/aIIison/client/issues/331) audits
+every screen, adds shared formatters and theme transitions, and writes the rules into a UI
+section of docs/style.md. UI work in flight follows the rule now.
+
+### 2026-12-01 · maintainer · Console arrows walk the suggestions
+**Decision:** while the console shows suggestions for what's typed, the arrow keys move through
+them, the same way Tab does.
+**Means:** Down picks the next suggestion and Up the one before. With nothing typed, or while a
+line from the history is shown, Up and Down browse the history as before.
+
+### 2026-12-01 · maintainer · The coop invite list gets room and profile pictures
+**Decision:** the coop lobby's list of friends to invite has to read cleanly: every row keeps its
+own height with space around it, shows the friend's Steam profile picture, and has an Invite
+button at full size.
+**Means:** [#314](https://github.com/aIIison/client/issues/314): the rows no longer shrink to fit
+the card (the list scrolls instead), long names end in an ellipsis, and the status sits under the
+name. Pictures come from Steam through `frontend/match_lobby`, are asked for once per friend
+off the per-frame path, show a neutral square until they arrive and are freed when the lobby
+closes; `ui/ui_images.h` turns them into textures. Names in scripts the theme's fonts lack use a
+font the OS already has; no font file is added.
 
 ### 2026-12-01 · maintainer · The client's console is a top bar with selectable text
 **Decision:** the client's console drops down as a bar across the top of the screen, with the

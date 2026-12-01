@@ -43,10 +43,11 @@ namespace p2sr {
 	}
 
 	// a row Fixes owns and Fixes::apply reads: every performance row, and
-	// hold_fov (#210), a fix that isn't about performance, so
-	// p2sr_performance leaves it alone.
+	// hold_fov (#210) and hold_viewmodel_fov (#248), fixes that aren't about
+	// performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
-		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov );
+		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
+		       index == static_cast< std::size_t >( feature_t::hold_viewmodel_fov );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -182,8 +183,9 @@ namespace p2sr {
 		LoadScreenDelays m_load_screen_delays;
 		LoadProgress     m_load_progress;
 
-		// the game's cl_fov reset on every load (#210).
+		// the game's cl_fov and cl_viewmodelfov resets on every load (#210, #248).
 		HoldFov m_hold_fov;
+		HoldFov m_hold_viewmodel_fov;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

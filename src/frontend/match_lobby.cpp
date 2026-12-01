@@ -563,6 +563,35 @@ namespace p2sr {
 		return found;
 	}
 
+	avatar_status_t MatchLobby::avatar( std::uint64_t friend_id, lobby_avatar_t& out ) const {
+		using avatar_fn_t = int( P2SR_CDECL* )( void* self, std::uint64_t id );
+		using size_fn_t   = bool( P2SR_CDECL* )( void* self, int image, std::uint32_t* width, std::uint32_t* height );
+		using rgba_fn_t   = bool( P2SR_CDECL* )( void* self, int image, std::uint8_t* buffer, int size );
+		const auto small  = steam_export< avatar_fn_t >( "SteamAPI_ISteamFriends_GetSmallFriendAvatar" );
+		const auto size   = steam_export< size_fn_t >( "SteamAPI_ISteamUtils_GetImageSize" );
+		const auto rgba   = steam_export< rgba_fn_t >( "SteamAPI_ISteamUtils_GetImageRGBA" );
+		if( !friend_id || !m_friends || !m_utils || !small || !size || !rgba )
+			return avatar_status_t::none;
+
+		// 0 until Steam has the picture (it fetches it on this call), -1
+		// while a large one loads; small ones are usually there at once.
+		const int image = small( m_friends, friend_id );
+		if( image <= 0 )
+			return avatar_status_t::pending;
+
+		constexpr auto side = static_cast< std::uint32_t >( lobby_avatar_t::max_side );
+		std::uint32_t  width{ };
+		std::uint32_t  height{ };
+		if( !size( m_utils, image, &width, &height ) || width == 0 || height == 0 || width > side || height > side )
+			return avatar_status_t::none;
+		if( !rgba( m_utils, image, out.m_rgba, static_cast< int >( width * height * 4 ) ) )
+			return avatar_status_t::none;
+
+		out.m_width  = static_cast< std::int32_t >( width );
+		out.m_height = static_cast< std::int32_t >( height );
+		return avatar_status_t::ready;
+	}
+
 	void MatchLobby::print_status( print_fn_t print, void* context ) const {
 		if( !print )
 			return;
