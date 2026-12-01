@@ -44,40 +44,33 @@ namespace p2sr::sdk {
 		static constexpr int material_var_decal{ 1 << 16 };
 
 		const char* GetTextureGroupName( ) {
-			using function_t = const char*(P2SR_THISCALL*)( void* );
-			return invoke< get_texture_group_name_slot, function_t >( );
+			return call_virtual< const char* >( this, get_texture_group_name_slot );
 		}
 
 		// queues itself onto the render thread when the material system is threaded.
 		void SetMaterialVarFlag( int flag, bool on ) {
-			using function_t = void( P2SR_THISCALL* )( void*, int, bool );
-			invoke< set_material_var_flag_slot, function_t >( flag, on );
+			call_virtual< void, int, bool >( this, set_material_var_flag_slot, flag, on );
 		}
 
 		bool GetMaterialVarFlag( int flag ) {
-			using function_t = bool( P2SR_THISCALL* )( void*, int );
-			return invoke< get_material_var_flag_slot, function_t >( flag );
+			return call_virtual< bool, int >( this, get_material_var_flag_slot, flag );
 		}
 
 		// returns null when the material has no such parameter.
 		IMaterialVar* FindVarFast( const char* name, material_var_token_t* token ) {
-			using function_t = IMaterialVar*(P2SR_THISCALL*)( void*, const char*, material_var_token_t* );
-			return invoke< find_var_fast_slot, function_t >( name, token );
+			return call_virtual< IMaterialVar*, const char*, material_var_token_t* >( this, find_var_fast_slot, name, token );
 		}
 
 		const char* GetShaderName( ) {
-			using function_t = const char*(P2SR_THISCALL*)( void* );
-			return invoke< get_shader_name_slot, function_t >( );
+			return call_virtual< const char* >( this, get_shader_name_slot );
 		}
 
 		void IncrementReferenceCount( ) {
-			using function_t = void( P2SR_THISCALL* )( void* );
-			invoke< increment_reference_count_slot, function_t >( );
+			call_virtual< void >( this, increment_reference_count_slot );
 		}
 
 		void DecrementReferenceCount( ) {
-			using function_t = void( P2SR_THISCALL* )( void* );
-			invoke< decrement_reference_count_slot, function_t >( );
+			call_virtual< void >( this, decrement_reference_count_slot );
 		}
 	};
 
@@ -90,24 +83,20 @@ namespace p2sr::sdk {
 		static constexpr std::size_t download_slot{ 13 };
 
 		int GetActualWidth( ) {
-			using function_t = int( P2SR_THISCALL* )( void* );
-			return invoke< get_actual_width_slot, function_t >( );
+			return call_virtual< int >( this, get_actual_width_slot );
 		}
 
 		int GetActualHeight( ) {
-			using function_t = int( P2SR_THISCALL* )( void* );
-			return invoke< get_actual_height_slot, function_t >( );
+			return call_virtual< int >( this, get_actual_height_slot );
 		}
 
 		void IncrementReferenceCount( ) {
-			using function_t = void( P2SR_THISCALL* )( void* );
-			invoke< increment_reference_count_slot, function_t >( );
+			call_virtual< void >( this, increment_reference_count_slot );
 		}
 
 		// Download( rect, additional creation flags ): create or refresh the GPU surface.
 		void Download( ) {
-			using function_t = void( P2SR_THISCALL* )( void*, void*, int );
-			invoke< download_slot, function_t >( nullptr, 0 );
+			call_virtual< void, void*, int >( this, download_slot, nullptr, 0 );
 		}
 	};
 
@@ -117,8 +106,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t queue_functor_slot{ 0 };
 
 		void QueueFunctor( void* functor ) {
-			using function_t = void( P2SR_THISCALL* )( void*, void* );
-			invoke< queue_functor_slot, function_t >( functor );
+			call_virtual< void, void* >( this, queue_functor_slot, functor );
 		}
 	};
 
@@ -141,53 +129,43 @@ namespace p2sr::sdk {
 		static constexpr std::size_t get_call_queue_slot{ 142 };
 
 		int Release( ) {
-			using function_t = int( P2SR_THISCALL* )( void* );
-			return invoke< release_slot, function_t >( );
+			return call_virtual< int >( this, release_slot );
 		}
 
 		void BeginRender( ) {
-			using function_t = void( P2SR_THISCALL* )( void* );
-			invoke< begin_render_slot, function_t >( );
+			call_virtual< void >( this, begin_render_slot );
 		}
 
 		void EndRender( ) {
-			using function_t = void( P2SR_THISCALL* )( void* );
-			invoke< end_render_slot, function_t >( );
+			call_virtual< void >( this, end_render_slot );
 		}
 
 		void ClearBuffers( bool color, bool depth, bool stencil ) {
-			using function_t = void( P2SR_THISCALL* )( void*, bool, bool, bool );
-			invoke< clear_buffers_slot, function_t >( color, depth, stencil );
+			call_virtual< void, bool, bool, bool >( this, clear_buffers_slot, color, depth, stencil );
 		}
 
 		void ClearColor3ub( unsigned char red, unsigned char green, unsigned char blue ) {
-			using function_t = void( P2SR_THISCALL* )( void*, unsigned char, unsigned char, unsigned char );
-			invoke< clear_color3_slot, function_t >( red, green, blue );
+			call_virtual< void, unsigned char, unsigned char, unsigned char >( this, clear_color3_slot, red, green, blue );
 		}
 
 		void ClearColor4ub( unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha ) {
-			using function_t = void( P2SR_THISCALL* )( void*, unsigned char, unsigned char, unsigned char, unsigned char );
-			invoke< clear_color4_slot, function_t >( red, green, blue, alpha );
+			call_virtual< void, unsigned char, unsigned char, unsigned char, unsigned char >( this, clear_color4_slot, red, green, blue, alpha );
 		}
 
 		void OverrideDepthEnable( bool enable, bool depth_enable, bool depth_test ) {
-			using function_t = void( P2SR_THISCALL* )( void*, bool, bool, bool );
-			invoke< override_depth_enable_slot, function_t >( enable, depth_enable, depth_test );
+			call_virtual< void, bool, bool, bool >( this, override_depth_enable_slot, enable, depth_enable, depth_test );
 		}
 
 		void PushRenderTargetAndViewport( ITexture* texture, int x, int y, int width, int height ) {
-			using function_t = void( P2SR_THISCALL* )( void*, void*, int, int, int, int );
-			invoke< push_render_target_slot, function_t >( texture, x, y, width, height );
+			call_virtual< void, void*, int, int, int, int >( this, push_render_target_slot, texture, x, y, width, height );
 		}
 
 		void PopRenderTargetAndViewport( ) {
-			using function_t = void( P2SR_THISCALL* )( void* );
-			invoke< pop_render_target_slot, function_t >( );
+			call_virtual< void >( this, pop_render_target_slot );
 		}
 
 		ICallQueue* GetCallQueue( ) {
-			using function_t = ICallQueue*(P2SR_THISCALL*)( void* );
-			return invoke< get_call_queue_slot, function_t >( );
+			return call_virtual< ICallQueue* >( this, get_call_queue_slot );
 		}
 
 		Address GetCallQueueAddress( ) const noexcept {
@@ -255,18 +233,15 @@ namespace p2sr::sdk {
 		static constexpr std::size_t create_named_render_target_slot{ 97 };
 
 		const MaterialSystemConfig* GetCurrentConfigForVideoCard( ) {
-			using function_t = const MaterialSystemConfig*(P2SR_THISCALL*)( void* );
-			return invoke< get_current_config_slot, function_t >( );
+			return call_virtual< const MaterialSystemConfig* >( this, get_current_config_slot );
 		}
 
 		IMaterial* FindMaterial( const char* name, const char* group, bool complain, const char* filter ) {
-			using function_t = IMaterial*(P2SR_THISCALL*)( void*, const char*, const char*, bool, const char* );
-			return invoke< find_material_slot, function_t >( name, group, complain, filter );
+			return call_virtual< IMaterial*, const char*, const char*, bool, const char* >( this, find_material_slot, name, group, complain, filter );
 		}
 
 		ITexture* CreateNamedRenderTargetTextureEx2( const char* name, int width, int height, int size_mode, int format, int depth, unsigned int texture_flags, unsigned int target_flags ) {
-			using function_t = ITexture*(P2SR_THISCALL*)( void*, const char*, int, int, int, int, int, unsigned int, unsigned int );
-			return invoke< create_named_render_target_slot, function_t >( name, width, height, size_mode, format, depth, texture_flags, target_flags );
+			return call_virtual< ITexture*, const char*, int, int, int, int, int, unsigned int, unsigned int >( this, create_named_render_target_slot, name, width, height, size_mode, format, depth, texture_flags, target_flags );
 		}
 
 		Address FindMaterialAddress( ) const noexcept {
@@ -278,18 +253,15 @@ namespace p2sr::sdk {
 		}
 
 		void ReloadTextures( ) {
-			using function_t = void( P2SR_THISCALL* )( void* );
-			invoke< reload_textures_slot, function_t >( );
+			call_virtual< void >( this, reload_textures_slot );
 		}
 
 		void ReloadMaterials( const char* filter = nullptr ) {
-			using function_t = void( P2SR_THISCALL* )( void*, const char* );
-			invoke< reload_materials_slot, function_t >( filter );
+			call_virtual< void, const char* >( this, reload_materials_slot, filter );
 		}
 
 		IMatRenderContext* GetRenderContext( ) {
-			using function_t = IMatRenderContext*(P2SR_THISCALL*)( void* );
-			return invoke< get_render_context_slot, function_t >( );
+			return call_virtual< IMatRenderContext* >( this, get_render_context_slot );
 		}
 
 		Address ReloadTexturesAddress( ) const noexcept {

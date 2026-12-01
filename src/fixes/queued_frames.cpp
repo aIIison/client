@@ -19,13 +19,6 @@ namespace p2sr {
 	namespace {
 		using namespace material_system;
 
-		using void_fn_t = void( P2SR_THISCALL* )( void* );
-		using bool_fn_t = bool( P2SR_THISCALL* )( void* );
-		using ptr_fn_t  = void*(P2SR_THISCALL*)( void* );
-		using int_fn_t  = int( P2SR_THISCALL* )( void* );
-		using set_fn_t  = void( P2SR_THISCALL* )( void*, int );
-		using add_fn_t  = void( P2SR_THISCALL* )( void*, void* );
-
 		// the private context is 16-byte aligned, as _aligned_malloc gave p2boost.
 		constexpr std::align_val_t context_alignment{ 16 };
 
@@ -33,11 +26,11 @@ namespace p2sr {
 		constexpr std::uint32_t wait_forever{ 0xffffffffu };
 
 		int add_ref( void* object ) noexcept {
-			return vfunc< int_fn_t >( object, vmt_add_ref )( object );
+			return call_virtual< int >( object, vmt_add_ref );
 		}
 
 		int release( void* object ) noexcept {
-			return vfunc< int_fn_t >( object, vmt_release )( object );
+			return call_virtual< int >( object, vmt_release );
 		}
 
 		// the functor a frame job runs: replay one recorded context after the
@@ -253,7 +246,7 @@ namespace p2sr {
 		const Address materials{ self };
 		if( depth( ) < 2 || !m_in_main_thread( ) || materials.at< int >( thread_mode ) != 2 )
 			return false;
-		if( !vfunc< bool_fn_t >( self, vmt_materials_can_end_frame )( self ) )
+		if( !call_virtual< bool >( self, vmt_materials_can_end_frame ) )
 			return false;
 		if( *m_vprof && Address{ *m_vprof }.at< int >( vprof_enabled ) != 0 )
 			return false;
@@ -262,7 +255,7 @@ namespace p2sr {
 		if( desired < 0 )
 			desired = materials.at< int >( default_thread_mode );
 		void* shader_api = *m_shader_api;
-		if( !shader_api || !vfunc< bool_fn_t >( shader_api, vmt_shader_threading_ok )( shader_api ) || !materials.at< std::uint8_t >( threading_allowed ) )
+		if( !shader_api || !call_virtual< bool >( shader_api, vmt_shader_threading_ok ) || !materials.at< std::uint8_t >( threading_allowed ) )
 			return false;
 		if( materials.at< std::uint8_t >( force_single_threaded ) || materials.at< int >( pending_deletions ) != 0 )
 			return false;
@@ -391,8 +384,8 @@ namespace p2sr {
 			++recording_index;
 
 		// EndFrame's own per-frame hooks on the recording context and the system.
-		vfunc< void_fn_t >( recording, vmt_context_end_frame_hook )( recording );
-		vfunc< set_fn_t >( self, vmt_materials_frame_hook )( self, 0 );
+		call_virtual< void >( recording, vmt_context_end_frame_hook );
+		call_virtual< void, int >( self, vmt_materials_frame_hook, 0 );
 		// the system hook applies config changes, through ForceSingleThreaded
 		// when they need it, which drained the ring: the engine then skips the
 		// flip, and its single-threaded tail runs in the next EndFrame.
@@ -429,10 +422,10 @@ namespace p2sr {
 			}
 
 		void* shader_api = *m_shader_api;
-		void* queue      = vfunc< ptr_fn_t >( recording, vmt_context_call_queue )( recording );
+		void* queue      = call_virtual< void* >( recording, vmt_context_call_queue );
 		m_queue_functor( queue, shader_api, m_end_marker );
 		m_begin_queue( m_contexts[ next ], recording );
-		queue = vfunc< ptr_fn_t >( m_contexts[ next ], vmt_context_call_queue )( m_contexts[ next ] );
+		queue = call_virtual< void* >( m_contexts[ next ], vmt_context_call_queue );
 		m_queue_functor( queue, shader_api, m_begin_marker );
 		set_recording_context( m_contexts[ next ] );
 		// the next frame's render data lives in its context's stack, so the
@@ -454,7 +447,7 @@ namespace p2sr {
 			if( engine_job )
 				release( engine_job );
 			engine_job = job;
-			vfunc< add_fn_t >( *m_thread_pool, vmt_pool_add_job )( *m_thread_pool, job );
+			call_virtual< void, void* >( *m_thread_pool, vmt_pool_add_job, job );
 		}
 		materials.add( in_end_frame ).as< std::uint8_t* >( )[ 0 ] = 0;
 		m_ring_frames.fetch_add( 1, std::memory_order_relaxed );

@@ -6,7 +6,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <utility>
 
 namespace p2sr::sdk {
 
@@ -29,13 +28,6 @@ namespace p2sr::sdk {
 		// hooks replace a slot, while ordinary wrappers invoke its current target.
 		void** method_slot( std::size_t index ) noexcept {
 			return valid( ) ? methods( ) + index : nullptr;
-		}
-
-		// the explicit function type preserves references and calling conventions.
-		template < std::size_t index, typename function_t, typename... args_t >
-		decltype( auto ) invoke( args_t&&... arguments ) {
-			auto target = method( index ).as< function_t >( );
-			return target( this, std::forward< args_t >( arguments )... );
 		}
 
 	private:

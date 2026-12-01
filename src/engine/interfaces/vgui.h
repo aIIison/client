@@ -17,13 +17,11 @@ namespace p2sr::sdk {
 		static constexpr std::size_t repaint_slot{ 4 };
 
 		void PaintTraverse( bool repaint, bool allow_force ) {
-			using function_t = void( P2SR_THISCALL* )( void*, bool, bool );
-			invoke< paint_traverse_slot, function_t >( repaint, allow_force );
+			call_virtual< void, bool, bool >( this, paint_traverse_slot, repaint, allow_force );
 		}
 
 		void Repaint( ) {
-			using function_t = void( P2SR_THISCALL* )( void* );
-			invoke< repaint_slot, function_t >( );
+			call_virtual< void >( this, repaint_slot );
 		}
 	};
 
@@ -33,8 +31,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t client_slot{ 39 };
 
 		IClientPanel* Client( ) {
-			using function_t = IClientPanel*(P2SR_THISCALL*)( void* );
-			return invoke< client_slot, function_t >( );
+			return call_virtual< IClientPanel* >( this, client_slot );
 		}
 	};
 
@@ -56,47 +53,38 @@ namespace p2sr::sdk {
 		static constexpr std::size_t draw_panel_in_3d_space_slot{ 164 };
 
 		void DrawSetColor( int red, int green, int blue, int alpha ) {
-			using function_t = void( P2SR_THISCALL* )( void*, int, int, int, int );
-			invoke< draw_set_color_slot, function_t >( red, green, blue, alpha );
+			call_virtual< void, int, int, int, int >( this, draw_set_color_slot, red, green, blue, alpha );
 		}
 
 		void DrawSetTexture( int id ) {
-			using function_t = void( P2SR_THISCALL* )( void*, int );
-			invoke< draw_set_texture_slot, function_t >( id );
+			call_virtual< void, int >( this, draw_set_texture_slot, id );
 		}
 
 		int CreateNewTextureID( bool procedural ) {
-			using function_t = int( P2SR_THISCALL* )( void*, bool );
-			return invoke< create_new_texture_id_slot, function_t >( procedural );
+			return call_virtual< int, bool >( this, create_new_texture_id_slot, procedural );
 		}
 
 		// lay out a panel tree before it paints.
 		void SolveTraverse( VPanel* panel, bool force_apply_scheme ) {
-			using function_t = void( P2SR_THISCALL* )( void*, void*, bool );
-			invoke< solve_traverse_slot, function_t >( panel, force_apply_scheme );
+			call_virtual< void, void*, bool >( this, solve_traverse_slot, panel, force_apply_scheme );
 		}
 
 		void DrawTexturedSubRect( int x0, int y0, int x1, int y1, float u0, float v0, float u1, float v1 ) {
-			using function_t = void( P2SR_THISCALL* )( void*, int, int, int, int, float, float, float, float );
-			invoke< draw_textured_sub_rect_slot, function_t >( x0, y0, x1, y1, u0, v0, u1, v1 );
+			call_virtual< void, int, int, int, int, float, float, float, float >( this, draw_textured_sub_rect_slot, x0, y0, x1, y1, u0, v0, u1, v1 );
 		}
 
 		// IMatSystemSurface::DrawSetTextureMaterial.
 		void DrawSetTextureMaterial( int id, void* material ) {
-			using function_t = void( P2SR_THISCALL* )( void*, int, void* );
-			invoke< draw_set_texture_material_slot, function_t >( id, material );
+			call_virtual< void, int, void* >( this, draw_set_texture_material_slot, id, material );
 		}
 
 		int GetFontTall( unsigned long font ) {
-			using function_t = int( P2SR_THISCALL* )( void*, unsigned long );
-			return invoke< get_font_tall_slot, function_t >( font );
+			return call_virtual< int, unsigned long >( this, get_font_tall_slot, font );
 		}
 
 		glyph_metrics_t GetKernedCharWidth( unsigned long font, wchar_t character, wchar_t previous, wchar_t next ) {
-			using function_t = void( P2SR_THISCALL* )( void*, unsigned long, wchar_t, wchar_t, wchar_t, float&, float&, float& );
-
 			glyph_metrics_t result;
-			invoke< get_kerned_char_width_slot, function_t >( font, character, previous, next, result.advance, result.before, result.after );
+			call_virtual< void, unsigned long, wchar_t, wchar_t, wchar_t, float&, float&, float& >( this, get_kerned_char_width_slot, font, character, previous, next, result.advance, result.before, result.after );
 			return result;
 		}
 

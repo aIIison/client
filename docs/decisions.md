@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · One shared virtual-call helper
+**Decision:** keep files focused and small, and don't repeat helpers: a virtual call on an
+engine object is written with the one shared `call_virtual` in `memory/vmt.h`, not with
+per-file function-pointer aliases or local wrapper functions. Shared utilities live in the
+lowest layer that fits.
+**Means:** `docs/style.md` (cross-platform rules) names the helper (#321); every call site in
+`src/` moved over, and the old `Interface::invoke` and the local wrappers are gone.
+
 ### 2026-12-01 · maintainer · The shared display formats and capitalisation
 **Decision:** following the "one consistent look" rule, the UI uses one set of formats: an em
 dash for a missing value, two-digit chamber numbers, `#12` ranks, `7 / 12` counts, a space

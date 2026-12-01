@@ -8,6 +8,7 @@
 #include "os.h"
 #include "pattern.h"
 #include "stack.h"
+#include "vmt.h"
 #include "x86.h"
 
 #include <cstdint>
@@ -323,6 +324,43 @@ namespace p2sr::tests {
 			return found == reinterpret_cast< void** >( const_cast< std::uintptr_t* >( &g_first_slot ) ) && !ambiguous;
 		}
 
+		// an object laid out like an engine one: a vtable pointer first, then the
+		// virtual methods in declaration order from slot 0.
+		class fake_engine_t final {
+		public:
+			virtual int add( int value ) {
+				return m_base + value;
+			}
+			virtual bool flag( bool enabled ) {
+				return enabled && m_base == 10;
+			}
+			virtual void size( int& width, int& height ) {
+				width  = m_base;
+				height = m_base * 2;
+			}
+			virtual const char* label( ) {
+				return "label";
+			}
+			int m_base{ 10 };
+		};
+
+		// call_virtual passes the object itself and the typed arguments, returns
+		// the typed result and takes any integer type for the slot.
+		bool test_call_virtual( ) {
+			fake_engine_t engine;
+			void* const   object = &engine;
+			if( call_virtual< int >( object, 0, 5 ) != 15 || call_virtual< int >( object, static_cast< short >( 0 ), 7 ) != 17 ||
+			    call_virtual< int >( object, static_cast< std::ptrdiff_t >( 0 ), 1 ) != 11 )
+				return false;
+			if( !call_virtual< bool, bool >( object, std::size_t{ 1 }, 1 ) || call_virtual< bool, bool >( object, 1, 0 ) )
+				return false;
+			int width = 0, height = 0;
+			call_virtual< void, int&, int& >( object, 2, width, height );
+			if( width != 10 || height != 20 )
+				return false;
+			return std::strcmp( call_virtual< const char* >( object, 3 ), "label" ) == 0;
+		}
+
 		// a hook and a patch in a module the game unloaded before the client
 		// shuts down, as it does at process exit (#369): removing them writes
 		// nothing into the gone image and leaves them removed.
@@ -356,6 +394,7 @@ namespace p2sr::tests {
 		    { "callsite_chain", test_call_site_chain },
 		    { "byte_patch_protection", test_byte_patch_protection },
 		    { "unique_slot", test_unique_slot },
+		    { "call_virtual", test_call_virtual },
 		    { "remove_after_unload", test_remove_after_unload },
 		};
 	}
