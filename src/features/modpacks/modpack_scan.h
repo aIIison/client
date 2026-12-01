@@ -8,7 +8,7 @@
 #include <vector>
 
 // the disk side of modpacks (#230): what the modpack folders hold and the VPK
-// the client builds from a modpack's loose materials. reads and writes files,
+// the client builds from a modpack's loose materials and models (#415). reads and writes files,
 // so it runs on the modpacks' worker, never on the game thread. everything
 // it writes goes to the client's own cache folder; a modpack folder is only
 // read.
@@ -25,8 +25,9 @@ namespace p2sr::modpacks {
 		std::string   m_name;
 		bool          m_enabled{ };
 		std::size_t   m_materials{ };  // loose files under materials/
+		std::size_t   m_models{ };     // loose model files under models/
 		std::size_t   m_vpks{ };       // its own VPKs
-		std::size_t   m_unused{ };     // loose files outside materials/: not loaded yet
+		std::size_t   m_unused{ };     // other loose files (sounds): not loaded yet
 		std::uint64_t m_bytes{ };      // what the client mounts of it
 		std::string   m_error;         // why it isn't mounted, or part of it
 	};
@@ -54,7 +55,8 @@ namespace p2sr::modpacks {
 	std::vector< std::string > find_packs( const std::string& folder );
 
 	// the order merged with the modpacks found, every enabled one scanned
-	// (and its loose materials built into a VPK when they changed), and
+	// (and its loose materials and models built into a VPK when they
+	// changed), and
 	// the cache's VPKs that nothing mounts deleted.
 	scan_result_t scan( const scan_job_t& job );
 

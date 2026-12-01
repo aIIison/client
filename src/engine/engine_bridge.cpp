@@ -466,7 +466,7 @@ namespace p2sr {
 
 	AssetMounts* EngineBridge::asset_mounts( ) {
 		if( !m_asset_mounts.installed( ) && m_signatures && m_game_thread_ready && !m_hooks_removed )
-			m_asset_mounts.install( file_system( ), m_material_system, *m_signatures );
+			m_asset_mounts.install( file_system( ), m_material_system, m_interfaces.cvar( ), *m_signatures );
 
 		return m_asset_mounts.installed( ) ? &m_asset_mounts : nullptr;
 	}
@@ -742,6 +742,7 @@ namespace p2sr {
 		m_frame_stage_notify.remove( );
 
 		set_debug_events( 0 );
+		remove_coop_level_timing( );
 		m_console_capture.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );
@@ -1052,6 +1053,7 @@ namespace p2sr {
 		if( bridge ) {
 			bridge->m_server_active       = false;
 			bridge->m_server_players[ 0 ] = bridge->m_server_players[ 1 ] = player_state_t{ };
+			bridge->m_coop_level.level_end( );
 		}
 
 		m_original_level_shutdown.load( std::memory_order_acquire )( self );

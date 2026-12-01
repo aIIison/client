@@ -385,6 +385,11 @@ namespace p2sr {
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugCoopCommand( const sdk::CCommand& command );
+		// coop level timing (#395): the game's transition commands, wrapped,
+		// and every ConVar change (coop_bridge.cpp).
+		static void P2SR_CDECL TransitionVideoCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL TransitionFadeoutCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL ConVarChanged( void* variable, const char* old_text, float old_value );
 
 		// engine_bridge.cpp
 		void watch( );
@@ -443,6 +448,9 @@ namespace p2sr {
 
 		// coop_bridge.cpp
 		void         install_coop( );
+		void         install_coop_level_timing( );
+		void         remove_coop_level_timing( );
+		bool         coop_level_timed( ) const noexcept;
 		void         coop_frame( bool playing );
 		void         coop_game_frame( );
 		void         guest_frame( );
@@ -567,6 +575,13 @@ namespace p2sr {
 		std::uint32_t                         m_end_node_search{ };        // frames until the next search
 		std::int32_t                          m_scoreboard_portals{ -1 };  // the last ScoreboardTempUpdate
 		std::int32_t                          m_scoreboard_centiseconds{ -1 };
+
+		// coop level timing (coop_bridge.cpp, #395).
+		CoopLevelTracker m_coop_level;
+		CommandWrap      m_transition_video;    // playvideo_end_level_transition
+		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
+		const con_var_t* m_primary_fullscreen{ };
+		bool             m_change_callback{ };  // ConVarChanged is installed
 	};
 
 }

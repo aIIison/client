@@ -16,6 +16,7 @@ session, which isn't possible on the analysis machine, and every claim that need
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | image base `0x10000000`; same file as in engine_events.md |
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | same file as in engine_events.md |
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | same file; "Portal 2 build 23973718" |
+| Windows | `bin/vstdlib.dll` | `4558d3644633d896b9cf31127bf6f3a5d66e985fdc90b966e86c24d89c2bad94` | same file as in console.md; used by [Coop level timing](#coop-level-timing-395) |
 
 All were copied to `research/rea/bin/` and only the copies were opened.
 
@@ -108,6 +109,7 @@ official time arrives with `ScoreboardTempUpdate`.
 | `cm_flags` | yes in coop, from the end node's `m_nSkin` (which team, not which tick exactly) | entity field | snapshot delay |
 | `portal_placed` | the local player's: yes, from its networked `iNumPortalsPlaced` going up; the partner's: no | statistics | snapshot delay |
 | `entity_input` | **no** | server only | n/a |
+| `coop_level_resume`, `coop_level_transition` | yes (#395): the server sends both commands to every player's client | the client's own commands and cvar ([Coop level timing](#coop-level-timing-395)) | one-way latency |
 | `frame`, `demo_start`, `demo_stop`, `mode_changed` | yes, client side | unchanged | none |
 
 So on a guest the triggers feature (#28) can use zones, load rules and flags, but not entity
@@ -710,6 +712,129 @@ Linux, 2 on Windows.
 local player's only, with `player 0` and the portal's networked position; the partner's are not
 visible.
 
+## Coop level timing (#395)
+
+The two coop timing points the main game's rules use (#392): a level's time starts when the
+load video's fade ends and the players get their screens back, and stops when the level-end
+video starts. `src/engine/coop_bridge.cpp` (`install_coop_level_timing`) wraps two client
+commands and watches one client cvar; `CoopLevelTracker` in `coop_logic.h` keeps each event to
+once per level. Both events fire only in a coop session out of challenge mode
+(`EngineBridge::coop_level_timed`).
+
+Binaries: the `client.dll`, `server.dll` and `vstdlib.dll` rows above, copied to
+`research/rea/bin395/`. Evidence bundles: `research/rea/coop_level_timing_vstdlib.evidence.json`
+and `research/rea/coop_level_timing_client.evidence.json`. REA was again shared with other
+agents (results for their targets came back on this session), so a few `client.dll` and
+`server.dll` facts were read with a capstone disassembly of the copied files; those say
+"(script)".
+
+Linux: no Linux binaries on this host. Every Linux line is **unverified: needs the Linux
+binaries**, port issue linked in the PR (#395).
+
+### `playvideo_end_level_transition` (client command): `coop_level_transition`
+
+- **Module:** `client.dll`. Registered in a static initializer at `0x106f7841`: name string
+  `0x1078e284`, callback `0x101d4b30`, flags `0x10000000` (`FCVAR_SERVER_CAN_EXECUTE`), help
+  "Plays a video fullscreen without ability to skip (unless dev 1) and fades in".
+- **Function:** plays the level-end video. Its callback returns at once with fewer than two
+  arguments or while a transition video is already playing.
+- **Sent by:** `server.dll`'s entity input `PlayLevelTransitionMovie` (handler `0x101967e0`,
+  data description `0x10749af4`, script) formats `"%s %s %f"` with this command name and sends
+  it to every player `1..maxclients` through `VEngineServer022` slot 39 (`ClientCommand`, see
+  [above](#vengineserver022-slots-39-and-55-clientcommand-getclientconvarvalue)).
+- **Used by:** `CommandWrap m_transition_video` → `EngineBridge::TransitionVideoCommand`, which
+  dispatches `coop_level_transition` before calling the game's callback.
+- **Signature:** none; found by name through `ICvar::FindCommand` (`CommandWrap`).
+- **How found:** string search for the name, its one xref is the registration.
+- **Evidence:** `ev_a60fe03c` (xref), `ev_b5f1ee0a` (`read_bytes` of the registration).
+- **Confidence:** observed. **Status:** verified in game on Windows:
+  `tests/game/coop_level_timing.cfg` runs the command on `mp_coop_doors` in splitscreen and the
+  log shows `event coop_level_transition map=mp_coop_doors tick=206`.
+- **Linux:** unverified: needs the Linux binaries (the command is looked up by name, so only its
+  presence matters).
+- **Risks:** a rename turns the event off; `p2sr_status` says "coop: the game's
+  playvideo_end_level_transition wasn't found; coop_level_transition is off".
+
+### `stop_transition_videos_fadeout` (client command)
+
+- **Module:** `client.dll`. Registered at `0x106f7931`: name `0x1078e4a0`, callback
+  `0x101d37a0`, flags `0x10000000`, help "Fades out all transition videos playing to the
+  screen".
+- **Sent by:** `server.dll`, `CPortal_Player` (vtable `0x10670b2c`, slot 518, function
+  `0x1035ad80`, script) sends `"stop_transition_videos_fadeout %f"` to that player's own client
+  only. It arrives on every level load, including the first one loaded with `map` / `ss_map`
+  (seen in the game run below).
+- **Used by:** `CommandWrap m_transition_fadeout` → `TransitionFadeoutCommand`: it only arms the
+  tracker (`CoopLevelTracker::fadeout`) and calls the game's callback.
+- **Evidence:** `ev_b2dd3bc0` (xref), `ev_484ce74e` (registration bytes).
+- **Confidence:** observed. **Status:** verified in game on Windows (the resume below needs it).
+- **Linux:** unverified: needs the Linux binaries.
+
+### `ss_force_primary_fullscreen` (client cvar): `coop_level_resume`
+
+- **Module:** `client.dll`. ConVar object `0x109f50e8`, registered at `0x106f73d0` (script):
+  name `0x1078c178`, default `"0"`, flags 0, help "If enabled, all splitscreen users will only
+  see the first user's screen full screen", own change callback `0x101cdd90`. Its vtables are
+  `0x108a98b4` and, at `+0x18`, the `IConVar` one `0x108a9890`.
+- **Function:** while the load video plays the screens are forced to the first player's;
+  `C_Portal_Player`'s function `0x1027db70` (from `portal\c_portal_player.cpp`) puts the local
+  client's command line `ss_force_primary_fullscreen 0` (`0x107bc304`) through the engine
+  client's `ClientCmd` (vtable `+0x1c`), or `... 1` (`0x107bc324`) on `mp_coop_credits` only.
+  Its one caller is `0x1027f958` in `0x1027f8d0`, slot 5 of `C_Portal_Player`'s secondary
+  vtable `0x107bcd84` (a data-update handler, inferred). So each client sets it itself, on a
+  guest too.
+- **Used by:** `EngineBridge::ConVarChanged`, a global change callback; it matches the
+  variable by its `IConVar` address (the ConVar from `ICvar::FindVar` plus
+  `ICvar::iconvar_offset`) and fires `coop_level_resume` the first time it reads 0 after the
+  fadeout in this level.
+- **Why every set is seen:** `client.dll`'s `ConVar::InternalSetValue(const char*)`
+  (`0x10632490`) doesn't return early on an unchanged value, and `ChangeStringValue`
+  (`0x10632ac0`) calls the variable's own callbacks and then `g_pCVar` slot 21 every time
+  (`ev_a0bf38eb`). The cvar's default is already 0, so a callback that waited for a change
+  would miss it.
+- **Evidence:** `ev_a2efbf7c` (string xref), `ev_a79a1765` (pseudocode of `0x1027db70`),
+  `ev_a0bf38eb` (`ChangeStringValue` assembly).
+- **Confidence:** observed. **Status:** verified in game on Windows: the log shows both
+  splitscreen players' `player_spawn` at tick 197 and then
+  `event coop_level_resume map=mp_coop_doors tick=199`, once.
+- **Linux:** unverified: needs the Linux binaries.
+- **Risks:** missing cvar or fadeout command: the resume stays off and `p2sr_status` says
+  "coop: the game's stop_transition_videos_fadeout or ss_force_primary_fullscreen wasn't
+  found; coop_level_resume is off".
+
+### `ICvar` slots 19 and 20 (`InstallGlobalChangeCallback`, `RemoveGlobalChangeCallback`)
+
+- **Module:** `vstdlib.dll`, `CCvar`'s vtable `0x1002378c` (RTTI locator `0x1002b968`).
+- **Function:** slot 19 (`0x10005db0`) appends the callback to a vector at `this+4`; slot 20
+  (`0x10005760`) finds and removes it (helper `0x10003a20`); slot 21 (`0x100025d0`,
+  `CallGlobalChangeCallbacks`) calls each one as cdecl with the variable's `IConVar` (ConVar
+  `+0x18`), the old string and the old float (`add esp, 0xc` after the call).
+- **Used by:** `sdk::ICvar::InstallGlobalChangeCallback` / `RemoveGlobalChangeCallback`
+  (`src/engine/interfaces/cvar.h`), `change_callback_fn_t`, `iconvar_offset` (24, checked against
+  `sizeof( con_command_base_t )` in `tests/test_engine.cpp`).
+- **Evidence:** `ev_036d7fe5` (slot 19), `ev_6ec9b41f` (slot 20), `ev_682d4af7` (remove
+  helper), `ev_58928c62` and `ev_12b2de5a` (slot 21 pseudocode and assembly), `ev_db1e75de`
+  (vtable bytes).
+- **Confidence:** observed. **Status:** verified in game on Windows (the resume fires, and the
+  game quits cleanly after `remove_hooks`).
+- **Linux:** unverified: needs the Linux binaries; `libvstdlib.so`'s slots 22 and 23 match
+  Windows (console.md, #287), so 19 and 20 are expected to as well.
+- **Risks:** a reordered `ICvar`; all other cvar slots would move with it.
+
+### What a guest sees, the first level, and restarts
+
+- **Guest:** both commands are sent by the server to each client and run there because of
+  `FCVAR_SERVER_CAN_EXECUTE`, and the guest's own `C_Portal_Player` sets the cvar, so both
+  events are available on a guest of a stock host (not `server_only`). Inferred from the
+  static facts; not seen on a real online guest (one human check is asked on #395).
+- **Splitscreen:** the server sends the video command to both players' clients, which share
+  one `client.dll`, so it can run twice; the tracker fires once per level.
+- **First level:** the fadeout arrives on a fresh `ss_map` load too, so the first level starts
+  like any other (game run above).
+- **Restart / a level that ends without the video:** `level_end` (`LevelShutdown`) clears the
+  tracker, so the reloaded level gets its own resume. A level left without the end video has no
+  `coop_level_transition`; consumers (#396) treat `level_end` without one as the stop.
+
 ---
 
 ## Unverified, and how to check it
@@ -725,3 +850,5 @@ visible.
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |
 | The guest's events and the scoreboard finish (#103): start tick, `portal_placed`, `cm_flags`, final time | no two-machine session; Steam wasn't running for the splitscreen test either | the human check in #103; `tests/game/coop_splitscreen.cfg` and `p2sr_debug_coop` for splitscreen |
 | `sv_bonus_challenge` reaches a guest | inferred from its `FCVAR_REPLICATED` flag | `p2sr_status` on a guest in a coop CM map shows challenge mode on |
+| Both coop level timing events fire on a real online guest (#395) | no two-machine session; the static facts say the server sends both commands to every client | online coop, P2SR on the guest, `p2sr_debug_events 1`: one `coop_level_resume` after each load and one `coop_level_transition` at each level's end |
+| ICvar slots 19 and 20 and the two commands on Linux (#395) | no Linux binaries on this host | `libvstdlib.so`'s `CCvar` vtable slots 19/20 and the command names in `client.so` |

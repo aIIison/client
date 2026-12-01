@@ -26,6 +26,30 @@ no client screen is open, the pointer moves a captured cursor sends every frame 
 queued for the UI (which hit-tested the HUD with each one); the UI keeps only the last
 position and applies it once when a screen opens (`ui/ui_backend`).
 
+### 2026-12-01 · maintainer · Modpacks load in runs too
+**Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
+Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved
+client features have: the badge says not verified while modpacks are on, and attempts still
+count, as with the performance fixes. This reverses the "practice only" part of the entry below.
+**Means:** [#415](https://github.com/aIIison/client/issues/415): the `modpacks` row in
+`core/feature_table.h` is `pending_approval` instead of `practice_only` (a run status change the
+maintainer asked for directly, outside a `contract` issue); `run_mode::counting_reasons` already
+leaves that status out of what stops an attempt counting. The Modpacks page's "In runs" row and
+`docs/re/modpacks.md` ("Run mode") say so. The badge's reason still reads "Performance fixes: not
+verified", the text every `pending_approval` row shares.
+
+### 2026-12-01 · maintainer · Coop level timing approved; run mode follows the speedrun rules
+**Decision:** two calls. First, the contract change for coop level timing (#392) is approved:
+two events are appended for the moment a coop level's players get their screens back and the
+moment its end video starts. Second, run mode allows exactly what the main game's speedrun
+rules allow. The chapter variables (Betsrighter, the crouch fly in chapter 9) and Solo Co-op's
+robot switch are legal in a run when they are applied the way the rules and their srconfigs
+apply them; anything past that stays practice only.
+**Means:** [#395](https://github.com/aIIison/client/issues/395) appends
+`coop_level_resume` and `coop_level_transition` to `core/events.h` and the event table in
+`docs/contracts.md`, fired by the engine bridge ([docs/re/coop.md](re/coop.md), "Coop level
+timing"). The rules call shapes the variable and Solo Co-op work in #401 and #402.
+
 ### 2026-12-01 · maintainer · Modpacks start now, practice only
 **Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.
 The first step settles the engine questions and ships modpack folders, their order and a
