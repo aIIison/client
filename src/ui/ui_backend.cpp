@@ -4,6 +4,7 @@
 #include "files.h"
 #include "os.h"
 #include "screen_input.h"
+#include "text_hit.h"
 
 #include <RmlUi/Core.h>
 
@@ -18,7 +19,7 @@
 namespace p2sr {
 	// screen_input.h spells RmlUi's key identifiers without its headers.
 	static_assert( ui_key::space == Rml::Input::KI_SPACE && ui_key::digit_0 == Rml::Input::KI_0 && ui_key::digit_9 == Rml::Input::KI_9 && ui_key::a == Rml::Input::KI_A &&
-	               ui_key::z == Rml::Input::KI_Z && ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
+	               ui_key::v == Rml::Input::KI_V && ui_key::x == Rml::Input::KI_X && ui_key::z == Rml::Input::KI_Z && ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
 	               ui_key::numpad_enter == Rml::Input::KI_NUMPADENTER && ui_key::tab == Rml::Input::KI_TAB && ui_key::enter == Rml::Input::KI_RETURN &&
 	               ui_key::escape == Rml::Input::KI_ESCAPE && ui_key::page_up == Rml::Input::KI_PRIOR && ui_key::page_down == Rml::Input::KI_NEXT &&
 	               ui_key::end == Rml::Input::KI_END && ui_key::home == Rml::Input::KI_HOME && ui_key::up == Rml::Input::KI_UP && ui_key::down == Rml::Input::KI_DOWN &&
@@ -110,6 +111,7 @@ namespace p2sr {
 		// live as long as the process: RmlUi keeps the pointers until Shutdown.
 		SystemInterface* g_system{ };
 		FileInterface*   g_files{ };
+		TextHitEvents*   g_events{ };
 
 		// the toast container, styled by the theme's .toasts and .toast.
 		constexpr const char* toast_rml{
@@ -441,6 +443,10 @@ namespace p2sr {
 			Rml::SetRenderInterface( m_render.get( ) );
 			if( !Rml::Initialise( ) )
 				return false;
+			// after Initialise, which puts its default in place.
+			if( !g_events )
+				g_events = new TextHitEvents{ };
+			Rml::Factory::RegisterEventInstancer( g_events );
 
 			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );
 			if( !m_context ) {

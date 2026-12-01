@@ -7,5 +7,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/ui.cpp
   src/ui/ui_backend.cpp
   src/ui/dropdown.cpp
+  src/ui/text_hit.cpp
   src/ui/commit_field.cpp
 )
