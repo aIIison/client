@@ -12,7 +12,8 @@
 // the main menu over a sample store (sample_menu.cpp). With --settings,
 // --switch <page> opens a Settings page (-1 the list) two frames before
 // --screenshot, and --probe <screen> <action> (repeatable) runs the UI probe,
-// e.g. --probe settings "type 0 -0.5" types into the first number field.
+// e.g. --probe settings "type 1 -0.5" types into the first number field (0 is
+// the search).
 
 #include "os.h"
 #include "sandbox_common.h"

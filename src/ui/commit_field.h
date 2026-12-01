@@ -33,11 +33,11 @@ namespace p2sr {
 	// make the document's commit fields behave so; once per loaded document.
 	void watch_commit_fields( Rml::ElementDocument* document );
 
-	// the UI probe's look at a screen's commit fields (UiBackend::request_probe):
-	// each shown one's text, as report lines. action "type <n> <text>" types
-	// text into the n-th a key at a time, as a player would, then presses
-	// Enter; "leave <n> <text>" takes the focus away instead, and
-	// "keys <n> <text>" leaves the field focused and unfinished. anything
-	// else types nothing.
-	std::string probe_commit_fields( Rml::ElementDocument* document, const std::string& action );
+	// the UI probe's look at a screen's text fields (UiBackend::request_probe),
+	// commit fields and others (a search) alike: each shown one's text, as
+	// report lines. action "type <n> <text>" types text into the n-th a key
+	// at a time, as a player would, then presses Enter; "leave <n> <text>"
+	// takes the focus away instead, and "keys <n> <text>" leaves the field
+	// focused and unfinished. anything else types nothing.
+	std::string probe_text_fields( Rml::ElementDocument* document, const std::string& action );
 }

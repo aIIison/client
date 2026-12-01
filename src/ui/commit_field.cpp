@@ -45,21 +45,21 @@ namespace p2sr {
 	}
 
 	namespace {
-		void commit_fields( Rml::Element* element, std::vector< Rml::Element* >& found ) {
+		void text_fields( Rml::Element* element, std::vector< Rml::Element* >& found ) {
 			if( !element->IsVisible( ) )
 				return;
 
-			if( commit_field( element ) )
+			if( element->GetTagName( ) == "input" && element->GetAttribute< Rml::String >( "type", "" ) == "text" )
 				found.push_back( element );
 			for( int index = 0; index < element->GetNumChildren( ); ++index )
-				commit_fields( element->GetChild( index ), found );
+				text_fields( element->GetChild( index ), found );
 		}
 	}
 
-	std::string probe_commit_fields( Rml::ElementDocument* document, const std::string& action ) {
+	std::string probe_text_fields( Rml::ElementDocument* document, const std::string& action ) {
 		std::vector< Rml::Element* > fields;
 		if( document )
-			commit_fields( document, fields );
+			text_fields( document, fields );
 
 		std::string report;
 		for( std::size_t index = 0; index < fields.size( ); ++index )

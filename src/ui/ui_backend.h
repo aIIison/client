@@ -228,8 +228,8 @@ namespace p2sr {
 		// (data-event-click) of the open screen, what a click at its centre
 		// lands on. click names an element by its action ("play()") to click
 		// there through RmlUi the way the mouse does; empty clicks none. the
-		// report also lists the screen's commit fields, and click can instead
-		// type into one: "type <n> <text>" (probe_commit_fields, #310).
+		// report also lists the screen's text fields, and click can instead
+		// type into one: "type <n> <text>" (probe_text_fields, #310).
 		// probe_report( ) hands the report over once.
 		void request_probe( const char* screen, const char* click );
 		bool probe_report( std::string& report );

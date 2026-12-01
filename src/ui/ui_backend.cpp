@@ -937,7 +937,7 @@ namespace p2sr {
 					target = centre;
 			}
 			report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) + " clickable elements reached\n";
-			report += probe_commit_fields( screen->m_document, click );
+			report += probe_text_fields( screen->m_document, click );
 
 			// the first element with that action, clicked where the mouse would.
 			if( target.x >= 0.0f ) {
