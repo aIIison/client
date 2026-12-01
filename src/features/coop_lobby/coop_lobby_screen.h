@@ -154,20 +154,29 @@ namespace p2sr::coop_lobby {
 		// keyboard and controller: Up/Down the chamber, Left/Right the
 		// course, Enter creates the lobby or starts, I invites through the
 		// Steam overlay, R lists the friends again, Tab switches the mode,
-		// Escape leaves the lobby and closes it.
+		// Escape takes back the Reset progress question, or else leaves the
+		// lobby and closes it.
 		void key( std::int32_t key );
 
 		// the primary button: create the lobby on the chamber, or start it.
 		// a campaign run started without a progress reset says so, and starts.
 		bool primary( );
 
-		// Reset progress (#399): in a coop map this game hosts, at once;
+		// Reset progress (#399). the first press only asks (confirming( ));
+		// a second press runs it: in a coop map this game hosts, at once;
 		// in a campaign run's lobby, through the run's first map: with the
 		// partner in the session for both of them, else in a splitscreen
 		// game of its own. then back at the menu the lobby hosts the run
-		// again and invites the partner again. false when it can't start
-		// (a notice says why).
+		// again and invites the partner again. true when the reset started;
+		// false when it only asked, or can't start (a notice says why).
 		bool reset_progress( );
+		// Cancel or Escape on the question: nothing is reset.
+		void cancel_reset( );
+
+		// Reset progress asks before it runs.
+		bool confirming( ) const noexcept {
+			return m_confirm_reset;
+		}
 
 		// the coop link: a P2SR host reset this guest's progress.
 		void reset_by_host( );
@@ -281,6 +290,7 @@ namespace p2sr::coop_lobby {
 		char                                          m_campaign_label[ 112 ]{ };  // "Campaign run: <category>"
 		char                                          m_reset_status[ 112 ]{ };    // the progress reset's state, in a campaign run
 		bool                                          m_can_reset{ };              // Reset progress acts
+		bool                                          m_confirm_reset{ };          // it was pressed once and asks
 		bool                                          m_resetting{ };
 		bool                                          m_you_reset{ };
 		std::int32_t                                  m_partner_reset{ };  // reset_mark_t

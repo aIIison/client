@@ -18,7 +18,9 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 **Decision:** a coop campaign run's lobby gets a Reset progress step, so the full progress reset
 the rules ask for before every online coop run needs no console. It runs the game's own commands,
 and the client writes nothing of the progress itself. A run can still start without it, with a
-notice.
+notice. Because it wipes everyone's coop progress for good, the first press only asks: a
+confirm panel says it resets everyone in the game, the partner included, and can't be undone,
+and only its button runs it (review on #445).
 **Means:** [#399](https://github.com/aIIison/client/issues/399), docs/re/coop.md "Coop progress
 reset (#399)". The commands are `mp_mark_all_maps_incomplete` and `mp_lock_all_taunts` (the
 rules' names carry a `coop_` the game doesn't have); they only act on a running coop server and

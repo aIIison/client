@@ -174,7 +174,7 @@ namespace p2sr::coop_lobby {
 		             toggle( "you_ready", &view.m_you_ready ) && toggle( "in_session", &view.m_in_session ) && toggle( "can_pick", &view.m_can_pick ) &&
 		             toggle( "can_start", &view.m_can_start ) && toggle( "can_invite", &view.m_can_invite ) && toggle( "steam", &m_steam ) &&
 		             toggle( "campaign", &view.m_campaign ) && text( "campaign_label", m_campaign_label, sizeof( m_campaign_label ) ) &&
-		             text( "reset_status", m_reset_status, sizeof( m_reset_status ) ) && toggle( "can_reset", &m_can_reset ) && toggle( "resetting", &m_resetting ) &&
+		             text( "reset_status", m_reset_status, sizeof( m_reset_status ) ) && toggle( "can_reset", &m_can_reset ) && toggle( "confirm_reset", &m_confirm_reset ) && toggle( "resetting", &m_resetting ) &&
 		             toggle( "you_reset", &m_you_reset ) && ui.bind_integer( m_model, "partner_reset", &m_partner_reset ) &&
 		             ui.bind_integer( m_model, "course", &m_course ) && text( "course_name", m_course_name, sizeof( m_course_name ) ) && ui.bind_integer( m_model, "selected", &m_selected ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
 		             m_backdrop.bind( ui, m_model ) &&
@@ -204,6 +204,9 @@ namespace p2sr::coop_lobby {
 		} );
 		event( "reset", []( void* context, const char* const*, std::size_t ) {
 			static_cast< CoopLobbyScreen* >( context )->reset_progress( );
+		} );
+		event( "cancel_reset", []( void* context, const char* const*, std::size_t ) {
+			static_cast< CoopLobbyScreen* >( context )->cancel_reset( );
 		} );
 		event( "invite_overlay", []( void* context, const char* const*, std::size_t ) {
 			static_cast< CoopLobbyScreen* >( context )->key( ui_key::i );
@@ -314,7 +317,8 @@ namespace p2sr::coop_lobby {
 			m_sources.m_ui->close( screen_id );
 		}
 		m_avatars.release( );
-		m_open = false;
+		m_open          = false;
+		m_confirm_reset = false;
 	}
 
 	// the session moved on: the view follows, and a few moments get a toast.
@@ -522,24 +526,39 @@ namespace p2sr::coop_lobby {
 		if( !m_installed || m_reset.active( ) || !actions.m_command || !actions.m_leave_map )
 			return false;
 
-		// in a coop map this game hosts, its partner there: at once, for both.
-		const lobby_state_t* lobby = state( );
-		m_reset_local              = false;
-		if( hosting_map( ) ) {
-			copy_text( m_reset_partner, lobby && lobby->m_role == lobby_role_t::host ? lobby->m_partner_name : "" );
-		} else if( !m_view.m_campaign ) {
-			notice( "Progress resets before a campaign run: open the lobby from the Fullgame screen" );
-			return false;
-		} else if( m_view.m_role == static_cast< std::int32_t >( lobby_role_t::guest ) ) {
-			notice( "The host resets progress for both of you" );
-			return false;
-		} else if( m_view.m_has_partner ) {
-			// the partner in the session: the run's first map for both, so
-			// the host's server resets them both.
-			if( !m_view.m_partner_ready ) {
+		const bool in_map = hosting_map( );
+		if( !in_map ) {
+			if( !m_view.m_campaign ) {
+				notice( "Progress resets before a campaign run: open the lobby from the Fullgame screen" );
+				return false;
+			}
+			if( m_view.m_role == static_cast< std::int32_t >( lobby_role_t::guest ) ) {
+				notice( "The host resets progress for both of you" );
+				return false;
+			}
+			if( m_view.m_has_partner && !m_view.m_partner_ready ) {
 				notice( "Your partner isn't ready yet" );
 				return false;
 			}
+		}
+
+		// it locks everyone's progress for good: the first press only asks.
+		if( !m_confirm_reset ) {
+			m_confirm_reset = true;
+			publish( );
+			return false;
+		}
+		m_confirm_reset = false;
+		publish( );
+
+		// in a coop map this game hosts, its partner there: at once, for both.
+		const lobby_state_t* lobby = state( );
+		m_reset_local              = false;
+		if( in_map ) {
+			copy_text( m_reset_partner, lobby && lobby->m_role == lobby_role_t::host ? lobby->m_partner_name : "" );
+		} else if( m_view.m_has_partner ) {
+			// the partner in the session: the run's first map for both, so
+			// the host's server resets them both.
 			if( !actions.m_start || !actions.m_start( actions.m_context ) ) {
 				notice( "The reset couldn't start: the lobby didn't start the map" );
 				return false;
@@ -565,6 +584,14 @@ namespace p2sr::coop_lobby {
 			m_sources.m_events->add_listener< frame_event_t >( &on_reset_frame, this );
 		refresh( );
 		return true;
+	}
+
+	void CoopLobbyScreen::cancel_reset( ) {
+		if( !m_confirm_reset )
+			return;
+
+		m_confirm_reset = false;
+		publish( );
 	}
 
 	void CoopLobbyScreen::reset_by_host( ) {
@@ -629,6 +656,9 @@ namespace p2sr::coop_lobby {
 		m_can_reset                         = m_view.m_campaign && !guest && !m_resetting && actions.m_command && actions.m_leave_map &&
 		              m_view.m_phase != static_cast< std::int32_t >( lobby_phase_t::game );
 		copy_text( m_reset_status, reset_status_text( m_resetting, m_reset.you( ), m_reset.partner( ), guest ) );
+		// the question goes when the step can't act any more (a guest now, a pass running).
+		if( !m_can_reset && !hosting_map( ) )
+			m_confirm_reset = false;
 	}
 
 	bool CoopLobbyScreen::leave( ) {
@@ -696,7 +726,11 @@ namespace p2sr::coop_lobby {
 			primary( );
 			break;
 		case ui_key::escape:
-			leave( );
+			// Escape answers the question first; the next one leaves.
+			if( m_confirm_reset )
+				cancel_reset( );
+			else
+				leave( );
 			break;
 		case ui_key::i:
 			if( !m_view.m_can_invite || !actions.m_invite_overlay || !actions.m_invite_overlay( actions.m_context ) )

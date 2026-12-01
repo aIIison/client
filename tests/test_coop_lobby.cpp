@@ -697,7 +697,8 @@ namespace p2sr::tests {
 		}
 
 		// the lobby's Reset progress step (#399): only a campaign run has
-		// it; with a ready partner it starts the run's first map, resets both
+		// it; the first press only asks, and nothing runs without a second;
+		// with a ready partner it starts the run's first map, resets both
 		// there, goes to the menu, hosts the run again and invites the partner
 		// again, and both show as reset; alone it resets in a splitscreen game
 		// of its own; a run started without a reset says so; a guest is reset
@@ -723,8 +724,18 @@ namespace p2sr::tests {
 			log.m_state.m_partner_ready = true;
 			copy_text( log.m_state.m_partner_name, "Atlas" );
 			screen.changed( );
+			// the first press only asks: nothing runs until the second. Cancel
+			// and Escape take the question back, and Escape doesn't leave then.
 			log.m_log          = "";
-			const bool started = screen.reset_progress( ) && log.m_log == "start " && !screen.can_reset( ) && screen.progress( ).active( ) &&
+			const bool confirm = !screen.reset_progress( ) && screen.confirming( ) && log.m_log.empty( ) && !screen.progress( ).active( );
+			screen.cancel_reset( );
+			const bool cancelled = !screen.confirming( ) && log.m_log.empty( );
+			screen.reset_progress( );
+			screen.key( ui_key::escape );
+			const bool escaped = !screen.confirming( ) && screen.showing( ) && log.m_log.empty( ) && !screen.progress( ).active( );
+			// asked again from the start: a cancelled question doesn't carry over.
+			const bool asks_again = !screen.reset_progress( ) && screen.confirming( ) && log.m_log.empty( );
+			const bool started    = screen.reset_progress( ) && !screen.confirming( ) && log.m_log == "start " && !screen.can_reset( ) && screen.progress( ).active( ) &&
 			                     text_is( screen.reset_status( ), "Resetting: the run's first map loads, then the lobby comes back" );
 			const bool once = !screen.reset_progress( );
 
@@ -762,7 +773,7 @@ namespace p2sr::tests {
 			log.m_log = "";
 			screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
 			log.m_log        = "";
-			const bool alone = screen.reset_progress( ) && log.m_log == "leave cmd:ss_map mp_coop_start ";
+			const bool alone = !screen.reset_progress( ) && log.m_log.empty( ) && screen.reset_progress( ) && log.m_log == "leave cmd:ss_map mp_coop_start ";
 			host_map( game, "mp_coop_start", false );
 			run_frames( events, game, 15, 0.1f );
 			at_menu( game );
@@ -783,12 +794,12 @@ namespace p2sr::tests {
 			events.dispatch( map_loaded_event_t{ "mp_coop_start" } );
 			screen.changed( );
 			log.m_log        = "";
-			const bool guest = screen.showing( ) && !screen.can_reset( ) && !screen.reset_progress( ) && log.m_log.empty( );
+			const bool guest = screen.showing( ) && !screen.can_reset( ) && !screen.reset_progress( ) && !screen.confirming( ) && log.m_log.empty( );
 			screen.reset_by_host( );
 			const bool by_host = text_is( screen.reset_status( ), "Reset by the host, for both of you" );
 
 			screen.remove( );
-			return chamber && campaign && started && once && ran && asked && again && start && fresh && anyway && alone && own && guest && by_host;
+			return chamber && campaign && confirm && cancelled && escaped && asks_again && started && once && ran && asked && again && start && fresh && anyway && alone && own && guest && by_host;
 		}
 
 		// Play and Practice on a coop chamber without a partner open the
