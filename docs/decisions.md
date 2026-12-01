@@ -33,6 +33,13 @@ Back to chamber list and Watch demo on buttons and keys. Game tests assert that 
 and that the player's own store is unchanged.
 **Note:** the performance fixes are on by default and not yet approved, so until verifiers
 approve them a default setup's runs are neither saved nor submitted.
+### 2026-12-01 · maintainer · Leaving a demo never leaves a button held
+**Decision:** however a demo is left (Stop, Esc, the playback controls, the demo's own end or a
+disconnect), no movement or other `+` command it ran may stay on afterwards.
+**Means:** [#334](https://github.com/aIIison/client/issues/334): a demo replays the `+`/`-`
+commands its recording ran, so leaving between the two held the button. When playback stops,
+the engine bridge runs `-name` for every `+name` command (`docs/re/demo_playback.md`);
+`tests/game/demo_held_keys.cfg` leaves a demo each way and logs the buttons in the next map.
 
 ### 2026-12-01 · maintainer · Settings are the same in every game mode
 **Decision:** global settings don't change with the game mode, so setting profiles (challenge
