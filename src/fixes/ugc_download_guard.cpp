@@ -14,7 +14,7 @@ namespace p2sr {
 		constexpr std::int32_t steam_result_ok{ 1 };
 	}
 
-	UgcDownloadGuard*                                  UgcDownloadGuard::m_instance{ };
+	UgcDownloadGuard*                                UgcDownloadGuard::m_instance{ };
 	std::atomic< UgcDownloadGuard::downloaded_fn_t > UgcDownloadGuard::m_original{ };
 
 	bool ugc_download_fits( std::uint64_t size ) noexcept {

@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · A workshop download too big for memory is dropped, not a crash
+**Decision:** the game's background sync of subscribed workshop maps no longer stops the game
+when a map is too big for the memory left: that download is dropped and the game tries it again
+at its next start. It is always on with no Settings switch, like the other fixes that only
+correct the game.
+**Means:** [#193](https://github.com/aIIison/client/issues/193): the `ugc_download_guard` row,
+on by default, `allowed`, failing closed and listed by `p2sr_status` (docs/re/steam_ugc.md).
+Linux follows in [#364](https://github.com/aIIison/client/issues/364); until then the row is
+unavailable there.
+
 ### 2026-12-01 · maintainer · A HUD layout per mode, picked automatically
 **Decision:** the HUD gets one layout per mode, Challenge mode, Fullgame and Practice, and the
 client picks the one that fits what the player is doing. Coop needs no layout of its own: coop

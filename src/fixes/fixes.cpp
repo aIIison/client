@@ -170,7 +170,7 @@ namespace p2sr {
 		// the workshop download guard (#193); no Linux signature yet (#364).
 		require( m_ugc_download_guard.install( m_modules ),
 		         game::portal2_fixes_signatures( ).ugc_download_finished ? "ugc_download_guard: the game's download-finished handler wasn't found on this build; a workshop map too big for memory stops the game"
-		                                    : "ugc_download_guard: not ported to this OS yet (#364); a workshop map too big for memory stops the game" );
+		                                                                 : "ugc_download_guard: not ported to this OS yet (#364); a workshop map too big for memory stops the game" );
 
 		if( !signatures_supported( ) ) {
 			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );

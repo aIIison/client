@@ -11,10 +11,15 @@
 namespace p2sr {
 
 	// room a finished download of size bytes needs in the game's address
-	// space before the game reads it: one block for the game's read buffer
-	// and one for Steam's own copy, each with headroom for the allocator.
-	inline constexpr std::size_t   ugc_download_blocks{ 2 };
-	inline constexpr std::uint64_t ugc_download_headroom{ 16ull * 1024 * 1024 };
+	// space before the game reads it: one block for the game's read buffer,
+	// one for Steam's own read (a little bigger than the file), and one more
+	// for what other threads allocate meanwhile (a load in progress), each
+	// with headroom. two blocks with 16 MiB each still let Steam's read run
+	// out of memory during a load (docs/re/steam_ugc.md), so the test errs on
+	// dropping a download: one the game can't read now is retried at its
+	// next start.
+	inline constexpr std::size_t   ugc_download_blocks{ 3 };
+	inline constexpr std::uint64_t ugc_download_headroom{ 64ull * 1024 * 1024 };
 
 	// whether ugc_download_blocks blocks of size plus ugc_download_headroom
 	// bytes can be committed side by side right now. each is committed, held
