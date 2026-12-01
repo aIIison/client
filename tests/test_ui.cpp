@@ -1,4 +1,6 @@
 #include "ui_image.h"
+#include "ui_fonts.h"
+#include "ui_images.h"
 #include "config.h"
 #include "render_d3d9.h"
 #include "attempts/attempts.h"
@@ -198,6 +200,43 @@ namespace p2sr::tests {
 			premultiply_alpha( pixels, 3 );
 
 			return pixels[ 0 ] == 0 && pixels[ 1 ] == 0 && pixels[ 4 ] == 200 && pixels[ 5 ] == 100 && pixels[ 8 ] == 64;
+		}
+
+		// a picture made at run time: kept premultiplied under its source,
+		// replaced by name, found only by its own source, and dropped.
+		bool test_run_time_images( ) {
+			char       source[ 48 ];
+			const bool named = ui_image_source( "avatar-1", source, sizeof( source ) ) && std::strcmp( source, "?p2sr/image/avatar-1" ) == 0 &&
+			                   !ui_image_source( "a b", source, sizeof( source ) ) && source[ 0 ] == '\0' && !ui_image_source( "", source, sizeof( source ) ) &&
+			                   !ui_image_source( "avatar-1", source, 8 );
+
+			const std::size_t  before = ui_image_count( );
+			const std::uint8_t half[]{ 255, 255, 255, 128, 0, 0, 0, 255 };
+			const std::uint8_t red[]{ 255, 0, 0, 255, 255, 0, 0, 255 };
+			image_t            image;
+			const bool         refused = !add_ui_image( "test-image", 0, 1, half ) && !add_ui_image( "test image", 2, 1, half ) &&
+			                     !add_ui_image( "test-image", max_ui_image_side + 1, 1, half ) && !add_ui_image( "test-image", 2, 1, nullptr );
+			const bool added = add_ui_image( "test-image", 2, 1, half ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
+			                   image.m_width == 2 && image.m_height == 1 && image.m_pixels.size( ) == 8 && image.m_pixels[ 0 ] == 128 && image.m_pixels[ 3 ] == 128;
+			const bool replaced = add_ui_image( "test-image", 2, 1, red ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
+			                      image.m_pixels[ 0 ] == 255 && image.m_pixels[ 1 ] == 0;
+			const bool others = !find_ui_image( "?p2sr/image/other", image ) && !find_ui_image( "theme/icons/check.tga", image ) && !find_ui_image( nullptr, image );
+			remove_ui_image( "test-image" );
+			const bool removed = ui_image_count( ) == before && !find_ui_image( "?p2sr/image/test-image", image );
+
+			return named && refused && added && replaced && others && removed;
+		}
+
+		// the scripts a name needs a fallback font for.
+		bool test_font_scripts( ) {
+			return missing_font_scripts( "Atlas" ) == 0 && missing_font_scripts( "Gr\xc3\xbc\xc3\x9f"
+			                                                                     "e" ) == 0 &&
+			       missing_font_scripts( "\xd0\x9c\xd0\xb8\xd1\x88\xd0\xb0" ) == 0 &&
+			       missing_font_scripts( "\xce\x91\xce\xb8\xce\xae\xce\xbd\xce\xb1" ) == 0 && missing_font_scripts( "\xe2\x80\x94 \xe2\x84\xa2" ) == 0 &&
+			       missing_font_scripts( "\xe3\x83\x9d\xe3\x83\xbc\xe3\x82\xbf\xe3\x83\xab" ) == font_script_cjk && missing_font_scripts( "\xe4\xb8\xad\xe6\x96\x87" ) == font_script_cjk &&
+			       missing_font_scripts( "\xed\x95\x9c\xea\xb5\xad" ) == font_script_hangul && missing_font_scripts( "\xd8\xb3\xd9\x84\xd8\xa7\xd9\x85" ) == font_script_other &&
+			       missing_font_scripts( "Atlas \xe0\xb8\xaa \xe4\xb8\xad" ) == ( font_script_other | font_script_cjk ) && missing_font_scripts( "\xf0\x9f\x98\x80" ) == 0 &&
+			       missing_font_scripts( "\xff\xfe broken \xe4" ) == 0 && missing_font_scripts( nullptr ) == 0;
 		}
 
 		// the projection puts pixel centres on D3D9's whole coordinates: the
@@ -1610,6 +1649,8 @@ namespace p2sr::tests {
 		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
 		    { "ui jpeg rejects", test_jpeg_rejects },
 		    { "ui premultiply", test_premultiply },
+		    { "ui run time images", test_run_time_images },
+		    { "ui fallback font scripts", test_font_scripts },
 		    { "ui projection", test_projection },
 		    { "ui transform projection", test_transform_projection },
 		    { "ui colour", test_colour },

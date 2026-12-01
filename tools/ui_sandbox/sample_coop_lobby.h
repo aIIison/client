@@ -6,6 +6,7 @@
 #include "match_lobby_state.h"
 #include "ui.h"
 
+#include <array>
 #include <string>
 
 // ui_sandbox --coop-lobby [host|guest]: the coop lobby over a made-up Steam
@@ -40,5 +41,6 @@ namespace p2sr::sandbox {
 		bool                        m_invited{ true };
 		int                         m_frames{ };  // since the lobby was created
 		int                         m_closed_frames{ };
+		std::array< int, 20 >       m_avatar_asks{ };  // per sample friend (friend_count), to answer late
 	};
 }

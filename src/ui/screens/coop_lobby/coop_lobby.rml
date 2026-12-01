@@ -96,57 +96,97 @@
 			white-space: nowrap;
 		}
 
+		/* the card's parts keep their height; only the friends list gives
+		   way, and scrolls. a flex item may shrink below its content, so a
+		   list of rows in a short column would squash every row (#314). */
+		.lobby > * {
+			flex-shrink: 0;
+		}
+
 		.section {
 			display: flex;
 			flex-direction: column;
-			gap: 4dp;
+			gap: 6dp;
 			padding-top: 14dp;
 			border-top: 1dp #FFFFFF12;
-			min-height: 0dp;
+		}
+
+		.lobby > .section.invite {
+			flex: 1 1 0dp;
+			min-height: 160dp;
 		}
 
 		.friends {
 			display: flex;
 			flex-direction: column;
 			gap: 2dp;
-			max-height: 220dp;
+			flex: 1 1 0dp;
+			min-height: 0dp;
 			overflow-y: auto;
 		}
 
 		.friend-row {
 			display: flex;
 			flex-direction: row;
+			flex-shrink: 0;
 			align-items: center;
-			height: 34dp;
+			height: 48dp;
 			padding: 0dp 10dp;
-			gap: 10dp;
-			border-radius: 8dp;
-			font-size: 14dp;
-			color: #B4B9C1;
+			gap: 12dp;
+			border-radius: 10dp;
 		}
 
 		.friend-row:hover {
 			background-color: #FFFFFF0A;
 		}
 
-		.friend-name {
+		/* a neutral square until the picture arrives. */
+		.friend-avatar {
+			width: 32dp;
+			height: 32dp;
+			flex-shrink: 0;
+			border-radius: 6dp;
+			background-color: #262A31;
+		}
+
+		.friend-avatar img {
+			width: 32dp;
+			height: 32dp;
+		}
+
+		.friend-text {
+			display: flex;
+			flex-direction: column;
 			flex: 1 1 0dp;
+			min-width: 0dp;
+			gap: 2dp;
 			overflow: hidden;
-			white-space: nowrap;
+		}
+
+		.friend-name {
+			font-size: 15dp;
 			color: #ECEDEF;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 
 		.friend-detail {
-			width: 96dp;
+			font-size: 13dp;
 			color: #868C96;
+			white-space: nowrap;
+		}
+
+		.friend-detail.in-game {
+			color: #5B9DFF;
 		}
 
 		.friend-row .button.small {
-			height: 26dp;
-			line-height: 26dp;
-			padding: 0dp 10dp;
+			flex-shrink: 0;
+			height: 36dp;
+			line-height: 34dp;
+			padding: 0dp 16dp;
 		}
-
 		.actions {
 			margin-top: auto;
 			gap: 10dp;
@@ -230,12 +270,12 @@
 			<div class="section" data-if="invites.size &gt; 0">
 				<span class="eyebrow">Invites</span>
 				<div class="friend-row" data-for="entry : invites">
-					<span class="friend-name">{{ entry.name }}</span>
+					<div class="friend-text"><span class="friend-name">{{ entry.name }}</span></div>
 					<div class="button small" data-event-click="accept(entry.index)">Accept</div>
 				</div>
 			</div>
 
-			<div class="section" data-if="can_invite">
+			<div class="section invite" data-if="can_invite">
 				<div class="row spread">
 					<span class="eyebrow">Invite a friend</span>
 					<div class="row" style="gap: 8dp;">
@@ -245,8 +285,11 @@
 				</div>
 				<div class="friends" data-if="friends.size &gt; 0">
 					<div class="friend-row" data-for="entry : friends">
-						<span class="friend-name">{{ entry.name }}</span>
-						<span class="friend-detail">{{ entry.detail }}</span>
+						<div class="friend-avatar"><img data-if="entry.avatar != ''" data-attr-src="entry.avatar"/></div>
+						<div class="friend-text">
+							<span class="friend-name">{{ entry.name }}</span>
+							<span class="friend-detail" data-class-in-game="entry.in_game">{{ entry.detail }}</span>
+						</div>
 						<div class="button small" data-event-click="invite(entry.index)">Invite</div>
 					</div>
 				</div>
