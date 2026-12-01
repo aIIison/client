@@ -1190,7 +1190,7 @@ namespace p2sr::tests {
 			// circles of 10 and 20 pixels, 100 apart: every point on its circle,
 			// the bigger one owning more of the outline, facing outward.
 			outline_point_t outline[ outline_points ];
-			capsule_outline( { 100, 100, 10 }, { 200, 100, 20 }, outline );
+			capsule_outline( { 100, 100, 10, 0 }, { 200, 100, 20, 0 }, outline );
 			std::size_t on_b = 0, switches = 0;
 			bool        hugs = true;
 			for( std::size_t index = 0; index < outline_points; ++index ) {

@@ -6,6 +6,7 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "match_lobby_state.h"
+#include "progress_reset.h"
 #include "ui.h"
 
 #include <array>
@@ -20,8 +21,9 @@
 // challenge mode browser opens it on that chamber; the Fullgame screen's
 // Play and Practice on a coop category open it for a campaign
 // run (#390), which hosts the campaign (coop) on the run's first map and
-// shows the run instead of the chambers; a friend's session joined from
-// the Steam overlay opens it too. What it does to the game goes
+// shows the run instead of the chambers, with its Reset progress step
+// (#399, progress_reset.h); a friend's session joined from the Steam
+// overlay opens it too. What it does to the game goes
 // through coop_lobby_actions_t, which the client provides from
 // frontend/match_lobby.h. Everything on the game thread.
 namespace p2sr::coop_lobby {
@@ -43,6 +45,16 @@ namespace p2sr::coop_lobby {
 		avatar_status_t ( *m_avatar )( void* context, std::uint64_t friend_id, lobby_avatar_t& out );
 		void ( *m_set_mode )( void* context, run_mode_t mode );
 		void* m_context;
+
+		// the progress reset (#399). a console line as the console runs it,
+		// back to the main menu, the coop partner as the engine knows it,
+		// and the coop link's ask and answer for a partner on the client.
+		// without m_command or m_leave_map there is no reset step.
+		bool ( *m_command )( void* context, const char* line );
+		bool ( *m_leave_map )( void* context );
+		coop_partner_t ( *m_partner )( void* context );
+		bool ( *m_send_reset )( void* context, std::uint32_t request );
+		bool ( *m_reset_confirmed )( void* context, std::uint32_t request );
 	};
 
 	// the header and the two player cards.
@@ -142,11 +154,46 @@ namespace p2sr::coop_lobby {
 		// keyboard and controller: Up/Down the chamber, Left/Right the
 		// course, Enter creates the lobby or starts, I invites through the
 		// Steam overlay, R lists the friends again, Tab switches the mode,
-		// Escape leaves the lobby and closes it.
+		// Escape takes back the Reset progress question, or else leaves the
+		// lobby and closes it.
 		void key( std::int32_t key );
 
 		// the primary button: create the lobby on the chamber, or start it.
+		// a campaign run started without a progress reset says so, and starts.
 		bool primary( );
+
+		// Reset progress (#399). the first press only asks (confirming( ));
+		// a second press runs it: in a coop map this game hosts, at once;
+		// in a campaign run's lobby, through the run's first map: with the
+		// partner in the session for both of them, else in a splitscreen
+		// game of its own. then back at the menu the lobby hosts the run
+		// again and invites the partner again. true when the reset started;
+		// false when it only asked, or can't start (a notice says why).
+		bool reset_progress( );
+		// Cancel or Escape on the question: nothing is reset.
+		void cancel_reset( );
+
+		// Reset progress asks before it runs.
+		bool confirming( ) const noexcept {
+			return m_confirm_reset;
+		}
+
+		// the coop link: a P2SR host reset this guest's progress.
+		void reset_by_host( );
+
+		const ProgressReset& progress( ) const noexcept {
+			return m_reset;
+		}
+
+		// the reset step acts, and what it says (reset_status_text).
+		bool can_reset( ) const noexcept {
+			return m_can_reset;
+		}
+
+		const char* reset_status( ) const noexcept {
+			return m_reset_status;
+		}
+
 		bool leave( );
 		bool pick( std::int32_t map_index );
 		bool select_course( std::int32_t course );
@@ -200,6 +247,15 @@ namespace p2sr::coop_lobby {
 
 		static void on_mode_changed( void* context, const mode_changed_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
+		static void on_map_loaded( void* context, const map_loaded_event_t& event );
+		static void on_reset_frame( void* context, const frame_event_t& event );
+
+		// this game hosts a coop map that finished loading.
+		bool hosting_map( ) const;
+		// the pass ended: say how, host the run again, invite the partner again.
+		void finish_reset( );
+		void reinvite( );
+		void build_reset_status( );
 
 		std::atomic_bool m_enabled{ true };
 
@@ -219,6 +275,11 @@ namespace p2sr::coop_lobby {
 		char m_campaign_map[ 64 ]{ };
 		char m_campaign_name[ 64 ]{ };
 
+		// the progress reset, and the partner it reset with, to invite again.
+		ProgressReset m_reset;
+		char          m_reset_partner[ 64 ]{ };
+		bool          m_reset_local{ };  // a splitscreen game of its own: no partner in it
+
 		// bound values.
 		lobby_view_t                                  m_view{ };
 		std::int32_t                                  m_course{ };
@@ -227,6 +288,12 @@ namespace p2sr::coop_lobby {
 		std::int32_t                                  m_mode{ };
 		bool                                          m_steam{ };
 		char                                          m_campaign_label[ 112 ]{ };  // "Campaign run: <category>"
+		char                                          m_reset_status[ 112 ]{ };    // the progress reset's state, in a campaign run
+		bool                                          m_can_reset{ };              // Reset progress acts
+		bool                                          m_confirm_reset{ };          // it was pressed once and asks
+		bool                                          m_resetting{ };
+		bool                                          m_you_reset{ };
+		std::int32_t                                  m_partner_reset{ };  // reset_mark_t
 		std::array< course_row_t, course_capacity >   m_courses{ };
 		std::size_t                                   m_course_count{ };
 		std::array< chamber_row_t, chamber_capacity > m_chambers{ };

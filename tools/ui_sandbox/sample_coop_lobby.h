@@ -13,7 +13,7 @@
 // made-up Steam session. host (the default) creates the lobby on Doors: a
 // friend joins after a moment and gets ready, then Start says what the game
 // would do. campaign does the same for a coop fullgame run, as the Fullgame
-// screen's New game opens it. guest shows a friend's lobby joined from the
+// screen's New game opens it; its Reset progress runs a pretend pass. guest shows a friend's lobby joined from the
 // Steam overlay. A friend's
 // invite waits in the card either way; Leave starts over.
 namespace p2sr::sandbox {
@@ -43,6 +43,7 @@ namespace p2sr::sandbox {
 		bool                        m_invited{ true };
 		int                         m_frames{ };  // since the lobby was created
 		int                         m_closed_frames{ };
+		int                         m_pass_frames{ };  // since a reset pass's map started loading
 		std::array< int, 20 >       m_avatar_asks{ };  // per sample friend (friend_count), to answer late
 	};
 }

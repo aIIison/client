@@ -186,6 +186,9 @@ namespace p2sr::coop {
 			written = std::snprintf( buffer, limit, "fullgame_stop %u %u %d %d %d", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ),
 			                         line.m_ticks, line.m_finished ? 1 : 0, line.m_splits );
 			break;
+		case sync_kind_t::reset_progress:
+			written = std::snprintf( buffer, limit, "reset_progress %u %u", static_cast< unsigned >( line.m_session ), static_cast< unsigned >( line.m_attempt ) );
+			break;
 		}
 
 		if( written < 0 || static_cast< std::size_t >( written ) >= limit ) {
@@ -244,6 +247,10 @@ namespace p2sr::coop {
 			    !parse_int( arguments[ 5 ], 0, parsed.m_splits ) || parsed.m_splits > static_cast< std::int32_t >( max_store_splits ) )
 				return false;
 			parsed.m_finished = finished == 1;
+		} else if( std::strcmp( arguments[ 0 ], "reset_progress" ) == 0 ) {
+			parsed.m_kind = sync_kind_t::reset_progress;
+			if( count != 3 )
+				return false;
 		} else {
 			return false;
 		}
@@ -479,6 +486,16 @@ namespace p2sr::coop {
 		sync_line_t line{ };
 		if( !linked( coop_role_t::guest ) || !parse_sync_line( count, arguments, line ) )
 			return false;
+		// a reset belongs to no attempt: it is answered whenever it comes.
+		if( line.m_kind == sync_kind_t::reset_progress ) {
+			char answer[ 32 ];
+			reset_answer( line.m_session, line.m_attempt, answer, sizeof( answer ) );
+			m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
+			if( m_reset_listener )
+				m_reset_listener( m_reset_context );
+			++m_lines;
+			return true;
+		}
 		if( line.m_kind >= sync_kind_t::fullgame_start )
 			return guest_fullgame_receive( line );
 
@@ -722,6 +739,43 @@ namespace p2sr::coop {
 		m_host_fullgame             = { };
 		m_host_fullgame.m_attempt   = attempt;
 		m_guest_fullgame            = { };
+	}
+
+	// ---- the progress reset --------------------------------------------------------
+
+	void Link::reset_answer( std::uint32_t session, std::uint32_t request, char* buffer, std::size_t size ) const {
+		std::snprintf( buffer, size, "%u.%u", static_cast< unsigned >( session ), static_cast< unsigned >( request ) );
+	}
+
+	bool Link::send_reset( std::uint32_t request ) {
+		if( !m_sources.m_events )
+			return false;
+
+		follow_role( );
+		if( !request || !linked( coop_role_t::host ) )
+			return false;
+
+		// the host sets the same setting first: the engine only reads a
+		// guest's setting of a name the host has itself.
+		char answer[ 32 ];
+		reset_answer( m_sources.m_session, request, answer, sizeof( answer ) );
+		m_sources.m_set_setting( m_sources.m_context, reset_setting, answer );
+
+		sync_line_t line{ };
+		line.m_kind    = sync_kind_t::reset_progress;
+		line.m_session = m_sources.m_session;
+		line.m_attempt = request;
+		return host_send( line );
+	}
+
+	bool Link::reset_confirmed( std::uint32_t request ) const {
+		if( !request || !linked( coop_role_t::host ) )
+			return false;
+
+		char answer[ 32 ];
+		reset_answer( m_sources.m_session, request, answer, sizeof( answer ) );
+		const char* value = m_sources.m_partner_setting( m_sources.m_context, reset_setting );
+		return value && std::strcmp( value, answer ) == 0;
 	}
 
 	// ---- the PB --------------------------------------------------------------------

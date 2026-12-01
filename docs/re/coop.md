@@ -755,6 +755,103 @@ speed read 0, its inputs stayed dark and zone and jump split rules never fired. 
 local player's only, with `player 0` and the portal's networked position; the partner's are not
 visible.
 
+### Coop progress reset (#399)
+
+What rules.portal2.sr's reset before an online coop run does, for the coop lobby's Reset
+progress (`src/features/coop_lobby/progress_reset.*`). No signature, offset or slot is added:
+the client only runs the game's own two commands by name. The rules name them
+`mp_coop_mark_all_maps_incomplete` and `mp_coop_lock_all_taunts`; the game's real names have no
+`coop_`: **`mp_mark_all_maps_incomplete`** and **`mp_lock_all_taunts`**.
+
+Binaries: `server.dll` and `engine.dll` as in the table above; also `portal2/bin/matchmaking.dll`
+SHA-256 `3173517b0fe3055b44ba5d1ca4ecd69ebec1f073bf918d3c615bac625c7a280e`. Copies in
+`research/rea/bin399/`. REA (Ghidra) found the strings and their references; another session
+switched the shared REA program between calls, so the code was read by disassembling the copies
+with a script (capstone, `research/rea/coop_progress_reset-399_pdis.py`), whose output is
+`research/rea/coop_progress_reset-399_script.txt`. Evidence bundle:
+`research/rea/coop_progress_reset-399.evidence.json`.
+
+**Where coop progress lives.** In each player's own game, as Steam stats of that player's
+account: `matchmaking.dll`'s player object takes a `write_stats` key-values (`0x10007683`, the
+name compared at `0x10007687`), writes each `MP.complete.<map>` (and taunt) key into the
+player's title data (`0x10006820`, then `PlayerLocal::UpdatePlayerTitleData`) and stores the
+title data through `STEAMUSERSTATS_INTERFACE_VERSION012` ("User stats written.", `0x1000cc8f`).
+Nothing is in a file in the game folder or the client's data folder.
+
+**`mp_mark_all_maps_incomplete`** (`server.dll`):
+- Registered at `0x1056f8f0`: `ConCommand( name 0x1066d780, callback 0x103511b0, help 0x1066d79c
+  "Marks all levels as incomplete in the save file.", flags 0, no completion )`. Flags 0: no
+  `FCVAR_CHEAT`, so it needs no `sv_cheats` (the server game adds `FCVAR_GAMEDLL` to its own
+  commands, as in the public SDK's `ConVar_Register( FCVAR_GAMEDLL )`).
+- The callback does nothing unless `[0x10845108]` is set, then calls `0x103510a0( this, 0, -1 )`
+  and prints "All Maps Locked!". `0x10845108` is the `CPortalMPGameRules` instance: its
+  constructor stores `this` there (`0x10353474`) and its destructor clears it (`0x10353a65`,
+  vtable `0x1066d2d4`, RTTI `.?AVCPortalMPGameRules@@`). So the command acts only while a coop
+  map runs on this game's server.
+- `0x103510a0` runs `0x10350bb0( branch, false )` for the six courses, then sends every player
+  (`1 .. maxClients`, the `-1` team filter takes all) a `write_stats` key-values with
+  `MP.complete.mp_coop_start` = 0 through the engine server's slot 135 (`+0x21c`,
+  `ClientCommandKeyValues`).
+- `0x10350bb0`, per course: for each map that either player has complete (two byte arrays in the
+  game rules, one per player), a reliable `MPMapIncomplete` user message (course, map) and both
+  bytes cleared; then each player gets a `write_stats` with `MP.complete.<map>` = 0 for every map
+  of the course.
+- `mp_mark_all_maps_complete` (`0x10351190`, "All Maps Unlocked!") is the same with 1;
+  `mp_mark_course_complete` (`0x10351010`) does one course.
+
+**`mp_lock_all_taunts`** (`server.dll`): registered at `0x1056f890` (callback `0x103500e0`, help
+"Locks all available taunts and removes them from the gesture wheel.", flags 0). It sends the
+reliable broadcast user message `MPAllTauntsLocked` to every client; each player's game locks its
+own taunts. It doesn't check the game rules, but without a server there is nobody to send to.
+
+**Answers for the reset:**
+- **Who resets whom:** the host's server resets every player connected to it at once, its own
+  player and the partner's game alike, whatever the partner runs: the new values reach the
+  partner as user messages and `write_stats`, which its own game stores in its own Steam stats.
+- **Cheat-flagged or server-only:** not cheat-flagged; server-only in effect, since both act
+  through the running coop server.
+- **A guest's own progress:** a guest can't reset it with the commands in its own game: its
+  server isn't running, so `CPortalMPGameRules` doesn't exist there and the command returns at
+  once. Whether the engine forwards a server-game command typed on a guest to the host (the
+  dispatcher `engine.dll` `0x10158fd0` has an `FCVAR_GAMEDLL` branch at `0x1015912d`) wasn't
+  settled statically; the client never relies on it. A guest is reset by its host's command, or
+  alone by running a coop game of its own (splitscreen) and resetting there.
+- **Is a session restart needed:** yes. The match session holds its own copy of the calibration
+  progress, `game/mp_coop_start`, set from the player's title data when the session's settings
+  are made (`matchmaking.dll` `0x100037fe`, the key `0x1003ffb0`), so a reset inside a session
+  doesn't change where that session's campaign starts. The server's global states (the
+  `glados_spoken_flags0..3` and `have_seen_dlc_tubes_reveal` dialogue flags SAR also clears,
+  reference only) are untouched by the commands and go with the server. Back at the menu, a new
+  session and a new server start from the reset progress: that is the rules' "back to the main
+  menu, invite the partner again".
+- **Cheats and stats:** the session refuses stat writes other than `GI.lesson.`, `CFG.` and
+  `DLC.` keys once `game/sv_cheats` is set ("Stats and achievements are disabled: cheats turned
+  on in this app session", `matchmaking.dll` `0x10003110`, slot 15 of the vtable at
+  `0x10040084`). Where that check sits on the `write_stats` path wasn't traced, so a test can't
+  count on `sv_cheats` to keep its account's progress.
+
+**As built.** The lobby's Reset progress runs the two commands once this game hosts a coop map
+with its partner in it: with a partner in a campaign run's lobby, through the session's Start on
+the run's first map; alone, in a splitscreen game of its own (`ss_map <first map>`); in a coop
+map this game hosts already, at once. A partner on the client answers the coop link's
+`reset_progress <session> <request>` line, which comes after the reset's messages on the same
+ordered stream, by setting `p2sr_coop_reset` = `<session>.<request>`; the host reads it with
+`GetClientConVarValue` (one setting per reset). A stock partner can't answer, so it shows as reset
+by the host's game but unconfirmed; a client without the line's kind refuses it and never answers
+the same way. Then the client leaves to the menu, the lobby hosts the run again and invites the
+partner again (found by name among the friends). The player's own progress isn't restored
+afterwards: the reset is what the rules ask for, and the game keeps no copy to restore from.
+- **Evidence:** REA `ev_d2d039a3cec7` (the command names in `server.dll`), `ev_09dad7d1d3a6`
+  (the reference to the name at `0x1056f8fe`), `ev_0c8629387161` and `ev_627c31cf8cc3`
+  (`matchmaking.dll`'s title data, `write_stats` and Steam stats strings); the rest from the
+  script output named above.
+- **Confidence:** observed (static) for the commands, their registration and what they send;
+  inferred for the partner's game storing what it gets (the same `write_stats` path the host's
+  own player takes, not traced on a guest). **Status:** verified (static, Windows); not seen in
+  a game: running it resets the coop progress of the account the game runs on
+  (`tests/game/coop_progress_reset.cfg` says so). Linux: no address is used, the commands are
+  the same names; unverified on Linux.
+
 ## Coop level timing (#395)
 
 The two coop timing points the main game's rules use (#392): a level's time starts when the
@@ -894,5 +991,6 @@ binaries**, port issue linked in the PR (#395).
 | The guest's events and the scoreboard finish (#103): start tick, `portal_placed`, `cm_flags`, final time | no two-machine session; Steam wasn't running for the splitscreen test either | the human check in #103; `tests/game/coop_splitscreen.cfg` and `p2sr_debug_coop` for splitscreen |
 | A guest's own player and HUD (#428): position, velocity, buttons from its button commands | no two-machine session; checked in splitscreen with `p2sr_debug_client_player 1` | online coop as the guest: walk, jump and run a chamber; the HUD's speed, inputs, timer and splits move, and `p2sr_debug_client_player` prints `known 1` |
 | `sv_bonus_challenge` reaches a guest | inferred from its `FCVAR_REPLICATED` flag | `p2sr_status` on a guest in a coop CM map shows challenge mode on |
+| The progress reset in a game (#399): both players reset from one button, the stock campaign start then picks the Calibration Course | running it resets the account's real coop progress; needs an account that may lose it, and two machines for the partner | `tests/game/coop_progress_reset.cfg` on such an account; online, the human check on #399 |
 | Both coop level timing events fire on a real online guest (#395) | no two-machine session; the static facts say the server sends both commands to every client | online coop, P2SR on the guest, `p2sr_debug_events 1`: one `coop_level_resume` after each load and one `coop_level_transition` at each level's end |
 | ICvar slots 19 and 20 and the two commands on Linux (#395) | no Linux binaries on this host | `libvstdlib.so`'s `CCvar` vtable slots 19/20 and the command names in `client.so` |
