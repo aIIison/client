@@ -106,6 +106,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   | Slot | Function | How it's used | Status |
   |---|---|---|---|
   | 12 | `GetLocalPlayer` | the coop guest's own player entity (#103) | verified (script) |
+  | 18 | `GetViewAngles( QAngle& )` | a coop guest's own view angles (#428) | verified (script): `0x10079ea0` reads the active slot's state (`push -1; call 0x1009eac0`) and copies three floats from `+0x4a60` into the argument, `ret 4`; slot 19 (`0x10079ed0`) checks three floats for NaN, SetViewAngles |
   | 20 | `GetMaxClients` (already in main) | coop role | verified in game (role `none` in single-player) |
   | 25 | `IsInGame` | `level_start` gate | verified in game |
   | 26 | `IsConnected` | menu and restart detection | verified in game |
