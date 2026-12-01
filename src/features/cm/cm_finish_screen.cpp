@@ -251,10 +251,7 @@ namespace p2sr::cm {
 	}
 
 	// Next chamber and Back leave the map first; the chamber starts, or the
-	// browser opens, once the game is at its menu. A chamber started from
-	// inside a map loads without the game's challenge mode session (the
-	// map from challenge mode wrapper leaves the map, and the new session
-	// with it), so it would end without the game's own upload.
+	// browser opens, once the game is at its menu.
 	void CmFinishScreen::leave( std::int32_t next ) {
 		const finish_actions_t& actions = m_sources.m_actions;
 		// the pause ends with the map, and the GameUI it raised is the
