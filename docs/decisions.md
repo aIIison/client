@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Savestates redirect by file name; lean mounts wait
+**Decision:** savestates stay out of the game folder through a hook on the game's file opens
+that moves only the client's own savestate files to its user data folder. Skipping extra
+mounted folders at startup gains too little on most installs to build now.
+**Means:** [#208](https://github.com/aIIison/client/issues/208): hook the file system's open,
+size, exists, rename and remove for savestate names only, practice_only. Every other file is
+left alone; a save's level-state files still go to the game's SAVE folder, as for any save.
+[#16](https://github.com/aIIison/client/issues/16)'s `lean_mounts` moves to
+[#230](https://github.com/aIIison/client/issues/230).
+
 ### 2026-12-01 · maintainer · Linux PRs merge on a Windows build
 **Decision:** while there is no CI, Linux work is merged once the local Windows build, tests and
 format check pass, even though nobody has run it on Linux. The maintainer also left the choice
