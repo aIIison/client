@@ -57,6 +57,8 @@
 #include "coop_lobby/coop_lobby_screen.h"
 #include "match_lobby.h"
 #include "coop/coop_link.h"
+#include "modpacks/modpacks.h"
+#include "modpacks/modpacks_page.h"
 
 #include <memory>
 #include <string>
@@ -382,6 +384,11 @@ namespace p2sr {
 
 		// Settings > About: the version and the client folder.
 		settings::AboutPage m_about_page;
+
+		// modpacks from <user data>/modpacks, mounted through the engine
+		// bridge in Practice mode (#230), and their page in Settings.
+		modpacks::Modpacks     m_modpacks;
+		modpacks::ModpacksPage m_modpacks_page;
 
 		// the pause menu, and the takeover of the game's own that opens it.
 		pause::PauseScreen m_pause;

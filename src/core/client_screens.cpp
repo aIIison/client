@@ -94,6 +94,27 @@ namespace p2sr {
 		mods_sources.m_context   = &m_mods;
 		mods_sources.m_status    = member_callback< &mods::ModLoader::status >;
 		require( m_mods_screen.install( mods_sources ), "the Mods page couldn't start: the UI refused its document or data" );
+
+		// the Modpacks page, after Mods; it says why modpacks are off.
+		if( feature_available( feature_t::modpacks ) ) {
+			modpacks::page_sources_t modpacks{ };
+			modpacks.m_ui         = &m_ui;
+			modpacks.m_events     = &m_events;
+			modpacks.m_settings   = &m_settings;
+			modpacks.m_modpacks   = &m_modpacks;
+			modpacks.m_context    = this;
+			modpacks.m_off_reason = []( void* context ) -> const char* {
+				const auto& client = *static_cast< const Client* >( context );
+				if( client.feature_active( feature_t::modpacks ) )
+					return nullptr;
+				if( !client.feature_available( feature_t::modpacks ) )
+					return "Modpacks aren't available: the client's status lists why.";
+				if( client.mode( ) == run_mode_t::run && client.m_features[ static_cast< std::size_t >( feature_t::modpacks ) ] )
+					return "Off in Run mode: modpacks load in Practice mode.";
+				return "Modpacks are switched off for this client.";
+			};
+			require( m_modpacks_page.install( modpacks ), "the Modpacks page couldn't start: the UI refused its document or data" );
+		}
 	}
 
 	void Client::install_about_page( ) {
