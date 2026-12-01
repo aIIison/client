@@ -105,7 +105,9 @@ body {
 	min-width: 0dp;
 }
 
+/* relative: a key capture's prompt lies over it. */
 .settings-bar {
+	position: relative;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -120,19 +122,35 @@ body {
 
 /* key binding, on every page that binds keys: a key row's button, and the
    prompt a capture shows (id key-capture, see ui/screen_input.h) with its
-   own Cancel button. */
+   own Cancel button. Neither moves anything when a capture starts or
+   ends (#310): the button is as wide for "Press a key" as for any key's
+   name, and the prompt lies over the bar at the top instead of pushing
+   the list down. */
+.key-button {
+	width: 132dp;
+	overflow: hidden;
+}
+
 .key-button.capturing {
 	border-color: #5B9DFF;
 	color: #5B9DFF;
 }
 
 .key-capture {
+	position: absolute;
+	top: 0dp;
+	bottom: 0dp;
+	left: 0dp;
+	right: 0dp;
+	z-index: 1;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
-	padding: 8dp 8dp 8dp 16dp;
+	padding: 0dp 4dp 0dp 16dp;
+	box-sizing: border-box;
 	border-radius: 12dp;
+	border: 1dp #5B9DFF59;
 	background-color: #15171B;
 	font-size: 14dp;
 	color: #B4B9C1;

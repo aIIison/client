@@ -11,7 +11,10 @@ namespace p2sr::settings {
 		// a row's section and label in the settings list: each switch leads
 		// the section of the settings it belongs to (the client adds these
 		// before the features add theirs). every row a player switches has
-		// one; the rest are left out (FeatureSettings::listed).
+		// one; the rest are left out (FeatureSettings::listed), and so are
+		// fixes and menu takeovers that only correct the game, with nothing
+		// to lose by having them on (#310): they stay on, and p2sr_status
+		// lists them.
 		struct row_label_t {
 			feature_t   m_feature;
 			const char* m_section;
@@ -36,13 +39,6 @@ namespace p2sr::settings {
 		    { feature_t::hud, "HUD", "HUD" },
 		    { feature_t::auto_demos, "Demos", "Auto demos" },
 		    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
-		    { feature_t::console, "Console", "Client console" },
-		    { feature_t::hide_stock_menu, "Menu", "Hide the game's main menu" },
-		    { feature_t::lean_mounts, "Menu", "Lean content mounts" },
-		    { feature_t::loading_screen, "Menu", "Client loading screen" },
-		    { feature_t::hide_cm_popup, "Menu", "Hide challenge mode popups" },
-		    { feature_t::coop_lobby, "Menu", "Client coop lobby" },
-		    { feature_t::hold_fov, "Fixes", "Keep my field of view" },
 
 		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter" },
 		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache" },
