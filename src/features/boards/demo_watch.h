@@ -6,7 +6,8 @@
 
 // watching a demo from a screen and coming back to it: plays the demo, waits
 // while it plays, and calls the screen back once the game is at its menu
-// again. The Demos screen and the challenge mode browser (its PB demo and
+// again, a frame after the main menu opened there, so the screen sits above
+// it. The Demos screen and the challenge mode browser (its PB demo and
 // board runs) each keep one. It listens to frames only while it waits.
 // Everything on the game thread.
 namespace p2sr::boards {
@@ -50,7 +51,8 @@ namespace p2sr::boards {
 
 		sources_t    m_sources{ };
 		bool         m_waiting{ };
-		bool         m_played{ };  // its playback was seen
+		bool         m_played{ };   // its playback was seen
+		bool         m_at_menu{ };  // the last frame was at the menu
 		std::int32_t m_idle_frames{ };
 	};
 }

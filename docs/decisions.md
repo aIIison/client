@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The main menu must keep taking clicks after a demo
+**Decision:** the maintainer found that once a demo had played and the game was back at the main
+menu, part of the menu no longer reacted to clicks. That is a bug: playing a demo must leave the
+menus exactly as usable as before.
+**Means:** [#277](https://github.com/aIIison/client/issues/277): the cause is fixed where it
+lives, and `tests/game/demo_menu.cfg` checks in the game that every main menu entry is still
+reached by a click after a demo played and stopped.
+
 ### 2026-12-01 · maintainer · Our own console replaces the game's
 **Decision:** the game's console is hard to use, so the client draws its own console screen. It
 shows the game's console output and runs commands through the game's console behind the scenes;

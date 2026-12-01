@@ -702,6 +702,103 @@ namespace p2sr {
 		m_capture_pending.store( true, std::memory_order_release );
 	}
 
+	void UiBackend::request_probe( const char* screen, const char* click ) {
+		if( !screen || !screen[ 0 ] )
+			return;
+
+		ui_command_t probe{ };
+		probe.m_kind = ui_command_t::kind_t::probe;
+		probe.m_name = screen;
+		probe.m_text = click ? click : "";
+		queue( std::move( probe ) );
+	}
+
+	bool UiBackend::probe_report( std::string& report ) {
+		const std::lock_guard lock{ m_command_mutex };
+		if( m_probe_report.empty( ) )
+			return false;
+
+		report.swap( m_probe_report );
+		m_probe_report.clear( );
+		return true;
+	}
+
+	namespace {
+		void clickable_elements( Rml::Element* element, std::vector< Rml::Element* >& found ) {
+			if( !element->IsVisible( ) )
+				return;
+
+			if( element->HasAttribute( "data-event-click" ) && element->GetBox( ).GetSize( Rml::BoxArea::Border ).x > 0.0f )
+				found.push_back( element );
+			for( int index = 0; index < element->GetNumChildren( ); ++index )
+				clickable_elements( element->GetChild( index ), found );
+		}
+	}
+
+	// a test run's look at what clicks reach: the documents shown, top
+	// first, then each clickable element of the screen and what the point
+	// at its centre hits. render thread, test runs only.
+	void UiBackend::probe( const std::string& id, const std::string& click ) {
+		std::string report = "[p2sr] ui probe " + id + ": input " + ( wants_input( ) ? "to the UI" : "to the game" ) + ", " +
+		                     std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) + " screens open\n";
+		const auto name = [ & ]( const Rml::ElementDocument* document ) -> std::string {
+			for( const screen_t& screen : m_screens ) {
+				if( screen.m_document == document )
+					return screen.m_id + ( screen.m_open ? "" : " (closed)" );
+			}
+			for( const hud_t& element : m_hud ) {
+				if( element.m_document == document )
+					return "hud " + element.m_id + ( element.m_visible ? "" : " (hidden)" );
+			}
+
+			return document == m_toast_document ? "toasts" : document ? document->GetSourceURL( )
+			                                                          : "nothing";
+		};
+
+		m_context->Update( );
+		for( int index = m_context->GetNumDocuments( ) - 1; index >= 0; --index ) {
+			const Rml::ElementDocument* document = m_context->GetDocument( index );
+			if( document->IsVisible( ) )
+				report += "[p2sr] ui probe   shown: " + name( document ) + "\n";
+		}
+
+		const auto screen = std::find_if( m_screens.begin( ), m_screens.end( ), [ & ]( const screen_t& entry ) {
+			return entry.m_id == id;
+		} );
+		if( screen == m_screens.end( ) || !screen->m_open || !screen->m_document ) {
+			report += "[p2sr] ui probe   " + id + " isn't open\n";
+		} else {
+			std::vector< Rml::Element* > clickable;
+			clickable_elements( screen->m_document, clickable );
+			std::size_t   reached{ };
+			Rml::Vector2f target{ -1.0f, -1.0f };
+			for( Rml::Element* element : clickable ) {
+				const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) + element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
+				Rml::Element*       hit    = m_context->GetElementAtPoint( centre );
+				bool                inside{ };
+				for( const Rml::Element* parent = hit; parent && !inside; parent = parent->GetParentNode( ) )
+					inside = parent == element;
+				reached += inside ? 1 : 0;
+				const Rml::String action = element->GetAttribute< Rml::String >( "data-event-click", "" );
+				report += "[p2sr] ui probe   " + action + ( inside ? ": reached" : ": blocked by " + name( hit ? hit->GetOwnerDocument( ) : nullptr ) + " " + ( hit ? hit->GetAddress( ) : "" ) ) + "\n";
+				if( target.x < 0.0f && !click.empty( ) && action == click )
+					target = centre;
+			}
+			report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) + " clickable elements reached\n";
+
+			// the first element with that action, clicked where the mouse would.
+			if( target.x >= 0.0f ) {
+				report += "[p2sr] ui probe   clicked " + click + "\n";
+				m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
+				m_context->ProcessMouseButtonDown( 0, 0 );
+				m_context->ProcessMouseButtonUp( 0, 0 );
+			}
+		}
+
+		const std::lock_guard lock{ m_command_mutex };
+		m_probe_report += report;
+	}
+
 	void UiBackend::queue( ui_command_t command ) {
 		{
 			const std::lock_guard lock{ m_command_mutex };
@@ -1114,6 +1211,9 @@ namespace p2sr {
 		}
 		case kind_t::add_font:
 			Rml::LoadFontFace( command.m_text );
+			break;
+		case kind_t::probe:
+			probe( command.m_name, command.m_text );
 			break;
 		}
 	}
