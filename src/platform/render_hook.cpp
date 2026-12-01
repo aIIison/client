@@ -270,8 +270,8 @@ namespace p2sr {
 			return false;
 
 		UiBackend::instance( ).frame( m_width.load( std::memory_order_relaxed ), m_height.load( std::memory_order_relaxed ) );
-		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
-		const std::int64_t after = steady_us( );
+		const HRESULT      result = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
+		const std::int64_t after  = steady_us( );
 		m_last_present_us.store( after, std::memory_order_relaxed );
 		++m_ui_presents;
 		m_ui_present_us += after - now;
