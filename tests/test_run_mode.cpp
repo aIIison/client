@@ -59,6 +59,11 @@ namespace p2sr::tests {
 			    !shows( practice, badge_level_t::practice, "Practice" ) || !practice.has( reason_t::practice ) || !practice.has( reason_t::mods ) )
 				return false;
 
+			// fixes awaiting approval show on the badge but never stop an
+			// attempt from counting; everything else still does.
+			if( counting_reasons( pending.m_reasons ) != 0 || counting_reasons( both.m_reasons ) != ( 1u << static_cast< std::uint32_t >( reason_t::mods ) ) )
+				return false;
+
 			// a fix that failed to install doesn't count.
 			feature_flags_t missing                                           = available;
 			missing[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = false;

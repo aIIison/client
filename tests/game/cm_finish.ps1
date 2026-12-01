@@ -60,8 +60,7 @@ Test-Check 'the stock scoreboard stayed closed' ($popups.Count -ge 3) "$($popups
 $finished = @($lines | Where-Object { $_ -match 'run finished: ' })
 Test-Check 'the panel opened for every finish' ($finished.Count -ge 3) "$($finished.Count) finishes"
 if ($finished.Count -ge 3) {
-    Test-Check 'the default rows make the first finish unsaved' ($finished[0] -match "Not saved . performance fixes aren't verified yet") $finished[0]
-    Test-Check 'the legal finishes are saved' (($finished[1] -match ', Saved;') -and ($finished[2] -match ', Saved;')) ($finished[1] + ' | ' + $finished[2])
+    Test-Check 'every finish is saved, performance fixes on' (@($finished | Where-Object { $_ -match ', Saved;' }).Count -eq $finished.Count) ($finished -join ' | ')
     Test-Check 'no finish went to the boards' (@($finished | Where-Object { $_ -match 'A test run: not submitted to the boards' }).Count -eq $finished.Count) ($finished -join ' | ')
 }
 

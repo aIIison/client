@@ -64,6 +64,13 @@ namespace p2sr::run_mode {
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept;
 
+	// the reasons that keep an attempt from being saved or submitted. the
+	// performance fixes awaiting approval only show on the badge: they are
+	// part of the client, whose approval is a separate matter.
+	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
+		return reasons & ~( 1u << static_cast< std::uint32_t >( reason_t::fixes ) );
+	}
+
 	// the badge for this mode, these feature values and installs, whether a
 	// native mod is loaded, and the game's settings. a pending_approval
 	// feature that is active makes it "Performance fixes: not verified".

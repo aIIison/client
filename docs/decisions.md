@@ -14,12 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Unapproved performance fixes don't stop a run from counting
+**Decision:** the client as a whole isn't approved for submissions yet, and that is a matter for
+the client, not for its performance fixes. Having the fixes on, approved or not, never keeps a
+run from being saved or submitted; cheats, the timescale, practice mode, unknown legality and
+unapproved mods still do.
+**Means:** [#326](https://github.com/aIIison/client/issues/326): `run_mode::counting_reasons`
+leaves the fixes reason out of what the timer and the leaderboard guard check. The run mode
+badge still shows "fixes not verified".
+
 ### 2026-12-01 · maintainer · A finished chamber ends like the stock game, and only legal runs count
 **Decision:** reaching the end of a challenge mode chamber finishes the run the way the stock
 game does, the game's own leaderboard submission included, and the client's own run-finished
 panel takes the place of the stock scoreboard. A run only counts when run mode found the setup
 legal for the whole attempt: anything that isn't (cheats or the timescale changed at any point,
-practice mode or its tools, unknown legality, an unapproved mod or performance fix) is never
+practice mode or its tools, unknown legality, an unapproved mod) is never
 saved and never submitted. Test runs never save to the player's data and never submit.
 **Means:** [#326](https://github.com/aIIison/client/issues/326): the timer stores only attempts
 that count, so an illegal one is never a PB, a gold, a split or a finished attempt (practice
@@ -31,8 +40,6 @@ final time, the delta to the PB (a new PB highlighted), golds and sum of best, t
 when known, and "Not saved" with the reason for an illegal attempt, with Restart, Next chamber,
 Back to chamber list and Watch demo on buttons and keys. Game tests assert that no upload ran
 and that the player's own store is unchanged.
-**Note:** the performance fixes are on by default and not yet approved, so until verifiers
-approve them a default setup's runs are neither saved nor submitted.
 ### 2026-12-01 · maintainer · Leaving a demo never leaves a button held
 **Decision:** however a demo is left (Stop, Esc, the playback controls, the demo's own end or a
 disconnect), no movement or other `+` command it ran may stay on afterwards.

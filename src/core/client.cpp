@@ -352,7 +352,7 @@ namespace p2sr {
 		// without run mode nothing vouches for it.
 		timer_sources.m_not_legal = []( void* context ) {
 			const run_mode::RunMode& run_mode = static_cast< const Client* >( context )->m_run_mode;
-			return run_mode.installed( ) ? run_mode.badge( ).m_reasons : 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
+			return run_mode.installed( ) ? run_mode::counting_reasons( run_mode.badge( ).m_reasons ) : 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
 		};
 		timer_sources.m_context = this;
 		require( feature_t::cm_timer, m_timer.install( timer_sources ), "cm_timer couldn't start: no room for its event listeners" );
