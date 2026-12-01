@@ -49,18 +49,26 @@ inferred and say so below.
   hidden on Xvfb) the trim logged `found the stock front end` and the game kept running. On
   Windows the trim found both panels 8 s after launch,
   and `SetVisible( false )` ran once per panel, after which `IsVisible` read 0 for the rest of
-  the run. The client's own menu drew as before.
+  the run. The client's own menu drew as before. After a map ends they are hidden again at the
+  menu (see "Start-up to menu and returning to it" below).
 
 ### The menu's background movie (`-nomenuvid`)
 
 - **What it is:** Portal 2's menu background is a Bink movie, not a map:
   `portal2/media/menu_act01.bik` to `menu_act05.bik`.
-- **Module:** `client.dll` (`1b22a500…`), `CBaseModPanel::InitBackgroundMovie` at
-  `0x102fbbb0` (named in the p2decompiled Ghidra project, matched to the public
-  `basemodpanel.cpp` layout by its strings). Unless the command line has `-nomenuvid`, it gets
-  the movie's name (`GetBackgroundMovieName`, `0x102fb3b0`), logs
+- **Module:** `client.dll` (`1b22a500…`), the background movie's start at `0x102fbbb0` (our
+  name `InitBackgroundMovie`, from what it does; it is the only reference to the string
+  `-nomenuvid`, `0x107d8eac`, at `0x102fbbdb`). It returns at once when the movie already
+  failed (`+0x318`) or `+0x4a8` is set. Otherwise, unless the command line has `-nomenuvid`,
+  it frees the old movie, gets the new one's name (`0x102fb3b0`), logs
   `Load Background Movie - %s` and opens it as `VideoBIKMaterial_Background`, looped unless
-  it is `menu_act05`. With `-nomenuvid` it marks the movie as failed and returns.
+  it is `menu_act05`. With `-nomenuvid` it sets the failed flag `+0x318` and returns, so every
+  later call returns at its first check. Its three callers are `0x102fd0d0`, `0x102fddc0` and
+  `OpenWindow` (`0x102fefa0`), so the menu windows opened on returning from a map go through
+  the same check: the movie doesn't start then either.
+- **Evidence (REA, Ghidra 12.1.2):** `search_strings` `nomenuvid` (`ev_b77a61c4633e`),
+  `xrefs` of the string (`ev_08678f5cd1c8`), `procedure_pseudo_code` of `0x102fbbb0`
+  (`ev_1bab1b76ce61`), `procedure_callers` (`ev_e70dbcdcaa66`).
 - **How it is skipped:** the boot step adds `-nomenuvid` to the game's command line with
   `-novid` and `-vulkan` (`boot::default_switches`), unless the player already set it. It is
   the game's own switch; nothing is patched.
@@ -74,6 +82,29 @@ inferred and say so below.
   `-nomenuvid` 7.4, 7.7 and 7.2 s; with it 8.1, 7.4 and 7.9 s. No measurable start-up
   difference. What it saves is the movie's decoding behind the client's menu while the menu
   is up.
+
+### Start-up to menu and returning to it (#16)
+
+- **The check:** `tests/game/frontend_trims.cfg`, a hidden test game (`scripts/game_test.ps1`,
+  Windows, 2026-12-01). It waits at the menu, loads `sp_a1_intro3`, disconnects back to the
+  menu and waits there again, with `p2sr_status` and a captured frame at each menu.
+- **No background, either time:** the console shows one map load in the whole run
+  (`Host_NewGame on map sp_a1_intro3`), no `map_background`, no `Load Background Movie` and no
+  `menu_act` movie. `p2sr_status` shows `hide_stock_menu 1 active` at both menus, and both
+  captured frames show the client's main menu with no stock window. The stock front end was
+  found 8 s after launch and stayed hidden after the map ended.
+- **Start-up time:** from the boot step's first log line (`p2sr.exe … starting`) to the
+  script's first step, which runs at the first frame with the client's menu up (both in
+  `logs/p2sr.log`). One run each, the trims off first, then on:
+  - off (a local build without `-nomenuvid`, and `hide_stock_menu` turned off): 13.9 s;
+  - on (as shipped): 8.0 s.
+
+  The whole difference lies between `server.dll` loading and the first frame (12.9 s against
+  6.8 s), where the stock front end opens its first windows. A hidden game never shows the
+  stock main menu, and one run each can't tell the movie's share from noise; the three visible
+  vanilla runs each above found no start-up difference from `-nomenuvid`. `hide_stock_menu`
+  only hides panels once they exist, so it doesn't change the start-up time.
+- **Linux:** not measured; no Linux game on this machine (port issue linked in the PR).
 
 ### `engine_vgui_get_panel_slot`, `gameui_panel_type`
 
