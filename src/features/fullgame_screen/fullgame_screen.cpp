@@ -320,14 +320,27 @@ namespace p2sr::fullgame {
 		}
 	}
 
-	bool FullgameScreen::new_game( ) {
+	// a coop map never starts alone (#390): the coop lobby plays it as a
+	// campaign run, or says why it can't.
+	bool FullgameScreen::start( const char* map, bool practice, const char* failed ) {
 		const fullgame_actions_t& actions = m_sources.m_actions;
-		if( !actions.m_start || !actions.m_start( actions.m_context, current( ).m_first_map, false ) ) {
-			notice( "The new game couldn't start" );
+		if( map && cm::coop_map( map ) ) {
+			if( actions.m_coop_lobby && actions.m_coop_lobby( actions.m_context, map, current( ).m_name, practice ) )
+				return true;
+
+			notice( cm::lobby_unavailable_text );
+			return false;
+		}
+		if( !map || !actions.m_start || !actions.m_start( actions.m_context, map, practice ) ) {
+			notice( failed );
 			return false;
 		}
 
 		return true;
+	}
+
+	bool FullgameScreen::new_game( ) {
+		return start( current( ).m_first_map, false, "The new game couldn't start" );
 	}
 
 	bool FullgameScreen::resume( ) {
@@ -346,14 +359,7 @@ namespace p2sr::fullgame {
 
 	// a chapter is practice, never a timed run.
 	bool FullgameScreen::play_chapter( std::int32_t chapter ) {
-		const fullgame_actions_t& actions = m_sources.m_actions;
-		const char*               map     = chapter >= 0 ? chapter_first_map( static_cast< std::size_t >( chapter ) ) : nullptr;
-		if( !map || !actions.m_start || !actions.m_start( actions.m_context, map, true ) ) {
-			notice( "The chapter couldn't start" );
-			return false;
-		}
-
-		return true;
+		return start( chapter >= 0 ? chapter_first_map( static_cast< std::size_t >( chapter ) ) : nullptr, true, "The chapter couldn't start" );
 	}
 
 	void FullgameScreen::key( std::int32_t key ) {

@@ -174,6 +174,44 @@ namespace p2sr::tests {
 			return host && guest && offline && alone && state.m_role == lobby_role_t::none;
 		}
 
+		// what host( ) hands the game, read back the way the game keeps it: a
+		// campaign run hosts the campaign (coop) on the calibration course, a
+		// chamber challenge mode (coop_challenge), and an update changes both
+		// the map and the mode of the hosted session (#390).
+		bool test_session_text( ) {
+			symbol_table_t           table;
+			const sdk::key_symbols_t symbols = table.symbols( );
+			sdk::KeyValuesBuilder    settings_builder;
+			sdk::KeyValuesBuilder    system_builder;
+			const sdk::key_values_t* system = system_builder.build( symbols, "SysSessionData", "type host state lobby" );
+			char                     text[ 192 ];
+			lobby_state_t            state{ };
+
+			const bool campaign_text = MatchLobby::session_text( "mp_coop_start", lobby_mode_t::campaign, false, text, sizeof( text ) ) &&
+			                           text_is( text, "system { network LIVE access private } game { mode coop map mp_coop_start } options { action create }" );
+			MatchLobby::read_session( symbols, system, settings_builder.build( symbols, "settings", text ), state );
+			const bool campaign = campaign_text && state.m_role == lobby_role_t::host && text_is( state.m_mode, "coop" ) && text_is( state.m_map, "mp_coop_start" ) && campaign_session( state );
+
+			const bool chamber_text = MatchLobby::session_text( "mp_coop_doors", lobby_mode_t::challenge, false, text, sizeof( text ) );
+			MatchLobby::read_session( symbols, system, settings_builder.build( symbols, "settings", text ), state );
+			const bool chamber = chamber_text && text_is( state.m_mode, "coop_challenge" ) && text_is( state.m_map, "mp_coop_doors" ) && !campaign_session( state );
+
+			// the hosted chamber's session becomes the campaign run: one update
+			// with the new map and mode.
+			const bool update_text = MatchLobby::session_text( "mp_coop_start", lobby_mode_t::campaign, true, text, sizeof( text ) ) &&
+			                         text_is( text, "update { game { mode coop map mp_coop_start } }" );
+			const sdk::key_values_t* update  = settings_builder.build( symbols, "settings", text );
+			const bool               changed = update_text && text_is( sdk::key_text( symbols, update, "update/game/mode" ), "coop" ) &&
+			                     text_is( sdk::key_text( symbols, update, "update/game/map" ), "mp_coop_start" );
+			const bool back = MatchLobby::session_text( "mp_coop_doors", lobby_mode_t::challenge, true, text, sizeof( text ) ) && text_is( text, "update { game { mode coop_challenge map mp_coop_doors } }" );
+
+			// a map that isn't one plain word, or no room, builds nothing.
+			const bool refused = !MatchLobby::session_text( "mp_coop_start }", lobby_mode_t::campaign, false, text, sizeof( text ) ) &&
+			                     !MatchLobby::session_text( nullptr, lobby_mode_t::campaign, false, text, sizeof( text ) ) &&
+			                     !MatchLobby::session_text( "mp_coop_start", lobby_mode_t::campaign, false, text, 16 );
+			return campaign && chamber && changed && back && refused;
+		}
+
 		// without the game's matchmaking module (never loaded in a test) the
 		// lobby waits, does nothing and leaves the game's auto start alone.
 		bool test_match_lobby_waits( ) {
@@ -198,7 +236,7 @@ namespace p2sr::tests {
 
 			lobby_friend_t friends[ 4 ]{ };
 			lobby_invite_t invites[ 4 ]{ };
-			const bool     idle = !lobby.connected( ) && !lobby.steam( ) && !lobby.host( "mp_coop_doors" ) && !lobby.start( ) && !lobby.join( 1 ) && !lobby.leave( ) &&
+			const bool     idle = !lobby.connected( ) && !lobby.steam( ) && !lobby.host( "mp_coop_doors", lobby_mode_t::challenge ) && !lobby.start( ) && !lobby.join( 1 ) && !lobby.leave( ) &&
 			                  !lobby.invite_overlay( ) && !lobby.invite( 1 ) && lobby.friends( friends, 4 ) == 0 && lobby.invites( invites, 4 ) == 0 &&
 			                  lobby.state( ).m_role == lobby_role_t::none && commands.empty( );
 
@@ -210,44 +248,68 @@ namespace p2sr::tests {
 		bool test_view( ) {
 			lobby_state_t            state{ };
 			coop_lobby::lobby_view_t view{ };
-			coop_lobby::build_view( state, view );
+			coop_lobby::build_view( state, false, view );
 			bool ok = !view.m_in_session && view.m_can_pick && !view.m_can_start && !view.m_can_invite && text_is( view.m_status, "Pick a chamber and create the lobby, or accept a friend's invite" );
 
 			state.m_role  = lobby_role_t::host;
 			state.m_phase = lobby_phase_t::lobby;
 			copy_text( state.m_map, "mp_coop_doors" );
-			coop_lobby::build_view( state, view );
+			coop_lobby::build_view( state, false, view );
 			ok = ok && view.m_in_session && view.m_you_ready && !view.m_has_partner && !view.m_can_invite && text_is( view.m_map, "Doors" ) &&
 			     text_is( view.m_status, "Invite a friend: the chamber starts once they're in and ready" );
 
 			state.m_lobby   = 42;
 			state.m_partner = true;
 			copy_text( state.m_partner_name, "Wheatley" );
-			coop_lobby::build_view( state, view );
+			coop_lobby::build_view( state, false, view );
 			ok = ok && view.m_can_invite && view.m_has_partner && !view.m_partner_ready && !view.m_can_start && text_is( view.m_partner, "Wheatley" ) &&
 			     text_is( view.m_status, "Wheatley joined: getting ready" );
 
 			state.m_partner_ready = true;
-			coop_lobby::build_view( state, view );
+			coop_lobby::build_view( state, false, view );
 			ok = ok && view.m_partner_ready && view.m_can_start && text_is( view.m_status, "Both ready: start when you are" );
 
 			state.m_role = lobby_role_t::guest;
-			coop_lobby::build_view( state, view );
+			coop_lobby::build_view( state, false, view );
 			ok = ok && !view.m_can_pick && !view.m_can_start && !view.m_can_invite && text_is( view.m_status, "Waiting for Wheatley to start" );
 
 			state.m_phase = lobby_phase_t::game;
-			coop_lobby::build_view( state, view );
+			coop_lobby::build_view( state, false, view );
 			ok = ok && text_is( view.m_status, "Starting the chamber" );
 
 			state         = { };
 			state.m_phase = lobby_phase_t::joining;
-			coop_lobby::build_view( state, view );
+			coop_lobby::build_view( state, false, view );
 			ok = ok && !view.m_can_pick && text_is( view.m_status, "Joining your friend's lobby" );
 
 			state.m_phase = lobby_phase_t::failed;
 			copy_text( state.m_error, "Couldn't join the session: it may be full or gone" );
-			coop_lobby::build_view( state, view );
-			return ok && view.m_can_pick && text_is( view.m_status, "Couldn't join the session: it may be full or gone" );
+			coop_lobby::build_view( state, false, view );
+			ok = ok && view.m_can_pick && text_is( view.m_status, "Couldn't join the session: it may be full or gone" );
+
+			// a campaign run (#390): no chamber to pick, and the run is what starts.
+			state = { };
+			coop_lobby::build_view( state, true, view );
+			ok            = ok && view.m_campaign && !view.m_can_pick && text_is( view.m_status, "Create the lobby for the run, then invite a friend" );
+			state.m_role  = lobby_role_t::host;
+			state.m_phase = lobby_phase_t::lobby;
+			coop_lobby::build_view( state, true, view );
+			ok            = ok && view.m_campaign && !view.m_can_pick && text_is( view.m_status, "Invite a friend: the run starts once they're in and ready" );
+			state.m_phase = lobby_phase_t::game;
+			coop_lobby::build_view( state, true, view );
+			ok = ok && text_is( view.m_status, "Starting the run" );
+
+			// a guest follows the session's mode, whatever its screen thinks.
+			state.m_role    = lobby_role_t::guest;
+			state.m_phase   = lobby_phase_t::lobby;
+			state.m_partner = true;
+			copy_text( state.m_partner_name, "Wheatley" );
+			copy_text( state.m_mode, "coop" );
+			coop_lobby::build_view( state, false, view );
+			ok = ok && view.m_campaign && text_is( view.m_status, "Waiting for Wheatley to start the run" );
+			copy_text( state.m_mode, "coop_challenge" );
+			coop_lobby::build_view( state, true, view );
+			return ok && !view.m_campaign && text_is( view.m_status, "Waiting for Wheatley to start" );
 		}
 
 		// a pretend match lobby behind the screen's actions: what was asked,
@@ -268,15 +330,16 @@ namespace p2sr::tests {
                     lobby_log_t& log = of( context );
                     return log.m_connected ? &log.m_state : nullptr;
 				};
-				out.m_host = []( void* context, const char* map ) {
+				out.m_host = []( void* context, const char* map, lobby_mode_t mode ) {
 					lobby_log_t& log = of( context );
-					log.m_log += std::string( "host:" ) + map + " ";
+					log.m_log += std::string( "host:" ) + map + ( mode == lobby_mode_t::campaign ? ":campaign " : " " );
 					if( log.m_state.m_role == lobby_role_t::none ) {
 						log.m_state.m_role  = lobby_role_t::host;
 						log.m_state.m_phase = lobby_phase_t::lobby;
 						log.m_state.m_lobby = 42;
 					}
 					copy_text( log.m_state.m_map, map );
+					copy_text( log.m_state.m_mode, mode == lobby_mode_t::campaign ? "coop" : "coop_challenge" );
 					return true;
 				};
 				out.m_start = []( void* context ) {
@@ -438,6 +501,56 @@ namespace p2sr::tests {
 			return opened && refused && follows && in_level;
 		}
 
+		// a campaign run (#390): the lobby opens on the calibration course and
+		// on a course's first map, hosts the campaign there and shows the run
+		// instead of the chambers; it refuses a single player map; a map
+		// without challenge mode is always a run; Start starts it for both.
+		bool test_screen_campaign( ) {
+			Ui                          ui;
+			Events                      events;
+			game_state_t                game{ };
+			lobby_log_t                 log;
+			coop_lobby::CoopLobbyScreen screen;
+			if( !screen.install( { &ui, &events, &game, log.actions( ) } ) )
+				return false;
+
+			const bool opened = screen.open( "mp_coop_start", "Cooperative: All Main Courses" ) && screen.showing( ) && log.m_log == "host:mp_coop_start:campaign " &&
+			                    screen.view( ).m_campaign && !screen.view( ).m_can_pick && text_is( screen.campaign_label( ), "Campaign run: Cooperative: All Main Courses" ) &&
+			                    text_is( screen.view( ).m_status, "Invite a friend: the run starts once they're in and ready" );
+
+			// the chambers stay out of it: no pick, no course, no key moves the session.
+			screen.key( ui_key::down );
+			const bool kept = !screen.pick( static_cast< std::int32_t >( find_cm_map( "mp_coop_doors" ) - cm_maps ) ) && !screen.select_course( 1 ) && log.m_log == "host:mp_coop_start:campaign ";
+
+			// a single player map is refused, whatever the category.
+			const bool single = !screen.open( "sp_a1_intro1", "Single Player: No SLA" ) && log.m_log == "host:mp_coop_start:campaign ";
+
+			// a ready partner: Start starts the run.
+			log.m_state.m_partner       = true;
+			log.m_state.m_partner_ready = true;
+			screen.changed( );
+			const bool started = screen.primary( ) && log.m_log == "host:mp_coop_start:campaign start ";
+			screen.leave( );
+
+			// Chapter select's course 2 opens on its first map, a chamber,
+			// still as a run; a hub has no challenge mode, so it is a run too.
+			log.m_log         = "";
+			const bool course = screen.open( "mp_coop_fling_3", "Cooperative: All Courses" ) && log.m_log == "host:mp_coop_fling_3:campaign " &&
+			                    text_is( screen.campaign_label( ), "Campaign run: Cooperative: All Courses" );
+			screen.leave( );
+			log.m_log      = "";
+			const bool hub = screen.open( "mp_coop_lobby_3" ) && log.m_log == "host:mp_coop_lobby_3:campaign " && text_is( screen.campaign_label( ), "Campaign run: Hub" );
+			screen.leave( );
+
+			// the same chamber without a category is challenge mode, as the browser asks.
+			log.m_log          = "";
+			const bool chamber = screen.open( "mp_coop_fling_3" ) && log.m_log == "host:mp_coop_fling_3 " && !screen.view( ).m_campaign && screen.view( ).m_can_pick;
+			screen.leave( );
+
+			screen.remove( );
+			return opened && kept && single && started && course && hub && chamber;
+		}
+
 		// Play and Practice on a coop chamber without a partner open the
 		// lobby on it and never start the map; without the lobby the browser
 		// only says so.
@@ -593,10 +706,12 @@ namespace p2sr::tests {
 		    { "key values build", &test_key_values_build },
 		    { "key values read", &test_key_values_read },
 		    { "match lobby reads a session", &test_read_session },
+		    { "match lobby hosts a campaign or a chamber", &test_session_text },
 		    { "match lobby waits for the game", &test_match_lobby_waits },
 		    { "coop lobby view", &test_view },
 		    { "coop lobby screen hosts", &test_screen_host },
 		    { "coop lobby screen as a guest", &test_screen_guest },
+		    { "coop lobby screen for a campaign run", &test_screen_campaign },
 		    { "cm browser opens the coop lobby", &test_cm_opens_lobby },
 		    { "coop lobby avatar cache", &test_avatar_cache },
 		};
