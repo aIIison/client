@@ -312,27 +312,57 @@ namespace p2sr::tests {
 			if( !game.flashlight_bucket_flush )
 				return true;
 
-			// CShadowMgr::ClearAllFlashlightMaterialBuckets at engine.dll 0x101222c0
-			// in build 23973718; its calls reach RemoveAll at 0x10120bd0 and 0x10094e30.
-			constexpr std::uint8_t clear_bytes[]{
+			// Windows: CShadowMgr::ClearAllFlashlightMaterialBuckets at engine.dll
+			// 0x101222c0 in build 23973718; its calls reach RemoveAll at 0x10120bd0
+			// and 0x10094e30.
+			static constexpr std::uint8_t windows_clear[]{
 			    0x53, 0x8b, 0xd9, 0x80, 0xbb, 0xb8, 0x41, 0x01, 0x00, 0x00, 0x75, 0x59, 0x0f, 0xb7, 0x83, 0x9c, 0x41, 0x01, 0x00, 0xb9, 0xff,
 			    0xff, 0x00, 0x00, 0x66, 0x3b, 0xc1, 0x74, 0x48, 0x8b, 0x8b, 0x90, 0x41, 0x01, 0x00, 0x56, 0x57, 0x0f, 0xb7, 0xc0, 0x8d, 0x34,
 			    0x40, 0xc1, 0xe6, 0x08, 0xff, 0x84, 0x31, 0x8c, 0x02, 0x00, 0x00, 0x8d, 0xbc, 0x31, 0x40, 0x02, 0x00, 0x00, 0x8d, 0x4f, 0x30,
 			    0xe8, 0xcc, 0xe8, 0xff, 0xff, 0x8b, 0xcf, 0xe8, 0x25, 0x2b, 0xf7, 0xff, 0x8b, 0x8b, 0x90, 0x41, 0x01, 0x00, 0x0f, 0xb7, 0x84,
 			    0x31, 0xf2, 0x02, 0x00, 0x00, 0xba, 0xff, 0xff, 0x00, 0x00, 0x66, 0x3b, 0xc2, 0x75, 0xc2, 0x5f, 0x5e, 0x5b, 0xc3 };
+			// Linux: the clear inlined at engine.so 0x5317fb; its calls reach
+			// RemoveAll at 0x538910 and 0x5389a0 (docs/re/fixes.md).
+			static constexpr std::uint8_t linux_clear[]{
+			    0x75, 0x58, 0x0f, 0xb7, 0x93, 0x9c, 0x41, 0x01, 0x00, 0x66, 0x83, 0xfa, 0xff, 0x74, 0x4b, 0x8b, 0x83, 0x90, 0x41, 0x01, 0x00, 0x0f,
+			    0xb7, 0xd2, 0x83, 0xec, 0x0c, 0x8d, 0x34, 0x52, 0xc1, 0xe6, 0x08, 0x01, 0xf0, 0x83, 0x80, 0x8c, 0x02, 0x00, 0x00, 0x01, 0x8d, 0xb8,
+			    0x40, 0x02, 0x00, 0x00, 0x05, 0x70, 0x02, 0x00, 0x00, 0x50, 0xe8, 0xda, 0x70, 0x00, 0x00, 0x89, 0x3c, 0x24, 0xe8, 0x62, 0x71, 0x00, 0x00 };
 
-			const auto signature = pattern::parse( game.flashlight_bucket_flush );
-			if( signature.size( ) != sizeof( clear_bytes ) )
-				return false;
-			const Address match = pattern::find( Address( clear_bytes ), sizeof( clear_bytes ), signature );
-			if( match.as< const std::uint8_t* >( ) != clear_bytes )
-				return false;
+			struct build_t {
+				const std::uint8_t* m_bytes;
+				std::size_t         m_size;
+				std::uintptr_t      m_address;
+				std::uintptr_t      m_elements;
+				std::uintptr_t      m_sort_ids;
+			};
+			const build_t builds[]{ { windows_clear, sizeof( windows_clear ), 0x101222c0u, 0x10120bd0u, 0x10094e30u },
+			                        { linux_clear, sizeof( linux_clear ), 0x005317fbu, 0x00538910u, 0x005389a0u } };
 
-			// rebase both call operands onto the preferred image address.
-			const std::uintptr_t base     = reinterpret_cast< std::uintptr_t >( clear_bytes );
-			const std::uintptr_t elements = match.rel32( game.xref_flashlight_elements_remove_all ).as< std::uintptr_t >( ) - base + 0x101222c0u;
-			const std::uintptr_t sort_ids = match.rel32( game.xref_flashlight_sort_ids_remove_all ).as< std::uintptr_t >( ) - base + 0x101222c0u;
-			return elements == 0x10120bd0u && sort_ids == 0x10094e30u;
+			// the running OS's signature matches exactly one build's bytes, and
+			// both call operands, rebased onto that build, reach its RemoveAll.
+			std::size_t matched = 0;
+			for( const build_t& build : builds ) {
+				const auto signature = pattern::parse( game.flashlight_bucket_flush );
+				if( signature.size( ) != build.m_size )
+					continue;
+				const Address match = pattern::find( Address( build.m_bytes ), build.m_size, signature );
+				if( match.as< const std::uint8_t* >( ) != build.m_bytes )
+					continue;
+				const std::uintptr_t base     = reinterpret_cast< std::uintptr_t >( build.m_bytes );
+				const std::uintptr_t elements = match.rel32( game.xref_flashlight_elements_remove_all ).as< std::uintptr_t >( ) - base + build.m_address;
+				const std::uintptr_t sort_ids = match.rel32( game.xref_flashlight_sort_ids_remove_all ).as< std::uintptr_t >( ) - base + build.m_address;
+				if( elements != build.m_elements || sort_ids != build.m_sort_ids )
+					return false;
+				++matched;
+			}
+
+			// an inlined clear comes with its second site, the push of the
+			// register it is in, and room for the 14-byte rewrite at both.
+			const bool inlined = !game.flashlight_bucket_flush_second ||
+			                     ( game.flashlight_bucket_flush_push >= 0x50 && game.flashlight_bucket_flush_push <= 0x57 &&
+			                       game.flashlight_bucket_flush_epilogue >= 14 && game.flashlight_bucket_flush_second_epilogue >= 14 &&
+			                       pattern::parse( game.flashlight_bucket_flush_second ).size( ) >= 14 );
+			return matched == 1 && inlined;
 		}
 
 		bool test_xinput_throttle( ) {

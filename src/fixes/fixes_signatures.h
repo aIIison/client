@@ -76,6 +76,18 @@ namespace p2sr::game {
 		std::ptrdiff_t flashlight_state_next{ };
 		std::ptrdiff_t flashlight_material_buckets{ };
 
+		// where the clear is inlined (Linux): flashlight_bucket_flush is then an
+		// inlined copy of the loop rather than the function, and
+		// flashlight_bucket_flush_second the other one. Each site is rewritten
+		// to push the shadow manager (the one-byte push opcode of the register
+		// it is in), call the fix's clear and jump to the function's epilogue,
+		// *_epilogue bytes from the site. Null on Windows, where the function
+		// is patched at its entry.
+		const char*    flashlight_bucket_flush_second{ };
+		std::ptrdiff_t flashlight_bucket_flush_epilogue{ };
+		std::ptrdiff_t flashlight_bucket_flush_second_epilogue{ };
+		std::ptrdiff_t flashlight_bucket_flush_push{ };
+
 		// xinput throttle: inputsystem PollXDevices' indirect XInputGetState
 		// call; the operand is the stored function pointer's address.
 		const char*    xinput_get_state_call{ };
