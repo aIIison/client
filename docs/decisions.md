@@ -14,6 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Board run and WR comparisons work on every chamber
+**Decision:** comparing against a board run or the WR gives live feedback on every challenge
+mode chamber, not only those whose split rules are all zones. The boards already publish each
+run's split times (read from its demo when they render it), so those are the first source. A
+run's own demo comes next, and a pace against the run's path covers runs the boards hold no
+splits for.
+**Means:** the boards' `changelog/<id>/segments` answer is fetched through the leaderboard's
+request queue and cache and matched by name onto the chamber's split rules on the worker thread
+([#356](https://github.com/aIIison/client/issues/356)). Without segments, the run's demo
+replays the zone rules (#304); a demo that replays no split gives a pace from its recorded
+path. The HUD names what it compares against, with the target time ("vs name (WR) 16.31"), and
+"Board run" with no run picked measures against the WR. The ghost is left for later. The
+source works for any board entry, so #360 can use it for the player's own run.
+`docs/triggers.md` describes the order.
+
 ### 2026-12-01 · maintainer · Lean mounts are dropped
 **Decision:** the client won't skip the game's extra content mounts at startup. The gain isn't
 worth it, and DLC and other mounted content should keep working whatever happens with

@@ -417,6 +417,9 @@ namespace p2sr::boards {
 			board.m_status = result.m_status;
 			board.m_known  = true;
 			++m_revision;
+			// a timer comparing against this board's WR or a run on it asks
+			// again now that the board is known.
+			++m_runs_revision;
 			return;
 		}
 	}
