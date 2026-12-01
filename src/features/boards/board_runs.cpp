@@ -445,16 +445,30 @@ namespace p2sr::boards {
 		return true;
 	}
 
+	// the player's own entry on a known board (#360): found by their Steam ID.
+	bool Boards::own_run( std::size_t index, run_key_t& key, board_row_t& row, std::int32_t& ticks ) const {
+		const map_board_t& board = m_boards[ index ];
+		const std::int32_t you   = board.m_known ? find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile ) : -1;
+		if( you < 0 )
+			return false;
+
+		const leaderboard::board_entry_t& entry = board.m_entries[ static_cast< std::size_t >( you ) ];
+		key                                     = entry_key( index, entry, board.m_source );
+		row                                     = entry_row( entry, you );
+		ticks                                   = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
+		return true;
+	}
+
 	// a run's splits as far as they got; the first ask starts on them.
-	const cached_run_t* Boards::known_run( const run_key_t& key ) {
+	const cached_run_t* Boards::known_run( const run_key_t& key, run_fetch_t& fetch ) {
 		if( !m_runs.find( key ) )
-			fetch_run( key );
+			fetch_run( key, fetch );
 
 		return m_runs.find( key );
 	}
 
 	// the boards' segments first (new boards only), then the demo.
-	void Boards::fetch_run( const run_key_t& key ) {
+	void Boards::fetch_run( const run_key_t& key, run_fetch_t& fetch ) {
 		cached_run_t& run = m_runs.take( key );
 		if( run.m_status != run_status_t::unknown )
 			return;
@@ -462,15 +476,15 @@ namespace p2sr::boards {
 		++m_revision;
 		++m_runs_revision;
 		if( key.m_changelog > 0 && key.m_source == leaderboard::source_t::new_boards && m_sources.m_leaderboard && m_sources.m_user_data ) {
-			request_run( key, true );
+			request_run( key, true, fetch );
 			return;
 		}
 
-		request_run( key, false );
+		request_run( key, false, fetch );
 	}
 
-	// one run fetch at a time: a newer pick replaces one still out.
-	void Boards::request_run( const run_key_t& key, bool segments ) {
+	// one fetch per slot at a time: a newer pick replaces one still out.
+	void Boards::request_run( const run_key_t& key, bool segments, run_fetch_t& fetch ) {
 		Leaderboard* source = m_sources.m_leaderboard;
 		if( !segments && key.m_demo == 0 ) {
 			m_runs.take( key ).m_status = run_status_t::no_demo;
@@ -481,60 +495,137 @@ namespace p2sr::boards {
 			return;
 		}
 
-		if( m_run_download != invalid_board_request ) {
-			source->cancel( m_run_download );
-			if( !same_run( m_run_download_key, key ) )
-				m_runs.forget( m_run_download_key );
+		if( fetch.m_request != invalid_board_request ) {
+			source->cancel( fetch.m_request );
+			if( !same_run( fetch.m_key, key ) )
+				m_runs.forget( fetch.m_key );
 		}
 		// taken again: forgetting the replaced run may have freed this entry.
-		m_run_download       = segments ? source->request_segments( key.m_changelog ) : source->request_demo( key.m_demo, key.m_source );
-		m_run_download_key   = key;
+		fetch.m_request      = segments ? source->request_segments( key.m_changelog ) : source->request_demo( key.m_demo, key.m_source );
+		fetch.m_key          = key;
 		run_status_t& status = m_runs.take( key ).m_status;
-		if( m_run_download != invalid_board_request )
+		if( fetch.m_request != invalid_board_request )
 			status = segments ? run_status_t::fetching : run_status_t::downloading;
 		else if( segments )
-			request_run( key, false );
+			request_run( key, false, fetch );
 		else
 			status = run_status_t::download_failed;
 	}
 
-	void Boards::finish_run_segments( board_result_t& result ) {
-		m_run_download = invalid_board_request;
+	void Boards::finish_run_segments( board_result_t& result, run_fetch_t& fetch ) {
+		fetch.m_request = invalid_board_request;
 		if( result.m_status == board_status_t::cancelled )
 			return;
 
 		++m_revision;
 		++m_runs_revision;
 		// the boards' segments go to the worker; without any (or offline), the demo.
-		cached_run_t& run = m_runs.take( m_run_download_key );
-		if( ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) && m_reader.match( m_run_download_key, result.m_segments ) )
+		cached_run_t& run = m_runs.take( fetch.m_key );
+		if( ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) && m_reader.match( fetch.m_key, result.m_segments ) )
 			run.m_status = run_status_t::matching;
 		else
-			request_run( m_run_download_key, false );
+			request_run( fetch.m_key, false, fetch );
 	}
 
-	void Boards::finish_run_download( board_result_t& result ) {
-		m_run_download = invalid_board_request;
+	void Boards::finish_run_download( board_result_t& result, run_fetch_t& fetch ) {
+		fetch.m_request = invalid_board_request;
 		if( result.m_status == board_status_t::cancelled )
 			return;
 
 		++m_revision;
 		++m_runs_revision;
-		cached_run_t& run = m_runs.take( m_run_download_key );
+		cached_run_t& run = m_runs.take( fetch.m_key );
 		if( result.m_status != board_status_t::ok || result.m_demo_path.empty( ) )
 			run.m_status = result.m_status == board_status_t::offline ? run_status_t::offline : run_status_t::download_failed;
 		else
-			run.m_status = m_reader.read( m_run_download_key, result.m_demo_path ) ? run_status_t::reading : run_status_t::unreadable;
+			run.m_status = m_reader.read( fetch.m_key, result.m_demo_path ) ? run_status_t::reading : run_status_t::unreadable;
 	}
 
 	// a job the worker finished: segments that named none of the split
-	// rules send the run on to its demo.
+	// rules send the run on to its demo, in the slot that fetched it.
 	void Boards::finish_run_job( const run_key_t& key ) {
 		++m_revision;
 		++m_runs_revision;
 		const cached_run_t* run = m_runs.find( key );
 		if( run && run->m_status == run_status_t::unmatched )
-			request_run( key, false );
+			request_run( key, false, same_run( key, m_own_fetch.m_key ) ? m_own_fetch : m_compare_fetch );
+	}
+
+	// every run fetch and the own run's demo stop; a run still out is
+	// asked for again when wanted.
+	void Boards::cancel_runs( ) {
+		Leaderboard* source = m_sources.m_leaderboard;
+		for( run_fetch_t* fetch : { &m_compare_fetch, &m_own_fetch } ) {
+			if( fetch->m_request == invalid_board_request )
+				continue;
+
+			if( source )
+				source->cancel( fetch->m_request );
+			m_runs.forget( fetch->m_key );
+			fetch->m_request = invalid_board_request;
+		}
+		if( m_own_demo != invalid_board_request && source )
+			source->cancel( m_own_demo );
+		m_own_demo = invalid_board_request;
+	}
+
+	bool Boards::own_demo( const char* map, char* path, std::size_t size ) {
+		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
+		run_key_t    key{ };
+		board_row_t  row{ };
+		std::int32_t ticks{ };
+		if( !board || !path || size == 0 || !own_run( static_cast< std::size_t >( board - m_boards.data( ) ), key, row, ticks ) || key.m_demo == 0 )
+			return false;
+
+		// another run (a new PB, another player): its demo is asked for anew.
+		if( !same_run( key, m_own_demo_key ) ) {
+			if( m_own_demo != invalid_board_request && m_sources.m_leaderboard )
+				m_sources.m_leaderboard->cancel( m_own_demo );
+			m_own_demo        = invalid_board_request;
+			m_own_demo_key    = key;
+			m_own_demo_failed = false;
+			m_own_demo_path.clear( );
+		}
+		if( !m_own_demo_path.empty( ) ) {
+			copy_text( path, size, m_own_demo_path.c_str( ) );
+			return true;
+		}
+		if( m_own_demo == invalid_board_request && !m_own_demo_failed && m_sources.m_leaderboard ) {
+			m_own_demo        = m_sources.m_leaderboard->request_demo( key.m_demo, key.m_source );
+			m_own_demo_failed = m_own_demo == invalid_board_request;
+		}
+
+		return false;
+	}
+
+	void Boards::finish_own_demo( const board_result_t& result ) {
+		m_own_demo = invalid_board_request;
+		if( result.m_status == board_status_t::cancelled )
+			return;
+
+		++m_runs_revision;
+		if( result.m_status == board_status_t::ok && !result.m_demo_path.empty( ) )
+			m_own_demo_path = result.m_demo_path;
+		else
+			m_own_demo_failed = true;
+	}
+
+	bool Boards::be_row( const char* map, std::int32_t row ) {
+		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
+		if( !board || !board->m_known || row < 0 )
+			return false;
+
+		std::array< board_row_t, max_panel_rows > rows{ };
+		const std::size_t                         count = build_rows( board->m_entries.data( ), board->m_entries.size( ), m_profile, rows.data( ), rows.size( ) );
+		if( static_cast< std::size_t >( row ) >= count )
+			return false;
+
+		const leaderboard::board_entry_t& entry = board->m_entries[ static_cast< std::size_t >( rows[ static_cast< std::size_t >( row ) ].m_entry ) ];
+		copy_text( m_profile, entry.m_runners[ 0 ].m_profile );
+		forget_player( );
+		++m_revision;
+		++m_runs_revision;
+		return true;
 	}
 
 	bool Boards::compare( const char* map, std::int32_t row ) {
@@ -562,7 +653,7 @@ namespace p2sr::boards {
 		const cached_run_t* known = m_runs.find( chosen.m_key );
 		if( known && ( known->m_status == run_status_t::offline || known->m_status == run_status_t::download_failed ) )
 			m_runs.forget( chosen.m_key );
-		fetch_run( chosen.m_key );
+		fetch_run( chosen.m_key, m_compare_fetch );
 		++m_revision;
 		++m_runs_revision;
 		return true;
@@ -581,6 +672,19 @@ namespace p2sr::boards {
 		run_key_t         key{ };
 		board_row_t       row{ };
 		bool              world_record{ };
+
+		// the player's own run, the PB when it beats the local one (#360).
+		if( comparison == timer::comparison_t::personal_best ) {
+			if( !own_run( index, key, row, run.m_ticks ) ) {
+				ask( index, false );
+				run.m_ticks = no_time;
+				return false;
+			}
+
+			fill_run( key, row, row.m_entry == 0, run, m_own_fetch );
+			return true;
+		}
+
 		if( !compared_run( index, comparison, key, row, run.m_ticks, world_record ) ) {
 			// the WR's board isn't known yet: ask, so the next attempt has it.
 			if( comparison == timer::comparison_t::world_record || comparison == timer::comparison_t::board_run )
@@ -589,19 +693,19 @@ namespace p2sr::boards {
 			return false;
 		}
 
-		fill_run( key, row, world_record, run );
+		fill_run( key, row, world_record, run, m_compare_fetch );
 		return true;
 	}
 
 	// what the timer measures against for one run: its label, and its splits
 	// or path once known. any board entry's run works the same way.
-	void Boards::fill_run( const run_key_t& key, const board_row_t& row, bool world_record, timer::board_run_t& run ) {
+	void Boards::fill_run( const run_key_t& key, const board_row_t& row, bool world_record, timer::board_run_t& run, run_fetch_t& fetch ) {
 		if( world_record )
 			std::snprintf( run.m_label, sizeof( run.m_label ), "%s (WR)", row.m_name );
 		else
 			std::snprintf( run.m_label, sizeof( run.m_label ), "%s (#%s)", row.m_name, row.m_rank );
 
-		const cached_run_t* cached = known_run( key );
+		const cached_run_t* cached = known_run( key, fetch );
 		if( !cached )
 			return;
 
@@ -629,7 +733,7 @@ namespace p2sr::boards {
 		if( !compared_run( static_cast< std::size_t >( board - m_boards.data( ) ), comparison, key, row, ticks, world_record ) )
 			return false;
 
-		const cached_run_t* run = known_run( key );
+		const cached_run_t* run = known_run( key, m_compare_fetch );
 		char                note[ 96 ];
 		format_run_status( run ? run->m_status : run_status_t::unknown, run ? run->m_count : 0, run && run->m_from_board, note, sizeof( note ) );
 		std::snprintf( line, size, "%s %s (#%s): %s", row.m_name, row.m_time, row.m_rank, note );
@@ -660,7 +764,7 @@ namespace p2sr::boards {
 			return;
 		}
 
-		const cached_run_t* run = known_run( key );
+		const cached_run_t* run = known_run( key, m_compare_fetch );
 		panel.m_comparing       = true;
 		std::snprintf( panel.m_compare, sizeof( panel.m_compare ), "Your splits compare against %s \xC2\xB7 %s (#%s)", row.m_name, row.m_time, row.m_rank );
 		format_run_status( run ? run->m_status : run_status_t::unknown, run ? run->m_count : 0, run && run->m_from_board, panel.m_compare_note, sizeof( panel.m_compare_note ) );

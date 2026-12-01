@@ -183,4 +183,37 @@ namespace p2sr::ghost {
 		                             lerp_angle( from.m_angles.m_z, to.m_angles.m_z, fraction ) };
 		return true;
 	}
+
+	std::size_t demo_samples( const demos::demo_position_t* positions, std::size_t count, std::vector< sample_t >& samples ) {
+		samples.clear( );
+		if( !positions || count == 0 )
+			return 0;
+
+		// a tick that repeats or goes back adds nothing, as when recording.
+		samples.reserve( std::min( count, max_samples ) );
+		const std::int32_t first = positions[ 0 ].m_tick;
+		for( std::size_t index = 0; index < count && samples.size( ) < max_samples; ++index ) {
+			const demos::demo_position_t& position = positions[ index ];
+			const std::int32_t            tick     = position.m_tick - first;
+			if( !samples.empty( ) && tick <= samples.back( ).m_tick )
+				continue;
+
+			samples.push_back( { tick, { position.m_eye.m_x, position.m_eye.m_y, position.m_eye.m_z - demos::standing_eye_height }, {} } );
+		}
+
+		// facing the way to the next sample; a step under a unit keeps the
+		// last direction, and the last sample keeps the one before it.
+		float yaw{ };
+		for( std::size_t index = 0; index < samples.size( ); ++index ) {
+			if( index + 1 < samples.size( ) ) {
+				const float x = samples[ index + 1 ].m_position.m_x - samples[ index ].m_position.m_x;
+				const float y = samples[ index + 1 ].m_position.m_y - samples[ index ].m_position.m_y;
+				if( x * x + y * y >= 1.0f )
+					yaw = std::atan2( y, x ) * 180.0f / 3.14159265f;
+			}
+			samples[ index ].m_angles = { 0.0f, yaw, 0.0f };
+		}
+
+		return samples.size( );
+	}
 }

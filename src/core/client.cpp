@@ -459,8 +459,17 @@ namespace p2sr {
 		         timer_ready ? "triggers couldn't start: no room for their event listeners" : "triggers unavailable: they split the CM timer, which couldn't start" );
 		// the PB ghost listens after the timer, so the timer has judged the
 		// attempt when the ghost sees it end. it draws into the world while an
-		// attempt races it.
-		require( feature_t::pb_ghost, timer_ready && m_ghost.install( { &m_events, &m_timer, m_user_data.c_str( ), m_screen_lines ? &m_engine.world_draw( ) : nullptr } ),
+		// attempt races it: the player's board run's demo when that run is
+		// the PB (#360; the boards install later, before any frame).
+		ghost::ghost_sources_t ghost_sources{ &m_events, &m_timer, m_user_data.c_str( ), m_screen_lines ? &m_engine.world_draw( ) : nullptr };
+		ghost_sources.m_board_demo = []( void* context, const char* map, char* path, std::size_t size ) {
+			return static_cast< Client* >( context )->m_boards.own_demo( map, path, size );
+		};
+		ghost_sources.m_board_revision = []( void* context ) {
+			return static_cast< Client* >( context )->m_boards.runs_revision( );
+		};
+		ghost_sources.m_context = this;
+		require( feature_t::pb_ghost, timer_ready && m_ghost.install( ghost_sources ),
 		         timer_ready ? "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" : "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
 		// the coop link (#104): with a partner on the client too, both show
 		// the host's timer. it follows the CM timer and talks through the
@@ -1741,6 +1750,16 @@ namespace p2sr {
 			client.m_engine.add_command( "p2sr_test_teleport", "Move the player (test mode only): p2sr_test_teleport <x> <y> <z>.", []( const sdk::CCommand& command ) {
 				const vector_t position{ std::strtof( command.Arg( 1 ), nullptr ), std::strtof( command.Arg( 2 ), nullptr ), std::strtof( command.Arg( 3 ), nullptr ) };
 				console_print( g_client.m_engine.teleport( 0, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
+			} );
+		// p2sr_test_you <board row>: the runner of that row of the loaded
+		// chamber's board is "you" until the next level start, so a game
+		// test has a board run of its own (tests/game/pb_board.cfg, #360).
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_you", "Be the runner of a board row of this chamber (test mode only): p2sr_test_you <row>.", []( const sdk::CCommand& command ) {
+				std::int32_t row{ };
+				const char*  map = g_client.m_timer.map( );
+				const bool   ok  = parse_whole( command.Arg( 1 ), row ) && g_client.m_boards.be_row( map, row );
+				console_print( ok ? "[p2sr] test you: %s on the board of %s\n" : "[p2sr] test you: no row %s on the board of %s yet\n", command.Arg( 1 ), map[ 0 ] ? map : "no map" );
 			} );
 		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
 		// game tests (tests/game/cm_browser.cfg).

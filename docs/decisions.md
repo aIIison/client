@@ -26,6 +26,22 @@ formats for every screen, `components.rcss` holds the motion helpers (`.reveal`,
 `.appear`), `.text-field` and `.empty-state`, and docs/style.md has a UI section with the rules.
 The timer's own console and log lines keep their `-` for no time.
 
+### 2026-12-01 · maintainer · Your PB is the faster of your board run and the local PB
+**Decision:** a PB the client stored locally is only used or shown when it beats the player's
+own run on the boards; otherwise that board run is the PB. A local run is a new PB only when it
+beats both. While the boards don't know the chamber yet, the local PB stands in, and the switch
+comes when the board answers, never per frame.
+**Means:** [#360](https://github.com/aIIison/client/issues/360): the timer asks the boards for
+the player's own entry (found by their Steam ID) through the same path as a compared board run
+(`Boards::board_run` with `personal_best`, splits from the boards' segments or the demo), and
+takes it as the PB when it is faster (`timer::board_pb_wins`); the HUD, the finish panel's New
+PB and previous PB, the coop link and the timer's comparison follow `Timer::pb_ticks`. The PB
+ghost races the board run's demo when that run is the PB and has one, and keeps the local
+ghost file in step with the local PB. The main menu's Recent PBs and the CM browser's PB
+history leave out local PBs the board run beat. The store is unchanged.
+`p2sr_test_you <row>` (test mode only) makes a board row's runner "you" for
+`tests/game/pb_board.cfg`.
+
 ### 2026-12-01 · maintainer · A workshop download too big for memory is dropped, not a crash
 **Decision:** the game's background sync of subscribed workshop maps no longer stops the game
 when a map is too big for the memory left: that download is dropped and the game tries it again

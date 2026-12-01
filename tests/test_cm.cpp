@@ -233,6 +233,11 @@ namespace p2sr::tests {
 			const bool cut     = cm::merge_history( local, 2, board, 4, merged, 2 ) == 2 && merged[ 1 ].m_ticks == 580;
 			const bool nothing = cm::merge_history( nullptr, 0, nullptr, 0, merged, 8 ) == 0 && cm::merge_history( local, 2, nullptr, 0, merged, 8 ) == 2 && !merged[ 0 ].m_board;
 
+			// #360: a local PB slower than a board time set before it never
+			// was the PB; one set before that board time still was.
+			const cm::pb_record_t faster[]{ { 550, 900, true, false } };
+			const bool            beaten = cm::merge_history( local, 2, faster, 1, merged, 8 ) == 2 && merged[ 0 ].m_ticks == 550 && merged[ 1 ].m_ticks == 600 && merged[ 1 ].m_local;
+
 			// the table, the sum and the panel with board times.
 			cm_store_t store;
 			if( !store.m_store.open( store.m_folder.path( ) ) )
@@ -257,15 +262,13 @@ namespace p2sr::tests {
 			cm::build_summary( store.m_store, 0, summary );
 			const bool sum = text_is( summary.m_completed, "3 / 9" );
 
-			// Container Ride: the board's 800 is the PB; the history is the
-			// local 835 (newest) and the board's 800 and 900.
+			// Container Ride: the board's 800 is the PB (#360); the local 835,
+			// set after it, never was, so the history is the board's 800 and 900.
 			cm::detail_t detail{ };
 			cm::build_detail( store.m_store, nullptr, false, 0, source, detail );
-			char local_time[ 16 ]{ };
-			timer::format_time( 835, local_time, sizeof( local_time ) );
-			const bool board_pb = detail.m_pb_source == cm::pb_source_t::board && text_is( detail.m_pb, board_time ) && text_is( detail.m_pb_note, "From the boards" ) && detail.m_history_count == 3 &&
-			                      text_is( detail.m_history[ 0 ].m_time, local_time ) && text_is( detail.m_history[ 0 ].m_source, "Client" ) && text_is( detail.m_history[ 1 ].m_time, board_time ) &&
-			                      text_is( detail.m_history[ 1 ].m_source, "Board" ) && text_is( detail.m_history[ 1 ].m_date, "2025-10-09 08:53" ) && detail.m_history[ 2 ].m_date[ 0 ] != '\0';
+			const bool board_pb = detail.m_pb_source == cm::pb_source_t::board && text_is( detail.m_pb, board_time ) && text_is( detail.m_pb_note, "From the boards" ) && detail.m_history_count == 2 &&
+			                      text_is( detail.m_history[ 0 ].m_time, board_time ) && text_is( detail.m_history[ 0 ].m_source, "Board" ) &&
+			                      text_is( detail.m_history[ 0 ].m_date, "2025-10-09 08:53" ) && detail.m_history[ 1 ].m_date[ 0 ] != '\0';
 
 			// Portal Carousel: the same time on both; Portal Gun: the board only.
 			cm::build_detail( store.m_store, nullptr, false, 1, source, detail );
@@ -276,7 +279,7 @@ namespace p2sr::tests {
 			cm::build_detail( store.m_store, nullptr, false, 3, source, detail );
 			const bool none = detail.m_pb_source == cm::pb_source_t::none && detail.m_pb_note[ 0 ] == '\0' && !detail.m_has_pb;
 
-			return picks && merge && cut && nothing && table && sum && board_pb && same && only && none;
+			return picks && merge && cut && nothing && beaten && table && sum && board_pb && same && only && none;
 		}
 
 		// what the browser asked the client to do, and the feature rows it switches.
