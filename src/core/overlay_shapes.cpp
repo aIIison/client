@@ -71,12 +71,12 @@ namespace p2sr {
 			const std::uint32_t colours[ 4 ]{ clear, colour, colour, clear };
 			// a world edge: its depth at either end, and pixels along it
 			// from where it starts.
-			const float         start_z = depth ? depth->m_from : 0.0f, end_z = depth ? depth->m_to : 0.0f;
-			const float         edge  = depth ? 1.0f : 0.0f;
-			const float         along = depth ? length + width : 0.0f;
-			const auto          at    = [ & ]( bool end, int level ) -> shape_vertex_t {
+			const float start_z = depth ? depth->m_from : 0.0f, end_z = depth ? depth->m_to : 0.0f;
+			const float edge  = depth ? 1.0f : 0.0f;
+			const float along = depth ? length + width : 0.0f;
+			const auto  at    = [ & ]( bool end, int level ) -> shape_vertex_t {
                 return end ? shape_vertex_t{ end_x + nx * offsets[ level ], end_y + ny * offsets[ level ], end_z, colours[ level ], along, edge }
-				                    : shape_vertex_t{ start_x + nx * offsets[ level ], start_y + ny * offsets[ level ], start_z, colours[ level ], 0.0f, edge };
+				               : shape_vertex_t{ start_x + nx * offsets[ level ], start_y + ny * offsets[ level ], start_z, colours[ level ], 0.0f, edge };
 			};
 			for( int level = 0; level < 3; ++level ) {
 				sink.add( at( false, level ), at( false, level + 1 ), at( true, level + 1 ) );

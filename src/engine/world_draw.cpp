@@ -332,7 +332,7 @@ namespace p2sr {
 		const std::uint32_t middle = scale_alpha( fill, 0.25f );
 
 		const auto ring = [ & ]( std::size_t point, std::size_t level ) -> shape_vertex_t {
-			const outline_point_t& at = outline[ point % outline_points ];
+			const outline_point_t& at     = outline[ point % outline_points ];
 			const screen_circle_t& circle = at.m_on_b ? b : a;
 			return { at.m_x + at.m_nx * offsets[ level ], at.m_y + at.m_ny * offsets[ level ], circle.m_depth, colours[ level ], 0.0f, 0.0f };
 		};

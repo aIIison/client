@@ -232,6 +232,13 @@ namespace p2sr {
 			m_screen_lines = lines;
 		}
 
+		// the world drawing's frame against the scene's depth (#408), on the
+		// thread that renders, where the 3D view ended (engine/scene_depth.h,
+		// whose draw_fn_t context is this object). The next present
+		// composites it; false when it couldn't be drawn there, and that
+		// present draws the frame over everything instead.
+		static bool DrawScene( void* context, const screen_frame_t& frame );
+
 		// the window thread's input, consumed when the UI wants it.
 		bool push_input( const os::input_event_t& event ) noexcept;
 

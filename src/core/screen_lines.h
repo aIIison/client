@@ -68,8 +68,10 @@ namespace p2sr {
 		static constexpr std::size_t triangle_capacity{ screen_frame_t::triangle_capacity };
 		static constexpr std::size_t label_capacity{ screen_frame_t::label_capacity };
 		// the game thread may run up to two frames ahead of the render
-		// thread (fixes/queued_frames.h), with one more on the screen.
-		static constexpr std::size_t frame_count{ 4 };
+		// thread (fixes/queued_frames.h), each with a frame queued to draw
+		// against the depth, one more being filled and one on the screen;
+		// two spare, so a slow frame never leaves the overlay out.
+		static constexpr std::size_t frame_count{ 6 };
 
 		// the game thread: a frame to fill, or null when all are in use.
 		screen_frame_t* begin( ) noexcept {

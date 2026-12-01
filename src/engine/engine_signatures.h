@@ -174,6 +174,14 @@ namespace p2sr::game {
 		// again), called directly. null: not known on this OS, and a changed
 		// model shows when the game loads it again.
 		const char* model_reload_command{ };
+
+		// the world overlay against the scene's depth (#408,
+		// docs/re/world_overlay.md): CViewRender::RenderView's direct call of
+		// DrawViewModels (client), right after the world and its entities are
+		// drawn; the call is at xref_view_models_call. null: the overlay is
+		// drawn whole over the picture.
+		const char*    view_models_call{ };
+		std::ptrdiff_t xref_view_models_call{ };
 	};
 
 	// Portal 2's values for the running OS.

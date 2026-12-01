@@ -98,6 +98,11 @@ namespace p2sr::game {
 			signatures.material_system_reload_files_slot = 131;
 			// the model reload, docs/re/modpacks.md "Models".
 			signatures.model_reload_command = "r_flushlod";
+
+			// docs/re/world_overlay.md: the screen-space effects, then the
+			// DrawViewModels call at 31, then the post-processing.
+			signatures.view_models_call      = "8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE E8 ? ? ? ? 8B CE E8 ? ? ? ? E8";
+			signatures.xref_view_models_call = 31;
 			return signatures;
 		}
 
