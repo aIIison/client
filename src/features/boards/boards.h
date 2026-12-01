@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // the boards in the client (plan section 5): what the challenge mode browser
@@ -107,9 +108,12 @@ namespace p2sr::boards {
 
 		// the board run a comparison measures against on a map: the WR for
 		// world_record (the board's first entry), the chosen run for
-		// board_run (the WR while none is chosen on that chamber). fills
-		// its time, label, and its splits or path once known; the first ask
-		// starts fetching them. false without one. never waits.
+		// board_run (the WR while none is chosen on that chamber), and for
+		// personal_best the player's own entry, found by their Steam ID,
+		// which the timer takes as the PB when it beats the local one
+		// (#360). fills its time, label, and its splits or path once known;
+		// the first ask starts fetching them (a board not known yet is asked
+		// for). false without one. never waits.
 		bool board_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run );
 
 		// bumped when a board run's splits or path changed, so the timer
@@ -121,6 +125,17 @@ namespace p2sr::boards {
 		// the status of a board run's splits, for p2sr_compare: false when
 		// no run is compared against on that map.
 		bool board_run_status( const char* map, timer::comparison_t comparison, char* line, std::size_t size );
+
+		// the demo of the player's own run on a map's board, for the PB
+		// ghost (#360): path gets the downloaded file. the first ask starts
+		// the download; runs_revision( ) moves when it ends. false while it
+		// downloads, when the run has no demo or it couldn't be had.
+		bool own_demo( const char* map, char* path, std::size_t size );
+
+		// tests (-p2sr_test only): the runner of a panel row of a loaded
+		// board becomes "you", as if the game ran as them; not saved. false
+		// for a bad row.
+		bool be_row( const char* map, std::int32_t row );
 
 		// Watch on a panel row: downloads the run's demo into the demo
 		// cache, then plays it. false for a row without a demo, or while
@@ -197,16 +212,27 @@ namespace p2sr::boards {
 		void         finish_download( const board_result_t& result );
 		std::int64_t now( ) const;
 		bool         fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
+		// one run's splits on their way: its segments or demo request, and
+		// the run. the compared run and the player's own each have one, so
+		// neither cancels the other.
+		struct run_fetch_t {
+			board_request_id_t m_request{ invalid_board_request };
+			run_key_t          m_key{ };
+		};
+
 		// board_runs.cpp: which run a comparison measures against, and
 		// working out its splits.
 		bool                compared_run( std::size_t index, timer::comparison_t comparison, run_key_t& key, board_row_t& row, std::int32_t& ticks, bool& world_record );
-		const cached_run_t* known_run( const run_key_t& key );
-		void                fetch_run( const run_key_t& key );
-		void                request_run( const run_key_t& key, bool segments );
-		void                fill_run( const run_key_t& key, const board_row_t& row, bool world_record, timer::board_run_t& run );
-		void                finish_run_segments( board_result_t& result );
-		void                finish_run_download( board_result_t& result );
+		bool                own_run( std::size_t index, run_key_t& key, board_row_t& row, std::int32_t& ticks ) const;
+		const cached_run_t* known_run( const run_key_t& key, run_fetch_t& fetch );
+		void                fetch_run( const run_key_t& key, run_fetch_t& fetch );
+		void                request_run( const run_key_t& key, bool segments, run_fetch_t& fetch );
+		void                fill_run( const run_key_t& key, const board_row_t& row, bool world_record, timer::board_run_t& run, run_fetch_t& fetch );
+		void                finish_run_segments( board_result_t& result, run_fetch_t& fetch );
+		void                finish_run_download( board_result_t& result, run_fetch_t& fetch );
 		void                finish_run_job( const run_key_t& key );
+		void                finish_own_demo( const board_result_t& result );
+		void                cancel_runs( );
 		void                compare_panel( std::size_t index, timer::comparison_t comparison, board_panel_t& panel );
 
 		static void on_frame( void* context, const frame_event_t& event );
@@ -241,8 +267,15 @@ namespace p2sr::boards {
 		std::array< chosen_run_t, cm_map_count > m_chosen{ };
 		RunCache                                 m_runs;
 		std::uint32_t                            m_runs_revision{ 1 };
-		board_request_id_t                       m_run_download{ invalid_board_request };
-		run_key_t                                m_run_download_key{ };
+		run_fetch_t                              m_compare_fetch;
+		run_fetch_t                              m_own_fetch;
 		RunReader                                m_reader;
+
+		// the player's own run's demo for the PB ghost (#360): the request
+		// out, the run, the file once downloaded, and whether it failed.
+		board_request_id_t m_own_demo{ invalid_board_request };
+		run_key_t          m_own_demo_key{ };
+		std::string        m_own_demo_path;
+		bool               m_own_demo_failed{ };
 	};
 }

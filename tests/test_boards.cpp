@@ -856,6 +856,54 @@ namespace p2sr::tests {
 			return asked && splits_ok && noted && picked && fallback && path_note && unpicked;
 		}
 
+		// the player's own board run (#360): found by their Steam ID, its
+		// time and its splits come the way any board
+		// run's do while the WR's come beside them (neither fetch cancels
+		// the other), and its demo downloads for the PB ghost.
+		bool test_boards_own_run( ) {
+			boards_rig_t            rig;
+			triggers::trigger_set_t set;
+			if( !rig.start( ) || !ricochet_set( set ) )
+				return false;
+
+			const std::string path = triggers::user_path( rig.m_folder.path( ), "sp_a2_ricochet" );
+			std::error_code   error;
+			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
+			if( !write_file( path, triggers::write_set( set ) ) )
+				return false;
+
+			// the player is runner 3 (changelog 7002, demo 502): the boards
+			// have segments for the WR only.
+			rig.m_network.m_segments    = fixture( "segments_264232.json" );
+			rig.m_network.m_segments_id = "7000";
+			rig.m_network.m_demo        = walking_demo( "sp_a2_ricochet" );
+			rig.m_boards.set_steam_id( 10003ULL );
+			split_t            own_splits[ 8 ]{ };
+			split_t            wr_splits[ 8 ]{ };
+			std::int32_t       own_ticks{ };
+			std::int32_t       wr_ticks{ };
+			const std::int32_t expected = ticks_from_centiseconds( 2002, default_interval_per_tick );
+			rig.m_boards.set_board( "sp_a2_ricochet", changelog_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+
+			char       demo[ 512 ]{ };
+			const bool fetched = wait_until( rig.m_boards, [ & ] {
+				const std::size_t wr  = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::world_record, wr_ticks, wr_splits, 8 );
+				const std::size_t own = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 );
+				return wr == 4 && own == 0 && own_ticks == expected && rig.m_boards.own_demo( "sp_a2_ricochet", demo, sizeof( demo ) );
+			} );
+			const bool demo_ok = fetched && std::filesystem::exists( std::filesystem::u8path( demo ) ) && rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
+			                     rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
+
+			// someone not on the board has no run there.
+			rig.m_boards.set_steam_id( 99999ULL );
+			const bool none = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 ) == 0 && own_ticks == no_time &&
+			                  !rig.m_boards.own_demo( "sp_a2_ricochet", demo, sizeof( demo ) );
+
+			if( !( fetched && demo_ok && none ) )
+				std::printf( "  fetched=%d demo=%d none=%d\n", fetched, demo_ok, none );
+			return fetched && demo_ok && none;
+		}
+
 		// --- the watch flow, the controls and the browser's board tab ---
 
 		struct watch_log_t {
@@ -1143,6 +1191,7 @@ namespace p2sr::tests {
 		    { "boards compare feeds the timer", test_boards_compare_timer },
 		    { "boards match the boards' segments", test_match_segments },
 		    { "boards compare with the boards' splits", test_boards_compare_segments },
+		    { "boards own run", test_boards_own_run },
 		    { "boards demo watch", test_demo_watch },
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },
