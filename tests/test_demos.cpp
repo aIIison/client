@@ -1,3 +1,4 @@
+#include "boards/board_runs.h"
 #include "demos/demo_positions.h"
 #include "demos/demos.h"
 #include "config.h"
@@ -68,7 +69,7 @@ namespace p2sr::tests {
 
 			std::vector< demos::demo_position_t > positions;
 			const bool                            read = demos::read_positions( bytes.data( ), bytes.size( ), positions ) && positions.size( ) == 2 && positions[ 0 ].m_tick == 0 &&
-			                  positions[ 0 ].m_eye.m_y == 2.0f && positions[ 0 ].m_eye.m_z == 64.0f && positions[ 1 ].m_tick == 1 && positions[ 1 ].m_eye.m_x == 3.0f;
+			                  positions[ 0 ].m_origin.m_y == 2.0f && positions[ 0 ].m_origin.m_z == 64.0f && positions[ 1 ].m_tick == 1 && positions[ 1 ].m_origin.m_x == 3.0f;
 
 			// without a stop the file just ends; cut inside a frame it fails.
 			const bool ended = demos::read_positions( open.data( ), open.size( ), positions ) && positions.size( ) == 2;
