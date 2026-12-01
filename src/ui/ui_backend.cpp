@@ -509,6 +509,8 @@ namespace p2sr {
 		m_context        = nullptr;
 		m_toast_document = nullptr;
 		m_toasts.clear( );
+		if( m_render )
+			m_world_labels.release( *m_render );
 		m_render.reset( );
 		m_open_screens.store( 0, std::memory_order_relaxed );
 	}
@@ -608,13 +610,13 @@ namespace p2sr {
 		apply_input( );
 		apply_dirty( );
 		expire_toasts( );
-		// world drawing's lines show even with every document hidden.
-		std::size_t           line_count     = 0;
+		// the world drawing shows even with every document hidden.
 		std::size_t           triangle_count = 0;
-		const screen_line_t*  lines          = m_screen_lines ? m_screen_lines->read( line_count ) : nullptr;
-		const shape_vertex_t* triangles      = m_screen_lines ? m_screen_lines->triangles( triangle_count ) : nullptr;
+		std::size_t           label_count    = 0;
+		const shape_vertex_t* triangles      = m_screen_lines ? m_screen_lines->read( triangle_count ) : nullptr;
+		const screen_label_t* labels         = m_screen_lines ? m_screen_lines->labels( label_count ) : nullptr;
 		const bool            documents      = visible( );
-		if( !documents && line_count == 0 && triangle_count == 0 )
+		if( !documents && triangle_count == 0 && label_count == 0 )
 			return false;
 
 		// only a test run waiting for a capture times the frame.
@@ -640,8 +642,8 @@ namespace p2sr {
 				const auto duration = std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - started ).count( );
 				m_backdrop_us.store( static_cast< std::uint32_t >( duration ), std::memory_order_relaxed );
 			}
-			m_render->draw_triangles( triangles, triangle_count );
-			m_render->draw_lines( lines, line_count );
+			m_render->draw_shapes( triangles, triangle_count, 0 );
+			m_world_labels.draw( *m_render, labels, label_count, height );
 			if( documents )
 				m_context->Render( );
 			m_render->end_frame( );

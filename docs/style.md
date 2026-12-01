@@ -297,6 +297,28 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
   `width`, `height` or anything else that moves other elements (the toggle knob's `left` is fine:
   it is absolutely placed).
 
+**World overlay.** Everything drawn in the game's world (trigger zones and labels, the ghost,
+practice markers, debug drawing) goes through `engine/world_draw.h` and looks like the menus.
+Features never draw their own lines or text.
+- Colours are theme tokens (`overlay::accent`, `mint`, `orange`, `text` in `world_draw.h`): split
+  zones mint, portal zones orange, the selected thing accent `#5B9DFF` with a heavier
+  edge and a stronger fill, the same as UI focus.
+- Every edge is anti-aliased: lines are quads with a pixel of feather, shapes have a feathered
+  border. Weights are in dp and stay the same in pixels at any distance: edges 1.5 dp, focused
+  edges 2.25 dp, handles a 4.5 dp disc with a 1.5 dp rim.
+- Volumes have soft fills and crisp outlines: faces toward the camera at 0.16 alpha and a little
+  lighter, faces away at 0.07, edges at 0.9. Zones fade to half strength between 2500 and 5000
+  units.
+- Labels are pills in the UI's font (Inter SemiBold, 13 dp) like the HUD's `.tag.hud` chip: a dot
+  of the thing's colour, the text in `text`. They never overlap: nearer ones and the focused one
+  are placed first, the rest move up with a thin leader back to their point, and one that would
+  go too far isn't shown. They fade out between 2500 and 5000 units.
+- Nothing pops: a layer fades in and out in 0.12 s, `quadratic-out`. Give shapes that are drawn
+  again after an edit a key (`text_key` of the thing's name) so they keep their fade and tween to
+  a new colour instead of flashing.
+- What a wall hides isn't told apart yet (#408). When it is, it is drawn dimmed with dashed edges.
+- No overlay shown costs nothing: `WorldDraw::frame` is one branch and the UI skips the drawing.
+
 ## Performance
 - Know what runs per frame. On the frame path: no heap allocation, no locks the game thread can
   wait on, no disk, no string formatting unless the output is visible.

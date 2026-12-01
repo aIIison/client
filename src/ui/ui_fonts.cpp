@@ -1,5 +1,6 @@
 #include "ui_fonts.h"
 
+#include "text.h"
 #include "ui_backend.h"
 
 #include <cstdio>
@@ -42,38 +43,6 @@ namespace p2sr {
 		    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
 		    nullptr,
 		};
-
-		// the next character of UTF-8 text; 0 at the end, 0xFFFD for broken bytes.
-		std::uint32_t next_character( const unsigned char*& at ) noexcept {
-			const std::uint32_t lead = *at;
-			if( lead == 0 )
-				return 0;
-
-			++at;
-			int           trail{ };
-			std::uint32_t value{ };
-			if( lead < 0x80 )
-				return lead;
-			if( ( lead & 0xE0 ) == 0xC0 ) {
-				trail = 1;
-				value = lead & 0x1F;
-			} else if( ( lead & 0xF0 ) == 0xE0 ) {
-				trail = 2;
-				value = lead & 0x0F;
-			} else if( ( lead & 0xF8 ) == 0xF0 ) {
-				trail = 3;
-				value = lead & 0x07;
-			} else {
-				return 0xFFFD;
-			}
-			for( ; trail > 0; --trail ) {
-				if( ( *at & 0xC0 ) != 0x80 )
-					return 0xFFFD;
-				value = ( value << 6 ) | ( *at++ & 0x3F );
-			}
-
-			return value;
-		}
 
 		std::uint32_t script_of( std::uint32_t character ) noexcept {
 			// Latin, Greek, Cyrillic, punctuation and symbols: the theme's fonts.

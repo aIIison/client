@@ -391,15 +391,17 @@ namespace p2sr::triggers {
 			const std::uint32_t colour = chosen ? selected_colour : rule.m_kind == rule_kind_t::portal ? portal_colour
 			                                                                                           : zone_colour;
 			const zone_t&       zone   = rule.m_zone;
+			const std::uint32_t key    = text_key( rule.m_name.c_str( ) );
 			const vector_t      label{ zone.m_center.m_x, zone.m_center.m_y, zone.m_center.m_z + zone.m_size.m_z / 2.0f };
-			if( !draw.add_box( draw_layer_t::triggers, zone.m_center, zone.m_size, zone.m_angle, colour ) || !draw.add_text( draw_layer_t::triggers, label, rule.m_name.c_str( ), colour ) )
+			if( !draw.add_box( draw_layer_t::triggers, zone.m_center, zone.m_size, zone.m_angle, colour, key, chosen ) ||
+			    !draw.add_label( draw_layer_t::triggers, label, rule.m_name.c_str( ), colour, key, chosen ) )
 				return;
 
 			if( !chosen || !handles )
 				continue;
 
 			for( std::size_t handle = 0; handle < static_cast< std::size_t >( handle_t::count ); ++handle ) {
-				if( !draw.add_box( draw_layer_t::triggers, handle_point( zone, static_cast< handle_t >( handle ) ), { handle_size, handle_size, handle_size }, zone.m_angle, handle_colour ) )
+				if( !draw.add_dot( draw_layer_t::triggers, handle_point( zone, static_cast< handle_t >( handle ) ), handle_radius, overlay::text, selected_colour, key ) )
 					return;
 			}
 		}

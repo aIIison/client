@@ -131,9 +131,9 @@ namespace p2sr {
 		               seen ? "at" : "behind", x, y, ray ? "ok" : "failed", origin.m_x, origin.m_y, origin.m_z, direction.m_x, direction.m_y, direction.m_z, eye.m_x, eye.m_y, eye.m_z );
 	}
 
-	// p2sr_debug_draw: a cyan box around the player, a yellow line along
-	// their view and a label at its end, following the player every frame;
-	// again turns it off.
+	// p2sr_debug_draw: a zone-style box around the player, a line along
+	// their view and a label at its end in the world overlay's look,
+	// following the player every frame; again turns it off.
 	void P2SR_CDECL EngineBridge::DebugDrawCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
@@ -150,9 +150,9 @@ namespace p2sr {
 		constexpr float       radians = 3.14159265f / 180.0f;
 		const vector_t        ahead{ centre.m_x + 150.0f * std::cos( player.m_angles.m_y * radians ), centre.m_y + 150.0f * std::sin( player.m_angles.m_y * radians ), centre.m_z };
 		m_world_draw.clear( draw_layer_t::debug );
-		m_world_draw.add_box( draw_layer_t::debug, centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y, 0xFF00FFFFu );
-		m_world_draw.add_line( draw_layer_t::debug, centre, ahead, 0xFFFFFF00u );
-		m_world_draw.add_text( draw_layer_t::debug, ahead, "P2SR 0123", 0xFFFFFFFFu );
+		m_world_draw.add_box( draw_layer_t::debug, centre, { 48.0f, 48.0f, 72.0f }, player.m_angles.m_y, overlay::accent );
+		m_world_draw.add_line( draw_layer_t::debug, centre, ahead, overlay::text );
+		m_world_draw.add_label( draw_layer_t::debug, ahead, "P2SR 0123", overlay::mint );
 	}
 
 	// one line per bound code, for comparing with the engine's own
