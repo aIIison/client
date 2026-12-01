@@ -231,7 +231,7 @@ namespace p2sr::tests {
 			if( !PauseTakeover::supported( ) )
 				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
-			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr } );
+			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr, nullptr } );
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 			for( std::uint32_t frame = 0; frame <= PauseTakeover::find_interval_frames; ++frame )
