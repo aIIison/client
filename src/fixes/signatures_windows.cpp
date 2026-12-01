@@ -155,6 +155,18 @@ namespace p2sr::game {
 			signatures.xref_viewmodel_fov_write_ref = 2;
 			signatures.viewmodel_fov_write_call     = 22;
 			signatures.viewmodel_fov_write_skip     = "58 90";
+
+			// hide_coop_score (#335): the whole function; it reads two
+			// interface globals (wildcarded) and returns whether to draw.
+			signatures.coop_score_should_draw = "8B 0D ? ? ? ? 85 C9 74 28 8B 01 8B 90 84 00 00 00 FF D2 84 C0 74 1A 8B 0D ? ? ? ? 8B 01 8B 90 0C 01 00 00 FF D2 84 C0 75 06 B8 01 00 00 00 C3 33 C0 C3";
+
+			// hide_sar_chat (#335): MsgFunc_SayText2's prologue, up to its
+			// first look at the bf_read's bits left (esi is the bf_read).
+			signatures.chat_say_text2     = "55 8B EC 81 EC 04 0F 00 00 53 56 8B 75 08 89 4D FC 8B 4E 14 57 83 F9 08 7C 60";
+			signatures.bit_read_word      = 0x10;
+			signatures.bit_read_available = 0x14;
+			signatures.bit_read_next      = 0x18;
+			signatures.bit_read_end       = 0x1C;
 			return signatures;
 		}
 

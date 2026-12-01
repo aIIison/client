@@ -160,6 +160,13 @@ namespace p2sr {
 		require( m_hold_fov.install( m_modules, held_cvar_t::fov ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
 		require( m_hold_viewmodel_fov.install( m_modules, held_cvar_t::viewmodel_fov ),
 		         "hold_viewmodel_fov: the client's cl_viewmodelfov reset wasn't found on this build; cl_viewmodelfov still works, but the game puts it back to 50 on every load" );
+		// the coop HUD's two hooks (#335); no Linux signatures yet (#347).
+		const game::fixes_signatures_t& coop = game::portal2_fixes_signatures( );
+		require( m_hide_coop_score.install( m_modules ),
+		         coop.coop_score_should_draw ? "hide_coop_score: the coop score panel's draw test wasn't found on this build; the panel shows in coop"
+		                                     : "hide_coop_score: not ported to this OS yet (#347); the coop score panel shows in coop" );
+		require( m_hide_sar_chat.install( m_modules ), coop.chat_say_text2 ? "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat"
+		                                                                   : "hide_sar_chat: not ported to this OS yet (#347); SAR's sync lines show in chat" );
 
 		if( !signatures_supported( ) ) {
 			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
@@ -234,6 +241,8 @@ namespace p2sr {
 		m_load_progress.remove( );
 		m_hold_fov.remove( );
 		m_hold_viewmodel_fov.remove( );
+		m_hide_coop_score.remove( );
+		m_hide_sar_chat.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		m_partner_view.remove( );
 		m_shadow_cache.remove( );
@@ -288,6 +297,10 @@ namespace p2sr {
 			return m_hold_fov.installed( );
 		case feature_t::hold_viewmodel_fov:
 			return m_hold_viewmodel_fov.installed( );
+		case feature_t::hide_coop_score:
+			return m_hide_coop_score.installed( );
+		case feature_t::hide_sar_chat:
+			return m_hide_sar_chat.installed( );
 		default:
 			return false;
 		}
@@ -323,6 +336,8 @@ namespace p2sr {
 		m_load_progress.set_max_fps( value( values, feature_t::load_progress_fps ) );
 		m_hold_fov.set_enabled( on( feature_t::hold_fov ) );
 		m_hold_viewmodel_fov.set_enabled( on( feature_t::hold_viewmodel_fov ) );
+		m_hide_coop_score.set_enabled( on( feature_t::hide_coop_score ) );
+		m_hide_sar_chat.set_enabled( on( feature_t::hide_sar_chat ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can

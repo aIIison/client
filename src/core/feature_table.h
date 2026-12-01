@@ -94,6 +94,9 @@ namespace p2sr {
 		console,
 		// the game's cl_viewmodelfov reset (#248, appended row)
 		hold_viewmodel_fov,
+		// the game's coop score panel and SAR's chat sync lines (#335, appended rows)
+		hide_coop_score,
+		hide_sar_chat,
 
 		count
 	};
@@ -155,6 +158,8 @@ namespace p2sr {
 	    { "hold_fov", 1, 1, "keep the field of view you set (cl_fov) through every load instead of the game putting it back to 90", run_status_t::allowed, feature_group_t::client },
 	    { "console", 1, 1, "show the client's own console instead of the game's: its output with a filter, a command history and completion", run_status_t::allowed, feature_group_t::frontend },
 	    { "hold_viewmodel_fov", 1, 1, "keep the portal gun field of view you set (cl_viewmodelfov) through every load instead of the game putting it back to 50", run_status_t::allowed, feature_group_t::client },
+	    { "hide_coop_score", 1, 1, "never draw the game's coop score panel (portals and steps) in coop maps and coop demos", run_status_t::allowed, feature_group_t::client },
+	    { "hide_sar_chat", 1, 1, "keep the sync messages a partner's SourceAutoRecord sends over chat out of the chat and the console; they still arrive", run_status_t::allowed, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The coop score panel and SAR's chat sync lines are hidden
+**Decision:** the game's coop score panel never shows, in coop maps or coop demos, and the
+lines a partner's SourceAutoRecord sends over chat to sync with its own copy (and its hello)
+are kept out of the chat and the console. Both are always on, with no Settings switch, like the
+other fixes that only correct the game. SAR's lines are hidden from display only; they still
+arrive, so SAR keeps working for the partner.
+**Means:** [#335](https://github.com/aIIison/client/issues/335): two feature rows,
+`hide_coop_score` and `hide_sar_chat`, on by default, `allowed`, failing closed and listed by
+`p2sr_status`, with no row in Settings (docs/re/coop_hud.md). Linux follows in
+[#347](https://github.com/aIIison/client/issues/347); until then both rows are unavailable there.
+
 ### 2026-12-01 · maintainer · PortalRex's board-run splits are finished on our side
 **Decision:** PortalRex's agents have stopped, so the maintainer had his draft for the WR's
 demo splits finished here instead of redone: brought up to date with main on his own branch
