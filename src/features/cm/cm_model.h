@@ -171,7 +171,9 @@ namespace p2sr::cm {
 	// a chamber's PB history: the local PBs (newest first, as the store
 	// gives them) and the board's (newest first) merged, newest first, each
 	// time once. a board run and a local PB of the same time are one run,
-	// dated when it was first seen. returns the record count.
+	// dated when it was first seen. a local PB slower than a board time set
+	// before it never was the PB (#360) and is left out. returns the record
+	// count.
 	std::size_t merge_history( const pb_t* local, std::size_t local_count, const pb_record_t* board, std::size_t board_count, pb_record_t* out, std::size_t capacity ) noexcept;
 
 	// the sum of PBs (only when every chamber has one) and the completed

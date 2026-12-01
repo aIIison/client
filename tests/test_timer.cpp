@@ -398,9 +398,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the timer's PB is the store's, so a better board time (#182) is
-		// what it compares against; the splits stay the local PB's, since the
-		// boards have none.
+		// a better board time (#182) is the PB (#360): with the boards knowing
+		// no run of it, its splits are unknown, never the slower local PB's.
 		bool test_timer_board_pb( ) {
 			TempFolder folder{ "timer" };
 			rig_t      rig;
@@ -417,7 +416,7 @@ namespace p2sr::tests {
 			const board_pb_t pbs[]{ { "sp_a2_column_blocker", 850, 1700000000 }, { "sp_a2_laser_intro", 700, 1700000000 } };
 			rig.m_store.set_board_pbs( timer::cm_category, pbs, 2 );
 			rig.start( 3000 );
-			const bool board = rig.m_timer.pb_ticks( ) == 850 && rig.m_timer.pb_split_count( ) == 1 && rig.m_timer.pb_splits( )[ 0 ].m_ticks == 300;
+			const bool board = rig.m_timer.pb_ticks( ) == 850 && rig.m_timer.pb_from_board( ) && rig.m_timer.pb_split_count( ) == 0 && rig.m_timer.local_pb_ticks( ) == 900;
 			rig.stop( 3950, 950, true );
 
 			// a chamber with only a board time.
@@ -430,9 +429,86 @@ namespace p2sr::tests {
 			rig.m_store.set_board_pbs( timer::cm_category, nullptr, 0 );
 			rig.load( "sp_a2_column_blocker" );
 			rig.start( 7000 );
-			const bool local = rig.m_timer.pb_ticks( ) == 900;
+			const bool local = rig.m_timer.pb_ticks( ) == 900 && !rig.m_timer.pb_from_board( ) && rig.m_timer.pb_split_count( ) == 1;
 
 			return board && only && local;
+		}
+
+		// the player's own board run (#360): it is the PB when it beats the
+		// local one, with its splits, and the switch comes when the boards
+		// answer (their revision moves), mid-attempt too; a slower one leaves
+		// the local PB; without the boards the local PB is used.
+		bool test_timer_own_board_run( ) {
+			TempFolder folder{ "timer" };
+			Events     events;
+			Store      store;
+			struct own_run_t {
+				std::int32_t  m_ticks;  // no_time: the boards know no run
+				split_t       m_splits[ 2 ];
+				std::uint32_t m_revision;
+			};
+			own_run_t              own{ no_time, { { "a", 280 }, { "b", 560 } }, 1 };
+			timer::timer_sources_t sources{ &events, &store, nullptr };
+			sources.m_board_run = []( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
+				const auto* board = static_cast< own_run_t* >( context );
+				if( comparison != timer::comparison_t::personal_best || board->m_ticks == no_time )
+					return false;
+				run.m_ticks       = board->m_ticks;
+				run.m_split_count = run.m_split_capacity < 2 ? run.m_split_capacity : 2;
+				for( std::size_t index = 0; index < run.m_split_count; ++index )
+					run.m_splits[ index ] = board->m_splits[ index ];
+				return true;
+			};
+			sources.m_board_revision = []( void* context ) {
+				return static_cast< own_run_t* >( context )->m_revision;
+			};
+			sources.m_context = &own;
+			timer::Timer timer;
+			if( !store.open( folder.path( ) ) || !timer.install( sources ) )
+				return false;
+
+			// a local PB of 900 with splits at 300 and 600.
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+			events.dispatch( cm_timer_start_event_t{ 0 } );
+			timer.split( "a", 300 );
+			timer.split( "b", 600 );
+			events.dispatch( cm_timer_stop_event_t{ 900, 900, true } );
+			store.close( );
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			// the boards unknown: the local PB.
+			game_state_t state{ };
+			const auto   frame = [ & ]( std::int32_t tick ) {
+                state.m_tick = tick;
+                events.dispatch( frame_event_t{ static_cast< std::uint32_t >( tick ), 0.0f, &state } );
+			};
+			events.dispatch( cm_timer_start_event_t{ 1000 } );
+			timer.split( "a", 1310 );
+			const bool local = timer.pb_ticks( ) == 900 && !timer.pb_from_board( ) && timer.compare_ticks( ) == 900 && timer.splits( )[ 0 ].m_pb_delta == 10;
+
+			// the board run of 850 arrives mid-attempt: it is the PB, the
+			// split taken is measured against its split, and so is the comparison.
+			own.m_ticks                = 850;
+			own.m_revision             = 2;
+			const std::uint32_t before = timer.revision( );
+			frame( 1320 );
+			const bool board = timer.pb_ticks( ) == 850 && timer.pb_from_board( ) && timer.local_pb_ticks( ) == 900 && timer.pb_split_count( ) == 2 &&
+			                   timer.splits( )[ 0 ].m_pb_delta == 30 && timer.compare_ticks( ) == 850 && timer.compare_splits( )[ 1 ].m_ticks == 560 && timer.revision( ) != before;
+			char line[ 300 ];
+			timer::format_comparison( timer, line, sizeof( line ) );
+			const bool listed = std::strstr( line, "your PB 14.16 from your board run with 2 splits, the client's 15.00" ) != nullptr;
+			if( !listed )
+				std::printf( "  %s\n", line );
+
+			// a slower board run leaves the local PB; a tie is the same run.
+			own.m_ticks    = 950;
+			own.m_revision = 3;
+			frame( 1330 );
+			const bool slower = timer.pb_ticks( ) == 900 && !timer.pb_from_board( ) && timer.splits( )[ 0 ].m_pb_delta == 10;
+			const bool tie    = !timer::board_pb_wins( 900, 900 ) && timer::board_pb_wins( no_time, 900 ) && !timer::board_pb_wins( 900, no_time );
+			timer.remove( );
+			return local && board && listed && slower && tie;
 		}
 
 		// a finished attempt's splits stay through a restart of the same
@@ -566,6 +642,8 @@ namespace p2sr::tests {
 			board_runs_t board{ 800, 850, { { "a", 280 }, { "b", 610 } } };
 			const auto   board_run = []( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
                 const auto* runs = static_cast< board_runs_t* >( context );
+                if( comparison == timer::comparison_t::personal_best )
+                    return false;
                 if( comparison == timer::comparison_t::world_record ) {
                     run.m_ticks = runs->m_world_record;
                     copy_text( run.m_label, "Kendal (WR)" );
@@ -601,7 +679,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the console's pick goes through the setting, and reloads at once.
-			char                line[ 160 ]{ };
+			char                line[ 300 ]{ };
 			const std::uint32_t before = timer.revision( );
 			const bool          picked = timer::compare_command( timer, "best", line, sizeof( line ) ) && std::strcmp( config.text( setting ), "best" ) == 0 &&
 			                    timer.comparison( ) == timer::comparison_t::best_segments && timer.revision( ) != before;
@@ -615,7 +693,7 @@ namespace p2sr::tests {
 			// switched mid-attempt: the WR now, with no split times.
 			const bool world = config.set_text( setting, "wr" ) && timer.comparison( ) == timer::comparison_t::world_record && timer.compare_ticks( ) == 800 &&
 			                   timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 0 ].m_ticks == no_time && timer.pb_split_count( ) == 2;
-			const bool status = timer::format_comparison( timer, line, sizeof( line ) ) > 0 && std::strcmp( line, "[p2sr] compare: wr (Kendal (WR)) on sp_a1_intro3, 2 splits, final 13.33, path 0 points, pace -; this attempt 0 splits" ) == 0 &&
+			const bool status = timer::format_comparison( timer, line, sizeof( line ) ) > 0 && std::strcmp( line, "[p2sr] compare: wr (Kendal (WR)) on sp_a1_intro3, 2 splits, final 13.33, path 0 points, pace -; this attempt 0 splits; your PB 15.00 from the client with 2 splits, the client's 15.00" ) == 0 &&
 			                    std::strcmp( timer.compare_label( ), "Kendal (WR)" ) == 0;
 			if( !status )
 				std::printf( "  status: %s\n", line );
@@ -678,9 +756,11 @@ namespace p2sr::tests {
 			};
 			path_run_t             board{ out_and_back( ), 1 };
 			timer::timer_sources_t sources{ &events, nullptr, nullptr };
-			sources.m_board_run = []( void* context, const char*, timer::comparison_t, timer::board_run_t& run ) {
+			sources.m_board_run = []( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
 				const auto* board = static_cast< path_run_t* >( context );
-				run.m_ticks       = 120;
+				if( comparison == timer::comparison_t::personal_best )
+					return false;
+				run.m_ticks = 120;
 				copy_text( run.m_label, "Rex (#2)" );
 				if( board->m_revision < 2 )
 					return true;
@@ -739,7 +819,7 @@ namespace p2sr::tests {
 			frame( 2010, 100.0f );
 			const bool restarted = timer.pace( ) == -10;
 
-			char line[ 200 ];
+			char line[ 300 ];
 			timer::format_comparison( timer, line, sizeof( line ) );
 			const bool listed = std::strstr( line, "run (Rex (#2))" ) && std::strstr( line, "path 61 points, pace -0.16" );
 			if( !listed )
@@ -759,6 +839,7 @@ namespace p2sr::tests {
 		    { "timer lifecycle", test_timer_lifecycle },
 		    { "timer events", test_timer_events },
 		    { "timer board pb", test_timer_board_pb },
+		    { "timer own board run", test_timer_own_board_run },
 		    { "timer map change", test_timer_map_change },
 		    { "timer build comparison", test_build_comparison },
 		    { "timer comparison setting", test_timer_comparison_setting },

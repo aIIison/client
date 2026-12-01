@@ -218,7 +218,23 @@ namespace p2sr::tests {
 			return !rig.m_ghost.has_ghost( ) && std::strstr( status, "ignored" ) != nullptr && std::strstr( status, "#91" ) == nullptr;
 		}
 
+		// a board run's demo as a ghost (#360): ticks from its first position,
+		// feet under the eye, facing the way it moves; a repeated tick and a
+		// standstill add nothing new.
+		bool test_demo_samples( ) {
+			const demos::demo_position_t positions[]{ { 100, { 0, 0, 64 } }, { 102, { 0, 20, 64 } }, { 102, { 5, 5, 5 } }, { 104, { 0, 20, 64 } }, { 106, { -20, 20, 128 } } };
+			std::vector< sample_t >      samples;
+			const std::size_t            count = demo_samples( positions, 5, samples );
+			const bool                   made  = count == 4 && samples[ 0 ].m_tick == 0 && samples[ 3 ].m_tick == 6 && near( samples[ 0 ].m_position.m_z, 0.0f ) &&
+			                  near( samples[ 3 ].m_position.m_z, 64.0f ) && near( samples[ 1 ].m_position.m_y, 20.0f );
+			const bool facing = near( samples[ 0 ].m_angles.m_y, 90.0f ) && near( samples[ 1 ].m_angles.m_y, 90.0f ) && near( samples[ 2 ].m_angles.m_y, 180.0f ) &&
+			                    near( samples[ 3 ].m_angles.m_y, 180.0f ) && near( samples[ 0 ].m_angles.m_x, 0.0f );
+			const bool empty = demo_samples( nullptr, 0, samples ) == 0 && samples.empty( );
+			return made && facing && empty;
+		}
+
 		constexpr test_t tests[]{
+		    { "ghost demo samples", test_demo_samples },
 		    { "ghost format", test_format },
 		    { "ghost replay", test_replay },
 		    { "ghost pb", test_pb_ghost },

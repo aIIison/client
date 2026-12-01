@@ -110,6 +110,13 @@ namespace p2sr::ghost {
 				std::lock_guard lock{ m_mutex };
 				if( !job.m_error.empty( ) )
 					copy_text( m_problem, job.m_error.c_str( ) );
+			} else if( job.m_demo ) {
+				std::vector< demos::demo_position_t > positions;
+				if( !demos::read_positions_file( job.m_path, positions ) || demo_samples( positions.data( ), positions.size( ), job.m_samples ) == 0 )
+					job.m_error = "your board run's demo couldn't be read for the ghost";
+				std::lock_guard lock{ m_mutex };
+				m_loaded = std::move( job );
+				m_load_done.store( true, std::memory_order_release );
 			} else {
 				// no file is no ghost yet, not a problem.
 				std::string     bytes;
@@ -168,19 +175,54 @@ namespace p2sr::ghost {
 			take_loaded( );
 	}
 
+	// the chamber's ghost file loads on the worker; the newest request wins.
+	void Ghost::load_file( ) {
+		m_demo_path.clear( );
+		job_t job;
+		job.m_path = ghost_path( m_user_data.c_str( ), m_map, timer::cm_category );
+		copy_text( job.m_header.m_map, m_map );
+		job.m_serial = m_load_serial.fetch_add( 1, std::memory_order_relaxed ) + 1;
+		post( std::move( job ) );
+	}
+
+	// on the timer's PB or the board demo moving, between attempts: the
+	// player's board run's demo when that run is the PB and has one (#360),
+	// else the file's ghost. each loads once.
+	void Ghost::pick_ghost( ) {
+		const timer::Timer* timer = m_sources.m_timer;
+		if( m_recording || !timer || std::strcmp( timer->map( ), m_map ) != 0 )
+			return;
+
+		char path[ 512 ]{ };
+		if( timer->pb_from_board( ) && m_sources.m_board_demo && m_sources.m_board_demo( m_sources.m_context, m_map, path, sizeof( path ) ) ) {
+			if( m_demo_path == path )
+				return;
+
+			m_demo_path = path;
+			job_t job;
+			job.m_demo            = true;
+			job.m_path            = path;
+			job.m_header.m_source = ghost_source_t::demo;
+			job.m_header.m_ticks  = timer->pb_ticks( );
+			copy_text( job.m_header.m_map, m_map );
+			copy_text( job.m_header.m_category, timer::cm_category );
+			job.m_serial = m_load_serial.fetch_add( 1, std::memory_order_relaxed ) + 1;
+			post( std::move( job ) );
+			return;
+		}
+
+		// the local PB is the PB again (or the board run has no demo).
+		if( !m_demo_path.empty( ) && !timer->pb_from_board( ) )
+			load_file( );
+	}
+
 	void Ghost::on_map_loaded( void* context, const map_loaded_event_t& event ) {
 		auto* ghost = static_cast< Ghost* >( context );
 		copy_text( ghost->m_map, event.m_map );
 		ghost->m_recording   = false;
 		ghost->m_ghost_ready = false;
 		ghost->m_ghost.clear( );
-
-		// the chamber's ghost loads on the worker; the newest request wins.
-		job_t job;
-		job.m_path = ghost_path( ghost->m_user_data.c_str( ), event.m_map, timer::cm_category );
-		copy_text( job.m_header.m_map, event.m_map );
-		job.m_serial = ghost->m_load_serial.fetch_add( 1, std::memory_order_relaxed ) + 1;
-		ghost->post( std::move( job ) );
+		ghost->load_file( );
 	}
 
 	void Ghost::on_start( void* context, const cm_timer_start_event_t& event ) {
@@ -205,11 +247,14 @@ namespace p2sr::ghost {
 
 		// the timer's listener ran first: it holds this attempt's time and
 		// still the PB from before it. an attempt that doesn't count (practice
-		// mode, or not legal at some point: #326) is never a PB.
+		// mode, or not legal at some point: #326) is never a PB. one that
+		// beats the client's own PB keeps the file in step; it races as the
+		// ghost unless the player's board run, still faster, is the ghost.
 		const timer::Timer* timer = ghost->m_sources.m_timer;
-		const bool          pb    = event.m_finished && !ghost->m_practice && timer && timer->state( ) == timer::timer_state_t::finished && timer->counts( ) &&
-		                timer->ticks( ) == event.m_ticks && ( timer->pb_ticks( ) == no_time || event.m_ticks < timer->pb_ticks( ) );
-		if( !pb || ghost->m_record.empty( ) ) {
+		const bool          local = event.m_finished && !ghost->m_practice && timer && timer->state( ) == timer::timer_state_t::finished && timer->counts( ) &&
+		                   timer->ticks( ) == event.m_ticks && ( timer->local_pb_ticks( ) == no_time || event.m_ticks < timer->local_pb_ticks( ) );
+		const bool pb = local && ( ghost->m_demo_path.empty( ) || timer->pb_ticks( ) == no_time || event.m_ticks < timer->pb_ticks( ) );
+		if( !local || ghost->m_record.empty( ) ) {
 			ghost->m_record.clear( );
 			return;
 		}
@@ -233,6 +278,10 @@ namespace p2sr::ghost {
 		}
 		if( !job.m_samples.empty( ) )
 			ghost->post( std::move( job ) );
+		if( !pb ) {
+			ghost->m_record.clear( );
+			return;
+		}
 
 		// both buffers are reserved to max_samples, so swapping keeps that.
 		ghost->m_record.swap( ghost->m_ghost );
@@ -240,6 +289,7 @@ namespace p2sr::ghost {
 		ghost->m_ghost_header = header;
 		ghost->m_ghost_ready  = true;
 		ghost->m_cursor       = 0;
+		ghost->m_demo_path.clear( );
 		// a load still on its way is older than this PB.
 		ghost->m_load_serial.fetch_add( 1, std::memory_order_relaxed );
 	}
@@ -270,6 +320,16 @@ namespace p2sr::ghost {
 		}
 		if( ghost->m_load_done.load( std::memory_order_acquire ) )
 			ghost->take_loaded( );
+
+		// which run races: worked out again only when the timer's PB or the
+		// board demo moved.
+		const std::uint32_t board_revision = ghost->m_sources.m_board_revision ? ghost->m_sources.m_board_revision( ghost->m_sources.m_context ) : 0;
+		const std::uint32_t timer_revision = ghost->m_sources.m_timer ? ghost->m_sources.m_timer->revision( ) : 0;
+		if( !ghost->m_recording && ( board_revision != ghost->m_board_revision || timer_revision != ghost->m_timer_revision ) ) {
+			ghost->m_board_revision = board_revision;
+			ghost->m_timer_revision = timer_revision;
+			ghost->pick_ghost( );
+		}
 		ghost->frame( *event.m_state );
 	}
 
@@ -349,8 +409,8 @@ namespace p2sr::ghost {
 		else if( problem[ 0 ] )
 			std::snprintf( buffer, size, "%s%s", problem, drawing );
 		else if( m_ghost_ready )
-			std::snprintf( buffer, size, "PB ghost for %s, %u samples, %d ticks%s", m_ghost_header.m_map, static_cast< unsigned >( m_ghost.size( ) ),
-			               static_cast< int >( m_ghost_header.m_ticks ), drawing );
+			std::snprintf( buffer, size, "PB ghost for %s, %u samples, %d ticks%s%s", m_ghost_header.m_map, static_cast< unsigned >( m_ghost.size( ) ),
+			               static_cast< int >( m_ghost_header.m_ticks ), m_ghost_header.m_source == ghost_source_t::demo ? ", from your board run's demo" : "", drawing );
 		else
 			std::snprintf( buffer, size, "no ghost for %s yet%s", m_map[ 0 ] ? m_map : "this map", drawing );
 	}
