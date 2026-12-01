@@ -78,6 +78,17 @@ namespace p2sr::game {
 
 			// docs/re/console.md.
 			signatures.cvar_command_list = 0x30;
+
+			// docs/re/practice.md, "Savestates: the redirect". MSVC puts
+			// IBaseFileSystem's two Size overloads in reverse order, so
+			// Size( name ) is slot 6.
+			signatures.file_system_open_ex_slot          = 71;
+			signatures.file_system_remove_file_slot      = 18;
+			signatures.file_system_rename_file_slot      = 19;
+			signatures.file_system_async_write_slot      = 79;
+			signatures.file_system_base_offset           = 4;
+			signatures.base_file_system_size_slot        = 6;
+			signatures.base_file_system_file_exists_slot = 10;
 			return signatures;
 		}
 

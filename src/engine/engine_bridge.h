@@ -15,6 +15,7 @@
 #include "world_view.h"
 #include "hook.h"
 #include "portal2_context.h"
+#include "save_redirect.h"
 
 #include <atomic>
 #include <chrono>
@@ -82,6 +83,25 @@ namespace p2sr {
 		// search path. added at the tail under the "P2SR_DEMOS" id, so the
 		// game's own files are always found first; removed with the hooks.
 		bool allow_writes_to( const char* folder );
+
+		// savestates (#208, docs/re/practice.md): from now on the game's own
+		// save and load keep the client's savestate files (savestate_prefix)
+		// in folder instead of the game's save folder; every other file keeps
+		// its name. folder becomes a search path of its own ("P2SR_SAVESTATES",
+		// at the tail), since the file system writes only under one. game
+		// thread, once the engine is up (from the first frame event on);
+		// false, with the reason in p2sr_status, when the file system or its
+		// slots aren't found on this OS.
+		bool redirect_savestates( const char* folder );
+
+		// the redirect's file system slots are known on this OS.
+		bool savestates_supported( ) const noexcept;
+
+		// the redirect follows the savestates row: off, savestate names reach
+		// the game's save folder like any other save's.
+		void set_savestates_enabled( bool enabled ) noexcept {
+			m_save_redirect.set_enabled( enabled );
+		}
 
 		// stops the current recording, whoever started it; nothing when none runs.
 		void stop_recording( );
@@ -349,6 +369,8 @@ namespace p2sr {
 		void install_server( );
 		void remove_hooks( );
 		void update_availability( );
+		// VFileSystem017, fetched the first time a feature needs it.
+		sdk::IFileSystem* file_system( );
 		void add_problem( const char* text ) noexcept;
 		void set_state( bridge_state_t state ) noexcept;
 
@@ -449,7 +471,9 @@ namespace p2sr {
 		con_var_t*               m_side_speed{ };
 		void*                    m_demo_recorder{ };
 		sdk::IFileSystem*        m_file_system{ };
-		char                     m_demo_folder[ 260 ]{ };  // the search path start_recording added
+		char                     m_demo_folder[ 260 ]{ };       // the search path start_recording added
+		char                     m_savestate_folder[ 260 ]{ };  // the search path redirect_savestates added
+		SaveRedirect             m_save_redirect;
 		std::ptrdiff_t           m_seconds_offset{ };
 		std::ptrdiff_t           m_sad_horn_offset{ };
 

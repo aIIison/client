@@ -139,6 +139,21 @@ namespace p2sr::game {
 		// variable, linked through ConCommandBase::m_pNext. 0: unknown, and
 		// the client's console completes nothing.
 		std::ptrdiff_t cvar_command_list{ };
+
+		// savestates (#208, docs/re/practice.md): the file system calls the
+		// game's save and load make by file name, as VFileSystem017 slots.
+		// in the object's own table: OpenEx, which IBaseFileSystem::Open
+		// forwards to, RemoveFile, RenameFile and AsyncWrite. in the
+		// IBaseFileSystem table at file_system_base_offset into the object:
+		// Size( name, path id ) and FileExists. open_ex 0: not known on this
+		// OS, and savestates stay off.
+		std::size_t    file_system_open_ex_slot{ };
+		std::size_t    file_system_remove_file_slot{ };
+		std::size_t    file_system_rename_file_slot{ };
+		std::size_t    file_system_async_write_slot{ };
+		std::ptrdiff_t file_system_base_offset{ };
+		std::size_t    base_file_system_size_slot{ };
+		std::size_t    base_file_system_file_exists_slot{ };
 	};
 
 	// Portal 2's values for the running OS.

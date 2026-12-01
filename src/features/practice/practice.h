@@ -10,12 +10,14 @@
 #include <cstddef>
 #include <cstdint>
 
-// the practice tools (task 3.6): bookmarks, noclip, timescale and segment
-// loops, each behind its practice_only row (teleports, noclip, timescale,
-// segment_loops). Every tool checks run mode first (run_mode::require_practice)
-// and is unavailable on a coop guest, where the server isn't in this
-// process; as host it moves the host's own player and changes the partner's
-// game too, which practice mode allows. Noclip and timescale are the game's
+// the practice tools (task 3.6): bookmarks, savestates, noclip, timescale
+// and segment loops, each behind its practice_only row (teleports,
+// savestates, noclip, timescale, segment_loops). Every tool checks run mode
+// first (run_mode::require_practice) and is unavailable on a coop guest,
+// where the server isn't in this process; as host it moves the host's own
+// player and changes the partner's game too, which practice mode allows.
+// Savestates are the game's own save and load; the engine keeps their files
+// in <user data>/savestates (#208). Noclip and timescale are the game's
 // own commands and need sv_cheats, which the tools turn on only in practice
 // mode; switching to run mode puts noclip, host_timescale and sv_cheats back
 // as they were. Nothing runs per frame unless a segment loops. Everything on
@@ -30,6 +32,10 @@ namespace p2sr::practice {
 	inline constexpr const char* timescale_key_setting{ "timescale_key" };
 	inline constexpr const char* timescale_setting{ "practice_timescale" };
 	inline constexpr const char* loop_key_setting{ "segment_loop_key" };
+	// #208: savestates, the game's own save and load kept in the user data.
+	inline constexpr const char* savestate_save_key_setting{ "savestate_save_key" };
+	inline constexpr const char* savestate_load_key_setting{ "savestate_load_key" };
+	inline constexpr const char* savestate_slot_setting{ "savestate_slot" };
 
 	using print_fn_t = void ( * )( void* context, const char* line );
 
@@ -38,7 +44,8 @@ namespace p2sr::practice {
 		Config*             m_config;
 		hotkeys::Hotkeys*   m_hotkeys;  // null: no keys
 		const game_state_t* m_state;
-		const char*         m_user_data;  // where the split trigger sets are
+		const char*         m_user_data;   // where the split trigger sets are
+		const char*         m_savestates;  // <user data>/savestates, where the engine keeps them (#208); null: none
 
 		// the engine, through the client.
 		bool ( *m_run )( void* context, const char* command );
@@ -68,6 +75,9 @@ namespace p2sr::practice {
 		// the console commands; arguments[ 0 ] is the command's name.
 		// p2sr_bookmark save|load [1-9]
 		void bookmark( int count, const char* const* arguments, print_fn_t print, void* context );
+		// p2sr_savestate save|load [1-9]: the game's own save and load
+		// under the slot's savestate name (savestate_name).
+		void savestate( int count, const char* const* arguments, print_fn_t print, void* context );
 		// p2sr_noclip [0|1]: toggles without an argument.
 		void noclip( int count, const char* const* arguments, print_fn_t print, void* context );
 		// p2sr_timescale <0.1 to 10>
@@ -88,6 +98,8 @@ namespace p2sr::practice {
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_save_key( void* context );
 		static void on_load_key( void* context );
+		static void on_savestate_save_key( void* context );
+		static void on_savestate_load_key( void* context );
 		static void on_segment_key( void* context );
 		static void on_noclip_key( void* context );
 		static void on_timescale_key( void* context );
@@ -101,6 +113,8 @@ namespace p2sr::practice {
 		bool         cheats_on( print_fn_t print, void* context );
 		bool         save_bookmark( std::size_t slot, print_fn_t print, void* context );
 		bool         load_bookmark( std::size_t slot, print_fn_t print, void* context );
+		bool         save_savestate( std::size_t slot, print_fn_t print, void* context );
+		bool         load_savestate( std::size_t slot, print_fn_t print, void* context );
 		bool         start_segment( const segment_t& segment, print_fn_t print, void* context );
 		bool         to_segment_start( );
 		void         stop_segment( );
@@ -108,6 +122,8 @@ namespace p2sr::practice {
 		setting_id_t find_or_add( const setting_info_t& info );
 		// the bookmark the Save and Load keys use, 1 to 9.
 		std::size_t bookmark_slot( ) const noexcept;
+		// the savestate the Save and Load savestate keys use, 1 to 9.
+		std::size_t savestate_slot( ) const noexcept;
 
 		practice_sources_t m_sources{ };
 		bool               m_installed{ };
@@ -116,6 +132,7 @@ namespace p2sr::practice {
 		Restore            m_restore;
 		bool               m_listening_frame{ };
 		setting_id_t       m_slot_setting{ invalid_setting };
+		setting_id_t       m_savestate_slot_setting{ invalid_setting };
 		setting_id_t       m_timescale_setting{ invalid_setting };
 	};
 }
