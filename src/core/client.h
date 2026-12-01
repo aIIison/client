@@ -45,7 +45,7 @@
 #include "triggers/triggers.h"
 #include "ui.h"
 #include "game_options/game_options_screen.h"
-#include "game_options/remembered_fov.h"
+#include "game_options/remembered_cvar.h"
 #include "leaderboard.h"
 #include "boards/boards.h"
 #include "boards/demo_watch.h"
@@ -238,11 +238,15 @@ namespace p2sr {
 		// client_run.cpp: a level started: the map start_map loaded gets its
 		// challenge mode switch.
 		void level_started( const char* map );
-		// client_run.cpp: keeps the live cl_fov and cl_viewmodelfov in the
-		// client's config, and sets them again once the fixes installed (#249).
-		void remember_fovs( );
-		void remember_fov( game_options::RememberedFov& fov, feature_t hold );
-		void restore_fovs( );
+		// client_run.cpp: keeps the live values of the options the game
+		// doesn't (game_options::kept_options) in the client's config, and
+		// sets them again once the fixes installed (#249, #424).
+		void remember_options( );
+		void restore_options( );
+		// a Video page row set variable: kept at once, not only at the next
+		// level start (load_uncap's 0 can still hold fps_max then).
+		void option_changed( const char* variable, float value );
+		bool keeps( const game_options::kept_option_t& option ) const;
 
 		// client_run.cpp: start an official map, in challenge mode or not: the
 		// menu's Continue, the CM browser, a fullgame New game and chapter,
@@ -355,9 +359,9 @@ namespace p2sr {
 		// the game's own options (video, audio, controls) as Settings pages;
 		// values, binds and the video mode come from the engine bridge.
 		game_options::GameOptionsScreen m_game_options;
-		// cl_fov and cl_viewmodelfov across game restarts (#249).
-		game_options::RememberedFov m_remembered_fov;
-		game_options::RememberedFov m_remembered_viewmodel_fov;
+		// cl_fov, cl_viewmodelfov and fps_max across game restarts (#249,
+		// #424), in game_options::kept_options' order.
+		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
 
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.

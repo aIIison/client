@@ -78,7 +78,7 @@ namespace p2sr::game_options {
 		    { page_t::video, option_kind_t::choice, special_t::resolution, "Display", "Resolution", "The game's size in pixels.", "", 0, 0, 0, false, 0, true, nullptr, 0 },
 		    { page_t::video, option_kind_t::choice, special_t::display, "Display", "Display mode", "Fullscreen, a window, or a window without a border.", "", 0, 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
 		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Brightness", "The display gamma: lower is darker.", "mat_monitorgamma", 1.6f, 2.6f, 0.1f, false, 1, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "FPS cap", "The highest frame rate the game draws at; 0 removes the cap.", "fps_max", 0.0f, 1000.0f, 10.0f, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "FPS cap", "The highest frame rate the game draws at, from 30 to 999; the client keeps it across restarts.", "fps_max", 30.0f, 999.0f, 10.0f, false, 0, false, nullptr, 0 },
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Display", "Vertical sync", "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, 1, false, 0, true, nullptr, 0 },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anti-aliasing", "Smooths the edges of geometry.", "mat_antialias", 0, 0, 0, false, 0, true, antialias_choices, std::size( antialias_choices ) },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anisotropic filtering", "Keeps textures sharp at steep angles.", "mat_forceaniso", 0, 0, 0, false, 0, true, aniso_choices, std::size( aniso_choices ) },
@@ -489,6 +489,8 @@ namespace p2sr::game_options {
 
 		// the command runs later in the frame, so the row shows what was sent.
 		m_values[ index ].m_value = value;
+		if( m_sources.m_changed )
+			m_sources.m_changed( m_sources.m_context, option.m_variable, value );
 		build( );
 		return true;
 	}

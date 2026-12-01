@@ -1,0 +1,76 @@
+#pragma once
+
+#include "config.h"
+#include "feature_table.h"
+
+#include <cstddef>
+#include <iterator>
+
+// game options the game doesn't keep across restarts (#249, #424). cl_fov,
+// cl_viewmodelfov and fps_max have no archive flag, so the game starts at its
+// defaults every launch, and the client never writes the game's config.cfg.
+// instead it keeps the player's values in its own config, in settings the
+// Settings screen doesn't list (the Video page's rows stay the one control),
+// and the client sets them again on its first frame. Game thread only.
+namespace p2sr::game_options {
+	// one remembered option: the cvar, its hidden setting (the '.' keeps it
+	// off the Settings screen) and the Video page row's range. 0 is "none".
+	struct remembered_cvar_t {
+		const char* m_cvar;
+		const char* m_setting;
+		const char* m_label;
+		float       m_minimum;
+		float       m_maximum;
+	};
+
+	// the field of view (#210) and the portal gun's (#248).
+	inline constexpr remembered_cvar_t remembered_fov{ "cl_fov", "game_options.fov", "Remembered field of view", 45.0f, 140.0f };
+	inline constexpr remembered_cvar_t remembered_viewmodel_fov{ "cl_viewmodelfov", "game_options.viewmodel_fov", "Remembered portal gun field of view", 40.0f, 90.0f };
+
+	// the frame cap the client offers and keeps (#424): 30 to 999, never
+	// uncapped. load_uncap's 0 during a load is outside it, so it is never kept.
+	inline constexpr remembered_cvar_t remembered_fps_max{ "fps_max", "game_options.fps_max", "Remembered FPS cap", 30.0f, 999.0f };
+
+	// the options the client keeps, each with the row that holds it through
+	// loads: without that hold the game's next load resets the cvar anyway,
+	// so nothing is kept. feature_t::count: no hold needed, always kept.
+	struct kept_option_t {
+		const remembered_cvar_t* m_option;
+		feature_t                m_hold;
+	};
+
+	inline constexpr kept_option_t kept_options[]{
+	    { &remembered_fov, feature_t::hold_fov },
+	    { &remembered_viewmodel_fov, feature_t::hold_viewmodel_fov },
+	    { &remembered_fps_max, feature_t::count },
+	};
+	inline constexpr std::size_t kept_option_count{ std::size( kept_options ) };
+
+	class RememberedCvar {
+	public:
+		// registers the option's hidden setting; false when Config refused it.
+		bool install( Config& config, const remembered_cvar_t& option );
+		void remove( ) noexcept;
+
+		// the cvar this one keeps; null before install.
+		const char* cvar( ) const noexcept {
+			return m_option ? m_option->m_cvar : nullptr;
+		}
+
+		// the command that sets the remembered value again ("cl_fov 105");
+		// false when nothing is remembered.
+		bool restore_command( char* line, std::size_t size ) const;
+
+		// keeps value when it is in range and differs from what is kept, and
+		// saves the config then. false when nothing changed.
+		bool remember( float value );
+
+		// the kept value; 0 for none.
+		float remembered( ) const noexcept;
+
+	private:
+		Config*                  m_config{ };
+		const remembered_cvar_t* m_option{ };
+		setting_id_t             m_setting{ invalid_setting };
+	};
+}

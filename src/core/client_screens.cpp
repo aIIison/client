@@ -79,6 +79,7 @@ namespace p2sr {
 			return true;
 		};
 		options.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
+		options.m_changed = member_callback< &Client::option_changed >;
 		options.m_context = this;
 		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
 

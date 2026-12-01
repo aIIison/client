@@ -49,8 +49,9 @@ namespace p2sr::boards {
 	class Boards {
 	public:
 		// remembers the Steam ID the game ran as, so the rank shows from the
-		// first screen of the next start, before any map loaded.
-		static constexpr const char* steam_id_setting = "leaderboard_steam_id";
+		// first screen of the next start, before any map loaded. the game
+		// fills it in, so the '.' keeps it off the Settings screen (#424).
+		static constexpr const char* steam_id_setting = "leaderboards.steam_id";
 
 		Boards( ) = default;
 		~Boards( );
