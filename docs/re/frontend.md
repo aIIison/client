@@ -104,7 +104,7 @@ inferred and say so below.
   stock main menu, and one run each can't tell the movie's share from noise; the three visible
   vanilla runs each above found no start-up difference from `-nomenuvid`. `hide_stock_menu`
   only hides panels once they exist, so it doesn't change the start-up time.
-- **Linux:** not measured; no Linux game on this machine (port issue linked in the PR).
+- **Linux:** not measured; no Linux game on this machine (#379).
 
 ### `engine_vgui_get_panel_slot`, `gameui_panel_type`
 
