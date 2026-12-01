@@ -39,6 +39,8 @@ foreach ($folder in 'ui', 'triggers', 'mods') {
 Copy-Item -LiteralPath (Join-Path $repo 'README.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt') -Force
+# the client's icon, for a desktop entry or shortcut (the .exe carries its own).
+Copy-Item -LiteralPath (Join-Path $repo 'res/p2sr.png') -Destination $stage -Force
 
 $stageItems = Get-ChildItem -LiteralPath $stage -Force | Select-Object -ExpandProperty FullName
 Remove-Item -LiteralPath $Output -Force -ErrorAction SilentlyContinue
@@ -46,7 +48,7 @@ Compress-Archive -LiteralPath $stageItems -DestinationPath $Output -Force
 $hash = (Get-FileHash -LiteralPath $Output -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $(Split-Path -Leaf $Output)" | Set-Content -LiteralPath "$Output.sha256" -Encoding ascii
 Write-Host "Packaged $Output"
-Write-Host "Layout: $boot, $core, ui/, triggers/, mods/, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"
+Write-Host "Layout: $boot, $core, ui/, triggers/, mods/, p2sr.png, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"
 
 # the mod SDK: sdk/, the MIT-licensed example mods and the mod docs, in the
 # repository's layout so the examples' CMake finds sdk/ and the docs' links work.

@@ -118,6 +118,149 @@ namespace p2sr::tests {
 			return ok && editor.length( ) == 0 && editor.caret( ) == 0;
 		}
 
+		// Shift and the arrows, a drag (place) and Ctrl+A select; typing,
+		// Backspace and Cut replace or take out the selection.
+		bool test_line_editor_selection( ) {
+			console::LineEditor editor;
+			editor.set( "sv_gravity 300" );
+			bool ok = !editor.selected( ) && editor.left( true ) && editor.left( true ) && editor.left( true ) && editor.selected( ) && editor.selection( ) == "300";
+			ok      = ok && editor.selection_start( ) == 11 && editor.selection_end( ) == 14 && editor.caret( ) == 11;
+
+			// typing replaces it.
+			ok = ok && editor.insert( "600" ) && text_is( editor.text( ), "sv_gravity 600" ) && !editor.selected( ) && editor.caret( ) == 14;
+
+			// a move without Shift collapses it towards its side.
+			editor.home( true );
+			ok = ok && editor.selection( ) == "sv_gravity 600" && editor.right( ) && !editor.selected( ) && editor.caret( ) == 14;
+			editor.place( 3, false );
+			editor.place( 10, true );
+			ok = ok && editor.selection( ) == "gravity" && editor.left( ) && editor.caret( ) == 3 && !editor.selected( );
+
+			// cut: its text, then gone; Backspace and Delete take a selection whole.
+			editor.select_all( );
+			ok = ok && editor.selection( ) == "sv_gravity 600" && editor.erase_selection( ) && editor.length( ) == 0 && !editor.erase_selection( );
+			editor.set( "noclip 1" );
+			editor.place( 0, false );
+			editor.place( 7, true );
+			ok = ok && editor.backspace( ) && text_is( editor.text( ), "1" ) && editor.caret( ) == 0;
+			editor.set( "abc" );
+			editor.end( );
+			editor.left( true );
+			ok = ok && editor.erase( ) && text_is( editor.text( ), "ab" );
+
+			// a place inside a UTF-8 character goes to its start; past the end, to the end.
+			editor.set( "a\xC3\xA9z" );
+			editor.place( 2, false );
+			ok = ok && editor.caret( ) == 1;
+			editor.place( 99, true );
+			return ok && editor.selection( ) == "\xC3\xA9z";
+		}
+
+		// a drag across lines selects from the press to the mouse, whichever
+		// way it went; Ctrl+A selects every line.
+		bool test_output_selection( ) {
+			console::OutputSelection selection;
+			std::size_t              from{ };
+			std::size_t              to{ };
+			bool                     ok = selection.empty( ) && !selection.range( 5, 10, from, to );
+
+			// a press alone selects nothing.
+			selection.start( { 7, 4 } );
+			ok = ok && selection.empty( ) && !selection.range( 7, 10, from, to );
+
+			// dragged up to an older line: from there to the press.
+			selection.extend( { 5, 2 } );
+			ok = ok && !selection.empty( ) && selection.range( 5, 10, from, to ) && from == 2 && to == 10;
+			ok = ok && selection.range( 6, 8, from, to ) && from == 0 && to == 8;
+			ok = ok && selection.range( 7, 10, from, to ) && from == 0 && to == 4;
+			ok = ok && !selection.range( 4, 10, from, to ) && !selection.range( 8, 10, from, to );
+
+			// within one line, the offsets clamped to its length.
+			selection.start( { 3, 9 } );
+			selection.extend( { 3, 2 } );
+			ok = ok && selection.range( 3, 5, from, to ) && from == 2 && to == 5;
+
+			selection.select_all( );
+			ok = ok && !selection.empty( ) && selection.range( 0, 6, from, to ) && from == 0 && to == 6 && selection.range( 99, 0, from, to );
+			selection.clear( );
+			return ok && selection.empty( );
+		}
+
+		// the copied text: the selected parts, oldest first, a line each, and
+		// only the lines the filter shows.
+		bool test_selection_text( ) {
+			ConsoleLog log;
+			log.append( console_kind_t::normal, 0, "zero\nportal one\ntwo\tx\nportal three\nfour\n" );
+			std::uint64_t first{ };
+			log.visit(
+			    []( void* context, const console_line_t& line ) {
+				    *static_cast< std::uint64_t* >( context ) = line.m_sequence;
+				    return true;
+			    },
+			    &first );
+
+			console::OutputSelection selection;
+			std::size_t              lines{ };
+			bool                     ok = console::selection_text( log, "", selection, lines ).empty( ) && lines == 0;
+
+			// from "one" to "th" of three; the tab shows as spaces, as on screen.
+			selection.start( { first + 3, 9 } );
+			selection.extend( { first + 1, 7 } );
+			ok = ok && console::selection_text( log, "", selection, lines ) == "one\ntwo x\nportal th" && lines == 3;
+
+			// filtered: the lines between that don't show aren't copied.
+			ok = ok && console::selection_text( log, "PORTAL", selection, lines ) == "one\nportal th" && lines == 2;
+
+			selection.select_all( );
+			ok = ok && console::selection_text( log, nullptr, selection, lines ) == "zero\nportal one\ntwo x\nportal three\nfour" && lines == 5;
+
+			// a print longer than a slot comes back as the one line it was.
+			ConsoleLog  long_log;
+			std::string text( console_line_t::text_capacity + 10, 'a' );
+			long_log.append( console_kind_t::normal, 0, ( text + "\nend\n" ).c_str( ) );
+			return ok && console::selection_text( long_log, "", selection, lines ) == text + "\nend" && lines == 3;
+		}
+
+		// the screen's rows split around the selection.
+		bool test_mark_rows( ) {
+			ConsoleLog log;
+			log.append( console_kind_t::normal, 0, "alpha\nbravo\ncharlie\n" );
+			console::row_t               rows[ 3 ]{ };
+			const console::view_result_t view = console::build_view( log, { "", 0, 0, false, 5 }, rows, 3 );
+
+			// rows come unmarked; rows[ 0 ] is the newest, charlie.
+			bool ok = view.m_rows == 3 && text_is( rows[ 0 ].m_before, "charlie" ) && rows[ 0 ].m_marked[ 0 ] == '\0';
+
+			console::OutputSelection selection;
+			selection.start( { rows[ 2 ].m_line, 2 } );
+			selection.extend( { rows[ 0 ].m_line, 4 } );
+			console::mark_rows( rows, 3, selection );
+			ok = ok && text_is( rows[ 2 ].m_before, "al" ) && text_is( rows[ 2 ].m_marked, "pha" ) && text_is( rows[ 2 ].m_after, "" );
+			ok = ok && text_is( rows[ 1 ].m_before, "" ) && text_is( rows[ 1 ].m_marked, "bravo" ) && text_is( rows[ 1 ].m_after, "" );
+			ok = ok && text_is( rows[ 0 ].m_before, "" ) && text_is( rows[ 0 ].m_marked, "char" ) && text_is( rows[ 0 ].m_after, "lie" );
+
+			selection.clear( );
+			console::mark_rows( rows, 3, selection );
+			return ok && text_is( rows[ 1 ].m_before, "bravo" ) && rows[ 1 ].m_marked[ 0 ] == '\0' && text_is( rows[ 1 ].m_text, "bravo" );
+		}
+
+		// a field as the screen shows it: the caret on the selection's side.
+		bool test_view_field( ) {
+			console::LineEditor   editor;
+			console::field_view_t view{ };
+			editor.set( "echo hi" );
+			console::view_field( editor, view );
+			bool ok = text_is( view.m_before, "echo hi" ) && text_is( view.m_marked, "" ) && text_is( view.m_after, "" ) && !view.m_caret_first;
+			editor.left( true );
+			editor.left( true );
+			console::view_field( editor, view );
+			ok = ok && text_is( view.m_before, "echo " ) && text_is( view.m_marked, "hi" ) && text_is( view.m_after, "" ) && view.m_caret_first;
+			editor.place( 1, false );
+			editor.place( 3, true );
+			console::view_field( editor, view );
+			return ok && text_is( view.m_before, "e" ) && text_is( view.m_marked, "ch" ) && text_is( view.m_after, "o hi" ) && !view.m_caret_first;
+		}
+
 		// clipboard text becomes one line: one line keeps its spacing, several
 		// are trimmed and joined as separate commands, blank ones dropped.
 		bool test_paste_line( ) {
@@ -329,6 +472,45 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the input line's keys: Shift+arrows and Ctrl+A select, Ctrl+X cuts,
+		// typing replaces; a press in the output sends Ctrl+A there instead.
+		bool test_selection_keys( ) {
+			Ui               ui;
+			Events           events;
+			Config           config;
+			fake_game_t      game;
+			console::Console console;
+			bool             ok = console.install( fake_sources( ui, events, config, game, "" ) ) && config.find( console::Console::height_setting ) != invalid_setting;
+			std::size_t      start{ };
+			std::size_t      end{ };
+
+			console.set_input( "sv_gravity 300" );
+			console.key( ui_key::left, false, true );
+			console.key( ui_key::left, false, true );
+			ok = ok && console.input_selection( start, end ) && start == 12 && end == 14;
+			console.key( ui_key::x, true, false );
+			ok = ok && console.input( ) == "sv_gravity 3" && !console.input_selection( start, end );
+
+			console.key( ui_key::a, true, false );
+			ok = ok && console.input_selection( start, end ) && start == 0 && end == 12;
+			console.text( "noclip" );
+			ok = ok && console.input( ) == "noclip" && !console.input_selection( start, end );
+
+			console.select_input( 2, 4 );
+			ok = ok && console.input_selection( start, end ) && start == 2 && end == 4;
+			console.key( ui_key::home, false, false );
+			ok = ok && !console.input_selection( start, end );
+
+			// with no rows shown (the console isn't open here) a press in the
+			// output selects nothing, but Ctrl+A goes to the output, not the line.
+			console.select_output( 0, 0, 0, 3 );
+			console.key( ui_key::a, true, false );
+			ok = ok && !console.input_selection( start, end );
+
+			console.remove( );
+			return ok;
+		}
+
 		// the takeover hooks only once the client module is there; never in a test.
 		bool test_takeover( ) {
 			Events                     events;
@@ -356,6 +538,12 @@ namespace p2sr::tests {
 		    { "console log lines", &test_log_lines },
 		    { "console log long lines", &test_log_long_lines },
 		    { "console line editor", &test_line_editor },
+		    { "console line editor selection", &test_line_editor_selection },
+		    { "console output selection", &test_output_selection },
+		    { "console selection text", &test_selection_text },
+		    { "console marked rows", &test_mark_rows },
+		    { "console field view", &test_view_field },
+		    { "console keys select and cut", &test_selection_keys },
 		    { "console paste line", &test_paste_line },
 		    { "console history", &test_history },
 		    { "console completions", &test_completions },

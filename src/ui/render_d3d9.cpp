@@ -8,6 +8,7 @@
 #include <RmlUi/Core/FileInterface.h>
 #include <RmlUi/Core/Log.h>
 
+#include <cmath>
 #include <cstring>
 #include <new>
 #include <vector>
@@ -50,6 +51,13 @@ namespace p2sr {
 
 			return texture;
 		}
+
+		// what CompiledFilterHandle points to: a fixed opacity, or a fading
+		// document's, asked for when it is drawn.
+		struct filter_t {
+			float       m_opacity;
+			const void* m_document;
+		};
 	}
 
 	D3DMATRIX ui_projection( float width, float height ) noexcept {
@@ -75,11 +83,19 @@ namespace p2sr {
 		// releasing objects of an unloaded module would crash; the process
 		// is ending, so they are simply forgotten (#79).
 		m_state_block.abandon( );
+		m_back_buffer.abandon( );
+		for( layer_t& layer : m_layers ) {
+			layer.m_texture.abandon( );
+			layer.m_surface.abandon( );
+		}
 		m_saved_target.abandon( );
 		m_saved_depth.abandon( );
 		m_vertex_shader.abandon( );
 		m_textured_shader.abandon( );
 		m_colour_shader.abandon( );
+		m_backdrop[ 0 ].abandon( );
+		m_backdrop[ 1 ].abandon( );
+		m_backdrop_resolve.abandon( );
 	}
 
 	bool D3d9RenderInterface::device_alive( ) const noexcept {
@@ -95,14 +111,134 @@ namespace p2sr {
 		m_device = device;
 	}
 
+	void D3d9RenderInterface::release_layers( ) noexcept {
+		for( layer_t& layer : m_layers ) {
+			layer.m_surface.reset( );
+			layer.m_texture.reset( );
+		}
+	}
+
 	void D3d9RenderInterface::device_lost( ) noexcept {
+		release_layers( );
+		m_back_buffer.reset( );
 		m_state_block.reset( );
 		m_saved_target.reset( );
 		m_saved_depth.reset( );
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
 		m_colour_shader.reset( );
+		release_backdrop( );
 		m_in_frame = false;
+	}
+
+	void D3d9RenderInterface::release_backdrop( ) noexcept {
+		m_backdrop[ 0 ].reset( );
+		m_backdrop[ 1 ].reset( );
+		m_backdrop_resolve.reset( );
+		m_backdrop_width  = 0;
+		m_backdrop_height = 0;
+		m_backdrop_ready  = false;
+	}
+
+	bool D3d9RenderInterface::capture_backdrop( ) {
+		if( !m_in_frame || !m_back_buffer || m_depth != 0 )
+			return false;
+
+		m_backdrop_ready                = false;
+		const std::int32_t small_width  = m_width / 4 > 0 ? m_width / 4 : 1;
+		const std::int32_t small_height = m_height / 4 > 0 ? m_height / 4 : 1;
+		if( !m_backdrop[ 0 ] || small_width != m_backdrop_width || small_height != m_backdrop_height ) {
+			release_backdrop( );
+			for( com_ptr< IDirect3DTexture9 >& texture : m_backdrop ) {
+				if( FAILED( m_device->CreateTexture( static_cast< UINT >( small_width ), static_cast< UINT >( small_height ), 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8,
+				                                     D3DPOOL_DEFAULT, texture.put( ), nullptr ) ) ) {
+					release_backdrop( );
+					return false;
+				}
+			}
+			m_backdrop_width  = small_width;
+			m_backdrop_height = small_height;
+		}
+
+		IDirect3DSurface9*           back_buffer = m_back_buffer.get( );
+		com_ptr< IDirect3DSurface9 > first;
+		if( FAILED( m_backdrop[ 0 ]->GetSurfaceLevel( 0, first.put( ) ) ) )
+			return false;
+
+		// the game's frame at a quarter of its size; a multisampled back
+		// buffer is resolved at full size first.
+		if( FAILED( m_device->StretchRect( back_buffer, nullptr, first.get( ), nullptr, D3DTEXF_LINEAR ) ) ) {
+			D3DSURFACE_DESC description{ };
+			if( FAILED( back_buffer->GetDesc( &description ) ) )
+				return false;
+			if( !m_backdrop_resolve && FAILED( m_device->CreateRenderTarget( description.Width, description.Height, D3DFMT_X8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE,
+			                                                                 m_backdrop_resolve.put( ), nullptr ) ) )
+				return false;
+			if( FAILED( m_device->StretchRect( back_buffer, nullptr, m_backdrop_resolve.get( ), nullptr, D3DTEXF_NONE ) ) ||
+			    FAILED( m_device->StretchRect( m_backdrop_resolve.get( ), nullptr, first.get( ), nullptr, D3DTEXF_LINEAR ) ) )
+				return false;
+		}
+
+		// the passes add four quarter-weight samples each.
+		m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+		m_device->SetRenderState( D3DRS_SRCBLEND, D3DBLEND_ONE );
+		m_device->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_ONE );
+		m_device->SetPixelShader( m_textured_shader.get( ) );
+		const D3DVIEWPORT9 small_viewport{ 0, 0, static_cast< DWORD >( small_width ), static_cast< DWORD >( small_height ), 0.0f, 1.0f };
+		m_device->SetViewport( &small_viewport );
+		const D3DMATRIX small_projection = ui_projection( static_cast< float >( small_width ), static_cast< float >( small_height ) );
+		m_device->SetVertexShaderConstantF( 0, &small_projection._11, 4 );
+		const float no_offset[ 4 ]{ };
+		m_device->SetVertexShaderConstantF( 4, no_offset, 1 );
+
+		// widening offsets (Kawase's blur): a soft blur from few passes.
+		blur_pass( m_backdrop[ 0 ].get( ), m_backdrop[ 1 ].get( ), 0.5f );
+		blur_pass( m_backdrop[ 1 ].get( ), m_backdrop[ 0 ].get( ), 1.5f );
+		blur_pass( m_backdrop[ 0 ].get( ), m_backdrop[ 1 ].get( ), 2.5f );
+		blur_pass( m_backdrop[ 1 ].get( ), m_backdrop[ 0 ].get( ), 3.5f );
+		blur_pass( m_backdrop[ 0 ].get( ), m_backdrop[ 1 ].get( ), 4.5f );
+
+		// back to the frame: the back buffer, its size and RmlUi's blending.
+		set_target( 0 );
+		const D3DVIEWPORT9 viewport{ 0, 0, static_cast< DWORD >( m_width ), static_cast< DWORD >( m_height ), 0.0f, 1.0f };
+		m_device->SetViewport( &viewport );
+		m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
+		m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
+		m_device->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA );
+		m_device->SetTexture( 0, nullptr );
+		m_textured = true;
+
+		m_backdrop_ready = true;
+		return true;
+	}
+
+	void D3d9RenderInterface::blur_pass( IDirect3DTexture9* source, IDirect3DTexture9* target, float offset ) {
+		com_ptr< IDirect3DSurface9 > surface;
+		if( FAILED( target->GetSurfaceLevel( 0, surface.put( ) ) ) )
+			return;
+
+		m_device->SetRenderTarget( 0, surface.get( ) );
+		m_device->SetTexture( 0, source );
+
+		const float    width  = static_cast< float >( m_backdrop_width );
+		const float    height = static_cast< float >( m_backdrop_height );
+		const D3DCOLOR weight = to_d3d_colour( 64, 64, 64, 64 );
+		const float    du = offset / width, dv = offset / height;
+		const float    corners[ 4 ][ 2 ]{ { -du, -dv }, { du, -dv }, { -du, dv }, { du, dv } };
+		// the first sample replaces what the target held, the others add.
+		bool first = true;
+		for( const auto& corner : corners ) {
+			m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, first ? FALSE : TRUE );
+			first               = false;
+			const float       u = corner[ 0 ], v = corner[ 1 ];
+			const ui_vertex_t quad[ 4 ]{
+			    { 0.0f, 0.0f, 0.0f, weight, u, v },
+			    { width, 0.0f, 0.0f, weight, 1.0f + u, v },
+			    { 0.0f, height, 0.0f, weight, u, 1.0f + v },
+			    { width, height, 0.0f, weight, 1.0f + u, 1.0f + v },
+			};
+			m_device->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, quad, sizeof( ui_vertex_t ) );
+		}
 	}
 
 	bool D3d9RenderInterface::create_shaders( ) {
@@ -136,9 +272,14 @@ namespace p2sr {
 		m_device->GetRenderTarget( 0, m_saved_target.put( ) );
 		m_device->GetDepthStencilSurface( m_saved_depth.put( ) );
 
-		com_ptr< IDirect3DSurface9 > back_buffer;
-		if( SUCCEEDED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) )
-			m_device->SetRenderTarget( 0, back_buffer.get( ) );
+		if( SUCCEEDED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, m_back_buffer.put( ) ) ) )
+			m_device->SetRenderTarget( 0, m_back_buffer.get( ) );
+		if( width != m_width || height != m_height )
+			release_layers( );
+		m_width   = width;
+		m_height  = height;
+		m_depth   = 0;
+		m_scissor = { 0, 0, width, height };
 		m_device->SetDepthStencilSurface( nullptr );
 
 		const D3DVIEWPORT9 viewport{ 0, 0, static_cast< DWORD >( width ), static_cast< DWORD >( height ), 0.0f, 1.0f };
@@ -179,7 +320,8 @@ namespace p2sr {
 
 		// the vertex shader takes the projection in c0-c3 (rows) and each
 		// draw's translation in c4.
-		m_projection = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
+		m_projection  = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
+		m_transformed = m_projection;
 		device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
 
 		device->BeginScene( );
@@ -196,6 +338,7 @@ namespace p2sr {
 		m_state_block->Apply( );
 		m_device->SetRenderTarget( 0, m_saved_target.get( ) );
 		m_device->SetDepthStencilSurface( m_saved_depth.get( ) );
+		m_back_buffer.reset( );
 		m_saved_target.reset( );
 		m_saved_depth.reset( );
 		m_in_frame = false;
@@ -268,9 +411,17 @@ namespace p2sr {
 		const float offset[ 4 ]{ translation.x, translation.y, 0.0f, 0.0f };
 		m_device->SetVertexShaderConstantF( 4, offset, 1 );
 
+		// the backdrop draws nothing until a capture succeeded.
+		IDirect3DTexture9* bound = reinterpret_cast< IDirect3DTexture9* >( texture );
+		if( texture == backdrop_handle( ) ) {
+			if( !m_backdrop_ready )
+				return;
+			bound = m_backdrop[ 1 ].get( );
+		}
+
 		// without a texture the vertex colour is used as is.
 		const bool textured = texture != 0;
-		m_device->SetTexture( 0, textured ? reinterpret_cast< IDirect3DTexture9* >( texture ) : nullptr );
+		m_device->SetTexture( 0, textured ? bound : nullptr );
 		if( textured != m_textured ) {
 			m_device->SetPixelShader( textured ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 			m_textured = textured;
@@ -292,6 +443,15 @@ namespace p2sr {
 	}
 
 	Rml::TextureHandle D3d9RenderInterface::LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) {
+		// the backdrop's handle stands for whatever texture holds it now.
+		// RmlUi passes the path without its leading slash.
+		const char*       name   = backdrop_source + 1;
+		const std::size_t length = std::strlen( name );
+		if( source.size( ) >= length && source.compare( source.size( ) - length, length, name ) == 0 ) {
+			texture_dimensions = { 16, 9 };
+			return backdrop_handle( );
+		}
+
 		Rml::FileInterface*   files = Rml::GetFileInterface( );
 		const Rml::FileHandle file  = files ? files->Open( source ) : 0;
 		if( !file )
@@ -321,7 +481,8 @@ namespace p2sr {
 
 	void D3d9RenderInterface::ReleaseTexture( Rml::TextureHandle texture ) {
 		// RmlUi may release its textures at process exit, after DXVK is gone.
-		if( texture && device_alive( ) )
+		// the backdrop's handle isn't a texture RmlUi owns.
+		if( texture && texture != backdrop_handle( ) && device_alive( ) )
 			reinterpret_cast< IDirect3DTexture9* >( texture )->Release( );
 	}
 
@@ -347,8 +508,8 @@ namespace p2sr {
 			return;
 
 		// null goes back to plain screen space.
-		const D3DMATRIX matrix = transform ? ui_transformed_projection( transform->data( ), m_projection ) : m_projection;
-		m_device->SetVertexShaderConstantF( 0, &matrix._11, 4 );
+		m_transformed = transform ? ui_transformed_projection( transform->data( ), m_projection ) : m_projection;
+		m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
 	}
 
 	void D3d9RenderInterface::EnableScissorRegion( bool enable ) {
@@ -360,7 +521,111 @@ namespace p2sr {
 		if( !m_device )
 			return;
 
-		const RECT rect{ region.Left( ), region.Top( ), region.Right( ), region.Bottom( ) };
-		m_device->SetScissorRect( &rect );
+		m_scissor = { region.Left( ), region.Top( ), region.Right( ), region.Bottom( ) };
+		m_device->SetScissorRect( &m_scissor );
+	}
+
+	Rml::LayerHandle D3d9RenderInterface::top_layer( ) const noexcept {
+		if( m_depth == 0 )
+			return 0;
+
+		return m_stack[ ( m_depth < max_layers ? m_depth : max_layers ) - 1 ];
+	}
+
+	void D3d9RenderInterface::set_target( Rml::LayerHandle layer ) {
+		m_device->SetRenderTarget( 0, layer == 0 ? m_back_buffer.get( ) : m_layers[ layer - 1 ].m_surface.get( ) );
+		m_device->SetScissorRect( &m_scissor );
+	}
+
+	Rml::LayerHandle D3d9RenderInterface::PushLayer( ) {
+		Rml::LayerHandle layer = top_layer( );
+		if( m_in_frame && m_depth < max_layers ) {
+			layer_t& slot = m_layers[ m_depth ];
+			if( !slot.m_texture && SUCCEEDED( m_device->CreateTexture( static_cast< UINT >( m_width ), static_cast< UINT >( m_height ), 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8,
+			                                                           D3DPOOL_DEFAULT, slot.m_texture.put( ), nullptr ) ) )
+				slot.m_texture->GetSurfaceLevel( 0, slot.m_surface.put( ) );
+			if( slot.m_surface ) {
+				layer = static_cast< Rml::LayerHandle >( m_depth + 1 );
+				set_target( layer );
+				// a new layer starts transparent. Clear ignores the scissor
+				// rect on some drivers, so the whole layer is cleared.
+				DWORD scissor{ };
+				m_device->GetRenderState( D3DRS_SCISSORTESTENABLE, &scissor );
+				m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+				m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, 0, 0.0f, 0 );
+				m_device->SetRenderState( D3DRS_SCISSORTESTENABLE, scissor );
+			}
+		}
+		if( m_depth < max_layers )
+			m_stack[ m_depth ] = layer;
+		++m_depth;
+
+		return layer;
+	}
+
+	void D3d9RenderInterface::CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode, Rml::Span< const Rml::CompiledFilterHandle > filters ) {
+		// a layer that couldn't be made was drawn into its destination already.
+		if( !m_in_frame || source == 0 || source == destination )
+			return;
+
+		float opacity = 1.0f;
+		for( const Rml::CompiledFilterHandle handle : filters ) {
+			const auto* filter = reinterpret_cast< const filter_t* >( handle );
+			if( filter )
+				opacity *= filter->m_document ? ( m_fade ? m_fade( m_fade_context, filter->m_document ) : 1.0f ) : filter->m_opacity;
+		}
+		opacity = opacity < 0.0f ? 0.0f : opacity > 1.0f ? 1.0f
+		                                                 : opacity;
+
+		set_target( destination );
+		if( opacity > 0.0f ) {
+			// the layer's texels land on the target's pixels one to one.
+			const auto        alpha  = static_cast< std::uint8_t >( std::lround( opacity * 255.0f ) );
+			const D3DCOLOR    colour = to_d3d_colour( alpha, alpha, alpha, alpha );
+			const float       right  = static_cast< float >( m_width );
+			const float       bottom = static_cast< float >( m_height );
+			const ui_vertex_t quad[ 4 ]{ { 0.0f, 0.0f, 0.0f, colour, 0.0f, 0.0f }, { right, 0.0f, 0.0f, colour, 1.0f, 0.0f }, { 0.0f, bottom, 0.0f, colour, 0.0f, 1.0f }, { right, bottom, 0.0f, colour, 1.0f, 1.0f } };
+			const float       offset[ 4 ]{ };
+
+			m_device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
+			m_device->SetVertexShaderConstantF( 4, offset, 1 );
+			m_device->SetTexture( 0, m_layers[ source - 1 ].m_texture.get( ) );
+			m_device->SetPixelShader( m_textured_shader.get( ) );
+			m_textured = true;
+			if( blend_mode == Rml::BlendMode::Replace )
+				m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
+			m_device->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, quad, sizeof( ui_vertex_t ) );
+			if( blend_mode == Rml::BlendMode::Replace )
+				m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
+			m_device->SetTexture( 0, nullptr );
+			m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
+		}
+		// RmlUi keeps drawing to the top layer until it pops it.
+		set_target( top_layer( ) );
+	}
+
+	void D3d9RenderInterface::PopLayer( ) {
+		if( m_depth == 0 )
+			return;
+
+		--m_depth;
+		if( m_in_frame )
+			set_target( top_layer( ) );
+	}
+
+	Rml::CompiledFilterHandle D3d9RenderInterface::CompileFilter( const Rml::String& name, const Rml::Dictionary& parameters ) {
+		const auto value = parameters.find( name == fade_filter ? "document" : "value" );
+		if( value == parameters.end( ) )
+			return 0;
+		if( name == fade_filter )
+			return reinterpret_cast< Rml::CompiledFilterHandle >( new filter_t{ 1.0f, value->second.Get< void* >( ) } );
+		if( name == "opacity" )
+			return reinterpret_cast< Rml::CompiledFilterHandle >( new filter_t{ value->second.Get< float >( ), nullptr } );
+
+		return 0;
+	}
+
+	void D3d9RenderInterface::ReleaseFilter( Rml::CompiledFilterHandle filter ) {
+		delete reinterpret_cast< filter_t* >( filter );
 	}
 }

@@ -6,6 +6,7 @@
 #include "timer/timer.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace p2sr::practice {
@@ -15,8 +16,29 @@ namespace p2sr::practice {
 				print( context, line );
 		}
 
-		// keys report on the console, as the commands do.
-		constexpr print_fn_t key_print = &console_print_line;
+		// what a toast shows of a line: without the console's "[p2sr] ".
+		const char* shown( const char* line ) noexcept {
+			constexpr char prefix[]{ "[p2sr] " };
+			return std::strncmp( line, prefix, sizeof( prefix ) - 1 ) == 0 ? line + sizeof( prefix ) - 1 : line;
+		}
+	}
+
+	void Practice::key_say( void* context, const char* line ) {
+		console_print_line( nullptr, line );
+		const auto& practice = *static_cast< const Practice* >( context );
+		if( practice.m_sources.m_toast )
+			practice.m_sources.m_toast( practice.m_sources.m_context, shown( line ) );
+	}
+
+	setting_id_t Practice::find_or_add( const setting_info_t& info ) {
+		Config&            config  = *m_sources.m_config;
+		const setting_id_t setting = config.find( info.m_name );
+		return setting != invalid_setting ? setting : config.add( info );
+	}
+
+	std::size_t Practice::bookmark_slot( ) const noexcept {
+		const std::int32_t slot = m_slot_setting != invalid_setting ? m_sources.m_config->integer( m_slot_setting ) : 1;
+		return slot >= 1 && slot <= static_cast< std::int32_t >( bookmark_slots ) ? static_cast< std::size_t >( slot ) : 1;
 	}
 
 	Practice::~Practice( ) {
@@ -24,11 +46,6 @@ namespace p2sr::practice {
 	}
 
 	setting_id_t Practice::key_setting( const char* name, const char* label, const char* description ) {
-		Config&      config  = *m_sources.m_config;
-		setting_id_t setting = config.find( name );
-		if( setting != invalid_setting )
-			return setting;
-
 		setting_info_t key{ };
 		key.m_name        = name;
 		key.m_owner       = "client";
@@ -37,7 +54,7 @@ namespace p2sr::practice {
 		key.m_description = description;
 		key.m_type        = setting_type_t::key;
 		key.m_default     = 0;  // not bound until the player picks a key
-		return config.add( key );
+		return find_or_add( key );
 	}
 
 	bool Practice::install( const practice_sources_t& sources ) {
@@ -48,11 +65,21 @@ namespace p2sr::practice {
 		m_sources = sources;
 		bool ok   = m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this ) && m_sources.m_events->add_listener< map_loaded_event_t >( &on_map, this );
 		if( hotkeys::Hotkeys* keys = m_sources.m_hotkeys ) {
-			const setting_id_t save = key_setting( bookmark_save_key_setting, "Save bookmark", "Practice mode: save your position to bookmark 1." );
-			const setting_id_t load = key_setting( bookmark_load_key_setting, "Load bookmark", "Practice mode: go back to bookmark 1." );
-			const setting_id_t loop = key_setting( segment_key_setting, "Restart segment", "Practice mode: go back to the start of the segment that loops." );
-			ok                      = ok && save != invalid_setting && load != invalid_setting && loop != invalid_setting && keys->bind( save, &on_save_key, this ) && keys->bind( load, &on_load_key, this ) &&
-			     keys->bind( loop, &on_segment_key, this );
+			const setting_id_t save      = key_setting( bookmark_save_key_setting, "Save bookmark", "Practice mode: save your position to the bookmark slot below." );
+			const setting_id_t load      = key_setting( bookmark_load_key_setting, "Load bookmark", "Practice mode: go back to the bookmark slot below." );
+			const setting_id_t again     = key_setting( segment_key_setting, "Restart segment", "Practice mode: go back to the start of the segment that loops." );
+			const setting_id_t noclip    = key_setting( noclip_key_setting, "Noclip", "Practice mode: fly through walls, or stop." );
+			const setting_id_t timescale = key_setting( timescale_key_setting, "Timescale", "Practice mode: switch between normal speed and the practice timescale below." );
+			const setting_id_t loop      = key_setting( loop_key_setting, "Loop between bookmarks", "Practice mode: loop the segment from bookmark 1 to bookmark 2 on this map, or stop the loop." );
+			m_slot_setting               = find_or_add( { bookmark_slot_setting, "client", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.",
+			                                              setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr, false } );
+			m_timescale_setting          = find_or_add( { timescale_setting, "client", "Practice", "Practice timescale", "The game's speed while the Timescale key has it switched on.",
+			                                              setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr, false } );
+			const setting_id_t settings[]{ save, load, again, noclip, timescale, loop, m_slot_setting, m_timescale_setting };
+			for( const setting_id_t setting : settings )
+				ok = ok && setting != invalid_setting;
+			ok = ok && keys->bind( save, &on_save_key, this ) && keys->bind( load, &on_load_key, this ) && keys->bind( again, &on_segment_key, this ) &&
+			     keys->bind( noclip, &on_noclip_key, this ) && keys->bind( timescale, &on_timescale_key, this ) && keys->bind( loop, &on_loop_key, this );
 		}
 		m_installed = true;
 		return ok;
@@ -221,7 +248,7 @@ namespace p2sr::practice {
 		}
 		if( !m_listening_frame )
 			m_listening_frame = m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
-		say( print, context, "[p2sr] segment loops: reach its end to see its time; p2sr_segment again goes back, p2sr_segment stop ends it" );
+		say( print, context, "[p2sr] segment loops: reach its end to see its time; Restart segment goes back, Loop between bookmarks ends it" );
 		return true;
 	}
 
@@ -261,7 +288,7 @@ namespace p2sr::practice {
 			const bookmark_t* start = m_bookmarks.find( first, map );
 			const bookmark_t* end   = m_bookmarks.find( second, map );
 			if( !start || !end ) {
-				say( print, context, "[p2sr] segment: save both bookmarks on this map first (p2sr_bookmark save <n>)" );
+				say( print, context, "[p2sr] segment: save both bookmarks on this map first" );
 				return;
 			}
 			segment.m_start  = start->m_position;
@@ -337,15 +364,46 @@ namespace p2sr::practice {
 	}
 
 	void Practice::on_save_key( void* context ) {
-		static_cast< Practice* >( context )->save_bookmark( 1, key_print, nullptr );
+		auto& practice = *static_cast< Practice* >( context );
+		practice.save_bookmark( practice.bookmark_slot( ), &key_say, context );
 	}
 
 	void Practice::on_load_key( void* context ) {
-		static_cast< Practice* >( context )->load_bookmark( 1, key_print, nullptr );
+		auto& practice = *static_cast< Practice* >( context );
+		practice.load_bookmark( practice.bookmark_slot( ), &key_say, context );
 	}
 
 	void Practice::on_segment_key( void* context ) {
 		const char* arguments[ 2 ]{ "p2sr_segment", "again" };
-		static_cast< Practice* >( context )->segment( 2, arguments, key_print, nullptr );
+		static_cast< Practice* >( context )->segment( 2, arguments, &key_say, context );
+	}
+
+	void Practice::on_noclip_key( void* context ) {
+		const char* arguments[ 1 ]{ "p2sr_noclip" };
+		static_cast< Practice* >( context )->noclip( 1, arguments, &key_say, context );
+	}
+
+	// normal speed when the game runs at another, else the practice timescale.
+	void Practice::on_timescale_key( void* context ) {
+		auto& practice = *static_cast< Practice* >( context );
+		float current  = 1.0f;
+		practice.m_sources.m_cvar( practice.m_sources.m_context, "host_timescale", current );
+		const float wanted = practice.m_timescale_setting != invalid_setting ? practice.m_sources.m_config->decimal( practice.m_timescale_setting ) : 0.5f;
+		char        text[ 24 ];
+		format_fixed( text, sizeof( text ), current > 0.999f && current < 1.001f ? wanted : 1.0f, 3 );
+		const char* arguments[ 2 ]{ "p2sr_timescale", text };
+		practice.timescale( 2, arguments, &key_say, context );
+	}
+
+	// the segment from bookmark 1 to bookmark 2, or the end of the loop.
+	void Practice::on_loop_key( void* context ) {
+		auto& practice = *static_cast< Practice* >( context );
+		if( practice.m_loop.running( ) ) {
+			const char* arguments[ 2 ]{ "p2sr_segment", "stop" };
+			practice.segment( 2, arguments, &key_say, context );
+			return;
+		}
+		const char* arguments[ 4 ]{ "p2sr_segment", "bookmarks", "1", "2" };
+		practice.segment( 4, arguments, &key_say, context );
 	}
 }

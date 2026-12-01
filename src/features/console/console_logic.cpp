@@ -45,6 +45,7 @@ namespace p2sr::console {
 		m_text[ 0 ] = '\0';
 		m_length    = 0;
 		m_caret     = 0;
+		m_anchor    = 0;
 	}
 
 	void LineEditor::set( const char* text ) noexcept {
@@ -53,10 +54,10 @@ namespace p2sr::console {
 	}
 
 	bool LineEditor::insert( const char* text ) noexcept {
-		if( !text )
+		if( !text || !text[ 0 ] )
 			return false;
 
-		bool inserted{ };
+		bool inserted = erase_selection( );
 		for( const char* at = text; *at; ) {
 			const std::size_t size = character_size( *at );
 			std::size_t       have{ 1 };
@@ -74,34 +75,41 @@ namespace p2sr::console {
 			}
 			at += have;
 		}
+		m_anchor = m_caret;
 
 		return inserted;
 	}
 
 	bool LineEditor::backspace( ) noexcept {
+		if( erase_selection( ) )
+			return true;
 		if( m_caret == 0 )
 			return false;
 
 		const std::size_t end = m_caret;
-		left( );
+		step_left( );
 		std::memmove( m_text + m_caret, m_text + end, m_length - end + 1 );
 		m_length -= end - m_caret;
+		m_anchor = m_caret;
 		return true;
 	}
 
 	bool LineEditor::erase( ) noexcept {
+		if( erase_selection( ) )
+			return true;
 		if( m_caret >= m_length )
 			return false;
 
 		const std::size_t start = m_caret;
-		right( );
+		step_right( );
 		std::memmove( m_text + start, m_text + m_caret, m_length - m_caret + 1 );
 		m_length -= m_caret - start;
-		m_caret = start;
+		m_caret  = start;
+		m_anchor = start;
 		return true;
 	}
 
-	bool LineEditor::left( ) noexcept {
+	bool LineEditor::step_left( ) noexcept {
 		if( m_caret == 0 )
 			return false;
 
@@ -111,7 +119,7 @@ namespace p2sr::console {
 		return true;
 	}
 
-	bool LineEditor::right( ) noexcept {
+	bool LineEditor::step_right( ) noexcept {
 		if( m_caret >= m_length )
 			return false;
 
@@ -121,16 +129,78 @@ namespace p2sr::console {
 		return true;
 	}
 
-	bool LineEditor::home( ) noexcept {
-		const bool moved = m_caret != 0;
-		m_caret          = 0;
+	bool LineEditor::moved( bool moved, bool extend ) noexcept {
+		if( !extend ) {
+			moved    = moved || m_anchor != m_caret;
+			m_anchor = m_caret;
+		}
 		return moved;
 	}
 
-	bool LineEditor::end( ) noexcept {
-		const bool moved = m_caret != m_length;
-		m_caret          = m_length;
-		return moved;
+	bool LineEditor::left( bool extend ) noexcept {
+		if( !extend && selected( ) ) {
+			m_caret = selection_start( );
+			return moved( true, false );
+		}
+		return moved( step_left( ), extend );
+	}
+
+	bool LineEditor::right( bool extend ) noexcept {
+		if( !extend && selected( ) ) {
+			m_caret = selection_end( );
+			return moved( true, false );
+		}
+		return moved( step_right( ), extend );
+	}
+
+	bool LineEditor::home( bool extend ) noexcept {
+		const bool at_start = m_caret == 0;
+		m_caret             = 0;
+		return moved( !at_start, extend );
+	}
+
+	bool LineEditor::end( bool extend ) noexcept {
+		const bool at_end = m_caret == m_length;
+		m_caret           = m_length;
+		return moved( !at_end, extend );
+	}
+
+	void LineEditor::place( std::size_t offset, bool extend ) noexcept {
+		m_caret = offset < m_length ? offset : m_length;
+		while( m_caret > 0 && continuation( m_text[ m_caret ] ) )
+			--m_caret;
+		moved( true, extend );
+	}
+
+	void LineEditor::select_all( ) noexcept {
+		m_anchor = 0;
+		m_caret  = m_length;
+	}
+
+	std::string LineEditor::selection( ) const {
+		return { m_text + selection_start( ), selection_end( ) - selection_start( ) };
+	}
+
+	bool LineEditor::erase_selection( ) noexcept {
+		if( !selected( ) )
+			return false;
+
+		const std::size_t start = selection_start( );
+		const std::size_t end   = selection_end( );
+		std::memmove( m_text + start, m_text + end, m_length - end + 1 );
+		m_length -= end - start;
+		m_caret  = start;
+		m_anchor = start;
+		return true;
+	}
+
+	void view_field( const LineEditor& editor, field_view_t& view ) noexcept {
+		const std::size_t start = editor.selection_start( );
+		const std::size_t end   = editor.selection_end( );
+		copy_text( view.m_before, sizeof( view.m_before ), editor.text( ), start );
+		copy_text( view.m_marked, sizeof( view.m_marked ), editor.text( ) + start, end - start );
+		copy_text( view.m_after, sizeof( view.m_after ), editor.text( ) + end );
+		view.m_caret_first = editor.caret( ) == start && start != end;
 	}
 
 	// ---- paste ----------------------------------------------------------------------
@@ -290,6 +360,135 @@ namespace p2sr::console {
 		}
 	}
 
+	std::size_t shown_text( const console_line_t& line, char* out, std::size_t capacity ) noexcept {
+		if( capacity == 0 )
+			return 0;
+
+		std::size_t length{ };
+		for( std::size_t at = 0; at < line.m_length && length + 1 < capacity; ++at ) {
+			if( line.m_text[ at ] != '\t' ) {
+				out[ length++ ] = line.m_text[ at ];
+				continue;
+			}
+			// to the next multiple of four columns, counting bytes.
+			do
+				out[ length++ ] = ' ';
+			while( length % 4 != 0 && length + 1 < capacity );
+		}
+		out[ length ] = '\0';
+		return length;
+	}
+
+	// ---- the output's selection -----------------------------------------------------
+
+	namespace {
+		bool before( const log_point_t& left, const log_point_t& right ) noexcept {
+			return left.m_line < right.m_line || ( left.m_line == right.m_line && left.m_offset < right.m_offset );
+		}
+	}
+
+	void OutputSelection::start( log_point_t at ) noexcept {
+		m_anchor = at;
+		m_focus  = at;
+		m_active = true;
+		m_all    = false;
+	}
+
+	void OutputSelection::extend( log_point_t at ) noexcept {
+		if( !m_active || m_all ) {
+			start( at );
+			return;
+		}
+		m_focus = at;
+	}
+
+	void OutputSelection::select_all( ) noexcept {
+		m_active = true;
+		m_all    = true;
+	}
+
+	bool OutputSelection::empty( ) const noexcept {
+		return !m_all && ( !m_active || ( m_anchor.m_line == m_focus.m_line && m_anchor.m_offset == m_focus.m_offset ) );
+	}
+
+	bool OutputSelection::range( std::uint64_t line, std::size_t length, std::size_t& from, std::size_t& to ) const noexcept {
+		if( m_all ) {
+			from = 0;
+			to   = length;
+			return true;
+		}
+		if( empty( ) )
+			return false;
+
+		const log_point_t& first = before( m_focus, m_anchor ) ? m_focus : m_anchor;
+		const log_point_t& last  = before( m_focus, m_anchor ) ? m_anchor : m_focus;
+		if( line < first.m_line || line > last.m_line )
+			return false;
+
+		from = line == first.m_line ? std::min( first.m_offset, length ) : 0;
+		to   = line == last.m_line ? std::min( last.m_offset, length ) : length;
+		return true;
+	}
+
+	std::string selection_text( const ConsoleLog& log, const char* filter, const OutputSelection& selection, std::size_t& lines ) {
+		struct piece_t {
+			std::string m_text;
+			bool        m_continued;
+		};
+		struct copy_t {
+			const char*            m_filter;
+			const OutputSelection* m_selection;
+			std::vector< piece_t > m_pieces;   // the newest first
+			bool                   m_reached;  // a selected line was seen
+		};
+		copy_t copy{ filter, &selection, { }, false };
+		lines = 0;
+		if( selection.empty( ) )
+			return { };
+
+		log.visit(
+		    []( void* context, const console_line_t& line ) {
+			    auto& copy = *static_cast< copy_t* >( context );
+			    if( copy.m_filter && copy.m_filter[ 0 ] && !contains_without_case( line.m_text, copy.m_filter ) )
+				    return true;
+
+			    char              shown[ shown_capacity ];
+			    const std::size_t length = shown_text( line, shown, sizeof( shown ) );
+			    std::size_t       from{ };
+			    std::size_t       to{ };
+			    if( !copy.m_selection->range( line.m_sequence, length, from, to ) )
+				    // older than the selection: nothing further back is in it.
+				    return !copy.m_reached;
+			    copy.m_reached = true;
+			    copy.m_pieces.push_back( { std::string{ shown + from, to - from }, line.m_continued } );
+			    return true;
+		    },
+		    &copy );
+
+		std::string text;
+		for( auto piece = copy.m_pieces.rbegin( ); piece != copy.m_pieces.rend( ); ++piece ) {
+			if( piece != copy.m_pieces.rbegin( ) && !piece->m_continued )
+				text += '\n';
+			text += piece->m_text;
+		}
+		lines = copy.m_pieces.size( );
+		return text;
+	}
+
+	void mark_rows( row_t* rows, std::size_t count, const OutputSelection& selection ) noexcept {
+		for( std::size_t index = 0; index < count; ++index ) {
+			row_t&            row    = rows[ index ];
+			const std::size_t length = std::strlen( row.m_text );
+			std::size_t       from{ };
+			std::size_t       to{ };
+			if( !selection.range( row.m_line, length, from, to ) )
+				from = to = length;
+			copy_text( row.m_before, sizeof( row.m_before ), row.m_text, from );
+			copy_text( row.m_marked, sizeof( row.m_marked ), row.m_text + from, to - from );
+			copy_text( row.m_after, sizeof( row.m_after ), row.m_text + to );
+		}
+	}
+
 	namespace {
 		struct view_walk_t {
 			const view_request_t* m_request;
@@ -306,20 +505,13 @@ namespace p2sr::console {
 		}
 
 		void format( const console_line_t& line, row_t& row ) noexcept {
-			std::size_t length{ };
-			for( std::size_t at = 0; at < line.m_length && length + 1 < row_t::text_capacity; ++at ) {
-				if( line.m_text[ at ] != '\t' ) {
-					row.m_text[ length++ ] = line.m_text[ at ];
-					continue;
-				}
-				// to the next multiple of four columns, counting bytes.
-				do
-					row.m_text[ length++ ] = ' ';
-				while( length % 4 != 0 && length + 1 < row_t::text_capacity );
-			}
-			row.m_text[ length ] = '\0';
+			const std::size_t length = shown_text( line, row.m_text, sizeof( row.m_text ) );
+			std::memcpy( row.m_before, row.m_text, length + 1 );
+			row.m_marked[ 0 ] = '\0';
+			row.m_after[ 0 ]  = '\0';
 			line_color( line, row.m_color );
 			row.m_kind = static_cast< std::int32_t >( line.m_kind );
+			row.m_line = line.m_sequence;
 		}
 
 		bool visit_line( void* context, const console_line_t& line ) {
@@ -342,12 +534,16 @@ namespace p2sr::console {
 				return true;
 			if( walk.m_result.m_rows < walk.m_capacity )
 				format( line, walk.m_rows[ walk.m_result.m_rows++ ] );
-			return true;
+			// without a filter every line matches: the count needs no walk past the rows.
+			return walk.m_result.m_rows < walk.m_capacity || ( request.m_filter && request.m_filter[ 0 ] );
 		}
 
 		view_walk_t walk_log( const ConsoleLog& log, const view_request_t& request, row_t* rows, std::size_t capacity ) {
-			view_walk_t walk{ &request, rows, capacity, request.m_scroll, { }, 0, request.m_scroll == 0 || !request.m_anchored };
+			view_walk_t       walk{ &request, rows, capacity, request.m_scroll, { }, 0, request.m_scroll == 0 || !request.m_anchored };
+			const std::size_t total = log.count( );
 			log.visit( &visit_line, &walk );
+			if( !request.m_filter || !request.m_filter[ 0 ] )
+				walk.m_result.m_matching = std::max( walk.m_result.m_matching, total );
 			return walk;
 		}
 	}
