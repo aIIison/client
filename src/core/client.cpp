@@ -1739,6 +1739,12 @@ namespace p2sr {
 				console_print( g_client.m_coop_lobby.primary( ) ? "[p2sr] coop lobby: started\n" : "[p2sr] coop lobby: couldn't start\n" );
 			}
 			g_client.m_match_lobby.print_status( []( void*, const char* line ) { console_print( "[p2sr] %s\n", line ); }, nullptr );
+			// the invite list (#314): how many friends it lists and how many show their picture.
+			const coop_lobby::CoopLobbyScreen& lobby = g_client.m_coop_lobby;
+			unsigned                           pictures{ };
+			for( std::size_t row = 0; row < lobby.friend_count( ); ++row )
+				pictures += lobby.friend_avatar( row )[ 0 ] ? 1u : 0u;
+			console_print( "[p2sr] coop lobby invite list: %u friends, %u with a picture\n", static_cast< unsigned >( lobby.friend_count( ) ), pictures );
 		} );
 	}
 
