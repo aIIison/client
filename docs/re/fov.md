@@ -239,8 +239,12 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 
 ## Not covered
 
-- **Viewmodel FOV:** covered since #248 (above): the `hold_viewmodel_fov` row and the Video
+- **Viewmodel FOV:** covered since #248 (above): the `hold_viewmodel_fov` feature and the Video
   page's Portal gun field of view.
-- **Across game restarts:** `cl_fov` has no archive flag, so the game starts at 90 every launch.
-  The client doesn't write the game's `config.cfg`.
+- **Across game restarts (#249):** neither `cl_fov` nor `cl_viewmodelfov` has the archive flag,
+  so the game starts at 90 and 50 every launch, and the client never writes the game's
+  `config.cfg`. While `hold_fov` (or `hold_viewmodel_fov`) is on, the client keeps the live value
+  in its own config (`game_options.fov` and `game_options.viewmodel_fov`, settings the Settings
+  screen doesn't list) at every level start and at shutdown, and sets it again on its first frame
+  (`src/features/game_options/remembered_fov.h`). No signature is involved.
 

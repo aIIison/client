@@ -3,6 +3,7 @@
 #include "dropdown.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
+#include "game_options/remembered_fov.h"
 #include "settings/settings_keys.h"
 #include "screen_input.h"
 #include "settings/settings_screen.h"
@@ -542,6 +543,46 @@ namespace p2sr::tests {
 			return pages && console && removed;
 		}
 
+		// #249: the FOVs kept in the client's own config, off the Settings
+		// screen: nothing to restore at first, the range is the Video row's,
+		// an unchanged value isn't written again, and it is there after the
+		// config loads again. the portal gun's (#248) is kept beside it.
+		bool test_remembered_fov( ) {
+			TempFolder folder{ "remembered_fov" };
+			char       line[ 32 ]{ };
+			{
+				Config config;
+				if( !config.load( folder.path( ) ) )
+					return false;
+				RememberedFov fov;
+				if( fov.restore_command( line, sizeof( line ) ) || fov.remember( 105.0f ) || fov.cvar( ) || !fov.install( config, remembered_fov ) )
+					return false;
+
+				const bool empty   = !fov.restore_command( line, sizeof( line ) ) && fov.remembered( ) == 0.0f && std::strcmp( fov.cvar( ), "cl_fov" ) == 0;
+				const bool ranged  = !fov.remember( 30.0f ) && !fov.remember( 200.0f ) && fov.remembered( ) == 0.0f;
+				const bool kept    = fov.remember( 105.0f ) && !fov.remember( 105.0f ) && fov.restore_command( line, sizeof( line ) ) && std::strcmp( line, "cl_fov 105" ) == 0;
+				const bool cramped = !fov.restore_command( line, 4 );
+				const bool hidden  = std::strchr( remembered_fov.m_setting, '.' ) != nullptr && config.find( remembered_fov.m_setting ) != invalid_setting;
+				const bool twice   = fov.install( config, remembered_fov ) && fov.remembered( ) == 105.0f;
+
+				// the portal gun's: its own hidden setting, cvar and range (40 to 90).
+				RememberedFov viewmodel;
+				const bool    gun = viewmodel.install( config, remembered_viewmodel_fov ) && viewmodel.remembered( ) == 0.0f && !viewmodel.remember( 105.0f ) &&
+				                 !viewmodel.remember( 35.0f ) && viewmodel.remember( 70.0f ) && viewmodel.restore_command( line, sizeof( line ) ) &&
+				                 std::strcmp( line, "cl_viewmodelfov 70" ) == 0 && std::strchr( remembered_viewmodel_fov.m_setting, '.' ) != nullptr && fov.remembered( ) == 105.0f;
+				if( !( empty && ranged && kept && cramped && hidden && twice && gun ) ) {
+					std::printf( "  empty=%d ranged=%d kept=%d cramped=%d hidden=%d twice=%d gun=%d\n", empty, ranged, kept, cramped, hidden, twice, gun );
+					return false;
+				}
+			}
+
+			Config        config;
+			RememberedFov fov;
+			RememberedFov viewmodel;
+			return config.load( folder.path( ) ) && fov.install( config, remembered_fov ) && fov.remembered( ) == 105.0f && fov.restore_command( line, sizeof( line ) ) &&
+			       std::strcmp( line, "cl_fov 105" ) == 0 && viewmodel.install( config, remembered_viewmodel_fov ) && viewmodel.remembered( ) == 70.0f;
+		}
+
 		constexpr test_t tests[]{
 		    { "game options bind parts", test_bind_parts },
 		    { "game options values", test_values },
@@ -553,6 +594,7 @@ namespace p2sr::tests {
 		    { "game options choose", test_choose },
 		    { "game options dropdown", test_screen_dropdown },
 		    { "game options screen", test_screen },
+		    { "game options remembered fov", test_remembered_fov },
 		};
 	}
 
