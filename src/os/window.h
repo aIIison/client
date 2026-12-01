@@ -143,7 +143,7 @@ namespace p2sr::os {
 	// to the window the way the keyboard sends them, so a test shows a game
 	// bind running without the user's keyboard, cursor or focus. false for
 	// an invalid window or another character, and on Linux until it is
-	// ported.
+	// ported (#440).
 	bool post_letter_key( void* window, char letter ) noexcept;
 
 	// SDL2, which owns the game's window on Linux, read without its headers:
