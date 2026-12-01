@@ -52,6 +52,7 @@ namespace p2sr::game {
 		// the demo recorder's vtable slots.
 		std::size_t demo_recorder_get_recording_tick_slot{ };
 		std::size_t demo_recorder_start_recording_slot{ };
+		std::size_t demo_recorder_set_signon_state_slot{ };
 		std::size_t demo_recorder_is_recording_slot{ };
 		std::size_t demo_recorder_stop_recording_slot{ };
 

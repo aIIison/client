@@ -312,6 +312,9 @@ namespace p2sr {
 		// whether the engine's demo recorder is recording right now.
 		bool demo_recording( void* recorder ) const noexcept;
 
+		// the game tick the running recording's first tick is.
+		std::int32_t recording_first_tick( void* recorder ) const noexcept;
+
 		// the frame stage Source calls first in every frame (cdll_int.h).
 		static constexpr int frame_start{ 0 };
 
@@ -320,6 +323,7 @@ namespace p2sr {
 		using game_frame_fn_t            = void( P2SR_THISCALL* )( void* self, bool simulating );
 		using start_recording_fn_t       = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
 		using stop_recording_fn_t        = void( P2SR_THISCALL* )( void* self );
+		using set_signon_state_fn_t      = void( P2SR_THISCALL* )( void* self, int state );
 		using accept_input_fn_t          = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
 		using accept_input_pointer_fn_t  = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, const sdk::variant_t* value, int output );
 		using portal_placement_fn_t      = void( P2SR_THISCALL* )( void* self );
@@ -341,6 +345,7 @@ namespace p2sr {
 		static std::atomic< game_frame_fn_t >            m_original_game_frame;
 		static std::atomic< start_recording_fn_t >       m_original_start_recording;
 		static std::atomic< stop_recording_fn_t >        m_original_stop_recording;
+		static std::atomic< set_signon_state_fn_t >      m_original_set_signon_state;
 		static std::atomic< accept_input_fn_t >          m_original_accept_input;
 		static std::atomic< accept_input_pointer_fn_t >  m_original_accept_input_pointer;
 		static std::atomic< portal_placement_fn_t >      m_original_portal_placement;
@@ -355,6 +360,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK GameFrame( void* self P2SR_EDX, bool simulating );
 		static int P2SR_THISCALL_HOOK  StartRecording( void* self P2SR_EDX, const char* name, bool continuously );
 		static void P2SR_THISCALL_HOOK StopRecording( void* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK SetSignonState( void* self P2SR_EDX, int state );
 		static bool P2SR_THISCALL_HOOK AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
 		// the same, for a game that passes variant_t by a hidden pointer (GCC).
 		static bool P2SR_THISCALL_HOOK AcceptInputPointer( void* self P2SR_EDX, const char* input, void* activator, void* caller, const sdk::variant_t* value,
@@ -379,6 +385,11 @@ namespace p2sr {
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugCoopCommand( const sdk::CCommand& command );
+		// coop level timing (#395): the game's transition commands, wrapped,
+		// and every ConVar change (coop_bridge.cpp).
+		static void P2SR_CDECL TransitionVideoCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL TransitionFadeoutCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL ConVarChanged( void* variable, const char* old_text, float old_value );
 
 		// engine_bridge.cpp
 		void watch( );
@@ -437,6 +448,9 @@ namespace p2sr {
 
 		// coop_bridge.cpp
 		void         install_coop( );
+		void         install_coop_level_timing( );
+		void         remove_coop_level_timing( );
+		bool         coop_level_timed( ) const noexcept;
 		void         coop_frame( bool playing );
 		void         coop_game_frame( );
 		void         guest_frame( );
@@ -510,6 +524,7 @@ namespace p2sr {
 		VmtHook m_game_frame;
 		VmtHook m_start_recording;
 		VmtHook m_stop_recording;
+		VmtHook m_set_signon_state;
 		VmtHook m_end_touch;
 		Detour  m_accept_input;
 		Detour  m_portal_placement;
@@ -535,6 +550,7 @@ namespace p2sr {
 		bool                                  m_flags_touched[ 2 ]{ };
 		std::uint32_t                         m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		char                                  m_demo_name[ 260 ]{ };
+		bool                                  m_demo_waiting{ };  // recording, but its first tick isn't recorded yet
 		bool                                  m_playing_demo{ };  // last frame's IsPlayingDemo
 		HeldButtons                           m_held_buttons;     // the '-' lines, found when a demo first stops
 		int                                   m_debug_events{ };
@@ -559,6 +575,13 @@ namespace p2sr {
 		std::uint32_t                         m_end_node_search{ };        // frames until the next search
 		std::int32_t                          m_scoreboard_portals{ -1 };  // the last ScoreboardTempUpdate
 		std::int32_t                          m_scoreboard_centiseconds{ -1 };
+
+		// coop level timing (coop_bridge.cpp, #395).
+		CoopLevelTracker m_coop_level;
+		CommandWrap      m_transition_video;    // playvideo_end_level_transition
+		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
+		const con_var_t* m_primary_fullscreen{ };
+		bool             m_change_callback{ };  // ConVarChanged is installed
 	};
 
 }

@@ -22,6 +22,7 @@ namespace p2sr {
 	std::atomic< EngineBridge::game_frame_fn_t >            EngineBridge::m_original_game_frame{ };
 	std::atomic< EngineBridge::start_recording_fn_t >       EngineBridge::m_original_start_recording{ };
 	std::atomic< EngineBridge::stop_recording_fn_t >        EngineBridge::m_original_stop_recording{ };
+	std::atomic< EngineBridge::set_signon_state_fn_t >      EngineBridge::m_original_set_signon_state{ };
 	std::atomic< EngineBridge::accept_input_fn_t >          EngineBridge::m_original_accept_input{ };
 	std::atomic< EngineBridge::accept_input_pointer_fn_t >  EngineBridge::m_original_accept_input_pointer{ };
 	std::atomic< EngineBridge::portal_placement_fn_t >      EngineBridge::m_original_portal_placement{ };
@@ -394,12 +395,16 @@ namespace p2sr {
 
 		void** start_slot = vmt_slot( recorder, m_signatures->demo_recorder_start_recording_slot );
 		void** stop_slot  = vmt_slot( recorder, m_signatures->demo_recorder_stop_recording_slot );
+		void** state_slot = vmt_slot( recorder, m_signatures->demo_recorder_set_signon_state_slot );
 		m_original_start_recording.store( reinterpret_cast< start_recording_fn_t >( *start_slot ), std::memory_order_release );
 		m_original_stop_recording.store( reinterpret_cast< stop_recording_fn_t >( *stop_slot ), std::memory_order_release );
+		m_original_set_signon_state.store( reinterpret_cast< set_signon_state_fn_t >( *state_slot ), std::memory_order_release );
 		if( !m_start_recording.install( start_slot, reinterpret_cast< void* >( &StartRecording ) ) ||
-		    !m_stop_recording.install( stop_slot, reinterpret_cast< void* >( &StopRecording ) ) ) {
+		    !m_stop_recording.install( stop_slot, reinterpret_cast< void* >( &StopRecording ) ) ||
+		    !m_set_signon_state.install( state_slot, reinterpret_cast< void* >( &SetSignonState ) ) ) {
 			m_start_recording.remove( );
 			m_stop_recording.remove( );
+			m_set_signon_state.remove( );
 			add_problem( "engine bridge: the demo recorder couldn't be hooked; demo_start and demo_stop are off" );
 			return;
 		}
@@ -721,6 +726,7 @@ namespace p2sr {
 		m_portal_placement.remove( );
 		m_accept_input.remove( );
 		m_game_frame.remove( );
+		m_set_signon_state.remove( );
 		m_stop_recording.remove( );
 		m_start_recording.remove( );
 		if( m_file_system && m_demo_folder[ 0 ] )
@@ -736,6 +742,7 @@ namespace p2sr {
 		m_frame_stage_notify.remove( );
 
 		set_debug_events( 0 );
+		remove_coop_level_timing( );
 		m_console_capture.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );
@@ -1046,6 +1053,7 @@ namespace p2sr {
 		if( bridge ) {
 			bridge->m_server_active       = false;
 			bridge->m_server_players[ 0 ] = bridge->m_server_players[ 1 ] = player_state_t{ };
+			bridge->m_coop_level.level_end( );
 		}
 
 		m_original_level_shutdown.load( std::memory_order_acquire )( self );
@@ -1066,13 +1074,27 @@ namespace p2sr {
 		if( !bridge || bridge->m_hooks_removed || self != bridge->m_demo_recorder )
 			return result;
 
-		// the recorder refuses some starts (during playback, for one).
+		// the recorder refuses some starts (during playback, for one). one
+		// that starts in a level records nothing until the full update it
+		// asks for arrives, a few ticks later: demo_start fires then
+		// (SetSignonState), with the tick the demo counts from.
 		if( bridge->demo_recording( self ) ) {
 			copy_text( bridge->m_demo_name, name );
-			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->current_tick( ) } );
+			bridge->m_demo_waiting = true;
 		}
 
 		return result;
+	}
+
+	void P2SR_THISCALL_HOOK EngineBridge::SetSignonState( void* self P2SR_EDX, int state ) {
+		m_original_set_signon_state.load( std::memory_order_acquire )( self, state );
+
+		EngineBridge* bridge = m_instance;
+		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder && state == sdk::signon_state_full && bridge->m_demo_waiting &&
+		    bridge->demo_recording( self ) ) {
+			bridge->m_demo_waiting = false;
+			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->recording_first_tick( self ) } );
+		}
 	}
 
 	void P2SR_THISCALL_HOOK EngineBridge::StopRecording( void* self P2SR_EDX ) {
@@ -1084,12 +1106,25 @@ namespace p2sr {
 			was_recording = bridge->demo_recording( self );
 			if( was_recording )
 				ticks = call_virtual< int >( self, bridge->m_signatures->demo_recorder_get_recording_tick_slot );
+
+			// a recording stopped before its first tick still had a start.
+			if( was_recording && bridge->m_demo_waiting )
+				bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->current_tick( ) } );
+			bridge->m_demo_waiting = false;
 		}
 
 		m_original_stop_recording.load( std::memory_order_acquire )( self );
 
 		if( was_recording && m_instance == bridge )
 			bridge->m_events->dispatch( demo_stop_event_t{ bridge->m_demo_name, ticks } );
+	}
+
+	// the game tick the running recording's first tick is: the recorder
+	// counts the client's ticks from the full update it began with, so the
+	// client's tick less the recording's is that tick (docs/re/engine_events.md).
+	std::int32_t EngineBridge::recording_first_tick( void* recorder ) const noexcept {
+		const std::int32_t client = m_client_globals && *m_client_globals ? ( *m_client_globals )->m_tick_count : current_tick( );
+		return client - call_virtual< int >( recorder, m_signatures->demo_recorder_get_recording_tick_slot );
 	}
 
 	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value,

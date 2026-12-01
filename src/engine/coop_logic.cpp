@@ -142,6 +142,32 @@ namespace p2sr {
 		return true;
 	}
 
+	void CoopLevelTracker::level_end( ) noexcept {
+		m_faded        = false;
+		m_resumed      = false;
+		m_transitioned = false;
+	}
+
+	void CoopLevelTracker::fadeout( ) noexcept {
+		m_faded = true;
+	}
+
+	bool CoopLevelTracker::fullscreen( std::int32_t value, bool timed ) noexcept {
+		if( !timed || value != 0 || !m_faded || m_resumed )
+			return false;
+
+		m_resumed = true;
+		return true;
+	}
+
+	bool CoopLevelTracker::transition( bool timed ) noexcept {
+		if( !timed || m_transitioned )
+			return false;
+
+		m_transitioned = true;
+		return true;
+	}
+
 	void CoopPartnerTracker::frame( coop_role_t role, bool splitscreen, bool present, float now ) noexcept {
 		if( role != m_role || splitscreen != m_splitscreen ) {
 			m_role        = role;
