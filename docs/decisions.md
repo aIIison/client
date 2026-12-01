@@ -29,6 +29,20 @@ shows "Campaign run: <category>" in place of the chamber list; Start loads that 
 players out of challenge mode, so the fullgame timer's coop start rule fires. A host who already
 plays with a partner starts at once, its online session switched to the campaign first.
 
+### 2026-12-01 · maintainer · p2boost's DXVK is an option loaded from the client folder
+**Decision:** p2boost's tested DXVK build becomes a setting that is off by default and not yet
+approved for runs. It is loaded at start from the client's own folder before the game would load
+its DXVK, never by replacing or writing the game's file. The binary is pinned, fetched by a script
+with its license notice and never committed; if it can't be used the game keeps its own DXVK and
+the status says why. Benchmarks aren't repeated: p2boost's numbers are for the same file.
+**Means:** [#383](https://github.com/aIIison/client/issues/383): row `newer_dxvk`
+(`pending_approval`, group `client` so `p2sr_performance`, which can't unload it, leaves it alone)
+and *Settings → Client → Performance → Newer DXVK*. The core loads `<client>/dxvk/dxvk_d3d9.dll`
+right after reading the config, inside `p2sr.exe`'s start and before `launcher.dll`; the row then
+says whether this run has it (what the run badge reads) and the setting what the next start
+loads. `scripts/lib/dxvk.ps1` fetches DXVK 3.0.2 for `install.ps1` and `package.ps1`
+(THIRD_PARTY_NOTICES.md); docs/performance.md and docs/re/renderer.md describe it. Linux port: #389.
+
 ### 2026-12-01 · maintainer · The client's wiring is split by area, and binds members in one line
 **Decision:** following the entry on focused files below, `core/client.cpp` no longer holds
 every feature's wiring, and the context lambdas that only cast the context back to call a

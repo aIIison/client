@@ -93,7 +93,7 @@ namespace p2sr {
 		tool_sources.m_state     = &m_game_state;
 		tool_sources.m_user_data = m_user_data.c_str( );
 		// savestates (#208): the game's own save and load, which the engine
-		// bridge keeps in this folder (install_savestates, at the first frame).
+		// bridge keeps in this folder (install_save_redirect, at the first frame).
 		std::error_code savestate_error;
 		m_savestate_folder = ( std::filesystem::u8path( m_user_data ) / "savestates" ).u8string( );
 		std::filesystem::create_directories( std::filesystem::u8path( m_savestate_folder ), savestate_error );
@@ -118,7 +118,7 @@ namespace p2sr {
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
 			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;
 		require( practice_ready, "practice tools unavailable: their key settings or listeners couldn't be added" );
-		// the redirect itself goes in at the first frame (install_savestates),
+		// the redirect itself goes in at the first frame (install_save_redirect),
 		// which takes the row away again on an OS without its slots; until
 		// then nothing can be saved anyway.
 		require( feature_t::savestates, practice_ready && savestate_folder,

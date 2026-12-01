@@ -35,7 +35,7 @@ namespace p2sr {
 	void Client::connect_console( void* context, const frame_event_t& ) {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
-		client.install_savestates( );
+		client.install_save_redirect( );
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );

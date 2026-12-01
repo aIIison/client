@@ -5,6 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'lib/dxvk.ps1')
 
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
 $core = if ($IsLinux) { 'p2sr_core.so' } else { 'p2sr_core.dll' }
@@ -48,6 +49,8 @@ foreach ($folder in 'ui', 'triggers', 'mods') {
     if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
     Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
 }
+# the newer DXVK the Newer DXVK setting loads (#383).
+Copy-BundledDxvk -Repository $repo -ClientFolder $Destination
 $pdb = Join-Path $BuildDirectory 'p2sr_core.pdb'
 if (-not $IsLinux -and (Test-Path -LiteralPath $pdb)) {
     Copy-Item -LiteralPath $pdb -Destination (Join-Path $Destination 'p2sr_core.pdb') -Force

@@ -164,11 +164,19 @@ Both stay inside `platform/` (AGENTS.md: only `engine/`, `platform/`, `fixes/`, 
 ### Loading a different DXVK without touching the game folder
 
 Because shaderapivk imports `DXVK_D3D9.DLL` by bare name, the Windows loader resolves it
-against modules already loaded under that name. If `p2sr.exe` loads
-`<client>\dxvk\dxvk_d3d9.dll` by full path before the engine loads shaderapivk, that copy
-should be used and `bin\dxvk_d3d9.dll` never loaded. This is how the plan's Wave 4 DXVK upgrade
-can work without replacing the game's file. `inferred` from documented loader behaviour; confirm
-in the game (check which `dxvk_d3d9.dll` path is loaded).
+against modules already loaded under that name. When `<client>\dxvk\dxvk_d3d9.dll` is loaded by
+full path before the engine loads shaderapivk, that copy is used and `bin\dxvk_d3d9.dll` is never
+loaded. This is how *Newer DXVK* (#383, `newer_dxvk`) works without replacing the game's file:
+the core loads the copy while `p2sr.exe` starts it, before `launcher.dll`.
+
+- **Evidence:** `tests/game/newer_dxvk.ps1` on Windows (2026-12-01), two hidden runs through an
+  installed client. With the row on, the boot log's module list shows exactly one
+  `dxvk_d3d9.dll`, `<client>\dxvk\dxvk_d3d9.dll`, loaded right after `p2sr_core.dll`; the game
+  reached the main menu and a chamber, and DXVK's log in the run's `logs/` says `DXVK: v3.0.2`.
+  With it off, the only one is `bin\DXVK_D3D9.DLL`, loaded by the engine. The 202 files in `bin\`
+  hashed the same before and after. (On that machine `bin\dxvk_d3d9.dll` was already p2boost's
+  3.0.2, see the table above, so the paths and not the version tell the runs apart.)
+- **Confidence:** observed. **Status:** verified (Windows, in the game). Linux: #389.
 
 ---
 
