@@ -61,19 +61,7 @@ namespace p2sr::console {
 		remove( );
 		m_sources = sources;
 		if( m_sources.m_config ) {
-			Config& config = *m_sources.m_config;
-			m_key_setting  = config.find( key_setting );
-			if( m_key_setting == invalid_setting ) {
-				setting_info_t key{ };
-				key.m_name        = key_setting;
-				key.m_owner       = "client";
-				key.m_section     = "Console";
-				key.m_label       = "Open the console";
-				key.m_description = "Open and close the client's console, as the game's console key (toggleconsole) also does.";
-				key.m_type        = setting_type_t::key;
-				key.m_default     = settings::key_none;
-				m_key_setting     = config.add( key );
-			}
+			Config& config   = *m_sources.m_config;
 			m_height_setting = config.find( height_setting );
 			if( m_height_setting == invalid_setting ) {
 				setting_info_t height{ };
@@ -764,8 +752,6 @@ namespace p2sr::console {
 					add( code );
 			}
 		}
-		if( m_sources.m_config && m_key_setting != invalid_setting )
-			add( m_sources.m_config->key( m_key_setting ) );
 
 		m_keys[ 0 ].store( keys[ 0 ], std::memory_order_relaxed );
 		m_keys[ 1 ].store( keys[ 1 ], std::memory_order_relaxed );

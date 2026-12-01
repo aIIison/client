@@ -53,7 +53,7 @@ namespace p2sr::sandbox {
 			else if( argument == "--options" ) {
 				options.m_game_options = true;
 				const std::string page = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( page == "video" || page == "audio" || page == "controls" )
+				if( page == "video" || page == "audio" || page == "controls" || page == "binds" )
 					options.m_options_page = arguments[ ++index ];
 			} else if( argument == "--triggers" ) {
 				options.m_triggers       = true;
@@ -141,7 +141,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_settings ), m_triggers( m_ui, m_config, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_cm_finish( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_settings ), m_triggers( m_ui, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_cm_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 

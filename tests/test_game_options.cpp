@@ -3,8 +3,10 @@
 #include "dropdown.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
+#include "game_options/old_keys.h"
 #include "game_options/remembered_cvar.h"
 #include "settings/settings_keys.h"
+#include "settings/settings_model.h"
 #include "screen_input.h"
 #include "settings/settings_screen.h"
 #include "test_support.h"
@@ -243,7 +245,8 @@ namespace p2sr::tests {
 				return text;
 			};
 			const bool navigation = names( page_t::video ) == "Display, Quality, Field of view" && names( page_t::audio ) == "Volume, Voice" &&
-			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Coop, Game" && count == 11;
+			                        names( page_t::controls ) == "Mouse" &&
+			                        names( page_t::binds ) == "Movement, Portal gun, Interaction, Run, Practice, Triggers, Coop, Game" && count == 14;
 
 			// each option's row once, in a listed sub-section, after its heading.
 			bool        every   = true;
@@ -265,12 +268,12 @@ namespace p2sr::tests {
 			}
 			every = every && options == GameOptionsModel::option_count( );
 
-			const bool found = model.find_section( page_t::controls, "Portal gun" ) == 2 && model.find_section( page_t::video, "Voice" ) == -1;
-			const bool row   = row_of( model, "Fire orange portal" )->m_section == 2 && row_of( model, "Zoom" )->m_section == 3 && row_of( model, "Voice volume" )->m_section == 1;
+			const bool found = model.find_section( page_t::binds, "Portal gun" ) == 1 && model.find_section( page_t::video, "Voice" ) == -1;
+			const bool row   = row_of( model, "Fire orange portal" )->m_section == 1 && row_of( model, "Zoom" )->m_section == 2 && row_of( model, "Voice volume" )->m_section == 1;
 
 			if( !( navigation && every && found && row ) )
 				std::printf( "\n  navigation=%d every=%d found=%d row=%d (%s | %s | %s)\n", navigation, every, found, row, names( page_t::video ).c_str( ), names( page_t::audio ).c_str( ),
-				             names( page_t::controls ).c_str( ) );
+				             names( page_t::binds ).c_str( ) );
 			return navigation && every && found && row;
 		}
 
@@ -288,10 +291,10 @@ namespace p2sr::tests {
 			const bool volume = model.matching_rows( page_t::audio ) == 1 && model.matching_rows( page_t::video ) == 0 && *model.section_count( ) == sections && row_of( model, "Music volume" ) &&
 			                    !row_of( model, "Master volume" ) && std::strcmp( model.query( ), "MUSIC" ) == 0;
 
-			// by sub-section and by variable too: Controls' Portal gun lists
+			// by sub-section and by variable too: Binds' Portal gun lists
 			// both of its keys, Video the row named after it.
 			model.set_query( "portal gun" );
-			const bool section = model.matching_rows( page_t::controls ) == 2 && model.matching_rows( page_t::video ) == 0 && row_of( model, "Fire blue portal" );
+			const bool section = model.matching_rows( page_t::binds ) == 2 && model.matching_rows( page_t::video ) == 0 && row_of( model, "Fire blue portal" );
 			model.set_query( "fps_max" );
 			const bool variable = model.matching_rows( page_t::video ) == 1 && row_of( model, "FPS cap" ) && model.rows( )[ 0 ].m_heading &&
 			                      std::strcmp( model.rows( )[ 0 ].m_label, "Display" ) == 0;
@@ -644,7 +647,8 @@ namespace p2sr::tests {
 			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) )
 				return false;
 
-			const bool pages = settings.page_count( ) == 3 && std::strcmp( settings.pages( )[ 0 ].m_id, "video" ) == 0 && std::strcmp( settings.pages( )[ 2 ].m_label, "Controls" ) == 0;
+			const bool pages = settings.page_count( ) == 4 && std::strcmp( settings.pages( )[ 0 ].m_id, "video" ) == 0 && std::strcmp( settings.pages( )[ 2 ].m_label, "Controls" ) == 0 &&
+			                   std::strcmp( settings.pages( )[ 3 ].m_label, "Binds" ) == 0;
 
 			std::string printed;
 			const auto  print = []( void* context, const char* line ) {
@@ -721,7 +725,87 @@ namespace p2sr::tests {
 			       fps.install( config, remembered_fps_max ) && fps.remembered( ) == 144.0f;
 		}
 
+		// #424: every key a player binds is a game bind on the Binds page,
+		// the client's actions too, and no other page has one.
+		bool test_binds_page( ) {
+			fake_game_t game                           = sample_game( );
+			game.m_binds[ settings::key_named( "r" ) ] = "p2sr_restart";
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			bool        only_binds = true;
+			std::size_t keys{ };
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				const option_row_t& row = model.rows( )[ index ];
+				if( row.m_heading )
+					continue;
+				const bool key = row.m_kind == static_cast< std::int32_t >( option_kind_t::key );
+				only_binds     = only_binds && key == ( row.m_page == static_cast< std::int32_t >( page_t::binds ) );
+				keys += key ? 1 : 0;
+			}
+			const char* const client[]{ "p2sr_restart",
+			                            "p2sr_practice save_bookmark",
+			                            "p2sr_practice load_bookmark",
+			                            "p2sr_practice save_savestate",
+			                            "p2sr_practice load_savestate",
+			                            "p2sr_practice noclip",
+			                            "p2sr_practice timescale",
+			                            "p2sr_practice restart_segment",
+			                            "p2sr_practice loop_bookmarks",
+			                            "p2sr_practice loop_splits",
+			                            "p2sr_trigger edit",
+			                            "p2sr_trigger zone",
+			                            "toggleconsole" };
+			bool              all = true;
+			for( const char* command : client )
+				all = all && model.find( command ) != GameOptionsModel::option_count( );
+			// every old key setting's command has its row there.
+			for( const old_key_t& old : old_keys )
+				all = all && model.find( old.m_command ) != GameOptionsModel::option_count( );
+
+			const bool restart = model.keys_of( "p2sr_restart" ) == "r" && row_of( model, "Restart" ) && !row_of( model, "Restart" )->m_conflict;
+			return only_binds && keys > 13 && all && restart;
+		}
+
+		// #424: an old key setting becomes a game bind once, over what the
+		// game bound to the key (the old listener took it first), unless it
+		// runs the command already; every old setting is cleared, so the
+		// next start does nothing.
+		bool test_old_keys( ) {
+			fake_game_t game                            = sample_game( );
+			game.m_binds[ settings::key_named( "g" ) ]  = "+mouse_menu";
+			game.m_binds[ settings::key_named( "F8" ) ] = "say hi; p2sr_trigger zone";
+			Config config;
+			config.add( { "noclip_key", "client", "Practice", "Noclip", "An old key.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr } );
+			config.add( { "timescale_key", "client", "Practice", "Timescale", "An old key.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr } );
+			config.set_key( config.find( "noclip_key" ), settings::key_named( "v" ) );
+			config.set_key( config.find( "timescale_key" ), settings::key_named( "g" ) );
+
+			const sources_t   sources = game.sources( );
+			const std::size_t made    = move_old_keys( config, sources );
+			// noclip on V, the timescale over G's +mouse_menu, restart on its
+			// old default R, the editor on F7; F8 runs its command already.
+			const bool bound = made == 4 && game.m_binds[ settings::key_named( "v" ) ] == "p2sr_practice noclip" && game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" &&
+			                   game.m_binds[ settings::key_named( "F7" ) ] == "p2sr_trigger edit" && game.m_binds[ settings::key_named( "F8" ) ] == "say hi; p2sr_trigger zone" &&
+			                   game.m_binds[ settings::key_named( "g" ) ] == "p2sr_practice timescale";
+			bool cleared = true;
+			for( const old_key_t& old : old_keys )
+				cleared = cleared && config.find( old.m_setting ) != invalid_setting && config.key( config.find( old.m_setting ) ) == settings::key_none;
+
+			// the player moved R to something else since: nothing comes back.
+			game.m_binds[ settings::key_named( "r" ) ] = "";
+			const bool once                            = move_old_keys( config, sources ) == 0 && game.m_binds[ settings::key_named( "r" ) ].empty( );
+
+			// never listed in Settings.
+			bool hidden = true;
+			for( const old_key_t& old : old_keys )
+				hidden = hidden && !settings::SettingsModel::listed( *config.info( config.find( old.m_setting ) ) );
+			return bound && cleared && once && hidden;
+		}
+
 		constexpr test_t tests[]{
+		    { "game options binds page", test_binds_page },
+		    { "game options old keys to game binds", test_old_keys },
 		    { "game options bind parts", test_bind_parts },
 		    { "game options values", test_values },
 		    { "game options typed numbers clamped", test_typed_clamped },

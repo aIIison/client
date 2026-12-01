@@ -99,6 +99,11 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::listed( const setting_info_t& info ) noexcept {
+		// the client's keys are game binds on the Binds page (#424); its
+		// old key settings stay only to move a player's keys there.
+		if( info.m_type == setting_type_t::key && info.m_owner && std::strcmp( info.m_owner, client_owner ) == 0 )
+			return false;
+
 		return info.m_name && !std::strchr( info.m_name, '.' ) && !hud::single_layout_setting( info.m_name );
 	}
 

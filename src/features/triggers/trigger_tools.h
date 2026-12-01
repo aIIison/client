@@ -4,7 +4,6 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
-#include "hotkeys/hotkeys.h"
 #include "trigger_editor.h"
 #include "ui.h"
 #include "world_draw.h"
@@ -17,8 +16,9 @@
 #include <vector>
 
 // the trigger editor and the trigger view (task 3.13), both practice only:
-// - the editor (row trigger_editor): a key drops a split zone where the
-//   player stands, another opens the editor panel (screens/triggers/
+// - the editor (row trigger_editor): p2sr_trigger zone, bound on the Binds
+//   page (#424), drops a split zone where the player stands, p2sr_trigger
+//   edit opens the editor panel (screens/triggers/
 //   editor.rml), where zone faces are dragged with the mouse in the world,
 //   entity inputs that just fired become splits, and rules are renamed,
 //   reordered and set to start, split or stop. Saving writes
@@ -34,12 +34,6 @@
 // all, and while both are off nothing is drawn or listened to but map loads
 // and level ends. All calls on the game thread.
 namespace p2sr::triggers {
-	// the key settings and their defaults (the engine's codes for F7 and F8).
-	inline constexpr const char*  editor_key_setting{ "trigger_editor_key" };
-	inline constexpr const char*  zone_key_setting{ "trigger_zone_key" };
-	inline constexpr std::int32_t default_editor_key{ 98 };
-	inline constexpr std::int32_t default_zone_key{ 99 };
-
 	// how near a drag handle a click must be, in pixels.
 	inline constexpr float handle_pick_radius{ 16.0f };
 
@@ -62,13 +56,14 @@ namespace p2sr::triggers {
 
 	struct tools_sources_t {
 		Events*             m_events;
-		Config*             m_config;   // the key settings; null: no keys
-		hotkeys::Hotkeys*   m_hotkeys;  // null: no keys
-		Ui*                 m_ui;       // the panel; null: the console command only
-		const game_state_t* m_state;    // where the player stands and the coop role
+		Ui*                 m_ui;     // the panel; null: the console command only
+		const game_state_t* m_state;  // where the player stands and the coop role
 		const char*         m_user_data;
 		WorldDraw*          m_draw;  // the overlay; null draws nothing
 
+		// the command the game binds to an engine key code, so the keys bound
+		// to p2sr_trigger edit and zone work in the open panel; null: Escape only.
+		const char* ( *m_binding )( void* context, std::int32_t code );
 		// the engine's view, for dragging with the mouse; null: no dragging.
 		bool ( *m_view )( void* context, view_matrix_t& matrix, float& width, float& height );
 		// the current mode, for the practice-only message.
@@ -93,9 +88,8 @@ namespace p2sr::triggers {
 		TriggerTools( const TriggerTools& )            = delete;
 		TriggerTools& operator=( const TriggerTools& ) = delete;
 
-		// adds the key settings and binds them, listens for map loads, and
-		// registers the panel when there is a Ui. false when the listener,
-		// the keys or the panel were refused.
+		// listens for map loads and registers the panel when there is a Ui.
+		// false when the listener or the panel was refused.
 		bool install( const tools_sources_t& sources );
 		void remove( );
 
@@ -179,8 +173,6 @@ namespace p2sr::triggers {
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_level_end( void* context, const level_end_event_t& event );
 		static void on_entity_input( void* context, const entity_input_event_t& event );
-		static void on_editor_key( void* context );
-		static void on_zone_key( void* context );
 
 		// trigger_tools.cpp
 		bool begin( );
@@ -205,8 +197,6 @@ namespace p2sr::triggers {
 		bool          m_view_loaded{ };
 		bool          m_drawn{ };  // our shapes are in the overlay
 		handle_t      m_drag{ handle_t::count };
-		setting_id_t  m_editor_key{ invalid_setting };
-		setting_id_t  m_zone_key{ invalid_setting };
 
 		// the panel's data model; the rows are made at install and never
 		// resized, so the UI's pointers to them stay valid.

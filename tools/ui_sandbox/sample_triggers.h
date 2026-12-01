@@ -23,7 +23,7 @@
 namespace p2sr::sandbox {
 	class SampleTriggers {
 	public:
-		SampleTriggers( Ui& ui, Config& config, settings::SettingsScreen& settings );
+		SampleTriggers( Ui& ui, settings::SettingsScreen& settings );
 		~SampleTriggers( );
 		SampleTriggers( const SampleTriggers& )            = delete;
 		SampleTriggers& operator=( const SampleTriggers& ) = delete;
@@ -37,7 +37,6 @@ namespace p2sr::sandbox {
 
 	private:
 		Ui&                            m_ui;
-		Config&                        m_config;
 		settings::SettingsScreen&      m_settings;
 		Events                         m_events;
 		game_state_t                   m_state{ };

@@ -5,7 +5,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demo_positions.cpp
   src/features/demos/demos.cpp
   src/features/demos/engine_demo_recorder.cpp
-  src/features/hotkeys/hotkeys.cpp
   src/features/ghost/ghost.cpp
   src/features/ghost/ghost_format.cpp
   src/features/hud/hud.cpp
@@ -41,6 +40,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/triggers/triggers_update.cpp
   src/features/game_options/game_options_model.cpp
   src/features/game_options/game_options_screen.cpp
+  src/features/game_options/old_keys.cpp
   src/features/game_options/remembered_cvar.cpp
   src/features/chamber_backdrop.cpp
   src/features/display_format.cpp

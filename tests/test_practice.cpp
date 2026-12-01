@@ -1,6 +1,5 @@
 #include "config.h"
 #include "events.h"
-#include "hotkeys/hotkeys.h"
 #include "practice/practice.h"
 #include "practice/practice_logic.h"
 #include "test_support.h"
@@ -213,35 +212,23 @@ namespace p2sr::tests {
 			return refused && on && back && engine.m_commands.empty( );
 		}
 
-		// #269: every tool from a key in Settings, Practice, with the player
-		// told in a toast: the bookmark slot setting, noclip, the timescale
-		// switch and a loop between bookmarks 1 and 2.
+		// #269, #424: every tool from a game bind of p2sr_practice <action>,
+		// with the player told in a toast: the bookmark slot setting, noclip,
+		// the timescale switch and a loop between bookmarks 1 and 2.
 		bool test_practice_keys( ) {
-			fake_engine_t    engine;
-			Events           events;
-			Config           config;
-			hotkeys::Hotkeys keys;
-			if( !keys.install( config, []( void* ) { return true; }, nullptr ) )
-				return false;
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
-			engine.m_mode              = run_mode_t::practice;
-			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_hotkeys          = &keys;
+			engine.m_mode = run_mode_t::practice;
 			Practice practice;
-			if( !practice.install( sources ) )
+			if( !practice.install( fake_sources( engine, events, config ) ) || practice.action( "fly" ) || practice.action( nullptr ) )
 				return false;
 
-			const char* const names[]{ bookmark_save_key_setting, bookmark_load_key_setting, noclip_key_setting, timescale_key_setting, loop_key_setting };
-			std::int32_t      code = 30;
-			for( const char* name : names ) {
-				if( !config.set_key( config.find( name ), code++ ) )
-					return false;
-			}
-			const auto press = [ & ]( std::int32_t key ) {
-				keys.key( key, true );
-				keys.key( key, false );
+			const auto press = [ & ]( const char* action ) {
+				practice.action( action );
 			};
-			constexpr std::int32_t save = 30, load = 31, noclip = 32, timescale = 33, loop = 34;
+			constexpr const char *save = "save_bookmark", *load = "load_bookmark", *noclip = "noclip", *timescale = "timescale", *loop = "loop_bookmarks";
 
 			// the slot setting picks the bookmark the keys use.
 			if( !config.set_integer( config.find( bookmark_slot_setting ), 3 ) )
@@ -282,7 +269,6 @@ namespace p2sr::tests {
 			const bool run = engine.m_teleports.size( ) == teleports;
 
 			practice.remove( );
-			keys.remove( );
 			return slot && tools && needs && looping && stopped && run;
 		}
 
@@ -343,22 +329,18 @@ namespace p2sr::tests {
 
 		// #208: savestates are the game's own save and load under the slot's
 		// savestate name; a load needs the file in the savestates folder, run
-		// mode and a switched-off row refuse, and the keys use the slot setting.
+		// mode and a switched-off row refuse, and the binds use the slot setting.
 		bool test_practice_savestates( ) {
 			char       name[ 32 ];
 			const bool names = savestate_name( 3, name, sizeof( name ) ) && std::strcmp( name, "p2sr_savestate_3" ) == 0 && !savestate_name( 0, name, sizeof( name ) ) &&
 			                   !savestate_name( bookmark_slots + 1, name, sizeof( name ) ) && !savestate_name( 1, name, 8 );
 
-			TempFolder       folder{ "savestates" };
-			fake_engine_t    engine;
-			Events           events;
-			Config           config;
-			hotkeys::Hotkeys keys;
-			if( !keys.install( config, []( void* ) { return true; }, nullptr ) )
-				return false;
+			TempFolder    folder{ "savestates" };
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_hotkeys          = &keys;
 			sources.m_savestates       = folder.path( );
 			Practice practice;
 			if( !practice.install( sources ) )
@@ -384,18 +366,12 @@ namespace p2sr::tests {
 			const bool off = engine.m_commands.size( ) == 2 && engine.said( "savestates is off" );
 			engine.m_rows  = true;
 
-			// the keys: slot 2 from the setting, told in a toast.
-			if( !config.set_key( config.find( savestate_save_key_setting ), 40 ) || !config.set_key( config.find( savestate_load_key_setting ), 41 ) ||
-			    !config.set_integer( config.find( savestate_slot_setting ), 2 ) )
+			// the binds' actions: slot 2 from the setting, told in a toast.
+			if( !config.set_integer( config.find( savestate_slot_setting ), 2 ) || !practice.action( "save_savestate" ) || !practice.action( "load_savestate" ) )
 				return false;
-			for( const std::int32_t key : { 40, 41 } ) {
-				keys.key( key, true );
-				keys.key( key, false );
-			}
 			const bool pressed = engine.m_commands.size( ) == 4 && engine.m_commands[ 2 ] == "save p2sr_savestate_2" && engine.m_commands[ 3 ] == "load p2sr_savestate_2" &&
 			                     !engine.m_toasts.empty( ) && engine.m_toasts.back( ) == "loading savestate 2";
 			practice.remove( );
-			keys.remove( );
 			return names && run && missing && loaded && off && pressed;
 		}
 
@@ -462,22 +438,17 @@ namespace p2sr::tests {
 			if( !write_file( triggers::user_path( folder.path( ), "sp_a1_intro3" ), triggers::write_set( zone_set( ) ) ) )
 				return false;
 
-			fake_engine_t    engine;
-			Events           events;
-			Config           config;
-			hotkeys::Hotkeys keys;
-			if( !keys.install( config, []( void* ) { return true; }, nullptr ) )
-				return false;
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			practice_sources_t sources = fake_sources( engine, events, config );
-			sources.m_hotkeys          = &keys;
 			sources.m_user_data        = folder.path( );
 			Practice practice;
-			if( !practice.install( sources ) || !config.set_key( config.find( split_loop_key_setting ), 50 ) )
+			if( !practice.install( sources ) )
 				return false;
 			const auto press = [ & ]( ) {
-				keys.key( 50, true );
-				keys.key( 50, false );
+				practice.action( "loop_splits" );
 			};
 			const setting_id_t start = config.find( split_loop_start_setting ), end = config.find( split_loop_end_setting );
 
@@ -514,7 +485,6 @@ namespace p2sr::tests {
 			press( );
 			const bool same = !practice.looping( ) && engine.m_toasts.back( ) == "segment: pick two different split zones of this map in Loop start split and Loop end split";
 			practice.remove( );
-			keys.remove( );
 			return run && listed && defaults && stopped && picked && same;
 		}
 
