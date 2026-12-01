@@ -10,7 +10,9 @@
 		got as far as its manifest, so its kind isn't known. A first-party mod
 		(the client's own mods/ folder, #174) is badged "Built in" and offers no
 		delete action. The navigation is Settings'
-		own (SettingsScreen::bind_navigation), bound into this model.
+		own (SettingsScreen::bind_navigation), bound into this model; under
+		this page it lists every mod by its manifest name as a sub-section,
+		and the one picked (subsection) shows.
 	-->
 	<style>
 		.mods-heading {
@@ -101,7 +103,12 @@
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div class="nav-page" data-event-click="settings()">Client</div>
-				<div class="nav-page" data-for="page : pages" data-class-selected="page.id == 'mods'" data-event-click="page(page.index)">{{ page.label }}</div>
+				<div data-for="page : pages">
+					<div class="nav-page" data-class-selected="page.id == 'mods'" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections" data-if="page.id == 'mods'">
+						<div class="nav-section" data-for="mod : mods" data-class-selected="mod.index == subsection" data-event-click="subsection(mod.index)">{{ mod.name }}</div>
+					</div>
+				</div>
 			</div>
 			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
@@ -116,7 +123,7 @@
 			<div class="settings-list">
 				<div class="mods-empty" data-if="mods.size == 0">No mods yet. To add one, put its folder in {{ folder }}.</div>
 				<div data-for="mod : mods">
-					<div class="mod">
+					<div class="mod" data-if="mod.index == subsection">
 						<div class="mod-text">
 							<div class="mod-title">
 								<span class="setting-label">{{ mod.name }}</span><span class="mod-version" data-if="mod.version != ''">{{ mod.version }}</span>

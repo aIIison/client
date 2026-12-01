@@ -1405,6 +1405,45 @@ namespace p2sr::tests {
 			       document.find( "Fullgame" ) == std::string::npos;
 		}
 
+		// #327: every page under the navigation shows one sub-section at a
+		// time, as the list does. each page's model keeps its own; opening a
+		// page starts it at the one asked for (the first by default), and a
+		// model given back frees its slot.
+		bool test_settings_subsections( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen screen( config, ui );
+			const ui_model_t         video = ui.create_model( "sample_video" );
+			const ui_model_t         mods  = ui.create_model( "sample_mods" );
+			if( !screen.install( ) || !screen.bind_navigation( video ) || !screen.bind_navigation( mods ) || !screen.add_page( "video", "Video", "sample_video" ) ||
+			    !screen.add_page( "mods", "Mods", "sample_mods" ) )
+				return false;
+
+			const bool first = screen.subsection( video ) == 0 && screen.subsection( mods ) == 0;
+			screen.set_subsection( video, 2 );
+			screen.set_subsection( mods, -1 );
+			const bool picked = screen.subsection( video ) == 2 && screen.subsection( mods ) == 0;
+			const bool opened = screen.show( 1, 3 ) && screen.subsection( mods ) == 3 && screen.show( 0 ) && screen.subsection( video ) == 0 && !screen.show( 2, 1 );
+
+			screen.unbind_navigation( video );
+			const ui_model_t other = ui.create_model( "sample_other" );
+			const bool       freed = screen.subsection( video ) == -1 && screen.bind_navigation( other ) && screen.subsection( other ) == 0 && screen.subsection( mods ) == 0;
+
+			// each page's document lists its sub-sections under its own entry.
+			bool listed = true;
+			for( const char* path : { "../src/ui/screens/game_options/game_options.rml", "../src/ui/screens/mods/mods.rml", "../src/ui/screens/triggers/triggers.rml" } ) {
+				const std::string document = read_text( fixture_path( path ) );
+				listed                     = listed && document.find( "nav-sections" ) != std::string::npos && document.find( "subsection" ) != std::string::npos;
+			}
+
+			ui.destroy_model( video );
+			ui.destroy_model( mods );
+			ui.destroy_model( other );
+			if( !( first && picked && opened && freed && listed ) )
+				std::printf( "\n  first=%d picked=%d opened=%d freed=%d listed=%d\n", first, picked, opened, freed, listed );
+			return first && picked && opened && freed && listed;
+		}
+
 		// - and + move a number by its step and stop at the range's ends.
 		bool test_settings_steps( ) {
 			Config config;
@@ -1668,6 +1707,7 @@ namespace p2sr::tests {
 		    { "dropdown", test_dropdown },
 		    { "settings dropdown", test_settings_dropdown },
 		    { "settings no profiles", test_settings_no_profiles },
+		    { "settings subsections", test_settings_subsections },
 		    { "settings steps", test_settings_steps },
 		    { "menu formats", test_menu_formats },
 		    { "menu view", test_menu_view },
