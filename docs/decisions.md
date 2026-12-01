@@ -14,6 +14,24 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Settings hold player choices only; options the game forgets are kept
+**Decision:** Settings is for choices a player makes. Rows that only hold what the client
+remembers for itself, or that no player would change, leave the list, and each one gets a
+fixed behaviour. The frame cap the client offers and sets is 30 to 999, both included, and it
+survives a game restart the way the fields of view do. Every game option the client changes is
+either kept across restarts or session-only on purpose, with the list written down. Newer DXVK
+starts switched on.
+**Means:** [#424](https://github.com/aIIison/client/issues/424): the main menu's last chamber,
+the Practice screen's last map, the Steam ID the boards follow and the boards' address move to
+hidden settings (`menu.last_chamber`, `practice.last_map`, `leaderboards.steam_id`,
+`leaderboards.base_url`); the client still keeps and uses them. The Video page's FPS cap row
+runs from 30 to 999, and `game_options/remembered_cvar.h` keeps `fps_max` beside `cl_fov` and
+`cl_viewmodelfov` (`game_options.fps_max`, written when the page sets it, at every level start and at
+shutdown, set again on the first frame); load_uncap's 0 during a load is never kept. The `newer_dxvk` row
+defaults to on (the maintainer's own issue stands in for the contract issue a default change
+needs), so a run that loads it is `pending_approval` until verifiers approve the build; the
+Linux side still waits on #389. The audit of every option is in the PR.
+
 ### 2026-12-01 · maintainer · Board runs read demo positions as the feet
 **Decision:** the run path and the split replay made from a board run's demo took the demo's
 position for an eye and lowered it by 64 units, like the ghost did. They now use it as read.
@@ -38,6 +56,7 @@ still did nothing after #350/#359, and its real cause had to be found in the gam
   demo now leaves the map like Next chamber and Back, and plays the demo from the menu, the way
   the browser's watch flow does; the finished demo is kept through the level's end for that.
 `tests/game/cm_finish.ps1` checks both.
+
 ### 2026-12-01 · maintainer · Ghosts stand on the floor
 **Decision:** ghosts were drawn about 64 units into the ground and have to stand on the floor,
 for ghosts from the player's own runs and from board demos alike, crouched or not.

@@ -3,7 +3,7 @@
 #include "dropdown.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
-#include "game_options/remembered_fov.h"
+#include "game_options/remembered_cvar.h"
 #include "settings/settings_keys.h"
 #include "screen_input.h"
 #include "settings/settings_screen.h"
@@ -30,6 +30,7 @@ namespace p2sr::tests {
 			std::map< std::string, float >        m_variables;
 			std::map< std::int32_t, std::string > m_binds;
 			std::string                           m_log;
+			std::string                           m_changed;  // "<variable> <value>;" per row the page set
 			video_mode_t                          m_mode{ 1920, 1080, display_mode_t::unknown };
 
 			// bind "<key>" "<command>" and unbind "<key>", as the pages send them.
@@ -81,6 +82,11 @@ namespace p2sr::tests {
 					const auto& binds = static_cast< fake_game_t* >( context )->m_binds;
 					const auto  found = binds.find( code );
 					return found == binds.end( ) ? nullptr : found->second.c_str( );
+				};
+				sources.m_changed = []( void* context, const char* variable, float value ) {
+					char line[ 64 ];
+					std::snprintf( line, sizeof( line ), "%s %g;", variable, value );
+					static_cast< fake_game_t* >( context )->m_changed += line;
 				};
 				sources.m_context = this;
 				return sources;
@@ -195,10 +201,19 @@ namespace p2sr::tests {
 			const bool inside = model.set_value( fov, "100" ) && value_is( model, "Field of view", "100" );
 			game.m_log.clear( );
 			const bool words = !model.set_value( fov, "wide" ) && game.m_log.empty( ) && value_is( model, "Field of view", "100" );
+			// #424: the FPS cap is 30 to 999, never uncapped: a typed 0 is 30.
+			const std::size_t   fps_max = model.find( "fps_max" );
+			const option_row_t* cap_row = row_of( model, "FPS cap" );
+			game.m_log.clear( );
+			game.m_changed.clear( );
+			const bool cap = cap_row && cap_row->m_minimum == 30.0f && cap_row->m_maximum == 999.0f && model.set_value( fps_max, "0" ) && game.m_log == "fps_max 30;" &&
+			                 game.m_changed == "fps_max 30;" &&
+			                 model.set_value( fps_max, "5000" ) && value_is( model, "FPS cap", "999" ) && !model.step( fps_max, 1 ) && value_is( model, "FPS cap", "999" ) &&
+			                 model.set_value( fps_max, "35" ) && model.step( fps_max, -1 ) && value_is( model, "FPS cap", "30" ) && !model.step( fps_max, -1 );
 
-			if( !( high && low && view && mouse && inside && words ) )
-				std::printf( "\n  high=%d low=%d view=%d mouse=%d inside=%d words=%d\n", high, low, view, mouse, inside, words );
-			return high && low && view && mouse && inside && words && model.mismatches( ) == 0;
+			if( !( high && low && view && mouse && inside && words && cap ) )
+				std::printf( "\n  high=%d low=%d view=%d mouse=%d inside=%d words=%d cap=%d\n", high, low, view, mouse, inside, words, cap );
+			return high && low && view && mouse && inside && words && cap && model.mismatches( ) == 0;
 		}
 
 		// #327: every Video, Audio and Controls row belongs to a sub-section
@@ -660,14 +675,14 @@ namespace p2sr::tests {
 		// screen: nothing to restore at first, the range is the Video row's,
 		// an unchanged value isn't written again, and it is there after the
 		// config loads again. the portal gun's (#248) is kept beside it.
-		bool test_remembered_fov( ) {
-			TempFolder folder{ "remembered_fov" };
+		bool test_remembered_options( ) {
+			TempFolder folder{ "remembered_options" };
 			char       line[ 32 ]{ };
 			{
 				Config config;
 				if( !config.load( folder.path( ) ) )
 					return false;
-				RememberedFov fov;
+				RememberedCvar fov;
 				if( fov.restore_command( line, sizeof( line ) ) || fov.remember( 105.0f ) || fov.cvar( ) || !fov.install( config, remembered_fov ) )
 					return false;
 
@@ -679,21 +694,31 @@ namespace p2sr::tests {
 				const bool twice   = fov.install( config, remembered_fov ) && fov.remembered( ) == 105.0f;
 
 				// the portal gun's: its own hidden setting, cvar and range (40 to 90).
-				RememberedFov viewmodel;
-				const bool    gun = viewmodel.install( config, remembered_viewmodel_fov ) && viewmodel.remembered( ) == 0.0f && !viewmodel.remember( 105.0f ) &&
+				RememberedCvar viewmodel;
+				const bool     gun = viewmodel.install( config, remembered_viewmodel_fov ) && viewmodel.remembered( ) == 0.0f && !viewmodel.remember( 105.0f ) &&
 				                 !viewmodel.remember( 35.0f ) && viewmodel.remember( 70.0f ) && viewmodel.restore_command( line, sizeof( line ) ) &&
 				                 std::strcmp( line, "cl_viewmodelfov 70" ) == 0 && std::strchr( remembered_viewmodel_fov.m_setting, '.' ) != nullptr && fov.remembered( ) == 105.0f;
-				if( !( empty && ranged && kept && cramped && hidden && twice && gun ) ) {
-					std::printf( "  empty=%d ranged=%d kept=%d cramped=%d hidden=%d twice=%d gun=%d\n", empty, ranged, kept, cramped, hidden, twice, gun );
+				// #424: the FPS cap the same way, from 30 to 999: load_uncap's 0
+				// during a load is never kept. it needs no hold row.
+				RememberedCvar fps;
+				const bool     cap = fps.install( config, remembered_fps_max ) && !fps.remember( 0.0f ) && !fps.remember( 29.0f ) && !fps.remember( 1000.0f ) && fps.remember( 144.0f ) &&
+				                 fps.restore_command( line, sizeof( line ) ) && std::strcmp( line, "fps_max 144" ) == 0 && std::strchr( remembered_fps_max.m_setting, '.' ) != nullptr;
+				bool unheld = false;
+				for( const kept_option_t& option : kept_options )
+					unheld = unheld || ( option.m_option == &remembered_fps_max && option.m_hold == feature_t::count );
+				if( !( empty && ranged && kept && cramped && hidden && twice && gun && cap && unheld ) ) {
+					std::printf( "  empty=%d ranged=%d kept=%d cramped=%d hidden=%d twice=%d gun=%d cap=%d unheld=%d\n", empty, ranged, kept, cramped, hidden, twice, gun, cap, unheld );
 					return false;
 				}
 			}
 
-			Config        config;
-			RememberedFov fov;
-			RememberedFov viewmodel;
+			Config         config;
+			RememberedCvar fov;
+			RememberedCvar viewmodel;
+			RememberedCvar fps;
 			return config.load( folder.path( ) ) && fov.install( config, remembered_fov ) && fov.remembered( ) == 105.0f && fov.restore_command( line, sizeof( line ) ) &&
-			       std::strcmp( line, "cl_fov 105" ) == 0 && viewmodel.install( config, remembered_viewmodel_fov ) && viewmodel.remembered( ) == 70.0f;
+			       std::strcmp( line, "cl_fov 105" ) == 0 && viewmodel.install( config, remembered_viewmodel_fov ) && viewmodel.remembered( ) == 70.0f &&
+			       fps.install( config, remembered_fps_max ) && fps.remembered( ) == 144.0f;
 		}
 
 		constexpr test_t tests[]{
@@ -710,7 +735,7 @@ namespace p2sr::tests {
 		    { "game options choose", test_choose },
 		    { "game options dropdown", test_screen_dropdown },
 		    { "game options screen", test_screen },
-		    { "game options remembered fov", test_remembered_fov },
+		    { "game options remembered fov and fps cap", test_remembered_options },
 		};
 	}
 
