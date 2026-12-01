@@ -322,6 +322,27 @@ namespace p2sr::triggers {
 	// timed entirely by triggers come with fullgame (3.7).
 	listener_t timer_listener( timer::Timer& timer ) noexcept;
 
+	// ---- replaying a recorded run ------------------------------------------------
+
+	// where the player stood on one tick of a recorded run (feet, as
+	// player_state_t::m_position).
+	struct replay_point_t {
+		std::int32_t m_tick;
+		vector_t     m_position;
+	};
+
+	// the split times a set gives a recorded run (#256): the level starts on
+	// the first point's tick, then zone rules are matched point by point, as
+	// on_state does in the game. split ticks count from the set's start (its
+	// load start rule). positions are all a recording gives here, so a set
+	// that splits or starts on anything but load and zone rules (entity
+	// inputs, portals, jumps, crouch flying, flags, the level end) can't be
+	// replayed and gives 0; flags and end rules that only stop the run are
+	// skipped, since the run's final time comes from the boards. returns the
+	// split count, 0 when the set never starts. loads the set: not for the
+	// frame path.
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points, std::size_t count, split_t* splits, std::size_t capacity );
+
 	class Matcher {
 	public:
 		// generous: the biggest community set has about 20 rules.
@@ -372,6 +393,11 @@ namespace p2sr::triggers {
 
 		// crouch flying isn't an engine event yet; whoever detects it calls this.
 		void crouch_fly( std::int32_t player, std::int32_t tick );
+
+		// for tests and tools: listen without an Events table (replay_splits).
+		void listen( const listener_t& listener ) noexcept {
+			m_listener = listener;
+		}
 
 		// for tests and tools: feed events without an Events table.
 		void on_level_start( std::int32_t tick );

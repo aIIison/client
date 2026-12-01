@@ -99,7 +99,9 @@ namespace p2sr::timer {
 	bool comparison_named( const char* id, comparison_t& comparison ) noexcept;
 
 	// what a comparison is built from: the PB's splits and time, the golds
-	// (best segments in route order) and the board's WR time.
+	// (best segments in route order), the board's WR time and the splits of
+	// the board run compared against, worked out from its demo (#256), when
+	// known.
 	struct comparison_source_t {
 		const split_t* m_pb_splits;
 		std::size_t    m_pb_split_count;
@@ -107,14 +109,17 @@ namespace p2sr::timer {
 		const split_t* m_golds;
 		std::size_t    m_gold_count;
 		std::int32_t   m_world_record_ticks;
+		const split_t* m_board_run_splits;
+		std::size_t    m_board_run_split_count;
 	};
 
 	// the splits (cumulative, route order) and final time an attempt is
 	// measured against. personal_best copies the PB. best_segments adds the
 	// golds up, so each split is the fastest it could be with every segment
 	// so far at its gold, and the final is the sum of best. world_record
-	// names the route's splits (the PB's, else the golds') without times,
-	// so they show "-", and the final is the WR. returns the split count;
+	// copies the board run's splits when they are known; without them it names the
+	// route's splits (the PB's, else the golds') without times, so they show
+	// "-". Its final is the WR. returns the split count;
 	// final_ticks is no_time when unknown.
 	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) noexcept;
 
@@ -163,6 +168,11 @@ namespace p2sr::timer {
 		// the board's WR time of a map, from what the boards already know;
 		// false when unknown. null: the WR comparison has no final time.
 		bool ( *m_world_record )( void* context, const char* map, std::int32_t& ticks ){ };
+
+		// the splits (cumulative) of the board run compared against (the
+		// WR), worked out from its demo (#256); 0 when unknown. asking never
+		// waits. null: board runs have no split times.
+		std::size_t ( *m_board_run_splits )( void* context, const char* map, split_t* splits, std::size_t capacity ){ };
 		void* m_context{ };
 	};
 
@@ -351,6 +361,7 @@ namespace p2sr::timer {
 		comparison_t                            m_chosen{ comparison_t::personal_best };  // without a config
 		comparison_t                            m_comparison{ comparison_t::personal_best };
 		std::array< split_t, max_store_splits > m_compare_splits{ };
+		std::array< split_t, max_store_splits > m_board_run_splits{ };  // load_comparison's input
 		std::size_t                             m_compare_split_count{ };
 		std::int32_t                            m_compare_ticks{ no_time };
 		std::uint32_t                           m_revision{ };

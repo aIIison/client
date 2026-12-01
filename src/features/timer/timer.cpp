@@ -206,6 +206,13 @@ namespace p2sr::timer {
 		}
 
 		case comparison_t::world_record: {
+			final_ticks = source.m_world_record_ticks;
+			if( source.m_board_run_splits && source.m_board_run_split_count > 0 ) {
+				count = std::min( source.m_board_run_split_count, capacity );
+				std::copy_n( source.m_board_run_splits, count, splits );
+				break;
+			}
+
 			// the route's names, so the splits ahead still list.
 			const split_t*    route       = pb_count ? source.m_pb_splits : source.m_golds;
 			const std::size_t route_count = pb_count ? pb_count : gold_count;
@@ -214,7 +221,6 @@ namespace p2sr::timer {
 				splits[ index ]         = route[ index ];
 				splits[ index ].m_ticks = no_time;
 			}
-			final_ticks = source.m_world_record_ticks;
 			break;
 		}
 
@@ -379,7 +385,11 @@ namespace p2sr::timer {
 		if( chosen == comparison_t::world_record && m_sources.m_world_record && m_map[ 0 ] && !m_sources.m_world_record( m_sources.m_context, m_map, world_record ) )
 			world_record = no_time;
 
-		const comparison_source_t source{ m_pb_splits.data( ), m_pb_split_count, m_pb_ticks, m_golds.data( ), m_gold_count, world_record };
+		std::size_t board_run_splits{ };
+		if( chosen == comparison_t::world_record && m_sources.m_board_run_splits && m_map[ 0 ] )
+			board_run_splits = std::min( m_sources.m_board_run_splits( m_sources.m_context, m_map, m_board_run_splits.data( ), m_board_run_splits.size( ) ), m_board_run_splits.size( ) );
+
+		const comparison_source_t source{ m_pb_splits.data( ), m_pb_split_count, m_pb_ticks, m_golds.data( ), m_gold_count, world_record, m_board_run_splits.data( ), board_run_splits };
 		m_comparison          = chosen;
 		m_compare_split_count = build_comparison( chosen, source, m_compare_splits.data( ), m_compare_splits.size( ), m_compare_ticks );
 		++m_revision;

@@ -2,6 +2,7 @@
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/attempts/attempts.cpp
+  src/features/demos/demo_positions.cpp
   src/features/demos/demos.cpp
   src/features/demos/engine_demo_recorder.cpp
   src/features/hotkeys/hotkeys.cpp
@@ -24,6 +25,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/triggers/triggers_base.cpp
   src/features/triggers/triggers_file.cpp
   src/features/triggers/triggers_matcher.cpp
+  src/features/triggers/triggers_replay.cpp
   src/features/triggers/triggers_model.cpp
   src/features/triggers/triggers_sar.cpp
   src/features/fullgame/fullgame.cpp
