@@ -120,7 +120,7 @@ namespace p2sr::demos {
 		setting_id_t keep = config.find( name );
 		if( keep == invalid_setting )
 			keep = config.add( { name, "client", "Demos", "Demos to keep", "How many demos that aren't personal bests are kept; 0 keeps them all.", setting_type_t::integer,
-			                     fallback, 0.0, 100000.0, nullptr, false } );
+			                     fallback, 0.0, 100000.0, nullptr } );
 		return keep == invalid_setting ? static_cast< std::size_t >( fallback ) : static_cast< std::size_t >( config.integer( keep ) );
 	}
 

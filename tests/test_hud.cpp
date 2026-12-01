@@ -11,12 +11,14 @@
 #include "store.h"
 #include "test_support.h"
 #include "timer/timer.h"
+#include "triggers/triggers.h"
 #include "ui.h"
 
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 
 namespace p2sr::tests {
@@ -748,6 +750,110 @@ namespace p2sr::tests {
 			return none && stock.m_hud.split_count( ) == 3 && stock.m_hud.pushes( ) == alone.m_hud.pushes( );
 		}
 
+		// a chamber's split triggers on the HUD (#313), with no PB: the timer,
+		// the matcher holding the loaded map's set, and the HUD.
+		struct route_rig_t {
+			Events            m_events;
+			Ui                m_ui;
+			timer::Timer      m_timer;
+			triggers::Matcher m_matcher;
+			hud::Hud          m_hud;
+			game_state_t      m_state{ };
+			std::uint64_t     m_frame{ };
+			std::int32_t      m_tick{ 1000 };
+
+			~route_rig_t( ) {
+				m_hud.remove( );
+				m_timer.remove( );
+			}
+
+			bool start( ) {
+				hud::hud_sources_t sources{ };
+				sources.m_ui                = &m_ui;
+				sources.m_events            = &m_events;
+				sources.m_timer             = &m_timer;
+				sources.m_triggers          = &m_matcher;
+				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_challenge_mode    = true;
+				return m_timer.install( { &m_events, nullptr, nullptr } ) && m_hud.install( sources );
+			}
+
+			// a map loads with this set (none: nullptr) and its level starts.
+			bool load( const char* map, const triggers::trigger_set_t* set ) {
+				const bool matched = set ? m_matcher.set( *set, false, "cm" ) : ( m_matcher.clear( ), true );
+				std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "%s", map );
+				m_events.dispatch( level_end_event_t{ map, m_tick } );
+				m_events.dispatch( map_loaded_event_t{ map } );
+				m_events.dispatch( level_start_event_t{ map, m_tick } );
+				frame( );
+				return matched;
+			}
+
+			void frame( ) {
+				m_state.m_tick = ++m_tick;
+				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+			}
+
+			// the panel as "Entry x, Button -*, Exit -" (Hud::format_splits).
+			std::string rows( ) const {
+				char line[ 256 ];
+				m_hud.format_splits( line, sizeof( line ) );
+				return line;
+			}
+		};
+
+		triggers::trigger_set_t route_set( std::initializer_list< const char* > names ) {
+			triggers::trigger_set_t set;
+			set.m_name           = "Route";
+			set.m_maps           = { "sp_route" };
+			set.m_default_action = triggers::action_t::split;
+			triggers::rule_t begin;
+			begin.m_name   = "Begin";
+			begin.m_kind   = triggers::rule_kind_t::load;
+			begin.m_action = triggers::action_t::start;
+			set.m_rules.push_back( begin );
+			for( const char* name : names ) {
+				triggers::rule_t rule;
+				rule.m_name = name;
+				rule.m_kind = triggers::rule_kind_t::zone;
+				rule.m_zone = { { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
+				set.m_rules.push_back( rule );
+			}
+			return set;
+		}
+
+		// the splits panel lists the loaded map's split triggers from the
+		// level's start, none reached; a hit marks one for this attempt; a
+		// restart clears the marks; another map shows only its own set, and a
+		// map without one shows nothing of the last.
+		bool test_route_splits( ) {
+			route_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			const triggers::trigger_set_t chamber = route_set( { "Entry", "Button", "Exit" } );
+			const bool                    loaded  = rig.load( "sp_route", &chamber ) && rig.rows( ) == "Entry -, Button -, Exit -";
+
+			rig.m_events.dispatch( cm_timer_start_event_t{ rig.m_tick } );
+			rig.frame( );
+			const bool started = rig.rows( ) == "Entry -*, Button -, Exit -";
+			rig.m_timer.split( "Entry", rig.m_tick + 100 );
+			rig.frame( );
+			const bool hit = rig.rows( ) == "Entry x, Button -*, Exit -";
+
+			// a restart: the timer keeps the attempt's splits, the panel doesn't mark them.
+			rig.m_events.dispatch( cm_timer_stop_event_t{ rig.m_tick, 200, false } );
+			const bool restarted = rig.load( "sp_route", &chamber ) && rig.m_timer.split_count( ) == 1 && rig.rows( ) == "Entry -, Button -, Exit -";
+
+			const triggers::trigger_set_t next  = route_set( { "Gate" } );
+			const bool                    moved = rig.load( "sp_next", &next ) && rig.rows( ) == "Gate -";
+			const bool                    bare  = rig.load( "sp_bare", nullptr ) && rig.m_hud.split_count( ) == 0;
+			if( !( loaded && started && hit && restarted && moved && bare ) )
+				std::printf( "  loaded=%d started=%d hit=%d restarted=%d moved=%d bare=%d rows=%s\n", loaded, started, hit, restarted, moved, bare, rig.rows( ).c_str( ) );
+
+			return loaded && started && hit && restarted && moved && bare;
+		}
+
 		constexpr test_t tests[]{
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
@@ -764,6 +870,7 @@ namespace p2sr::tests {
 		    { "editor_bar", test_editor_bar },
 		    { "partner_delta", test_partner_delta },
 		    { "partner_delta_hidden", test_partner_delta_hidden },
+		    { "route_splits", test_route_splits },
 		};
 	}
 

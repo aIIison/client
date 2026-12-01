@@ -225,7 +225,7 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
 - **`engine/game_state.h`**: read-only snapshot per tick: map, ticks, player pos/vel, inputs, paused/loading.
 - **`ui/ui.h`**: open/close a screen, bind a data model, push a toast, HUD layer access.
 - **`data/store.h`**: attempts, PBs, splits, sessions. Pure C++ API, SQLite hidden behind it.
-- **`core/config.h`**: typed settings with defaults, profiles (CM / Fullgame / Practice), change events.
+- **`core/config.h`**: typed settings with defaults, one value each in every game mode, change events.
 - **`os/os.h`** and **`os/abi.h`**: everything platform-specific the rest of the code needs,
   behind one API, plus calling-convention aliases. Written by task 0.6, frozen when it lands.
 
@@ -460,7 +460,7 @@ landed, `memory/` and `engine/` build on both OSes.
 | 1.6 | **Boot (Linux)**: `LD_PRELOAD` wrapper (fallback: `dlopen` + `LauncherMain`), works in the Steam Runtime | Linux | Same, on Linux through Steam |
 | 1.2 | **Render + RmlUi backend**: renderer chain check, Present/Reset hook, RmlUi render interface, input routing | both | A test RML document draws over the game on both OSes and in `ui_sandbox` |
 | 1.3 | **Engine bridge**: game events from section 2 and the `game_state` snapshot, signatures for both OSes | both | Events fire with correct data in a CM run on both OSes |
-| 1.4 | **Data layer**: SQLite schema, `store.h` impl, config + profiles | both (headless) | Unit tests pass on both OSes |
+| 1.4 | **Data layer**: SQLite schema, `store.h` impl, config | both (headless) | Unit tests pass on both OSes |
 | 1.5 | **Design system**: RCSS tokens and components from the mockups | both (sandbox) | Component gallery in `ui_sandbox` matches the mockups |
 | 1.8 | **Background game test runner** (#26): `scripts/game_test.ps1` starts the game through our boot binary off-screen and unfocused, never captures the mouse or keyboard, runs a scripted check via `-p2sr_test`, reads results from our log and closes the game | both | A smoke test (boot, load a CM map, quit) runs on both OSes while the user keeps using their desktop |
 | 1.7 | **Mod API v1 design**: `sdk/p2sr_mod.h`, `mod.json` schema, versioning rules, `docs/modding.md`, licensing exception text for sign-off | both (headless) | Header compiles as C with MSVC, Clang and GCC; maintainer approves API and license |
@@ -472,7 +472,7 @@ landed, `memory/` and `engine/` build on both OSes.
 | 2.2 | **Timer core**: CM IGT, splits, PB/gold comparison, pure logic + unit tests | 1.3, 1.4 |
 | 2.3 | **Demos**: auto record, naming, PB flagging, demo index in store | 1.3, 1.4 |
 | 2.4 | **HUD system**: HUD layer, element registry, timer/speed/inputs/status elements | 1.2, 1.5, 2.2 for timer element |
-| 2.5 | **Settings screen**: searchable settings with descriptions, profiles, bind editor | 1.4, 1.5 |
+| 2.5 | **Settings screen**: searchable settings with descriptions, bind editor | 1.4, 1.5 |
 | 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no workshop/puzzlemaker UI, lean mounts | 1.1, 1.6 |
 | 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status, `p2sr_performance` switch | 0.6, 1.3 |
 | 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |

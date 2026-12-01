@@ -117,10 +117,18 @@ selected rule; players use the keys and the panel.
 While editing, every zone, portal and jump rule of the set is drawn in the world with its
 name: zones in cyan, portal zones in orange, the selected rule in yellow with its handles. With
 the `trigger_view` row on (practice only; *Settings → Triggers → Show triggers*), the loaded map's set is drawn
-the same way while not editing. The overlay uses the engine bridge's world drawing, whose
-shapes stay until cleared: it is redrawn only when the set, the selection or a switch changes,
-so it does no work per frame, and with both rows off nothing is drawn at all. Walls don't hide
-the lines (world_draw.h).
+the same way while not editing, from the map's load, hit or not. The overlay uses the engine
+bridge's world drawing, whose shapes stay until cleared: it is redrawn only when a map loads or
+the set, the selection or a switch changes, and cleared when the level ends, so nothing of a
+map shows over the menu, a loading screen or the next map. It does no work per frame, and with
+both rows off nothing is drawn at all. Walls don't hide the lines (world_draw.h).
+`p2sr_trigger state` prints what the view holds and draws, for the game tests
+(`tests/game/trigger_view.cfg`).
+
+The HUD's splits panel lists the loaded set's split rules, in order, from the level's start:
+the ones this attempt reached with their time and delta, the others with the comparison's
+time. A restart clears the marks until the next attempt starts. Without a set it lists the
+comparison's splits and this attempt's, as before.
 
 ### The Triggers page (Settings)
 

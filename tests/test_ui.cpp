@@ -862,13 +862,13 @@ namespace p2sr::tests {
 		// a config like a real one: two client sections, a mod registered
 		// before the second client section, every type.
 		void add_settings_fixture( Config& config ) {
-			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
-			config.add( { "zeta_enabled", "zeta", "Display", "Show zeta", "A mod setting.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
-			config.add( { "timer_digits", "client", "Timer", "Decimal places", "Digits after the point.", setting_type_t::integer, 3.0, 0.0, 3.0, nullptr, true } );
-			config.add( { "hud_scale", "client", "HUD", "HUD scale", "Scales the HUD.", setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr, false } );
-			config.add( { "demo_name", "client", "", "Demo name", "Names demos.", setting_type_t::text, 0.0, 0.0, 0.0, "run", false } );
-			config.add( { "bind_restart", "client", "Binds", "Restart", "Restarts.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr, false } );
-			config.add( { "alpha_reset", "alpha", "Binds", "Reset alpha", "Another mod.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr, false } );
+			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			config.add( { "zeta_enabled", "zeta", "Display", "Show zeta", "A mod setting.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			config.add( { "timer_digits", "client", "Timer", "Decimal places", "Digits after the point.", setting_type_t::integer, 3.0, 0.0, 3.0, nullptr } );
+			config.add( { "hud_scale", "client", "HUD", "HUD scale", "Scales the HUD.", setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr } );
+			config.add( { "demo_name", "client", "", "Demo name", "Names demos.", setting_type_t::text, 0.0, 0.0, 0.0, "run" } );
+			config.add( { "bind_restart", "client", "Binds", "Restart", "Restarts.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr } );
+			config.add( { "alpha_reset", "alpha", "Binds", "Reset alpha", "Another mod.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr } );
 		}
 
 		// rows as "kind:label" for an order check.
@@ -910,7 +910,7 @@ namespace p2sr::tests {
 		bool test_settings_sections( ) {
 			Config config;
 			add_settings_fixture( config );
-			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
@@ -921,14 +921,14 @@ namespace p2sr::tests {
 			const bool out    = !model.select( 7 ) && model.selected( ) == 5;
 
 			// a new section keeps the selection on its section, by name.
-			config.add( { "timer_extra", "client", "Challenge mode", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			config.add( { "timer_extra", "client", "Challenge mode", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			model.rebuild( );
 			const bool kept = model.selected( ) == 6 && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|" && model.sections( )[ 1 ].m_label == std::string( "Challenge mode" );
 
 			return listed && first && hud && mod && out && kept;
 		}
 
-		// values as text, ranges, the per-profile flag and a key conflict.
+		// values as text, ranges and a key conflict.
 		bool test_settings_rows( ) {
 			Config config;
 			add_settings_fixture( config );
@@ -938,7 +938,7 @@ namespace p2sr::tests {
 			const settings::row_t* shown  = settings_row( model, "Show the timer" );
 			const settings::row_t* digits = settings_row( model, "Decimal places" );
 			const bool             timer  = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits && std::strcmp( digits->m_value, "3" ) == 0 &&
-			                   std::strcmp( digits->m_note, "0 to 3" ) == 0 && digits->m_per_profile;
+			                   std::strcmp( digits->m_note, "0 to 3" ) == 0;
 			model.select( 1 );
 			const settings::row_t* scale = settings_row( model, "HUD scale" );
 			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && std::strcmp( scale->m_note, "0.5 to 2" ) == 0;
@@ -1119,7 +1119,7 @@ namespace p2sr::tests {
 		// entries, and picking one does what stepping to it does.
 		bool test_settings_choice( ) {
 			constexpr setting_choice_t choices[]{ { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
-			setting_info_t             info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb", false };
+			setting_info_t             info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb" };
 			info.m_choices      = choices;
 			info.m_choice_count = 3;
 
@@ -1253,10 +1253,10 @@ namespace p2sr::tests {
 		// picking applies the entry as stepping does, Left and Right step.
 		bool test_settings_dropdown( ) {
 			constexpr setting_choice_t choices[]{ { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
-			setting_info_t             info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb", false };
+			setting_info_t             info{ "timer_compare", "client", "Timer", "Compare against", "What splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb" };
 			info.m_choices      = choices;
 			info.m_choice_count = 3;
-			setting_info_t toggle{ "timer_show", "client", "Timer", "Show timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 1.0, "", false };
+			setting_info_t toggle{ "timer_show", "client", "Timer", "Show timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 1.0, "" };
 
 			Ui                       ui;
 			Config                   config;
@@ -1331,7 +1331,7 @@ namespace p2sr::tests {
 
 			Config config;
 			add_settings_fixture( config );
-			config.add( { "tiny", "client", "Timer", "Tiny", "A small range.", setting_type_t::decimal, 0.05, 0.0, 0.1, nullptr, false } );
+			config.add( { "tiny", "client", "Timer", "Tiny", "A small range.", setting_type_t::decimal, 0.05, 0.0, 0.1, nullptr } );
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
@@ -1366,7 +1366,7 @@ namespace p2sr::tests {
 			hud::HudRegistry registry;
 			registry.install( ui, &config );
 			registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } );
-			config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Keeps presses lit.", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr, false } );
+			config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Keeps presses lit.", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr } );
 			settings::SettingsModel model( config );
 			model.rebuild( );
 			std::size_t hud = 0;
@@ -1385,7 +1385,7 @@ namespace p2sr::tests {
 		bool test_settings_mod_names( ) {
 			Config config;
 			add_settings_fixture( config );
-			config.add( { "mods.zeta", "client", "Mods", "Zeta Tools", "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
+			config.add( { "mods.zeta", "client", "Mods", "Zeta Tools", "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
@@ -1397,28 +1397,12 @@ namespace p2sr::tests {
 			return listed && heading && searched;
 		}
 
-		// per-profile values follow the profile at once; shared ones don't.
-		bool test_settings_profiles( ) {
-			Config config;
-			add_settings_fixture( config );
-			settings::SettingsModel model( config );
-			model.rebuild( );
-
-			const setting_id_t digits = config.find( "timer_digits" );
-			const setting_id_t scale  = config.find( "hud_scale" );
-			model.set_value( digits, "1" );
-			model.set_value( scale, "2" );
-			model.set_query( "a" );
-			const settings::row_t* digits_row = settings_row( model, "Decimal places" );
-			const settings::row_t* scale_row  = settings_row( model, "HUD scale" );
-			if( !digits_row || !scale_row )
-				return false;
-
-			model.set_profile( config_profile_t::practice );
-			const bool switched = config.profile( ) == config_profile_t::practice && std::strcmp( digits_row->m_value, "3" ) == 0 && std::strcmp( scale_row->m_value, "2" ) == 0;
-			model.set_profile( config_profile_t::challenge_mode );
-
-			return switched && std::strcmp( digits_row->m_value, "1" ) == 0;
+		// settings are the same in every game mode: the screen offers no
+		// profile selector and marks no row as per profile.
+		bool test_settings_no_profiles( ) {
+			const std::string document = read_text( fixture_path( "../src/ui/screens/settings/settings.rml" ) );
+			return document.find( "settings-list" ) != std::string::npos && document.find( "profile" ) == std::string::npos &&
+			       document.find( "Fullgame" ) == std::string::npos;
 		}
 
 		// - and + move a number by its step and stop at the range's ends.
@@ -1683,7 +1667,7 @@ namespace p2sr::tests {
 		    { "settings choice", test_settings_choice },
 		    { "dropdown", test_dropdown },
 		    { "settings dropdown", test_settings_dropdown },
-		    { "settings profiles", test_settings_profiles },
+		    { "settings no profiles", test_settings_no_profiles },
 		    { "settings steps", test_settings_steps },
 		    { "menu formats", test_menu_formats },
 		    { "menu view", test_menu_view },

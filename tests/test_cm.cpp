@@ -327,7 +327,7 @@ namespace p2sr::tests {
 			Events           events;
 			cm_actions_log_t log;
 			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
-			const setting_id_t last                                             = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "", false } );
+			const setting_id_t last                                             = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 			config.set_text( last, "sp_a1_intro3" );
 
 			cm::CmScreen            screen;

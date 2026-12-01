@@ -76,7 +76,7 @@ namespace p2sr::practice {
 			m_last_map = config->find( last_map_setting );
 			if( m_last_map == invalid_setting )
 				m_last_map = config->add( { last_map_setting, "client", "Menu", "Last practice map", "The map the Practice screen started last; it opens there.",
-				                            setting_type_t::text, 0.0, 0.0, 0.0, "", false } );
+				                            setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 		}
 
 		Ui& ui  = *m_sources.m_ui;

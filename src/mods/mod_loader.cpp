@@ -297,7 +297,6 @@ namespace p2sr::mods {
 			setting.m_minimum      = info->m_minimum;
 			setting.m_maximum      = info->m_maximum;
 			setting.m_default_text = info->m_default_text ? keep_text( info->m_default_text ) : nullptr;
-			setting.m_per_profile  = info->m_per_profile != P2SR_FALSE;
 
 			const setting_id_t id = services( instance ).m_config->add( setting );
 			if( id == invalid_setting )
@@ -1223,6 +1222,6 @@ namespace p2sr::mods {
 			return existing;
 
 		return config.add( { keep_text( setting ), "client", "Mods", keep_text( name.empty( ) ? id : name ), "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0,
-		                     nullptr, false } );
+		                     nullptr } );
 	}
 }

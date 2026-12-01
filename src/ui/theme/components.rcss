@@ -392,6 +392,24 @@
 	font-weight: 500;
 }
 
+/* a button inside a toolbar or bar: it sits inside the bar's padding
+   instead of filling its height. */
+.button.compact {
+	height: 30dp;
+	line-height: 28dp;
+	padding: 0dp 12dp;
+	border-radius: 8dp;
+	font-size: 13dp;
+}
+
+.button.compact .kbd {
+	height: 20dp;
+	line-height: 18dp;
+	padding: 0dp 5dp;
+	margin-left: 0dp;
+	margin-right: 6dp;
+}
+
 .button.small img {
 	width: 18dp;
 	height: 18dp;

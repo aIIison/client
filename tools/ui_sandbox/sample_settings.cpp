@@ -4,12 +4,12 @@
 
 namespace p2sr::sandbox {
 	namespace {
-		setting_info_t toggle( const char* name, const char* owner, const char* section, const char* label, const char* description, bool on, bool per_profile ) {
-			return { name, owner, section, label, description, setting_type_t::toggle, on ? 1.0 : 0.0, 0.0, 0.0, nullptr, per_profile };
+		setting_info_t toggle( const char* name, const char* owner, const char* section, const char* label, const char* description, bool on ) {
+			return { name, owner, section, label, description, setting_type_t::toggle, on ? 1.0 : 0.0, 0.0, 0.0, nullptr };
 		}
 
 		setting_info_t number( const char* name, const char* section, const char* label, const char* description, setting_type_t type, double value, double minimum, double maximum ) {
-			return { name, "client", section, label, description, type, value, minimum, maximum, nullptr, false };
+			return { name, "client", section, label, description, type, value, minimum, maximum, nullptr };
 		}
 
 		// a choice the settings screen shows as a dropdown.
@@ -20,24 +20,24 @@ namespace p2sr::sandbox {
 		};
 
 		setting_info_t key( const char* name, const char* owner, const char* label, const char* description, double code ) {
-			return { name, owner, "Binds", label, description, setting_type_t::key, code, 0.0, 0.0, nullptr, false };
+			return { name, owner, "Binds", label, description, setting_type_t::key, code, 0.0, 0.0, nullptr };
 		}
 	}
 
 	void add_sample_settings( Config& config ) {
 		// key codes are the engine's: 22 is L, 29 is S, 26 is P, 92 is F1.
 		const setting_info_t samples[]{
-		    toggle( "timer_visible", "client", "Timer", "Show the timer", "Shows the in-game timer while you play.", true, false ),
-		    toggle( "timer_splits", "client", "Timer", "Show splits", "Lists each chamber's split under the timer.", true, true ),
+		    toggle( "timer_visible", "client", "Timer", "Show the timer", "Shows the in-game timer while you play.", true ),
+		    toggle( "timer_splits", "client", "Timer", "Show splits", "Lists each chamber's split under the timer.", true ),
 		    number( "timer_precision", "Timer", "Decimal places", "How many digits the timer shows after the point.", setting_type_t::integer, 3.0, 0.0, 3.0 ),
-		    { "timer_comparison", "client", "Timer", "Compare against", "What the timer's splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb", false,
+		    { "timer_comparison", "client", "Timer", "Compare against", "What the timer's splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb",
 		      comparisons, sizeof( comparisons ) / sizeof( comparisons[ 0 ] ) },
 		    number( "cm_restart_margin", "Challenge mode", "Auto-restart margin", "With auto-restart on, restart once you are this many seconds behind your PB.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
-		    { "demo_folder_name", "client", "Demos", "Folder name", "The folder inside your user data where demos go.", setting_type_t::text, 0.0, 0.0, 0.0, "demos", false },
+		    { "demo_folder_name", "client", "Demos", "Folder name", "The folder inside your user data where demos go.", setting_type_t::text, 0.0, 0.0, 0.0, "demos" },
 		    // a HUD element's settings as HudRegistry adds them: only the switch
 		    // is listed, its placement belongs to the HUD layout editor.
-		    toggle( "hud_timer_visible", "client", "HUD", "Timer", "Shows this element over gameplay.", true, false ),
-		    { "hud_timer_anchor", "client", "HUD", "Timer anchor", "Placed in the HUD layout editor.", setting_type_t::choice, 0.0, 0.0, 0.0, "top_left", false,
+		    toggle( "hud_timer_visible", "client", "HUD", "Timer", "Shows this element over gameplay.", true ),
+		    { "hud_timer_anchor", "client", "HUD", "Timer anchor", "Placed in the HUD layout editor.", setting_type_t::choice, 0.0, 0.0, 0.0, "top_left",
 		      hud::anchor_choices( ), hud::anchor_count },
 		    number( "hud_timer_x", "HUD", "Timer position (across)", "Placed in the HUD layout editor.", setting_type_t::decimal, 0.02, -1.0, 1.0 ),
 		    number( "hud_timer_y", "HUD", "Timer position (down)", "Placed in the HUD layout editor.", setting_type_t::decimal, 0.04, -1.0, 1.0 ),
@@ -47,8 +47,8 @@ namespace p2sr::sandbox {
 		    key( "bind_settings", "client", "Settings", "Opens this screen from anywhere.", 92.0 ),
 		    // a mod's switch on the Mods page (ModLoader's add_switch), whose
 		    // label is the manifest's name: the mod's section shows it.
-		    toggle( "mods.jumpstats", "client", "Mods", "Jump Stats", "Loads this mod when the client starts.", true, false ),
-		    toggle( "jumpstats_enabled", "jumpstats", "Display", "Show jump stats", "A pretend mod's setting: speed and distance per jump.", true, false ),
+		    toggle( "mods.jumpstats", "client", "Mods", "Jump Stats", "Loads this mod when the client starts.", true ),
+		    toggle( "jumpstats_enabled", "jumpstats", "Display", "Show jump stats", "A pretend mod's setting: speed and distance per jump.", true ),
 		    key( "jumpstats_reset", "jumpstats", "Reset stats", "A pretend mod's bind, on the same key as Restart.", 29.0 ),
 		};
 

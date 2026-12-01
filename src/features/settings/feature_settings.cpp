@@ -148,7 +148,7 @@ namespace p2sr::settings {
 				if( m_performance == invalid_setting )
 					m_performance = config.add( { performance_setting, "client", label.m_section, "All performance fixes",
 					                              "Switches every performance fix below off, or back on, at once: off before a run that has to be verified.",
-					                              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
+					                              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 				ok = ok && m_performance != invalid_setting;
 			}
 
@@ -163,8 +163,7 @@ namespace p2sr::settings {
 			                     static_cast< double >( row.m_default ),
 			                     0.0,
 			                     toggle ? 0.0 : static_cast< double >( row.m_maximum ),
-			                     nullptr,
-			                     false };
+			                     nullptr };
 			// a client started again finds its settings still there.
 			m_ids[ index ] = config.find( info.m_name );
 			if( m_ids[ index ] == invalid_setting )

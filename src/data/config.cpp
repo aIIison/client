@@ -28,14 +28,14 @@ namespace p2sr {
 		namespace fs = std::filesystem;
 	}
 
-	// the in-memory model: registered settings, one value per profile, and
+	// the in-memory model: registered settings with their values, and
 	// listeners, plus the file: lines for settings that aren't registered yet
 	// and the worker that writes it.
 	struct Config::impl_t {
 		struct entry_t {
-			setting_info_t                                  m_info;
-			std::array< double, config_profile_count >      m_values;
-			std::array< std::string, config_profile_count > m_texts;
+			setting_info_t m_info;
+			double         m_value;
+			std::string    m_text;
 		};
 
 		struct listener_t {
@@ -45,7 +45,6 @@ namespace p2sr {
 
 		std::vector< entry_t >                  m_entries;
 		std::array< listener_t, max_listeners > m_listeners{ };
-		config_profile_t                        m_profile{ config_profile_t::challenge_mode };
 
 		// the file: where it is, values waiting for their setting to be
 		// added (kept and written back, so a mod that isn't loaded keeps its
@@ -120,14 +119,9 @@ namespace p2sr {
 			return setting < m_entries.size( ) ? &m_entries[ setting ] : nullptr;
 		}
 
-		// shared settings keep their value in the first slot.
-		std::size_t slot( const entry_t& entry ) const noexcept {
-			return entry.m_info.m_per_profile ? static_cast< std::size_t >( m_profile ) : 0;
-		}
-
 		double number( setting_id_t setting, setting_type_t type ) const noexcept {
 			const entry_t* entry = find( setting );
-			return entry && entry->m_info.m_type == type ? entry->m_values[ slot( *entry ) ] : 0.0;
+			return entry && entry->m_info.m_type == type ? entry->m_value : 0.0;
 		}
 
 		void notify( setting_id_t setting ) {
@@ -159,9 +153,8 @@ namespace p2sr {
 			if( !entry || entry->m_info.m_type != type || !in_range( entry->m_info, value ) )
 				return false;
 
-			double& current = entry->m_values[ slot( *entry ) ];
-			if( current != value ) {
-				current = value;
+			if( entry->m_value != value ) {
+				entry->m_value = value;
 				notify( setting );
 			}
 
@@ -170,49 +163,35 @@ namespace p2sr {
 
 		static void reset_entry( entry_t& entry ) {
 			const setting_info_t& info = entry.m_info;
-			entry.m_values.fill( info.m_type == setting_type_t::toggle ? ( info.m_default != 0.0 ? 1.0 : 0.0 ) : info.m_default );
-			entry.m_texts.fill( info.m_default_text ? info.m_default_text : "" );
+			entry.m_value              = info.m_type == setting_type_t::toggle ? ( info.m_default != 0.0 ? 1.0 : 0.0 ) : info.m_default;
+			entry.m_text               = info.m_default_text ? info.m_default_text : "";
 		}
 
-		// put a file value into a profile slot; a value of the wrong type or
-		// out of range is dropped and the slot keeps what it had.
-		static void apply_value( entry_t& entry, std::size_t slot, const config_line_t& line ) {
+		// put the file's value for this entry (one line per name) in place; a
+		// value of the wrong type or out of range is dropped and the entry
+		// keeps what it had.
+		static void apply_lines( entry_t& entry, const std::vector< config_line_t >& lines ) {
+			const auto line = std::find_if( lines.begin( ), lines.end( ), [ & ]( const config_line_t& candidate ) {
+				return candidate.m_name == entry.m_info.m_name;
+			} );
+			if( line == lines.end( ) )
+				return;
+
 			// a choice keeps an id that isn't offered now; it reads as the
 			// default until it is (text( )).
 			if( stores_text( entry.m_info ) ) {
-				entry.m_texts[ slot ] = line.m_value;
+				entry.m_text = line->m_value;
 				return;
 			}
 
 			double value{ };
-			if( line.m_quoted || !parse_config_number( entry.m_info.m_type, line.m_value, value ) || !in_range( entry.m_info, value ) )
-				return;
-
-			entry.m_values[ slot ] = value;
+			if( !line->m_quoted && parse_config_number( entry.m_info.m_type, line->m_value, value ) && in_range( entry.m_info, value ) )
+				entry.m_value = value;
 		}
 
-		// apply every file line for this entry: [shared] first, then the
-		// profile sections, which win for per-profile settings.
-		static void apply_lines( entry_t& entry, const std::vector< config_line_t >& lines ) {
-			for( int pass = 0; pass < 2; ++pass ) {
-				for( const config_line_t& line : lines ) {
-					if( line.m_name != entry.m_info.m_name )
-						continue;
-
-					const int section = config_section( line.m_section );
-					if( pass == 0 && section == 0 ) {
-						for( std::size_t slot = 0; slot < config_profile_count; ++slot )
-							apply_value( entry, slot, line );
-					} else if( pass == 1 && section > 0 && entry.m_info.m_per_profile ) {
-						apply_value( entry, static_cast< std::size_t >( section - 1 ), line );
-					}
-				}
-			}
-		}
-
-		// the active value as text, to tell whether a load changed it.
-		std::string active( const entry_t& entry ) const {
-			return stores_text( entry.m_info ) ? entry.m_texts[ slot( entry ) ] : std::to_string( entry.m_values[ slot( entry ) ] );
+		// the value as text, to tell whether a load changed it.
+		static std::string active( const entry_t& entry ) {
+			return stores_text( entry.m_info ) ? entry.m_text : std::to_string( entry.m_value );
 		}
 
 		// replace every value with the file's (or the defaults, for an empty
@@ -222,10 +201,6 @@ namespace p2sr {
 			before.reserve( m_entries.size( ) );
 			for( const entry_t& entry : m_entries )
 				before.push_back( active( entry ) );
-
-			const int profile = config_section( document.m_profile );
-			if( profile > 0 )
-				m_profile = static_cast< config_profile_t >( profile - 1 );
 
 			m_unknown.clear( );
 			for( const config_line_t& line : document.m_lines ) {
@@ -246,23 +221,16 @@ namespace p2sr {
 					notify( static_cast< setting_id_t >( index ) );
 		}
 
-		config_line_t line( const char* section, const entry_t& entry, std::size_t slot ) const {
+		static config_line_t line( const entry_t& entry ) {
 			if( stores_text( entry.m_info ) )
-				return { section, entry.m_info.m_name, entry.m_texts[ slot ], true };
-			return { section, entry.m_info.m_name, format_config_number( entry.m_info.m_type, entry.m_values[ slot ] ), false };
+				return { entry.m_info.m_name, entry.m_text, true };
+			return { entry.m_info.m_name, format_config_number( entry.m_info.m_type, entry.m_value ), false };
 		}
 
 		std::string format( ) const {
-			config_document_t document{ config_file_version, config_profile_name( m_profile ), {} };
-			for( const entry_t& entry : m_entries ) {
-				if( !entry.m_info.m_per_profile ) {
-					document.m_lines.push_back( line( config_shared_section, entry, 0 ) );
-					continue;
-				}
-
-				for( std::size_t slot = 0; slot < config_profile_count; ++slot )
-					document.m_lines.push_back( line( config_profile_name( static_cast< config_profile_t >( slot ) ), entry, slot ) );
-			}
+			config_document_t document{ config_file_version, {} };
+			for( const entry_t& entry : m_entries )
+				document.m_lines.push_back( line( entry ) );
 
 			document.m_lines.insert( document.m_lines.end( ), m_unknown.begin( ), m_unknown.end( ) );
 			return format_config( document );
@@ -288,7 +256,7 @@ namespace p2sr {
 
 		// no file yet: the defaults are the settings.
 		if( !fs::exists( impl.m_file, error ) && !error ) {
-			impl.apply_document( { config_file_version, { }, {} } );
+			impl.apply_document( { config_file_version, {} } );
 			return true;
 		}
 
@@ -296,7 +264,7 @@ namespace p2sr {
 		std::string text;
 		if( error || !read_file( impl.m_file.u8string( ), text ) ) {
 			impl.m_read_only = true;
-			impl.apply_document( { config_file_version, { }, {} } );
+			impl.apply_document( { config_file_version, {} } );
 			return false;
 		}
 
@@ -314,7 +282,7 @@ namespace p2sr {
 		else
 			move_aside( impl.m_file.u8string( ) );
 
-		impl.apply_document( { config_file_version, { }, {} } );
+		impl.apply_document( { config_file_version, {} } );
 		return false;
 	}
 
@@ -412,7 +380,7 @@ namespace p2sr {
 		if( !entry || !impl_t::stores_text( entry->m_info ) )
 			return "";
 
-		const std::string& value = entry->m_texts[ m_impl->slot( *entry ) ];
+		const std::string& value = entry->m_text;
 		if( entry->m_info.m_type == setting_type_t::choice && !impl_t::offered( entry->m_info, value.c_str( ) ) )
 			return entry->m_info.m_default_text;
 
@@ -442,9 +410,8 @@ namespace p2sr {
 		if( entry->m_info.m_type == setting_type_t::choice && !impl_t::offered( entry->m_info, value ) )
 			return false;
 
-		std::string& current = entry->m_texts[ m_impl->slot( *entry ) ];
-		if( current != value ) {
-			current = value;
+		if( entry->m_text != value ) {
+			entry->m_text = value;
 			m_impl->notify( setting );
 		}
 
@@ -465,29 +432,6 @@ namespace p2sr {
 			return set_text( setting, info.m_default_text ? info.m_default_text : "" );
 		default:
 			return m_impl->set_number( setting, info.m_type, info.m_default );
-		}
-	}
-
-	config_profile_t Config::profile( ) const noexcept {
-		return m_impl->m_profile;
-	}
-
-	void Config::set_profile( config_profile_t profile ) {
-		if( profile >= config_profile_t::count || profile == m_impl->m_profile )
-			return;
-
-		const auto previous = static_cast< std::size_t >( m_impl->m_profile );
-		const auto next     = static_cast< std::size_t >( profile );
-		m_impl->m_profile   = profile;
-		for( std::size_t index = 0; index < m_impl->m_entries.size( ); ++index ) {
-			const impl_t::entry_t& entry = m_impl->m_entries[ index ];
-			if( !entry.m_info.m_per_profile )
-				continue;
-
-			const bool changed = impl_t::stores_text( entry.m_info ) ? entry.m_texts[ previous ] != entry.m_texts[ next ]
-			                                                         : entry.m_values[ previous ] != entry.m_values[ next ];
-			if( changed )
-				m_impl->notify( static_cast< setting_id_t >( index ) );
 		}
 	}
 

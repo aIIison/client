@@ -53,12 +53,12 @@ namespace p2sr::menu {
 			m_last_chamber = config->find( last_chamber_setting );
 			if( m_last_chamber == invalid_setting )
 				m_last_chamber = config->add( { last_chamber_setting, "client", "Menu", "Last chamber", "The challenge mode chamber the main menu's Continue resumes.",
-				                                setting_type_t::text, 0.0, 0.0, 0.0, "", false } );
+				                                setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 			m_cycle_pictures = config->find( cycle_pictures_setting );
 			if( m_cycle_pictures == invalid_setting )
 				m_cycle_pictures = config->add( { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
 				                                  "The main menu's background drifts slowly through the chamber pictures; off keeps one still picture.", setting_type_t::toggle, 1.0, 0.0, 1.0,
-				                                  nullptr, false } );
+				                                  nullptr } );
 		}
 
 		if( Events* events = m_sources.m_events ) {

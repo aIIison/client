@@ -137,12 +137,11 @@ namespace p2sr::settings {
 		if( m_count >= max_rows )
 			return;
 
-		row_t& row        = m_rows[ m_count++ ];
-		row               = { };
-		row.m_id          = static_cast< std::int32_t >( setting );
-		row.m_kind        = static_cast< std::int32_t >( row_kind_t::setting );
-		row.m_type        = static_cast< std::int32_t >( info.m_type );
-		row.m_per_profile = info.m_per_profile;
+		row_t& row = m_rows[ m_count++ ];
+		row        = { };
+		row.m_id   = static_cast< std::int32_t >( setting );
+		row.m_kind = static_cast< std::int32_t >( row_kind_t::setting );
+		row.m_type = static_cast< std::int32_t >( info.m_type );
 		copy_text( row.m_label, info.m_label );
 		copy_text( row.m_description, info.m_description );
 
@@ -186,7 +185,7 @@ namespace p2sr::settings {
 			copy_text( row.m_value, row.m_capturing ? "Press a key" : name ? name
 			                                                               : "Unknown key" );
 
-			// another key setting on the same key, in the active profile.
+			// another key setting on the same key.
 			if( code != key_none ) {
 				const std::size_t count = m_config.count( );
 				for( setting_id_t other = 0; other < count; ++other ) {
@@ -491,14 +490,5 @@ namespace p2sr::settings {
 			m_capturing = invalid_setting;
 
 		return changed( m_config.set_key( setting, key_none ) );
-	}
-
-	void SettingsModel::set_profile( config_profile_t profile ) {
-		if( profile >= config_profile_t::count )
-			return;
-
-		m_config.set_profile( profile );
-		m_config.save( );
-		rebuild( );
 	}
 }
