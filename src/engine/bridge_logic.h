@@ -109,6 +109,51 @@ namespace p2sr {
 		bool m_menu{ true };  // the client was disconnected since the last level
 	};
 
+	// ---- challenge mode starts (#343) -------------------------------------------
+
+	// what a frame does with a challenge mode start that waits for the menu.
+	enum class challenge_step_t {
+		wait,     // nothing to do yet, or nothing waits
+		start,    // start the chamber now
+		expired,  // the menu never came: the start is dropped
+	};
+
+	// a challenge mode chamber asked for while a map runs. leaving a map ends
+	// every match session, the one a start made just before too, so the
+	// chamber's session has to be made at the menu (docs/re/frontend.md): the
+	// bridge leaves the map, and this says when the menu is there. it starts
+	// on the second frame in a row at the menu, as the run-finished panel's
+	// Next chamber does, and gives up when the menu doesn't come.
+	class ChallengeStart {
+	public:
+		// frames a start waits for the menu before it is dropped.
+		static constexpr std::uint32_t max_wait_frames{ 600 };
+
+		// waits for the menu to start map; a newer start replaces it. false
+		// when the name is empty or doesn't fit.
+		bool queue( const char* map ) noexcept;
+
+		// one frame; at_menu: no map is connected or loading. after start or
+		// expired nothing waits, but map( ) keeps the name until the next queue.
+		challenge_step_t frame( bool at_menu ) noexcept;
+
+		void clear( ) noexcept;
+
+		bool pending( ) const noexcept {
+			return m_pending;
+		}
+
+		const char* map( ) const noexcept {
+			return m_map;
+		}
+
+	private:
+		char          m_map[ max_map_name ]{ };
+		bool          m_pending{ };
+		std::uint32_t m_frames{ };       // frames since it was queued
+		std::uint32_t m_menu_frames{ };  // frames in a row at the menu
+	};
+
 	// ---- player info and demos (#91) --------------------------------------------
 
 	// Portal 2's player_info_t: 0x90 bytes; the 64-bit xuid first, the Steam

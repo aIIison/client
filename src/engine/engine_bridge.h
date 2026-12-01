@@ -210,8 +210,11 @@ namespace p2sr {
 		// starts a challenge mode run of the chamber the way the game's own
 		// challenge mode menu does: an offline match session with
 		// options/play challenge, which loads the map and turns challenge
-		// mode on (docs/re/engine_events.md). game thread only; false when
-		// that path wasn't found (p2sr_status says why) or map is empty.
+		// mode on (docs/re/engine_events.md). while a map runs it leaves
+		// the map first and starts the chamber at the menu, a few frames
+		// later: leaving a map ends the session (#343). game thread only;
+		// false when that path wasn't found (p2sr_status says why) or map
+		// is empty.
 		bool start_challenge_mode( const char* map );
 
 		// start_challenge_mode can run.
@@ -386,6 +389,8 @@ namespace p2sr {
 		void         apply_cm_timer( const cm_timer_change_t& change );
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
+		// InitiateSinglePlayerPlay at the menu.
+		bool start_challenge_session( const char* map );
 
 		// server entities; only valid inside a server call (GameFrame, an
 		// input, a touch), while the server runs.
@@ -470,6 +475,7 @@ namespace p2sr {
 		con_var_t*               m_cheats{ };               // sv_cheats: p2sr_debug_teleport needs it, as setpos does
 		ui_game_data_fn_t        m_ui_game_data{ };         // CUIGameData::Get
 		start_single_player_fn_t m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
+		ChallengeStart           m_challenge_start;         // a chamber that starts once the game is at its menu
 		con_var_t*               m_forward_speed{ };
 		con_var_t*               m_side_speed{ };
 		void*                    m_demo_recorder{ };

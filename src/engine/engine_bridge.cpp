@@ -343,6 +343,25 @@ namespace p2sr {
 		if( !can_start_challenge_mode( ) || !map || !map[ 0 ] )
 			return false;
 
+		// a session made while a map runs ends with that map: the server's
+		// `map` for it, or the disconnect a map from challenge mode adds,
+		// leaves the map, which ends every match session. the map is left
+		// first, and on_frame starts the chamber at the menu (#343).
+		if( m_engine_client && m_engine_client->IsConnected( ) ) {
+			if( !m_challenge_start.queue( map ) )
+				return false;
+			if( !run_command( "disconnect" ) ) {
+				m_challenge_start.clear( );
+				return false;
+			}
+			return true;
+		}
+
+		m_challenge_start.clear( );
+		return start_challenge_session( map );
+	}
+
+	bool EngineBridge::start_challenge_session( const char* map ) {
 		void* ui_game_data = m_ui_game_data( );
 		if( !ui_game_data )
 			return false;
@@ -786,6 +805,15 @@ namespace p2sr {
 			const bool loading   = m_engine_client->IsDrawingLoadingImage( );
 			refresh_state( connected, in_game, loading );
 			coop_frame( in_game && !loading );
+
+			// a chamber asked for while a map ran, once the game is at its menu.
+			if( m_challenge_start.pending( ) ) {
+				const challenge_step_t step = m_challenge_start.frame( !connected && !loading );
+				if( step == challenge_step_t::start && !( can_start_challenge_mode( ) && start_challenge_session( m_challenge_start.map( ) ) ) )
+					console_print( "[p2sr] challenge mode: %s couldn't start at the menu\n", m_challenge_start.map( ) );
+				else if( step == challenge_step_t::expired )
+					console_print( "[p2sr] challenge mode: the game didn't reach its menu; %s doesn't start\n", m_challenge_start.map( ) );
+			}
 
 			// the frame trace: one relaxed load while it isn't recording.
 			if( m_metrics && m_metrics->collecting( ) ) {
