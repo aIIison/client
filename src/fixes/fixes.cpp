@@ -157,7 +157,9 @@ namespace p2sr {
 		// the loading screen's waits are cvars, on every OS.
 		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
 		// the cl_fov reset has its own signatures (#210, Linux #232).
-		require( m_hold_fov.install( m_modules ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
+		require( m_hold_fov.install( m_modules, held_cvar_t::fov ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
+		require( m_hold_viewmodel_fov.install( m_modules, held_cvar_t::viewmodel_fov ),
+		         "hold_viewmodel_fov: the client's cl_viewmodelfov reset wasn't found on this build; cl_viewmodelfov still works, but the game puts it back to 50 on every load" );
 
 		if( !signatures_supported( ) ) {
 			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
@@ -211,6 +213,7 @@ namespace p2sr {
 		m_load_screen_delays.remove( );
 		m_load_progress.remove( );
 		m_hold_fov.remove( );
+		m_hold_viewmodel_fov.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		m_partner_view.remove( );
 		m_shadow_cache.remove( );
@@ -263,6 +266,8 @@ namespace p2sr {
 			return m_load_progress.installed( );
 		case feature_t::hold_fov:
 			return m_hold_fov.installed( );
+		case feature_t::hold_viewmodel_fov:
+			return m_hold_viewmodel_fov.installed( );
 		default:
 			return false;
 		}
@@ -297,6 +302,7 @@ namespace p2sr {
 		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
 		m_load_progress.set_max_fps( value( values, feature_t::load_progress_fps ) );
 		m_hold_fov.set_enabled( on( feature_t::hold_fov ) );
+		m_hold_viewmodel_fov.set_enabled( on( feature_t::hold_viewmodel_fov ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can

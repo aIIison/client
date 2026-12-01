@@ -43,6 +43,7 @@ namespace p2sr::settings {
 		    { feature_t::hide_cm_popup, "Menu", "Hide challenge mode popups" },
 		    { feature_t::coop_lobby, "Menu", "Client coop lobby" },
 		    { feature_t::hold_fov, "Fixes", "Keep my field of view" },
+		    { feature_t::hold_viewmodel_fov, "Fixes", "Keep my portal gun field of view" },
 
 		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter" },
 		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache" },
