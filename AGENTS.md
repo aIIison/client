@@ -93,6 +93,10 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **Players never need the console.** Everything a player uses gets a menu control (a settings row,
   a button or a key bind). `p2sr_*` commands are for development, tests and scripts; help text never
   tells a player to type one.
+- **One look, no pops.** Every screen formats numbers, times and text the same way, through the
+  shared formatters and theme components (docs/style.md, UI). Nothing in the UI pops: anything that
+  appears, disappears, moves or changes size fades or tweens, and costs nothing per frame when
+  still.
 - **Run mode is sacred.** Anything that changes gameplay (savestates, noclip, teleports,
   timescale, trigger edits) is `practice_only` in the feature table. Anything not yet approved
   by verifiers (e.g. performance fixes) is `pending_approval`.
