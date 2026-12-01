@@ -887,9 +887,13 @@ height, windowed, borderless )`. Both are public interfaces, no signature. Evide
 - **Evidence:** `ev_a2bd325f7eae` (vtable), `ev_6a0b9c80bf73` (slot 21), `ev_b62153e958a1`
   (slot 22), `ev_8b0a5872d644` (the lookup with its bound), `ev_37767622e828` (slot 21's
   callee).
-- **Confidence:** observed (Windows). **Status:** verified on Windows (static; game run:
-  see below). Linux: unverified, needs the Linux binaries or `tests/game/engine_options.cfg`
-  run on Linux (port issue #163).
+- **Linux (#163):** confirmed in `engine.so` (`3bdd4bf75ed7e03e`, first 16; IDA 9, idalib). The
+  `VEngineClient015` registration (`0x2577b0`) stores the vtable `0x74e464`; slot 22
+  (`0x38afe0`) passes its argument to `0x49c990`, which returns the pointer of the 8-byte pair
+  at `0xbb7e60 + code * 8` for a code up to `0x2a2` and null above: the same lookup, bound and
+  table stride as on Windows.
+- **Confidence:** observed (Windows and Linux). **Status:** verified on Windows and on Linux,
+  statically and in the game (below).
 - **Risks:** an engine update that inserts a slot before 22 would make the getter call
   another method. It takes one int and the neighbours (21, 23, 24) take a string or nothing,
   so the in-game check (a bind made in the console shows at once) catches it.
@@ -920,10 +924,17 @@ height, windowed, borderless )`. Both are public interfaces, no signature. Evide
   bridge looks for the config once at install; without the material system interface or its
   config the getter returns false and `p2sr_status` lists "the material system's video config
   wasn't found; the display mode stays unknown".
-- **Signature (Windows / Linux):** n/a, slot 21 of `VMaterialSystem080`, and the offsets.
-  Linux: unverified, needs the Linux binaries. The bridge's other material system slots (79,
-  80, 82, 97, 113) use the Windows indices on Linux too; a GCC destructor pair in `IAppSystem`
-  would shift all of them, which the same run would show.
+- **Signature (Windows / Linux):** n/a, slot 21 of `VMaterialSystem080`, and the offsets: the
+  same on both OSes (#163).
+- **Linux (#163):** `materialsystem.so` (`b3926e4624570bac`, first 16; IDA 9, idalib).
+  `CMaterialSystem`'s primary vtable is `0x119808` (its typeinfo, from the type name
+  `15CMaterialSystem`, sits at `0x119804` with offset 0 before it). Slot 21 (`0x41bd0`) is
+  `mov eax, 0x181f40; ret`, the one config. Slot 20 (`0x4a410`) compares and copies 100 bytes
+  into it (`memcmp( new, 0x181f40, 0x64 )`) and checks bit 0 and bit 17 (`0x20000`) of the
+  flags at `0x181f74`, which is `+0x34`. Slot 30 (`0x4a210`, `SetMode`) copies `+0x0` to
+  `+0xf` and sets or clears bit 0 of `+0x34` from the new config's flags. So the slots, the
+  size (`+0x0`, `+0x4`), the flags offset and both bits are the same as on Windows: no GCC
+  destructor pair shifts `IMaterialSystem`'s slots.
 - **How found:** `search_strings` `mat_setvideomode` in `engine.dll`, its one xref, the
   `ConCommand` registration bytes (`push` of the handler), the handler decompiled; the
   `CVideoMode_MaterialSystem` RTTI type descriptor, its object locator and the vtable after
@@ -936,8 +947,8 @@ height, windowed, borderless )`. Both are public interfaces, no signature. Evide
   (slot 17). `materialsystem.dll`: `ev_3f71a453269a` (constructor), `ev_fdb76098f419`
   (vtable), `ev_485103542755` (slot 21), `ev_c749e78471ce` (slot 20), `ev_33193f4b8ec6`
   (slot 30).
-- **Confidence:** observed (Windows). **Status:** verified on Windows (static; game run: see
-  below). Linux: unverified (port issue #163).
+- **Confidence:** observed (Windows and Linux). **Status:** verified on Windows and on Linux,
+  statically and in the game (below).
 - **Risks:** a different config layout (an update, or Linux) would give a wrong size or mode;
   the size is checked against what the game was started with in the game run, and a size of 0
   makes the getter return false.
@@ -947,4 +958,10 @@ height, windowed, borderless )`. Both are public interfaces, no signature. Evide
 `tests/game/engine_options.cfg` prints the engine's own `key_listboundkeys` next to
 `p2sr_debug_binds`, binds `KP_5` (code 42) in the console, reads it back, unbinds it, and
 prints the video mode.
+
+On Linux (#163: native Portal 2 in WSL under Xvfb, `-vulkan`, a 1280 x 720 window, through
+`p2sr`) the test passes. `p2sr_debug_video_mode` prints `1280 x 720, windowed`. The first
+`p2sr_debug_binds` lists the same 86 commands in the same order as `key_listboundkeys` (the
+engine prefixes joystick binds with their code, `[114:0]"JOY1"`). `bind 42 "+jump"` shows after
+`bind KP_5 "+jump"` and is gone after `unbind KP_5`.
 
