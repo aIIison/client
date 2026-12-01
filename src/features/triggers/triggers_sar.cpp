@@ -126,13 +126,6 @@ namespace p2sr::triggers {
 			return true;
 		}
 
-		bool read_whole( const std::string& text, std::int32_t& out ) {
-			char*      end   = nullptr;
-			const long value = std::strtol( text.c_str( ), &end, 10 );
-			out              = static_cast< std::int32_t >( value );
-			return end != text.c_str( ) && *end == '\0';
-		}
-
 		// one sar_speedrun_cc_rule; options already merged with the defaults
 		// except map and action, which the set holds.
 		bool read_rule( const tokens_t& tokens, const trigger_set_t& set, rule_t& rule, std::string& error ) {
@@ -164,7 +157,7 @@ namespace p2sr::triggers {
 						return false;
 					}
 				} else if( key == "player" ) {
-					known = read_whole( value, rule.m_player );
+					known = parse_whole( value.c_str( ), rule.m_player );
 				} else if( key == "ccafter" ) {
 					rule.m_after = value;
 				} else if( key == "after" ) {
@@ -173,7 +166,7 @@ namespace p2sr::triggers {
 					rule.m_after             = value.rfind( prefix, 0 ) == 0 ? value.substr( prefix.size( ) ) : value;
 				} else if( key == "cycle" ) {
 					const std::size_t comma = value.find( ',' );
-					known                   = comma != std::string::npos && read_whole( value.substr( 0, comma ), rule.m_cycle_start ) && read_whole( value.substr( comma + 1 ), rule.m_cycle_every );
+					known                   = comma != std::string::npos && parse_whole( value.substr( 0, comma ).c_str( ), rule.m_cycle_start ) && parse_whole( value.substr( comma + 1 ).c_str( ), rule.m_cycle_every );
 				} else if( rule.m_kind == rule_kind_t::entity && key == "targetname" ) {
 					rule.m_target_name = value;
 				} else if( rule.m_kind == rule_kind_t::entity && key == "classname" ) {

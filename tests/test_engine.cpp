@@ -612,7 +612,11 @@ namespace p2sr::tests {
 				return false;
 
 			char command[ 128 ];
-			if( !play_demo_command( "C:/Users/a b/p2sr/demos/run.dem", command, sizeof( command ) ) || std::strcmp( command, "playdemo \"C:/Users/a b/p2sr/demos/run\"" ) != 0 )
+			if( !play_demo_command( "C:/Users/a b/p2sr/demos/run.dem", command, sizeof( command ) ) || std::strcmp( command, "playdemo \"C:/Users/a b/p2sr/demos/run.dem\"" ) != 0 )
+				return false;
+			// a name with another dot keeps its .dem, or playdemo would take ".83" as the extension.
+			if( !play_demo_command( "C:/p2sr/demos/sp_a1_intro3_20261201-002053_2.83.dem", command, sizeof( command ) ) ||
+			    std::strcmp( command, "playdemo \"C:/p2sr/demos/sp_a1_intro3_20261201-002053_2.83.dem\"" ) != 0 )
 				return false;
 			if( !play_demo_command( "/home/a/.local/share/p2sr-client/demos/RUN.DEM", command, sizeof( command ) ) )
 				return false;
@@ -830,7 +834,8 @@ namespace p2sr::tests {
 			const view_matrix_t view = test_view( );
 			draw.frame( lines.get( ), view, 1280, 720 );  // nothing to draw: nothing published
 			lines->read( count );
-			if( count != 0 || !draw.add_box( { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) || !draw.add_line( { 100, 20, 30 }, { -100, 20, 30 }, 0xFFFFFFFFu ) )
+			if( count != 0 || !draw.add_box( draw_layer_t::triggers, { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) ||
+			    !draw.add_line( draw_layer_t::triggers, { 100, 20, 30 }, { -100, 20, 30 }, 0xFFFFFFFFu ) )
 				return false;
 			// the box's 12 edges are in front; the line passes behind the camera and is cut there.
 			draw.frame( lines.get( ), view, 1280, 720 );
@@ -842,7 +847,15 @@ namespace p2sr::tests {
 			if( segment_to_screen( view, { -10, 20, 30 }, { 0, 20, 30 }, 1280, 720, x0, y0, x1, y1 ) || !segment_to_screen( view, { 0, 20, 30 }, { 110, 20, 30 }, 1280, 720, x0, y0, x1, y1 ) ||
 			    std::fabs( x1 - 640 ) > 0.01f || std::fabs( y1 - 360 ) > 0.01f )
 				return false;
-			draw.clear( );
+			// each layer clears only its own shapes; the others keep their order.
+			if( !draw.add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0xFFFFA040u ) )
+				return false;
+			draw.clear( draw_layer_t::triggers );
+			draw.frame( lines.get( ), view, 1280, 720 );
+			drawn = lines->read( count );
+			if( draw.count( ) != 1 || count != 1 || drawn[ 0 ].m_colour != 0xFFFFA040u )
+				return false;
+			draw.clear( draw_layer_t::ghost );
 			draw.frame( lines.get( ), view, 1280, 720 );
 			lines->read( count );
 			if( count != 0 || draw.busy( ) )
@@ -855,16 +868,16 @@ namespace p2sr::tests {
 				for( std::uint16_t bits = glyph_segments( character ); bits; bits &= static_cast< std::uint16_t >( bits - 1 ) )
 					++strokes;
 			}
-			if( !draw.add_text( { 200, 20, 30 }, "H I", 0xFFFFFFFFu ) )
+			if( !draw.add_text( draw_layer_t::debug, { 200, 20, 30 }, "H I", 0xFFFFFFFFu ) )
 				return false;
 			draw.frame( lines.get( ), view, 1280, 720 );
 			drawn = lines->read( count );
 			if( count != static_cast< std::size_t >( strokes ) || drawn[ 0 ].m_y0 > 360 || drawn[ 0 ].m_y1 > 360 )
 				return false;
-			draw.clear( );
+			draw.clear( draw_layer_t::debug );
 			for( std::size_t index = 0; index < WorldDraw::max_shapes; ++index )
-				draw.add_line( { 100, 0, 0 }, { 110, 0, 0 }, 0 );
-			return !draw.add_line( { 100, 0, 0 }, { 110, 0, 0 }, 0 );
+				draw.add_line( draw_layer_t::triggers, { 100, 0, 0 }, { 110, 0, 0 }, 0 );
+			return !draw.add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0 );
 		}
 
 		// a batch of user commands: the newest first, then backups; only the

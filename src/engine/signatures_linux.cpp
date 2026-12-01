@@ -78,6 +78,9 @@ namespace p2sr::game {
 			signatures.player_portals_placed  = 0x165c;
 			signatures.portal_is_secondary    = 0x51c;
 			signatures.portal_placed_position = 0x548;
+
+			// cvar_command_list stays 0 until the Linux libvstdlib.so is
+			// checked (docs/re/console.md, #287).
 			return signatures;
 		}
 

@@ -7,7 +7,7 @@
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_metrics.h"
-#include "hook.h"
+#include "hold_fov.h"
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
@@ -22,7 +22,6 @@
 #include "vgui_screen_shadow_skip.h"
 #include "xinput_throttle.h"
 
-#include <atomic>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -38,10 +37,16 @@ namespace p2sr {
 	// #100, so every signature fix stays unavailable there and says so.
 	bool signatures_supported( ) noexcept;
 
-	// a row of the performance group: what p2sr_performance switches and
-	// Fixes::apply reads.
+	// a row of the performance group: what p2sr_performance switches.
 	inline bool performance_row( std::size_t index ) noexcept {
 		return feature_table[ index ].m_group == feature_group_t::performance;
+	}
+
+	// a row Fixes owns and Fixes::apply reads: every performance row, and
+	// hold_fov (#210), a fix that isn't about performance, so
+	// p2sr_performance leaves it alone.
+	inline bool fixes_row( std::size_t index ) noexcept {
+		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -67,6 +72,7 @@ namespace p2sr {
 			installed_fn_t       m_installed;        // after install_game_thread, to read available( )
 			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
 			FrameMetrics*        m_metrics;          // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
+			LoadHooks*           m_load_hooks;       // the engine's load calls (frontend/load_hooks.h); load_progress_fps filters their progress. may be null
 		};
 
 		~Fixes( );
@@ -100,6 +106,12 @@ namespace p2sr {
 		// what one fix has done so far, for p2sr_feature; empty when nothing.
 		void describe( feature_t which, char* out, std::size_t size ) const;
 
+		// p2sr_performance and the settings' switch for every performance
+		// row: off remembers each row's value and switches them off, on
+		// brings back what off remembered (else the defaults). only once
+		// installed( ).
+		void set_performance( bool on );
+
 		// a performance row was set by hand (p2sr_feature): p2sr_performance 1
 		// brings back the defaults, not what p2sr_performance 0 remembered.
 		void forget_saved_performance( ) noexcept {
@@ -116,15 +128,7 @@ namespace p2sr {
 		}
 
 	private:
-		using client_void_fn_t = void( P2SR_THISCALL* )( void* self );
-
 		static Fixes* m_instance;
-
-		// the client's Shutdown original. it outlives remove( ): when another
-		// tool hooked on top of ours, our function stays in its chain.
-		static std::atomic< client_void_fn_t > m_original_client_shutdown;
-
-		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
 
 		static void P2SR_CDECL PerformanceCommand( const sdk::CCommand& command );
 
@@ -136,6 +140,7 @@ namespace p2sr {
 		static void on_restart( void* context, const restart_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_cm_timer_start( void* context, const cm_timer_start_event_t& event );
+		static void on_client_shutdown( void* context, const client_shutdown_event_t& event );
 
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 
@@ -148,7 +153,6 @@ namespace p2sr {
 		void restore_render_threading( ) noexcept;
 		void performance_command( const sdk::CCommand& command );
 		void loads_command( const sdk::CCommand& command );
-		void set_performance( bool on );
 
 		Events* m_events{ };
 		host_t  m_host{ };
@@ -163,7 +167,6 @@ namespace p2sr {
 		Portal2Interfaces      m_interfaces;
 		ConsoleCommandRegistry m_commands;
 		IDirect3DDevice9*      m_device{ };
-		VmtHook                m_client_shutdown;
 
 		FrameLimiter         m_frame_limiter;
 		ProjectedShadowCache m_shadow_cache;
@@ -178,6 +181,9 @@ namespace p2sr {
 
 		LoadScreenDelays m_load_screen_delays;
 		LoadProgress     m_load_progress;
+
+		// the game's cl_fov reset on every load (#210).
+		HoldFov m_hold_fov;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

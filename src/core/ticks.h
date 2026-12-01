@@ -7,6 +7,9 @@
 // game and the boards show. the timer, the HUD, the boards and the demo
 // names all go through these, so a time reads the same everywhere.
 namespace p2sr {
+	// Portal 2 runs 60 ticks a second; game_state_t says so per tick too.
+	inline constexpr float default_interval_per_tick{ 1.0f / 60.0f };
+
 	// a tick count in hundredths of a second as the game shows it: the CM
 	// result writer truncates, cvttss2si( seconds * 100.0f ) in
 	// ScoreboardTempUpdate (docs/re/coop.md), so 1 tick at 60 a second is

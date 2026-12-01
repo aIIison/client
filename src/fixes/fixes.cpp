@@ -14,8 +14,7 @@
 
 namespace p2sr {
 
-	Fixes*                                 Fixes::m_instance{ };
-	std::atomic< Fixes::client_void_fn_t > Fixes::m_original_client_shutdown{ };
+	Fixes* Fixes::m_instance{ };
 
 	namespace {
 		int value( const feature_values_t& values, feature_t which ) noexcept {
@@ -75,8 +74,10 @@ namespace p2sr {
 		m_instance      = this;
 
 		// the first frame installs on the game thread; the rest are p2boost's
-		// LevelInit, LevelShutdown and client-lifecycle callbacks.
+		// LevelInit, LevelShutdown and client-lifecycle callbacks, and the
+		// game's client shutdown, which takes every fix out.
 		events.add_listener< frame_event_t >( &on_frame, this );
+		events.add_listener< client_shutdown_event_t >( &on_client_shutdown, this );
 		events.add_listener< map_loaded_event_t >( &on_map_loaded, this );
 		events.add_listener< level_end_event_t >( &on_level_end, this );
 		events.add_listener< player_spawn_event_t >( &on_player_spawn, this );
@@ -141,13 +142,9 @@ namespace p2sr {
 
 		install_fixes( );
 
-		// take every fix out at the game's own client shutdown, while the
-		// modules they patch are still loaded.
-		if( sdk::IBaseClientDLL* base_client = m_interfaces.base_client( ) ) {
-			m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ), std::memory_order_release );
-			require( m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ),
-			         "performance fixes: the client's Shutdown couldn't be hooked; fixes stay in at quit" );
-		}
+		// every fix comes out at the game's own client shutdown, while the
+		// modules they patch are still loaded (on_client_shutdown).
+		require( m_events->available( event_t::client_shutdown ), "performance fixes: the engine bridge has no client_shutdown event; fixes stay in at quit" );
 
 		if( m_host.m_client && m_host.m_installed )
 			m_host.m_installed( *m_host.m_client );
@@ -159,6 +156,8 @@ namespace p2sr {
 	void Fixes::install_fixes( ) {
 		// the loading screen's waits are cvars, on every OS.
 		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
+		// the cl_fov reset has its own signatures (Windows only so far, #232).
+		require( m_hold_fov.install( m_modules ), "hold_fov: the client's cl_fov reset wasn't found on this build (Linux: #232); cl_fov still works, but the game puts it back to 90 on every load" );
 
 		if( !signatures_supported( ) ) {
 			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
@@ -174,7 +173,7 @@ namespace p2sr {
             return signature ? mismatch : not_ported;
 		};
 		require( m_frame_limiter.install( m_modules ),
-		         why( names.frame_complete, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet (#212)" ) );
+		         why( names.frame_complete, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet" ) );
 		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
 		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch", "shadow_cache: not ported to this OS yet (#213)" ) );
 		require( m_flashlight_buckets.install( m_modules ),
@@ -189,8 +188,7 @@ namespace p2sr {
 		                                                                       "shadow_depth_reuse: not ported to this OS yet (#215)" ) );
 		require( m_queued_frames.install( m_modules, m_interfaces ),
 		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable", "frame_queue_depth: not ported to this OS yet (#216)" ) );
-		require( m_load_progress.install( m_modules ), why( names.engine_vgui_update_progress, "load_progress_fps: loading-screen progress signature mismatch",
-		                                                    "load_progress_fps: not ported to this OS yet (#151)" ) );
+		require( m_load_progress.install( m_host.m_load_hooks ), "load_progress_fps: needs the load hooks, which this OS doesn't have yet" );
 		require( m_vgui_screen_cache.install( m_modules, m_interfaces, m_vgui_screen_shadow_skip.draw_model_slot( ) ),
 		         "vgui_screen_fps: needs an in-memory atlas material (p2boost writes a .vmt into the game folder, which the client never does)" );
 
@@ -226,6 +224,7 @@ namespace p2sr {
 		restore_render_threading( );
 		m_load_screen_delays.remove( );
 		m_load_progress.remove( );
+		m_hold_fov.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		m_partner_view.remove( );
 		m_shadow_cache.remove( );
@@ -237,7 +236,6 @@ namespace p2sr {
 		m_vgui_screen_shadow_skip.remove( );
 		m_shadow_depth_reuse.remove( );
 		m_frame_limiter.remove( );
-		m_client_shutdown.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );
 		m_device          = nullptr;
@@ -277,6 +275,8 @@ namespace p2sr {
 			return m_load_screen_delays.installed( );
 		case feature_t::load_progress_fps:
 			return m_load_progress.installed( );
+		case feature_t::hold_fov:
+			return m_hold_fov.installed( );
 		default:
 			return false;
 		}
@@ -310,6 +310,7 @@ namespace p2sr {
 		m_shadow_cache.set_stable_depth_order( on( feature_t::shadow_depth_reuse ) && m_shadow_depth_reuse.installed( ) );
 		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
 		m_load_progress.set_max_fps( value( values, feature_t::load_progress_fps ) );
+		m_hold_fov.set_enabled( on( feature_t::hold_fov ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
@@ -544,6 +545,14 @@ namespace p2sr {
 			fixes->m_load_trace.cm_timer_start( event.m_tick );
 	}
 
+	// the game quits: take every fix out while the modules it patches are
+	// still loaded.
+	void Fixes::on_client_shutdown( void* context, const client_shutdown_event_t& ) {
+		auto* fixes = static_cast< Fixes* >( context );
+		if( fixes->m_installed && !fixes->m_hooks_removed )
+			fixes->remove_hooks( );
+	}
+
 	// p2sr_loads: every kept load, the last one, or mark the start of the
 	// next (the load benchmark sends "p2sr_loads mark; restart_level").
 	void Fixes::loads_command( const sdk::CCommand& command ) {
@@ -572,18 +581,6 @@ namespace p2sr {
 			format_load_record( m_load_trace.record( index ), m_load_trace.finished( ) - count + index + 1, line, sizeof( line ) );
 			console_print( "[p2sr] %s\n", line );
 		}
-	}
-
-	// the game quits: take every fix out while the modules it patches are
-	// still loaded.
-	void P2SR_THISCALL_HOOK Fixes::ClientShutdown( void* self P2SR_EDX ) {
-		const client_void_fn_t original = m_original_client_shutdown.load( std::memory_order_acquire );
-		Fixes*                 fixes    = m_instance;
-		if( fixes && fixes->m_installed && !fixes->m_hooks_removed )
-			fixes->remove_hooks( );
-
-		if( original )
-			original( self );
 	}
 
 	void P2SR_CDECL Fixes::LoadsCommand( const sdk::CCommand& command ) {

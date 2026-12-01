@@ -1,10 +1,12 @@
 #pragma once
 
+#include "chamber_backdrop.h"
 #include "cm/cm_model.h"
 #include "config.h"
 #include "events.h"
 #include "game_maps.h"
 #include "ui.h"
+#include "screen_shared.h"
 
 #include <array>
 #include <atomic>
@@ -45,8 +47,9 @@ namespace p2sr::practice {
 
 	class PracticeScreen {
 	public:
-		static constexpr const char* screen_id = "practice";
-		static constexpr const char* document  = "screens/practice/practice.rml";
+		static constexpr const char* screen_id  = "practice";
+		static constexpr const char* model_name = "practice";
+		static constexpr const char* document   = "screens/practice/practice.rml";
 
 		// the config setting that remembers the last map started here.
 		static constexpr const char* last_map_setting = "practice_last_map";
@@ -135,7 +138,7 @@ namespace p2sr::practice {
 		char                                               m_name[ 48 ]{ };
 		char                                               m_file[ 48 ]{ };
 		char                                               m_where[ 64 ]{ };  // "Map 03 · Chapter 1"
-		bool                                               m_legal{ true };
-		char                                               m_badge[ 40 ]{ };
+		screen_badge_t                                     m_badge;
+		ChamberBackdrop                                    m_backdrop;  // the selected map's picture
 	};
 }

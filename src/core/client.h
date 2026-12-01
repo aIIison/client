@@ -3,6 +3,8 @@
 #include "attempts/attempts.h"
 #include "cm/cm_screen.h"
 #include "config.h"
+#include "console/console.h"
+#include "console_takeover.h"
 #include "demos/demos.h"
 #include "demos/engine_demo_recorder.h"
 #include "demos_screen/demos_screen.h"
@@ -14,9 +16,13 @@
 #include "fullgame_screen/fullgame_screen.h"
 #include "fullgame/fullgame_hud.h"
 #include "game_state.h"
+#include "hide_cm_popup.h"
 #include "hide_stock_menu.h"
+#include "map_from_challenge.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
+#include "load_hooks.h"
+#include "loading/loading_screen.h"
 #include "menu/menu_screen.h"
 #include "menu_cursor.h"
 #include "mod_loader.h"
@@ -25,9 +31,11 @@
 #include "render_hook.h"
 #include "run_mode/run_mode.h"
 #include "screen_lines.h"
+#include "settings/feature_settings.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "hotkeys/hotkeys.h"
+#include "practice/practice.h"
 #include "restart/restart.h"
 #include "ghost/ghost.h"
 #include "timer/timer.h"
@@ -42,10 +50,12 @@
 #include "triggers/triggers_page.h"
 #include "pause/pause_screen.h"
 #include "pause_takeover.h"
+#include "coop_lobby/coop_lobby_screen.h"
+#include "match_lobby.h"
+#include "coop/coop_link.h"
 
 #include <memory>
 #include <string>
-#include <memory>
 #include <vector>
 
 namespace p2sr {
@@ -211,12 +221,16 @@ namespace p2sr {
 		demos::Demos                    m_demos;
 		HideStockMenu                   m_hide_stock_menu;
 		MenuCursor                      m_menu_cursor;
-		game_state_t                    m_game_state{ };
-		feature_values_t                m_features{ default_features( ) };
-		feature_flags_t                 m_available{ };
-		run_mode_t                      m_mode{ run_mode_t::run };
-		bool                            m_started{ };
-		std::vector< std::string >      m_errors;
+		// the engine's load start, progress and finish (#172), and the
+		// client's loading screen that covers every load with them.
+		LoadHooks                  m_load_hooks;
+		loading::LoadingScreen     m_loading;
+		game_state_t               m_game_state{ };
+		feature_values_t           m_features{ default_features( ) };
+		feature_flags_t            m_available{ };
+		run_mode_t                 m_mode{ run_mode_t::run };
+		bool                       m_started{ };
+		std::vector< std::string > m_errors;
 
 		// the challenge mode run (timer, split triggers, HUD), the main menu
 		// and the settings screen it opens.
@@ -226,19 +240,21 @@ namespace p2sr {
 		hotkeys::Hotkeys         m_hotkeys;  // gameplay keys no screen took
 		restart::Restart         m_restart;  // the restart key, p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;
-		char                     m_triggers_status[ 160 ]{ };  // the loaded map's set, for p2sr_status
-		triggers::BaseInstaller  m_base_triggers;              // the shipped sets into user data
-		ghost::Ghost             m_ghost;                      // the PB ghost; reads the timer
+		triggers::BaseInstaller  m_base_triggers;  // the shipped sets into user data
+		ghost::Ghost             m_ghost;          // the PB ghost; reads the timer
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
-		menu::MenuScreen         m_menu;
-		cm::CmScreen             m_cm;                             // the challenge mode browser the menu opens
-		fullgame::FullgameScreen m_fullgame_menu;                  // the Fullgame screen the menu opens
-		practice::PracticeScreen m_practice;                       // the Practice screen the menu opens
-		demos::DemosScreen       m_demos_screen;                   // the Demos screen the menu opens
-		attempts::SessionStats   m_attempts;                       // this session's attempts, for the HUD and the CM browser
-		char                     m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
-		bool                     m_start_challenge{ };             // and whether it is in challenge mode
+		// the switchable feature rows as settings rows (#263), saved with the config.
+		settings::FeatureSettings m_feature_settings;
+		menu::MenuScreen          m_menu;
+		cm::CmScreen              m_cm;                             // the challenge mode browser the menu opens
+		fullgame::FullgameScreen  m_fullgame_menu;                  // the Fullgame screen the menu opens
+		practice::PracticeScreen  m_practice;                       // the Practice screen the menu opens
+		practice::Practice        m_practice_tools;                 // bookmarks, noclip, timescale, segment loops (3.6)
+		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
+		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
+		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
+		bool                      m_start_challenge{ };             // and whether it is in challenge mode
 
 		// mods from <user data>/mods and their page in Settings.
 		mods::ModLoader  m_mods;
@@ -279,6 +295,19 @@ namespace p2sr {
 		// order) it closed and brings back.
 		hud::HudEditor m_hud_editor;
 		std::uint32_t  m_hud_editor_return{ };
+		// the game's own challenge mode stats popups (#167).
+		HideCmPopup m_hide_cm_popup;
+		// the coop lobby, and the game's match session it drives (#143).
+		coop_lobby::CoopLobbyScreen m_coop_lobby;
+		MatchLobby                  m_match_lobby;
+		// the coop link: a P2SR partner shares the host's timer (#104).
+		coop::Link m_coop_link;
+
+		// a `map` typed or scripted in challenge mode leaves the map first (#158).
+		MapFromChallenge m_map_from_challenge;
+		// the client's console, and the takeover of the game's own panel (#276).
+		console::Console m_console;
+		ConsoleTakeover  m_console_takeover;
 	};
 
 	extern Client g_client;

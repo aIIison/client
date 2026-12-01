@@ -1,4 +1,5 @@
 #include "demos/demos.h"
+#include "config.h"
 #include "events.h"
 #include "store.h"
 #include "test_support.h"
@@ -51,10 +52,12 @@ namespace p2sr::tests {
 
 		bool test_names( ) {
 			// 1700000000 is 2023-11-14 22:13:20 UTC.
-			return demos::file_name( "sp_a1_intro2", 1700000000, 565 ) == "sp_a1_intro2_20231114-221320_9.41.dem" &&
+			// no '.' but the extension's: playdemo would take ".41" as one (#282).
+			return demos::file_name( "sp_a1_intro2", 1700000000, 565 ) == "sp_a1_intro2_20231114-221320_9-41.dem" &&
 			       demos::file_name( "sp_a1_intro2", 1700000000, -1 ) == "sp_a1_intro2_20231114-221320_reset.dem" &&
-			       demos::file_name( "mp_coop_doors", 0, 5708 ) == "mp_coop_doors_19700101-000000_1-35.13.dem" &&
-			       demos::file_name( "sp_a1_intro1", 951782400, 0 ) == "sp_a1_intro1_20000229-000000_0.00.dem";
+			       demos::file_name( "mp_coop_doors", 0, 5708 ) == "mp_coop_doors_19700101-000000_1-35-13.dem" &&
+			       demos::file_name( "sp_a1_intro1", 951782400, 0 ) == "sp_a1_intro1_20000229-000000_0-00.dem" &&
+			       demos::reset_demo( demos::file_name( "sp_a1_intro2", 1700000000, -1 ).c_str( ) ) && !demos::reset_demo( demos::file_name( "sp_a1_intro2", 1700000000, 565 ).c_str( ) );
 		}
 
 		bool test_prune( ) {
@@ -124,7 +127,7 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
 			events.dispatch( level_end_event_t{ "sp_a1_intro2", 700 } );
 			demos.flush( );
-			const fs::path       first = root / "demos" / "sp_a1_intro2_20231114-221320_9.41.dem";
+			const fs::path       first = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
 			demos::demo_header_t header{ };
 			ok = ok && started && !demos.recording( ) && fs::exists( first ) && !fs::exists( root / "game" / "p2sr_sp_a1_intro2.dem" ) && demos::read_header( first.u8string( ), header ) &&
 			     header.m_ticks == 565;
@@ -168,11 +171,21 @@ namespace p2sr::tests {
 			return ok && pruned && indexed && coexist && disabled;
 		}
 
+		// the setting is added on first use, read as set, and rejects nothing it should keep.
+		bool test_keep_setting( ) {
+			Config             config;
+			bool               ok      = demos::keep_setting( config ) == 100;
+			const setting_id_t setting = config.find( "demos_keep" );
+			ok                         = ok && setting != invalid_setting && config.set_integer( setting, 7 ) && demos::keep_setting( config ) == 7;
+			return ok && config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "demos header", test_header },
 		    { "demos names", test_names },
 		    { "demos prune", test_prune },
 		    { "demos recording", test_recording },
+		    { "demos keep setting", test_keep_setting },
 		};
 	}
 

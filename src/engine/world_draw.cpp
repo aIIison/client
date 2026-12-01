@@ -55,11 +55,11 @@ namespace p2sr {
 		}
 	}
 
-	bool WorldDraw::add_text( const vector_t& at, const char* text, std::uint32_t colour ) noexcept {
+	bool WorldDraw::add_text( draw_layer_t layer, const vector_t& at, const char* text, std::uint32_t colour ) noexcept {
 		if( m_count >= max_shapes || !text )
 			return false;
 		shape_t& shape     = m_shapes[ m_count ];
-		shape              = { shape_kind_t::text, at, { }, 0.0f, colour, {} };
+		shape              = { shape_kind_t::text, layer, at, { }, 0.0f, colour, {} };
 		std::size_t length = 0;
 		for( ; text[ length ] && length < max_text; ++length )
 			shape.m_text[ length ] = text[ length ];
@@ -68,22 +68,30 @@ namespace p2sr {
 		return true;
 	}
 
-	bool WorldDraw::add_box( const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour ) noexcept {
+	bool WorldDraw::add_box( draw_layer_t layer, const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour ) noexcept {
 		if( m_count >= max_shapes )
 			return false;
-		m_shapes[ m_count++ ] = { shape_kind_t::box, centre, size, yaw, colour, {} };
+		m_shapes[ m_count++ ] = { shape_kind_t::box, layer, centre, size, yaw, colour, {} };
 		return true;
 	}
 
-	bool WorldDraw::add_line( const vector_t& from, const vector_t& to, std::uint32_t colour ) noexcept {
+	bool WorldDraw::add_line( draw_layer_t layer, const vector_t& from, const vector_t& to, std::uint32_t colour ) noexcept {
 		if( m_count >= max_shapes )
 			return false;
-		m_shapes[ m_count++ ] = { shape_kind_t::line, from, to, 0.0f, colour, {} };
+		m_shapes[ m_count++ ] = { shape_kind_t::line, layer, from, to, 0.0f, colour, {} };
 		return true;
 	}
 
-	void WorldDraw::clear( ) noexcept {
-		m_count = 0;
+	void WorldDraw::clear( draw_layer_t layer ) noexcept {
+		std::size_t kept = 0;
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			if( m_shapes[ index ].m_layer == layer )
+				continue;
+			if( kept != index )
+				m_shapes[ kept ] = m_shapes[ index ];
+			++kept;
+		}
+		m_count = kept;
 	}
 
 	namespace {

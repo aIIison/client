@@ -5,7 +5,8 @@
 # own log: the old level's ticks between the command and its shutdown (the
 # fullgame timer counts them), the new level's tick at level_start (where the
 # fullgame timer starts counting it) and the CM timer's start relative to it.
-# Exit code 0 when every load of a kind counted the same ticks.
+# Exit code 0 when every load of a kind counted the same ticks, apart from
+# the frame a changelevel lands in (below).
 #
 #   pwsh tests/game/fast_loads.ps1
 param(
@@ -50,6 +51,9 @@ $kinds = @('changelevel', 'changelevel', 'changelevel', 'save', 'save', 'save', 
 $states = @('off', 'on', 'off') * 3
 $timed = @($records.Values | Where-Object { $_.Value -notmatch 'unmarked' })
 $failed = $false
+# one frame of the hidden test copy, in ticks: the most a changelevel's old
+# level may differ by between its loads.
+$frame_ticks = 2
 if ($timed.Count -lt $kinds.Count) {
     Write-Host "FAIL: expected $($kinds.Count) timed loads in console.log, found $($timed.Count)"
     exit 1
@@ -74,7 +78,18 @@ for ($kind = 0; $kind -lt $kinds.Count; $kind += 3) {
     # loading screen before the player gets control; how many depends on
     # real time, so it varies with the rows off too (2 to 6 ticks in a row of
     # stock loads of one save). Its restored tick is what must not change.
-    $fields = if ($kinds[$kind] -eq 'save') { @('OldLevel', 'MapLoaded') } else { @('OldLevel', 'MapLoaded', 'LevelStart', 'CmAfter') }
+    # a changelevel's old level runs on for the frame the command lands in,
+    # which is 2 or 4 ticks depending on frame timing alone (#207: 4, 2, 2 and
+    # 4, 4, 4 in two runs of the same build). Its three loads may differ by
+    # that one frame; anything more is a real difference.
+    $fields = if ($kinds[$kind] -eq 'save') { @('OldLevel', 'MapLoaded') } elseif ($kinds[$kind] -eq 'changelevel') { @('MapLoaded', 'LevelStart', 'CmAfter') } else { @('OldLevel', 'MapLoaded', 'LevelStart', 'CmAfter') }
+    if ($kinds[$kind] -eq 'changelevel') {
+        $old = @($rows | ForEach-Object { $_.OldLevel } | Measure-Object -Minimum -Maximum)
+        if ($old.Maximum - $old.Minimum -gt $frame_ticks) {
+            Write-Host "FAIL: $($kinds[$kind]) loads counted OldLevel ticks further apart than one frame: $(($rows | ForEach-Object { $_.OldLevel }) -join ', ')"
+            $failed = $true
+        }
+    }
     foreach ($field in $fields) {
         $values = @($rows | ForEach-Object { $_.$field } | Select-Object -Unique)
         if ($values.Count -gt 1) {

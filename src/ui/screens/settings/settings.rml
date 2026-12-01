@@ -7,10 +7,15 @@
 	<!--
 		The settings screen (task 2.5). Every row comes from the config's
 		metadata through the 'settings' data model (features/settings): kind 0
-		is an owner heading, 1 a section heading, 2 a setting; type is the
-		setting type (0 toggle, 1 integer, 2 decimal, 3 text, 4 key, 5 choice, a
-		dropdown: ui/dropdown.h). The
-		navigation lists the pages after the settings (SettingsScreen::add_page).
+		is the view's heading (a section, a mod, or an owner in a search), 1 a
+		section heading, 2 a setting; type is the setting type (0 toggle, 1
+		integer, 2 decimal, 3 text, 4 key, 5 choice, a dropdown: ui/dropdown.h).
+		A number is typed, or stepped with - and + (row.step). A locked row
+		(row.locked: unavailable, or practice only in Run mode) is greyed, says
+		why in its note and has no Reset.
+		The navigation lists this page ("Client") with its sections under it,
+		section being the one shown (-1 while searching), then the other pages
+		(SettingsScreen::add_page).
 	-->
 	<style>
 		.text-field {
@@ -39,6 +44,12 @@
 			font-weight: 700;
 			color: #FFFFFF;
 			margin: 24dp 0dp 4dp 0dp;
+		}
+
+		.settings-empty {
+			margin: 24dp 4dp;
+			font-size: 14dp;
+			color: #868C96;
 		}
 
 		.section-heading {
@@ -73,7 +84,8 @@
 		}
 
 		.number-value {
-			width: 56dp;
+			width: 64dp;
+			padding: 8dp 4dp;
 			text-align: center;
 			font-family: "JetBrains Mono";
 			font-size: 13dp;
@@ -87,26 +99,27 @@
 		.reset {
 			opacity: 0.7;
 		}
+
+		.setting.disabled .reset {
+			visibility: hidden;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="settings" data-event-keydown="key(ev.key_identifier)">
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
-			<div class="menu-item selected">
-				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">{{ status }}</div></div>
+			<div class="settings-nav-list">
+				<div class="nav-page selected">Client</div>
+				<div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)">{{ entry.label }}</div>
+				<div class="nav-page" data-for="page : pages" data-event-click="page(page.index)">{{ page.label }}</div>
 			</div>
-			<div data-for="page : pages">
-				<div class="menu-item" data-event-click="page(page.index)">
-					<div class="menu-text"><div class="menu-title">{{ page.label }}</div><div class="menu-subtitle">{{ page.subtitle }}</div></div>
-				</div>
-			</div>
-			<div class="hints" style="margin-top: auto;"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
+			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" class="text-field search" placeholder="Search settings" data-event-change="search(ev.value)"/>
+				<input type="text" class="text-field search" placeholder="Search settings" data-attr-value="query" data-event-change="search(ev.value)"/>
 				<div class="segmented">
 					<div class="segment" data-class-selected="profile == 0" data-event-click="profile(0)">CM</div>
 					<div class="segment" data-class-selected="profile == 1" data-event-click="profile(1)">Fullgame</div>
@@ -121,29 +134,34 @@
 			</div>
 
 			<div class="settings-list">
+				<div class="settings-empty" data-if="rows.size == 0">No settings match your search.</div>
 				<div data-for="row : rows">
-					<div class="owner-heading" data-if="row.kind == 0">{{ row.label }}</div>
+					<div class="owner-heading" data-if="row.kind == 0 &amp;&amp; !(hud_layout &amp;&amp; row.label == 'HUD')">{{ row.label }}</div>
+					<div class="row spread owner-heading" data-if="row.kind == 0 &amp;&amp; hud_layout &amp;&amp; row.label == 'HUD'">
+						<span>{{ row.label }}</span>
+						<div class="button small" data-event-click="hud_layout()">Edit layout</div>
+					</div>
 					<div class="eyebrow section-heading" data-if="row.kind == 1 &amp;&amp; !(hud_layout &amp;&amp; row.label == 'HUD')">{{ row.label }}</div>
 					<div class="row spread section-heading" data-if="row.kind == 1 &amp;&amp; hud_layout &amp;&amp; row.label == 'HUD'">
 						<span class="eyebrow">{{ row.label }}</span>
 						<div class="button small" data-event-click="hud_layout()">Edit layout</div>
 					</div>
-					<div class="setting" data-if="row.kind == 2">
+					<div class="setting" data-if="row.kind == 2" data-class-disabled="row.locked">
 						<div class="setting-text">
 							<div class="setting-label">{{ row.label }} <span class="badge" data-if="row.per_profile">Per profile</span></div>
 							<div class="setting-description">{{ row.description }}</div>
-							<div class="setting-note" data-if="row.note != ''" data-class-behind="row.conflict">{{ row.note }}</div>
+							<div class="setting-note" data-if="row.note != ''" data-class-behind="row.conflict || row.locked">{{ row.note }}</div>
 						</div>
 						<div class="setting-controls">
-							<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
-							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
-							<span class="number-value" data-if="row.type == 1 || row.type == 2">{{ row.value }}</span>
-							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
+							<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
+							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
+							<input type="text" class="text-field number-value" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
+							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
 							<input type="text" class="text-field" data-if="row.type == 3" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
 							<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>
 							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
-							<div class="button small reset" data-event-click="reset(row.id)">Reset</div>
+							<div class="button small reset" data-class-disabled="row.locked" data-event-click="reset(row.id)">Reset</div>
 						</div>
 					</div>
 				</div>

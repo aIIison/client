@@ -77,9 +77,15 @@ namespace p2sr::tests {
 			// the player binds it to another key.
 			if( !config.set_key( id, 29 ) || keys.key( 28, true ) || !keys.key( 29, true ) || actions.m_runs != 2 )
 				return false;
+			// the release got lost in a map load: after release_all the next press acts.
+			if( !keys.key( 29, true ) || actions.m_runs != 2 )
+				return false;
+			keys.release_all( );
+			if( !keys.key( 29, true ) || actions.m_runs != 3 )
+				return false;
 			keys.key( 29, false );
 			keys.unbind( &actions );
-			return !keys.key( 29, true ) && actions.m_runs == 2;
+			return !keys.key( 29, true ) && actions.m_runs == 3;
 		}
 
 		// the client's parts restart needs, with commands collected instead of run.

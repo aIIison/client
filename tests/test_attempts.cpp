@@ -152,7 +152,7 @@ namespace p2sr::tests {
 			game_state_t           m_state{ };
 
 			bool install( ) {
-				m_state.m_interval_per_tick = timer::default_interval_per_tick;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				return m_stats.install( { &m_events, &m_timer } ) && m_timer.install( { &m_events, nullptr, nullptr } );
 			}
 

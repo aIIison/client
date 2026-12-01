@@ -158,6 +158,7 @@ add_executable(p2sr_tests
   tests/test_demos.cpp
   tests/test_triggers.cpp
   tests/test_restart.cpp
+  tests/test_practice.cpp
   tests/test_ghost.cpp
   tests/test_coop.cpp
   tests/test_ui.cpp
@@ -176,6 +177,9 @@ add_executable(p2sr_tests
   tests/test_frontend.cpp
   tests/test_livesplit.cpp
   tests/test_pause.cpp
+  tests/test_loading.cpp
+  tests/test_coop_lobby.cpp
+  tests/test_console.cpp
 )
 target_include_directories(p2sr_tests PRIVATE tests)
 p2sr_configure_target(p2sr_tests)
@@ -193,7 +197,15 @@ target_compile_definitions(p2sr_tests PRIVATE
 )
 
 # the example mods (examples/mods, task 3.10), built with the SDK's helper the
-# way any mod is; the mod tests load the folders it lays out.
+# way any mod is; the mod tests load the folders it lays out. They go to
+# example_mods/, not mods/: the client loads every mod in its own mods/ folder
+# as first-party (#174), and that is only the LiveSplit bridge.
+get_property(p2sr_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(p2sr_multi_config)
+  set(P2SR_EXAMPLE_MODS_OUTPUT "${CMAKE_BINARY_DIR}/$<CONFIG>/example_mods")
+else()
+  set(P2SR_EXAMPLE_MODS_OUTPUT "${CMAKE_BINARY_DIR}/example_mods")
+endif()
 add_subdirectory(examples/mods/hud_theme)
 add_subdirectory(examples/mods/hud_value)
 add_dependencies(p2sr_tests hud_theme hud_value)
@@ -203,7 +215,8 @@ target_compile_definitions(p2sr_tests PRIVATE
 )
 
 # the LiveSplit bridge (mods/livesplit, task 3.8), the client's first-party
-# mod, built with the SDK's helper. The tests compile its protocol and socket
+# mod, built with the SDK's helper into the client's mods/ folder, where the
+# loader finds it (#174). The tests compile its protocol and socket
 # code directly and load the folder the helper lays out.
 add_subdirectory(mods/livesplit)
 add_dependencies(p2sr_tests livesplit)

@@ -1,4 +1,5 @@
 #include "clock.h"
+#include "config.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -417,6 +418,38 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a map load reads its set and says what became of it; a broken file is the one failure.
+		bool test_load_map( ) {
+			TempFolder        root{ "triggers_load_map" };
+			const std::string folder = root.path( );
+			std::error_code   error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/base" ) ), error_code );
+			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
+
+			trigger_set_t doors;
+			bool          ok = import_fixture( "doors.cfg", doors );
+			write_file( base_path( folder.c_str( ), "mp_coop_doors" ), write_set( doors ) );
+
+			Matcher matcher;
+			ok = ok && matcher.load_map( folder.c_str( ), "mp_coop_doors", true, "cm" ) && matcher.active( ) && std::strstr( matcher.status( ), "10 rules" );
+			ok = ok && matcher.load_map( folder.c_str( ), "mp_coop_doors", false, "fullgame" ) && !matcher.active( ) && std::strstr( matcher.status( ), "doesn't apply" );
+			ok = ok && matcher.load_map( folder.c_str( ), "sp_a1_intro1", false, "cm" ) && !matcher.active( ) && std::strstr( matcher.status( ), "no set for sp_a1_intro1" );
+
+			write_file( user_path( folder.c_str( ), "mp_coop_doors" ), "{ broken" );
+			ok = ok && !matcher.load_map( folder.c_str( ), "mp_coop_doors", true, "cm" ) && !matcher.active( ) && std::strstr( matcher.status( ), "user" );
+
+			ok = ok && matcher.load_map( folder.c_str( ), nullptr, true, "cm" ) && !matcher.active( ) && matcher.status( )[ 0 ] == '\0';
+			return ok;
+		}
+
+		// the online update is on until the player turns the setting off.
+		bool test_base_updates_setting( ) {
+			Config             config;
+			bool               ok      = base_updates_enabled( config );
+			const setting_id_t setting = config.find( "triggers_base_updates" );
+			ok                         = ok && setting != invalid_setting && config.set_toggle( setting, false ) && !base_updates_enabled( config );
+			return ok && config.set_toggle( setting, true ) && base_updates_enabled( config );
+		}
 		// the base set the client ships (scripts/triggers_base.ps1 writes it).
 		fs::path shipped_folder( ) {
 			return fs::path{ __FILE__ }.parent_path( ).parent_path( ) / "src" / "features" / "triggers" / "base";
@@ -1205,6 +1238,8 @@ namespace p2sr::tests {
 		    { "triggers matcher doors", test_matcher_doors },
 		    { "triggers matcher rules", test_matcher_rules },
 		    { "triggers loading", test_loading },
+		    { "triggers load map", test_load_map },
+		    { "triggers update setting", test_base_updates_setting },
 		    { "triggers base shipped", test_base_shipped },
 		    { "triggers base install", test_base_install },
 		    { "triggers base unwritable", test_base_unwritable },

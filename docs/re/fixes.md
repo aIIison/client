@@ -72,7 +72,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `occlusion_skip` | runs | `world_occluder_count`, `occluded_renderables_call`, `occluded_renderables` below |
 | `vgui_shadow_skip` | runs | `vgui_screen_draw_model`, `current_view_id_store` below |
 | `xinput_throttle` | doesn't apply | Linux has no XInput; `p2sr_status`: "not applicable here: this OS has no XInput" |
-| `frame_limiter` | not ported, #212 | a register-level call-site patch; GCC keeps the host state and target interval elsewhere |
+| `frame_limiter` | runs (#212) | `frame_complete` and its fields below: the clear is 7 bytes and CEngine is in `ebx` |
 | `shadow_cache`, `shadow_cull` | not ported, #213 | many slots and ClientShadow_t offsets to find and check against GCC's layout |
 | `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
 | `shadow_depth_reuse`, `shadow_depth_fps` | not ported, #215 | CViewRender slots shift (two-slot virtual destructor); CViewSetup offsets to check |
@@ -92,11 +92,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### frame_complete
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` `0x5790eb`, in CEngine::Frame (`0x578eb0`, the function that enters the `CEngine::Frame` VProf scope): the clear `mov dword [ebx+18h], 0` at the end of its run branch, then its epilogue.
 - **Function:** the tail of CEngine::Frame that zeroes the frame limiter's accumulated interval after a frame (`xorps xmm0, xmm0; movss [esi+18h], xmm0`); p2boost puts the reset at engine RVA `0x1fa043`.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** `84 DB 5B 74 0C 8B 0D ? ? ? ? FF 15 ? ? ? ? 0F 57 C0 F3 0F 11 46 18 5E 8B E5 5D C3`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `C7 43 18 00 00 00 00 8D 65 F4 5B 5E 5F 5D C3` (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -106,11 +106,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_frame_complete
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the clear is the start of the Linux signature.
 - **Function:** offset of the 8-byte accumulator reset inside `frame_complete`; the call-site patch checks the bytes `0F 57 C0 F3 0F 11 46 18` before writing.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** n/a, an offset into `frame_complete`: `xref_frame_complete` = 17.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_frame_complete` = 0, `frame_complete_length` = 7 (Windows: 8) (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `frame_complete` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -120,11 +120,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### frame_accumulator
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same float at `+0x18`, here in `ebx` (`frame_host_register` = `registers_t::m_ebx`; Windows `m_esi`).
 - **Function:** the accumulated-interval float in the host state, which is in esi at the patch (`movss [esi+18h]`).
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** n/a, a field offset: `frame_accumulator` = 0x18.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `frame_accumulator` = 0x18 (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -134,11 +134,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### frame_target_local
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the out-parameter local `[ebp-1Ch]` that the limiter check (`0x578d80`, called with this, the accumulated interval and that address) fills.
 - **Function:** the fps_max target interval, a local float at ebp-8 in CEngine::Frame.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** n/a, a field offset: `frame_target_local` = 8.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `frame_target_local` = 0x1c (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1391,6 +1391,48 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### materials_force_single_threaded
+
+- **Module:** `bin/materialsystem.dll` (SHA-256 above); Linux: none yet.
+- **Function:** CMaterialSystem::ForceSingleThreaded (RVA `0xd360`, not a vtable entry), named by its
+  `Error( "Can't force single thread from within thread!\n" )` and `Warning( "Forcing queued mode off!\n" )`
+  strings. It waits for `m_pActiveAsyncJob` (+0x2bbc) only while the job's status (+0xc) is 1, 2 or 4,
+  sets the TLS render context to the hardware context (+0x22f4), runs `EndQueue( true )` and then
+  `Shutdown` on the two embedded queued contexts (+0x2534, stride 0x2b8) only, and sets the thread mode
+  (+0x2aa8) to 0 and `m_bForceSingleThreaded` (+0x2bb4). The frame-queue ring detours it to drain first
+  (#201).
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` / `QueuedFrames::ForceSingleThreaded` (#201).
+- **Signature (Windows):** `57 8B F9 FF 15 ? ? ? ? 84 C0 75 0E 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 8B 07 8B 50 38 8B CF FF D2 85 C0 0F 84 ? ? ? ? 8B 8F BC 2B 00 00`;
+  `materials_force_single_threaded_prologue` = 9: `push edi; mov edi, ecx; call [ThreadInMainThread]`,
+  three whole instructions with no relative operand, so the detour can move them.
+- **Signature (Linux):** none yet, task 3.9 (the ring itself is Windows-only so far).
+- **Matches:** exactly one in the module (counted over the whole mapped image of the hash above; the
+  prefix without the `8B 8F BC 2B 00 00` tail is unique too). `Module::find` enforces it at runtime.
+- **Callers:** direct calls only, from CMaterialSystem vtable slots 19 (the per-frame config update
+  EndFrame calls, through slot 20's config override when a change needs it), 20, 30, 79, 80 and 135
+  (the function with the "Allow Threading" / "Disallow Threading" strings). A test build that printed
+  the return address showed `save` and `load` reaching it from slot 135, between frames, with the ring
+  active; after a load the config update (slot 19) reached it with the ring active too.
+- **How found:** crash dumps of #201 (worker thread, `CallQueued` loop at RVA `0x23ee0` calling
+  CMemberFunctor0's run at `0x13e90`, which jumps through the vcall thunk at `0xcfc0` on an object with a
+  null or garbage vtable) all replayed the ring's private (heap) context. The member pointer `0xcfc0` is
+  queued only by `CCallQueueExternal` (vtable `0x1009ac5c`, the context's `GetCallQueue` queue) and by a
+  call on the hardware context. Following who replays or shuts down the engine's queued contexts outside
+  EndFrame (callers of EndQueue `0x25080` and Shutdown `0x235f0`) led here.
+- **Evidence:** REA (Ghidra 12.1.2) on the hash above: pseudocode of `0x1000d360`
+  `ev_2152b8c576bc44ac3c1d48af0e35a85dc3486ddcf083ce2d027967a41ed239b0`, of EndFrame `0x10012a70`
+  `ev_4954f070ccc648a745b6829aab98033ad67dd0175e9a59437f9e59cd6512c077` (it reads the thread mode only
+  after the slot-19 hook, so a mode switch there skips the flip), of the config override `0x100113a0`
+  `ev_7453f6d7d02f2378a21c43d395ad25a7fc9b364fe2e42be98fae5738c3344c07`, of BeginQueue `0x100236a0`
+  `ev_8f65d72f873ee19331e4d313d84fec184614732078d4bd5f11a9cd06ecb6a725` (it copies state and never clears
+  the call queue); xrefs to the thunk `0x1000cfc0` `ev_064b8df68c8e20cf32afce00aeb739077f1a056eb09618390bebaf14e22f7f27`.
+  Runtime: an instrumented build logged every drain the force caused (16 in 4 runs of the #201 repro): the
+  one run that crashed was the only one where the private context was recording when it ran.
+- **Confidence:** `observed` (static analysis of the shipped binary, and the in-game runs above).
+- **Status:** `verified` in the client (REA and the #201 game runs).
+- **Risks:** a game update moves it; the ring then fails closed (it doesn't install without the detour)
+  and is listed in `p2sr_status`.
 
 ### thread_module
 

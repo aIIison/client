@@ -20,6 +20,15 @@ namespace p2sr::cm {
 	// single player chapters first, then the coop courses (cm_chapters).
 	inline constexpr std::size_t chapter_count{ sizeof( cm_chapters ) / sizeof( cm_chapters[ 0 ] ) };
 
+	// the empty value, as the mockups draw it.
+	inline constexpr const char* none_text{ "\xE2\x80\x94" };
+
+	// a time as the timer shows it, or none_text for no_time.
+	void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept;
+
+	// whether the chamber is in the chapter (into cm_chapters).
+	bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept;
+
 	// a search can match every chamber.
 	inline constexpr std::size_t max_rows{ cm_map_count };
 
@@ -174,7 +183,11 @@ namespace p2sr::cm {
 	// unknown partner may not have joined yet.
 	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept;
 
-	// what the browser shows on a coop chamber without a partner; the coop
-	// lobby (#143) replaces it.
-	inline constexpr const char* partner_needed_text{ "A partner is needed: coop lobby coming soon" };
+	// what the browser shows on a coop chamber without a partner: Play and
+	// Practice open the coop lobby (#143) to get one.
+	inline constexpr const char* partner_needed_text{ "A partner is needed: Play opens the coop lobby to invite one" };
+
+	// what it says when the coop lobby can't open (its row is off, or it
+	// isn't connected to the game; p2sr_status says why).
+	inline constexpr const char* lobby_unavailable_text{ "A partner is needed, and the coop lobby isn't available: start coop from the game's own menu" };
 }
