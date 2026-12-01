@@ -37,7 +37,6 @@
 #include "settings/about_page.h"
 #include "settings/settings_screen.h"
 #include "store.h"
-#include "hotkeys/hotkeys.h"
 #include "practice/practice.h"
 #include "restart/restart.h"
 #include "ghost/ghost.h"
@@ -45,7 +44,7 @@
 #include "triggers/triggers.h"
 #include "ui.h"
 #include "game_options/game_options_screen.h"
-#include "game_options/remembered_fov.h"
+#include "game_options/remembered_cvar.h"
 #include "leaderboard.h"
 #include "boards/boards.h"
 #include "boards/demo_watch.h"
@@ -230,7 +229,7 @@ namespace p2sr {
 		// reached the console: the client's own commands go into its registry.
 		static void connect_console( void* client, const frame_event_t& event );
 
-		// client_run.cpp: the challenge mode run (timer, guard, hotkeys,
+		// client_run.cpp: the challenge mode run (timer, guard,
 		// restart, practice tools, triggers, ghost, coop link) and the
 		// fullgame timer; the boards; run mode; the trigger editor.
 		void install_run( );
@@ -244,11 +243,15 @@ namespace p2sr {
 		// client_run.cpp: a level started: the map start_map loaded gets its
 		// challenge mode switch.
 		void level_started( const char* map );
-		// client_run.cpp: keeps the live cl_fov and cl_viewmodelfov in the
-		// client's config, and sets them again once the fixes installed (#249).
-		void remember_fovs( );
-		void remember_fov( game_options::RememberedFov& fov, feature_t hold );
-		void restore_fovs( );
+		// client_run.cpp: keeps the live values of the options the game
+		// doesn't (game_options::kept_options) in the client's config, and
+		// sets them again once the fixes installed (#249, #424).
+		void remember_options( );
+		void restore_options( );
+		// a Video page row set variable: kept at once, not only at the next
+		// level start (load_uncap's 0 can still hold fps_max then).
+		void option_changed( const char* variable, float value );
+		bool keeps( const game_options::kept_option_t& option ) const;
 
 		// client_run.cpp: start an official map, in challenge mode or not: the
 		// menu's Continue, the CM browser, a fullgame New game and chapter,
@@ -300,6 +303,7 @@ namespace p2sr {
 		std::string  m_user_data;
 		bool         m_safe_mode{ };
 		bool         m_test_mode{ };
+		bool         m_old_keys_moved{ };  // the old key settings became game binds this session (#424)
 		Events       m_events;
 		Config       m_config;
 		Store        m_store;
@@ -333,8 +337,7 @@ namespace p2sr {
 		std::string              m_ui_folder;
 		std::string              m_saves_folder;  // the game's save folder, which the Fullgame screen reads
 		timer::Timer             m_timer;
-		hotkeys::Hotkeys         m_hotkeys;  // gameplay keys no screen took
-		restart::Restart         m_restart;  // the restart key, p2sr_restart and auto-restart
+		restart::Restart         m_restart;  // p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;
 		triggers::BaseInstaller  m_base_triggers;  // the shipped sets into user data
 		ghost::Ghost             m_ghost;          // the ghost of the compared run; reads the timer
@@ -361,9 +364,9 @@ namespace p2sr {
 		// the game's own options (video, audio, controls) as Settings pages;
 		// values, binds and the video mode come from the engine bridge.
 		game_options::GameOptionsScreen m_game_options;
-		// cl_fov and cl_viewmodelfov across game restarts (#249).
-		game_options::RememberedFov m_remembered_fov;
-		game_options::RememberedFov m_remembered_viewmodel_fov;
+		// cl_fov, cl_viewmodelfov and fps_max across game restarts (#249,
+		// #424), in game_options::kept_options' order.
+		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
 
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.

@@ -48,8 +48,7 @@ Task 3.3 (#94). Format: [README](README.md).
 - **Signature (Windows):** n/a, vtable slot 11 of `VEngineClient015`.
 - **Signature (Linux):** the same slot. `IVEngineClient` has no virtual destructor, so GCC adds
   no slots; the client's other engine-client slots are shared by both OSes.
-- **Used by:** `EngineBridge::console_visible( )`. Gameplay hotkeys don't act while the console
-  is open.
+- **Used by:** `EngineBridge::console_visible( )`, for `p2sr_console`'s status line.
 - **Evidence:** the p2decompiled Ghidra record of slot 11 (`CEngineClient_vfunc_11`,
   "unique direct vtable slot") and its callee returning the `VEngineVGui001` object.
 - **Status:** static only. A hidden test copy can't open the console the way a player does.

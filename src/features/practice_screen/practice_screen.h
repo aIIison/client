@@ -51,8 +51,9 @@ namespace p2sr::practice {
 		static constexpr const char* model_name = "practice";
 		static constexpr const char* document   = "screens/practice/practice.rml";
 
-		// the config setting that remembers the last map started here.
-		static constexpr const char* last_map_setting = "practice_last_map";
+		// the config setting that remembers the last map started here. it is
+		// state, not a choice: the '.' keeps it off the Settings screen (#424).
+		static constexpr const char* last_map_setting = "practice.last_map";
 
 		struct sources_t {
 			Ui*                m_ui;

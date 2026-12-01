@@ -1,0 +1,47 @@
+#pragma once
+
+#include "config.h"
+#include "game_options_model.h"
+
+#include <cstddef>
+#include <cstdint>
+
+// the client's own key settings from before the Binds page (#424). Each
+// gameplay action is now a console command the game's own bind runs, so a
+// key a player picked (or a default they kept) becomes that bind once, then
+// the old setting is cleared for good. The key does what it did before:
+// the client's listener took it in a map before the game saw it, so its
+// game bind is replaced (R's swap_ss_input and F7's load quick in the stock
+// config). SettingsModel never lists them.
+namespace p2sr::game_options {
+	struct old_key_t {
+		const char*  m_setting;  // its name in config.ini
+		std::int32_t m_default;  // the engine's code it had by default; 0 for none
+		const char*  m_command;  // what the Binds page binds for it
+	};
+
+	inline constexpr old_key_t old_keys[]{
+	    { "restart_key", 28, "p2sr_restart" },  // R
+	    { "bookmark_save_key", 0, "p2sr_practice save_bookmark" },
+	    { "bookmark_load_key", 0, "p2sr_practice load_bookmark" },
+	    { "savestate_save_key", 0, "p2sr_practice save_savestate" },
+	    { "savestate_load_key", 0, "p2sr_practice load_savestate" },
+	    { "noclip_key", 0, "p2sr_practice noclip" },
+	    { "timescale_key", 0, "p2sr_practice timescale" },
+	    { "segment_key", 0, "p2sr_practice restart_segment" },
+	    { "segment_loop_key", 0, "p2sr_practice loop_bookmarks" },
+	    { "split_loop_key", 0, "p2sr_practice loop_splits" },
+	    { "trigger_editor_key", 98, "p2sr_trigger edit" },  // F7
+	    { "trigger_zone_key", 99, "p2sr_trigger zone" },    // F8
+	    { "console_key", 0, "toggleconsole" },
+	};
+
+	inline constexpr std::size_t old_key_count{ sizeof( old_keys ) / sizeof( old_keys[ 0 ] ) };
+
+	// moves every old key setting that still holds a key into a game bind
+	// through sources' m_binding and m_command, and saves the config when
+	// one was cleared. only once the game has run its config (which starts
+	// with unbindall): the client waits for the first level start. returns
+	// how many binds it made.
+	std::size_t move_old_keys( Config& config, const sources_t& sources );
+}

@@ -104,6 +104,10 @@ namespace p2sr::sandbox {
 		    { "PAUSE", "pause" },
 		    { "F5", "jpeg" },
 		    { "`", "toggleconsole" },
+		    { "r", "p2sr_restart" },
+		    { "F6", "p2sr_practice save_bookmark" },
+		    { "F7", "p2sr_practice load_bookmark" },
+		    { "v", "p2sr_practice noclip" },
 		};
 		for( const auto& bind : binds )
 			m_binds[ settings::key_named( bind[ 0 ] ) ] = bind[ 1 ];
@@ -122,6 +126,8 @@ namespace p2sr::sandbox {
 			m_page = game_options::page_t::audio;
 		else if( page == "controls" )
 			m_page = game_options::page_t::controls;
+		else if( page == "binds" )
+			m_page = game_options::page_t::binds;
 		return m_screen.open( m_page );
 	}
 }

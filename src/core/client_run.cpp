@@ -5,9 +5,9 @@
 #include "cm_maps.h"
 #include "console.h"
 #include "game_maps.h"
+#include "game_options/old_keys.h"
 #include "shell.h"
 #include "text.h"
-#include "ui_backend.h"
 #include "version.h"
 
 #include <cstdio>
@@ -58,24 +58,13 @@ namespace p2sr {
 		// which p2sr_status and the panel already say.
 		if( LeaderboardGuard::supported( ) )
 			m_leaderboard_guard.install( guard_sources );
-		// gameplay hotkeys act only in a map with the console closed; the UI
-		// hands over the keys no open screen took.
-		require( m_hotkeys.install(
-		             m_config,
-		             []( void* context ) {
-			             const Client& client = *static_cast< const Client* >( context );
-			             return client.m_game_state.m_map[ 0 ] && !client.m_game_state.m_loading && !client.m_engine.console_visible( );
-		             },
-		             this ),
-		         "gameplay hotkeys unavailable: no room for their settings listener" );
-		UiBackend::instance( ).set_key_listener( &hotkeys::Hotkeys::on_ui_key, &m_hotkeys );
-		// the restart key and command always work; the row switches auto-restart.
+		// p2sr_restart always works (a game bind runs it, #424); the row
+		// switches auto-restart.
 		// it listens after the timer, so the timer has loaded the PB at a start.
 		const restart::restart_sources_t restart_sources{
 		    &m_events,
 		    &m_config,
 		    &m_timer,
-		    &m_hotkeys,
 		    &m_game_state,
 		    member_callback< &Client::run_command >,
 		    this,
@@ -89,7 +78,6 @@ namespace p2sr {
 		practice::practice_sources_t tool_sources{ };
 		tool_sources.m_events    = &m_events;
 		tool_sources.m_config    = &m_config;
-		tool_sources.m_hotkeys   = &m_hotkeys;
 		tool_sources.m_state     = &m_game_state;
 		tool_sources.m_user_data = m_user_data.c_str( );
 		// savestates (#208): the game's own save and load, which the engine
@@ -253,7 +241,7 @@ namespace p2sr {
 	}
 
 	// the trigger editor and the trigger view: zones drawn in the world
-	// through the bridge, keys through the hotkeys, and a save that the
+	// through the bridge, p2sr_trigger from the game's binds, and a save that the
 	// matcher reads at once (map_loaded again), so the next attempt uses
 	// it. the Triggers page joins Settings and works in both modes.
 	void Client::install_trigger_tools( ) {
@@ -264,12 +252,12 @@ namespace p2sr {
 		};
 		triggers::tools_sources_t trigger_sources{ };
 		trigger_sources.m_events    = &m_events;
-		trigger_sources.m_config    = &m_config;
-		trigger_sources.m_hotkeys   = &m_hotkeys;
+		trigger_sources.m_binding   = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
 		trigger_sources.m_ui        = m_render.installed( ) ? &m_ui : nullptr;
 		trigger_sources.m_state     = &m_game_state;
 		trigger_sources.m_user_data = m_user_data.c_str( );
 		trigger_sources.m_draw      = m_screen_lines ? &m_engine.world_draw( ) : nullptr;
+		trigger_sources.m_config    = &m_config;
 		trigger_sources.m_view      = member_callback< &Client::m_engine, &EngineBridge::view >;
 		trigger_sources.m_mode      = member_callback< &Client::mode >;
 		trigger_sources.m_set_view  = []( void* context, bool on ) {
@@ -363,7 +351,21 @@ namespace p2sr {
 	}
 
 	void Client::level_started( const char* map ) {
-		remember_fovs( );
+		remember_options( );
+		// the client's keys from before the Binds page become game binds
+		// once (#424). not on the first frame: the game runs its config,
+		// which starts with unbindall, a little later (a game run saw a
+		// bind made then wiped), and by a level start it surely has.
+		if( !m_old_keys_moved ) {
+			m_old_keys_moved = true;
+			game_options::sources_t binds{ };
+			binds.m_binding         = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
+			binds.m_command         = member_callback< &Client::run_command >;
+			binds.m_context         = this;
+			const std::size_t moved = game_options::move_old_keys( m_config, binds );
+			if( moved > 0 )
+				console_print( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Binds page lists them)\n", static_cast< unsigned >( moved ) );
+		}
 		if( !m_start_map[ 0 ] )
 			return;
 
@@ -372,39 +374,45 @@ namespace p2sr {
 		m_start_map[ 0 ] = '\0';
 	}
 
-	// while hold_fov and hold_viewmodel_fov keep their cvars through loads,
-	// the client also keeps them through restarts (#249): the live values go
-	// into its own config.
-	void Client::remember_fovs( ) {
-		remember_fov( m_remembered_fov, feature_t::hold_fov );
-		remember_fov( m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov );
+	// an option held through loads (hold_fov, hold_viewmodel_fov) is kept
+	// only while its hold is active: without it, the next load resets the
+	// cvar anyway.
+	bool Client::keeps( const game_options::kept_option_t& option ) const {
+		return option.m_hold == feature_t::count || feature_active( option.m_hold );
 	}
 
-	// with hold off, the next load resets the cvar anyway: nothing is kept.
-	void Client::remember_fov( game_options::RememberedFov& fov, feature_t hold ) {
-		float value{ };
-		if( feature_active( hold ) && fov.cvar( ) && variable_value( fov.cvar( ), value ) )
-			fov.remember( value );
+	// the client keeps the options the game doesn't archive through restarts
+	// (#249, #424): the live values go into its own config. a value out of
+	// the option's range (fps_max 0 while load_uncap lifts it) isn't kept.
+	void Client::remember_options( ) {
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
+			game_options::RememberedCvar& option = m_remembered[ index ];
+			float                         value{ };
+			if( keeps( game_options::kept_options[ index ] ) && option.cvar( ) && variable_value( option.cvar( ), value ) )
+				option.remember( value );
+		}
 	}
 
-	// the game started at 90 and 50: the last session's values come back.
-	void Client::restore_fovs( ) {
-		const struct {
-			const game_options::RememberedFov* m_fov;
-			feature_t                          m_hold;
-		} kept[]{ { &m_remembered_fov, feature_t::hold_fov }, { &m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov } };
-		for( const auto& entry : kept ) {
+	void Client::option_changed( const char* variable, float value ) {
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
+			game_options::RememberedCvar& option = m_remembered[ index ];
+			if( keeps( game_options::kept_options[ index ] ) && option.cvar( ) && variable && std::strcmp( option.cvar( ), variable ) == 0 )
+				option.remember( value );
+		}
+	}
+
+	// the game started at its defaults (90, 50, 300): the last session's
+	// values come back.
+	void Client::restore_options( ) {
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			char line[ 48 ]{ };
-			if( feature_active( entry.m_hold ) && entry.m_fov->restore_command( line, sizeof( line ) ) )
+			if( keeps( game_options::kept_options[ index ] ) && m_remembered[ index ].restore_command( line, sizeof( line ) ) )
 				m_engine.run_command( line );
 		}
 	}
 
 	// once per map load, never during the level: the set is read from disk here.
 	void Client::map_loaded( const char* map ) {
-		// a key let go during the load never reached us; without this the
-		// next press of a hotkey would count as a repeat and do nothing.
-		m_hotkeys.release_all( );
 		const bool coop = m_game_state.m_coop_role != coop_role_t::none;
 		if( m_triggers.load_map( m_user_data.c_str( ), feature_active( feature_t::triggers ) ? map : nullptr, coop, timer::cm_category ) )
 			return;

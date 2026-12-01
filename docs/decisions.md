@@ -14,6 +14,7 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+<<<<<<< HEAD
 ### 2026-12-01 · maintainer · Practice shows the map's triggers too
 **Decision:** in Practice mode the trigger view is to show every trigger a run depends on: our
 split zones and also the map's own trigger entities that entity-input rules hang on, drawn from
@@ -24,6 +25,42 @@ server's entities at level start (`engine/map_entities.h`, `docs/re/map_triggers
 trigger view draws the tied ones in the accent blue with the rule's name, and *Settings →
 Triggers → Show every map trigger* adds the others in grey. `docs/triggers.md` and the World
 overlay colours in `docs/style.md` say so. Linux draws zones only until #442.
+=======
+### 2026-12-01 · maintainer · Every gameplay key is a game bind on one Binds page
+**Decision:** Each gameplay action, the client's included, is a console command, and its key is
+the game's own bind of that command. One Binds page sets, clears and reads those binds; no
+other page holds a gameplay key. The client's own listener for gameplay keys goes wherever a
+game bind replaces it. Keys used inside the client's screens (menu navigation, Enter, Escape,
+the arrows, a screen's own shortcuts) stay as they are.
+**Means:** [#424](https://github.com/aIIison/client/issues/424): the game options pages gain
+Binds, which takes every key row from Controls (now the mouse only) plus Restart
+(`p2sr_restart`), the practice tools (`p2sr_practice <action>`, a new command) and the trigger
+editor (`p2sr_trigger edit` and `zone`). `features/hotkeys/` and UiBackend's key listener are
+removed, and with them the `restart_key`, practice, trigger and `console_key` key settings and
+`p2sr_hotkey`. A key a player had in one of those settings (or its default: R for Restart, F7
+and F8 for the trigger editor) becomes the matching game bind once, at the first level start, replacing
+the key's game bind as the old listener overrode it in a map (`game_options/old_keys.h`); Settings never lists a
+client key setting. Mods' own key settings stay in their mod's section, since the mod API is
+append-only.
+
+### 2026-12-01 · maintainer · Settings hold player choices only; options the game forgets are kept
+**Decision:** Settings is for choices a player makes. Rows that only hold what the client
+remembers for itself, or that no player would change, leave the list, and each one gets a
+fixed behaviour. The frame cap the client offers and sets is 30 to 999, both included, and it
+survives a game restart the way the fields of view do. Every game option the client changes is
+either kept across restarts or session-only on purpose, with the list written down. Newer DXVK
+starts switched on.
+**Means:** [#424](https://github.com/aIIison/client/issues/424): the main menu's last chamber,
+the Practice screen's last map, the Steam ID the boards follow and the boards' address move to
+hidden settings (`menu.last_chamber`, `practice.last_map`, `leaderboards.steam_id`,
+`leaderboards.base_url`); the client still keeps and uses them. The Video page's FPS cap row
+runs from 30 to 999, and `game_options/remembered_cvar.h` keeps `fps_max` beside `cl_fov` and
+`cl_viewmodelfov` (`game_options.fps_max`, written when the page sets it, at every level start and at
+shutdown, set again on the first frame); load_uncap's 0 during a load is never kept. The `newer_dxvk` row
+defaults to on (the maintainer's own issue stands in for the contract issue a default change
+needs), so a run that loads it is `pending_approval` until verifiers approve the build; the
+Linux side still waits on #389. The audit of every option is in the PR.
+>>>>>>> origin/main
 
 ### 2026-12-01 · maintainer · Board runs read demo positions as the feet
 **Decision:** the run path and the split replay made from a board run's demo took the demo's
@@ -32,6 +69,23 @@ position for an eye and lowered it by 64 units, like the ghost did. They now use
 the position, `demo_position_t` names it `m_origin`, and the `demos` comments and
 `docs/triggers.md` say it is the feet. Board-run splits replayed from demos can move, since zones
 are now judged at the true height; the compared path sits on the floor.
+
+### 2026-12-01 · maintainer · Rewinding keeps the playback bar; Watch demo has to really work
+**Decision:** in the demo viewer, going back in a demo must not take the progress bar away: it
+stays up and shows where the demo now is, without popping. The run-finished panel's Watch demo
+still did nothing after #350/#359, and its real cause had to be found in the game and fixed.
+**Means:** [#426](https://github.com/aIIison/client/issues/426). A hidden run showed both causes
+(`docs/re/demo_playback.md`, "Seeking back" and "Playing a demo over a challenge mode map"):
+- a seek back makes the game stop the demo, load its map again and skip to the tick. The
+  controls took that for a new demo and lost its length, so the seek bar went away and the
+  position started from 0. They now stay up through it, keep the demo's length and title, and
+  show the target position at once; the game's tick during playback is the demo's own, so the
+  position stays right. The seek bar shows and hides with `.swap` instead of `data-if`.
+- Watch demo ran `playdemo` over the paused chamber. The demo started and was stopped in the same
+  moment, as the game closed the chamber's session and shut its server down after it. Watch
+  demo now leaves the map like Next chamber and Back, and plays the demo from the menu, the way
+  the browser's watch flow does; the finished demo is kept through the level's end for that.
+`tests/game/cm_finish.ps1` checks both.
 
 ### 2026-12-01 · maintainer · Ghosts stand on the floor
 **Decision:** ghosts were drawn about 64 units into the ground and have to stand on the floor,
@@ -57,6 +111,19 @@ queued for the UI (which hit-tested the HUD with each one); the UI keeps only th
 position and applies it once when a screen opens (`ui/ui_backend`).
 
 mistake in the board run path and split replay was fixed in [#435](https://github.com/aIIison/client/issues/435).
+### 2026-12-01 · maintainer · Changing chamber from the pause menu keeps the session
+**Decision:** the pause menu gets a way to pick another chamber that moves the player there
+inside the session they are already in. Coop partners can then switch chambers together without
+a new invite: only the host chooses, the guest sees that the choice is the host's, and both end
+up in the new chamber. In single player the chamber loads in whatever mode the player is in.
+**Means:** [#425](https://github.com/aIIison/client/issues/425): the pause menu's "Select
+chamber" entry swaps its entries for a chamber list built with the CM browser's rows
+(`cm::build_rows`), limited to the session's kind of chamber (coop courses in coop, single
+player chapters otherwise). Loading resumes the game and goes through `Client::start_map` in
+the current mode: in coop that is the host's `changelevel`, which keeps the partner and starts
+no match session. For a guest and during demo playback the entry is greyed out with the reason
+as its subtitle. `tests/game/pause_select_chamber.cfg` checks it in splitscreen coop.
+
 ### 2026-12-01 · maintainer · Modpacks load in runs too
 **Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
 Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved

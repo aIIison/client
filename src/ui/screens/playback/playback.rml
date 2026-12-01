@@ -82,11 +82,11 @@
 		</div>
 		<div class="row" style="gap: 12dp; align-items: center;">
 			<span class="mono time">{{ elapsed }}</span>
-			<div class="seek grow" data-if="has_length">
+			<div class="seek grow swap" data-class-hidden="!has_length">
 				<div class="seek-step" data-for="segment : segments" data-class-played="segment.played" data-event-click="seek_to(segment.index)"><span/></div>
 			</div>
-			<div class="grow" data-if="!has_length"><span/></div>
-			<span class="mono time" data-if="has_length">{{ length }}</span>
+			<div class="grow swap" data-class-hidden="has_length"><span/></div>
+			<span class="mono time swap" data-class-hidden="!has_length">{{ length }}</span>
 		</div>
 		<div class="row spread controls">
 			<div class="row controls">

@@ -139,7 +139,8 @@ namespace p2sr::settings {
 		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
 		// it itself (SettingsScreen::add_page), or to a tool such as the HUD
 		// layout editor (hud.<layout>.<id>); the list leaves it out, and a
-		// HUD element's settings from before the layouts (#336).
+		// HUD element's settings from before the layouts (#336), and the
+		// client's key settings: its keys are game binds on the Binds page (#424).
 		static bool listed( const setting_info_t& info ) noexcept;
 
 	private:

@@ -3,6 +3,8 @@
 #include "sandbox_common.h"
 #include "text.h"
 
+#include <cstdio>
+
 namespace p2sr::sandbox {
 	namespace {
 		// about a second at 60 fps.
@@ -55,7 +57,13 @@ namespace p2sr::sandbox {
 			const run_mode::badge_t shown = sample_badge( sample.m_badge, mode );
 			sample.m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
 		};
-		if( !m_screen.install( { &m_ui, &m_events, &m_state, actions } ) )
+		actions.m_load_chamber = []( void* context, const char* map ) {
+			char text[ 96 ];
+			std::snprintf( text, sizeof( text ), "The game would load %s in this session now", map );
+			say( context, text );
+			return true;
+		};
+		if( !m_screen.install( { &m_ui, &m_events, &m_state, actions, &m_store } ) )
 			return false;
 
 		if( m_mode == run_mode_t::practice )

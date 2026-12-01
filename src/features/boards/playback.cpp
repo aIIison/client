@@ -149,20 +149,34 @@ namespace p2sr::boards {
 	bool PlaybackControls::seek( std::int32_t ticks ) {
 		char command[ 64 ];
 		format_seek_command( ticks, true, m_paused, command, sizeof( command ) );
-		return run( command );
+		if( !run( command ) )
+			return false;
+
+		// the game's tick is the demo's own, so the position follows it.
+		seeking( playback_position( m_position + ticks, 0, m_total ) );
+		return true;
 	}
 
 	bool PlaybackControls::seek_to( std::int32_t tick ) {
 		char               command[ 64 ];
-		const std::int32_t target = tick < 0 ? 0 : m_total > 0 && tick > m_total ? m_total
-		                                                                         : tick;
+		const std::int32_t target = playback_position( tick, 0, m_total );
 		format_seek_command( target, false, m_paused, command, sizeof( command ) );
 		if( !run( command ) )
 			return false;
 
 		// the position re-bases once the game's tick moved to it.
 		m_seek_target = target;
+		seeking( target );
 		return true;
+	}
+
+	// a seek back makes the game play the demo again from its start and
+	// skip to the tick (#426): playback stops and the map loads again. the
+	// controls stay up through that, the same demo with its length, at the
+	// position the seek goes to.
+	void PlaybackControls::seeking( std::int32_t target ) {
+		m_seek_frames = seek_reload_frames;
+		show_position( target );
 	}
 
 	bool PlaybackControls::seek_segment( std::int32_t segment ) {
@@ -204,6 +218,7 @@ namespace p2sr::boards {
 	}
 
 	bool PlaybackControls::stop( ) {
+		m_seek_frames = 0;
 		return run( "stopdemo" );
 	}
 
@@ -272,6 +287,7 @@ namespace p2sr::boards {
 		m_base_tick   = state.m_tick;
 		m_last_tick   = state.m_tick;
 		m_seek_target = -1;
+		m_seek_frames = 0;
 		m_total       = m_next_total;
 		m_has_length  = m_total > 0;
 		copy_text( m_title, m_next_title[ 0 ] ? m_next_title : "Demo" );
@@ -294,7 +310,8 @@ namespace p2sr::boards {
 	}
 
 	void PlaybackControls::hide( ) {
-		m_showing = false;
+		m_showing     = false;
+		m_seek_frames = 0;
 		if( !m_sources.m_ui )
 			return;
 
@@ -309,7 +326,11 @@ namespace p2sr::boards {
 			m_seek_target = -1;
 		}
 		m_last_tick = tick;
-		m_position  = playback_position( tick, m_base_tick, m_total );
+		show_position( playback_position( tick, m_base_tick, m_total ) );
+	}
+
+	void PlaybackControls::show_position( std::int32_t position ) {
+		m_position = position;
 		timer::format_time( m_position, m_elapsed, sizeof( m_elapsed ) );
 
 		const std::size_t played = m_total > 0 ? static_cast< std::size_t >( static_cast< std::int64_t >( m_position ) * static_cast< std::int64_t >( seek_segments ) / m_total ) : 0;
@@ -326,7 +347,16 @@ namespace p2sr::boards {
 	void PlaybackControls::on_frame( void* context, const frame_event_t& event ) {
 		auto*               controls = static_cast< PlaybackControls* >( context );
 		const game_state_t& state    = *event.m_state;
-		const bool          playing  = state.m_demo_playback && !state.m_loading && controls->m_enabled.load( std::memory_order_relaxed );
+		const bool          enabled  = controls->m_enabled.load( std::memory_order_relaxed );
+		const bool          playing  = state.m_demo_playback && !state.m_loading && enabled;
+		// shortly after a seek, playback stopping and the map loading are
+		// the demo going back (seeking( )): the controls stay as they are.
+		if( controls->m_seek_frames > 0 ) {
+			if( !state.m_loading )
+				--controls->m_seek_frames;
+			if( !playing && controls->m_showing && enabled && ( state.m_loading || controls->m_seek_frames > 0 ) )
+				return;
+		}
 		if( playing != controls->m_showing ) {
 			if( playing )
 				controls->show( state );

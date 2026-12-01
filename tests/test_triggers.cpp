@@ -1206,10 +1206,10 @@ namespace p2sr::tests {
 			tools_sources_t sources( const char* user_data ) {
 				tools_sources_t out{ };
 				out.m_events    = &m_events;
-				out.m_config    = &m_config;
 				out.m_state     = &m_state;
 				out.m_user_data = user_data;
 				out.m_draw      = &m_draw;
+				out.m_config    = &m_config;
 				out.m_mode      = []( void* context ) {
                     return static_cast< tools_fixture_t* >( context )->m_mode;
 				};

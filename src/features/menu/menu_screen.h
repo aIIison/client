@@ -50,8 +50,9 @@ namespace p2sr::menu {
 		static constexpr const char* screen_id = "main_menu";
 		static constexpr const char* document  = "screens/main_menu/main_menu.rml";
 
-		// the config setting that remembers the chamber Continue offers.
-		static constexpr const char* last_chamber_setting = "menu_last_chamber";
+		// the config setting that remembers the chamber Continue offers. it is
+		// state, not a choice: the '.' keeps it off the Settings screen (#424).
+		static constexpr const char* last_chamber_setting = "menu.last_chamber";
 		// the config setting that cycles the chamber pictures behind the
 		// menu (#228); off shows one still picture.
 		static constexpr const char* cycle_pictures_setting = "menu_cycle_pictures";

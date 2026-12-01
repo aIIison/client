@@ -135,7 +135,10 @@ namespace p2sr {
 			};
 
 		setting_info_t base{ };
-		base.m_name         = "leaderboard_base_url";
+		// where the boards live is no player's choice: the '.' keeps it off
+		// the Settings screen (#424); config.ini can still point a test at
+		// another server.
+		base.m_name         = "leaderboards.base_url";
 		base.m_owner        = "client";
 		base.m_section      = "Leaderboards";
 		base.m_label        = "Board address";

@@ -2,7 +2,8 @@
 # A finished challenge mode attempt never reaches the boards from a test run
 # and is saved only when it's legal (#326); the game pauses behind the
 # run-finished panel, the attempt's demo stops at the finish and Watch demo
-# plays it (#350). Runs tests/game/cm_finish.cfg and cm_finish_watch.cfg
+# plays it from the menu, its playback bar staying through a rewind (#350,
+# #426). Runs tests/game/cm_finish.cfg and cm_finish_watch.cfg
 # through scripts/game_test.ps1 with their own throwaway user data, then checks
 # the run's console.log and that the player's own run history didn't change.
 # Exit code 0 when every check passed.
@@ -119,6 +120,20 @@ if ($watch) {
     $watchDetail = "$demoPath, in demos: $inFolder, ticks: $ticks, playdemo lines: $($played.Count)"
 }
 Test-Check 'Watch demo played the finished attempt''s complete demo' $watchOk $watchDetail
+
+# the playback controls through a rewind and back to the start (#426): the
+# bar and its seek bar stay, and the position goes back with the demo.
+$states = @($lines | ForEach-Object { [regex]::Match($_, '\[p2sr\] playback: (showing|hidden), position (\d+) of (\d+) ticks, seek bar (shown|hidden)') } | Where-Object Success)
+$statesDetail = ($states | ForEach-Object { $_.Value }) -join ' | '
+$barKept = $states.Count -eq 5 -and @($states | Where-Object { $_.Groups[1].Value -eq 'showing' -and $_.Groups[4].Value -eq 'shown' -and [int]$_.Groups[3].Value -gt 0 }).Count -eq 5
+Test-Check 'the playback bar and its seek bar stayed through the rewind' $barKept $statesDetail
+if ($states.Count -eq 5) {
+    $before = [int]$states[0].Groups[2].Value
+    $rewound = [int]$states[1].Groups[2].Value
+    $started = [int]$states[3].Groups[2].Value
+    Test-Check 'the position went back 5 s' ($rewound -ge $before - 300 -and $rewound -le $before - 300 + 120) $statesDetail
+    Test-Check 'the position went back to the start' ($started -le 120) $statesDetail
+}
 
 $storeAfter = Get-StoreHash
 Test-Check "the player's run history is unchanged" ($storeBefore -eq $storeAfter) 'history.db changed during the run'

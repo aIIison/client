@@ -165,6 +165,9 @@ namespace p2sr::fullgame {
 			auto& matcher = *static_cast< rule_matcher_t* >( context );
 			if( matcher.m_timer->m_guest )
 				return;
+			// a coop course's load rule fires at the level's resume instead (on_coop_resume).
+			if( matcher.m_start && matcher.m_timer->start_at_resume( ) )
+				return;
 			if( matcher.m_start )
 				matcher.m_timer->start( tick );
 			else
@@ -198,6 +201,16 @@ namespace p2sr::fullgame {
 		                   events.add_listener< demo_start_event_t >(
 		                       []( void* context, const demo_start_event_t& event ) {
 			                       static_cast< Timer* >( context )->on_demo_start( event.m_tick );
+		                       },
+		                       this ) &&
+		                   events.add_listener< coop_level_resume_event_t >(
+		                       []( void* context, const coop_level_resume_event_t& event ) {
+			                       static_cast< Timer* >( context )->on_coop_resume( event.m_tick );
+		                       },
+		                       this ) &&
+		                   events.add_listener< coop_level_transition_event_t >(
+		                       []( void* context, const coop_level_transition_event_t& event ) {
+			                       static_cast< Timer* >( context )->on_coop_transition( event.m_tick );
 		                       },
 		                       this ) &&
 		                   events.add_listener< mode_changed_event_t >(
@@ -246,14 +259,16 @@ namespace p2sr::fullgame {
 			m_sources.m_events->remove_listeners( this );
 		if( m_listening && m_sources.m_config )
 			m_sources.m_config->remove_listener( &on_setting, this );
-		m_listening   = false;
-		m_sources     = { };
-		m_state       = timer::timer_state_t::idle;
-		m_ticks       = 0;
-		m_following   = false;
-		m_follow_set  = false;
-		m_counting    = false;
-		m_end_pending = false;
+		m_listening    = false;
+		m_sources      = { };
+		m_state        = timer::timer_state_t::idle;
+		m_ticks        = 0;
+		m_following    = false;
+		m_follow_set   = false;
+		m_counting     = false;
+		m_end_pending  = false;
+		m_resumed      = false;
+		m_transitioned = false;
 	}
 
 	void Timer::on_setting( void* context, setting_id_t setting ) {
@@ -385,14 +400,23 @@ namespace p2sr::fullgame {
 			m_counting      = true;
 		}
 
-		// a run that a rule started before the level did counts from its rule.
-		if( !m_in_level )
+		// a run that a rule started before the level did counts from its
+		// rule. a coop level by the rules counts from its resume instead,
+		// which can come before or after this.
+		if( !m_in_level && !coop_rules( ) ) {
 			m_level_base = tick;
-		m_in_level  = true;
+			m_in_level   = true;
+		}
 		m_load_tail = true;
 	}
 
 	void Timer::on_level_end( std::int32_t tick ) {
+		// the next level gets its own resume and transition. a coop level
+		// left without its transition (a restart, a disconnect) stops
+		// counting here, as any level does.
+		m_resumed      = false;
+		m_transitioned = false;
+
 		// a followed run stops counting until the next level; the host's
 		// count for the level that ended is done with.
 		if( m_following && m_state == timer::timer_state_t::running ) {
@@ -426,9 +450,62 @@ namespace p2sr::fullgame {
 		// the level has its first tick a few ticks after the level start (the
 		// recorder waits for a full update): those ticks are in no demo, so
 		// the level counts from the demo's first tick. a followed run is the
-		// host's time.
-		if( m_state == timer::timer_state_t::running && !m_following && m_in_level && tick > m_level_base )
+		// host's time, and a coop level by the rules counts from its resume.
+		if( m_state == timer::timer_state_t::running && !m_following && !coop_rules( ) && m_in_level && tick > m_level_base )
 			m_level_base = tick;
+	}
+
+	void Timer::on_coop_resume( std::int32_t tick ) {
+		m_resumed = true;
+		if( m_transitioned || !coop_rules( ) )
+			return;
+
+		// a course's load rule starts the run here (start counts from its tick).
+		if( m_state != timer::timer_state_t::running ) {
+			if( start_at_resume( ) && std::strcmp( start_rule( *m_category, *m_start_choice ).m_map, m_map ) == 0 )
+				start( tick );
+			return;
+		}
+
+		if( !m_in_level ) {
+			m_level_base = tick;
+			m_in_level   = true;
+		}
+	}
+
+	void Timer::on_coop_transition( std::int32_t tick ) {
+		m_transitioned = true;
+
+		// a followed run holds the time until the host's split.
+		if( m_following ) {
+			if( m_state == timer::timer_state_t::running && m_in_level && m_counting )
+				m_ticks = followed_ticks( tick );
+			m_counting = false;
+			return;
+		}
+		if( !coop_rules( ) )
+			return;
+
+		if( m_state == timer::timer_state_t::running && m_in_level ) {
+			m_level_ticks += elapsed( tick );
+			m_ticks = m_level_ticks + extra_ticks( );
+		}
+		m_in_level = false;
+	}
+
+	bool Timer::coop_events( ) const noexcept {
+		const Events* events = m_sources.m_events;
+		return events && events->available( event_t::coop_level_resume ) && events->available( event_t::coop_level_transition );
+	}
+
+	bool Timer::coop_rules( ) const noexcept {
+		return m_category->m_coop && !m_challenge_mode && !m_guest && !m_following && coop_events( );
+	}
+
+	// the coop course categories start on their first map's load, which the
+	// rules take as the level's resume.
+	bool Timer::start_at_resume( ) const noexcept {
+		return coop_rules( ) && start_rule( *m_category, *m_start_choice ).m_kind == rule_kind_t::load;
 	}
 
 	void Timer::on_mode( run_mode_t mode ) {
@@ -501,7 +578,7 @@ namespace p2sr::fullgame {
 		m_ticks               = at;
 		m_level_ticks         = at;
 		m_extra_seconds       = 0.0;
-		m_in_level            = true;
+		m_in_level            = !coop_rules( ) || ( m_resumed && !m_transitioned );  // a coop level before its resume counts from it
 		m_level_base          = tick;
 		m_load_tail           = false;
 		m_split_count         = 0;
@@ -588,7 +665,7 @@ namespace p2sr::fullgame {
 		m_follow_ticks = ticks;
 		m_follow_tick  = tick;
 		copy_text( m_follow_map, map );
-		if( m_in_level && std::strcmp( m_follow_map, m_map ) == 0 ) {
+		if( m_in_level && !m_transitioned && std::strcmp( m_follow_map, m_map ) == 0 ) {
 			m_count_ticks = ticks;
 			m_count_tick  = tick;
 			m_counting    = true;
@@ -711,5 +788,9 @@ namespace p2sr::fullgame {
 			std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s", why );
 			print( context, line );
 		}
+		// a followed run's counts are the host's.
+		if( m_category->m_coop && !m_following && !coop_events( ) )
+			print( context, "[p2sr]   fullgame: coop times aren't exact to the rules: the coop level resume and transition events are unavailable, so each level counts from its start to its end, "
+			                "transition videos included" );
 	}
 }

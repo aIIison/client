@@ -1,26 +1,28 @@
 #pragma once
 
+#include "cm/cm_model.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
 #include "ui.h"
 #include "screen_shared.h"
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 
 // the pause menu (task 3.14): Esc in a level opens it instead of the game's
 // own (frontend/pause_takeover.h), over the paused game. Resume, Restart
-// chamber, the Run/Practice switch with the run badge, Settings, Exit to
-// menu and Quit to desktop. The game pauses and unpauses the stock way: the
+// chamber, Select chamber (#425), the Run/Practice switch with the run
+// badge, Settings, Exit to menu and Quit to desktop. The game pauses and unpauses the stock way: the
 // GameUI paused it before the menu opened, and Resume is the engine's
 // gameui_hide. What it does to the game goes through pause_actions_t, which
 // the client provides. While it is closed no frame reaches it. Everything on
 // the game thread.
 namespace p2sr::pause {
-	// the menu's entries. the menu shows HUD layout after Settings, and
-	// the arrows follow that order.
+	// the menu's entries. the menu shows Select chamber after Restart and
+	// HUD layout after Settings, and the arrows follow that order.
 	enum class entry_t : std::int32_t {
 		resume,
 		restart,
@@ -28,8 +30,25 @@ namespace p2sr::pause {
 		exit_to_menu,
 		quit,
 		hud_layout,
+		select_chamber,
 		count
 	};
+
+	// what Select chamber can do in the session the player is in (#425).
+	// it never starts a new session: in coop the host's changelevel takes
+	// both players to the chamber, so a partner never needs inviting again.
+	enum class chamber_select_t : std::uint8_t {
+		single_player,  // a single player chamber, in the current mode
+		coop_host,      // a coop chamber, both players load it in this session
+		coop_guest,     // the host picks the chamber: the entry is off
+		demo,           // a demo plays: the entry is off
+	};
+
+	chamber_select_t chamber_select( const game_state_t& state ) noexcept;
+
+	// the chamber (a challenge mode map) suits the session: coop chambers in
+	// coop, single player ones in single player, none for a guest or a demo.
+	bool chamber_fits( chamber_select_t select, const char* map ) noexcept;
 
 	// what the screen asks of the client. any may be null.
 	struct pause_actions_t {
@@ -42,13 +61,20 @@ namespace p2sr::pause {
 		bool ( *m_paused )( void* context );  // the game's UI is still up; null: always
 		void* m_context;
 		bool ( *m_hud_layout )( void* context );  // open the HUD layout editor in place of the menu
+		// load the chamber in this session and the current mode (challenge
+		// mode or not); in coop the host's changelevel, which keeps the partner.
+		bool ( *m_load_chamber )( void* context, const char* map );
 	};
 
-	// the header: where the player is, and whether Restart can act.
+	// the header: where the player is, and whether Restart and Select
+	// chamber can act.
 	struct pause_view_t {
-		char m_map[ 64 ];     // the map's display name
-		char m_detail[ 48 ];  // "Challenge mode", "Coop", "Single player", "Demo"
-		bool m_can_restart;   // challenge mode, and not a coop guest (restart/restart.h)
+		char             m_map[ 64 ];     // the map's display name
+		char             m_detail[ 48 ];  // "Challenge mode", "Coop", "Single player", "Demo"
+		bool             m_can_restart;   // challenge mode, and not a coop guest (restart/restart.h)
+		chamber_select_t m_select;
+		bool             m_can_select;         // Select chamber can act
+		char             m_select_note[ 64 ];  // its subtitle: what it does, or why it can't
 	};
 
 	void build_view( const game_state_t& state, pause_view_t& view );
@@ -64,6 +90,7 @@ namespace p2sr::pause {
 			Events*             m_events;  // may be null: it never closes by itself
 			const game_state_t* m_state;   // may be null: an empty header, no Restart
 			pause_actions_t     m_actions;
+			const Store*        m_store;  // the chamber list's PBs; null: no Select chamber
 		};
 
 		PauseScreen( ) = default;
@@ -91,9 +118,40 @@ namespace p2sr::pause {
 		void set_badge( const char* text, bool legal );
 
 		// keyboard: Up/Down move through the entries, Enter activates, Escape
-		// resumes, Tab switches the mode, F1 opens the settings.
+		// resumes, Tab switches the mode, F1 opens the settings. in the
+		// chamber list Up/Down pick a chamber, Left/Right the chapter, Enter
+		// loads it and Escape goes back to the entries.
 		void key( std::int32_t key );
 		void activate( entry_t entry );
+
+		// the chamber list (Select chamber): the session's chapters, their
+		// chambers as the CM browser builds its rows (cm_model.h).
+		// show_chapter takes an index into cm_chapters, pick_chamber one into
+		// cm_maps; load_chamber closes the menu and loads the picked one. the
+		// list stays in place while the closing menu fades out.
+		bool picking( ) const noexcept {
+			return m_open && m_picking;
+		}
+
+		bool show_chapter( std::int32_t chapter );
+		bool pick_chamber( std::int32_t index );
+		void load_chamber( );
+
+		std::int32_t chapter( ) const noexcept {
+			return m_chapter;
+		}
+
+		std::int32_t picked( ) const noexcept {
+			return m_picked;
+		}
+
+		std::size_t chamber_count( ) const noexcept {
+			return m_row_count;
+		}
+
+		std::size_t chapter_tab_count( ) const noexcept {
+			return m_tab_count;
+		}
 
 		entry_t focus( ) const noexcept {
 			return static_cast< entry_t >( m_focus );
@@ -112,6 +170,10 @@ namespace p2sr::pause {
 		void set_focus( std::int32_t focus );
 		void move_focus( std::int32_t step );
 		void notice( const char* text );
+		void open_picker( );
+		void close_picker( );
+		void step_chamber( std::int32_t step );
+		void step_chapter( std::int32_t step );
 
 		static void on_mode_changed( void* context, const mode_changed_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
@@ -128,5 +190,15 @@ namespace p2sr::pause {
 		std::int32_t   m_focus{ };
 		std::int32_t   m_mode{ };
 		screen_badge_t m_badge;
+
+		// the chamber list's bound values.
+		bool                                               m_picking{ };
+		std::int32_t                                       m_chapter{ };
+		std::int32_t                                       m_picked{ -1 };
+		char                                               m_chapter_title[ 64 ]{ };
+		std::array< cm::chapter_tab_t, cm::chapter_count > m_tabs{ };
+		std::size_t                                        m_tab_count{ };
+		std::array< cm::chamber_row_t, cm::max_rows >      m_rows{ };
+		std::size_t                                        m_row_count{ };
 	};
 }

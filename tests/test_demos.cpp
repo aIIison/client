@@ -165,7 +165,8 @@ namespace p2sr::tests {
 
 			// a finished attempt: recorded, stopped at the finish itself (#350),
 			// moved out under its final name, a PB, and what Watch demo plays;
-			// the level's end that follows records nothing more.
+			// the level's end that follows records nothing more, and keeps it
+			// for Watch demo from the menu (#426).
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			const bool started = demos.recording( ) && recorder.m_starts == 1 && demos.finished_demo( ).empty( );
@@ -178,7 +179,7 @@ namespace p2sr::tests {
 			ok = ok && started && at_stop && !fs::exists( root / "game" / "p2sr_sp_a1_intro2_1.dem" ) && demos::read_header( first.u8string( ), header ) && header.m_ticks == 565;
 			events.dispatch( level_end_event_t{ "sp_a1_intro2", 700 } );
 			demos.flush( );
-			ok = ok && recorder.m_stops == 1 && fs::exists( first ) && demos.finished_demo( ).empty( );
+			ok = ok && recorder.m_stops == 1 && fs::exists( first ) && demos.finished_demo( ) == watched;
 
 			// three resets, a second apart: with two non-PB demos kept, the oldest reset goes.
 			for( int attempt = 0; attempt < 3; ++attempt ) {

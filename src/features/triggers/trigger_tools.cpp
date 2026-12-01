@@ -1,5 +1,6 @@
 #include "trigger_tools.h"
 
+#include "game_options/game_options_model.h"
 #include "run_mode/run_mode.h"
 #include "screen_input.h"
 #include "settings/settings_keys.h"
@@ -80,21 +81,6 @@ namespace p2sr::triggers {
 			return true;
 		}
 
-		setting_id_t key_setting( Config& config, const char* name, const char* label, const char* description, std::int32_t key ) {
-			const setting_id_t found = config.find( name );
-			if( found != invalid_setting )
-				return found;
-
-			setting_info_t info{ };
-			info.m_name        = name;
-			info.m_owner       = "client";
-			info.m_section     = "Triggers";
-			info.m_label       = label;
-			info.m_description = description;
-			info.m_type        = setting_type_t::key;
-			info.m_default     = key;
-			return config.add( info );
-		}
 	}
 
 	TriggerTools::~TriggerTools( ) {
@@ -124,11 +110,6 @@ namespace p2sr::triggers {
 			m_every     = m_every_setting != invalid_setting && config->toggle( m_every_setting );
 			m_listening = config->add_listener( &on_setting, this );
 			ok          = ok && m_every_setting != invalid_setting && m_listening;
-		}
-		if( sources.m_config && sources.m_hotkeys ) {
-			m_editor_key = key_setting( *sources.m_config, editor_key_setting, "Trigger editor", "Open the split trigger editor on this map (Practice mode).", default_editor_key );
-			m_zone_key   = key_setting( *sources.m_config, zone_key_setting, "Drop a split zone", "Drop a split zone where you stand, for the trigger editor (Practice mode).", default_zone_key );
-			ok           = ok && sources.m_hotkeys->bind( m_editor_key, &on_editor_key, this ) && sources.m_hotkeys->bind( m_zone_key, &on_zone_key, this );
 		}
 		if( sources.m_ui )
 			ok = ok && bind_panel( );
@@ -224,18 +205,19 @@ namespace p2sr::triggers {
 		event( "release", []( void* context, const char* const*, std::size_t ) {
 			static_cast< TriggerTools* >( context )->release( );
 		} );
-		// Escape or the editor key closes the panel; the zone key works in it too.
+		// Escape or a key bound to p2sr_trigger edit closes the panel; one
+		// bound to p2sr_trigger zone works in it too.
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto&        tools = *static_cast< TriggerTools* >( context );
 			std::int32_t key{ };
 			if( !argument_number( arguments, count, key ) )
 				return;
 
-			const std::int32_t code   = settings::key_from_ui( key );
-			Config*            config = tools.m_sources.m_config;
-			if( key == ui_key::escape || ( config && tools.m_editor_key != invalid_setting && code != settings::key_none && code == config->key( tools.m_editor_key ) ) )
+			const std::int32_t code    = settings::key_from_ui( key );
+			const char*        binding = tools.m_sources.m_binding && code != settings::key_none ? tools.m_sources.m_binding( tools.m_sources.m_context, code ) : nullptr;
+			if( key == ui_key::escape || game_options::bind_has( binding, "p2sr_trigger edit" ) )
 				tools.close( );
-			else if( config && tools.m_zone_key != invalid_setting && code != settings::key_none && code == config->key( tools.m_zone_key ) )
+			else if( game_options::bind_has( binding, "p2sr_trigger zone" ) )
 				tools.drop_zone( );
 		} );
 
@@ -253,8 +235,6 @@ namespace p2sr::triggers {
 		m_sources.m_events->remove_listener< level_end_event_t >( &on_level_end, this );
 		if( m_listening && m_sources.m_config )
 			m_sources.m_config->remove_listener( &on_setting, this );
-		if( m_sources.m_hotkeys )
-			m_sources.m_hotkeys->unbind( this );
 		if( m_drawn && m_sources.m_draw )
 			m_sources.m_draw->clear( draw_layer_t::triggers );
 		if( m_model != invalid_model ) {
@@ -791,14 +771,6 @@ namespace p2sr::triggers {
 			return;
 
 		tools.publish( );
-	}
-
-	void TriggerTools::on_editor_key( void* context ) {
-		static_cast< TriggerTools* >( context )->edit( );
-	}
-
-	void TriggerTools::on_zone_key( void* context ) {
-		static_cast< TriggerTools* >( context )->drop_zone( );
 	}
 
 	// ---- p2sr_trigger ---------------------------------------------------------------

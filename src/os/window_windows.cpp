@@ -257,6 +257,18 @@ namespace p2sr::os {
 		return true;
 	}
 
+	bool post_letter_key( void* window, char letter ) noexcept {
+		if( !window || letter < 'a' || letter > 'z' )
+			return false;
+
+		// the virtual key of a letter is its capital; lParam holds a repeat
+		// count of 1 and the scan code, and a release sets bits 30 and 31.
+		const WPARAM key  = static_cast< WPARAM >( letter - 'a' + 'A' );
+		const LPARAM down = 1 | static_cast< LPARAM >( MapVirtualKeyW( static_cast< UINT >( key ), MAPVK_VK_TO_VSC ) << 16 );
+		const LPARAM up   = down | static_cast< LPARAM >( 0xC0000000u );
+		return PostMessageW( static_cast< HWND >( window ), WM_KEYDOWN, key, down ) && PostMessageW( static_cast< HWND >( window ), WM_KEYUP, key, up );
+	}
+
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {
 		RECT rect{ };
 		if( !window || !GetClientRect( static_cast< HWND >( window ), &rect ) )
