@@ -318,17 +318,29 @@ namespace p2sr::tests {
 			if( !info || info->m_type != setting_type_t::choice || info->m_choice_count != fullgame::category_count )
 				return false;
 
-			// the four main categories, then the end of the list.
+			// every category that isn't experimental, in the table's order,
+			// then the end of the list: no SLA category among them.
+			std::size_t offered_count = 0;
+			std::size_t main_count    = 0;
+			for( const fullgame::category_t& entry : fullgame::categories )
+				main_count += entry.m_experimental ? 0 : 1;
+			bool no_sla = true;
+			while( offered_count < info->m_choice_count && info->m_choices[ offered_count ].m_id ) {
+				no_sla = no_sla && !std::strstr( info->m_choices[ offered_count ].m_id, "sla" );
+				++offered_count;
+			}
 			const bool listed = std::strcmp( info->m_choices[ 0 ].m_label, "Single Player: No SLA" ) == 0 && std::strcmp( info->m_choices[ 3 ].m_id, "coop_all" ) == 0 &&
-			                    info->m_choices[ 4 ].m_id == nullptr && std::strcmp( config.text( category ), "sp" ) == 0;
-			const bool locked = !config.set_text( category, "sp_sla" ) && config.set_text( category, "coop_amc" ) && std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0;
+			                    std::strcmp( info->m_choices[ 4 ].m_id, "solo" ) == 0 && offered_count == main_count && main_count + 10 == fullgame::category_count && no_sla &&
+			                    std::strcmp( config.text( category ), "sp" ) == 0;
+			const bool locked = !config.set_text( category, "sp_sla" ) && !config.set_text( category, "sp_sla_ch3" ) && config.set_text( category, "coop_amc" ) &&
+			                    std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0;
 
-			// experimental on: SLA is offered and picked.
-			const bool offered = config.set_toggle( experimental, true ) && info->m_choices[ 4 ].m_id && config.set_text( category, "sp_sla" ) &&
-			                     std::strcmp( rig.m_timer.category( ).m_id, "sp_sla" ) == 0;
+			// experimental on: SLA and its chapters are offered and picked.
+			const bool offered = config.set_toggle( experimental, true ) && info->m_choices[ main_count ].m_id && config.set_text( category, "sp_sla_ch3" ) &&
+			                     config.set_text( category, "sp_sla" ) && std::strcmp( rig.m_timer.category( ).m_id, "sp_sla" ) == 0;
 
 			// off again: the stored SLA reads as the default until it's back.
-			const bool hidden = config.set_toggle( experimental, false ) && info->m_choices[ 4 ].m_id == nullptr && std::strcmp( config.text( category ), "sp" ) == 0 &&
+			const bool hidden = config.set_toggle( experimental, false ) && info->m_choices[ main_count ].m_id == nullptr && std::strcmp( config.text( category ), "sp" ) == 0 &&
 			                    std::strcmp( rig.m_timer.category( ).m_id, "sp" ) == 0;
 			const bool restored = config.set_toggle( experimental, true ) && std::strcmp( rig.m_timer.category( ).m_id, "sp_sla" ) == 0;
 			config.set_toggle( experimental, false );
@@ -393,8 +405,311 @@ namespace p2sr::tests {
 			return refused && started && counting && kept && own && host && synced && loaded && stopped && stored;
 		}
 
+		// fires a rule's input when it is an entity rule; load and map end
+		// rules come from the loads and level ends themselves.
+		void fire( rig_t& rig, const fullgame::rule_t& rule, std::int32_t tick ) {
+			if( rule.m_kind == fullgame::rule_kind_t::entity )
+				rig.input( rule.m_target_name, rule.m_input_name, rule.m_parameter ? rule.m_parameter : "", tick );
+			else
+				rig.frame( tick );
+		}
+
+		// every category of the table, played through in miniature: it
+		// starts on its rule only on its map, at its start time; a reload of
+		// the first map doesn't restart it; its end rule fired on another
+		// map, or a death on the end map, doesn't stop it; it ends on its
+		// rule at the time the levels add up to. Two-ended coop_all has its
+		// own test (test_fullgame_options).
+		bool test_fullgame_categories( ) {
+			bool all = true;
+			for( const fullgame::category_t& category : fullgame::categories ) {
+				if( category.m_end_count != 1 )
+					continue;
+
+				rig_t rig;
+				if( !rig.install( nullptr ) || !rig.m_timer.set_category( category.m_id, true ) )
+					return false;
+				rig.m_state.m_coop_role = category.m_coop ? coop_role_t::host : coop_role_t::none;
+
+				const fullgame::rule_t& start = fullgame::start_rule( category, rig.m_timer.start_choice( ) );
+				const fullgame::rule_t& end   = category.m_ends[ 0 ];
+				const std::int32_t      at    = fullgame::start_ticks( category, rig.m_timer.start_choice( ) );
+				const char*             away  = category.m_coop ? "mp_coop_lobby_3" : "sp_a3_00";
+
+				// nowhere else: the start rule on another map starts nothing.
+				rig.load( away, 0 );
+				fire( rig, start, 10 );
+				const bool not_elsewhere = rig.m_timer.state( ) == timer::timer_state_t::idle;
+
+				// the start: the first map's load, or its input there.
+				rig.level_end( 20 );
+				rig.load( category.m_first_map, 100 );
+				fire( rig, start, 100 );
+				rig.frame( 160 );
+				const bool started = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == at + 60;
+
+				// a death or save reload of the first map: the run goes on, no split.
+				rig.level_end( 200 );
+				rig.load( category.m_first_map, 50 );
+				fire( rig, start, 50 );
+				rig.frame( 80 );
+				const bool kept = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == at + 130 && rig.m_timer.split_count( ) == 0;
+
+				// the end rule on another map: an entity end's input on the
+				// first map, a map end rule's map change from the first map.
+				if( end.m_kind == fullgame::rule_kind_t::entity )
+					rig.input( end.m_target_name, end.m_input_name, end.m_parameter ? end.m_parameter : "", 90 );
+				rig.level_end( 100 );
+				rig.load( end.m_map, 0 );
+				const bool not_ended = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == at + 150 && rig.m_timer.split_count( ) == 1;
+
+				// a death on the end map isn't its end.
+				rig.level_end( 40 );
+				rig.load( end.m_map, 0 );
+				const bool death = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == at + 190;
+
+				// the end: the input, or the change to the next map; the
+				// time stops at the level's end, whatever the next load takes.
+				if( end.m_kind == fullgame::rule_kind_t::entity ) {
+					rig.input( end.m_target_name, end.m_input_name, end.m_parameter ? end.m_parameter : "", 20 );
+				} else {
+					rig.level_end( 20 );
+					rig.load( away, 500 );
+				}
+				rig.frame( 900 );
+				const bool ended = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == at + 210 && rig.m_timer.split_count( ) == 2;
+
+				if( !( not_elsewhere && started && kept && not_ended && death && ended ) ) {
+					std::printf( "  %s: elsewhere=%d started=%d kept=%d not_ended=%d death=%d ended=%d ticks=%d\n", category.m_id, not_elsewhere, started, kept, not_ended, death, ended,
+					             rig.m_timer.ticks( ) );
+					all = false;
+				}
+			}
+
+			return all;
+		}
+
+		// the issue's table, row by row: each category's start and end rules
+		// and its start time, so a typo in the table shows here.
+		bool test_fullgame_table( ) {
+			struct row_t {
+				const char*           m_id;
+				fullgame::rule_kind_t m_start;
+				const char*           m_first_map;
+				std::int32_t          m_ticks;
+				fullgame::rule_kind_t m_end;
+				const char*           m_end_map;
+				const char*           m_end_target;
+				fullgame::session_t   m_session;
+			};
+			using kind    = fullgame::rule_kind_t;
+			using session = fullgame::session_t;
+			constexpr row_t rows[]{
+			    { "sp", kind::entity, "sp_a1_intro1", 0, kind::entity, "sp_a4_finale4", "@glados", session::single_player },
+			    { "sp_ch1", kind::entity, "sp_a1_intro1", 0, kind::end, "sp_a2_intro", nullptr, session::single_player },
+			    { "sp_ch2", kind::load, "sp_a2_laser_intro", 0, kind::end, "sp_a2_fizzler_intro", nullptr, session::single_player },
+			    { "sp_ch3", kind::load, "sp_a2_sphere_peek", 0, kind::end, "sp_a2_pull_the_rug", nullptr, session::single_player },
+			    { "sp_ch4", kind::load, "sp_a2_column_blocker", 0, kind::end, "sp_a2_bts2", nullptr, session::single_player },
+			    { "sp_ch5", kind::load, "sp_a2_bts3", 0, kind::end, "sp_a2_core", nullptr, session::single_player },
+			    { "sp_ch6", kind::load, "sp_a3_01", 4666, kind::end, "sp_a3_transition01", nullptr, session::single_player },
+			    { "sp_ch7", kind::load, "sp_a3_speed_ramp", 0, kind::end, "sp_a3_end", nullptr, session::single_player },
+			    { "sp_ch8", kind::load, "sp_a4_intro", 0, kind::end, "sp_a4_jump_polarity", nullptr, session::single_player },
+			    { "sp_ch9", kind::load, "sp_a4_finale1", 0, kind::entity, "sp_a4_finale4", "@glados", session::single_player },
+			    { "coop_amc", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::coop },
+			    { "coop_any", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::coop },
+			    { "solo", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::splitscreen },
+			    { "coop_c1", kind::load, "mp_coop_doors", 0, kind::end, "mp_coop_teambts", nullptr, session::coop },
+			    { "coop_c2", kind::load, "mp_coop_fling_3", 0, kind::end, "mp_coop_fan", nullptr, session::coop },
+			    { "coop_c3", kind::load, "mp_coop_wall_intro", 0, kind::end, "mp_coop_wall_5", nullptr, session::coop },
+			    { "coop_c4", kind::load, "mp_coop_tbeam_redirect", 0, kind::end, "mp_coop_tbeam_end", nullptr, session::coop },
+			    { "coop_c5", kind::load, "mp_coop_paint_come_along", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::coop },
+			    { "coop_c6", kind::load, "mp_coop_separation_1", 0, kind::entity, "mp_coop_paint_crazy_box", "movie_outro", session::coop },
+			    { "solo_c3", kind::load, "mp_coop_wall_intro", 0, kind::end, "mp_coop_wall_5", nullptr, session::splitscreen },
+			    { "solo_c5", kind::load, "mp_coop_paint_come_along", 0, kind::entity, "mp_coop_paint_longjump_intro", "vault-movie_outro", session::splitscreen },
+			    { "solo_c6", kind::load, "mp_coop_separation_1", 0, kind::entity, "mp_coop_paint_crazy_box", "movie_outro", session::splitscreen },
+			};
+
+			const fullgame::start_choice_t& new_game = *fullgame::find_start_choice( "new_game" );
+			for( const row_t& row : rows ) {
+				const fullgame::category_t* category = fullgame::find_category( row.m_id, false );
+				if( !category ) {
+					std::printf( "  %s missing\n", row.m_id );
+					return false;
+				}
+				const fullgame::rule_t& start = fullgame::start_rule( *category, new_game );
+				const fullgame::rule_t& end   = category->m_ends[ 0 ];
+				const bool              ok    = start.m_kind == row.m_start && std::strcmp( start.m_map, row.m_first_map ) == 0 && std::strcmp( category->m_first_map, row.m_first_map ) == 0 &&
+				                fullgame::start_ticks( *category, new_game ) == row.m_ticks && category->m_end_count == 1 && end.m_kind == row.m_end &&
+				                std::strcmp( end.m_map, row.m_end_map ) == 0 && ( !row.m_end_target || std::strcmp( end.m_target_name, row.m_end_target ) == 0 ) &&
+				                category->m_session == row.m_session && category->m_coop == ( row.m_session != session::single_player );
+				if( !ok ) {
+					std::printf( "  %s doesn't match the table\n", row.m_id );
+					return false;
+				}
+			}
+
+			// Solo Co-op times exactly like All Main Courses and each course
+			// like its coop board, under keys of its own.
+			const auto same = []( const char* one, const char* other ) {
+				const fullgame::category_t& a = *fullgame::find_category( one, false );
+				const fullgame::category_t& b = *fullgame::find_category( other, false );
+				return std::strcmp( a.m_first_map, b.m_first_map ) == 0 && a.m_start.m_kind == b.m_start.m_kind && std::strcmp( a.m_start.m_map, b.m_start.m_map ) == 0 &&
+				       a.m_end_count == b.m_end_count && std::strcmp( a.m_ends[ 0 ].m_map, b.m_ends[ 0 ].m_map ) == 0 && a.m_ends[ 0 ].m_kind == b.m_ends[ 0 ].m_kind &&
+				       a.m_start_ticks == b.m_start_ticks && std::strcmp( a.m_id, b.m_id ) != 0;
+			};
+			bool solo = same( "solo", "coop_amc" );
+			for( int course = 1; course <= 6; ++course ) {
+				char solo_id[ 16 ];
+				char coop_id[ 16 ];
+				std::snprintf( solo_id, sizeof( solo_id ), "solo_c%d", course );
+				std::snprintf( coop_id, sizeof( coop_id ), "coop_c%d", course );
+				solo = solo && same( solo_id, coop_id );
+			}
+
+			// the full game categories keep their store keys, so PBs carry over.
+			const char* const kept_ids[]{ "sp", "coop_amc", "coop_any", "coop_all", "sp_sla" };
+			bool              keys = true;
+			for( std::size_t index = 0; index < 5; ++index ) {
+				char key[ max_store_category ]{ };
+				char expected[ max_store_category ]{ };
+				fullgame::store_category( fullgame::categories[ index ], key, sizeof( key ) );
+				std::snprintf( expected, sizeof( expected ), "fullgame:%s", kept_ids[ index ] );
+				keys = keys && std::strcmp( key, expected ) == 0;
+			}
+			char key[ max_store_category ]{ };
+			fullgame::store_category( *fullgame::find_category( "sp_ch3", false ), key, sizeof( key ) );
+			keys = keys && std::strcmp( key, "fullgame:sp_ch3" ) == 0;
+
+			// SLA chapters only with the experimental switch on, menu timed.
+			const fullgame::category_t* sla    = fullgame::find_category( "sp_sla_ch3", true );
+			const bool                  sla_ok = !fullgame::find_category( "sp_sla_ch3", false ) && sla && sla->m_menu_timed && sla->m_experimental && fullgame::find_category( "sp_sla_ch9", true ) &&
+			                    std::strcmp( sla->m_ends[ 0 ].m_map, "sp_a2_pull_the_rug" ) == 0;
+
+			// every rule is a set the triggers matcher accepts, and every id fits its store key.
+			bool        valid = true;
+			std::string error;
+			for( const fullgame::category_t& category : fullgame::categories ) {
+				valid = valid && triggers::validate( fullgame::rule_set( category.m_start ), error ) && std::strlen( category.m_id ) + 10 < max_store_category;
+				for( std::size_t index = 0; index < category.m_end_count; ++index )
+					valid = valid && triggers::validate( fullgame::rule_set( category.m_ends[ index ] ), error );
+			}
+			for( const fullgame::start_choice_t& choice : fullgame::start_choices )
+				valid = valid && triggers::validate( fullgame::rule_set( choice.m_rule ), error );
+
+			if( !( solo && keys && sla_ok && valid ) )
+				std::printf( "  solo=%d keys=%d sla=%d valid=%d %s\n", solo, keys, sla_ok, valid, error.c_str( ) );
+			return solo && keys && sla_ok && valid;
+		}
+
+		// single player's three starts: each fires on its own input only, and
+		// the run's time begins at 0, 16868 or 18980 ticks; the setting picks
+		// one; how each category begins (the map or save, the session).
+		bool test_fullgame_starts( ) {
+			Config config;
+			rig_t  rig;
+			if( !rig.install( nullptr, &config ) )
+				return false;
+
+			const setting_id_t    setting = config.find( fullgame::start_setting );
+			const setting_info_t* info    = config.info( setting );
+			if( !info || info->m_type != setting_type_t::choice || info->m_choice_count != fullgame::start_choice_count || std::strcmp( config.text( setting ), "new_game" ) != 0 )
+				return false;
+
+			struct expected_t {
+				const char*  m_id;
+				std::int32_t m_ticks;
+			};
+			constexpr expected_t expected[]{ { "new_game", 0 }, { "container_ride", 16868 }, { "vault", 18980 } };
+			bool                 all = true;
+			for( const char* category : { "sp", "sp_ch1" } ) {
+				for( const expected_t& choice : expected ) {
+					const bool picked = config.set_text( setting, choice.m_id ) && rig.m_timer.set_category( category, false ) &&
+					                    std::strcmp( rig.m_timer.start_choice( ).m_id, choice.m_id ) == 0;
+
+					// a new game from another map; every start input fires in
+					// it, the picked one starts the run and the others do nothing.
+					rig.load( "sp_a1_intro2", 0 );
+					rig.level_end( 10 );
+					rig.load( "sp_a1_intro1", 0 );
+					bool only_own = true;
+					for( const fullgame::start_choice_t& other : fullgame::start_choices ) {
+						if( std::strcmp( other.m_id, choice.m_id ) == 0 )
+							continue;
+						fire( rig, other.m_rule, 20 );
+						only_own = only_own && rig.m_timer.state( ) != timer::timer_state_t::running;
+					}
+					fire( rig, fullgame::find_start_choice( choice.m_id )->m_rule, 50 );
+					rig.frame( 110 );
+					const bool timed = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == choice.m_ticks + 60;
+					if( !( picked && only_own && timed ) ) {
+						std::printf( "  %s %s: picked=%d only_own=%d timed=%d ticks=%d\n", category, choice.m_id, picked, only_own, timed, rig.m_timer.ticks( ) );
+						all = false;
+					}
+					rig.m_timer.set_category( "coop_amc", false );
+				}
+			}
+
+			// chapter 6 begins at Long Fall's 4666 ticks.
+			rig.m_timer.set_category( "sp_ch6", false );
+			rig.load( "sp_a3_00", 0 );
+			rig.level_end( 10 );
+			rig.load( "sp_a3_01", 300 );
+			const bool chapter_6 = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 4666;
+
+			// how runs begin: the save to load, else the map, and the session.
+			const fullgame::start_choice_t& vault    = *fullgame::find_start_choice( "vault" );
+			const fullgame::start_choice_t& new_game = *fullgame::find_start_choice( "New_Game" );
+			const fullgame::start_plan_t    saved    = fullgame::start_plan( *fullgame::find_category( "sp", false ), vault );
+			const fullgame::start_plan_t    fresh    = fullgame::start_plan( *fullgame::find_category( "sp_ch1", false ), new_game );
+			const fullgame::start_plan_t    chapter  = fullgame::start_plan( *fullgame::find_category( "sp_ch3", false ), vault );
+			const fullgame::start_plan_t    course   = fullgame::start_plan( *fullgame::find_category( "coop_c3", false ), vault );
+			const fullgame::start_plan_t    solo     = fullgame::start_plan( *fullgame::find_category( "solo_c3", false ), new_game );
+			const bool                      plans    = !saved.m_map && std::strcmp( saved.m_save, "p2sr_vault" ) == 0 && saved.m_session == fullgame::session_t::single_player && !fresh.m_save &&
+			                   std::strcmp( fresh.m_map, "sp_a1_intro1" ) == 0 && !chapter.m_save && std::strcmp( chapter.m_map, "sp_a2_sphere_peek" ) == 0 &&
+			                   std::strcmp( course.m_map, "mp_coop_wall_intro" ) == 0 && course.m_session == fullgame::session_t::coop &&
+			                   std::strcmp( solo.m_map, "mp_coop_wall_intro" ) == 0 && solo.m_session == fullgame::session_t::splitscreen &&
+			                   std::strcmp( fullgame::find_start_choice( "container_ride" )->m_save, "p2sr_containerride" ) == 0 && !fullgame::find_start_choice( "nope" );
+
+			if( !( chapter_6 && plans ) )
+				std::printf( "  chapter_6=%d plans=%d\n", chapter_6, plans );
+			return all && chapter_6 && plans;
+		}
+
+		// a coop guest's own rules don't start a course run; following the
+		// host's coop_c3 run takes that category (#237).
+		bool test_fullgame_follow_course( ) {
+			rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			rig.m_timer.set_category( "coop_c3", false );
+			rig.load( "mp_coop_wall_intro", 100 );
+			const bool own = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.problem( ) != nullptr;
+
+			const bool followed = rig.m_timer.follow_start( "coop_c3", 100 ) && rig.m_timer.following( ) && std::strcmp( rig.m_timer.category( ).m_id, "coop_c3" ) == 0 &&
+			                      rig.m_timer.problem( ) == nullptr;
+			rig.frame( 160 );
+			const bool counting = rig.m_timer.ticks( ) == 60;
+
+			// the guest's own map end doesn't end the host's run.
+			rig.level_end( 200 );
+			rig.load( "mp_coop_wall_5", 0 );
+			rig.level_end( 50 );
+			rig.load( "mp_coop_lobby_3", 0 );
+			const bool still = rig.m_timer.state( ) == timer::timer_state_t::running;
+
+			if( !( own && followed && counting && still ) )
+				std::printf( "  own=%d followed=%d counting=%d still=%d\n", own, followed, counting, still );
+			return own && followed && counting && still;
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame names", test_fullgame_names },
+		    { "fullgame categories", test_fullgame_categories },
+		    { "fullgame table", test_fullgame_table },
+		    { "fullgame starts", test_fullgame_starts },
+		    { "fullgame follow course", test_fullgame_follow_course },
 		    { "fullgame run", test_fullgame_run },
 		    { "fullgame options", test_fullgame_options },
 		    { "fullgame category setting", test_fullgame_category_setting },

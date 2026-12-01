@@ -20,30 +20,63 @@
 // the LiveSplit bridge (3.8) reads it. Everything runs on the game thread and
 // nothing allocates per frame.
 namespace p2sr::fullgame {
-	// a start or end rule: one entity input on one map. Fullgame rules are all
-	// of this kind (docs/triggers.md's "entity" rule); the triggers matcher
-	// matches them.
-	struct rule_t {
-		const char* m_map;
-		const char* m_target_name;
-		const char* m_input_name;
-		const char* m_parameter;  // null: any parameter
+	// what a start or end rule watches (docs/triggers.md's rule kinds of the
+	// same names).
+	enum class rule_kind_t : std::uint8_t {
+		entity,  // an entity receives an input on the map
+		load,    // the map's level starts
+		end,     // the map's level ends with a change to another map; a death or a reload of the same map isn't one
 	};
+
+	// a start or end rule on one map. A start rule only starts a run that
+	// isn't going (SAR's START): reloading the first map doesn't restart
+	// one, the reset key does.
+	struct rule_t {
+		rule_kind_t m_kind;
+		const char* m_map;
+		const char* m_target_name;  // entity only
+		const char* m_input_name;   // entity only
+		const char* m_parameter;    // entity only; null: any parameter
+	};
+
+	inline constexpr rule_t input_rule( const char* map, const char* target_name, const char* input_name, const char* parameter = nullptr ) noexcept {
+		return { rule_kind_t::entity, map, target_name, input_name, parameter };
+	}
+
+	inline constexpr rule_t load_rule( const char* map ) noexcept {
+		return { rule_kind_t::load, map, nullptr, nullptr, nullptr };
+	}
+
+	inline constexpr rule_t map_end_rule( const char* map ) noexcept {
+		return { rule_kind_t::end, map, nullptr, nullptr, nullptr };
+	}
 
 	inline constexpr std::size_t max_end_rules{ 2 };
 
-	// one category. The list follows speedrun.com's Portal 2 full game
-	// categories (api/v1/games/portal_2/categories, read 2026-11-28), and the
-	// rules come from the timing section of their rules page,
-	// rules.portal2.sr/#portal-2 ("Timing").
+	// how a category's run is played: alone, with an online partner, or
+	// alone in splitscreen (Solo Co-op).
+	enum class session_t : std::uint8_t {
+		single_player,
+		coop,
+		splitscreen,
+	};
+
+	// one category. The list follows speedrun.com's Portal 2 boards, full
+	// game and per level (Single Player chapters, Coop courses, Solo Co-op;
+	// api/v1/games/portal_2 read 2026-12-01, #402), and the rules come from
+	// the timing section of rules.portal2.sr ("Portal 2", Timing) and
+	// srconfigs' chapter_cats/portal2.cfg (Unlicense).
 	struct category_t {
 		const char*                         m_id;         // the fullgame_category choice's id; the store key is "fullgame:<id>"
-		const char*                         m_name;       // speedrun.com's category and subcategory; the choice's label
+		const char*                         m_name;       // the choice's label, after speedrun.com's category and level
 		const char*                         m_first_map;  // where the run starts; the store keeps it under this map
-		bool                                m_coop;
+		bool                                m_coop;       // played on the coop maps and timed as coop, Solo Co-op too
+		session_t                           m_session;
 		bool                                m_experimental;  // offered only with fullgame_experimental on
 		bool                                m_menu_timed;    // time spent at the main menu counts (SLA)
+		bool                                m_start_choice;  // starts as fullgame_start says (single player's three starts); else on m_start
 		rule_t                              m_start;
+		std::int32_t                        m_start_ticks;  // the run's time when m_start fires
 		std::array< rule_t, max_end_rules > m_ends;
 		std::size_t                         m_end_count;
 		bool                                m_every_end;  // the run ends once every end rule fired, at the last one
@@ -51,43 +84,115 @@ namespace p2sr::fullgame {
 
 	// rules.portal2.sr, single player: timing begins when the player gains
 	// control at the start of Container Ride, on camera_intro.TeleportToView.
-	// The rules also allow starting from a Vault or Container Ride save with a
-	// fixed offset; those starts aren't offered, since the same inputs fire
-	// during a normal new game.
-	inline constexpr rule_t sp_start{ "sp_a1_intro1", "camera_intro", "TeleportToView", nullptr };
+	inline constexpr rule_t sp_start{ input_rule( "sp_a1_intro1", "camera_intro", "TeleportToView" ) };
+
+	// rules.portal2.sr, single player: a run may also start from a save, with
+	// a fixed time: the Container Ride save at 16868 ticks on
+	// camera_1.TeleportPlayerToProxy, the Vault save at 18980 ticks on
+	// @glados.RunScriptCode(GladosRelaxationVaultPowerUp()). Both inputs fire
+	// in a new game too, about that long in, so the same rule in a new game
+	// gives the same legal time.
+	inline constexpr rule_t container_ride_start{ input_rule( "sp_a1_intro1", "camera_1", "TeleportPlayerToProxy" ) };
+	inline constexpr rule_t vault_start{ input_rule( "sp_a1_intro1", "@glados", "RunScriptCode", "GladosRelaxationVaultPowerUp()" ) };
 
 	// rules.portal2.sr, single player: timing ends when the player shoots the
 	// moon in Finale 4, on @glados.RunScriptCode(BBPortalPlaced()).
-	inline constexpr rule_t sp_end{ "sp_a4_finale4", "@glados", "RunScriptCode", "BBPortalPlaced()" };
+	inline constexpr rule_t sp_end{ input_rule( "sp_a4_finale4", "@glados", "RunScriptCode", "BBPortalPlaced()" ) };
 
 	// rules.portal2.sr, cooperative: the run begins when the players are
 	// teleported to the droppers, on teleport_start.Enable (the calibration
 	// course, mp_coop_start).
-	inline constexpr rule_t coop_start{ "mp_coop_start", "teleport_start", "Enable", nullptr };
+	inline constexpr rule_t coop_start{ input_rule( "mp_coop_start", "teleport_start", "Enable" ) };
 
 	// rules.portal2.sr, cooperative: a run ending in course 5 ends when the
 	// cutscene starts, on vault-movie_outro.PlayMovieForAllPlayers (the
 	// course's last map, Vault Entrance).
-	inline constexpr rule_t coop_course_5_end{ "mp_coop_paint_longjump_intro", "vault-movie_outro", "PlayMovieForAllPlayers", nullptr };
+	inline constexpr rule_t coop_course_5_end{ input_rule( "mp_coop_paint_longjump_intro", "vault-movie_outro", "PlayMovieForAllPlayers" ) };
 
 	// rules.portal2.sr, cooperative: a run ending in course 6 ends when the
 	// cutscene starts, on movie_outro.PlayMovieForAllPlayers (the course's
 	// last map, Crazier Box).
-	inline constexpr rule_t coop_course_6_end{ "mp_coop_paint_crazy_box", "movie_outro", "PlayMovieForAllPlayers", nullptr };
+	inline constexpr rule_t coop_course_6_end{ input_rule( "mp_coop_paint_crazy_box", "movie_outro", "PlayMovieForAllPlayers" ) };
 
-	// Solo Co-op (a miscellaneous category, AMC's rules in splitscreen) isn't
-	// listed: it is timed exactly like coop_amc. Single Player: SLA times
-	// menuing, and the client replaces the stock menu, so it is experimental
-	// and off by default (decisions log, 2026-11-28). The coop categories
-	// allow SLA too, but coop is timed per level, so the menu never counts.
+	// chapter 6 starts after Long Fall, which the rules count as a fixed
+	// 4666 ticks (srconfigs' chapter_cats/portal2.cfg).
+	inline constexpr std::int32_t long_fall_ticks{ 4666 };
+
+	namespace detail {
+		// a single player full game category: started as fullgame_start says.
+		constexpr category_t sp_run( const char* id, const char* name, bool sla, const rule_t& end ) noexcept {
+			return { id, name, "sp_a1_intro1", false, session_t::single_player, sla, sla, true, sp_start, 0, { end }, 1, false };
+		}
+
+		// a single player chapter from chapter 2 on: from its first map's load
+		// to its last map's end (chapter 9: the moon shot).
+		constexpr category_t sp_chapter( const char* id, const char* name, bool sla, const char* first_map, std::int32_t start_ticks, const rule_t& end ) noexcept {
+			return { id, name, first_map, false, session_t::single_player, sla, sla, false, load_rule( first_map ), start_ticks, { end }, 1, false };
+		}
+
+		// a coop full game category, online or Solo Co-op.
+		constexpr category_t coop_run( const char* id, const char* name, bool solo, const rule_t& end, const rule_t& other_end, std::size_t end_count ) noexcept {
+			return { id, name, "mp_coop_start", true, solo ? session_t::splitscreen : session_t::coop, false, false, false, coop_start, 0, { end, other_end }, end_count, end_count > 1 };
+		}
+
+		// a coop course, online or Solo Co-op: from its first map's load to
+		// its last map's end (courses 5 and 6: their outros).
+		constexpr category_t course( const char* id, const char* name, bool solo, const char* first_map, const rule_t& end ) noexcept {
+			return { id, name, first_map, true, solo ? session_t::splitscreen : session_t::coop, false, false, false, load_rule( first_map ), 0, { end }, 1, false };
+		}
+	}
+
+	// Single Player: SLA times menuing, and the client replaces the stock
+	// menu, so it and its chapters are experimental and off by default
+	// (decisions log, 2026-11-28). The coop categories allow SLA too, but
+	// coop is timed per level, so the menu never counts. Solo Co-op (full
+	// game and courses) is timed exactly like its coop counterpart, alone in
+	// splitscreen, under its own key. The first five keep their ids and
+	// order, so PBs and the screens' lists carry over.
 	inline constexpr category_t categories[]{
-	    { "sp", "Single Player: No SLA", "sp_a1_intro1", false, false, false, sp_start, { sp_end }, 1, false },
-	    { "coop_amc", "Cooperative: All Main Courses", "mp_coop_start", true, false, false, coop_start, { coop_course_5_end }, 1, false },
-	    { "coop_any", "Cooperative: Any%", "mp_coop_start", true, false, false, coop_start, { coop_course_5_end }, 1, false },
+	    detail::sp_run( "sp", "Single Player: No SLA", false, sp_end ),
+	    detail::coop_run( "coop_amc", "Cooperative: All Main Courses", false, coop_course_5_end, { }, 1 ),
+	    detail::coop_run( "coop_any", "Cooperative: Any%", false, coop_course_5_end, { }, 1 ),
 	    // course 6 may be played at any point of the run, so it ends at the
 	    // later of the two outros.
-	    { "coop_all", "Cooperative: All Courses", "mp_coop_start", true, false, false, coop_start, { coop_course_5_end, coop_course_6_end }, 2, true },
-	    { "sp_sla", "Single Player: SLA", "sp_a1_intro1", false, true, true, sp_start, { sp_end }, 1, false },
+	    detail::coop_run( "coop_all", "Cooperative: All Courses", false, coop_course_5_end, coop_course_6_end, 2 ),
+	    detail::sp_run( "sp_sla", "Single Player: SLA", true, sp_end ),
+	    detail::coop_run( "solo", "Solo Co-op", true, coop_course_5_end, { }, 1 ),
+
+	    // chapter 1 starts as the full game does.
+	    detail::sp_run( "sp_ch1", "Chapter 1: The Courtesy Call", false, map_end_rule( "sp_a2_intro" ) ),
+	    detail::sp_chapter( "sp_ch2", "Chapter 2: The Cold Boot", false, "sp_a2_laser_intro", 0, map_end_rule( "sp_a2_fizzler_intro" ) ),
+	    detail::sp_chapter( "sp_ch3", "Chapter 3: The Return", false, "sp_a2_sphere_peek", 0, map_end_rule( "sp_a2_pull_the_rug" ) ),
+	    detail::sp_chapter( "sp_ch4", "Chapter 4: The Surprise", false, "sp_a2_column_blocker", 0, map_end_rule( "sp_a2_bts2" ) ),
+	    detail::sp_chapter( "sp_ch5", "Chapter 5: The Escape", false, "sp_a2_bts3", 0, map_end_rule( "sp_a2_core" ) ),
+	    detail::sp_chapter( "sp_ch6", "Chapter 6: The Fall", false, "sp_a3_01", long_fall_ticks, map_end_rule( "sp_a3_transition01" ) ),
+	    detail::sp_chapter( "sp_ch7", "Chapter 7: The Reunion", false, "sp_a3_speed_ramp", 0, map_end_rule( "sp_a3_end" ) ),
+	    detail::sp_chapter( "sp_ch8", "Chapter 8: The Itch", false, "sp_a4_intro", 0, map_end_rule( "sp_a4_jump_polarity" ) ),
+	    detail::sp_chapter( "sp_ch9", "Chapter 9: The Part Where He Kills You", false, "sp_a4_finale1", 0, sp_end ),
+
+	    detail::sp_run( "sp_sla_ch1", "Chapter 1 SLA: The Courtesy Call", true, map_end_rule( "sp_a2_intro" ) ),
+	    detail::sp_chapter( "sp_sla_ch2", "Chapter 2 SLA: The Cold Boot", true, "sp_a2_laser_intro", 0, map_end_rule( "sp_a2_fizzler_intro" ) ),
+	    detail::sp_chapter( "sp_sla_ch3", "Chapter 3 SLA: The Return", true, "sp_a2_sphere_peek", 0, map_end_rule( "sp_a2_pull_the_rug" ) ),
+	    detail::sp_chapter( "sp_sla_ch4", "Chapter 4 SLA: The Surprise", true, "sp_a2_column_blocker", 0, map_end_rule( "sp_a2_bts2" ) ),
+	    detail::sp_chapter( "sp_sla_ch5", "Chapter 5 SLA: The Escape", true, "sp_a2_bts3", 0, map_end_rule( "sp_a2_core" ) ),
+	    detail::sp_chapter( "sp_sla_ch6", "Chapter 6 SLA: The Fall", true, "sp_a3_01", long_fall_ticks, map_end_rule( "sp_a3_transition01" ) ),
+	    detail::sp_chapter( "sp_sla_ch7", "Chapter 7 SLA: The Reunion", true, "sp_a3_speed_ramp", 0, map_end_rule( "sp_a3_end" ) ),
+	    detail::sp_chapter( "sp_sla_ch8", "Chapter 8 SLA: The Itch", true, "sp_a4_intro", 0, map_end_rule( "sp_a4_jump_polarity" ) ),
+	    detail::sp_chapter( "sp_sla_ch9", "Chapter 9 SLA: The Part Where He Kills You", true, "sp_a4_finale1", 0, sp_end ),
+
+	    detail::course( "coop_c1", "Course 1: Team Building", false, "mp_coop_doors", map_end_rule( "mp_coop_teambts" ) ),
+	    detail::course( "coop_c2", "Course 2: Mass and Velocity", false, "mp_coop_fling_3", map_end_rule( "mp_coop_fan" ) ),
+	    detail::course( "coop_c3", "Course 3: Hard-Light Surfaces", false, "mp_coop_wall_intro", map_end_rule( "mp_coop_wall_5" ) ),
+	    detail::course( "coop_c4", "Course 4: Excursion Funnels", false, "mp_coop_tbeam_redirect", map_end_rule( "mp_coop_tbeam_end" ) ),
+	    detail::course( "coop_c5", "Course 5: Mobility Gels", false, "mp_coop_paint_come_along", coop_course_5_end ),
+	    detail::course( "coop_c6", "Course 6: Art Therapy", false, "mp_coop_separation_1", coop_course_6_end ),
+
+	    detail::course( "solo_c1", "Solo Co-op Course 1: Team Building", true, "mp_coop_doors", map_end_rule( "mp_coop_teambts" ) ),
+	    detail::course( "solo_c2", "Solo Co-op Course 2: Mass and Velocity", true, "mp_coop_fling_3", map_end_rule( "mp_coop_fan" ) ),
+	    detail::course( "solo_c3", "Solo Co-op Course 3: Hard-Light Surfaces", true, "mp_coop_wall_intro", map_end_rule( "mp_coop_wall_5" ) ),
+	    detail::course( "solo_c4", "Solo Co-op Course 4: Excursion Funnels", true, "mp_coop_tbeam_redirect", map_end_rule( "mp_coop_tbeam_end" ) ),
+	    detail::course( "solo_c5", "Solo Co-op Course 5: Mobility Gels", true, "mp_coop_paint_come_along", coop_course_5_end ),
+	    detail::course( "solo_c6", "Solo Co-op Course 6: Art Therapy", true, "mp_coop_separation_1", coop_course_6_end ),
 	};
 
 	inline constexpr std::size_t category_count{ sizeof( categories ) / sizeof( categories[ 0 ] ) };
@@ -95,16 +200,61 @@ namespace p2sr::fullgame {
 	// the category runs start in until the player picks another.
 	inline constexpr const char* default_category{ "sp" };
 
+	// single player's three starts, which the rules allow for the full game
+	// and chapter 1 (the fullgame_start choice): a new game, or a save
+	// loaded with the time the rules give it. The save names are the
+	// client's own saves' (#393).
+	struct start_choice_t {
+		const char*  m_id;     // the fullgame_start choice's id
+		const char*  m_name;   // its label
+		rule_t       m_rule;   // what starts the run
+		std::int32_t m_ticks;  // the run's time when it does
+		const char*  m_save;   // the save to load; null for a new game
+	};
+
+	inline constexpr start_choice_t start_choices[]{
+	    { "new_game", "New game", sp_start, 0, nullptr },
+	    { "container_ride", "Container Ride save", container_ride_start, 16868, "p2sr_containerride" },
+	    { "vault", "Vault save", vault_start, 18980, "p2sr_vault" },
+	};
+
+	inline constexpr std::size_t start_choice_count{ sizeof( start_choices ) / sizeof( start_choices[ 0 ] ) };
+
+	// a new game until the player picks a save: it needs nothing set up, and
+	// the client's saves come with #393.
+	inline constexpr const char* default_start{ "new_game" };
+
 	// the settings the timer adds.
 	inline constexpr const char* category_setting{ "fullgame_category" };
 	inline constexpr const char* chapter_splits_setting{ "fullgame_chapter_splits" };
 	inline constexpr const char* experimental_setting{ "fullgame_experimental" };
+	inline constexpr const char* start_setting{ "fullgame_start" };
+
+	// how a run of a category begins, for the screens and the reset key
+	// (#397, #400): the map or the save to load, and the session it needs.
+	struct start_plan_t {
+		const char* m_map;   // the map to load; null when a save is loaded
+		const char* m_save;  // the save to load; null when a map is
+		session_t   m_session;
+	};
 
 	// ---- free functions, for the tests --------------------------------------------
 
 	// the category with this id (ASCII case ignored); null for an unknown id,
 	// and for an experimental one unless experimental is set.
 	const category_t* find_category( const char* id, bool experimental ) noexcept;
+
+	// the start choice with this id (ASCII case ignored); null for an unknown one.
+	const start_choice_t* find_start_choice( const char* id ) noexcept;
+
+	// the rule that starts a category's run, and the run's time when it
+	// fires: the start choice's for single player's full game and chapter 1,
+	// else the category's own.
+	const rule_t& start_rule( const category_t& category, const start_choice_t& choice ) noexcept;
+	std::int32_t  start_ticks( const category_t& category, const start_choice_t& choice ) noexcept;
+
+	// how a run of the category begins with this start choice.
+	start_plan_t start_plan( const category_t& category, const start_choice_t& choice ) noexcept;
 
 	// the store key: "fullgame:<id>".
 	void store_category( const category_t& category, char* out, std::size_t size ) noexcept;
@@ -123,8 +273,9 @@ namespace p2sr::fullgame {
 	// "name (3)", ... (the coop lobby comes back between courses).
 	void unique_split_name( const timer::live_split_t* splits, std::size_t count, const char* name, char* out, std::size_t size ) noexcept;
 
-	// the triggers matcher's set for one rule on its map: one entity rule that
-	// starts the matcher's run, which is how the matcher reports a match.
+	// the triggers matcher's set for one rule on its map: one rule of the
+	// same kind that starts the matcher's run, which is how the matcher
+	// reports a match.
 	triggers::trigger_set_t rule_set( const rule_t& rule );
 
 	// ---- the timer ------------------------------------------------------------------
@@ -132,7 +283,7 @@ namespace p2sr::fullgame {
 	struct fullgame_sources_t {
 		Events* m_events;
 		Store*  m_store;   // may be null: nothing is recorded or compared
-		Config* m_config;  // may be null: the default category, split per map
+		Config* m_config;  // may be null: the default category and start, split per map
 
 		// wall clock for the attempt's start timestamp only, never for times;
 		// null uses the system clock.
@@ -184,6 +335,14 @@ namespace p2sr::fullgame {
 			return *m_category;
 		}
 
+		// picks single player's start (fullgame_start); a run already going
+		// keeps going. false for an unknown id, which keeps the current one.
+		bool set_start_choice( const char* id );
+
+		const start_choice_t& start_choice( ) const noexcept {
+			return *m_start_choice;
+		}
+
 		timer::timer_state_t state( ) const noexcept {
 			return m_state;
 		}
@@ -216,19 +375,19 @@ namespace p2sr::fullgame {
 			return m_challenge_mode;
 		}
 
-		// why the rules can't fire (a coop guest doesn't see entity inputs); null when they can.
+		// why the rules can't fire (they don't on a coop guest); null when they can.
 		const char* problem( ) const noexcept;
 
 		// a coop guest whose host runs the client takes the host's run (#237,
 		// features/coop): a guest sees no entity inputs, so its rules never
 		// fire. follow_start starts a run in the host's category (an unknown
-		// one is refused) with time 0 at the host's start tick on the
-		// category's first map, ending any run going as a reset. From then
-		// on the run is the host's: the guest's own map changes don't split
-		// it, its own rules don't start or end it, and its own loads don't
-		// count. The guest counts in-level ticks only until a level's
-		// follow_level arrives, which sets the time to the host's. false
-		// when the timer is off or not installed.
+		// one is refused) with the category's start time at the host's start
+		// tick on the category's first map, ending any run going as a reset.
+		// From then on the run is the host's: the guest's own map changes
+		// don't split it, its own rules don't start or end it, and its own
+		// loads don't count. The guest counts in-level ticks only until a
+		// level's follow_level arrives, which sets the time to the host's.
+		// false when the timer is off or not installed.
 		bool follow_start( const char* category, std::int32_t tick );
 
 		// the host's count in a level: the run's time is ticks at server
@@ -283,6 +442,7 @@ namespace p2sr::fullgame {
 		void         apply_rules( );
 		void         split( const char* name, std::int32_t ticks );
 		void         segment_split( std::int32_t ticks );
+		void         end_fired( std::size_t index, std::int32_t ticks );
 		void         end( attempt_result_t result, std::int32_t ticks );
 		std::int32_t elapsed( std::int32_t tick ) const noexcept;
 		std::int32_t extra_ticks( ) const noexcept;
@@ -292,14 +452,16 @@ namespace p2sr::fullgame {
 
 		std::atomic_bool m_enabled{ true };
 
-		fullgame_sources_t m_sources{ };
-		const category_t*  m_category{ &categories[ 0 ] };
-		bool               m_load_removal{ true };
-		bool               m_chapter_splits{ };
-		setting_id_t       m_category_setting{ invalid_setting };
-		setting_id_t       m_chapters_setting{ invalid_setting };
-		setting_id_t       m_experimental_setting{ invalid_setting };
-		bool               m_listening{ };
+		fullgame_sources_t    m_sources{ };
+		const category_t*     m_category{ &categories[ 0 ] };
+		const start_choice_t* m_start_choice{ &start_choices[ 0 ] };
+		bool                  m_load_removal{ true };
+		bool                  m_chapter_splits{ };
+		setting_id_t          m_category_setting{ invalid_setting };
+		setting_id_t          m_chapters_setting{ invalid_setting };
+		setting_id_t          m_experimental_setting{ invalid_setting };
+		setting_id_t          m_start_setting{ invalid_setting };
+		bool                  m_listening{ };
 
 		rule_matcher_t m_start_matcher;
 		rule_matcher_t m_end_matcher;
@@ -309,6 +471,7 @@ namespace p2sr::fullgame {
 		float        m_interval{ default_interval_per_tick };
 		bool         m_challenge_mode{ };
 		bool         m_coop{ };
+		bool         m_guest{ };  // a coop guest: its own rules don't run (the host's run comes over the coop link)
 		bool         m_practice_mode{ };
 		bool         m_in_level{ };    // between level_start and level_end
 		std::int32_t m_level_base{ };  // the tick this level's counting starts from
@@ -317,7 +480,7 @@ namespace p2sr::fullgame {
 		// the run.
 		timer::timer_state_t m_state{ timer::timer_state_t::idle };
 		std::int32_t         m_ticks{ };
-		std::int32_t         m_level_ticks{ };    // finished levels, in ticks
+		std::int32_t         m_level_ticks{ };    // finished levels and the start time, in ticks
 		double               m_extra_seconds{ };  // loads (without load removal) and the menu (SLA), by frame time
 		std::int64_t         m_started_at{ };
 		bool                 m_practice{ };
@@ -325,6 +488,12 @@ namespace p2sr::fullgame {
 		std::uint32_t        m_ends_fired{ };                    // bit per end rule
 		char                 m_segment_map[ max_store_map ]{ };  // where the current split began
 		std::uint8_t         m_segment_chapter{ };
+
+		// a map end rule's map ended: the run ends there if the next map is
+		// another one (the rule's index and the run's time at the end).
+		bool         m_end_pending{ };
+		std::size_t  m_end_pending_index{ };
+		std::int32_t m_end_pending_ticks{ };
 
 		// a followed run (follow_start): the host's latest count, for the
 		// level on m_follow_map, and the count this level runs on: the
