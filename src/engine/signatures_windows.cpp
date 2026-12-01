@@ -77,6 +77,14 @@ namespace p2sr::game {
 			signatures.portal_is_secondary    = 0x504;
 			signatures.portal_placed_position = 0x530;
 
+			// the map triggers' entity fields: docs/re/map_triggers.md (#429).
+			signatures.base_entity_get_data_desc_map_slot = 11;
+			signatures.entity_abs_angles                  = 0x1d8;
+			signatures.entity_collision_mins              = 0xe8 + 0x8;
+			signatures.entity_collision_maxs              = 0xe8 + 0x14;
+			signatures.type_description_size              = 0x3c;
+			signatures.type_description_map               = 0x1c;
+
 			// docs/re/console.md.
 			signatures.cvar_command_list = 0x30;
 

@@ -11,6 +11,7 @@
 #include "frame_metrics.h"
 #include "game_state.h"
 #include "held_buttons.h"
+#include "map_entities.h"
 #include "mod_console.h"
 #include "world_draw.h"
 #include "world_view.h"
@@ -226,6 +227,14 @@ namespace p2sr {
 		// features may call it, and they check the mode, not this. game
 		// thread only.
 		bool teleport( std::int32_t player, const vector_t* position, const vector_t* angles, const vector_t* velocity );
+
+		// the server's entities that have a collision box or outputs
+		// (map_entities.h), for the trigger view's map triggers (#429). it
+		// walks every entity: once per level, never per frame. false, with
+		// the reason, when the server doesn't run in this game (a coop
+		// guest, the menu) or the fields aren't known on this OS. game thread
+		// only.
+		bool map_entities( map_entities_t& entities, const char*& reason ) const;
 
 		// starts a challenge mode run of the chamber the way the game's own
 		// challenge mode menu does: an offline match session with

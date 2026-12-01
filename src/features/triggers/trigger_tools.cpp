@@ -93,7 +93,24 @@ namespace p2sr::triggers {
 			return false;
 
 		m_sources = sources;
-		bool ok   = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) && sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
+		bool ok   = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) && sources.m_events->add_listener< level_start_event_t >( &on_level_start, this ) &&
+		          sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
+		if( Config* config = sources.m_config ) {
+			m_every_setting = config->find( every_trigger_setting );
+			if( m_every_setting == invalid_setting ) {
+				setting_info_t info{ };
+				info.m_name        = every_trigger_setting;
+				info.m_owner       = "client";
+				info.m_section     = "Triggers";
+				info.m_label       = "Show every map trigger";
+				info.m_description = "Show triggers also draws every other trigger of the map, in grey, not only the ones your splits are tied to (Practice mode).";
+				info.m_type        = setting_type_t::toggle;
+				m_every_setting    = config->add( info );
+			}
+			m_every     = m_every_setting != invalid_setting && config->toggle( m_every_setting );
+			m_listening = config->add_listener( &on_setting, this );
+			ok          = ok && m_every_setting != invalid_setting && m_listening;
+		}
 		if( sources.m_ui )
 			ok = ok && bind_panel( );
 
@@ -214,7 +231,10 @@ namespace p2sr::triggers {
 		if( m_logging )
 			m_sources.m_events->remove_listener< entity_input_event_t >( &on_entity_input, this );
 		m_sources.m_events->remove_listener< map_loaded_event_t >( &on_map_loaded, this );
+		m_sources.m_events->remove_listener< level_start_event_t >( &on_level_start, this );
 		m_sources.m_events->remove_listener< level_end_event_t >( &on_level_end, this );
+		if( m_listening && m_sources.m_config )
+			m_sources.m_config->remove_listener( &on_setting, this );
 		if( m_drawn && m_sources.m_draw )
 			m_sources.m_draw->clear( draw_layer_t::triggers );
 		if( m_model != invalid_model ) {
@@ -223,12 +243,16 @@ namespace p2sr::triggers {
 		}
 		m_editor.end( );
 		m_inputs.clear( );
-		m_view_set    = { };
-		m_view_loaded = false;
-		m_logging     = false;
-		m_drawn       = false;
-		m_model       = invalid_model;
-		m_installed   = false;
+		forget_entities( );
+		m_every_setting = invalid_setting;
+		m_listening     = false;
+		m_level_running = false;
+		m_view_set      = { };
+		m_view_loaded   = false;
+		m_logging       = false;
+		m_drawn         = false;
+		m_model         = invalid_model;
+		m_installed     = false;
 	}
 
 	void TriggerTools::set_editor_enabled( bool enabled ) {
@@ -242,6 +266,7 @@ namespace p2sr::triggers {
 			return;
 
 		load_view( );
+		load_entities( );
 		redraw( );
 	}
 
@@ -286,6 +311,10 @@ namespace p2sr::triggers {
 			say( ( "Your set for this map can't be read; fix it or revert it on the Triggers page: " + error ).c_str( ) );
 			return false;
 		}
+
+		// the map's own triggers, when the level runs already.
+		if( !m_entities_read )
+			load_entities( );
 
 		// the inputs that fire from now on can become splits.
 		if( !m_logging )
@@ -517,13 +546,44 @@ namespace p2sr::triggers {
 		m_view_loaded = load_for_map( m_sources.m_user_data, m_map, m_view_set, error );
 	}
 
+	void TriggerTools::load_entities( ) {
+		if( !m_sources.m_map_entities || ( !m_view_enabled.load( std::memory_order_relaxed ) && !m_editor.editing( ) ) )
+			return;
+
+		const char* reason{ "" };
+		m_entities_read   = m_sources.m_map_entities( m_sources.m_context, m_entities, reason );
+		m_entities_reason = reason ? reason : "";
+
+		// the level can start before the server ran its first frame: read
+		// again once it has. until then a frame listener checks one flag.
+		const bool server_runs = !m_sources.m_state || m_sources.m_state->m_server_visible;
+		if( !m_entities_read && m_level_running && !server_runs && !m_waiting )
+			m_waiting = m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+	}
+
+	void TriggerTools::stop_waiting( ) {
+		if( m_waiting )
+			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+		m_waiting = false;
+	}
+
+	void TriggerTools::forget_entities( ) {
+		stop_waiting( );
+		m_entities.m_entities.clear( );
+		m_entities.m_outputs.clear( );
+		m_picks.clear( );
+		m_entities_read   = false;
+		m_entities_reason = "";
+	}
+
 	void TriggerTools::redraw( ) {
 		WorldDraw* draw = m_sources.m_draw;
 		if( !draw )
 			return;
 
+		// every map trigger shows on a map without a set too.
 		const bool editing = m_editor.editing( );
-		const bool viewing = m_view_enabled.load( std::memory_order_relaxed ) && m_view_loaded;
+		const bool viewing = m_view_enabled.load( std::memory_order_relaxed ) && ( m_view_loaded || ( m_every && m_entities_read ) );
 		// off: the overlay is cleared once and then left alone.
 		if( !editing && !viewing ) {
 			if( m_drawn )
@@ -532,11 +592,17 @@ namespace p2sr::triggers {
 			return;
 		}
 
+		// the zones first, then the map triggers the rules are tied to, then
+		// the rest: a full overlay leaves out the least useful.
 		draw->clear( draw_layer_t::triggers );
-		if( editing )
-			draw_set( *draw, m_editor.set( ), m_editor.selected( ), true );
-		else
-			draw_set( *draw, m_view_set, -1, false );
+		const trigger_set_t& set      = editing ? m_editor.set( ) : m_view_set;
+		const std::int32_t   selected = editing ? m_editor.selected( ) : -1;
+		draw_set( *draw, set, selected, editing );
+		m_picks.clear( );
+		if( m_entities_read ) {
+			pick_map_triggers( set, m_entities, m_every, m_picks );
+			draw_map_triggers( *draw, set, m_entities, m_picks, selected );
+		}
 		m_drawn = true;
 	}
 
@@ -645,7 +711,44 @@ namespace p2sr::triggers {
 		}
 		if( !same )
 			tools.m_inputs.clear( );
+		// the entities are read again once the level starts.
+		tools.forget_entities( );
 		tools.load_view( );
+		tools.redraw( );
+	}
+
+	void TriggerTools::on_level_start( void* context, const level_start_event_t& ) {
+		// the server runs the level now, so its entities can be read (a
+		// restart made them anew). nothing is read while the view and the
+		// editor are off.
+		auto& tools           = *static_cast< TriggerTools* >( context );
+		tools.m_level_running = true;
+		if( !tools.m_view_enabled.load( std::memory_order_relaxed ) && !tools.m_editor.editing( ) )
+			return;
+
+		tools.load_entities( );
+		tools.redraw( );
+	}
+
+	void TriggerTools::on_frame( void* context, const frame_event_t& event ) {
+		// only while a read waits for the server's first frame of the level.
+		auto& tools = *static_cast< TriggerTools* >( context );
+		if( !event.m_state->m_server_visible )
+			return;
+
+		tools.stop_waiting( );
+		tools.load_entities( );
+		tools.redraw( );
+	}
+
+	void TriggerTools::on_setting( void* context, setting_id_t setting ) {
+		auto& tools = *static_cast< TriggerTools* >( context );
+		if( setting != tools.m_every_setting || !tools.m_sources.m_config )
+			return;
+
+		tools.m_every = tools.m_sources.m_config->toggle( setting );
+		if( !tools.m_entities_read )
+			tools.load_entities( );
 		tools.redraw( );
 	}
 
@@ -655,7 +758,9 @@ namespace p2sr::triggers {
 		auto& tools = *static_cast< TriggerTools* >( context );
 		if( tools.m_drawn && tools.m_sources.m_draw )
 			tools.m_sources.m_draw->clear( draw_layer_t::triggers );
-		tools.m_drawn = false;
+		tools.m_drawn         = false;
+		tools.m_level_running = false;
+		tools.forget_entities( );
 	}
 
 	void TriggerTools::on_entity_input( void* context, const entity_input_event_t& event ) {
@@ -710,6 +815,10 @@ namespace p2sr::triggers {
 			const bool       on   = std::strcmp( value, "0" ) != 0;
 			const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
 			done( ( !on || run_mode::require_practice( mode, view_tool ) ) && m_sources.m_set_view && m_sources.m_set_view( m_sources.m_context, on ) );
+		} else if( std::strcmp( verb, "every" ) == 0 ) {
+			// the "Show every map trigger" setting, for the game tests.
+			Config* config = m_sources.m_config;
+			done( config && m_every_setting != invalid_setting && config->set_toggle( m_every_setting, std::strcmp( value, "0" ) != 0 ) );
 		} else if( std::strcmp( verb, "state" ) == 0 ) {
 			// for the game tests: what the view holds and what the overlay draws.
 			std::size_t zones = 0;
@@ -719,6 +828,24 @@ namespace p2sr::triggers {
 			std::snprintf( line, sizeof( line ), "[p2sr] trigger view: %s, map %s, %zu zones loaded, overlay %s (%zu shapes, lines %s)", m_view_enabled.load( std::memory_order_relaxed ) ? "on" : "off",
 			               m_map[ 0 ] ? m_map : "none", zones, m_drawn ? "drawn" : "empty", draw ? draw->count( ) : 0, draw && draw->busy( ) ? "showing" : "none" );
 			print( context, line );
+
+			// the map triggers: how many are tied to rules, each with its rule.
+			const trigger_set_t& set  = m_editor.editing( ) ? m_editor.set( ) : m_view_set;
+			std::size_t          tied = 0;
+			for( const map_pick_t& pick : m_picks )
+				tied += pick.m_rule >= 0 ? 1 : 0;
+			std::snprintf( line, sizeof( line ), "[p2sr] map triggers: %s, %zu entities, %zu tied to rules, %zu others, every trigger %s%s%s", m_entities_read ? "read" : "not read",
+			               m_entities.m_entities.size( ), tied, m_picks.size( ) - tied, m_every ? "on" : "off", m_entities_reason[ 0 ] ? ": " : "", m_entities_reason );
+			print( context, line );
+			for( const map_pick_t& pick : m_picks ) {
+				if( pick.m_rule < 0 || static_cast< std::size_t >( pick.m_rule ) >= set.m_rules.size( ) )
+					continue;
+
+				const map_entity_t& entity = m_entities.m_entities[ pick.m_entity ];
+				std::snprintf( line, sizeof( line ), "[p2sr]   %s: %s (%s) at %.0f %.0f %.0f, %.0f x %.0f x %.0f", set.m_rules[ static_cast< std::size_t >( pick.m_rule ) ].m_name.c_str( ),
+				               entity.m_target_name, entity.m_class_name, entity.m_center.m_x, entity.m_center.m_y, entity.m_center.m_z, entity.m_size.m_x, entity.m_size.m_y, entity.m_size.m_z );
+				print( context, line );
+			}
 		} else if( std::strcmp( verb, "inputs" ) == 0 ) {
 			const char* reason{ };
 			if( !inputs_available( reason ) ) {
@@ -744,6 +871,6 @@ namespace p2sr::triggers {
 				print( context, line );
 			}
 		} else
-			print( context, "[p2sr] p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1|state" );
+			print( context, "[p2sr] p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1|every 0|1|state" );
 	}
 }

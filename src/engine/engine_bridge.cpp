@@ -744,6 +744,10 @@ namespace p2sr {
 		} else {
 			add_problem( "engine bridge: the challenge mode timer's statistic or sv_bonus_challenge wasn't found; cm_timer_start and cm_timer_stop are off" );
 		}
+
+		// the trigger view's map triggers read entity fields; none are scanned.
+		if( m_signatures->base_entity_get_data_desc_map_slot == 0 )
+			add_problem( "engine bridge: the server's entity fields aren't known on this OS yet (#442); the trigger view draws split zones but not the map's triggers" );
 	}
 
 	void EngineBridge::remove_hooks( ) {
@@ -837,6 +841,45 @@ namespace p2sr {
 
 		void* unknown = read< void* >( edict, sdk::edict_unknown_offset );
 		return unknown ? call_virtual< void* >( unknown, m_signatures->server_unknown_get_base_entity_slot ) : nullptr;
+	}
+
+	bool EngineBridge::map_entities( map_entities_t& entities, const char*& reason ) const {
+		entities.m_entities.clear( );
+		entities.m_outputs.clear( );
+		reason                                 = "";
+		const game::engine_signatures_t* names = m_signatures;
+		if( !names || names->base_entity_get_data_desc_map_slot == 0 || names->type_description_size == 0 ) {
+			reason = "the server's entity fields aren't known on this OS yet (#442)";
+			return false;
+		}
+
+		const sdk::server_globals_t* globals = m_server_globals;
+		if( !m_server_active || !globals || !globals->m_edicts || globals->m_max_entities <= 0 ) {
+			reason = m_role == coop_role_t::guest ? "a coop guest doesn't see the server's entities" : "no map runs on the server";
+			return false;
+		}
+
+		const entity_layout_t layout{ names->entity_class_name, names->entity_target_name, names->entity_abs_origin, names->entity_abs_angles,
+		                              names->entity_collision_mins, names->entity_collision_maxs, names->type_description_size, names->type_description_map };
+		const void*           outputs{ };
+		// edict 0 is the world and the players follow it: neither is a trigger.
+		for( std::int32_t index = 1 + globals->m_max_clients; index < globals->m_max_entities; ++index ) {
+			const std::uint8_t* edict = globals->m_edicts + static_cast< std::size_t >( index ) * sdk::edict_size;
+			if( read< std::uint32_t >( edict, 0 ) & sdk::edict_free_flag )
+				continue;
+
+			void* unknown = read< void* >( edict, sdk::edict_unknown_offset );
+			void* entity  = unknown ? call_virtual< void* >( unknown, names->server_unknown_get_base_entity_slot ) : nullptr;
+			if( !entity )
+				continue;
+
+			const void* map = call_virtual< const void* >( entity, names->base_entity_get_data_desc_map_slot );
+			if( !outputs )
+				outputs = output_operations( layout, map );
+			read_map_entity( layout, entity, map, outputs, entities );
+		}
+
+		return true;
 	}
 
 	std::int32_t EngineBridge::player_number( const void* entity ) const noexcept {

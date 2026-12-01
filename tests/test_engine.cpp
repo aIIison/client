@@ -15,6 +15,7 @@
 #include "engine_signatures.h"
 #include "functor.h"
 #include "held_buttons.h"
+#include "map_entities.h"
 #include "mod_console.h"
 #include "save_redirect.h"
 #include "text.h"
@@ -1370,6 +1371,90 @@ namespace p2sr::tests {
 			return idle && refused && in_map && flicker && first && started && once && replaced && expired && cleared && too_long;
 		}
 
+		template < typename value_t >
+		void put( std::uint8_t* base, std::ptrdiff_t offset, value_t value ) {
+			std::memcpy( base + offset, &value, sizeof( value ) );
+		}
+
+		// #429: an entity's names, box and outputs, read through its data
+		// maps as the server lays them out (32-bit, typedescription_t 0x3c).
+		bool test_map_entities( ) {
+			constexpr std::size_t    field_size{ 0x3c };
+			constexpr std::ptrdiff_t field_map{ 0x1c };
+			const entity_layout_t    layout{ 0x10, 0x14, 0x20, 0x2c, 0x40, 0x4c, field_size, field_map };
+			const int                ops{ };  // the output fields' save/restore ops
+
+			// the actions: door_0.Open then relay.Trigger; an embedded output's lift.Enable.
+			alignas( 4 ) std::uint8_t actions[ 3 ][ 0x1c ]{ };
+			put( actions[ 0 ], data_map::action_target, "door_0" );
+			put( actions[ 0 ], data_map::action_input, "Open" );
+			put( actions[ 0 ], data_map::action_next, static_cast< const void* >( actions[ 1 ] ) );
+			put( actions[ 1 ], data_map::action_target, "relay" );
+			put( actions[ 1 ], data_map::action_input, "Trigger" );
+			put( actions[ 2 ], data_map::action_target, "lift" );
+			put( actions[ 2 ], data_map::action_input, "Enable" );
+
+			// the maps: CBaseEntity's with m_OnUser1; an embedded struct's with
+			// an output; the entity's own, embedding that struct, based on the first.
+			alignas( 4 ) std::uint8_t root_fields[ 2 * field_size ]{ };
+			put( root_fields, data_map::field_name, "m_iName" );
+			put( root_fields + field_size, data_map::field_name, data_map::known_output );
+			put( root_fields + field_size, data_map::field_offset, std::int32_t{ 0x100 } );
+			put( root_fields + field_size, data_map::field_operations, static_cast< const void* >( &ops ) );
+			alignas( 4 ) std::uint8_t root[ 16 ]{ };
+			put( root, data_map::fields, static_cast< const void* >( root_fields ) );
+			put( root, data_map::field_count, std::int32_t{ 2 } );
+
+			alignas( 4 ) std::uint8_t inner_fields[ field_size ]{ };
+			put( inner_fields, data_map::field_offset, std::int32_t{ 0x20 } );
+			put( inner_fields, data_map::field_operations, static_cast< const void* >( &ops ) );
+			alignas( 4 ) std::uint8_t inner[ 16 ]{ };
+			put( inner, data_map::fields, static_cast< const void* >( inner_fields ) );
+			put( inner, data_map::field_count, std::int32_t{ 1 } );
+
+			alignas( 4 ) std::uint8_t own_fields[ 2 * field_size ]{ };
+			put( own_fields, data_map::field_type, std::int32_t{ 1 } );
+			put( own_fields + field_size, data_map::field_type, data_map::field_embedded );
+			put( own_fields + field_size, data_map::field_offset, std::int32_t{ 0x180 } );
+			put( own_fields + field_size, field_map, static_cast< const void* >( inner ) );
+			alignas( 4 ) std::uint8_t own[ 16 ]{ };
+			put( own, data_map::fields, static_cast< const void* >( own_fields ) );
+			put( own, data_map::field_count, std::int32_t{ 2 } );
+			put( own, data_map::base_map, static_cast< const void* >( root ) );
+
+			// a trigger 20 x 40 x 40 at 100 0 0, its box off its origin and turned a quarter.
+			alignas( 4 ) std::uint8_t entity[ 0x200 ]{ };
+			put( entity, layout.m_class_name, "trigger_once" );
+			put( entity, layout.m_target_name, "door_trigger" );
+			put( entity, layout.m_abs_origin, vector_t{ 100.0f, 0.0f, 0.0f } );
+			put( entity, layout.m_abs_angles, vector_t{ 0.0f, 90.0f, 0.0f } );
+			put( entity, layout.m_collision_mins, vector_t{ 0.0f, -20.0f, 0.0f } );
+			put( entity, layout.m_collision_maxs, vector_t{ 20.0f, 20.0f, 40.0f } );
+			put( entity, 0x100 + data_map::output_actions, static_cast< const void* >( actions[ 0 ] ) );
+			put( entity, 0x180 + 0x20 + data_map::output_actions, static_cast< const void* >( actions[ 2 ] ) );
+
+			const void*    outputs = output_operations( layout, own );
+			map_entities_t entities;
+			read_map_entity( layout, entity, own, outputs, entities );
+			const auto near = []( float a, float b ) { return std::fabs( a - b ) < 0.01f; };
+			bool       ok   = outputs == &ops && entities.m_entities.size( ) == 1;
+			if( ok ) {
+				const map_entity_t& read = entities.m_entities[ 0 ];
+				ok                       = std::strcmp( read.m_class_name, "trigger_once" ) == 0 && std::strcmp( read.m_target_name, "door_trigger" ) == 0 && read.m_bounds &&
+				     near( read.m_size.m_x, 20.0f ) && near( read.m_size.m_y, 40.0f ) && near( read.m_size.m_z, 40.0f ) && near( read.m_yaw, 90.0f ) &&
+				     near( read.m_center.m_x, 100.0f ) && near( read.m_center.m_y, 10.0f ) && near( read.m_center.m_z, 20.0f ) && read.m_first_output == 0 &&
+				     read.m_output_count == 3 && std::strcmp( entities.m_outputs[ 0 ].m_target, "lift" ) == 0 && std::strcmp( entities.m_outputs[ 1 ].m_target, "door_0" ) == 0 &&
+				     std::strcmp( entities.m_outputs[ 1 ].m_input, "Open" ) == 0 && std::strcmp( entities.m_outputs[ 2 ].m_input, "Trigger" ) == 0;
+			}
+
+			// flat, without outputs: nothing to draw or follow, so not kept.
+			put( entity, layout.m_collision_maxs, vector_t{ 20.0f, 20.0f, 0.0f } );
+			read_map_entity( layout, entity, own, nullptr, entities );
+			// no field size (not known on this OS): no outputs either.
+			const bool unknown = output_operations( entity_layout_t{ }, own ) == nullptr;
+			return ok && entities.m_entities.size( ) == 1 && unknown;
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "save_redirect_names", test_save_redirect_names },
@@ -1405,6 +1490,7 @@ namespace p2sr::tests {
 		    { "screen_lines", test_screen_lines },
 		    { "world_draw", test_world_draw },
 		    { "world_draw shapes", test_world_draw_shapes },
+		    { "map_entities", test_map_entities },
 		    { "batch_buttons", test_batch_buttons },
 		    { "video_mode_from_config", test_video_mode_from_config },
 		    { "held_buttons", test_held_buttons },

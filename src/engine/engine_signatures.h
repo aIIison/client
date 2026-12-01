@@ -135,6 +135,18 @@ namespace p2sr::game {
 		std::ptrdiff_t portal_is_secondary{ };     // bool, set on the second portal of a pair
 		std::ptrdiff_t portal_placed_position{ };  // Vector, where the placement put the portal
 
+		// the trigger view's map triggers (#429, docs/re/map_triggers.md):
+		// CBaseEntity::GetDataDescMap's vtable slot, the entity's angles and
+		// collision box, and typedescription_t's size and the offset of an
+		// embedded field's data map in it. slot 0: not known on this OS,
+		// and the trigger view draws split zones only.
+		std::size_t    base_entity_get_data_desc_map_slot{ };
+		std::ptrdiff_t entity_abs_angles{ };      // QAngle m_angAbsRotation
+		std::ptrdiff_t entity_collision_mins{ };  // m_Collision ( CCollisionProperty ).m_vecMins
+		std::ptrdiff_t entity_collision_maxs{ };  // m_Collision.m_vecMaxs
+		std::size_t    type_description_size{ };  // sizeof( typedescription_t )
+		std::ptrdiff_t type_description_map{ };   // typedescription_t::td
+
 		// the console (#276, docs/re/console.md): the offset in vstdlib's
 		// CCvar of the head of its list of every registered command and
 		// variable, linked through ConCommandBase::m_pNext. 0: unknown, and

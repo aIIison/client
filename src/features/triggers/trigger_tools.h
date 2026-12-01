@@ -4,6 +4,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
+#include "map_triggers.h"
 #include "trigger_editor.h"
 #include "ui.h"
 #include "world_draw.h"
@@ -26,14 +27,23 @@
 //   it at once, so the next attempt uses it. p2sr_trigger does the same
 //   from the console.
 // - the view (row trigger_view): the loaded map's zones and their names
-//   drawn in the world from the map's load, hit or not.
+//   drawn in the world from the map's load, hit or not, and the map's own
+//   triggers its entity rules are tied to (map_triggers.h), read from the
+//   server once the level starts; with the "every map trigger" setting,
+//   all of the map's triggers.
 // Both draw into WorldDraw's triggers layer, whose shapes stay until cleared: the overlay
 // is redrawn only when the set, the selection or a switch changes or a map
 // loads, and cleared when the level ends, so nothing of a map shows over
 // the menu, a loading screen or the next map. It has no per-frame work at
-// all, and while both are off nothing is drawn or listened to but map loads
-// and level ends. All calls on the game thread.
+// all (but one flag a frame while a read waits for the server's first frame
+// of a level), and while both are off nothing is drawn or listened to but
+// map loads, level starts and ends and the setting. All calls on the game
+// thread.
 namespace p2sr::triggers {
+	// the toggle that shows every trigger of the map in the view, not only
+	// the ones the splits use.
+	inline constexpr const char* every_trigger_setting{ "trigger_view_every_trigger" };
+
 	// how near a drag handle a click must be, in pixels.
 	inline constexpr float handle_pick_radius{ 16.0f };
 
@@ -59,7 +69,8 @@ namespace p2sr::triggers {
 		Ui*                 m_ui;     // the panel; null: the console command only
 		const game_state_t* m_state;  // where the player stands and the coop role
 		const char*         m_user_data;
-		WorldDraw*          m_draw;  // the overlay; null draws nothing
+		WorldDraw*          m_draw;    // the overlay; null draws nothing
+		Config*             m_config;  // the "every map trigger" setting; null: off
 
 		// the command the game binds to an engine key code, so the keys bound
 		// to p2sr_trigger edit and zone work in the open panel; null: Escape only.
@@ -72,6 +83,9 @@ namespace p2sr::triggers {
 		bool ( *m_set_view )( void* context, bool on );
 		// the matcher reads the map's set again: a saved edit applies to the next attempt.
 		void ( *m_reload )( void* context );
+		// the server's entities, for the map's own triggers; false with the
+		// reason when they can't be read. null: map triggers are never drawn.
+		bool ( *m_map_entities )( void* context, map_entities_t& entities, const char*& reason );
 		void* m_context;
 	};
 
@@ -143,8 +157,9 @@ namespace p2sr::triggers {
 		bool inputs_available( const char*& reason ) const noexcept;
 
 		// p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action
-		// start|split|stop|rotate <degrees>|list|save|done|view 0|1|state
-		// (state: what the view holds and draws, for the game tests).
+		// start|split|stop|rotate <degrees>|list|save|done|view 0|1|every 0|1|state
+		// (every: the "Show every map trigger" setting; state: what the view
+		// holds and draws; both for the game tests).
 		// arguments counts the command's name, as the console's does.
 		void command( int arguments, const char* const* argument, print_fn_t print, void* context );
 
@@ -169,15 +184,30 @@ namespace p2sr::triggers {
 			return m_view_set;
 		}
 
+		// the map triggers drawn now, and the server's entities they came from.
+		const std::vector< map_pick_t >& map_picks( ) const noexcept {
+			return m_picks;
+		}
+
+		const map_entities_t& map_entities( ) const noexcept {
+			return m_entities;
+		}
+
 	private:
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
+		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_level_end( void* context, const level_end_event_t& event );
+		static void on_frame( void* context, const frame_event_t& event );
+		static void on_setting( void* context, setting_id_t setting );
 		static void on_entity_input( void* context, const entity_input_event_t& event );
 
 		// trigger_tools.cpp
 		bool begin( );
 		bool allowed( );
 		void load_view( );
+		void load_entities( );
+		void forget_entities( );
+		void stop_waiting( );
 		void redraw( );
 		void publish( );
 		void publish_selection( );
@@ -197,6 +227,18 @@ namespace p2sr::triggers {
 		bool          m_view_loaded{ };
 		bool          m_drawn{ };  // our shapes are in the overlay
 		handle_t      m_drag{ handle_t::count };
+
+		// the map's own triggers: the server's entities, read once the level
+		// starts while the view or the editor is on, and what is drawn of them.
+		map_entities_t            m_entities;
+		bool                      m_entities_read{ };
+		const char*               m_entities_reason{ "" };  // why they couldn't be read
+		bool                      m_level_running{ };       // between level_start and level_end
+		bool                      m_waiting{ };             // the frame listener is in until the server runs the level
+		std::vector< map_pick_t > m_picks;
+		setting_id_t              m_every_setting{ invalid_setting };
+		bool                      m_every{ };
+		bool                      m_listening{ };  // the setting listener is in
 
 		// the panel's data model; the rows are made at install and never
 		// resized, so the UI's pointers to them stay valid.
