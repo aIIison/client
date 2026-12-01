@@ -25,7 +25,7 @@ namespace p2sr::practice {
 		}
 	}
 
-	void Practice::key_say( void* context, const char* line ) {
+	void Practice::action_say( void* context, const char* line ) {
 		console_print_line( nullptr, line );
 		const auto& practice = *static_cast< const Practice* >( context );
 		if( practice.m_sources.m_toast )
@@ -92,15 +92,15 @@ namespace p2sr::practice {
 		};
 
 		static constexpr named_action_t actions[]{
-		    { "save_bookmark", &on_save_key },
-		    { "load_bookmark", &on_load_key },
-		    { "save_savestate", &on_savestate_save_key },
-		    { "load_savestate", &on_savestate_load_key },
-		    { "noclip", &on_noclip_key },
-		    { "timescale", &on_timescale_key },
-		    { "restart_segment", &on_segment_key },
-		    { "loop_bookmarks", &on_loop_key },
-		    { "loop_splits", &on_split_loop_key },
+		    { "save_bookmark", &save_bookmark_action },
+		    { "load_bookmark", &load_bookmark_action },
+		    { "save_savestate", &save_savestate_action },
+		    { "load_savestate", &load_savestate_action },
+		    { "noclip", &noclip_action },
+		    { "timescale", &timescale_action },
+		    { "restart_segment", &restart_segment_action },
+		    { "loop_bookmarks", &loop_bookmarks_action },
+		    { "loop_splits", &loop_splits_action },
 		};
 		for( const named_action_t& entry : actions ) {
 			if( !name || std::strcmp( name, entry.m_name ) != 0 )
@@ -469,38 +469,38 @@ namespace p2sr::practice {
 			practice.m_zones.clear( );
 	}
 
-	void Practice::on_save_key( void* context ) {
+	void Practice::save_bookmark_action( void* context ) {
 		auto& practice = *static_cast< Practice* >( context );
-		practice.save_bookmark( practice.bookmark_slot( ), &key_say, context );
+		practice.save_bookmark( practice.bookmark_slot( ), &action_say, context );
 	}
 
-	void Practice::on_load_key( void* context ) {
+	void Practice::load_bookmark_action( void* context ) {
 		auto& practice = *static_cast< Practice* >( context );
-		practice.load_bookmark( practice.bookmark_slot( ), &key_say, context );
+		practice.load_bookmark( practice.bookmark_slot( ), &action_say, context );
 	}
 
-	void Practice::on_savestate_save_key( void* context ) {
+	void Practice::save_savestate_action( void* context ) {
 		auto& practice = *static_cast< Practice* >( context );
-		practice.save_savestate( practice.savestate_slot( ), &key_say, context );
+		practice.save_savestate( practice.savestate_slot( ), &action_say, context );
 	}
 
-	void Practice::on_savestate_load_key( void* context ) {
+	void Practice::load_savestate_action( void* context ) {
 		auto& practice = *static_cast< Practice* >( context );
-		practice.load_savestate( practice.savestate_slot( ), &key_say, context );
+		practice.load_savestate( practice.savestate_slot( ), &action_say, context );
 	}
 
-	void Practice::on_segment_key( void* context ) {
+	void Practice::restart_segment_action( void* context ) {
 		const char* arguments[ 2 ]{ "p2sr_segment", "again" };
-		static_cast< Practice* >( context )->segment( 2, arguments, &key_say, context );
+		static_cast< Practice* >( context )->segment( 2, arguments, &action_say, context );
 	}
 
-	void Practice::on_noclip_key( void* context ) {
+	void Practice::noclip_action( void* context ) {
 		const char* arguments[ 1 ]{ "p2sr_noclip" };
-		static_cast< Practice* >( context )->noclip( 1, arguments, &key_say, context );
+		static_cast< Practice* >( context )->noclip( 1, arguments, &action_say, context );
 	}
 
 	// normal speed when the game runs at another, else the practice timescale.
-	void Practice::on_timescale_key( void* context ) {
+	void Practice::timescale_action( void* context ) {
 		auto& practice = *static_cast< Practice* >( context );
 		float current  = 1.0f;
 		practice.m_sources.m_cvar( practice.m_sources.m_context, "host_timescale", current );
@@ -508,32 +508,32 @@ namespace p2sr::practice {
 		char        text[ 24 ];
 		format_fixed( text, sizeof( text ), current > 0.999f && current < 1.001f ? wanted : 1.0f, 3 );
 		const char* arguments[ 2 ]{ "p2sr_timescale", text };
-		practice.timescale( 2, arguments, &key_say, context );
+		practice.timescale( 2, arguments, &action_say, context );
 	}
 
 	// the segment from bookmark 1 to bookmark 2, or the end of the loop.
-	void Practice::on_loop_key( void* context ) {
+	void Practice::loop_bookmarks_action( void* context ) {
 		auto& practice = *static_cast< Practice* >( context );
 		if( practice.m_loop.running( ) ) {
 			const char* arguments[ 2 ]{ "p2sr_segment", "stop" };
-			practice.segment( 2, arguments, &key_say, context );
+			practice.segment( 2, arguments, &action_say, context );
 			return;
 		}
 		const char* arguments[ 4 ]{ "p2sr_segment", "bookmarks", "1", "2" };
-		practice.segment( 4, arguments, &key_say, context );
+		practice.segment( 4, arguments, &action_say, context );
 	}
 
 	// #309: the segment between the two split zones picked in Settings, or
 	// the end of the loop.
-	void Practice::on_split_loop_key( void* context ) {
+	void Practice::loop_splits_action( void* context ) {
 		auto& practice = *static_cast< Practice* >( context );
 		if( practice.m_loop.running( ) ) {
 			const char* arguments[ 2 ]{ "p2sr_segment", "stop" };
-			practice.segment( 2, arguments, &key_say, context );
+			practice.segment( 2, arguments, &action_say, context );
 			return;
 		}
 		const Config& config = *practice.m_sources.m_config;
 		const char*   arguments[ 4 ]{ "p2sr_segment", "splits", config.text( practice.m_loop_start_setting ), config.text( practice.m_loop_end_setting ) };
-		practice.segment( 4, arguments, &key_say, context );
+		practice.segment( 4, arguments, &action_say, context );
 	}
 }

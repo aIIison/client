@@ -4,6 +4,7 @@
 #include "text.h"
 
 #include <cstddef>
+#include <cstring>
 
 namespace p2sr::settings {
 	namespace {
@@ -328,5 +329,50 @@ namespace p2sr::settings {
 		}
 
 		return key_none;
+	}
+
+	bool bind_has( const char* bind, const char* command ) noexcept {
+		if( !bind || !command || !command[ 0 ] )
+			return false;
+
+		const std::size_t length = std::strlen( command );
+		const char*       part   = bind;
+		while( *part ) {
+			while( *part == ' ' || *part == '\t' )
+				++part;
+			const char* end = part;
+			while( *end && *end != ';' )
+				++end;
+			const char* last = end;
+			while( last > part && ( last[ -1 ] == ' ' || last[ -1 ] == '\t' ) )
+				--last;
+			if( static_cast< std::size_t >( last - part ) == length && std::strncmp( part, command, length ) == 0 )
+				return true;
+
+			part = *end ? end + 1 : end;
+		}
+
+		return false;
+	}
+
+	std::string bind_without( const char* bind, const char* command ) {
+		std::string result;
+		std::string text = bind ? bind : "";
+		std::size_t start{ };
+		while( start <= text.size( ) ) {
+			std::size_t end = text.find( ';', start );
+			if( end == std::string::npos )
+				end = text.size( );
+
+			const std::string part = trim( text.substr( start, end - start ) );
+			if( !part.empty( ) && part != command ) {
+				if( !result.empty( ) )
+					result += "; ";
+				result += part;
+			}
+			start = end + 1;
+		}
+
+		return result;
 	}
 }

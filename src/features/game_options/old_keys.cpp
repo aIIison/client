@@ -25,7 +25,7 @@ namespace p2sr::game_options {
 			const char* name = settings::engine_key_name( code );
 			const char* held = sources.m_binding( sources.m_context, code );
 			char        line[ 96 ];
-			if( name && !bind_has( held, old.m_command ) && std::snprintf( line, sizeof( line ), "bind \"%s\" \"%s\"", name, old.m_command ) > 0 && sources.m_command( sources.m_context, line ) )
+			if( name && !settings::bind_has( held, old.m_command ) && std::snprintf( line, sizeof( line ), "bind \"%s\" \"%s\"", name, old.m_command ) > 0 && sources.m_command( sources.m_context, line ) )
 				++bound;
 			cleared = config.set_key( setting, settings::key_none ) || cleared;
 		}
