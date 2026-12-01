@@ -90,6 +90,8 @@ namespace p2sr {
 		coop_lobby,
 		// the game's cl_fov reset (#210, appended row)
 		hold_fov,
+		// the client's console in place of the game's (#276, appended row)
+		console,
 
 		count
 	};
@@ -149,6 +151,7 @@ namespace p2sr {
 	    { "hide_cm_popup", 1, 1, "never show the game's own challenge mode stats and leaderboard popups; the score is still submitted", run_status_t::allowed, feature_group_t::frontend },
 	    { "coop_lobby", 1, 1, "host, invite, join and start coop chambers from the client's coop lobby instead of the game's own", run_status_t::allowed, feature_group_t::frontend },
 	    { "hold_fov", 1, 1, "keep the field of view you set (cl_fov) through every load instead of the game putting it back to 90", run_status_t::allowed, feature_group_t::client },
+	    { "console", 1, 1, "show the client's own console instead of the game's: its output with a filter, a command history and completion", run_status_t::allowed, feature_group_t::frontend },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

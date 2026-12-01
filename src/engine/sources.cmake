@@ -5,6 +5,8 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge_logic.cpp
   src/engine/console.cpp
+  src/engine/console_capture.cpp
+  src/engine/console_log.cpp
   src/engine/console_commands.cpp
   src/engine/debug_commands.cpp
   src/engine/coop_bridge.cpp

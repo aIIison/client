@@ -6,7 +6,8 @@ namespace p2sr::game {
 
 	// everything frontend/ needs from the game: the front-end trims (task
 	// 2.6), the menu cursor (#177), the pause menu's takeover (task 3.14),
-	// the load hooks (#172) and the coop lobby (#143). the values for the
+	// the load hooks (#172), the coop lobby (#143) and the console's
+	// takeover (#276). the values for the
 	// running OS are in frontend/signatures_windows.cpp
 	// and frontend/signatures_linux.cpp; a null or zero value means
 	// unavailable on that OS, and whatever needs it stays off. every value has
@@ -101,6 +102,18 @@ namespace p2sr::game {
 		std::size_t steam_callback_run_slot{ };
 		std::size_t steam_callback_run_result_slot{ };
 		std::size_t steam_callback_size_slot{ };
+
+		// the client's own console (#276, docs/re/console.md).
+		// IEngineVGui::ShowConsole( ): activates the GameUI (which pauses a
+		// level) and then the console panel; showconsole and toggleconsole
+		// run it. the client module's IGameConsole (its interface version)
+		// and its Activate, Hide and IsConsoleVisible slots: the engine's
+		// start-up -console path activates the panel directly.
+		std::size_t engine_vgui_show_console_slot{ };
+		const char* game_console_interface{ };
+		std::size_t game_console_activate_slot{ };
+		std::size_t game_console_hide_slot{ };
+		std::size_t game_console_is_visible_slot{ };
 	};
 
 	// Portal 2's values for the running OS.

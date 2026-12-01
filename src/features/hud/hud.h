@@ -33,16 +33,20 @@ namespace p2sr::hud {
 		std::string m_id;        // snake_case; the settings are hud_<id>_visible, _anchor, _x and _y
 		std::string m_document;  // RML path, relative to the UI folder or absolute
 		std::string m_label;     // shown in the settings screen and the HUD editor
-		float       m_x{ };      // default top-left corner, fractions of the screen
+		float       m_x{ };      // default offset from the anchor, fractions of the screen
 		float       m_y{ };
 		bool        m_visible{ true };
+
+		// the default anchor: the screen point the element stays attached to
+		// as it grows or shrinks. an element at the right edge grows to the
+		// left only when it is anchored there. top left (m_x and m_y its
+		// top-left corner) for a mod's element, as the mod API places them.
+		anchor_t m_anchor{ anchor_t::top_left };
 	};
 
-	// an element's default place: its top-left corner at (m_x, m_y). the
-	// anchor setting defaults to top left, so positions saved before anchors
-	// existed keep meaning what they meant.
+	// an element's default place: its default anchor and offset.
 	inline layout_t default_layout( const hud_element_t& element ) noexcept {
-		return { anchor_t::top_left, element.m_x, element.m_y };
+		return { element.m_anchor, element.m_x, element.m_y };
 	}
 
 	// elements with their settings: toggled and positioned through the
@@ -117,10 +121,11 @@ namespace p2sr::hud {
 	struct split_row_t {
 		char m_name[ 64 ];
 		char m_time[ 16 ];   // this attempt's time at the split; "—" when not reached
-		char m_delta[ 16 ];  // against the PB; for splits ahead, the PB's time
+		char m_delta[ 16 ];  // against the comparison (Timer::compare_splits); for splits ahead, its time; "-" without one
 		bool m_current;      // the next split to reach
-		bool m_ahead;        // reached faster than the PB
-		bool m_behind;       // reached slower than the PB
+		bool m_ahead;        // reached faster than the comparison
+		bool m_behind;       // reached slower than the comparison
+		bool m_gold;         // this attempt's segment beat the gold
 
 		// the coop partner's delta at a reached split against their own PB
 		// (coop::Link::partner_delta), shown under this player's; m_partner
@@ -234,6 +239,11 @@ namespace p2sr::hud {
 			return m_partner ? m_partner_delta : "";
 		}
 
+		// the splits panel's label: "vs PB", "vs Best segments", "vs WR".
+		const char* comparison_text( ) const noexcept {
+			return m_comparison;
+		}
+
 		std::int32_t speed( ) const noexcept {
 			return m_speed;
 		}
@@ -315,20 +325,22 @@ namespace p2sr::hud {
 		std::uint64_t m_pushes{ };
 
 		// timer
-		char         m_chamber[ 64 ]{ };
-		bool         m_challenge_mode{ };
-		char         m_time[ 16 ]{ "0.00" };
-		char         m_delta[ 16 ]{ };
-		bool         m_delta_ahead{ };
-		bool         m_delta_behind{ };
-		char         m_partner_delta[ 16 ]{ };
-		bool         m_partner{ };
-		bool         m_partner_ahead{ };
-		bool         m_partner_behind{ };
-		std::int32_t m_last_ticks{ -1 };
-		std::int32_t m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
-		std::size_t  m_last_split_count{ static_cast< std::size_t >( -1 ) };
-		std::int32_t m_last_timer_state{ -1 };
+		char          m_chamber[ 64 ]{ };
+		bool          m_challenge_mode{ };
+		char          m_time[ 16 ]{ "0.00" };
+		char          m_delta[ 16 ]{ };
+		bool          m_delta_ahead{ };
+		bool          m_delta_behind{ };
+		char          m_partner_delta[ 16 ]{ };
+		bool          m_partner{ };
+		bool          m_partner_ahead{ };
+		bool          m_partner_behind{ };
+		char          m_comparison[ 32 ]{ };
+		std::int32_t  m_last_ticks{ -1 };
+		std::int32_t  m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
+		std::size_t   m_last_split_count{ static_cast< std::size_t >( -1 ) };
+		std::int32_t  m_last_timer_state{ -1 };
+		std::uint32_t m_last_timer_revision{ };  // Timer::revision( ) the splits were worked out with
 
 		std::array< split_row_t, max_splits > m_splits{ };
 		std::size_t                           m_split_count{ };

@@ -20,8 +20,8 @@ namespace p2sr::game {
 
 			// IInputStackSystem derives from IAppSystem, which has no virtual
 			// destructor, so it keeps the Windows slots, as the material
-			// system's interface does. not yet checked against inputsystem.so
-			// (#179).
+			// system's interface does; read from inputsystem.so's vtable (#179,
+			// docs/re/frontend.md).
 			signatures.input_stack_interface               = "InputStackSystemVersion001";
 			signatures.input_stack_push_slot               = 8;
 			signatures.input_stack_enable_slot             = 10;
@@ -38,8 +38,8 @@ namespace p2sr::game {
 			signatures.base_mod_panel_delayed_activation = "8B 3D ? ? ? ? 85 FF 74 0C A1 ? ? ? ? 8B 70 30 85 F6 75 1A 89 D8 E8";
 			signatures.xref_base_mod_panel_delayed_call  = 24;
 			signatures.base_mod_panel_body_jump          = 0x33;
-			// one later than on Windows, as GetPanel is. not yet checked
-			// against engine.so (#187).
+			// one later than on Windows, as GetPanel is; read from engine.so's
+			// VEngineVGui001 vtable (#187, docs/re/frontend.md).
 			signatures.engine_vgui_load_started_slot    = 22;
 			signatures.engine_vgui_load_finished_slot   = 23;
 			signatures.engine_vgui_update_progress_slot = 27;
@@ -48,6 +48,12 @@ namespace p2sr::game {
 			// libsteam_api.so and GCC's slot order aren't checked, so the
 			// row stays unavailable and the stock coop lobby stays
 			// (docs/re/coop_lobby.md).
+
+			// the console's takeover has no Linux values yet (#287): GCC's
+			// destructor pair may move the slots, and engine.so and client.so
+			// aren't checked. the console key still opens the client's
+			// console; only a scripted showconsole or -console shows the
+			// game's panel (docs/re/console.md).
 			return signatures;
 		}
 
