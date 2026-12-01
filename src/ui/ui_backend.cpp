@@ -420,6 +420,11 @@ namespace p2sr {
 		if( !m_render )
 			m_render = std::make_unique< D3d9RenderInterface >( );
 		m_render->set_device( device );
+		m_render->set_fade_source(
+		    []( void* context, const void* document ) {
+			    return static_cast< const UiBackend* >( context )->fade_opacity( document );
+		    },
+		    this );
 		m_folder = ui_folder ? ui_folder : "";
 		if( !m_folder.empty( ) && m_folder.back( ) != '/' )
 			m_folder += '/';
@@ -470,6 +475,7 @@ namespace p2sr {
 
 		// the stylesheets are RmlUi's: let them go before it shuts down.
 		m_screens.clear( );
+		m_fading = 0;
 		m_hud.clear( );
 		m_stylesheets.clear( );
 		m_toast_style.reset( );
@@ -497,7 +503,7 @@ namespace p2sr {
 	}
 
 	bool UiBackend::visible( ) const noexcept {
-		if( !m_toasts.empty( ) || m_open_screens.load( std::memory_order_relaxed ) > 0 )
+		if( !m_toasts.empty( ) || m_fading > 0 || m_open_screens.load( std::memory_order_relaxed ) > 0 )
 			return true;
 		if( !m_hud_visible.load( std::memory_order_relaxed ) )
 			return false;
@@ -569,6 +575,8 @@ namespace p2sr {
 		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
 		const auto before = timed ? std::chrono::steady_clock::now( ) : std::chrono::steady_clock::time_point{ };
 		if( documents ) {
+			if( m_fading > 0 )
+				update_fades( );
 			m_context->Update( );
 			// an anchored element that changed size moved: laid out again
 			// before drawing, so it never shows a frame out of place.
@@ -601,6 +609,100 @@ namespace p2sr {
 				m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
 			}
 		}
+	}
+
+	// --- screen fades (#260) ---
+	// a fading screen's document carries the render interface's fade filter:
+	// RmlUi draws it into a layer, which is composited with the screen's
+	// opacity of the moment. nothing is restyled or rebuilt while it fades,
+	// and a screen that isn't fading carries no filter and costs nothing.
+	namespace {
+		double fade_clock( ) noexcept {
+			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
+		}
+
+		class FadeFilter final : public Rml::Filter {
+		public:
+			Rml::CompiledFilter CompileFilter( Rml::Element* element ) const override {
+				return element->GetRenderManager( )->CompileFilter( D3d9RenderInterface::fade_filter, Rml::Dictionary{ { "document", Rml::Variant( static_cast< void* >( element ) ) } } );
+			}
+		};
+
+		class FadeFilterInstancer final : public Rml::FilterInstancer {
+		public:
+			Rml::SharedPtr< Rml::Filter > InstanceFilter( const Rml::String&, const Rml::PropertyDictionary& ) override {
+				static const Rml::SharedPtr< Rml::Filter > filter = std::make_shared< FadeFilter >( );
+				return filter;
+			}
+		};
+
+		// the filter property, made once.
+		const Rml::Property& fade_property( ) {
+			static FadeFilterInstancer instancer;
+			static const Rml::Property property{
+			    Rml::FiltersPtr{ std::make_shared< const Rml::FilterDeclarationList >( Rml::FilterDeclarationList{ { { D3d9RenderInterface::fade_filter, &instancer, {} } }, D3d9RenderInterface::fade_filter } ) },
+			    Rml::Unit::FILTER };
+
+			return property;
+		}
+	}
+
+	// input: a screen takes it the moment it opens, even while it fades in,
+	// and is closed the moment it closes: RmlUi hides it, so its hide
+	// handlers run and focus moves on as before. only then is it drawn
+	// again to fade out, out of the mouse's reach. this is all the input
+	// handling fades add.
+	void UiBackend::show_screen( screen_t& screen ) {
+		screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+		start_fade( screen, 1.0f );
+		screen.m_document->Show( );
+		screen.m_open = true;
+	}
+
+	void UiBackend::hide_screen( screen_t& screen ) {
+		screen.m_document->Hide( );
+		screen.m_open = false;
+		screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
+		screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Visible ) );
+		start_fade( screen, 0.0f );
+	}
+
+	void UiBackend::start_fade( screen_t& screen, float target ) {
+		m_fade_now = fade_clock( );
+		screen.m_fade.start( target, m_fade_now );
+		if( screen.m_fading )
+			return;
+
+		screen.m_document->SetProperty( Rml::PropertyId::Filter, fade_property( ) );
+		screen.m_fading = true;
+		++m_fading;
+	}
+
+	// once a frame while a screen fades: the time its opacity is read at,
+	// and at the end the filter goes, or the closed screen is hidden.
+	void UiBackend::update_fades( ) {
+		m_fade_now = fade_clock( );
+		for( screen_t& screen : m_screens ) {
+			if( !screen.m_fading || !screen.m_fade.done( m_fade_now ) )
+				continue;
+
+			screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
+			if( !screen.m_open ) {
+				screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
+				screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+			}
+			screen.m_fading = false;
+			--m_fading;
+		}
+	}
+
+	float UiBackend::fade_opacity( const void* document ) const noexcept {
+		for( const screen_t& screen : m_screens ) {
+			if( screen.m_document == document )
+				return screen.m_fade.opacity( m_fade_now );
+		}
+
+		return 1.0f;
 	}
 
 	void UiBackend::place_hud( hud_t& element ) const {
@@ -1032,8 +1134,7 @@ namespace p2sr {
 					screen.m_style    = adopt( screen.m_document );
 				}
 				if( screen.m_document && !screen.m_open ) {
-					screen.m_document->Show( );
-					screen.m_open = true;
+					show_screen( screen );
 					return;
 				}
 				break;
@@ -1044,18 +1145,15 @@ namespace p2sr {
 		case kind_t::close:
 			for( screen_t& screen : m_screens ) {
 				if( screen.m_id == command.m_name && screen.m_open ) {
-					screen.m_document->Hide( );
-					screen.m_open = false;
+					hide_screen( screen );
 					m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
 				}
 			}
 			break;
 		case kind_t::close_all:
 			for( screen_t& screen : m_screens ) {
-				if( screen.m_open ) {
-					screen.m_document->Hide( );
-					screen.m_open = false;
-				}
+				if( screen.m_open )
+					hide_screen( screen );
 			}
 			m_open_screens.store( 0, std::memory_order_relaxed );
 			break;
