@@ -104,6 +104,14 @@ other name keep theirs. Savestate names follow the `savestates` row (`practice_o
 saves don't, since they only move where a file lives, so they are redirected in run mode too.
 The redirect is installed at the first frame whatever the row says.
 
+Verified in game (Windows, `tests/game/vault_save_redirect.ps1`, a hidden test copy): in run
+mode, with the `savestates` row off, `save p2sr_vault` on `sp_a1_intro1` (after
+`map_wants_save_disable 0`, since the intro turns saving off) wrote `p2sr_vault.sav` and `.tga`
+into the user data's `saves` folder. After `disconnect`, `load p2sr_vault` logged "Loading game
+from SAVE\<steam id>\p2sr_vault.sav..." and loaded `sp_a1_intro1`. The test profile's `SAVE`
+folder only ever held `sp_a1_intro1.hl1` to `.hl3`; the install's `SAVE` folder (only listed:
+names, sizes and times) was the same before and after.
+
 ### How the save and load name their files
 
 - **Save** (`engine.dll` `0x101a37d0`, RVA `0x1a37d0`, the save-to-slot function: it prints
