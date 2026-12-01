@@ -74,6 +74,7 @@ namespace p2sr::boards {
 		}
 
 		m_installed = true;
+		ask_scores( );
 		return true;
 	}
 
@@ -117,6 +118,7 @@ namespace p2sr::boards {
 			cancel_runs( );
 		}
 		push_pbs( );
+		ask_scores( );
 		++m_revision;
 	}
 
@@ -128,6 +130,7 @@ namespace p2sr::boards {
 
 		copy_text( m_profile, text );
 		forget_player( );
+		ask_scores( );
 		++m_revision;
 		if( Config* config = m_sources.m_config ) {
 			if( m_steam_id_setting != invalid_setting && config->set_text( m_steam_id_setting, text ) )
@@ -168,7 +171,10 @@ namespace p2sr::boards {
 	}
 
 	// the player's times on every map, the same way: once per profile_ttl,
-	// answered from the cache within it and when offline.
+	// answered from the cache within it and when offline. they are the
+	// store's board PBs every screen shows (the main menu's Continue card
+	// and Recent PBs too, #372), so they are asked for as soon as the player
+	// is known, not only when a board screen opens.
 	void Boards::ask_scores( ) {
 		Leaderboard* source = m_sources.m_leaderboard;
 		if( !m_installed || !m_enabled || !source || !m_profile[ 0 ] || m_scores_request != invalid_board_request )

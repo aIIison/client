@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The main menu shows the board PB too
+**Decision:** the main menu's Continue card was still showing the client's own PB when the
+player's run on the boards was faster. Like every other screen since #360, it shows the faster
+of the two and measures its gap to the WR from it, and Recent PBs leaves out local PBs the board
+run beat.
+**Means:** [#372](https://github.com/aIIison/client/issues/372): the player's board times were
+only asked for when a board screen (the CM browser, the finish panel) opened, so the menu shown
+at start-up never had them. The boards now ask for them as soon as the player is known (the
+remembered Steam ID at start-up, a new Steam ID, the leaderboards row switched on), once per
+profile time-to-live and from the cache when offline; the menu rebuilds when they arrive.
+`p2sr_menu` prints what the menu shows, for `tests/game/menu_board_pb.cfg`.
+
 ### 2026-12-01 · maintainer · The shared display formats and capitalisation
 **Decision:** following the "one consistent look" rule, the UI uses one set of formats: an em
 dash for a missing value, two-digit chamber numbers, `#12` ranks, `7 / 12` counts, a space
