@@ -24,8 +24,9 @@ namespace p2sr::modpacks {
 		std::string  m_pack;      // the modpack it belongs to
 		std::string  m_base;      // what AddVPKFile takes: the path without "_dir.vpk"
 		std::int64_t m_stamp{ };  // tells two VPKs at one base apart: a build's number, a modpack VPK's time and size
-		// the client wrote it from the modpack's loose materials: nothing
-		// streams from it, so it may come out while a map runs.
+		// the client wrote it from the modpack's loose materials and models:
+		// no sound streams from it, so it may come out while a map runs (the
+		// models it held reload in the same frame).
 		bool                        m_built{ };
 		std::vector< file_state_t > m_files;  // sorted by path
 	};
@@ -49,8 +50,34 @@ namespace p2sr::modpacks {
 	// what has to reload. sorted.
 	std::vector< std::string > changed_paths( const std::vector< mount_t >& before, const std::vector< mount_t >& after );
 
-	// the material system reloads it in place: a material or a texture.
-	bool reloads_live( const std::string& path ) noexcept;
+	// how a file whose winner changed reaches the running game
+	// (docs/re/modpacks.md, "Live, at the next load, or not at all").
+	enum class reload_t {
+		material,   // a .vmt or .vtf under materials/: the material system reloads it in place
+		model,      // a .mdl, .vvd, .vtx or .ani under models/: the engine reloads every loaded model
+		collision,  // a .phy under models/: read again only when the game loads that model fresh
+		later,      // anything else (sounds): when the game loads it next
+	};
+
+	reload_t reload_kind( const std::string& path ) noexcept;
+
+	// the paths changed_paths( ) found, by how they reach the game.
+	struct changes_t {
+		std::vector< std::string > m_materials;  // reload_t::material, sorted: what ReloadFilesInList asks for
+		std::size_t                m_models{ };
+		std::size_t                m_collision{ };
+		std::size_t                m_later{ };
+	};
+
+	changes_t sort_changes( const std::vector< std::string >& paths );
+
+	// a model's file under models/: .mdl, .vvd, .vtx (any LOD's or
+	// renderer's, e.g. .dx90.vtx), .ani or .phy.
+	bool model_file( const std::string& path ) noexcept;
+
+	// a modpack's loose file the client packs into the VPK it builds:
+	// everything under materials/, and model_file( )s.
+	bool packed_loose( const std::string& path ) noexcept;
 
 	// a path in the game's layout as the index keeps it: lowercase, '/',
 	// without a leading "./" or slash.
