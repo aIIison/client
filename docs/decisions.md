@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · CI is the merge gate again
+**Decision:** GitHub Actions runs again, so the stopgap of merging on a local Windows check ends.
+**Means:** PRs merge once their CI run passes on Windows and Linux, as before the outage. This
+replaces "Merge on the local Windows check while Actions is down" and "Linux PRs merge on a
+Windows build". Linux code merged during the outage gets its first Linux build from CI on main;
+any failure there is fixed first.
+
 ### 2026-12-01 · maintainer · Savestates redirect by file name; lean mounts wait
 **Decision:** savestates stay out of the game folder through a hook on the game's file opens
 that moves only the client's own savestate files to its user data folder. Skipping extra
