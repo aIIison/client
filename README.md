@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="#features">Features</a> ·
-  <a href="#building-and-installing">Build and install</a> ·
+  <a href="#installing">Install</a> ·
   <a href="docs/modding.md">Writing mods</a> ·
   <a href="docs/plan.md">Plan</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -27,7 +27,8 @@
 
 > [!NOTE]
 > **In development, not released.** The client builds and runs on Windows and Linux, but some
-> features are unfinished and there is no packaged release yet.
+> features are unfinished. Test packages, when there are any, are on the
+> [Releases](https://github.com/aIIison/client/releases) page.
 
 > [!WARNING]
 > **Not yet approved for Portal 2 speedrun submissions.** Until verifiers approve it, don't record
@@ -97,9 +98,25 @@ The client isn't a launcher or a plugin. It starts the game itself (`p2sr.exe` o
   HUD layouts and elements, screens, or native code. See [docs/modding.md](docs/modding.md).
 - Mods may use any license. The SDK in [`sdk/`](sdk/) is also MIT.
 
-## Building and installing
+## Installing
 
-There's no release yet, so for now you build it yourself. You need Portal 2 on Steam.
+You need Portal 2 on Steam. Download the package for your OS from the
+[Releases](https://github.com/aIIison/client/releases) page; `SHA256SUMS.txt` there checks the
+downloads. Nothing in the Portal 2 folder is changed: the client runs from its own folder and Steam
+starts the game through it.
+
+**Windows:** extract `p2sr-client-<version>-win32.zip` anywhere and double-click `Install.cmd`. It
+copies the client into `%LOCALAPPDATA%\Programs\P2SR Client`, shows the Steam launch option and
+puts it on the clipboard: paste it into Portal 2's *Properties > General > Launch options*. Run it
+again from a newer package to update.
+
+**Linux:** extract `p2sr-client-<version>-linux-x86.tar.gz` into `~/.local/share/p2sr-client` and
+set Portal 2's launch option to `"/home/<you>/.local/share/p2sr-client/p2sr" %command% -vulkan`.
+
+To uninstall, clear the launch option and delete the client's folder. *Settings > About* shows the
+version you run and where it is installed.
+
+### Building it yourself
 
 **Windows:** Visual Studio 2022 (Desktop C++), CMake 3.24 or newer and PowerShell 7.
 **Linux:** Clang (or GCC) with 32-bit multilib, Ninja, CMake 3.24 or newer and PowerShell 7.
@@ -110,8 +127,8 @@ pwsh scripts/install.ps1
 ```
 
 `build.ps1` builds the client and runs the tests. `install.ps1` copies the client into its own
-folder and prints the Steam launch option that starts Portal 2 through it. To uninstall, clear the
-launch option and delete that folder.
+folder and prints the Steam launch option that starts Portal 2 through it. `package.ps1` makes the
+release packages; [docs/releasing.md](docs/releasing.md) says how a release is cut.
 
 ## How it's built
 

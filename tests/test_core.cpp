@@ -31,13 +31,26 @@
 
 namespace p2sr::tests {
 	namespace {
-		// the version string comes from CMake and is never empty.
+		// the version comes from the release tag through CMake: three numbers,
+		// then an optional suffix ("1.2.3", "1.2.3-rc.1", "0.0.0-dev"), and the
+		// User-Agent carries the same one.
 		bool test_version( ) {
 			const char* value = version( );
-			if( !value || !value[ 0 ] )
+			if( !value )
 				return false;
 
-			return std::strchr( value, '.' ) != nullptr;
+			const char* cursor = value;
+			for( int part = 0; part < 3; ++part ) {
+				if( part > 0 && *cursor++ != '.' )
+					return false;
+				if( *cursor < '0' || *cursor > '9' )
+					return false;
+				while( *cursor >= '0' && *cursor <= '9' )
+					++cursor;
+			}
+			const bool shaped = *cursor == '\0' || ( cursor[ 0 ] == '-' && cursor[ 1 ] != '\0' );
+
+			return shaped && std::strcmp( user_agent( ), ( std::string{ "P2SR-Client/" } + value ).c_str( ) ) == 0;
 		}
 
 		// every row has a unique name, help text, and a default within range.

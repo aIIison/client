@@ -34,6 +34,7 @@
 #include "run_mode/run_mode.h"
 #include "screen_lines.h"
 #include "settings/feature_settings.h"
+#include "settings/about_page.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "hotkeys/hotkeys.h"
@@ -274,6 +275,8 @@ namespace p2sr {
 		void install_pause( );
 		void install_coop_lobby( );
 		void install_console( );
+		// Settings > About, after every other page.
+		void install_about_page( );
 
 		// client_screens.cpp: what the menus ask of the game: resume it with
 		// gameui_hide (the stock Resume), leave the map, quit.
@@ -376,6 +379,9 @@ namespace p2sr {
 		// the world through the engine bridge, and the Triggers page in Settings.
 		triggers::TriggerTools m_trigger_tools;
 		triggers::TriggersPage m_triggers_page;
+
+		// Settings > About: the version and the client folder.
+		settings::AboutPage m_about_page;
 
 		// the pause menu, and the takeover of the game's own that opens it.
 		pause::PauseScreen m_pause;

@@ -1,0 +1,46 @@
+#pragma once
+
+#include "settings_screen.h"
+#include "ui.h"
+
+// Settings > About: the client's version (core/version.h, from the release
+// tag), the folder it runs from and its licenses. The "about" data model and
+// screen (screens/settings/about.rml), a page in Settings' navigation after
+// the others. All calls on the game thread, never per frame.
+namespace p2sr::settings {
+	class AboutPage {
+	public:
+		static constexpr const char* page_id    = "about";
+		static constexpr const char* screen_id  = "about";
+		static constexpr const char* model_name = "about";
+		static constexpr const char* document   = "screens/settings/about.rml";
+
+		AboutPage( ) = default;
+		~AboutPage( );
+		AboutPage( const AboutPage& )            = delete;
+		AboutPage& operator=( const AboutPage& ) = delete;
+
+		// registers the screen and its model and adds the page to Settings;
+		// version and folder are copied. false when the UI or Settings
+		// refused any of it.
+		bool install( Ui& ui, SettingsScreen& settings, const char* version, const char* folder );
+		void remove( );
+
+		const char* version( ) const noexcept {
+			return m_version;
+		}
+
+		const char* folder( ) const noexcept {
+			return m_folder;
+		}
+
+	private:
+		void close( );
+
+		Ui*             m_ui{ };
+		SettingsScreen* m_settings{ };
+		ui_model_t      m_model{ invalid_model };
+		char            m_version[ 48 ]{ };
+		char            m_folder[ 260 ]{ };
+	};
+}
