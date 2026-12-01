@@ -57,6 +57,7 @@ namespace p2sr::settings {
 		    { feature_t::loading_screen, "Client loading screen" },
 		    { feature_t::hide_cm_popup, "Hide challenge mode popups" },
 		    { feature_t::coop_lobby, "Client coop lobby" },
+		    { feature_t::console, "Client console" },
 		};
 
 		const char* label_of( feature_t which ) noexcept {
