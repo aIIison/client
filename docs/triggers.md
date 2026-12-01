@@ -78,18 +78,22 @@ default) is off; then the client makes no request at all.
 ## Making and managing sets in game
 
 Everything here is in `src/features/triggers/`: `trigger_editor.h` is the editing logic (pure,
-unit tested), `trigger_tools.h` the editor panel, the world overlay, the keys and
-`p2sr_trigger`, and `triggers_page.h` the Triggers page.
+unit tested), `trigger_tools.h` the editor panel, the world overlay and `p2sr_trigger`, and
+`triggers_page.h` the Triggers page.
 
 ### The trigger editor (Practice mode)
 
-The `trigger_editor` row is practice only: in Run mode the keys and `p2sr_trigger` refuse with
+The `trigger_editor` row is practice only: in Run mode the binds and `p2sr_trigger` refuse with
 the practice tools' message, and switching to Run mode while editing stops the edit.
 
-- **F7** (*Settings → Triggers → Trigger editor*) opens the editor panel on the loaded map's
+The two keys are binds on the Binds page (*Triggers → Trigger editor*), for `p2sr_trigger edit`
+and `p2sr_trigger zone`. F7 and F8 are only their defaults (moved over once from the old key
+settings, `game_options/old_keys.h`).
+
+- **F7** (`p2sr_trigger edit`) opens the editor panel on the loaded map's
   set: your own file if there is one, else the base set, else a new set named after the map.
   A user file that can't be read is not replaced; the editor says why.
-- **F8** (*Drop a split zone*) drops a zone where you stand (64 × 64 × 80 units, from your
+- **F8** (`p2sr_trigger zone`, *Drop a split zone*) drops a zone where you stand (64 × 64 × 80 units, from your
   feet up), named `Split <n>`, starting an edit if none runs. The panel has the same button.
 - In the panel, the game shows through on the left. Click near a handle of the selected zone
   (the small boxes on each face and at its centre) and drag: a face moves along its axis while
