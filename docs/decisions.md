@@ -18,9 +18,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 **Decision:** with `fps_max 999` the maintainer sees the frame rate drop to about half while the
 game takes input (playing) and come straight back when it is paused or the console is open. The
 cause is to be found by switching features one at a time, fixed where it lives, and named.
+The maintainer then marked the issue critical, to be fixed ahead of other work.
 **Means:** [#427](https://github.com/aIIison/client/issues/427). A hidden test game never has
-input focus, so the first step reproduces it without focus where it can; where it can't, the
-maintainer gets exact steps to run instead (posted on the issue).
+input focus, so it couldn't be reproduced there; the maintainer has exact steps on the issue to
+narrow it down further. The first fix takes away the client's share of the in-game path: while
+no client screen is open, the pointer moves a captured cursor sends every frame are no longer
+queued for the UI (which hit-tested the HUD with each one); the UI keeps only the last
+position and applies it once when a screen opens (`ui/ui_backend`).
 
 ### 2026-12-01 · maintainer · Modpacks start now, practice only
 **Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.
