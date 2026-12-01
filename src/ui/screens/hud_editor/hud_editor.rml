@@ -98,37 +98,46 @@
 			height: 1px;
 		}
 
-		.toolbar {
+		/* the info bar: one line at the top centre, or the bottom when the
+		   element it is about is up there. it fades out and lets clicks
+		   through while an element is dragged or it is hidden (H). */
+		.bar {
 			position: absolute;
 			z-index: 1;
 			left: 50%;
-			top: 24dp;
-			width: 900dp;
-			margin-left: -450dp;
-			display: flex;
-			flex-direction: column;
-			gap: 12dp;
-			padding: 16dp 20dp;
-			box-sizing: border-box;
-			border-radius: 14dp;
-			border: 1dp #FFFFFF1F;
-			background-color: #0E0F11F2;
-		}
-
-		.toolbar.bottom {
-			top: auto;
-			bottom: 24dp;
-		}
-
-		.toolbar-row {
+			top: 12dp;
+			transform: translateX(-50%);
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			gap: 12dp;
+			gap: 10dp;
+			height: 44dp;
+			padding: 0dp 6dp 0dp 16dp;
+			box-sizing: border-box;
+			border-radius: 12dp;
+			border: 1dp #FFFFFF1F;
+			background-color: #0E0F11F2;
+			white-space: nowrap;
 		}
 
-		.toolbar-title {
-			flex: 1 1 auto;
+		.bar.bottom {
+			top: auto;
+			bottom: 12dp;
+		}
+
+		.bar-hint.bottom {
+			top: auto;
+			bottom: 6dp;
+		}
+
+		.bar.passive {
+			pointer-events: none;
+		}
+
+		.bar-gap {
+			width: 1dp;
+			height: 20dp;
+			background-color: #FFFFFF1F;
 		}
 
 		.switch {
@@ -140,15 +149,18 @@
 			color: #C9CDD3;
 		}
 
-		.selection {
-			min-height: 36dp;
-			padding-top: 12dp;
-			border-top: 1dp #FFFFFF0F;
-		}
-
-		.hints {
-			flex-wrap: wrap;
-			gap: 16dp;
+		/* while the bar is hidden: how to bring it back, in the corner on
+		   the bar's edge. */
+		.bar-hint {
+			position: absolute;
+			z-index: 1;
+			right: 6dp;
+			top: 6dp;
+			padding: 4dp 8dp;
+			border-radius: 8dp;
+			background-color: #0E0F11B8;
+			opacity: 0.8;
+			pointer-events: none;
 		}
 	</style>
 </head>
@@ -165,33 +177,23 @@
 		</div>
 	</div>
 
-	<div class="toolbar" data-class-bottom="toolbar_bottom">
-		<div class="toolbar-row">
-			<div class="column toolbar-title">
-				<span class="title-m">HUD layout</span>
-				<span class="body-s text-4">Drag an element. It snaps to the screen and to the others.</span>
-			</div>
-			<div class="switch" data-event-click="show_hidden()"><div class="toggle" data-class-on="show_hidden"><div class="toggle-knob"/></div><span>Show hidden</span></div>
-			<div class="button small" data-event-click="reset_all()">Reset all</div>
-			<div class="button small" data-event-click="cancel()">Cancel</div>
-			<div class="button small primary" data-event-click="done()">Done</div>
-		</div>
-		<div class="toolbar-row selection">
-			<span class="body-s text-4" data-if="!has_selection">Click an element to select it.</span>
-			<span class="strong" data-if="has_selection">{{ selected_label }}</span>
-			<span class="mono body-s text-3 toolbar-title" data-if="has_selection">{{ selected_detail }}</span>
-			<div class="switch" data-if="has_selection" data-event-click="toggle_visible()"><div class="toggle" data-class-on="selected_visible"><div class="toggle-knob"/></div><span>Visible</span></div>
-			<div class="button small" data-if="has_selection" data-event-click="reset()">Reset</div>
-		</div>
-		<div class="hints">
-			<span class="hint"><span class="kbd">←↑↓→</span>Nudge</span>
-			<span class="hint"><span class="kbd">Shift</span>×10</span>
-			<span class="hint"><span class="kbd">Alt</span>No snapping</span>
-			<span class="hint"><span class="kbd">Tab</span>Next</span>
-			<span class="hint"><span class="kbd">R</span>Reset</span>
-			<span class="hint"><span class="kbd">Enter</span>Done</span>
-			<span class="hint"><span class="kbd">Esc</span>Cancel</span>
-		</div>
+	<div class="bar" data-class-bottom="bar_bottom" data-class-passive="bar_passive" data-style-opacity="bar_opacity">
+		<span class="strong">HUD layout</span>
+		<div class="bar-gap"/>
+		<span class="hint" data-if="!has_selection"><span class="kbd">Alt</span>No snapping</span>
+		<span class="hint" data-if="!has_selection"><span class="kbd">Tab</span>Next</span>
+		<span class="strong" data-if="has_selection">{{ selected_label }}</span>
+		<span class="mono body-s text-3" data-if="has_selection">{{ selected_detail }}</span>
+		<div class="switch" data-if="has_selection" data-event-click="toggle_visible()"><div class="toggle" data-class-on="selected_visible"><div class="toggle-knob"/></div><span>Visible</span></div>
+		<span class="hint" data-if="has_selection"><span class="kbd">←↑↓→</span>Nudge</span>
+		<div class="button small" data-if="has_selection" data-event-click="reset()">Reset</div>
+		<div class="bar-gap"/>
+		<div class="switch" data-event-click="show_hidden()"><div class="toggle" data-class-on="show_hidden"><div class="toggle-knob"/></div><span>Show hidden</span></div>
+		<div class="button small" data-event-click="reset_all()">Reset all</div>
+		<div class="button small" data-event-click="toggle_bar()"><span class="kbd">H</span> Hide</div>
+		<div class="button small" data-event-click="cancel()">Cancel</div>
+		<div class="button small primary" data-event-click="done()">Done</div>
 	</div>
+	<div class="bar-hint hint" data-if="bar_hidden" data-class-bottom="bar_bottom"><span class="kbd">H</span>Show the bar</div>
 </body>
 </rml>

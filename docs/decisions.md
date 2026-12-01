@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The HUD editor's info bar keeps out of the way
+**Decision:** the HUD layout editor's info bar must never stop an element from being placed,
+or seen, in the part of the screen it covers.
+**Means:** [#315](https://github.com/aIIison/client/issues/315): the bar is one compact line.
+It fades out and lets clicks through while an element is dragged, moves to the bottom edge
+when the selected or dragged element reaches into its strip at the top, and H (shown on the
+bar) hides and shows it, with a small hint in a corner while it is hidden.
+
 ### 2026-12-01 · maintainer · The client's console is a top bar with selectable text
 **Decision:** the client's console drops down as a bar across the top of the screen, with the
 game still visible beneath it, instead of covering the whole screen. Text in both its output

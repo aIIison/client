@@ -37,6 +37,10 @@ namespace p2sr::hud {
 		}
 	}
 
+	bool editor_bar_bottom( const box_t& element, float screen_height ) noexcept {
+		return element.m_height > 0.0f && element.m_y < editor_bar_share * screen_height;
+	}
+
 	HudEditor::~HudEditor( ) {
 		remove( );
 	}
@@ -71,7 +75,9 @@ namespace p2sr::hud {
 		bool bound = ui.bind_list( m_model, "items", item_fields, sizeof( item_fields ) / sizeof( item_fields[ 0 ] ), m_items.data( ), sizeof( editor_item_t ), &m_item_count ) &&
 		             ui.bind_list( m_model, "guides", guide_fields, sizeof( guide_fields ) / sizeof( guide_fields[ 0 ] ), m_guides.data( ), sizeof( editor_guide_t ), &m_guide_count ) &&
 		             ui.bind_toggle( m_model, "show_hidden", &m_show_hidden ) && ui.bind_toggle( m_model, "has_selection", &m_has_selection ) &&
-		             ui.bind_toggle( m_model, "selected_visible", &m_selected_visible ) && ui.bind_toggle( m_model, "toolbar_bottom", &m_toolbar_bottom ) &&
+		             ui.bind_toggle( m_model, "selected_visible", &m_selected_visible ) && ui.bind_toggle( m_model, "bar_bottom", &m_bar_bottom ) &&
+		             ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "bar_passive", &m_bar_passive ) &&
+		             ui.bind_decimal( m_model, "bar_opacity", &m_bar_opacity ) &&
 		             ui.bind_text( m_model, "selected_label", m_selected_label, sizeof( m_selected_label ) ) &&
 		             ui.bind_text( m_model, "selected_detail", m_selected_detail, sizeof( m_selected_detail ) );
 
@@ -110,6 +116,9 @@ namespace p2sr::hud {
 		} );
 		event( "reset_all", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->reset_all( );
+		} );
+		event( "toggle_bar", []( void* context, const char* const*, std::size_t ) {
+			static_cast< HudEditor* >( context )->toggle_bar( );
 		} );
 		event( "done", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->done( );
@@ -156,6 +165,8 @@ namespace p2sr::hud {
 		m_guide_count    = 0;
 		m_show_hidden    = true;
 		m_item_count     = 0;
+		m_bar_hidden     = false;
+		m_bar_fade.settle( 1.0f, m_clock );
 		m_sources.m_hud->set_preview( true );
 		for( std::size_t index = 0; index < elements.count( ); ++index )
 			show_element( index );
@@ -291,7 +302,8 @@ namespace p2sr::hud {
 			m_selected_label[ 0 ]  = '\0';
 			m_selected_detail[ 0 ] = '\0';
 			m_selected_visible     = false;
-			m_toolbar_bottom       = false;
+			m_bar_bottom           = false;
+			fade_bar( );
 			return;
 		}
 
@@ -304,9 +316,31 @@ namespace p2sr::hud {
 		               place.m_y * m_screen_height );
 		m_selected_visible = item.m_visible;
 
-		// the toolbar sits at the top centre, unless the element is there.
-		const box_t box  = item_box( index );
-		m_toolbar_bottom = box.m_height > 0.0f && box.m_y < m_screen_height * 0.2f && box.m_x < m_screen_width * 0.75f && box.m_x + box.m_width > m_screen_width * 0.25f;
+		m_bar_bottom = editor_bar_bottom( item_box( index ), m_screen_height );
+		fade_bar( );
+	}
+
+	void HudEditor::fade_bar( ) {
+		// out of the way while dragging or hidden: faded out, clicks pass through.
+		const bool  shown  = !m_dragging && !m_bar_hidden;
+		const float target = shown ? 1.0f : 0.0f;
+		if( m_bar_fade.m_to != target )
+			m_bar_fade.start( target, m_clock );
+		m_bar_passive = !shown;
+
+		const float opacity = m_bar_fade.opacity( m_clock );
+		if( opacity == m_bar_opacity )
+			return;
+
+		m_bar_opacity = opacity;
+		if( m_sources.m_ui && m_model != invalid_model )
+			m_sources.m_ui->dirty( m_model, "bar_opacity" );
+	}
+
+	void HudEditor::toggle_bar( ) {
+		m_bar_hidden = !m_bar_hidden;
+		describe( );
+		publish( );
 	}
 
 	void HudEditor::select( std::int32_t index ) {
@@ -387,6 +421,11 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::key( std::int32_t key, bool shift ) {
+		if( ui_key::character( key ) == 'h' ) {
+			toggle_bar( );
+			return;
+		}
+
 		const float step = shift ? nudge_step_large : nudge_step;
 		float       x{ }, y{ };
 		switch( key ) {
@@ -472,7 +511,10 @@ namespace p2sr::hud {
 		refresh( );
 	}
 
-	void HudEditor::on_frame( void* context, const frame_event_t& ) {
-		static_cast< HudEditor* >( context )->refresh( );
+	void HudEditor::on_frame( void* context, const frame_event_t& event ) {
+		auto* editor = static_cast< HudEditor* >( context );
+		editor->m_clock += event.m_frame_time;
+		editor->refresh( );
+		editor->fade_bar( );
 	}
 }
