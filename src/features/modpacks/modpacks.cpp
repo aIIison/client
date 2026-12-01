@@ -44,8 +44,13 @@ namespace p2sr::modpacks {
 				                 changes.m_models );
 			if( changes.m_collision > 0 )
 				append_sentence( text, "%zu collision file%s (.phy) change%s once the game loads the model fresh: after a map without it, or a restart.", changes.m_collision );
+			// the engine keeps a sound it has played, header and data, for the
+			// rest of the session (docs/re/modpacks.md "Sounds").
+			if( !changes.m_sounds.empty( ) )
+				append_sentence( text, "%zu sound file%s change%s the first time the game plays the sound; one already played keeps its old version until a restart.",
+				                 changes.m_sounds.size( ) );
 			if( changes.m_later > 0 )
-				append_sentence( text, "%zu other file%s (sounds) change%s when the game loads it again.", changes.m_later );
+				append_sentence( text, "%zu other file%s change%s when the game loads it again.", changes.m_later );
 			if( text.empty( ) )
 				text = mounted ? "Up to date: nothing changed." : "No modpack is mounted.";
 
@@ -183,8 +188,8 @@ namespace p2sr::modpacks {
 		if( !m_state.empty( ) )
 			print( context, m_state.c_str( ) );
 		for( const pack_info_t& pack : m_packs ) {
-			std::snprintf( line, sizeof( line ), "  %s: %s, %zu materials, %zu models, %zu VPKs, %zu other files%s%s", pack.m_name.c_str( ), pack.m_enabled ? "on" : "off", pack.m_materials,
-			               pack.m_models, pack.m_vpks, pack.m_unused, pack.m_error.empty( ) ? "" : ", ", pack.m_error.c_str( ) );
+			std::snprintf( line, sizeof( line ), "  %s: %s, %zu materials, %zu models, %zu sounds, %zu VPKs, %zu other files%s%s", pack.m_name.c_str( ), pack.m_enabled ? "on" : "off",
+			               pack.m_materials, pack.m_models, pack.m_sounds, pack.m_vpks, pack.m_unused, pack.m_error.empty( ) ? "" : ", ", pack.m_error.c_str( ) );
 			print( context, line );
 		}
 		for( const mount_t& mount : m_mounted ) {
@@ -282,20 +287,23 @@ namespace p2sr::modpacks {
 		if( !mounts )
 			return false;
 
-		// a modpack's own VPK may hold a sound the map streams: it comes
-		// out only when no map is loaded. the client's built VPKs hold
-		// materials, read whole, and models, which reload in the same frame
-		// (apply), so they come out any time. without that reload a model's
-		// files can't change under a loaded map: the model cache reads them
-		// when it needs them, the old header with new vertices.
+		// a modpack's own VPK, or the one of its loose sounds, may hold a
+		// sound the map streams: it comes out only when no map is loaded.
+		// the client's VPK of a modpack's materials, read whole, and models,
+		// which reload in the same frame (apply), comes out any time. without
+		// that reload a model's files can't change under a loaded map: the
+		// model cache reads them when it needs them, the old header with new
+		// vertices.
 		const char* waiting{ };
-		if( state.m_map[ 0 ] ) {
-			const std::size_t kept = kept_tail( m_mounted, m_plan );
-			for( std::size_t index = 0; index + kept < m_mounted.size( ); ++index )
-				if( !m_mounted[ index ].m_built )
-					waiting = "Applies when you leave the map: a modpack's own VPK can't come out while a map is loaded.";
-			if( !waiting && m_changes.m_models > 0 && !mounts->models_reload( ) )
-				waiting = "Applies when you leave the map: the game's model reload wasn't found, so models can't change in a running map.";
+		switch( apply_wait( m_mounted, m_plan, m_changes, state.m_map[ 0 ] != '\0', mounts->models_reload( ) ) ) {
+		case wait_t::none:
+			break;
+		case wait_t::streaming:
+			waiting = "Applies when you leave the map: a modpack's own VPK or its sounds can't come out while a map is loaded.";
+			break;
+		case wait_t::models:
+			waiting = "Applies when you leave the map: the game's model reload wasn't found, so models can't change in a running map.";
+			break;
 		}
 		if( waiting ) {
 			if( m_state != waiting ) {

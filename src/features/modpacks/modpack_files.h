@@ -24,10 +24,13 @@ namespace p2sr::modpacks {
 		std::string  m_pack;      // the modpack it belongs to
 		std::string  m_base;      // what AddVPKFile takes: the path without "_dir.vpk"
 		std::int64_t m_stamp{ };  // tells two VPKs at one base apart: a build's number, a modpack VPK's time and size
-		// the client wrote it from the modpack's loose materials and models:
-		// no sound streams from it, so it may come out while a map runs (the
-		// models it held reload in the same frame).
-		bool                        m_built{ };
+		// the client wrote it into its cache from the modpack's loose files.
+		bool m_built{ };
+		// it may hold a sound the game streams from its open file: never out
+		// while a map is loaded. a modpack's own VPKs and the VPK the client
+		// builds from its loose sounds; not the one of its loose materials
+		// and models (read whole, or reloaded in the same frame).
+		bool                        m_streams{ };
 		std::vector< file_state_t > m_files;  // sorted by path
 	};
 
@@ -56,7 +59,8 @@ namespace p2sr::modpacks {
 		material,   // a .vmt or .vtf under materials/: the material system reloads it in place
 		model,      // a .mdl, .vvd, .vtx or .ani under models/: the engine reloads every loaded model
 		collision,  // a .phy under models/: read again only when the game loads that model fresh
-		later,      // anything else (sounds): when the game loads it next
+		sound,      // a .wav or .mp3 under sound/: read when the game first plays it; one played keeps its copy
+		later,      // anything else: when the game loads it next
 	};
 
 	reload_t reload_kind( const std::string& path ) noexcept;
@@ -66,17 +70,35 @@ namespace p2sr::modpacks {
 		std::vector< std::string > m_materials;  // reload_t::material, sorted: what ReloadFilesInList asks for
 		std::size_t                m_models{ };
 		std::size_t                m_collision{ };
+		std::vector< std::string > m_sounds;  // reload_t::sound, sorted
 		std::size_t                m_later{ };
 	};
 
 	changes_t sort_changes( const std::vector< std::string >& paths );
 
+	// why a change of mounts can't be applied now, while a map is loaded.
+	enum class wait_t {
+		none,       // apply it now
+		streaming,  // a VPK a sound may stream from would come out
+		models,     // a model's files change, and the engine's model reload wasn't found
+	};
+
+	// the rule a change of mounts from mounted to plan (first wins) follows
+	// (docs/re/modpacks.md, "Crash safety while a map runs"): with no map
+	// loaded anything goes; in a map nothing that may stream comes out, and
+	// models change only with the engine's model reload.
+	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool map_loaded, bool models_reload ) noexcept;
+
 	// a model's file under models/: .mdl, .vvd, .vtx (any LOD's or
 	// renderer's, e.g. .dx90.vtx), .ani or .phy.
 	bool model_file( const std::string& path ) noexcept;
 
-	// a modpack's loose file the client packs into the VPK it builds:
-	// everything under materials/, and model_file( )s.
+	// a sound's file under sound/: .wav or .mp3.
+	bool sound_file( const std::string& path ) noexcept;
+
+	// a modpack's loose file the client packs into the VPK it builds from
+	// its materials and models: everything under materials/, and
+	// model_file( )s. its sound_file( )s go into a VPK of their own.
 	bool packed_loose( const std::string& path ) noexcept;
 
 	// a path in the game's layout as the index keeps it: lowercase, '/',

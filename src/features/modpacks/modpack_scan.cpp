@@ -43,12 +43,26 @@ namespace p2sr::modpacks {
 			return true;
 		}
 
-		// what a modpack's folder holds: the loose files it packs (packed_loose)
-		// and its own VPKs' directory files, sorted.
+		// what a modpack's folder holds: the loose files it packs (packed_loose
+		// and sound_file, each sorted) and its own VPKs' directory files, sorted.
 		struct pack_files_t {
 			std::vector< loose_file_t > m_loose;
+			std::vector< loose_file_t > m_sounds;
 			std::vector< fs::path >     m_vpks;
 		};
+
+		// one file per path: a second spelling of a path (Linux tells case
+		// apart) loses.
+		void sort_loose( std::vector< loose_file_t >& files ) {
+			std::sort( files.begin( ), files.end( ), []( const loose_file_t& left, const loose_file_t& right ) {
+				return left.m_state.m_path != right.m_state.m_path ? left.m_state.m_path < right.m_state.m_path : left.m_source < right.m_source;
+			} );
+			files.erase( std::unique( files.begin( ), files.end( ),
+			                          []( const loose_file_t& left, const loose_file_t& right ) {
+				                          return left.m_state.m_path == right.m_state.m_path;
+			                          } ),
+			             files.end( ) );
+		}
 
 		pack_files_t list_pack( const fs::path& folder, pack_info_t& info ) {
 			pack_files_t    files;
@@ -67,7 +81,8 @@ namespace p2sr::modpacks {
 						files.m_vpks.push_back( it->path( ) );
 					continue;
 				}
-				if( !packed_loose( path ) ) {
+				const bool sound = sound_file( path );
+				if( !sound && !packed_loose( path ) ) {
 					++info.m_unused;
 					continue;
 				}
@@ -75,19 +90,11 @@ namespace p2sr::modpacks {
 				std::error_code stamp_error;
 				loose_file_t    file{ relative, { path, it->file_size( stamp_error ), write_stamp( *it, stamp_error ) } };
 				if( !stamp_error )
-					files.m_loose.push_back( std::move( file ) );
+					( sound ? files.m_sounds : files.m_loose ).push_back( std::move( file ) );
 			}
 
-			// one file per path: a second spelling of a path (Linux tells
-			// case apart) loses.
-			std::sort( files.m_loose.begin( ), files.m_loose.end( ), []( const loose_file_t& left, const loose_file_t& right ) {
-				return left.m_state.m_path != right.m_state.m_path ? left.m_state.m_path < right.m_state.m_path : left.m_source < right.m_source;
-			} );
-			files.m_loose.erase( std::unique( files.m_loose.begin( ), files.m_loose.end( ),
-			                                  []( const loose_file_t& left, const loose_file_t& right ) {
-				                                  return left.m_state.m_path == right.m_state.m_path;
-			                                  } ),
-			                     files.m_loose.end( ) );
+			sort_loose( files.m_loose );
+			sort_loose( files.m_sounds );
 			std::sort( files.m_vpks.begin( ), files.m_vpks.end( ) );
 			for( const loose_file_t& file : files.m_loose ) {
 				if( model_file( file.m_state.m_path ) )
@@ -95,7 +102,8 @@ namespace p2sr::modpacks {
 				else
 					++info.m_materials;
 			}
-			info.m_vpks = files.m_vpks.size( );
+			info.m_sounds = files.m_sounds.size( );
+			info.m_vpks   = files.m_vpks.size( );
 
 			return files;
 		}
@@ -112,9 +120,10 @@ namespace p2sr::modpacks {
 				return false;
 			}
 
-			mount        = { };
-			mount.m_pack = pack;
-			mount.m_base = without_suffix( path, dir_suffix );
+			mount           = { };
+			mount.m_pack    = pack;
+			mount.m_base    = without_suffix( path, dir_suffix );
+			mount.m_streams = true;
 			// a changed VPK at the same place mounts again.
 			mount.m_stamp = write_stamp( entry, stamp_error ) ^ static_cast< std::int64_t >( bytes.size( ) );
 			for( const vpk_file_t& file : files )
@@ -208,6 +217,41 @@ namespace p2sr::modpacks {
 		return true;
 	}
 
+	namespace {
+		// the VPK the client builds from one modpack's loose files (its
+		// materials and models, or its sounds: streams), the one mounted
+		// now when they are unchanged; appended to mounts.
+		void mount_loose( const scan_job_t& job, const fs::path& folder, const fs::path& cache, const std::vector< loose_file_t >& files, bool streams, pack_info_t& info,
+		                  scan_result_t& result ) {
+			if( files.empty( ) )
+				return;
+
+			const auto built = std::find_if( job.m_mounted.begin( ), job.m_mounted.end( ), [ & ]( const mount_t& mount ) {
+				return mount.m_built && mount.m_streams == streams && mount.m_pack == info.m_name && same_files( mount.m_files, files );
+			} );
+			mount_t    mount;
+			if( built != job.m_mounted.end( ) ) {
+				mount = *built;
+			} else {
+				mount.m_pack    = info.m_name;
+				mount.m_built   = true;
+				mount.m_streams = streams;
+				mount.m_stamp   = ++result.m_generation;
+				mount.m_base    = ( cache / fs::u8path( info.m_name + "_" + std::to_string( mount.m_stamp ) ) ).generic_u8string( );
+				for( const loose_file_t& file : files )
+					mount.m_files.push_back( file.m_state );
+				if( !build_vpk( folder.generic_u8string( ), files, mount.m_base, info.m_error ) )
+					mount.m_files.clear( );
+			}
+			if( mount.m_files.empty( ) )
+				return;
+
+			for( const file_state_t& file : mount.m_files )
+				info.m_bytes += file.m_size;
+			result.m_mounts.push_back( std::move( mount ) );
+		}
+	}
+
 	scan_result_t scan( const scan_job_t& job ) {
 		scan_result_t result;
 		result.m_generation = job.m_generation;
@@ -235,30 +279,11 @@ namespace p2sr::modpacks {
 			}
 
 			// its loose files first: they win over its own VPKs, so a file
-			// being edited shows over the packed one.
-			if( !files.m_loose.empty( ) ) {
-				const auto built = std::find_if( job.m_mounted.begin( ), job.m_mounted.end( ), [ & ]( const mount_t& mount ) {
-					return mount.m_built && mount.m_pack == pack.m_name && same_files( mount.m_files, files.m_loose );
-				} );
-				mount_t    mount;
-				if( built != job.m_mounted.end( ) ) {
-					mount = *built;
-				} else {
-					mount.m_pack  = pack.m_name;
-					mount.m_built = true;
-					mount.m_stamp = ++result.m_generation;
-					mount.m_base  = ( cache / fs::u8path( pack.m_name + "_" + std::to_string( mount.m_stamp ) ) ).generic_u8string( );
-					for( const loose_file_t& file : files.m_loose )
-						mount.m_files.push_back( file.m_state );
-					if( !build_vpk( folder.generic_u8string( ), files.m_loose, mount.m_base, info.m_error ) )
-						mount.m_files.clear( );
-				}
-				if( !mount.m_files.empty( ) ) {
-					for( const file_state_t& file : mount.m_files )
-						info.m_bytes += file.m_size;
-					result.m_mounts.push_back( std::move( mount ) );
-				}
-			}
+			// being edited shows over the packed one. the sounds in a VPK of
+			// their own, so an edited material never takes out a VPK a sound
+			// may stream from.
+			mount_loose( job, folder, cache, files.m_loose, false, info, result );
+			mount_loose( job, folder, cache, files.m_sounds, true, info, result );
 
 			for( const fs::path& directory : files.m_vpks ) {
 				mount_t mount;
