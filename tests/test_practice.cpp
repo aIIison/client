@@ -3,6 +3,7 @@
 #include "hotkeys/hotkeys.h"
 #include "practice/practice.h"
 #include "practice/practice_logic.h"
+#include "test_support.h"
 #include "tests.h"
 #include "text.h"
 
@@ -338,8 +339,67 @@ namespace p2sr::tests {
 			return started && timed && cheap && stopped;
 		}
 
+		// #208: savestates are the game's own save and load under the slot's
+		// savestate name; a load needs the file in the savestates folder, run
+		// mode and a switched-off row refuse, and the keys use the slot setting.
+		bool test_practice_savestates( ) {
+			char       name[ 32 ];
+			const bool names = savestate_name( 3, name, sizeof( name ) ) && std::strcmp( name, "p2sr_savestate_3" ) == 0 && !savestate_name( 0, name, sizeof( name ) ) &&
+			                   !savestate_name( bookmark_slots + 1, name, sizeof( name ) ) && !savestate_name( 1, name, 8 );
+
+			TempFolder       folder{ "savestates" };
+			fake_engine_t    engine;
+			Events           events;
+			Config           config;
+			hotkeys::Hotkeys keys;
+			if( !keys.install( config, []( void* ) { return true; }, nullptr ) )
+				return false;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			practice_sources_t sources = fake_sources( engine, events, config );
+			sources.m_hotkeys          = &keys;
+			sources.m_savestates       = folder.path( );
+			Practice practice;
+			if( !practice.install( sources ) )
+				return false;
+
+			const char* save[ 3 ]{ "p2sr_savestate", "save", "2" };
+			const char* load[ 3 ]{ "p2sr_savestate", "load", "2" };
+			practice.savestate( 3, save, &collect, &engine );
+			const bool run = engine.m_commands.empty( );
+
+			engine.m_mode = run_mode_t::practice;
+			practice.savestate( 3, save, &collect, &engine );
+			practice.savestate( 3, load, &collect, &engine );
+			const bool missing = engine.m_commands == std::vector< std::string >{ "save p2sr_savestate_2" } && engine.said( "savestate 2 isn't saved" );
+			// the game writes the file; the engine keeps it in the folder.
+			if( !write_file( folder.file( "p2sr_savestate_2.sav" ), "JSAV" ) )
+				return false;
+			practice.savestate( 3, load, &collect, &engine );
+			const bool loaded = engine.m_commands.back( ) == "load p2sr_savestate_2" && engine.said( "loading savestate 2" );
+
+			engine.m_rows = false;
+			practice.savestate( 3, load, &collect, &engine );
+			const bool off = engine.m_commands.size( ) == 2 && engine.said( "savestates is off" );
+			engine.m_rows  = true;
+
+			// the keys: slot 2 from the setting, told in a toast.
+			if( !config.set_key( config.find( savestate_save_key_setting ), 40 ) || !config.set_key( config.find( savestate_load_key_setting ), 41 ) ||
+			    !config.set_integer( config.find( savestate_slot_setting ), 2 ) )
+				return false;
+			for( const std::int32_t key : { 40, 41 } ) {
+				keys.key( key, true );
+				keys.key( key, false );
+			}
+			const bool pressed = engine.m_commands.size( ) == 4 && engine.m_commands[ 2 ] == "save p2sr_savestate_2" && engine.m_commands[ 3 ] == "load p2sr_savestate_2" &&
+			                     !engine.m_toasts.empty( ) && engine.m_toasts.back( ) == "loading savestate 2";
+			practice.remove( );
+			keys.remove( );
+			return names && run && missing && loaded && off && pressed;
+		}
+
 		constexpr test_t tests[]{
 		    { "practice bookmarks", test_bookmarks },
+		    { "practice tools savestates", test_practice_savestates },
 		    { "practice segment loop", test_segment_loop },
 		    { "practice restore", test_restore },
 		    { "practice tools bookmarks", test_practice_bookmarks },

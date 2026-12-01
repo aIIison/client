@@ -7,7 +7,9 @@
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
+#include <system_error>
 
 namespace p2sr::practice {
 	namespace {
@@ -41,6 +43,11 @@ namespace p2sr::practice {
 		return slot >= 1 && slot <= static_cast< std::int32_t >( bookmark_slots ) ? static_cast< std::size_t >( slot ) : 1;
 	}
 
+	std::size_t Practice::savestate_slot( ) const noexcept {
+		const std::int32_t slot = m_savestate_slot_setting != invalid_setting ? m_sources.m_config->integer( m_savestate_slot_setting ) : 1;
+		return slot >= 1 && slot <= static_cast< std::int32_t >( bookmark_slots ) ? static_cast< std::size_t >( slot ) : 1;
+	}
+
 	Practice::~Practice( ) {
 		remove( );
 	}
@@ -71,15 +78,21 @@ namespace p2sr::practice {
 			const setting_id_t noclip    = key_setting( noclip_key_setting, "Noclip", "Practice mode: fly through walls, or stop." );
 			const setting_id_t timescale = key_setting( timescale_key_setting, "Timescale", "Practice mode: switch between normal speed and the practice timescale below." );
 			const setting_id_t loop      = key_setting( loop_key_setting, "Loop between bookmarks", "Practice mode: loop the segment from bookmark 1 to bookmark 2 on this map, or stop the loop." );
-			m_slot_setting               = find_or_add( { bookmark_slot_setting, "client", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.",
-			                                              setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
-			m_timescale_setting          = find_or_add( { timescale_setting, "client", "Practice", "Practice timescale", "The game's speed while the Timescale key has it switched on.",
-			                                              setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
-			const setting_id_t settings[]{ save, load, again, noclip, timescale, loop, m_slot_setting, m_timescale_setting };
+			// #208: the game's own save and load, kept in the user data.
+			const setting_id_t save_state = key_setting( savestate_save_key_setting, "Save savestate", "Practice mode: save the game to the savestate slot below." );
+			const setting_id_t load_state = key_setting( savestate_load_key_setting, "Load savestate", "Practice mode: load the savestate slot below, on the map it was saved on." );
+			m_slot_setting                = find_or_add( { bookmark_slot_setting, "client", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.",
+			                                               setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
+			m_savestate_slot_setting      = find_or_add( { savestate_slot_setting, "client", "Practice", "Savestate slot", "The savestate, 1 to 9, that Save savestate and Load savestate use.",
+			                                               setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
+			m_timescale_setting           = find_or_add( { timescale_setting, "client", "Practice", "Practice timescale", "The game's speed while the Timescale key has it switched on.",
+			                                               setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+			const setting_id_t settings[]{ save, load, again, noclip, timescale, loop, save_state, load_state, m_slot_setting, m_savestate_slot_setting, m_timescale_setting };
 			for( const setting_id_t setting : settings )
 				ok = ok && setting != invalid_setting;
 			ok = ok && keys->bind( save, &on_save_key, this ) && keys->bind( load, &on_load_key, this ) && keys->bind( again, &on_segment_key, this ) &&
-			     keys->bind( noclip, &on_noclip_key, this ) && keys->bind( timescale, &on_timescale_key, this ) && keys->bind( loop, &on_loop_key, this );
+			     keys->bind( noclip, &on_noclip_key, this ) && keys->bind( timescale, &on_timescale_key, this ) && keys->bind( loop, &on_loop_key, this ) &&
+			     keys->bind( save_state, &on_savestate_save_key, this ) && keys->bind( load_state, &on_savestate_load_key, this );
 		}
 		m_installed = true;
 		return ok;
@@ -183,6 +196,62 @@ namespace p2sr::practice {
 			load_bookmark( slot, print, context );
 		else
 			say( print, context, "[p2sr] usage: p2sr_bookmark save|load [1-9]" );
+	}
+
+	// ---- savestates ---------------------------------------------------------------------
+
+	bool Practice::save_savestate( std::size_t slot, print_fn_t print, void* context ) {
+		char name[ 32 ], command[ 48 ], line[ 64 ];
+		if( !allowed( feature_t::savestates, "savestates", print, context ) || !savestate_name( slot, name, sizeof( name ) ) )
+			return false;
+
+		// the game saves later in the frame and reports in its own console.
+		std::snprintf( command, sizeof( command ), "save %s", name );
+		if( !m_sources.m_run( m_sources.m_context, command ) ) {
+			say( print, context, "[p2sr] savestate: the console command couldn't run" );
+			return false;
+		}
+		std::snprintf( line, sizeof( line ), "[p2sr] saving savestate %u", static_cast< unsigned >( slot ) );
+		say( print, context, line );
+		return true;
+	}
+
+	bool Practice::load_savestate( std::size_t slot, print_fn_t print, void* context ) {
+		char name[ 32 ], command[ 48 ], line[ 64 ];
+		if( !allowed( feature_t::savestates, "savestates", print, context ) || !savestate_name( slot, name, sizeof( name ) ) )
+			return false;
+
+		// a slot that was never saved would only get the game's own error.
+		std::error_code error;
+		const bool      saved = m_sources.m_savestates && std::filesystem::is_regular_file( std::filesystem::u8path( m_sources.m_savestates ) / ( std::string{ name } + ".sav" ), error );
+		if( !saved ) {
+			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u isn't saved", static_cast< unsigned >( slot ) );
+			say( print, context, line );
+			return false;
+		}
+		std::snprintf( command, sizeof( command ), "load %s", name );
+		if( !m_sources.m_run( m_sources.m_context, command ) ) {
+			say( print, context, "[p2sr] savestate: the console command couldn't run" );
+			return false;
+		}
+		std::snprintf( line, sizeof( line ), "[p2sr] loading savestate %u", static_cast< unsigned >( slot ) );
+		say( print, context, line );
+		return true;
+	}
+
+	void Practice::savestate( int count, const char* const* arguments, print_fn_t print, void* context ) {
+		const char* verb = count > 1 ? arguments[ 1 ] : "";
+		std::size_t slot = 1;
+		if( count > 2 && !parse_slot( arguments[ 2 ], slot ) ) {
+			say( print, context, "[p2sr] savestate: the slot is a number from 1 to 9" );
+			return;
+		}
+		if( equal_without_case( verb, "save" ) )
+			save_savestate( slot, print, context );
+		else if( equal_without_case( verb, "load" ) )
+			load_savestate( slot, print, context );
+		else
+			say( print, context, "[p2sr] usage: p2sr_savestate save|load [1-9]" );
 	}
 
 	// ---- noclip and timescale -------------------------------------------------------
@@ -371,6 +440,16 @@ namespace p2sr::practice {
 	void Practice::on_load_key( void* context ) {
 		auto& practice = *static_cast< Practice* >( context );
 		practice.load_bookmark( practice.bookmark_slot( ), &key_say, context );
+	}
+
+	void Practice::on_savestate_save_key( void* context ) {
+		auto& practice = *static_cast< Practice* >( context );
+		practice.save_savestate( practice.savestate_slot( ), &key_say, context );
+	}
+
+	void Practice::on_savestate_load_key( void* context ) {
+		auto& practice = *static_cast< Practice* >( context );
+		practice.load_savestate( practice.savestate_slot( ), &key_say, context );
 	}
 
 	void Practice::on_segment_key( void* context ) {
