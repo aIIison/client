@@ -14,11 +14,16 @@ namespace p2sr::game {
 	// are p2boost's game_profile.h fields, carried over unchanged.
 	struct fixes_signatures_t {
 		// frame limiter: the CEngine::Frame tail that clears the limiter's
-		// accumulated interval; the call site is xref_frame_complete into it.
-		// frame_accumulator is that float's offset in the host state (esi) and
+		// accumulated interval; the call site is xref_frame_complete into it,
+		// and the clear is frame_complete_length bytes (the signature holds
+		// them all). frame_accumulator is that float's offset in the host
+		// state, which is in the register at frame_host_register (an offset
+		// into os::registers_t: esi on Windows, ebx on Linux), and
 		// frame_target_local the target interval's local below ebp.
 		const char*    frame_complete{ };
 		std::ptrdiff_t xref_frame_complete{ };
+		std::ptrdiff_t frame_complete_length{ };
+		std::ptrdiff_t frame_host_register{ };
 		std::ptrdiff_t frame_accumulator{ };
 		std::ptrdiff_t frame_target_local{ };
 
@@ -70,6 +75,18 @@ namespace p2sr::game {
 		std::ptrdiff_t flashlight_state_size{ };
 		std::ptrdiff_t flashlight_state_next{ };
 		std::ptrdiff_t flashlight_material_buckets{ };
+
+		// where the clear is inlined (Linux): flashlight_bucket_flush is then an
+		// inlined copy of the loop rather than the function, and
+		// flashlight_bucket_flush_second the other one. Each site is rewritten
+		// to push the shadow manager (the one-byte push opcode of the register
+		// it is in), call the fix's clear and jump to the function's epilogue,
+		// *_epilogue bytes from the site. Null on Windows, where the function
+		// is patched at its entry.
+		const char*    flashlight_bucket_flush_second{ };
+		std::ptrdiff_t flashlight_bucket_flush_epilogue{ };
+		std::ptrdiff_t flashlight_bucket_flush_second_epilogue{ };
+		std::ptrdiff_t flashlight_bucket_flush_push{ };
 
 		// xinput throttle: inputsystem PollXDevices' indirect XInputGetState
 		// call; the operand is the stored function pointer's address.
@@ -181,13 +198,16 @@ namespace p2sr::game {
 		// hold_fov (#210, docs/re/fov.md): the client's split-screen layout
 		// update writes the split-screen config's FOV (90 outside split
 		// screen) into cl_fov each time the local player is created or
-		// removed. it is inlined twice: fov_layout_add (also VGui startup,
+		// removed. MSVC inlines it twice: fov_layout_add (also VGui startup,
 		// screen size changes and OnSplitScreenStateChanged) and
-		// fov_layout_remove. in each copy, within fov_search_length bytes of
-		// its start, fov_cvar_ref is the lazy ConVarRef( "cl_fov" ) (name and
-		// ref operands at the xrefs) and fov_write the SetValue( float ) call
-		// through that ref (operand at xref_fov_write_ref, `call eax` at
-		// fov_write_call).
+		// fov_layout_remove; GCC keeps one function, fov_layout_add, and
+		// fov_layout_remove is null. in each copy, within fov_search_length
+		// bytes of its start, fov_cvar_ref is a lazy ConVarRef construction
+		// (name and ref operands at the xrefs; the one named "cl_fov" counts)
+		// and fov_write the SetValue( float ) call through that ref (operand
+		// at xref_fov_write_ref, the call from fov_write_call to the
+		// signature's end). fov_write_skip replaces that call: the same number
+		// of bytes, leaving the stack as the call would.
 		const char*    fov_layout_add{ };
 		const char*    fov_layout_remove{ };
 		std::ptrdiff_t fov_search_length{ };
@@ -197,6 +217,7 @@ namespace p2sr::game {
 		const char*    fov_write{ };
 		std::ptrdiff_t xref_fov_write_ref{ };
 		std::ptrdiff_t fov_write_call{ };
+		const char*    fov_write_skip{ };
 	};
 
 	// CClientShadow entry size. compile-time because the shadow cache stores

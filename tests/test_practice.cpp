@@ -1,5 +1,6 @@
 #include "config.h"
 #include "events.h"
+#include "hotkeys/hotkeys.h"
 #include "practice/practice.h"
 #include "practice/practice_logic.h"
 #include "tests.h"
@@ -171,7 +172,7 @@ namespace p2sr::tests {
 			engine.m_state.m_coop_role = coop_role_t::none;
 			engine.m_rows              = false;
 			practice.bookmark( 3, load, &collect, &engine );
-			const bool off = engine.m_teleports.size( ) == 1 && engine.said( "p2sr_feature teleports 1" );
+			const bool off = engine.m_teleports.size( ) == 1 && engine.said( "switch it on in Settings, under Practice" );
 			practice.remove( );
 			return run && loaded && guest && off;
 		}
@@ -207,6 +208,79 @@ namespace p2sr::tests {
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			practice.remove( );
 			return refused && on && back && engine.m_commands.empty( );
+		}
+
+		// #269: every tool from a key in Settings, Practice, with the player
+		// told in a toast: the bookmark slot setting, noclip, the timescale
+		// switch and a loop between bookmarks 1 and 2.
+		bool test_practice_keys( ) {
+			fake_engine_t    engine;
+			Events           events;
+			Config           config;
+			hotkeys::Hotkeys keys;
+			if( !keys.install( config, []( void* ) { return true; }, nullptr ) )
+				return false;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			engine.m_mode              = run_mode_t::practice;
+			practice_sources_t sources = fake_sources( engine, events, config );
+			sources.m_hotkeys          = &keys;
+			Practice practice;
+			if( !practice.install( sources ) )
+				return false;
+
+			const char* const names[]{ bookmark_save_key_setting, bookmark_load_key_setting, noclip_key_setting, timescale_key_setting, loop_key_setting };
+			std::int32_t      code = 30;
+			for( const char* name : names ) {
+				if( !config.set_key( config.find( name ), code++ ) )
+					return false;
+			}
+			const auto press = [ & ]( std::int32_t key ) {
+				keys.key( key, true );
+				keys.key( key, false );
+			};
+			constexpr std::int32_t save = 30, load = 31, noclip = 32, timescale = 33, loop = 34;
+
+			// the slot setting picks the bookmark the keys use.
+			if( !config.set_integer( config.find( bookmark_slot_setting ), 3 ) )
+				return false;
+			engine.m_state.m_player = player_at( 5, 6, 7 );
+			press( save );
+			engine.m_state.m_player = player_at( 50, 0, 0 );
+			press( load );
+			const bool slot = engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 5 && !engine.m_toasts.empty( ) && engine.m_toasts.back( ) == "bookmark 3 loaded";
+
+			// noclip; then the timescale key switches to the practice speed and back.
+			press( noclip );
+			engine.m_cheats = 1;
+			press( timescale );
+			engine.m_timescale = 0.5f;
+			press( timescale );
+			const bool tools = engine.m_commands == std::vector< std::string >{ "sv_cheats 1", "noclip 1", "host_timescale 0.500", "host_timescale 1.000" };
+
+			// the loop needs bookmarks 1 and 2 on this map; then it starts and stops.
+			engine.m_teleports.clear( );
+			press( loop );
+			const bool needs = !practice.looping( ) && engine.m_toasts.back( ) == "segment: save both bookmarks on this map first";
+			config.set_integer( config.find( bookmark_slot_setting ), 1 );
+			engine.m_state.m_player = player_at( 0, 0, 0 );
+			press( save );
+			config.set_integer( config.find( bookmark_slot_setting ), 2 );
+			engine.m_state.m_player = player_at( 500, 0, 0 );
+			press( save );
+			press( loop );
+			const bool looping = practice.looping( ) && engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 0;
+			press( loop );
+			const bool stopped = !practice.looping( );
+
+			// run mode: the keys refuse, as the commands do.
+			engine.m_mode        = run_mode_t::run;
+			const auto teleports = engine.m_teleports.size( );
+			press( load );
+			const bool run = engine.m_teleports.size( ) == teleports;
+
+			practice.remove( );
+			keys.remove( );
+			return slot && tools && needs && looping && stopped && run;
 		}
 
 		// a segment between two bookmarks: it starts at the first, times each
@@ -271,6 +345,7 @@ namespace p2sr::tests {
 		    { "practice tools bookmarks", test_practice_bookmarks },
 		    { "practice tools cheats", test_practice_cheats },
 		    { "practice tools segment", test_practice_segment },
+		    { "practice keys", test_practice_keys },
 		};
 	}
 

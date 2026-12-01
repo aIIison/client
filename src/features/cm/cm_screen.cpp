@@ -3,6 +3,7 @@
 #include "menu/menu_screen.h"
 #include "screen_input.h"
 #include "text.h"
+#include "timer/timer.h"
 
 #include <cstdio>
 #include <cstring>
@@ -66,6 +67,30 @@ namespace p2sr::cm {
 		    { "date", ui_value_t::text, offsetof( history_row_t, m_date ), sizeof( history_row_t::m_date ) },
 		    { "source", ui_value_t::text, offsetof( history_row_t, m_source ), sizeof( history_row_t::m_source ) },
 		};
+
+		const ui_field_t choice_fields[]{
+		    { "id", ui_value_t::integer, offsetof( choice_row_t, m_id ), 0 },
+		    { "value", ui_value_t::text, offsetof( choice_row_t, m_value ), sizeof( choice_row_t::m_value ) },
+		};
+
+		// the entries a choice setting offers now: its list ends early at a null id.
+		std::size_t offered( const setting_info_t& info ) noexcept {
+			std::size_t count{ };
+			while( info.m_choices && count < info.m_choice_count && info.m_choices[ count ].m_id )
+				++count;
+			return count;
+		}
+
+		// the entry the setting holds; count when it holds none of them.
+		std::size_t current_entry( const Config& config, setting_id_t setting, const setting_info_t& info ) noexcept {
+			const char*       value = config.text( setting );
+			const std::size_t count = offered( info );
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( value && std::strcmp( info.m_choices[ index ].m_id, value ) == 0 )
+					return index;
+			}
+			return count;
+		}
 
 		template < std::size_t count >
 		constexpr std::size_t field_count( const ui_field_t ( & )[ count ] ) noexcept {
@@ -141,6 +166,41 @@ namespace p2sr::cm {
 		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
 		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( m_model, "download_percent", &panel.m_download_percent ) &&
 		        text( "download", panel.m_download, sizeof( panel.m_download ) );
+
+		// Compare against: the timer's setting, picked from a dropdown as in Settings.
+		Dropdown::source_t dropdown{ };
+		dropdown.m_fill = []( void* context, std::int32_t, Dropdown& list ) {
+			const auto*           screen = static_cast< CmScreen* >( context );
+			setting_id_t          setting{ };
+			const setting_info_t* info = screen->comparison_setting( setting );
+			if( !info )
+				return false;
+
+			const std::size_t count   = offered( *info );
+			const std::size_t current = current_entry( *screen->m_sources.m_config, setting, *info );
+			for( std::size_t index = 0; index < count; ++index )
+				list.add( info->m_choices[ index ].m_label, index == current );
+			return count > 0;
+		};
+		dropdown.m_pick = []( void* context, std::int32_t, std::size_t index ) {
+			static_cast< CmScreen* >( context )->choose_comparison( index );
+		};
+		dropdown.m_step = []( void* context, std::int32_t, std::int32_t direction ) {
+			auto*                 screen = static_cast< CmScreen* >( context );
+			setting_id_t          setting{ };
+			const setting_info_t* info  = screen->comparison_setting( setting );
+			const std::size_t     count = info ? offered( *info ) : 0;
+			if( count == 0 )
+				return;
+
+			// from a value outside the list, Left goes to the last entry and Right to the first.
+			const std::size_t current = current_entry( *screen->m_sources.m_config, setting, *info );
+			const std::size_t next    = current == count ? ( direction < 0 ? count - 1 : 0 ) : ( current + count + ( direction < 0 ? count - 1 : 1 ) ) % count;
+			screen->choose_comparison( next );
+		};
+		dropdown.m_context = this;
+		bound              = bound && ui.bind_list( m_model, "compare_rows", choice_fields, field_count( choice_fields ), &m_compare, sizeof( choice_row_t ), &m_compare_count ) &&
+		        m_dropdown.bind( ui, m_model, dropdown );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -255,6 +315,7 @@ namespace p2sr::cm {
 	}
 
 	void CmScreen::close( ) {
+		m_dropdown.close( );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open      = false;
 		m_searching = false;
@@ -278,6 +339,7 @@ namespace p2sr::cm {
 		}
 		build_detail( );
 		read_toggles( );
+		read_comparison( );
 		publish( );
 	}
 
@@ -354,6 +416,38 @@ namespace p2sr::cm {
 			m_toggles[ index ]           = actions.m_feature && actions.m_feature( actions.m_context, toggles[ index ].m_feature, available ) != 0;
 			m_toggles_available[ index ] = available;
 		}
+	}
+
+	const setting_info_t* CmScreen::comparison_setting( setting_id_t& setting ) const {
+		const Config* config       = m_sources.m_config;
+		setting                    = config ? config->find( timer::compare_setting ) : invalid_setting;
+		const setting_info_t* info = setting != invalid_setting ? config->info( setting ) : nullptr;
+
+		return info && info->m_type == setting_type_t::choice ? info : nullptr;
+	}
+
+	void CmScreen::read_comparison( ) {
+		setting_id_t          setting{ };
+		const setting_info_t* info = comparison_setting( setting );
+		m_compare_count            = info ? 1 : 0;
+		if( !info )
+			return;
+
+		const std::size_t current = current_entry( *m_sources.m_config, setting, *info );
+		m_compare.m_id            = static_cast< std::int32_t >( setting );
+		copy_text( m_compare.m_value, current < offered( *info ) ? info->m_choices[ current ].m_label : m_sources.m_config->text( setting ) );
+	}
+
+	bool CmScreen::choose_comparison( std::size_t index ) {
+		setting_id_t          setting{ };
+		const setting_info_t* info = comparison_setting( setting );
+		if( !info || index >= offered( *info ) || !m_sources.m_config->set_text( setting, info->m_choices[ index ].m_id ) )
+			return false;
+
+		m_sources.m_config->save( );
+		read_comparison( );
+		publish( );
+		return true;
 	}
 
 	void CmScreen::publish( ) {

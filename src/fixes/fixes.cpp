@@ -156,8 +156,8 @@ namespace p2sr {
 	void Fixes::install_fixes( ) {
 		// the loading screen's waits are cvars, on every OS.
 		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
-		// the cl_fov reset has its own signatures (Windows only so far, #232).
-		require( m_hold_fov.install( m_modules ), "hold_fov: the client's cl_fov reset wasn't found on this build (Linux: #232); cl_fov still works, but the game puts it back to 90 on every load" );
+		// the cl_fov reset has its own signatures (#210, Linux #232).
+		require( m_hold_fov.install( m_modules ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
 
 		if( !signatures_supported( ) ) {
 			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
@@ -166,15 +166,35 @@ namespace p2sr {
 
 		m_device = find_dxvk_device( m_modules );
 
-		require( m_frame_limiter.install( m_modules ), "frame_limiter: frame-limiter signature mismatch" );
-		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ), "shadow_cache: projected-shadow signature mismatch" );
-		require( m_flashlight_buckets.install( m_modules ), "flashlight_flush: flashlight-bucket signature mismatch" );
-		require( m_xinput_throttle.install( m_modules ), "xinput_throttle: inputsystem XInput signature mismatch" );
-		require( m_occlusion_skip.install( m_modules ), "occlusion_skip: occlusion-pass signature mismatch" );
-		require( m_vgui_screen_shadow_skip.install( m_modules ), "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch" );
-		require( m_shadow_depth_reuse.install( m_modules, m_interfaces ), "shadow_depth_reuse: optional shadow-depth reuse unavailable" );
-		require( m_queued_frames.install( m_modules, m_interfaces ), "frame_queue_depth: optional frame-queue ring unavailable" );
-		require( m_load_progress.install( m_host.m_load_hooks ), "load_progress_fps: needs the load hooks, which this OS doesn't have yet" );
+		// a fix without a signature on this OS isn't a mismatch: it isn't
+		// ported here (docs/re/fixes.md, "Linux"), and p2sr_status says so.
+		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
+		const auto                      why   = []( const char* signature, const char* mismatch, const char* not_ported ) {
+            return signature ? mismatch : not_ported;
+		};
+		require( m_frame_limiter.install( m_modules ),
+		         why( names.frame_complete, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet" ) );
+		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
+		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch", "shadow_cache: not ported to this OS yet" ) );
+		require( m_flashlight_buckets.install( m_modules ),
+		         why( names.flashlight_bucket_flush, "flashlight_flush: flashlight-bucket signature mismatch", "flashlight_flush: not ported to this OS yet" ) );
+		require( m_xinput_throttle.install( m_modules ),
+		         why( names.xinput_get_state_call, "xinput_throttle: inputsystem XInput signature mismatch", "xinput_throttle: not applicable here: this OS has no XInput" ) );
+		require( m_occlusion_skip.install( m_modules ),
+		         why( names.world_occluder_count, "occlusion_skip: occlusion-pass signature mismatch", "occlusion_skip: not ported to this OS yet (docs/re/fixes.md)" ) );
+		require( m_vgui_screen_shadow_skip.install( m_modules ), why( names.current_view_id_store, "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch",
+		                                                              "vgui_shadow_skip: not ported to this OS yet (docs/re/fixes.md)" ) );
+		// depth reuse needs shadow_cache to tell it whose view each depth map
+		// renders for; without it every view would count as the same viewer,
+		// which is wrong in split screen. So it only installs with the cache.
+		if( names.globals_frame && !m_shadow_cache.installed( ) )
+			require( false, "shadow_depth_reuse: needs shadow_cache (it tells reuse whose view a depth map is for), which isn't installed" );
+		else
+			require( m_shadow_depth_reuse.install( m_modules, m_interfaces ), why( names.globals_frame, "shadow_depth_reuse: optional shadow-depth reuse unavailable",
+			                                                                       "shadow_depth_reuse: not ported to this OS yet" ) );
+		require( m_queued_frames.install( m_modules, m_interfaces ),
+		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable", "frame_queue_depth: not ported to this OS yet (#216)" ) );
+		require( m_load_progress.install( m_host.m_load_hooks ), "load_progress_fps: needs the load hooks, which aren't installed (see their own status line)" );
 		require( m_vgui_screen_cache.install( m_modules, m_interfaces, m_vgui_screen_shadow_skip.draw_model_slot( ) ),
 		         "vgui_screen_fps: needs an in-memory atlas material (p2boost writes a .vmt into the game folder, which the client never does)" );
 

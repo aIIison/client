@@ -65,6 +65,8 @@ namespace p2sr::os {
 			return key_t::escape;
 		case 32:
 			return key_t::space;
+		case 96:
+			return key_t::grave;
 		case 127:
 			return key_t::delete_key;
 		case sdl_scancode_key( 73 ):

@@ -75,6 +75,9 @@ namespace p2sr::game {
 			signatures.player_portals_placed  = 0x1644;
 			signatures.portal_is_secondary    = 0x504;
 			signatures.portal_placed_position = 0x530;
+
+			// docs/re/console.md.
+			signatures.cvar_command_list = 0x30;
 			return signatures;
 		}
 

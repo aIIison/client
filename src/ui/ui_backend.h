@@ -1,5 +1,6 @@
 #pragma once
 
+#include "screen_fade.h"
 #include "screen_lines.h"
 #include "render_d3d9.h"
 #include "ui.h"
@@ -73,6 +74,7 @@ namespace p2sr {
 			remove_stylesheet,
 			add_font,
 			hud_anchor,
+			probe,
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -190,6 +192,17 @@ namespace p2sr {
 			m_key_listener         = listener;
 		}
 
+		// keys that act over every screen and over the game (the console
+		// key, #276) go to one listener before anything else, except while a
+		// key capture waits for a key: the same arguments and answer as the
+		// key listener's. called on the window thread when no screen is open,
+		// on the presenting thread otherwise, so it only sets flags. null
+		// removes it.
+		void set_shortcut_listener( key_listener_fn_t listener, void* context ) noexcept {
+			m_shortcut_listener_context.store( context, std::memory_order_relaxed );
+			m_shortcut_listener.store( listener, std::memory_order_release );
+		}
+
 		// errors RmlUi reported, for p2sr_status. render thread writes, any
 		// thread reads the count.
 		std::uint32_t warnings( ) const noexcept {
@@ -209,6 +222,15 @@ namespace p2sr {
 		// order, each counting from the one before. Time, not frames: a
 		// hidden game's frame rate swings from thousands to a handful.
 		void request_capture( const char* path, std::uint32_t delay_ms );
+
+		// the game tests' click check (#277): the next frame writes a report of
+		// the documents shown, top first, and, for every clickable element
+		// (data-event-click) of the open screen, what a click at its centre
+		// lands on. click names an element by its action ("play()") to click
+		// there through RmlUi the way the mouse does; empty clicks none.
+		// probe_report( ) hands the report over once.
+		void request_probe( const char* screen, const char* click );
+		bool probe_report( std::string& report );
 
 		// also send RmlUi's warnings and errors here (ui_sandbox prints them).
 		using log_fn_t = void ( * )( const char* line );
@@ -248,6 +270,11 @@ namespace p2sr {
 			Rml::ElementDocument* m_document{ };
 			bool                  m_open{ };
 			style_t               m_style;
+
+			// opening and closing fade (#260). a closed screen stays drawn,
+			// taking no input, until it has faded out.
+			screen_fade_t m_fade;
+			bool          m_fading{ };
 		};
 
 		struct hud_t {
@@ -295,6 +322,7 @@ namespace p2sr {
 		void        apply( ui_command_t& command );
 		void        apply_input( );
 		bool        deliver_capture( const os::input_event_t& event );
+		bool        deliver_shortcut( const os::input_event_t& event ) const;
 		void        apply_dirty( );
 		void        show_toast( const std::string& text, std::int32_t kind );
 		void        expire_toasts( );
@@ -303,16 +331,24 @@ namespace p2sr {
 		void        restyle_all( ) const;
 		std::string resolve( const std::string& path ) const;
 		bool        visible( ) const noexcept;
+		void        show_screen( screen_t& screen );
+		void        hide_screen( screen_t& screen );
+		void        start_fade( screen_t& screen, float target );
+		void        update_fades( );
+		float       fade_opacity( const void* document ) const noexcept;
 		void        place_hud( hud_t& element ) const;
 		bool        measure_hud( );
+		void        probe( const std::string& id, const std::string& click );
 
 		std::mutex                  m_frame_mutex;    // held while a frame runs
 		std::mutex                  m_command_mutex;  // guards m_commands
 		std::vector< ui_command_t > m_commands;
 		std::atomic_bool            m_has_commands{ };
 
-		key_listener_fn_t m_key_listener{ };
-		void*             m_key_listener_context{ };
+		key_listener_fn_t                m_key_listener{ };
+		void*                            m_key_listener_context{ };
+		std::atomic< key_listener_fn_t > m_shortcut_listener{ };
+		std::atomic< void* >             m_shortcut_listener_context{ };
 
 		ScreenLines* m_screen_lines{ };
 
@@ -334,6 +370,8 @@ namespace p2sr {
 		style_t                                m_toast_style;
 		std::vector< stylesheet_t >            m_stylesheets;
 		std::vector< screen_t >                m_screens;
+		std::size_t                            m_fading{ };    // screens fading in or out
+		double                                 m_fade_now{ };  // seconds, read by fade_opacity( )
 		std::vector< hud_t >                   m_hud;
 		std::vector< toast_t >                 m_toasts;
 		std::string                            m_folder;
@@ -353,7 +391,8 @@ namespace p2sr {
 			std::chrono::steady_clock::time_point m_due{ };  // set when it reaches the front
 		};
 
-		std::vector< capture_t > m_captures;  // guarded by m_command_mutex
+		std::vector< capture_t > m_captures;      // guarded by m_command_mutex
+		std::string              m_probe_report;  // guarded by m_command_mutex
 		std::atomic_bool         m_capture_pending{ };
 
 		// what hud_size( ) answers from: written by the render thread (with

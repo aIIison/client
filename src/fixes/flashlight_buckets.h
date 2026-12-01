@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "address.h"
 #include "hook.h"
 #include "material_buckets.h"
 #include "portal2_context.h"
@@ -36,7 +37,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_entry.installed( );
+			return m_entry.installed( ) || m_inline[ 0 ].installed( );
 		}
 
 	private:
@@ -44,9 +45,13 @@ namespace p2sr {
 
 		static void P2SR_THISCALL_HOOK ClearAll( void* shadow_manager P2SR_EDX );
 
+		// rewrites one inlined copy of the clear; false when it can't.
+		bool patch_inline( BytePatch& patch, Address site, std::ptrdiff_t epilogue, std::ptrdiff_t push );
+
 		static FlashlightBuckets* m_instance;
 
-		BytePatch        m_entry;
+		BytePatch        m_entry;        // the function's entry (Windows)
+		BytePatch        m_inline[ 2 ];  // the inlined copies (Linux)
 		remove_all_fn_t  m_remove_all_elements{ };
 		remove_all_fn_t  m_remove_all_sort_ids{ };
 		std::atomic_bool m_enabled{ };

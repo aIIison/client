@@ -5,6 +5,7 @@
 #include "boards/playback.h"
 #include "cm/cm_screen.h"
 #include "demos/demos.h"
+#include "menu/menu_screen.h"
 #include "cm_maps.h"
 #include "config.h"
 #include "events.h"
@@ -576,9 +577,10 @@ namespace p2sr::tests {
 			state.m_demo_playback = false;
 			state.m_loading       = true;
 			frame( );
-			state.m_loading   = false;
-			state.m_map[ 0 ]  = '\0';
-			const bool during = watch.waiting( );
+			state.m_loading  = false;
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			const bool during = watch.waiting( ) && log.m_log == "play:/x/a.dem:A;";
 			frame( );
 			const bool back = !watch.waiting( ) && log.m_log == "play:/x/a.dem:A;back;" && events.listener_count( event_t::frame ) == 0;
 
@@ -595,6 +597,48 @@ namespace p2sr::tests {
 			const bool refused = !watch.play( "/x/c.dem", nullptr ) && !watch.waiting( ) && events.listener_count( event_t::frame ) == 0;
 
 			return played && during && back && still && given_up && refused;
+		}
+
+		// #277: the screen a watch brings back opens after the main menu,
+		// so it sits above it, even when the watch hears each frame first.
+		bool test_demo_watch_above_menu( ) {
+			struct order_t {
+				Ui*  m_ui;
+				bool m_back{ };
+				bool m_menu_first{ };
+			};
+
+			Ui                ui;
+			Events            events;
+			order_t           order{ &ui };
+			boards::DemoWatch watch;
+			watch.install( { &events, []( void*, const char*, const char* ) { return true; },
+			                 []( void* context ) {
+				                 auto* out         = static_cast< order_t* >( context );
+				                 out->m_back       = true;
+				                 out->m_menu_first = out->m_ui->showing( menu::MenuScreen::screen_id );
+			                 },
+			                 &order } );
+
+			// the watch's frame listener comes before the menu's.
+			const bool                  played = watch.play( "/x/a.dem", "A" );
+			menu::MenuScreen            menu;
+			menu::MenuScreen::sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_events = &events;
+			if( !played || !menu.install( sources ) )
+				return false;
+
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro3" );
+			state.m_demo_playback = true;
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			state.m_demo_playback = false;
+			state.m_map[ 0 ]      = '\0';
+			for( int index = 0; index < 3; ++index )
+				events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+
+			return order.m_back && order.m_menu_first && menu.showing( ) && !watch.waiting( );
 		}
 
 		bool test_playback_controls( ) {
@@ -775,6 +819,7 @@ namespace p2sr::tests {
 		    { "boards player pbs", test_boards_player_pbs },
 		    { "boards watch", test_boards_watch },
 		    { "boards demo watch", test_demo_watch },
+		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },
 		    { "boards cm board tab", test_cm_board_tab },
 		};

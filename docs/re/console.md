@@ -1,0 +1,209 @@
+# Console
+
+Issue #276: the client's own console. It needs three things from the game: every line printed to
+the console (the output capture), the list of console commands and variables (completion), and
+a way to keep the game's console panel from showing (the takeover). Format: [README](README.md).
+All of it was read with REA (Ghidra 12.1.2 provider) on copies of the shipped binaries; the
+sessions were closed before an export, so the Evidence IDs below are the record (first 12 hex
+digits).
+
+## Binaries
+
+| OS | File | SHA-256 | Notes |
+|---|---|---|---|
+| Windows | `bin/vstdlib.dll` | `4558d3644633d896b9cf31127bf6f3a5d66e985fdc90b966e86c24d89c2bad94` | image base `0x10000000` |
+| Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | image base `0x10000000` |
+| Linux | `bin/linux32/libvstdlib.so` | `e75a31ddabdd225d` (first 16) | #287, IDA 9 (idalib): REA's Ghidra provider reads only PE files on this host |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e` (first 16) | #287 |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9` (first 16) | #287: `GameConsole004` and `CreateInterface` checked |
+
+The design choice: the output capture uses a public interface, like a tier0 logging listener
+would, but one that receives exactly what the console panel receives (the same text, the same
+colours and the same developer split), so nothing is hooked for it. Only the takeover hooks,
+and it hooks two VMT slots.
+
+---
+
+### ICvar display functions (the output capture)
+
+- **Module:** `vstdlib.dll` (Windows); `libvstdlib.so` (Linux).
+- **Function:** `CCvar`, the object behind `VEngineCvar007`. Its `InstallConsoleDisplayFunc`
+  appends an `IConsoleDisplayFunc*` to a `CUtlVector` at `this+0x18` (`0x10005e10`), and
+  `RemoveConsoleDisplayFunc` removes it from the same vector (`0x100058b0`). The colour print
+  (`0x100058d0`) and the plain print (`0x10003870`) format the text once into a 8 KB buffer and
+  call every display function in that vector (count at `this+0x24`). Prints made off the main
+  thread are queued and replayed later through the same three print slots (`0x10005780`: kinds
+  0, 1 and 2 call `vtable+0x60`, `+0x64` and `+0x68`), so every line reaches the display
+  functions in order.
+- **Used by:** `src/engine/interfaces/cvar.h` (`install_console_display_func_slot` 22,
+  `remove_console_display_func_slot` 23), `src/engine/console_capture.cpp: ConsoleCapture`.
+- **Signature (Windows):** none; VMT slots 22 and 23 of `VEngineCvar007`. The display function
+  is called through slots 0 `ColorPrint( const Color&, const char* )`, 1 `Print`, 2 `DPrint`
+  and 3 `GetConsoleText( char*, size_t )`, the public SDK's `IConsoleDisplayFunc` order, which
+  the print loop above matches (slot 0 for the colour print, slot 1 for the plain one).
+- **Signature (Linux):** the same slots (#287). `CCvar`'s vtable in `libvstdlib.so` starts at
+  `0x45770`: slot 22 (`0x127a0`) appends the display function to the list at `+0x18`, slot 23
+  (`0x11b70`) removes it. No destructor before them.
+- **Matches:** n/a (interface slots).
+- **How found:** string `VEngineCvar007` (`0x100233b8`) → its one code reference in the
+  interface's factory check (`0x10001d40`) → the `CCvar` vtable that check sits in (read at
+  `0x1002378c`) → slots 22 and 23 → their bodies, then the print functions that walk the same
+  vector.
+- **Evidence:** `search_strings` ev_eb65eb10e714, `xrefs` ev_944ea371b99d and ev_33f4bcaf04e4,
+  `procedure_pseudo_code` ev_0550ff986158 (`0x10001d40`), `read_bytes` ev_bf93a75ddfff (the
+  vtable), ev_cc36b62ac45f (`0x10005e10`), ev_d08079a2e99b (`0x100058b0`), ev_33c1388dbb8e
+  (`0x100058d0`), ev_102d5f538cb9 (`0x10003870`), ev_c07ead3456ea (`0x10005780`).
+- **Confidence:** observed (Windows).
+- **Status:** verified (Windows, static).
+- **Risks:** a vstdlib update that reorders `ICvar`. The calls go through the interface the
+  bridge already uses for commands; if it is missing the capture doesn't install, p2sr_status
+  lists `engine bridge: the console's output can't be captured`, and the game's own console
+  stays as it was.
+
+### ICvar::FindVar
+
+- **Module:** `vstdlib.dll`.
+- **Function:** `FindVar` (`0x10001da0`): finds the command base by name through slot 13
+  (`FindCommandBase`, `vtable+0x34`) and answers null when the base's `IsCommand` (its slot 1)
+  is true, so it never hands back a command as a variable.
+- **Used by:** `src/engine/interfaces/cvar.h` (`find_var_slot` 15),
+  `EngineBridge::console_variable` (the value a completion shows).
+- **Signature (Windows):** VMT slot 15.
+- **Signature (Linux):** slot 15 (`0x11860`, #287): `FindCommandBase` through `vtable+0x34`
+  (slot 13) and null when the base's `IsCommand` (`+8` there: `ConCommandBase` has GCC's
+  destructor pair) says true. The client calls only `FindVar`, at the same slot.
+- **How found:** the `CCvar` vtable above, slot 15.
+- **Evidence:** `procedure_pseudo_code` ev_1bb258c283c0.
+- **Confidence:** observed (Windows).
+- **Status:** verified (Windows, static).
+- **Risks:** as above; null makes a suggestion show no value.
+
+### cvar_command_list
+
+- **Module:** `vstdlib.dll`.
+- **Function:** `RegisterConCommand` (`0x10006480`): a new command base's `m_pNext` (`+4`)
+  takes the old head at `this+0x30`, and the base becomes the head. So `CCvar+0x30` is the head
+  of a singly linked list of every registered command and variable, linked through `+4`, the
+  `con_command_base_t` layout `src/engine/console_commands.h` already uses.
+- **Used by:** `engine_signatures_t::cvar_command_list` (`0x30` on Windows),
+  `src/engine/console_capture.cpp: visit_console_commands`, which walks it (at most 32768
+  entries) when the console opens, for completion.
+- **Signature (Windows):** offset `0x30`.
+- **Signature (Linux):** offset `0x30` (#287). `libvstdlib.so`'s slot 9 (`0x136b0`) hands a
+  new base to `0x133c0`, which stores the old head at `CCvar+0x30` (`a1[12]`) in the base's
+  `+4` and makes the base the head. The base's `+8` (registered), `+0x10` (help) and `+0x14`
+  (flags) match `con_command_base_t`, so the walk reads the same fields.
+- **How found:** slot 9 (`RegisterConCommand`) of the `CCvar` vtable.
+- **Evidence:** `procedure_pseudo_code` ev_c3996d7994de.
+- **Confidence:** observed (Windows).
+- **Status:** verified (Windows, static).
+- **Risks:** a different `CCvar` layout would make the walk read the wrong field; the walk stops
+  at a null `m_pNext` or the entry cap, and only names with text are listed.
+
+### IEngineVGui::ShowConsole and the console commands
+
+- **Module:** `engine.dll` (Windows); `engine.so` (Linux).
+- **Function:** the `toggleconsole` command (callback `0x100bf8a0`, registered with the name at
+  `0x1036cf74` by the static initialiser at `0x1032f6c0`) asks `IEngineVGui::IsConsoleVisible`
+  (slot 18); visible, it calls `HideConsole` (slot 17) and `HideGameUI` (slot 15); otherwise it
+  goes on to `showconsole`'s path, which ends in `ShowConsole` (slot 16). `CEngineVGui::ShowConsole`
+  (`0x10216ce0`) calls its own slot 3 (`ActivateGameUI`, which pauses a level) and then the
+  game console's `Activate` (`g_pGameConsole` at `0x106b89e4`, its `vtable+4`). `HideConsole`
+  (`0x10216cc0`) calls the game console's `vtable+0xc`; `IsConsoleVisible` (`0x10216d00`)
+  answers `IsGameUIVisible` (slot 2) and the game console's `vtable+0x14`. The vtable slice
+  read at `0x1039d490` lists slots 15 to 20: `0x10216b70`, `0x10216ce0`, `0x10216cc0`,
+  `0x10216d00`, `0x10216d30`, `0x10216fe0`.
+- **Used by:** `frontend_signatures_t::engine_vgui_show_console_slot` (16),
+  `src/frontend/console_takeover.cpp: ConsoleTakeover::ShowConsole`, which hands the request
+  to the client's console and returns before `ActivateGameUI`, so nothing pauses.
+- **Signature (Windows):** VMT slot 16 of `VEngineVGui001`.
+- **Signature (Linux):** slot 17 (#287), one later than Windows after GCC's destructor pair.
+  `VEngineVGui001`'s vtable is `0x7c1938`: slot 17 (`0x58aed0`) runs its own `+0x10`
+  (`ActivateGameUI`, slot 4) and then the game console's `vtable+8`; 18 (`0x58a180`,
+  `HideConsole`) calls the console's `vtable+0x10`; 19 (`0x58ad30`, `IsConsoleVisible`)
+  checks `IsGameUIVisible` (its `+0xc`, slot 3) and the console's `vtable+0x18`. The console
+  pointer is `0xc3a678`.
+- **How found:** the strings `toggleconsole`, `showconsole`, `hideconsole` → the command
+  registration → the callbacks' calls through the engine VGui interface (read as bytes; Ghidra
+  had no function at `0x100bf8a0`) → the vtable slots → their bodies.
+- **Evidence:** `search_strings` ev_3d4d92b59946, `xrefs` ev_4ba2a844bef3, `read_bytes`
+  ev_4164ef19df14 (registration), ev_2716bc1872a1 and ev_8a9dcbb6e2ed (the callbacks),
+  ev_6474690478b6 (vtable slice), `procedure_pseudo_code` ev_212a3b6fc900 (`0x10216ce0`),
+  ev_f03b8bdc3272 (`0x10216cc0`), ev_1c0a5b9337a3 (`0x10216d00`).
+- **Confidence:** observed (Windows).
+- **Status:** verified (Windows, static); in game through `tests/game/console.cfg`.
+- **Risks:** an engine update moving the slot. The hook is a VMT swap of one slot; when the
+  interface isn't found the takeover reports it in p2sr_status and the stock path stays.
+
+### IGameConsole (GameConsole004)
+
+- **Module:** the game console panel, behind the interface `GameConsole004`, which the engine
+  gets from the GameUI factory in `CEngineVGui` start-up (`0x10219aa0`; the string at
+  `0x1039de9c`); in Portal 2 GameUI is part of `client.dll`.
+- **Function:** slot 1 `Activate` shows the panel, slot 3 `Hide` hides it, slot 5
+  `IsConsoleVisible`, as the engine calls them (`vtable+4`, `+0xc`, `+0x14` above). Start-up
+  (`0x10219aa0`) also calls the panel directly, without `ShowConsole`, which is where
+  `-console` shows it; the engine drops the pointer at shutdown (`0x10217730`).
+- **Used by:** `frontend_signatures_t::game_console_*`; `ConsoleTakeover` hooks `Activate` as
+  the backstop for the start-up path and, when the hooks go in, hides a panel that is already
+  up and opens the client's console instead.
+- **Signature (Windows):** `"GameConsole004"` from `client.dll`'s `CreateInterface`; slots 1,
+  3 and 5.
+- **Signature (Linux):** `"GameConsole004"` from `client.so` (the name is there, and the module
+  exports `CreateInterface`); slots 2, 4 and 6 (#287), one later than on Windows: the engine's
+  `ShowConsole`, `HideConsole` and `IsConsoleVisible` call the console at `vtable+8`, `+0x10`
+  and `+0x18`.
+- **How found:** the engine's uses of `g_pGameConsole` (xrefs of `0x106b89e4`) in the
+  functions above; the panel's own module wasn't opened.
+- **Evidence:** `xrefs` ev_0a2355f2d74d, `search_strings` ev_cbf56dd0c4aa,
+  `procedure_pseudo_code` ev_d0b61aea624a (`0x10217730`), `resolve_containing_procedure`
+  ev_2720cdace250 (`0x10219aa0`).
+- **Confidence:** observed for the slots (from the engine's calls); inferred for the module:
+  that `client.dll` exports `GameConsole004` follows from GameUI living in the client, and
+  `ConsoleTakeover` checks it at runtime (it reports and stays off when the interface isn't
+  there).
+- **Status:** verified (Windows, static), in game through `tests/game/console.cfg`.
+- **Risks:** as for `ShowConsole`.
+
+### Key releases (`Key_Event`)
+
+Issue #288: a movement key held while the client's console opened in a map kept the player
+moving.
+
+- **Module:** `engine.dll` (Windows); `engine.so` (Linux).
+- **Function:** `Key_Event` (`0x101a82e0`, `keys.cpp` by its own allocation tag), which
+  every input event goes through. Each key code has an 8-byte entry at `0x1068ecf8`: the bind
+  string, then a flags byte whose bit 3 says the key is down and whose low three bits name the
+  handler that took its press. An event that doesn't change bit 3 is dropped. A press is
+  offered to the handlers in turn through `0x101a8240`, which records the one that took it;
+  a release (event type 1) goes only to that recorded handler and then clears it, or nowhere
+  when none took the press. Handler 1 is the game's binds (`0x101a80c0`): a press of a `+`
+  bind runs `"%s %i\n"` (`+forward 87`), its release `"-%s %i\n"` (`-forward 87`).
+  So while the game's console (or any VGUI panel) has the keys, a key held from before still
+  ends its `+` command when it is let go.
+- **What the client does:** a screen of the client's consumes presses at the window, so the
+  engine never records them; their releases are ignored there. The window layer used to
+  consume the releases too, so a key pressed in the game and let go over the client's console
+  never reached `Key_Event`: `+forward` stayed on, and the next press was dropped as "no
+  change". `os::always_reaches_game` (`os/window.h`) now hands every key release to the
+  game, as it did focus changes, so the engine ends what it started, exactly as with its own
+  console. Nothing is hooked.
+- `CEngineVGui::ActivateGameUI` (`0x102178d0`, which `ShowConsole` calls first) also calls
+  `IBaseClientDLL` slot 18 (`IN_ClearStates`) through the client pointer at `0x105001d8`,
+  but that doesn't let go of `+` buttons: calling it when the client's console opened left a
+  `+forward` on (`tests/game/console.cfg`, frame lines `buttons=0x8` after the open), so
+  the client doesn't call it.
+- **Signature (Windows / Linux):** none needed.
+- **How found:** the string `-%s %i\n` (`0x1038b1a8`) → its one reference in the bind
+  handler `0x101a80c0` → its one caller `Key_Event` → the handler dispatch `0x101a8240`.
+- **Evidence:** `search_strings` ev_a0efd649de95, `xrefs` ev_17c1719a204a and
+  ev_e03893f2aaf8, `procedure_pseudo_code` ev_01b0f6d2142f (`0x101a80c0`), ev_611fb4d30639
+  (`0x101a82e0`), ev_e41337191775 (`0x101a8240`), ev_73d275fa3881 (`0x102178d0`),
+  ev_c057ee5fc033 (`0x101f6d90`), ev_ac2044bc389a (`0x1007b410`, the client pointer).
+- **Confidence:** observed (Windows, static). Linux: same engine source; the key release path
+  itself wasn't traced in `engine.so` (#287 covered the takeover and the command list).
+- **Status:** verified (Windows, static). A real key held over the console needs a person to
+  try; the test runner can't press keys.
+- **Risks:** none from the engine: a release for a key it never saw pressed is dropped by the
+  bit-3 check. Windows' own `WM_KEYUP` / `WM_SYSKEYUP` handling sees releases it may not
+  have seen pressed, which it ignores.
