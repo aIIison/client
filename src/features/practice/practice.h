@@ -24,6 +24,12 @@ namespace p2sr::practice {
 	inline constexpr const char* bookmark_save_key_setting{ "bookmark_save_key" };
 	inline constexpr const char* bookmark_load_key_setting{ "bookmark_load_key" };
 	inline constexpr const char* segment_key_setting{ "segment_key" };
+	// #269: the rest of the tools without the console.
+	inline constexpr const char* bookmark_slot_setting{ "bookmark_slot" };
+	inline constexpr const char* noclip_key_setting{ "noclip_key" };
+	inline constexpr const char* timescale_key_setting{ "timescale_key" };
+	inline constexpr const char* timescale_setting{ "practice_timescale" };
+	inline constexpr const char* loop_key_setting{ "segment_loop_key" };
 
 	using print_fn_t = void ( * )( void* context, const char* line );
 
@@ -83,6 +89,11 @@ namespace p2sr::practice {
 		static void on_save_key( void* context );
 		static void on_load_key( void* context );
 		static void on_segment_key( void* context );
+		static void on_noclip_key( void* context );
+		static void on_timescale_key( void* context );
+		static void on_loop_key( void* context );
+		// a key's message: the console, and a toast the player sees.
+		static void key_say( void* context, const char* line );
 
 		// whether the tool may act now; says why not through print.
 		bool allowed( feature_t row, const char* tool, print_fn_t print, void* context ) const;
@@ -94,6 +105,9 @@ namespace p2sr::practice {
 		bool         to_segment_start( );
 		void         stop_segment( );
 		setting_id_t key_setting( const char* name, const char* label, const char* description );
+		setting_id_t number_setting( const setting_info_t& info );
+		// the bookmark the Save and Load keys use, 1 to 9.
+		std::size_t bookmark_slot( ) const noexcept;
 
 		practice_sources_t m_sources{ };
 		bool               m_installed{ };
@@ -101,5 +115,7 @@ namespace p2sr::practice {
 		SegmentLoop        m_loop;
 		Restore            m_restore;
 		bool               m_listening_frame{ };
+		setting_id_t       m_slot_setting{ invalid_setting };
+		setting_id_t       m_timescale_setting{ invalid_setting };
 	};
 }
