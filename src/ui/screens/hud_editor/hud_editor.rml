@@ -161,6 +161,43 @@
 			background-color: #FFFFFF1F;
 		}
 
+		/* the layout picker (#336): the theme's segmented control at the
+		   bar's height. the dot marks the layout the mode uses now. */
+		.segmented.compact {
+			gap: 2dp;
+			padding: 3dp;
+			border-radius: 10dp;
+		}
+
+		.segmented.compact .segment {
+			height: 28dp;
+			line-height: 28dp;
+			padding: 0dp 12dp;
+			border-radius: 7dp;
+			font-size: 13dp;
+		}
+
+		.in-use {
+			display: inline-block;
+			width: 6dp;
+			height: 6dp;
+			margin-left: 6dp;
+			margin-bottom: 2dp;
+			border-radius: 3dp;
+			background-color: #5B9DFF;
+			opacity: 0;
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.in-use.on {
+			opacity: 1;
+		}
+
+		.hint .in-use {
+			margin-left: 0dp;
+			margin-right: 6dp;
+		}
+
 		.switch {
 			display: flex;
 			flex-direction: row;
@@ -219,7 +256,12 @@
 
 	<div class="bar-track">
 		<div class="bar-row" data-class-bottom="bar_bottom"><div class="bar" data-class-passive="bar_passive">
-			<span class="strong">HUD layout</span>
+			<div class="segmented compact">
+				<div class="segment" data-class-selected="layout == 0" data-event-click="pick_layout(0)">Challenge mode<span class="in-use" data-class-on="active_layout == 0"/></div>
+				<div class="segment" data-class-selected="layout == 1" data-event-click="pick_layout(1)">Fullgame<span class="in-use" data-class-on="active_layout == 1"/></div>
+				<div class="segment" data-class-selected="layout == 2" data-event-click="pick_layout(2)">Practice<span class="in-use" data-class-on="active_layout == 2"/></div>
+			</div>
+			<span class="hint" data-if="!has_selection"><span class="in-use on"/>In use now</span>
 			<div class="bar-gap"/>
 			<span class="hint" data-if="!has_selection"><span class="kbd">Alt</span>No snapping</span>
 			<span class="hint" data-if="!has_selection"><span class="kbd">Tab</span>Next</span>
@@ -230,7 +272,7 @@
 			<div class="button small compact" data-if="has_selection" data-event-click="reset()">Reset</div>
 			<div class="bar-gap"/>
 			<div class="switch" data-event-click="show_hidden()"><div class="toggle" data-class-on="show_hidden"><div class="toggle-knob"/></div><span>Show hidden</span></div>
-			<div class="button small compact" data-event-click="reset_all()">Reset all</div>
+			<div class="button small compact" data-event-click="reset_all()">Reset layout</div>
 			<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
 			<div class="button small compact" data-event-click="cancel()">Cancel</div>
 			<div class="button small compact primary" data-event-click="done()">Done</div>

@@ -506,7 +506,7 @@ namespace p2sr::tests {
 			return moving && total == 900 && horizontal == 0 && vertical == -900 && fill == 100;
 		}
 
-		// elements get a visibility and position in the config; any RML document can be one.
+		// elements get a placement per layout in the config (#336); any RML document can be one.
 		bool test_hud_registry( ) {
 			Ui               ui;
 			Config           config;
@@ -516,14 +516,15 @@ namespace p2sr::tests {
 			const bool added = registry.add( { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.8f, true } ) && registry.add( { "mod_chip", "C:/mods/x/chip.rml", "Chip", 0.1f, 0.1f, false } ) &&
 			                   !registry.add( { "speed", "other.rml", "Again", 0.0f, 0.0f, true } ) && !registry.add( { "Bad Id", "x.rml", "Bad", 0.0f, 0.0f, true } );
 
-			const setting_id_t visible  = config.find( "hud_speed_visible" );
-			const setting_id_t x        = config.find( "hud_speed_x" );
-			const setting_id_t hidden   = config.find( "hud_mod_chip_visible" );
-			const bool         settings = visible != invalid_setting && config.toggle( visible ) && x != invalid_setting && std::fabs( config.decimal( x ) - 0.4f ) < 1e-6f &&
-			                      hidden != invalid_setting && !config.toggle( hidden ) && std::strcmp( config.info( visible )->m_section, "HUD" ) == 0;
+			const setting_id_t speed    = config.find( "hud.cm.speed" );
+			const setting_id_t hidden   = config.find( "hud.practice.mod_chip" );
+			const bool         settings = speed != invalid_setting && std::strcmp( config.text( speed ), "1 top_left 0.4 0.8" ) == 0 && hidden != invalid_setting &&
+			                      std::strcmp( config.text( hidden ), "0 top_left 0.1 0.1" ) == 0 && std::strcmp( config.info( speed )->m_section, "HUD" ) == 0 &&
+			                      config.find( "hud.fullgame.speed" ) != invalid_setting;
 
-			// changing a setting reapplies; out-of-range positions are refused by the config.
-			const bool changed = config.set_toggle( visible, false ) && config.set_decimal( x, 0.5f ) && !config.set_decimal( x, 1.5f );
+			// changing a setting reapplies; text no placement reads keeps the last one.
+			const bool changed = config.set_text( speed, "0 top_left 0.5 0.8" ) && !registry.visible( 0 ) && std::fabs( registry.layout( 0 ).m_x - 0.5f ) < 1e-6f &&
+			                     config.set_text( speed, "1 nowhere 2 x" ) && !registry.visible( 0 ) && std::fabs( registry.layout( 0 ).m_x - 0.5f ) < 1e-6f;
 			const bool removed = registry.remove_element( "mod_chip" ) && !registry.remove_element( "mod_chip" ) && registry.count( ) == 1;
 			registry.remove( );
 
@@ -1353,13 +1354,14 @@ namespace p2sr::tests {
 			return typing && enter && left && partial && decimal && whole && row && std::strcmp( row->m_value, "2" ) == 0;
 		}
 
-		// HUD placement belongs to the HUD layout editor (#310): an element's
-		// anchor and position stay in the config but no row lists them, in
-		// its section or in a search; its other settings stay.
+		// what an element shows and where belongs to the HUD layout editor
+		// (#310, #336): its layouts' settings and the ones from before the
+		// layouts stay in the config, but no row lists them, in its section
+		// or in a search; the HUD's other settings stay.
 		bool test_settings_placement_rows( ) {
-			const bool names = hud::placement_setting( "hud_timer_x" ) && hud::placement_setting( "hud_timer_y" ) && hud::placement_setting( "hud_value_chip_anchor" ) &&
-			                   !hud::placement_setting( "hud_timer_visible" ) && !hud::placement_setting( "hud_inputs_hold" ) && !hud::placement_setting( "timer_x" ) &&
-			                   !hud::placement_setting( "hud_x" ) && !hud::placement_setting( nullptr );
+			const bool names = hud::single_layout_setting( "hud_timer_x" ) && hud::single_layout_setting( "hud_timer_y" ) && hud::single_layout_setting( "hud_value_chip_anchor" ) &&
+			                   hud::single_layout_setting( "hud_timer_visible" ) && !hud::single_layout_setting( "hud_inputs_hold" ) && !hud::single_layout_setting( "timer_x" ) &&
+			                   !hud::single_layout_setting( "hud_x" ) && !hud::single_layout_setting( nullptr );
 
 			Config           config;
 			Ui               ui;
@@ -1372,10 +1374,10 @@ namespace p2sr::tests {
 			std::size_t hud = 0;
 			while( hud < *model.section_count( ) && std::strcmp( model.sections( )[ hud ].m_label, "HUD" ) != 0 )
 				++hud;
-			const bool shown = model.select( hud ) && settings_row( model, "Timer" ) && settings_row( model, "Inputs: shortest press shown" ) &&
-			                   !settings_row( model, "Timer anchor" ) && !settings_row( model, "Timer position (across)" ) && !settings_row( model, "Timer position (down)" );
-			model.set_query( "position" );
-			const bool searched = *model.row_count( ) == 0 && config.find( "hud_timer_x" ) != invalid_setting && config.find( "hud_timer_anchor" ) != invalid_setting;
+			const bool shown = model.select( hud ) && settings_row( model, "Inputs: shortest press shown" ) && !settings_row( model, "Timer" ) &&
+			                   !settings_row( model, "Timer (Challenge mode)" ) && !settings_row( model, "Timer_anchor" ) && !settings_row( model, "Timer_x" );
+			model.set_query( "timer" );
+			const bool searched = *model.row_count( ) == 0 && config.find( "hud.cm.timer" ) != invalid_setting && config.find( "hud_timer_anchor" ) != invalid_setting;
 
 			return names && shown && searched;
 		}

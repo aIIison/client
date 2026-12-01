@@ -77,6 +77,7 @@ namespace p2sr::hud {
 		             ui.bind_toggle( m_model, "show_hidden", &m_show_hidden ) && ui.bind_toggle( m_model, "has_selection", &m_has_selection ) &&
 		             ui.bind_toggle( m_model, "selected_visible", &m_selected_visible ) && ui.bind_toggle( m_model, "bar_bottom", &m_bar_bottom ) &&
 		             ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "bar_passive", &m_bar_passive ) &&
+		             ui.bind_integer( m_model, "layout", &m_layout ) && ui.bind_integer( m_model, "active_layout", &m_active_layout ) &&
 		             ui.bind_text( m_model, "selected_label", m_selected_label, sizeof( m_selected_label ) ) &&
 		             ui.bind_text( m_model, "selected_detail", m_selected_detail, sizeof( m_selected_detail ) );
 
@@ -116,6 +117,11 @@ namespace p2sr::hud {
 		event( "reset_all", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->reset_all( );
 		} );
+		event( "pick_layout", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t layout{ };
+			if( argument_number( arguments, count, layout ) && layout >= 0 && static_cast< std::size_t >( layout ) < layout_count )
+				static_cast< HudEditor* >( context )->pick_layout( static_cast< layout_id_t >( layout ) );
+		} );
 		event( "toggle_bar", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->toggle_bar( );
 		} );
@@ -151,11 +157,15 @@ namespace p2sr::hud {
 		if( m_open )
 			return true;
 
-		// what Cancel goes back to.
+		// what Cancel goes back to: every layout.
 		HudRegistry& elements = registry( );
 		m_saved.clear( );
-		for( std::size_t index = 0; index < elements.count( ); ++index )
-			m_saved.push_back( { elements.element( index )->m_id, elements.layout( index ), elements.visible( index ) } );
+		for( std::size_t index = 0; index < elements.count( ); ++index ) {
+			saved_t saved{ elements.element( index )->m_id, { } };
+			for( std::size_t layout = 0; layout < layout_count; ++layout )
+				saved.m_places[ layout ] = elements.placement( index, static_cast< layout_id_t >( layout ) );
+			m_saved.push_back( saved );
+		}
 
 		m_closed         = closed;
 		m_closed_context = context;
@@ -165,12 +175,16 @@ namespace p2sr::hud {
 		m_show_hidden    = true;
 		m_item_count     = 0;
 		m_bar_hidden     = false;
+		// on the layout in use.
 		m_sources.m_hud->set_preview( true );
-		for( std::size_t index = 0; index < elements.count( ); ++index )
-			show_element( index );
+		m_active_layout = static_cast< std::int32_t >( m_sources.m_hud->layout( ) );
+		m_layout        = m_active_layout;
+		elements.set_reveal( m_show_hidden );
+		elements.select( m_sources.m_hud->layout( ), m_sources.m_hud->clock( ), false );
 
 		Ui& ui = *m_sources.m_ui;
 		if( !ui.open( screen_id ) && !ui.showing( screen_id ) ) {
+			elements.set_reveal( false );
 			m_sources.m_hud->set_preview( false );
 			elements.apply( );
 			return false;
@@ -207,8 +221,8 @@ namespace p2sr::hud {
 				if( elements.element( index )->m_id != saved.m_id )
 					continue;
 
-				elements.set_layout( index, saved.m_layout );
-				elements.set_visible( index, saved.m_visible );
+				for( std::size_t layout = 0; layout < layout_count; ++layout )
+					elements.set_placement( index, static_cast< layout_id_t >( layout ), saved.m_places[ layout ] );
 			}
 		}
 		if( m_sources.m_config )
@@ -223,6 +237,8 @@ namespace p2sr::hud {
 			m_sources.m_ui->close( screen_id );
 		m_open     = false;
 		m_dragging = false;
+		// back to the layout in use, hidden elements hidden.
+		registry( ).set_reveal( false );
 		m_sources.m_hud->set_preview( false );
 		registry( ).apply( );
 
@@ -286,6 +302,11 @@ namespace p2sr::hud {
 		m_item_count = count;
 		if( m_selected >= static_cast< std::int32_t >( count ) )
 			select( -1 );
+
+		// the picker marks the layout in use, which a mode change may move.
+		const auto active = static_cast< std::int32_t >( m_sources.m_hud->layout( ) );
+		changed           = changed || active != m_active_layout;
+		m_active_layout   = active;
 		if( !changed )
 			return;
 
@@ -452,8 +473,20 @@ namespace p2sr::hud {
 		commit( static_cast< std::size_t >( m_selected ), { box.m_x + x, box.m_y + y, box.m_width, box.m_height } );
 	}
 
+	void HudEditor::pick_layout( layout_id_t layout ) {
+		if( !m_open || m_dragging || static_cast< std::size_t >( layout ) >= layout_count )
+			return;
+
+		m_layout = static_cast< std::int32_t >( layout );
+		registry( ).select( layout, m_sources.m_hud->clock( ), true );
+		refresh( );
+		describe( );
+		publish( );
+	}
+
 	void HudEditor::set_show_hidden( bool show ) {
 		m_show_hidden = show;
+		registry( ).set_reveal( show );
 		for( std::size_t index = 0; index < registry( ).count( ); ++index )
 			show_element( index );
 		if( m_selected >= 0 && !show && !registry( ).visible( static_cast< std::size_t >( m_selected ) ) )

@@ -16,7 +16,9 @@ namespace p2sr::sandbox {
 
 	SampleHud::~SampleHud( ) {
 		m_editor.remove( );
+		m_fullgame_hud.remove( );
 		m_hud.remove( );
+		m_fullgame.remove( );
 		m_link.remove( );
 		m_timer.remove( );
 		m_attempts.remove( );
@@ -27,7 +29,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleHud::start( const std::string& badge, bool coop, bool grow, const std::string& compare ) {
+	bool SampleHud::start( const std::string& badge, bool coop, bool grow, const std::string& compare, const std::string& layout ) {
 		m_grow = grow;
 		std::error_code error;
 		const auto      path = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_hud_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
@@ -45,6 +47,16 @@ namespace p2sr::sandbox {
 		pb.m_started_at = 1;
 		const split_t splits[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
 		m_store.record_attempt( pb, splits, 3 );
+
+		// --hud fullgame: a fullgame PB whose first two maps took 1:30.00 and 2:45.00.
+		attempt_t fullgame_pb{ };
+		std::snprintf( fullgame_pb.m_map, sizeof( fullgame_pb.m_map ), "sp_a1_intro1" );
+		std::snprintf( fullgame_pb.m_category, sizeof( fullgame_pb.m_category ), "fullgame:sp" );
+		fullgame_pb.m_result     = attempt_result_t::finished;
+		fullgame_pb.m_ticks      = 300000;
+		fullgame_pb.m_started_at = 1;
+		const split_t fullgame_splits[]{ { "Container Ride", 5400 }, { "Portal Carousel", 9900 } };
+		m_store.record_attempt( fullgame_pb, fullgame_splits, 2 );
 
 		// this session so far: resets on the way to Button (twice), Entry and
 		// Exit, and finishes in 9.83 and 9.52. the session stats count them
@@ -122,18 +134,49 @@ namespace p2sr::sandbox {
 		sources.m_timer    = &m_timer;
 		sources.m_attempts = &m_attempts;
 		sources.m_link     = coop ? &m_link : nullptr;
-		if( !m_hud.install( sources ) )
+		// the fullgame timer's element joins the HUD as in the client; the
+		// layouts decide where it shows.
+		if( !m_hud.install( sources ) || !m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) ||
+		    !m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) )
 			return false;
 
-		const run_mode::badge_t shown = sample_badge( badge, sample_mode( badge ) );
+		// --hud practice: practice mode, which the badge says too.
+		const std::string       badge_state = badge.empty( ) && layout == "practice" ? "practice" : badge;
+		const run_mode_t        mode        = sample_mode( badge_state );
+		const run_mode::badge_t shown       = sample_badge( badge_state, mode );
 		m_hud.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		if( mode == run_mode_t::practice )
+			m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
+
+		m_state.m_interval_per_tick = 1.0f / 60.0f;
+		m_state.m_demo_recording    = !grow;
+		m_state.m_player.m_known    = true;
+
+		// --hud fullgame: a run 2.32 behind after Portal Carousel, now in Portal Gun.
+		if( layout == "fullgame" ) {
+			const auto play = [ & ]( const char* map, std::int32_t from, std::int32_t to ) {
+				std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "%s", map );
+				m_events.dispatch( map_loaded_event_t{ map } );
+				m_events.dispatch( level_start_event_t{ map, from } );
+				if( from > 0 )
+					m_events.dispatch( entity_input_event_t{ "camera_intro", "point_viewcontrol", "TeleportToView", "", from } );
+				m_state.m_tick = to;
+				m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
+				m_events.dispatch( level_end_event_t{ map, to } );
+			};
+			play( "sp_a1_intro1", 100, 100 + 5300 );
+			play( "sp_a1_intro2", 0, 4739 );
+			std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro3" );
+			m_events.dispatch( map_loaded_event_t{ m_state.m_map } );
+			m_events.dispatch( level_start_event_t{ m_state.m_map, 0 } );
+			m_state.m_tick = 0;
+			m_fullgame_run = true;
+			return true;
+		}
 
 		// a run of Portal Carousel 7.31 in, two splits done, ahead of the PB.
 		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro2" );
-		m_state.m_interval_per_tick = 1.0f / 60.0f;
-		m_state.m_challenge_mode    = true;
-		m_state.m_demo_recording    = !grow;
-		m_state.m_player.m_known    = true;
+		m_state.m_challenge_mode = true;
 		timer::comparison_t comparison{ };
 		if( timer::comparison_named( compare.c_str( ), comparison ) )
 			m_timer.set_comparison( comparison );
@@ -160,6 +203,8 @@ namespace p2sr::sandbox {
 			m_state.m_tick += 600 * 60;
 			m_state.m_demo_recording = true;
 		}
+		if( m_fullgame_run )
+			++m_state.m_tick;
 		m_events.dispatch( frame_event_t{ m_frame, 1.0f / 60.0f, &m_state } );
 
 		// the editor opens once the HUD shows the run's values.

@@ -130,9 +130,10 @@ features that own them document as they land; a content mod can't create new dat
 
 The player moves every element, a mod's included, in the HUD layout editor (Settings > HUD >
 Edit layout, the pause menu, or `p2sr_hud_edit`). The `x` and `y` you declare are the element's
-default top-left corner; once moved, its place is saved in its own settings
-(`hud_<id>_anchor`, `_x`, `_y`) as an anchor (a corner, an edge or the centre) plus an offset, so
-it stays put at any resolution. The editor measures what the document draws from its corner, so
+default top-left corner, and it shows in every HUD layout (challenge mode, fullgame, practice) by
+default; once moved or hidden, its place in each layout is saved in that layout's setting
+(`hud.<layout>.<id>`) as an anchor (a corner, an edge or the centre) plus an offset, so it stays
+put at any resolution. The editor measures what the document draws from its corner, so
 keep the content there and sized to fit: the HUD template does this; a document without it
 gives its body `display: flex; flex-direction: column; align-items: flex-start;`.
 

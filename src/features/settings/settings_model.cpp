@@ -99,7 +99,7 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::listed( const setting_info_t& info ) noexcept {
-		return info.m_name && !std::strchr( info.m_name, '.' ) && !hud::placement_setting( info.m_name );
+		return info.m_name && !std::strchr( info.m_name, '.' ) && !hud::single_layout_setting( info.m_name );
 	}
 
 	// a mod's name from its manifest: the label of its switch on the Mods
