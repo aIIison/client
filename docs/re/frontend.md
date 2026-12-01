@@ -527,6 +527,44 @@ The copies were read with REA (Ghidra provider) and cross-checked in IDA (idalib
   `client.so` and `server.so`.
 - **Status:** verified on Windows in REA and in unit tests. In game: see the PR.
 
+### How the stock scoreboard pauses the game (#350)
+
+The run-finished panel takes the stock scoreboard's place, so it pauses the game the same way.
+No signature and no new hook: only console commands and the pause takeover's existing detour.
+
+- **Module:** `client.dll` (Windows, `1b22a500…`).
+- **The path.** The `leaderboard_open` callback (`0x103531e0`, above), given a nonzero first
+  argument, calls `0x102df440` (it only returns the address of a static object) and then
+  `0x102df540`. That helper
+  runs `gameui_activate` through `IVEngineClient` `+0x1a0` (slot 104, `ExecuteClientCmd`), then
+  locks the UI to the active split-screen slot (`+0x1fc`, then `0x102e0640`). Only after that
+  does the callback open its windows: type `0xe` (the in-game menu) and then the leaderboard
+  (`0x3b`, or `0x3c` when a global object's `+0x84` method says so), through `OpenWindow`
+  (`0x102fefa0`).
+- **So the pause is the GameUI's.** `gameui_activate` is the same command Esc queues (see "How
+  Esc pauses the game" above): the engine shows the GameUI and calls
+  `CGameUI::OnGameUIActivated`, which sends `setpause nomsg` and then reaches
+  `CBaseModPanel::OnGameUIActivated`. The scoreboard adds nothing of its own to the pause, and
+  the callback has no coop branch before it (the server sends `leaderboard_open 1` to every player);
+  whether `setpause` holds there is the engine's own rule, as for Esc.
+- **What the client does.** When the panel opens it runs `gameui_activate`, so the game pauses
+  exactly as behind the stock scoreboard. The pause takeover's detour on
+  `CBaseModPanel::OnGameUIActivated` returns without opening anything while the panel holds the
+  pause (`PauseTakeover::sources_t::m_keep_closed`), whatever the `pause_menu` row says, so
+  neither the client's pause menu nor the stock in-game menu opens over it. Restart, Watch
+  demo and Esc end the pause with `gameui_hide`, the stock Resume. Next chamber and Back leave
+  the map without it, as the stock scoreboard's buttons do: the map's end ends the pause, and
+  a `gameui_hide` right before the disconnect cost the hidden test game about 300 MB. Without the takeover's hook the
+  stock menu would open over the panel, so the panel doesn't pause then.
+- **Evidence (REA, Ghidra 12.1.2):** `procedure_pseudo_code` of the `leaderboard_open` callback
+  (`ev_b7e1e3e98180`), of `0x102df440` (`ev_6d1da54a5a46`) and of `0x102df540`
+  (`ev_be1a41413146`: the `gameui_activate` string passed to `+0x1a0`). The slot is
+  `sdk::IVEngineClient::execute_client_cmd_slot`.
+- **Linux:** not opened; no Linux binaries on the host. Nothing here is OS-specific: the commands
+  are the same on both OSes, and the takeover's detour exists for Linux (#160, #273).
+- **Confidence:** observed (static) on Windows; in the game, see `tests/game/cm_finish.ps1`
+  (`pause menu: closed, game paused, game ui up` behind the panel).
+
 ### The challenge mode leaderboard upload (`player_local_update_leaderboard`, #326)
 
 An illegal finish must never reach the boards, and test runs never submit. The upload isn't

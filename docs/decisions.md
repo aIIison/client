@@ -14,6 +14,19 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The run-finished panel pauses the game, and its demo ends at the finish
+**Decision:** finishing a challenge mode chamber pauses the game behind the client's
+run-finished panel, the way the stock scoreboard pauses it, until one of the panel's actions
+runs or the panel closes. The attempt's automatic demo stops at the finish itself, not when the
+level ends, and the panel's Watch demo plays that demo.
+**Means:** [#350](https://github.com/aIIison/client/issues/350): the panel runs the game's
+`gameui_activate` as the stock scoreboard's `leaderboard_open` does, which pauses the game
+(`setpause nomsg`), and the pause takeover opens no menu over it; Restart, Watch demo and Esc
+unpause with `gameui_hide`, and Next chamber and Back leave the map, which ends the pause
+(docs/re/frontend.md, "How the stock scoreboard pauses the game"). Demos files a finished
+attempt's demo at the game timer's finish, and Watch demo plays that file.
+`tests/game/cm_finish.ps1` checks the pause, the demo and Watch demo.
+
 ### 2026-12-01 · maintainer · Loads run uncapped
 **Decision:** like SourceAutoRecord, the client lifts the frame cap while a level loads and puts
 the player's own cap back once the load is over, however it ends. It is on by default, as one of

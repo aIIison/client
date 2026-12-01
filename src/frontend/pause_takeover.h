@@ -29,11 +29,17 @@ namespace p2sr {
 		// the detour couldn't install on this game; why, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
 
+		// a client screen paused the game through the GameUI itself, as the
+		// stock scoreboard does (the run-finished panel, #350): no menu
+		// opens over it, neither the client's nor the stock one.
+		using keep_closed_fn_t = bool ( * )( void* context );
+
 		struct sources_t {
-			Events*     m_events;
-			open_fn_t   m_open;
-			failed_fn_t m_failed;  // may be null
-			void*       m_context;
+			Events*          m_events;
+			open_fn_t        m_open;
+			failed_fn_t      m_failed;       // may be null
+			keep_closed_fn_t m_keep_closed;  // may be null
+			void*            m_context;
 		};
 
 		// how many frames apart the client module is looked for until it's loaded.

@@ -674,6 +674,8 @@ namespace p2sr::tests {
 		// what the panel's buttons did, in order.
 		struct finish_log_t {
 			std::string m_log;
+			bool        m_can_pause{ true };  // what m_pause answers
+			bool        m_paused{ };          // what m_paused answers
 		};
 
 		bool finish_action( void* context, const char* name ) {
@@ -794,10 +796,117 @@ namespace p2sr::tests {
 			return opened && skipped && no_demo && next && keys && closed && left && waits && browser && guest && escaped && !screen.open( view, true );
 		}
 
+		// the game pauses behind the panel like behind the stock scoreboard
+		// (#350): the pause starts as it opens, ends before any action runs
+		// and when the player closes it, and isn't ended twice: not after
+		// the map ended, nor after the game ended it itself (which closes
+		// the panel too). Without a pause, nothing is resumed.
+		bool test_cm_finish_pause( ) {
+			Ui                   ui;
+			Events               events;
+			finish_log_t         log;
+			cm::CmFinishScreen   screen;
+			cm::finish_actions_t actions{ };
+			actions.m_context = &log;
+			actions.m_restart = []( void* context ) {
+				return finish_action( context, "restart" );
+			};
+			actions.m_leave = []( void* context ) {
+				return finish_action( context, "leave" );
+			};
+			actions.m_watch = []( void* context, const char* ) {
+				return finish_action( context, "watch" );
+			};
+			actions.m_pause = []( void* context ) {
+				finish_action( context, "pause" );
+				return static_cast< finish_log_t* >( context )->m_can_pause;
+			};
+			actions.m_resume = []( void* context ) {
+				finish_action( context, "resume" );
+			};
+			actions.m_paused = []( void* context ) {
+				return static_cast< finish_log_t* >( context )->m_paused;
+			};
+			if( !screen.install( { &ui, &events, actions } ) )
+				return false;
+
+			cm::finish_input_t input{ };
+			input.m_map         = "sp_a1_intro3";
+			input.m_ticks       = 565;
+			input.m_previous_pb = no_time;
+			input.m_check       = { false, true, false, 0 };
+			input.m_saved       = true;
+			input.m_guarded     = true;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro3" );
+			const auto frame = [ & ] {
+				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			};
+
+			// opening pauses; the pause taking hold a few frames later keeps it open.
+			const bool paused = screen.open( view, true ) && screen.holding( ) && log.m_log == "pause;";
+			frame( );
+			log.m_paused = true;
+			frame( );
+			screen.open( view, true );
+			const bool held = screen.showing( ) && screen.holding( ) && log.m_log == "pause;";
+
+			// Restart and Watch unpause first, and so does Esc; Next leaves
+			// the map, whose pause ends with it, as the stock scoreboard's does.
+			screen.key( ui_key::r );
+			const bool restart = !screen.holding( ) && log.m_log == "pause;resume;restart;";
+			log.m_log.clear( );
+			screen.open( view, true );
+			screen.key( ui_key::w );
+			screen.open( view, true );
+			screen.key( ui_key::n );
+			screen.open( view, true );
+			screen.key( ui_key::escape );
+			const bool actions_resume = log.m_log == "pause;resume;watch;pause;leave;pause;resume;" && !screen.holding( );
+			log.m_log.clear( );
+			frame( );
+			copy_text( state.m_map, "sp_a1_intro3" );
+
+			// the map ending: nothing left to unpause.
+			screen.open( view, true );
+			state.m_loading = true;
+			frame( );
+			state.m_loading  = false;
+			const bool ended = !screen.showing( ) && !screen.holding( ) && log.m_log == "pause;";
+
+			// the game's UI hidden elsewhere (a second Esc the engine took): it closes, no second unpause.
+			log.m_log.clear( );
+			log.m_paused = false;
+			screen.open( view, true );
+			frame( );
+			const bool waits = screen.showing( ) && screen.holding( );
+			log.m_paused     = true;
+			frame( );
+			log.m_paused = false;
+			frame( );
+			const bool hidden = waits && !screen.showing( ) && !screen.holding( ) && log.m_log == "pause;";
+
+			// a pause that couldn't start is never ended.
+			log.m_log.clear( );
+			log.m_can_pause = false;
+			screen.open( view, true );
+			const bool unpaused = screen.showing( ) && !screen.holding( );
+			screen.key( ui_key::escape );
+			const bool none = unpaused && !screen.showing( ) && log.m_log == "pause;";
+
+			screen.remove( );
+			if( !( paused && held && restart && actions_resume && ended && hidden && none ) )
+				std::printf( "  paused=%d held=%d restart=%d actions=%d ended=%d hidden=%d none=%d (%s)\n", paused, held, restart, actions_resume, ended, hidden, none, log.m_log.c_str( ) );
+			return paused && held && restart && actions_resume && ended && hidden && none;
+		}
+
 		constexpr test_t tests[]{
 		    { "cm finish gate", test_cm_finish_gate },
 		    { "cm finish view", test_cm_finish_view },
 		    { "cm finish screen", test_cm_finish_screen },
+		    { "cm finish pause", test_cm_finish_pause },
 		    { "chamber pictures", test_chamber_pictures },
 		    { "chamber backdrop", test_chamber_backdrop },
 		    { "cm rows", test_cm_rows },
