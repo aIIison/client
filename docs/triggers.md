@@ -230,3 +230,22 @@ sar_on_load cond "var:__mtriggers_enable=1 & map=mp_coop_doors" sar_speedrun_cat
 commands with the same options (their order may differ). Every category file in the pinned
 portal2-mtriggers commit round-trips; the tests check the copies in `tests/data/triggers/`,
 and the whole set when a checkout is in `.tools/portal2-mtriggers`.
+
+## Split times for a recorded run (#256)
+
+A comparison against a run from a chamber's board (the WR) can show that run's own split
+times when they are worked out from its demo.
+`demos::read_positions` reads where the recording player's eye was on each packet frame
+(each frame's first command info holds the view origin, 4 bytes in), and
+`triggers::replay_splits` runs the map's set over those positions: the level starts on the
+first tick and zone rules are matched tick by tick as in the game. Split times count from
+the set's load start rule.
+
+Only load and zone rules can be judged from positions. A set that starts or splits on
+anything else (entity inputs, portals, jumps, crouch flying, flags, the level end) gives no
+splits at all rather than a wrong subset. Flags and end rules that only stop the run are
+skipped, since the final time comes from the boards. A demo stores the eye, not the feet, so
+the caller takes the standing eye height (64 units) off before replaying; a crouched player's
+eye is lower, which can move a split by the ticks spent crouched at a zone's edge.
+
+The timer takes the result through `timer_sources_t::m_board_run_splits`.
