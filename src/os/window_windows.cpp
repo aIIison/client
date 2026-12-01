@@ -154,11 +154,8 @@ namespace p2sr::os {
 		LRESULT CALLBACK window_procedure( HWND window, UINT message, WPARAM wparam, LPARAM lparam ) {
 			const input_fn_t listener = g_listener.load( std::memory_order_acquire );
 			input_event_t    event;
-			if( listener && translate( message, wparam, lparam, event ) && listener( g_context.load( std::memory_order_relaxed ), event ) ) {
-				// focus changes always reach the game too.
-				if( event.m_kind != input_kind_t::focus_lost )
-					return 0;
-			}
+			if( listener && translate( message, wparam, lparam, event ) && listener( g_context.load( std::memory_order_relaxed ), event ) && !always_reaches_game( event.m_kind ) )
+				return 0;
 
 			return CallWindowProcW( g_previous, window, message, wparam, lparam );
 		}

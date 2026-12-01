@@ -61,7 +61,7 @@ namespace p2sr::os {
 				const int     count    = decode_sdl_event( event, g_window_id, events, 8 );
 				bool          consumed = false;
 				for( int index = 0; index < count; ++index )
-					consumed = g_listener( g_context, events[ index ] ) || consumed;
+					consumed = ( g_listener( g_context, events[ index ] ) && !always_reaches_game( events[ index ].m_kind ) ) || consumed;
 				if( consumed )
 					return 0;
 			}

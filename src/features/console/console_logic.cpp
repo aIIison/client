@@ -133,6 +133,40 @@ namespace p2sr::console {
 		return moved;
 	}
 
+	// ---- paste ----------------------------------------------------------------------
+
+	std::string paste_line( const char* text ) {
+		if( !text )
+			return { };
+
+		// each line with tabs as spaces and other control characters gone.
+		std::vector< std::string > lines( 1 );
+		for( const char* at = text; *at; ++at ) {
+			const auto character = static_cast< unsigned char >( *at );
+			if( character == '\n' || character == '\r' )
+				lines.emplace_back( );
+			else if( character == '\t' )
+				lines.back( ) += ' ';
+			else if( character >= 0x20 && character != 0x7F )
+				lines.back( ) += *at;
+		}
+
+		const std::string* single{ };
+		std::string        joined;
+		for( const std::string& line : lines ) {
+			const std::string trimmed = trim( line );
+			if( trimmed.empty( ) )
+				continue;
+			single = joined.empty( ) ? &line : nullptr;
+			if( !joined.empty( ) )
+				joined += "; ";
+			joined += trimmed;
+		}
+
+		// one line keeps its own spacing: it may go in the middle of what's typed.
+		return single ? *single : joined;
+	}
+
 	// ---- History --------------------------------------------------------------------
 
 	void History::add( const char* line ) {

@@ -15,6 +15,11 @@ namespace p2sr::console {
 		// RmlUi's key identifiers the console reads beyond ui_key's.
 		constexpr std::int32_t key_backspace{ 69 };
 		constexpr std::int32_t key_l{ ui_key::a + ( 'l' - 'a' ) };
+		constexpr std::int32_t key_v{ ui_key::a + ( 'v' - 'a' ) };
+		constexpr std::int32_t key_insert{ 98 };
+
+		// the right mouse button, as RmlUi numbers it.
+		constexpr std::int32_t right_button{ 1 };
 
 		// lines a wheel notch moves.
 		constexpr float wheel_lines{ 3.0f };
@@ -118,6 +123,18 @@ namespace p2sr::console {
 			console.m_field = field == 1 ? field_t::filter : field_t::input;
 			++console.m_state_revision;
 		} );
+		// a right click on the input line or the filter pastes into it.
+		event( "mouse", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t field{ };
+			std::int32_t button{ };
+			if( !argument_number( arguments, count, field ) || !argument_number( arguments, count, button, 1 ) || button != right_button )
+				return;
+			auto&                 console = *static_cast< Console* >( context );
+			const std::lock_guard lock{ console.m_mutex };
+			console.m_field = field == 1 ? field_t::filter : field_t::input;
+			console.m_paste = true;
+			++console.m_state_revision;
+		} );
 		event( "complete", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
 			auto&        console = *static_cast< Console* >( context );
@@ -132,6 +149,8 @@ namespace p2sr::console {
 			const char*           action = count > 0 ? arguments[ 0 ] : "";
 			if( std::strcmp( action, "copy" ) == 0 )
 				console.m_copy = true;
+			else if( std::strcmp( action, "paste" ) == 0 )
+				console.m_paste = true;
 			else if( std::strcmp( action, "clear" ) == 0 )
 				console.m_clear = true;
 			else if( std::strcmp( action, "close" ) == 0 )
@@ -244,8 +263,16 @@ namespace p2sr::console {
 				m_copy = true;
 			else if( key == key_l )
 				m_clear = true;
+			else if( key == key_v )
+				m_paste = true;
 			else if( key == ui_key::f )
 				m_field = field_t::filter;
+			++m_state_revision;
+			return;
+		}
+
+		if( shift && key == key_insert ) {
+			m_paste = true;
 			++m_state_revision;
 			return;
 		}
@@ -334,6 +361,11 @@ namespace p2sr::console {
 		if( m_swallow_text.exchange( false, std::memory_order_relaxed ) && ( std::strcmp( text, "`" ) == 0 || std::strcmp( text, "~" ) == 0 ) )
 			return;
 
+		insert( text );
+	}
+
+	// typed or pasted text goes in at the field's caret.
+	void Console::insert( const char* text ) {
 		const std::lock_guard lock{ m_mutex };
 		if( !editor( ).insert( text ) )
 			return;
@@ -446,14 +478,16 @@ namespace p2sr::console {
 
 		bool                       close_now{ };
 		bool                       copy_now{ };
+		bool                       paste_now{ };
 		bool                       clear_now{ };
 		std::vector< std::string > pending;
 		{
 			const std::lock_guard lock{ m_mutex };
 			close_now = m_close || !enabled || !log;
 			copy_now  = m_copy;
+			paste_now = m_paste;
 			clear_now = m_clear;
-			m_close = m_copy = m_clear = false;
+			m_close = m_copy = m_paste = m_clear = false;
 			pending.swap( m_pending );
 		}
 		if( close_now ) {
@@ -471,6 +505,8 @@ namespace p2sr::console {
 			log->clear( );
 		if( copy_now )
 			copy_lines( *log );
+		if( paste_now )
+			paste( );
 
 		const std::uint64_t revision = log->revision( );
 		std::uint32_t       state{ };
@@ -603,6 +639,15 @@ namespace p2sr::console {
 			std::snprintf( message, sizeof( message ), copied ? "Copied %zu lines" : "The clipboard couldn't be reached", copy.m_lines.size( ) );
 			m_sources.m_ui->toast( message, copied ? toast_t::success : toast_t::error );
 		}
+	}
+
+	// the clipboard is read here, on the game thread, as the OS layer asks.
+	void Console::paste( ) {
+		std::string clipboard;
+		if( !os::paste_text( clipboard ) )
+			return;
+
+		insert( paste_line( clipboard.c_str( ) ).c_str( ) );
 	}
 
 	void Console::load_history( ) {

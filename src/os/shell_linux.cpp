@@ -75,6 +75,12 @@ namespace p2sr::os {
 
 			return true;
 		}
+
+		// a function of the game's own SDL2, found already loaded; null when it isn't.
+		void* sdl_function( const char* name ) {
+			void* library = dlopen( "libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD );
+			return library ? dlsym( library, name ) : nullptr;
+		}
 	}
 
 	bool open_url( const char* url ) {
@@ -96,11 +102,28 @@ namespace p2sr::os {
 	// window_linux.cpp's, and never released.
 	bool copy_text( const char* text ) {
 		using set_clipboard_fn_t                      = int ( * )( const char* text );
-		static const set_clipboard_fn_t set_clipboard = [] {
-			void* library = dlopen( "libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD );
-			return library ? reinterpret_cast< set_clipboard_fn_t >( dlsym( library, "SDL_SetClipboardText" ) ) : nullptr;
-		}( );
+		static const set_clipboard_fn_t set_clipboard = reinterpret_cast< set_clipboard_fn_t >( sdl_function( "SDL_SetClipboardText" ) );
 
 		return text && set_clipboard && set_clipboard( text ) == 0;
+	}
+
+	// SDL hands out a copy of the text that it allocated; SDL_free gives it back.
+	bool paste_text( std::string& out ) {
+		using get_clipboard_fn_t                      = char* (*)( );
+		using free_fn_t                               = void ( * )( void* memory );
+		static const get_clipboard_fn_t get_clipboard = reinterpret_cast< get_clipboard_fn_t >( sdl_function( "SDL_GetClipboardText" ) );
+		static const free_fn_t          sdl_free      = reinterpret_cast< free_fn_t >( sdl_function( "SDL_free" ) );
+
+		out.clear( );
+		if( !get_clipboard || !sdl_free )
+			return false;
+
+		char* text = get_clipboard( );
+		if( !text )
+			return false;
+		out = text;
+		sdl_free( text );
+
+		return !out.empty( );
 	}
 }
