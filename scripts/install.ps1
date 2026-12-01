@@ -39,8 +39,9 @@ foreach ($name in $boot, $core) {
     if (-not (Test-Path -LiteralPath $source)) { throw "build not found: $source; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $Destination $name) -Force
 }
-# the UI documents, styles and fonts, and the base trigger sets, sit next to the core.
-foreach ($folder in 'ui', 'triggers') {
+# the UI documents, styles and fonts, the base trigger sets and the first-party
+# mods (the LiveSplit bridge, #174) sit next to the core.
+foreach ($folder in 'ui', 'triggers', 'mods') {
     $source = Join-Path $BuildDirectory $folder
     if (-not (Test-Path -LiteralPath $source)) { throw "build not found: $source; run scripts/build.ps1 first." }
     $target = Join-Path $Destination $folder

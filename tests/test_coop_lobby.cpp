@@ -1,0 +1,491 @@
+#include "cm/cm_screen.h"
+#include "coop_lobby/coop_lobby_screen.h"
+#include "events.h"
+#include "game_state.h"
+#include "key_values.h"
+#include "match_lobby.h"
+#include "screen_input.h"
+#include "store.h"
+#include "test_support.h"
+#include "tests.h"
+#include "text.h"
+#include "ui.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace p2sr::tests {
+	namespace {
+		bool text_is( const char* text, const char* expected ) {
+			if( std::strcmp( text, expected ) == 0 )
+				return true;
+
+			std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
+			return false;
+		}
+
+		// a KeyValues symbol table like the game's: one case-insensitive
+		// symbol per name, one case-sensitive symbol per spelling. the
+		// case-sensitive ones start above 255, so both of their parts in a
+		// node are used.
+		struct symbol_table_t {
+			std::vector< std::string > m_lower;
+			std::vector< std::string > m_exact;
+
+			static std::int32_t find( void* context, const char* name, bool create, std::int32_t& case_sensitive ) {
+				auto&       table = *static_cast< symbol_table_t* >( context );
+				std::string lower = name;
+				for( char& c : lower )
+					c = lowercase( c );
+
+				case_sensitive = sdk::key_symbols_t::invalid_symbol;
+				std::int32_t symbol{ sdk::key_symbols_t::invalid_symbol };
+				for( std::size_t at = 0; at < table.m_lower.size( ); ++at ) {
+					if( table.m_lower[ at ] == lower )
+						symbol = static_cast< std::int32_t >( at );
+				}
+				if( !create )
+					return symbol;
+				if( symbol == sdk::key_symbols_t::invalid_symbol ) {
+					symbol = static_cast< std::int32_t >( table.m_lower.size( ) );
+					table.m_lower.push_back( lower );
+				}
+
+				for( std::size_t at = 0; at < table.m_exact.size( ); ++at ) {
+					if( table.m_exact[ at ] == name )
+						case_sensitive = static_cast< std::int32_t >( at + 300 );
+				}
+				if( case_sensitive == sdk::key_symbols_t::invalid_symbol ) {
+					case_sensitive = static_cast< std::int32_t >( table.m_exact.size( ) + 300 );
+					table.m_exact.emplace_back( name );
+				}
+				return symbol;
+			}
+
+			static const char* name( void* context, std::int32_t case_sensitive ) {
+				auto&      table = *static_cast< symbol_table_t* >( context );
+				const auto at    = static_cast< std::size_t >( case_sensitive - 300 );
+				return case_sensitive >= 300 && at < table.m_exact.size( ) ? table.m_exact[ at ].c_str( ) : nullptr;
+			}
+
+			sdk::key_symbols_t symbols( ) {
+				return { &find, &name, this };
+			}
+		};
+
+		// KeyValues text becomes the tree KeyValues::FromString would make,
+		// every value a string, both symbols in each node; paths find keys
+		// without case; bad text builds nothing.
+		bool test_key_values_build( ) {
+			symbol_table_t           table;
+			const sdk::key_symbols_t symbols = table.symbols( );
+			sdk::KeyValuesBuilder    builder;
+			const sdk::key_values_t* tree =
+			    builder.build( symbols, "settings", "system { network LIVE access private } game { mode coop_challenge map mp_coop_doors } options { action \"create\" }" );
+			if( !tree )
+				return false;
+
+			const sdk::key_values_t* system  = sdk::find_key( symbols, tree, "system" );
+			const sdk::key_values_t* network = sdk::find_key( symbols, tree, "SYSTEM/Network" );
+			const bool               shape   = system && system->m_type == sdk::key_values_t::type_none && network && network->m_type == sdk::key_values_t::type_string &&
+			                   text_is( sdk::key_name( symbols, tree ), "settings" ) && text_is( sdk::key_name( symbols, network ), "network" ) &&
+			                   sdk::find_key( symbols, system, "access" ) == network->m_peer && !sdk::find_key( symbols, tree, "system/nothing" ) &&
+			                   sdk::find_key( symbols, tree, "" ) == tree && tree->m_chain == nullptr && network->m_wide_string == nullptr;
+			const bool values = text_is( sdk::key_text( symbols, tree, "game/map" ), "mp_coop_doors" ) && text_is( sdk::key_text( symbols, tree, "options/action" ), "create" ) &&
+			                    text_is( sdk::key_text( symbols, tree, "game", "none" ), "none" ) && text_is( sdk::key_text( symbols, tree, "game/missing", "fallback" ), "fallback" );
+
+			// the node keeps the case-insensitive symbol in 24 bits and the
+			// case-sensitive one split around it.
+			std::int32_t       case_sensitive{ };
+			const std::int32_t symbol = symbol_table_t::find( &table, "network", false, case_sensitive );
+			const bool         bits   = ( network->m_key & 0xffffff ) == static_cast< std::uint32_t >( symbol ) &&
+			                  ( ( network->m_key >> 24 ) | ( static_cast< std::uint32_t >( network->m_key_case_high ) << 8 ) ) >= 300;
+
+			sdk::KeyValuesBuilder bad;
+			const bool            refused = !bad.build( symbols, "settings", "system { network LIVE" ) && !bad.build( symbols, "settings", "system } network" ) &&
+			                     !bad.build( symbols, "settings", "network" ) && !bad.build( symbols, "settings", "a { b { c { d { e { f { g { h { i 1 } } } } } } } }" ) &&
+			                     !bad.build( { }, "settings", "a b" ) && bad.build( symbols, "Start", "" ) != nullptr;
+			return shape && values && bits && refused;
+		}
+
+		// the game's own trees hold numbers as numbers: ints in place, 64-bit
+		// IDs behind the string pointer. they read without being changed.
+		bool test_key_values_read( ) {
+			symbol_table_t           table;
+			const sdk::key_symbols_t symbols = table.symbols( );
+			sdk::KeyValuesBuilder    builder;
+			sdk::key_values_t*       tree = builder.build( symbols, "data", "count 0 id 0 text 12 big 109775241234567890" );
+			if( !tree )
+				return false;
+
+			sdk::key_values_t* count = const_cast< sdk::key_values_t* >( sdk::find_key( symbols, tree, "count" ) );
+			sdk::key_values_t* id    = const_cast< sdk::key_values_t* >( sdk::find_key( symbols, tree, "id" ) );
+			std::uint64_t      value = 0x0186000012345678ull;
+			char*              text  = count->m_string;
+			count->m_type            = sdk::key_values_t::type_int;
+			count->m_value           = 2;
+			count->m_string          = nullptr;
+			id->m_type               = sdk::key_values_t::type_uint64;
+			id->m_string             = reinterpret_cast< char* >( &value );
+			const bool read          = sdk::key_integer( symbols, tree, "count" ) == 2 && sdk::key_uint64( symbols, tree, "id" ) == value &&
+			                  sdk::key_integer( symbols, tree, "text" ) == 12 && sdk::key_uint64( symbols, tree, "big" ) == 109775241234567890ull &&
+			                  text_is( sdk::key_text( symbols, tree, "count", "-" ), "-" ) && sdk::key_integer( symbols, tree, "missing", 7 ) == 7 && count->m_string == nullptr &&
+			                  count->m_type == sdk::key_values_t::type_int;
+			count->m_string = text;
+			id->m_string    = nullptr;
+			return read;
+		}
+
+		// a session's settings and system data, as the game keeps them, read
+		// into the lobby's state: the role, the phase, the partner and the
+		// chamber. offline and single-player sessions are no lobby.
+		bool test_read_session( ) {
+			symbol_table_t           table;
+			const sdk::key_symbols_t symbols = table.symbols( );
+			sdk::KeyValuesBuilder    settings_builder;
+			sdk::KeyValuesBuilder    system_builder;
+			const sdk::key_values_t* settings = settings_builder.build(
+			    symbols, "settings",
+			    "system { network LIVE access private } game { mode coop_challenge map mp_coop_doors } members { numMachines 2 machine0 { player0 { name Host } } machine1 { player0 { name Guest } } }" );
+			const sdk::key_values_t* system = system_builder.build( symbols, "SysSessionData", "type host state lobby xuidReserve 109775241234567890" );
+			lobby_state_t            state{ };
+			MatchLobby::read_session( symbols, system, settings, state );
+			const bool host = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby && state.m_lobby == 109775241234567890ull && state.m_machines == 2 &&
+			                  state.m_partner && !state.m_partner_ready && text_is( state.m_partner_name, "Guest" ) && text_is( state.m_map, "mp_coop_doors" ) &&
+			                  text_is( state.m_mode, "coop_challenge" );
+
+			system = system_builder.build( symbols, "SysSessionData", "type client state game" );
+			MatchLobby::read_session( symbols, system, settings, state );
+			const bool guest = state.m_role == lobby_role_t::guest && state.m_phase == lobby_phase_t::game && text_is( state.m_partner_name, "Host" ) && state.m_lobby == 0;
+
+			// the challenge mode menu's offline session, and a lone host.
+			settings = settings_builder.build( symbols, "settings", "system { network offline } game { mode sp map sp_a1_intro2 }" );
+			MatchLobby::read_session( symbols, system, settings, state );
+			const bool offline = state.m_role == lobby_role_t::none && state.m_phase == lobby_phase_t::none && !state.m_map[ 0 ];
+			settings           = settings_builder.build( symbols, "settings", "system { network LIVE } game { mode coop map mp_coop_lobby_3 } members { numMachines 1 }" );
+			system             = system_builder.build( symbols, "SysSessionData", "type host state lobby" );
+			MatchLobby::read_session( symbols, system, settings, state );
+			const bool alone = state.m_role == lobby_role_t::host && !state.m_partner && !state.m_partner_name[ 0 ];
+			MatchLobby::read_session( symbols, nullptr, nullptr, state );
+			return host && guest && offline && alone && state.m_role == lobby_role_t::none;
+		}
+
+		// without the game's matchmaking module (never loaded in a test) the
+		// lobby waits, does nothing and leaves the game's auto start alone.
+		bool test_match_lobby_waits( ) {
+			Events                events;
+			MatchLobby            lobby;
+			std::string           commands;
+			MatchLobby::sources_t sources{ };
+			sources.m_events  = &events;
+			sources.m_context = &commands;
+			sources.m_command = []( void* context, const char* command ) {
+				*static_cast< std::string* >( context ) += command;
+				return true;
+			};
+			if( !MatchLobby::supported( ) )
+				return !lobby.install( sources ) && events.listener_count( event_t::frame ) == 0;
+
+			const bool   refused   = !lobby.install( { nullptr, nullptr, nullptr, nullptr, nullptr } );
+			const bool   installed = lobby.install( sources ) && events.listener_count( event_t::frame ) == 1;
+			game_state_t state{ };
+			for( std::uint32_t frame = 0; frame <= MatchLobby::find_interval_frames; ++frame )
+				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
+
+			lobby_friend_t friends[ 4 ]{ };
+			lobby_invite_t invites[ 4 ]{ };
+			const bool     idle = !lobby.connected( ) && !lobby.steam( ) && !lobby.host( "mp_coop_doors" ) && !lobby.start( ) && !lobby.join( 1 ) && !lobby.leave( ) &&
+			                  !lobby.invite_overlay( ) && !lobby.invite( 1 ) && lobby.friends( friends, 4 ) == 0 && lobby.invites( invites, 4 ) == 0 &&
+			                  lobby.state( ).m_role == lobby_role_t::none && commands.empty( );
+
+			lobby.remove( );
+			return refused && installed && idle && events.listener_count( event_t::frame ) == 0;
+		}
+
+		// the status line and the buttons for each moment of a lobby.
+		bool test_view( ) {
+			lobby_state_t            state{ };
+			coop_lobby::lobby_view_t view{ };
+			coop_lobby::build_view( state, view );
+			bool ok = !view.m_in_session && view.m_can_pick && !view.m_can_start && !view.m_can_invite && text_is( view.m_status, "Pick a chamber and create the lobby, or accept a friend's invite" );
+
+			state.m_role  = lobby_role_t::host;
+			state.m_phase = lobby_phase_t::lobby;
+			copy_text( state.m_map, "mp_coop_doors" );
+			coop_lobby::build_view( state, view );
+			ok = ok && view.m_in_session && view.m_you_ready && !view.m_has_partner && !view.m_can_invite && text_is( view.m_map, "Doors" ) &&
+			     text_is( view.m_status, "Invite a friend: the chamber starts once they're in and ready" );
+
+			state.m_lobby   = 42;
+			state.m_partner = true;
+			copy_text( state.m_partner_name, "Wheatley" );
+			coop_lobby::build_view( state, view );
+			ok = ok && view.m_can_invite && view.m_has_partner && !view.m_partner_ready && !view.m_can_start && text_is( view.m_partner, "Wheatley" ) &&
+			     text_is( view.m_status, "Wheatley joined: getting ready" );
+
+			state.m_partner_ready = true;
+			coop_lobby::build_view( state, view );
+			ok = ok && view.m_partner_ready && view.m_can_start && text_is( view.m_status, "Both ready: start when you are" );
+
+			state.m_role = lobby_role_t::guest;
+			coop_lobby::build_view( state, view );
+			ok = ok && !view.m_can_pick && !view.m_can_start && !view.m_can_invite && text_is( view.m_status, "Waiting for Wheatley to start" );
+
+			state.m_phase = lobby_phase_t::game;
+			coop_lobby::build_view( state, view );
+			ok = ok && text_is( view.m_status, "Starting the chamber" );
+
+			state         = { };
+			state.m_phase = lobby_phase_t::joining;
+			coop_lobby::build_view( state, view );
+			ok = ok && !view.m_can_pick && text_is( view.m_status, "Joining your friend's lobby" );
+
+			state.m_phase = lobby_phase_t::failed;
+			copy_text( state.m_error, "Couldn't join the session: it may be full or gone" );
+			coop_lobby::build_view( state, view );
+			return ok && view.m_can_pick && text_is( view.m_status, "Couldn't join the session: it may be full or gone" );
+		}
+
+		// a pretend match lobby behind the screen's actions: what was asked,
+		// in order, and the state it answers with.
+		struct lobby_log_t {
+			std::string   m_log;
+			lobby_state_t m_state{ };
+			bool          m_connected{ true };
+
+			static lobby_log_t& of( void* context ) {
+				return *static_cast< lobby_log_t* >( context );
+			}
+
+			coop_lobby::coop_lobby_actions_t actions( ) {
+				coop_lobby::coop_lobby_actions_t out{ };
+				out.m_context = this;
+				out.m_state   = []( void* context ) -> const lobby_state_t* {
+                    lobby_log_t& log = of( context );
+                    return log.m_connected ? &log.m_state : nullptr;
+				};
+				out.m_host = []( void* context, const char* map ) {
+					lobby_log_t& log = of( context );
+					log.m_log += std::string( "host:" ) + map + " ";
+					if( log.m_state.m_role == lobby_role_t::none ) {
+						log.m_state.m_role  = lobby_role_t::host;
+						log.m_state.m_phase = lobby_phase_t::lobby;
+						log.m_state.m_lobby = 42;
+					}
+					copy_text( log.m_state.m_map, map );
+					return true;
+				};
+				out.m_start = []( void* context ) {
+					of( context ).m_log += "start ";
+					return true;
+				};
+				out.m_leave = []( void* context ) {
+					of( context ).m_log += "leave ";
+					of( context ).m_state = { };
+					return true;
+				};
+				out.m_join = []( void* context, std::uint64_t lobby ) {
+					of( context ).m_log += "join:" + std::to_string( lobby ) + " ";
+					return true;
+				};
+				out.m_invite_overlay = []( void* context ) {
+					of( context ).m_log += "overlay ";
+					return true;
+				};
+				out.m_invite = []( void* context, std::uint64_t id ) {
+					of( context ).m_log += "invite:" + std::to_string( id ) + " ";
+					return true;
+				};
+				out.m_friends = []( void*, lobby_friend_t* out, std::size_t capacity ) {
+					if( capacity < 2 )
+						return std::size_t{ 0 };
+					out[ 0 ] = { 7, "Atlas", true };
+					out[ 1 ] = { 8, "P-body", false };
+					return std::size_t{ 2 };
+				};
+				out.m_invites = []( void*, lobby_invite_t* out, std::size_t capacity ) {
+					if( capacity < 1 )
+						return std::size_t{ 0 };
+					out[ 0 ] = { 9, 77, "Chell" };
+					return std::size_t{ 1 };
+				};
+				out.m_set_mode = []( void* context, run_mode_t mode ) {
+					of( context ).m_log += mode == run_mode_t::practice ? "practice " : "run ";
+				};
+				return out;
+			}
+		};
+
+		// opening on a coop chamber hosts it and selects its course; the
+		// host's picks move the session; Start waits for a ready partner;
+		// the friends list invites, an invite accepts, Escape leaves.
+		bool test_screen_host( ) {
+			Ui                          ui;
+			Events                      events;
+			game_state_t                game{ };
+			lobby_log_t                 log;
+			coop_lobby::CoopLobbyScreen screen;
+			if( !screen.install( { &ui, &events, &game, log.actions( ) } ) )
+				return false;
+
+			const bool opened = screen.open( "mp_coop_fling_1" ) && screen.showing( ) && ui.showing( coop_lobby::CoopLobbyScreen::screen_id ) &&
+			                    log.m_log == "host:mp_coop_fling_1 " && screen.course( ) == 1 && screen.selected( ) >= 0 &&
+			                    std::strcmp( cm_maps[ screen.selected( ) ].m_file, "mp_coop_fling_1" ) == 0 && screen.friend_count( ) == 2 && screen.invite_count( ) == 1 &&
+			                    events.listener_count( event_t::frame ) == 1;
+
+			// a single player map is no coop chamber.
+			const bool single = !screen.open( "sp_a1_intro2" ) && log.m_log == "host:mp_coop_fling_1 ";
+
+			// Down picks the course's next chamber; Right a course, no pick.
+			screen.key( ui_key::down );
+			const bool next = log.m_log.find( "host:mp_coop_catapult_1 " ) != std::string::npos;
+			screen.key( ui_key::right );
+			const bool course = screen.course( ) == 2 && screen.chamber_count( ) > 0;
+
+			// no partner: Enter doesn't start; a ready partner: it does.
+			const std::size_t asked = log.m_log.size( );
+			screen.key( ui_key::enter );
+			const bool waited           = log.m_log.size( ) == asked;
+			log.m_state.m_partner       = true;
+			log.m_state.m_partner_ready = true;
+			screen.changed( );
+			screen.key( ui_key::enter );
+			const bool started = log.m_log.find( "start " ) == asked;
+
+			// invites: a friend from the list, the overlay, a friend's invite.
+			const bool invited = screen.invite( 0 ) && log.m_log.find( "invite:7 " ) != std::string::npos && !screen.invite( 5 );
+			screen.key( ui_key::i );
+			const bool overlay  = log.m_log.find( "overlay " ) != std::string::npos;
+			const bool accepted = screen.accept( 0 ) && log.m_log.find( "join:77 " ) != std::string::npos && !screen.accept( 1 );
+
+			// Tab asks for practice; the event moves the switch.
+			screen.key( ui_key::tab );
+			const bool mode = log.m_log.find( "practice " ) != std::string::npos;
+
+			// a map loading closes it; Escape leaves and closes.
+			copy_text( game.m_map, "mp_coop_catapult_1" );
+			events.dispatch( frame_event_t{ 1, 0.0f, &game } );
+			const bool loaded = !screen.showing( ) && events.listener_count( event_t::frame ) == 0;
+			game.m_map[ 0 ]   = '\0';
+			screen.open( );
+			screen.key( ui_key::escape );
+			const bool left = !screen.showing( ) && log.m_log.find( "leave " ) != std::string::npos;
+
+			// off, or not connected to the game: it doesn't open.
+			screen.set_enabled( false );
+			const bool off = !screen.open( "mp_coop_doors" );
+			screen.set_enabled( true );
+			log.m_connected        = false;
+			const bool unconnected = !screen.open( "mp_coop_doors" );
+
+			screen.remove( );
+			return opened && single && next && course && waited && started && invited && overlay && accepted && mode && loaded && left && off && unconnected;
+		}
+
+		// a guest follows the host's chamber and can't pick or start; a
+		// friend's session joined from the Steam overlay opens it at the menu.
+		bool test_screen_guest( ) {
+			Ui                          ui;
+			Events                      events;
+			game_state_t                game{ };
+			lobby_log_t                 log;
+			coop_lobby::CoopLobbyScreen screen;
+			if( !screen.install( { &ui, &events, &game, log.actions( ) } ) )
+				return false;
+
+			log.m_state.m_role          = lobby_role_t::guest;
+			log.m_state.m_phase         = lobby_phase_t::lobby;
+			log.m_state.m_partner       = true;
+			log.m_state.m_partner_ready = true;
+			copy_text( log.m_state.m_map, "mp_coop_doors" );
+			screen.changed( );
+			const bool opened = screen.showing( ) && std::strcmp( cm_maps[ screen.selected( ) ].m_file, "mp_coop_doors" ) == 0 && screen.view( ).m_partner_ready;
+
+			const bool refused = !screen.pick( screen.selected( ) ) && !screen.primary( ) && !screen.select_course( 2 ) && !screen.invite( 0 ) && log.m_log.empty( );
+
+			// the host moves the session to another chamber.
+			copy_text( log.m_state.m_map, "mp_coop_paint_come_along" );
+			screen.changed( );
+			const bool follows = std::strcmp( cm_maps[ screen.selected( ) ].m_file, "mp_coop_paint_come_along" ) == 0 && screen.course( ) == 4;
+
+			// a guest session in a level doesn't open it.
+			screen.close( );
+			log.m_state = { };
+			screen.changed( );
+			copy_text( game.m_map, "mp_coop_doors" );
+			log.m_state.m_role = lobby_role_t::guest;
+			screen.changed( );
+			const bool in_level = !screen.showing( );
+
+			screen.remove( );
+			return opened && refused && follows && in_level;
+		}
+
+		// Play and Practice on a coop chamber without a partner open the
+		// lobby on it and never start the map; without the lobby the browser
+		// only says so.
+		bool test_cm_opens_lobby( ) {
+			struct cm_log_t {
+				std::string m_log;
+				bool        m_lobby{ true };
+			} log;
+
+			// the browser lists a course's chambers from the store, empty here.
+			TempFolder folder{ "coop_lobby" };
+			Store      store;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			Ui               ui;
+			cm::CmScreen     screen;
+			cm::cm_actions_t actions{ };
+			actions.m_context = &log;
+			actions.m_play    = []( void* context, const char* map ) {
+                static_cast< cm_log_t* >( context )->m_log += std::string( "play:" ) + map + " ";
+                return true;
+			};
+			actions.m_practice = []( void* context, const char* map ) {
+				static_cast< cm_log_t* >( context )->m_log += std::string( "practice:" ) + map + " ";
+				return true;
+			};
+			actions.m_coop_lobby = []( void* context, const char* map, bool practice ) {
+				auto& log = *static_cast< cm_log_t* >( context );
+				log.m_log += std::string( "lobby:" ) + map + ( practice ? ":practice " : ":play " );
+				return log.m_lobby;
+			};
+			cm::CmScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store;
+			sources.m_actions = actions;
+			if( !screen.install( sources ) )
+				return false;
+
+			const bool played    = screen.play_map( "mp_coop_doors" ) && screen.needs_partner( ) && log.m_log == "lobby:mp_coop_doors:play ";
+			const bool practiced = screen.practice( ) && log.m_log == "lobby:mp_coop_doors:play lobby:mp_coop_doors:practice ";
+			log.m_lobby          = false;
+			const bool refused   = !screen.play( ) && log.m_log.find( "play:" ) == std::string::npos;
+			const bool single    = screen.play_map( "sp_a1_intro2" ) && log.m_log.find( "play:sp_a1_intro2 " ) != std::string::npos;
+
+			screen.remove( );
+			store.close( );
+			return played && practiced && refused && single;
+		}
+
+		const test_t tests[]{
+		    { "key values build", &test_key_values_build },
+		    { "key values read", &test_key_values_read },
+		    { "match lobby reads a session", &test_read_session },
+		    { "match lobby waits for the game", &test_match_lobby_waits },
+		    { "coop lobby view", &test_view },
+		    { "coop lobby screen hosts", &test_screen_host },
+		    { "coop lobby screen as a guest", &test_screen_guest },
+		    { "cm browser opens the coop lobby", &test_cm_opens_lobby },
+		};
+	}
+
+	test_table_t coop_lobby_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

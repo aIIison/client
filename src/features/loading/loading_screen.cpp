@@ -163,7 +163,7 @@ namespace p2sr::loading {
 		remove( );
 		m_sources = sources;
 		Ui& ui    = *m_sources.m_ui;
-		m_model   = ui.create_model( "loading" );
+		m_model   = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
@@ -172,7 +172,7 @@ namespace p2sr::loading {
 		};
 		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) && text( "where", m_text.m_where, sizeof( m_text.m_where ) ) && text( "file", m_file, sizeof( m_file ) ) &&
 		              text( "badge", m_badge, sizeof( m_badge ) ) && ui.bind_toggle( m_model, "legal", &m_legal ) && ui.bind_integer( m_model, "progress", &m_progress ) &&
-		              ui.add_screen( screen_id, document );
+		              m_backdrop.bind( ui, m_model ) && ui.add_screen( screen_id, document );
 
 		return m_installed;
 	}
@@ -197,6 +197,7 @@ namespace p2sr::loading {
 
 		level_map( level, m_file, sizeof( m_file ) );
 		describe_map( m_file, m_text );
+		m_backdrop.show( m_file );
 		m_local_server = local_server;
 		m_finished     = false;
 		m_idle_seconds = 0.0f;

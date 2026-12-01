@@ -1,5 +1,8 @@
 #include "triggers.h"
 
+#include "text.h"
+
+#include <cstdio>
 #include <cstring>
 
 namespace p2sr::triggers {
@@ -34,8 +37,9 @@ namespace p2sr::triggers {
 	void Matcher::remove( ) {
 		if( m_events )
 			m_events->remove_listeners( this );
-		m_events   = nullptr;
-		m_listener = { };
+		m_events      = nullptr;
+		m_listener    = { };
+		m_status[ 0 ] = '\0';
 	}
 
 	bool Matcher::set( const trigger_set_t& set, bool coop, const char* category ) {
@@ -73,6 +77,34 @@ namespace p2sr::triggers {
 		m_set     = { };
 		m_states.clear( );
 		m_jump_held[ 0 ] = m_jump_held[ 1 ] = false;
+	}
+
+	bool Matcher::load_map( const char* user_data, const char* map, bool coop, const char* category ) {
+		clear( );
+		if( !map || !map[ 0 ] ) {
+			m_status[ 0 ] = '\0';
+			return true;
+		}
+
+		trigger_set_t set;
+		std::string   error;
+		if( !load_for_map( user_data, map, set, error ) ) {
+			if( error.empty( ) ) {
+				std::snprintf( m_status, sizeof( m_status ), "no set for %s", map );
+				return true;
+			}
+
+			copy_text( m_status, error );
+			return false;
+		}
+
+		if( !this->set( set, coop, category ) )
+			std::snprintf( m_status, sizeof( m_status ), "%s for %s has more than %u rules", set.m_name.c_str( ), map, static_cast< unsigned >( max_rules ) );
+		else if( !m_active )
+			std::snprintf( m_status, sizeof( m_status ), "%s for %s doesn't apply here (coop or category)", set.m_name.c_str( ), map );
+		else
+			std::snprintf( m_status, sizeof( m_status ), "%s for %s, %u rules", set.m_name.c_str( ), map, static_cast< unsigned >( set.m_rules.size( ) ) );
+		return true;
 	}
 
 	bool Matcher::eligible( std::size_t index, std::int32_t player ) const noexcept {

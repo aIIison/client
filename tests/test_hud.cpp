@@ -1,17 +1,23 @@
 #include "tests.h"
 
 #include "config.h"
+#include "coop/coop_link.h"
 #include "events.h"
 #include "game_state.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
 #include "screen_input.h"
+#include "store.h"
+#include "test_support.h"
+#include "timer/timer.h"
 #include "ui.h"
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace p2sr::tests {
 	namespace {
@@ -178,6 +184,80 @@ namespace p2sr::tests {
 			                    nearest_anchor( { 40.0f, 400.0f, 100.0f, 100.0f }, 1600.0f, 900.0f ) == anchor_t::left;
 
 			return ok && names && thirds;
+		}
+
+		// #261: an element whose content grows or shrinks stays attached to
+		// its anchor. for every anchor, a small and a large element at the
+		// same layout put their anchor point on the same screen spot, so a
+		// right-anchored one grows to the left, a centred one both ways and a
+		// bottom-anchored one upward.
+		bool test_anchor_resize( ) {
+			using namespace hud;
+			const float sizes[][ 2 ]{ { 120.0f, 40.0f }, { 360.0f, 130.0f }, { 0.0f, 0.0f } };
+			const float width = 1600.0f, height = 900.0f;
+			bool        ok = true;
+			for( std::size_t index = 0; index < anchor_count; ++index ) {
+				const auto     anchor = static_cast< anchor_t >( index );
+				const float    ax     = anchor_x( anchor );
+				const float    ay     = anchor_y( anchor );
+				const layout_t layout{ anchor, ( 0.5f - ax ) * 0.05f, ( 0.5f - ay ) * 0.08f };
+				const float    spot_x = ( ax + layout.m_x ) * width;
+				const float    spot_y = ( ay + layout.m_y ) * height;
+				for( const auto& size : sizes ) {
+					const box_t box = layout_box( layout, size[ 0 ], size[ 1 ], width, height );
+					ok              = ok && near( box.m_x + ax * box.m_width, spot_x ) && near( box.m_y + ay * box.m_height, spot_y );
+				}
+			}
+
+			return ok;
+		}
+
+		// the client's elements anchored where they sit, 2.5% and 40 of 900
+		// pixels in from the screen's edges; a config still holding an old
+		// top-left default moves to the new one, a position the player chose
+		// stays.
+		bool test_default_anchors( ) {
+			Events             events;
+			Config             config;
+			Ui                 ui;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_config = &config;
+			sources.m_events = &events;
+
+			hud::Hud   hud;
+			const auto find = [ & ]( const char* id ) {
+				for( std::size_t index = 0; index < hud.registry( ).count( ); ++index ) {
+					if( hud.registry( ).element( index )->m_id == id )
+						return index;
+				}
+				return static_cast< std::size_t >( -1 );
+			};
+			const auto at = [ & ]( const char* id, hud::anchor_t anchor, float x, float y ) {
+				const hud::layout_t layout = hud.registry( ).layout( find( id ) );
+				return layout.m_anchor == anchor && near( layout.m_x, x, 0.0001f ) && near( layout.m_y, y, 0.0001f );
+			};
+			if( !hud.install( sources ) )
+				return false;
+
+			const bool anchored = at( "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) && at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
+			                      at( "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) && at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+			                      at( "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f ) &&
+			                      std::strcmp( config.text( config.find( "hud_status_anchor" ) ), "top_right" ) == 0;
+
+			// a config saved with the old defaults, and one element the player moved.
+			hud.registry( ).set_layout( find( "status" ), { hud::anchor_t::top_left, 0.805f, 0.044f } );
+			hud.registry( ).set_layout( find( "speed" ), { hud::anchor_t::top_left, 0.4f, 0.823f } );
+			hud.registry( ).set_layout( find( "attempt" ), { hud::anchor_t::top_left, 0.5f, 0.5f } );
+			hud.remove( );
+			if( !hud.install( sources ) )
+				return false;
+
+			const bool moved = at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) && at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+			                   at( "attempt", hud::anchor_t::top_left, 0.5f, 0.5f );
+			hud.remove( );
+
+			return anchored && moved;
 		}
 
 		// snapping to the screen's edges, centre and safe margin and to other
@@ -468,16 +548,166 @@ namespace p2sr::tests {
 			return listed && aligned && reset && moved && cancelled && all;
 		}
 
+		// a coop host on the client running a chamber with its own PB (9.41,
+		// Entry 1.96, Button 5.01), its link to a guest whose PB setting says
+		// 10.00 with Entry 1.83 and Button 5.33, and the HUD showing both.
+		// partner says what the guest runs; with_link false leaves the HUD
+		// without a link, as when the coop link couldn't start.
+		struct partner_rig_t {
+			TempFolder     m_folder{ "hud_partner" };
+			Events         m_events;
+			Store          m_store;
+			Ui             m_ui;
+			timer::Timer   m_timer;
+			coop::Link     m_link;
+			hud::Hud       m_hud;
+			game_state_t   m_state{ };
+			std::uint64_t  m_frame{ };
+			coop_partner_t m_partner{ coop_partner_t::p2sr };
+			std::string    m_setting;
+
+			~partner_rig_t( ) {
+				m_hud.remove( );
+				m_link.remove( );
+				m_timer.remove( );
+				m_store.close( );
+			}
+
+			bool start( bool with_link ) {
+				if( !m_store.open( m_folder.path( ) ) )
+					return false;
+				attempt_t pb{ };
+				std::snprintf( pb.m_map, sizeof( pb.m_map ), "mp_coop_doors" );
+				std::snprintf( pb.m_category, sizeof( pb.m_category ), "cm" );
+				pb.m_result = attempt_result_t::finished;
+				pb.m_ticks  = 565;
+				const split_t own[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
+				m_store.record_attempt( pb, own, 3 );
+				m_store.close( );
+				if( !m_store.open( m_folder.path( ) ) )
+					return false;
+
+				const split_t partner[]{ { "Entry", 110 }, { "Button", 320 }, { "Exit", 600 } };
+				char          value[ coop::max_pb_setting + 1 ];
+				if( !coop::format_pb_setting( "mp_coop_doors", 600, partner, 3, value, sizeof( value ) ) )
+					return false;
+				m_setting = value;
+
+				coop::link_sources_t link{ };
+				link.m_events  = &m_events;
+				link.m_timer   = &m_timer;
+				link.m_context = this;
+				link.m_session = 7;
+				link.m_role    = []( void* ) {
+                    return coop_role_t::host;
+				};
+				link.m_partner = []( void* context ) {
+					return static_cast< partner_rig_t* >( context )->m_partner;
+				};
+				link.m_send = []( void*, const char* ) {
+					return true;
+				};
+				link.m_set_setting = []( void*, const char*, const char* ) {
+					return true;
+				};
+				link.m_partner_setting = []( void* context, const char* ) {
+					const auto& rig = *static_cast< const partner_rig_t* >( context );
+					return rig.m_partner == coop_partner_t::p2sr ? rig.m_setting.c_str( ) : "";
+				};
+
+				hud::hud_sources_t sources{ };
+				sources.m_ui     = &m_ui;
+				sources.m_events = &m_events;
+				sources.m_timer  = &m_timer;
+				sources.m_link   = with_link ? &m_link : nullptr;
+				if( !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_link.install( link ) || !m_hud.install( sources ) )
+					return false;
+
+				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_challenge_mode    = true;
+				m_state.m_player.m_known    = true;
+				m_state.m_coop_role         = coop_role_t::host;
+				std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "mp_coop_doors" );
+				m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+				m_events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
+				frame( 1000 );
+				return true;
+			}
+
+			void frame( std::int32_t tick ) {
+				m_state.m_tick = tick;
+				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
+			}
+
+			// a run to Button: Entry at 1.92, Button at 4.87, a frame after each.
+			void run( ) {
+				m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+				frame( 1001 );
+				m_timer.split( "Entry", 1115 );
+				frame( 1115 );
+				m_timer.split( "Button", 1292 );
+				frame( 1292 );
+			}
+		};
+
+		// a linked partner's delta under each reached split and under the
+		// pace, formatted and coloured like this player's own; splits not
+		// reached yet show none.
+		bool test_partner_delta( ) {
+			partner_rig_t rig;
+			if( !rig.start( true ) )
+				return false;
+			rig.run( );
+
+			const hud::split_row_t* rows   = rig.m_hud.splits( );
+			const bool              splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_partner &&
+			                    std::strcmp( rows[ 0 ].m_partner_delta, "+0.08" ) == 0 && rows[ 0 ].m_partner_behind && !rows[ 0 ].m_partner_ahead && rows[ 1 ].m_partner &&
+			                    std::strcmp( rows[ 1 ].m_partner_delta, "-0.47" ) == 0 && rows[ 1 ].m_partner_ahead && !rows[ 2 ].m_partner && rows[ 2 ].m_partner_delta[ 0 ] == '\0';
+			const bool pace = std::strcmp( rig.m_hud.delta_text( ), "-0.15" ) == 0 && std::strcmp( rig.m_hud.partner_delta_text( ), "-0.47" ) == 0;
+
+			// an unchanged frame pushes only the time.
+			const std::uint64_t before = rig.m_hud.pushes( );
+			rig.frame( 1293 );
+			const bool idle = rig.m_hud.pushes( ) == before + 1;
+			if( !( splits && pace && idle ) )
+				std::printf( "  splits=%d pace=%d idle=%d partner=%s/%s pace=%s\n", splits, pace, idle, rows[ 0 ].m_partner_delta, rows[ 1 ].m_partner_delta, rig.m_hud.partner_delta_text( ) );
+
+			return splits && pace && idle;
+		}
+
+		// without a linked partner (a stock partner, or no link at all) no
+		// row shows one, and the HUD does exactly the work it does without
+		// the coop link.
+		bool test_partner_delta_hidden( ) {
+			partner_rig_t stock;
+			stock.m_partner = coop_partner_t::stock;
+			partner_rig_t alone;
+			if( !stock.start( true ) || !alone.start( false ) )
+				return false;
+			stock.run( );
+			alone.run( );
+
+			bool none = stock.m_hud.partner_delta_text( )[ 0 ] == '\0' && alone.m_hud.partner_delta_text( )[ 0 ] == '\0';
+			for( std::size_t index = 0; index < stock.m_hud.split_count( ); ++index )
+				none = none && !stock.m_hud.splits( )[ index ].m_partner;
+
+			return none && stock.m_hud.split_count( ) == 3 && stock.m_hud.pushes( ) == alone.m_hud.pushes( );
+		}
+
 		constexpr test_t tests[]{
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
 		    { "held_keys", test_held_keys },
 		    { "layout_anchors", test_layout_anchors },
+		    { "anchor_resize", test_anchor_resize },
+		    { "default_anchors", test_default_anchors },
 		    { "snap", test_snap },
 		    { "registry_layout", test_registry_layout },
 		    { "editor_closed_cost", test_editor_closed_cost },
 		    { "editor_drag", test_editor_drag },
 		    { "editor_reset_cancel", test_editor_reset_cancel },
+		    { "partner_delta", test_partner_delta },
+		    { "partner_delta_hidden", test_partner_delta_hidden },
 		};
 	}
 

@@ -162,6 +162,12 @@ namespace p2sr::game {
 		const char* materials_memory_stack_init{ };
 		const char* materials_memory_stack_term{ };
 
+		// CMaterialSystem::ForceSingleThreaded, which a save, a load or a
+		// config change calls outside EndFrame; queued frames detours it to
+		// drain the ring first. the prologue is the byte count the detour moves.
+		const char* materials_force_single_threaded{ };
+		std::size_t materials_force_single_threaded_prologue{ };
+
 		// the engine keeps the material system's current render context in a
 		// thread-local slot it allocated from the OS; queued frames switches it
 		// the way EndFrame does, and waits on a job's completion event. these
@@ -171,6 +177,26 @@ namespace p2sr::game {
 		const char* tls_get_value_export{ };
 		const char* tls_set_value_export{ };
 		const char* wait_for_object_export{ };
+
+		// hold_fov (#210, docs/re/fov.md): the client's split-screen layout
+		// update writes the split-screen config's FOV (90 outside split
+		// screen) into cl_fov each time the local player is created or
+		// removed. it is inlined twice: fov_layout_add (also VGui startup,
+		// screen size changes and OnSplitScreenStateChanged) and
+		// fov_layout_remove. in each copy, within fov_search_length bytes of
+		// its start, fov_cvar_ref is the lazy ConVarRef( "cl_fov" ) (name and
+		// ref operands at the xrefs) and fov_write the SetValue( float ) call
+		// through that ref (operand at xref_fov_write_ref, `call eax` at
+		// fov_write_call).
+		const char*    fov_layout_add{ };
+		const char*    fov_layout_remove{ };
+		std::ptrdiff_t fov_search_length{ };
+		const char*    fov_cvar_ref{ };
+		std::ptrdiff_t xref_fov_cvar_name{ };
+		std::ptrdiff_t xref_fov_cvar_ref{ };
+		const char*    fov_write{ };
+		std::ptrdiff_t xref_fov_write_ref{ };
+		std::ptrdiff_t fov_write_call{ };
 	};
 
 	// CClientShadow entry size. compile-time because the shadow cache stores

@@ -5,9 +5,10 @@
 namespace p2sr::game {
 
 	// everything frontend/ needs from the game: the front-end trims (task
-	// 2.6), the menu cursor (#177), the pause menu's takeover (task 3.14) and
-	// the load hooks (#172). the values for the running OS are in
-	// frontend/signatures_windows.cpp
+	// 2.6), the menu cursor (#177), the pause menu's takeover (task 3.14),
+	// the load hooks (#172), the coop lobby (#143) and the console's
+	// takeover (#276). the values for the
+	// running OS are in frontend/signatures_windows.cpp
 	// and frontend/signatures_linux.cpp; a null or zero value means
 	// unavailable on that OS, and whatever needs it stays off. every value has
 	// a note in docs/re/frontend.md.
@@ -56,6 +57,53 @@ namespace p2sr::game {
 		std::size_t engine_vgui_load_started_slot{ };
 		std::size_t engine_vgui_load_finished_slot{ };
 		std::size_t engine_vgui_update_progress_slot{ };
+		// the coop lobby (#143, docs/re/coop_lobby.md): the game's match
+		// framework, reached through matchmaking's CreateInterface, and the
+		// slots of it and its interfaces the lobby calls. a null module
+		// leaves the lobby off, and the stock coop flow stays.
+		const char* matchmaking_module{ };
+		const char* match_framework_interface{ };
+		std::size_t match_framework_events_slot{ };   // GetEventsSubscription( )
+		std::size_t match_framework_session_slot{ };  // GetMatchSession( )
+		std::size_t match_framework_create_slot{ };   // CreateSession( settings )
+		std::size_t match_framework_match_slot{ };    // MatchSession( settings )
+		std::size_t match_framework_close_slot{ };    // CloseSession( )
+		// IMatchEventsSubscription.
+		std::size_t match_events_subscribe_slot{ };
+		std::size_t match_events_unsubscribe_slot{ };
+		// IMatchSession.
+		std::size_t match_session_system_data_slot{ };  // GetSessionSystemData( )
+		std::size_t match_session_settings_slot{ };     // GetSessionSettings( )
+		std::size_t match_session_update_slot{ };       // UpdateSessionSettings( update )
+		std::size_t match_session_command_slot{ };      // Command( command )
+		// vstdlib's KeyValues symbol table, through the export that returns
+		// it: GetSymbolForString( name, create ), GetStringForSymbol( symbol )
+		// and GetSymbolForStringCaseSensitive( case_insensitive, name, create ).
+		const char* key_values_system_export{ };
+		std::size_t key_values_symbol_slot{ };
+		std::size_t key_values_name_slot{ };
+		std::size_t key_values_symbol_case_slot{ };
+		// the game's Steam API library; the lobby uses its flat C exports for
+		// invites and the friends list. null: no invites from the lobby.
+		const char* steam_api_module{ };
+		// the slots of a Steam callback object (CCallbackBase), which the
+		// lobby builds to hear of invites: Run( data ), Run( data, io_failure,
+		// call ) and GetCallbackSizeBytes( ). their order is the compiler's.
+		std::size_t steam_callback_run_slot{ };
+		std::size_t steam_callback_run_result_slot{ };
+		std::size_t steam_callback_size_slot{ };
+
+		// the client's own console (#276, docs/re/console.md).
+		// IEngineVGui::ShowConsole( ): activates the GameUI (which pauses a
+		// level) and then the console panel; showconsole and toggleconsole
+		// run it. the client module's IGameConsole (its interface version)
+		// and its Activate, Hide and IsConsoleVisible slots: the engine's
+		// start-up -console path activates the panel directly.
+		std::size_t engine_vgui_show_console_slot{ };
+		const char* game_console_interface{ };
+		std::size_t game_console_activate_slot{ };
+		std::size_t game_console_hide_slot{ };
+		std::size_t game_console_is_visible_slot{ };
 	};
 
 	// Portal 2's values for the running OS.

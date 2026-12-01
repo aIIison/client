@@ -227,7 +227,7 @@ namespace p2sr::boards {
 			return false;
 
 		const std::int32_t you     = find_entry( board.m_entries.data( ), board.m_entries.size( ), m_profile );
-		entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score, timer::default_interval_per_tick );
+		entry.m_world_record_ticks = ticks_from_centiseconds( board.m_entries.front( ).m_score, default_interval_per_tick );
 		entry.m_rank               = you >= 0 ? board.m_entries[ static_cast< std::size_t >( you ) ].m_rank : 0;
 		return true;
 	}
@@ -507,7 +507,7 @@ namespace p2sr::boards {
 				continue;
 
 			map_board_t& board = m_boards[ static_cast< std::size_t >( index ) ];
-			board.m_pb_ticks   = ticks_from_centiseconds( score.m_score, timer::default_interval_per_tick );
+			board.m_pb_ticks   = ticks_from_centiseconds( score.m_score, default_interval_per_tick );
 			board.m_pb_set_at  = leaderboard::timestamp_seconds( score.m_timestamp );
 		}
 		m_scores_asked_at = now( );
@@ -522,7 +522,7 @@ namespace p2sr::boards {
 
 		board->m_changes.clear( );
 		for( const leaderboard::change_t& change : changes )
-			board->m_changes.push_back( { ticks_from_centiseconds( change.m_score, timer::default_interval_per_tick ), leaderboard::timestamp_seconds( change.m_timestamp ), true, false } );
+			board->m_changes.push_back( { ticks_from_centiseconds( change.m_score, default_interval_per_tick ), leaderboard::timestamp_seconds( change.m_timestamp ), true, false } );
 		board->m_changes_asked_at = now( );
 		++m_revision;
 	}

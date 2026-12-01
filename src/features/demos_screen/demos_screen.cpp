@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "cm_maps.h"
+#include "demos/demos.h"
 #include "game_maps.h"
 #include "screen_input.h"
 #include "text.h"
@@ -85,13 +86,6 @@ namespace p2sr::demos {
 		return chamber->m_mode == cm_mode_t::coop ? "Coop" : "Challenge mode";
 	}
 
-	bool reset_demo( const char* file ) noexcept {
-		constexpr const char suffix[]{ "_reset.dem" };
-		const std::size_t    length = file ? std::strlen( file ) : 0;
-
-		return length >= sizeof( suffix ) - 1 && std::strcmp( file + length - ( sizeof( suffix ) - 1 ), suffix ) == 0;
-	}
-
 	std::size_t build_rows( const demo_t* index, const std::int64_t* sizes, std::size_t count, const char* map, bool pbs_only, demo_row_t* rows, std::size_t capacity ) {
 		std::size_t built{ };
 		for( std::size_t entry = 0; entry < count && built < capacity; ++entry ) {
@@ -142,14 +136,14 @@ namespace p2sr::demos {
 		                   this } );
 
 		Ui& ui  = *m_sources.m_ui;
-		m_model = ui.create_model( "demos" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
-		bool bound = text( "badge", m_badge, sizeof( m_badge ) ) && ui.bind_toggle( m_model, "legal", &m_legal ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		bool bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "map_label", m_map_label, sizeof( m_map_label ) ) && ui.bind_integer( m_model, "map_filter", &m_map_filter ) &&
 		             ui.bind_toggle( m_model, "pbs_only", &m_pbs_only ) && ui.bind_integer( m_model, "total", &m_total ) && ui.bind_integer( m_model, "selected", &m_selected ) &&
 		             ui.bind_integer( m_model, "confirm", &m_confirm ) && ui.bind_toggle( m_model, "can_open_folder", &m_can_open_folder ) && text( "name", m_name, sizeof( m_name ) ) &&
@@ -232,29 +226,20 @@ namespace p2sr::demos {
 		if( m_open )
 			return true;
 
-		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		// a map that starts closes it, so it watches frames only while open.
-		if( m_open && m_sources.m_events )
-			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
 		return m_open;
 	}
 
 	void DemosScreen::close( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-		if( m_installed && m_open )
-			m_sources.m_ui->close( screen_id );
+		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 	}
 
 	void DemosScreen::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
-			return;
-
-		copy_text( m_badge, text );
-		m_legal = legal;
-		publish( );
+		if( m_badge.set( text, legal ) )
+			publish( );
 	}
 
 	// the store's index and each file's size; the map filter stays when its
@@ -319,6 +304,7 @@ namespace p2sr::demos {
 			m_pb      = demo.m_pb;
 			m_missing = size == missing_file;
 		}
+		m_backdrop.select( m_selected >= 0 ? m_index[ static_cast< std::size_t >( m_selected ) ].m_map : nullptr );
 		publish( );
 	}
 
@@ -495,11 +481,13 @@ namespace p2sr::demos {
 		}
 	}
 
-	// only while open: a map that runs or the switch going off closes it.
+	// only while open: a map that runs or the switch going off closes it, and
+	// a quick run of selections shows its last map's picture once it settles.
 	void DemosScreen::on_frame( void* context, const frame_event_t& event ) {
-		auto*               screen = static_cast< DemosScreen* >( context );
-		const game_state_t& state  = *event.m_state;
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || ( state.m_map[ 0 ] != '\0' && !state.m_loading ) )
+		auto* screen = static_cast< DemosScreen* >( context );
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
 			screen->close( );
+		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			screen->publish( );
 	}
 }

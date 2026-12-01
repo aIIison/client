@@ -14,6 +14,10 @@ pwsh scripts/game_test.ps1 -Script tests/game/smoke.cfg
 | 1 | the script failed, or gave no result within `-TimeoutSeconds` (default 300) |
 | 2 | the run couldn't start: no build, no game found, (Linux) no headless display, or another Portal 2 still running after 15 minutes |
 
+Before each game start the scripts make sure Steam is running and signed in, starting it minimised
+(`-silent`) when it isn't and waiting up to 3 minutes for it; Steam goes down now and then while
+games start and stop. A Steam that is running is never stopped or restarted.
+
 Only one game runs at a time. When another Portal 2 is running (the user's, or another agent's
 test or bench), `game_test.ps1` and `bench.ps1` wait for it to close and give up after 15 minutes;
 they never start beside it or touch it.
@@ -34,6 +38,9 @@ game's `console.log`) and prints where it is.
      priority, and it is muted in the Windows mixer from its first sound. It also stays out of
      the way of other Source games: they would otherwise make each other reload their GPU
      resources whenever one of them creates its device. See `scripts/lib/game_launcher.cs`.
+   - **Both:** the game's network sockets bind to 127.0.0.1 only (`-ip 127.0.0.1`, added by
+     `Start-BackgroundGame`), so a test copy never asks Windows Firewall for access. Each build
+     folder's `p2sr.exe` would otherwise be a new program and prompt the player again.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
      isn't installed, with no sound (`-nosound`, the SDL dummy audio driver). Nothing appears on
      the player's screen.
@@ -58,6 +65,7 @@ engine draws its first frame.
 | `p2sr_expect_state map <name>` | fails unless the current map is `<name>` |
 | `p2sr_expect_state challenge_mode 0\|1` | fails unless challenge mode is off or on |
 | `p2sr_expect_state loading 0\|1` | fails unless the game is or isn't loading |
+| `p2sr_expect_state demo_playback 0\|1` | fails unless a demo is or isn't playing |
 | `p2sr_pass` | ends the test as passed |
 | `p2sr_fail <message>` | ends the test as failed with that message |
 

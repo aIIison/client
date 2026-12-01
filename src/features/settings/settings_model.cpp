@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -15,18 +16,24 @@ namespace p2sr::settings {
 	namespace {
 		constexpr const char* client_owner    = "client";
 		constexpr const char* default_section = "General";
-		// a decimal setting steps by the smallest of these that crosses its
-		// range in at most max_steps presses.
-		constexpr double decimal_steps[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
+		// sections in the order the navigation lists them, related ones
+		// together: running a chamber or a run first, then what you see
+		// and keep, then the menus. any other section follows in the order
+		// its first setting was added.
+		constexpr const char* section_order[]{ "Timer", "Challenge mode", "Fullgame", "Practice", "Triggers", "HUD", "Demos", "Leaderboards", "Menu", "Console", "Fixes", "Performance" };
+		// a number steps by the smallest of these that crosses its range in
+		// at most max_steps presses; a whole number by at least 1. a wide
+		// range (a rate up to 1000) also takes a typed value.
+		constexpr double number_steps[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
 		constexpr double max_steps = 30.0;
 
-		double decimal_step( double minimum, double maximum ) noexcept {
-			for( const double step : decimal_steps ) {
-				if( ( maximum - minimum ) / step <= max_steps )
+		double number_step( double minimum, double maximum, bool whole ) noexcept {
+			for( const double step : number_steps ) {
+				if( ( !whole || step >= 1.0 ) && ( maximum - minimum ) / step <= max_steps )
 					return step;
 			}
 
-			return ( maximum - minimum ) / max_steps;
+			return whole ? std::ceil( ( maximum - minimum ) / max_steps ) : ( maximum - minimum ) / max_steps;
 		}
 
 		// a choice setting's list as offered now: up to the first null id.
@@ -48,6 +55,13 @@ namespace p2sr::settings {
 
 		const char* section_of( const setting_info_t& info ) noexcept {
 			return info.m_section && info.m_section[ 0 ] ? info.m_section : default_section;
+		}
+
+		std::size_t section_rank( const std::string& section ) noexcept {
+			std::size_t rank = 0;
+			while( rank < std::size( section_order ) && section != section_order[ rank ] )
+				++rank;
+			return rank;
 		}
 
 		// numbers without trailing zeros: 0.5, 2, 1.25.
@@ -121,7 +135,7 @@ namespace p2sr::settings {
 			row.m_number     = whole ? static_cast< float >( m_config.integer( setting ) ) : m_config.decimal( setting );
 			row.m_minimum    = static_cast< float >( info.m_minimum );
 			row.m_maximum    = static_cast< float >( info.m_maximum );
-			row.m_step       = whole ? 1.0f : static_cast< float >( decimal_step( info.m_minimum, info.m_maximum ) );
+			row.m_step       = static_cast< float >( number_step( info.m_minimum, info.m_maximum, whole ) );
 			format_number( row.m_value, row.m_number, whole );
 
 			char minimum[ 24 ]{ }, maximum[ 24 ]{ };
@@ -164,22 +178,50 @@ namespace p2sr::settings {
 			break;
 		}
 		}
+
+		if( m_row_state ) {
+			char note[ sizeof( row.m_note ) ]{ };
+			row.m_locked = m_row_state( m_row_state_context, setting, note, sizeof( note ) );
+			if( note[ 0 ] )
+				copy_text( row.m_note, note );
+		}
 	}
 
-	void SettingsModel::rebuild( ) {
-		m_count = 0;
-		m_shown = 0;
-		m_total = 0;
+	bool SettingsModel::locked( setting_id_t setting ) const {
+		char note[ sizeof( row_t::m_note ) ]{ };
+		return m_row_state && m_row_state( m_row_state_context, setting, note, sizeof( note ) );
+	}
+
+	std::vector< std::string > SettingsModel::sections_of( const std::string& owner, bool searching ) const {
+		// in the order their first setting was added, then by section_order.
+		std::vector< std::string > sections;
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			m_total += info && listed( *info ) ? 1 : 0;
+			if( info && owner == info->m_owner && ( searching ? matches( *info ) : listed( *info ) ) &&
+			    std::find( sections.begin( ), sections.end( ), section_of( *info ) ) == sections.end( ) )
+				sections.emplace_back( section_of( *info ) );
 		}
+		std::stable_sort( sections.begin( ), sections.end( ), []( const std::string& left, const std::string& right ) {
+			return section_rank( left ) < section_rank( right );
+		} );
 
+		return sections;
+	}
+
+	void SettingsModel::add_settings( const std::string& owner, const std::string& section ) {
+		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
+			const setting_info_t* info = m_config.info( setting );
+			if( info && owner == info->m_owner && section == section_of( *info ) && matches( *info ) )
+				add_setting( setting, *info );
+		}
+	}
+
+	void SettingsModel::build_sections( ) {
 		// the owners in order: the client first, then each mod by id.
 		std::vector< std::string > owners;
 		for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
 			const setting_info_t* info = m_config.info( setting );
-			if( info && matches( *info ) && std::find( owners.begin( ), owners.end( ), info->m_owner ) == owners.end( ) )
+			if( info && listed( *info ) && std::find( owners.begin( ), owners.end( ), info->m_owner ) == owners.end( ) )
 				owners.emplace_back( info->m_owner );
 		}
 		std::sort( owners.begin( ), owners.end( ), []( const std::string& left, const std::string& right ) {
@@ -188,28 +230,89 @@ namespace p2sr::settings {
 			return left < right;
 		} );
 
-		for( const std::string& owner : owners ) {
-			add_heading( row_kind_t::owner, owner == client_owner ? "Client" : owner.c_str( ) );
+		// each of the client's sections, then each mod as one entry.
+		m_section_count = 0;
+		const auto add  = [ this ]( const std::string& owner, const std::string& section, const std::string& label ) {
+            if( m_section_count >= max_sections )
+                return;
 
-			// sections in the order their first setting was added.
-			std::vector< std::string > sections;
-			for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
-				const setting_info_t* info = m_config.info( setting );
-				if( info && owner == info->m_owner && matches( *info ) && std::find( sections.begin( ), sections.end( ), section_of( *info ) ) == sections.end( ) )
-					sections.emplace_back( section_of( *info ) );
+            section_t& entry = m_sections[ m_section_count ];
+            entry.m_index    = static_cast< std::int32_t >( m_section_count );
+            copy_text( entry.m_label, label.c_str( ) );
+            m_keys[ m_section_count++ ] = { owner, section };
+		};
+		for( const std::string& owner : owners ) {
+			if( owner != client_owner ) {
+				add( owner, { }, owner );
+				continue;
 			}
 
-			for( const std::string& section : sections ) {
-				add_heading( row_kind_t::section, section.c_str( ) );
-				for( setting_id_t setting = 0; setting < m_config.count( ); ++setting ) {
-					const setting_info_t* info = m_config.info( setting );
-					if( info && owner == info->m_owner && section == section_of( *info ) && matches( *info ) ) {
-						add_setting( setting, *info );
-						++m_shown;
-					}
+			for( const std::string& section : sections_of( owner, false ) )
+				add( owner, section, section );
+		}
+
+		// the selection by name; the first section when it's gone.
+		m_selected = 0;
+		for( std::size_t index = 0; index < m_section_count; ++index ) {
+			if( m_keys[ index ].m_owner == m_selection.m_owner && m_keys[ index ].m_section == m_selection.m_section )
+				m_selected = static_cast< std::int32_t >( index );
+		}
+		if( m_section_count > 0 )
+			m_selection = m_keys[ static_cast< std::size_t >( m_selected ) ];
+	}
+
+	void SettingsModel::rebuild( ) {
+		build_sections( );
+		m_count = 0;
+
+		// a search: every owner and section with a match, under headings.
+		if( m_query[ 0 ] ) {
+			for( std::size_t index = 0; index < m_section_count; ++index ) {
+				const std::string& owner = m_keys[ index ].m_owner;
+				if( index > 0 && owner == m_keys[ index - 1 ].m_owner )
+					continue;
+
+				const std::vector< std::string > sections = sections_of( owner, true );
+				if( sections.empty( ) )
+					continue;
+
+				add_heading( row_kind_t::owner, owner == client_owner ? "Client" : owner.c_str( ) );
+				for( const std::string& section : sections ) {
+					add_heading( row_kind_t::section, section.c_str( ) );
+					add_settings( owner, section );
 				}
 			}
+			return;
 		}
+
+		// the selected section under its name; a mod under its id, with its
+		// sections as headings.
+		if( m_section_count == 0 )
+			return;
+
+		const section_key_t& key = m_keys[ static_cast< std::size_t >( m_selected ) ];
+		if( !key.m_section.empty( ) ) {
+			add_heading( row_kind_t::owner, key.m_section.c_str( ) );
+			add_settings( key.m_owner, key.m_section );
+			return;
+		}
+
+		add_heading( row_kind_t::owner, key.m_owner.c_str( ) );
+		for( const std::string& section : sections_of( key.m_owner, false ) ) {
+			add_heading( row_kind_t::section, section.c_str( ) );
+			add_settings( key.m_owner, section );
+		}
+	}
+
+	bool SettingsModel::select( std::size_t section ) {
+		if( section >= m_section_count )
+			return false;
+
+		m_selection  = m_keys[ section ];
+		m_query[ 0 ] = '\0';
+		rebuild( );
+
+		return true;
 	}
 
 	void SettingsModel::set_query( const char* query ) {
@@ -227,7 +330,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::toggle( setting_id_t setting ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || info->m_type != setting_type_t::toggle )
+		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
 
 		return changed( m_config.set_toggle( setting, !m_config.toggle( setting ) ) );
@@ -235,7 +338,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::set_value( setting_id_t setting, const char* text ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || !text )
+		if( !info || !text || locked( setting ) )
 			return false;
 
 		// a choice takes its id; the config refuses one it doesn't offer.
@@ -276,7 +379,7 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::choose( setting_id_t setting, std::size_t index ) {
-		if( index >= choice_count( setting ) )
+		if( index >= choice_count( setting ) || locked( setting ) )
 			return false;
 
 		return changed( m_config.set_text( setting, m_config.info( setting )->m_choices[ index ].m_id ) );
@@ -284,7 +387,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::step( setting_id_t setting, std::int32_t direction ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || direction == 0 )
+		if( !info || direction == 0 || locked( setting ) )
 			return false;
 
 		// a choice moves to the previous or next one, wrapping around.
@@ -297,22 +400,25 @@ namespace p2sr::settings {
 			return choose( setting, direction < 0 ? ( index + count - 1 ) % count : ( index + 1 ) % count );
 		}
 
-		if( info->m_type == setting_type_t::integer ) {
-			const double next = std::clamp( static_cast< double >( m_config.integer( setting ) ) + ( direction < 0 ? -1.0 : 1.0 ), info->m_minimum, info->m_maximum );
-			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( next ) ) ) );
-		}
-		if( info->m_type != setting_type_t::decimal )
+		const bool whole = info->m_type == setting_type_t::integer;
+		if( !whole && info->m_type != setting_type_t::decimal )
 			return false;
 
-		// onto the step grid from the minimum, so presses never leave 0.30000001.
-		const double size  = decimal_step( info->m_minimum, info->m_maximum );
-		const double steps = std::round( ( m_config.decimal( setting ) - info->m_minimum ) / size ) + ( direction < 0 ? -1.0 : 1.0 );
-		const double next  = std::clamp( info->m_minimum + steps * size, info->m_minimum, info->m_maximum );
+		// to the next point of the step grid from the minimum, so presses
+		// never leave 0.30000001 and a typed 120 goes to 150 or 100.
+		const double size   = number_step( info->m_minimum, info->m_maximum, whole );
+		const double offset = ( ( whole ? static_cast< double >( m_config.integer( setting ) ) : m_config.decimal( setting ) ) - info->m_minimum ) / size;
+		const double steps  = direction < 0 ? std::ceil( offset - 1e-4 ) - 1.0 : std::floor( offset + 1e-4 ) + 1.0;
+		const double next   = std::clamp( info->m_minimum + steps * size, info->m_minimum, info->m_maximum );
+		if( whole )
+			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( next ) ) ) );
 
 		return changed( m_config.set_decimal( setting, static_cast< float >( next ) ) );
 	}
 
 	bool SettingsModel::reset( setting_id_t setting ) {
+		if( locked( setting ) )
+			return false;
 		if( m_capturing == setting )
 			m_capturing = invalid_setting;
 
@@ -321,7 +427,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::begin_capture( setting_id_t setting ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || info->m_type != setting_type_t::key )
+		if( !info || info->m_type != setting_type_t::key || locked( setting ) )
 			return false;
 
 		m_capturing = setting;
@@ -356,7 +462,7 @@ namespace p2sr::settings {
 
 	bool SettingsModel::clear_key( setting_id_t setting ) {
 		const setting_info_t* info = m_config.info( setting );
-		if( !info || info->m_type != setting_type_t::key )
+		if( !info || info->m_type != setting_type_t::key || locked( setting ) )
 			return false;
 
 		if( m_capturing == setting )

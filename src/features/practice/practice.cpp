@@ -1,0 +1,351 @@
+#include "practice.h"
+
+#include "console.h"
+#include "run_mode/run_mode.h"
+#include "text.h"
+#include "timer/timer.h"
+
+#include <cstdio>
+#include <string>
+
+namespace p2sr::practice {
+	namespace {
+		void say( print_fn_t print, void* context, const char* line ) {
+			if( print )
+				print( context, line );
+		}
+
+		// keys report on the console, as the commands do.
+		constexpr print_fn_t key_print = &console_print_line;
+	}
+
+	Practice::~Practice( ) {
+		remove( );
+	}
+
+	setting_id_t Practice::key_setting( const char* name, const char* label, const char* description ) {
+		Config&      config  = *m_sources.m_config;
+		setting_id_t setting = config.find( name );
+		if( setting != invalid_setting )
+			return setting;
+
+		setting_info_t key{ };
+		key.m_name        = name;
+		key.m_owner       = "client";
+		key.m_section     = "Practice";
+		key.m_label       = label;
+		key.m_description = description;
+		key.m_type        = setting_type_t::key;
+		key.m_default     = 0;  // not bound until the player picks a key
+		return config.add( key );
+	}
+
+	bool Practice::install( const practice_sources_t& sources ) {
+		remove( );
+		if( !sources.m_events || !sources.m_config || !sources.m_state || !sources.m_run || !sources.m_cvar || !sources.m_mode || !sources.m_row )
+			return false;
+
+		m_sources = sources;
+		bool ok   = m_sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this ) && m_sources.m_events->add_listener< map_loaded_event_t >( &on_map, this );
+		if( hotkeys::Hotkeys* keys = m_sources.m_hotkeys ) {
+			const setting_id_t save = key_setting( bookmark_save_key_setting, "Save bookmark", "Practice mode: save your position to bookmark 1." );
+			const setting_id_t load = key_setting( bookmark_load_key_setting, "Load bookmark", "Practice mode: go back to bookmark 1." );
+			const setting_id_t loop = key_setting( segment_key_setting, "Restart segment", "Practice mode: go back to the start of the segment that loops." );
+			ok                      = ok && save != invalid_setting && load != invalid_setting && loop != invalid_setting && keys->bind( save, &on_save_key, this ) && keys->bind( load, &on_load_key, this ) &&
+			     keys->bind( loop, &on_segment_key, this );
+		}
+		m_installed = true;
+		return ok;
+	}
+
+	void Practice::remove( ) {
+		if( !m_installed )
+			return;
+
+		if( m_sources.m_hotkeys )
+			m_sources.m_hotkeys->unbind( this );
+		m_sources.m_events->remove_listeners( this );
+		m_listening_frame = false;
+		m_loop.stop( );
+		m_bookmarks.clear( );
+		m_installed = false;
+	}
+
+	bool Practice::allowed( feature_t row, const char* tool, print_fn_t print, void* context ) const {
+		char line[ 160 ];
+		if( !m_installed || !m_sources.m_row( m_sources.m_context, row ) ) {
+			std::snprintf( line, sizeof( line ), "[p2sr] %s is off: switch it on in Settings, under Practice", tool );
+			say( print, context, line );
+			return false;
+		}
+		if( !run_mode::require_practice( m_sources.m_mode( m_sources.m_context ), tool ) )
+			return false;
+		if( m_sources.m_state->m_coop_role == coop_role_t::guest ) {
+			std::snprintf( line, sizeof( line ), "[p2sr] %s is unavailable on a coop guest: the host's game runs the server", tool );
+			say( print, context, line );
+			return false;
+		}
+		if( !m_sources.m_state->m_map[ 0 ] || m_sources.m_state->m_loading ) {
+			std::snprintf( line, sizeof( line ), "[p2sr] %s works in a map", tool );
+			say( print, context, line );
+			return false;
+		}
+		return true;
+	}
+
+	bool Practice::cheats_on( print_fn_t print, void* context ) {
+		float cheats = 0.0f, timescale = 1.0f;
+		if( !m_sources.m_cvar( m_sources.m_context, "sv_cheats", cheats ) || !m_sources.m_cvar( m_sources.m_context, "host_timescale", timescale ) ) {
+			say( print, context, "[p2sr] sv_cheats or host_timescale isn't there, so it couldn't be put back later; nothing changed" );
+			return false;
+		}
+		m_restore.remember( static_cast< std::int32_t >( cheats ), timescale );
+		return cheats != 0.0f || m_sources.m_run( m_sources.m_context, "sv_cheats 1" );
+	}
+
+	// ---- bookmarks ----------------------------------------------------------------
+
+	bool Practice::save_bookmark( std::size_t slot, print_fn_t print, void* context ) {
+		if( !allowed( feature_t::teleports, "bookmarks", print, context ) )
+			return false;
+
+		char line[ 96 ];
+		if( !m_bookmarks.save( slot, m_sources.m_state->m_map, m_sources.m_state->m_player ) ) {
+			say( print, context, "[p2sr] bookmark: that slot doesn't exist (1 to 9)" );
+			return false;
+		}
+		std::snprintf( line, sizeof( line ), "[p2sr] bookmark %u saved", static_cast< unsigned >( slot ) );
+		say( print, context, line );
+		return true;
+	}
+
+	bool Practice::load_bookmark( std::size_t slot, print_fn_t print, void* context ) {
+		if( !allowed( feature_t::teleports, "bookmarks", print, context ) )
+			return false;
+
+		const bookmark_t* bookmark = m_bookmarks.find( slot, m_sources.m_state->m_map );
+		char              line[ 96 ];
+		if( !bookmark ) {
+			std::snprintf( line, sizeof( line ), "[p2sr] bookmark %u isn't saved on this map", static_cast< unsigned >( slot ) );
+			say( print, context, line );
+			return false;
+		}
+		if( !m_sources.m_teleport ) {
+			say( print, context, "[p2sr] bookmarks can't load: the engine's teleport isn't available in this game session" );
+			return false;
+		}
+		if( !m_sources.m_teleport( m_sources.m_context, &bookmark->m_position, &bookmark->m_angles, &bookmark->m_velocity ) ) {
+			say( print, context, "[p2sr] bookmark: the teleport failed (no player on the server)" );
+			return false;
+		}
+		std::snprintf( line, sizeof( line ), "[p2sr] bookmark %u loaded", static_cast< unsigned >( slot ) );
+		say( print, context, line );
+		return true;
+	}
+
+	void Practice::bookmark( int count, const char* const* arguments, print_fn_t print, void* context ) {
+		const char* verb = count > 1 ? arguments[ 1 ] : "";
+		std::size_t slot = 1;
+		if( count > 2 && !parse_slot( arguments[ 2 ], slot ) ) {
+			say( print, context, "[p2sr] bookmark: the slot is a number from 1 to 9" );
+			return;
+		}
+		if( equal_without_case( verb, "save" ) )
+			save_bookmark( slot, print, context );
+		else if( equal_without_case( verb, "load" ) )
+			load_bookmark( slot, print, context );
+		else
+			say( print, context, "[p2sr] usage: p2sr_bookmark save|load [1-9]" );
+	}
+
+	// ---- noclip and timescale -------------------------------------------------------
+
+	void Practice::noclip( int count, const char* const* arguments, print_fn_t print, void* context ) {
+		if( !allowed( feature_t::noclip, "noclip", print, context ) )
+			return;
+
+		bool on = !m_restore.noclip( );
+		if( count > 1 )
+			on = arguments[ 1 ][ 0 ] != '0';
+		if( !cheats_on( print, context ) )
+			return;
+
+		if( !m_sources.m_run( m_sources.m_context, on ? "noclip 1" : "noclip 0" ) ) {
+			say( print, context, "[p2sr] noclip: the console command couldn't run" );
+			return;
+		}
+		m_restore.set_noclip( on );
+	}
+
+	void Practice::timescale( int count, const char* const* arguments, print_fn_t print, void* context ) {
+		float value = 1.0f;
+		if( count < 2 || !parse_timescale( arguments[ 1 ], value ) ) {
+			say( print, context, "[p2sr] usage: p2sr_timescale <0.1 to 10>" );
+			return;
+		}
+		if( !allowed( feature_t::timescale, "timescale", print, context ) || !cheats_on( print, context ) )
+			return;
+
+		char text[ 24 ], command[ 48 ];
+		format_fixed( text, sizeof( text ), value, 3 );
+		std::snprintf( command, sizeof( command ), "host_timescale %s", text );
+		if( !m_sources.m_run( m_sources.m_context, command ) )
+			say( print, context, "[p2sr] timescale: the console command couldn't run" );
+	}
+
+	void Practice::restore( ) {
+		char              commands[ Restore::max_commands ][ Restore::command_length ];
+		const std::size_t count = m_restore.take_commands( commands );
+		for( std::size_t index = 0; index < count; ++index )
+			m_sources.m_run( m_sources.m_context, commands[ index ] );
+	}
+
+	// ---- segment loops ----------------------------------------------------------------
+
+	bool Practice::to_segment_start( ) {
+		const segment_t& segment = m_loop.segment( );
+		const vector_t   still{ };
+		return m_sources.m_teleport && m_sources.m_teleport( m_sources.m_context, &segment.m_start, &segment.m_angles, &still );
+	}
+
+	bool Practice::start_segment( const segment_t& segment, print_fn_t print, void* context ) {
+		if( !m_sources.m_teleport ) {
+			say( print, context, "[p2sr] segment: the engine's teleport isn't available in this game session" );
+			return false;
+		}
+		m_loop.start( segment, m_sources.m_state->m_tick );
+		if( !to_segment_start( ) ) {
+			m_loop.stop( );
+			say( print, context, "[p2sr] segment: the teleport to its start failed" );
+			return false;
+		}
+		if( !m_listening_frame )
+			m_listening_frame = m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		say( print, context, "[p2sr] segment loops: reach its end to see its time; p2sr_segment again goes back, p2sr_segment stop ends it" );
+		return true;
+	}
+
+	void Practice::stop_segment( ) {
+		m_loop.stop( );
+		if( m_listening_frame )
+			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+		m_listening_frame = false;
+	}
+
+	void Practice::segment( int count, const char* const* arguments, print_fn_t print, void* context ) {
+		const char* verb = count > 1 ? arguments[ 1 ] : "";
+		if( equal_without_case( verb, "stop" ) ) {
+			stop_segment( );
+			say( print, context, "[p2sr] segment loop stopped" );
+			return;
+		}
+		if( !allowed( feature_t::segment_loops, "segment loops", print, context ) )
+			return;
+
+		if( equal_without_case( verb, "again" ) ) {
+			if( !m_loop.running( ) )
+				say( print, context, "[p2sr] no segment loop is running" );
+			else if( to_segment_start( ) )
+				m_loop.restart( m_sources.m_state->m_tick );
+			return;
+		}
+
+		const char* map = m_sources.m_state->m_map;
+		segment_t   segment{ };
+		if( equal_without_case( verb, "bookmarks" ) && count > 3 ) {
+			std::size_t first = 0, second = 0;
+			if( !parse_slot( arguments[ 2 ], first ) || !parse_slot( arguments[ 3 ], second ) ) {
+				say( print, context, "[p2sr] segment: bookmarks are numbers from 1 to 9" );
+				return;
+			}
+			const bookmark_t* start = m_bookmarks.find( first, map );
+			const bookmark_t* end   = m_bookmarks.find( second, map );
+			if( !start || !end ) {
+				say( print, context, "[p2sr] segment: save both bookmarks on this map first (p2sr_bookmark save <n>)" );
+				return;
+			}
+			segment.m_start  = start->m_position;
+			segment.m_angles = start->m_angles;
+			segment.m_end    = end->m_position;
+			start_segment( segment, print, context );
+			return;
+		}
+		if( equal_without_case( verb, "splits" ) && count > 3 ) {
+			// the map's split trigger set, read once here: a zone rule's box
+			// is where the segment starts or ends.
+			triggers::trigger_set_t set;
+			std::string             error;
+			if( !triggers::load_for_map( m_sources.m_user_data, map, set, error ) ) {
+				say( print, context, error.empty( ) ? "[p2sr] segment: this map has no split triggers" : ( "[p2sr] segment: " + error ).c_str( ) );
+				return;
+			}
+			const triggers::rule_t* rules[ 2 ]{ };
+			for( const triggers::rule_t& rule : set.m_rules ) {
+				for( int which = 0; which < 2; ++which ) {
+					if( !rules[ which ] && equal_without_case( rule.m_name, arguments[ 2 + which ] ) && triggers::has_zone( rule.m_kind ) )
+						rules[ which ] = &rule;
+				}
+			}
+			if( !rules[ 0 ] || !rules[ 1 ] ) {
+				say( print, context, "[p2sr] segment: both splits must be zone triggers of this map's set (p2sr_trigger list shows them)" );
+				return;
+			}
+			segment.m_start       = zone_floor( rules[ 0 ]->m_zone );
+			segment.m_angles      = m_sources.m_state->m_player.m_angles;
+			segment.m_end_is_zone = true;
+			segment.m_zone        = rules[ 1 ]->m_zone;
+			start_segment( segment, print, context );
+			return;
+		}
+		say( print, context, "[p2sr] usage: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop" );
+	}
+
+	// ---- events -------------------------------------------------------------------------
+
+	void Practice::on_frame( void* context, const frame_event_t& ) {
+		auto&               practice = *static_cast< Practice* >( context );
+		const game_state_t& state    = *practice.m_sources.m_state;
+		std::int32_t        ticks    = 0;
+		if( state.m_loading || state.m_paused || !practice.m_loop.frame( state.m_player.m_position, state.m_tick, ticks ) )
+			return;
+
+		// shown, so formatting it here is fine: once per pass.
+		char time[ 32 ], line[ 64 ];
+		timer::format_time( ticks, time, sizeof( time ), state.m_interval_per_tick );
+		std::snprintf( line, sizeof( line ), "Segment %s", time );
+		if( practice.m_sources.m_toast )
+			practice.m_sources.m_toast( practice.m_sources.m_context, line );
+		console_print( "[p2sr] segment: %s\n", time );
+		if( practice.to_segment_start( ) )
+			practice.m_loop.restart( state.m_tick );
+		else
+			practice.stop_segment( );
+	}
+
+	void Practice::on_mode( void* context, const mode_changed_event_t& event ) {
+		auto& practice = *static_cast< Practice* >( context );
+		if( event.m_mode != run_mode_t::run )
+			return;
+
+		// run mode: nothing of the tools may stay.
+		practice.stop_segment( );
+		practice.restore( );
+	}
+
+	void Practice::on_map( void* context, const map_loaded_event_t& ) {
+		static_cast< Practice* >( context )->stop_segment( );
+	}
+
+	void Practice::on_save_key( void* context ) {
+		static_cast< Practice* >( context )->save_bookmark( 1, key_print, nullptr );
+	}
+
+	void Practice::on_load_key( void* context ) {
+		static_cast< Practice* >( context )->load_bookmark( 1, key_print, nullptr );
+	}
+
+	void Practice::on_segment_key( void* context ) {
+		const char* arguments[ 2 ]{ "p2sr_segment", "again" };
+		static_cast< Practice* >( context )->segment( 2, arguments, key_print, nullptr );
+	}
+}

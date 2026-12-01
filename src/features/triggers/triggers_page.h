@@ -70,9 +70,10 @@ namespace p2sr::triggers {
 
 	class TriggersPage {
 	public:
-		static constexpr const char* page_id   = "triggers";
-		static constexpr const char* screen_id = "triggers";
-		static constexpr const char* document  = "screens/triggers/triggers.rml";
+		static constexpr const char* page_id    = "triggers";
+		static constexpr const char* screen_id  = "triggers";
+		static constexpr const char* model_name = "triggers";
+		static constexpr const char* document   = "screens/triggers/triggers.rml";
 		static constexpr std::size_t max_rows{ 512 };
 
 		TriggersPage( ) = default;

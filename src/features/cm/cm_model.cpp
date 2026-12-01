@@ -12,21 +12,11 @@
 
 namespace p2sr::cm {
 	namespace {
-		// the browser's empty value, as the mockup draws it.
-		constexpr const char* none_text = "\xE2\x80\x94";
-
 		// the mockup's bars: the PB a short 22dp, the others from 28dp at
 		// the PB's time up to 94dp for the slowest shown.
 		constexpr std::int32_t pb_bar_height = 22;
 		constexpr std::int32_t bar_base      = 28;
 		constexpr float        bar_range     = 66.0f;
-
-		void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept {
-			if( ticks == no_time )
-				copy_text( buffer, size, none_text );
-			else
-				timer::format_time( ticks, buffer, size );
-		}
 
 		// the gap to the WR, when both times exist.
 		bool format_gap( std::int32_t pb_ticks, std::int32_t world_record_ticks, char* buffer, std::size_t size, bool& behind ) noexcept {
@@ -81,9 +71,17 @@ namespace p2sr::cm {
 			return mode == cm_mode_t::coop ? "Coop course" : "Chapter";
 		}
 
-		bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept {
-			return chapter < chapter_count && map.m_mode == cm_chapters[ chapter ].m_mode && map.m_chapter == cm_chapters[ chapter ].m_number;
-		}
+	}
+
+	void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept {
+		if( ticks == no_time )
+			copy_text( buffer, size, none_text );
+		else
+			timer::format_time( ticks, buffer, size );
+	}
+
+	bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept {
+		return chapter < chapter_count && map.m_mode == cm_chapters[ chapter ].m_mode && map.m_chapter == cm_chapters[ chapter ].m_number;
 	}
 
 	void format_subtitle( std::size_t chapter, const char* search, std::size_t matches, char* buffer, std::size_t size ) noexcept {

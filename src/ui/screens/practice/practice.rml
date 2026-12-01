@@ -2,11 +2,13 @@
 <head>
 	<title>Practice</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<!--
 		The Practice screen (task 3.2), bound to the 'practice' data model from
 		features/practice_screen. chapter is the selected pill (single player
 		chapters, then coop courses); selected is the map's index in the game's
-		map list, which rows and the card share.
+		map list, which rows and the card share. The selected map's picture
+		sits behind it all (backdrop, #243).
 	-->
 	<style>
 		body {
@@ -88,6 +90,11 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="practice" data-event-keydown="key(ev.key_identifier)">
+	<div class="backdrop">
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+	</div>
 	<div class="row spread header">
 		<div class="row" style="gap: 20dp;">
 			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>

@@ -1,6 +1,6 @@
 /* The layout every Settings page shares: the navigation on the left (the
-   settings list, then each page from SettingsScreen::add_page) and the
-   page's own content on the right. settings.rml and each page's document
+   settings list's page with its sections, then each page from
+   SettingsScreen::add_page) and the page's own content on the right. settings.rml and each page's document
    (screens/mods/mods.rml) link it after the screen template. */
 body {
 	background-color: #0E0F11;
@@ -19,15 +19,82 @@ body {
 .settings-nav {
 	display: flex;
 	flex-direction: column;
-	flex: 0 0 280dp;
+	flex: 0 0 240dp;
 	gap: 8dp;
+	min-width: 0dp;
 }
 
 .settings-title {
+	flex-shrink: 0;
 	font-size: 32dp;
 	font-weight: 700;
 	color: #FFFFFF;
-	margin-bottom: 24dp;
+	margin-bottom: 16dp;
+}
+
+/* the pages and the sections under the open one: one line each, never
+   squeezed; a list too long for the screen scrolls. */
+.settings-nav-list {
+	flex: 1 1 0dp;
+	min-height: 0dp;
+	overflow-y: auto;
+}
+
+.nav-page,
+.nav-section {
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	tab-index: auto;
+}
+
+.nav-page {
+	margin-bottom: 4dp;
+	padding: 10dp 16dp;
+	border-radius: 10dp;
+	border: 1dp transparent;
+	font-size: 17dp;
+	font-weight: 600;
+	color: #C9CDD3;
+}
+
+.nav-page:hover {
+	color: #FFFFFF;
+	background-color: #FFFFFF08;
+	border-color: #FFFFFF0F;
+}
+
+.nav-page.selected {
+	color: #FFFFFF;
+	background-color: #5B9DFF1F;
+	border-color: #5B9DFF59;
+}
+
+.nav-section {
+	margin-left: 16dp;
+	padding: 7dp 14dp;
+	border-left: 2dp #FFFFFF14;
+	font-size: 14dp;
+	color: #9BA1AB;
+}
+
+/* the last section leaves room before the next page. */
+.nav-section + .nav-page {
+	margin-top: 8dp;
+}
+
+.nav-section:hover {
+	color: #ECEDEF;
+}
+
+.nav-section.selected {
+	color: #FFFFFF;
+	border-left-color: #5B9DFF;
+	background-color: #5B9DFF14;
+}
+
+.settings-nav .hints {
+	flex-shrink: 0;
 }
 
 .settings-main {
