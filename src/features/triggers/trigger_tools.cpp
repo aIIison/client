@@ -728,6 +728,14 @@ namespace p2sr::triggers {
 			const bool       on   = std::strcmp( value, "0" ) != 0;
 			const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
 			done( ( !on || run_mode::require_practice( mode, view_tool ) ) && m_sources.m_set_view && m_sources.m_set_view( m_sources.m_context, on ) );
+		} else if( std::strcmp( verb, "state" ) == 0 ) {
+			// for the game tests: what the view holds and what the overlay draws.
+			std::size_t zones = 0;
+			for( const rule_t& rule : m_view_set.m_rules )
+				zones += has_zone( rule.m_kind ) ? 1 : 0;
+			std::snprintf( line, sizeof( line ), "[p2sr] trigger view: %s, map %s, %zu zones loaded, overlay %s (%zu shapes)", m_view_enabled.load( std::memory_order_relaxed ) ? "on" : "off",
+			               m_map[ 0 ] ? m_map : "none", zones, m_drawn ? "drawn" : "empty", m_sources.m_draw ? m_sources.m_draw->count( ) : 0 );
+			print( context, line );
 		} else if( std::strcmp( verb, "inputs" ) == 0 ) {
 			const char* reason{ };
 			if( !inputs_available( reason ) ) {
@@ -753,6 +761,6 @@ namespace p2sr::triggers {
 				print( context, line );
 			}
 		} else
-			print( context, "[p2sr] p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1" );
+			print( context, "[p2sr] p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1|state" );
 	}
 }
