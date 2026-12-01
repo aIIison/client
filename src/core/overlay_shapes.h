@@ -24,8 +24,8 @@ namespace p2sr {
 		// in every dash_period dp along the edge.
 		inline constexpr float hidden_fill{ 0.35f };
 		inline constexpr float hidden_edge{ 0.6f };
-		inline constexpr float dash_period{ 7.0f };
-		inline constexpr float dash_length{ 4.0f };
+		inline constexpr float dash_period{ 9.0f };
+		inline constexpr float dash_length{ 5.5f };
 
 		// 0 at from, 1 at to, eased in between.
 		float smooth( float from, float to, float value ) noexcept;
