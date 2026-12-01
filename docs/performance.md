@@ -60,7 +60,7 @@ what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The com
   the row, its counters (hits, skips, reuses) and help, with a value it sets
   it. A row whose fix didn't install refuses a non-zero value. The client
   registers it with the engine bridge, next to `p2sr_status`, so it exists on
-  every OS and game, also where the fixes don't start (Linux until #100).
+  every OS and game, also where the fixes don't start.
 - `p2sr_trace 0|1` is `p2boost_trace`: `1` records one sample per rendered
   frame, `0` writes them to `logs/frame_metrics.csv` in the user data folder
   (never next to the game). It belongs to the engine bridge, not the fixes,
@@ -609,7 +609,7 @@ the renderer, for every new load stage and every 50 ms within one, while the loa
 
 **Change.** A hook on its one vtable slot lets at most the row's value of repaints a second
 through (default 4); the others return at once, and the next repaint shows the newest progress.
-0 is the stock rate. Windows only until #151.
+0 is the stock rate. It works on both OSes.
 
 ### Uncapped loads (`load_uncap`)
 

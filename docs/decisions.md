@@ -23,6 +23,7 @@ always-on-top look, with the reason in `p2sr_status`, wherever the depth can't b
 **Means:** [#408](https://github.com/aIIison/client/issues/408): the overlay is drawn against
 the scene's depth just before the view model (docs/re/world_overlay.md, `engine/scene_depth.h`);
 docs/style.md, World overlay, gives the look. Linux follows in #446.
+
 ### 2026-12-01 · maintainer · Coop runs reset progress from the lobby, the game's own way
 **Decision:** a coop campaign run's lobby gets a Reset progress step, so the full progress reset
 the rules ask for before every online coop run needs no console. It runs the game's own commands,
@@ -135,9 +136,9 @@ origin is the player's origin (the feet), not the eye, standing or ducked, as a 
 showed (the demo's height equals the player's origin height on the floor, and does not change
 when ducking). The ghost took it for an eye and subtracted 64. Board-demo ghost samples now keep
 the position as read; local samples were already right (they record the origin). The same
-mistaken offset is still in `boards/board_runs.cpp` (the run path and split replay) and the
-`demos` doc comments; that is [#430](https://github.com/aIIison/client/issues/430)'s follow-up
-outside this scope.
+mistaken offset was also in `boards/board_runs.cpp` (the run path and split replay) and the
+`demos` doc comments; [#435](https://github.com/aIIison/client/issues/435) fixed that follow-up.
+
 ### 2026-12-01 · maintainer · Find why the frame rate halves while playing
 **Decision:** with `fps_max 999` the maintainer sees the frame rate drop to about half while the
 game takes input (playing) and come straight back when it is paused or the console is open. The
@@ -150,7 +151,6 @@ no client screen is open, the pointer moves a captured cursor sends every frame 
 queued for the UI (which hit-tested the HUD with each one); the UI keeps only the last
 position and applies it once when a screen opens (`ui/ui_backend`).
 
-mistake in the board run path and split replay was fixed in [#435](https://github.com/aIIison/client/issues/435).
 ### 2026-12-01 · maintainer · Changing chamber from the pause menu keeps the session
 **Decision:** the pause menu gets a way to pick another chamber that moves the player there
 inside the session they are already in. Coop partners can then switch chambers together without
@@ -175,6 +175,7 @@ maintainer asked for directly, outside a `contract` issue); `run_mode::counting_
 leaves that status out of what stops an attempt counting. The Modpacks page's "In runs" row and
 `docs/re/modpacks.md` ("Run mode") say so. The badge's reason still reads "Performance fixes: not
 verified", the text every `pending_approval` row shares.
+
 ### 2026-12-01 · maintainer · The approved run saves ship with the client
 **Decision:** the Vault and Container Ride saves are the ones published in speedrun.com's Portal 2
 resources. They are cleared for use and the client ships them by default. Custom saves are not
@@ -203,6 +204,7 @@ apply them; anything past that stays practice only.
 `coop_level_resume` and `coop_level_transition` to `core/events.h` and the event table in
 `docs/contracts.md`, fired by the engine bridge ([docs/re/coop.md](re/coop.md), "Coop level
 timing"). The rules call shapes the variable and Solo Co-op work in #401 and #402.
+
 ### 2026-12-01 · maintainer · The README progress really updates hourly
 **Decision:** the progress section should refresh about once an hour; it was set to an hourly
 schedule, but GitHub skipped most of those runs.
@@ -221,6 +223,7 @@ appended `modpacks` row (`practice_only`, group client, not listed in Settings, 
 Modpacks page switches each modpack); `docs/re/modpacks.md` holds the RE. Modpacks are mounted
 as VPKs at the head of the file system's VPK list, never as search paths, so the game's own DLC
 mounting stays exactly as it is (see "Lean mounts are dropped" below).
+
 ### 2026-12-01 · maintainer · A fullgame run's time is its demos' time
 **Decision:** the rules time a run by its demos, so the fullgame timer must count exactly the
 ticks the run's demos hold from the start rule, not a few more per load.
@@ -373,6 +376,7 @@ record"), and empty states are short sentences ending in a period. Showing and h
 formats for every screen, `components.rcss` holds the motion helpers (`.reveal`, `.swap`,
 `.appear`), `.text-field` and `.empty-state`, and docs/style.md has a UI section with the rules.
 The timer's own console and log lines keep their `-` for no time.
+
 ### 2026-12-01 · maintainer · Undoing a patch never writes into an unloaded module
 **Decision:** the exit-crash fix is general, not one guard in the feature that crashed: no
 wrapped command, hook or patch is put back into a game module the game has already unloaded.
@@ -511,6 +515,7 @@ browser and `p2sr_compare run [row]`), the demo read on a worker, the per map an
 and the WR on the same path, which closes [#256](https://github.com/aIIison/client/issues/256).
 Where a run's splits can't be worked out, the timer compares its final time with "-" splits
 and the Board tab says why.
+
 ### 2026-12-01 · maintainer · Unapproved performance fixes don't stop a run from counting
 **Decision:** the client as a whole isn't approved for submissions yet, and that is a matter for
 the client, not for its performance fixes. Having the fixes on, approved or not, never keeps a
@@ -580,6 +585,7 @@ attempt's hits. After a restart, no split counts as reached until the next attem
 This replaces the part of #250 that kept the splits shown on a restart; the timer itself still
 keeps them for `p2sr_compare`. The `trigger_view` overlay is cleared when the level ends, so
 none of it stays over the menu, a loading screen or the next map (docs/triggers.md).
+
 ### 2026-12-01 · maintainer · The loading screen doesn't wait for the game thread
 **Decision:** the client's loading screen should keep drawing on its own while the game thread is
 busy loading, so the stock loading screen is never visible, not even briefly on a restart, and
@@ -603,6 +609,7 @@ are on, the client keeps `cl_fov` and `cl_viewmodelfov` in its own config (`game
 and `game_options.viewmodel_fov`, not shown in Settings) and sets them again when the game has
 started. The game's `config.cfg` is never written. `scripts/game_test.ps1 -DataFolder` lets two
 test runs share one user data folder, for checks across a restart.
+
 ### 2026-12-01 · maintainer · The HUD editor's info bar keeps out of the way
 **Decision:** the HUD layout editor's info bar must never stop an element from being placed,
 or seen, in the part of the screen it covers.
