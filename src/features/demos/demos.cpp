@@ -205,14 +205,25 @@ namespace p2sr::demos {
 
 	// the attempt ended: stop, move the file into the demos folder under its
 	// final name on the worker, index it and prune.
-	void Demos::finish( std::int32_t ticks ) {
+	std::string Demos::finish_now( ) {
+		if( !m_recording || m_finished_ticks < 0 )
+			return { };
+
+		std::string path = finish( m_finished_ticks );
+		flush( );
+		return path;
+	}
+
+	std::string Demos::finish( std::int32_t ticks ) {
 		m_recording = false;
 		m_sources.m_recorder->stop( );
 
+		// only an attempt that counts can be a PB demo.
 		const std::string source = m_sources.m_recorder->finished_path( m_name.c_str( ) );
 		const std::string name   = file_name( m_map.c_str( ), m_started_at, ticks, m_interval );
 		const std::string target = m_sources.m_folder + "/" + name;
-		const bool        pb     = ticks >= 0 && ( m_previous_pb == no_time || ticks < m_previous_pb );
+		const bool        counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
+		const bool        pb     = ticks >= 0 && counts && ( m_previous_pb == no_time || ticks < m_previous_pb );
 		post( [ source, target ] {
 			std::error_code error;
 			fs::rename( fs::u8path( source ), fs::u8path( target ), error );
@@ -226,7 +237,7 @@ namespace p2sr::demos {
 
 		Store* store = m_sources.m_store;
 		if( !store )
-			return;
+			return target;
 
 		demo_t demo{ };
 		copy_text( demo.m_file, name );
@@ -238,7 +249,7 @@ namespace p2sr::demos {
 
 		// the index is newest first; what's over the limit goes, PBs never.
 		if( m_sources.m_keep == 0 )
-			return;
+			return target;
 		// the store writes on its worker, so its index doesn't hold this
 		// demo yet: it goes in front, as the newest.
 		std::vector< demo_t > index( m_sources.m_keep + 65 );
@@ -258,6 +269,8 @@ namespace p2sr::demos {
 				fs::remove( fs::u8path( path ), error );
 			} );
 		}
+
+		return target;
 	}
 
 	void Demos::on_frame( void* context, const frame_event_t& event ) {

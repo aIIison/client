@@ -14,8 +14,8 @@
 // practice tool makes before it acts. The badge reads the feature table, the
 // native mods and the game's own settings: sv_cheats, host_timescale and
 // server plugins such as SAR (the default chosen on #96). Everything on the
-// game thread; the frame path reads two cvars every check_interval_frames
-// and pushes nothing unless the badge changed.
+// game thread; the frame path reads two cvars every frame and pushes
+// nothing unless the badge changed.
 namespace p2sr {
 	class EngineBridge;
 }
@@ -82,9 +82,10 @@ namespace p2sr::run_mode {
 
 	class RunMode {
 	public:
-		// sv_cheats and host_timescale are read this often: twice a second
-		// at 60 fps, and the frames in between cost an increment.
-		static constexpr std::uint32_t check_interval_frames{ 30 };
+		// sv_cheats and host_timescale are read this often: every frame, so
+		// a setting changed for a moment still marks the running attempt as
+		// not counting (#326). each check is two reads of a cvar's value.
+		static constexpr std::uint32_t check_interval_frames{ 1 };
 
 		using print_fn_t = void ( * )( void* context, const char* line );
 

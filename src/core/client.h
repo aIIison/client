@@ -1,6 +1,7 @@
 #pragma once
 
 #include "attempts/attempts.h"
+#include "cm/cm_finish.h"
 #include "cm/cm_screen.h"
 #include "config.h"
 #include "console/console.h"
@@ -21,6 +22,7 @@
 #include "map_from_challenge.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
+#include "leaderboard_guard.h"
 #include "load_hooks.h"
 #include "loading/loading_screen.h"
 #include "menu/menu_screen.h"
@@ -65,6 +67,7 @@ namespace p2sr {
 	struct startup_t {
 		const char* m_user_data;  // the user data folder; never inside the game install
 		bool        m_safe_mode;  // -p2sr_safe: start with every mod disabled
+		bool        m_test_mode;  // -p2sr_test: a scripted check; nothing goes to the boards
 	};
 
 	// the client: owns every feature as a member, installs them at startup,
@@ -194,6 +197,10 @@ namespace p2sr {
 		// without challenge mode, for challenge), or before the engine is up.
 		bool start_map( const char* map, bool challenge );
 
+		// client.cpp: what decides whether the game may upload a finish
+		// (#326): the timer's attempt and its legality, and test mode.
+		cm::upload_check_t upload_check( ) const noexcept;
+
 		// client.cpp: p2sr_trace 0|1, served by the engine bridge: 1 records
 		// frame times, 0 writes them to <user data>/logs/frame_metrics.csv.
 		void trace( bool enabled );
@@ -214,6 +221,7 @@ namespace p2sr {
 
 		std::string  m_user_data;
 		bool         m_safe_mode{ };
+		bool         m_test_mode{ };
 		Events       m_events;
 		Config       m_config;
 		Store        m_store;
@@ -310,6 +318,8 @@ namespace p2sr {
 		std::uint32_t  m_hud_editor_return{ };
 		// the game's own challenge mode stats popups (#167).
 		HideCmPopup m_hide_cm_popup;
+		// the game's own leaderboard upload, kept from a finish that doesn't count (#326).
+		LeaderboardGuard m_leaderboard_guard;
 		// the coop lobby, and the game's match session it drives (#143).
 		coop_lobby::CoopLobbyScreen m_coop_lobby;
 		MatchLobby                  m_match_lobby;

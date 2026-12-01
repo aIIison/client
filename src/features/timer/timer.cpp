@@ -411,6 +411,8 @@ namespace p2sr::timer {
 			return;
 		}
 
+		timer->check_legal( );
+
 		// ticks, never wall clock: the game's tick since the start.
 		const std::int32_t elapsed = state.m_tick - timer->m_start_tick;
 		timer->m_ticks             = elapsed > 0 ? elapsed : 0;
@@ -471,8 +473,11 @@ namespace p2sr::timer {
 		m_split_count = 0;
 		m_started_at  = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
 		m_practice    = m_practice_mode;
+		m_not_legal   = 0;
+		m_saved       = false;
 		m_following   = false;
 		m_held_finish = no_time;
+		check_legal( );
 
 		// the comparison comes from the store's cache: read once here, never per tick.
 		m_pb_ticks       = no_time;
@@ -495,8 +500,12 @@ namespace p2sr::timer {
 		m_ticks       = ticks;
 		m_state       = result == attempt_result_t::finished ? timer_state_t::finished : timer_state_t::idle;
 		m_held_finish = no_time;
+		check_legal( );
 
-		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
+		// an attempt that doesn't count is never stored (#326): not as a PB,
+		// a gold or a finished attempt.
+		m_saved = false;
+		if( Store* store = m_sources.m_store; store && m_map[ 0 ] && counts( ) ) {
 			attempt_t attempt{ };
 			copy_text( attempt.m_map, m_map );
 			copy_text( attempt.m_category, cm_category );
@@ -504,12 +513,12 @@ namespace p2sr::timer {
 			attempt.m_ticks      = ticks;
 			attempt.m_started_at = m_started_at;
 			attempt.m_coop       = m_coop;
-			attempt.m_practice   = m_practice;
 
 			std::array< split_t, max_store_splits > splits{ };
 			for( std::size_t index = 0; index < m_split_count; ++index )
 				splits[ index ] = m_splits[ index ].m_split;
 			store->record_attempt( attempt, splits.data( ), m_split_count );
+			m_saved = true;
 		}
 
 		if( Events* events = m_sources.m_events ) {
@@ -521,6 +530,11 @@ namespace p2sr::timer {
 
 		if( result == attempt_result_t::reset )
 			m_ticks = 0;
+	}
+
+	void Timer::check_legal( ) {
+		if( m_sources.m_not_legal )
+			m_not_legal |= m_sources.m_not_legal( m_sources.m_context );
 	}
 
 	void Timer::end_running( ) {
@@ -597,13 +611,14 @@ namespace p2sr::timer {
 	}
 
 	std::int32_t Timer::chamber_sum_of_best( ) const noexcept {
-		// the stored golds, with this attempt's new golds folded in.
+		// the stored golds, with this attempt's new golds folded in while it
+		// counts: one that doesn't never sets a gold.
 		std::array< split_t, max_store_splits > golds{ };
 		std::size_t                             count = m_gold_count;
 		for( std::size_t index = 0; index < count; ++index )
 			golds[ index ] = m_golds[ index ];
 
-		for( std::size_t index = 0; index < m_split_count; ++index ) {
+		for( std::size_t index = 0; counts( ) && index < m_split_count; ++index ) {
 			const live_split_t& live = m_splits[ index ];
 			if( !live.m_new_gold )
 				continue;

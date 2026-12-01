@@ -204,10 +204,10 @@ namespace p2sr::ghost {
 		ghost->m_recording = false;
 
 		// the timer's listener ran first: it holds this attempt's time and
-		// still the PB from before it. an attempt that touched practice mode is
-		// never a PB.
+		// still the PB from before it. an attempt that doesn't count (practice
+		// mode, or not legal at some point: #326) is never a PB.
 		const timer::Timer* timer = ghost->m_sources.m_timer;
-		const bool          pb    = event.m_finished && !ghost->m_practice && timer && timer->state( ) == timer::timer_state_t::finished &&
+		const bool          pb    = event.m_finished && !ghost->m_practice && timer && timer->state( ) == timer::timer_state_t::finished && timer->counts( ) &&
 		                timer->ticks( ) == event.m_ticks && ( timer->pb_ticks( ) == no_time || event.m_ticks < timer->pb_ticks( ) );
 		if( !pb || ghost->m_record.empty( ) ) {
 			ghost->m_record.clear( );

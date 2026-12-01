@@ -64,6 +64,11 @@ namespace p2sr::game {
 			signatures.game_console_activate_slot    = 1;
 			signatures.game_console_hide_slot        = 3;
 			signatures.game_console_is_visible_slot  = 5;
+
+			// matchmaking.dll: PlayerLocal::UpdateLeaderboardData, which logs
+			// "PlayerLocal::UpdateLeaderboardData for %s ..." and starts the
+			// Steam leaderboard writes.
+			signatures.player_local_update_leaderboard = "55 8B EC 83 EC 08 53 8B D9 8B 03 8B 50 08 89 5D F8 FF D2 50 68 ? ? ? ? FF 15 ? ? ? ? 8B 4D 08 83 C4 08 E8";
 			return signatures;
 		}
 

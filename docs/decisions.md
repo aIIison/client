@@ -14,6 +14,26 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · A finished chamber ends like the stock game, and only legal runs count
+**Decision:** reaching the end of a challenge mode chamber finishes the run the way the stock
+game does, the game's own leaderboard submission included, and the client's own run-finished
+panel takes the place of the stock scoreboard. A run only counts when run mode found the setup
+legal for the whole attempt: anything that isn't (cheats or the timescale changed at any point,
+practice mode or its tools, unknown legality, an unapproved mod or performance fix) is never
+saved and never submitted. Test runs never save to the player's data and never submit.
+**Means:** [#326](https://github.com/aIIison/client/issues/326): the timer stores only attempts
+that count, so an illegal one is never a PB, a gold, a split or a finished attempt (practice
+attempts aren't stored at all any more); the PB ghost and PB demo follow it. Run mode reads
+sv_cheats and host_timescale every frame. `frontend/leaderboard_guard` hooks the game's upload
+and lets it run only for a counting attempt outside `-p2sr_test`; where it can't be hooked,
+`p2sr_status` and the panel say an illegal finish may still be submitted. The panel shows the
+final time, the delta to the PB (a new PB highlighted), golds and sum of best, the board rank
+when known, and "Not saved" with the reason for an illegal attempt, with Restart, Next chamber,
+Back to chamber list and Watch demo on buttons and keys. Game tests assert that no upload ran
+and that the player's own store is unchanged.
+**Note:** the performance fixes are on by default and not yet approved, so until verifiers
+approve them a default setup's runs are neither saved nor submitted.
+
 ### 2026-12-01 · maintainer · Settings are the same in every game mode
 **Decision:** global settings don't change with the game mode, so setting profiles (challenge
 mode, fullgame, practice) are removed, along with the Settings screen's profile selector. What
