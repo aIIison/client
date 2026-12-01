@@ -26,6 +26,9 @@ namespace p2sr {
 		if( m_current.m_level_end_ms < 0 ) {
 			m_current.m_level_end_ms   = now - m_start;
 			m_current.m_level_end_tick = tick;
+			// no frame loaded before the shutdown.
+			if( m_current.m_marked && m_current.m_load_tick < 0 )
+				m_current.m_load_tick = tick;
 		}
 	}
 
@@ -62,9 +65,13 @@ namespace p2sr {
 			m_records[ ( m_count - 1 ) % max_records ].m_cm_start_tick = tick;
 	}
 
-	void LoadTrace::frame( ) noexcept {
-		if( m_loading )
-			++m_current.m_frames;
+	void LoadTrace::frame( std::int32_t tick, bool loading ) noexcept {
+		if( !m_loading )
+			return;
+
+		++m_current.m_frames;
+		if( loading && m_current.m_marked && m_current.m_load_tick < 0 && m_current.m_level_end_ms < 0 )
+			m_current.m_load_tick = tick;
 	}
 
 	const load_record_t& LoadTrace::record( std::size_t index ) const noexcept {
@@ -81,11 +88,11 @@ namespace p2sr {
 		if( !out || !size )
 			return;
 
-		std::snprintf( out, size, "load %u %s: total %.1f ms, level_end %.1f, map_loaded %.1f, frames %u, ticks %d %d, cm_start %d, old level ticks %d %d%s",
+		std::snprintf( out, size, "load %u %s: total %.1f ms, level_end %.1f, map_loaded %.1f, frames %u, ticks %d %d, cm_start %d, old level ticks %d %d, load began at %d%s",
 		               static_cast< unsigned >( number ), record.m_map[ 0 ] ? record.m_map : "?", record.m_level_start_ms, record.m_level_end_ms,
 		               record.m_map_loaded_ms, record.m_frames, static_cast< int >( record.m_map_loaded_tick ), static_cast< int >( record.m_level_start_tick ),
 		               static_cast< int >( record.m_cm_start_tick ), static_cast< int >( record.m_start_tick ),
-		               static_cast< int >( record.m_level_end_tick ), record.m_marked ? "" : ", unmarked" );
+		               static_cast< int >( record.m_level_end_tick ), static_cast< int >( record.m_load_tick ), record.m_marked ? "" : ", unmarked" );
 	}
 
 }
