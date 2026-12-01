@@ -37,7 +37,7 @@ namespace p2sr::tests {
 			       !demos::parse_header( unterminated.data( ), unterminated.size( ), header ) && !demos::parse_header( nullptr, 0, header );
 		}
 
-		// #256: each packet frame's eye position, in order, past every other
+		// #256: each packet frame's origin (the feet), in order, past every other
 		// command; sign-on frames and negative ticks are left out; a cut file
 		// or an unknown command fails after what came before.
 		bool test_positions( ) {

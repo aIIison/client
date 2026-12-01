@@ -1,8 +1,8 @@
 #include "demos.h"
 
-#include "address.h"
 #include "clock.h"
 #include "config.h"
+#include "demo_reader.h"
 #include "text.h"
 #include "ticks.h"
 
@@ -16,21 +16,6 @@
 namespace p2sr::demos {
 	namespace {
 		namespace fs = std::filesystem;
-
-		// the value at offset, which then moves past it.
-		template < typename value_t >
-		value_t read( const std::uint8_t* bytes, std::size_t& offset ) noexcept {
-			const auto value = Address{ bytes }.at< value_t >( static_cast< std::ptrdiff_t >( offset ) );
-			offset += sizeof( value_t );
-			return value;
-		}
-
-		// a 260-byte string; false without a terminator inside it.
-		bool read_string( const std::uint8_t* bytes, std::size_t& offset, char ( &out )[ 260 ] ) noexcept {
-			std::memcpy( out, bytes + offset, sizeof( out ) );
-			offset += sizeof( out );
-			return std::memchr( out, '\0', sizeof( out ) ) != nullptr;
-		}
 
 		// a finished recording to its place in the demos folder, the folder
 		// made first. on the worker.
@@ -52,18 +37,11 @@ namespace p2sr::demos {
 		if( !bytes || size < header_size || std::memcmp( bytes, demo_magic, sizeof( demo_magic ) ) != 0 )
 			return false;
 
-		std::size_t offset        = sizeof( demo_magic );
-		header.m_demo_protocol    = read< std::int32_t >( bytes, offset );
-		header.m_network_protocol = read< std::int32_t >( bytes, offset );
-		if( !read_string( bytes, offset, header.m_server ) || !read_string( bytes, offset, header.m_client ) || !read_string( bytes, offset, header.m_map ) ||
-		    !read_string( bytes, offset, header.m_game_directory ) )
-			return false;
-		header.m_playback_time = read< float >( bytes, offset );
-		header.m_ticks         = read< std::int32_t >( bytes, offset );
-		header.m_frames        = read< std::int32_t >( bytes, offset );
-		header.m_signon_length = read< std::int32_t >( bytes, offset );
+		reader_t reader{ bytes, size, sizeof( demo_magic ) };
 
-		return true;
+		return reader.read( header.m_demo_protocol ) && reader.read( header.m_network_protocol ) && reader.read_string( header.m_server ) && reader.read_string( header.m_client ) &&
+		       reader.read_string( header.m_map ) && reader.read_string( header.m_game_directory ) && reader.read( header.m_playback_time ) && reader.read( header.m_ticks ) &&
+		       reader.read( header.m_frames ) && reader.read( header.m_signon_length );
 	}
 
 	bool read_header( const std::string& path, demo_header_t& header ) {
