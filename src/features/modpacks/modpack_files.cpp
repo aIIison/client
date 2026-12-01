@@ -56,8 +56,51 @@ namespace p2sr::modpacks {
 		return changed;
 	}
 
-	bool reloads_live( const std::string& path ) noexcept {
-		return path.compare( 0, 10, "materials/" ) == 0 && ( ends_with( path, ".vmt" ) || ends_with( path, ".vtf" ) );
+	namespace {
+		bool in_folder( const std::string& path, const char* folder ) noexcept {
+			return path.compare( 0, std::char_traits< char >::length( folder ), folder ) == 0;
+		}
+	}
+
+	reload_t reload_kind( const std::string& path ) noexcept {
+		if( in_folder( path, "materials/" ) && ( ends_with( path, ".vmt" ) || ends_with( path, ".vtf" ) ) )
+			return reload_t::material;
+		if( !model_file( path ) )
+			return reload_t::later;
+
+		return ends_with( path, ".phy" ) ? reload_t::collision : reload_t::model;
+	}
+
+	changes_t sort_changes( const std::vector< std::string >& paths ) {
+		changes_t changes;
+		for( const std::string& path : paths ) {
+			switch( reload_kind( path ) ) {
+			case reload_t::material:
+				changes.m_materials.push_back( path );
+				break;
+			case reload_t::model:
+				++changes.m_models;
+				break;
+			case reload_t::collision:
+				++changes.m_collision;
+				break;
+			case reload_t::later:
+				++changes.m_later;
+				break;
+			}
+		}
+		std::sort( changes.m_materials.begin( ), changes.m_materials.end( ) );
+
+		return changes;
+	}
+
+	bool model_file( const std::string& path ) noexcept {
+		return in_folder( path, "models/" ) &&
+		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) || ends_with( path, ".ani" ) || ends_with( path, ".phy" ) );
+	}
+
+	bool packed_loose( const std::string& path ) noexcept {
+		return in_folder( path, "materials/" ) || model_file( path );
 	}
 
 	std::string normalize_path( const char* path ) {

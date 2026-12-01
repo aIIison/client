@@ -1,5 +1,7 @@
 #pragma once
 
+#include "model_reload.h"
+
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -11,6 +13,7 @@ namespace p2sr {
 	}
 
 	namespace sdk {
+		class ICvar;
 		class IFileSystem;
 		class IMaterialSystem;
 	}
@@ -20,9 +23,10 @@ namespace p2sr {
 	// searches before any folder, so a mounted VPK wins over the game's own
 	// files and its DLC, the way an extra DLC folder's VPK does; and the
 	// material system's reload of the materials and textures whose file
-	// changed. no hook: the file system's own AddVPKFile and RemoveVPKFile,
-	// and the material system's own ReloadFilesInList. game thread only,
-	// never per frame, and never while a load runs.
+	// changed, and the engine's reload of every loaded model (#415). no
+	// hook: the file system's own AddVPKFile and RemoveVPKFile, the material
+	// system's own ReloadFilesInList and r_flushlod's callback. game thread
+	// only, never per frame, and never while a load runs.
 	class AssetMounts {
 	public:
 		using contains_fn_t = bool ( * )( void* context, const char* name );
@@ -35,8 +39,9 @@ namespace p2sr {
 		static bool supported( const game::engine_signatures_t& signatures ) noexcept;
 
 		// false, with nothing changed, when an interface is missing or a slot
-		// is unknown on this OS.
-		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, const game::engine_signatures_t& signatures );
+		// is unknown on this OS. the model reload is optional: without the
+		// console or its command, models_reload( ) is false.
+		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar, const game::engine_signatures_t& signatures );
 
 		// unmounts every VPK it mounted, while the file system is still
 		// loaded (the bridge's remove_hooks); safe to call twice. it isn't
@@ -77,6 +82,18 @@ namespace p2sr {
 		// mat_reloadtextures do: the fallback when too much changed.
 		void reload_all( );
 
+		// changed models reload in the running map: the model reload was
+		// found on this OS.
+		bool models_reload( ) const noexcept {
+			return m_models.installed( );
+		}
+
+		// every loaded model, read again from what the file system finds
+		// now: the model cache's data but collision, and the client's and
+		// the server's per-entity model data (docs/re/modpacks.md
+		// "Models"). after settle( ), in the same frame; false without it.
+		bool reload_models( );
+
 	private:
 		sdk::IFileSystem*          m_file_system{ };
 		sdk::IMaterialSystem*      m_material_system{ };
@@ -84,6 +101,7 @@ namespace p2sr {
 		std::size_t                m_remove_vpk_slot{ };
 		std::size_t                m_finish_reads_slot{ };
 		std::size_t                m_reload_files_slot{ };
+		ModelReload                m_models;
 		std::vector< std::string > m_mounted;  // what remove( ) takes out
 	};
 

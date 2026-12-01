@@ -48,8 +48,9 @@ namespace p2sr::modpacks {
 
 		std::string detail;
 		append_count( detail, pack.m_materials, "material file", "material files" );
+		append_count( detail, pack.m_models, "model file", "model files" );
 		append_count( detail, pack.m_vpks, "VPK", "VPKs" );
-		append_count( detail, pack.m_unused, "model or sound file not loaded yet", "model and sound files not loaded yet" );
+		append_count( detail, pack.m_unused, "sound or other file not loaded yet", "sound and other files not loaded yet" );
 		copy_text( row.m_detail, detail.empty( ) ? "Empty: nothing in the game's layout" : detail.c_str( ) );
 		copy_text( row.m_error, pack.m_error );
 	}

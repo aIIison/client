@@ -19,6 +19,38 @@ namespace p2sr::modpacks {
 		std::string user_folder( const char* user_data, const char* name ) {
 			return ( std::filesystem::u8path( user_data ? user_data : "" ) / name ).generic_u8string( );
 		}
+
+		// one sentence of the state: format takes the count and the
+		// plural's "s".
+		void append_sentence( std::string& text, const char* format, std::size_t count ) {
+			char sentence[ 192 ];
+			std::snprintf( sentence, sizeof( sentence ), format, count, count == 1 ? "" : "s" );
+			if( !text.empty( ) )
+				text += ' ';
+			text += sentence;
+		}
+
+		// what a change did, for the page and p2sr_modpacks: what reloaded in
+		// the running map, and when the rest changes.
+		std::string change_text( const changes_t& changes, bool models_live, bool mounted ) {
+			std::string       text;
+			const std::size_t materials = changes.m_materials.size( );
+			if( materials > Modpacks::max_live_files )
+				append_sentence( text, "Reloaded every material: %zu file%s changed.", materials );
+			else if( materials > 0 )
+				append_sentence( text, "Reloaded %zu material and texture file%s.", materials );
+			if( changes.m_models > 0 )
+				append_sentence( text, models_live ? "Reloaded every loaded model: %zu model file%s changed." : "%zu model file%s change when the game loads the model again.",
+				                 changes.m_models );
+			if( changes.m_collision > 0 )
+				append_sentence( text, "%zu collision file%s (.phy) change once the game loads the model fresh: after a map without it, or a restart.", changes.m_collision );
+			if( changes.m_later > 0 )
+				append_sentence( text, "%zu other file%s (sounds) change when the game loads them again.", changes.m_later );
+			if( text.empty( ) )
+				text = mounted ? "Up to date: nothing changed." : "No modpack is mounted.";
+
+			return text;
+		}
 	}
 
 	Modpacks::~Modpacks( ) {
@@ -60,6 +92,7 @@ namespace p2sr::modpacks {
 		// is still loaded (remove_hooks); at process exit it may not be.
 		m_mounted.clear( );
 		m_plan.clear( );
+		m_changes      = { };
 		m_plan_pending = false;
 		m_installed    = false;
 	}
@@ -80,11 +113,9 @@ namespace p2sr::modpacks {
 
 		// everything comes out; a scan still running is only listed.
 		m_rescan = false;
-		m_plan.clear( );
+		set_plan( { } );
 		m_plan_pending = !m_mounted.empty( );
-		if( m_plan_pending )
-			listen( );
-		m_state = "Off: no modpack is mounted.";
+		m_state        = "Off: no modpack is mounted.";
 		changed( );
 	}
 
@@ -152,8 +183,8 @@ namespace p2sr::modpacks {
 		if( !m_state.empty( ) )
 			print( context, m_state.c_str( ) );
 		for( const pack_info_t& pack : m_packs ) {
-			std::snprintf( line, sizeof( line ), "  %s: %s, %zu materials, %zu VPKs, %zu other files%s%s", pack.m_name.c_str( ), pack.m_enabled ? "on" : "off", pack.m_materials, pack.m_vpks,
-			               pack.m_unused, pack.m_error.empty( ) ? "" : ", ", pack.m_error.c_str( ) );
+			std::snprintf( line, sizeof( line ), "  %s: %s, %zu materials, %zu models, %zu VPKs, %zu other files%s%s", pack.m_name.c_str( ), pack.m_enabled ? "on" : "off", pack.m_materials,
+			               pack.m_models, pack.m_vpks, pack.m_unused, pack.m_error.empty( ) ? "" : ", ", pack.m_error.c_str( ) );
 			print( context, line );
 		}
 		for( const mount_t& mount : m_mounted ) {
@@ -238,8 +269,7 @@ namespace p2sr::modpacks {
 		if( !result.m_error.empty( ) ) {
 			m_state = "The modpacks couldn't be read: " + result.m_error;
 		} else if( m_enabled && !m_job.m_list_only ) {
-			m_plan         = std::move( result.m_mounts );
-			m_plan_pending = true;
+			set_plan( std::move( result.m_mounts ) );
 		}
 		changed( );
 	}
@@ -254,17 +284,25 @@ namespace p2sr::modpacks {
 
 		// a modpack's own VPK may hold a sound the map streams: it comes
 		// out only when no map is loaded. the client's built VPKs hold
-		// materials only, read whole, so they come out any time.
-		const std::size_t kept = kept_tail( m_mounted, m_plan );
-		for( std::size_t index = 0; index + kept < m_mounted.size( ); ++index ) {
-			if( !m_mounted[ index ].m_built && state.m_map[ 0 ] ) {
-				constexpr const char* waiting = "Applies when you leave the map: a modpack's own VPK can't come out while a map is loaded.";
-				if( m_state != waiting ) {
-					m_state = waiting;
-					changed( );
-				}
-				return false;
+		// materials, read whole, and models, which reload in the same frame
+		// (apply), so they come out any time. without that reload a model's
+		// files can't change under a loaded map: the model cache reads them
+		// when it needs them, the old header with new vertices.
+		const char* waiting{ };
+		if( state.m_map[ 0 ] ) {
+			const std::size_t kept = kept_tail( m_mounted, m_plan );
+			for( std::size_t index = 0; index + kept < m_mounted.size( ); ++index )
+				if( !m_mounted[ index ].m_built )
+					waiting = "Applies when you leave the map: a modpack's own VPK can't come out while a map is loaded.";
+			if( !waiting && m_changes.m_models > 0 && !mounts->models_reload( ) )
+				waiting = "Applies when you leave the map: the game's model reload wasn't found, so models can't change in a running map.";
+		}
+		if( waiting ) {
+			if( m_state != waiting ) {
+				m_state = waiting;
+				changed( );
 			}
+			return false;
 		}
 
 		apply( *mounts );
@@ -272,16 +310,9 @@ namespace p2sr::modpacks {
 	}
 
 	void Modpacks::apply( AssetMounts& mounts ) {
-		const std::size_t          kept = kept_tail( m_mounted, m_plan );
-		std::vector< std::string > reload_paths;
-		std::size_t                other{ };
-		for( std::string& path : changed_paths( m_mounted, m_plan ) ) {
-			if( reloads_live( path ) )
-				reload_paths.push_back( std::move( path ) );
-			else
-				++other;
-		}
-
+		const std::size_t           kept         = kept_tail( m_mounted, m_plan );
+		std::vector< std::string >& reload_paths = m_changes.m_materials;
+		bool                        models_live{ };
 		if( kept < m_mounted.size( ) || kept < m_plan.size( ) ) {
 			// as the file system does before it changes a search path.
 			mounts.settle( );
@@ -295,23 +326,23 @@ namespace p2sr::modpacks {
 				mounts.reload_all( );
 			else if( !reload_paths.empty( ) )
 				mounts.reload_files( &changed_file, &reload_paths );
+			// every loaded model, read again from the mounts as they are now,
+			// before anything draws or streams one from the old ones.
+			if( m_changes.m_models > 0 )
+				models_live = mounts.reload_models( );
 		}
 		m_mounted      = std::move( m_plan );
 		m_plan         = { };
 		m_plan_pending = false;
+		m_state        = change_text( m_changes, models_live, !m_mounted.empty( ) );
+		m_changes      = { };
+	}
 
-		char text[ 256 ];
-		if( reload_paths.empty( ) && other == 0 )
-			std::snprintf( text, sizeof( text ), m_mounted.empty( ) ? "No modpack is mounted." : "Up to date: nothing changed." );
-		else if( reload_paths.size( ) > max_live_files )
-			std::snprintf( text, sizeof( text ), "Reloaded every material: %zu files changed.", reload_paths.size( ) );
-		else
-			std::snprintf( text, sizeof( text ), "Reloaded %zu material and texture file%s.", reload_paths.size( ), reload_paths.size( ) == 1 ? "" : "s" );
-		m_state = text;
-		if( other > 0 ) {
-			std::snprintf( text, sizeof( text ), " %zu other file%s (models, sounds) change when the game loads them again.", other, other == 1 ? "" : "s" );
-			m_state += text;
-		}
+	void Modpacks::set_plan( std::vector< mount_t > plan ) {
+		m_plan         = std::move( plan );
+		m_changes      = sort_changes( changed_paths( m_mounted, m_plan ) );
+		m_plan_pending = true;
+		listen( );
 	}
 
 	void Modpacks::save_order( ) {
