@@ -435,13 +435,23 @@ namespace p2sr::console {
 			if( m_field == field_t::input )
 				cycle( shift );
 			break;
+		// with suggestions shown the arrows walk them, as Tab does (Up the
+		// one before); otherwise they browse the history.
 		case ui_key::up:
-			if( m_field == field_t::input )
-				browse( true );
+			if( m_field == field_t::input ) {
+				if( suggesting( ) )
+					cycle( true );
+				else
+					browse( true );
+			}
 			break;
 		case ui_key::down:
-			if( m_field == field_t::input )
-				browse( false );
+			if( m_field == field_t::input ) {
+				if( suggesting( ) )
+					cycle( false );
+				else
+					browse( false );
+			}
 			break;
 		case ui_key::page_up:
 			scroll_by( static_cast< std::ptrdiff_t >( page_lines ) );
@@ -618,6 +628,16 @@ namespace p2sr::console {
 		m_input.set( ( matches[ m_selected ]->m_name + ' ' ).c_str( ) );
 		m_history.reset( );
 		++m_state_revision;
+	}
+
+	// whether the suggestion list is up: something typed matches a command,
+	// and the line isn't one browsed from the history.
+	bool Console::suggesting( ) const {
+		if( m_history.browsing( ) )
+			return false;
+
+		const command_entry_t* match[ 1 ]{ };
+		return m_completions.match( m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( ), match, 1 ) > 0;
 	}
 
 	// Up and Down: the history, the line typed so far kept as a draft.
