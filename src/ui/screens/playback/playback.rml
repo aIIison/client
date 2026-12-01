@@ -92,7 +92,7 @@
 			<div class="row controls">
 				<div class="button small" data-event-click="restart()">Start<span class="kbd">R</span></div>
 				<div class="button small" data-event-click="seek(-1)">-5 s<span class="kbd">←</span></div>
-				<div class="button small primary" data-event-click="pause()"><span data-if="paused">Play</span><span data-if="!paused">Pause</span><span class="kbd on-accent">Space</span></div>
+				<div class="button small primary" data-event-click="pause()"><span>{{ paused ? 'Play' : 'Pause' }}</span><span class="kbd on-accent">Space</span></div>
 				<div class="button small" data-event-click="seek(1)">+5 s<span class="kbd">→</span></div>
 				<div class="button small" data-event-click="step()">Frame<span class="kbd">F</span></div>
 			</div>
