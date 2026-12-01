@@ -89,7 +89,8 @@ namespace p2sr::game {
 			// the savestate redirect's file system slots aren't checked on
 			// Linux yet, so they stay unknown and savestates stay off (#351).
 			// the same goes for the modpack slots: modpacks stay off (#414),
-			// and the model reload's command isn't checked on Linux (#414).
+			// and the model reload's command and the sound reload (#416) aren't
+			// checked on Linux (#414).
 			// the map triggers' entity fields aren't checked on Linux yet: the
 			// trigger view draws split zones only (#442).
 			return signatures;

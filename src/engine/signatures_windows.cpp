@@ -106,6 +106,29 @@ namespace p2sr::game {
 			signatures.material_system_reload_files_slot = 131;
 			// the model reload, docs/re/modpacks.md "Models".
 			signatures.model_reload_command = "r_flushlod";
+			// the sound reload, docs/re/modpacks.md "Sounds".
+			signatures.sound_stop_all =
+			    "55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 85 C9 0F 84 ? ? ? ? 8B 01 8B 50 04 FF D2 84 C0 0F 84 ? ? ? ? 68 ? ? ? ? 6A 01 C7 05 ? ? ? ? 40 00 "
+			    "00 00 FF 15 ? ? ? ? A1 ? ? ? ? 83 C4 08 89 85 78 FE FF FF 85 C0 74 17 03 C0 50 8D 8D 7C FE FF FF 68 ? ? ? ? 51 E8 ? ? ? ? 83 C4 0C 80 4D FC 1F 57 33 FF "
+			    "39 BD 78 FE FF FF 7E 63 53 56 0F BF B4 7D 7C FE FF FF 69 F6 4C 01 00 00 81 C6 ? ? ? ? 8B 4E 08";
+			signatures.xref_sound_stop_all_mutex        = 0x0a;
+			signatures.xref_sound_stop_all_active_count = 0x49;
+			signatures.xref_sound_stop_all_active_list  = 0x64;
+			signatures.xref_sound_stop_all_channels     = 0x92;
+			signatures.sound_channel_size               = 0x14c;
+			signatures.sound_channel_sfx                = 0x8;
+			signatures.sound_max_channels               = 128;
+			signatures.sound_purge                      = "55 8B EC 81 EC 08 01 00 00 8B 0D ? ? ? ? 8B 01 8B 50 50 57 FF D2 C1 E8 03 24 01 B9 ? ? ? ? 88 45 FF E8";
+			signatures.xref_sound_purge_sfx_table       = 0x1d;
+			signatures.sound_cache_init                 = "68 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83 C4 0C C1 EA 02 52 FF D0 C3";
+			signatures.xref_sound_cache_init_cache      = 0x0c;
+			signatures.thread_mutex_lock_export         = "?Lock@CThreadMutex@@QAEXXZ";
+			signatures.thread_mutex_unlock_export       = "?Unlock@CThreadMutex@@QAEXXZ";
+			signatures.sfx_get_name_slot                = 0;
+			signatures.sfx_source                       = 0x8;
+			signatures.audio_source_cache_unload_slot   = 17;
+			signatures.audio_source_delete_slot         = 0;
+			signatures.audio_source_cache_rebuild_slot  = 6;
 			return signatures;
 		}
 

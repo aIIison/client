@@ -186,6 +186,42 @@ namespace p2sr::game {
 		// again), called directly. null: not known on this OS, and a changed
 		// model shows when the game loads it again.
 		const char* model_reload_command{ };
+
+		// modpack sounds (#416, docs/re/modpacks.md "Sounds"): what the
+		// map load's sound purge does to one sound, so a changed sound file
+		// is read again when it next plays. sound_stop_all is S_StopAllSounds:
+		// the operands at its xrefs are the mixer's CThreadMutex, the active
+		// channel count (int) and list (int16 indices), and the channel
+		// array, sound_channel_size bytes a channel, its CSfxTable* at
+		// sound_channel_sfx, sound_max_channels of them. sound_purge is
+		// CResourcePreloadSound's purge: the operand at its xref is the
+		// table of every sound the engine knows (a CUtlMap by file name
+		// handle, CSfxTable* values). sound_cache_init is where the engine
+		// starts audiosourcecache: the operand at its xref is the pointer
+		// to it. tier0 exports the mutex's Lock and Unlock. a CSfxTable's
+		// name is slot sfx_get_name_slot, its CAudioSource* at sfx_source;
+		// a source's CacheUnload and deleting destructor, the cache's
+		// RebuildCacheEntry are slots too. null: not known on this OS, and
+		// a changed sound that was loaded keeps its old data until a restart.
+		const char*    sound_stop_all{ };
+		std::ptrdiff_t xref_sound_stop_all_mutex{ };
+		std::ptrdiff_t xref_sound_stop_all_active_count{ };
+		std::ptrdiff_t xref_sound_stop_all_active_list{ };
+		std::ptrdiff_t xref_sound_stop_all_channels{ };
+		std::size_t    sound_channel_size{ };
+		std::ptrdiff_t sound_channel_sfx{ };
+		std::size_t    sound_max_channels{ };
+		const char*    sound_purge{ };
+		std::ptrdiff_t xref_sound_purge_sfx_table{ };
+		const char*    sound_cache_init{ };
+		std::ptrdiff_t xref_sound_cache_init_cache{ };
+		const char*    thread_mutex_lock_export{ };
+		const char*    thread_mutex_unlock_export{ };
+		std::size_t    sfx_get_name_slot{ };
+		std::ptrdiff_t sfx_source{ };
+		std::size_t    audio_source_cache_unload_slot{ };
+		std::size_t    audio_source_delete_slot{ };
+		std::size_t    audio_source_cache_rebuild_slot{ };
 	};
 
 	// Portal 2's values for the running OS.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model_reload.h"
+#include "sound_reload.h"
 
 #include <cstddef>
 #include <string>
@@ -23,9 +24,10 @@ namespace p2sr {
 	// searches before any folder, so a mounted VPK wins over the game's own
 	// files and its DLC, the way an extra DLC folder's VPK does; and the
 	// material system's reload of the materials and textures whose file
-	// changed, and the engine's reload of every loaded model (#415). no
-	// hook: the file system's own AddVPKFile and RemoveVPKFile, the material
-	// system's own ReloadFilesInList and r_flushlod's callback. game thread
+	// changed, and the engine's reload of every loaded model (#415) and of
+	// the changed sounds (#416). no hook: the file system's own AddVPKFile
+	// and RemoveVPKFile, the material system's own ReloadFilesInList,
+	// r_flushlod's callback and the sound purge's own steps. game thread
 	// only, never per frame, and never while a load runs.
 	class AssetMounts {
 	public:
@@ -39,9 +41,11 @@ namespace p2sr {
 		static bool supported( const game::engine_signatures_t& signatures ) noexcept;
 
 		// false, with nothing changed, when an interface is missing or a slot
-		// is unknown on this OS. the model reload is optional: without the
-		// console or its command, models_reload( ) is false.
-		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar, const game::engine_signatures_t& signatures );
+		// is unknown on this OS. the model and sound reloads are optional:
+		// without the console or its command, models_reload( ) is false,
+		// without the sound globals sounds_reload( ).
+		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar, const Module& engine, const Module& tier0,
+		              const game::engine_signatures_t& signatures );
 
 		// unmounts every VPK it mounted, while the file system is still
 		// loaded (the bridge's remove_hooks); safe to call twice. it isn't
@@ -94,6 +98,17 @@ namespace p2sr {
 		// "Models"). after settle( ), in the same frame; false without it.
 		bool reload_models( );
 
+		// changed sounds the engine had loaded are read again when they next
+		// play: the sound reload was found on this OS.
+		bool sounds_reload( ) const noexcept {
+			return m_sounds.installed( );
+		}
+
+		// every loaded sound whose file contains( "sound/<path>" ) is true
+		// for, but those a channel plays (docs/re/modpacks.md "Sounds").
+		// after the mounts changed, in the same frame.
+		SoundReload::result_t reload_sounds( contains_fn_t contains, void* context );
+
 	private:
 		sdk::IFileSystem*          m_file_system{ };
 		sdk::IMaterialSystem*      m_material_system{ };
@@ -102,6 +117,7 @@ namespace p2sr {
 		std::size_t                m_finish_reads_slot{ };
 		std::size_t                m_reload_files_slot{ };
 		ModelReload                m_models;
+		SoundReload                m_sounds;
 		std::vector< std::string > m_mounted;  // what remove( ) takes out
 	};
 
