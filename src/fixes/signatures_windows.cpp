@@ -140,6 +140,8 @@ namespace p2sr::game {
 			signatures.fov_write          = "8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 FF D0";
 			signatures.xref_fov_write_ref = 2;
 			signatures.fov_write_call     = 24;
+			// the thiscall callee pops its float: pop eax; nop.
+			signatures.fov_write_skip = "58 90";
 			return signatures;
 		}
 

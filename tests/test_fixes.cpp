@@ -591,12 +591,14 @@ namespace p2sr::tests {
 			      game.frame_host_register % 4 != 0 || game.frame_host_register >= static_cast< std::ptrdiff_t >( sizeof( os::registers_t ) ) ) )
 				return false;
 
-			// hold_fov's fields come as one set, and the `call eax` it swaps is
-			// the last two bytes of fov_write.
-			const bool fov = game.fov_layout_add && game.fov_layout_remove && game.fov_cvar_ref && game.fov_write && game.fov_search_length > 0;
-			if( ( game.fov_layout_add || game.fov_write ) && !fov )
+			// hold_fov's fields come as one set (the second copy only where
+			// the update is inlined twice), and the call it swaps is the end
+			// of fov_write, as many fixed bytes as the replacement.
+			const bool fov = game.fov_layout_add && game.fov_cvar_ref && game.fov_write && game.fov_write_skip && game.fov_search_length > 0;
+			if( ( game.fov_layout_add || game.fov_layout_remove || game.fov_write ) && !fov )
 				return false;
-			if( game.fov_write && pattern::parse( game.fov_write ).size( ) != static_cast< std::size_t >( game.fov_write_call ) + fov_write_original.size( ) )
+			std::vector< std::uint8_t > original, skip;
+			if( game.fov_write && !fov_write_patch( game, original, skip ) )
 				return false;
 
 			// the queued-frames OS functions come as one set.
@@ -693,7 +695,7 @@ namespace p2sr::tests {
 
 		// hold_fov finds the `call eax` only when the write goes through the
 		// ConVarRef named "cl_fov", once, inside the copy and the module; and
-		// it stays off before install, as it does on Linux (#232).
+		// it stays off before install.
 		bool test_hold_fov( ) {
 			game::fixes_signatures_t signatures{ };
 			signatures.fov_search_length  = 0x400;
@@ -703,6 +705,23 @@ namespace p2sr::tests {
 			signatures.fov_write          = "8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 FF D0";
 			signatures.xref_fov_write_ref = 2;
 			signatures.fov_write_call     = 24;
+			signatures.fov_write_skip     = "58 90";
+
+			// the patch: the call from fov_write_call to the end, and as many
+			// replacement bytes; a wildcard there or a length that differs is
+			// refused.
+			{
+				std::vector< std::uint8_t > original, skip;
+				if( !fov_write_patch( signatures, original, skip ) || original != std::vector< std::uint8_t >{ 0xff, 0xd0 } || skip != std::vector< std::uint8_t >{ 0x58, 0x90 } )
+					return false;
+				game::fixes_signatures_t wrong = signatures;
+				wrong.fov_write_skip           = "90 90 90";
+				if( fov_write_patch( wrong, original, skip ) )
+					return false;
+				wrong.fov_write_skip = "58 ?";
+				if( fov_write_patch( wrong, original, skip ) )
+					return false;
+			}
 
 			// the Windows values are exactly these (the layout entries aside).
 			const game::fixes_signatures_t& windows = game::portal2_fixes_signatures( );
@@ -716,6 +735,20 @@ namespace p2sr::tests {
 				if( image.find( signatures ).as< std::uintptr_t >( ) != image.address( fov_image_t::write + 24 ) )
 					return false;
 				if( image.find( game::fixes_signatures_t{ } ) )
+					return false;
+			}
+			{
+				// another ConVarRef built in the same copy (cl_viewmodelfov,
+				// fov_desired on Linux) is passed over for the one named cl_fov.
+				fov_image_t image;
+				std::memcpy( &image.bytes[ fov_image_t::construct + 0x60 ], &image.bytes[ fov_image_t::construct ], 27 );
+				std::memcpy( &image.bytes[ fov_image_t::name + 0x10 ], "cl_viewmodelfov", 16 );
+				image.put( fov_image_t::construct + 0x60 + 17, image.address( fov_image_t::name + 0x10 ) );
+				if( image.find( signatures ).as< std::uintptr_t >( ) != image.address( fov_image_t::write + 24 ) )
+					return false;
+				// two named cl_fov: which one the write uses is unknown.
+				image.put( fov_image_t::construct + 0x60 + 17, image.address( fov_image_t::name ) );
+				if( image.find( signatures ) )
 					return false;
 			}
 			{
