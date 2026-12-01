@@ -55,9 +55,14 @@ namespace p2sr::demos {
 	// ---- names --------------------------------------------------------------------
 
 	// <map>_<yyyymmdd-hhmmss>_<time|reset>.dem, with the date in UTC and the
-	// time as "9.42" or "1-35.13" (no ':' in file names on Windows).
-	// ticks < 0 means reset.
+	// time as "9-42" or "1-35-13": no ':' (not allowed on Windows) and no
+	// '.', which playdemo would take as the extension (#282). Demos recorded
+	// before that are named "9.42" or "1-35.13" and still play: the playdemo
+	// line keeps the .dem. ticks < 0 means reset.
 	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
+
+	// true for a demo of an attempt that was reset (its name ends in _reset.dem).
+	bool reset_demo( const char* file ) noexcept;
 
 	// the demos to delete so at most keep non-PB demos remain: given the
 	// index newest first, the files beyond the limit that aren't PBs.

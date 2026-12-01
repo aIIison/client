@@ -2,9 +2,10 @@
 
 #include <cstddef>
 #include <cstring>
+#include <string>
 
 // handing things to the desktop: a web page to the system browser, a folder
-// to the file manager. next to os.h, which stays unchanged, like http.h.
+// to the file manager, text to and from the clipboard. next to os.h, which stays unchanged, like http.h.
 // both start the other program and return at once: the game thread never
 // waits for it.
 namespace p2sr::os {
@@ -37,4 +38,14 @@ namespace p2sr::os {
 	// false for a path that isn't an existing folder, or when the request
 	// couldn't be handed to the desktop.
 	bool open_folder( const char* path );
+
+	// puts UTF-8 text on the system clipboard, in place of what was there.
+	// on the game's main thread (SDL's clipboard on Linux asks for it).
+	// false when the clipboard couldn't be taken.
+	bool copy_text( const char* text );
+
+	// the system clipboard's text as UTF-8, into out. on the game's main
+	// thread, like copy_text. false, out emptied, when the clipboard holds no
+	// text or couldn't be read.
+	bool paste_text( std::string& out );
 }

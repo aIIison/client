@@ -7,7 +7,18 @@
 #include "module.h"
 #include "vmt.h"
 
+#include <cstdint>
+#include <vector>
+
 namespace p2sr {
+
+	// RunFrame's call of the activation body passes the panel in eax, which
+	// no calling convention covers; the thunk hands it over (os/abi.h).
+	P2SR_REGISTER_THUNK( DelayedActivationHook, p2sr_pause_delayed_activation_dispatch )
+
+	extern "C" void P2SR_CDECL p2sr_pause_delayed_activation_dispatch( os::registers_t* registers ) {
+		PauseTakeover::activate( reinterpret_cast< void* >( static_cast< std::uintptr_t >( registers->m_eax ) ) );
+	}
 
 	PauseTakeover*                               PauseTakeover::m_instance{ };
 	std::atomic< PauseTakeover::activated_fn_t > PauseTakeover::m_original{ };
@@ -35,6 +46,7 @@ namespace p2sr {
 	void PauseTakeover::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+		m_delayed.remove( );
 		m_detour.remove( );
 		m_original.store( nullptr, std::memory_order_release );
 		if( m_instance == this )
@@ -82,8 +94,54 @@ namespace p2sr {
 		}
 
 		m_original.store( reinterpret_cast< activated_fn_t >( m_detour.trampoline( ) ), std::memory_order_release );
+		if( !hook_delayed( activated ) ) {
+			m_original.store( nullptr, std::memory_order_release );
+			m_detour.remove( );
+			return false;
+		}
+
 		console_print( "[p2sr] pause_menu: Esc in a level opens the client's pause menu\n" );
 		return true;
+	}
+
+	// GCC: RunFrame calls the activation body for a delayed activation; that
+	// call goes through the same decision as the detoured function (#273).
+	// nothing to do where the signature is null.
+	bool PauseTakeover::hook_delayed( const Address& activated ) {
+		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
+		if( !names.base_mod_panel_delayed_activation )
+			return true;
+
+		const Module  client{ game::portal2_engine_signatures( ).client_module };
+		const Address site = client.find( names.base_mod_panel_delayed_activation );
+		const Address call = site ? site.add( names.xref_base_mod_panel_delayed_call ) : Address{ };
+		const Address jump = activated.add( names.base_mod_panel_body_jump );
+		const Address body = jump.at< std::uint8_t >( ) == 0xe9 ? jump.rel32( 1 ) : Address{ };
+		if( !call || !body || call.call_target( ) != body ) {
+			fail( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause menu stays" );
+			return false;
+		}
+
+		const auto*                       bytes = call.as< const std::uint8_t* >( );
+		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
+		if( !m_delayed.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &DelayedActivationHook ) ) ) {
+			fail( "CBaseModPanel::RunFrame's delayed activation couldn't be hooked; the stock pause menu stays" );
+			return false;
+		}
+
+		return true;
+	}
+
+	// the stock menu opens only when the client's doesn't: the pause the
+	// GameUI already started stays as it is either way. for a delayed
+	// activation the delay is 0, so the original runs the body at once.
+	void PauseTakeover::activate( void* self ) {
+		PauseTakeover* takeover = m_instance;
+		if( takeover && takeover->m_enabled.load( std::memory_order_relaxed ) && takeover->m_sources.m_open( takeover->m_sources.m_context ) )
+			return;
+
+		if( const activated_fn_t original = m_original.load( std::memory_order_acquire ) )
+			original( self );
 	}
 
 	// until the client module is loaded, about once a second; then once.
@@ -100,15 +158,8 @@ namespace p2sr {
 		takeover->hook( );
 	}
 
-	// the stock menu opens only when the client's doesn't: the pause the
-	// GameUI already started stays as it is either way.
 	void P2SR_THISCALL_HOOK PauseTakeover::OnGameUIActivated( void* self P2SR_EDX ) {
-		PauseTakeover* takeover = m_instance;
-		if( takeover && takeover->m_enabled.load( std::memory_order_relaxed ) && takeover->m_sources.m_open( takeover->m_sources.m_context ) )
-			return;
-
-		if( const activated_fn_t original = m_original.load( std::memory_order_acquire ) )
-			original( self );
+		activate( self );
 	}
 
 }

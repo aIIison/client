@@ -14,15 +14,34 @@ namespace p2sr::hud {
 	namespace {
 		constexpr const char* dash = "\xE2\x80\x94";  // —
 
-		// the client's elements: documents in ui/screens/hud, default places
-		// from the mockup at 1600x900.
-		const hud_element_t built_in[]{
-		    { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true },
-		    { "status", "screens/hud/status.rml", "Status chips", 0.805f, 0.044f, true },
-		    { "inputs", "screens/hud/inputs.rml", "Inputs", 0.025f, 0.778f, true },
-		    { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.823f, true },
-		    { "attempt", "screens/hud/attempt.rml", "Attempt", 0.825f, 0.7f, true },
+		// one of the client's elements, and the top-left corner it had by
+		// default before elements were anchored (#261): a config still holding
+		// that corner moves to the new default.
+		struct built_in_t {
+			hud_element_t m_element;
+			float         m_old_x;
+			float         m_old_y;
 		};
+
+		// the client's elements: documents in ui/screens/hud, each anchored to
+		// the corner or edge it sits at in the mockup, 2.5% of the width and
+		// 40 of 900 pixels (safe_margin_share) in from the screen's edges. A
+		// value that grows pushes the element away from its anchor, never off
+		// the screen.
+		constexpr float  margin_x{ 0.025f };
+		constexpr float  margin_y{ 0.044f };
+		const built_in_t built_in[]{
+		    { { "timer", "screens/hud/timer.rml", "Timer", margin_x, margin_y, true, anchor_t::top_left }, 0.025f, 0.044f },
+		    { { "status", "screens/hud/status.rml", "Status chips", -margin_x, margin_y, true, anchor_t::top_right }, 0.805f, 0.044f },
+		    { { "inputs", "screens/hud/inputs.rml", "Inputs", margin_x, -margin_y, true, anchor_t::bottom_left }, 0.025f, 0.778f },
+		    { { "speed", "screens/hud/speed.rml", "Speed", 0.0f, -margin_y, true, anchor_t::bottom }, 0.4f, 0.823f },
+		    { { "attempt", "screens/hud/attempt.rml", "Attempt", -margin_x, -margin_y, true, anchor_t::bottom_right }, 0.825f, 0.7f },
+		};
+
+		// a saved layout still at the element's old top-left default.
+		bool old_default( const layout_t& layout, const built_in_t& element ) noexcept {
+			return layout.m_anchor != element.m_element.m_anchor && std::fabs( layout.m_x - element.m_old_x ) < 1e-4f && std::fabs( layout.m_y - element.m_old_y ) < 1e-4f;
+		}
 
 		// the inputs element's keys: their names in the "hud" model and the
 		// game's buttons they show.
@@ -107,7 +126,7 @@ namespace p2sr::hud {
 			};
 			entry.m_visible = setting( "_visible", "", "Shows this element over gameplay.", setting_type_t::toggle, element.m_visible ? 1.0 : 0.0, 0.0, 0.0, nullptr );
 			entry.m_anchor  = setting( "_anchor", " anchor", "The corner, edge or centre of the screen its position is measured from, so it stays in place at any resolution.", setting_type_t::choice, 0.0, 0.0,
-			                           0.0, anchor_name( anchor_t::top_left ) );
+			                           0.0, anchor_name( element.m_anchor ) );
 			entry.m_x       = setting( "_x", " position (across)", "How far its anchor point sits from the screen's, as a share of the screen width.", setting_type_t::decimal, element.m_x, -1.0, 1.0, nullptr );
 			entry.m_y       = setting( "_y", " position (down)", "How far its anchor point sits from the screen's, as a share of the screen height.", setting_type_t::decimal, element.m_y, -1.0, 1.0, nullptr );
 		}
@@ -329,6 +348,7 @@ namespace p2sr::hud {
 		    { "current", ui_value_t::toggle, offsetof( split_row_t, m_current ), 0 },
 		    { "ahead", ui_value_t::toggle, offsetof( split_row_t, m_ahead ), 0 },
 		    { "behind", ui_value_t::toggle, offsetof( split_row_t, m_behind ), 0 },
+		    { "gold", ui_value_t::toggle, offsetof( split_row_t, m_gold ), 0 },
 		    { "partner_delta", ui_value_t::text, offsetof( split_row_t, m_partner_delta ), sizeof( split_row_t::m_partner_delta ) },
 		    { "partner", ui_value_t::toggle, offsetof( split_row_t, m_partner ), 0 },
 		    { "partner_ahead", ui_value_t::toggle, offsetof( split_row_t, m_partner_ahead ), 0 },
@@ -343,6 +363,7 @@ namespace p2sr::hud {
 		             ui.bind_toggle( m_model, "delta_ahead", &m_delta_ahead ) && ui.bind_toggle( m_model, "delta_behind", &m_delta_behind ) &&
 		             ui.bind_text( m_model, "partner_delta", m_partner_delta, sizeof( m_partner_delta ) ) && ui.bind_toggle( m_model, "partner", &m_partner ) &&
 		             ui.bind_toggle( m_model, "partner_ahead", &m_partner_ahead ) && ui.bind_toggle( m_model, "partner_behind", &m_partner_behind ) &&
+		             ui.bind_text( m_model, "comparison", m_comparison, sizeof( m_comparison ) ) &&
 		             ui.bind_list( m_model, "splits", split_fields, sizeof( split_fields ) / sizeof( split_fields[ 0 ] ), m_splits.data( ), sizeof( split_row_t ), &m_split_count ) &&
 		             ui.bind_integer( m_model, "speed", &m_speed ) && ui.bind_integer( m_model, "horizontal", &m_horizontal ) && ui.bind_integer( m_model, "vertical", &m_vertical ) &&
 		             ui.bind_integer( m_model, "fill", &m_fill ) && ui.bind_integer( m_model, "attempt", &m_attempt ) &&
@@ -357,8 +378,16 @@ namespace p2sr::hud {
 		}
 
 		m_registry.install( ui, sources.m_config );
-		for( const hud_element_t& element : built_in )
-			bound = m_registry.add( element ) && bound;
+		for( const built_in_t& element : built_in ) {
+			if( !m_registry.add( element.m_element ) ) {
+				bound = false;
+				continue;
+			}
+
+			const std::size_t index = m_registry.count( ) - 1;
+			if( old_default( m_registry.layout( index ), element ) )
+				m_registry.reset( index );
+		}
 
 		// the inputs element's shortest press; the config may have it from an earlier install.
 		m_clock = 0.0;
@@ -445,35 +474,39 @@ namespace p2sr::hud {
 	}
 
 	void Hud::update_splits( ) {
-		const timer::Timer& timer      = *m_sources.m_timer;
-		const split_t*      pb         = timer.pb_splits( );
-		const std::size_t   pb_count   = timer.pb_split_count( );
-		const std::size_t   live_count = timer.split_count( );
-		const float         interval   = timer.interval_per_tick( );
+		const timer::Timer& timer         = *m_sources.m_timer;
+		const split_t*      compare       = timer.compare_splits( );
+		const std::size_t   compare_count = timer.compare_split_count( );
+		const std::size_t   live_count    = timer.split_count( );
+		const float         interval      = timer.interval_per_tick( );
 
-		// the PB's splits when there is one; otherwise just this attempt's.
-		const std::size_t count = std::min( pb_count > live_count ? pb_count : live_count, max_splits );
+		// the comparison's splits when it has them; otherwise just this attempt's.
+		const std::size_t count = std::min( compare_count > live_count ? compare_count : live_count, max_splits );
 		for( std::size_t index = 0; index < count; ++index ) {
 			split_row_t& row   = m_splits[ index ];
 			row                = { };
 			const bool reached = index < live_count;
-			copy_text( row.m_name, reached ? timer.splits( )[ index ].m_split.m_name : pb[ index ].m_name );
+			copy_text( row.m_name, reached ? timer.splits( )[ index ].m_split.m_name : compare[ index ].m_name );
 			row.m_current = index == live_count && timer.state( ) == timer::timer_state_t::running;
 
 			if( reached ) {
+				// "-" where the comparison has no time (the WR has no splits).
 				const timer::live_split_t& live = timer.splits( )[ index ];
 				timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ), interval );
-				const split_t* reference = timer::find_split( pb, pb_count, live.m_split.m_name );
+				row.m_gold               = live.m_new_gold;
+				const split_t* reference = timer::find_split( compare, compare_count, live.m_split.m_name );
 				std::int64_t   centiseconds{ };
 				if( reference && timer::delta_centiseconds( live.m_split.m_ticks, reference->m_ticks, centiseconds, interval ) ) {
 					timer::format_delta_centiseconds( centiseconds, row.m_delta, sizeof( row.m_delta ) );
 					row.m_ahead  = centiseconds < 0;
 					row.m_behind = centiseconds > 0;
+				} else {
+					timer::format_time( no_time, row.m_delta, sizeof( row.m_delta ), interval );
 				}
 				partner_values( m_sources.m_link, timer, index, row.m_partner_delta, sizeof( row.m_partner_delta ), row.m_partner, row.m_partner_ahead, row.m_partner_behind );
 			} else {
 				copy_text( row.m_time, dash );
-				timer::format_time( pb[ index ].m_ticks, row.m_delta, sizeof( row.m_delta ), interval );
+				timer::format_time( compare[ index ].m_ticks, row.m_delta, sizeof( row.m_delta ), interval );
 			}
 		}
 		m_split_count = count;
@@ -483,23 +516,30 @@ namespace p2sr::hud {
 	void Hud::update_timer( const game_state_t& state ) {
 		const timer::Timer& timer = *m_sources.m_timer;
 
-		// the partner's PB comes with the run's start and splits, but the host
-		// may learn it from the guest's setting only later.
+		// splits, a state change or a new comparison (or a map change) work
+		// the splits out again; the ticks alone never do. the partner's PB
+		// comes with the run's start and splits, but the host may learn it
+		// from the guest's setting only later.
 		const auto         timer_state = static_cast< std::int32_t >( timer.state( ) );
 		const std::int32_t partner_pb  = m_sources.m_link ? m_sources.m_link->partner_pb_ticks( ) : no_time;
-		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state || partner_pb != m_last_partner_pb ) {
-			m_last_split_count = timer.split_count( );
-			m_last_timer_state = timer_state;
-			m_last_partner_pb  = partner_pb;
+		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state || partner_pb != m_last_partner_pb || timer.revision( ) != m_last_timer_revision ) {
+			m_last_split_count    = timer.split_count( );
+			m_last_timer_state    = timer_state;
+			m_last_partner_pb     = partner_pb;
+			m_last_timer_revision = timer.revision( );
 			update_splits( );
 
-			// the pace: the last split's delta against the PB.
-			const timer::live_split_t* last = timer.split_count( ) ? &timer.splits( )[ timer.split_count( ) - 1 ] : nullptr;
-			const split_t*             pb   = last ? timer::find_split( timer.pb_splits( ), timer.pb_split_count( ), last->m_split.m_name ) : nullptr;
+			// the pace: a finished attempt's time against the comparison's
+			// final time, else the last split's delta against the comparison.
+			const bool                 finished = timer.state( ) == timer::timer_state_t::finished;
+			const timer::live_split_t* last     = timer.split_count( ) ? &timer.splits( )[ timer.split_count( ) - 1 ] : nullptr;
+			const split_t*             compare  = last ? timer::find_split( timer.compare_splits( ), timer.compare_split_count( ), last->m_split.m_name ) : nullptr;
 			std::int64_t               centiseconds{ };
 			m_delta[ 0 ]  = '\0';
 			m_delta_ahead = m_delta_behind = false;
-			if( last && pb && timer::delta_centiseconds( last->m_split.m_ticks, pb->m_ticks, centiseconds, timer.interval_per_tick( ) ) ) {
+			const bool known               = finished ? timer::delta_centiseconds( timer.ticks( ), timer.compare_ticks( ), centiseconds, timer.interval_per_tick( ) )
+			                                          : last && compare && timer::delta_centiseconds( last->m_split.m_ticks, compare->m_ticks, centiseconds, timer.interval_per_tick( ) );
+			if( known ) {
 				timer::format_delta_centiseconds( centiseconds, m_delta, sizeof( m_delta ) );
 				m_delta_ahead  = centiseconds < 0;
 				m_delta_behind = centiseconds > 0;
@@ -507,6 +547,9 @@ namespace p2sr::hud {
 			push( "delta" );
 			push( "delta_ahead" );
 			push( "delta_behind" );
+
+			std::snprintf( m_comparison, sizeof( m_comparison ), "vs %s", timer::comparison_short_label( timer.comparison( ) ) );
+			push( "comparison" );
 
 			// the partner's pace under it, at the same split; pushed only while
 			// shown or just hidden, so without a partner it costs nothing.
@@ -545,13 +588,15 @@ namespace p2sr::hud {
 			if( m_preview_chamber )
 				copy_text( m_chamber, "Chamber" );
 			if( m_split_count == 0 ) {
-				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, true, false, "", false, false, false },
-				                             { "Button", "5.12", "+0.11", false, false, true, "", false, false, false },
-				                             { "Exit", "", "9.41", true, false, false, "", false, false, false } };
+				const split_row_t samples[]{ { "Entry", "1.96", "-0.04", false, true, false, true, "", false, false, false },
+				                             { "Button", "5.12", "+0.11", false, false, true, false, "", false, false, false },
+				                             { "Exit", "", "9.41", true, false, false, false, "", false, false, false } };
 				for( const split_row_t& sample : samples )
 					m_splits[ m_split_count++ ] = sample;
 				copy_text( m_splits[ 2 ].m_time, dash );
 			}
+			if( m_comparison[ 0 ] == '\0' )
+				copy_text( m_comparison, "vs PB" );
 			if( m_reset_row_count == 0 ) {
 				m_reset_rows[ 0 ] = { "Entry", 2 };
 				m_reset_rows[ 1 ] = { "Button", 1 };
@@ -566,6 +611,7 @@ namespace p2sr::hud {
 		if( m_preview_chamber )
 			m_chamber[ 0 ] = '\0';
 		m_preview_chamber  = false;
+		m_comparison[ 0 ]  = '\0';
 		m_split_count      = 0;
 		m_reset_row_count  = 0;
 		m_last_split_count = static_cast< std::size_t >( -1 );

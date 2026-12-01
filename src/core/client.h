@@ -3,6 +3,8 @@
 #include "attempts/attempts.h"
 #include "cm/cm_screen.h"
 #include "config.h"
+#include "console/console.h"
+#include "console_takeover.h"
 #include "demos/demos.h"
 #include "demos/engine_demo_recorder.h"
 #include "demos_screen/demos_screen.h"
@@ -29,6 +31,7 @@
 #include "render_hook.h"
 #include "run_mode/run_mode.h"
 #include "screen_lines.h"
+#include "settings/feature_settings.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "hotkeys/hotkeys.h"
@@ -241,15 +244,17 @@ namespace p2sr {
 		ghost::Ghost             m_ghost;          // the PB ghost; reads the timer
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
-		menu::MenuScreen         m_menu;
-		cm::CmScreen             m_cm;                             // the challenge mode browser the menu opens
-		fullgame::FullgameScreen m_fullgame_menu;                  // the Fullgame screen the menu opens
-		practice::PracticeScreen m_practice;                       // the Practice screen the menu opens
-		practice::Practice       m_practice_tools;                 // bookmarks, noclip, timescale, segment loops (3.6)
-		demos::DemosScreen       m_demos_screen;                   // the Demos screen the menu opens
-		attempts::SessionStats   m_attempts;                       // this session's attempts, for the HUD and the CM browser
-		char                     m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
-		bool                     m_start_challenge{ };             // and whether it is in challenge mode
+		// the switchable feature rows as settings rows (#263), saved with the config.
+		settings::FeatureSettings m_feature_settings;
+		menu::MenuScreen          m_menu;
+		cm::CmScreen              m_cm;                             // the challenge mode browser the menu opens
+		fullgame::FullgameScreen  m_fullgame_menu;                  // the Fullgame screen the menu opens
+		practice::PracticeScreen  m_practice;                       // the Practice screen the menu opens
+		practice::Practice        m_practice_tools;                 // bookmarks, noclip, timescale, segment loops (3.6)
+		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
+		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
+		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
+		bool                      m_start_challenge{ };             // and whether it is in challenge mode
 
 		// mods from <user data>/mods and their page in Settings.
 		mods::ModLoader  m_mods;
@@ -300,6 +305,9 @@ namespace p2sr {
 
 		// a `map` typed or scripted in challenge mode leaves the map first (#158).
 		MapFromChallenge m_map_from_challenge;
+		// the client's console, and the takeover of the game's own panel (#276).
+		console::Console m_console;
+		ConsoleTakeover  m_console_takeover;
 	};
 
 	extern Client g_client;

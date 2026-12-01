@@ -62,6 +62,20 @@ namespace p2sr {
 		if( !m_remove_all_elements || !m_remove_all_sort_ids )
 			return false;
 
+		// inlined (Linux): both copies are rewritten, or neither.
+		if( game->flashlight_bucket_flush_second ) {
+			const Address second = modules.m_engine.find( game->flashlight_bucket_flush_second );
+			m_instance           = this;
+			if( !second || !patch_inline( m_inline[ 0 ], clear, game->flashlight_bucket_flush_epilogue, game->flashlight_bucket_flush_push ) ||
+			    !patch_inline( m_inline[ 1 ], second, game->flashlight_bucket_flush_second_epilogue, game->flashlight_bucket_flush_push ) ) {
+				m_inline[ 0 ].remove( );
+				m_inline[ 1 ].remove( );
+				m_instance = nullptr;
+				return false;
+			}
+			return true;
+		}
+
 		// replace the function at its entry with a jump to ClearAll.
 		const std::vector< std::uint8_t > expected{ 0x53, 0x8b, 0xd9, 0x80, 0xbb };
 		const std::vector< std::uint8_t > replacement = x86::relative_jump( clear, Address{ reinterpret_cast< void* >( &ClearAll ) } );
@@ -77,8 +91,32 @@ namespace p2sr {
 		return true;
 	}
 
+	bool FlashlightBuckets::patch_inline( BytePatch& patch, Address site, std::ptrdiff_t epilogue, std::ptrdiff_t push ) {
+		// push <register>; call ClearAll; add esp, 4; jmp <epilogue>: the
+		// clear's own check of the single-pass flag and its loop are replaced
+		// by the fix's, and the function returns as it did after its loop.
+		constexpr std::size_t length = 1 + 5 + 3 + 5;
+		if( push < 0x50 || push > 0x57 || epilogue < static_cast< std::ptrdiff_t >( length ) )
+			return false;
+
+		std::vector< std::uint8_t >       replacement{ static_cast< std::uint8_t >( push ) };
+		const std::vector< std::uint8_t > call = x86::relative_call( site.add( 1 ), Address{ reinterpret_cast< void* >( &ClearAll ) } );
+		const std::vector< std::uint8_t > jump = x86::relative_jump( site.add( 9 ), site.add( epilogue ) );
+		if( call.size( ) != 5 || jump.size( ) != 5 )
+			return false;
+		replacement.insert( replacement.end( ), call.begin( ), call.end( ) );
+		replacement.insert( replacement.end( ), { 0x83, 0xc4, 0x04 } );
+		replacement.insert( replacement.end( ), jump.begin( ), jump.end( ) );
+
+		const std::uint8_t*               bytes = site.as< const std::uint8_t* >( );
+		const std::vector< std::uint8_t > expected( bytes, bytes + length );
+		return patch.install( site.as< void* >( ), expected, replacement );
+	}
+
 	void FlashlightBuckets::remove( ) {
 		m_entry.remove( );
+		m_inline[ 0 ].remove( );
+		m_inline[ 1 ].remove( );
 		m_enabled.store( false, std::memory_order_relaxed );
 
 		if( m_instance == this )

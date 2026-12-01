@@ -212,7 +212,10 @@ namespace p2sr::tests {
 			rig.m_state.m_demo_playback = false;
 			rig.m_state.m_map[ 0 ]      = '\0';
 			rig.frame( );
-			const bool back = screen.showing( ) && !screen.waiting( ) && rig.listeners( ) == 1 && screen.selected( ) == 0;
+			// a frame after the main menu reopened (#277).
+			const bool after_menu = !screen.showing( ) && screen.waiting( );
+			rig.frame( );
+			const bool back = after_menu && screen.showing( ) && !screen.waiting( ) && rig.listeners( ) == 1 && screen.selected( ) == 0;
 
 			// a demo that never starts: back after start_frames at the menu.
 			screen.play( );
