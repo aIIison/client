@@ -261,6 +261,19 @@ namespace p2sr::tests {
 			       line_colour( 0xFF5B9DFFu ) == 0xFF5B9DFFu && line_colour( 0x005B9DFFu ) == 0u;
 		}
 
+		bool test_label_order( ) {
+			// the focused label lays out first, then the nearer ones.
+			screen_label_t labels[ 4 ]{ };
+			labels[ 0 ].m_depth = 900.0f;
+			labels[ 1 ].m_depth = 100.0f;
+			labels[ 2 ].m_depth = 2000.0f;
+			labels[ 2 ].m_focus = true;
+			labels[ 3 ].m_depth = 400.0f;
+			std::size_t order[ 4 ]{ };
+			label_order( labels, 4, order );
+			return order[ 0 ] == 2 && order[ 1 ] == 1 && order[ 2 ] == 3 && order[ 3 ] == 0;
+		}
+
 		bool test_keys( ) {
 			return rml_key( os::key_t::a ) == Rml::Input::KI_A && rml_key( os::key_t::z ) == Rml::Input::KI_Z && rml_key( os::key_t::digit_5 ) == Rml::Input::KI_5 &&
 			       rml_key( os::key_t::f12 ) == Rml::Input::KI_F12 && rml_key( os::key_t::escape ) == Rml::Input::KI_ESCAPE && rml_key( os::key_t::page_up ) == Rml::Input::KI_PRIOR &&
@@ -1742,6 +1755,7 @@ namespace p2sr::tests {
 		    { "ui projection", test_projection },
 		    { "ui transform projection", test_transform_projection },
 		    { "ui colour", test_colour },
+		    { "ui world label order", test_label_order },
 		    { "ui keys", test_keys },
 		    { "ui sdl keys", test_sdl_keys },
 		    { "ui sdl events", test_sdl_events },

@@ -801,9 +801,108 @@ namespace p2sr::tests {
 			       std::fabs( centre_direction.m_x - 1 ) < 0.0001f && !invert( singular, inverse ) && !screen_ray( singular, 1, 1, 2, 2, centre_origin, centre_direction );
 		}
 
-		// a box has twelve edges of its three lengths; the shapes reach the
-		// screen through the triple buffer; clearing publishes one empty frame,
-		// then frames cost nothing.
+		// the test view's near plane and the camera's place; a polygon or
+		// segment through the near plane is cut there.
+		bool test_world_depth( ) {
+			const view_matrix_t view  = test_view( );
+			const depth_map_t   depth = depth_mapping( view );
+			vector_t            camera{ };
+			if( std::fabs( near_depth( depth ) - 4.0f ) > 0.01f || !camera_position( view, camera ) || std::fabs( camera.m_x - 10 ) > 0.01f || std::fabs( camera.m_y - 20 ) > 0.01f || std::fabs( camera.m_z - 30 ) > 0.01f )
+				return false;
+
+			// in front: as it is; across the near plane: cut, every point at
+			// least near deep; behind: nothing.
+			screen_point_t    points[ max_polygon + 1 ];
+			const vector_t    ahead[ 4 ]{ { 110, 0, 20 }, { 110, 40, 20 }, { 110, 40, 40 }, { 110, 0, 40 } };
+			const vector_t    across[ 4 ]{ { 0, 0, 20 }, { 110, 0, 20 }, { 110, 0, 40 }, { 0, 0, 40 } };
+			const vector_t    behind[ 4 ]{ { 0, 0, 20 }, { 5, 0, 20 }, { 5, 0, 40 }, { 0, 0, 40 } };
+			const std::size_t whole = polygon_to_screen( view, ahead, 4, 1280, 720, 4.0f, points );
+			if( whole != 4 || std::fabs( points[ 0 ].m_w - 100 ) > 0.01f )
+				return false;
+			const std::size_t cut  = polygon_to_screen( view, across, 4, 1280, 720, 4.0f, points );
+			bool              deep = cut == 4;
+			for( std::size_t index = 0; index < cut; ++index )
+				deep = deep && points[ index ].m_w >= 4.0f - 0.001f;
+			screen_point_t a{ }, b{ };
+			return deep && polygon_to_screen( view, behind, 4, 1280, 720, 4.0f, points ) == 0 && !segment_to_screen( view, { -10, 20, 30 }, { 0, 20, 30 }, 1280, 720, 4.0f, a, b ) &&
+			       segment_to_screen( view, { 0, 20, 30 }, { 110, 20, 30 }, 1280, 720, 4.0f, a, b ) && std::fabs( a.m_w - 4 ) < 0.001f && std::fabs( b.m_x - 640 ) < 0.01f &&
+			       std::fabs( b.m_y - 360 ) < 0.01f;
+		}
+
+		// the flat shapes: a line is a pixel-weight band with a feather either
+		// side whatever its length; a rounded rectangle's outline stays in its
+		// box and faces out; a filled shape takes the triangles it says;
+		// colours blend; labels stack up clear of each other and the ones
+		// that would go too far aren't placed.
+		bool test_overlay_shapes( ) {
+			shape_vertex_t           vertices[ 64 * 3 ]{ };
+			overlay::triangle_sink_t sink{ vertices, 0, 64 };
+			if( !overlay::add_line( sink, 10, 10, 110, 10, 2.0f, 0xFF102030u ) || sink.m_count != overlay::line_triangles )
+				return false;
+			float top = 1e9f, bottom = -1e9f;
+			bool  ok = true;
+			for( std::size_t index = 0; index < sink.m_count * 3; ++index ) {
+				const shape_vertex_t& vertex = vertices[ index ];
+				top                          = std::fmin( top, vertex.m_y );
+				bottom                       = std::fmax( bottom, vertex.m_y );
+				// the core is opaque, the feather's edge clear.
+				const float offset = std::fabs( vertex.m_y - 10 );
+				ok                 = ok && ( offset > 1.5f ? ( vertex.m_colour >> 24 ) == 0 : vertex.m_colour == 0xFF102030u ) && vertex.m_u == 0.0f && vertex.m_v == 0.0f;
+			}
+			if( !ok || std::fabs( top - 8 ) > 0.001f || std::fabs( bottom - 12 ) > 0.001f )
+				return false;
+			// nothing for a point; no room, no line.
+			sink.m_count = 0;
+			if( !overlay::add_line( sink, 5, 5, 5, 5, 2, 1 ) || sink.m_count != 0 )
+				return false;
+			overlay::triangle_sink_t full{ vertices, 60, 64 };
+			if( overlay::add_line( full, 0, 0, 10, 0, 1, 1 ) || full.m_count != 60 )
+				return false;
+
+			overlay::edge_point_t outline[ overlay::rounded_points ];
+			overlay::rounded_outline( 100, 50, 180, 76, 8, outline );
+			for( const overlay::edge_point_t& point : outline ) {
+				ok = ok && point.m_x >= 99.999f && point.m_x <= 180.001f && point.m_y >= 49.999f && point.m_y <= 76.001f && std::fabs( std::hypot( point.m_nx, point.m_ny ) - 1 ) < 0.001f &&
+				     ( point.m_x - 140 ) * point.m_nx + ( point.m_y - 63 ) * point.m_ny > 0;
+			}
+			shape_vertex_t           shape_vertices[ overlay::shape_triangles( overlay::rounded_points, true ) * 3 ]{ };
+			overlay::triangle_sink_t shapes{ shape_vertices, 0, overlay::shape_triangles( overlay::rounded_points, true ) };
+			if( !ok || !overlay::add_shape( shapes, outline, overlay::rounded_points, 0xA80C0D0Fu, 0xFF5B9DFFu, 1.5f ) || shapes.m_count != shapes.m_capacity ||
+			    overlay::add_shape( shapes, outline, overlay::rounded_points, 1, 1, 1 ) || shape_vertices[ 0 ].m_colour != 0xA80C0D0Fu )
+				return false;
+
+			// colours: over an opaque ground stays opaque; alpha scales.
+			const std::uint32_t mixed = overlay::over( 0x80FFFFFFu, 0xFF000000u );
+			if( ( mixed >> 24 ) != 0xFF || ( mixed & 0xFF ) < 0x7F || ( mixed & 0xFF ) > 0x81 || overlay::over( 0, 0 ) != 0 || overlay::over( 0xFF123456u, 0x80FFFFFFu ) != 0xFF123456u ||
+			    scale_alpha( 0x80FF0000u, 0.5f ) != 0x40FF0000u || scale_alpha( 0x80FF0000u, 2.0f ) != 0x80FF0000u || scale_alpha( 0x80FF0000u, -1.0f ) != 0x00FF0000u ||
+			    overlay::ease_out( 0 ) != 0 || overlay::ease_out( 1 ) != 1 || !( overlay::ease_out( 0.5f ) > 0.5f ) || overlay::ease_out( 2 ) != 1 )
+				return false;
+
+			// three pills at one spot and one apart: the second and third stack
+			// up 4 pixels clear; a fourth would go too far; the one apart stays.
+			overlay::label_box_t boxes[ 5 ]{
+			    { 100, 100, 80, 26, 0, false },
+			    { 110, 104, 60, 26, 0, false },
+			    { 90, 98, 100, 26, 0, false },
+			    { 300, 100, 80, 26, 0, false },
+			    { 100, 100, 80, 26, 0, false },
+			};
+			overlay::layout_labels( boxes, 5, 4, 70 );
+			const auto clear = [ & ]( std::size_t a, std::size_t b ) {
+				const float a_top = boxes[ a ].m_y - boxes[ a ].m_shift, b_top = boxes[ b ].m_y - boxes[ b ].m_shift;
+				return a_top + boxes[ a ].m_height + 4 <= b_top + 0.001f || b_top + boxes[ b ].m_height + 4 <= a_top + 0.001f || boxes[ a ].m_x + boxes[ a ].m_width + 4 <= boxes[ b ].m_x ||
+				       boxes[ b ].m_x + boxes[ b ].m_width + 4 <= boxes[ a ].m_x;
+			};
+			return boxes[ 0 ].m_placed && boxes[ 0 ].m_shift == 0 && boxes[ 1 ].m_placed && std::fabs( boxes[ 1 ].m_shift - 34 ) < 0.001f && boxes[ 2 ].m_placed &&
+			       std::fabs( boxes[ 2 ].m_y - boxes[ 2 ].m_shift - 40 ) < 0.001f && boxes[ 3 ].m_placed && boxes[ 3 ].m_shift == 0 && !boxes[ 4 ].m_placed && clear( 0, 1 ) &&
+			       clear( 0, 2 ) && clear( 1, 2 ) && clear( 0, 3 );
+		}
+
+		// a box has twelve edges of its three lengths and six faces facing
+		// out; the shapes reach the screen through the triple buffer, a layer
+		// fading in, then out once cleared; a keyed shape drawn again keeps
+		// its fade and tweens to its new colour, a new key fades in; clearing
+		// publishes one empty frame, then frames cost nothing.
 		bool test_world_draw( ) {
 			vector_t edges[ 12 ][ 2 ];
 			box_edges( { 0, 0, 0 }, { 2, 4, 6 }, 0.0f, edges );
@@ -824,73 +923,103 @@ namespace p2sr::tests {
 				largest_x = std::fmax( largest_x, std::fabs( edge[ 0 ].m_x ) );
 			if( std::fabs( largest_x - 2 ) > 0.001f )
 				return false;
-
-			auto        lines = std::make_unique< ScreenLines >( );
-			std::size_t count = 99;
-			lines->read( count );
-			if( count != 0 )
-				return false;
-
-			WorldDraw           draw;
-			const view_matrix_t view = test_view( );
-			draw.frame( lines.get( ), view, 1280, 720 );  // nothing to draw: nothing published
-			lines->read( count );
-			if( count != 0 || !draw.add_box( draw_layer_t::triggers, { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) ||
-			    !draw.add_line( draw_layer_t::triggers, { 100, 20, 30 }, { -100, 20, 30 }, 0xFFFFFFFFu ) )
-				return false;
-			// the box's 12 edges are in front; the line passes behind the camera and is cut there.
-			draw.frame( lines.get( ), view, 1280, 720 );
-			const screen_line_t* drawn = lines->read( count );
-			if( count != 13 || drawn[ 0 ].m_colour != 0xFF00FFFFu || drawn[ 12 ].m_colour != 0xFFFFFFFFu )
-				return false;
-			// all of a segment behind: nothing; across: one cut end, the other where it projects.
-			float x0, y0, x1, y1;
-			if( segment_to_screen( view, { -10, 20, 30 }, { 0, 20, 30 }, 1280, 720, x0, y0, x1, y1 ) || !segment_to_screen( view, { 0, 20, 30 }, { 110, 20, 30 }, 1280, 720, x0, y0, x1, y1 ) ||
-			    std::fabs( x1 - 640 ) > 0.01f || std::fabs( y1 - 360 ) > 0.01f )
-				return false;
-			// each layer clears only its own shapes; the others keep their order.
-			if( !draw.add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0xFFFFA040u ) )
-				return false;
-			draw.clear( draw_layer_t::triggers );
-			draw.frame( lines.get( ), view, 1280, 720 );
-			drawn = lines->read( count );
-			if( draw.count( ) != 1 || count != 1 || drawn[ 0 ].m_colour != 0xFFFFA040u )
-				return false;
-			draw.clear( draw_layer_t::ghost );
-			draw.frame( lines.get( ), view, 1280, 720 );
-			lines->read( count );
-			if( count != 0 || draw.busy( ) )
-				return false;
-			// a label: each character's strokes, above its point; blanks draw nothing.
-			if( glyph_segments( '0' ) == 0 || glyph_segments( ' ' ) != 0 || glyph_segments( 'a' ) != glyph_segments( 'A' ) || glyph_segments( '~' ) != 0 )
-				return false;
-			int strokes = 0;
-			for( const char character : { 'H', 'I' } ) {
-				for( std::uint16_t bits = glyph_segments( character ); bits; bits &= static_cast< std::uint16_t >( bits - 1 ) )
-					++strokes;
+			// each face's corners lie half the box out along its normal.
+			vector_t faces[ 6 ][ 4 ], normals[ 6 ];
+			box_faces( { 1, 2, 3 }, { 2, 4, 6 }, 30.0f, faces, normals );
+			const float halves[ 3 ]{ 1, 2, 3 };
+			for( int face = 0; face < 6; ++face ) {
+				for( const vector_t& corner : faces[ face ] ) {
+					const float out = ( corner.m_x - 1 ) * normals[ face ].m_x + ( corner.m_y - 2 ) * normals[ face ].m_y + ( corner.m_z - 3 ) * normals[ face ].m_z;
+					if( std::fabs( out - halves[ face / 2 ] ) > 0.001f )
+						return false;
+				}
 			}
-			if( !draw.add_text( draw_layer_t::debug, { 200, 20, 30 }, "H I", 0xFFFFFFFFu ) )
+
+			auto        lines     = std::make_unique< ScreenLines >( );
+			std::size_t triangles = 99, labels = 99;
+			lines->read( triangles );
+			lines->labels( labels );
+			if( triangles != 0 || labels != 0 )
 				return false;
-			draw.frame( lines.get( ), view, 1280, 720 );
-			drawn = lines->read( count );
-			if( count != static_cast< std::size_t >( strokes ) || drawn[ 0 ].m_y0 > 360 || drawn[ 0 ].m_y1 > 360 )
+
+			auto                draw = std::make_unique< WorldDraw >( );
+			const view_matrix_t view = test_view( );
+			draw->frame( lines.get( ), view, 1280, 720, 0.0 );  // nothing to draw: nothing published
+			lines->read( triangles );
+			if( triangles != 0 || !draw->add_box( draw_layer_t::triggers, { 200, 20, 30 }, { 32, 32, 32 }, 0, 0xFF00FFFFu ) ||
+			    !draw->add_line( draw_layer_t::triggers, { 100, 0, 30 }, { -100, 0, 30 }, 0xFFFFFFFFu ) || !draw->add_label( draw_layer_t::triggers, { 200, 20, 46 }, "Portal Entry", 0xFF7FD1B9u ) )
 				return false;
-			draw.clear( draw_layer_t::debug );
+			// the first frame starts the fade: nothing shows yet.
+			draw->frame( lines.get( ), view, 1280, 720, 1.0 );
+			lines->read( triangles );
+			if( triangles != 0 || !draw->busy( ) )
+				return false;
+			// faded in: the box's faces (two triangles each) and twelve edges,
+			// the line cut at the near plane, the label above the box.
+			draw->frame( lines.get( ), view, 1280, 720, 1.2 );
+			const shape_vertex_t* drawn = lines->read( triangles );
+			const screen_label_t* label = lines->labels( labels );
+			if( triangles != 6 * 2 + 12 * overlay::line_triangles + overlay::line_triangles || labels != 1 || std::strcmp( label->m_text, "Portal Entry" ) != 0 || label->m_y > 360 ||
+			    std::fabs( label->m_x - 640 ) > 0.01f || label->m_opacity != 1.0f || label->m_key == 0 || draw->count( ) != 3 )
+				return false;
+			// faces toward the camera lighter and more opaque than the far ones.
+			const std::uint32_t front = drawn[ 0 ].m_colour, back = drawn[ 6 * 3 ].m_colour;
+			if( front == back )
+				return false;
+
+			// each layer clears only its own shapes; the cleared layer fades out.
+			if( !draw->add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0xFFFFA040u ) )
+				return false;
+			draw->clear( draw_layer_t::triggers );
+			draw->frame( lines.get( ), view, 1280, 720, 1.25 );
+			lines->read( triangles );
+			if( draw->count( ) != 1 || triangles <= overlay::line_triangles )
+				return false;
+			draw->frame( lines.get( ), view, 1280, 720, 1.45 );
+			drawn = lines->read( triangles );
+			if( triangles != overlay::line_triangles || drawn[ 1 ].m_colour != 0xFFFFA040u )
+				return false;
+			draw->clear( draw_layer_t::ghost );
+			draw->frame( lines.get( ), view, 1280, 720, 1.5 );
+			draw->frame( lines.get( ), view, 1280, 720, 1.7 );
+			lines->read( triangles );
+			if( triangles != 0 || draw->busy( ) )
+				return false;
+
+			// keyed: drawn again in another colour, it keeps its fade and
+			// tweens; a new key in a layer that shows fades in.
+			draw->add_line( draw_layer_t::triggers, { 200, 0, 0 }, { 200, 10, 0 }, 0xFF000000u, 7 );
+			draw->frame( lines.get( ), view, 1280, 720, 2.0 );
+			draw->frame( lines.get( ), view, 1280, 720, 2.2 );
+			draw->clear( draw_layer_t::triggers );
+			draw->add_line( draw_layer_t::triggers, { 200, 0, 0 }, { 200, 10, 0 }, 0xFF0000FFu, 7 );
+			draw->add_line( draw_layer_t::triggers, { 200, 0, 0 }, { 200, 10, 0 }, 0xFFFF0000u, 8 );
+			draw->frame( lines.get( ), view, 1280, 720, 2.26 );
+			drawn                        = lines->read( triangles );
+			const std::uint32_t tweening = drawn[ 1 ].m_colour, appearing = drawn[ overlay::line_triangles * 3 + 1 ].m_colour;
+			if( triangles != 2 * overlay::line_triangles || ( tweening >> 24 ) != 0xFF || ( tweening & 0xFF ) == 0 || ( tweening & 0xFF ) == 0xFF || ( appearing >> 24 ) == 0 ||
+			    ( appearing >> 24 ) == 0xFF || draw->count( ) != 2 )
+				return false;
+			draw->clear( draw_layer_t::triggers );
+			draw->frame( lines.get( ), view, 1280, 720, 2.5 );
+			draw->frame( lines.get( ), view, 1280, 720, 2.7 );
+
+			// a full list refuses more.
 			for( std::size_t index = 0; index < WorldDraw::max_shapes; ++index )
-				draw.add_line( draw_layer_t::triggers, { 100, 0, 0 }, { 110, 0, 0 }, 0 );
-			return !draw.add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0 );
+				draw->add_line( draw_layer_t::triggers, { 100, 0, 0 }, { 110, 0, 0 }, 0 );
+			return !draw->add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0 ) && text_key( "a" ) != text_key( "b" ) && text_key( "" ) != 0;
 		}
 
 		// the soft shapes (#371): a capsule's outline hugs its two circles and
 		// turns once around them; its triangles and a ribbon's reach the
-		// screen beside the lines; a capsule the camera is in, or a ribbon
-		// behind it, draws nothing; clearing publishes one empty frame.
+		// screen with a line's; a capsule the camera is in, or a ribbon
+		// behind it, draws nothing; clearing fades it out, then publishes one
+		// empty frame.
 		bool test_world_draw_shapes( ) {
 			const view_matrix_t view = test_view( );
 			float               x = 0, y = 0, depth = 0;
-			const bool          projected = world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y, depth ) && std::fabs( depth - 100 ) < 0.01f &&
-			                       std::fabs( pixel_scale( view, 1280, 720 ) - 500 ) < 0.01f && scale_alpha( 0x80FF0000u, 0.5f ) == 0x40FF0000u &&
-			                       scale_alpha( 0x80FF0000u, 2.0f ) == 0x80FF0000u && scale_alpha( 0x80FF0000u, -1.0f ) == 0x00FF0000u;
+			const bool          projected =
+			    world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y, depth ) && std::fabs( depth - 100 ) < 0.01f && std::fabs( pixel_scale( view, 1280, 720 ) - 500 ) < 0.01f;
 
 			// circles of 10 and 20 pixels, 100 apart: every point on its circle,
 			// the bigger one owning more of the outline, facing outward.
@@ -909,25 +1038,28 @@ namespace p2sr::tests {
 			if( !projected || !hugs || on_b <= outline_points / 2 || switches != 2 )
 				return false;
 
-			auto      lines = std::make_unique< ScreenLines >( );
-			WorldDraw draw;
-			// 200 units ahead: a capsule, a ribbon, a line; a capsule around
-			// the camera and a ribbon behind it draw nothing.
-			if( !draw.add_capsule( draw_layer_t::ghost, { 210, 20, 20 }, { 210, 20, 40 }, 10, 0x665B9DFFu, 0xE6ADCEFFu ) ||
-			    !draw.add_ribbon( draw_layer_t::ghost, { 210, 0, 30 }, { 210, 40, 30 }, 8, 0, 0x805B9DFFu, 0x005B9DFFu ) ||
-			    !draw.add_line( draw_layer_t::ghost, { 210, 0, 0 }, { 210, 10, 0 }, 0xFFFFFFFFu ) || !draw.add_capsule( draw_layer_t::ghost, { 12, 20, 30 }, { 12, 20, 30 }, 10, 1, 1 ) ||
-			    !draw.add_ribbon( draw_layer_t::ghost, { -50, 0, 30 }, { 210, 0, 30 }, 8, 8, 1, 1 ) || draw.add_capsule( draw_layer_t::ghost, { }, { }, 0.0f, 1, 1 ) )
+			auto lines = std::make_unique< ScreenLines >( );
+			auto draw  = std::make_unique< WorldDraw >( );
+			// 200 units ahead: a capsule, a ribbon, a line, a handle; a capsule
+			// around the camera and a ribbon behind it draw nothing.
+			if( !draw->add_capsule( draw_layer_t::ghost, { 210, 20, 20 }, { 210, 20, 40 }, 10, 0x665B9DFFu, 0xE6ADCEFFu ) ||
+			    !draw->add_ribbon( draw_layer_t::ghost, { 210, 0, 30 }, { 210, 40, 30 }, 8, 0, 0x805B9DFFu, 0x005B9DFFu ) ||
+			    !draw->add_line( draw_layer_t::ghost, { 210, 0, 0 }, { 210, 10, 0 }, 0xFFFFFFFFu ) || !draw->add_capsule( draw_layer_t::ghost, { 12, 20, 30 }, { 12, 20, 30 }, 10, 1, 1 ) ||
+			    !draw->add_ribbon( draw_layer_t::ghost, { -50, 0, 30 }, { 210, 0, 30 }, 8, 8, 1, 1 ) || draw->add_capsule( draw_layer_t::ghost, { }, { }, 0.0f, 1, 1 ) ||
+			    !draw->add_dot( draw_layer_t::ghost, { 210, 20, 30 }, 4.5f, 0xFFECEDEFu, 0xFF5B9DFFu ) || draw->add_dot( draw_layer_t::ghost, { }, 0.0f, 1, 1 ) )
 				return false;
-			draw.frame( lines.get( ), view, 1280, 720 );
-			std::size_t count = 0, triangles = 0;
-			lines->read( count );
-			const shape_vertex_t* vertices = lines->triangles( triangles );
-			const bool            drawn    = count == 1 && triangles == outline_points * 7 + 2 + 4 && vertices[ 0 ].m_colour == 0x1A5B9DFFu;
-			draw.clear( draw_layer_t::ghost );
-			draw.frame( lines.get( ), view, 1280, 720 );
-			lines->read( count );
-			lines->triangles( triangles );
-			return drawn && count == 0 && triangles == 0 && !draw.busy( );
+			draw->frame( lines.get( ), view, 1280, 720, 0.0 );
+			draw->frame( lines.get( ), view, 1280, 720, 0.2 );
+			std::size_t           triangles = 0;
+			const shape_vertex_t* vertices  = lines->read( triangles );
+			const bool            drawn     = triangles == outline_points * 7 + 2 + 4 + overlay::line_triangles + overlay::shape_triangles( 16, true ) && vertices[ 0 ].m_colour == 0x1A5B9DFFu;
+			draw->clear( draw_layer_t::ghost );
+			draw->frame( lines.get( ), view, 1280, 720, 0.25 );
+			lines->read( triangles );
+			const bool fading = triangles != 0 && draw->busy( );
+			draw->frame( lines.get( ), view, 1280, 720, 0.45 );
+			lines->read( triangles );
+			return drawn && fading && triangles == 0 && !draw->busy( );
 		}
 
 		// a batch of user commands: the newest first, then backups; only the
@@ -1071,6 +1203,8 @@ namespace p2sr::tests {
 		    { "player_info_and_demos", test_player_info_and_demos },
 		    { "mod_console", test_mod_console },
 		    { "world_view", test_world_view },
+		    { "world_depth", test_world_depth },
+		    { "overlay_shapes", test_overlay_shapes },
 		    { "world_draw", test_world_draw },
 		    { "world_draw shapes", test_world_draw_shapes },
 		    { "batch_buttons", test_batch_buttons },

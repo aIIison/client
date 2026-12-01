@@ -187,18 +187,19 @@ namespace p2sr::tests {
 			const fs::path   root = fs::u8path( temp.file( "client" ) );
 
 			{
-				Client            fresh;
+				// on the heap: two clients don't fit the test's stack together.
+				const auto        fresh  = std::make_unique< Client >( );
 				const std::string folder = ( root / "data" ).u8string( );
 				skip_trigger_update( folder );
-				const bool ok = fresh.startup( { folder.c_str( ), false, false } ) && fresh.errors( ).empty( ) && fs::is_directory( root / "data" );
+				const bool ok = fresh->startup( { folder.c_str( ), false, false } ) && fresh->errors( ).empty( ) && fs::is_directory( root / "data" );
 				// a started client has a store session; cached_response waits
 				// for the queued session write to land.
 				std::string     body;
 				std::int64_t    fetched_at{ };
 				session_stats_t session{ };
-				fresh.store( ).cached_response( "flush", body, fetched_at );
-				const bool in_session = fresh.store( ).session( session ) && session.m_started_at > 0 && session.m_attempts == 0;
-				fresh.shutdown( );
+				fresh->store( ).cached_response( "flush", body, fetched_at );
+				const bool in_session = fresh->store( ).session( session ) && session.m_started_at > 0 && session.m_attempts == 0;
+				fresh->shutdown( );
 				if( !in_session )
 					return false;
 				if( !ok )
