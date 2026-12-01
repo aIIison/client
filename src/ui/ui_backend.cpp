@@ -527,17 +527,43 @@ namespace p2sr {
 	}
 
 	void UiBackend::frame( std::int32_t width, std::int32_t height ) {
-		if( !m_attached.load( std::memory_order_acquire ) )
+		const bool covered = draw( width, height );
+		if( m_present_trace.armed( ) )
+			m_present_trace.record( steady_us( ), covered, os::current_thread_id( ) );
+	}
+
+	void UiBackend::trace_presents( const char* screen ) noexcept {
+		m_present_trace.disarm( );
+		if( !screen )
 			return;
+
+		std::snprintf( m_traced_screen, sizeof( m_traced_screen ), "%s", screen );
+		m_present_trace.arm( steady_us( ), os::current_thread_id( ) );
+	}
+
+	// while a frame runs: the traced screen is open and drawn fully opaque.
+	bool UiBackend::traced_screen_covers( ) const noexcept {
+		for( const screen_t& screen : m_screens ) {
+			if( screen.m_id == m_traced_screen )
+				return screen.m_open && screen.m_document && ( !screen.m_fading || screen.m_fade.opacity( m_fade_now ) >= 1.0f );
+		}
+
+		return false;
+	}
+
+	// true when the traced screen (trace_presents) was drawn fully opaque.
+	bool UiBackend::draw( std::int32_t width, std::int32_t height ) {
+		if( !m_attached.load( std::memory_order_acquire ) )
+			return false;
 
 		// the fast path: nothing queued and nothing on screen.
 		const bool has_commands = m_has_commands.load( std::memory_order_acquire );
 		if( !has_commands && !visible( ) && m_input_head.load( std::memory_order_acquire ) == m_input_tail.load( std::memory_order_relaxed ) )
-			return;
+			return false;
 
 		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };
 		if( !frame.owns_lock( ) || !m_context )
-			return;
+			return false;
 
 		if( has_commands ) {
 			std::vector< ui_command_t > commands;
@@ -580,7 +606,7 @@ namespace p2sr {
 		const screen_line_t* lines      = m_screen_lines ? m_screen_lines->read( line_count ) : nullptr;
 		const bool           documents  = visible( );
 		if( !documents && line_count == 0 )
-			return;
+			return false;
 
 		// only a test run waiting for a capture times the frame.
 		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
@@ -594,6 +620,7 @@ namespace p2sr {
 			if( measure_hud( ) )
 				m_context->Update( );
 		}
+		bool covered = false;
 		if( m_render->begin_frame( width, height ) ) {
 			// before anything of ours is drawn, the back buffer holds only the
 			// game's frame.
@@ -608,6 +635,7 @@ namespace p2sr {
 			if( documents )
 				m_context->Render( );
 			m_render->end_frame( );
+			covered = documents && m_present_trace.armed( ) && traced_screen_covers( );
 		}
 
 		if( timed ) {
@@ -629,6 +657,8 @@ namespace p2sr {
 				m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
 			}
 		}
+
+		return covered;
 	}
 
 	// --- screen fades (#260) ---
@@ -694,7 +724,12 @@ namespace p2sr {
 			end_fade( other );
 			swap = true;
 		}
-		if( !swap ) {
+		// a document whose body says p2sr-open="instant" (the loading
+		// screen, #312) is fully opaque on the frame it opens: that frame may
+		// stay on screen for a second, and the first frame of a load already
+		// shows the stock loading screen behind it. it still fades out.
+		const bool instant = screen.m_document->GetAttribute< Rml::String >( "p2sr-open", "" ) == "instant";
+		if( !swap && !instant ) {
 			start_fade( screen, 1.0f );
 			return;
 		}

@@ -14,7 +14,7 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleLoading::start( const std::string& badge ) {
-		if( !m_screen.install( { &m_ui, &m_events, nullptr, nullptr } ) )
+		if( !m_screen.install( { &m_ui, &m_events, nullptr, nullptr, nullptr } ) )
 			return false;
 
 		const run_mode::badge_t shown = sample_badge( badge, sample_mode( badge ) );

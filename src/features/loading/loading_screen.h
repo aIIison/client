@@ -13,8 +13,10 @@
 // chapter (data/game_maps.h), the load's progress and the run badge, so a
 // load never looks like a frozen game. the load's start, stages and finish
 // come from the engine through frontend/'s load hooks, which the client
-// forwards here; the engine's own repaints draw it, so it never adds a
-// frame to the load. while no load runs it has no listener and costs
+// forwards here. it is opaque from the first frame of the load, and
+// besides the engine's own repaints it presents itself from the engine's
+// progress calls, up to 60 times a second, with the bar eased between the
+// engine's stages (#312). while no load runs it has no listener and costs
 // nothing. everything on the game thread.
 namespace p2sr::loading {
 	// the map file the engine names a load by: the level without folders
@@ -45,6 +47,27 @@ namespace p2sr::loading {
 	inline constexpr float abandon_seconds{ 2.0f };
 	bool                   load_over( bool finished, bool loading, float frame_time, float& idle_seconds ) noexcept;
 
+	// the bar between the engine's stages (#312): it eases from shown
+	// towards target, the engine's percentage for the stage the load
+	// reached, covering most of the way within ease_seconds. it never goes
+	// backwards or past target, and arrives once it is within a tenth of a
+	// percent. seconds is the time since the last step.
+	inline constexpr float ease_seconds{ 0.3f };
+	float                  ease_progress( float shown, float target, float seconds ) noexcept;
+
+	// how often the screen presents during a load at most: 60 a second.
+	inline constexpr std::int64_t present_interval_us{ 16667 };
+
+	// how one load went, in microseconds from its start (#312): the engine's
+	// progress calls, the longest gap between two of them (the longest the
+	// game thread went without calling back), and when it finished.
+	struct load_timing_t {
+		std::uint32_t m_updates;
+		std::int64_t  m_max_update_gap_us;
+		std::int64_t  m_finished_us;  // -1 while it runs
+		std::int64_t  m_closed_us;    // -1 while the screen is up
+	};
+
 	class LoadingScreen {
 	public:
 		static constexpr const char* screen_id  = "loading";
@@ -58,6 +81,12 @@ namespace p2sr::loading {
 			// the screen closed after a load; may be null.
 			void ( *m_closed )( void* context );
 			void* m_context;
+
+			// draw and present the UI now, if a frame is due (the render
+			// hook's present_ui); called on the game thread from the
+			// engine's progress calls during a load. may be null: the
+			// engine's own repaints are all it gets then.
+			bool ( *m_present )( void* context );
 		};
 
 		LoadingScreen( ) = default;
@@ -105,6 +134,10 @@ namespace p2sr::loading {
 		// a second.
 		static constexpr std::uint32_t settle_frames{ 30 };
 
+		const load_timing_t& timing( ) const noexcept {
+			return m_timing;
+		}
+
 		std::int32_t percent( ) const noexcept {
 			return m_progress;
 		}
@@ -125,6 +158,7 @@ namespace p2sr::loading {
 		static void on_frame( void* context, const frame_event_t& event );
 
 		void close( );
+		void advance( std::int64_t now_us );
 
 		std::atomic_bool m_enabled{ true };
 
@@ -135,12 +169,19 @@ namespace p2sr::loading {
 		bool          m_finished{ };
 		bool          m_local_server{ };
 		float         m_idle_seconds{ };
+		std::int64_t  m_start_us{ };
+		std::int64_t  m_last_update_us{ };
+		std::int64_t  m_eased_us{ };
+		std::uint32_t m_thread{ };  // the load's, the game thread
+		load_timing_t m_timing{ };
 		std::uint32_t m_settle_frames{ };
 
 		// bound values.
 		map_text_t      m_text{ };
 		char            m_file[ 48 ]{ };
-		std::int32_t    m_progress{ };
+		std::int32_t    m_progress{ };  // the engine's percentage
+		float           m_bar{ };       // eased towards it
+		std::int32_t    m_shown{ };     // the bar, rounded, for the label
 		bool            m_legal{ true };
 		char            m_badge[ 40 ]{ };
 		ChamberBackdrop m_backdrop;  // the loading map's picture

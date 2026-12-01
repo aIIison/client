@@ -146,7 +146,9 @@ inferred and say so below.
 - **Used by:** `src/frontend/load_hooks.cpp`, which swaps the three slots at the first frame
   and hands each call to listeners: the client's loading screen and `hide_stock_menu`. A
   progress filter can skip the engine's own update (and so its repaint and present); that is
-  for #150's `load_progress_fps`, so the slot is swapped once. `p2sr_status` shows
+  for #150's `load_progress_fps`, so the slot is swapped once. The loading screen also presents
+  itself from the progress calls, on the game thread where the engine's repaint presents
+  ([loading_thread.md](loading_thread.md), #312). `p2sr_status` shows
   `load hooks: hooked`, `waiting for the engine` or why they are unavailable.
 - **Status:** Windows verified in the game: a map from the menu logged `the stock front end
   was hidden` at its start (the cause of #172) and presented 16 times during a 4 s load.

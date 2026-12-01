@@ -57,6 +57,30 @@ namespace p2sr {
 		// the state as p2sr_status prints it; null while nothing is wrong.
 		const char* problem( ) const noexcept;
 
+		// --- presents during a load (#312) ---
+		// while a load runs the engine presents only when its progress bar
+		// moves, sometimes a second apart. between set_load_presents( true )
+		// and ( false ), present_ui( ) draws the UI on the back buffer and
+		// presents it, at most once per min_interval_us since the last
+		// present (the engine's or its own). it must be called only where
+		// the engine itself may present during a load: on the game thread,
+		// from IEngineVGui::UpdateProgressBar (docs/re/loading_thread.md).
+		// false when it didn't present: too soon, no device, UI not
+		// attached, or a present failed during this load.
+		void set_load_presents( bool enabled ) noexcept;
+		bool present_ui( std::int64_t min_interval_us );
+
+		// since the last set_load_presents( true ): how many times
+		// present_ui( ) presented and the time it spent doing so, which is
+		// what it adds to the load. game thread.
+		std::uint32_t load_presents( ) const noexcept {
+			return m_ui_presents;
+		}
+
+		std::int64_t load_present_us( ) const noexcept {
+			return m_ui_present_us;
+		}
+
 	private:
 		using present_fn_t = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9* device, const RECT* source, const RECT* destination, HWND window, const RGNDATA* dirty );
 		using reset_fn_t   = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
@@ -87,6 +111,11 @@ namespace p2sr {
 		std::atomic< IDirect3DDevice9* > m_device{ };
 		std::atomic_bool                 m_attached{ };
 		std::atomic_bool                 m_attach_failed{ };
+		std::atomic_bool                 m_load_presents{ };    // a load runs; Present stamps its time
+		std::atomic< std::int64_t >      m_last_present_us{ };  // only while m_load_presents
+		bool                             m_present_failed{ };   // present_ui's thread only
+		std::uint32_t                    m_ui_presents{ };      // present_ui's thread only
+		std::int64_t                     m_ui_present_us{ };    // present_ui's thread only
 		void*                            m_window{ };
 		std::string                      m_ui_folder;
 		std::string                      m_log_file;

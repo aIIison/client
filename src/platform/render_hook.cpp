@@ -238,10 +238,52 @@ namespace p2sr {
 			}
 			if( instance->m_attached.load( std::memory_order_relaxed ) )
 				backend.frame( instance->m_width.load( std::memory_order_relaxed ), instance->m_height.load( std::memory_order_relaxed ) );
+			if( instance->m_load_presents.load( std::memory_order_relaxed ) )
+				instance->m_last_present_us.store( steady_us( ), std::memory_order_relaxed );
 		}
 
 		// a device we don't draw on, or after remove: straight through.
 		return m_original_present.load( std::memory_order_acquire )( device, source, destination, window, dirty );
+	}
+
+	void RenderHook::set_load_presents( bool enabled ) noexcept {
+		m_last_present_us.store( steady_us( ), std::memory_order_relaxed );
+		m_present_failed = false;
+		if( enabled ) {
+			m_ui_presents   = 0;
+			m_ui_present_us = 0;
+		}
+		m_load_presents.store( enabled, std::memory_order_relaxed );
+	}
+
+	// the same work as a hooked Present, on the game thread inside the load:
+	// the UI on the back buffer, then the device's own Present. the engine
+	// presents from this very call (UpdateProgressBar's repaint), so the
+	// device is never used by two threads at once (docs/re/loading_thread.md).
+	bool RenderHook::present_ui( std::int64_t min_interval_us ) {
+		IDirect3DDevice9* device = m_device.load( std::memory_order_acquire );
+		if( !m_load_presents.load( std::memory_order_relaxed ) || m_present_failed || !device || !m_attached.load( std::memory_order_relaxed ) )
+			return false;
+
+		const std::int64_t now = steady_us( );
+		if( now - m_last_present_us.load( std::memory_order_relaxed ) < min_interval_us )
+			return false;
+
+		UiBackend::instance( ).frame( m_width.load( std::memory_order_relaxed ), m_height.load( std::memory_order_relaxed ) );
+		const HRESULT      result = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
+		const std::int64_t after  = steady_us( );
+		m_last_present_us.store( after, std::memory_order_relaxed );
+		++m_ui_presents;
+		m_ui_present_us += after - now;
+		// a lost device or anything else: the engine's own presents carry
+		// the rest of this load, as before.
+		if( FAILED( result ) ) {
+			m_present_failed = true;
+			log( "a loading screen present failed (0x%08lx); the engine's presents carry the rest of this load", static_cast< unsigned long >( result ) );
+			return false;
+		}
+
+		return true;
 	}
 
 	HRESULT P2SR_STDCALL RenderHook::Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
