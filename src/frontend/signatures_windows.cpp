@@ -57,6 +57,13 @@ namespace p2sr::game {
 			signatures.steam_callback_run_result_slot = 0;
 			signatures.steam_callback_run_slot        = 1;
 			signatures.steam_callback_size_slot       = 2;
+
+			// the console's takeover: interface slots only.
+			signatures.engine_vgui_show_console_slot = 16;
+			signatures.game_console_interface        = "GameConsole004";
+			signatures.game_console_activate_slot    = 1;
+			signatures.game_console_hide_slot        = 3;
+			signatures.game_console_is_visible_slot  = 5;
 			return signatures;
 		}
 

@@ -8,6 +8,7 @@
 #include "test_support.h"
 #include "user_data.h"
 #include "vmt.h"
+#include "window.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -259,6 +260,17 @@ namespace p2sr::tests {
 			return !os::open_folder( nullptr ) && !os::open_folder( "" ) && !os::open_folder( folder.file( "missing" ).c_str( ) ) && !os::open_folder( file.c_str( ) );
 		}
 
+		// a screen keeps presses, clicks, text and the wheel from the game, but
+		// key releases and focus changes still reach it, so the engine lets go
+		// of keys it saw pressed (#288).
+		bool test_window_passes_releases( ) {
+			using os::input_kind_t;
+			return os::always_reaches_game( input_kind_t::key_up ) && os::always_reaches_game( input_kind_t::focus_lost ) &&
+			       !os::always_reaches_game( input_kind_t::key_down ) && !os::always_reaches_game( input_kind_t::text ) &&
+			       !os::always_reaches_game( input_kind_t::mouse_down ) && !os::always_reaches_game( input_kind_t::mouse_up ) &&
+			       !os::always_reaches_game( input_kind_t::mouse_move ) && !os::always_reaches_game( input_kind_t::mouse_wheel );
+		}
+
 		// sizes join a list sorted by width, then height, once each.
 		bool test_display_size_list( ) {
 			os::display_size_t sizes[ 4 ];
@@ -300,6 +312,7 @@ namespace p2sr::tests {
 		    { "register_thunk", test_register_thunk },
 		    { "environment_default", test_environment_default },
 		    { "shell_refusals", test_shell_refusals },
+		    { "window_passes_releases", test_window_passes_releases },
 		    { "display_size_list", test_display_size_list },
 		    { "display_sizes", test_display_sizes },
 		};

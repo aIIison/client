@@ -18,6 +18,7 @@ namespace p2sr::settings {
 		    { "per_profile", ui_value_t::toggle, offsetof( row_t, m_per_profile ), 0 },
 		    { "capturing", ui_value_t::toggle, offsetof( row_t, m_capturing ), 0 },
 		    { "conflict", ui_value_t::toggle, offsetof( row_t, m_conflict ), 0 },
+		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
 		    { "minimum", ui_value_t::decimal, offsetof( row_t, m_minimum ), 0 },
 		    { "maximum", ui_value_t::decimal, offsetof( row_t, m_maximum ), 0 },
@@ -132,6 +133,17 @@ namespace p2sr::settings {
 				return;
 			}
 		}
+	}
+
+	bool SettingsScreen::select_section( const char* label ) {
+		for( std::size_t index = 0; label && index < *m_model.section_count( ); ++index ) {
+			if( std::strcmp( m_model.sections( )[ index ].m_label, label ) == 0 && m_model.select( index ) ) {
+				publish( );
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	bool SettingsScreen::show( std::int32_t page ) {

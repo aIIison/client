@@ -118,9 +118,21 @@ inferred and say so below.
   client's UI is drawn at the same moments the stock loading screen is.
 - **Signature (Windows):** n/a, vtable slots 21, 22 and 26.
 - **Signature (Linux):** 22, 23 and 27, one later for GCC's destructor pair, as `GetPanel`
-  is. **Inferred, not read from `engine.so`** (#187): check that entries 22, 23 and 27 of
-  `0x7C1938` are the start (two arguments, called from the begin-plaque function), the finish
-  and the progress update (one integer, the two stage tables).
+  is. **Read from `engine.so`** (`3bdd4bf7…`, #187): `sub_58B400` stores the vtable
+  `0x7c1938`, and its entries are:
+  - 22 (`0x58af30`): the start. It takes the level and a flag, hands the level to GameUI
+    (its slot 10, `+40`), starts the plaque time, and picks one of two progress tables by
+    the flag (`0x9d49c0`, or `0x9d4ae0` with it set), the same two tables as on Windows.
+  - 23 (`0x58a590`): the finish. It tells GameUI the load finished (its slot 11, `+44`) and
+    clears the stage at `+164`.
+  - 27 (`0x58bac0`): the progress update. It takes one integer, runs on the main thread
+    only, repaints when the stage changed or 50 ms passed since the last one, looks the
+    stage up in the chosen table (end marker 26), and stores it at `+164`.
+
+  Both functions read `fs_report_sync_opens` around the load, as the Windows ones do. The
+  entries were read and decompiled in IDA (idalib) on a copy: REA's Ghidra provider on this
+  host reads only PE files. Not run in the game on Linux: `tests/game/loading.cfg` wasn't
+  run, because game launches are stopped on that machine (decisions log, 2026-11-30).
 - **How found:** the vtable read from the object above; its entries decompiled in a batch;
   the plaque functions found from the `SCR_BeginLoadingPlaque` and end-plaque strings and
   their references; the stage tables read as bytes and matched to slot 26's lookups.
@@ -258,9 +270,19 @@ test run; hiding its parent covers it whenever it opens.
 - **Signature (Windows):** n/a, the interface string and vtable slots.
 - **Signature (Linux):** the same slots: `IAppSystem` has no virtual destructor, so GCC adds
   no destructor pair (as for `VMaterialSystem080`, whose Windows slots the bridge uses on
-  Linux). **Unverified: needs `bin/linux32/inputsystem.so`** (#179): find
-  `InputStackSystemVersion001`, its factory and vtable, and check that entries 8, 10, 11 and
-  13 push, enable, set visibility and set capture as above.
+  Linux). **Read from `bin/linux32/inputsystem.so`** (`68637105…`, #179): the
+  initializer `0xda70` registers `InputStackSystemVersion001` with its factory `0xfea0`, for
+  the global object `0x514a4`, whose vtable is `0x37358` (16 entries). Its entries are:
+  - 8 (`0x101f0`): push. It allocates an 8-byte context with enabled and cursor visible on
+    (`+4`, `+5`) and capture off (`+6`), puts it on top of the stack and recomputes.
+  - 10 (`0x10160`): enable (`+4`). Turning a context off also turns its capture off, through
+    slot 13 (`+52` in the vtable).
+  - 11 (`0x10080`): cursor visible (`+5`).
+  - 13 (`0x100e0`): mouse capture (`+6`).
+
+  All four end in the same recompute (`0xffe0`), as on Windows. Read and decompiled in IDA
+  (idalib) on a copy: REA's Ghidra provider on this host reads only PE files. Not run in the
+  game on Linux (game launches are stopped on that machine, decisions log 2026-11-30).
 - **How found:** in `vguimatsurface.dll`, `VGUI_Surface031`'s factory gives the surface
   object and its constructor the vtable (`0x100c4ed4`); `CalculateMouseVisible` was matched by
   its popup walk and its calls to slots 55, 64 and 65; its end calls slot 10 of the global
@@ -281,9 +303,9 @@ test run; hiding its parent covers it whenever it opens.
   `ev_b4aaf4ff8357` and `ev_7be4e970b91b` (interface table), `ev_203d951a9516` (references),
   `ev_264c57c71225`, `ev_25a43d75a3bc`, `ev_94c03fe7425a`, `ev_adff3093dcaf` (the pushes and
   pops).
-- **Confidence:** observed on Windows; the Linux slots are inferred.
+- **Confidence:** observed on Windows and on Linux (statically).
 - **Status:** Windows verified statically; not yet seen in the game (the maintainer checks by
-  hand, #177). Linux unverified (#179).
+  hand, #177). Linux verified statically (#179); not run in the game there.
 - **Risks:** a game update that reorders `IInputStackSystem`, or a context the game pushes
   after start-up (it would sit above ours and win while enabled). Without the interface the
   cursor stays the game's and `p2sr_status` says why; it never crashes the game.
@@ -291,8 +313,9 @@ test run; hiding its parent covers it whenever it opens.
 ### The pause menu (task 3.14, #139)
 
 Binaries as in the table above (`engine.dll` `49ac3268…`, `client.dll` `1b22a500…`), copies in
-`research/rea/bin/`. Linux: not checked yet, port issue #160; until then the `pause_menu` row is
-unavailable on Linux and the stock pause menu shows there.
+`research/rea/bin/`. Linux (#160): `bin/linux32/client.so` (`9dd3792c3a12eeb9`, first 16) and
+`engine.so` as in the table above, opened in IDA 9 (idalib); REA's Ghidra provider reads only PE
+files on this host.
 
 #### How Esc pauses the game (the stock path the takeover keeps)
 
@@ -346,7 +369,7 @@ unavailable on Linux and the stock pause menu shows there.
 
 #### `base_mod_panel_on_game_ui_activated`, `base_mod_panel_on_game_ui_activated_prologue`
 
-- **Module:** `client.dll` (Windows); `client.so` (Linux) none yet, #160.
+- **Module:** `client.dll` (Windows); `client.so` (Linux, #160).
 - **Function:** `CBaseModPanel::OnGameUIActivated` at `0x10302300` (RVA `0x302300`). It logs
   `[GAMEUI] CBaseModPanel::OnGameUIActivated( delay = %d )` and VPROFs
   `CBaseModPanel::OnGameUIActivated()`. Unless an activation is delayed (`+0x4a4`) it shows
@@ -360,7 +383,33 @@ unavailable on Linux and the stock pause menu shows there.
   74 15 8B 8E A4 04 00 00`, at the function's first byte. Prologue 11: `push ebp`,
   `mov ebp, esp`, `push ecx`, `cmp dword ptr [abs32], 0`; whole instructions with no relative
   operand, so they run unchanged in the trampoline.
-- **Signature (Linux):** none yet, port issue #160.
+- **Signature (Linux):** `83 EC 1C 8B 15 ? ? ? ? 8B 44 24 20 85 D2 74 0D 8B 15 ? ? ? ? 8B 4A 30
+  85 C9 75 22 8B 90 5C 04 00 00 85 D2 74 08 83 C4 1C C3`, at `0xc42290` in `client.so`, 1 match
+  (an IDA byte search). Prologue 9: `sub esp, 0x1c`, `mov edx, [abs32]`; whole instructions, the
+  second with an absolute (relocated) address, not a relative one, so both run unchanged in the
+  trampoline. GCC cdecl with `this` as the first stack argument (`P2SR_THISCALL_HOOK`). The two
+  absolute addresses are wildcards.
+- **How found (Linux):** the VPROF name `CGameUI::OnGameUIActivated` (`0x130cf9a`) is used once,
+  in `0xc141c0`, which sends `setpause nomsg` and ends with a call to `0xc42290`. `0xc42290` is
+  the only caller of the `[GAMEUI] CBaseModPanel::OnGameUIActivated( delay = %d )` print outside
+  `RunFrame`, returns while the delay (`+0x45c`; Windows `+0x4a4`) is set, and otherwise jumps to
+  `0xc42190`, the body that carries the VPROF name `CBaseModPanel::OnGameUIActivated()`. GCC
+  compiled that body as a local function taking `this` in `eax`.
+- **The delayed activation on Linux:** `CBaseModPanel::RunFrame` (`0xc422f0`) has the public
+  function's delay check inlined. When the delay reaches 0 it logs `[GAMEUI] Executing delayed
+  UI activation` and calls the body `0xc42190` directly (`0xc426f8`, `mov eax, ebx` then the
+  call), not `0xc42290`. The delay is set to 1 or 3 frames in a few places (e.g. `0xc42bd0`,
+  `0xc445e7`).
+- **The delayed call (Linux, #273):** `base_mod_panel_delayed_activation` = `8B 3D ? ? ? ? 85 FF
+  74 0C A1 ? ? ? ? 8B 70 30 85 F6 75 1A 89 D8 E8` at `0xc426e0` (1 match), the call at
+  `xref_base_mod_panel_delayed_call = 24`. The takeover checks that the call's target is the body
+  the detoured function jumps to (its `E9` at `base_mod_panel_body_jump = 0x33`, `0xc422c3`),
+  then replaces the call with a register thunk (`P2SR_REGISTER_THUNK`, `CallSitePatch`) that
+  takes the panel from `eax` and runs the same decision as the detour: the client's menu, or
+  the original function, which with the delay at 0 jumps straight to the body. If the site isn't
+  found or its target differs, the detour comes out again and `pause_menu` is unavailable with
+  the reason, rather than covering only one path. Null on Windows, where `RunFrame` calls the
+  detoured function.
 - **Matches:** 1: the takeover looks it up with `Module::find`, which takes a unique match only,
   and it hooked in the game (`takeover hooked`).
 - **How found:** the string `setpause nomsg` is referenced in four places; the one at
@@ -402,14 +451,15 @@ unavailable on Linux and the stock pause menu shows there.
   `+0x18`. The pause menu watches it while open, so a second start press or a `gameui_hide` the
   engine ran closes the client's menu too.
 - **Signature (Windows):** n/a, vtable slot 2.
-- **Signature (Linux):** slot 3, inferred: `GetPanel` is slot 2 there (the destructor pair,
-  `engine_vgui_get_panel_slot` above), so `IsGameUIVisible` follows it. Unverified: needs the
-  Linux binaries (#160). Unused on Linux until the detour is ported.
+- **Signature (Linux):** slot 3, confirmed in `engine.so` (#160): the `VEngineVGui001` vtable at
+  `0x7c1938` holds the destructor pair (`0x58aca0`, `0x58ad10`), `GetPanel` (`0x58a920`, which
+  returns `+0x70` for the GameUI panel type 1) and slot 3 `0x58a1c0`, which returns false without
+  the panel at `+0x70` and otherwise asks that panel whether it is visible (its vtable `+0x8c`).
 - **Evidence:** the vtable read above (`ev_c23fc14416ba`); REA `procedure_pseudo_code` of the
   function (`ev_c1c16f3482a3`).
-- **Confidence:** observed on Windows, inferred on Linux.
+- **Confidence:** observed on Windows and on Linux.
 - **Status:** verified on Windows, in REA and in the game (the test's `p2sr_pause` lines show
-  `game ui up` and `down` following the GameUI).
+  `game ui up` and `down` following the GameUI); on Linux in IDA and in the game (#160).
 
 ---
 

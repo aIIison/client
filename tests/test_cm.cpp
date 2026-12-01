@@ -5,6 +5,7 @@
 #include "config.h"
 #include "events.h"
 #include "menu/menu_screen.h"
+#include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -497,6 +498,64 @@ namespace p2sr::tests {
 			return first && quick && settled && plain && started && unique && drifts && stopped && still;
 		}
 
+		// the panel's Compare against dropdown is the timer's setting (#250):
+		// hidden without it, and a pick or a step changes the timer's comparison.
+		bool test_cm_compare( ) {
+			cm_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui                      ui;
+			Config                  config;
+			Events                  events;
+			cm_actions_log_t        log;
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_config  = &config;
+			sources.m_events  = &events;
+			sources.m_actions = log.actions( );
+			if( !screen.install( sources ) || !screen.open( ) )
+				return false;
+			const bool hidden = screen.comparison_text( )[ 0 ] == '\0' && !screen.choose_comparison( 0 ) && !screen.dropdown( ).open( 0 );
+			screen.close( );
+
+			timer::Timer           timer;
+			timer::timer_sources_t timer_sources{ &events, &store.m_store, nullptr };
+			timer_sources.m_config = &config;
+			if( !timer.install( timer_sources ) || !screen.open( ) )
+				return false;
+
+			const setting_id_t setting = config.find( timer::compare_setting );
+			const auto         owner   = static_cast< std::int32_t >( setting );
+			const bool         shown   = std::strcmp( screen.comparison_text( ), "Personal best" ) == 0;
+
+			// the list holds the three entries with the current one marked; a pick applies.
+			const bool listed = screen.dropdown( ).open( owner ) && screen.dropdown( ).count( ) == timer::comparison_count &&
+			                    std::strcmp( screen.dropdown( ).label( 1 ), "Best segments" ) == 0 && screen.dropdown( ).highlighted( ) == 0;
+			screen.dropdown( ).pick( 2 );
+			const bool picked = std::strcmp( screen.comparison_text( ), "World record" ) == 0 && std::strcmp( config.text( setting ), "wr" ) == 0 &&
+			                    timer.comparison( ) == timer::comparison_t::world_record && !screen.dropdown( ).showing( );
+
+			// Right on the closed row wraps to the first entry; Left goes back.
+			screen.dropdown( ).key( owner, ui_key::right );
+			const bool stepped = timer.comparison( ) == timer::comparison_t::personal_best && std::strcmp( screen.comparison_text( ), "Personal best" ) == 0;
+			screen.dropdown( ).key( owner, ui_key::left );
+			const bool back = timer.comparison( ) == timer::comparison_t::world_record && !screen.choose_comparison( 3 );
+
+			// a change elsewhere (Settings, p2sr_compare) shows when the browser opens again.
+			screen.close( );
+			timer.set_comparison( timer::comparison_t::best_segments );
+			const bool reopened = screen.open( ) && std::strcmp( screen.comparison_text( ), "Best segments" ) == 0;
+			screen.close( );
+			timer.remove( );
+			if( !( hidden && shown && listed && picked && stepped && back && reopened ) )
+				std::printf( "  hidden=%d shown=%d listed=%d picked=%d stepped=%d back=%d reopened=%d\n", hidden, shown, listed, picked, stepped, back, reopened );
+
+			return hidden && shown && listed && picked && stepped && back && reopened;
+		}
+
 		constexpr test_t tests[]{
 		    { "chamber pictures", test_chamber_pictures },
 		    { "chamber backdrop", test_chamber_backdrop },
@@ -506,6 +565,7 @@ namespace p2sr::tests {
 		    { "cm coop start", test_cm_coop_start },
 		    { "cm board pbs", test_cm_board_pbs },
 		    { "cm screen", test_cm_screen },
+		    { "cm compare", test_cm_compare },
 		};
 	}
 
