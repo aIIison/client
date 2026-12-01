@@ -84,6 +84,14 @@ namespace p2sr {
 			std::vector< split_t >      m_pb_splits;
 			std::vector< split_t >      m_golds;  // best segments, in split order
 			std::vector< pb_t >         m_pbs;    // this chamber's PBs, newest first
+
+			// finished run-mode attempts with splits, newest first, at most
+			// max_store_history (finished_attempts, attempt_splits).
+			struct finished_t {
+				attempt_record_t       m_record;
+				std::vector< split_t > m_splits;
+			};
+			std::vector< finished_t > m_finished_attempts;
 		};
 
 		struct cache_t {
@@ -372,6 +380,39 @@ namespace p2sr {
 				} );
 			}
 
+			// each chamber's newest finished run-mode attempts with their splits;
+			// a PB is one whose time and set time are in pb_history.
+			if( result == SQLITE_OK ) {
+				Statement finished{ m_database,
+				                    "select a.id, a.map, a.category, a.ticks, a.started_at, exists ( select 1 from pb_history h where h.map = a.map and "
+				                    "h.category = a.category and h.ticks = a.ticks and h.set_at = a.started_at + a.ticks / ? ), s.name, s.ticks from ( "
+				                    "select id, map, category, ticks, started_at, row_number( ) over ( partition by map, category order by id desc ) as recent "
+				                    "from attempts where result = 0 and practice = 0 and exists ( select 1 from attempt_splits where attempt_id = attempts.id ) ) a "
+				                    "join attempt_splits s on s.attempt_id = a.id where a.recent <= ? order by a.map, a.category, a.id desc, s.position" };
+				finished.bind( 1, store_ticks_per_second );
+				finished.bind( 2, static_cast< std::int64_t >( max_store_history ) );
+				result = each_row( finished, [ & ]( const Statement& row ) {
+					chamber_t&         chamber = add_chamber( cache, row.text( 1 ), row.text( 2 ) );
+					const std::int64_t id      = row.integer( 0 );
+					if( chamber.m_finished_attempts.empty( ) || chamber.m_finished_attempts.back( ).m_record.m_id != id ) {
+						chamber_t::finished_t attempt{ };
+						attempt.m_record.m_id         = id;
+						attempt.m_record.m_ticks      = static_cast< std::int32_t >( row.integer( 3 ) );
+						attempt.m_record.m_started_at = row.integer( 4 );
+						attempt.m_record.m_pb         = row.integer( 5 ) != 0;
+						chamber.m_finished_attempts.push_back( std::move( attempt ) );
+					}
+					chamber_t::finished_t& attempt = chamber.m_finished_attempts.back( );
+					if( attempt.m_splits.size( ) >= max_store_splits )
+						return;
+					split_t split{ };
+					copy_text( split.m_name, sizeof( split.m_name ), row.text( 6 ) );
+					split.m_ticks = static_cast< std::int32_t >( row.integer( 7 ) );
+					attempt.m_splits.push_back( split );
+					attempt.m_record.m_split_count = static_cast< std::uint32_t >( attempt.m_splits.size( ) );
+				} );
+			}
+
 			if( result == SQLITE_OK ) {
 				Statement golds{ m_database, "select map, category, name, ticks from golds order by map, category, position" };
 				result = each_row( golds, [ & ]( const Statement& row ) {
@@ -617,6 +658,19 @@ namespace p2sr {
 				++stats.m_session_attempts;
 				++m_cache.m_session.m_attempts;
 				m_cache.m_session.m_play_seconds = m_session_ticks / store_ticks_per_second;
+			}
+
+			if( finished && timed && job.m_split_count > 0 ) {
+				chamber_t::finished_t record{ };
+				record.m_record.m_id          = attempt_id;
+				record.m_record.m_ticks       = attempt.m_ticks;
+				record.m_record.m_started_at  = attempt.m_started_at;
+				record.m_record.m_split_count = static_cast< std::uint32_t >( job.m_split_count );
+				record.m_record.m_pb          = pb;
+				record.m_splits.assign( job.m_splits.begin( ), job.m_splits.begin( ) + static_cast< std::ptrdiff_t >( job.m_split_count ) );
+				entry.m_finished_attempts.insert( entry.m_finished_attempts.begin( ), std::move( record ) );
+				if( entry.m_finished_attempts.size( ) > max_store_history )
+					entry.m_finished_attempts.pop_back( );
 			}
 
 			if( finished && timed ) {
@@ -1014,6 +1068,38 @@ namespace p2sr {
 		const std::size_t count = std::min( capacity, chamber->m_pbs.size( ) );
 		std::copy_n( chamber->m_pbs.begin( ), count, pbs );
 		return count;
+	}
+
+	std::size_t Store::finished_attempts( const char* map, const char* category, attempt_record_t* attempts, std::size_t capacity ) const {
+		if( !map || !category || !attempts )
+			return 0;
+
+		const std::lock_guard    lock{ m_impl->m_cache_mutex };
+		const impl_t::chamber_t* chamber = m_impl->find_chamber( map, category );
+		if( !chamber )
+			return 0;
+
+		const std::size_t count = std::min( capacity, chamber->m_finished_attempts.size( ) );
+		for( std::size_t index = 0; index < count; ++index )
+			attempts[ index ] = chamber->m_finished_attempts[ index ].m_record;
+		return count;
+	}
+
+	std::size_t Store::attempt_splits( std::int64_t id, split_t* splits, std::size_t capacity ) const {
+		if( id == 0 || !splits )
+			return 0;
+
+		const std::lock_guard lock{ m_impl->m_cache_mutex };
+		for( const impl_t::chamber_t& chamber : m_impl->m_cache.m_chambers ) {
+			for( const impl_t::chamber_t::finished_t& attempt : chamber.m_finished_attempts ) {
+				if( attempt.m_record.m_id != id )
+					continue;
+				const std::size_t count = std::min( capacity, attempt.m_splits.size( ) );
+				std::copy_n( attempt.m_splits.begin( ), count, splits );
+				return count;
+			}
+		}
+		return 0;
 	}
 
 	std::size_t Store::recent_pbs( pb_t* pbs, std::size_t capacity ) const {

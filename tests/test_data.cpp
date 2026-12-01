@@ -548,6 +548,48 @@ namespace p2sr::tests {
 			return store.open( folder.path( ) ) && check( store );
 		}
 
+		// #254: a chamber's finished run-mode attempts with their splits,
+		// newest first, each marked when it was a PB; practice and reset
+		// attempts aren't there; the same after the store opens again.
+		bool test_store_finished_attempts( ) {
+			const auto check = []( const Store& store ) {
+				attempt_record_t attempts[ 8 ]{ };
+				if( store.finished_attempts( "sp_a2_column_blocker", "cm", attempts, 8 ) != 3 )
+					return false;
+				const bool order = attempts[ 0 ].m_ticks == 560 && attempts[ 1 ].m_ticks == 650 && attempts[ 2 ].m_ticks == 600 && attempts[ 0 ].m_started_at == 1030;
+				const bool pbs   = attempts[ 0 ].m_pb && !attempts[ 1 ].m_pb && attempts[ 2 ].m_pb;
+				const bool ids   = attempts[ 0 ].m_id != 0 && attempts[ 0 ].m_id != attempts[ 1 ].m_id && attempts[ 0 ].m_split_count == 3;
+
+				split_t            splits[ 8 ]{ };
+				const char* const  names[]{ "a", "b", "exit" };
+				const std::int32_t ticks[]{ 90, 260, 650 };
+				const bool         split = store.attempt_splits( attempts[ 1 ].m_id, splits, 8 ) == 3 && same_splits( splits, 3, names, ticks ) &&
+				                   store.attempt_splits( attempts[ 1 ].m_id, splits, 2 ) == 2 && store.attempt_splits( 0, splits, 8 ) == 0 &&
+				                   store.attempt_splits( 999999, splits, 8 ) == 0;
+				const bool one   = store.finished_attempts( "sp_a2_column_blocker", "cm", attempts, 1 ) == 1 && attempts[ 0 ].m_ticks == 560;
+				const bool other = store.finished_attempts( "sp_a2_laser_intro", "cm", attempts, 8 ) == 0 && store.finished_attempts( nullptr, "cm", attempts, 8 ) == 0;
+				return order && pbs && ids && split && one && other;
+			};
+
+			TempFolder folder{ "finished_attempts" };
+			{
+				Store store;
+				if( !store.open( folder.path( ) ) )
+					return false;
+				record( store, attempt_result_t::finished, 50, 100, 400, 1000, true );  // practice: left out
+				record( store, attempt_result_t::finished, 120, 300, 600, 1010 );       // a PB
+				record( store, attempt_result_t::reset, 80, 0, 0, 1015 );               // reset: left out
+				record( store, attempt_result_t::finished, 90, 260, 650, 1020 );        // not a PB
+				record( store, attempt_result_t::finished, 110, 250, 560, 1030 );       // a PB
+				flush( store );
+				if( !check( store ) )
+					return false;
+			}
+
+			Store store;
+			return store.open( folder.path( ) ) && check( store );
+		}
+
 		// the player's board PBs (#182): chamber( ) gives the better of the
 		// local and the board PB, and both on their own. the local PB, its
 		// splits and its history stay the client's own runs. count 0 brings
@@ -628,6 +670,7 @@ namespace p2sr::tests {
 		    { "store_history", test_store_history },
 		    { "store_history_window", test_store_history_window },
 		    { "store_pb_history", test_store_pb_history },
+		    { "store_finished_attempts", test_store_finished_attempts },
 		    { "store_flush_on_close", test_store_flush_on_close },
 		    { "store_committed_before_close", test_store_committed_before_close },
 		    { "store_migrations", test_store_migrations },

@@ -213,6 +213,11 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   two; it is true for a chamber with only a board time. A change bumps `revision( )`.
   `pb_splits( )`, `gold_splits( )`, `recent_pbs( )` and `pb_history( )` stay local-only: the
   boards have no splits.
+- One finished attempt's splits (#254, appended): `finished_attempts( map, category, attempts,
+  capacity )` lists a chamber's finished run-mode attempts that have splits, newest first, at
+  most `max_store_history`, as `attempt_record_t` (id, final time, start time, split count,
+  whether it was a PB); `attempt_splits( id, splits, capacity )` gives one of them's cumulative
+  splits, 0 for an unknown id. Both read the cache.
 - Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.

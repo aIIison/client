@@ -83,6 +83,16 @@ namespace p2sr {
 		bool         m_pb;  // kept forever, never pruned
 	};
 
+	// one finished attempt of a chamber, for picking a run to compare
+	// against (#254).
+	struct attempt_record_t {
+		std::int64_t  m_id;     // stable while the store lives; 0 never names one
+		std::int32_t  m_ticks;  // final time
+		std::int64_t  m_started_at;
+		std::uint32_t m_split_count;
+		bool          m_pb;  // it is (or was) a PB
+	};
+
 	// the player's PB on the boards for one chamber (features/boards fills it
 	// from the boards' /profile/scores answer, cached or fresh).
 	struct board_pb_t {
@@ -136,6 +146,13 @@ namespace p2sr {
 		// (no_time for the first) and when it was set. from the cache, like
 		// recent_pbs( ); at most max_store_history.
 		std::size_t pb_history( const char* map, const char* category, pb_t* pbs, std::size_t capacity ) const;
+
+		// a chamber's finished run-mode attempts that have splits, newest
+		// first, from the cache; at most max_store_history (#254).
+		std::size_t finished_attempts( const char* map, const char* category, attempt_record_t* attempts, std::size_t capacity ) const;
+
+		// one attempt's splits (cumulative), from the cache; 0 for an unknown id.
+		std::size_t attempt_splits( std::int64_t id, split_t* splits, std::size_t capacity ) const;
 
 		// the leaderboard cache: raw responses by request key. reading may
 		// block, so it is for the network worker, never the game thread.
