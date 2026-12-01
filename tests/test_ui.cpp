@@ -4,6 +4,7 @@
 #include "config.h"
 #include "render_d3d9.h"
 #include "attempts/attempts.h"
+#include "display_format.h"
 #include "hud/hud.h"
 #include "menu/menu_model.h"
 #include "menu/menu_screen.h"
@@ -705,11 +706,11 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool idle = rig.m_hud.pushes( ) == before;
 
-			// switched to the WR mid-attempt: no split times, so "-".
+			// switched to the WR mid-attempt: no split times, so a dash.
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 			rig.frame( );
-			const bool world = std::strcmp( rig.m_hud.comparison_text( ), "vs WR 9.00" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "-" ) == 0 && !rows[ 0 ].m_ahead && !rows[ 0 ].m_behind &&
-			                   rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "-" ) == 0 && rig.m_hud.delta_text( )[ 0 ] == '\0';
+			const bool world = std::strcmp( rig.m_hud.comparison_text( ), "vs WR 9.00" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "\xE2\x80\x94" ) == 0 && !rows[ 0 ].m_ahead && !rows[ 0 ].m_behind &&
+			                   rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "\xE2\x80\x94" ) == 0 && rig.m_hud.delta_text( )[ 0 ] == '\0';
 
 			// the finish compares against the WR's time: 9.33 against 9.00.
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 1560, 560, true } );
@@ -750,8 +751,8 @@ namespace p2sr::tests {
 
 			char       text[ 32 ]{ };
 			char       short_text[ 4 ]{ };
-			const bool finished = hud::format_finished( counts, text, sizeof( text ) ) > 0 && std::strcmp( text, "7/12 \xC2\xB7 58%" ) == 0 &&
-			                      hud::format_finished( attempts::attempt_counts_t{ }, text, sizeof( text ) ) == 1 && std::strcmp( text, "-" ) == 0 &&
+			const bool finished = hud::format_finished( counts, text, sizeof( text ) ) > 0 && std::strcmp( text, "7 / 12 \xC2\xB7 58%" ) == 0 &&
+			                      hud::format_finished( attempts::attempt_counts_t{ }, text, sizeof( text ) ) == 3 && std::strcmp( text, "\xE2\x80\x94" ) == 0 &&
 			                      hud::format_finished( counts, short_text, sizeof( short_text ) ) == 0 && short_text[ 0 ] == '\0';
 
 			return named && unsplit && finished;
@@ -767,7 +768,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
 			rig.frame( );
-			const bool fresh = std::strcmp( rig.m_hud.finished_text( ), "-" ) == 0 && rig.m_hud.resets( ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "-" ) == 0;
+			const bool fresh = std::strcmp( rig.m_hud.finished_text( ), "\xE2\x80\x94" ) == 0 && rig.m_hud.resets( ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "\xE2\x80\x94" ) == 0;
 
 			// a reset on the way to Button, then a finish in 10.00.
 			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
@@ -786,13 +787,13 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 2600, 600, true } );
 			rig.frame( );
-			const bool finished = std::strcmp( rig.m_hud.finished_text( ), "1/2 \xC2\xB7 50%" ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "10.00" ) == 0;
+			const bool finished = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 && std::strcmp( rig.m_hud.session_best_text( ), "10.00" ) == 0;
 
 			// practice mode shows its own numbers, and run's come back after.
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const bool practice = std::strcmp( rig.m_hud.finished_text( ), "-" ) == 0 && rig.m_hud.resets( ) == 0 && rig.m_hud.reset_row_count( ) == 0;
+			const bool practice = std::strcmp( rig.m_hud.finished_text( ), "\xE2\x80\x94" ) == 0 && rig.m_hud.resets( ) == 0 && rig.m_hud.reset_row_count( ) == 0;
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1/2 \xC2\xB7 50%" ) == 0 && rig.m_hud.resets( ) == 1;
+			const bool run = std::strcmp( rig.m_hud.finished_text( ), "1 / 2 \xC2\xB7 50%" ) == 0 && rig.m_hud.resets( ) == 1;
 			if( !( fresh && reset && idle && finished && practice && run ) )
 				std::printf( "  fresh=%d reset=%d idle=%d finished=%d practice=%d run=%d finished=%s best=%s\n", fresh, reset, idle, finished, practice, run, rig.m_hud.finished_text( ),
 				             rig.m_hud.session_best_text( ) );
@@ -1467,17 +1468,64 @@ namespace p2sr::tests {
 			return whole && decimal && std::fabs( config.decimal( scale ) - 0.5f ) < 1e-6f && !model.step( config.find( "demo_name" ), 1 );
 		}
 
-		bool menu_text( void ( *format )( std::int64_t, char*, std::size_t ), std::int64_t value, const char* expected ) {
+		bool shown( void ( *format )( std::int64_t, char*, std::size_t ), std::int64_t value, const char* expected ) {
 			char text[ 32 ]{ };
 			format( value, text, sizeof( text ) );
 			return std::strcmp( text, expected ) == 0;
 		}
 
-		bool test_menu_formats( ) {
-			return menu_text( menu::format_ago, 30, "just now" ) && menu_text( menu::format_ago, 150, "2 min ago" ) &&
-			       menu_text( menu::format_ago, 3 * 3600 + 5, "3 h ago" ) && menu_text( menu::format_ago, 90000, "yesterday" ) && menu_text( menu::format_ago, 5 * 86400, "5 days ago" ) &&
-			       menu_text( menu::format_play_time, 45, "45s" ) && menu_text( menu::format_play_time, 720, "12m" ) && menu_text( menu::format_play_time, 4320, "1h 12m" ) &&
-			       menu_text( menu::format_play_time, -5, "0s" );
+		// the shared formatters every screen writes its values with
+		// (docs/style.md, UI): chamber numbers, times, gaps, ranks, counts,
+		// dates, relative times, durations and sizes.
+		bool test_display_formats( ) {
+			char       text[ 32 ]{ };
+			const auto is = [ & ]( const char* expected ) {
+				return std::strcmp( text, expected ) == 0;
+			};
+
+			display::format_chamber_number( 1, text, sizeof( text ) );
+			bool ok = is( "01" );
+			display::format_chamber_number( 12, text, sizeof( text ) );
+			ok = ok && is( "12" );
+			display::format_time( 565, text, sizeof( text ) );
+			ok = ok && is( "9.41" );
+			display::format_time( 5708, text, sizeof( text ) );
+			ok = ok && is( "1:35.13" );
+			display::format_time( no_time, text, sizeof( text ) );
+			ok = ok && is( display::missing_text ) && is( "\xE2\x80\x94" );
+			bool behind{ };
+			ok = ok && display::format_gap( 565, 530, text, sizeof( text ), behind ) && is( "+0.58" ) && behind;
+			ok = ok && display::format_gap( 530, 565, text, sizeof( text ), behind ) && is( "-0.58" ) && !behind;
+			ok = ok && display::format_gap( 565, 565, text, sizeof( text ), behind ) && is( "0.00" ) && !behind;
+			ok = ok && !display::format_gap( 565, no_time, text, sizeof( text ), behind ) && is( "\xE2\x80\x94" ) && !behind;
+			display::format_rank( 12, text, sizeof( text ) );
+			ok = ok && is( "#12" );
+			display::format_rank( 0, text, sizeof( text ) );
+			ok = ok && is( "\xE2\x80\x94" );
+			display::format_count( 7, 12, text, sizeof( text ) );
+			ok = ok && is( "7 / 12" );
+			display::format_date( 1795960800 + 59 * 60 + 59, text, sizeof( text ) );
+			ok = ok && is( "2026-11-29 14:59" );
+			display::format_date( 0, text, sizeof( text ) );
+			ok = ok && is( "1970-01-01 00:00" );
+			display::format_size( 1500, text, sizeof( text ) );
+			ok = ok && is( "2 KB" );
+			display::format_size( 2516582, text, sizeof( text ) );
+			ok = ok && is( "2.4 MB" );
+			display::format_size( 1181116006LL, text, sizeof( text ) );
+			ok = ok && is( "1.1 GB" );
+			display::format_size( -1, text, sizeof( text ) );
+			ok = ok && is( "Missing" );
+			// the HUD's session line counts the same way.
+			attempts::attempt_counts_t counts{ };
+			counts.m_attempts = 12;
+			counts.m_finished = 7;
+			hud::format_finished( counts, text, sizeof( text ) );
+			ok = ok && is( "7 / 12 \xC2\xB7 58%" );
+
+			return ok && shown( display::format_ago, 30, "just now" ) && shown( display::format_ago, 150, "2 min ago" ) && shown( display::format_ago, 3 * 3600 + 5, "3 h ago" ) &&
+			       shown( display::format_ago, 90000, "yesterday" ) && shown( display::format_ago, 5 * 86400, "5 days ago" ) && shown( display::format_duration, 45, "45 s" ) &&
+			       shown( display::format_duration, 720, "12 min" ) && shown( display::format_duration, 4320, "1 h 12 min" ) && shown( display::format_duration, -5, "0 s" );
 		}
 
 		// a store in a temp folder with a few attempts, read back after the
@@ -1522,7 +1570,7 @@ namespace p2sr::tests {
 			menu::menu_view_t view{ };
 			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
 			const bool card = view.m_has_continue && std::strcmp( view.m_continue_name, "Portal Carousel" ) == 0 &&
-			                  std::strcmp( view.m_continue_detail, "Challenge Mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 && std::strcmp( view.m_pb, "9.41" ) == 0 &&
+			                  std::strcmp( view.m_continue_detail, "Challenge mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 && std::strcmp( view.m_pb, "9.41" ) == 0 &&
 			                  std::strcmp( view.m_world_record, "8.83" ) == 0 && std::strcmp( view.m_gap, "+0.58" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
 
 			// recent PBs, newest first, with what each one improved.
@@ -1531,10 +1579,10 @@ namespace p2sr::tests {
 
 			// nothing to continue, and no WR yet.
 			menu::build_view( store.m_store, "", 0, no_time, view );
-			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "-" ) == 0 && view.m_recent_count == 3;
+			const bool empty = !view.m_has_continue && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0 && view.m_recent_count == 3;
 			menu::build_view( store.m_store, "sp_a1_intro2", 0, no_time, view );
 
-			const bool unknown = std::strcmp( view.m_world_record, "-" ) == 0 && std::strcmp( view.m_gap, "-" ) == 0;
+			const bool unknown = std::strcmp( view.m_world_record, "\xE2\x80\x94" ) == 0 && std::strcmp( view.m_gap, "\xE2\x80\x94" ) == 0;
 
 			// the player's board PBs (#182): Portal Carousel's 9.00 (540
 			// ticks) beats the local 9.41 and is the card's PB and gap;
@@ -1711,7 +1759,7 @@ namespace p2sr::tests {
 		    { "settings no profiles", test_settings_no_profiles },
 		    { "settings subsections", test_settings_subsections },
 		    { "settings steps", test_settings_steps },
-		    { "menu formats", test_menu_formats },
+		    { "display formats", test_display_formats },
 		    { "menu view", test_menu_view },
 		    { "menu screen", test_menu_screen },
 		    { "ui render states", test_render_states },

@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "cm_maps.h"
 #include "demos/demos.h"
+#include "display_format.h"
 #include "game_maps.h"
 #include "screen_input.h"
 #include "text.h"
@@ -45,30 +46,6 @@ namespace p2sr::demos {
 		}
 	}
 
-	void format_size( std::int64_t bytes, char* buffer, std::size_t size ) noexcept {
-		if( bytes < 0 ) {
-			copy_text( buffer, size, "Missing" );
-			return;
-		}
-
-		const double value = static_cast< double >( bytes );
-		if( bytes < 1024 * 1024 )
-			std::snprintf( buffer, size, "%lld KB", static_cast< long long >( ( bytes + 1023 ) / 1024 ) );
-		else if( bytes < 1024LL * 1024 * 1024 )
-			std::snprintf( buffer, size, "%.1f MB", value / ( 1024.0 * 1024.0 ) );
-		else
-			std::snprintf( buffer, size, "%.1f GB", value / ( 1024.0 * 1024.0 * 1024.0 ) );
-	}
-
-	void format_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept {
-		int                year{ };
-		unsigned           month{ }, day{ };
-		const std::int64_t days    = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
-		const std::int64_t seconds = unix_time - days * 86400;
-		civil_date( days, year, month, day );
-		std::snprintf( buffer, size, "%04d-%02u-%02u %02u:%02u", year, month, day, static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ) );
-	}
-
 	const char* map_display_name( const char* map ) noexcept {
 		if( const cm_map_t* chamber = find_cm_map( map ) )
 			return chamber->m_name;
@@ -98,8 +75,8 @@ namespace p2sr::demos {
 			copy_text( row.m_map, map_display_name( demo.m_map ) );
 			copy_text( row.m_category, demo_category( demo.m_map ) );
 			format_demo_time( demo, row.m_time, sizeof( row.m_time ) );
-			format_date( demo.m_recorded_at, row.m_date, sizeof( row.m_date ) );
-			format_size( sizes[ entry ], row.m_size, sizeof( row.m_size ) );
+			display::format_date( demo.m_recorded_at, row.m_date, sizeof( row.m_date ) );
+			display::format_size( sizes[ entry ], row.m_size, sizeof( row.m_size ) );
 			row.m_pb      = demo.m_pb;
 			row.m_missing = sizes[ entry ] == missing_file;
 		}
@@ -299,8 +276,8 @@ namespace p2sr::demos {
 			copy_text( m_file, demo.m_file );
 			copy_text( m_category, demo_category( demo.m_map ) );
 			format_demo_time( demo, m_time, sizeof( m_time ) );
-			format_date( demo.m_recorded_at, m_date, sizeof( m_date ) );
-			format_size( size, m_size, sizeof( m_size ) );
+			display::format_date( demo.m_recorded_at, m_date, sizeof( m_date ) );
+			display::format_size( size, m_size, sizeof( m_size ) );
 			m_pb      = demo.m_pb;
 			m_missing = size == missing_file;
 		}

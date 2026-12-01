@@ -20,7 +20,7 @@ namespace p2sr::menu {
 		};
 
 		constexpr target_t targets[]{
-		    { "challenge_mode", "Challenge Mode" },
+		    { "challenge_mode", "Challenge mode" },
 		    { "fullgame", "Fullgame" },
 		    { "practice", "Practice" },
 		    { "demos", "Demos" },

@@ -2,6 +2,7 @@
 
 #include "cm_maps.h"
 #include "coop/coop_link.h"
+#include "display_format.h"
 #include "screen_fade.h"
 #include "text.h"
 
@@ -13,8 +14,6 @@
 
 namespace p2sr::hud {
 	namespace {
-		constexpr const char* dash = "\xE2\x80\x94";  // —
-
 		// one of the client's elements, and the top-left corner it had by
 		// default before elements were anchored (#261): a config still holding
 		// that corner gets the new default.
@@ -386,12 +385,12 @@ namespace p2sr::hud {
 		if( !buffer || size == 0 )
 			return 0;
 		if( counts.m_attempts == 0 ) {
-			copy_text( buffer, size, "-" );
+			copy_text( buffer, size, display::missing_text );
 			return std::strlen( buffer );
 		}
 
 		// "·" is U+00B7.
-		const int written = std::snprintf( buffer, size, "%u/%u \xC2\xB7 %u%%", static_cast< unsigned >( counts.m_finished ), static_cast< unsigned >( counts.m_attempts ),
+		const int written = std::snprintf( buffer, size, "%u / %u \xC2\xB7 %u%%", static_cast< unsigned >( counts.m_finished ), static_cast< unsigned >( counts.m_attempts ),
 		                                   static_cast< unsigned >( attempts::finish_rate( counts ) ) );
 		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
 			buffer[ 0 ] = '\0';
@@ -535,7 +534,7 @@ namespace p2sr::hud {
 		const attempts::chamber_session_t  none{ };
 		const attempts::chamber_session_t* found   = session ? session->chamber( map, m_practice_mode ) : nullptr;
 		const attempts::chamber_session_t& chamber = found ? *found : none;
-		timer::format_time( chamber.m_best_ticks, m_session_best, sizeof( m_session_best ), m_sources.m_timer->interval_per_tick( ) );
+		display::format_time( chamber.m_best_ticks, m_session_best, sizeof( m_session_best ), m_sources.m_timer->interval_per_tick( ) );
 		format_finished( chamber.m_counts, m_finished, sizeof( m_finished ) );
 		m_resets          = static_cast< std::int32_t >( chamber.m_counts.m_attempts - chamber.m_counts.m_finished );
 		m_reset_row_count = hud::reset_rows( chamber.m_counts, splits.data( ), split_count, m_reset_rows.data( ), m_reset_rows.size( ) );
@@ -582,12 +581,12 @@ namespace p2sr::hud {
             if( !live ) {
                 out.m_current = running && !current;
                 current       = current || out.m_current;
-                copy_text( out.m_time, dash );
-                timer::format_time( reference ? reference->m_ticks : no_time, out.m_delta, sizeof( out.m_delta ), interval );
+                copy_text( out.m_time, display::missing_text );
+                display::format_time( reference ? reference->m_ticks : no_time, out.m_delta, sizeof( out.m_delta ), interval );
                 return;
             }
 
-            // "-" where the comparison has no time (the WR has no splits).
+            // missing where the comparison has no time (the WR has no splits).
             timer::format_time( live->m_split.m_ticks, out.m_time, sizeof( out.m_time ), interval );
             out.m_gold = live->m_new_gold;
             std::int64_t centiseconds{ };
@@ -596,7 +595,7 @@ namespace p2sr::hud {
                 out.m_ahead  = centiseconds < 0;
                 out.m_behind = centiseconds > 0;
             } else
-                timer::format_time( no_time, out.m_delta, sizeof( out.m_delta ), interval );
+                copy_text( out.m_delta, display::missing_text );
             partner_values( m_sources.m_link, timer, live_index, out.m_partner_delta, sizeof( out.m_partner_delta ), out.m_partner, out.m_partner_ahead, out.m_partner_behind );
 		};
 		const auto live_index = [ & ]( const char* name ) {
@@ -639,7 +638,7 @@ namespace p2sr::hud {
 		std::size_t used = 0;
 		for( std::size_t index = 0; index < m_split_count && used < size; ++index ) {
 			const split_row_t& row     = m_splits[ index ];
-			const bool         reached = std::strcmp( row.m_time, dash ) != 0;
+			const bool         reached = std::strcmp( row.m_time, display::missing_text ) != 0;
 			const int          written = std::snprintf( line + used, size - used, "%s%s %s%s", index ? ", " : "", row.m_name, reached ? "x" : "-", row.m_current ? "*" : "" );
 			if( written < 0 )
 				break;
@@ -757,7 +756,7 @@ namespace p2sr::hud {
 				                             { "Exit", "", "9.41", true, false, false, false, "", false, false, false } };
 				for( const split_row_t& sample : samples )
 					m_splits[ m_split_count++ ] = sample;
-				copy_text( m_splits[ 2 ].m_time, dash );
+				copy_text( m_splits[ 2 ].m_time, display::missing_text );
 			}
 			if( m_comparison[ 0 ] == '\0' )
 				copy_text( m_comparison, "vs PB" );

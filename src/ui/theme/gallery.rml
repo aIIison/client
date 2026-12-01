@@ -128,7 +128,7 @@
 		<div class="g-row">
 			<div class="g-cell"><div class="title-xl">Portal Carousel</div><div class="g-caption">title-xl 30</div></div>
 			<div class="g-cell"><div class="title-l">Portal Carousel</div><div class="g-caption">title-l 28</div></div>
-			<div class="g-cell"><div class="title-m">Challenge Mode</div><div class="g-caption">title-m 26</div></div>
+			<div class="g-cell"><div class="title-m">Challenge mode</div><div class="g-caption">title-m 26</div></div>
 			<div class="g-cell"><div class="title-s">Fullgame</div><div class="g-caption">title-s 22</div></div>
 			<div class="g-cell"><div class="body-l">Container Ride</div><div class="g-caption">body-l 16</div></div>
 			<div class="g-cell"><div class="body-s text-4">Chapter 1 · The Courtesy Call</div><div class="g-caption">body-s 14</div></div>
@@ -149,7 +149,7 @@
 				<div class="g-caption">selected</div>
 				<div class="menu-item selected">
 					<div class="menu-icon"><img src="icons/timer.tga"/></div>
-					<div class="menu-text"><div class="menu-title">Challenge Mode</div><div class="menu-subtitle">All chambers, PBs, ghosts, instant restart</div></div>
+					<div class="menu-text"><div class="menu-title">Challenge mode</div><div class="menu-subtitle">All chambers, PBs, ghosts, instant restart</div></div>
 					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">normal</div>
@@ -274,7 +274,7 @@
 					<div class="card-head">
 						<div class="eyebrow">Continue</div>
 						<div class="card-title">Portal Carousel</div>
-						<div class="card-subtitle">Challenge Mode · Chapter 1 · last attempt 2 min ago</div>
+						<div class="card-subtitle">Challenge mode · Chapter 1 · last attempt 2 min ago</div>
 					</div>
 					<div class="button primary medium">Resume<span class="kbd on-accent">Enter</span></div>
 				</div>
