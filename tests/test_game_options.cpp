@@ -136,9 +136,9 @@ namespace p2sr::tests {
 		}
 
 		bool test_bind_parts( ) {
-			return bind_has( "+forward; +remote_view", "+remote_view" ) && bind_has( " +jump ", "+jump" ) && !bind_has( "+jumpscript", "+jump" ) && !bind_has( "", "+jump" ) &&
-			       bind_without( "+forward; +remote_view", "+forward" ) == "+remote_view" && bind_without( "+jump", "+jump" ).empty( ) &&
-			       bind_without( "a;+jump; b", "+jump" ) == "a; b";
+			return settings::bind_has( "+forward; +remote_view", "+remote_view" ) && settings::bind_has( " +jump ", "+jump" ) && !settings::bind_has( "+jumpscript", "+jump" ) && !settings::bind_has( "", "+jump" ) &&
+			       settings::bind_without( "+forward; +remote_view", "+forward" ) == "+remote_view" && settings::bind_without( "+jump", "+jump" ).empty( ) &&
+			       settings::bind_without( "a;+jump; b", "+jump" ) == "a; b";
 		}
 
 		// every value shows what the game holds; an edit sends the stock

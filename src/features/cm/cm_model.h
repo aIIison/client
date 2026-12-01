@@ -183,10 +183,6 @@ namespace p2sr::cm {
 	// unknown partner may not have joined yet.
 	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept;
 
-	// what the browser shows on a coop chamber without a partner: Play and
-	// Practice open the coop lobby (#143) to get one.
-	inline constexpr const char* partner_needed_text{ "A partner is needed: Play opens the coop lobby to invite one" };
-
 	// what it says when the coop lobby can't open (its row is off, or it
 	// isn't connected to the game; p2sr_status says why).
 	inline constexpr const char* lobby_unavailable_text{ "A partner is needed, and the coop lobby isn't available: start coop from the game's own menu" };

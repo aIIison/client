@@ -211,7 +211,7 @@ namespace p2sr {
 		// the Fullgame and Practice screens follow the menu's row too. Play
 		// starts the category's run from its start: its first map, out of
 		// challenge mode, so the fullgame timer's start rule fires, or a
-		// run save in <user data>/saves (#393), which the save redirect
+		// run save in the client folder's saves/ (#398), which the save redirect
 		// serves; Practice switches to practice mode first. Continue loads
 		// the game's newest save; the game's save folder is only read. A
 		// coop category's map is a campaign run (#390): the host of a session
