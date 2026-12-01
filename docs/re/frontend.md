@@ -627,12 +627,44 @@ the PR).
   in game, as it would submit a real score. `tests/game/cm_finish.cfg` checks this for
   three finishes. The third was slower than the second and still asked for the upload:
   the game asks at every finish of a chamber started with its challenge mode session.
-- **Needs the game's session:** a chamber started while another challenge mode map runs
-  (`p2sr_challenge_mode` from inside a chamber) loads with `NO GAME SESSION` in the console:
-  the session's own `map` goes through the `map_from_challenge` wrapper, whose `disconnect`
-  ends the new session too. Such a finish asks for no upload at all. The run-finished panel's
-  Next chamber therefore leaves the map first and starts the chamber from the menu.
+- **Needs the game's session:** a match session ends whenever the client leaves a map, so a
+  chamber's session has to be made at the menu. `EngineBridge::start_challenge_mode` leaves a
+  running map first and starts the chamber there (#343; see "Starting a chamber from inside
+  one" below). Before that, a chamber started inside another loaded with `NO GAME SESSION`
+  and its finish asked for no upload at all.
 - **Status:** Windows verified; Linux open.
+
+### Starting a chamber from inside one (#343)
+
+No signature or slot: the bridge's own `start_challenge_mode` (docs/re/engine_events.md,
+"Starting a challenge mode run") decides when to call `InitiateSinglePlayerPlay`.
+
+- **What went wrong** (Windows, `p2sr_challenge_mode sp_a1_intro4` inside `sp_a1_intro3` in
+  challenge mode): `InitiateSinglePlayerPlay` destroys the old offline session and creates the
+  new one, whose server side (`server.dll` `0x10170170`, the game settings handler) queues
+  `map sp_a1_intro4 reserved` through the engine's `ServerCommand` (string `%s %s reserved\n`
+  at `0x105ebcb4`: strings `ev_8beeb888f2ce`, its one reference `ev_e830104ceb21`, the
+  handler's pseudocode `ev_888a1198eab3`). Run while the old map plays, that `map` goes
+  through the `map_from_challenge` wrapper below, whose `disconnect` ends the new session: the
+  chamber loads in challenge mode with `NO GAME SESSION`, and its finish asks for no upload.
+- **Letting the session's `map` through doesn't help** (tried in game, Windows): the server
+  shuts down for it, the client disconnects, and the console shows the new session destroyed
+  (`Destroying CMatchSessionOfflineCustom` with `map sp_a1_intro4`, `state lobby`) and the
+  game back at its menu; the chamber never loads. Leaving a map ends the session whatever
+  leaves it.
+- **What the bridge does:** while the engine is connected (a map runs or loads, or a demo
+  plays), `start_challenge_mode` runs `disconnect` and keeps the chamber
+  (`ChallengeStart`, `engine/bridge_logic.h`); on the second frame in a row with the engine
+  neither connected nor drawing a loading screen it calls `InitiateSinglePlayerPlay` as from
+  the menu, as the run-finished panel's Next chamber does. If the menu doesn't come within
+  600 frames the start is dropped and the console says so. At the menu it starts at once,
+  as before.
+- **Status:** unit tested (`challenge_start`), and verified in the game on Windows
+  (`tests/game/cm_session_in_map.cfg`): `sp_a1_intro4` started inside `sp_a1_intro3` loaded
+  in challenge mode with one session created after the old one was destroyed, no
+  `NO GAME SESSION`, and its finish logged
+  `leaderboard guard: kept the finish from the boards (test runs never go to the boards)`.
+  Nothing here is OS-specific; Linux runs the same code but wasn't run.
 
 ### A `map` from challenge mode (`map_from_challenge`, #158)
 

@@ -12,10 +12,6 @@ namespace p2sr {
 		return state.m_challenge_mode && state.m_map[ 0 ] && !state.m_loading;
 	}
 
-	bool MapFromChallenge::session_map( const sdk::CCommand& command ) noexcept {
-		return command.ArgC( ) == 3 && std::strcmp( command.Arg( 2 ), "reserved" ) == 0;
-	}
-
 	bool MapFromChallenge::forward_line( const sdk::CCommand& command, char* out, std::size_t size ) noexcept {
 		if( !out || size == 0 || command.ArgC( ) < 2 )
 			return false;
@@ -94,13 +90,6 @@ namespace p2sr {
 		MapFromChallenge* self = m_instance;
 		if( !self )
 			return;
-
-		// a chamber started from inside one: the new session's own map,
-		// which leaves the old map by itself and keeps that session.
-		if( session_map( command ) ) {
-			self->m_map.call_original( command );
-			return;
-		}
 
 		// our own forwarded `map` runs after the disconnect, while the
 		// snapshot may still say challenge mode: it goes through.

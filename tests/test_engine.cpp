@@ -962,6 +962,42 @@ namespace p2sr::tests {
 			       engine.base_file_system_file_exists_slot && engine.file_system_module;
 		}
 
+		// a chamber asked for while a map runs starts on the second frame in
+		// a row at the menu, once, and is dropped when the menu never comes (#343).
+		bool test_challenge_start( ) {
+			ChallengeStart start;
+			const bool     idle    = start.frame( true ) == challenge_step_t::wait && !start.pending( );
+			const bool     refused = !start.queue( "" ) && !start.queue( nullptr ) && !start.pending( );
+			if( !start.queue( "sp_a1_intro4" ) )
+				return false;
+
+			// the map is still there for a frame, then the menu flickers once.
+			const bool in_map  = start.frame( false ) == challenge_step_t::wait;
+			const bool flicker = start.frame( true ) == challenge_step_t::wait && start.frame( false ) == challenge_step_t::wait;
+			const bool first   = start.frame( true ) == challenge_step_t::wait;
+			const bool started = start.frame( true ) == challenge_step_t::start && !start.pending( ) && std::strcmp( start.map( ), "sp_a1_intro4" ) == 0;
+			const bool once    = start.frame( true ) == challenge_step_t::wait;
+
+			// a newer start replaces the one that waits.
+			const bool replaced = start.queue( "sp_a1_intro3" ) && start.queue( "sp_a1_intro5" ) && start.frame( true ) == challenge_step_t::wait &&
+			                      start.frame( true ) == challenge_step_t::start && std::strcmp( start.map( ), "sp_a1_intro5" ) == 0;
+
+			// the menu never comes.
+			bool expired = start.queue( "sp_a1_intro4" );
+			for( std::uint32_t frame = 1; expired && frame < ChallengeStart::max_wait_frames; ++frame )
+				expired = start.frame( false ) == challenge_step_t::wait;
+			expired = expired && start.frame( false ) == challenge_step_t::expired && !start.pending( );
+
+			// cleared, nothing starts.
+			const bool queued = start.queue( "sp_a1_intro4" );
+			start.clear( );
+			const bool cleared = queued && start.frame( true ) == challenge_step_t::wait && start.frame( true ) == challenge_step_t::wait;
+
+			std::string long_name( max_map_name, 'a' );
+			const bool  too_long = !start.queue( long_name.c_str( ) );
+			return idle && refused && in_map && flicker && first && started && once && replaced && expired && cleared && too_long;
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "save_redirect_names", test_save_redirect_names },
@@ -983,6 +1019,7 @@ namespace p2sr::tests {
 		    { "cm_timer_reset", test_cm_timer_reset },
 		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },
 		    { "level_tracker", test_level_tracker },
+		    { "challenge_start", test_challenge_start },
 		    { "detour", test_detour },
 		    { "player_info_and_demos", test_player_info_and_demos },
 		    { "mod_console", test_mod_console },

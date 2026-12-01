@@ -216,6 +216,40 @@ namespace p2sr {
 		return buttons;
 	}
 
+	bool ChallengeStart::queue( const char* map ) noexcept {
+		if( !map || !map[ 0 ] || std::strlen( map ) >= sizeof( m_map ) )
+			return false;
+
+		copy_text( m_map, sizeof( m_map ), map );
+		m_pending     = true;
+		m_frames      = 0;
+		m_menu_frames = 0;
+		return true;
+	}
+
+	challenge_step_t ChallengeStart::frame( bool at_menu ) noexcept {
+		if( !m_pending )
+			return challenge_step_t::wait;
+
+		m_menu_frames = at_menu ? m_menu_frames + 1 : 0;
+		if( m_menu_frames >= 2 ) {
+			m_pending = false;
+			return challenge_step_t::start;
+		}
+		if( ++m_frames >= max_wait_frames ) {
+			m_pending = false;
+			return challenge_step_t::expired;
+		}
+
+		return challenge_step_t::wait;
+	}
+
+	void ChallengeStart::clear( ) noexcept {
+		m_pending     = false;
+		m_frames      = 0;
+		m_menu_frames = 0;
+	}
+
 	bool video_mode_from_config( const sdk::MaterialSystemConfig& config, std::int32_t& width, std::int32_t& height, bool& windowed, bool& borderless ) noexcept {
 		if( config.Width( ) <= 0 || config.Height( ) <= 0 )
 			return false;

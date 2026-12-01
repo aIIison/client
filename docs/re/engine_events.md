@@ -468,7 +468,9 @@ The client calls step 2's function itself (`EngineBridge::start_challenge_mode`)
 to 5 run exactly as they do from the menu. It skips the dialog's fade-out screen and, inside
 that screen, a check through an interface the screen holds (`[0x10e5c588]`, slots `0xd4` and
 `0xe8`, whose argument only depends on the puzzle maker preview play types) that wasn't
-identified. Neither touches the session or the server.
+identified. Neither touches the session or the server. While a map runs, the client leaves it
+first and calls the function at the menu, since leaving a map ends the session
+(docs/re/frontend.md, "Starting a chamber from inside one", #343).
 
 ### `start_single_player`, `xref_start_single_player_ui`, `xref_start_single_player_play`
 
