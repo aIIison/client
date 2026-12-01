@@ -1489,6 +1489,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Confidence:** `observed` (documented OS API).
 - **Status:** `verified` as API names; the use is unverified in game.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
 ### frame_queue_depth on Linux (#216): what a port needs
 
 The row stays unavailable on Linux. A look at `materialsystem.so` (`b3926e4624570bac`, first 16;
@@ -1521,4 +1522,3 @@ So a port needs, in `fixes/`: per-OS layout constants (a struct the signature fi
 other areas do), a Linux operand table for `EndFrame`, an `os/` TLS accessor for GCC's model and
 the tier0 event wait, then the `materials_*` signatures in `materialsystem.so`, and an in-game
 run on Linux. That is beyond a signature task; #216 stays open for it.
-
