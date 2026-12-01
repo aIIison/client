@@ -290,10 +290,10 @@ namespace p2sr::tests {
 				return false;
 
 			game_state_t state{ };
-			state.m_map[ 0 ]         = 'x';
-			state.m_challenge_mode   = true;
-			state.m_coop_role        = coop_role_t::host;
-			const auto frame         = [ & ]( ) {
+			state.m_map[ 0 ]       = 'x';
+			state.m_challenge_mode = true;
+			state.m_coop_role      = coop_role_t::host;
+			const auto frame       = [ & ]( ) {
                 events.dispatch( frame_event_t{ 0, 0.016f, &state } );
                 return hud.layout( );
 			};
@@ -303,11 +303,11 @@ namespace p2sr::tests {
 			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			const bool practice = hud.layout( ) == layout_id_t::practice && frame( ) == layout_id_t::practice;
 			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
-			const bool run   = hud.layout( ) == layout_id_t::challenge_mode;
+			const bool run = hud.layout( ) == layout_id_t::challenge_mode;
 			// the status chips sit elsewhere in the fullgame layout, so they move.
 			hud.registry( ).set_placement( 1, layout_id_t::fullgame, { { hud::anchor_t::top_left, 0.1f, 0.1f }, true } );
 			state.m_challenge_mode = false;
-			const bool fullgame = frame( ) == layout_id_t::fullgame;
+			const bool fullgame    = frame( ) == layout_id_t::fullgame;
 
 			// the HUD shows, so the switch fades: the elements that go fade out
 			// first, and the rest follow once the fade's time has passed.
@@ -325,11 +325,11 @@ namespace p2sr::tests {
 		// round and no attempt element; the fullgame timer has the CM timer's
 		// corner.
 		bool test_layout_defaults( ) {
-			Events          events;
-			Config          config;
-			Ui              ui;
-			hud::Hud        hud;
-			fullgame::Timer timer;
+			Events             events;
+			Config             config;
+			Ui                 ui;
+			hud::Hud           hud;
+			fullgame::Timer    timer;
 			hud::hud_sources_t sources{ };
 			sources.m_ui     = &ui;
 			sources.m_config = &config;
@@ -353,7 +353,7 @@ namespace p2sr::tests {
 			                  shows( "status", layout_id_t::fullgame ) && shows( "speed", layout_id_t::fullgame ) && shows( "inputs", layout_id_t::fullgame );
 			const bool practice = shows( "timer", layout_id_t::practice ) && !shows( "fullgame", layout_id_t::practice ) && shows( "speed", layout_id_t::practice ) &&
 			                      shows( "inputs", layout_id_t::practice ) && shows( "attempt", layout_id_t::practice );
-			const bool corner   = std::strcmp( config.text( config.find( "hud.fullgame.fullgame" ) ), "1 top_left 0.025 0.044" ) == 0 &&
+			const bool corner = std::strcmp( config.text( config.find( "hud.fullgame.fullgame" ) ), "1 top_left 0.025 0.044" ) == 0 &&
 			                    std::strcmp( config.text( config.find( "hud.cm.fullgame" ) ), "0 top_left 0.025 0.044" ) == 0;
 			fullgame_hud.remove( );
 			timer.remove( );
@@ -751,8 +751,8 @@ namespace p2sr::tests {
 			editor.select( static_cast< std::int32_t >( timer ) );
 			editor.toggle_visible( );
 			editor.key( ui_key::down, true );
-			const hud::placement_t full = registry.placement( timer, layout_id_t::fullgame );
-			const hud::placement_t cm   = registry.placement( timer, layout_id_t::challenge_mode );
+			const hud::placement_t full   = registry.placement( timer, layout_id_t::fullgame );
+			const hud::placement_t cm     = registry.placement( timer, layout_id_t::challenge_mode );
 			const bool             edited = hidden_there && full.m_visible && !near( full.m_layout.m_y, 0.044f, 0.0001f ) && cm.m_visible && near( cm.m_layout.m_y, 0.044f, 0.0001f ) &&
 			                    std::strncmp( rig.m_config.text( rig.m_config.find( "hud.fullgame.timer" ) ), "1 top_left ", 11 ) == 0;
 

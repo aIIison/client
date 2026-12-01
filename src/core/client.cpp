@@ -1810,9 +1810,9 @@ namespace p2sr {
 		// or edit another layout (cm, fullgame, practice), for the game tests
 		// (tests/game/hud_editor.cfg). then its state and every element it measured.
 		client.m_engine.add_command( "p2sr_hud_edit", "Open the HUD layout editor, close it, drag in it or edit another layout: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>].", []( const sdk::CCommand& command ) {
-			hud::HudEditor& editor = g_client.m_hud_editor;
-			const char*     action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
-			int             point[ 4 ]{ };
+			hud::HudEditor&  editor = g_client.m_hud_editor;
+			const char*      action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			int              point[ 4 ]{ };
 			hud::layout_id_t picked{ };
 			if( std::strcmp( action, "done" ) == 0 )
 				editor.done( );

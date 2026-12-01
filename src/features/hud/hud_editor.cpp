@@ -161,7 +161,7 @@ namespace p2sr::hud {
 		HudRegistry& elements = registry( );
 		m_saved.clear( );
 		for( std::size_t index = 0; index < elements.count( ); ++index ) {
-			saved_t saved{ elements.element( index )->m_id, { } };
+			saved_t saved{ elements.element( index )->m_id, {} };
 			for( std::size_t layout = 0; layout < layout_count; ++layout )
 				saved.m_places[ layout ] = elements.placement( index, static_cast< layout_id_t >( layout ) );
 			m_saved.push_back( saved );

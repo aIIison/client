@@ -774,8 +774,8 @@ namespace p2sr {
 	// once a frame while a screen fades: the time its opacity is read at,
 	// and the fades that are done end.
 	void UiBackend::update_fades( ) {
-		m_fade_now           = fade_clock( );
-		const bool screens   = m_fading > 0;
+		m_fade_now         = fade_clock( );
+		const bool screens = m_fading > 0;
 		for( screen_t& screen : m_screens ) {
 			if( screen.m_fading && screen.m_fade.done( m_fade_now ) )
 				end_fade( screen );

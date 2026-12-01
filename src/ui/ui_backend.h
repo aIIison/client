@@ -398,9 +398,9 @@ namespace p2sr {
 		style_t                                m_toast_style;
 		std::vector< stylesheet_t >            m_stylesheets;
 		std::vector< screen_t >                m_screens;
-		std::size_t                            m_fading{ };    // screens fading in or out
+		std::size_t                            m_fading{ };      // screens fading in or out
 		std::size_t                            m_hud_fading{ };  // HUD elements fading in or out
-		double                                 m_fade_now{ };  // seconds, read by fade_opacity( )
+		double                                 m_fade_now{ };    // seconds, read by fade_opacity( )
 		std::vector< hud_t >                   m_hud;
 		std::vector< toast_t >                 m_toasts;
 		std::string                            m_folder;
