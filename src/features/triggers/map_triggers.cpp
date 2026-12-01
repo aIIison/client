@@ -13,12 +13,7 @@ namespace p2sr::triggers {
 			if( length == 0 || pattern[ length - 1 ] != '*' )
 				return equal_without_case( pattern, name );
 
-			for( std::size_t index = 0; index + 1 < length; ++index ) {
-				if( !name[ index ] || lowercase( name[ index ] ) != lowercase( pattern[ index ] ) )
-					return false;
-			}
-
-			return true;
+			return starts_without_case( name, pattern, length - 1 );
 		}
 
 		bool picked( const std::vector< map_pick_t >& picks, std::size_t entity ) noexcept {

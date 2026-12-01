@@ -38,14 +38,6 @@ namespace p2sr {
 			return text;
 		}
 
-		bool starts_without_case( const char* text, const char* prefix ) noexcept {
-			for( ; *prefix; ++text, ++prefix ) {
-				if( lowercase( *text ) != lowercase( *prefix ) )
-					return false;
-			}
-			return true;
-		}
-
 		// file is save's: its name, then an extension or nothing.
 		bool file_of_save( const char* file, const char* save ) noexcept {
 			const std::size_t length = std::strlen( save );
