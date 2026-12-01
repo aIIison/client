@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The portal gun field of view holds through loads, with no switch
+**Decision:** the client keeps the portal gun field of view the player sets, as it does the
+field of view. Like that fix, it only changes how this client draws the view, so it is allowed
+in runs, and it has no Settings switch: it is simply on. The Video page keeps its row for
+setting the portal gun field of view.
+**Means:** [#248](https://github.com/aIIison/client/issues/248) /
+[#300](https://github.com/aIIison/client/pull/300): `hold_viewmodel_fov` is a feature table row,
+on by default, `allowed`, fails closed and is listed by `p2sr_status`, with no row in Settings.
+The Video page's *Portal gun field of view* row sets `cl_viewmodelfov` (40 to 90).
+
 ### 2026-12-01 · maintainer · One consistent look, and nothing pops
 **Decision:** the screens must agree with each other on how they show things, such as chamber
 numbers with two digits everywhere. Every visible change is animated, either a fade or a tween;
@@ -27,6 +37,7 @@ section of docs/style.md. UI work in flight follows the rule now.
 them, the same way Tab does.
 **Means:** Down picks the next suggestion and Up the one before. With nothing typed, or while a
 line from the history is shown, Up and Down browse the history as before.
+
 ### 2026-12-01 · maintainer · The coop invite list gets room and profile pictures
 **Decision:** the coop lobby's list of friends to invite has to read cleanly: every row keeps its
 own height with space around it, shows the friend's Steam profile picture, and has an Invite
