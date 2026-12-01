@@ -199,4 +199,10 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 ### The game test
 
 `tests/game/ugc_download.cfg` waits at the menu while the sync would run, enters a chamber and
-leaves it. RESULT_PLACEHOLDER
+leaves it. On the test account (Windows, build 23973718, 2026-12-01) it passed: the client logged
+`the game's workshop sync is paused` once, the console had no download error, and the test
+profile's `workshop_log.txt` (copied while the game ran) held the three list queries and 479
+`Added query` lines but no details query, no `Inserted Download`, no `Beginning download` and no
+`[UGC]` line, and it stopped growing after the lists. The same test with the first approach
+(the subscribed list dropped, every start refused) printed the download error 419 times, and
+a run of a build without this change on the same account, in the same hour, began 237.
