@@ -293,12 +293,15 @@ namespace p2sr::tests {
 				return false;
 
 			bool every = true;
+			// the experimental categories aren't offered with fullgame_experimental off.
 			for( const fullgame::category_t& category : fullgame::categories ) {
+				if( category.m_experimental )
+					continue;
 				if( !config.set_text( setting, category.m_id ) )
 					return false;
 				log.m_log.clear( );
 				const bool        started  = screen.new_game( );
-				const std::string expected = category.m_coop ? std::string( "lobby mp_coop_start (" ) + category.m_name + ");" : std::string( "start " ) + category.m_first_map + ";";
+				const std::string expected = category.m_coop ? std::string( "lobby " ) + category.m_first_map + " (" + category.m_name + ");" : std::string( "start " ) + category.m_first_map + ";";
 				every                      = every && started && text_is( log.m_log.c_str( ), expected.c_str( ) );
 			}
 
