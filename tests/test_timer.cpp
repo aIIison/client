@@ -324,6 +324,165 @@ namespace p2sr::tests {
 			return board && only && local;
 		}
 
+		// a finished attempt's splits stay through a restart of the same
+		// chamber and go when another map loads (#250).
+		bool test_timer_map_change( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a2_column_blocker" );
+
+			rig.start( 1000 );
+			rig.m_timer.split( "a", 1300 );
+			rig.m_timer.split( "b", 1600 );
+			rig.stop( 1900, 900, true );
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			// the second attempt loads the PB as its comparison, then resets.
+			rig.start( 3000 );
+			rig.m_timer.split( "a", 3250 );
+			rig.stop( 3400, 400, false );
+			rig.m_timer.split( "x", 3500 );
+			const std::uint32_t before = rig.m_timer.revision( );
+
+			// a restart reloads the same map: the splits and comparison stay.
+			rig.load( "sp_a2_column_blocker" );
+			const bool kept = rig.m_timer.split_count( ) == 1 && rig.m_timer.compare_split_count( ) == 2 && rig.m_timer.pb_split_count( ) == 2 && rig.m_timer.revision( ) == before;
+
+			// a finished attempt, then another map: nothing of it is left.
+			rig.start( 5000 );
+			rig.m_timer.split( "a", 5300 );
+			rig.stop( 5800, 800, true );
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.split_count( ) == 1;
+			rig.load( "sp_a2_laser_intro" );
+			const bool cleared = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0 && rig.m_timer.split_count( ) == 0 &&
+			                     rig.m_timer.pb_split_count( ) == 0 && rig.m_timer.pb_ticks( ) == no_time && rig.m_timer.compare_split_count( ) == 0 &&
+			                     rig.m_timer.compare_ticks( ) == no_time && rig.m_timer.revision( ) != before && std::strcmp( rig.m_timer.map( ), "sp_a2_laser_intro" ) == 0;
+
+			// a map change during an attempt ends it as a reset first.
+			rig.start( 7000 );
+			rig.m_timer.split( "c", 7100 );
+			rig.frame( 7200 );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a2_column_blocker" } );
+			const bool ended = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.split_count( ) == 0;
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			chamber_stats_t stats{ };
+			const bool      recorded = rig.m_store.chamber( "sp_a2_laser_intro", timer::cm_category, stats ) && stats.m_attempts == 1 && stats.m_finished == 0;
+			if( !( kept && finished && cleared && ended && recorded ) )
+				std::printf( "  kept=%d finished=%d cleared=%d ended=%d recorded=%d\n", kept, finished, cleared, ended, recorded );
+
+			return kept && finished && cleared && ended && recorded;
+		}
+
+		// each comparison's splits and final time from fixed PB splits, golds and a WR.
+		bool test_build_comparison( ) {
+			const split_t                    pb[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
+			const split_t                    golds[]{ { "Entry", 110 }, { "Button", 170 }, { "Exit", 250 } };
+			const timer::comparison_source_t source{ pb, 3, 565, golds, 3, 520 };
+			split_t                          splits[ 4 ]{ };
+			std::int32_t                     final_ticks{ };
+
+			const bool personal = timer::build_comparison( timer::comparison_t::personal_best, source, splits, 4, final_ticks ) == 3 && final_ticks == 565 &&
+			                      std::strcmp( splits[ 1 ].m_name, "Button" ) == 0 && splits[ 1 ].m_ticks == 301;
+			const bool best = timer::build_comparison( timer::comparison_t::best_segments, source, splits, 4, final_ticks ) == 3 && final_ticks == 530 && splits[ 0 ].m_ticks == 110 &&
+			                  splits[ 1 ].m_ticks == 280 && splits[ 2 ].m_ticks == 530 && std::strcmp( splits[ 2 ].m_name, "Exit" ) == 0;
+			const bool world = timer::build_comparison( timer::comparison_t::world_record, source, splits, 4, final_ticks ) == 3 && final_ticks == 520 &&
+			                   std::strcmp( splits[ 0 ].m_name, "Entry" ) == 0 && splits[ 0 ].m_ticks == no_time && splits[ 2 ].m_ticks == no_time;
+
+			// a missing gold leaves the splits after it, and the final, unknown;
+			// a WR without a PB takes the golds' names.
+			const split_t                    gap[]{ { "Entry", 110 }, { "Button", no_time }, { "Exit", 250 } };
+			const timer::comparison_source_t partial{ nullptr, 0, no_time, gap, 3, no_time };
+			const bool                       missing = timer::build_comparison( timer::comparison_t::best_segments, partial, splits, 4, final_ticks ) == 3 && final_ticks == no_time && splits[ 0 ].m_ticks == 110 &&
+			                     splits[ 1 ].m_ticks == no_time && splits[ 2 ].m_ticks == no_time;
+			const bool route = timer::build_comparison( timer::comparison_t::world_record, partial, splits, 4, final_ticks ) == 3 && final_ticks == no_time &&
+			                   std::strcmp( splits[ 1 ].m_name, "Button" ) == 0;
+
+			// capacity holds, and nothing at all is nothing.
+			const bool capped = timer::build_comparison( timer::comparison_t::personal_best, source, splits, 2, final_ticks ) == 2 &&
+			                    timer::build_comparison( timer::comparison_t::personal_best, timer::comparison_source_t{ }, splits, 4, final_ticks ) == 0 && final_ticks == 0 &&
+			                    timer::build_comparison( timer::comparison_t::best_segments, timer::comparison_source_t{ }, splits, 4, final_ticks ) == 0 && final_ticks == no_time;
+
+			// ids round-trip; anything else is refused.
+			timer::comparison_t named{ };
+			const bool          ids = timer::comparison_named( "best", named ) && named == timer::comparison_t::best_segments && timer::comparison_named( "wr", named ) &&
+			                 named == timer::comparison_t::world_record && !timer::comparison_named( "run", named ) && !timer::comparison_named( nullptr, named ) &&
+			                 std::strcmp( timer::comparison_id( timer::comparison_t::personal_best ), "pb" ) == 0 && !timer::comparison_id( timer::comparison_t::count );
+
+			return personal && best && world && missing && route && capped && ids;
+		}
+
+		// the setting picks the comparison, loaded at a start and when it
+		// changes; the PB stays the PB's for everything else.
+		bool test_timer_comparison_setting( ) {
+			TempFolder folder{ "timer" };
+			Events     events;
+			Store      store;
+			Config     config;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			const auto world_record = []( void* context, const char*, std::int32_t& ticks ) {
+				ticks = *static_cast< std::int32_t* >( context );
+				return ticks != no_time;
+			};
+			std::int32_t           wr = 800;
+			timer::timer_sources_t sources{ &events, &store, nullptr };
+			sources.m_config       = &config;
+			sources.m_world_record = world_record;
+			sources.m_context      = &wr;
+			timer::Timer timer;
+			if( !timer.install( sources ) )
+				return false;
+
+			const setting_id_t    setting = config.find( timer::compare_setting );
+			const setting_info_t* info    = config.info( setting );
+			const bool            added   = info && info->m_type == setting_type_t::choice && info->m_choice_count == timer::comparison_count &&
+			                   std::strcmp( info->m_section, "Timer" ) == 0 && std::strcmp( config.text( setting ), "pb" ) == 0 && timer.comparison( ) == timer::comparison_t::personal_best;
+
+			// a PB with two splits.
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+			events.dispatch( cm_timer_start_event_t{ 0 } );
+			timer.split( "a", 300 );
+			timer.split( "b", 600 );
+			events.dispatch( cm_timer_stop_event_t{ 900, 900, true } );
+			store.close( );
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			// the console's pick goes through the setting, and reloads at once.
+			char                line[ 160 ]{ };
+			const std::uint32_t before = timer.revision( );
+			const bool          picked = timer::compare_command( timer, "best", line, sizeof( line ) ) && std::strcmp( config.text( setting ), "best" ) == 0 &&
+			                    timer.comparison( ) == timer::comparison_t::best_segments && timer.revision( ) != before;
+			const bool refused = !timer::compare_command( timer, "run", line, sizeof( line ) ) && std::strstr( line, "#254" ) && !timer::compare_command( timer, "golds", line, sizeof( line ) ) &&
+			                     std::strstr( line, "unknown" ) && timer.comparison( ) == timer::comparison_t::best_segments;
+
+			// the next attempt compares against the golds added up; the PB is still the PB.
+			events.dispatch( cm_timer_start_event_t{ 2000 } );
+			const bool best = timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 1 ].m_ticks == 600 && timer.compare_ticks( ) == 600 && timer.pb_ticks( ) == 900;
+
+			// switched mid-attempt: the WR now, with no split times.
+			const bool world = config.set_text( setting, "wr" ) && timer.comparison( ) == timer::comparison_t::world_record && timer.compare_ticks( ) == 800 &&
+			                   timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 0 ].m_ticks == no_time && timer.pb_split_count( ) == 2;
+			const bool status = timer::format_comparison( timer, line, sizeof( line ) ) > 0 && std::strcmp( line, "[p2sr] compare: wr on sp_a1_intro3, 2 splits, final 13.33; this attempt 0 splits" ) == 0;
+			if( !status )
+				std::printf( "  status: %s\n", line );
+
+			// the config refuses a value that isn't an entry, so the comparison stays.
+			const bool kept = !config.set_text( setting, "golds" ) && timer.comparison( ) == timer::comparison_t::world_record;
+
+			// removed, it no longer listens to the setting.
+			timer.remove( );
+			const bool removed = config.set_text( setting, "pb" ) && timer.comparison( ) == timer::comparison_t::world_record;
+
+			return added && picked && refused && best && world && status && kept && removed;
+		}
+
 		constexpr test_t tests[]{
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },
@@ -333,6 +492,9 @@ namespace p2sr::tests {
 		    { "timer lifecycle", test_timer_lifecycle },
 		    { "timer events", test_timer_events },
 		    { "timer board pb", test_timer_board_pb },
+		    { "timer map change", test_timer_map_change },
+		    { "timer build comparison", test_build_comparison },
+		    { "timer comparison setting", test_timer_comparison_setting },
 		};
 	}
 

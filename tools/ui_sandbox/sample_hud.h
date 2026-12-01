@@ -31,8 +31,9 @@ namespace p2sr::sandbox {
 		SampleHud& operator=( const SampleHud& ) = delete;
 
 		// badge: the --badge state the status chip shows; coop: --hud coop;
-		// grow: --hud long.
-		bool start( const std::string& badge, bool coop, bool grow );
+		// grow: --hud long; compare: the --compare comparison (pb, best,
+		// wr), empty keeps the setting's.
+		bool start( const std::string& badge, bool coop, bool grow, const std::string& compare );
 		void tick( );
 
 		// --hud-editor [drag|hidden]: the HUD layout editor over the sample

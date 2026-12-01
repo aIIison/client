@@ -121,10 +121,11 @@ namespace p2sr::hud {
 	struct split_row_t {
 		char m_name[ 64 ];
 		char m_time[ 16 ];   // this attempt's time at the split; "—" when not reached
-		char m_delta[ 16 ];  // against the PB; for splits ahead, the PB's time
+		char m_delta[ 16 ];  // against the comparison (Timer::compare_splits); for splits ahead, its time; "-" without one
 		bool m_current;      // the next split to reach
-		bool m_ahead;        // reached faster than the PB
-		bool m_behind;       // reached slower than the PB
+		bool m_ahead;        // reached faster than the comparison
+		bool m_behind;       // reached slower than the comparison
+		bool m_gold;         // this attempt's segment beat the gold
 
 		// the coop partner's delta at a reached split against their own PB
 		// (coop::Link::partner_delta), shown under this player's; m_partner
@@ -238,6 +239,11 @@ namespace p2sr::hud {
 			return m_partner ? m_partner_delta : "";
 		}
 
+		// the splits panel's label: "vs PB", "vs Best segments", "vs WR".
+		const char* comparison_text( ) const noexcept {
+			return m_comparison;
+		}
+
 		std::int32_t speed( ) const noexcept {
 			return m_speed;
 		}
@@ -319,20 +325,22 @@ namespace p2sr::hud {
 		std::uint64_t m_pushes{ };
 
 		// timer
-		char         m_chamber[ 64 ]{ };
-		bool         m_challenge_mode{ };
-		char         m_time[ 16 ]{ "0.00" };
-		char         m_delta[ 16 ]{ };
-		bool         m_delta_ahead{ };
-		bool         m_delta_behind{ };
-		char         m_partner_delta[ 16 ]{ };
-		bool         m_partner{ };
-		bool         m_partner_ahead{ };
-		bool         m_partner_behind{ };
-		std::int32_t m_last_ticks{ -1 };
-		std::int32_t m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
-		std::size_t  m_last_split_count{ static_cast< std::size_t >( -1 ) };
-		std::int32_t m_last_timer_state{ -1 };
+		char          m_chamber[ 64 ]{ };
+		bool          m_challenge_mode{ };
+		char          m_time[ 16 ]{ "0.00" };
+		char          m_delta[ 16 ]{ };
+		bool          m_delta_ahead{ };
+		bool          m_delta_behind{ };
+		char          m_partner_delta[ 16 ]{ };
+		bool          m_partner{ };
+		bool          m_partner_ahead{ };
+		bool          m_partner_behind{ };
+		char          m_comparison[ 32 ]{ };
+		std::int32_t  m_last_ticks{ -1 };
+		std::int32_t  m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
+		std::size_t   m_last_split_count{ static_cast< std::size_t >( -1 ) };
+		std::int32_t  m_last_timer_state{ -1 };
+		std::uint32_t m_last_timer_revision{ };  // Timer::revision( ) the splits were worked out with
 
 		std::array< split_row_t, max_splits > m_splits{ };
 		std::size_t                           m_split_count{ };
