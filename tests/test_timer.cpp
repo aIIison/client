@@ -262,6 +262,55 @@ namespace p2sr::tests {
 			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 400 && gold_count == 0;
 		}
 
+		// p2sr_status's run history line (#354): what the store holds for the
+		// session and the chamber. a store that isn't open is said plainly,
+		// and the timer never claims it saved an attempt into one.
+		bool test_timer_history( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.m_store.begin_session( rig_t::fixed_clock( ) );
+			rig.load( "sp_a1_intro3" );
+			rig.start( 100 );
+			rig.m_timer.split( "Portal Entry", 300 );
+			rig.m_timer.split( "Portal Passthrough", 400 );
+			rig.stop( 568, 468, true );
+			demo_t demo{ };
+			std::snprintf( demo.m_file, sizeof( demo.m_file ), "sp_a1_intro3_20261201-113522_7-80.dem" );
+			std::snprintf( demo.m_map, sizeof( demo.m_map ), "sp_a1_intro3" );
+			demo.m_ticks       = 468;
+			demo.m_recorded_at = rig_t::fixed_clock( );
+			demo.m_pb          = true;
+			rig.m_store.record_demo( demo );
+			const bool saved = rig.m_timer.saved( );
+
+			// cached_response returns once every queued write has landed.
+			std::string  body;
+			std::int64_t fetched_at{ };
+			rig.m_store.cached_response( "flush", body, fetched_at );
+
+			char              line[ 512 ]{ };
+			const std::size_t length = timer::format_history( rig.m_store, "sp_a1_intro3", line, sizeof( line ) );
+			const bool        listed = length == std::strlen( line ) &&
+			                    std::strcmp( line, "[p2sr]   run history: this session 1 attempt, 1 PB; sp_a1_intro3: 1 attempt, 1 finished, PB 7.80 with 2 splits, "
+			                                       "PB demo sp_a1_intro3_20261201-113522_7-80.dem" ) == 0;
+			char       session[ 512 ]{ };
+			const bool no_map = timer::format_history( rig.m_store, "", session, sizeof( session ) ) > 0 && std::strcmp( session, "[p2sr]   run history: this session 1 attempt, 1 PB" ) == 0;
+			char       small[ 24 ]{ };
+			const bool cut    = timer::format_history( rig.m_store, "sp_a1_intro3", small, sizeof( small ) ) == sizeof( small ) - 1 && small[ sizeof( small ) - 1 ] == '\0';
+
+			// the store goes away: the next finish isn't saved, and the line says why.
+			rig.m_store.close( );
+			rig.start( 1000 );
+			rig.stop( 1400, 400, true );
+			char       closed[ 128 ]{ };
+			const bool unavailable = !rig.m_timer.saved( ) && rig.m_timer.counts( ) && timer::format_history( rig.m_store, "sp_a1_intro3", closed, sizeof( closed ) ) > 0 &&
+			                         std::strcmp( closed, "[p2sr]   run history: unavailable, so no attempt is saved" ) == 0;
+
+			return saved && listed && no_map && cut && unavailable;
+		}
+
 		// no events without install, none after remove, and a timer without
 		// a store still times.
 		bool test_timer_lifecycle( ) {
@@ -596,6 +645,7 @@ namespace p2sr::tests {
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },
 		    { "timer legality", test_timer_legality },
+		    { "timer history", test_timer_history },
 		    { "timer lifecycle", test_timer_lifecycle },
 		    { "timer events", test_timer_events },
 		    { "timer board pb", test_timer_board_pb },
