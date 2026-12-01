@@ -47,6 +47,16 @@ namespace p2sr::game {
 		// IEngineVGui::IsGameUIVisible( ): the engine's GameUI is up (the
 		// game paused for it) until gameui_hide or Esc hides it again.
 		std::size_t engine_vgui_is_game_ui_visible_slot{ };
+		// GCC only (#273): CBaseModPanel::RunFrame has the activation's delay
+		// check inlined and, for a delayed activation, calls the body (this
+		// in eax) directly instead of the detoured function. The call is at
+		// xref_base_mod_panel_delayed_call in base_mod_panel_delayed_activation;
+		// its target must be the body the detoured function jumps to (the E9
+		// at base_mod_panel_body_jump). null on Windows, where RunFrame calls
+		// the detoured function.
+		const char*    base_mod_panel_delayed_activation{ };
+		std::ptrdiff_t xref_base_mod_panel_delayed_call{ };
+		std::ptrdiff_t base_mod_panel_body_jump{ };
 
 		// IEngineVGui's loading screen methods (VEngineVGui001), which the
 		// engine calls on the main thread for every load:

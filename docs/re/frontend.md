@@ -376,10 +376,18 @@ files on this host.
 - **The delayed activation on Linux:** `CBaseModPanel::RunFrame` (`0xc422f0`) has the public
   function's delay check inlined. When the delay reaches 0 it logs `[GAMEUI] Executing delayed
   UI activation` and calls the body `0xc42190` directly (`0xc426f8`, `mov eax, ebx` then the
-  call), not `0xc42290`. So on Linux the detour covers the Esc path (`CGameUI::OnGameUIActivated`)
-  but not an activation that was delayed (the delay is set to 1 or 3 frames in a few places,
-  e.g. `0xc42bd0`, `0xc445e7`). A delayed activation there still opens the stock window;
-  covering it needs a call-site patch at `0xc426f8` (follow-up issue).
+  call), not `0xc42290`. The delay is set to 1 or 3 frames in a few places (e.g. `0xc42bd0`,
+  `0xc445e7`).
+- **The delayed call (Linux, #273):** `base_mod_panel_delayed_activation` = `8B 3D ? ? ? ? 85 FF
+  74 0C A1 ? ? ? ? 8B 70 30 85 F6 75 1A 89 D8 E8` at `0xc426e0` (1 match), the call at
+  `xref_base_mod_panel_delayed_call = 24`. The takeover checks that the call's target is the body
+  the detoured function jumps to (its `E9` at `base_mod_panel_body_jump = 0x33`, `0xc422c3`),
+  then replaces the call with a register thunk (`P2SR_REGISTER_THUNK`, `CallSitePatch`) that
+  takes the panel from `eax` and runs the same decision as the detour: the client's menu, or
+  the original function, which with the delay at 0 jumps straight to the body. If the site isn't
+  found or its target differs, the detour comes out again and `pause_menu` is unavailable with
+  the reason, rather than covering only one path. Null on Windows, where `RunFrame` calls the
+  detoured function.
 - **Matches:** 1: the takeover looks it up with `Module::find`, which takes a unique match only,
   and it hooked in the game (`takeover hooked`).
 - **How found:** the string `setpause nomsg` is referenced in four places; the one at
