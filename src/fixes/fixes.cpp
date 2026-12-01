@@ -175,7 +175,7 @@ namespace p2sr {
 		require( m_frame_limiter.install( m_modules ),
 		         why( names.frame_complete, "frame_limiter: frame-limiter signature mismatch", "frame_limiter: not ported to this OS yet" ) );
 		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
-		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch", "shadow_cache: not ported to this OS yet (#213)" ) );
+		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch", "shadow_cache: not ported to this OS yet" ) );
 		require( m_flashlight_buckets.install( m_modules ),
 		         why( names.flashlight_bucket_flush, "flashlight_flush: flashlight-bucket signature mismatch", "flashlight_flush: not ported to this OS yet" ) );
 		require( m_xinput_throttle.install( m_modules ),
