@@ -623,6 +623,7 @@ namespace p2sr::boards {
 		const leaderboard::board_entry_t& entry = board->m_entries[ static_cast< std::size_t >( rows[ static_cast< std::size_t >( row ) ].m_entry ) ];
 		copy_text( m_profile, entry.m_runners[ 0 ].m_profile );
 		forget_player( );
+		ask_scores( );
 		++m_revision;
 		++m_runs_revision;
 		return true;
