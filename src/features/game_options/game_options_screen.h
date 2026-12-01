@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "dropdown.h"
 #include "game_options_model.h"
 #include "settings/settings_screen.h"
@@ -22,8 +23,6 @@ namespace p2sr::game_options {
 		static constexpr const char* page_ids[ page_count ]{ "video", "audio", "controls", "binds" };
 		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio", "game_options_controls", "game_options_binds" };
 		static constexpr const char* titles[ page_count ]{ "Video", "Audio", "Controls", "Binds" };
-
-		using print_fn_t = void ( * )( void* context, const char* line );
 
 		GameOptionsScreen( ) = default;
 		~GameOptionsScreen( );

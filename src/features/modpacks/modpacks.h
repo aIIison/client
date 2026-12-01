@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "config.h"
 #include "events.h"
 #include "modpack_scan.h"
@@ -46,8 +47,6 @@ namespace p2sr::modpacks {
 
 	class Modpacks {
 	public:
-		using print_fn_t = void ( * )( void* context, const char* line );
-
 		static constexpr const char* order_setting = "modpacks.order";
 		// more changed files than this reload everything at once.
 		static constexpr std::size_t max_live_files{ 4096 };

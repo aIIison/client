@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "coop_logic.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
@@ -222,7 +223,6 @@ namespace p2sr::coop {
 		}
 
 		// one line for p2sr_status.
-		using print_fn_t = void ( * )( void* context, const char* line );
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:

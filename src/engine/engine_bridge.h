@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "asset_mounts.h"
 #include "bridge_logic.h"
+#include "callback.h"
 #include "console_capture.h"
 #include "console_commands.h"
 #include "coop_logic.h"
@@ -62,7 +63,6 @@ namespace p2sr {
 		static constexpr std::uint32_t give_up_after_ms{ 10 * 60 * 1000 };
 		static constexpr std::size_t   max_problems{ 16 };
 
-		using print_fn_t  = void ( * )( void* context, const char* line );
 		using status_fn_t = void ( * )( void* context, print_fn_t print, void* print_context );
 
 		~EngineBridge( );

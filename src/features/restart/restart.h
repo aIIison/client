@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
@@ -32,18 +33,12 @@ namespace p2sr::restart {
 
 	// ---- the feature --------------------------------------------------------------
 
-	// runs one console command through the engine bridge; false when it couldn't.
-	using run_fn_t = bool ( * )( void* context, const char* command );
-
-	// prints one console line (console_print_line in the game).
-	using print_fn_t = void ( * )( void* context, const char* line );
-
 	struct restart_sources_t {
 		Events*             m_events;
 		Config*             m_config;
 		const timer::Timer* m_timer;
 		const game_state_t* m_state;
-		run_fn_t            m_run;
+		run_command_fn_t    m_run;
 		void*               m_run_context;
 		print_fn_t          m_print;  // null prints nothing
 		void*               m_print_context;
