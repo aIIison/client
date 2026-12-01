@@ -52,6 +52,9 @@ namespace p2sr {
 		                                   cvar_flag_server_can_execute );
 		m_commands.add( "p2sr_debug_coop", "Print what the coop code sees: role, partner, the client's own statistics, the end node and the last ScoreboardTempUpdate.",
 		                &DebugCoopCommand );
+		m_commands.add( "p2sr_debug_client_player",
+		                "Game tests: read the player of splitscreen slot <0|1> the way a coop guest does (client entity and button commands) instead of the server's; -1 turns it off.",
+		                &DebugClientPlayerCommand );
 		if( !hello || !sync )
 			add_problem( "coop: the console couldn't be reached; a P2SR host takes this client for stock" );
 
@@ -74,7 +77,16 @@ namespace p2sr {
 			fields.m_seconds_taken  = recv_prop_offset( player->m_table, "m_StatsThisLevel.fNumSecondsTaken" );
 			fields.m_portals_placed = recv_prop_offset( player->m_table, "m_StatsThisLevel.iNumPortalsPlaced" );
 			fields.m_team           = recv_prop_offset( player->m_table, "m_iTeamNum" );
+			fields.m_local_origin   = recv_prop_offset( player->m_table, "portallocaldata.m_vecOrigin" );
+			fields.m_other_origin   = recv_prop_offset( player->m_table, "portalnonlocaldata.m_vecOrigin" );
+			fields.m_velocity       = recv_prop_offset( player->m_table, "m_vecVelocity[0]" );
+			fields.m_flags          = recv_prop_offset( player->m_table, "m_fFlags" );
 		}
+		if( fields.m_local_origin <= 0 || fields.m_velocity <= 0 || fields.m_flags <= 0 )
+			add_problem( "coop guest: the client's player position fields weren't found; the HUD's speed and zone splits stay empty as a guest" );
+		if( fields.m_other_origin <= 0 )
+			add_problem( "coop guest: the client's partner position field wasn't found; the partner's zone rules are off as a guest" );
+		install_client_buttons( );
 		fields.m_base_animating = find_client_class( classes, "CBaseAnimating" );
 		if( fields.m_base_animating ) {
 			fields.m_skin        = recv_prop_offset( fields.m_base_animating->m_table, "m_nSkin" );
@@ -144,6 +156,113 @@ namespace p2sr {
 			add_problem( "coop: the game's playvideo_end_level_transition wasn't found; coop_level_transition is off" );
 		if( !m_change_callback )
 			add_problem( "coop: the game's stop_transition_videos_fadeout or ss_force_primary_fullscreen wasn't found; coop_level_resume is off" );
+	}
+
+	// a guest's buttons (#428): every key bound to a button runs "+name
+	// <key>" when it goes down and "-name <key>" when it comes up, in the
+	// client's own console, so the guest sees its presses without the
+	// server's user commands (docs/re/coop.md "A guest's own player").
+	void EngineBridge::install_client_buttons( ) {
+		sdk::ICvar* cvar = m_interfaces.cvar( );
+		bool        all  = true;
+		for( std::size_t index = 0; index < client_button_count * 2; ++index ) {
+			char name[ 32 ];
+			std::snprintf( name, sizeof( name ), "%c%s", index % 2 ? '-' : '+', client_buttons[ index / 2 ].m_name );
+			all = m_button_wraps[ index ].install( cvar, name, &ButtonCommand ) && all;
+		}
+		m_buttons_wrapped = all;
+		if( !all ) {
+			remove_client_buttons( );
+			add_problem( "coop guest: the client's button commands couldn't be wrapped; the HUD's inputs stay dark as a guest" );
+		}
+	}
+
+	void EngineBridge::remove_client_buttons( ) {
+		for( CommandWrap& wrap : m_button_wraps )
+			wrap.remove( );
+		m_buttons_wrapped = false;
+	}
+
+	void P2SR_CDECL EngineBridge::ButtonCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		std::size_t   index{ };
+		bool          down{ };
+		if( !bridge || command.ArgC( ) < 1 || !parse_button_command( command.Arg( 0 ), index, down ) )
+			return;
+
+		// the slot the command runs for: cmd2 runs it for the second
+		// splitscreen player.
+		const CommandWrap& wrap = bridge->m_button_wraps[ index * 2 + ( down ? 0 : 1 ) ];
+		if( !bridge->m_hooks_removed && bridge->m_engine_client ) {
+			const int slot = bridge->m_engine_client->GetActiveSplitScreenPlayerSlot( );
+			bridge->m_client_buttons.command( slot == 1 ? 1 : 0, index, down, command.ArgC( ) > 1 ? command.Arg( 1 ) : nullptr );
+		}
+		wrap.call_original( command );
+	}
+
+	void EngineBridge::client_players( std::int32_t slot, player_state_t& player, player_state_t& partner ) {
+		player                       = player_state_t{ };
+		partner                      = player_state_t{ };
+		const client_fields_t& names = m_client_fields;
+		const auto             index = static_cast< std::size_t >( slot == 1 ? 1 : 0 );
+
+		// the buttons are the guest's own even before its player is there.
+		player.m_buttons      = m_buttons_wrapped ? m_client_buttons.held( index ) : 0;
+		player.m_buttons_seen = m_buttons_wrapped ? m_client_buttons.take_seen( index ) : 0;
+		player.m_forward_move = button_move( player.m_buttons, button_forward, button_back );
+		player.m_side_move    = button_move( player.m_buttons, button_move_right, button_move_left );
+
+		// online the guest is entity 2 and the host 1; a splitscreen slot's
+		// player is the slot's entity.
+		const std::int32_t local = m_client_view_slot >= 0 ? static_cast< std::int32_t >( index ) + 1 : m_engine_client->GetLocalPlayer( );
+		const void*        own   = names.m_local_origin > 0 && names.m_velocity > 0 && names.m_flags > 0 ? client_entity( local ) : nullptr;
+		if( own ) {
+			const std::uint32_t flags = field< std::uint32_t >( own, names.m_flags );
+			player.m_position         = field< vector_t >( own, names.m_local_origin );
+			player.m_velocity         = field< vector_t >( own, names.m_velocity );
+			player.m_grounded         = ( flags & sdk::entity_flag_on_ground ) != 0;
+			player.m_ducked           = ( flags & sdk::entity_flag_ducking ) != 0;
+			player.m_known            = true;
+			m_engine_client->GetViewAngles( &player.m_angles.m_x );
+		}
+
+		// the partner: its position only, a snapshot late; its velocity and
+		// buttons never reach this client.
+		const void* other = names.m_other_origin > 0 && ( local == 1 || local == 2 ) ? client_entity( 3 - local ) : nullptr;
+		if( other ) {
+			partner.m_position = field< vector_t >( other, names.m_other_origin );
+			partner.m_known    = true;
+		}
+	}
+
+	void P2SR_CDECL EngineBridge::DebugClientPlayerCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+
+		const char* text = command.ArgC( ) == 2 ? command.Arg( 1 ) : "";
+		if( std::strcmp( text, "-1" ) == 0 || std::strcmp( text, "0" ) == 0 || std::strcmp( text, "1" ) == 0 )
+			bridge->m_client_view_slot = text[ 0 ] == '-' ? -1 : text[ 0 ] - '0';
+		else if( command.ArgC( ) != 1 ) {
+			console_print( "[p2sr] usage: p2sr_debug_client_player [-1|0|1]\n" );
+			return;
+		}
+
+		const player_state_t& player = bridge->m_game_state->m_player;
+		console_print( "[p2sr] client player: slot %d, fields origin %d other %d velocity %d flags %d, buttons %s; known %d at %.1f %.1f %.1f velocity %.1f %.1f %.1f "
+		               "grounded %d ducked %d buttons 0x%x seen 0x%x; partner known %d at %.1f %.1f %.1f\n",
+		               bridge->m_client_view_slot, bridge->m_client_fields.m_local_origin, bridge->m_client_fields.m_other_origin, bridge->m_client_fields.m_velocity,
+		               bridge->m_client_fields.m_flags, bridge->m_buttons_wrapped ? "wrapped" : "not wrapped", player.m_known ? 1 : 0, static_cast< double >( player.m_position.m_x ),
+		               static_cast< double >( player.m_position.m_y ), static_cast< double >( player.m_position.m_z ), static_cast< double >( player.m_velocity.m_x ),
+		               static_cast< double >( player.m_velocity.m_y ), static_cast< double >( player.m_velocity.m_z ), player.m_grounded ? 1 : 0, player.m_ducked ? 1 : 0,
+		               player.m_buttons, player.m_buttons_seen, bridge->m_game_state->m_partner.m_known ? 1 : 0, static_cast< double >( bridge->m_game_state->m_partner.m_position.m_x ),
+		               static_cast< double >( bridge->m_game_state->m_partner.m_position.m_y ), static_cast< double >( bridge->m_game_state->m_partner.m_position.m_z ) );
+		if( bridge->m_server_active ) {
+			const player_state_t& server = bridge->m_server_players[ bridge->m_client_view_slot == 1 ? 1 : 0 ];
+			console_print( "[p2sr] server player: known %d at %.1f %.1f %.1f velocity %.1f %.1f %.1f\n", server.m_known ? 1 : 0, static_cast< double >( server.m_position.m_x ),
+			               static_cast< double >( server.m_position.m_y ), static_cast< double >( server.m_position.m_z ), static_cast< double >( server.m_velocity.m_x ),
+			               static_cast< double >( server.m_velocity.m_y ), static_cast< double >( server.m_velocity.m_z ) );
+		}
 	}
 
 	void EngineBridge::remove_coop_level_timing( ) {

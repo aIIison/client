@@ -705,6 +705,49 @@ Linux, 2 on Windows.
 - **Risks:** if the guest's copy stayed `0`, its timer would never start and `cm_timer_stop`
   would ignore the scoreboard; the human check in #103 shows it at once.
 
+### A guest's own player (#428)
+
+`game_state_t`'s players came only from the server's player entities (`sample_players`), so on
+a guest, whose process runs no server, `m_player` and `m_partner` stayed unknown: the HUD's
+speed read 0, its inputs stayed dark and zone and jump split rules never fired. On a guest
+(`coop_role_t::guest` with no server tick seen) `EngineBridge::client_players`
+(`coop_bridge.cpp`) now fills them from the client:
+
+- **Fields** (`install_coop`, receive tables of `CPortal_Player` as in the note on slot 8
+  below, found by name at run time, so nothing per OS is stored): `portallocaldata.m_vecOrigin`
+  (the local player's position), `portalnonlocaldata.m_vecOrigin` (the other player's),
+  `m_vecVelocity[0]` and `m_fFlags`. In `client.dll` the string `m_vecVelocity[0]`
+  (`0x1074c188`) has one reference, `0x1008f9e1`, a float receive prop at offset `0x108` with
+  `[1]` and `[2]` after it at `0x10c` and `0x110`, one vector; `portallocaldata` (`0x107bb9c4`)
+  is referenced once, at `0x102779fa`, as a data table prop (evidence `ev_b99b6cb2c2ab`,
+  `ev_63a309eed370`, `ev_d3555ea94cd4`, `ev_bd83852347782`, `ev_938c99604e0a`,
+  `ev_68edc547ea99`). In game (Windows, `tests/game/coop_guest_hud.cfg`) both origins resolve to
+  offset `300` (`0x12c`, the entity's networked origin), velocity to `264` (`0x108`), flags to
+  `248`, and slot 1's client values equal the server's for that player.
+- **Which entity:** online the guest is entity 2 and the host entity 1; the local one is
+  `GetLocalPlayer` (`VEngineClient015` slot 12), the other `3 - local`.
+- **Angles:** `IVEngineClient::GetViewAngles`, slot 18 (engine_events.md).
+- **Buttons:** not networked (see [Buttons are not networked](#buttons-are-not-networked)),
+  so the bridge wraps the client's 18 button commands (`+attack`/`-attack`, `jump`, `duck`,
+  `forward`, `back`, `use`, `moveleft`, `moveright`, `attack2`) with `CommandWrap`, the
+  mechanism the coop level timing uses, and keeps their state in `ClientButtons`
+  (`coop_logic.h`): a bound key runs `+name <key code>` down and `-name <key code>` up, two keys
+  can hold one button, and a typed `-name` lets go of all. A press and release inside one frame
+  (a scroll-wheel jump) is kept in `m_buttons_seen`. The slot is the engine's active
+  splitscreen slot while the command runs (`cmd2 +forward` lands on slot 1, seen in game).
+  Analog movement is derived from the held keys (-1, 0 or 1): a guest has no user command, so a
+  controller's stick shows as 0.
+- **Delays:** the positions are the networked origin, the snapshot the client last received
+  (about one snapshot behind what the guest sees on screen); a zone split on a guest is that much
+  later than the host's. The velocity is the client's predicted one. The partner's velocity and
+  buttons never reach a guest, so `m_partner` has only a position.
+- **Test hook:** `p2sr_debug_client_player <0|1>` (dev command) makes a host read that
+  splitscreen slot this way instead of from the server, and prints the client's and the
+  server's values; that is how the guest path is checked on one machine.
+- **Confidence:** observed (static, Windows; field names and values in game, Windows
+  splitscreen). **Linux:** the same receive table names and interface slots; not run on Linux.
+  **Unverified:** a real two-machine guest (see the table at the end).
+
 ### What a guest leaves off
 
 `entity_input` and `player_spawn` need the server; on a guest they stay unavailable and
@@ -849,6 +892,7 @@ binaries**, port issue linked in the PR (#395).
 | The guest's own CM statistics restart on the guest's spawn | inferred from the server update code | in coop, compare both players' `fNumSecondsTaken` at the end |
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |
 | The guest's events and the scoreboard finish (#103): start tick, `portal_placed`, `cm_flags`, final time | no two-machine session; Steam wasn't running for the splitscreen test either | the human check in #103; `tests/game/coop_splitscreen.cfg` and `p2sr_debug_coop` for splitscreen |
+| A guest's own player and HUD (#428): position, velocity, buttons from its button commands | no two-machine session; checked in splitscreen with `p2sr_debug_client_player 1` | online coop as the guest: walk, jump and run a chamber; the HUD's speed, inputs, timer and splits move, and `p2sr_debug_client_player` prints `known 1` |
 | `sv_bonus_challenge` reaches a guest | inferred from its `FCVAR_REPLICATED` flag | `p2sr_status` on a guest in a coop CM map shows challenge mode on |
 | Both coop level timing events fire on a real online guest (#395) | no two-machine session; the static facts say the server sends both commands to every client | online coop, P2SR on the guest, `p2sr_debug_events 1`: one `coop_level_resume` after each load and one `coop_level_transition` at each level's end |
 | ICvar slots 19 and 20 and the two commands on Linux (#395) | no Linux binaries on this host | `libvstdlib.so`'s `CCvar` vtable slots 19/20 and the command names in `client.so` |

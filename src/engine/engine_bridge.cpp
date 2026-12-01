@@ -774,6 +774,7 @@ namespace p2sr {
 
 		set_debug_events( 0 );
 		remove_coop_level_timing( );
+		remove_client_buttons( );
 		m_console_capture.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );
@@ -958,9 +959,13 @@ namespace p2sr {
 		}
 
 		// the players come from the server's last tick. a coop guest doesn't
-		// see the server, so its players stay unknown; its events come from
-		// the client's entities instead (coop_bridge.cpp).
-		if( m_server_active ) {
+		// see the server: its players come from the client's entities and
+		// its button commands instead, as do its events (coop_bridge.cpp,
+		// #428). p2sr_debug_client_player reads a splitscreen slot that way.
+		if( in_game && ( m_client_view_slot >= 0 || ( role == coop_role_t::guest && !m_server_active ) ) ) {
+			client_players( m_client_view_slot, state.m_player, state.m_partner );
+			m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
+		} else if( m_server_active ) {
 			std::int32_t local = 0;
 			if( state.m_splitscreen ) {
 				const int slot = m_engine_client->GetActiveSplitScreenPlayerSlot( );

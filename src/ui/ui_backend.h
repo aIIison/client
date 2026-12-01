@@ -242,22 +242,14 @@ namespace p2sr {
 		// the window thread's input, consumed when the UI wants it.
 		bool push_input( const os::input_event_t& event ) noexcept;
 
-		// keys no open screen took go to one listener first (the gameplay
-		// hotkeys): ui_key is RmlUi's key identifier, down is false on release.
-		// it returns true to keep the key from the game. called on the window
-		// thread, the game's main thread. null removes it.
-		using key_listener_fn_t = bool ( * )( void* context, std::int32_t ui_key, bool down );
-		void set_key_listener( key_listener_fn_t listener, void* context ) noexcept {
-			m_key_listener_context = context;
-			m_key_listener         = listener;
-		}
-
 		// keys that act over every screen and over the game (the console
 		// key, #276) go to one listener before anything else, except while a
-		// key capture waits for a key: the same arguments and answer as the
-		// key listener's. called on the window thread when no screen is open,
-		// on the presenting thread otherwise, so it only sets flags. null
-		// removes it.
+		// key capture waits for a key: ui_key is RmlUi's key identifier, down
+		// is false on release, and it returns true to keep the key from the
+		// game and the screens. called on the window thread when no screen
+		// is open, on the presenting thread otherwise, so it only sets flags.
+		// null removes it.
+		using key_listener_fn_t = bool ( * )( void* context, std::int32_t ui_key, bool down );
 		void set_shortcut_listener( key_listener_fn_t listener, void* context ) noexcept {
 			m_shortcut_listener_context.store( context, std::memory_order_relaxed );
 			m_shortcut_listener.store( listener, std::memory_order_release );
@@ -291,6 +283,11 @@ namespace p2sr {
 		// order, each counting from the one before. Time, not frames: a
 		// hidden game's frame rate swings from thousands to a handful.
 		void request_capture( const char* path, std::uint32_t delay_ms );
+
+		// the game's window (os/window.h), null before it is known.
+		void* window( ) const noexcept {
+			return m_window;
+		}
 
 		// the game tests' click check (#277): the next frame writes a report of
 		// the documents shown, top first, and, for every clickable element
@@ -429,8 +426,6 @@ namespace p2sr {
 		std::vector< ui_command_t > m_commands;
 		std::atomic_bool            m_has_commands{ };
 
-		key_listener_fn_t                m_key_listener{ };
-		void*                            m_key_listener_context{ };
 		std::atomic< key_listener_fn_t > m_shortcut_listener{ };
 		std::atomic< void* >             m_shortcut_listener_context{ };
 

@@ -75,6 +75,15 @@ namespace p2sr {
 					UiBackend::instance( ).request_capture( ( g_client.m_user_data + "/logs/" + name + ".bmp" ).c_str( ), 0 );
 				console_print( ok ? "[p2sr] test capture: logs/%s.bmp\n" : "[p2sr] test capture: %s isn't a name of letters, digits, - and _\n", name );
 			} );
+		// p2sr_test_key <letter>: a press and release of a letter key posted
+		// to the game's window, so a game test shows a game bind running
+		// (tests/game/binds.cfg, #424) without anyone's keyboard or focus.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_key", "Press and let go of a letter key in the game's window (test mode only): p2sr_test_key <a-z>.", []( const sdk::CCommand& command ) {
+				const char* key = command.Arg( 1 );
+				const bool  ok  = key[ 0 ] && !key[ 1 ] && os::post_letter_key( UiBackend::instance( ).window( ), key[ 0 ] );
+				console_print( ok ? "[p2sr] test key: %s pressed\n" : "[p2sr] test key: %s couldn't be pressed (one letter, a to z; Windows only until #440)\n", key );
+			} );
 		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
 		// game tests (tests/game/cm_browser.cfg).
 		client.m_engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.", []( const sdk::CCommand& command ) {
@@ -181,16 +190,17 @@ namespace p2sr {
 			else
 				console_print( "[p2sr] modpacks: no modpack %s in the list, or no number of places\n", command.Arg( 1 ) );
 		} );
-		// p2sr_restart: the restart key's command, answered by the restart feature.
+		// p2sr_restart: what the Restart bind runs, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
 			g_client.m_restart.request( );
 		} );
-		// p2sr_hotkey: a gameplay key's action as its press runs it, by its
-		// setting, for game tests (tests/game/practice_keys.cfg).
-		client.m_engine.add_command( "p2sr_hotkey", "Run a gameplay key's action as if its key went down: p2sr_hotkey <key setting>.", []( const sdk::CCommand& command ) {
-			if( !g_client.m_hotkeys.press( g_client.m_config.find( command.Arg( 1 ) ) ) )
-				console_print( "[p2sr] p2sr_hotkey: %s isn't a bound key setting, or keys can't act now\n", command.Arg( 1 ) );
-		} );
+		// p2sr_practice: the practice actions the Binds page binds to keys
+		// (#424), each with its slot from Settings and a toast.
+		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits.",
+		                             []( const sdk::CCommand& command ) {
+			                             if( !g_client.m_practice_tools.action( command.Arg( 1 ) ) )
+				                             console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );
+		                             } );
 		// p2sr_compare: what the timer's splits compare against
 		// (timer_compare); run <row> picks that row of the loaded chamber's
 		// Board tab, as its Compare button does (#304).
@@ -283,6 +293,16 @@ namespace p2sr {
 			char line[ 512 ];
 			g_client.m_hud.format_splits( line, sizeof( line ) );
 			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
+		} );
+		// p2sr_hud_values: the HUD's timer, speed and lit keys in a line,
+		// for the game tests (tests/game/coop_guest_hud.cfg, #428).
+		client.m_engine.add_command( "p2sr_hud_values", "Print what the HUD shows: shown, time, delta, comparison, speed and the lit keys.", []( const sdk::CCommand& ) {
+			const hud::Hud& hud = g_client.m_hud;
+			char            keys[ hud::Hud::key_count + 1 ]{ };
+			for( std::size_t index = 0; index < hud::Hud::key_count; ++index )
+				keys[ index ] = hud.key( index ) ? "FLBRJDPS"[ index ] : '-';
+			console_print( "[p2sr] hud values: shown %d, time %s, delta %s, %s, speed %d, keys %s\n", hud.visible( ) ? 1 : 0, hud.time_text( ), hud.delta_text( )[ 0 ] ? hud.delta_text( ) : "none",
+			               hud.comparison_text( )[ 0 ] ? hud.comparison_text( ) : "no comparison", hud.speed( ), keys );
 		} );
 		// p2sr_menu: what the main menu's Continue card and Recent PBs show,
 		// for the game tests (tests/game/menu_board_pb.cfg).

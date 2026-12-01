@@ -52,8 +52,8 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleTriggers::SampleTriggers( Ui& ui, Config& config, settings::SettingsScreen& settings )
-	    : m_ui( ui ), m_config( config ), m_settings( settings ) {
+	SampleTriggers::SampleTriggers( Ui& ui, settings::SettingsScreen& settings )
+	    : m_ui( ui ), m_settings( settings ) {
 	}
 
 	SampleTriggers::~SampleTriggers( ) {
@@ -105,7 +105,6 @@ namespace p2sr::sandbox {
 		UiBackend::instance( ).set_screen_lines( m_lines.get( ) );
 		triggers::tools_sources_t tools{ };
 		tools.m_events    = &m_events;
-		tools.m_config    = &m_config;
 		tools.m_ui        = &m_ui;
 		tools.m_state     = &m_state;
 		tools.m_user_data = m_folder.c_str( );

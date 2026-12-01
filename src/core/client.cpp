@@ -226,8 +226,8 @@ namespace p2sr {
 		m_leaderboard_guard.remove( );
 		// the badge goes to the HUD and the menu, so it goes before them.
 		m_run_mode.remove( );
-		// the trigger tools hold hotkey bindings, world shapes and a page in
-		// Settings, so they go before the hotkeys, the settings and the UI.
+		// the trigger tools hold world shapes and a page in Settings, so they
+		// go before the settings and the UI.
 		m_triggers_page.remove( );
 		m_trigger_tools.remove( );
 		// About sits in Settings' navigation like the pages above.
@@ -303,13 +303,9 @@ namespace p2sr {
 		m_base_triggers.stop( );
 		// the session stats read the timer's attempts.
 		m_attempts.remove( );
-		// restart reads the timer; the key listener goes before the hotkeys it
-		// calls. at process exit the backend may be gone before the client.
+		// restart reads the timer.
 		m_restart.remove( );
 		m_practice_tools.remove( );
-		if( UiBackend::alive( ) )
-			UiBackend::instance( ).set_key_listener( nullptr, nullptr );
-		m_hotkeys.remove( );
 		// the ghost reads the timer, so it goes before it; its queued writes land first.
 		m_ghost.remove( );
 		// the coop link follows the timer; the bridge, removed first, no longer calls it.

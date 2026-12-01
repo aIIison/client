@@ -377,7 +377,8 @@ namespace p2sr::tests {
 			ConsoleLog                    m_log;
 			bool                          m_have_log{ true };
 			std::string                   m_ran;
-			static constexpr std::int32_t grave_code{ 57 };  // the engine's KEY_BACKQUOTE
+			std::int32_t                  m_also_console{ };  // a second key bound to toggleconsole
+			static constexpr std::int32_t grave_code{ 57 };   // the engine's KEY_BACKQUOTE
 		};
 
 		console::console_sources_t fake_sources( Ui& ui, Events& events, Config& config, fake_game_t& game, const std::string& history ) {
@@ -390,9 +391,10 @@ namespace p2sr::tests {
                 auto& game = *static_cast< fake_game_t* >( context );
                 return game.m_have_log ? &game.m_log : nullptr;
 			};
-			sources.m_binding = []( void*, std::int32_t code ) -> const char* {
-				return code == fake_game_t::grave_code ? "toggleconsole" : code == 12 ? "+jump"
-				                                                                      : nullptr;
+			sources.m_binding = []( void* context, std::int32_t code ) -> const char* {
+				if( code == fake_game_t::grave_code || code == static_cast< fake_game_t* >( context )->m_also_console )
+					return "toggleconsole";
+				return code == 12 ? "+jump" : nullptr;
 			};
 			sources.m_run = []( void* context, const char* line ) {
 				static_cast< fake_game_t* >( context )->m_ran += std::string{ line } + ";";
@@ -418,9 +420,8 @@ namespace p2sr::tests {
 			ok = ok && console::Console::on_shortcut( &console, ui_grave, true ) && console::Console::on_shortcut( &console, ui_grave, false ) &&
 			     !console::Console::on_shortcut( &console, ui_key::a, true ) && !console::Console::on_shortcut( &console, ui_key::f1, true );
 
-			// the own key, once the binds are read again.
-			const setting_id_t key = config.find( console::Console::key_setting );
-			ok                     = ok && key != invalid_setting && config.set_key( key, 92 );  // F1's engine code
+			// a key bound to toggleconsole later, once the binds are read again.
+			game.m_also_console = 92;  // F1's engine code
 			for( std::uint32_t frame = 0; frame < console::Console::binding_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
 			ok = ok && console::Console::on_shortcut( &console, ui_key::f1, true );

@@ -191,7 +191,7 @@ src/
   ui/screens/  RML documents per screen
   data/        SQLite store (attempts, PBs, splits), config (`config.cpp`), CM map table
   features/    attempts/  boards/  cm/  coop/  coop_lobby/  demos/  demos_screen/  fullgame/  fullgame_screen/
-               game_options/  ghost/  hotkeys/  hud/  loading/  menu/  pause/  practice_screen/  restart/
+               game_options/  ghost/  hud/  loading/  menu/  pause/  practice_screen/  restart/
                run_mode/  settings/  timer/  triggers/   (the engine side of coop lives in engine/coop_*)
   fixes/       performance fixes (ported from p2boost)
   frontend/    front-end trims: no intro, no background map, stock menu hidden

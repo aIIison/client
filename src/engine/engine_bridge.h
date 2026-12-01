@@ -394,6 +394,8 @@ namespace p2sr {
 		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugCoopCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL DebugClientPlayerCommand( const sdk::CCommand& command );
+		static void P2SR_CDECL ButtonCommand( const sdk::CCommand& command );
 		// coop level timing (#395): the game's transition commands, wrapped,
 		// and every ConVar change (coop_bridge.cpp).
 		static void P2SR_CDECL TransitionVideoCommand( const sdk::CCommand& command );
@@ -447,6 +449,10 @@ namespace p2sr {
 			std::int32_t               m_portal_secondary{ -1 };  // CProp_Portal m_bIsPortal2
 			std::int32_t               m_portal_activated{ -1 };  // CProp_Portal m_bActivated
 			std::int32_t               m_portal_fired_by{ -1 };   // CProp_Portal m_hFiredByPlayer
+			std::int32_t               m_local_origin{ -1 };      // CPortal_Player portallocaldata.m_vecOrigin (#428)
+			std::int32_t               m_other_origin{ -1 };      // CPortal_Player portalnonlocaldata.m_vecOrigin
+			std::int32_t               m_velocity{ -1 };          // CPortal_Player m_vecVelocity[0], the local player's
+			std::int32_t               m_flags{ -1 };             // CPortal_Player m_fFlags
 		};
 
 		// one of the local player's portals and where it was last seen.
@@ -456,15 +462,20 @@ namespace p2sr {
 		};
 
 		// coop_bridge.cpp
-		void         install_coop( );
-		void         install_coop_level_timing( );
-		void         remove_coop_level_timing( );
-		bool         coop_level_timed( ) const noexcept;
-		void         coop_frame( bool playing );
-		void         coop_game_frame( );
-		void         guest_frame( );
-		void         guest_portals( const void* player, std::int32_t local, std::int32_t tick );
-		void         guest_flags( const void* player, std::int32_t tick );
+		void install_coop( );
+		void install_coop_level_timing( );
+		void remove_coop_level_timing( );
+		bool coop_level_timed( ) const noexcept;
+		void coop_frame( bool playing );
+		void coop_game_frame( );
+		void guest_frame( );
+		void guest_portals( const void* player, std::int32_t local, std::int32_t tick );
+		void guest_flags( const void* player, std::int32_t tick );
+		void install_client_buttons( );
+		void remove_client_buttons( );
+		// the players as the client sees them: the local one (slot's) with
+		// its own buttons, the other at its networked position (#428).
+		void         client_players( std::int32_t slot, player_state_t& player, player_state_t& partner );
 		void         on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
 		void*        client_entity( std::int32_t index ) const noexcept;
 		std::int32_t end_node_model( ) const noexcept;
@@ -595,6 +606,14 @@ namespace p2sr {
 		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
 		const con_var_t* m_primary_fullscreen{ };
 		bool             m_change_callback{ };  // ConVarChanged is installed
+
+		// a guest's own players (coop_bridge.cpp, #428): its buttons from
+		// the client's button commands, wrapped ('+' then '-' per button),
+		// and, for the game test, a splitscreen slot read the guest's way.
+		ClientButtons m_client_buttons;
+		CommandWrap   m_button_wraps[ client_button_count * 2 ];
+		bool          m_buttons_wrapped{ };
+		std::int32_t  m_client_view_slot{ -1 };  // p2sr_debug_client_player; -1 off
 	};
 
 }

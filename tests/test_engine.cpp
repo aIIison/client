@@ -269,6 +269,54 @@ namespace p2sr::tests {
 			return !cm_end_flags_from_skin( 4, flags ) && !cm_end_flags_from_skin( -1, flags );
 		}
 
+		// a guest's buttons from its button commands (#428): two keys hold a
+		// button until both let go, a press and release within one frame is
+		// still seen once, a release typed at the console lets go of every
+		// key, and each splitscreen slot keeps its own.
+		bool test_client_buttons( ) {
+			std::size_t jump{ }, forward{ };
+			bool        down{ }, up{ true };
+			const bool  names = parse_button_command( "+jump", jump, down ) && down && parse_button_command( "-forward", forward, up ) && !up &&
+			                   client_buttons[ jump ].m_bit == button_jump && client_buttons[ forward ].m_bit == button_forward && !parse_button_command( "+jumpy", jump, down ) &&
+			                   !parse_button_command( "jump", jump, down ) && !parse_button_command( nullptr, jump, down );
+
+			ClientButtons buttons;
+			// W and Up both on +forward: held until both are up.
+			buttons.command( 0, forward, true, "87" );
+			buttons.command( 0, forward, true, "88" );
+			buttons.command( 0, forward, false, "87" );
+			const bool two_keys = buttons.held( 0 ) == button_forward;
+			buttons.command( 0, forward, false, "88" );
+			const bool released = buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == button_forward && buttons.take_seen( 0 ) == 0;
+
+			// a scroll-wheel jump: down and up between two frames.
+			buttons.command( 0, jump, true, "112" );
+			buttons.command( 0, jump, false, "112" );
+			const bool scroll = buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == button_jump && buttons.take_seen( 0 ) == 0;
+
+			// typed: "+jump" then "-jump" with no key; a typed release lets go of a key too.
+			buttons.command( 0, jump, true, nullptr );
+			const bool typed = buttons.held( 0 ) == button_jump;
+			buttons.command( 0, forward, true, "87" );
+			buttons.command( 0, forward, false, "" );
+			buttons.command( 0, jump, false, "" );
+			const bool unstuck = buttons.held( 0 ) == 0;
+
+			// slot 1 (cmd2) apart from slot 0; a bad slot or button changes nothing.
+			buttons.take_seen( 0 );
+			buttons.command( 1, jump, true, "5" );
+			buttons.command( 2, jump, true, "5" );
+			buttons.command( 0, client_button_count, true, "5" );
+			const bool slots = buttons.held( 1 ) == button_jump && buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == 0 && buttons.take_seen( 1 ) == button_jump;
+
+			const bool move = button_move( button_forward, button_forward, button_back ) == 1.0f && button_move( button_back, button_forward, button_back ) == -1.0f &&
+			                  button_move( button_forward | button_back, button_forward, button_back ) == 0.0f;
+			if( !( names && two_keys && released && scroll && typed && unstuck && slots && move ) )
+				std::printf( "  names=%d two_keys=%d released=%d scroll=%d typed=%d unstuck=%d slots=%d move=%d\n", names, two_keys, released, scroll, typed, unstuck, slots, move );
+
+			return names && two_keys && released && scroll && typed && unstuck && slots && move;
+		}
+
 		// networked fields from synthetic receive tables: own fields first,
 		// nested offsets add up, a path walks into an embedded table.
 		bool test_recv_prop_offset( ) {
@@ -1333,6 +1381,7 @@ namespace p2sr::tests {
 		    { "ticks_from_seconds", test_ticks_from_seconds },
 		    { "ticks_from_centiseconds", test_ticks_from_centiseconds },
 		    { "cm_end_flags", test_cm_end_flags },
+		    { "client_buttons", test_client_buttons },
 		    { "recv_prop_offset", test_recv_prop_offset },
 		    { "find_client_class", test_find_client_class },
 		    { "coop_text", test_coop_text },
