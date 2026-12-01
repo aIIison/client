@@ -262,7 +262,12 @@ namespace p2sr::tests {
 			const bool refused = !MapFromChallenge::forward_line( popup_command_t{ "map" }.command( ), line, sizeof( line ) ) &&
 			                     !MapFromChallenge::forward_line( popup_command_t{ "map", "a;quit" }.command( ), line, sizeof( line ) ) &&
 			                     !MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, 12 );
-			return menu && level && cm && loading && forward && two && refused;
+			// the match session's own map, and what only looks like it.
+			const bool session = MapFromChallenge::session_map( popup_command_t{ "map", "sp_a1_intro4", "reserved" }.command( ) ) &&
+			                     !MapFromChallenge::session_map( popup_command_t{ "map", "sp_a1_intro4" }.command( ) ) &&
+			                     !MapFromChallenge::session_map( popup_command_t{ "map", "reserved" }.command( ) ) &&
+			                     !MapFromChallenge::session_map( popup_command_t{ "map", "sp_a1_intro4", "x" }.command( ) );
+			return menu && level && cm && loading && forward && two && refused && session;
 		}
 
 		// in challenge mode the call is re-run as disconnect; map, and that
@@ -307,8 +312,13 @@ namespace p2sr::tests {
 			engine.m_state.m_challenge_mode = false;
 			map.m_callback( popup_command_t{ "map", "sp_a1_intro5" }.command( ) );
 			const bool plain = map_cvar_t::calls == 2 && engine.m_commands.size( ) == 1;
+			// a new challenge mode session's own map, started from inside a
+			// chamber, goes through as it was (#343).
+			engine.m_state.m_challenge_mode = true;
+			map.m_callback( popup_command_t{ "map", "sp_a1_intro5", "reserved" }.command( ) );
+			const bool session = map_cvar_t::calls == 3 && engine.m_commands.size( ) == 1 && wrap.forwarded( ) == 1;
 			wrap.remove( );
-			return forwarded && through && plain && map.m_callback == &map_cvar_t::map;
+			return forwarded && through && plain && session && map.m_callback == &map_cvar_t::map;
 		}
 
 		constexpr test_t tests[]{

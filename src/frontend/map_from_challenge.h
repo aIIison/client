@@ -15,7 +15,8 @@ namespace p2sr {
 	// is why the client's own map starts run `disconnect; map` (#140). This
 	// wraps the engine's `map` command (CommandWrap, as hide_cm_popup does)
 	// and turns such a call into `disconnect; map <same arguments>`; any other
-	// `map` goes through unchanged. Everything on the game thread.
+	// `map` goes through unchanged, and so does the match session's own (a
+	// chamber started from inside one, #343). Everything on the game thread.
 	class MapFromChallenge {
 	public:
 		using cvar_fn_t   = sdk::ICvar* (*)( void* context );
@@ -33,6 +34,11 @@ namespace p2sr {
 
 		// whether a `map` now has to leave the challenge mode map first.
 		static bool needs_disconnect( const game_state_t& state ) noexcept;
+
+		// the match session's own `map <name> reserved`, which the server
+		// runs when a new session starts its map (docs/re/frontend.md): a
+		// disconnect before it would end that session too (#343).
+		static bool session_map( const sdk::CCommand& command ) noexcept;
 
 		// the command line that leaves the map, then runs the same `map`:
 		// "disconnect; map <arguments>". false when it doesn't fit in size, or
