@@ -5,6 +5,7 @@
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
+#include "run_saves.h"
 #include "store.h"
 #include "ui.h"
 #include "screen_shared.h"
@@ -14,13 +15,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <thread>
 
 // the Fullgame screen the main menu opens: speedrun.com's categories in
 // three groups (Full game, Chapters, Courses), the selected one's PB, sum
 // of best and attempts, single player's start choice (a new game or one of
-// the client's run saves), Play, Practice and Continue (the game's newest
-// save). Play starts a timed run of the category in the current mode;
-// Practice switches to practice mode first. A coop category needs a
+// the client's run saves) with what sets those saves up (the player's own
+// copied in, or one made in a new game), Play, Practice and Continue (the
+// game's newest save). Play starts a timed run of the category in the
+// current mode; Practice switches to practice mode first. A coop category needs a
 // partner, so it goes to the coop lobby for a campaign run instead of
 // starting the map. What it does to the game goes through
 // fullgame_actions_t, which the client provides. Built when it opens; while
@@ -71,14 +74,24 @@ namespace p2sr::fullgame {
 		bool         m_available;  // a new game always; a save once the client has it
 	};
 
-	// which start choices the client can start from, in start_choices'
-	// order: a new game always, a save when its file is there.
-	using saves_found_t = std::array< bool, start_choice_count >;
+	// one run save as the start card's save list shows it.
+	struct save_row_t {
+		std::int32_t m_index;  // into start_choices
+		char         m_name[ 32 ];
+		bool         m_ready;         // the client has it: the start choice can be picked
+		char         m_status[ 96 ];  // "Made 3 days ago", "Not set up yet", ...
+		bool         m_own;           // the game's save folder has one: Use your save copies it
+		bool         m_busy;          // a copy or a make is under way: both buttons wait
+	};
 
-	// the run saves (#393) in run_saves, the client's folder for them; a
-	// folder that is null, empty or missing has none. It reads the folder,
-	// so it runs when the screen opens, never per frame.
-	saves_found_t find_run_saves( const char* run_saves );
+	// what the screen is doing to the run saves, for their rows.
+	struct save_work_t {
+		std::int32_t m_copying;  // the start choice being copied in, or -1
+		std::int32_t m_making;   // the start choice being made in a new game, or -1
+	};
+
+	// what the start choice says when a save it needs isn't set up.
+	inline constexpr const char* save_missing_text{ "Set up that save first: use your own or make one." };
 
 	struct menu_view_t {
 		std::int32_t                                  m_group;       // the selected category's group_t
@@ -95,8 +108,8 @@ namespace p2sr::fullgame {
 		std::array< start_row_t, start_choice_count > m_starts;
 		std::size_t                                   m_start_count;
 		std::int32_t                                  m_start;  // the chosen start, into start_choices
-		bool                                          m_has_start_note;
-		char                                          m_start_note[ 640 ];  // where to put the saves the client doesn't have
+		std::array< save_row_t, start_choice_count >  m_saves;  // the starts that load a save
+		std::size_t                                   m_save_count;
 		bool                                          m_playable;           // Play and Practice can start it
 		char                                          m_unavailable[ 96 ];  // why not, when not
 		bool                                          m_has_continue;
@@ -106,10 +119,11 @@ namespace p2sr::fullgame {
 	// the view from the store: the current category's group and that
 	// group's categories (experimental ones only with experimental), the
 	// current one's PB, sum of best and attempts, the start choice with the
-	// saves the client has (found; run_saves is their folder, which the
-	// note names), and the save Continue loads.
-	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const char* run_saves,
-	                      const save_t& save, menu_view_t& view );
+	// saves the client has (found) and the player's own in the game's save
+	// folder (own), what is being done to them (work), and the save
+	// Continue loads.
+	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const run_saves_t& found, const own_saves_t& own,
+	                      const save_work_t& work, const save_t& save, menu_view_t& view );
 
 	// what the screen asks of the client. any may be null.
 	struct fullgame_actions_t {
@@ -121,6 +135,9 @@ namespace p2sr::fullgame {
 		// game hosts its partner already, else through the coop lobby
 		// (#390). category is its name for the lobby; practice as for m_start.
 		bool ( *m_coop_lobby )( void* context, const char* map, const char* category, bool practice );
+		// save the running game under this name with the game's own save,
+		// which the save redirect (#393) writes into the client's folder.
+		bool ( *m_save )( void* context, const char* save );
 		void* m_context;
 	};
 
@@ -136,7 +153,7 @@ namespace p2sr::fullgame {
 			Config*            m_config;     // the category and start (the fullgame timer's settings); may be null: the defaults
 			Events*            m_events;     // may be null: it never closes by itself
 			const char*        m_saves;      // the game's save folder; null or empty: no Continue
-			const char*        m_run_saves;  // the client's run save folder (#393); null or empty: no save starts
+			const char*        m_run_saves;  // the client's run save folder (#393); null or empty: no save starts or setup
 			fullgame_actions_t m_actions;
 		};
 
@@ -171,6 +188,18 @@ namespace p2sr::fullgame {
 		// a start choice the client can start from; else it says why not.
 		bool select_start( std::int32_t index );
 
+		// Use your save: copies the player's own save of that start from the
+		// game's save folder into the client's, on a worker; the screen says
+		// how it went once it's done.
+		bool use_save( std::int32_t index );
+		// Make one: starts a new game in the current mode and, where the
+		// save belongs (save_points), saves it with the game's own save.
+		bool make_save( std::int32_t index );
+		// whether a copy is still under way.
+		bool copying( ) const noexcept {
+			return m_copying >= 0;
+		}
+
 		// the selected category from its start (a map, a run save or the
 		// coop lobby): Play as a timed run in the current mode, Practice in
 		// practice mode.
@@ -190,19 +219,36 @@ namespace p2sr::fullgame {
 		void                  publish( );
 		void                  notice( const char* text );
 		bool                  launch( bool practice );
+		void                  finish_copy( );
+		void                  stop_making( const char* text, toast_t kind );
 
 		static void on_frame( void* context, const frame_event_t& event );
+		// while a save is being made.
+		static void on_input( void* context, const entity_input_event_t& event );
+		static void on_map( void* context, const map_loaded_event_t& event );
+		static void on_save_frame( void* context, const frame_event_t& event );
 
 		std::atomic_bool m_enabled{ true };
 
-		sources_t     m_sources{ };
-		std::string   m_saves;
-		std::string   m_run_saves;
-		ui_model_t    m_model{ invalid_model };
-		bool          m_open{ };
-		bool          m_installed{ };
-		save_t        m_save{ };
-		saves_found_t m_found{ };
+		sources_t   m_sources{ };
+		std::string m_saves;
+		std::string m_run_saves;
+		ui_model_t  m_model{ invalid_model };
+		bool        m_open{ };
+		bool        m_installed{ };
+		save_t      m_save{ };
+		run_saves_t m_found{ };
+		own_saves_t m_own{ };
+
+		// Use your save's worker: it only reads the player's file and writes
+		// the client's; the result waits in m_copy_result for the game thread.
+		std::thread                 m_copy;
+		std::int32_t                m_copying{ -1 };
+		std::atomic< std::int32_t > m_copy_result{ -1 };  // an import_result_t once done
+
+		// Make one: the start being made, and whether its save point passed.
+		std::int32_t m_making{ -1 };
+		bool         m_save_due{ };
 
 		// bound values.
 		menu_view_t     m_view{ };

@@ -25,6 +25,31 @@ namespace p2sr::fullgame {
 		    { "available", ui_value_t::toggle, offsetof( start_row_t, m_available ), 0 },
 		};
 
+		const ui_field_t save_fields[]{
+		    { "index", ui_value_t::integer, offsetof( save_row_t, m_index ), 0 },
+		    { "name", ui_value_t::text, offsetof( save_row_t, m_name ), sizeof( save_row_t::m_name ) },
+		    { "ready", ui_value_t::toggle, offsetof( save_row_t, m_ready ), 0 },
+		    { "status", ui_value_t::text, offsetof( save_row_t, m_status ), sizeof( save_row_t::m_status ) },
+		    { "own", ui_value_t::toggle, offsetof( save_row_t, m_own ), 0 },
+		    { "busy", ui_value_t::toggle, offsetof( save_row_t, m_busy ), 0 },
+		};
+
+		// what a finished copy tells the player.
+		const char* import_text( import_result_t result ) noexcept {
+			switch( result ) {
+			case import_result_t::copied:
+				return "Your save is set up as the run's start";
+			case import_result_t::not_a_save:
+				return "That file isn't a Portal 2 save";
+			case import_result_t::other_map:
+				return "That save isn't on the first map, so a run can't start from it";
+			case import_result_t::unwritable:
+				return "The client couldn't write the save into its folder";
+			default:
+				return "Your save couldn't be read";
+			}
+		}
+
 		// a category is offered unless it is experimental and the switch is off.
 		bool offered( const category_t& category, bool experimental ) noexcept {
 			return !category.m_experimental || experimental;
@@ -109,23 +134,8 @@ namespace p2sr::fullgame {
 		return category.m_start_choice && to_the_end ? group_t::full_game : group_t::chapters;
 	}
 
-	saves_found_t find_run_saves( const char* run_saves ) {
-		saves_found_t found{ };
-		for( std::size_t index = 0; index < start_choice_count; ++index ) {
-			const char* save = start_choices[ index ].m_save;
-			found[ index ]   = !save;
-			if( !save || !run_saves || !run_saves[ 0 ] )
-				continue;
-
-			std::error_code error;
-			found[ index ] = std::filesystem::is_regular_file( std::filesystem::u8path( run_saves ) / ( std::string{ save } + ".sav" ), error );
-		}
-
-		return found;
-	}
-
-	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const char* run_saves,
-	                      const save_t& save, menu_view_t& view ) {
+	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const run_saves_t& found, const own_saves_t& own,
+	                      const save_work_t& work, const save_t& save, menu_view_t& view ) {
 		view            = { };
 		view.m_category = -1;
 		view.m_group    = static_cast< std::int32_t >( category_group( current ) );
@@ -163,32 +173,39 @@ namespace p2sr::fullgame {
 		} );
 
 		// single player's start: every choice, a save's only once the client
-		// has it, with where to put the ones it doesn't.
+		// has it; each save with how it is set up.
 		view.m_start_choice = current.m_start_choice;
 		view.m_start        = static_cast< std::int32_t >( &start - start_choices );
-		std::size_t used    = 0;
 		for( std::size_t index = 0; index < start_choice_count; ++index ) {
 			const start_choice_t& choice = start_choices[ index ];
 			start_row_t&          row    = view.m_starts[ view.m_start_count++ ];
 			row.m_index                  = static_cast< std::int32_t >( index );
-			row.m_available              = found[ index ];
+			row.m_available              = found[ index ].m_found;
 			copy_text( row.m_name, choice.m_name );
-			if( found[ index ] || used >= sizeof( view.m_start_note ) )
+			if( !choice.m_save )
 				continue;
 
-			// the file it would be, with the OS's own separators.
-			char*             note = view.m_start_note + used;
-			const std::size_t room = sizeof( view.m_start_note ) - used;
-			int               written{ };
-			if( run_saves && run_saves[ 0 ] ) {
-				const std::string file = ( std::filesystem::u8path( run_saves ) / ( std::string{ choice.m_save } + ".sav" ) ).make_preferred( ).u8string( );
-				written                = std::snprintf( note, room, "%sNo %s yet: copy one to %s.", used ? " " : "", choice.m_name, file.c_str( ) );
+			save_row_t& entry = view.m_saves[ view.m_save_count++ ];
+			entry.m_index     = row.m_index;
+			entry.m_ready     = found[ index ].m_found;
+			entry.m_own       = own[ index ].m_found;
+			entry.m_busy      = work.m_copying >= 0 || work.m_making >= 0;
+			copy_text( entry.m_name, choice.m_name );
+			char ago[ 32 ]{ };
+			if( work.m_copying == row.m_index ) {
+				copy_text( entry.m_status, "Copying your save\xE2\x80\xA6" );
+			} else if( work.m_making == row.m_index ) {
+				copy_text( entry.m_status, "Play the intro: it saves before the run's start." );
+			} else if( entry.m_ready ) {
+				display::format_ago( found[ index ].m_age_seconds, ago, sizeof( ago ) );
+				std::snprintf( entry.m_status, sizeof( entry.m_status ), "Made %s", ago );
+			} else if( entry.m_own ) {
+				display::format_ago( own[ index ].m_age_seconds, ago, sizeof( ago ) );
+				std::snprintf( entry.m_status, sizeof( entry.m_status ), "Not set up. Your game has one, made %s.", ago );
 			} else {
-				written = std::snprintf( note, room, "%sNo %s: the client's run saves aren't available.", used ? " " : "", choice.m_name );
+				copy_text( entry.m_status, "Not set up yet. Make one in a new game." );
 			}
-			used += written > 0 ? static_cast< std::size_t >( written ) : 0;
 		}
-		view.m_has_start_note = view.m_start_choice && used > 0;
 
 		// Solo Co-op runs need splitscreen starts (#401).
 		view.m_playable = current.m_session != session_t::splitscreen;
@@ -236,13 +253,13 @@ namespace p2sr::fullgame {
 		             ui.bind_toggle( m_model, "has_pb", &view.m_has_pb ) && ui.bind_toggle( m_model, "has_sum_of_best", &view.m_has_sum_of_best ) &&
 		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) && ui.bind_integer( m_model, "category", &view.m_category ) &&
 		             ui.bind_integer( m_model, "group", &view.m_group ) && ui.bind_toggle( m_model, "start_choice", &view.m_start_choice ) &&
-		             ui.bind_integer( m_model, "start", &view.m_start ) && ui.bind_toggle( m_model, "has_start_note", &view.m_has_start_note ) &&
-		             text( "start_note", view.m_start_note, sizeof( view.m_start_note ) ) && ui.bind_toggle( m_model, "playable", &view.m_playable ) &&
+		             ui.bind_integer( m_model, "start", &view.m_start ) && ui.bind_toggle( m_model, "playable", &view.m_playable ) &&
 		             text( "unavailable", view.m_unavailable, sizeof( view.m_unavailable ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
 		             text( "continue", view.m_continue, sizeof( view.m_continue ) ) &&
 		             list( "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ), view.m_categories.data( ), sizeof( category_row_t ),
 		                   &view.m_category_count ) &&
-		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ), view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count );
+		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ), view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count ) &&
+		             list( "saves", save_fields, sizeof( save_fields ) / sizeof( save_fields[ 0 ] ), view.m_saves.data( ), sizeof( save_row_t ), &view.m_save_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -261,6 +278,16 @@ namespace p2sr::fullgame {
 			std::int32_t index{ };
 			if( argument_number( arguments, count, index ) )
 				static_cast< FullgameScreen* >( context )->select_start( index );
+		} );
+		event( "use_save", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) )
+				static_cast< FullgameScreen* >( context )->use_save( index );
+		} );
+		event( "make_save", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) )
+				static_cast< FullgameScreen* >( context )->make_save( index );
 		} );
 		event( "play", []( void* context, const char* const*, std::size_t ) {
 			static_cast< FullgameScreen* >( context )->play( );
@@ -287,6 +314,13 @@ namespace p2sr::fullgame {
 	}
 
 	void FullgameScreen::remove( ) {
+		// a copy under way finishes first: it only touches files.
+		if( m_copy.joinable( ) )
+			m_copy.join( );
+		m_copying = -1;
+		m_copy_result.store( -1, std::memory_order_relaxed );
+		m_making   = -1;
+		m_save_due = false;
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 		if( m_sources.m_ui && m_model != invalid_model ) {
@@ -324,9 +358,12 @@ namespace p2sr::fullgame {
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
-		// the save folders are read once per opening.
+		// the save folders are read once per opening; a copy that finished
+		// while it was closed reports now.
 		m_save  = newest_save( m_saves.c_str( ) );
 		m_found = find_run_saves( m_run_saves.c_str( ) );
+		m_own   = find_own_saves( m_saves.c_str( ) );
+		finish_copy( );
 		refresh( );
 		if( m_open )
 			return true;
@@ -350,7 +387,7 @@ namespace p2sr::fullgame {
 	void FullgameScreen::refresh( ) {
 		const category_t& category = current( );
 		if( m_sources.m_store )
-			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_run_saves.c_str( ), m_save, m_view );
+			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_own, { m_copying, m_making }, m_save, m_view );
 		m_backdrop.select( category_picture_map( category ) );
 		publish( );
 	}
@@ -395,8 +432,8 @@ namespace p2sr::fullgame {
 		const setting_id_t setting = config ? config->find( start_setting ) : invalid_setting;
 		if( index < 0 || static_cast< std::size_t >( index ) >= start_choice_count || setting == invalid_setting )
 			return false;
-		if( !m_found[ static_cast< std::size_t >( index ) ] ) {
-			notice( m_view.m_start_note );
+		if( !m_found[ static_cast< std::size_t >( index ) ].m_found ) {
+			notice( save_missing_text );
 			return false;
 		}
 
@@ -405,6 +442,138 @@ namespace p2sr::fullgame {
 		refresh( );
 
 		return true;
+	}
+
+	// the game's save folder is only read: the worker copies the file the
+	// list found into the client's folder, after checking it.
+	bool FullgameScreen::use_save( std::int32_t index ) {
+		if( index < 0 || static_cast< std::size_t >( index ) >= start_choice_count || !start_choices[ index ].m_save || copying( ) || m_making >= 0 )
+			return false;
+
+		const own_save_t& own = m_own[ static_cast< std::size_t >( index ) ];
+		if( !own.m_found || m_run_saves.empty( ) ) {
+			notice( "Your game's saves have none of these" );
+			return false;
+		}
+
+		if( m_copy.joinable( ) )
+			m_copy.join( );
+		m_copying = index;
+		m_copy_result.store( -1, std::memory_order_relaxed );
+		m_copy = std::thread{ [ this, source = own.m_path, run_saves = m_run_saves, name = std::string{ start_choices[ index ].m_save } ] {
+			const import_result_t result = import_save( source, run_saves.c_str( ), name.c_str( ) );
+			m_copy_result.store( static_cast< std::int32_t >( result ), std::memory_order_release );
+		} };
+		refresh( );
+
+		return true;
+	}
+
+	// on the game thread, once the worker is done: the save becomes the
+	// start when it was copied.
+	void FullgameScreen::finish_copy( ) {
+		const std::int32_t result = m_copy_result.load( std::memory_order_acquire );
+		if( m_copying < 0 || result < 0 )
+			return;
+
+		m_copy.join( );
+		const std::int32_t index = m_copying;
+		m_copying                = -1;
+		m_copy_result.store( -1, std::memory_order_relaxed );
+		m_found           = find_run_saves( m_run_saves.c_str( ) );
+		const auto copied = static_cast< import_result_t >( result );
+		if( copied == import_result_t::copied )
+			select_start( index );
+		refresh( );
+		if( m_sources.m_ui )
+			m_sources.m_ui->toast( import_text( copied ), copied == import_result_t::copied ? toast_t::success : toast_t::warning );
+	}
+
+	// a new game in the current mode, as New game's Play starts it; the save
+	// point's input then asks for the save (on_input), made between frames.
+	bool FullgameScreen::make_save( std::int32_t index ) {
+		const fullgame_actions_t& actions = m_sources.m_actions;
+		Events*                   events  = m_sources.m_events;
+		if( index < 0 || static_cast< std::size_t >( index ) >= start_choice_count || !start_choices[ index ].m_save || copying( ) || m_making >= 0 )
+			return false;
+		if( !events || !actions.m_save || m_run_saves.empty( ) ) {
+			notice( "The client can't make run saves in this game" );
+			return false;
+		}
+
+		events->add_listener< entity_input_event_t >( &on_input, this );
+		events->add_listener< map_loaded_event_t >( &on_map, this );
+		m_making   = index;
+		m_save_due = false;
+		if( !actions.m_start || !actions.m_start( actions.m_context, run_save_map, false ) ) {
+			stop_making( "The new game couldn't start", toast_t::warning );
+			return false;
+		}
+		refresh( );
+
+		return true;
+	}
+
+	void FullgameScreen::stop_making( const char* text, toast_t kind ) {
+		if( Events* events = m_sources.m_events ) {
+			events->remove_listener< entity_input_event_t >( &on_input, this );
+			events->remove_listener< map_loaded_event_t >( &on_map, this );
+			events->remove_listener< frame_event_t >( &on_save_frame, this );
+		}
+		m_making   = -1;
+		m_save_due = false;
+		refresh( );
+		if( text && m_sources.m_ui )
+			m_sources.m_ui->toast( text, kind );
+	}
+
+	// the save point asks for the save on the next frame, outside the
+	// entity I/O that fired it; the run's own start coming first means the
+	// game was past the point (a later save loaded).
+	void FullgameScreen::on_input( void* context, const entity_input_event_t& event ) {
+		auto* screen = static_cast< FullgameScreen* >( context );
+		if( screen->m_making < 0 || screen->m_save_due )
+			return;
+
+		const auto index = static_cast< std::size_t >( screen->m_making );
+		if( input_matches( save_points[ index ], event.m_target_name, event.m_input_name, event.m_parameter ) ) {
+			screen->m_save_due = screen->m_sources.m_events->add_listener< frame_event_t >( &on_save_frame, screen );
+			if( !screen->m_save_due )
+				screen->stop_making( "The save couldn't be made", toast_t::warning );
+		} else if( input_matches( start_choices[ index ].m_rule, event.m_target_name, event.m_input_name, event.m_parameter ) ) {
+			screen->stop_making( "The game was past the point the save is made at; nothing was saved", toast_t::warning );
+		}
+	}
+
+	// another map: the new game was left.
+	void FullgameScreen::on_map( void* context, const map_loaded_event_t& event ) {
+		auto* screen = static_cast< FullgameScreen* >( context );
+		if( event.m_map && !equal_without_case( event.m_map, run_save_map ) )
+			screen->stop_making( "Another map loaded, so no save was made", toast_t::warning );
+	}
+
+	void FullgameScreen::on_save_frame( void* context, const frame_event_t& ) {
+		auto*                     screen  = static_cast< FullgameScreen* >( context );
+		const fullgame_actions_t& actions = screen->m_sources.m_actions;
+		const std::int32_t        index   = screen->m_making;
+		if( index < 0 )
+			return;
+
+		const start_choice_t& choice = start_choices[ index ];
+		if( !actions.m_save || !actions.m_save( actions.m_context, choice.m_save ) ) {
+			screen->stop_making( "The save couldn't be made", toast_t::warning );
+			return;
+		}
+
+		// the game writes it in the background: the start follows it now,
+		// and the screen finds the file when it next opens.
+		Config*            config  = screen->m_sources.m_config;
+		const setting_id_t setting = config ? config->find( start_setting ) : invalid_setting;
+		if( setting != invalid_setting && config->set_text( setting, choice.m_id ) )
+			config->save( );
+		char text[ 96 ];
+		std::snprintf( text, sizeof( text ), "%s made. Runs start from it now", choice.m_name );
+		screen->stop_making( text, toast_t::success );
 	}
 
 	// how the category's run begins (start_plan): a coop map never starts
@@ -423,8 +592,8 @@ namespace p2sr::fullgame {
 			// never did (the tests' console command).
 			m_found = find_run_saves( m_run_saves.c_str( ) );
 			refresh( );
-			if( !m_found[ static_cast< std::size_t >( &choice - start_choices ) ] ) {
-				notice( m_view.m_start_note );
+			if( !m_found[ static_cast< std::size_t >( &choice - start_choices ) ].m_found ) {
+				notice( save_missing_text );
 				return false;
 			}
 		}
@@ -515,9 +684,13 @@ namespace p2sr::fullgame {
 	// a quick run of selections shows its last category's picture once it settles.
 	void FullgameScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< FullgameScreen* >( context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
 			screen->close( );
-		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			return;
+		}
+
+		screen->finish_copy( );
+		if( screen->m_backdrop.tick( event.m_frame_time ) )
 			screen->publish( );
 	}
 }

@@ -84,6 +84,13 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_fullgame_new", "Play the selected category through the Fullgame screen.", []( const sdk::CCommand& ) {
 			console_print( g_client.m_fullgame_menu.play( ) ? "[p2sr] fullgame screen: playing\n" : "[p2sr] fullgame screen: the run couldn't start\n" );
 		} );
+		// p2sr_fullgame_make_save <start>: the Fullgame screen's Make one for
+		// a start choice's save, for tests/game/vault_save_make.cfg (#398).
+		client.m_engine.add_command( "p2sr_fullgame_make_save", "Make a run save through the Fullgame screen: p2sr_fullgame_make_save container_ride|vault.", []( const sdk::CCommand& command ) {
+			const fullgame::start_choice_t* choice = fullgame::find_start_choice( command.Arg( 1 ) );
+			const bool                      making = choice && g_client.m_fullgame_menu.make_save( static_cast< std::int32_t >( choice - fullgame::start_choices ) );
+			console_print( making ? "[p2sr] fullgame screen: making %s\n" : "[p2sr] fullgame screen: %s can't be made\n", command.Arg( 1 ) );
+		} );
 		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map>.", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
 			console_print( g_client.m_practice.start_map( map ) ? "[p2sr] practice screen: starting %s\n" : "[p2sr] practice screen: %s couldn't start\n", map );

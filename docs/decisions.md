@@ -14,6 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Players set up the Vault and Container Ride saves from the menu
+**Decision:** a player gets a Vault or Container Ride save into the client through menu controls,
+never the console: either their own save, read from the game's save folder only when they choose
+it and copied into the client's folder, or one the client makes in a new game just before the
+run's start. Nothing is ever written, moved or deleted in the game install, and the client neither
+ships nor downloads the community's save files while their licensing isn't cleared. Tests never
+read or copy the player's real saves; they make their own inside a hidden test game.
+**Means:** [#398](https://github.com/aIIison/client/issues/398): the Fullgame screen's start card
+lists both saves with when they were made, *Use your save* (the game's
+`SAVE/<account>/vault.sav` or `containerridesave.sav`, checked as a save of `sp_a1_intro1` and
+copied on a worker) and *Make one* (a new game that saves on the frame after the input just before
+the save's start rule). The old "copy one to <path>" note is gone. docs/re/practice.md, "Save
+files", has the save header and the save points; `tests/game/vault_save_make.ps1` checks Make one
+in game.
+
 ### 2026-12-01 · maintainer · What the client draws in the world must match the menus
 **Decision:** the in-world drawing (trigger zones and their labels, the ghost, practice markers,
 debug drawing) still looked unpolished next to the menus, and has to reach the same quality:

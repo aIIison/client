@@ -26,6 +26,35 @@ namespace p2sr::sandbox {
 		};
 		constexpr std::size_t resets = 37;
 
+		// the start of a Source save of map (fullgame/run_saves.h): what the
+		// screen's check reads.
+		std::string sample_save( const char* map ) {
+			const auto u32 = []( std::string& out, std::uint32_t value ) {
+				for( int shift = 0; shift < 32; shift += 8 )
+					out += static_cast< char >( value >> shift & 0xFF );
+			};
+			const auto record = [ & ]( std::string& out, std::uint16_t symbol, const std::string& body ) {
+				out += static_cast< char >( body.size( ) & 0xFF );
+				out += static_cast< char >( body.size( ) >> 8 );
+				out += static_cast< char >( symbol & 0xFF );
+				out += static_cast< char >( symbol >> 8 );
+				out += body;
+			};
+			const std::string table{ "GameHeader\0mapName\0\0", 20 };
+			std::string       save{ "JSAV" };
+			u32( save, 116 );
+			u32( save, 0 );
+			u32( save, 3 );
+			u32( save, static_cast< std::uint32_t >( table.size( ) ) );
+			save += table;
+			record( save, 0, std::string( "\x02\0\0\0", 4 ) );
+			std::string name{ map };
+			name.resize( 128 );
+			record( save, 1, name );
+
+			return save;
+		}
+
 		std::int32_t ticks( double seconds ) {
 			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
 		}
@@ -54,7 +83,9 @@ namespace p2sr::sandbox {
 		m_saves     = ( path / "save" ).u8string( );
 		m_run_saves = ( path / "saves" ).u8string( );
 		std::ofstream{ path / "save" / "12345" / "quick.sav" } << "sample";
-		std::ofstream{ path / "saves" / "p2sr_containerride.sav" } << "sample";
+		std::ofstream{ path / "save" / "12345" / "vault.sav", std::ios::binary } << sample_save( "sp_a1_intro1" );
+		std::ofstream{ path / "saves" / "p2sr_containerride.sav", std::ios::binary } << sample_save( "sp_a1_intro1" );
+		std::filesystem::last_write_time( path / "save" / "12345" / "vault.sav", std::filesystem::file_time_type::clock::now( ) - std::chrono::hours{ 50 }, error );
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
@@ -106,7 +137,7 @@ namespace p2sr::sandbox {
 		sources.m_events    = &m_events;
 		sources.m_saves     = m_saves.c_str( );
 		sources.m_run_saves = m_run_saves.c_str( );
-		sources.m_actions   = { &start_map, &load, nullptr, this };
+		sources.m_actions   = { &start_map, &load, nullptr, &save, this };
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -127,6 +158,14 @@ namespace p2sr::sandbox {
 	bool SampleFullgameMenu::load( void* context, const char* save, bool practice ) {
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), practice ? "The game would switch to practice and load %s now" : "The game would load %s now", save );
+		static_cast< SampleFullgameMenu* >( context )->m_ui.toast( text, toast_t::success );
+		return true;
+	}
+
+	// no game here, so Make one's save point never comes; its row shows the wait.
+	bool SampleFullgameMenu::save( void* context, const char* save ) {
+		char text[ 160 ];
+		std::snprintf( text, sizeof( text ), "The game would save %s now", save );
 		static_cast< SampleFullgameMenu* >( context )->m_ui.toast( text, toast_t::success );
 		return true;
 	}

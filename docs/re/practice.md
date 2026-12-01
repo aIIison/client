@@ -251,3 +251,40 @@ The save's screenshot (`p2sr_savestate_N.tga`) takes the savestate's name, so it
 Unavailable until #351. The slot fields are 0 in `src/engine/signatures_linux.cpp`, so
 `EngineBridge::save_redirect_supported` is false; the `savestates` row says so in `p2sr_status`,
 and so does a line for the run saves, which then stay off too.
+
+## Save files (#398)
+
+The Fullgame screen checks that a run save is a save of `sp_a1_intro1` before it lists or copies
+it (`features/fullgame_screen/run_saves.h`). The layout below was read from saves the game itself
+wrote in a hidden test run (`save p2sr_containerride` on `sp_a1_intro1`), not from
+engine code:
+
+| Offset | Size | What |
+|---|---|---|
+| 0 | 4 | `JSAV` |
+| 4 | 4 | version (116 in Portal 2) |
+| 8 | 4 | a size (905 in the test save; not used) |
+| 12 | 4 | symbol count (4095: one slot per hash bucket) |
+| 16 | 4 | symbol table size in bytes (4198) |
+| 20 | table size | the symbol names, NUL-terminated one after another; an unused slot is a lone NUL |
+| after | | records: a 16-bit size, a 16-bit symbol index, then size bytes |
+
+The first record is `GameHeader` (4 bytes, its field count); its fields follow as records:
+`mapName` (128 bytes, the map's name NUL-padded), `comment` (80 bytes: the map's name padded with
+spaces, then the elapsed time), `originMapName`, `landmark`, then the `GLOBAL` block. The check
+looks the two names up in the table, requires `GameHeader` first, and compares `mapName` with the
+map, case ignored.
+
+Make one saves where the community's saves sit relative to the run's start inputs, found from the
+map's own I/O (the entity lump of `maps/sp_a1_intro1.bsp`) and the announcer's scene table
+(`scripts/vscripts/choreo/glados_scenetable_include.nut`), both read from the install:
+
+- the container ride turns saving off on map spawn (`@command` `map_wants_save_disable 1`) and
+  `enter_chamber_trigger` turns it back on; the wall break's third case fires
+  `transition_out_of_container_rl.Trigger`, whose `OnTrigger` sends
+  `camera_1.TeleportPlayerToProxy` 2.7 s later (the Container Ride start rule). Make one saves on
+  the frame after that relay, with `map_wants_save_disable` 0 for the one save.
+- the announcer's first relaxation vault line (`PreHub01RelaxationVaultIntro01`) fires
+  `@glados.RunScriptCode(sp_a1_intro1_vault_start())` as it starts; its fourth line fires
+  `@glados.RunScriptCode(GladosRelaxationVaultPowerUp())` (the Vault start rule) as it ends.
+  Make one saves on the frame after the first.
