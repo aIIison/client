@@ -118,6 +118,24 @@ namespace p2sr::tests {
 			return ok && editor.length( ) == 0 && editor.caret( ) == 0;
 		}
 
+		// clipboard text becomes one line: one line keeps its spacing, several
+		// are trimmed and joined as separate commands, blank ones dropped.
+		bool test_paste_line( ) {
+			bool ok = console::paste_line( nullptr ).empty( ) && console::paste_line( "" ).empty( ) && console::paste_line( "\r\n\n  \t\n" ).empty( );
+			ok      = ok && console::paste_line( " sv_cheats 1 " ) == " sv_cheats 1 " && console::paste_line( "noclip\r\n" ) == "noclip";
+			ok      = ok && console::paste_line( "\n\nbind\tf \"+jump\"\n" ) == "bind f \"+jump\"";
+			ok      = ok && console::paste_line( "sv_cheats 1\r\n\r\n  noclip  \n\tgod\n" ) == "sv_cheats 1; noclip; god";
+			const std::string controls{ 'a', '\x01', 'b', '\x7F', 'c' };
+			ok = ok && console::paste_line( controls.c_str( ) ) == "abc" && console::paste_line( "\xC3\xA9t\xC3\xA9" ) == "\xC3\xA9t\xC3\xA9";
+
+			// what goes into a full line is cut there, in whole characters.
+			console::LineEditor editor;
+			editor.set( "echo " );
+			ok = ok && editor.insert( console::paste_line( "one\ntwo" ).c_str( ) ) && text_is( editor.text( ), "echo one; two" );
+			editor.set( std::string( console::LineEditor::capacity - 2, 'x' ).c_str( ) );
+			return ok && !editor.insert( console::paste_line( "\xC3\xA9" ).c_str( ) ) && editor.length( ) == console::LineEditor::capacity - 2;
+		}
+
 		bool test_history( ) {
 			console::History history;
 			history.add( "map sp_a1_intro1" );
@@ -338,6 +356,7 @@ namespace p2sr::tests {
 		    { "console log lines", &test_log_lines },
 		    { "console log long lines", &test_log_long_lines },
 		    { "console line editor", &test_line_editor },
+		    { "console paste line", &test_paste_line },
 		    { "console history", &test_history },
 		    { "console completions", &test_completions },
 		    { "console view", &test_view },

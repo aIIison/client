@@ -150,3 +150,46 @@ and it hooks two VMT slots.
   there).
 - **Status:** verified (Windows, static), in game through `tests/game/console.cfg`.
 - **Risks:** as for `ShowConsole`.
+
+### Key releases (`Key_Event`)
+
+Issue #288: a movement key held while the client's console opened in a map kept the player
+moving.
+
+- **Module:** `engine.dll` (Windows); `engine.so` (Linux).
+- **Function:** `Key_Event` (`0x101a82e0`, `keys.cpp` by its own allocation tag), which
+  every input event goes through. Each key code has an 8-byte entry at `0x1068ecf8`: the bind
+  string, then a flags byte whose bit 3 says the key is down and whose low three bits name the
+  handler that took its press. An event that doesn't change bit 3 is dropped. A press is
+  offered to the handlers in turn through `0x101a8240`, which records the one that took it;
+  a release (event type 1) goes only to that recorded handler and then clears it, or nowhere
+  when none took the press. Handler 1 is the game's binds (`0x101a80c0`): a press of a `+`
+  bind runs `"%s %i\n"` (`+forward 87`), its release `"-%s %i\n"` (`-forward 87`).
+  So while the game's console (or any VGUI panel) has the keys, a key held from before still
+  ends its `+` command when it is let go.
+- **What the client does:** a screen of the client's consumes presses at the window, so the
+  engine never records them; their releases are ignored there. The window layer used to
+  consume the releases too, so a key pressed in the game and let go over the client's console
+  never reached `Key_Event`: `+forward` stayed on, and the next press was dropped as "no
+  change". `os::always_reaches_game` (`os/window.h`) now hands every key release to the
+  game, as it did focus changes, so the engine ends what it started, exactly as with its own
+  console. Nothing is hooked.
+- `CEngineVGui::ActivateGameUI` (`0x102178d0`, which `ShowConsole` calls first) also calls
+  `IBaseClientDLL` slot 18 (`IN_ClearStates`) through the client pointer at `0x105001d8`,
+  but that doesn't let go of `+` buttons: calling it when the client's console opened left a
+  `+forward` on (`tests/game/console.cfg`, frame lines `buttons=0x8` after the open), so
+  the client doesn't call it.
+- **Signature (Windows / Linux):** none needed.
+- **How found:** the string `-%s %i\n` (`0x1038b1a8`) → its one reference in the bind
+  handler `0x101a80c0` → its one caller `Key_Event` → the handler dispatch `0x101a8240`.
+- **Evidence:** `search_strings` ev_a0efd649de95, `xrefs` ev_17c1719a204a and
+  ev_e03893f2aaf8, `procedure_pseudo_code` ev_01b0f6d2142f (`0x101a80c0`), ev_611fb4d30639
+  (`0x101a82e0`), ev_e41337191775 (`0x101a8240`), ev_73d275fa3881 (`0x102178d0`),
+  ev_c057ee5fc033 (`0x101f6d90`), ev_ac2044bc389a (`0x1007b410`, the client pointer).
+- **Confidence:** observed (Windows, static). Linux: same engine source; `engine.so` not
+  opened (port issue #287).
+- **Status:** verified (Windows, static). A real key held over the console needs a person to
+  try; the test runner can't press keys.
+- **Risks:** none from the engine: a release for a key it never saw pressed is dropped by the
+  bit-3 check. Windows' own `WM_KEYUP` / `WM_SYSKEYUP` handling sees releases it may not
+  have seen pressed, which it ignores.

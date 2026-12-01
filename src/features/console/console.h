@@ -20,7 +20,8 @@
 // what is typed through the engine's command buffer, exactly as the stock
 // console does. The input line keeps a history (saved in the user data
 // folder) and completes command and variable names with each variable's
-// value and help. The console key (whatever toggleconsole or showconsole is
+// value and help; Ctrl+V, Shift+Insert or a right click pastes into it.
+// The console key (whatever toggleconsole or showconsole is
 // bound to, ` by default) and the console's own key setting open and close
 // it, over the menus and in a map alike; the game keeps running behind it.
 //
@@ -147,6 +148,9 @@ namespace p2sr::console {
 			return m_field == field_t::filter ? m_filter : m_input;
 		}
 
+		// takes m_mutex.
+		void insert( const char* text );
+
 		// under m_mutex.
 		void input_changed( );
 		void cycle( bool back );
@@ -159,6 +163,7 @@ namespace p2sr::console {
 		void build_suggestions( );
 		void build_rows( ConsoleLog& log );
 		void copy_lines( ConsoleLog& log );
+		void paste( );
 		void load_history( );
 		void save_history( );
 		void publish( );
@@ -197,6 +202,7 @@ namespace p2sr::console {
 		std::vector< std::string > m_pending;  // lines to run at the next frame
 		bool                       m_close{ };
 		bool                       m_copy{ };
+		bool                       m_paste{ };  // the clipboard goes into the field at the next frame
 		bool                       m_clear{ };
 		std::uint32_t              m_state_revision{ 1 };
 

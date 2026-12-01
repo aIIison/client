@@ -55,6 +55,12 @@ namespace p2sr::console {
 		std::size_t m_caret{ };
 	};
 
+	// clipboard text as one line for the input line: a single line keeps its
+	// spacing (tabs become spaces); several lines, each trimmed and blank ones
+	// dropped, are joined with "; ", so a pasted block of commands runs as the
+	// engine runs a config's lines. control characters are dropped.
+	std::string paste_line( const char* text );
+
 	// the commands run, oldest first, browsed from the newest back.
 	class History {
 	public:

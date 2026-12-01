@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The client's console pastes, and lets go of held keys
+**Decision:** following up on the client's own console, text can be pasted into its input line,
+and keys held in a map when it opens must not stay held, matching what the game's own console
+does.
+**Means:** [#288](https://github.com/aIIison/client/issues/288): Ctrl+V, Shift+Insert or a right
+click pastes (`os::paste_text` beside `os::copy_text`; several lines join as `a; b`), and
+key releases always reach the game, even over the client's screens, so the engine ends the `+`
+command of a key it saw pressed, as with its own console (docs/re/console.md, "Key releases").
+
 ### 2026-12-01 · maintainer · Feature switches sit with the settings they switch
 **Decision:** the maintainer left it to the agent to move each feature's switch out of the one
 Features section into the section of the settings it belongs to, if that reads better. It does:
