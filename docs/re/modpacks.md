@@ -81,7 +81,7 @@ Evidence: `OpenEx` `ev_afd0722926eb`, read open `ev_ae1d0b23b301`, iterator
   `RemoveVPKFile` `ev_8021d931dbf6`; `"_dir.vpk"` trace `ev_93380a890ed2`; store teardown
   `ev_47aed1c1583d`.
 - **Confidence:** observed.
-- **Status:** verified on Windows; in game, see [Checked in game](#checked-in-game).
+- **Status:** verified in game on Windows, see [Checked in game](#checked-in-game).
 
 What a removed VPK takes with it: any file handle the engine still holds into it reads from a
 closed archive. Materials and textures are read whole when they load, so a VPK holding only
@@ -223,4 +223,20 @@ directories of a modpack's own VPKs to know which files they hold.
 
 ## Checked in game
 
-Pending: `tests/game/modpacks.ps1` (one hidden run). See the PR.
+Windows 11, `tests/game/modpacks.ps1` (one hidden run of `tests/game/modpacks.cfg`), in
+`sp_a1_intro4` while the map runs:
+
+- `mat_crosshair` named the wall in view, `metal/black_wall_metal_005a`. The test's modpack then
+  held a VMT of that name (UnlitGeneric over a 4x4 magenta VTF). Switching the modpack on built
+  its VPK, mounted it at the head and reloaded 2 files: the walls turned magenta, no restart,
+  no crash.
+- The VTF repainted green on disk, then Reload: a new VPK, the old one out, 1 file reloaded, the
+  walls green.
+- The modpack switched off: nothing mounted, 2 files reloaded, the map's own wall back. The
+  material system then prints `"materials/p2sr_test/solid.vtf": can't be found on disk` once:
+  the modpack's own texture, which nothing uses any more, is reloaded too and is gone.
+- Nothing was written into the game folder but the game's own `steam_appid.txt` (see the
+  decisions log, 2026-11-28).
+
+Not checked in game: a modpack's own VPK (unit tested), the wait for leaving the map, and the
+fallback to a full reload.
