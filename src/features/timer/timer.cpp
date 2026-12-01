@@ -9,6 +9,7 @@
 #include <cstring>
 #include <limits>
 #include <new>
+#include <vector>
 
 namespace p2sr::timer {
 	namespace {
@@ -314,6 +315,48 @@ namespace p2sr::timer {
 		}
 
 		return used;
+	}
+
+	std::size_t format_history( const Store& store, const char* map, char* line, std::size_t size, float interval_per_tick ) {
+		if( !line || size == 0 )
+			return 0;
+
+		if( !store.opened( ) ) {
+			const int written = std::snprintf( line, size, "[p2sr]   run history: unavailable, so no attempt is saved" );
+			return written < 0 ? 0 : std::min( static_cast< std::size_t >( written ), size - 1 );
+		}
+
+		session_stats_t session{ };
+		store.session( session );
+		int written = std::snprintf( line, size, "[p2sr]   run history: this session %u attempt%s, %u PB%s", static_cast< unsigned >( session.m_attempts ), session.m_attempts == 1 ? "" : "s",
+		                             static_cast< unsigned >( session.m_pbs ), session.m_pbs == 1 ? "" : "s" );
+		if( written < 0 || static_cast< std::size_t >( written ) >= size || !map || !map[ 0 ] )
+			return written < 0 ? 0 : std::min( static_cast< std::size_t >( written ), size - 1 );
+
+		const std::size_t used = static_cast< std::size_t >( written );
+		chamber_stats_t   stats{ };
+		if( !store.chamber( map, cm_category, stats ) )
+			stats = { no_time, 0, 0, 0, 0, no_time, no_time, no_time };
+		std::array< split_t, max_store_splits > splits{ };
+		const std::size_t                       split_count = store.pb_splits( map, cm_category, splits.data( ), splits.size( ) );
+		char                                    pb[ 16 ];
+		format_time( stats.m_local_pb_ticks, pb, sizeof( pb ), interval_per_tick );
+
+		// newest first: the first demo that was a PB when it was recorded is the PB's.
+		std::vector< demo_t > demos( max_store_history );
+		const std::size_t     demo_count = store.demos( map, demos.data( ), demos.size( ) );
+		const char*           pb_demo    = nullptr;
+		for( std::size_t index = 0; index < demo_count && !pb_demo; ++index ) {
+			if( demos[ index ].m_pb )
+				pb_demo = demos[ index ].m_file;
+		}
+
+		// a line too long for size is cut there.
+		written = std::snprintf( line + used, size - used, "; %s: %u attempt%s, %u finished, PB %s with %u split%s, PB demo %s", map, static_cast< unsigned >( stats.m_attempts ),
+		                         stats.m_attempts == 1 ? "" : "s", static_cast< unsigned >( stats.m_finished ), pb, static_cast< unsigned >( split_count ), split_count == 1 ? "" : "s",
+		                         pb_demo ? pb_demo : "none" );
+
+		return written < 0 ? used : std::min( used + static_cast< std::size_t >( written ), size - 1 );
 	}
 
 	std::size_t format_comparison( const Timer& timer, char* line, std::size_t size ) {
@@ -653,7 +696,9 @@ namespace p2sr::timer {
 			for( std::size_t index = 0; index < m_split_count; ++index )
 				splits[ index ] = m_splits[ index ].m_split;
 			store->record_attempt( attempt, splits.data( ), m_split_count );
-			m_saved = true;
+			// a store that couldn't open drops the write; the panel then
+			// mustn't say "Saved".
+			m_saved = store->opened( );
 		}
 
 		if( Events* events = m_sources.m_events ) {

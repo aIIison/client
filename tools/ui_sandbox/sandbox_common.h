@@ -57,6 +57,7 @@ namespace p2sr::sandbox {
 		bool         m_hud{ };
 		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
 		bool         m_hud_long{ };  // --hud long: the run turns long and the recording chip appears mid-run
+		std::string  m_hud_layout;   // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
 		bool         m_settings{ };
 		std::string  m_settings_section;          // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
 		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section

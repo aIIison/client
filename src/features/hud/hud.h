@@ -18,7 +18,8 @@
 #include <vector>
 
 // the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
-// visibility and position live in the config, and the client's own
+// visibility and position live in the config, one layout per mode picked
+// automatically (#336), and the client's own
 // elements (timer with splits, speed, inputs, attempt, status chips) fed
 // from the game state, the timer and the session's attempt stats.
 // Everything on the game thread; the frame path allocates nothing and
@@ -31,9 +32,9 @@ namespace p2sr::hud {
 	// one element: an RML document drawn over gameplay. Its values come from
 	// whatever data models it binds (the client's "hud" model, or a mod's own).
 	struct hud_element_t {
-		std::string m_id;        // snake_case; the settings are hud_<id>_visible, _anchor, _x and _y
+		std::string m_id;        // snake_case; each layout's setting is hud.<layout>.<id> (HudRegistry)
 		std::string m_document;  // RML path, relative to the UI folder or absolute
-		std::string m_label;     // shown in the settings screen and the HUD editor
+		std::string m_label;     // shown in the HUD editor
 		float       m_x{ };      // default offset from the anchor, fractions of the screen
 		float       m_y{ };
 		bool        m_visible{ true };
@@ -43,6 +44,10 @@ namespace p2sr::hud {
 		// left only when it is anchored there. top left (m_x and m_y its
 		// top-left corner) for a mod's element, as the mod API places them.
 		anchor_t m_anchor{ anchor_t::top_left };
+
+		// the layouts it is wrong for (layout_bit): hidden there by default,
+		// and when a single layout is moved into the layouts. none for a mod's.
+		std::uint32_t m_hidden_in{ };
 	};
 
 	// an element's default place: its default anchor and offset.
@@ -50,9 +55,17 @@ namespace p2sr::hud {
 		return { element.m_anchor, element.m_x, element.m_y };
 	}
 
-	// elements with their settings: toggled and positioned through the
-	// config, applied whenever a setting changes. Mods add elements the same
-	// way as the client does (an RML document and bound values).
+	// an element's default in one layout.
+	inline placement_t default_placement( const hud_element_t& element, layout_id_t layout ) noexcept {
+		return { default_layout( element ), element.m_visible && ( element.m_hidden_in & layout_bit( layout ) ) == 0 };
+	}
+
+	// elements with a placement in each layout (#336), kept in the config
+	// (one text setting per layout and element, hud.<layout>.<id>, which
+	// Settings leaves to the editor) and applied when the selected layout
+	// or a setting changes. Mods add elements the same way as the client
+	// does (an RML document and bound values). Nothing here runs per frame
+	// but tick( ), and that only during a switch.
 	class HudRegistry {
 	public:
 		HudRegistry( ) = default;
@@ -65,56 +78,96 @@ namespace p2sr::hud {
 		void remove( );
 
 		// false for a bad id, an id already taken, or a document the UI refused.
-		bool add( const hud_element_t& element );
+		// the element's settings from the single layout (hud_<id>_visible,
+		// _anchor, _x and _y) move into every layout if they hold anything
+		// but its default, or old_default (an older default place, not the
+		// player's), except that it stays hidden in a layout it is wrong for.
+		bool add( const hud_element_t& element, const layout_t* old_default = nullptr );
 		bool remove_element( const char* id );
 
-		// visibility and position from the config, for one element or all.
+		// the selected layout's placements, for one element or all.
 		void apply( );
 
 		std::size_t count( ) const noexcept {
 			return m_elements.size( );
 		}
 
-		// the HUD layout editor's view, by index in the order elements were
-		// added (mods' elements included). an index past count( ) reads the
-		// defaults and changes nothing.
+		// the layout shown, which the index functions below read and edit.
+		layout_id_t selected( ) const noexcept {
+			return m_layout;
+		}
+
+		// shows another layout. with fade, the elements that go or move fade
+		// out, and screen_fade_seconds later (tick( )) every element takes
+		// its new place, the ones that come or moved fading in; without, all
+		// at once (a hidden HUD).
+		void select( layout_id_t layout, double now, bool fade );
+
+		// a switch is waiting for its second half.
+		bool switching( ) const noexcept {
+			return m_switching;
+		}
+
+		// while switching( ): ends the switch once its time came.
+		void tick( double now );
+
+		// the HUD layout editor's view of the selected layout, by index in
+		// the order elements were added (mods' elements included). an index
+		// past count( ) reads the defaults and changes nothing.
 		const hud_element_t* element( std::size_t index ) const noexcept;
 		layout_t             layout( std::size_t index ) const noexcept;
 		bool                 visible( std::size_t index ) const noexcept;
 
-		// saved in the element's settings (kept here without a config) and
-		// shown. false for a bad index or an offset the settings refuse.
+		// saved in the element's setting for the selected layout (kept here
+		// without a config) and shown. false for a bad index or an offset
+		// the settings refuse.
 		bool set_layout( std::size_t index, const layout_t& layout );
 		bool set_visible( std::size_t index, bool visible );
 
-		// the element's place and visibility back to its defaults.
+		// any layout's placement, for the editor's Cancel.
+		placement_t placement( std::size_t index, layout_id_t layout ) const noexcept;
+		bool        set_placement( std::size_t index, layout_id_t layout, const placement_t& placement );
+
+		// the element's place and visibility in the selected layout back to its defaults.
 		void reset( std::size_t index );
 
 		// shown without saving, while the editor drags an element or shows a
 		// hidden one; apply( ) puts the saved state back.
 		void show( std::size_t index, const layout_t& layout, bool visible );
 
+		// the editor shows the elements a layout hides (dimmed) too.
+		void set_reveal( bool reveal ) noexcept {
+			m_reveal = reveal;
+		}
+
+		// an element kept hidden whatever the layout says, while its owner
+		// has nothing to show (the fullgame timer while it is off).
+		void hold( const char* id, bool held );
+
 	private:
 		struct entry_t {
 			hud_element_t m_element;
-			setting_id_t  m_visible{ invalid_setting };
-			setting_id_t  m_anchor{ invalid_setting };
-			setting_id_t  m_x{ invalid_setting };
-			setting_id_t  m_y{ invalid_setting };
+			setting_id_t  m_settings[ layout_count ]{ invalid_setting, invalid_setting, invalid_setting };
 
-			// without a config: what set_layout and set_visible saved.
-			layout_t m_layout;
-			bool     m_shown{ true };
+			// each layout's placement: the settings' values, read when they
+			// change, or without a config what was set.
+			placement_t m_places[ layout_count ]{ };
+			bool        m_held{ };
 		};
 
 		void        apply( const entry_t& entry );
-		layout_t    layout( const entry_t& entry ) const noexcept;
-		bool        visible( const entry_t& entry ) const noexcept;
+		bool        shown( const entry_t& entry, layout_id_t layout ) const noexcept;
+		void        migrate( entry_t& entry, const layout_t* old_default );
+		bool        save( entry_t& entry, layout_id_t layout, const placement_t& placement );
 		static void on_setting( void* context, setting_id_t setting );
 
 		Ui*                    m_ui{ };
 		Config*                m_config{ };
 		bool                   m_listening{ };
+		layout_id_t            m_layout{ layout_id_t::challenge_mode };
+		bool                   m_switching{ };
+		double                 m_switch_at{ };
+		bool                   m_reveal{ };
 		std::vector< entry_t > m_elements;
 	};
 
@@ -229,6 +282,18 @@ namespace p2sr::hud {
 			return m_registry;
 		}
 
+		// the layout the mode uses (choose_layout), picked again on a mode
+		// change and when the map's challenge mode flag changes. the HUD
+		// shows it, except while the editor shows another.
+		layout_id_t layout( ) const noexcept {
+			return m_layout;
+		}
+
+		// seconds of frames since install, the time layout switches fade by.
+		double clock( ) const noexcept {
+			return m_clock;
+		}
+
 		// what the HUD currently shows, for tests and tools.
 		const char* time_text( ) const noexcept {
 			return m_time;
@@ -310,13 +375,17 @@ namespace p2sr::hud {
 
 	private:
 		void push( const char* name );
-		void update_timer( const game_state_t& state );
+		void update_timer( );
 		void update_splits( );
 
 		// the attempt element: the attempt number from the store and this
 		// session's numbers in the current mode. on level start, a mode
 		// switch, and the first frame after the session stats counted an attempt.
 		void refresh_attempts( );
+
+		// the mode's layout, shown at once while the HUD is hidden and faded
+		// in while it shows; while the editor is open it only remembers it.
+		void pick_layout( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
@@ -327,6 +396,7 @@ namespace p2sr::hud {
 
 		hud_sources_t m_sources{ };
 		HudRegistry   m_registry;
+		layout_id_t   m_layout{ layout_id_t::fullgame };
 		ui_model_t    m_model{ invalid_model };
 		bool          m_visible{ };
 		bool          m_first{ true };

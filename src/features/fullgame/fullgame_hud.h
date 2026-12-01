@@ -1,6 +1,5 @@
 #pragma once
 
-#include "config.h"
 #include "events.h"
 #include "fullgame.h"
 #include "hud/hud.h"
@@ -12,9 +11,10 @@
 // the fullgame HUD element: the category, the run's time and the last
 // split with its delta to the PB, in its own document
 // (ui/screens/fullgame/fullgame.rml) and data model ("fullgame"),
-// registered with the HUD so it is toggled and placed like the others.
-// Hidden in challenge mode, where the CM timer shows. Pushes a value only
-// when it changed; nothing allocates per frame.
+// registered with the HUD so the layouts show and place it like the others
+// (#336): shown in the fullgame layout, hidden in the challenge mode and
+// practice ones by default, and held hidden while the timer is off. Pushes
+// a value only when it changed; nothing allocates per frame.
 namespace p2sr::fullgame {
 	class FullgameHud {
 	public:
@@ -27,8 +27,7 @@ namespace p2sr::fullgame {
 		FullgameHud( const FullgameHud& )            = delete;
 		FullgameHud& operator=( const FullgameHud& ) = delete;
 
-		// config may be null: the element stays visible outside challenge mode.
-		bool install( Ui& ui, Config* config, Events& events, hud::HudRegistry& registry, const Timer& timer );
+		bool install( Ui& ui, Events& events, hud::HudRegistry& registry, const Timer& timer );
 		void remove( );
 
 		// once per frame, from the frame event.
@@ -47,23 +46,15 @@ namespace p2sr::fullgame {
 			return m_delta;
 		}
 
-		bool shown( ) const noexcept {
-			return m_shown == 1;
-		}
-
 	private:
-		static void on_setting( void* context, setting_id_t setting );
-		void        push( const char* name );
+		void push( const char* name );
 
 		Ui*               m_ui{ };
-		Config*           m_config{ };
 		Events*           m_events{ };
 		hud::HudRegistry* m_registry{ };
 		const Timer*      m_timer{ };
 		ui_model_t        m_model{ invalid_model };
-		setting_id_t      m_visible{ invalid_setting };
-		bool              m_listening{ };
-		std::int32_t      m_shown{ -1 };  // -1: apply on the next frame
+		std::int32_t      m_held{ -1 };  // the element held hidden while the timer is off; -1: tell the registry on the next frame
 
 		// what was pushed last.
 		const category_t* m_last_category{ };

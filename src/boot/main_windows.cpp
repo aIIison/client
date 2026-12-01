@@ -173,14 +173,23 @@ namespace p2sr::boot {
 			return SetEnvironmentVariableW( L"PATH", ( bin + L";" + path ).c_str( ) ) != FALSE;
 		}
 
-		int boot( HINSTANCE instance, int show ) {
-			open_log( );
-			write_log( "[p2sr] p2sr.exe %s starting", P2SR_VERSION );
+		// the user data folder of this run: a test run's -p2sr_data, which the
+		// game gets too, else the player's.
+		std::string data_folder( const std::string& command_line ) {
+			std::vector< std::string > arguments;
+			for( const argument_t& argument : split_command_line( command_line ) )
+				arguments.push_back( argument.m_value );
 
+			return os::user_data_folder( parse_launch_options( arguments ).m_data );
+		}
+
+		int boot( HINSTANCE instance, int show ) {
 			// read before the hooks go in; afterwards these report the game.
 			const std::string own_command_line = os::to_utf8( GetCommandLineW( ) );
 			const std::string own_path         = module_path( nullptr );
 			const std::string client_folder    = folder_of( own_path );
+			open_log( data_folder( own_command_line ) );
+			write_log( "[p2sr] p2sr.exe %s starting", P2SR_VERSION );
 			write_log( "[p2sr] command line: %s", own_command_line.c_str( ) );
 			if( client_folder.empty( ) )
 				return fail( "p2sr.exe couldn't find its own folder." );

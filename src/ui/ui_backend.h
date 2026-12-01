@@ -309,6 +309,11 @@ namespace p2sr {
 			float        m_height{ };
 			std::int32_t m_placed_width{ };
 			std::int32_t m_placed_height{ };
+
+			// set_hud_element_visible fades it in and out (#336), as a
+			// screen fades; a hidden one stays drawn until it has faded.
+			screen_fade_t m_fade{ };
+			bool          m_fading{ };
 		};
 
 		// one measured HUD element, published for hud_size( ).
@@ -351,6 +356,8 @@ namespace p2sr {
 		void        hide_screen( screen_t& screen );
 		void        start_fade( screen_t& screen, float target );
 		void        end_fade( screen_t& screen );
+		void        show_hud( hud_t& element, bool visible );
+		void        end_fade( hud_t& element );
 		void        update_fades( );
 		float       fade_opacity( const void* document ) const noexcept;
 		void        place_hud( hud_t& element ) const;
@@ -391,8 +398,9 @@ namespace p2sr {
 		style_t                                m_toast_style;
 		std::vector< stylesheet_t >            m_stylesheets;
 		std::vector< screen_t >                m_screens;
-		std::size_t                            m_fading{ };    // screens fading in or out
-		double                                 m_fade_now{ };  // seconds, read by fade_opacity( )
+		std::size_t                            m_fading{ };      // screens fading in or out
+		std::size_t                            m_hud_fading{ };  // HUD elements fading in or out
+		double                                 m_fade_now{ };    // seconds, read by fade_opacity( )
 		std::vector< hud_t >                   m_hud;
 		std::vector< toast_t >                 m_toasts;
 		std::string                            m_folder;

@@ -1,5 +1,7 @@
 #include "hud_layout.h"
 
+#include "text.h"
+
 #include <cmath>
 #include <cstring>
 
@@ -18,6 +20,14 @@ namespace p2sr::hud {
 		    { "bottom_right", "Bottom right" },
 		};
 		static_assert( sizeof( anchors ) / sizeof( anchors[ 0 ] ) == anchor_count, "one choice per anchor" );
+
+		// in layout_id_t's order.
+		constexpr setting_choice_t layouts[]{
+		    { "cm", "Challenge mode" },
+		    { "fullgame", "Fullgame" },
+		    { "practice", "Practice" },
+		};
+		static_assert( sizeof( layouts ) / sizeof( layouts[ 0 ] ) == layout_count, "one name per layout" );
 
 		const setting_choice_t* info( anchor_t anchor ) noexcept {
 			const auto index = static_cast< std::size_t >( anchor );
@@ -135,10 +145,10 @@ namespace p2sr::hud {
 		return anchors;
 	}
 
-	bool placement_setting( const char* name ) noexcept {
+	bool single_layout_setting( const char* name ) noexcept {
 		constexpr const char* prefix = "hud_";
 		constexpr std::size_t prefix_length{ 4 };
-		constexpr const char* suffixes[]{ "_anchor", "_x", "_y" };
+		constexpr const char* suffixes[]{ "_visible", "_anchor", "_x", "_y" };
 		if( !name || std::strncmp( name, prefix, prefix_length ) != 0 )
 			return false;
 
@@ -164,6 +174,76 @@ namespace p2sr::hud {
 		}
 
 		return false;
+	}
+
+	const char* layout_name( layout_id_t layout ) noexcept {
+		const auto index = static_cast< std::size_t >( layout );
+		return index < layout_count ? layouts[ index ].m_id : nullptr;
+	}
+
+	const char* layout_label( layout_id_t layout ) noexcept {
+		const auto index = static_cast< std::size_t >( layout );
+		return index < layout_count ? layouts[ index ].m_label : nullptr;
+	}
+
+	bool layout_named( const char* name, layout_id_t& layout ) noexcept {
+		for( std::size_t index = 0; name && index < layout_count; ++index ) {
+			if( std::strcmp( layouts[ index ].m_id, name ) == 0 ) {
+				layout = static_cast< layout_id_t >( index );
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	layout_id_t choose_layout( run_mode_t mode, bool challenge_mode ) noexcept {
+		if( mode == run_mode_t::practice )
+			return layout_id_t::practice;
+
+		return challenge_mode ? layout_id_t::challenge_mode : layout_id_t::fullgame;
+	}
+
+	bool same_placement( const placement_t& a, const placement_t& b ) noexcept {
+		return a.m_visible == b.m_visible && a.m_layout.m_anchor == b.m_layout.m_anchor && std::fabs( a.m_layout.m_x - b.m_layout.m_x ) < 1e-4f &&
+		       std::fabs( a.m_layout.m_y - b.m_layout.m_y ) < 1e-4f;
+	}
+
+	std::string format_placement( const placement_t& placement ) {
+		const char* anchor = anchor_name( placement.m_layout.m_anchor );
+		return std::string{ placement.m_visible ? "1 " : "0 " } + ( anchor ? anchor : "top_left" ) + " " + format_decimal( placement.m_layout.m_x ) + " " +
+		       format_decimal( placement.m_layout.m_y );
+	}
+
+	bool parse_placement( const char* text, placement_t& placement ) {
+		if( !text )
+			return false;
+
+		// four words: the switch, the anchor and the two offsets.
+		std::string words[ 4 ];
+		std::size_t count{ };
+		for( const char* character = text; *character; ++character ) {
+			if( *character == ' ' ) {
+				if( !words[ count ].empty( ) && ++count == 4 )
+					return false;
+				continue;
+			}
+			words[ count ] += *character;
+		}
+		if( count != 3 || words[ 3 ].empty( ) || ( words[ 0 ] != "0" && words[ 0 ] != "1" ) )
+			return false;
+
+		placement_t parsed{ };
+		double      x{ }, y{ };
+		if( !anchor_named( words[ 1 ].c_str( ), parsed.m_layout.m_anchor ) || !parse_decimal( words[ 2 ], x ) || !parse_decimal( words[ 3 ], y ) || std::fabs( x ) > 1.0 ||
+		    std::fabs( y ) > 1.0 )
+			return false;
+
+		parsed.m_visible    = words[ 0 ] == "1";
+		parsed.m_layout.m_x = static_cast< float >( x );
+		parsed.m_layout.m_y = static_cast< float >( y );
+		placement           = parsed;
+		return true;
 	}
 
 	box_t layout_box( const layout_t& layout, float width, float height, float screen_width, float screen_height ) noexcept {

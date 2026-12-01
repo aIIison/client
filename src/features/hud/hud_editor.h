@@ -21,11 +21,12 @@
 // dragged, moves to the bottom edge when the element it is about reaches
 // into its strip at the top, and H hides and shows it. The document
 // animates all of it with RCSS transitions (#331), so nothing here runs
-// per frame for it. Each drop saves the element's
-// anchor and offset (hud_layout.h) in its settings; Done saves the config,
-// Cancel puts back the layout from when the editor opened. While it is
-// closed nothing of it runs: it listens to frames only while open.
-// Everything on the game thread.
+// per frame for it. It opens on the layout the mode uses, and the picker
+// on its bar edits any other (#336), marking the one in use. Each drop
+// saves the element's anchor and offset (hud_layout.h) in the edited
+// layout; Done saves the config, Cancel puts back every layout as it was
+// when the editor opened. While it is closed nothing of it runs: it
+// listens to frames only while open. Everything on the game thread.
 namespace p2sr::hud {
 	// one element as the editor's document binds it ({{ item.label }}).
 	struct editor_item_t {
@@ -121,7 +122,17 @@ namespace p2sr::hud {
 		void set_show_hidden( bool show );
 		void toggle_visible( );
 		void reset_selected( );
+
+		// every element of the edited layout back to its defaults.
 		void reset_all( );
+
+		// edit another layout: the HUD shows it, fading between the two.
+		void pick_layout( layout_id_t layout );
+
+		// the layout being edited.
+		layout_id_t layout( ) const noexcept {
+			return static_cast< layout_id_t >( m_layout );
+		}
 
 		// H: hides the info bar, or brings it back. a hint in a corner says how.
 		void toggle_bar( );
@@ -177,11 +188,10 @@ namespace p2sr::hud {
 		}
 
 	private:
-		// an element's place and visibility when the editor opened, for Cancel.
+		// an element in every layout when the editor opened, for Cancel.
 		struct saved_t {
 			std::string m_id;
-			layout_t    m_layout;
-			bool        m_visible;
+			placement_t m_places[ layout_count ]{ };
 		};
 
 		HudRegistry& registry( ) const noexcept {
@@ -231,6 +241,8 @@ namespace p2sr::hud {
 		bool                                     m_bar_bottom{ };
 		bool                                     m_bar_hidden{ };
 		bool                                     m_bar_passive{ };
+		std::int32_t                             m_layout{ };         // layout_id_t: the one edited
+		std::int32_t                             m_active_layout{ };  // layout_id_t: the one the mode uses
 		char                                     m_selected_label[ 48 ]{ };
 		char                                     m_selected_detail[ 64 ]{ };
 	};

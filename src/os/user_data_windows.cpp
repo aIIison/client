@@ -18,6 +18,19 @@ namespace p2sr::os {
 		return to_utf8_path( folder.data( ), folder.size( ) ) + "/P2SR Client";
 	}
 
+	std::string user_data_folder( const std::string& data_switch ) {
+		if( data_switch.empty( ) )
+			return user_data_folder( );
+
+		std::string folder = data_switch;
+		for( char& character : folder ) {
+			if( character == '\\' )
+				character = '/';
+		}
+
+		return folder;
+	}
+
 	void local_time_text( char ( &out )[ 32 ] ) noexcept {
 		SYSTEMTIME time{ };
 		GetLocalTime( &time );

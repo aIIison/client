@@ -16,6 +16,8 @@
 #include "functor.h"
 #include "held_buttons.h"
 #include "mod_console.h"
+#include "save_redirect.h"
+#include "text.h"
 #include "world_draw.h"
 #include "world_view.h"
 #include "game_profile.h"
@@ -914,8 +916,56 @@ namespace p2sr::tests {
 			return buttons.ready( ) && buttons.releases( ) == expected;
 		}
 
+		// #208: only a savestate's files in the game's save folder move to the
+		// client's folder; the game's own saves, the level state files and
+		// anything else keep their names.
+		bool test_save_redirect_names( ) {
+			const char* folder = "C:/data/savestates";
+			char        out[ SaveRedirect::max_path ];
+			const auto  moved = [ & ]( const char* name, const char* expected ) {
+                return redirect_save_name( name, folder, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
+			};
+			const auto kept = [ & ]( const char* name ) {
+				copy_text( out, "untouched" );
+				return !redirect_save_name( name, folder, out, sizeof( out ) ) && std::strcmp( out, "untouched" ) == 0;
+			};
+			const bool savestates = moved( "SAVE\\76561198000000000\\p2sr_savestate_1.sav", "C:/data/savestates/p2sr_savestate_1.sav" ) &&
+			                        moved( "save/76561198000000000/P2SR_SAVESTATE_9.tga", "C:/data/savestates/P2SR_SAVESTATE_9.tga" ) &&
+			                        moved( "//DEFAULT_WRITE_PATH/SAVE/76561198000000000/p2sr_savestate_2.sav", "C:/data/savestates/p2sr_savestate_2.sav" ) &&
+			                        moved( "SAVE/p2sr_savestate_3.sav", "C:/data/savestates/p2sr_savestate_3.sav" );
+			const bool others = kept( "SAVE\\76561198000000000\\quick.sav" ) && kept( "SAVE\\76561198000000000\\sp_a1_intro3.HL1" ) && kept( "SAVE\\76561198000000000\\*.HL?" ) &&
+			                    kept( "maps/p2sr_savestate_1.bsp" ) && kept( "p2sr_savestate_1.sav" ) && kept( "SAVE\\steam\\p2sr_savestate_1.sav" ) &&
+			                    kept( "SAVE\\1\\2\\p2sr_savestate_1.sav" ) && kept( "SAVE\\\\p2sr_savestate_1.sav" ) && kept( "SAVEGAME/p2sr_savestate_1.sav" ) &&
+			                    kept( "C:/data/savestates/p2sr_savestate_1.sav" ) && kept( "//DEFAULT_WRITE_PATH" ) && kept( "" ) && kept( nullptr );
+			// a name that wouldn't fit is left alone too.
+			char       small[ 16 ];
+			const bool fits = !redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", folder, small, sizeof( small ) );
+			return savestates && others && fits && !redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", "", out, sizeof( out ) );
+		}
+
+		// the redirect's slots: known on Windows (docs/re/practice.md), and
+		// all of them or none on an OS (Linux until #351).
+		bool test_save_redirect_slots( ) {
+			const game::engine_signatures_t& engine = *game::portal2( ).engine;
+			if( !engine.file_system_open_ex_slot )
+				return !engine.file_system_remove_file_slot && !engine.file_system_rename_file_slot && !engine.file_system_async_write_slot && !engine.base_file_system_size_slot &&
+				       !engine.base_file_system_file_exists_slot;
+
+			const std::size_t own[]{ engine.file_system_open_ex_slot, engine.file_system_remove_file_slot, engine.file_system_rename_file_slot, engine.file_system_async_write_slot };
+			for( std::size_t first = 0; first < 4; ++first ) {
+				for( std::size_t second = first + 1; second < 4; ++second ) {
+					if( own[ first ] == own[ second ] )
+						return false;
+				}
+			}
+			return engine.file_system_base_offset == 4 && engine.base_file_system_size_slot != engine.base_file_system_file_exists_slot && engine.base_file_system_size_slot &&
+			       engine.base_file_system_file_exists_slot && engine.file_system_module;
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
+		    { "save_redirect_names", test_save_redirect_names },
+		    { "save_redirect_slots", test_save_redirect_slots },
 		    { "functor_abi", test_functor_abi },
 		    { "bridge_slots", test_bridge_slots },
 		    { "bridge_signatures", test_bridge_signatures },

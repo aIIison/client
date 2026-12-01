@@ -169,6 +169,14 @@ namespace p2sr::timer {
 	// "[p2sr] compare: Door 1.23 (+0.10), Exit 4.56 (-)"; 0 without splits.
 	std::size_t format_attempt_splits( const Timer& timer, char* line, std::size_t size );
 
+	// what the run history holds, for p2sr_status: this session's attempts
+	// and PBs and, with a map, its challenge mode attempts, PB, PB splits
+	// and PB demo: "[p2sr]   run history: this session 2 attempts, 1 PB;
+	// sp_a1_intro3: 2 attempts, 1 finished, PB 7.80 with 2 splits, PB demo
+	// sp_a1_intro3_20261201-113522_7-80.dem". says so when the store isn't
+	// open, as then nothing is saved. not for the per-frame path.
+	std::size_t format_history( const Store& store, const char* map, char* line, std::size_t size, float interval_per_tick = default_interval_per_tick );
+
 	// ---- the live timer -------------------------------------------------------
 
 	enum class timer_state_t : std::uint8_t {
@@ -386,7 +394,7 @@ namespace p2sr::timer {
 			return !m_practice && m_not_legal == 0;
 		}
 
-		// the last attempt that ended was written to the store.
+		// the last attempt that ended counts and went to an open store.
 		bool saved( ) const noexcept {
 			return m_saved;
 		}
