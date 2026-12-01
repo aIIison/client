@@ -110,7 +110,9 @@ Test-Check 'an unsaved slot is refused' (@($lines | Where-Object { $_ -match "sa
 $saveLine = [array]::FindIndex([string[]]$lines, [Predicate[string]] { param($line) $line -match '\[p2sr\] saving savestate 1' })
 Test-Check 'the game saved savestate 1' ($saveLine -ge 0 -and $saveLine + 1 -lt $lines.Count -and $lines[$saveLine + 1] -match '^SAVEGAME:') 'no SAVEGAME line after "saving savestate 1"'
 Test-Check 'the game loaded savestate 1' (@($lines | Where-Object { $_ -match 'Loading game from .*p2sr_savestate_1\.sav' }).Count -gt 0) 'no "Loading game from" line'
-$failures = @($lines | Where-Object { $_ -match 'Save failed|Unable to (open|rename|remove)|Error loading|invalid file name|Couldn''t (load|open)' })
+# the game removes files of its own that may not exist (textwindow_temp.html):
+# only errors about a save count.
+$failures = @($lines | Where-Object { $_ -match 'Save failed|invalid file name|Error loading|(Unable to|Couldn''t) .*(p2sr_savestate|\.sav|\.hl\d)' })
 Test-Check 'no save or load errors' ($failures.Count -eq 0) ($failures -join ' | ')
 
 # getpos prints "setpos x y z;setang ...": the first and the last match.
