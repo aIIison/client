@@ -9,11 +9,13 @@
 
 #include <string>
 
-// ui_sandbox --console [output|complete|search]: the client's console over
-// made-up game output, coloured and developer lines among it. complete
-// types the start of a variable so the completions show; search filters the
-// output. Typed commands echo and answer as the game's console would, for
-// the few variables the sample knows.
+// ui_sandbox --console [output|complete|search|select]: the client's console,
+// a bar at the top over a stand-in for the game's frame, showing made-up
+// game output, coloured and developer lines among it. complete types the
+// start of a variable so the completions show; search filters the output;
+// select selects part of the output across lines and part of a typed line.
+// Typed commands echo and answer as the game's console would, for the few
+// variables the sample knows.
 namespace p2sr::sandbox {
 	class SampleConsole {
 	public:

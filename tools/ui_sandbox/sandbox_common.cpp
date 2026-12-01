@@ -57,7 +57,7 @@ namespace p2sr::sandbox {
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "output" || state == "complete" || state == "search" )
+				if( state == "output" || state == "complete" || state == "search" || state == "select" )
 					options.m_console_state = arguments[ ++index ];
 			} else if( argument == "--pause" )
 				options.m_pause = true;
@@ -278,9 +278,10 @@ namespace p2sr::sandbox {
 			open_dropdown( );
 
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
-		// --pause: a stand-in for the paused game's frame, with hard edges,
-		// so the blurred backdrop behind the menu can be seen (#246).
-		if( m_options.m_pause )
+		// --pause and --console: a stand-in for the game's frame, with hard
+		// edges, so the blurred backdrop behind the pause menu (#246) and the
+		// game below the console's bar (#311) can be seen.
+		if( m_options.m_pause || m_options.m_console )
 			paint_game_frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		// --hud and --pause: the frame (the update and the UI's draw) is timed.
 		const auto drawn_from = std::chrono::steady_clock::now( );

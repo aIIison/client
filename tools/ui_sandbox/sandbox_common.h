@@ -76,7 +76,7 @@ namespace p2sr::sandbox {
 		bool         m_coop_lobby{ };
 		std::string  m_coop_lobby_screen;  // --coop-lobby [host|guest]
 		bool         m_console{ };
-		std::string  m_console_state;  // --console [output|complete|search]
+		std::string  m_console_state;  // --console [output|complete|search|select]
 	};
 
 	// the command line; anything that isn't an option is the document.

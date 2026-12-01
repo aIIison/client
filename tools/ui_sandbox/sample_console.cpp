@@ -137,6 +137,14 @@ namespace p2sr::sandbox {
 			m_console.key( ui_key::f, true, false );
 			m_console.text( "p2sr" );
 		}
+		// select: part of the output selected across three lines, as a drag
+		// leaves it, and the value in a typed line selected with Shift.
+		else if( state == "select" ) {
+			m_console.select_output( 4, 9, 2, 12 );
+			m_console.set_input( "sv_gravity 300" );
+			for( int character = 0; character < 3; ++character )
+				m_console.key( ui_key::left, false, true );
+		}
 		return true;
 	}
 

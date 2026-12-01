@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The client's console is a top bar with selectable text
+**Decision:** the client's console drops down as a bar across the top of the screen, with the
+game still visible beneath it, instead of covering the whole screen. Text in both its output
+and its input line can be selected and copied.
+**Means:** [#311](https://github.com/aIIison/client/issues/311): the bar's height is a setting
+(*Console height*, 40% by default) and it opens and closes with the screen fade. A drag selects
+output across lines, Ctrl+A selects all of it, and Ctrl+C, the Copy button or a right click's
+Copy puts the selection on the clipboard. The input line selects with Shift and the arrows, a
+drag or Ctrl+A, and copies, cuts and pastes.
+
 ### 2026-12-01 · maintainer · Savestates redirect by file name; lean mounts wait
 **Decision:** savestates stay out of the game folder through a hook on the game's file opens
 that moves only the client's own savestate files to its user data folder. Skipping extra
