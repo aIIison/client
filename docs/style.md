@@ -302,7 +302,8 @@ practice markers, debug drawing) goes through `engine/world_draw.h` and looks li
 Features never draw their own lines or text.
 - Colours are theme tokens (`overlay::accent`, `mint`, `orange`, `text` in `world_draw.h`): split
   zones mint, portal zones orange, the selected thing accent `#5B9DFF` with a heavier
-  edge and a stronger fill, the same as UI focus.
+  edge and a stronger fill, the same as UI focus. Map triggers a split is tied to are accent,
+  every other map trigger Text 4 `#9BA1AB` without a label.
 - Every edge is anti-aliased: lines are quads with a pixel of feather, shapes have a feathered
   border. Weights are in dp and stay the same in pixels at any distance: edges 1.5 dp, focused
   edges 2.25 dp, handles a 4.5 dp disc with a 1.5 dp rim.

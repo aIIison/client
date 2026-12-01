@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Practice shows the map's triggers too
+**Decision:** in Practice mode the trigger view is to show every trigger a run depends on: our
+split zones and also the map's own trigger entities that entity-input rules hang on, drawn from
+the entity's collision box. Showing all of a map's `trigger_*` entities is an extra that the
+player switches on. It uses the world overlay's look from #411.
+**Means:** [#429](https://github.com/aIIison/client/issues/429): the engine bridge reads the
+server's entities at level start (`engine/map_entities.h`, `docs/re/map_triggers.md`), the
+trigger view draws the tied ones in the accent blue with the rule's name, and *Settings →
+Triggers → Show every map trigger* adds the others in grey. `docs/triggers.md` and the World
+overlay colours in `docs/style.md` say so. Linux draws zones only until #442.
+
 ### 2026-12-01 · maintainer · Board runs read demo positions as the feet
 **Decision:** the run path and the split replay made from a board run's demo took the demo's
 position for an eye and lowered it by 64 units, like the ghost did. They now use it as read.

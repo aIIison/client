@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <initializer_list>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -1198,6 +1199,9 @@ namespace p2sr::tests {
 			int          m_reloads{ };
 			int          m_view_requests{ };
 			std::string  m_printed;
+			// the map's entities the bridge would read, or why it can't.
+			map_entities_t m_entities;
+			const char*    m_entities_reason{ };
 
 			tools_sources_t sources( const char* user_data ) {
 				tools_sources_t out{ };
@@ -1215,6 +1219,12 @@ namespace p2sr::tests {
 				};
 				out.m_reload = []( void* context ) {
 					++static_cast< tools_fixture_t* >( context )->m_reloads;
+				};
+				out.m_map_entities = []( void* context, map_entities_t& entities, const char*& reason ) {
+					const auto& fixture = *static_cast< tools_fixture_t* >( context );
+					entities            = fixture.m_entities;
+					reason              = fixture.m_entities_reason;
+					return !reason;
 				};
 				out.m_context = this;
 				return out;
@@ -1307,6 +1317,161 @@ namespace p2sr::tests {
 			return ok && !tools.installed( );
 		}
 
+		// one entity of a map, with its outputs (target, input) after the others'.
+		void add_entity( map_entities_t& entities, const char* class_name, const char* name, bool bounds,
+		                 std::initializer_list< std::pair< const char*, const char* > > outputs = { } ) {
+			map_entity_t entity{ };
+			std::snprintf( entity.m_class_name, sizeof( entity.m_class_name ), "%s", class_name );
+			std::snprintf( entity.m_target_name, sizeof( entity.m_target_name ), "%s", name );
+			entity.m_bounds       = bounds;
+			entity.m_center       = { static_cast< float >( entities.m_entities.size( ) ) * 100.0f, 0.0f, 64.0f };
+			entity.m_size         = { 64.0f, 64.0f, 128.0f };
+			entity.m_first_output = static_cast< std::uint32_t >( entities.m_outputs.size( ) );
+			for( const auto& [ target, input ] : outputs ) {
+				map_output_t output{ };
+				std::snprintf( output.m_target, sizeof( output.m_target ), "%s", target );
+				std::snprintf( output.m_input, sizeof( output.m_input ), "%s", input );
+				entities.m_outputs.push_back( output );
+			}
+			entity.m_output_count = static_cast< std::uint32_t >( outputs.size( ) );
+			entities.m_entities.push_back( entity );
+		}
+
+		rule_t entity_rule( const char* name, const char* target, const char* class_name, const char* input ) {
+			rule_t rule;
+			rule.m_name        = name;
+			rule.m_kind        = rule_kind_t::entity;
+			rule.m_target_name = target;
+			rule.m_class_name  = class_name;
+			rule.m_input_name  = input;
+			return rule;
+		}
+
+		// a map for the picking tests: a door opened by a trigger, by a button
+		// through a relay and by a far trigger through two relays; a catapult;
+		// a lift found by a wildcard; and triggers no rule is tied to.
+		map_entities_t test_map( ) {
+			map_entities_t entities;
+			add_entity( entities, "prop_testchamber_door", "door_0", true );                                             // 0
+			add_entity( entities, "trigger_once", "tr_open", true, { { "DOOR_0", "open" }, { "lift_tp", "Enable" } } );  // 1
+			add_entity( entities, "trigger_once", "tr_close", true, { { "door_0", "Close" } } );                         // 2
+			add_entity( entities, "logic_relay", "relay", false, { { "door_0", "Open" } } );                             // 3
+			add_entity( entities, "func_button", "button", true, { { "relay", "Trigger" } } );                           // 4
+			add_entity( entities, "logic_relay", "relay2", false, { { "relay", "Trigger" } } );                          // 5
+			add_entity( entities, "trigger_multiple", "far", true, { { "relay2", "Trigger" } } );                        // 6
+			add_entity( entities, "trigger_catapult", "cat", true );                                                     // 7
+			add_entity( entities, "trigger_teleport", "lift_tp", true );                                                 // 8
+			add_entity( entities, "trigger_once", "lift_on", true, { { "lift_tp", "Enable" } } );                        // 9
+			add_entity( entities, "trigger_hurt", "pit", true );                                                         // 10
+			add_entity( entities, "trigger_once", "no_box", false );                                                     // 11
+			return entities;
+		}
+
+		// #429: which of the map's entities the trigger view draws.
+		bool test_map_triggers( ) {
+			bool ok = target_matches( "door_*", "DOOR_1" ) && target_matches( "door_1", "door*" ) && !target_matches( "door", "door_1" ) &&
+			          !target_matches( "name*", "na" ) && !target_matches( "door", "" ) && !target_matches( "", "door" );
+
+			trigger_set_t set;
+			set.m_maps = { "sp_test" };
+			rule_t zone;
+			zone.m_name = "Ledge";
+			zone.m_kind = rule_kind_t::zone;
+			zone.m_zone = { { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
+			set.m_rules = { zone, entity_rule( "Door", "door_0", "", "Open" ), entity_rule( "Fling", "", "trigger_catapult", "" ), entity_rule( "Lift", "lift_*", "", "Enable" ) };
+
+			const map_entities_t      entities = test_map( );
+			std::vector< map_pick_t > picks;
+			const auto                picked_as = [ & ]( const std::vector< std::pair< std::size_t, std::int32_t > >& expected ) {
+                bool same = picks.size( ) == expected.size( );
+                for( std::size_t index = 0; same && index < expected.size( ); ++index )
+                    same = picks[ index ].m_entity == expected[ index ].first && picks[ index ].m_rule == expected[ index ].second;
+                if( !same ) {
+                    for( const map_pick_t& pick : picks )
+                        std::printf( "  pick %zu for %d\n", pick.m_entity, pick.m_rule );
+                }
+                return same;
+			};
+
+			// the door itself; the trigger that opens it (any case), not the one
+			// that closes it; the button and the far trigger through the relays;
+			// the catapult by class; the lift by wildcard and its trigger; each
+			// entity once, for the first rule it is tied to.
+			pick_map_triggers( set, entities, false, picks );
+			ok = ok && picked_as( { { 0, 1 }, { 1, 1 }, { 4, 1 }, { 6, 1 }, { 7, 2 }, { 8, 3 }, { 9, 3 } } );
+
+			// every map trigger: the other trigger_* entities with a box, after them.
+			pick_map_triggers( set, entities, true, picks );
+			ok = ok && picked_as( { { 0, 1 }, { 1, 1 }, { 4, 1 }, { 6, 1 }, { 7, 2 }, { 8, 3 }, { 9, 3 }, { 2, -1 }, { 10, -1 } } );
+
+			// a box for each and a label for each tied one.
+			auto draw = std::make_unique< WorldDraw >( );
+			draw_map_triggers( *draw, set, entities, picks, 1 );
+			ok = ok && draw->count( ) == 9 + 7;
+
+			// a relay chain longer than the hops is not followed to its end.
+			map_entities_t chain;
+			add_entity( chain, "prop_testchamber_door", "door_0", false );
+			add_entity( chain, "logic_relay", "r1", false, { { "door_0", "Open" } } );
+			add_entity( chain, "logic_relay", "r2", false, { { "r1", "Trigger" } } );
+			add_entity( chain, "logic_relay", "r3", false, { { "r2", "Trigger" } } );
+			add_entity( chain, "trigger_once", "too_far", true, { { "r3", "Trigger" } } );
+			pick_map_triggers( set, chain, false, picks );
+			return ok && picks.empty( );
+		}
+
+		// #429: the tools read the map's entities once the level starts and draw
+		// the ones the set is tied to; every map trigger follows its setting;
+		// without the entities only the zones are drawn and the state says why.
+		bool test_trigger_tools_map( ) {
+			TempFolder        root{ "trigger_tools_map" };
+			const std::string folder = root.path( );
+			std::error_code   error_code;
+			fs::create_directories( fs::u8path( root.file( "triggers/user" ) ), error_code );
+			trigger_set_t set;
+			set.m_name  = "Doors";
+			set.m_maps  = { "sp_test" };
+			set.m_rules = { entity_rule( "Door", "door_0", "", "Open" ) };
+			write_file( user_path( folder.c_str( ), "sp_test" ), write_set( set ) );
+
+			auto         fixture = std::make_unique< tools_fixture_t >( );
+			TriggerTools tools;
+			bool         ok     = tools.install( fixture->sources( folder.c_str( ) ) );
+			fixture->m_mode     = run_mode_t::practice;
+			fixture->m_entities = test_map( );
+			tools.set_view_enabled( true );
+
+			// the map loads: nothing is read until the level starts.
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			ok = ok && fixture->m_draw.count( ) == 0;
+			fixture->m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
+			ok = ok && tools.map_picks( ).size( ) == 4 && fixture->m_draw.count( ) == 4 + 4;
+
+			// every map trigger, from its setting.
+			const setting_id_t every = fixture->m_config.find( every_trigger_setting );
+			ok                       = ok && every != invalid_setting && fixture->m_config.set_toggle( every, true ) && tools.map_picks( ).size( ) == 4 + 5 && fixture->m_draw.count( ) == 4 + 4 + 5;
+			fixture->command( tools, "every", "0" );
+			ok = ok && !fixture->m_config.toggle( every ) && fixture->m_draw.count( ) == 4 + 4;
+
+			// the level ends: the entities are forgotten.
+			fixture->m_events.dispatch( level_end_event_t{ "sp_test", 100 } );
+			ok = ok && fixture->m_draw.count( ) == 0 && tools.map_entities( ).m_entities.empty( );
+
+			// the entities can't be read: no map triggers, and the state says why.
+			fixture->m_entities_reason = "no map runs on the server";
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			fixture->m_events.dispatch( level_start_event_t{ "sp_test", 1 } );
+			fixture->command( tools, "state" );
+			ok = ok && tools.map_picks( ).empty( ) && fixture->m_printed.find( "not read" ) != std::string::npos &&
+			     fixture->m_printed.find( "no map runs on the server" ) != std::string::npos;
+			if( !ok )
+				std::printf( "%s", fixture->m_printed.c_str( ) );
+
+			tools.set_view_enabled( false );
+			tools.remove( );
+			return ok && !tools.installed( );
+		}
+
 		// #313: the route the HUD lists: the set's split rules in order,
 		// without starts and stops; none without a set that applies; every
 		// change of the set counted.
@@ -1365,6 +1530,8 @@ namespace p2sr::tests {
 		    { "triggers editor save", test_editor_save },
 		    { "triggers page", test_triggers_page },
 		    { "triggers tools", test_trigger_tools },
+		    { "triggers map triggers", test_map_triggers },
+		    { "triggers tools map triggers", test_trigger_tools_map },
 		    { "triggers replay splits", test_replay_splits },
 		};
 	}
