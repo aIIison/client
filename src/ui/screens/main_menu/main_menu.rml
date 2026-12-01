@@ -11,31 +11,10 @@
 		name in the bottom right corner (backdrop, #228).
 	-->
 	<style>
+		/* the client's icon (res/p2sr.png). */
 		.logo {
-			position: relative;
 			width: 32dp;
 			height: 32dp;
-		}
-
-		.logo-ring {
-			position: absolute;
-			left: 3.5dp;
-			top: 3.5dp;
-			width: 25dp;
-			height: 25dp;
-			border-radius: 12.5dp;
-			border: 3dp #5B9DFF;
-			box-sizing: border-box;
-		}
-
-		.logo-dot {
-			position: absolute;
-			left: 21.5dp;
-			top: 3.5dp;
-			width: 7dp;
-			height: 7dp;
-			border-radius: 3.5dp;
-			background-color: #FF9A4D;
 		}
 
 		/* the mockup's faint grid is a gradient decorator, which needs shader
@@ -77,7 +56,7 @@
 	</div>
 	<div class="row spread" style="height: 88dp; padding: 0dp 64dp; flex-shrink: 0;">
 		<div class="row" style="gap: 14dp;">
-			<div class="logo"><div class="logo-ring"/><div class="logo-dot"/></div>
+			<img class="logo" src="../../theme/icons/p2sr.tga"/>
 			<div class="row" style="gap: 10dp; align-items: baseline;"><span style="font-size: 19dp; font-weight: 700;">P2SR</span><span class="body-s text-4">Speedrun client</span></div>
 		</div>
 		<div class="row" style="gap: 16dp;">
