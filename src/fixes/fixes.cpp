@@ -156,8 +156,8 @@ namespace p2sr {
 	void Fixes::install_fixes( ) {
 		// the loading screen's waits are cvars, on every OS.
 		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
-		// the cl_fov reset has its own signatures (Windows only so far, #232).
-		require( m_hold_fov.install( m_modules ), "hold_fov: the client's cl_fov reset wasn't found on this build (Linux: #232); cl_fov still works, but the game puts it back to 90 on every load" );
+		// the cl_fov reset has its own signatures (#210, Linux #232).
+		require( m_hold_fov.install( m_modules ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
 
 		if( !signatures_supported( ) ) {
 			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
