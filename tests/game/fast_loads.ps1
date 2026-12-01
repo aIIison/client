@@ -2,11 +2,10 @@
 # The load rows must not change timing (#146). Runs tests/game/fast_loads.cfg
 # through scripts/game_test.ps1, which loads the same levels with the rows
 # off, on and off again, then compares what the timers count in the game's
-# own log: the old level's ticks from the end of the command's frame to its
-# shutdown (the fullgame timer counts them), the new level's tick at
-# level_start (where the fullgame timer starts counting it) and the CM
-# timer's start relative to it. Exit code 0 when every load of a kind counted
-# the same ticks.
+# own log: the old level's ticks from the load's start to its shutdown (the
+# fullgame timer counts them), the new level's tick at level_start (where the
+# fullgame timer starts counting it) and the CM timer's start relative to it.
+# Exit code 0 when every load of a kind counted the same ticks.
 #
 #   pwsh tests/game/fast_loads.ps1
 param(
@@ -36,7 +35,7 @@ if (-not (Test-Path -LiteralPath $console)) {
 
 # every "p2sr_loads last" printed its record; the script's labels say which
 # kind and switch state each one was.
-$pattern = 'load (\d+) (\S+): total ([\d.-]+) ms, level_end [\d.-]+, map_loaded [\d.-]+, frames \d+, ticks (-?\d+) (-?\d+), cm_start (-?\d+), old level ticks (-?\d+) (-?\d+), frame end tick (-?\d+)'
+$pattern = 'load (\d+) (\S+): total ([\d.-]+) ms, level_end [\d.-]+, map_loaded [\d.-]+, frames \d+, ticks (-?\d+) (-?\d+), cm_start (-?\d+), old level ticks (-?\d+) (-?\d+), load began at (-?\d+)'
 $records = [ordered]@{}
 foreach ($line in Get-Content -LiteralPath $console) {
     $match = [regex]::Match($line, $pattern)
@@ -61,22 +60,22 @@ for ($kind = 0; $kind -lt $kinds.Count; $kind += 3) {
         $match = $timed[$index]
         $levelStart = [int]$match.Groups[5].Value
         $cm = [int]$match.Groups[6].Value
-        $frameEnd = [int]$match.Groups[9].Value
+        $loadTick = [int]$match.Groups[9].Value
         [pscustomobject]@{
             Rows       = $states[$index]
             Ms         = [double]$match.Groups[3].Value
-            # the old level runs on for the rest of the frame the command
-            # lands in: as many ticks as that frame's time holds, 0 to 4 in
-            # the hidden test copy, the same in the stock game (#207). The
-            # load can only change the ticks after that frame.
-            CmdFrame   = $frameEnd - [int]$match.Groups[7].Value
-            OldLevel   = [int]$match.Groups[8].Value - $frameEnd
+            # the old level runs on in the frames between the command and the
+            # load's start: as many ticks as their time holds, 0 to 4 in the
+            # hidden test copy, the same in the stock game (#207). Only the
+            # ticks after the load began are the load's.
+            BeforeLoad = $loadTick - [int]$match.Groups[7].Value
+            OldLevel   = [int]$match.Groups[8].Value - $loadTick
             MapLoaded  = [int]$match.Groups[4].Value
             LevelStart = $levelStart
             CmAfter    = if ($cm -ge 0) { $cm - $levelStart } else { $null }
         }
     })
-    $rows | Format-Table @{ n = 'load'; e = { $kinds[$kind] } }, Rows, Ms, CmdFrame, OldLevel, MapLoaded, LevelStart, CmAfter -AutoSize | Out-String | Write-Host
+    $rows | Format-Table @{ n = 'load'; e = { $kinds[$kind] } }, Rows, Ms, BeforeLoad, OldLevel, MapLoaded, LevelStart, CmAfter -AutoSize | Out-String | Write-Host
     # a save load restores the save's tick, then runs a few ticks behind the
     # loading screen before the player gets control; how many depends on
     # real time, so it varies with the rows off too (2 to 6 ticks in a row of

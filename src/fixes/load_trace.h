@@ -23,7 +23,7 @@ namespace p2sr {
 		double        m_map_loaded_ms{ -1 };   // the new map's entities are in
 		double        m_level_start_ms{ -1 };  // the player can move: the load is over
 		std::int32_t  m_start_tick{ -1 };      // the old level's tick at the mark (-1: unmarked)
-		std::int32_t  m_frame_end_tick{ -1 };  // and once the mark's frame was over (-1: unmarked)
+		std::int32_t  m_load_tick{ -1 };       // and as the load began: its first loading frame or the shutdown (-1: unmarked)
 		std::int32_t  m_level_end_tick{ -1 };  // and as it shut down, where the fullgame timer splits
 		std::int32_t  m_map_loaded_tick{ };    // the new level's tick at map_loaded
 		std::int32_t  m_level_start_tick{ };   // and at level_start, the fullgame timer's base
@@ -47,10 +47,12 @@ namespace p2sr {
 		void level_start( double now, std::int32_t tick ) noexcept;
 		void cm_timer_start( std::int32_t tick ) noexcept;
 
-		// a client frame started; tick is the old level's tick at its start.
-		// the first frame after a mark ends the frame the command landed in,
-		// whose remaining ticks run before the load can begin (#207).
-		void frame( std::int32_t tick ) noexcept;
+		// a client frame started at tick; loading: the game is drawing its
+		// loading screen or isn't in the level. after a mark the old level
+		// runs on for the frame the command landed in, as many ticks as the
+		// frame's time holds (#207); the load begins at the first frame that
+		// loads, or at the shutdown.
+		void frame( std::int32_t tick, bool loading ) noexcept;
 
 		// the records kept, oldest first; index 0 .. count( ) - 1.
 		std::size_t count( ) const noexcept {

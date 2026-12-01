@@ -539,13 +539,13 @@ goes, and every signature, is in [re/loads.md](re/loads.md).
 **Measuring.** `p2sr_loads` prints the last loads the client saw: the time from the command
 (`p2sr_loads mark`, or the level shutting down when nothing marked it) to the level shutting
 down, to the new map's entities being in, and to the first frame the player controls; the
-client frames that ran; and the ticks the timers count: the old level's tick at the command, at
-the end of the command's own frame and at its shutdown, the new level's tick at `level_start`
-and at the CM timer's start.
+client frames that ran; and the ticks the timers count: the old level's tick at the command, as
+the load began (its first loading frame, or the shutdown) and at its shutdown, the new level's
+tick at `level_start` and at the CM timer's start.
 `scripts/bench.ps1 -Preset loads` runs a set of loads in rounds and makes the table
 ([benchmarking.md](benchmarking.md#presets)). `tests/game/fast_loads.ps1` runs each kind of load
 with the rows off, on and off again in one game and fails unless the ticks match. It compares
-the old level's ticks from the end of the command's frame: the ticks left in that frame run
+the old level's ticks from the load's start: the ticks between the command and the start run
 before any load code and depend on frame timing alone (#207).
 
 ### Loading screen waits (`load_screen_delays`)

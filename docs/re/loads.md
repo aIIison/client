@@ -35,18 +35,20 @@ before):
 What the numbers and the binary say:
 
 - **The second before the level shuts down is the loading screen fading in.** The old level is
-  paused meanwhile: once the frame the command lands in is over, its tick doesn't move until
-  the shutdown. So the fade costs time but no game ticks.
-- **A changelevel's old level runs on for the rest of the command's frame** (#207). The console
-  runs the command before the frame's server ticks, and the engine runs all of them before the
-  map change starts: as many ticks as that frame's time holds. Traced in the hidden test copy
-  (a log line per server tick and per frame): 4 ticks at the 50 ms frame of one run, 0 at
-  10 ms frames in the next two, with the load rows off in both. The stock game does the same,
-  and the fullgame timer counts those ticks, as it counts any other tick of the level; the load
-  rows can't change them, since nothing of a load has run yet. `p2sr_loads` prints the tick at
-  the end of that frame (`frame end tick`, the first frame after the mark), and
-  `tests/game/fast_loads.ps1` compares the ticks from there to the shutdown, which match
-  exactly. A restart and a save load shut down within the command's frame.
+  paused meanwhile: no frame and no server tick runs between the load's start and the
+  shutdown. So the fade costs time but no game ticks.
+- **The old level runs on for the frame the command lands in** (#207). The console runs the
+  command before that frame's server ticks, and the engine runs all of them before the load
+  starts: as many as the frame's time holds. A trace in the hidden test copy (a log line per
+  server tick, per frame with its loading state, and at the shutdown) showed a changelevel's
+  old level 0, 2 or 4 ticks on, with the load rows off as well, at frames of 10 to 50 ms, and
+  none of it after the load began; a CM restart's 2 ticks landed in the frame after the mark
+  in one load and in the mark's own in the next. The stock game does the same, and the
+  fullgame timer counts those ticks like any other tick of the level; the load rows can't
+  change them, since nothing of the load has run yet. `p2sr_loads` prints the old level's
+  tick as the load began (`load began at`: its first loading frame, or the shutdown when no
+  frame loaded first), and `tests/game/fast_loads.ps1` compares the ticks from there to the
+  shutdown exactly.
 - **Most of the 4.7 s "load" is the loading screen waiting, not loading.** A save load of the
   same map takes about 1 s. The engine's progress repaint (`update_progress_bar`, below) asks
   the GameUI loading dialog whether it is still transitioning and, while it is, repaints in a
