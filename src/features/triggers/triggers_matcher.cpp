@@ -67,6 +67,7 @@ namespace p2sr::triggers {
 			}
 		}
 		m_active = true;
+		++m_revision;
 
 		return true;
 	}
@@ -77,6 +78,17 @@ namespace p2sr::triggers {
 		m_set     = { };
 		m_states.clear( );
 		m_jump_held[ 0 ] = m_jump_held[ 1 ] = false;
+		++m_revision;
+	}
+
+	std::size_t Matcher::split_names( const char** names, std::size_t capacity ) const noexcept {
+		std::size_t count = 0;
+		for( const rule_t& rule : m_set.m_rules ) {
+			const action_t action = rule.m_action == action_t::inherit ? m_set.m_default_action : rule.m_action;
+			if( count < capacity && action == action_t::split )
+				names[ count++ ] = rule.m_name.c_str( );
+		}
+		return count;
 	}
 
 	bool Matcher::load_map( const char* user_data, const char* map, bool coop, const char* category ) {
