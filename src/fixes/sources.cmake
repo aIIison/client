@@ -10,6 +10,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/load_progress.cpp
   src/fixes/load_screen_delays.cpp
   src/fixes/load_trace.cpp
+  src/fixes/load_uncap.cpp
   src/fixes/occlusion_skip.cpp
   src/fixes/partner_view.cpp
   src/fixes/projected_frustum.cpp

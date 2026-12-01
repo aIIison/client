@@ -156,6 +156,9 @@ namespace p2sr {
 	void Fixes::install_fixes( ) {
 		// the loading screen's waits are cvars, on every OS.
 		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
+		// fps_max during loads is a cvar, on every OS (#355).
+		require( m_load_uncap.install( m_commands, m_interfaces.engine_client( ) ),
+		         "load_uncap: fps_max wasn't found; loads keep the frame cap" );
 		// the cl_fov reset has its own signatures (#210, Linux #232).
 		require( m_hold_fov.install( m_modules, held_cvar_t::fov ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
 		require( m_hold_viewmodel_fov.install( m_modules, held_cvar_t::viewmodel_fov ),
@@ -239,6 +242,7 @@ namespace p2sr {
 		restore_render_threading( );
 		m_load_screen_delays.remove( );
 		m_load_progress.remove( );
+		m_load_uncap.remove( );
 		m_hold_fov.remove( );
 		m_hold_viewmodel_fov.remove( );
 		m_hide_coop_score.remove( );
@@ -293,6 +297,8 @@ namespace p2sr {
 			return m_load_screen_delays.installed( );
 		case feature_t::load_progress_fps:
 			return m_load_progress.installed( );
+		case feature_t::load_uncap:
+			return m_load_uncap.installed( );
 		case feature_t::hold_fov:
 			return m_hold_fov.installed( );
 		case feature_t::hold_viewmodel_fov:
@@ -334,6 +340,7 @@ namespace p2sr {
 		m_shadow_cache.set_stable_depth_order( on( feature_t::shadow_depth_reuse ) && m_shadow_depth_reuse.installed( ) );
 		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
 		m_load_progress.set_max_fps( value( values, feature_t::load_progress_fps ) );
+		m_load_uncap.set_enabled( on( feature_t::load_uncap ) );
 		m_hold_fov.set_enabled( on( feature_t::hold_fov ) );
 		m_hold_viewmodel_fov.set_enabled( on( feature_t::hold_viewmodel_fov ) );
 		m_hide_coop_score.set_enabled( on( feature_t::hide_coop_score ) );
@@ -433,6 +440,9 @@ namespace p2sr {
 			std::snprintf( out, size, "%llu repainted, %llu skipped", static_cast< unsigned long long >( m_load_progress.painted_count( ) ),
 			               static_cast< unsigned long long >( m_load_progress.skipped_count( ) ) );
 			break;
+		case feature_t::load_uncap:
+			std::snprintf( out, size, "%u loads uncapped%s", m_load_uncap.lift_count( ), m_load_uncap.lifted( ) ? ", lifted now" : "" );
+			break;
 		case feature_t::frame_queue_depth:
 			std::snprintf( out, size, "%llu ring frames, %llu drains", static_cast< unsigned long long >( m_queued_frames.ring_frames( ) ),
 			               static_cast< unsigned long long >( m_queued_frames.drained_count( ) ) );
@@ -494,6 +504,11 @@ namespace p2sr {
 		}
 		fixes->m_state = event.m_state;
 		fixes->m_load_trace.frame( );
+
+		// a load runs from the plaque going up (the load hooks) until the
+		// player is in the level or back at the menu.
+		const LoadHooks* hooks = fixes->m_host.m_load_hooks;
+		fixes->m_load_uncap.frame( event.m_state->m_loading || ( hooks && hooks->loading( ) ), event.m_state->m_demo_playback );
 
 		// Mel's logic_auto re-forces mat_queue_mode 0 after map spawn;
 		// re-assert multicore every frame so the override never sticks.
