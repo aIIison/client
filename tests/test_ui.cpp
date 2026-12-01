@@ -13,6 +13,7 @@
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
 #include "dropdown.h"
+#include "screen_fade.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
@@ -304,6 +305,40 @@ namespace p2sr::tests {
 
 			return os::decode_sdl_event( focus.m_bytes, 3, events, 8 ) == 1 && events[ 0 ].m_kind == os::input_kind_t::focus_lost && os::decode_sdl_event( moved.m_bytes, 3, events, 8 ) == 0 &&
 			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 && os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
+		}
+
+		// a screen fades in over screen_fade_seconds, eased out, and back
+		// out the same way; turned round midway it starts where it is and
+		// takes only the share of the time that is left to cover.
+		bool test_screen_fade( ) {
+			const double  length = screen_fade_seconds;
+			screen_fade_t fade;
+			if( fade.opacity( 0.0 ) != 0.0f || !fade.done( 0.0 ) )
+				return false;
+
+			fade.start( 1.0f, 10.0 );
+			const float early = fade.opacity( 10.0 + length * 0.25 );
+			const float half  = fade.opacity( 10.0 + length * 0.5 );
+			if( fade.opacity( 10.0 ) != 0.0f || fade.done( 10.0 + length * 0.5 ) || std::fabs( half - 0.75f ) > 1e-4f || early <= 0.0f || early >= half )
+				return false;
+			if( !fade.done( 10.0 + length ) || fade.opacity( 10.0 + length ) != 1.0f || fade.opacity( 99.0 ) != 1.0f )
+				return false;
+
+			// closing: from 1 down to 0 in the full time.
+			fade.start( 0.0f, 20.0 );
+			if( fade.opacity( 20.0 ) != 1.0f || std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || !fade.done( 20.0 + length ) || fade.opacity( 20.0 + length ) != 0.0f )
+				return false;
+
+			// opened again halfway through closing: from 0.25, in 0.75 of the time.
+			fade.start( 1.0f, 20.0 + length * 0.5 );
+			const double end = 20.0 + length * 0.5 + length * 0.75;
+			if( std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || fade.done( end - 1e-6 ) || !fade.done( end ) || fade.opacity( end ) != 1.0f )
+				return false;
+
+			// a fade to where it already is ends at once.
+			fade.start( 1.0f, 30.0 );
+
+			return fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f && length >= 0.1 && length <= 0.15;
 		}
 
 		bool test_dp_ratio( ) {
@@ -1491,6 +1526,7 @@ namespace p2sr::tests {
 		    { "ui sdl keys", test_sdl_keys },
 		    { "ui sdl events", test_sdl_events },
 		    { "ui dp ratio", test_dp_ratio },
+		    { "ui screen fade", test_screen_fade },
 		    { "ui without device", test_ui_without_device },
 		    { "ui lists", test_ui_lists },
 		    { "ui file paths", test_ui_file_paths },
