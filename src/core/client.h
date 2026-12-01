@@ -37,7 +37,6 @@
 #include "settings/about_page.h"
 #include "settings/settings_screen.h"
 #include "store.h"
-#include "hotkeys/hotkeys.h"
 #include "practice/practice.h"
 #include "restart/restart.h"
 #include "ghost/ghost.h"
@@ -230,7 +229,7 @@ namespace p2sr {
 		// reached the console: the client's own commands go into its registry.
 		static void connect_console( void* client, const frame_event_t& event );
 
-		// client_run.cpp: the challenge mode run (timer, guard, hotkeys,
+		// client_run.cpp: the challenge mode run (timer, guard,
 		// restart, practice tools, triggers, ghost, coop link) and the
 		// fullgame timer; the boards; run mode; the trigger editor.
 		void install_run( );
@@ -304,6 +303,7 @@ namespace p2sr {
 		std::string  m_user_data;
 		bool         m_safe_mode{ };
 		bool         m_test_mode{ };
+		bool         m_old_keys_moved{ };  // the old key settings became game binds this session (#424)
 		Events       m_events;
 		Config       m_config;
 		Store        m_store;
@@ -337,8 +337,7 @@ namespace p2sr {
 		std::string              m_ui_folder;
 		std::string              m_saves_folder;  // the game's save folder, which the Fullgame screen reads
 		timer::Timer             m_timer;
-		hotkeys::Hotkeys         m_hotkeys;  // gameplay keys no screen took
-		restart::Restart         m_restart;  // the restart key, p2sr_restart and auto-restart
+		restart::Restart         m_restart;  // p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;
 		triggers::BaseInstaller  m_base_triggers;  // the shipped sets into user data
 		ghost::Ghost             m_ghost;          // the ghost of the compared run; reads the timer

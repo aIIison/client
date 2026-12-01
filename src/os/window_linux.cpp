@@ -145,6 +145,10 @@ namespace p2sr::os {
 		return true;
 	}
 
+	bool post_letter_key( void*, char ) noexcept {
+		return false;
+	}
+
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {
 		if( !window || !load_sdl( ) )
 			return false;

@@ -9,7 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// the Video, Audio and Controls pages in Settings (#142): one document
+// the Video, Audio, Controls and Binds pages in Settings (#142, #424): one document
 // (screens/game_options/game_options.rml) added as a screen per page, all
 // bound to the "game_options" data model. Values are read when a page opens
 // and nothing runs while the pages are closed. All calls on the game thread.
@@ -19,9 +19,9 @@ namespace p2sr::game_options {
 		static constexpr const char* document = "screens/game_options/game_options.rml";
 
 		// per page: its id in Settings' navigation, its screen and its title.
-		static constexpr const char* page_ids[ page_count ]{ "video", "audio", "controls" };
-		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio", "game_options_controls" };
-		static constexpr const char* titles[ page_count ]{ "Video", "Audio", "Controls" };
+		static constexpr const char* page_ids[ page_count ]{ "video", "audio", "controls", "binds" };
+		static constexpr const char* screen_ids[ page_count ]{ "game_options_video", "game_options_audio", "game_options_controls", "game_options_binds" };
+		static constexpr const char* titles[ page_count ]{ "Video", "Audio", "Controls", "Binds" };
 
 		using print_fn_t = void ( * )( void* context, const char* line );
 

@@ -25,7 +25,8 @@ namespace p2sr::sandbox {
 	}
 
 	void add_sample_settings( Config& config ) {
-		// key codes are the engine's: 22 is L, 29 is S, 26 is P, 92 is F1.
+		// key codes are the engine's: 29 is S. the client's own keys are
+		// game binds on the Binds page, so only a mod's key is here.
 		const setting_info_t samples[]{
 		    toggle( "timer_visible", "client", "Timer", "Show the timer", "Shows the in-game timer while you play.", true ),
 		    toggle( "timer_splits", "client", "Timer", "Show splits", "Lists each chamber's split under the timer.", true ),
@@ -42,14 +43,11 @@ namespace p2sr::sandbox {
 		    number( "hud_timer_x", "HUD", "Timer position (across)", "Placed in the HUD layout editor.", setting_type_t::decimal, 0.02, -1.0, 1.0 ),
 		    number( "hud_timer_y", "HUD", "Timer position (down)", "Placed in the HUD layout editor.", setting_type_t::decimal, 0.04, -1.0, 1.0 ),
 		    number( "hud_inputs_hold", "HUD", "Inputs: shortest press shown", "A HUD option that isn't placement, so it's listed.", setting_type_t::integer, 2.0, 0.0, 10.0 ),
-		    key( "bind_restart", "client", "Restart", "Restarts the current chamber.", 29.0 ),
-		    key( "bind_practice", "client", "Practice menu", "Opens the practice tools.", 26.0 ),
-		    key( "bind_settings", "client", "Settings", "Opens this screen from anywhere.", 92.0 ),
 		    // a mod's switch on the Mods page (ModLoader's add_switch), whose
 		    // label is the manifest's name: the mod's section shows it.
 		    toggle( "mods.jumpstats", "client", "Mods", "Jump Stats", "Loads this mod when the client starts.", true ),
 		    toggle( "jumpstats_enabled", "jumpstats", "Display", "Show jump stats", "A pretend mod's setting: speed and distance per jump.", true ),
-		    key( "jumpstats_reset", "jumpstats", "Reset stats", "A pretend mod's bind, on the same key as Restart.", 29.0 ),
+		    key( "jumpstats_reset", "jumpstats", "Reset stats", "A pretend mod's bind.", 29.0 ),
 		};
 
 		for( const setting_info_t& sample : samples )

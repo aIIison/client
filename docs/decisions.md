@@ -14,6 +14,23 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Every gameplay key is a game bind on one Binds page
+**Decision:** Each gameplay action, the client's included, is a console command, and its key is
+the game's own bind of that command. One Binds page sets, clears and reads those binds; no
+other page holds a gameplay key. The client's own listener for gameplay keys goes wherever a
+game bind replaces it. Keys used inside the client's screens (menu navigation, Enter, Escape,
+the arrows, a screen's own shortcuts) stay as they are.
+**Means:** [#424](https://github.com/aIIison/client/issues/424): the game options pages gain
+Binds, which takes every key row from Controls (now the mouse only) plus Restart
+(`p2sr_restart`), the practice tools (`p2sr_practice <action>`, a new command) and the trigger
+editor (`p2sr_trigger edit` and `zone`). `features/hotkeys/` and UiBackend's key listener are
+removed, and with them the `restart_key`, practice, trigger and `console_key` key settings and
+`p2sr_hotkey`. A key a player had in one of those settings (or its default: R for Restart, F7
+and F8 for the trigger editor) becomes the matching game bind once, at the first level start, replacing
+the key's game bind as the old listener overrode it in a map (`game_options/old_keys.h`); Settings never lists a
+client key setting. Mods' own key settings stay in their mod's section, since the mod API is
+append-only.
+
 ### 2026-12-01 · maintainer · Settings hold player choices only; options the game forgets are kept
 **Decision:** Settings is for choices a player makes. Rows that only hold what the client
 remembers for itself, or that no player would change, leave the list, and each one gets a

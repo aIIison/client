@@ -4,7 +4,6 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
-#include "hotkeys/hotkeys.h"
 #include "practice_logic.h"
 
 #include <cstddef>
@@ -23,21 +22,13 @@
 // as they were. Nothing runs per frame unless a segment loops. Everything on
 // the game thread.
 namespace p2sr::practice {
-	inline constexpr const char* bookmark_save_key_setting{ "bookmark_save_key" };
-	inline constexpr const char* bookmark_load_key_setting{ "bookmark_load_key" };
-	inline constexpr const char* segment_key_setting{ "segment_key" };
-	// #269: the rest of the tools without the console.
+	// #269: the tools without the console. their keys are game binds of
+	// p2sr_practice <action> on the Binds page (#424).
 	inline constexpr const char* bookmark_slot_setting{ "bookmark_slot" };
-	inline constexpr const char* noclip_key_setting{ "noclip_key" };
-	inline constexpr const char* timescale_key_setting{ "timescale_key" };
 	inline constexpr const char* timescale_setting{ "practice_timescale" };
-	inline constexpr const char* loop_key_setting{ "segment_loop_key" };
 	// #208: savestates, the game's own save and load kept in the user data.
-	inline constexpr const char* savestate_save_key_setting{ "savestate_save_key" };
-	inline constexpr const char* savestate_load_key_setting{ "savestate_load_key" };
 	inline constexpr const char* savestate_slot_setting{ "savestate_slot" };
 	// #309: a loop between two of the map's split zones, picked in Settings.
-	inline constexpr const char* split_loop_key_setting{ "split_loop_key" };
 	inline constexpr const char* split_loop_start_setting{ "split_loop_start" };
 	inline constexpr const char* split_loop_end_setting{ "split_loop_end" };
 
@@ -46,7 +37,6 @@ namespace p2sr::practice {
 	struct practice_sources_t {
 		Events*             m_events;
 		Config*             m_config;
-		hotkeys::Hotkeys*   m_hotkeys;  // null: no keys
 		const game_state_t* m_state;
 		const char*         m_user_data;   // where the split trigger sets are
 		const char*         m_savestates;  // <user data>/savestates, where the engine keeps them (#208); null: none
@@ -71,8 +61,8 @@ namespace p2sr::practice {
 		Practice( const Practice& )            = delete;
 		Practice& operator=( const Practice& ) = delete;
 
-		// adds the key settings, binds them and listens to mode changes and
-		// map loads. false when any of that failed.
+		// adds the slot, timescale and loop settings and listens to mode
+		// changes and map loads. false when any of that failed.
 		bool install( const practice_sources_t& sources );
 		void remove( );
 
@@ -89,6 +79,14 @@ namespace p2sr::practice {
 		// p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop
 		// (a split name may be "first", or "next" for the end: see SplitZones)
 		void segment( int count, const char* const* arguments, print_fn_t print, void* context );
+
+		// p2sr_practice <action>, what a key on the Binds page runs: save or
+		// load the bookmark or savestate slot from Settings, noclip, switch
+		// to and from the practice timescale, restart the segment, or start
+		// and stop a loop between bookmarks 1 and 2 or the split zones from
+		// Settings. what it did is printed and toasted. false for an
+		// unknown action.
+		bool action( const char* name );
 
 		bool looping( ) const noexcept {
 			return m_loop.running( );
@@ -110,7 +108,7 @@ namespace p2sr::practice {
 		static void on_timescale_key( void* context );
 		static void on_loop_key( void* context );
 		static void on_split_loop_key( void* context );
-		// a key's message: the console, and a toast the player sees.
+		// an action's message: the console, and a toast the player sees.
 		static void key_say( void* context, const char* line );
 
 		// whether the tool may act now; says why not through print.
@@ -131,7 +129,6 @@ namespace p2sr::practice {
 		void         refresh_zones( const char* map );
 		bool         to_segment_start( );
 		void         stop_segment( );
-		setting_id_t key_setting( const char* name, const char* label, const char* description );
 		setting_id_t find_or_add( const setting_info_t& info );
 		// the bookmark the Save and Load keys use, 1 to 9.
 		std::size_t bookmark_slot( ) const noexcept;

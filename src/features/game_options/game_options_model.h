@@ -8,8 +8,8 @@
 #include <limits>
 #include <string>
 
-// the game's own options as Settings pages (Video, Audio, Controls): every
-// value is one of the game's cvars or binds, read when a page opens and
+// the game's own options as Settings pages (Video, Audio, Controls, Binds):
+// every value is one of the game's cvars or binds, read when a page opens and
 // applied with the console commands the stock menu runs, so the game's own
 // config stays the source of truth. Portable and UI-free, so the tests drive
 // it with made-up sources; game_options_screen binds it to the UI.
@@ -19,9 +19,12 @@ namespace p2sr::game_options {
 		video,
 		audio,
 		controls,
+		// every key a player binds (#424): the game's actions and the
+		// client's, whose console commands the game's own binds run.
+		binds,
 	};
 
-	inline constexpr std::size_t page_count{ 3 };
+	inline constexpr std::size_t page_count{ 4 };
 
 	// what a row is; RML picks its controls by this.
 	enum class option_kind_t : std::int32_t {
@@ -131,8 +134,8 @@ namespace p2sr::game_options {
 
 	class GameOptionsModel {
 	public:
-		static constexpr std::size_t max_options{ 48 };
-		static constexpr std::size_t max_rows{ 64 };
+		static constexpr std::size_t max_options{ 64 };
+		static constexpr std::size_t max_rows{ 96 };
 		static constexpr std::size_t max_sections{ 16 };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
