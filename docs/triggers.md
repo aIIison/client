@@ -225,7 +225,8 @@ and the whole set when a checkout is in `.tools/portal2-mtriggers`.
 
 ## Split times for a recorded run (#256)
 
-The WR comparison can show the WR's own split times when they are worked out from its demo.
+A comparison against a run from a chamber's board (the WR) can show that run's own split
+times when they are worked out from its demo.
 `demos::read_positions` reads where the recording player's eye was on each packet frame
 (each frame's first command info holds the view origin, 4 bytes in), and
 `triggers::replay_splits` runs the map's set over those positions: the level starts on the
@@ -239,4 +240,4 @@ skipped, since the final time comes from the boards. A demo stores the eye, not 
 the caller takes the standing eye height (64 units) off before replaying; a crouched player's
 eye is lower, which can move a split by the ticks spent crouched at a zone's edge.
 
-The timer takes the result through `timer_sources_t::m_world_record_splits`.
+The timer takes the result through `timer_sources_t::m_board_run_splits`.
