@@ -4,6 +4,7 @@
 #include "text.h"
 #include "timer/timer.h"
 
+#include <array>
 #include <cstdio>
 #include <cstring>
 
@@ -94,17 +95,25 @@ namespace p2sr::menu {
 			format_play_time( session.m_play_seconds, view.m_play_time, sizeof( view.m_play_time ) );
 		}
 
-		// Recent PBs, newest first, with how much each one improved.
-		pb_t              pbs[ menu_view_t::max_recent ]{ };
-		const std::size_t count = store.recent_pbs( pbs, menu_view_t::max_recent );
-		for( std::size_t index = 0; index < count; ++index ) {
-			recent_pb_t& row = view.m_recent[ index ];
-			copy_text( row.m_name, chamber_name( pbs[ index ].m_map ) );
-			timer::format_time( pbs[ index ].m_ticks, row.m_time, sizeof( row.m_time ) );
+		// Recent PBs, newest first, with how much each one improved. a local
+		// PB the player's board run beats isn't their PB (#360); one that
+		// beats a board run measures its gain against the better of the two.
+		std::array< pb_t, max_store_history > pbs{ };
+		const std::size_t                     count = store.recent_pbs( pbs.data( ), pbs.size( ) );
+		for( std::size_t index = 0; index < count && view.m_recent_count < menu_view_t::max_recent; ++index ) {
+			const pb_t&        pb = pbs[ index ];
+			chamber_stats_t    stats{ };
+			const std::int32_t board = store.chamber( pb.m_map, pb.m_category, stats ) ? stats.m_board_pb_ticks : no_time;
+			if( timer::board_pb_wins( pb.m_ticks, board ) )
+				continue;
+
+			const std::int32_t previous = board != no_time && board != pb.m_ticks && ( pb.m_previous_ticks == no_time || board < pb.m_previous_ticks ) ? board : pb.m_previous_ticks;
+			recent_pb_t&       row      = view.m_recent[ view.m_recent_count++ ];
+			copy_text( row.m_name, chamber_name( pb.m_map ) );
+			timer::format_time( pb.m_ticks, row.m_time, sizeof( row.m_time ) );
 			std::int64_t delta{ };
-			if( timer::delta_centiseconds( pbs[ index ].m_ticks, pbs[ index ].m_previous_ticks, delta ) )
+			if( timer::delta_centiseconds( pb.m_ticks, previous, delta ) )
 				timer::format_delta_centiseconds( delta, row.m_delta, sizeof( row.m_delta ) );
 		}
-		view.m_recent_count = count;
 	}
 }

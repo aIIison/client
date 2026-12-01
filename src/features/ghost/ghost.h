@@ -1,5 +1,6 @@
 #pragma once
 
+#include "demos/demo_positions.h"
 #include "events.h"
 #include "game_state.h"
 #include "store.h"
@@ -41,11 +42,10 @@ namespace p2sr::ghost {
 	// (about 3 MB a buffer). a longer attempt keeps its first 30 minutes.
 	inline constexpr std::size_t max_samples{ 30 * 60 * 60 };
 
-	// where a ghost came from. demo ghosts (racing a board run) come later;
-	// the format has room for them.
+	// where a ghost came from.
 	enum class ghost_source_t : std::uint32_t {
 		attempt = 0,  // the player's own PB attempt
-		demo    = 1,  // reserved: converted from a demo
+		demo    = 1,  // the player's board run, from its demo (#360); never written to a file
 	};
 
 	// what a ghost file says about itself.
@@ -76,6 +76,13 @@ namespace p2sr::ghost {
 	// (workshop maps) become '_'.
 	std::string ghost_path( const char* user_data, const char* map, const char* category );
 
+	// a board run's demo as ghost samples (#360): ticks from its first
+	// position, feet a standing eye height under its eye, and since a demo's
+	// positions carry no view, facing the way the player moves (held while
+	// standing still). samples is replaced; at most max_samples. returns the
+	// sample count.
+	std::size_t demo_samples( const demos::demo_position_t* positions, std::size_t count, std::vector< sample_t >& samples );
+
 	// ---- replay -----------------------------------------------------------------
 
 	// the ghost at tick (fractional ticks interpolate). samples are sorted by
@@ -97,9 +104,17 @@ namespace p2sr::ghost {
 
 	struct ghost_sources_t {
 		Events*             m_events;
-		const timer::Timer* m_timer;  // whether a finished attempt became a PB
+		const timer::Timer* m_timer;  // whether a finished attempt became a PB, and which run is the PB
 		const char*         m_user_data;
 		WorldDraw*          m_draw;  // null: recorded and replayed, never drawn (no UI)
+
+		// the demo of the player's board run on a map, downloaded (the boards'
+		// own_demo): when that run is the PB, the ghost races it (#360). the
+		// first ask starts the download. null: only the local PB's ghost.
+		bool ( *m_board_demo )( void* context, const char* map, char* path, std::size_t size ){ };
+		// moves when the board demo may have arrived; asked once per frame.
+		std::uint32_t ( *m_board_revision )( void* context ){ };
+		void* m_context{ };
 	};
 
 	class Ghost {
@@ -146,6 +161,7 @@ namespace p2sr::ghost {
 	private:
 		struct job_t {
 			bool                    m_write{ };
+			bool                    m_demo{ };  // load: a board run's demo, not a ghost file
 			std::string             m_path;
 			ghost_header_t          m_header;
 			std::vector< sample_t > m_samples;    // write: the samples; load: the result
@@ -164,6 +180,9 @@ namespace p2sr::ghost {
 		void work( );
 		void post( job_t&& job );
 		void take_loaded( );
+		void load_file( );
+		// races the board run's demo when it is the PB, else the file's ghost.
+		void pick_ghost( );
 		void frame( const game_state_t& state );
 		void hide( ) noexcept;
 
@@ -189,6 +208,13 @@ namespace p2sr::ghost {
 		std::uint32_t           m_drawn{ };
 		bool                    m_shown{ };           // the ghost layer holds our shapes
 		char                    m_problem[ 160 ]{ };  // the last load or write failure
+
+		// which run the ghost is: the board demo's path while it races the
+		// player's board run, empty for the file's; and the revisions it was
+		// picked at.
+		std::string   m_demo_path;
+		std::uint32_t m_board_revision{ };
+		std::uint32_t m_timer_revision{ };
 
 		// the file worker: one job at a time, in order.
 		std::thread                  m_worker;

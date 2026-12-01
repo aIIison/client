@@ -187,8 +187,20 @@ namespace p2sr::cm {
 			if( count < all.size( ) )
 				all[ count++ ] = record;
 		};
-		for( std::size_t index = 0; local && index < local_count && index < max_history_sources; ++index )
-			add( { local[ index ].m_ticks, local[ index ].m_set_at, false, true } );
+		// a local PB was a PB only when it beat the player's board run of the
+		// time (#360): one slower than a board time set before it is left out.
+		const auto beaten = [ board, board_count ]( const pb_t& pb ) {
+			for( std::size_t index = 0; board && index < board_count && index < max_history_sources; ++index ) {
+				if( board[ index ].m_set_at <= pb.m_set_at && timer::board_pb_wins( pb.m_ticks, board[ index ].m_ticks ) )
+					return true;
+			}
+
+			return false;
+		};
+		for( std::size_t index = 0; local && index < local_count && index < max_history_sources; ++index ) {
+			if( !beaten( local[ index ] ) )
+				add( { local[ index ].m_ticks, local[ index ].m_set_at, false, true } );
+		}
 		for( std::size_t index = 0; board && index < board_count && index < max_history_sources; ++index )
 			add( { board[ index ].m_ticks, board[ index ].m_set_at, true, false } );
 

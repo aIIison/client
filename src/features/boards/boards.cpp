@@ -87,12 +87,14 @@ namespace p2sr::boards {
 				source->cancel( board.m_changes_request );
 			}
 			source->cancel( m_scores_request );
-			source->cancel( m_run_download );
 		}
+		cancel_runs( );
 		m_reader.stop( );
 		m_runs.clear( );
 		m_chosen       = { };
-		m_run_download = invalid_board_request;
+		m_own_demo_key = { };
+		m_own_demo_path.clear( );
+		m_own_demo_failed = false;
 		for( map_board_t& board : m_boards )
 			board = { };
 		m_scores_request = invalid_board_request;
@@ -111,12 +113,8 @@ namespace p2sr::boards {
 		m_enabled = enabled;
 		if( !enabled ) {
 			cancel_download( );
-			// a board run's demo too; it is asked for again when wanted.
-			if( m_run_download != invalid_board_request && m_sources.m_leaderboard ) {
-				m_sources.m_leaderboard->cancel( m_run_download );
-				m_runs.forget( m_run_download_key );
-				m_run_download = invalid_board_request;
-			}
+			// board runs' splits and demos too; they are asked for again when wanted.
+			cancel_runs( );
 		}
 		push_pbs( );
 		++m_revision;
@@ -467,8 +465,9 @@ namespace p2sr::boards {
 	}
 
 	void Boards::poll( ) {
-		Leaderboard* source = m_sources.m_leaderboard;
-		if( !source || ( m_pending == 0 && !downloading( ) && m_run_download == invalid_board_request && m_reader.pending( ) == 0 ) )
+		Leaderboard* source   = m_sources.m_leaderboard;
+		const bool   runs_out = m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request || m_own_demo != invalid_board_request;
+		if( !source || ( m_pending == 0 && !downloading( ) && !runs_out && m_reader.pending( ) == 0 ) )
 			return;
 
 		// a board run's splits the worker worked out.
@@ -481,13 +480,19 @@ namespace p2sr::boards {
 			if( result.m_request == board_request_t::demo ) {
 				if( result.m_id == m_download )
 					finish_download( result );
-				else if( result.m_id == m_run_download )
-					finish_run_download( result );
+				else if( result.m_id == m_compare_fetch.m_request )
+					finish_run_download( result, m_compare_fetch );
+				else if( result.m_id == m_own_fetch.m_request )
+					finish_run_download( result, m_own_fetch );
+				else if( result.m_id == m_own_demo )
+					finish_own_demo( result );
 				continue;
 			}
 			if( result.m_request == board_request_t::segments ) {
-				if( result.m_id == m_run_download )
-					finish_run_segments( result );
+				if( result.m_id == m_compare_fetch.m_request )
+					finish_run_segments( result, m_compare_fetch );
+				else if( result.m_id == m_own_fetch.m_request )
+					finish_run_segments( result, m_own_fetch );
 				continue;
 			}
 			if( result.m_request == board_request_t::scores ) {
@@ -527,6 +532,7 @@ namespace p2sr::boards {
 		board->m_asked_at   = now( );
 		board->m_known      = true;
 		++m_revision;
+		++m_runs_revision;
 	}
 
 	void Boards::set_scores( const std::vector< leaderboard::score_t >& scores ) {

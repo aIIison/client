@@ -580,9 +580,9 @@ namespace p2sr::tests {
 				// the boards' WR is m_world_record, without splits.
 				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 				timer_sources.m_config    = &m_config;
-				timer_sources.m_board_run = []( void* context, const char*, timer::comparison_t, timer::board_run_t& run ) {
+				timer_sources.m_board_run = []( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
 					run.m_ticks = static_cast< hud_rig_t* >( context )->m_world_record;
-					return true;
+					return comparison != timer::comparison_t::personal_best;
 				};
 				timer_sources.m_context = this;
 				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) || !m_hud.install( sources ) )
@@ -1546,7 +1546,19 @@ namespace p2sr::tests {
 			menu::build_view( store.m_store, "sp_a1_intro3", 0, no_time, view );
 			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0 && view.m_attempts == 0;
 
-			return card && recent && empty && unknown && board && board_only;
+			// #360: Portal Carousel's local PBs are slower than its board time,
+			// so Recent PBs leaves them out; Smooth Jazz's stay.
+			const bool beaten = view.m_recent_count == 2 && std::strcmp( view.m_recent[ 0 ].m_name, "Smooth Jazz" ) == 0 && std::strcmp( view.m_recent[ 1 ].m_name, "Smooth Jazz" ) == 0;
+
+			// a board time slower than the local PB: the local PB shows, its
+			// gain measured against the better of the board time and the PB before.
+			const board_pb_t slower[]{ { "sp_a1_intro2", 566, 1700000000 } };
+			store.m_store.set_board_pbs( "cm", slower, 1 );
+			menu::build_view( store.m_store, "sp_a1_intro2", 1400 + 125, 530, view );
+			const bool local = std::strcmp( view.m_pb, "9.41" ) == 0 && view.m_recent_count == 3 && std::strcmp( view.m_recent[ 0 ].m_time, "9.41" ) == 0 &&
+			                   std::strcmp( view.m_recent[ 0 ].m_delta, "-0.02" ) == 0;
+
+			return card && recent && empty && unknown && board && board_only && beaten && local;
 		}
 
 		// what the menu asked the client to do.

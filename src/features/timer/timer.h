@@ -72,6 +72,15 @@ namespace p2sr::timer {
 	std::int32_t sum_of_best( const std::int32_t* best, std::size_t count ) noexcept;
 	std::int32_t sum_of_best( const split_t* golds, std::size_t count ) noexcept;
 
+	// ---- the PB --------------------------------------------------------------
+
+	// whether the player's board time is their PB rather than the client's
+	// local PB (#360): a local PB counts only when it beats the board run. a
+	// tie is the same run, kept local, which has its splits for sure.
+	inline bool board_pb_wins( std::int32_t local, std::int32_t board ) noexcept {
+		return board != no_time && ( local == no_time || board < local );
+	}
+
 	// ---- what the splits compare against ------------------------------------
 
 	// the setting that picks it (Settings, Timer; the CM browser's panel;
@@ -79,7 +88,7 @@ namespace p2sr::timer {
 	inline constexpr const char* compare_setting = "timer_compare";
 
 	enum class comparison_t : std::uint8_t {
-		personal_best,  // the PB run's splits and final time ("pb", the default)
+		personal_best,  // the PB run's splits and final time ("pb", the default): the faster of the local PB and the player's board run
 		best_segments,  // the golds added up split by split; the final is the sum of best ("best")
 		world_record,   // the WR on the chamber's board: its time, and its splits from the boards or its demo ("wr")
 		board_run,      // a run chosen on the chamber's Board tab, the same way ("run")
@@ -231,8 +240,10 @@ namespace p2sr::timer {
 		std::uint32_t ( *m_not_legal )( void* context ){ };
 		// the board run a comparison measures against on a map, from what
 		// the boards know now: the WR for world_record, the run chosen on
-		// the Board tab for board_run (board_run_t). false when there is
-		// none. asking never waits. null: board runs are unknown.
+		// the Board tab for board_run, and the player's own run for
+		// personal_best, which is the PB when it beats the local one
+		// (board_run_t). false when there is none. asking never waits.
+		// null: board runs are unknown.
 		bool ( *m_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
 		// bumped when what m_board_run answers may have changed (a run's
 		// splits arrived); the timer then asks again. null: asked only at
@@ -294,13 +305,27 @@ namespace p2sr::timer {
 			return m_ticks;
 		}
 
-		// the running attempt against the PB's final time; no_time without a PB.
+		// the PB's final time: the faster of the local PB and the player's
+		// board run (board_pb_wins); no_time without either. loaded with the
+		// map and at each start, and picked again when the board run arrives.
 		std::int32_t pb_ticks( ) const noexcept {
 			return m_pb_ticks;
 		}
 
-		// the PB's splits (cumulative) for the running chamber, as loaded at
-		// the start; the HUD lists the ones still ahead.
+		// the PB is the player's board run, not the local one.
+		bool pb_from_board( ) const noexcept {
+			return m_pb_from_board;
+		}
+
+		// the client's own PB, whatever the boards hold; no_time without one.
+		// the ghost keeps its file in step with it.
+		std::int32_t local_pb_ticks( ) const noexcept {
+			return m_local_pb_ticks;
+		}
+
+		// the PB's splits (cumulative) for the running chamber: the local
+		// PB's, or the board run's once known (none before); the HUD lists
+		// the ones still ahead.
 		const split_t* pb_splits( ) const noexcept {
 			return m_pb_splits.data( );
 		}
@@ -419,6 +444,13 @@ namespace p2sr::timer {
 		// chamber's comparison go, so the new map starts clean.
 		void clear( );
 
+		// the local PB, its splits and the golds from the store's cache.
+		void load_pb( );
+
+		// the PB from the local one and the player's board run, as the
+		// boards know it now; the splits taken so far are measured again.
+		void pick_pb( );
+
 		// the comparison from the setting and the loaded PB, golds and WR.
 		void load_comparison( );
 
@@ -457,7 +489,14 @@ namespace p2sr::timer {
 		bool         m_following{ };
 		std::int32_t m_held_finish{ no_time };
 
-		// the comparison, loaded from the store when an attempt starts.
+		// the PB (pick_pb): the local one from the store, the player's
+		// board run's time and splits, and the faster of the two.
+		std::int32_t                            m_local_pb_ticks{ no_time };
+		std::array< split_t, max_store_splits > m_local_pb_splits{ };
+		std::size_t                             m_local_pb_split_count{ };
+		std::int32_t                            m_stored_board_ticks{ no_time };  // the store's board time, while the boards know no run
+		std::array< split_t, max_store_splits > m_own_splits{ };                  // the board run's, pick_pb's input
+		bool                                    m_pb_from_board{ };
 		std::int32_t                            m_pb_ticks{ no_time };
 		std::array< split_t, max_store_splits > m_pb_splits{ };
 		std::size_t                             m_pb_split_count{ };

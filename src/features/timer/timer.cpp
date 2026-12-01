@@ -367,10 +367,15 @@ namespace p2sr::timer {
 		format_time( timer.compare_ticks( ), final_time, sizeof( final_time ), timer.interval_per_tick( ) );
 		char pace[ 16 ];
 		format_delta( timer.pace( ), pace, sizeof( pace ), timer.interval_per_tick( ) );
-		const int written = std::snprintf( line, size, "[p2sr] compare: %s (%s) on %s, %u splits, final %s, path %u points, pace %s; this attempt %u splits",
+		char pb[ 16 ];
+		format_time( timer.pb_ticks( ), pb, sizeof( pb ), timer.interval_per_tick( ) );
+		char local[ 16 ];
+		format_time( timer.local_pb_ticks( ), local, sizeof( local ), timer.interval_per_tick( ) );
+		const int written = std::snprintf( line, size, "[p2sr] compare: %s (%s) on %s, %u splits, final %s, path %u points, pace %s; this attempt %u splits; your PB %s from %s with %u splits, the client's %s",
 		                                   comparison_id( timer.comparison( ) ), timer.compare_label( ), timer.map( )[ 0 ] ? timer.map( ) : "no map",
 		                                   static_cast< unsigned >( timer.compare_split_count( ) ), final_time, static_cast< unsigned >( timer.compare_path_count( ) ), pace,
-		                                   static_cast< unsigned >( timer.split_count( ) ) );
+		                                   static_cast< unsigned >( timer.split_count( ) ), pb, timer.pb_from_board( ) ? "your board run" : "the client",
+		                                   static_cast< unsigned >( timer.pb_split_count( ) ), local );
 		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
 			line[ 0 ] = '\0';
 			return 0;
@@ -465,6 +470,11 @@ namespace p2sr::timer {
 				timer->end_running( );
 			copy_text( timer->m_map, map );
 			timer->clear( );
+			// the chamber's PB from the start, so the boards are asked for
+			// the player's run before the first attempt.
+			timer->load_pb( );
+			timer->pick_pb( );
+			timer->load_comparison( );
 		}
 	}
 
@@ -489,20 +499,70 @@ namespace p2sr::timer {
 	}
 
 	void Timer::clear( ) {
-		m_state               = timer_state_t::idle;
-		m_ticks               = 0;
-		m_split_count         = 0;
-		m_following           = false;
-		m_held_finish         = no_time;
-		m_pb_ticks            = no_time;
-		m_pb_split_count      = 0;
-		m_gold_count          = 0;
-		m_compare_split_count = 0;
-		m_compare_ticks       = no_time;
-		m_path_count          = 0;
-		m_path_match          = 0;
-		m_pace                = no_time;
+		m_state                = timer_state_t::idle;
+		m_ticks                = 0;
+		m_split_count          = 0;
+		m_following            = false;
+		m_held_finish          = no_time;
+		m_pb_ticks             = no_time;
+		m_pb_split_count       = 0;
+		m_pb_from_board        = false;
+		m_local_pb_ticks       = no_time;
+		m_local_pb_split_count = 0;
+		m_stored_board_ticks   = no_time;
+		m_gold_count           = 0;
+		m_compare_split_count  = 0;
+		m_compare_ticks        = no_time;
+		m_path_count           = 0;
+		m_path_match           = 0;
+		m_pace                 = no_time;
 		++m_revision;
+	}
+
+	void Timer::load_pb( ) {
+		m_local_pb_ticks       = no_time;
+		m_stored_board_ticks   = no_time;
+		m_local_pb_split_count = 0;
+		m_gold_count           = 0;
+		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
+			chamber_stats_t stats{ };
+			if( store->chamber( m_map, cm_category, stats ) ) {
+				m_local_pb_ticks     = stats.m_local_pb_ticks;
+				m_stored_board_ticks = stats.m_board_pb_ticks;
+			}
+			m_local_pb_split_count = store->pb_splits( m_map, cm_category, m_local_pb_splits.data( ), m_local_pb_splits.size( ) );
+			m_gold_count           = store->gold_splits( m_map, cm_category, m_golds.data( ), m_golds.size( ) );
+		}
+	}
+
+	void Timer::pick_pb( ) {
+		// the player's own run as the boards know it now (time, and splits
+		// once known); while they know none, the store's board time.
+		board_run_t own{ };
+		own.m_ticks            = no_time;
+		own.m_splits           = m_own_splits.data( );
+		own.m_split_capacity   = m_own_splits.size( );
+		std::int32_t board     = m_stored_board_ticks;
+		std::size_t  own_count = 0;
+		if( m_sources.m_board_run && m_map[ 0 ] && m_sources.m_board_run( m_sources.m_context, m_map, comparison_t::personal_best, own ) && own.m_ticks != no_time ) {
+			board     = own.m_ticks;
+			own_count = std::min( own.m_split_count, own.m_split_capacity );
+		}
+
+		// a local PB counts only when it beats the board run (#360).
+		m_pb_from_board              = board_pb_wins( m_local_pb_ticks, board );
+		m_pb_ticks                   = m_pb_from_board ? board : m_local_pb_ticks;
+		const split_t*    from       = m_pb_from_board ? m_own_splits.data( ) : m_local_pb_splits.data( );
+		const std::size_t from_count = m_pb_from_board ? own_count : m_local_pb_split_count;
+		std::copy_n( from, from_count, m_pb_splits.data( ) );
+		m_pb_split_count = from_count;
+
+		// splits already taken measure against the PB picked now.
+		for( std::size_t index = 0; index < m_split_count; ++index ) {
+			live_split_t&  live = m_splits[ index ];
+			const split_t* pb   = find_split( m_pb_splits.data( ), m_pb_split_count, live.m_split.m_name );
+			live.m_pb_delta     = pb ? delta( live.m_split.m_ticks, pb->m_ticks ) : no_time;
+		}
 	}
 
 	void Timer::load_comparison( ) {
@@ -558,10 +618,13 @@ namespace p2sr::timer {
 			timer->m_interval = state.m_interval_per_tick;
 		timer->m_challenge_mode = state.m_challenge_mode;
 
-		// a compared board run's splits or path arrived: ask again, once.
-		const bool board = timer->m_comparison == comparison_t::world_record || timer->m_comparison == comparison_t::board_run;
-		if( board && timer->m_sources.m_board_revision && timer->m_sources.m_board_revision( timer->m_sources.m_context ) != timer->m_board_revision )
+		// a board, or a compared board run's splits or path, arrived: the
+		// PB (the player's own run may beat the local one) and the
+		// comparison are worked out again, once.
+		if( timer->m_sources.m_board_revision && timer->m_sources.m_board_revision( timer->m_sources.m_context ) != timer->m_board_revision ) {
+			timer->pick_pb( );
 			timer->load_comparison( );
+		}
 
 		if( timer->m_state != timer_state_t::running ) {
 			timer->m_coop = state.m_coop_role != coop_role_t::none;
@@ -657,17 +720,10 @@ namespace p2sr::timer {
 		m_path_match = 0;
 		m_pace       = no_time;
 
-		// the comparison comes from the store's cache: read once here, never per tick.
-		m_pb_ticks       = no_time;
-		m_pb_split_count = 0;
-		m_gold_count     = 0;
-		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
-			chamber_stats_t stats{ };
-			if( store->chamber( m_map, cm_category, stats ) )
-				m_pb_ticks = stats.m_pb_ticks;
-			m_pb_split_count = store->pb_splits( m_map, cm_category, m_pb_splits.data( ), m_pb_splits.size( ) );
-			m_gold_count     = store->gold_splits( m_map, cm_category, m_golds.data( ), m_golds.size( ) );
-		}
+		// the comparison comes from the store's cache and what the boards
+		// know: read once here, never per tick.
+		load_pb( );
+		pick_pb( );
 		load_comparison( );
 
 		if( m_sources.m_events )
