@@ -181,13 +181,16 @@ namespace p2sr::game {
 		// hold_fov (#210, docs/re/fov.md): the client's split-screen layout
 		// update writes the split-screen config's FOV (90 outside split
 		// screen) into cl_fov each time the local player is created or
-		// removed. it is inlined twice: fov_layout_add (also VGui startup,
+		// removed. MSVC inlines it twice: fov_layout_add (also VGui startup,
 		// screen size changes and OnSplitScreenStateChanged) and
-		// fov_layout_remove. in each copy, within fov_search_length bytes of
-		// its start, fov_cvar_ref is the lazy ConVarRef( "cl_fov" ) (name and
-		// ref operands at the xrefs) and fov_write the SetValue( float ) call
-		// through that ref (operand at xref_fov_write_ref, `call eax` at
-		// fov_write_call).
+		// fov_layout_remove; GCC keeps one function, fov_layout_add, and
+		// fov_layout_remove is null. in each copy, within fov_search_length
+		// bytes of its start, fov_cvar_ref is a lazy ConVarRef construction
+		// (name and ref operands at the xrefs; the one named "cl_fov" counts)
+		// and fov_write the SetValue( float ) call through that ref (operand
+		// at xref_fov_write_ref, the call from fov_write_call to the
+		// signature's end). fov_write_skip replaces that call: the same number
+		// of bytes, leaving the stack as the call would.
 		const char*    fov_layout_add{ };
 		const char*    fov_layout_remove{ };
 		std::ptrdiff_t fov_search_length{ };
@@ -197,6 +200,7 @@ namespace p2sr::game {
 		const char*    fov_write{ };
 		std::ptrdiff_t xref_fov_write_ref{ };
 		std::ptrdiff_t fov_write_call{ };
+		const char*    fov_write_skip{ };
 	};
 
 	// CClientShadow entry size. compile-time because the shadow cache stores
