@@ -41,7 +41,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/triggers/triggers_update.cpp
   src/features/game_options/game_options_model.cpp
   src/features/game_options/game_options_screen.cpp
-  src/features/game_options/remembered_fov.cpp
+  src/features/game_options/remembered_cvar.cpp
   src/features/chamber_backdrop.cpp
   src/features/display_format.cpp
   src/features/boards/board_panel.cpp
@@ -60,4 +60,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/coop/coop_link.cpp
   src/features/console/console.cpp
   src/features/console/console_logic.cpp
+  src/features/modpacks/modpack_files.cpp
+  src/features/modpacks/modpack_scan.cpp
+  src/features/modpacks/modpacks.cpp
+  src/features/modpacks/modpacks_page.cpp
+  src/features/modpacks/vpk.cpp
 )

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game_state.h"
+#include "overlay_shapes.h"
 #include "screen_lines.h"
 #include "world_view.h"
 
@@ -10,13 +11,17 @@
 
 namespace p2sr {
 	// world drawing for the ghost, the trigger view and the trigger editor
-	// (#91): boxes (centre, size, yaw, as a trigger zone) and lines at world
-	// points, and soft filled capsules and ribbons (#371), projected with the
-	// engine's world-to-screen matrix every frame and drawn by the UI on the
-	// game's picture. Client-side only: no entities, nothing on the network.
-	// Walls don't hide them: the picture's depth isn't available where the UI
-	// draws. A segment passing behind the camera is cut there. Shapes stay
-	// until their layer is cleared. Game thread only.
+	// (#91, #371, #388), in the menus' look (docs/style.md, World overlay):
+	// zone boxes with soft faces and crisp edges, lines, handles, soft
+	// capsules and ribbons, projected with the engine's world-to-screen
+	// matrix every frame, and labels the UI draws as pills in its own font.
+	// Line weights and handles keep their size in pixels at any distance.
+	// The UI draws all of it over the game's picture; what a wall hides isn't
+	// told apart yet, as the game's depth is gone by then (#408). A shape
+	// passing nearer than the camera's near plane is cut there.
+	// Shapes stay until their layer is cleared, and nothing pops: a layer
+	// fades in and out in 0.12 s, a keyed shape (see below) fades on its own
+	// and tweens to a new colour. Game thread only.
 
 	// who drew a shape: each owner adds to and clears only its own layer,
 	// so the trigger overlay and the ghost never wipe each other.
@@ -24,20 +29,41 @@ namespace p2sr {
 		triggers,  // the trigger view and the trigger editor
 		ghost,     // the ghost
 		debug,     // p2sr_debug_draw
+		count
 	};
 
+	// the overlay's theme colours (src/ui/theme/README.md), 0xAARRGGBB.
+	namespace overlay {
+		inline constexpr std::uint32_t accent{ 0xFF5B9DFF };  // the accent, and focus
+		inline constexpr std::uint32_t mint{ 0xFF7FD1B9 };    // success
+		inline constexpr std::uint32_t orange{ 0xFFFF9A4D };  // behind
+		inline constexpr std::uint32_t text{ 0xFFECEDEF };
+	}
+
+	// key: the same shape from one draw to the next. A layer that is
+	// cleared and drawn again (a trigger set after an edit) keeps the fade of
+	// a shape drawn with the same key, kind and place among that key's
+	// shapes, and tweens it to its new colour; a new key fades in, and one
+	// not drawn again fades out. 0 for shapes drawn anew every frame (the
+	// ghost): they only fade with their layer.
 	class WorldDraw {
 	public:
-		static constexpr std::size_t max_shapes{ 128 };
+		static constexpr std::size_t max_shapes{ 256 };
 
-		// false when the list is full.
-		bool add_box( draw_layer_t layer, const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour ) noexcept;
-		bool add_line( draw_layer_t layer, const vector_t& from, const vector_t& to, std::uint32_t colour ) noexcept;
-		// a short label centred above a world point, drawn in line strokes:
-		// letters (shown upper case), digits, space and - . : / + _ ; other
-		// characters are left blank. up to max_text characters.
-		bool                         add_text( draw_layer_t layer, const vector_t& at, const char* text, std::uint32_t colour ) noexcept;
-		static constexpr std::size_t max_text{ 31 };
+		// a box (centre, size, yaw, as a trigger zone): faces filled softly
+		// in its colour, those facing the camera lighter, and edges of a
+		// constant weight; focus draws it the way the UI draws focus. Fades
+		// a little with distance. false when the list is full.
+		bool add_box( draw_layer_t layer, const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour, std::uint32_t key = 0, bool focus = false ) noexcept;
+		bool add_line( draw_layer_t layer, const vector_t& from, const vector_t& to, std::uint32_t colour, std::uint32_t key = 0 ) noexcept;
+		// a label standing on a world point: a pill in the UI's font with a
+		// dot of colour, over everything, kept clear of the other labels,
+		// fading out with distance. up to screen_label_t::max_text bytes of
+		// UTF-8; focus rings it.
+		bool add_label( draw_layer_t layer, const vector_t& at, const char* text, std::uint32_t colour, std::uint32_t key = 0, bool focus = false ) noexcept;
+		// a handle: a disc of radius dp (the UI's units) at any distance,
+		// filled with fill and ringed with rim.
+		bool add_dot( draw_layer_t layer, const vector_t& at, float radius, std::uint32_t fill, std::uint32_t rim, std::uint32_t key = 0 ) noexcept;
 		// a soft, solid capsule: what a ball of radius sweeps from a to b (a
 		// ball when they are the same point) as the camera sees it. fill
 		// toward its edge and a quarter as opaque along its middle, so it
@@ -51,19 +77,21 @@ namespace p2sr {
 		// front of the camera.
 		bool add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width, float to_width, std::uint32_t from_colour,
 		                 std::uint32_t to_colour ) noexcept;
-		// removes the layer's shapes; the others keep their order.
+		// the layer's shapes go: drawn again before the next frame, they are
+		// replaced (keyed ones keep their fade); otherwise they fade out.
 		void clear( draw_layer_t layer ) noexcept;
 
-		std::size_t count( ) const noexcept {
-			return m_count;
-		}
+		// the shapes drawn and not cleared.
+		std::size_t count( ) const noexcept;
 
-		// once a frame: the shapes as screen lines and triangles into lines,
-		// then published. with nothing drawn and nothing to clear it is one
-		// branch.
+		// once a frame: the shapes as screen triangles and labels, then
+		// published. with nothing drawn and nothing to clear it is one
+		// branch. now is a clock in seconds (the tests set it).
 		void frame( ScreenLines* lines, const view_matrix_t& view, float width, float height ) noexcept;
+		void frame( ScreenLines* lines, const view_matrix_t& view, float width, float height, double now ) noexcept;
 
-		// whether frame( ) has work: shapes to draw, or lines still showing.
+		// whether frame( ) has work: shapes to draw or fading, or a frame
+		// still showing.
 		bool busy( ) const noexcept {
 			return m_count != 0 || m_showing;
 		}
@@ -72,7 +100,8 @@ namespace p2sr {
 		enum class shape_kind_t : std::uint8_t {
 			box,
 			line,
-			text,
+			label,
+			dot,
 			capsule,
 			ribbon,
 		};
@@ -80,33 +109,44 @@ namespace p2sr {
 		struct shape_t {
 			shape_kind_t  m_kind;
 			draw_layer_t  m_layer;
-			vector_t      m_a;  // box: centre; line, capsule, ribbon: from
-			vector_t      m_b;  // box: size; line, capsule, ribbon: to
+			bool          m_focus;
+			bool          m_cleared;  // cleared and not drawn again: leaving
+			vector_t      m_a;        // box: centre; line, capsule, ribbon: from; label, dot: where
+			vector_t      m_b;        // box: size; line, capsule, ribbon: to
 			float         m_yaw;
-			std::uint32_t m_colour;  // capsule: the fill; ribbon: at from
-			char          m_text[ max_text + 1 ];
-			float         m_size_a;    // capsule: the radius; ribbon: the width at from
+			std::uint32_t m_colour;    // capsule, dot: the fill; ribbon: at from
+			std::uint32_t m_colour_b;  // capsule, dot: the rim; ribbon: at to
+			float         m_size_a;    // capsule: the radius; ribbon: the width at from; dot: the radius
 			float         m_size_b;    // ribbon: the width at to
-			std::uint32_t m_colour_b;  // capsule: the rim; ribbon: at to
+			std::uint32_t m_key;
+			float         m_shown;  // 0 to 1: how far it has faded in
+			float         m_tween;  // 0 to 1: how far from the from colours to its own
+			std::uint32_t m_from;
+			std::uint32_t m_from_b;
+			char          m_text[ screen_label_t::max_text + 1 ];
 		};
 
-		std::array< shape_t, max_shapes > m_shapes{ };
-		std::size_t                       m_count{ };
-		bool                              m_showing{ };  // the last published frame had lines or triangles
+		// a new shape at the end of the list in these colours, matched with
+		// the cleared shape it replaces; null when the list is full.
+		shape_t* add( shape_kind_t kind, draw_layer_t layer, std::uint32_t key, std::uint32_t colour, std::uint32_t colour_b ) noexcept;
+		// moves the fades on by step (a fraction of the fade time) and
+		// drops the shapes that are gone.
+		void advance( float step ) noexcept;
+
+		std::array< shape_t, max_shapes >                                      m_shapes{ };
+		std::size_t                                                            m_count{ };
+		std::array< float, static_cast< std::size_t >( draw_layer_t::count ) > m_layer_shown{ };
+		double                                                                 m_last_frame{ -1.0 };
+		bool                                                                   m_showing{ };  // the last published frame had triangles or labels
 	};
 
 	// a box's twelve edges as world points (corner pairs), rotated by yaw
 	// degrees about the vertical axis through its centre.
 	void box_edges( const vector_t& centre, const vector_t& size, float yaw, vector_t ( &edges )[ 12 ][ 2 ] ) noexcept;
 
-	// the 14-segment strokes of a character (bit n is segment n, in the
-	// common alphanumeric display order: a b c d e f g1 g2 h j k l m n, then
-	// the dot); 0 for a blank or unknown character.
-	std::uint16_t glyph_segments( char character ) noexcept;
-
-	// a label's strokes into out from count on (stopping at the buffer's
-	// capacity), centred above the screen point x, y.
-	void add_label( screen_line_t* out, std::size_t& count, const char* text, float x, float y, std::uint32_t colour ) noexcept;
+	// a box's six faces as world points, each going round its face, and the
+	// way each faces (outward, unit length).
+	void box_faces( const vector_t& centre, const vector_t& size, float yaw, vector_t ( &faces )[ 6 ][ 4 ], vector_t ( &normals )[ 6 ] ) noexcept;
 
 	// ---- capsules on the screen -------------------------------------------------
 
@@ -138,13 +178,12 @@ namespace p2sr {
 	// that reaches furthest that way.
 	void capsule_outline( const screen_circle_t& a, const screen_circle_t& b, outline_point_t ( &points )[ outline_points ] ) noexcept;
 
-	// a capsule's triangles into out from count on: fill at a quarter of its
-	// alpha along the line between the centres, fill at the inner edge, a
-	// rim of a pixel or more, and a pixel's feather to nothing outside.
-	// nothing when fewer than capsule_triangles are left of capacity.
-	void add_capsule_triangles( shape_vertex_t* out, std::size_t& count, std::size_t capacity, const screen_circle_t& a, const screen_circle_t& b, std::uint32_t fill,
-	                            std::uint32_t rim ) noexcept;
+	// a capsule's triangles into sink: fill at a quarter of its alpha along
+	// the line between the centres, fill at the inner edge, a rim of a pixel
+	// or more, and a pixel's feather to nothing outside. nothing when fewer
+	// than capsule_triangles are left.
+	void add_capsule_triangles( overlay::triangle_sink_t& sink, const screen_circle_t& a, const screen_circle_t& b, std::uint32_t fill, std::uint32_t rim ) noexcept;
 
-	// colour with its alpha scaled by factor (0 to 1).
-	std::uint32_t scale_alpha( std::uint32_t colour, float factor ) noexcept;
+	// a label's key when it was drawn without one: its text.
+	std::uint32_t text_key( const char* text ) noexcept;
 }

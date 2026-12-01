@@ -197,17 +197,18 @@ namespace p2sr::triggers {
 
 	// ---- the world overlay ------------------------------------------------------
 
-	// the overlay's colours, 0xAARRGGBB.
-	inline constexpr std::uint32_t zone_colour{ 0xFF35D0E0 };
-	inline constexpr std::uint32_t portal_colour{ 0xFFFF9A4D };
-	inline constexpr std::uint32_t selected_colour{ 0xFFFFE14D };
-	inline constexpr std::uint32_t handle_colour{ 0xFFFFFFFF };
+	// the overlay's theme colours (docs/style.md, World overlay): split zones
+	// mint, portal zones orange, the selected one in the focus accent.
+	inline constexpr std::uint32_t zone_colour{ overlay::mint };
+	inline constexpr std::uint32_t portal_colour{ overlay::orange };
+	inline constexpr std::uint32_t selected_colour{ overlay::accent };
 
-	// how big a drag handle is drawn, in world units.
-	inline constexpr float handle_size{ 6.0f };
+	// a drag handle: a white disc ringed in the accent, radius in dp.
+	inline constexpr float handle_radius{ 4.5f };
 
-	// adds the set's zones with their names to draw; the selected rule's in
-	// its own colour, with its drag handles when handles is set. stops
-	// quietly when draw is full. never allocates.
+	// adds the set's zones with their names to draw, each keyed by its name
+	// so an edit fades and tweens only what changed; the selected rule's in
+	// focus, with its drag handles when handles is set. stops quietly when
+	// draw is full. never allocates.
 	void draw_set( WorldDraw& draw, const trigger_set_t& set, std::int32_t selected, bool handles ) noexcept;
 }

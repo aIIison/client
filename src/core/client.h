@@ -45,7 +45,7 @@
 #include "triggers/triggers.h"
 #include "ui.h"
 #include "game_options/game_options_screen.h"
-#include "game_options/remembered_fov.h"
+#include "game_options/remembered_cvar.h"
 #include "leaderboard.h"
 #include "boards/boards.h"
 #include "boards/demo_watch.h"
@@ -57,6 +57,8 @@
 #include "coop_lobby/coop_lobby_screen.h"
 #include "match_lobby.h"
 #include "coop/coop_link.h"
+#include "modpacks/modpacks.h"
+#include "modpacks/modpacks_page.h"
 
 #include <memory>
 #include <string>
@@ -184,6 +186,12 @@ namespace p2sr {
 		// and the theme), triggers/base/ and the first-party mods sit there.
 		static std::string core_folder( );
 
+		// the approved run saves (#393, #398) the packages and install.ps1
+		// bundle in the client folder (scripts/lib/run_saves.ps1); only read.
+		static std::string run_saves_folder( ) {
+			return core_folder( ) + "/saves";
+		}
+
 		// client.cpp: the mods, started last so they see every client setting
 		// and HUD element.
 		void install_mods( );
@@ -236,11 +244,15 @@ namespace p2sr {
 		// client_run.cpp: a level started: the map start_map loaded gets its
 		// challenge mode switch.
 		void level_started( const char* map );
-		// client_run.cpp: keeps the live cl_fov and cl_viewmodelfov in the
-		// client's config, and sets them again once the fixes installed (#249).
-		void remember_fovs( );
-		void remember_fov( game_options::RememberedFov& fov, feature_t hold );
-		void restore_fovs( );
+		// client_run.cpp: keeps the live values of the options the game
+		// doesn't (game_options::kept_options) in the client's config, and
+		// sets them again once the fixes installed (#249, #424).
+		void remember_options( );
+		void restore_options( );
+		// a Video page row set variable: kept at once, not only at the next
+		// level start (load_uncap's 0 can still hold fps_max then).
+		void option_changed( const char* variable, float value );
+		bool keeps( const game_options::kept_option_t& option ) const;
 
 		// client_run.cpp: start an official map, in challenge mode or not: the
 		// menu's Continue, the CM browser, a fullgame New game and chapter,
@@ -353,9 +365,9 @@ namespace p2sr {
 		// the game's own options (video, audio, controls) as Settings pages;
 		// values, binds and the video mode come from the engine bridge.
 		game_options::GameOptionsScreen m_game_options;
-		// cl_fov and cl_viewmodelfov across game restarts (#249).
-		game_options::RememberedFov m_remembered_fov;
-		game_options::RememberedFov m_remembered_viewmodel_fov;
+		// cl_fov, cl_viewmodelfov and fps_max across game restarts (#249,
+		// #424), in game_options::kept_options' order.
+		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
 
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.
@@ -382,6 +394,11 @@ namespace p2sr {
 
 		// Settings > About: the version and the client folder.
 		settings::AboutPage m_about_page;
+
+		// modpacks from <user data>/modpacks, mounted through the engine
+		// bridge in Practice mode (#230), and their page in Settings.
+		modpacks::Modpacks     m_modpacks;
+		modpacks::ModpacksPage m_modpacks_page;
 
 		// the pause menu, and the takeover of the game's own that opens it.
 		pause::PauseScreen m_pause;

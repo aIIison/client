@@ -124,6 +124,8 @@ Typed game events. `event_t` lists them, and each has a plain payload struct nam
 | `timer_reset` | timer, time | the running timer stops without finishing |
 | `timer_finish` | timer, time in ticks, seconds per tick, seconds | the running timer reaches the end of its run |
 | `client_shutdown` | none | the game quits: the client's `Shutdown` is about to run and the bridge's hooks come out right after; listeners (the fixes) take their own hooks out now. Internal, not in the mod API (#234) |
+| `coop_level_resume` | map, tick | in a coop session out of challenge mode, the first time in a level that `ss_force_primary_fullscreen` goes to 0 after `stop_transition_videos_fadeout` ran: where the rules start timing a coop level (#392). Host and guest. Not in the mod API |
+| `coop_level_transition` | map, tick | in a coop session out of challenge mode, `playvideo_end_level_transition` runs (once per level): where the rules stop timing a coop level (#392). Host and guest. Not in the mod API |
 
 Players are 0 for the local player (or splitscreen slot 0) and 1 for the partner (or slot 1).
 Strings and pointers in a payload are borrowed for the duration of the call.

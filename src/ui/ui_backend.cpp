@@ -509,6 +509,8 @@ namespace p2sr {
 		m_context        = nullptr;
 		m_toast_document = nullptr;
 		m_toasts.clear( );
+		if( m_render )
+			m_world_labels.release( *m_render );
 		m_render.reset( );
 		m_open_screens.store( 0, std::memory_order_relaxed );
 	}
@@ -608,13 +610,13 @@ namespace p2sr {
 		apply_input( );
 		apply_dirty( );
 		expire_toasts( );
-		// world drawing's lines show even with every document hidden.
-		std::size_t           line_count     = 0;
+		// the world drawing shows even with every document hidden.
 		std::size_t           triangle_count = 0;
-		const screen_line_t*  lines          = m_screen_lines ? m_screen_lines->read( line_count ) : nullptr;
-		const shape_vertex_t* triangles      = m_screen_lines ? m_screen_lines->triangles( triangle_count ) : nullptr;
+		std::size_t           label_count    = 0;
+		const shape_vertex_t* triangles      = m_screen_lines ? m_screen_lines->read( triangle_count ) : nullptr;
+		const screen_label_t* labels         = m_screen_lines ? m_screen_lines->labels( label_count ) : nullptr;
 		const bool            documents      = visible( );
-		if( !documents && line_count == 0 && triangle_count == 0 )
+		if( !documents && triangle_count == 0 && label_count == 0 )
 			return false;
 
 		// only a test run waiting for a capture times the frame.
@@ -640,8 +642,8 @@ namespace p2sr {
 				const auto duration = std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - started ).count( );
 				m_backdrop_us.store( static_cast< std::uint32_t >( duration ), std::memory_order_relaxed );
 			}
-			m_render->draw_triangles( triangles, triangle_count );
-			m_render->draw_lines( lines, line_count );
+			m_render->draw_shapes( triangles, triangle_count, 0 );
+			m_world_labels.draw( *m_render, labels, label_count, height );
 			if( documents )
 				m_context->Render( );
 			m_render->end_frame( );
@@ -1154,6 +1156,27 @@ namespace p2sr {
 		return listener( m_shortcut_listener_context.load( std::memory_order_relaxed ), rml_key( event.m_key ), event.m_kind == os::input_kind_t::key_down );
 	}
 
+	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept {
+		if( wanted )
+			return input_route_t::queue;
+		if( kind == os::input_kind_t::mouse_move )
+			return input_route_t::park;
+
+		// a lost focus is rare, and RmlUi forgets the hover with it.
+		return kind == os::input_kind_t::focus_lost ? input_route_t::queue : input_route_t::game;
+	}
+
+	// the back buffer can differ from the window's client area.
+	void UiBackend::to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept {
+		std::int32_t client_width{ };
+		std::int32_t client_height{ };
+		if( !os::window_client_size( m_window, client_width, client_height ) || client_width <= 0 || client_height <= 0 || m_width <= 0 || m_height <= 0 )
+			return;
+
+		x = static_cast< std::int32_t >( static_cast< std::int64_t >( x ) * m_width / client_width );
+		y = static_cast< std::int32_t >( static_cast< std::int64_t >( y ) * m_height / client_height );
+	}
+
 	bool UiBackend::push_input( const os::input_event_t& event ) noexcept {
 		const bool wanted = wants_input( );
 		// with a screen open the shortcut waits for the frame, after any key capture.
@@ -1161,23 +1184,26 @@ namespace p2sr {
 			return true;
 		if( !wanted && m_key_listener && ( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::key_up ) )
 			return m_key_listener( m_key_listener_context, rml_key( event.m_key ), event.m_kind == os::input_kind_t::key_down );
-		if( !wanted && event.m_kind != os::input_kind_t::mouse_move && event.m_kind != os::input_kind_t::focus_lost )
+		switch( route_input( event.m_kind, wanted ) ) {
+		case input_route_t::game:
 			return false;
+		case input_route_t::park:
+			m_parked_pointer.park( event.m_x, event.m_y );
+			return false;
+		case input_route_t::queue:
+			break;
+		}
+		// the pointer left: a screen that opens later doesn't hover where it was.
+		if( event.m_kind == os::input_kind_t::focus_lost )
+			m_parked_pointer.clear( );
 
 		// single producer (the window thread), single consumer (the frame).
 		const std::size_t head = m_input_head.load( std::memory_order_relaxed );
 		const std::size_t next = ( head + 1 ) % input_capacity;
 		if( next != m_input_tail.load( std::memory_order_acquire ) ) {
 			os::input_event_t scaled = event;
-
-			// the back buffer can differ from the window's client area.
-			std::int32_t client_width{ };
-			std::int32_t client_height{ };
-			if( ( event.m_kind == os::input_kind_t::mouse_move || event.m_kind == os::input_kind_t::mouse_down || event.m_kind == os::input_kind_t::mouse_up ) &&
-			    os::window_client_size( m_window, client_width, client_height ) && client_width > 0 && client_height > 0 && m_width > 0 && m_height > 0 ) {
-				scaled.m_x = static_cast< std::int32_t >( static_cast< std::int64_t >( event.m_x ) * m_width / client_width );
-				scaled.m_y = static_cast< std::int32_t >( static_cast< std::int64_t >( event.m_y ) * m_height / client_height );
-			}
+			if( event.m_kind == os::input_kind_t::mouse_move || event.m_kind == os::input_kind_t::mouse_down || event.m_kind == os::input_kind_t::mouse_up )
+				to_back_buffer( scaled.m_x, scaled.m_y );
 			m_input[ head ] = scaled;
 			m_input_head.store( next, std::memory_order_release );
 		}
@@ -1218,6 +1244,14 @@ namespace p2sr {
 	}
 
 	void UiBackend::apply_input( ) {
+		// a screen just took input: the pointer is where it last moved before.
+		std::int32_t x{ };
+		std::int32_t y{ };
+		if( wants_input( ) && m_parked_pointer.take( x, y ) ) {
+			to_back_buffer( x, y );
+			m_context->ProcessMouseMove( x, y, 0 );
+		}
+
 		std::size_t tail = m_input_tail.load( std::memory_order_relaxed );
 		while( tail != m_input_head.load( std::memory_order_acquire ) ) {
 			const os::input_event_t& event     = m_input[ tail ];

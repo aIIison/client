@@ -362,7 +362,7 @@ namespace p2sr {
 	}
 
 	void Client::level_started( const char* map ) {
-		remember_fovs( );
+		remember_options( );
 		if( !m_start_map[ 0 ] )
 			return;
 
@@ -371,30 +371,39 @@ namespace p2sr {
 		m_start_map[ 0 ] = '\0';
 	}
 
-	// while hold_fov and hold_viewmodel_fov keep their cvars through loads,
-	// the client also keeps them through restarts (#249): the live values go
-	// into its own config.
-	void Client::remember_fovs( ) {
-		remember_fov( m_remembered_fov, feature_t::hold_fov );
-		remember_fov( m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov );
+	// an option held through loads (hold_fov, hold_viewmodel_fov) is kept
+	// only while its hold is active: without it, the next load resets the
+	// cvar anyway.
+	bool Client::keeps( const game_options::kept_option_t& option ) const {
+		return option.m_hold == feature_t::count || feature_active( option.m_hold );
 	}
 
-	// with hold off, the next load resets the cvar anyway: nothing is kept.
-	void Client::remember_fov( game_options::RememberedFov& fov, feature_t hold ) {
-		float value{ };
-		if( feature_active( hold ) && fov.cvar( ) && variable_value( fov.cvar( ), value ) )
-			fov.remember( value );
+	// the client keeps the options the game doesn't archive through restarts
+	// (#249, #424): the live values go into its own config. a value out of
+	// the option's range (fps_max 0 while load_uncap lifts it) isn't kept.
+	void Client::remember_options( ) {
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
+			game_options::RememberedCvar& option = m_remembered[ index ];
+			float                         value{ };
+			if( keeps( game_options::kept_options[ index ] ) && option.cvar( ) && variable_value( option.cvar( ), value ) )
+				option.remember( value );
+		}
 	}
 
-	// the game started at 90 and 50: the last session's values come back.
-	void Client::restore_fovs( ) {
-		const struct {
-			const game_options::RememberedFov* m_fov;
-			feature_t                          m_hold;
-		} kept[]{ { &m_remembered_fov, feature_t::hold_fov }, { &m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov } };
-		for( const auto& entry : kept ) {
+	void Client::option_changed( const char* variable, float value ) {
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
+			game_options::RememberedCvar& option = m_remembered[ index ];
+			if( keeps( game_options::kept_options[ index ] ) && option.cvar( ) && variable && std::strcmp( option.cvar( ), variable ) == 0 )
+				option.remember( value );
+		}
+	}
+
+	// the game started at its defaults (90, 50, 300): the last session's
+	// values come back.
+	void Client::restore_options( ) {
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			char line[ 48 ]{ };
-			if( feature_active( entry.m_hold ) && entry.m_fov->restore_command( line, sizeof( line ) ) )
+			if( keeps( game_options::kept_options[ index ] ) && m_remembered[ index ].restore_command( line, sizeof( line ) ) )
 				m_engine.run_command( line );
 		}
 	}

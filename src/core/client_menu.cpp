@@ -172,8 +172,9 @@ namespace p2sr {
 		finish_actions.m_leave   = member_callback< &Client::leave_map >;
 		finish_actions.m_browser = member_callback< &Client::m_cm, &cm::CmScreen::open >;
 		// the attempt's demo, filed at the finish (#350), through the
-		// browser's watch flow, which opens the browser again at the end.
-		finish_actions.m_watch = []( void* context, const char* map ) {
+		// browser's watch flow, which opens the browser again at the end;
+		// the panel asks from the menu, the map left (#426).
+		finish_actions.m_watch = []( void* context, const char* title ) {
 			auto&             client = *static_cast< Client* >( context );
 			const std::string path   = client.m_demos.finished_demo( );
 			if( path.empty( ) )
@@ -181,11 +182,6 @@ namespace p2sr {
 
 			// its move into the demos folder lands first.
 			client.m_demos.flush( );
-			char            time[ 16 ];
-			char            title[ 128 ];
-			const cm_map_t* chamber = find_cm_map( map );
-			timer::format_time( client.m_timer.ticks( ), time, sizeof( time ), client.m_timer.interval_per_tick( ) );
-			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
 			const bool played = client.m_cm_watch.play( path.c_str( ), title );
 			console_print( "[p2sr] run finished: watch demo %s: %s\n", played ? "plays" : "couldn't play", path.c_str( ) );
 			return played;
@@ -212,12 +208,13 @@ namespace p2sr {
 		                 this ),
 		         "the run-finished panel couldn't start: the UI refused its document or data" );
 
-		// the Fullgame and Practice screens follow the menu's row too. New
-		// game loads the category's first map, out of challenge mode, so
-		// the fullgame timer's start rule fires; Chapter select and
-		// Practice switch to practice mode first. Continue loads the
-		// game's newest save; the save folder is only read. A coop
-		// category's map is a campaign run (#390): the host of a session
+		// the Fullgame and Practice screens follow the menu's row too. Play
+		// starts the category's run from its start: its first map, out of
+		// challenge mode, so the fullgame timer's start rule fires, or a
+		// run save in <user data>/saves (#393), which the save redirect
+		// serves; Practice switches to practice mode first. Continue loads
+		// the game's newest save; the game's save folder is only read. A
+		// coop category's map is a campaign run (#390): the host of a session
 		// with its partner there starts it at once, its online session
 		// switched to the campaign first (else a coop_challenge session
 		// would load it in challenge mode); without a partner the coop
@@ -235,10 +232,13 @@ namespace p2sr {
 				                              client.set_mode( run_mode_t::practice );
 			                              return client.start_map( map, false );
 		                              },
-		                               []( void* context, const char* save ) {
+		                               []( void* context, const char* save, bool practice ) {
+			                               auto& client = *static_cast< Client* >( context );
+			                               if( practice )
+				                               client.set_mode( run_mode_t::practice );
 			                               char command[ 96 ];
 			                               std::snprintf( command, sizeof( command ), "load %s", save );
-			                               return static_cast< Client* >( context )->run_command( command );
+			                               return client.run_command( command );
 		                               },
 		                               []( void* context, const char* map, const char* category, bool practice ) {
 			                               auto& client = *static_cast< Client* >( context );
@@ -256,6 +256,10 @@ namespace p2sr {
 			                               return true;
 		                               },
 		                               this };
+
+		// the bundled run saves (#398); the screen keeps its own copy.
+		const std::string run_saves  = run_saves_folder( );
+		fullgame_sources.m_run_saves = run_saves.c_str( );
 		require( m_fullgame_menu.install( fullgame_sources ), "the Fullgame screen couldn't start: the UI refused its document or data" );
 
 		practice::PracticeScreen::sources_t practice_sources{ };

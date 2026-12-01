@@ -1,0 +1,136 @@
+<rml>
+<head>
+	<title>Modpacks</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="../settings/settings.rcss"/>
+	<!--
+		The Modpacks page in Settings (#230). Every row comes from the
+		'modpacks' data model (features/modpacks/modpacks_page): the modpack
+		folders in their order, first wins, each with its switch and Up and
+		Down (sub-section 0), and how they load (1). Reload reads the folders
+		again and reloads what changed in the running game; busy is true
+		while it reads or waits to apply. The
+		notice says why modpacks are off, or what the last change did. The
+		navigation is Settings' own (SettingsScreen::bind_navigation), bound
+		into this model.
+	-->
+	<style>
+		.modpacks-heading {
+			display: flex;
+			flex-direction: row;
+			align-items: baseline;
+			flex: 1 1 auto;
+			gap: 16dp;
+		}
+
+		.modpacks-actions {
+			display: flex;
+			flex-direction: row;
+			gap: 12dp;
+		}
+
+		.modpacks-notice {
+			padding: 12dp 16dp;
+			border-radius: 12dp;
+			background-color: #15171B;
+			font-size: 14dp;
+			color: #B4B9C1;
+		}
+
+		.modpack-error {
+			font-size: 13dp;
+			color: #FF5C5C;
+		}
+
+		.modpack-controls {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+			flex-shrink: 0;
+		}
+
+		.modpack-place {
+			width: 28dp;
+			font-family: "JetBrains Mono";
+			font-size: 13dp;
+			color: #9BA1AB;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" screen-group="settings" data-model="modpacks" data-event-keydown="key(ev.key_identifier)">
+	<div class="settings-page">
+		<div class="settings-nav">
+			<div class="settings-title">Settings</div>
+			<div class="settings-nav-list">
+				<div class="nav-page" data-event-click="settings()">Client</div>
+				<div data-for="page : pages">
+					<div class="nav-page" data-class-selected="page.id == 'modpacks'" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections" data-if="page.id == 'modpacks'">
+						<div class="nav-section" data-class-selected="subsection == 0" data-event-click="subsection(0)">Load order</div>
+						<div class="nav-section" data-class-selected="subsection == 1" data-event-click="subsection(1)">How they load</div>
+					</div>
+				</div>
+			</div>
+			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
+		</div>
+
+		<div class="settings-main">
+			<div class="settings-bar">
+				<div class="modpacks-heading"><span class="title-s text-strong">Modpacks</span><span class="status">{{ status }}</span></div>
+				<div class="modpacks-actions">
+					<div class="button small" data-class-disabled="busy" data-event-click="reload()">Reload</div>
+					<div class="button small" data-event-click="close()">Close</div>
+				</div>
+			</div>
+			<div class="modpacks-notice">{{ notice }}</div>
+
+			<div class="settings-list swap" data-class-hidden="subsection != 0">
+				<div class="empty-state swap" data-class-hidden="modpacks.size != 0">No modpacks yet. To add one, put its folder in {{ folder }}: loose files in the game's layout (materials/..., models/...) or VPKs.</div>
+				<div data-for="pack : modpacks">
+					<div class="setting appear">
+						<span class="modpack-place">{{ pack.index + 1 }}</span>
+						<div class="setting-text">
+							<span class="setting-label">{{ pack.name }}</span>
+							<span class="setting-description">{{ pack.detail }}</span>
+							<span class="modpack-error reveal" data-class-hidden="pack.error == ''">{{ pack.error }}</span>
+						</div>
+						<div class="modpack-controls">
+							<div class="button small" data-class-disabled="pack.first" data-event-click="up(pack.index)">Up</div>
+							<div class="button small" data-class-disabled="pack.last" data-event-click="down(pack.index)">Down</div>
+							<div class="toggle" data-class-on="pack.enabled" data-event-click="toggle(pack.index)"><div class="toggle-knob"/></div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="settings-list swap" data-class-hidden="subsection != 1">
+				<div class="setting">
+					<div class="setting-text">
+						<span class="setting-label">Where they go</span>
+						<span class="setting-description">Each modpack is a folder in {{ folder }}, with loose files in the game's layout (materials/..., models/...) or VPKs. The game folder is never changed.</span>
+					</div>
+				</div>
+				<div class="setting">
+					<div class="setting-text">
+						<span class="setting-label">Which one wins</span>
+						<span class="setting-description">The first modpack in the load order wins where two hold the same file, and every modpack wins over the game's own files and its DLC.</span>
+					</div>
+				</div>
+				<div class="setting">
+					<div class="setting-text">
+						<span class="setting-label">What Reload does</span>
+						<span class="setting-description">Reload reads the folders again and reloads, in the running map, the materials and textures that changed, and every model when a model changed. A model's collision (.phy) changes once the game loads the model fresh: after a map without it, or a restart. Sounds change when the game loads them again.</span>
+					</div>
+				</div>
+				<div class="setting">
+					<div class="setting-text">
+						<span class="setting-label">In runs</span>
+						<span class="setting-description">Modpacks load in Run mode too. Verifiers haven't approved them yet, so the run badge says not verified while one is on, and your times still count. A modpack's own VPK comes out when you leave the map.</span>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

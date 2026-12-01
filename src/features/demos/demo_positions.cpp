@@ -76,7 +76,7 @@ namespace p2sr::demos {
 				if( command == command_packet && tick >= 0 ) {
 					demo_position_t position{ };
 					position.m_tick = tick;
-					std::memcpy( &position.m_eye, bytes + info + 4, sizeof( position.m_eye ) );
+					std::memcpy( &position.m_origin, bytes + info + 4, sizeof( position.m_origin ) );
 					positions.push_back( position );
 				}
 				break;

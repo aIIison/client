@@ -30,6 +30,166 @@ stock partner is reset by the host's game too, but can't confirm it, and the lob
 player's own progress isn't restored afterwards. In-game tests of it reset the coop progress of
 the account the game runs on, so they are run only on an account that may lose it.
 
+### 2026-12-01 · maintainer · Settings hold player choices only; options the game forgets are kept
+**Decision:** Settings is for choices a player makes. Rows that only hold what the client
+remembers for itself, or that no player would change, leave the list, and each one gets a
+fixed behaviour. The frame cap the client offers and sets is 30 to 999, both included, and it
+survives a game restart the way the fields of view do. Every game option the client changes is
+either kept across restarts or session-only on purpose, with the list written down. Newer DXVK
+starts switched on.
+**Means:** [#424](https://github.com/aIIison/client/issues/424): the main menu's last chamber,
+the Practice screen's last map, the Steam ID the boards follow and the boards' address move to
+hidden settings (`menu.last_chamber`, `practice.last_map`, `leaderboards.steam_id`,
+`leaderboards.base_url`); the client still keeps and uses them. The Video page's FPS cap row
+runs from 30 to 999, and `game_options/remembered_cvar.h` keeps `fps_max` beside `cl_fov` and
+`cl_viewmodelfov` (`game_options.fps_max`, written when the page sets it, at every level start and at
+shutdown, set again on the first frame); load_uncap's 0 during a load is never kept. The `newer_dxvk` row
+defaults to on (the maintainer's own issue stands in for the contract issue a default change
+needs), so a run that loads it is `pending_approval` until verifiers approve the build; the
+Linux side still waits on #389. The audit of every option is in the PR.
+
+### 2026-12-01 · maintainer · Board runs read demo positions as the feet
+**Decision:** the run path and the split replay made from a board run's demo took the demo's
+position for an eye and lowered it by 64 units, like the ghost did. They now use it as read.
+**Means:** [#435](https://github.com/aIIison/client/issues/435): `boards/board_runs.cpp` keeps
+the position, `demo_position_t` names it `m_origin`, and the `demos` comments and
+`docs/triggers.md` say it is the feet. Board-run splits replayed from demos can move, since zones
+are now judged at the true height; the compared path sits on the floor.
+
+### 2026-12-01 · maintainer · Rewinding keeps the playback bar; Watch demo has to really work
+**Decision:** in the demo viewer, going back in a demo must not take the progress bar away: it
+stays up and shows where the demo now is, without popping. The run-finished panel's Watch demo
+still did nothing after #350/#359, and its real cause had to be found in the game and fixed.
+**Means:** [#426](https://github.com/aIIison/client/issues/426). A hidden run showed both causes
+(`docs/re/demo_playback.md`, "Seeking back" and "Playing a demo over a challenge mode map"):
+- a seek back makes the game stop the demo, load its map again and skip to the tick. The
+  controls took that for a new demo and lost its length, so the seek bar went away and the
+  position started from 0. They now stay up through it, keep the demo's length and title, and
+  show the target position at once; the game's tick during playback is the demo's own, so the
+  position stays right. The seek bar shows and hides with `.swap` instead of `data-if`.
+- Watch demo ran `playdemo` over the paused chamber. The demo started and was stopped in the same
+  moment, as the game closed the chamber's session and shut its server down after it. Watch
+  demo now leaves the map like Next chamber and Back, and plays the demo from the menu, the way
+  the browser's watch flow does; the finished demo is kept through the level's end for that.
+`tests/game/cm_finish.ps1` checks both.
+
+### 2026-12-01 · maintainer · Ghosts stand on the floor
+**Decision:** ghosts were drawn about 64 units into the ground and have to stand on the floor,
+for ghosts from the player's own runs and from board demos alike, crouched or not.
+**Means:** [#430](https://github.com/aIIison/client/issues/430): a Portal 2 demo's recorded view
+origin is the player's origin (the feet), not the eye, standing or ducked, as a hidden run
+showed (the demo's height equals the player's origin height on the floor, and does not change
+when ducking). The ghost took it for an eye and subtracted 64. Board-demo ghost samples now keep
+the position as read; local samples were already right (they record the origin). The same
+mistaken offset is still in `boards/board_runs.cpp` (the run path and split replay) and the
+`demos` doc comments; that is [#430](https://github.com/aIIison/client/issues/430)'s follow-up
+outside this scope.
+### 2026-12-01 · maintainer · Find why the frame rate halves while playing
+**Decision:** with `fps_max 999` the maintainer sees the frame rate drop to about half while the
+game takes input (playing) and come straight back when it is paused or the console is open. The
+cause is to be found by switching features one at a time, fixed where it lives, and named.
+The maintainer then marked the issue critical, to be fixed ahead of other work.
+**Means:** [#427](https://github.com/aIIison/client/issues/427). A hidden test game never has
+input focus, so it couldn't be reproduced there; the maintainer has exact steps on the issue to
+narrow it down further. The first fix takes away the client's share of the in-game path: while
+no client screen is open, the pointer moves a captured cursor sends every frame are no longer
+queued for the UI (which hit-tested the HUD with each one); the UI keeps only the last
+position and applies it once when a screen opens (`ui/ui_backend`).
+
+mistake in the board run path and split replay was fixed in [#435](https://github.com/aIIison/client/issues/435).
+### 2026-12-01 · maintainer · Changing chamber from the pause menu keeps the session
+**Decision:** the pause menu gets a way to pick another chamber that moves the player there
+inside the session they are already in. Coop partners can then switch chambers together without
+a new invite: only the host chooses, the guest sees that the choice is the host's, and both end
+up in the new chamber. In single player the chamber loads in whatever mode the player is in.
+**Means:** [#425](https://github.com/aIIison/client/issues/425): the pause menu's "Select
+chamber" entry swaps its entries for a chamber list built with the CM browser's rows
+(`cm::build_rows`), limited to the session's kind of chamber (coop courses in coop, single
+player chapters otherwise). Loading resumes the game and goes through `Client::start_map` in
+the current mode: in coop that is the host's `changelevel`, which keeps the partner and starts
+no match session. For a guest and during demo playback the entry is greyed out with the reason
+as its subtitle. `tests/game/pause_select_chamber.cfg` checks it in splitscreen coop.
+
+### 2026-12-01 · maintainer · Modpacks load in runs too
+**Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
+Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved
+client features have: the badge says not verified while modpacks are on, and attempts still
+count, as with the performance fixes. This reverses the "practice only" part of the entry below.
+**Means:** [#415](https://github.com/aIIison/client/issues/415): the `modpacks` row in
+`core/feature_table.h` is `pending_approval` instead of `practice_only` (a run status change the
+maintainer asked for directly, outside a `contract` issue); `run_mode::counting_reasons` already
+leaves that status out of what stops an attempt counting. The Modpacks page's "In runs" row and
+`docs/re/modpacks.md` ("Run mode") say so. The badge's reason still reads "Performance fixes: not
+verified", the text every `pending_approval` row shares.
+### 2026-12-01 · maintainer · The approved run saves ship with the client
+**Decision:** the Vault and Container Ride saves are the ones published in speedrun.com's Portal 2
+resources. They are cleared for use and the client ships them by default. Custom saves are not
+offered: the player neither imports their own nor makes one, and there is no download button in
+the client. The files are fetched when the client is packaged or installed, checked against
+pinned hashes, and never committed. This replaces an earlier, unmerged plan in which the client
+would neither ship nor download the community's saves.
+**Means:** [#398](https://github.com/aIIison/client/issues/398): `scripts/lib/run_saves.ps1`
+(called by `package.ps1`, so the release workflow too, and by `install.ps1`) downloads both from
+this repository's `run-saves` prerelease, which holds the speedrun.com downloads unchanged since
+speedrun.com refuses scripts. It checks each SHA-256, takes the `.sav` out of each zip and puts
+them in the client folder as `saves/p2sr_vault.sav` and `saves/p2sr_containerride.sav`. The save
+redirect (#393) loads run saves from there instead of `<user data>/saves`. The Fullgame screen's
+save starts are on whenever the files are there; a build without them greys the start out and
+says it is missing. THIRD_PARTY_NOTICES.md credits the authors (Mlugg, Canteven) and names the
+sources.
+
+### 2026-12-01 · maintainer · Coop level timing approved; run mode follows the speedrun rules
+**Decision:** two calls. First, the contract change for coop level timing (#392) is approved:
+two events are appended for the moment a coop level's players get their screens back and the
+moment its end video starts. Second, run mode allows exactly what the main game's speedrun
+rules allow. The chapter variables (Betsrighter, the crouch fly in chapter 9) and Solo Co-op's
+robot switch are legal in a run when they are applied the way the rules and their srconfigs
+apply them; anything past that stays practice only.
+**Means:** [#395](https://github.com/aIIison/client/issues/395) appends
+`coop_level_resume` and `coop_level_transition` to `core/events.h` and the event table in
+`docs/contracts.md`, fired by the engine bridge ([docs/re/coop.md](re/coop.md), "Coop level
+timing"). The rules call shapes the variable and Solo Co-op work in #401 and #402.
+### 2026-12-01 · maintainer · The README progress really updates hourly
+**Decision:** the progress section should refresh about once an hour; it was set to an hourly
+schedule, but GitHub skipped most of those runs.
+**Means:** `.github/workflows/progress.yml` asks every 20 minutes and after merges and closed
+issues, and only regenerates when the last progress commit is at least 55 minutes old, so main
+still gets at most one progress commit an hour.
+
+### 2026-12-01 · maintainer · Modpacks start now, practice only
+**Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.
+The first step settles the engine questions and ships modpack folders, their order and a
+reload of the materials and textures that changed; models, sounds, a folder watcher and the
+Linux side follow as their own issues. Of the two run statuses the issue offered, the safer
+one applies until verifiers say otherwise: modpacks load in Practice mode only.
+**Means:** [#413](https://github.com/aIIison/client/pull/413): `core/feature_table.h` gains the
+appended `modpacks` row (`practice_only`, group client, not listed in Settings, Client: the
+Modpacks page switches each modpack); `docs/re/modpacks.md` holds the RE. Modpacks are mounted
+as VPKs at the head of the file system's VPK list, never as search paths, so the game's own DLC
+mounting stays exactly as it is (see "Lean mounts are dropped" below).
+### 2026-12-01 · maintainer · A fullgame run's time is its demos' time
+**Decision:** the rules time a run by its demos, so the fullgame timer must count exactly the
+ticks the run's demos hold from the start rule, not a few more per load.
+**Means:** [#412](https://github.com/aIIison/client/issues/412): the extra ticks were at each
+level's start, not its end. A recording started in a level counts from the full update it asks
+for, 4 to 10 ticks after the level start, and nothing records the ticks before. The engine
+bridge now fires `demo_start` when the recording counts its first tick (the recorder's
+`SetSignonState`, docs/re/engine_events.md), with that tick, and the timer counts a level from
+the later of its start and its demo's first tick. The live time holds still for those few ticks
+instead of stepping back. `tests/game/fullgame_demos.ps1` checks the match in the game.
+
+### 2026-12-01 · maintainer · What the client draws in the world must match the menus
+**Decision:** the in-world drawing (trigger zones and their labels, the ghost, practice markers,
+debug drawing) still looked unpolished next to the menus, and has to reach the same quality:
+labels in the UI's own font, smooth edges with a steady pixel weight, soft fills under crisp
+outlines, theme colours, labels that never overlap, fades instead of pops, and the selected thing
+highlighted like UI focus.
+**Means:** [#388](https://github.com/aIIison/client/issues/388): `engine/world_draw` builds
+anti-aliased triangles (`core/overlay_shapes.h`) and labels; the UI draws the labels as pills in
+Inter (`ui/world_labels.h`). docs/style.md has a "World overlay" part under UI. Showing what a
+wall hides needs the scene's depth, which is gone by the time the UI draws; that is
+[#408](https://github.com/aIIison/client/issues/408).
+
 ### 2026-12-01 · maintainer · Fullgame and coop fullgame get the same care as challenge mode
 **Decision:** fullgame runs, single player and coop, are to be as well supported as challenge
 mode. A coop fullgame run must be startable from the client; chapter and course runs are timed

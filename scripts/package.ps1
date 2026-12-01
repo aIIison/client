@@ -12,6 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/dxvk.ps1')
+. (Join-Path $PSScriptRoot 'lib/run_saves.ps1')
 
 $platform = if ($IsLinux) { 'linux-x86' } else { 'win32' }
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
@@ -54,6 +55,8 @@ foreach ($folder in 'ui', 'triggers', 'mods') {
 }
 # the newer DXVK the Newer DXVK setting loads (#383), with its license.
 Copy-BundledDxvk -Repository $repo -ClientFolder $stage
+# the approved Vault and Container Ride saves the Fullgame screen starts from (#398).
+Copy-BundledRunSaves -Repository $repo -ClientFolder $stage
 Copy-Item -LiteralPath (Join-Path $repo 'README.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt') -Force

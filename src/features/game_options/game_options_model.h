@@ -66,6 +66,10 @@ namespace p2sr::game_options {
 		// as the engine holds it now; binds made in the console count too.
 		const char* ( *m_binding )( void* context, std::int32_t code );
 
+		// a value a row set, once its command was sent: the client keeps the
+		// options the game forgets at its next start (#424). null for none.
+		void ( *m_changed )( void* context, const char* variable, float value );
+
 		void* m_context;
 	};
 

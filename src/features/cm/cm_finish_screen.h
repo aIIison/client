@@ -12,7 +12,8 @@
 // to chamber list and Watch demo each have a button and a key (R, N, B, W);
 // Esc closes it and leaves the player in the chamber. While it is open the
 // game is paused, as behind the stock scoreboard, until an action runs or
-// it closes. It closes by itself when the map ends or loads, or when the
+// it closes. Next chamber, Back and Watch demo leave the map first and act
+// at the menu. It closes by itself when the map ends or loads, or when the
 // pause ends elsewhere. What it does to the game goes through
 // finish_actions_t, which the client provides. While it is closed no frame
 // reaches it. Everything on the game thread.
@@ -29,17 +30,19 @@ namespace p2sr::cm {
 	// what the panel asks of the client. any may be null; false (or null)
 	// shows a notice instead.
 	struct finish_actions_t {
-		bool ( *m_restart )( void* context );                 // a new attempt, like the restart key
-		bool ( *m_next )( void* context, const char* map );   // start this chamber from the menu, like the browser's Play
-		bool ( *m_leave )( void* context );                   // leave the map; at the menu the panel starts the next chamber or opens the browser
-		bool ( *m_browser )( void* context );                 // open the challenge mode browser
-		bool ( *m_watch )( void* context, const char* map );  // play this attempt's demo
+		bool ( *m_restart )( void* context );                // a new attempt, like the restart key
+		bool ( *m_next )( void* context, const char* map );  // start this chamber from the menu, like the browser's Play
+		bool ( *m_leave )( void* context );                  // leave the map; at the menu the panel starts the next chamber or opens the browser
+		bool ( *m_browser )( void* context );                // open the challenge mode browser
+		// play this attempt's demo, with the title the playback controls
+		// show; asked at the menu, after the panel left the map (#426).
+		bool ( *m_watch )( void* context, const char* title );
 
 		// the game pauses behind the panel the way it does behind the stock
 		// scoreboard (#350): m_pause starts that pause as the panel opens
 		// (false: it can't, and the game runs on); m_resume ends it before
-		// Restart and Watch demo run and when the panel is closed (Next and
-		// Back leave the map, which ends it, unless leaving fails); m_paused says the
+		// Restart runs and when the panel is closed (Next, Back and Watch
+		// demo leave the map, which ends it, unless leaving fails); m_paused says the
 		// pause still holds, so one ended elsewhere closes the panel too.
 		bool ( *m_pause )( void* context );
 		void ( *m_resume )( void* context );
@@ -105,6 +108,10 @@ namespace p2sr::cm {
 		void resume( );
 		void set_focus( std::int32_t focus );
 		void move_focus( std::int32_t step );
+		// what leave( ) does at the menu instead of starting a chamber.
+		static constexpr std::int32_t browser_after_leave = -1;
+		static constexpr std::int32_t watch_after_leave   = -2;
+
 		void leave( std::int32_t next );
 
 		static void on_frame( void* context, const frame_event_t& event );
@@ -117,12 +124,12 @@ namespace p2sr::cm {
 		bool       m_holding{ };     // m_pause started the pause, and it isn't over
 		bool       m_pause_seen{ };  // m_paused said yes since
 
-		// Next chamber or Back: waiting for the menu, then a frame more so
-		// the browser opens above it (as boards::DemoWatch does).
+		// Next chamber, Back or Watch demo: waiting for the menu, then a
+		// frame more so the browser opens above it (as boards::DemoWatch does).
 		bool         m_leaving{ };
-		bool         m_at_menu{ };         // the last frame was at the menu
-		bool         m_left{ };            // the map was left since
-		std::int32_t m_after_leave{ -1 };  // the chamber to start at the menu, or -1 for the browser
+		bool         m_at_menu{ };                          // the last frame was at the menu
+		bool         m_left{ };                             // the map was left since
+		std::int32_t m_after_leave{ browser_after_leave };  // the chamber to start at the menu, or one of the two below
 
 		// bound values.
 		finish_view_t m_view{ };

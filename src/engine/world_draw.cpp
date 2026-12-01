@@ -1,18 +1,70 @@
 #include "world_draw.h"
 
+#include "text.h"
+
+#include <chrono>
 #include <cmath>
 
 namespace p2sr {
-	void box_edges( const vector_t& centre, const vector_t& size, float yaw, vector_t ( &edges )[ 12 ][ 2 ] ) noexcept {
-		const float radians = yaw * 3.14159265f / 180.0f;
-		const float cosine = std::cos( radians ), sine = std::sin( radians );
-		vector_t    corners[ 8 ];
-		for( int index = 0; index < 8; ++index ) {
-			const float x    = ( index & 1 ? 0.5f : -0.5f ) * size.m_x;
-			const float y    = ( index & 2 ? 0.5f : -0.5f ) * size.m_y;
-			const float z    = ( index & 4 ? 0.5f : -0.5f ) * size.m_z;
-			corners[ index ] = { centre.m_x + x * cosine - y * sine, centre.m_y + x * sine + y * cosine, centre.m_z + z };
+	namespace {
+		constexpr float pi{ 3.14159265f };
+
+		// a box's corners: bit 0 of the index is +x, bit 1 +y, bit 2 +z,
+		// before the turn by yaw degrees about the vertical axis.
+		void box_corners( const vector_t& centre, const vector_t& size, float yaw, vector_t ( &corners )[ 8 ] ) noexcept {
+			const float radians = yaw * pi / 180.0f;
+			const float cosine = std::cos( radians ), sine = std::sin( radians );
+			for( int index = 0; index < 8; ++index ) {
+				const float x    = ( index & 1 ? 0.5f : -0.5f ) * size.m_x;
+				const float y    = ( index & 2 ? 0.5f : -0.5f ) * size.m_y;
+				const float z    = ( index & 4 ? 0.5f : -0.5f ) * size.m_z;
+				corners[ index ] = { centre.m_x + x * cosine - y * sine, centre.m_y + x * sine + y * cosine, centre.m_z + z };
+			}
 		}
+
+		// each channel (alpha too) from from toward to by progress.
+		std::uint32_t mix( std::uint32_t from, std::uint32_t to, float progress ) noexcept {
+			if( progress >= 1.0f || from == to )
+				return to;
+
+			std::uint32_t result = 0;
+			for( int shift = 0; shift < 32; shift += 8 ) {
+				const float start = static_cast< float >( ( from >> shift ) & 0xFFu ), end = static_cast< float >( ( to >> shift ) & 0xFFu );
+				result |= static_cast< std::uint32_t >( start + ( end - start ) * progress + 0.5f ) << shift;
+			}
+
+			return result;
+		}
+
+		// the look (docs/style.md, World overlay). Sizes in dp, the UI's
+		// units (a 900 pixel high window has one pixel per dp).
+		constexpr float       edge_weight{ 1.5f };     // a zone's edges and lines
+		constexpr float       focus_weight{ 2.25f };   // the focused zone's edges
+		constexpr float       edge_alpha{ 0.9f };      // a zone's edges, of its colour
+		constexpr float       front_alpha{ 0.16f };    // its faces toward the camera
+		constexpr float       back_alpha{ 0.07f };     // and away from it
+		constexpr float       front_lighten{ 0.25f };  // faces toward the camera, toward white
+		constexpr float       focus_fill{ 1.6f };      // the focused zone's faces, times as opaque
+		constexpr std::size_t dot_points{ 16 };        // a handle's outline
+
+		// with distance: a zone keeps half its strength out to 5000 units,
+		// a label is gone by 5000 (a chamber is a few thousand across).
+		float box_fade( float depth ) noexcept {
+			return 1.0f - 0.5f * overlay::smooth( 2500.0f, 5000.0f, depth );
+		}
+
+		float label_fade( float depth ) noexcept {
+			return 1.0f - overlay::smooth( 2500.0f, 5000.0f, depth );
+		}
+
+		double clock_seconds( ) noexcept {
+			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
+		}
+	}
+
+	void box_edges( const vector_t& centre, const vector_t& size, float yaw, vector_t ( &edges )[ 12 ][ 2 ] ) noexcept {
+		vector_t corners[ 8 ];
+		box_corners( centre, size, yaw, corners );
 
 		// every pair of corners that differs in exactly one axis bit.
 		int edge = 0;
@@ -26,88 +78,224 @@ namespace p2sr {
 		}
 	}
 
-	std::uint16_t glyph_segments( char character ) noexcept {
-		// digits and letters A to Z; lower case uses the upper case strokes.
-		static constexpr std::uint16_t digits[ 10 ]{ 0x0C3F, 0x0006, 0x00DB, 0x008F, 0x00E6, 0x2069, 0x00FD, 0x0007, 0x00FF, 0x00EF };
-		static constexpr std::uint16_t letters[ 26 ]{ 0x00F7, 0x128F, 0x0039, 0x120F, 0x00F9, 0x0071, 0x00BD, 0x00F6, 0x1209, 0x001E, 0x2470, 0x0038, 0x0536,
-		                                              0x2136, 0x003F, 0x00F3, 0x203F, 0x20F3, 0x00ED, 0x1201, 0x003E, 0x0C30, 0x2836, 0x2D00, 0x1500, 0x0C09 };
-		if( character >= '0' && character <= '9' )
-			return digits[ character - '0' ];
-		if( character >= 'a' && character <= 'z' )
-			character = static_cast< char >( character - 'a' + 'A' );
-		if( character >= 'A' && character <= 'Z' )
-			return letters[ character - 'A' ];
-		switch( character ) {
-		case '-':
-			return 0x00C0;
-		case '+':
-			return 0x12C0;
-		case '/':
-			return 0x0C00;
-		case '_':
-			return 0x0008;
-		case ':':
-			return 0x1200;
-		case '.':
-			return 0x4000;
-		default:
-			return 0;
+	void box_faces( const vector_t& centre, const vector_t& size, float yaw, vector_t ( &faces )[ 6 ][ 4 ], vector_t ( &normals )[ 6 ] ) noexcept {
+		vector_t corners[ 8 ];
+		box_corners( centre, size, yaw, corners );
+
+		// -x, +x, -y, +y, -z, +z, each going round its face.
+		static constexpr std::uint8_t rounds[ 6 ][ 4 ]{ { 0, 2, 6, 4 }, { 1, 5, 7, 3 }, { 0, 4, 5, 1 }, { 2, 3, 7, 6 }, { 0, 1, 3, 2 }, { 4, 6, 7, 5 } };
+		const float                   radians = yaw * pi / 180.0f;
+		const float                   cosine = std::cos( radians ), sine = std::sin( radians );
+		const vector_t                axes[ 3 ]{ { cosine, sine, 0.0f }, { -sine, cosine, 0.0f }, { 0.0f, 0.0f, 1.0f } };
+		for( int face = 0; face < 6; ++face ) {
+			for( int corner = 0; corner < 4; ++corner )
+				faces[ face ][ corner ] = corners[ rounds[ face ][ corner ] ];
+			const vector_t& axis = axes[ face / 2 ];
+			const float     sign = face % 2 ? 1.0f : -1.0f;
+			normals[ face ]      = { axis.m_x * sign, axis.m_y * sign, axis.m_z * sign };
 		}
 	}
 
-	bool WorldDraw::add_text( draw_layer_t layer, const vector_t& at, const char* text, std::uint32_t colour ) noexcept {
-		if( m_count >= max_shapes || !text )
+	std::uint32_t text_key( const char* text ) noexcept {
+		// FNV-1a; never 0, which means no key.
+		std::uint32_t hash = 2166136261u;
+		for( ; text && *text; ++text )
+			hash = ( hash ^ static_cast< std::uint8_t >( *text ) ) * 16777619u;
+
+		return hash ? hash : 1;
+	}
+
+	WorldDraw::shape_t* WorldDraw::add( shape_kind_t kind, draw_layer_t layer, std::uint32_t key, std::uint32_t colour, std::uint32_t colour_b ) noexcept {
+		// a full list first lets go of the layer's cleared shapes, fading
+		// or not.
+		if( m_count >= max_shapes ) {
+			std::size_t kept = 0;
+			for( std::size_t index = 0; index < m_count; ++index ) {
+				const shape_t& shape = m_shapes[ index ];
+				if( !shape.m_cleared || shape.m_layer != layer )
+					m_shapes[ kept++ ] = shape;
+			}
+			m_count = kept;
+			if( m_count >= max_shapes )
+				return nullptr;
+		}
+
+		shape_t shape{ };
+		shape.m_kind     = kind;
+		shape.m_layer    = layer;
+		shape.m_key      = key;
+		shape.m_colour   = colour;
+		shape.m_colour_b = colour_b;
+		shape.m_from     = colour;
+		shape.m_from_b   = colour_b;
+		shape.m_tween    = 1.0f;
+		// a new keyed shape in a layer that shows fades in; anything else
+		// shows with its layer.
+		shape.m_shown = key != 0 && m_layer_shown[ static_cast< std::size_t >( layer ) ] > 0.0f ? 0.0f : 1.0f;
+
+		if( key != 0 ) {
+			// the n-th such shape drawn now takes the place of the n-th cleared one.
+			std::size_t place = 0;
+			for( std::size_t index = 0; index < m_count; ++index ) {
+				const shape_t& other = m_shapes[ index ];
+				place += !other.m_cleared && other.m_layer == layer && other.m_key == key && other.m_kind == kind ? 1 : 0;
+			}
+			for( std::size_t index = 0; index < m_count; ++index ) {
+				const shape_t& old = m_shapes[ index ];
+				if( !old.m_cleared || old.m_layer != layer || old.m_key != key || old.m_kind != kind || place-- != 0 )
+					continue;
+
+				shape.m_shown = old.m_shown;
+				// a new colour tweens from the one on the screen now.
+				const float progress = overlay::ease_out( old.m_tween );
+				if( colour != old.m_colour || colour_b != old.m_colour_b ) {
+					shape.m_from   = mix( old.m_from, old.m_colour, progress );
+					shape.m_from_b = mix( old.m_from_b, old.m_colour_b, progress );
+					shape.m_tween  = 0.0f;
+				} else {
+					shape.m_from   = old.m_from;
+					shape.m_from_b = old.m_from_b;
+					shape.m_tween  = old.m_tween;
+				}
+				for( std::size_t after = index + 1; after < m_count; ++after )
+					m_shapes[ after - 1 ] = m_shapes[ after ];
+				--m_count;
+				break;
+			}
+		}
+
+		m_shapes[ m_count ] = shape;
+		return &m_shapes[ m_count++ ];
+	}
+
+	bool WorldDraw::add_box( draw_layer_t layer, const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour, std::uint32_t key, bool focus ) noexcept {
+		shape_t* shape = add( shape_kind_t::box, layer, key, colour, 0 );
+		if( !shape )
 			return false;
-		shape_t& shape     = m_shapes[ m_count ];
-		shape              = { shape_kind_t::text, layer, at, { }, 0.0f, colour, { }, 0.0f, 0.0f, 0 };
-		std::size_t length = 0;
-		for( ; text[ length ] && length < max_text; ++length )
-			shape.m_text[ length ] = text[ length ];
-		shape.m_text[ length ] = '\0';
-		++m_count;
+
+		shape->m_a     = centre;
+		shape->m_b     = size;
+		shape->m_yaw   = yaw;
+		shape->m_focus = focus;
 		return true;
 	}
 
-	bool WorldDraw::add_box( draw_layer_t layer, const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour ) noexcept {
-		if( m_count >= max_shapes )
+	bool WorldDraw::add_line( draw_layer_t layer, const vector_t& from, const vector_t& to, std::uint32_t colour, std::uint32_t key ) noexcept {
+		shape_t* shape = add( shape_kind_t::line, layer, key, colour, 0 );
+		if( !shape )
 			return false;
-		m_shapes[ m_count++ ] = { shape_kind_t::box, layer, centre, size, yaw, colour, { }, 0.0f, 0.0f, 0 };
+
+		shape->m_a = from;
+		shape->m_b = to;
 		return true;
 	}
 
-	bool WorldDraw::add_line( draw_layer_t layer, const vector_t& from, const vector_t& to, std::uint32_t colour ) noexcept {
-		if( m_count >= max_shapes )
+	bool WorldDraw::add_label( draw_layer_t layer, const vector_t& at, const char* text, std::uint32_t colour, std::uint32_t key, bool focus ) noexcept {
+		if( !text )
 			return false;
-		m_shapes[ m_count++ ] = { shape_kind_t::line, layer, from, to, 0.0f, colour, { }, 0.0f, 0.0f, 0 };
+
+		shape_t* shape = add( shape_kind_t::label, layer, key, colour, 0 );
+		if( !shape )
+			return false;
+
+		shape->m_a     = at;
+		shape->m_focus = focus;
+		copy_text( shape->m_text, text );
+		return true;
+	}
+
+	bool WorldDraw::add_dot( draw_layer_t layer, const vector_t& at, float radius, std::uint32_t fill, std::uint32_t rim, std::uint32_t key ) noexcept {
+		if( !( radius > 0.0f ) )
+			return false;
+
+		shape_t* shape = add( shape_kind_t::dot, layer, key, fill, rim );
+		if( !shape )
+			return false;
+
+		shape->m_a      = at;
+		shape->m_size_a = radius;
 		return true;
 	}
 
 	bool WorldDraw::add_capsule( draw_layer_t layer, const vector_t& a, const vector_t& b, float radius, std::uint32_t fill, std::uint32_t rim ) noexcept {
-		if( m_count >= max_shapes || !( radius > 0.0f ) )
+		if( !( radius > 0.0f ) )
 			return false;
-		m_shapes[ m_count++ ] = { shape_kind_t::capsule, layer, a, b, 0.0f, fill, { }, radius, radius, rim };
+
+		shape_t* shape = add( shape_kind_t::capsule, layer, 0, fill, rim );
+		if( !shape )
+			return false;
+
+		shape->m_a      = a;
+		shape->m_b      = b;
+		shape->m_size_a = radius;
 		return true;
 	}
 
 	bool WorldDraw::add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width, float to_width, std::uint32_t from_colour,
 	                            std::uint32_t to_colour ) noexcept {
-		if( m_count >= max_shapes )
+		shape_t* shape = add( shape_kind_t::ribbon, layer, 0, from_colour, to_colour );
+		if( !shape )
 			return false;
-		m_shapes[ m_count++ ] = { shape_kind_t::ribbon, layer, from, to, 0.0f, from_colour, { }, from_width, to_width, to_colour };
+
+		shape->m_a      = from;
+		shape->m_b      = to;
+		shape->m_size_a = from_width;
+		shape->m_size_b = to_width;
 		return true;
 	}
 
-	std::uint32_t scale_alpha( std::uint32_t colour, float factor ) noexcept {
-		factor                    = factor < 0.0f ? 0.0f : ( factor > 1.0f ? 1.0f : factor );
-		const std::uint32_t alpha = static_cast< std::uint32_t >( static_cast< float >( colour >> 24 ) * factor + 0.5f );
-		return ( alpha << 24 ) | ( colour & 0x00FFFFFFu );
+	void WorldDraw::clear( draw_layer_t layer ) noexcept {
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			if( m_shapes[ index ].m_layer == layer )
+				m_shapes[ index ].m_cleared = true;
+		}
+	}
+
+	std::size_t WorldDraw::count( ) const noexcept {
+		std::size_t drawn = 0;
+		for( std::size_t index = 0; index < m_count; ++index )
+			drawn += m_shapes[ index ].m_cleared ? 0 : 1;
+
+		return drawn;
+	}
+
+	void WorldDraw::advance( float step ) noexcept {
+		constexpr std::size_t layers = static_cast< std::size_t >( draw_layer_t::count );
+		bool                  live[ layers ]{ };
+		for( std::size_t index = 0; index < m_count; ++index )
+			live[ static_cast< std::size_t >( m_shapes[ index ].m_layer ) ] |= !m_shapes[ index ].m_cleared;
+		for( std::size_t layer = 0; layer < layers; ++layer ) {
+			const float shown      = m_layer_shown[ layer ] + ( live[ layer ] ? step : -step );
+			m_layer_shown[ layer ] = shown < 0.0f ? 0.0f : ( shown > 1.0f ? 1.0f : shown );
+		}
+
+		// a cleared shape in a layer that draws again is replaced: a keyed
+		// one fades out on its own, the others go now. a layer with nothing
+		// drawn again keeps its shapes until it has faded out.
+		std::size_t kept = 0;
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			shape_t&          shape = m_shapes[ index ];
+			const std::size_t layer = static_cast< std::size_t >( shape.m_layer );
+			bool              keep  = true;
+			if( !shape.m_cleared ) {
+				shape.m_shown = shape.m_shown + step > 1.0f ? 1.0f : shape.m_shown + step;
+				shape.m_tween = shape.m_tween + step > 1.0f ? 1.0f : shape.m_tween + step;
+			} else if( live[ layer ] ) {
+				shape.m_shown -= step;
+				keep = shape.m_key != 0 && shape.m_shown > 0.0f;
+			} else
+				keep = m_layer_shown[ layer ] > 0.0f;
+			if( keep )
+				m_shapes[ kept++ ] = shape;
+		}
+		m_count = kept;
 	}
 
 	void capsule_outline( const screen_circle_t& a, const screen_circle_t& b, outline_point_t ( &points )[ outline_points ] ) noexcept {
 		// the hull's furthest point in a direction is on the circle whose
 		// centre and radius reach furthest that way; between the two arcs
 		// the neighbouring points join along the tangent.
-		constexpr float step = 2.0f * 3.14159265f / static_cast< float >( outline_points );
+		constexpr float step = 2.0f * pi / static_cast< float >( outline_points );
 		for( std::size_t index = 0; index < outline_points; ++index ) {
 			const float            angle = step * static_cast< float >( index );
 			const float            nx = std::cos( angle ), ny = std::sin( angle );
@@ -117,9 +305,8 @@ namespace p2sr {
 		}
 	}
 
-	void add_capsule_triangles( shape_vertex_t* out, std::size_t& count, std::size_t capacity, const screen_circle_t& a, const screen_circle_t& b, std::uint32_t fill,
-	                            std::uint32_t rim ) noexcept {
-		if( count > capacity || capacity - count < capsule_triangles )
+	void add_capsule_triangles( overlay::triangle_sink_t& sink, const screen_circle_t& a, const screen_circle_t& b, std::uint32_t fill, std::uint32_t rim ) noexcept {
+		if( !sink.room( capsule_triangles ) )
 			return;
 
 		outline_point_t outline[ outline_points ];
@@ -139,143 +326,144 @@ namespace p2sr {
 
 		const auto ring = [ & ]( std::size_t point, std::size_t level ) -> shape_vertex_t {
 			const outline_point_t& at = outline[ point % outline_points ];
-			return { at.m_x + at.m_nx * offsets[ level ], at.m_y + at.m_ny * offsets[ level ], colours[ level ] };
+			return { at.m_x + at.m_nx * offsets[ level ], at.m_y + at.m_ny * offsets[ level ], colours[ level ], 0.0f, 0.0f };
 		};
 		const auto centre = [ & ]( std::size_t point ) -> shape_vertex_t {
 			const screen_circle_t& circle = outline[ point % outline_points ].m_on_b ? b : a;
-			return { circle.m_x, circle.m_y, middle };
-		};
-		const auto triangle = [ & ]( const shape_vertex_t& first, const shape_vertex_t& second, const shape_vertex_t& third ) {
-			out[ count * 3 ]     = first;
-			out[ count * 3 + 1 ] = second;
-			out[ count * 3 + 2 ] = third;
-			++count;
+			return { circle.m_x, circle.m_y, middle, 0.0f, 0.0f };
 		};
 
 		for( std::size_t point = 0; point < outline_points; ++point ) {
 			const std::size_t next = point + 1;
 			// the middle: from the line between the centres to the fill's edge.
-			triangle( centre( point ), ring( point, 0 ), ring( next, 0 ) );
+			sink.add( centre( point ), ring( point, 0 ), ring( next, 0 ) );
 			if( outline[ point ].m_on_b != outline[ next % outline_points ].m_on_b )
-				triangle( centre( point ), ring( next, 0 ), centre( next ) );
+				sink.add( centre( point ), ring( next, 0 ), centre( next ) );
 			for( std::size_t level = 0; level < 3; ++level ) {
-				triangle( ring( point, level ), ring( point, level + 1 ), ring( next, level + 1 ) );
-				triangle( ring( point, level ), ring( next, level + 1 ), ring( next, level ) );
-			}
-		}
-	}
-
-	void WorldDraw::clear( draw_layer_t layer ) noexcept {
-		std::size_t kept = 0;
-		for( std::size_t index = 0; index < m_count; ++index ) {
-			if( m_shapes[ index ].m_layer == layer )
-				continue;
-			if( kept != index )
-				m_shapes[ kept ] = m_shapes[ index ];
-			++kept;
-		}
-		m_count = kept;
-	}
-
-	namespace {
-		// glyphs of glyph_width x glyph_height pixels, centred above the point.
-		constexpr float glyph_width{ 8.0f };
-		constexpr float glyph_height{ 12.0f };
-		constexpr float glyph_gap{ 4.0f };
-	}
-
-	void add_label( screen_line_t* out, std::size_t& count, const char* text, float x, float y, std::uint32_t colour ) noexcept {
-		std::size_t length = 0;
-		while( text[ length ] )
-			++length;
-		float       left = x - ( static_cast< float >( length ) * ( glyph_width + glyph_gap ) - glyph_gap ) / 2.0f;
-		const float top  = y - glyph_height - 4.0f;
-		for( std::size_t index = 0; index < length; ++index, left += glyph_width + glyph_gap ) {
-			const std::uint16_t segments = glyph_segments( text[ index ] );
-			// the stroke ends on a 3 x 3 grid: 0 left/top, 1 middle, 2 right/bottom.
-			static constexpr std::uint8_t strokes[ 15 ][ 4 ]{
-			    { 0, 0, 2, 0 },
-			    { 2, 0, 2, 1 },
-			    { 2, 1, 2, 2 },
-			    { 0, 2, 2, 2 },
-			    { 0, 1, 0, 2 },
-			    { 0, 0, 0, 1 },
-			    { 0, 1, 1, 1 },
-			    { 1, 1, 2, 1 },
-			    { 0, 0, 1, 1 },
-			    { 1, 0, 1, 1 },
-			    { 2, 0, 1, 1 },
-			    { 0, 2, 1, 1 },
-			    { 1, 1, 1, 2 },
-			    { 2, 2, 1, 1 },
-			    { 2, 2, 2, 2 },
-			};
-			for( int segment = 0; segment < 15 && count < ScreenLines::capacity; ++segment ) {
-				if( !( segments & ( 1u << segment ) ) )
-					continue;
-				const std::uint8_t* stroke = strokes[ segment ];
-				const float         x0 = left + stroke[ 0 ] * glyph_width / 2.0f, y0 = top + stroke[ 1 ] * glyph_height / 2.0f;
-				const float         y1 = top + stroke[ 3 ] * glyph_height / 2.0f;
-				// the dot (segment 14) is a short stroke at the cell's bottom right.
-				const float x1 = left + stroke[ 2 ] * glyph_width / 2.0f + ( segment == 14 ? 1.5f : 0.0f );
-				out[ count++ ] = { x0, y0, x1, y1, colour };
+				sink.add( ring( point, level ), ring( point, level + 1 ), ring( next, level + 1 ) );
+				sink.add( ring( point, level ), ring( next, level + 1 ), ring( next, level ) );
 			}
 		}
 	}
 
 	void WorldDraw::frame( ScreenLines* lines, const view_matrix_t& view, float width, float height ) noexcept {
+		if( lines && busy( ) )
+			frame( lines, view, width, height, clock_seconds( ) );
+	}
+
+	void WorldDraw::frame( ScreenLines* lines, const view_matrix_t& view, float width, float height, double now ) noexcept {
 		if( !lines || !busy( ) )
 			return;
 
-		screen_line_t*  out       = lines->write_buffer( );
-		shape_vertex_t* vertices  = lines->write_triangles( );
-		std::size_t     count     = 0;
-		std::size_t     triangles = 0;
-		const float     scale     = pixel_scale( view, width, height );
-		// a segment that passes behind the camera is cut there.
-		const auto add = [ & ]( const vector_t& from, const vector_t& to, std::uint32_t colour ) {
-			float x0, y0, x1, y1;
-			if( count < ScreenLines::capacity && segment_to_screen( view, from, to, width, height, x0, y0, x1, y1 ) )
-				out[ count++ ] = { x0, y0, x1, y1, colour };
+		// the fades move with the clock; after a pause (or the first frame)
+		// by one frame's worth, so nothing jumps.
+		double elapsed = m_last_frame < 0.0 ? 0.0 : now - m_last_frame;
+		if( elapsed < 0.0 || elapsed > 0.25 )
+			elapsed = 1.0 / 60.0;
+		m_last_frame = now;
+		advance( static_cast< float >( elapsed ) / overlay::fade_seconds );
+
+		overlay::triangle_sink_t sink{ lines->write_triangles( ), 0, ScreenLines::triangle_capacity };
+		screen_label_t*          labels      = lines->write_labels( );
+		std::size_t              label_count = 0;
+
+		const float dp    = height > 0.0f ? height / 900.0f : 1.0f;
+		const float scale = pixel_scale( view, width, height );
+		const float near  = std::fmax( near_depth( depth_mapping( view ) ), 1.0f );
+		vector_t    camera{ };
+		const bool  has_camera = camera_position( view, camera );
+		const float weight     = std::fmax( edge_weight * dp, 1.25f );
+		const auto  vertex     = [ & ]( const screen_point_t& point, std::uint32_t colour ) -> shape_vertex_t {
+            return { point.m_x, point.m_y, colour, 0.0f, 0.0f };
+		};
+		const auto line = [ & ]( const vector_t& from, const vector_t& to, float line_weight, std::uint32_t colour ) {
+			screen_point_t a{ }, b{ };
+			if( segment_to_screen( view, from, to, width, height, near, a, b ) )
+				overlay::add_line( sink, a.m_x, a.m_y, b.m_x, b.m_y, line_weight, colour );
 		};
 		// a world ball on the screen; false when it isn't wholly in front.
 		const auto circle = [ & ]( const vector_t& centre, float radius, screen_circle_t& on_screen ) {
-			float depth = 0;
-			if( !world_to_screen( view, centre, width, height, on_screen.m_x, on_screen.m_y, depth ) || depth < radius )
+			float w = 0;
+			if( !world_to_screen( view, centre, width, height, on_screen.m_x, on_screen.m_y, w ) || w < radius || w < near )
 				return false;
-			on_screen.m_radius = radius * scale / depth;
+			on_screen.m_radius = radius * scale / w;
 			return true;
 		};
+
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const shape_t& shape = m_shapes[ index ];
+			const float    alpha = overlay::ease_out( shape.m_shown ) * overlay::ease_out( m_layer_shown[ static_cast< std::size_t >( shape.m_layer ) ] );
+			if( alpha <= 0.002f )
+				continue;
+
+			const float         progress = overlay::ease_out( shape.m_tween );
+			const std::uint32_t colour   = mix( shape.m_from, shape.m_colour, progress );
+			const std::uint32_t colour_b = mix( shape.m_from_b, shape.m_colour_b, progress );
 			switch( shape.m_kind ) {
 			case shape_kind_t::line:
-				add( shape.m_a, shape.m_b, shape.m_colour );
+				line( shape.m_a, shape.m_b, weight, scale_alpha( colour, alpha ) );
 				break;
-			case shape_kind_t::text: {
-				float x = 0, y = 0;
-				if( world_to_screen( view, shape.m_a, width, height, x, y ) )
-					add_label( out, count, shape.m_text, x, y, shape.m_colour );
+			case shape_kind_t::label: {
+				screen_point_t at{ };
+				if( !world_to_screen( view, shape.m_a, width, height, at.m_x, at.m_y, at.m_w ) || at.m_w < near || label_count >= ScreenLines::label_capacity )
+					break;
+				const float opacity = alpha * label_fade( at.m_w );
+				if( opacity <= 0.004f )
+					break;
+				screen_label_t& label = labels[ label_count++ ];
+				label                 = { at.m_x, at.m_y, at.m_w, opacity, colour, ( shape.m_key ? shape.m_key : text_key( shape.m_text ) ) ^ static_cast< std::uint32_t >( shape.m_layer ), shape.m_focus, {} };
+				copy_text( label.m_text, shape.m_text );
 				break;
 			}
 			case shape_kind_t::box: {
+				float       x = 0, y = 0, w = 0;
+				const float fade   = alpha * ( world_to_screen( view, shape.m_a, width, height, x, y, w ) ? box_fade( w ) : 1.0f );
+				const float filled = shape.m_focus ? focus_fill : 1.0f;
+				// faces toward the camera a little lighter as well as more
+				// opaque, as a lit volume.
+				const std::uint32_t front = scale_alpha( mix( colour, colour | 0x00FFFFFFu, front_lighten ), front_alpha * filled * fade );
+				const std::uint32_t back  = scale_alpha( colour, back_alpha * filled * fade );
+				vector_t            faces[ 6 ][ 4 ], normals[ 6 ];
+				box_faces( shape.m_a, shape.m_b, shape.m_yaw, faces, normals );
+				for( int face = 0; face < 6; ++face ) {
+					const vector_t& corner = faces[ face ][ 0 ];
+					const bool      toward = has_camera && normals[ face ].m_x * ( camera.m_x - corner.m_x ) + normals[ face ].m_y * ( camera.m_y - corner.m_y ) +
+					                                          normals[ face ].m_z * ( camera.m_z - corner.m_z ) >
+					                                      0.0f;
+					screen_point_t      points[ max_polygon + 1 ];
+					const std::size_t   count = polygon_to_screen( view, faces[ face ], 4, width, height, near, points );
+					const std::uint32_t fill  = toward ? front : back;
+					for( std::size_t point = 1; point + 1 < count && sink.room( 1 ); ++point )
+						sink.add( vertex( points[ 0 ], fill ), vertex( points[ point ], fill ), vertex( points[ point + 1 ], fill ) );
+				}
 				vector_t edges[ 12 ][ 2 ];
 				box_edges( shape.m_a, shape.m_b, shape.m_yaw, edges );
+				const float         edge_weight_px = shape.m_focus ? std::fmax( focus_weight * dp, 2.0f ) : weight;
+				const std::uint32_t edge_colour    = scale_alpha( colour, ( shape.m_focus ? 1.0f : edge_alpha ) * fade );
 				for( const auto& edge : edges )
-					add( edge[ 0 ], edge[ 1 ], shape.m_colour );
+					line( edge[ 0 ], edge[ 1 ], edge_weight_px, edge_colour );
+				break;
+			}
+			case shape_kind_t::dot: {
+				screen_point_t at{ };
+				if( !world_to_screen( view, shape.m_a, width, height, at.m_x, at.m_y, at.m_w ) || at.m_w < near )
+					break;
+				overlay::edge_point_t outline[ dot_points ];
+				overlay::circle_outline( at.m_x, at.m_y, std::fmax( shape.m_size_a * dp, 2.5f ), outline, dot_points );
+				overlay::add_shape( sink, outline, dot_points, scale_alpha( colour, alpha ), scale_alpha( colour_b, alpha ), std::fmax( 1.5f * dp, 1.0f ) );
 				break;
 			}
 			case shape_kind_t::capsule: {
 				screen_circle_t a{ }, b{ };
 				if( circle( shape.m_a, shape.m_size_a, a ) && circle( shape.m_b, shape.m_size_a, b ) )
-					add_capsule_triangles( vertices, triangles, ScreenLines::triangle_capacity, a, b, shape.m_colour, shape.m_colour_b );
+					add_capsule_triangles( sink, a, b, scale_alpha( colour, alpha ), scale_alpha( colour_b, alpha ) );
 				break;
 			}
 			case shape_kind_t::ribbon: {
 				// half its width either side of the middle, at least a pixel,
 				// across the way it runs on the screen.
 				screen_circle_t from{ }, to{ };
-				if( triangles + 4 > ScreenLines::triangle_capacity || !circle( shape.m_a, shape.m_size_a * 0.5f, from ) || !circle( shape.m_b, shape.m_size_b * 0.5f, to ) )
+				if( !sink.room( 4 ) || !circle( shape.m_a, shape.m_size_a * 0.5f, from ) || !circle( shape.m_b, shape.m_size_b * 0.5f, to ) )
 					break;
 				const float dx = to.m_x - from.m_x, dy = to.m_y - from.m_y;
 				const float length = std::sqrt( dx * dx + dy * dy );
@@ -284,23 +472,23 @@ namespace p2sr {
 				const float          from_half = std::fmax( from.m_radius, 1.0f );
 				const float          to_half   = std::fmax( to.m_radius, 1.0f );
 				const float          nx = -dy / length, ny = dx / length;
+				const std::uint32_t  start = scale_alpha( colour, alpha ), end = scale_alpha( colour_b, alpha );
 				const shape_vertex_t corners[ 6 ]{
-				    { from.m_x + nx * from_half, from.m_y + ny * from_half, shape.m_colour & 0x00FFFFFFu },
-				    { from.m_x, from.m_y, shape.m_colour },
-				    { from.m_x - nx * from_half, from.m_y - ny * from_half, shape.m_colour & 0x00FFFFFFu },
-				    { to.m_x + nx * to_half, to.m_y + ny * to_half, shape.m_colour_b & 0x00FFFFFFu },
-				    { to.m_x, to.m_y, shape.m_colour_b },
-				    { to.m_x - nx * to_half, to.m_y - ny * to_half, shape.m_colour_b & 0x00FFFFFFu },
+				    { from.m_x + nx * from_half, from.m_y + ny * from_half, start & 0x00FFFFFFu, 0.0f, 0.0f },
+				    { from.m_x, from.m_y, start, 0.0f, 0.0f },
+				    { from.m_x - nx * from_half, from.m_y - ny * from_half, start & 0x00FFFFFFu, 0.0f, 0.0f },
+				    { to.m_x + nx * to_half, to.m_y + ny * to_half, end & 0x00FFFFFFu, 0.0f, 0.0f },
+				    { to.m_x, to.m_y, end, 0.0f, 0.0f },
+				    { to.m_x - nx * to_half, to.m_y - ny * to_half, end & 0x00FFFFFFu, 0.0f, 0.0f },
 				};
-				static constexpr std::uint8_t order[ 12 ]{ 0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4 };
-				for( std::size_t corner = 0; corner < 12; ++corner )
-					vertices[ triangles * 3 + corner ] = corners[ order[ corner ] ];
-				triangles += 4;
+				static constexpr std::uint8_t order[ 4 ][ 3 ]{ { 0, 1, 4 }, { 0, 4, 3 }, { 1, 2, 5 }, { 1, 5, 4 } };
+				for( const auto& triangle : order )
+					sink.add( corners[ triangle[ 0 ] ], corners[ triangle[ 1 ] ], corners[ triangle[ 2 ] ] );
 				break;
 			}
 			}
 		}
-		lines->publish( count, triangles );
-		m_showing = count != 0 || triangles != 0;
+		lines->publish( sink.m_count, label_count );
+		m_showing = sink.m_count != 0 || label_count != 0;
 	}
 }

@@ -5,9 +5,13 @@
 	<!--
 		The pause menu (task 3.14), over the paused game, bound to the 'pause'
 		data model from features/pause. focus is the highlighted entry: 0
-		Resume, 1 Restart chamber, 2 Settings, 3 Exit to menu, 4 Quit to
-		desktop, 5 HUD layout (shown after Settings). can_restart is false
-		outside a challenge mode chamber.
+		Resume, 1 Restart chamber, 6 Select chamber (shown after Restart),
+		2 Settings, 5 HUD layout (shown after Settings), 3 Exit to menu,
+		4 Quit to desktop. can_restart is false outside a challenge mode
+		chamber; can_select is false for a coop guest (the host picks) and
+		in a demo, and select_note says so. picking swaps the entries for
+		the chamber list (#425): the session's chapters, the chamber rows
+		the CM browser builds, picked the chosen chamber.
 	-->
 	<style>
 		/* the paused game behind the menu, blurred and darkened (#246). The
@@ -45,6 +49,26 @@
 			color: #ECEDEF;
 		}
 
+		.picker {
+			width: 760dp;
+			padding: 24dp 64dp;
+			gap: 16dp;
+			min-height: 0dp;
+		}
+
+		.chambers {
+			overflow-y: auto;
+		}
+
+		.chambers .table-row {
+			height: 48dp;
+		}
+
+		.picker-actions {
+			gap: 16dp;
+			flex-shrink: 0;
+		}
+
 		.footer {
 			height: 64dp;
 			padding: 0dp 64dp;
@@ -68,7 +92,7 @@
 		</div>
 	</div>
 
-	<div class="column grow entries">
+	<div class="column grow entries swap" data-class-hidden="picking">
 		<div class="menu-item" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
 			<div class="menu-icon"><img src="../../theme/icons/play.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Resume</div><div class="menu-subtitle">Back to the game</div></div>
@@ -77,6 +101,11 @@
 		<div class="menu-item" data-class-selected="focus == 1" data-class-disabled="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
 			<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Restart chamber</div><div class="menu-subtitle" data-if="can_restart">A new attempt, like the restart key</div><div class="menu-subtitle" data-if="!can_restart">Only in a challenge mode chamber</div></div>
+			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
+		</div>
+		<div class="menu-item" data-class-selected="focus == 6" data-class-disabled="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">
+			<div class="menu-icon"><img src="../../theme/icons/flag.tga"/></div>
+			<div class="menu-text"><div class="menu-title">Select chamber</div><div class="menu-subtitle">{{ select_note }}</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
@@ -94,14 +123,48 @@
 		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop</div>
 	</div>
 
+	<div class="column grow picker swap" data-class-hidden="!picking">
+		<div class="row spread">
+			<div class="column" style="gap: 2dp;">
+				<span class="title-s">Select chamber</span>
+				<span class="body-s text-4">{{ chapter_title }}</span>
+			</div>
+			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
+		</div>
+		<div class="chapters">
+			<div class="chapter" data-for="tab : chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
+		</div>
+		<div class="table-head">
+			<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-count">Attempts</span>
+		</div>
+		<div class="table grow chambers">
+			<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
+				<span class="col-num">{{ row.number }}</span>
+				<span class="col-name">{{ row.name }}</span>
+				<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
+				<span class="col-count">{{ row.attempts }}</span>
+			</div>
+		</div>
+		<div class="row picker-actions">
+			<div class="button primary" data-event-click="load()"><img src="../../theme/icons/play.tga"/>Load chamber<span class="kbd on-accent">Enter</span></div>
+			<span class="body-s text-4">{{ select_note }}</span>
+		</div>
+	</div>
+
 	<div class="row spread footer">
 		<span class="status text-5">The game is paused</span>
-		<div class="hints">
+		<div class="hints swap" data-class-hidden="picking">
 			<span class="hint"><span class="kbd">↑↓</span>Navigate</span>
 			<span class="hint"><span class="kbd">Enter</span>Select</span>
 			<span class="hint"><span class="kbd">Esc</span>Resume</span>
 			<span class="hint"><span class="kbd">Tab</span>Switch mode</span>
 			<span class="hint"><span class="kbd">F1</span>Settings</span>
+		</div>
+		<div class="hints swap" data-class-hidden="!picking">
+			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
+			<span class="hint"><span class="kbd">←→</span>Chapter</span>
+			<span class="hint"><span class="kbd">Enter</span>Load</span>
+			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>
 </body>
