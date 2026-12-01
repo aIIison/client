@@ -156,6 +156,9 @@ namespace p2sr {
 	void Fixes::install_fixes( ) {
 		// the loading screen's waits are cvars, on every OS.
 		require( m_load_screen_delays.install( m_commands, m_interfaces.engine_client( ) ), "load_screen_delays: the loading screen's cvars weren't found" );
+		// fps_max during loads is a cvar, on every OS (#355).
+		require( m_load_uncap.install( m_commands, m_interfaces.engine_client( ) ),
+		         "load_uncap: fps_max wasn't found; loads keep the frame cap" );
 		// the cl_fov reset has its own signatures (#210, Linux #232).
 		require( m_hold_fov.install( m_modules, held_cvar_t::fov ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
 		require( m_hold_viewmodel_fov.install( m_modules, held_cvar_t::viewmodel_fov ),
@@ -167,6 +170,10 @@ namespace p2sr {
 		                                     : "hide_coop_score: not ported to this OS yet (#347); the coop score panel shows in coop" );
 		require( m_hide_sar_chat.install( m_modules ), coop.chat_say_text2 ? "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat"
 		                                                                   : "hide_sar_chat: not ported to this OS yet (#347); SAR's sync lines show in chat" );
+		// the workshop download guard (#193); no Linux signature yet (#364).
+		require( m_ugc_download_guard.install( m_modules ),
+		         game::portal2_fixes_signatures( ).ugc_download_finished ? "ugc_download_guard: the game's download-finished handler wasn't found on this build; a workshop map too big for memory stops the game"
+		                                                                 : "ugc_download_guard: not ported to this OS yet (#364); a workshop map too big for memory stops the game" );
 
 		if( !signatures_supported( ) ) {
 			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
@@ -239,10 +246,12 @@ namespace p2sr {
 		restore_render_threading( );
 		m_load_screen_delays.remove( );
 		m_load_progress.remove( );
+		m_load_uncap.remove( );
 		m_hold_fov.remove( );
 		m_hold_viewmodel_fov.remove( );
 		m_hide_coop_score.remove( );
 		m_hide_sar_chat.remove( );
+		m_ugc_download_guard.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		m_partner_view.remove( );
 		m_shadow_cache.remove( );
@@ -293,6 +302,8 @@ namespace p2sr {
 			return m_load_screen_delays.installed( );
 		case feature_t::load_progress_fps:
 			return m_load_progress.installed( );
+		case feature_t::load_uncap:
+			return m_load_uncap.installed( );
 		case feature_t::hold_fov:
 			return m_hold_fov.installed( );
 		case feature_t::hold_viewmodel_fov:
@@ -301,6 +312,8 @@ namespace p2sr {
 			return m_hide_coop_score.installed( );
 		case feature_t::hide_sar_chat:
 			return m_hide_sar_chat.installed( );
+		case feature_t::ugc_download_guard:
+			return m_ugc_download_guard.installed( );
 		default:
 			return false;
 		}
@@ -334,10 +347,12 @@ namespace p2sr {
 		m_shadow_cache.set_stable_depth_order( on( feature_t::shadow_depth_reuse ) && m_shadow_depth_reuse.installed( ) );
 		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
 		m_load_progress.set_max_fps( value( values, feature_t::load_progress_fps ) );
+		m_load_uncap.set_enabled( on( feature_t::load_uncap ) );
 		m_hold_fov.set_enabled( on( feature_t::hold_fov ) );
 		m_hold_viewmodel_fov.set_enabled( on( feature_t::hold_viewmodel_fov ) );
 		m_hide_coop_score.set_enabled( on( feature_t::hide_coop_score ) );
 		m_hide_sar_chat.set_enabled( on( feature_t::hide_sar_chat ) );
+		m_ugc_download_guard.set_enabled( on( feature_t::ugc_download_guard ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
@@ -433,9 +448,15 @@ namespace p2sr {
 			std::snprintf( out, size, "%llu repainted, %llu skipped", static_cast< unsigned long long >( m_load_progress.painted_count( ) ),
 			               static_cast< unsigned long long >( m_load_progress.skipped_count( ) ) );
 			break;
+		case feature_t::load_uncap:
+			std::snprintf( out, size, "%u loads uncapped%s", m_load_uncap.lift_count( ), m_load_uncap.lifted( ) ? ", lifted now" : "" );
+			break;
 		case feature_t::frame_queue_depth:
 			std::snprintf( out, size, "%llu ring frames, %llu drains", static_cast< unsigned long long >( m_queued_frames.ring_frames( ) ),
 			               static_cast< unsigned long long >( m_queued_frames.drained_count( ) ) );
+			break;
+		case feature_t::ugc_download_guard:
+			std::snprintf( out, size, "%u downloads dropped", m_ugc_download_guard.dropped_count( ) );
 			break;
 		default:
 			break;
@@ -494,6 +515,11 @@ namespace p2sr {
 		}
 		fixes->m_state = event.m_state;
 		fixes->m_load_trace.frame( event.m_state->m_tick, event.m_state->m_loading );
+
+		// a load runs from the plaque going up (the load hooks) until the
+		// player is in the level or back at the menu.
+		const LoadHooks* hooks = fixes->m_host.m_load_hooks;
+		fixes->m_load_uncap.frame( event.m_state->m_loading || ( hooks && hooks->loading( ) ), event.m_state->m_demo_playback );
 
 		// Mel's logic_auto re-forces mat_queue_mode 0 after map spawn;
 		// re-assert multicore every frame so the override never sticks.

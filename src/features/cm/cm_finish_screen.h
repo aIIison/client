@@ -10,8 +10,10 @@
 // opens over the chamber with the screen fade once a challenge mode attempt
 // is finished, and shows what cm_finish builds. Restart, Next chamber, Back
 // to chamber list and Watch demo each have a button and a key (R, N, B, W);
-// Esc closes it and leaves the player in the chamber. It closes by itself
-// when the map ends or loads. What it does to the game goes through
+// Esc closes it and leaves the player in the chamber. While it is open the
+// game is paused, as behind the stock scoreboard, until an action runs or
+// it closes. It closes by itself when the map ends or loads, or when the
+// pause ends elsewhere. What it does to the game goes through
 // finish_actions_t, which the client provides. While it is closed no frame
 // reaches it. Everything on the game thread.
 namespace p2sr::cm {
@@ -32,6 +34,17 @@ namespace p2sr::cm {
 		bool ( *m_leave )( void* context );                   // leave the map; at the menu the panel starts the next chamber or opens the browser
 		bool ( *m_browser )( void* context );                 // open the challenge mode browser
 		bool ( *m_watch )( void* context, const char* map );  // play this attempt's demo
+
+		// the game pauses behind the panel the way it does behind the stock
+		// scoreboard (#350): m_pause starts that pause as the panel opens
+		// (false: it can't, and the game runs on); m_resume ends it before
+		// Restart and Watch demo run and when the panel is closed (Next and
+		// Back leave the map, which ends it, unless leaving fails); m_paused says the
+		// pause still holds, so one ended elsewhere closes the panel too.
+		bool ( *m_pause )( void* context );
+		void ( *m_resume )( void* context );
+		bool ( *m_paused )( void* context );
+
 		void* m_context;
 	};
 
@@ -63,6 +76,12 @@ namespace p2sr::cm {
 			return m_open;
 		}
 
+		// the panel is open and has the game paused behind it: nothing else
+		// (the pause menu, the stock in-game menu) opens over it.
+		bool holding( ) const noexcept {
+			return m_holding;
+		}
+
 		// keyboard: R restarts, N the next chamber, B back to the chamber
 		// list, W watches the demo, Enter the focused button, the arrows
 		// move the focus, Esc closes.
@@ -83,6 +102,7 @@ namespace p2sr::cm {
 	private:
 		void publish( );
 		void notice( const char* text );
+		void resume( );
 		void set_focus( std::int32_t focus );
 		void move_focus( std::int32_t step );
 		void leave( std::int32_t next );
@@ -94,6 +114,8 @@ namespace p2sr::cm {
 		ui_model_t m_model{ invalid_model };
 		bool       m_open{ };
 		bool       m_installed{ };
+		bool       m_holding{ };     // m_pause started the pause, and it isn't over
+		bool       m_pause_seen{ };  // m_paused said yes since
 
 		// Next chamber or Back: waiting for the menu, then a frame more so
 		// the browser opens above it (as boards::DemoWatch does).

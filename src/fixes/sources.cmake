@@ -10,12 +10,14 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/load_progress.cpp
   src/fixes/load_screen_delays.cpp
   src/fixes/load_trace.cpp
+  src/fixes/load_uncap.cpp
   src/fixes/occlusion_skip.cpp
   src/fixes/partner_view.cpp
   src/fixes/projected_frustum.cpp
   src/fixes/projected_shadow_cache.cpp
   src/fixes/queued_frames.cpp
   src/fixes/shadow_depth_reuse.cpp
+  src/fixes/ugc_download_guard.cpp
   src/fixes/vgui_screen_cache.cpp
   src/fixes/vgui_screen_shadow_skip.cpp
   src/fixes/xinput_throttle.cpp

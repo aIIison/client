@@ -135,10 +135,17 @@ namespace p2sr {
 	// the stock menu opens only when the client's doesn't: the pause the
 	// GameUI already started stays as it is either way. for a delayed
 	// activation the delay is 0, so the original runs the body at once.
+	// while a client screen holds the pause itself, neither opens, whatever
+	// the pause_menu row says.
 	void PauseTakeover::activate( void* self ) {
 		PauseTakeover* takeover = m_instance;
-		if( takeover && takeover->m_enabled.load( std::memory_order_relaxed ) && takeover->m_sources.m_open( takeover->m_sources.m_context ) )
-			return;
+		if( takeover ) {
+			const sources_t& sources = takeover->m_sources;
+			if( sources.m_keep_closed && sources.m_keep_closed( sources.m_context ) )
+				return;
+			if( takeover->m_enabled.load( std::memory_order_relaxed ) && sources.m_open( sources.m_context ) )
+				return;
+		}
 
 		if( const activated_fn_t original = m_original.load( std::memory_order_acquire ) )
 			original( self );

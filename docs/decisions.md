@@ -30,6 +30,51 @@ history leave out local PBs the board run beat. The store is unchanged.
 `p2sr_test_you <row>` (test mode only) makes a board row's runner "you" for
 `tests/game/pb_board.cfg`.
 
+### 2026-12-01 · maintainer · A workshop download too big for memory is dropped, not a crash
+**Decision:** the game's background sync of subscribed workshop maps no longer stops the game
+when a map is too big for the memory left: that download is dropped and the game tries it again
+at its next start. It is always on with no Settings switch, like the other fixes that only
+correct the game.
+**Means:** [#193](https://github.com/aIIison/client/issues/193): the `ugc_download_guard` row,
+on by default, `allowed`, failing closed and listed by `p2sr_status` (docs/re/steam_ugc.md).
+Linux follows in [#364](https://github.com/aIIison/client/issues/364); until then the row is
+unavailable there.
+
+### 2026-12-01 · maintainer · The run-finished panel pauses the game, and its demo ends at the finish
+**Decision:** finishing a challenge mode chamber pauses the game behind the client's
+run-finished panel, the way the stock scoreboard pauses it, until one of the panel's actions
+runs or the panel closes. The attempt's automatic demo stops at the finish itself, not when the
+level ends, and the panel's Watch demo plays that demo.
+**Means:** [#350](https://github.com/aIIison/client/issues/350): the panel runs the game's
+`gameui_activate` as the stock scoreboard's `leaderboard_open` does, which pauses the game
+(`setpause nomsg`), and the pause takeover opens no menu over it; Restart, Watch demo and Esc
+unpause with `gameui_hide`, and Next chamber and Back leave the map, which ends the pause
+(docs/re/frontend.md, "How the stock scoreboard pauses the game"). Demos files a finished
+attempt's demo at the game timer's finish, and Watch demo plays that file.
+`tests/game/cm_finish.ps1` checks the pause, the demo and Watch demo.
+
+### 2026-12-01 · maintainer · Loads run uncapped
+**Decision:** like SourceAutoRecord, the client lifts the frame cap while a level loads and puts
+the player's own cap back once the load is over, however it ends. It is on by default, as one of
+the performance fixes still waiting for verifier approval.
+**Means:** [#355](https://github.com/aIIison/client/issues/355): a `load_uncap` row in the
+performance group (on, `pending_approval`, *Settings → Client → Performance*). While a load runs
+`fps_max` is 0; the player's exact value comes back on the first frame after it, in a level or at
+the menu, when the row goes off and when the game shuts down. `fps_max` isn't archived, so no
+config the game writes holds the 0 (docs/re/loads.md). Like the other fixes, it doesn't stop a
+run from counting. The maintainer knows from experience that it makes loads faster, so it
+ships without a load-time benchmark (the entry below); unit tests and one hidden game test
+cover the restore.
+
+### 2026-12-01 · maintainer · Spend as little time as possible; test just enough
+**Decision:** everything should take the least time it can. Testing stays necessary, but only
+as much as it takes to show a change works; long series of runs and benchmarks for something
+already known are waste. Uncapping fps_max during loads is known to make loads faster and
+needs no benchmark.
+**Means:** AGENTS.md: a new "Keep it lean" rule under Testing in the game (unit tests plus
+one hidden game run per acceptance check, one rerun only after a known flaky crash), and
+`performance` PRs take one short bench session, or none for a fix the maintainer vouches for.
+
 ### 2026-12-01 · maintainer · Board run and WR comparisons work on every chamber
 **Decision:** comparing against a board run or the WR gives live feedback on every challenge
 mode chamber, not only those whose split rules are all zones. The boards already publish each

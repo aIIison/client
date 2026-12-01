@@ -13,6 +13,7 @@
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
+#include "load_uncap.h"
 #include "occlusion_skip.h"
 #include "partner_view.h"
 #include "portal2_context.h"
@@ -20,6 +21,7 @@
 #include "queued_frames.h"
 #include "sdk.h"
 #include "shadow_depth_reuse.h"
+#include "ugc_download_guard.h"
 #include "vgui_screen_cache.h"
 #include "vgui_screen_shadow_skip.h"
 #include "xinput_throttle.h"
@@ -46,12 +48,12 @@ namespace p2sr {
 
 	// a row Fixes owns and Fixes::apply reads: every performance row, and
 	// hold_fov (#210), hold_viewmodel_fov (#248), hide_coop_score and
-	// hide_sar_chat (#335), fixes that aren't about performance, so
-	// p2sr_performance leaves them alone.
+	// hide_sar_chat (#335) and ugc_download_guard (#193), fixes that aren't
+	// about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
 		       index == static_cast< std::size_t >( feature_t::hold_viewmodel_fov ) || index == static_cast< std::size_t >( feature_t::hide_coop_score ) ||
-		       index == static_cast< std::size_t >( feature_t::hide_sar_chat );
+		       index == static_cast< std::size_t >( feature_t::hide_sar_chat ) || index == static_cast< std::size_t >( feature_t::ugc_download_guard );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -186,6 +188,7 @@ namespace p2sr {
 
 		LoadScreenDelays m_load_screen_delays;
 		LoadProgress     m_load_progress;
+		LoadUncap        m_load_uncap;  // fps_max during loads (#355)
 
 		// the game's cl_fov and cl_viewmodelfov resets on every load (#210, #248).
 		HoldFov m_hold_fov;
@@ -194,6 +197,9 @@ namespace p2sr {
 		// the coop score panel and SAR's chat sync lines (#335).
 		HideCoopScore m_hide_coop_score;
 		HideSarChat   m_hide_sar_chat;
+
+		// the game's workshop downloads too big to read into memory (#193).
+		UgcDownloadGuard m_ugc_download_guard;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

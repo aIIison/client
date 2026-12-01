@@ -15,11 +15,13 @@
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
+#include "load_uncap.h"
 #include "material_buckets.h"
 #include "occlusion_skip.h"
 #include "pattern.h"
 #include "projected_frustum.h"
 #include "qpc.h"
+#include "ugc_download_guard.h"
 #include "xinput_throttle.h"
 
 #include <algorithm>
@@ -650,13 +652,14 @@ namespace p2sr::tests {
 		}
 
 		// the thirteen performance rows p2boost's fix table had, in its order,
-		// then the load rows appended after them (#146),
+		// then the load rows appended after them (#146, #355),
 		// all pending approval and in the performance group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{ feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush,
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
 			                        feature_t::shadow_cull, feature_t::partner_view_fps, feature_t::shadow_depth_fps, feature_t::vgui_screen_fps,
-			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps };
+			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps,
+			                        feature_t::load_uncap };
 			std::size_t     count = 0;
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				if( feature_table[ index ].m_group == feature_group_t::performance )
@@ -1031,6 +1034,32 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// #193: the download-finished handler's Windows signature against
+		// client.dll build 23973718 (docs/re/steam_ugc.md), none on Linux yet
+		// (#364); the row is on by default, allowed in runs and served by
+		// Fixes; and the room test passes a small download and fails one no
+		// 32-bit process can hold twice.
+		bool test_ugc_download_guard( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			// the handler at 0x10416100, up to its GetUGCDetails slot.
+			static constexpr std::uint8_t handler[]{ 0x55, 0x8b, 0xec, 0x81, 0xec, 0x20, 0x02, 0x00, 0x00, 0x80, 0x7d, 0x0c, 0x00, 0x56, 0x57, 0x8b, 0x7d, 0x08, 0x8b, 0xf1,
+			                                         0x0f, 0x85, 0xf9, 0x02, 0x00, 0x00, 0x83, 0x3f, 0x01, 0x0f, 0x85, 0xf0, 0x02, 0x00, 0x00, 0xa1, 0xc0, 0xb0, 0x92, 0x10,
+			                                         0x53, 0x33, 0xdb, 0xc7, 0x45, 0x0c, 0xff, 0xff, 0xff, 0xff, 0x89, 0x5d, 0xec, 0x89, 0x5d, 0xf0, 0x3b, 0xc3, 0x74, 0x08,
+			                                         0x8b, 0x48, 0x28, 0x89, 0x4d, 0xfc, 0xeb, 0x05, 0x89, 0x5d, 0xfc, 0x8b, 0xcb, 0x8b, 0x01, 0x8b, 0x40, 0x68 };
+			const bool                    on_windows = matches_recorded( game.ugc_download_finished, handler, sizeof( handler ) ) && game.ugc_download_finished_prologue == 9 &&
+			                        game.ugc_download_result == 0 && game.ugc_download_size == 0x14 && game.ugc_download_name == 0x18;
+			const bool on_linux = !game.ugc_download_finished;
+			if( on_windows == on_linux )
+				return false;
+
+			const auto& row = feature_info( feature_t::ugc_download_guard );
+			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
+			    !fixes_row( static_cast< std::size_t >( feature_t::ugc_download_guard ) ) )
+				return false;
+
+			return ugc_download_fits( 1024 * 1024 ) && !ugc_download_fits( 0x7ff00000ull ) && !ugc_download_fits( 0xfffffff0ull );
+		}
+
 		// a marked load, an unmarked one (an elevator), the CM timer landing
 		// after level_start, and the ring keeping only the newest records.
 		bool test_load_trace( ) {
@@ -1118,8 +1147,36 @@ namespace p2sr::tests {
 			return !format_cvar_command( "ui_loadingscreen_mintransition_time", "1.000000", line, 20 ) && load_screen_delay_count == 3;
 		}
 
+		// load_uncap (#355): lifted while a load runs, the player's exact value
+		// back when it ends, the row goes off or something else set fps_max.
+		bool test_load_uncap( ) {
+			using action = load_uncap_action_t;
+			if( load_uncap_step( false, true, true, false ) != action::lift || load_uncap_step( false, true, false, false ) != action::none ||
+			    load_uncap_step( false, false, true, false ) != action::none || load_uncap_step( false, true, true, true ) != action::none )
+				return false;
+			// lifted: kept through the load, back at its end or with the row off.
+			if( load_uncap_step( true, true, true, false ) != action::none || load_uncap_step( true, true, false, false ) != action::restore ||
+			    load_uncap_step( true, false, true, false ) != action::restore || load_uncap_step( true, true, true, true ) != action::none )
+				return false;
+
+			// the exact text comes back, once.
+			LoadUncapValue value;
+			if( value.restore( 0.0f ) || !value.lift( "300.5", 300.5f ) || !value.lifted( ) || value.lift( "1", 1.0f ) )
+				return false;
+			const char* back = value.restore( 0.0f );
+			if( !back || std::strcmp( back, "300.5" ) != 0 || value.lifted( ) || value.restore( 0.0f ) )
+				return false;
+
+			// already uncapped: nothing to lift. set by someone else meanwhile:
+			// theirs stays. a value that doesn't fit is never lifted.
+			if( value.lift( "0", 0.0f ) || value.lifted( ) || !value.lift( "60", 60.0f ) || value.restore( 144.0f ) || value.lifted( ) )
+				return false;
+			return !value.lift( "this text is far too long to be an fps_max value", 1.0f ) && !value.lifted( );
+		}
+
 		constexpr test_t tests[]{
 		    { "fixes_load_trace", test_load_trace },
+		    { "fixes_load_uncap", test_load_uncap },
 		    { "fixes_load_progress", test_load_progress },
 		    { "fixes_frame_target", test_frame_target },
 		    { "fixes_phase", test_frame_phase_carry },
@@ -1137,6 +1194,7 @@ namespace p2sr::tests {
 		    { "fixes_sar_chat_filter", test_sar_chat_filter },
 		    { "fixes_say_text2_text", test_say_text2_text },
 		    { "fixes_coop_hud", test_coop_hud },
+		    { "fixes_ugc_download_guard", test_ugc_download_guard },
 		};
 	}
 
