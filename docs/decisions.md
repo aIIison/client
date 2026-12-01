@@ -17,12 +17,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 ### 2026-12-01 · maintainer · The loading screen doesn't wait for the game thread
 **Decision:** the client's loading screen should keep drawing on its own while the game thread is
 busy loading, so the stock loading screen is never visible, not even briefly on a restart, and
-the progress bar moves smoothly instead of in jumps.
+the progress bar moves smoothly instead of in jumps. Asked afterwards about giving the loading
+screen a window and D3D9 device of its own to fill the stretches in which the game thread never
+calls back, the maintainer declined: the client keeps to the game's one device.
 **Means:** [#312](https://github.com/aIIison/client/issues/312): the loading screen is opaque from
 the first frame of a load, presents more often during it, and eases its bar between the
 engine's real load stages. Each load logs how often it presented and whether any frame lacked
-it (`tests/game/loading_present.cfg`). Whether a second thread can present on the game's device
-is in `docs/re/loading_thread.md`.
+it (`tests/game/loading_present.cfg`). A second thread can't present on the game's device
+(`docs/re/loading_thread.md`), so all presents stay on the game thread and the screen still
+pauses for those stretches; [#323](https://github.com/aIIison/client/issues/323) (its own window
+and device) is closed.
 
 ### 2026-12-01 · maintainer · CI is the merge gate again
 **Decision:** GitHub Actions runs again, so the stopgap of merging on a local Windows check ends.

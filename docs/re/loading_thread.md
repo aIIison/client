@@ -151,5 +151,6 @@ Rejected; each option below was weighed against the facts above.
    that is independent of the game thread. Its risks are product decisions, not just code: a
    window over a fullscreen game (exclusive fullscreen, focus, alt-tab), a second Vulkan device's
    memory and start-up time, a second RmlUi render interface for the loading document, and a
-   separate Linux path. Left for the maintainer's decision in
-   [#323](https://github.com/aIIison/client/issues/323).
+   separate Linux path. The maintainer declined it
+   ([#323](https://github.com/aIIison/client/issues/323), decisions log): the client keeps to the
+   game's one device, so the game-thread presents above are the final design.
