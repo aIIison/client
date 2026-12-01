@@ -86,6 +86,13 @@ On Windows the throwaway profile loads no plugins. On Linux the game uses your o
 being measured. Each session unloads every server plugin over the net console before measuring.
 This happens at runtime only, the configs aren't changed. The summary lists what was loaded.
 `-KeepPlugins` leaves them loaded.
+
+The unload waits `-PluginSettleSeconds` (20 by default) after the menu comes up. SourceAutoRecord
+checks its board API key on a thread of its own when it loads (`Set API key! Testing...`), and
+nothing stops that thread when SAR unloads. Unloading SAR while the check still runs crashes the
+game on SAR's thread (`sar+0x268c00`), with none of the client's code on the stack (#79). Wait
+until the console has printed the check's result, or give it those seconds, before
+`plugin_unload`.
 ## Frame times
 `-Capture` picks the source:
 
