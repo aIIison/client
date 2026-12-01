@@ -9,6 +9,7 @@
 #include "events.h"
 #include "frame_metrics.h"
 #include "game_state.h"
+#include "held_buttons.h"
 #include "mod_console.h"
 #include "world_draw.h"
 #include "world_view.h"
@@ -354,6 +355,7 @@ namespace p2sr {
 		// the per-frame and per-tick work.
 		void         on_frame( );
 		void         refresh_state( bool connected, bool in_game, bool loading );
+		void         release_held_buttons( );
 		void         on_game_frame( );
 		void         sample_players( std::int32_t tick );
 		void         apply_cm_timer( const cm_timer_change_t& change );
@@ -483,6 +485,8 @@ namespace p2sr {
 		bool                                  m_flags_touched[ 2 ]{ };
 		std::uint32_t                         m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		char                                  m_demo_name[ 260 ]{ };
+		bool                                  m_playing_demo{ };  // last frame's IsPlayingDemo
+		HeldButtons                           m_held_buttons;     // the '-' lines, found when a demo first stops
 		int                                   m_debug_events{ };
 
 		// coop (coop_bridge.cpp).

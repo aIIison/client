@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Leaving a demo never leaves a button held
+**Decision:** however a demo is left (Stop, Esc, the playback controls, the demo's own end or a
+disconnect), no movement or other `+` command it ran may stay on afterwards.
+**Means:** [#334](https://github.com/aIIison/client/issues/334): a demo replays the `+`/`-`
+commands its recording ran, so leaving between the two held the button. When playback stops,
+the engine bridge runs `-name` for every `+name` command (`docs/re/demo_playback.md`);
+`tests/game/demo_held_keys.cfg` leaves a demo each way and logs the buttons in the next map.
+
 ### 2026-12-01 · maintainer · Settings are the same in every game mode
 **Decision:** global settings don't change with the game mode, so setting profiles (challenge
 mode, fullgame, practice) are removed, along with the Settings screen's profile selector. What
