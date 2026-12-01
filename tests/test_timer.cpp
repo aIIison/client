@@ -671,6 +671,9 @@ namespace p2sr::tests {
 			// at x 100, the run was there at tick 20: 40 ticks in, 20 behind.
 			frame( 1040, 100.0f );
 			const bool behind = timer.pace( ) == 20;
+			// standing still there falls further behind.
+			frame( 1046, 100.0f );
+			const bool still = timer.pace( ) == 26;
 			// on the way back at x 200 (the run: tick 80) at 70 ticks in: 10 ahead.
 			frame( 1050, 300.0f );
 			frame( 1070, 200.0f );
@@ -693,7 +696,7 @@ namespace p2sr::tests {
 			if( !listed )
 				std::printf( "  %s\n", line );
 			timer.remove( );
-			return none && loaded && behind && ahead && held && again && restarted && listed;
+			return none && loaded && behind && still && ahead && held && again && restarted && listed;
 		}
 
 		constexpr test_t tests[]{

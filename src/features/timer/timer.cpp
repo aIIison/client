@@ -488,11 +488,12 @@ namespace p2sr::timer {
 		m_compare_split_count = build_comparison( chosen, source, m_compare_splits.data( ), m_compare_splits.size( ), m_compare_ticks );
 		copy_text( m_compare_label, board && run.m_label[ 0 ] ? run.m_label : comparison_short_label( chosen ) );
 
-		// a new path starts matching from scratch; the same one keeps its place.
+		// a new path matches from its start (the whole path is searched when
+		// the player is far past it); the same one keeps its place.
 		const std::size_t path_count = std::min( run.m_path_count, run.m_path_capacity );
 		if( path_count != m_path_count ) {
 			m_path_count = path_count;
-			m_path_match = path_count;
+			m_path_match = 0;
 			m_pace       = no_time;
 		}
 		++m_revision;
@@ -536,13 +537,12 @@ namespace p2sr::timer {
 		const std::int32_t elapsed = state.m_tick - timer->m_start_tick;
 		timer->m_ticks             = elapsed > 0 ? elapsed : 0;
 
-		// the pace against a compared run's path: once per tick, and only
-		// when the player reaches another of its points, so it holds still
-		// between them and while off the run's route.
+		// the pace against a compared run's path, once per tick: the player
+		// standing still falls behind; off the run's route it holds.
 		if( timer->m_path_count > 0 && state.m_player.m_known && state.m_tick != timer->m_pace_tick ) {
 			timer->m_pace_tick      = state.m_tick;
 			const std::size_t match = match_path( timer->m_path.data( ), timer->m_path_count, state.m_player.m_position, timer->m_path_match );
-			if( match < timer->m_path_count && match != timer->m_path_match ) {
+			if( match < timer->m_path_count ) {
 				timer->m_path_match = match;
 				timer->m_pace       = timer->m_ticks - timer->m_path[ match ].m_ticks;
 			}
@@ -611,7 +611,7 @@ namespace p2sr::timer {
 		check_legal( );
 
 		// the pace starts again from the run's first point.
-		m_path_match = m_path_count;
+		m_path_match = 0;
 		m_pace       = no_time;
 
 		// the comparison comes from the store's cache: read once here, never per tick.
