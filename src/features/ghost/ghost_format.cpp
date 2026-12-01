@@ -198,7 +198,7 @@ namespace p2sr::ghost {
 			if( !samples.empty( ) && tick <= samples.back( ).m_tick )
 				continue;
 
-			samples.push_back( { tick, { position.m_eye.m_x, position.m_eye.m_y, position.m_eye.m_z - demos::standing_eye_height }, {} } );
+			samples.push_back( { tick, { position.m_eye.m_x, position.m_eye.m_y, position.m_eye.m_z }, {} } );
 		}
 
 		// facing the way to the next sample; a step under a unit keeps the
