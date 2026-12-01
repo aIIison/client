@@ -162,6 +162,9 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 
 - **Viewmodel FOV:** the next call in each copy sets `cl_viewmodelfov` the same way (to 50
   outside split screen). It is left stock here; it can get its own row later.
-- **Across game restarts:** `cl_fov` has no archive flag, so the game starts at 90 every launch.
-  The client doesn't write the game's `config.cfg`.
+- **Across game restarts (#249):** `cl_fov` has no archive flag, so the game starts at 90 every
+  launch, and the client never writes the game's `config.cfg`. While `hold_fov` is on, the client
+  keeps the live `cl_fov` in its own config (`game_options.fov`, a setting the Settings screen
+  doesn't list) at every level start and at shutdown, and runs `cl_fov <value>` on its first
+  frame (`src/features/game_options/remembered_fov.h`). No signature is involved.
 - **Linux:** `client.so` not analysed; #232.
