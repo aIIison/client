@@ -104,6 +104,11 @@ namespace p2sr {
 		// the online friends, those playing Portal 2 first, then by name.
 		std::size_t friends( lobby_friend_t* out, std::size_t capacity ) const;
 
+		// a friend's small Steam avatar: ready with the pixels in out,
+		// pending while Steam still fetches it (it says 0 until then), none
+		// without Steam or for a picture larger than out holds.
+		avatar_status_t avatar( std::uint64_t friend_id, lobby_avatar_t& out ) const;
+
 		// the invites Steam announced since install, newest last.
 		std::size_t invites( lobby_invite_t* out, std::size_t capacity ) const;
 		void        forget_invite( std::uint64_t lobby ) noexcept;

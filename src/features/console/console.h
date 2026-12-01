@@ -182,6 +182,7 @@ namespace p2sr::console {
 		void press_output( std::size_t row, std::size_t offset, bool extend );
 		bool row_line( std::size_t row, std::uint64_t& line ) const noexcept;
 		void copy_field( bool cut );
+		bool suggesting( ) const;
 		void cycle( bool back );
 		void browse( bool older );
 		void scroll_by( std::ptrdiff_t lines );

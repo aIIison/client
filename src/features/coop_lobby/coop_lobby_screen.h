@@ -1,5 +1,6 @@
 #pragma once
 
+#include "avatar_cache.h"
 #include "chamber_backdrop.h"
 #include "events.h"
 #include "feature_table.h"
@@ -35,6 +36,8 @@ namespace p2sr::coop_lobby {
 		bool ( *m_invite )( void* context, std::uint64_t friend_id );
 		std::size_t ( *m_friends )( void* context, lobby_friend_t* out, std::size_t capacity );
 		std::size_t ( *m_invites )( void* context, lobby_invite_t* out, std::size_t capacity );
+		// a friend's Steam picture (MatchLobby::avatar); null: placeholders only.
+		avatar_status_t ( *m_avatar )( void* context, std::uint64_t friend_id, lobby_avatar_t& out );
 		void ( *m_set_mode )( void* context, run_mode_t mode );
 		void* m_context;
 	};
@@ -72,7 +75,9 @@ namespace p2sr::coop_lobby {
 	struct friend_row_t {
 		char         m_name[ 64 ];
 		char         m_detail[ 24 ];  // "In Portal 2", "Online"
+		char         m_avatar[ 48 ];  // the picture's image path; empty: the placeholder
 		std::int32_t m_index;
+		bool         m_in_game;
 	};
 
 	struct invite_row_t {
@@ -160,6 +165,11 @@ namespace p2sr::coop_lobby {
 			return m_friend_count;
 		}
 
+		// what a friend row's picture shows; empty: the placeholder.
+		const char* friend_avatar( std::size_t row ) const noexcept {
+			return row < m_friend_count ? m_friends[ row ].m_avatar : "";
+		}
+
 		std::size_t invite_count( ) const noexcept {
 			return m_invite_count;
 		}
@@ -167,6 +177,7 @@ namespace p2sr::coop_lobby {
 	private:
 		void                 refresh( );
 		void                 refresh_friends( );
+		void                 show_avatars( );
 		void                 build_chambers( );
 		void                 select_map( const char* map );
 		void                 publish( );
@@ -206,6 +217,7 @@ namespace p2sr::coop_lobby {
 		std::array< invite_row_t, invite_capacity >   m_invites{ };
 		std::size_t                                   m_invite_count{ };
 		ChamberBackdrop                               m_backdrop;  // the selected chamber's picture
+		AvatarCache                                   m_avatars;   // the friends' pictures, while it is open
 	};
 
 }
