@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -13,9 +12,10 @@
 namespace p2sr {
 	class HeldButtons {
 	public:
-		// one console command or variable name; '+' and '-' twins are paired
-		// by finish().
-		void add_name( const char* name );
+		// one console command or variable, with its FCVAR flags; '+' and '-'
+		// twins are paired by finish(). A cheat '-' is left out: without
+		// sv_cheats on it would only print a refusal.
+		void add_name( const char* name, int flags );
 
 		// keeps "-name" for every "+name" whose "-name" was added too, sorted
 		// and once each, and forgets the names. Call once after the names.

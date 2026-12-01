@@ -510,8 +510,8 @@ namespace p2sr {
 	void EngineBridge::release_held_buttons( ) {
 		if( !m_held_buttons.ready( ) ) {
 			visit_console_commands(
-			    []( void* context, const char* name, const char*, int ) {
-				    static_cast< HeldButtons* >( context )->add_name( name );
+			    []( void* context, const char* name, const char*, int flags ) {
+				    static_cast< HeldButtons* >( context )->add_name( name, flags );
 			    },
 			    &m_held_buttons );
 			m_held_buttons.finish( );
@@ -808,14 +808,15 @@ namespace p2sr {
 		state.m_challenge_mode = connected && challenge_mode( );
 		state.m_demo_recording = m_engine_client->IsRecordingDemo( );
 		state.m_demo_playback  = m_engine_client->IsPlayingDemo( );
+		state.m_server_visible = m_server_active;
+		state.m_coop_role      = role;
+		state.m_splitscreen    = connected && m_engine_client->IsSplitScreenActive( );
+
 		// however the demo stopped (stopdemo, its end, disconnect), no '+'
 		// command it ran stays down.
 		if( m_playing_demo && !state.m_demo_playback )
 			release_held_buttons( );
 		m_playing_demo = state.m_demo_playback;
-		state.m_server_visible = m_server_active;
-		state.m_coop_role      = role;
-		state.m_splitscreen    = connected && m_engine_client->IsSplitScreenActive( );
 
 		if( m_server_active && m_server_globals ) {
 			state.m_tick              = m_server_globals->m_tick_count;

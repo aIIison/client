@@ -897,18 +897,19 @@ namespace p2sr::tests {
 
 		// the release lines after a demo (#334): "-name" for each '+' command
 		// with a '-' twin, once and sorted; variables, a '+' alone, a '+'
-		// without its '-' and names added after finish() give nothing.
+		// without its '-', a cheat '-' and names added after finish() give nothing.
 		bool test_held_buttons( ) {
-			HeldButtons buttons;
-			const char* const names[]{ "-moveleft", "+moveleft", "sv_cheats", "+jump", "+", "-forward", "+forward", "+leaderboard", "-jump", "+jump", "-only_release", nullptr };
+			HeldButtons       buttons;
+			const char* const names[]{ "-moveleft", "+moveleft", "sv_cheats", "+jump", "+", "-forward", "+forward", "+leaderboard", "-jump", "+jump", "-only_release", "+showbudget", nullptr };
 			for( const char* name : names )
-				buttons.add_name( name );
+				buttons.add_name( name, 0 );
+			buttons.add_name( "-showbudget", cvar_flag_cheat );
 			if( buttons.ready( ) )
 				return false;
 
 			buttons.finish( );
-			buttons.add_name( "+late" );
-			buttons.add_name( "-late" );
+			buttons.add_name( "+late", 0 );
+			buttons.add_name( "-late", 0 );
 			const std::vector< std::string > expected{ "-forward", "-jump", "-moveleft" };
 			return buttons.ready( ) && buttons.releases( ) == expected;
 		}

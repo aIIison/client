@@ -1,10 +1,12 @@
 #include "held_buttons.h"
 
+#include "console_commands.h"
+
 #include <algorithm>
 
 namespace p2sr {
-	void HeldButtons::add_name( const char* name ) {
-		if( m_ready || !name || ( name[ 0 ] != '+' && name[ 0 ] != '-' ) || !name[ 1 ] )
+	void HeldButtons::add_name( const char* name, int flags ) {
+		if( m_ready || !name || ( name[ 0 ] != '+' && name[ 0 ] != '-' ) || !name[ 1 ] || ( name[ 0 ] == '-' && ( flags & cvar_flag_cheat ) ) )
 			return;
 
 		( name[ 0 ] == '+' ? m_presses : m_releases ).emplace_back( name + 1 );
