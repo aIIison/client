@@ -485,7 +485,8 @@ namespace p2sr {
 
 		// the stylesheets are RmlUi's: let them go before it shuts down.
 		m_screens.clear( );
-		m_fading = 0;
+		m_fading     = 0;
+		m_hud_fading = 0;
 		m_hud.clear( );
 		m_stylesheets.clear( );
 		m_toast_style.reset( );
@@ -519,7 +520,7 @@ namespace p2sr {
 			return false;
 
 		for( const hud_t& element : m_hud ) {
-			if( element.m_visible && element.m_document )
+			if( ( element.m_visible || element.m_fading ) && element.m_document )
 				return true;
 		}
 
@@ -612,7 +613,7 @@ namespace p2sr {
 		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
 		const auto before = timed ? std::chrono::steady_clock::now( ) : std::chrono::steady_clock::time_point{ };
 		if( documents ) {
-			if( m_fading > 0 )
+			if( m_fading > 0 || m_hud_fading > 0 )
 				update_fades( );
 			m_context->Update( );
 			// an anchored element that changed size moved: laid out again
@@ -773,15 +774,20 @@ namespace p2sr {
 	// once a frame while a screen fades: the time its opacity is read at,
 	// and the fades that are done end.
 	void UiBackend::update_fades( ) {
-		m_fade_now = fade_clock( );
+		m_fade_now         = fade_clock( );
+		const bool screens = m_fading > 0;
 		for( screen_t& screen : m_screens ) {
 			if( screen.m_fading && screen.m_fade.done( m_fade_now ) )
 				end_fade( screen );
 		}
+		for( hud_t& element : m_hud ) {
+			if( element.m_fading && element.m_fade.done( m_fade_now ) )
+				end_fade( element );
+		}
 
 		// the last screen has faded out: the blurred game frame (#246) goes
 		// with it, not before, so a closing pause menu keeps its blur.
-		if( m_fading == 0 && m_open_screens.load( std::memory_order_relaxed ) == 0 ) {
+		if( screens && m_fading == 0 && m_open_screens.load( std::memory_order_relaxed ) == 0 ) {
 			m_render->release_backdrop( );
 			m_backdrop_wanted = false;
 		}
@@ -792,8 +798,51 @@ namespace p2sr {
 			if( screen.m_document == document )
 				return screen.m_fade.opacity( m_fade_now );
 		}
+		for( const hud_t& element : m_hud ) {
+			if( element.m_document == document )
+				return element.m_fade.opacity( m_fade_now );
+		}
 
 		return 1.0f;
+	}
+
+	// a HUD element fades like a screen (#336): shown at once and faded in,
+	// or faded out and only then hidden. while the HUD is hidden there is
+	// nothing to see, so it changes at once. the same state again changes
+	// nothing.
+	void UiBackend::show_hud( hud_t& element, bool visible ) {
+		if( visible == element.m_visible )
+			return;
+
+		element.m_visible = visible;
+		m_fade_now        = fade_clock( );
+		if( visible )
+			element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
+		if( !m_hud_visible.load( std::memory_order_relaxed ) ) {
+			element.m_fade.settle( visible ? 1.0f : 0.0f, m_fade_now );
+			if( element.m_fading )
+				end_fade( element );
+			else if( !visible )
+				element.m_document->Hide( );
+			return;
+		}
+
+		element.m_fade.start( visible ? 1.0f : 0.0f, m_fade_now );
+		if( element.m_fading )
+			return;
+
+		element.m_document->SetProperty( Rml::PropertyId::Filter, fade_property( ) );
+		element.m_fading = true;
+		++m_hud_fading;
+	}
+
+	// the filter goes, and a hidden element is hidden.
+	void UiBackend::end_fade( hud_t& element ) {
+		element.m_document->RemoveProperty( Rml::PropertyId::Filter );
+		if( !element.m_visible )
+			element.m_document->Hide( );
+		element.m_fading = false;
+		--m_hud_fading;
 	}
 
 	void UiBackend::place_hud( hud_t& element ) const {
@@ -1352,6 +1401,7 @@ namespace p2sr {
 			hud_t element{ command.m_name, resolve( command.m_text ), nullptr, true, 0.0f, 0.0f, nullptr };
 			element.m_document = m_context->LoadDocument( element.m_path );
 			element.m_style    = adopt( element.m_document );
+			element.m_fade.settle( 1.0f, fade_clock( ) );
 			if( element.m_document )
 				element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
 			m_hud.push_back( std::move( element ) );
@@ -1364,6 +1414,8 @@ namespace p2sr {
 
 				if( it->m_document )
 					it->m_document->Close( );
+				if( it->m_fading )
+					--m_hud_fading;
 				m_hud.erase( it );
 				m_sizes_stale = true;
 				break;
@@ -1371,14 +1423,8 @@ namespace p2sr {
 			break;
 		case kind_t::hud_visible:
 			for( hud_t& element : m_hud ) {
-				if( element.m_id != command.m_name || !element.m_document )
-					continue;
-
-				element.m_visible = command.m_value != 0;
-				if( element.m_visible )
-					element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
-				else
-					element.m_document->Hide( );
+				if( element.m_id == command.m_name && element.m_document )
+					show_hud( element, command.m_value != 0 );
 			}
 			break;
 		case kind_t::hud_position:

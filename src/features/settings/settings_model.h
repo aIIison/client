@@ -137,8 +137,9 @@ namespace p2sr::settings {
 		bool locked( setting_id_t setting ) const;
 
 		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
-		// it itself (SettingsScreen::add_page); the list leaves it out, and
-		// a HUD element's placement, which the HUD layout editor sets.
+		// it itself (SettingsScreen::add_page), or to a tool such as the HUD
+		// layout editor (hud.<layout>.<id>); the list leaves it out, and a
+		// HUD element's settings from before the layouts (#336).
 		static bool listed( const setting_info_t& info ) noexcept;
 
 	private:
