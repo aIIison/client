@@ -3,7 +3,7 @@
 // game's own DXVK-native (bin/linux32/libdxvk_d3d9.so, loaded from the game
 // folder, never copied) and the SDL2 the game uses, from the Steam runtime.
 //
-//   ui_sandbox [document.rml] [--hud [coop | long] | --settings | --menu] [--game <Portal 2 folder>] [--width W] [--height H]
+//   ui_sandbox [document.rml] [--hud [coop | long] | --settings [section] | --menu] [--game <Portal 2 folder>] [--width W] [--height H]
 //              [--hidden] [--screenshot out.bmp] [--wait seconds]
 //
 // Without --game, $P2SR_GAME or Steam's default library is used. Run it like

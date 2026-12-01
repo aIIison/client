@@ -8,6 +8,7 @@
 #include "render_hook.h"
 #include "config.h"
 #include "store.h"
+#include "settings/feature_settings.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
@@ -871,6 +872,97 @@ namespace p2sr::tests {
 			return timer && hud && general && binds && reset && reset->m_conflict;
 		}
 
+		// a feature row's problem among the client's errors, without the
+		// row's name; a group's problem for the group's rows (#263).
+		bool test_feature_reason( ) {
+			const std::vector< std::string > errors{ "hold_fov_extra: not this one", "hold_fov: the reset wasn't found", "hud unavailable: the UI can't draw",
+			                                         "performance fixes: no signatures for this OS yet" };
+			const char*                      fov         = settings::feature_reason( feature_t::hold_fov, errors );
+			const char*                      hud         = settings::feature_reason( feature_t::hud, errors );
+			const char*                      performance = settings::feature_reason( feature_t::shadow_cull, errors );
+			return fov && std::strcmp( fov, "the reset wasn't found" ) == 0 && hud && std::strcmp( hud, "the UI can't draw" ) == 0 && performance &&
+			       std::strcmp( performance, "no signatures for this OS yet" ) == 0 && !settings::feature_reason( feature_t::pb_ghost, errors ) &&
+			       !settings::feature_reason( feature_t::count, errors );
+		}
+
+		// the switchable feature rows as settings rows (#263): saved values
+		// reach the client, a player's edit applies, a console change follows
+		// without applying twice, and a row that can't be used is locked with
+		// its reason; a practice tool only in practice mode.
+		bool test_feature_settings( ) {
+			struct client_t {
+				feature_values_t values{ default_features( ) };
+				run_mode_t       mode{ run_mode_t::run };
+				int              applied{ };
+			} client;
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context = &client;
+			sources.m_apply   = []( void* context, feature_t which, int value ) {
+                auto& self                                         = *static_cast< client_t* >( context );
+                self.values[ static_cast< std::size_t >( which ) ] = value;
+                ++self.applied;
+			};
+			sources.m_available = []( void*, feature_t which ) {
+				return which != feature_t::hold_fov;
+			};
+			sources.m_reason = []( void*, feature_t which ) {
+				return which == feature_t::hold_fov ? "the reset wasn't found" : static_cast< const char* >( nullptr );
+			};
+			sources.m_mode = []( void* context ) {
+				return static_cast< client_t* >( context )->mode;
+			};
+
+			Config                    config;
+			settings::FeatureSettings rows;
+			bool                      ok = rows.install( config, sources );
+
+			// a setting per row a player switches; none that would switch off
+			// the way into the menus. every saved value went to the client.
+			std::size_t listed = 0;
+			for( std::size_t index = 0; index < feature_count; ++index )
+				listed += settings::FeatureSettings::listed( static_cast< feature_t >( index ) ) ? 1 : 0;
+			const setting_id_t ghost = config.find( "feature_pb_ghost" );
+			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
+			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 3;
+			const setting_info_t* rate_info = config.info( rate );
+			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
+			     std::strcmp( config.info( ghost )->m_description, "Race a replay of your best run." ) == 0;
+
+			// the player's edit, through the settings list.
+			settings::SettingsModel model( config );
+			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+			model.set_query( "PB ghost" );
+			ok = ok && model.toggle( ghost ) && client.values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] == 1;
+
+			// p2sr_feature: the setting follows, nothing is applied again.
+			const int applied = client.applied;
+			ok                = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.applied == applied && !rows.set( feature_t::main_menu, 0 );
+
+			// a row that couldn't start: locked, with why.
+			model.set_query( "Keep my field of view" );
+			const settings::row_t* fov = settings_row( model, "Keep my field of view" );
+			ok                         = ok && fov && fov->m_locked && std::strcmp( fov->m_note, "Unavailable: the reset wasn't found" ) == 0 && !model.toggle( config.find( "feature_hold_fov" ) );
+
+			// a practice tool: locked in run mode, free in practice mode.
+			model.set_query( "Noclip" );
+			const settings::row_t* noclip = settings_row( model, "Noclip" );
+			ok                            = ok && noclip && noclip->m_locked && std::strncmp( noclip->m_note, "Practice mode only", 18 ) == 0;
+			client.mode                   = run_mode_t::practice;
+			model.rebuild( );
+			noclip = settings_row( model, "Noclip" );
+			ok     = ok && noclip && !noclip->m_locked && !noclip->m_note[ 0 ] && model.toggle( config.find( "feature_noclip" ) );
+
+			// a fix not approved for runs yet: a note, not locked.
+			model.set_query( "Skip unseen shadow depth maps" );
+			const settings::row_t* cull = settings_row( model, "Skip unseen shadow depth maps" );
+			ok                          = ok && cull && !cull->m_locked && std::strncmp( cull->m_note, "Not approved for runs", 21 ) == 0;
+
+			rows.remove( );
+			return ok;
+		}
+
 		bool test_settings_search( ) {
 			Config config;
 			add_settings_fixture( config );
@@ -1373,6 +1465,8 @@ namespace p2sr::tests {
 		    { "settings sections", test_settings_sections },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
+		    { "settings feature reason", test_feature_reason },
+		    { "settings feature rows", test_feature_settings },
 		    { "settings edits", test_settings_edits },
 		    { "settings choice", test_settings_choice },
 		    { "dropdown", test_dropdown },

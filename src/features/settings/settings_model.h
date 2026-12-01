@@ -28,6 +28,7 @@ namespace p2sr::settings {
 		bool         m_per_profile;
 		bool         m_capturing;  // a key row waiting for a key
 		bool         m_conflict;   // a key row sharing its key with another
+		bool         m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
 		float        m_number;     // integer and decimal value
 		float        m_minimum;
 		float        m_maximum;
@@ -35,7 +36,7 @@ namespace p2sr::settings {
 		char         m_label[ 64 ];
 		char         m_description[ 192 ];
 		char         m_value[ 64 ];  // the value as text (text, key, numbers; a choice's label)
-		char         m_note[ 96 ];   // conflict or range note
+		char         m_note[ 160 ];  // conflict, range or row state note
 	};
 
 	// one entry under the settings list's page in the navigation: a section
@@ -124,6 +125,18 @@ namespace p2sr::settings {
 			return &m_count;
 		}
 
+		// a row's state the config doesn't hold (#263), e.g. a feature row
+		// that couldn't start: the note under it (replacing the range note)
+		// when it writes one, and true to lock it. null for none.
+		using row_state_fn_t = bool ( * )( void* context, setting_id_t setting, char* note, std::size_t size );
+		void set_row_state( row_state_fn_t row_state, void* context ) noexcept {
+			m_row_state         = row_state;
+			m_row_state_context = context;
+		}
+
+		// whether the row state locks a setting.
+		bool locked( setting_id_t setting ) const;
+
 		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
 		// it itself (SettingsScreen::add_page); the list leaves it out.
 		static bool listed( const setting_info_t& info ) noexcept;
@@ -153,5 +166,7 @@ namespace p2sr::settings {
 		section_key_t                             m_selection{ };  // kept by name, so it survives new settings
 		char                                      m_query[ 64 ]{ };
 		setting_id_t                              m_capturing{ invalid_setting };
+		row_state_fn_t                            m_row_state{ };
+		void*                                     m_row_state_context{ };
 	};
 }

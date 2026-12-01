@@ -3,7 +3,7 @@
 // UiBackend and D3D9 render interface the game uses, on the system's D3D9
 // instead of DXVK.
 //
-//   ui_sandbox [document.rml] [--hud [coop | long] | --settings | --menu] [--width W] [--height H] [--hidden] [--screenshot out.bmp] [--wait seconds]
+//   ui_sandbox [document.rml] [--hud [coop | long] | --settings [section] | --menu] [--width W] [--height H] [--hidden] [--screenshot out.bmp] [--wait seconds]
 //
 // --hidden never shows the window; --screenshot saves the back buffer as a
 // BMP after half a second, or --wait seconds, and exits. Without a document

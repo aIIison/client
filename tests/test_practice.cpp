@@ -171,7 +171,7 @@ namespace p2sr::tests {
 			engine.m_state.m_coop_role = coop_role_t::none;
 			engine.m_rows              = false;
 			practice.bookmark( 3, load, &collect, &engine );
-			const bool off = engine.m_teleports.size( ) == 1 && engine.said( "p2sr_feature teleports 1" );
+			const bool off = engine.m_teleports.size( ) == 1 && engine.said( "switch it on in Settings, under Practice" );
 			practice.remove( );
 			return run && loaded && guest && off;
 		}

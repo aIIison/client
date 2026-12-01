@@ -108,14 +108,15 @@ the practice tools' message, and switching to Run mode while editing stops the e
   editing; *Stop editing* drops unsaved changes. A restart keeps the edit; loading another map
   ends it.
 
-From the console, `p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action
-start|split|stop|rotate <degrees>|list|save|done|view 0|1` does the same on the selected rule.
+For development and test scripts, `p2sr_trigger edit|zone [name]|inputs|pick <n>|rename
+<name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1` does the same on the
+selected rule; players use the keys and the panel.
 
 ### The world overlay and the trigger view
 
 While editing, every zone, portal and jump rule of the set is drawn in the world with its
 name: zones in cyan, portal zones in orange, the selected rule in yellow with its handles. With
-the `trigger_view` row on (practice only; `p2sr_trigger view 1`), the loaded map's set is drawn
+the `trigger_view` row on (practice only; *Settings → Practice → Show triggers*), the loaded map's set is drawn
 the same way while not editing. The overlay uses the engine bridge's world drawing, whose
 shapes stay until cleared: it is redrawn only when the set, the selection or a switch changes,
 so it does no work per frame, and with both rows off nothing is drawn at all. Walls don't hide
