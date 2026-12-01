@@ -22,6 +22,22 @@ the position, `demo_position_t` names it `m_origin`, and the `demos` comments an
 `docs/triggers.md` say it is the feet. Board-run splits replayed from demos can move, since zones
 are now judged at the true height; the compared path sits on the floor.
 
+### 2026-12-01 · maintainer · Rewinding keeps the playback bar; Watch demo has to really work
+**Decision:** in the demo viewer, going back in a demo must not take the progress bar away: it
+stays up and shows where the demo now is, without popping. The run-finished panel's Watch demo
+still did nothing after #350/#359, and its real cause had to be found in the game and fixed.
+**Means:** [#426](https://github.com/aIIison/client/issues/426). A hidden run showed both causes
+(`docs/re/demo_playback.md`, "Seeking back" and "Playing a demo over a challenge mode map"):
+- a seek back makes the game stop the demo, load its map again and skip to the tick. The
+  controls took that for a new demo and lost its length, so the seek bar went away and the
+  position started from 0. They now stay up through it, keep the demo's length and title, and
+  show the target position at once; the game's tick during playback is the demo's own, so the
+  position stays right. The seek bar shows and hides with `.swap` instead of `data-if`.
+- Watch demo ran `playdemo` over the paused chamber. The demo started and was stopped in the same
+  moment, as the game closed the chamber's session and shut its server down after it. Watch
+  demo now leaves the map like Next chamber and Back, and plays the demo from the menu, the way
+  the browser's watch flow does; the finished demo is kept through the level's end for that.
+`tests/game/cm_finish.ps1` checks both.
 ### 2026-12-01 · maintainer · Ghosts stand on the floor
 **Decision:** ghosts were drawn about 64 units into the ground and have to stand on the floor,
 for ghosts from the player's own runs and from board demos alike, crouched or not.

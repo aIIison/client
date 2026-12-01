@@ -492,9 +492,10 @@ namespace p2sr::demos {
 		demos->stop_recording( );
 	}
 
+	// the finished demo stays: Watch demo plays it once the panel left the
+	// map (#426); the next attempt's start clears it.
 	void Demos::on_level_end( void* context, const level_end_event_t& ) {
-		auto* demos = static_cast< Demos* >( context );
-		demos->m_finished.clear( );
+		auto* demos       = static_cast< Demos* >( context );
 		demos->m_in_level = false;
 		demos->stop_recording( );
 	}

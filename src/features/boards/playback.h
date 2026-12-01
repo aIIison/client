@@ -17,7 +17,9 @@ namespace p2sr::hud {
 // the screen. Each control is one of the engine's own demo commands
 // (demo_togglepause, demo_gototick <tick> [relative] [pause], demo_timescale,
 // stopdemo), run through the client. The position is counted from the
-// game's tick while it plays; the length comes from the demo's header when
+// game's tick while it plays, which is the demo's own tick, so it holds
+// when a seek back plays the demo again from its start (#426); the
+// controls stay up through that. The length comes from the demo's header when
 // the demo was played through the client. While a demo plays the inputs
 // element is hidden: playback doesn't hand the runner's buttons to the game
 // state (they come from the server's user commands, which a demo doesn't
@@ -30,6 +32,11 @@ namespace p2sr::boards {
 
 	// how far one seek step jumps, in ticks (5 seconds).
 	inline constexpr std::int32_t seek_step_ticks{ 5 * 60 };
+
+	// a seek back plays the demo again from its start (#426): for this many
+	// frames after a seek (loading ones not counted), playback stopping
+	// keeps the controls up.
+	inline constexpr std::int32_t seek_reload_frames{ 60 };
 
 	// the seek bar's clickable steps.
 	inline constexpr std::size_t seek_segments{ 40 };
@@ -107,6 +114,11 @@ namespace p2sr::boards {
 			return m_total;
 		}
 
+		// the seek bar and the length show.
+		bool has_length( ) const noexcept {
+			return m_has_length;
+		}
+
 		// the controls; false before the engine takes commands.
 		bool toggle_pause( );
 		bool seek( std::int32_t ticks );
@@ -130,6 +142,8 @@ namespace p2sr::boards {
 		void show( const game_state_t& state );
 		void hide( );
 		void update( std::int32_t tick );
+		void show_position( std::int32_t position );
+		void seeking( std::int32_t target );
 		void publish( );
 
 		static void on_frame( void* context, const frame_event_t& event );
@@ -146,7 +160,8 @@ namespace p2sr::boards {
 		std::int32_t m_base_tick{ };
 		std::int32_t m_last_tick{ };
 		std::int32_t m_seek_target{ -1 };
-		std::int32_t m_total{ };  // ticks; 0 unknown
+		std::int32_t m_seek_frames{ };  // frames left in which a stop is a seek going back
+		std::int32_t m_total{ };        // ticks; 0 unknown
 		std::int32_t m_next_total{ };
 		char         m_next_title[ 160 ]{ };
 
