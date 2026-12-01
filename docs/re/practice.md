@@ -73,8 +73,8 @@ unavailable and there's no player-only fallback.
   `SAVE` folder as every save writes them; only the savestate `.sav` and its screenshot would
   live in the user data. That needs the `IBaseFileSystem` slots on both OSes, a check of every
   name the save and load paths open, and an in-game run that lists the game folder before and
-  after. It is a design change for the maintainer to confirm first (a process-wide hook on file
-  opens), so #208 stays open.
+  after. The maintainer chose this design (docs/decisions.md, 2026-12-01, "Savestates redirect
+  by file name"); #208 builds it.
 - **Evidence (REA, Ghidra 12.1.2):** the string `ev_bb8a4db47a63`, and the save directory
   function's pseudocode `ev_9fa4b186027b`.
 - **Confidence:** observed on Windows. Not checked on Linux.
