@@ -298,7 +298,7 @@ namespace p2sr::tests {
 			char       session[ 512 ]{ };
 			const bool no_map = timer::format_history( rig.m_store, "", session, sizeof( session ) ) > 0 && std::strcmp( session, "[p2sr]   run history: this session 1 attempt, 1 PB" ) == 0;
 			char       small[ 24 ]{ };
-			const bool cut    = timer::format_history( rig.m_store, "sp_a1_intro3", small, sizeof( small ) ) == sizeof( small ) - 1 && small[ sizeof( small ) - 1 ] == '\0';
+			const bool cut = timer::format_history( rig.m_store, "sp_a1_intro3", small, sizeof( small ) ) == sizeof( small ) - 1 && small[ sizeof( small ) - 1 ] == '\0';
 
 			// the store goes away: the next finish isn't saved, and the line says why.
 			rig.m_store.close( );

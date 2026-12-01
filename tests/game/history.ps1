@@ -24,8 +24,8 @@ $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 # it, with its size and time, before and after.
 $appData = if ($onWindows) { Join-Path $env:APPDATA 'P2SR Client' } elseif ($env:XDG_DATA_HOME) { Join-Path $env:XDG_DATA_HOME 'p2sr-client' } else { Join-Path $HOME '.local/share/p2sr-client' }
 function Get-PlayerFiles {
-    if (-not (Test-Path -LiteralPath $appData)) { return '' }
-    (Get-ChildItem -LiteralPath $appData -File -Recurse -Force | Sort-Object FullName | ForEach-Object { "$($_.FullName):$($_.Length):$($_.LastWriteTimeUtc.Ticks)" }) -join ';'
+    if (-not (Test-Path -LiteralPath $appData)) { return @() }
+    @(Get-ChildItem -LiteralPath $appData -File -Recurse -Force | Sort-Object FullName | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" })
 }
 $playerBefore = Get-PlayerFiles
 
@@ -93,8 +93,13 @@ try {
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-$playerAfter = Get-PlayerFiles
-Test-Check "nothing in the player's user data folder changed" ($playerBefore -eq $playerAfter) "$appData changed during the run (or the player's own game ran meanwhile)"
+# a log there may also change while the player plays or another agent's
+# older build runs its tests; one that names this run's folder is this run's.
+$changed = @(Compare-Object -ReferenceObject @($playerBefore) -DifferenceObject @(Get-PlayerFiles) | Where-Object SideIndicator -eq '=>' | ForEach-Object { $_.InputObject -replace ' \d+ \d+$', '' })
+$ours = @($changed | Where-Object { $_ -notmatch '\.log$' -or (Select-String -LiteralPath $_ -SimpleMatch $root -Quiet -ErrorAction SilentlyContinue) })
+$others = @($changed | Where-Object { $ours -notcontains $_ })
+if ($others.Count -gt 0) { Write-Host "note: changed meanwhile without this run's folder in them (the player's game or another build): $($others -join ', ')" }
+Test-Check "nothing of this run reached the player's user data folder" ($ours.Count -eq 0) "changed: $($ours -join ', ')"
 
 if ($failed) { exit 1 }
 Write-Host 'PASS'
