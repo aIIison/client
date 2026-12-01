@@ -381,8 +381,8 @@ namespace p2sr {
 		sdk::IFileSystem* file_system( );
 		// takes out the search paths redirect_saves added.
 		void remove_save_search_paths( );
-		void              add_problem( const char* text ) noexcept;
-		void              set_state( bridge_state_t state ) noexcept;
+		void add_problem( const char* text ) noexcept;
+		void set_state( bridge_state_t state ) noexcept;
 
 		// the per-frame and per-tick work.
 		void         on_frame( );
