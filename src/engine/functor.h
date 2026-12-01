@@ -8,8 +8,10 @@ namespace p2sr::sdk {
 	// jobs use it: AddRef (slot 0), Release (slot 1), a slot neither calls
 	// (2), then operator() (slot 3). The queue AddRefs a functor it takes and
 	// Releases the caller's reference before returning; the last Release
-	// deletes it. derived_t implements Run(). There is deliberately no
-	// virtual destructor, which would add slots: Release deletes derived_t.
+	// calls derived_t::Released( ), which deletes it unless derived_t has its
+	// own (a functor kept and queued again, engine/scene_depth.h). derived_t
+	// implements Run(). There is deliberately no virtual destructor, which
+	// would add slots: Released deletes derived_t.
 	template < typename derived_t >
 	class Functor {
 	public:
@@ -24,7 +26,7 @@ namespace p2sr::sdk {
 		virtual int Release( ) {
 			const int remaining = m_references.fetch_sub( 1, std::memory_order_acq_rel ) - 1;
 			if( remaining == 0 )
-				delete static_cast< derived_t* >( this );
+				static_cast< derived_t* >( this )->Released( );
 			return remaining;
 		}
 
@@ -34,8 +36,18 @@ namespace p2sr::sdk {
 
 		virtual void Run( ) = 0;
 
+		// the last reference went.
+		void Released( ) {
+			delete static_cast< derived_t* >( this );
+		}
+
 	protected:
 		~Functor( ) = default;
+
+		// a kept functor takes its one reference again before it is queued.
+		void rearm( ) noexcept {
+			m_references.store( 1, std::memory_order_release );
+		}
 
 	private:
 		std::atomic_int m_references{ 1 };

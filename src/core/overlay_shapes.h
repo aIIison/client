@@ -44,12 +44,21 @@ namespace p2sr {
 			}
 		};
 
+		// where a world edge lies in the scene (#408): the depth buffer's
+		// value at its two ends. a line given one is a world edge: its
+		// vertices carry the depth, the pixels along it and the mark that
+		// dashes what a wall hides (shape_vertex_t).
+		struct line_depth_t {
+			float m_from;
+			float m_to;
+		};
+
 		// a line from x0, y0 to x1, y1, width pixels across with a pixel of
 		// feather either side, its ends squared off by half its width so
 		// lines meeting at a corner close it. false without room for
 		// line_triangles.
 		inline constexpr std::size_t line_triangles{ 6 };
-		bool                         add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour ) noexcept;
+		bool                         add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour, const line_depth_t* depth = nullptr ) noexcept;
 
 		// a point on a convex outline and the way it faces (outward, unit length).
 		struct edge_point_t {
@@ -75,7 +84,9 @@ namespace p2sr {
 		constexpr std::size_t shape_triangles( std::size_t points, bool border ) noexcept {
 			return points + ( border ? points * 2 : 0 ) + points * 2;
 		}
-		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill, std::uint32_t border, float border_width ) noexcept;
+		// depth: the depth buffer's value across the whole shape (a handle
+		// in the world faces the camera).
+		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill, std::uint32_t border, float border_width, float depth = 0.0f ) noexcept;
 
 		// a label's box on the screen: m_x, m_y its top left where it wants
 		// to be. layout_labels sets m_shift (how far up it moved) and
