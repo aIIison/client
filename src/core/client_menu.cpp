@@ -1,0 +1,276 @@
+#include "client.h"
+
+#include "callback.h"
+#include "cm_maps.h"
+#include "console.h"
+#include "os.h"
+#include "shell.h"
+#include "text.h"
+
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+namespace p2sr {
+
+	void Client::install_menus( ) {
+		// the main menu shows whenever the game is at its own menu (#16 stops
+		// the game drawing that one). what it asks of the game goes through
+		// the engine bridge.
+		require_ui( feature_t::main_menu, menu::MenuScreen::document, []( Client& client ) {
+			menu::menu_actions_t actions{ };
+			actions.m_context = &client;
+			// Continue starts the chamber in challenge mode.
+			actions.m_resume = member_callback< &Client::play_chamber >;
+			actions.m_open   = []( void* context, const char* screen ) {
+                auto& client = *static_cast< Client* >( context );
+                if( std::strcmp( screen, settings::SettingsScreen::screen_id ) == 0 )
+                    return client.feature_active( feature_t::settings_screen ) && client.m_settings.open( );
+                if( std::strcmp( screen, cm::CmScreen::screen_id ) == 0 )
+                    return client.m_cm.open( );
+                if( std::strcmp( screen, fullgame::FullgameScreen::screen_id ) == 0 )
+                    return client.m_fullgame_menu.open( );
+                if( std::strcmp( screen, practice::PracticeScreen::screen_id ) == 0 )
+                    return client.m_practice.open( );
+                if( std::strcmp( screen, demos::DemosScreen::screen_id ) == 0 )
+                    return client.m_demos_screen.open( );
+                if( std::strcmp( screen, coop_lobby::CoopLobbyScreen::screen_id ) == 0 )
+                    return client.feature_active( feature_t::coop_lobby ) && client.m_coop_lobby.open( );
+
+                return false;
+			};
+			actions.m_set_mode = member_callback< &Client::set_mode >;
+			actions.m_quit     = member_callback< &Client::quit_game >;
+			// Continue's WR and gap: what the boards know, else their cache.
+			actions.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
+				cm::board_entry_t entry{ no_time, 0 };
+				if( !static_cast< Client* >( context )->m_boards.peek( map, entry ) )
+					return false;
+
+				ticks = entry.m_world_record_ticks;
+				return true;
+			};
+			actions.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;
+
+			menu::MenuScreen::sources_t sources{ };
+			sources.m_ui      = &client.m_ui;
+			sources.m_store   = &client.m_store;
+			sources.m_config  = &client.m_config;
+			sources.m_events  = &client.m_events;
+			sources.m_actions = actions;
+			return client.m_menu.install( sources );
+		} );
+
+		// the challenge mode browser opens from the menu and follows its row.
+		// Play starts the chamber the way Continue does; Practice switches
+		// the mode first, visibly. the boards fill WR, gap, rank and the
+		// Board tab; Watch PB demo and a board run's Watch play through the
+		// browser's watch flow, which opens the browser again at the end.
+		if( !feature_available( feature_t::main_menu ) )
+			return;
+
+		m_cm_watch.install( { &m_events, member_callback< &Client::play_demo >, member_callback< &Client::m_cm, &cm::CmScreen::open >, this } );
+		// the controls show over any demo; the inputs element steps aside.
+		boards::PlaybackControls::sources_t playback_sources{ };
+		playback_sources.m_ui      = &m_ui;
+		playback_sources.m_events  = &m_events;
+		playback_sources.m_hud     = feature_available( feature_t::hud ) ? &m_hud.registry( ) : nullptr;
+		playback_sources.m_context = this;
+		playback_sources.m_command = member_callback< &Client::run_command >;
+		require( m_playback.install( playback_sources ), "the playback controls couldn't start: the UI refused their document or data" );
+
+		cm::cm_actions_t cm_actions{ };
+		cm_actions.m_context  = this;
+		cm_actions.m_play     = member_callback< &Client::play_chamber >;
+		cm_actions.m_practice = []( void* context, const char* map ) {
+			auto& client = *static_cast< Client* >( context );
+			client.set_mode( run_mode_t::practice );
+			return client.play_chamber( map );
+		};
+		cm_actions.m_partner = []( void* context ) {
+			const auto& client = *static_cast< const Client* >( context );
+			return cm::coop_partner_ready( client.m_game_state.m_coop_role, client.m_engine.coop_partner( ) );
+		};
+		// without a partner, the coop lobby hosts the chamber; the map
+		// starts from there, as a coop session (#143).
+		cm_actions.m_coop_lobby = []( void* context, const char* map, bool practice ) {
+			auto& client = *static_cast< Client* >( context );
+			if( !client.feature_active( feature_t::coop_lobby ) || !client.m_coop_lobby.open( map ) )
+				return false;
+			if( practice )
+				client.set_mode( run_mode_t::practice );
+			return true;
+		};
+		cm_actions.m_feature = []( void* context, feature_t which, bool& available ) {
+			const auto& client = *static_cast< const Client* >( context );
+			available          = client.feature_available( which );
+			return client.feature( which );
+		};
+		cm_actions.m_set_feature = member_callback< &Client::set_feature >;
+		// the newest PB demo of the chamber in the demo index.
+		cm_actions.m_watch = []( void* context, const char* map ) {
+			auto&                 client = *static_cast< Client* >( context );
+			std::vector< demo_t > found( 64 );
+			const std::size_t     count = client.m_store.demos( map, found.data( ), found.size( ) );
+			for( std::size_t index = 0; index < count; ++index ) {
+				const demo_t& demo = found[ index ];
+				if( !demo.m_pb )
+					continue;
+
+				char            time[ 24 ];
+				char            title[ 128 ];
+				const cm_map_t* chamber = find_cm_map( map );
+				timer::format_time( demo.m_ticks, time, sizeof( time ) );
+				std::snprintf( title, sizeof( title ), "%s \xC2\xB7 your PB \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
+				return client.m_cm_watch.play( ( client.m_demo_folder + "/" + demo.m_file ).c_str( ), title );
+			}
+
+			return false;
+		};
+		cm_actions.m_board       = member_callback< &Client::m_boards, &boards::Boards::lookup >;
+		cm_actions.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
+			Client& client = *static_cast< Client* >( context );
+			client.m_boards.panel( map, panel, client.m_timer.comparison( ) );
+		};
+		// a board run becomes what the timer's splits compare against.
+		cm_actions.m_compare_run = []( void* context, const char* map, std::int32_t row ) {
+			Client& client = *static_cast< Client* >( context );
+			if( !client.m_boards.compare( map, row ) )
+				return false;
+
+			client.m_timer.set_comparison( timer::comparison_t::board_run );
+			return true;
+		};
+		cm_actions.m_watch_run       = member_callback< &Client::m_boards, &boards::Boards::watch >;
+		cm_actions.m_watch_video     = member_callback< &Client::m_boards, &boards::Boards::watch_video >;
+		cm_actions.m_cancel_download = member_callback< &Client::m_boards, &boards::Boards::cancel_download >;
+		cm_actions.m_board_revision  = member_callback< &Client::m_boards, &boards::Boards::revision >;
+		cm_actions.m_board_history   = member_callback< &Client::m_boards, &boards::Boards::history >;
+		// without the boards the browser keeps its own panel only.
+		if( !feature_available( feature_t::leaderboards ) ) {
+			cm_actions.m_board_panel = nullptr;
+			cm_actions.m_compare_run = nullptr;
+		}
+
+		cm::CmScreen::sources_t cm_sources{ };
+		cm_sources.m_ui       = &m_ui;
+		cm_sources.m_store    = &m_store;
+		cm_sources.m_config   = &m_config;
+		cm_sources.m_events   = &m_events;
+		cm_sources.m_attempts = &m_attempts;
+		cm_sources.m_actions  = cm_actions;
+		require( m_cm.install( cm_sources ), "the challenge mode browser couldn't start: the UI refused its document or data" );
+
+		// the run-finished panel (#326) replaces the stock scoreboard,
+		// which hide_cm_popup keeps closed: it opens at each challenge
+		// mode finish while that row is active (finish_opened).
+		cm::finish_actions_t finish_actions{ };
+		finish_actions.m_context = this;
+		finish_actions.m_restart = member_callback< &Client::m_restart, &restart::Restart::request >;
+		finish_actions.m_next    = member_callback< &Client::m_cm, &cm::CmScreen::play_map >;
+		finish_actions.m_leave   = member_callback< &Client::leave_map >;
+		finish_actions.m_browser = member_callback< &Client::m_cm, &cm::CmScreen::open >;
+		// the attempt's demo, filed at the finish (#350), through the
+		// browser's watch flow, which opens the browser again at the end.
+		finish_actions.m_watch = []( void* context, const char* map ) {
+			auto&             client = *static_cast< Client* >( context );
+			const std::string path   = client.m_demos.finished_demo( );
+			if( path.empty( ) )
+				return false;
+
+			// its move into the demos folder lands first.
+			client.m_demos.flush( );
+			char            time[ 16 ];
+			char            title[ 128 ];
+			const cm_map_t* chamber = find_cm_map( map );
+			timer::format_time( client.m_timer.ticks( ), time, sizeof( time ), client.m_timer.interval_per_tick( ) );
+			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
+			const bool played = client.m_cm_watch.play( path.c_str( ), title );
+			console_print( "[p2sr] run finished: watch demo %s: %s\n", played ? "plays" : "couldn't play", path.c_str( ) );
+			return played;
+		};
+		// the stock scoreboard pauses the game: its leaderboard_open runs
+		// gameui_activate, and the GameUI's activation sends setpause
+		// nomsg (docs/re/frontend.md). the panel does the same, and the
+		// pause takeover keeps any menu from opening over it; without the
+		// takeover the stock in-game menu would, so the game runs on.
+		// gameui_hide, the stock Resume, ends it after Restart, Watch
+		// demo and Esc; Next and Back leave the map, which ends it.
+		finish_actions.m_pause = []( void* context ) {
+			auto& client = *static_cast< Client* >( context );
+			return client.m_pause_takeover.hooked( ) && client.run_command( "gameui_activate" );
+		};
+		finish_actions.m_resume = member_callback< &Client::resume_game >;
+		finish_actions.m_paused = member_callback< &Client::m_pause_takeover, &PauseTakeover::game_ui_visible >;
+		require( m_cm_finish.install( { &m_ui, &m_events, finish_actions } ) &&
+		             m_events.add_listener< timer_finish_event_t >(
+		                 []( void* context, const timer_finish_event_t& event ) {
+			                 if( event.m_timer == timer_kind_t::challenge_mode )
+				                 static_cast< Client* >( context )->finish_opened( );
+		                 },
+		                 this ),
+		         "the run-finished panel couldn't start: the UI refused its document or data" );
+
+		// the Fullgame and Practice screens follow the menu's row too. New
+		// game loads the category's first map, out of challenge mode, so
+		// the fullgame timer's start rule fires; Chapter select and
+		// Practice switch to practice mode first. Continue loads the
+		// game's newest save; the save folder is only read.
+		fullgame::FullgameScreen::sources_t fullgame_sources{ };
+		fullgame_sources.m_ui      = &m_ui;
+		fullgame_sources.m_store   = &m_store;
+		fullgame_sources.m_config  = &m_config;
+		fullgame_sources.m_events  = &m_events;
+		m_saves_folder             = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
+		fullgame_sources.m_saves   = m_saves_folder.c_str( );
+		fullgame_sources.m_actions = { []( void* context, const char* map, bool practice ) {
+			                              auto& client = *static_cast< Client* >( context );
+			                              if( practice )
+				                              client.set_mode( run_mode_t::practice );
+			                              return client.start_map( map, false );
+		                              },
+		                               []( void* context, const char* save ) {
+			                               char command[ 96 ];
+			                               std::snprintf( command, sizeof( command ), "load %s", save );
+			                               return static_cast< Client* >( context )->run_command( command );
+		                               },
+		                               this };
+		require( m_fullgame_menu.install( fullgame_sources ), "the Fullgame screen couldn't start: the UI refused its document or data" );
+
+		practice::PracticeScreen::sources_t practice_sources{ };
+		practice_sources.m_ui      = &m_ui;
+		practice_sources.m_config  = &m_config;
+		practice_sources.m_events  = &m_events;
+		practice_sources.m_actions = { []( void* context, const char* map ) {
+			                              auto& client = *static_cast< Client* >( context );
+			                              client.set_mode( run_mode_t::practice );
+			                              return client.start_map( map, false );
+		                              },
+		                               this };
+		require( m_practice.install( practice_sources ), "the Practice screen couldn't start: the UI refused its document or data" );
+
+		// the Demos screen lists the demo index; Play goes through the
+		// bridge's play_demo (an absolute path into user data) with the
+		// playback controls, Delete through Demos, which forgets the row
+		// and removes the file on its worker, and Open folder through the
+		// system's file manager.
+		demos::DemosScreen::sources_t demos_sources{ };
+		demos_sources.m_ui      = &m_ui;
+		demos_sources.m_store   = &m_store;
+		demos_sources.m_events  = &m_events;
+		demos_sources.m_folder  = m_demo_folder.c_str( );
+		demos_sources.m_actions = { member_callback< &Client::play_demo >, member_callback< &Client::m_demos, &demos::Demos::delete_demo >,
+		                            []( void*, const char* folder ) {
+			                            return os::open_folder( folder );
+		                            },
+		                            this };
+		require( m_demos_screen.install( demos_sources ), "the Demos screen couldn't start: the UI refused its document or data" );
+	}
+
+	// the controls learn the demo's title and length before it plays.
+	bool Client::play_demo( const char* path, const char* title ) {
+		m_playback.set_demo( path, title );
+		return m_engine.play_demo( path );
+	}
+
+}

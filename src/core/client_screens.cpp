@@ -1,0 +1,287 @@
+#include "client.h"
+
+#include "callback.h"
+#include "console.h"
+#include "ui_backend.h"
+
+namespace p2sr {
+
+	namespace {
+		// the HUD's timer element; without it the HUD has nothing to show.
+		constexpr const char* hud_document{ "screens/hud/timer.rml" };
+	}
+
+	void Client::install_hud( ) {
+		// the HUD draws the timer, speed, inputs and run status over gameplay.
+		require_ui( feature_t::hud, hud_document, []( Client& client ) {
+			hud::hud_sources_t sources{ };
+			sources.m_ui       = &client.m_ui;
+			sources.m_config   = &client.m_config;
+			sources.m_events   = &client.m_events;
+			sources.m_store    = &client.m_store;
+			sources.m_timer    = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
+			sources.m_attempts = &client.m_attempts;
+			sources.m_link     = client.feature_available( feature_t::coop_link ) ? &client.m_coop_link : nullptr;
+			sources.m_triggers = &client.m_triggers;
+			return client.m_hud.install( sources );
+		} );
+
+		// the fullgame timer's own HUD element joins the HUD's registry.
+		if( feature_available( feature_t::hud ) && feature_available( feature_t::autosplitter ) )
+			require( m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ), "the fullgame HUD element couldn't start: the UI refused its document or data" );
+
+		// the settings screen lists every setting the features above added;
+		// each edit saves config.ini.
+		require_ui( feature_t::settings_screen, settings::SettingsScreen::document, []( Client& client ) {
+			return client.m_settings.install( );
+		} );
+
+		// the HUD layout editor moves the HUD's elements, mods' included;
+		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.
+		if( feature_available( feature_t::hud ) ) {
+			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
+			m_settings.set_hud_layout( member_callback< &Client::open_hud_editor >, this );
+		}
+	}
+
+	void Client::install_settings_pages( ) {
+		if( !feature_available( feature_t::settings_screen ) )
+			return;
+
+		// the game's options join the settings screen's navigation, before
+		// the Mods page. values are the game's cvars and binds, read when a
+		// page opens and changed through console commands, as the stock menu
+		// does; the game writes its config itself.
+		game_options::sources_t options{ };
+		options.m_variable = member_callback< &Client::variable_value >;
+		options.m_command  = member_callback< &Client::run_command >;
+		// the material system's video mode; without it (p2sr_status says
+		// why) the screen size, with the display mode unknown.
+		options.m_video_mode = []( void* context, game_options::video_mode_t& mode ) {
+			const EngineBridge& engine = static_cast< Client* >( context )->m_engine;
+			bool                windowed{ };
+			bool                borderless{ };
+			if( engine.video_mode( mode.m_width, mode.m_height, windowed, borderless ) ) {
+				mode.m_display = game_options::display_mode_t::fullscreen;
+				if( windowed )
+					mode.m_display = borderless ? game_options::display_mode_t::borderless : game_options::display_mode_t::windowed;
+				return true;
+			}
+
+			view_matrix_t matrix{ };
+			float         width{ };
+			float         height{ };
+			if( !engine.view( matrix, width, height ) )
+				return false;
+
+			mode = { static_cast< std::int32_t >( width ), static_cast< std::int32_t >( height ), game_options::display_mode_t::unknown };
+			return true;
+		};
+		options.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
+		options.m_context = this;
+		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
+
+		// the Mods page joins the settings screen's navigation.
+		const std::string    mods_folder = m_user_data + "/mods";
+		mods::mods_sources_t mods_sources{ };
+		mods_sources.m_ui        = &m_ui;
+		mods_sources.m_config    = &m_config;
+		mods_sources.m_events    = &m_events;
+		mods_sources.m_settings  = &m_settings;
+		mods_sources.m_folder    = mods_folder.c_str( );
+		mods_sources.m_safe_mode = m_safe_mode;
+		mods_sources.m_context   = &m_mods;
+		mods_sources.m_status    = member_callback< &mods::ModLoader::status >;
+		require( m_mods_screen.install( mods_sources ), "the Mods page couldn't start: the UI refused its document or data" );
+	}
+
+	// the pause menu: Esc in a level opens it instead of the game's own,
+	// after the game paused the stock way (frontend/pause_takeover.h).
+	// Resume is the engine's gameui_hide, the stock unpause; Restart
+	// resumes, then takes the restart key's path; Exit to menu leaves the
+	// map, so the main menu shows. on an OS without the takeover's
+	// signature the row just stays unavailable and the stock menu stays.
+	void Client::install_pause( ) {
+		if( !PauseTakeover::supported( ) )
+			return;
+
+		require_ui( feature_t::pause_menu, pause::PauseScreen::document, []( Client& client ) {
+			pause::pause_actions_t actions{ };
+			actions.m_context = &client;
+			actions.m_resume  = member_callback< &Client::resume_game >;
+			actions.m_restart = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.resume_game( ) && client.m_restart.request( );
+			};
+			actions.m_settings = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.feature_active( feature_t::settings_screen ) && client.m_settings.open( );
+			};
+			actions.m_exit       = member_callback< &Client::leave_map >;
+			actions.m_quit       = member_callback< &Client::quit_game >;
+			actions.m_set_mode   = member_callback< &Client::set_mode >;
+			actions.m_paused     = member_callback< &Client::m_pause_takeover, &PauseTakeover::game_ui_visible >;
+			actions.m_hud_layout = member_callback< &Client::open_hud_editor >;
+			if( !client.m_pause.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions } ) )
+				return false;
+
+			PauseTakeover::sources_t takeover{ };
+			takeover.m_events  = &client.m_events;
+			takeover.m_context = &client;
+			// the game's UI is up and paused; the client's menu opens only in a running map.
+			takeover.m_open = []( void* context ) {
+				auto&               client = *static_cast< Client* >( context );
+				const game_state_t& state  = client.m_game_state;
+				return client.feature_active( feature_t::pause_menu ) && state.m_map[ 0 ] && !state.m_loading && client.m_pause.open( );
+			};
+			// the run-finished panel paused the game the stock way: it stays the only thing over it.
+			takeover.m_keep_closed = member_callback< &Client::m_cm_finish, &cm::CmFinishScreen::holding >;
+			// found out on the game thread: the row goes off, and p2sr_status says why.
+			takeover.m_failed = &row_failed< feature_t::pause_menu >;
+			return client.m_pause_takeover.install( takeover );
+		} );
+	}
+
+	// the coop lobby (#143): the CM browser's coop Play and Practice and a
+	// friend's session joined from the Steam overlay open it. it drives
+	// the game's own match session through frontend/match_lobby.h; on an
+	// OS without its values, or when the game's interfaces aren't found,
+	// the row stays unavailable and the stock coop flow stays.
+	void Client::install_coop_lobby( ) {
+		if( !MatchLobby::supported( ) )
+			return;
+
+		require_ui( feature_t::coop_lobby, coop_lobby::CoopLobbyScreen::document, []( Client& client ) {
+			coop_lobby::coop_lobby_actions_t actions{ };
+			actions.m_context = &client;
+			actions.m_state   = []( void* context ) -> const lobby_state_t* {
+                const MatchLobby& match = static_cast< Client* >( context )->m_match_lobby;
+                return match.connected( ) ? &match.state( ) : nullptr;
+			};
+			actions.m_host           = member_callback< &Client::m_match_lobby, &MatchLobby::host >;
+			actions.m_start          = member_callback< &Client::m_match_lobby, &MatchLobby::start >;
+			actions.m_leave          = member_callback< &Client::m_match_lobby, &MatchLobby::leave >;
+			actions.m_join           = member_callback< &Client::m_match_lobby, &MatchLobby::join >;
+			actions.m_invite_overlay = member_callback< &Client::m_match_lobby, &MatchLobby::invite_overlay >;
+			actions.m_invite         = member_callback< &Client::m_match_lobby, &MatchLobby::invite >;
+			actions.m_friends        = member_callback< &Client::m_match_lobby, &MatchLobby::friends >;
+			actions.m_invites        = member_callback< &Client::m_match_lobby, &MatchLobby::invites >;
+			actions.m_avatar         = member_callback< &Client::m_match_lobby, &MatchLobby::avatar >;
+			actions.m_set_mode       = member_callback< &Client::set_mode >;
+			if( !client.m_coop_lobby.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions } ) )
+				return false;
+
+			MatchLobby::sources_t sources{ };
+			sources.m_events  = &client.m_events;
+			sources.m_context = &client;
+			sources.m_changed = member_callback< &Client::m_coop_lobby, &coop_lobby::CoopLobbyScreen::changed >;
+			// found out on the game thread: the row goes off, and p2sr_status says why.
+			sources.m_failed  = &row_failed< feature_t::coop_lobby >;
+			sources.m_command = member_callback< &Client::run_command >;
+			return client.m_match_lobby.install( sources );
+		} );
+	}
+
+	// the client's console (#276): the game's console output, captured
+	// by the engine bridge, and the game's console underneath. the
+	// console key opens it through the UI's shortcut listener over every
+	// screen; the takeover sends showconsole, toggleconsole and -console
+	// to it, so the game's panel never shows. without the capture it
+	// doesn't open and the game's own console stays (p2sr_status says why).
+	void Client::install_console( ) {
+		require_ui( feature_t::console, console::Console::document, []( Client& client ) {
+			console::console_sources_t sources{ };
+			sources.m_ui       = &client.m_ui;
+			sources.m_events   = &client.m_events;
+			sources.m_config   = &client.m_config;
+			sources.m_context  = &client;
+			sources.m_log      = member_callback< &Client::m_engine, &EngineBridge::console_log >;
+			sources.m_commands = member_callback< &Client::m_engine, &EngineBridge::visit_console_commands >;
+			sources.m_value    = member_callback< &Client::m_engine, &EngineBridge::console_variable >;
+			sources.m_binding  = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
+			// echoed the way the game's console echoes what is typed.
+			sources.m_run = []( void* context, const char* line ) {
+				console_print( "] %s\n", line );
+				static_cast< Client* >( context )->run_command( line );
+			};
+			sources.m_history_path = client.m_user_data + "/console_history.txt";
+			if( !client.m_console.install( sources ) )
+				return false;
+
+			UiBackend::instance( ).set_shortcut_listener( &console::Console::on_shortcut, &client.m_console );
+			if( !ConsoleTakeover::supported( ) ) {
+				client.m_errors.emplace_back( "console: the game's console panel can't be hidden on this OS yet; the console key opens the client's console" );
+				return true;
+			}
+
+			ConsoleTakeover::sources_t takeover{ };
+			takeover.m_events  = &client.m_events;
+			takeover.m_context = &client;
+			takeover.m_open    = []( void* context ) {
+                auto& client = *static_cast< Client* >( context );
+                return client.feature_active( feature_t::console ) && client.m_console.open( );
+			};
+			// the client's console still opens with its key; only a scripted
+			// showconsole may show the game's panel then.
+			takeover.m_failed = []( void* context, const char* why ) {
+				static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "console: " } + why );
+			};
+			return client.m_console_takeover.install( takeover );
+		} );
+	}
+
+	bool Client::resume_game( ) {
+		return run_command( "gameui_hide" );
+	}
+
+	bool Client::leave_map( ) {
+		return run_command( "disconnect" );
+	}
+
+	bool Client::quit_game( ) {
+		return run_command( "quit" );
+	}
+
+	bool Client::open_hud_editor( ) {
+		if( m_hud_editor.showing( ) )
+			return true;
+		if( !feature_available( feature_t::hud ) )
+			return false;
+
+		// the main menu stays open for itself (its frame check would open it
+		// again at once), so only its document closes; the pause menu and
+		// Settings close the usual way and open again the usual way.
+		m_hud_editor_return = 0;
+		if( m_ui.showing( menu::MenuScreen::screen_id ) ) {
+			m_hud_editor_return |= 1u;
+			m_ui.close( menu::MenuScreen::screen_id );
+		}
+		if( m_pause.showing( ) ) {
+			m_hud_editor_return |= 2u;
+			m_pause.close( );
+		}
+		if( m_ui.showing( settings::SettingsScreen::screen_id ) ) {
+			m_hud_editor_return |= 4u;
+			m_settings.close( );
+		}
+
+		const auto back = []( void* context, bool ) {
+			auto& client = *static_cast< Client* >( context );
+			// the menu only while the game is still at it; the pause menu
+			// closes itself at its next frame if the game was resumed meanwhile.
+			if( ( client.m_hud_editor_return & 1u ) && client.m_game_state.m_map[ 0 ] == '\0' )
+				client.m_ui.open( menu::MenuScreen::screen_id );
+			if( client.m_hud_editor_return & 2u )
+				client.m_pause.open( );
+			if( client.m_hud_editor_return & 4u )
+				client.m_settings.open( );
+			client.m_hud_editor_return = 0;
+		};
+		if( m_hud_editor.open( back, this ) )
+			return true;
+
+		back( this, false );
+		return false;
+	}
+
+}

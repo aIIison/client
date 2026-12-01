@@ -160,71 +160,125 @@ namespace p2sr {
 		void feature_command( int arguments, const char* name, const char* value, print_fn_t print, void* context );
 
 	private:
-		// client.cpp
+		// client.cpp: the install order, feature rows and shutdown order.
 		void install_features( );
 		void require( bool installed, const char* error );
 		void require( feature_t which, bool installed, const char* error );
 		void apply_enabled_state( ) noexcept;
+
+		// client.cpp: a UI feature installs only when the UI can draw and its
+		// document is next to the core; otherwise its row says why it's off.
+		void require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) );
+
+		// client.cpp: a feature found out on the game thread that it can't
+		// work: its row goes off and p2sr_status says why. row_failed< x > is
+		// the same as a failure callback of the void* context shape.
+		void feature_failed( feature_t which, const char* why );
+		template < feature_t which >
+		static void row_failed( void* client, const char* why ) {
+			static_cast< Client* >( client )->feature_failed( which, why );
+		}
+
+		// client.cpp: the folder the core library is in: ui/ (the documents
+		// and the theme), triggers/base/ and the first-party mods sit there.
+		static std::string core_folder( );
+
+		// client.cpp: the mods, started last so they see every client setting
+		// and HUD element.
+		void install_mods( );
 
 		// client.cpp: the performance fixes installed on the game thread, and
 		// p2sr_performance's switch of their rows.
 		void fixes_installed( );
 		void set_performance( const feature_values_t& values );
 
-		// client.cpp: the first frame, when the engine bridge has reached the
-		// console: the client's own commands go into its registry.
-		static void connect_console( void* client, const frame_event_t& event );
+		// client_engine.cpp: the render hook, the engine bridge, the
+		// performance fixes, automatic demos and the front-end trims: the
+		// loading screen, the load hooks, the popups and the menu cursor.
+		void install_engine( );
 
-		// client.cpp: the same first frame, with the engine up: the engine
+		// client_engine.cpp: the first frame, with the engine up: the engine
 		// bridge's savestate redirect (#208) goes in, or the row goes off.
 		void install_savestates( );
 
-		// client.cpp: a UI feature installs only when the UI can draw and its
-		// document is next to the core; otherwise its row says why it's off.
-		void require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) );
+		// client_engine.cpp: p2sr_trace 0|1, served by the engine bridge: 1
+		// records frame times, 0 writes them to <user data>/logs/frame_metrics.csv.
+		void trace( bool enabled );
 
-		// client.cpp: a map finished loading: its trigger set is read.
+		// client_engine.cpp: the loading screen closed after a load: one line
+		// on how it presented during it (#312), for the game tests.
+		void log_load( );
+
+		// client_engine.cpp: a game cvar's value; false when it isn't found.
+		bool variable_value( const char* name, float& value ) const;
+
+		// client_commands.cpp: the first frame, when the engine bridge has
+		// reached the console: the client's own commands go into its registry.
+		static void connect_console( void* client, const frame_event_t& event );
+
+		// client_run.cpp: the challenge mode run (timer, guard, hotkeys,
+		// restart, practice tools, triggers, ghost, coop link) and the
+		// fullgame timer; the boards; run mode; the trigger editor.
+		void install_run( );
+		void install_boards( );
+		void install_run_mode( );
+		void install_trigger_tools( );
+
+		// client_run.cpp: a map finished loading: its trigger set is read.
 		void map_loaded( const char* map );
 
-		// client.cpp: a level started: the map start_map loaded gets its
+		// client_run.cpp: a level started: the map start_map loaded gets its
 		// challenge mode switch.
 		void level_started( const char* map );
-		// client.cpp: keeps the live cl_fov and cl_viewmodelfov in the
+		// client_run.cpp: keeps the live cl_fov and cl_viewmodelfov in the
 		// client's config, and sets them again once the fixes installed (#249).
 		void remember_fovs( );
 		void remember_fov( game_options::RememberedFov& fov, feature_t hold );
 		void restore_fovs( );
 
-		// client.cpp: start an official map, in challenge mode or not: the
+		// client_run.cpp: start an official map, in challenge mode or not: the
 		// menu's Continue, the CM browser, a fullgame New game and chapter,
 		// and the Practice screen. false for a map that isn't official (or
 		// without challenge mode, for challenge), or before the engine is up.
 		bool start_map( const char* map, bool challenge );
+		// a chamber in challenge mode: the menu's Continue, the CM browser's Play.
+		bool play_chamber( const char* map );
 
-		// client.cpp: what decides whether the game may upload a finish
+		// client_run.cpp: what decides whether the game may upload a finish
 		// (#326): the timer's attempt and its legality, and test mode.
 		cm::upload_check_t upload_check( ) const noexcept;
 
-		// client.cpp: a challenge mode attempt finished: the run-finished
+		// client_run.cpp: a challenge mode attempt finished: the run-finished
 		// panel opens with it, unless the stock scoreboard shows (#326).
 		void finish_opened( );
 
-		// client.cpp: p2sr_trace 0|1, served by the engine bridge: 1 records
-		// frame times, 0 writes them to <user data>/logs/frame_metrics.csv.
-		void trace( bool enabled );
+		// client_menu.cpp: the main menu and the screens it opens: the CM
+		// browser and its run-finished panel, Fullgame, Practice and Demos.
+		void install_menus( );
 
-		// client.cpp: the loading screen closed after a load: one line on how
-		// it presented during it (#312), for the game tests.
-		void log_load( );
-
-		// client.cpp: play a demo file (an absolute path) with the playback
-		// controls showing title: the Demos screen, the CM browser's PB demo
-		// and board runs.
+		// client_menu.cpp: play a demo file (an absolute path) with the
+		// playback controls showing title: the Demos screen, the CM browser's
+		// PB demo and board runs.
 		bool play_demo( const char* path, const char* title );
 
-		// client.cpp: the HUD layout editor, from Settings, the pause menu or
-		// p2sr_hud_edit. the screens that would cover the HUD close while it
-		// is open and come back when it closes.
+		// client_screens.cpp: the HUD, Settings and the HUD layout editor;
+		// the game options and Mods pages; the pause menu, the coop lobby and
+		// the console.
+		void install_hud( );
+		void install_settings_pages( );
+		void install_pause( );
+		void install_coop_lobby( );
+		void install_console( );
+
+		// client_screens.cpp: what the menus ask of the game: resume it with
+		// gameui_hide (the stock Resume), leave the map, quit.
+		bool resume_game( );
+		bool leave_map( );
+		bool quit_game( );
+
+		// client_screens.cpp: the HUD layout editor, from Settings, the pause
+		// menu or p2sr_hud_edit. the screens that would cover the HUD close
+		// while it is open and come back when it closes.
 		bool open_hud_editor( );
 
 		std::string  m_user_data;

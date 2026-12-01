@@ -14,6 +14,19 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The client's wiring is split by area, and binds members in one line
+**Decision:** following the entry on focused files below, `core/client.cpp` no longer holds
+every feature's wiring, and the context lambdas that only cast the context back to call a
+member are gone.
+**Means:** [#322](https://github.com/aIIison/client/issues/322): `client.cpp` keeps the install
+order, the feature rows and the shutdown order; each area's wiring sits in its own file
+(`client_engine.cpp`, `client_run.cpp`, `client_menu.cpp`, `client_screens.cpp`), with the
+console commands in `client_commands.cpp` and `p2sr_status`/`p2sr_feature` in
+`client_status.cpp`. A callback that only calls a member is written with `member_callback< ... >`
+from `core/callback.h` (docs/style.md); a row a feature turns off on the game thread goes
+through `Client::feature_failed`. No behaviour changed; docs/contracts.md says where a new
+feature's `require( )` line goes.
+
 ### 2026-12-01 · maintainer · A loop between two split zones gets its own key and choices
 **Decision:** the last practice tool that still needed the console, a segment loop between two
 of the map's split zones, gets a control like the others, practice mode only.

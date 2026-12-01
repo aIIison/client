@@ -711,6 +711,6 @@ save 1–2%.
   `material_system.h`, `surface_drawing.h`, `view_render.h`), timing and math
   (`math_types.h`, `projected_frustum.*`), D3D9 helpers
   (`d3d9_util.h`) and `display_hooks.h`. Only the fixes use them.
-- `src/core/client.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
+- `src/core/client.cpp` and `client_status.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
 - `tests/test_fixes.cpp`: p2boost's tests for the exact algorithms and the
   signature shapes.
