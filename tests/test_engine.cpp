@@ -17,6 +17,7 @@
 #include "held_buttons.h"
 #include "mod_console.h"
 #include "save_redirect.h"
+#include "text.h"
 #include "world_draw.h"
 #include "world_view.h"
 #include "game_profile.h"
@@ -925,7 +926,7 @@ namespace p2sr::tests {
                 return redirect_save_name( name, folder, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
 			};
 			const auto kept = [ & ]( const char* name ) {
-				std::strcpy( out, "untouched" );
+				copy_text( out, "untouched" );
 				return !redirect_save_name( name, folder, out, sizeof( out ) ) && std::strcmp( out, "untouched" ) == 0;
 			};
 			const bool savestates = moved( "SAVE\\76561198000000000\\p2sr_savestate_1.sav", "C:/data/savestates/p2sr_savestate_1.sav" ) &&
