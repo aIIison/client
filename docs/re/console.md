@@ -13,7 +13,9 @@ digits).
 |---|---|---|---|
 | Windows | `bin/vstdlib.dll` | `4558d3644633d896b9cf31127bf6f3a5d66e985fdc90b966e86c24d89c2bad94` | image base `0x10000000` |
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | image base `0x10000000` |
-| Linux | `bin/linux32/libvstdlib.so`, `engine.so`, `portal2/bin/linux32/client.so` | | not analysed; port issue #287 |
+| Linux | `bin/linux32/libvstdlib.so` | `e75a31ddabdd225d` (first 16) | #287, IDA 9 (idalib): REA's Ghidra provider reads only PE files on this host |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e` (first 16) | #287 |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9` (first 16) | #287: `GameConsole004` and `CreateInterface` checked |
 
 The design choice: the output capture uses a public interface, like a tier0 logging listener
 would, but one that receives exactly what the console panel receives (the same text, the same
@@ -39,8 +41,9 @@ and it hooks two VMT slots.
   is called through slots 0 `ColorPrint( const Color&, const char* )`, 1 `Print`, 2 `DPrint`
   and 3 `GetConsoleText( char*, size_t )`, the public SDK's `IConsoleDisplayFunc` order, which
   the print loop above matches (slot 0 for the colour print, slot 1 for the plain one).
-- **Signature (Linux):** the same slots are expected (the interface has no virtual destructor,
-  so GCC adds no slots); unverified, port issue #287.
+- **Signature (Linux):** the same slots (#287). `CCvar`'s vtable in `libvstdlib.so` starts at
+  `0x45770`: slot 22 (`0x127a0`) appends the display function to the list at `+0x18`, slot 23
+  (`0x11b70`) removes it. No destructor before them.
 - **Matches:** n/a (interface slots).
 - **How found:** string `VEngineCvar007` (`0x100233b8`) → its one code reference in the
   interface's factory check (`0x10001d40`) → the `CCvar` vtable that check sits in (read at
@@ -66,7 +69,9 @@ and it hooks two VMT slots.
 - **Used by:** `src/engine/interfaces/cvar.h` (`find_var_slot` 15),
   `EngineBridge::console_variable` (the value a completion shows).
 - **Signature (Windows):** VMT slot 15.
-- **Signature (Linux):** unverified, port issue #287.
+- **Signature (Linux):** slot 15 (`0x11860`, #287): `FindCommandBase` through `vtable+0x34`
+  (slot 13) and null when the base's `IsCommand` (`+8` there: `ConCommandBase` has GCC's
+  destructor pair) says true. The client calls only `FindVar`, at the same slot.
 - **How found:** the `CCvar` vtable above, slot 15.
 - **Evidence:** `procedure_pseudo_code` ev_1bb258c283c0.
 - **Confidence:** observed (Windows).
@@ -84,8 +89,10 @@ and it hooks two VMT slots.
   `src/engine/console_capture.cpp: visit_console_commands`, which walks it (at most 32768
   entries) when the console opens, for completion.
 - **Signature (Windows):** offset `0x30`.
-- **Signature (Linux):** none yet, port issue #287; 0 makes the walk answer false and the
-  completion list empty.
+- **Signature (Linux):** offset `0x30` (#287). `libvstdlib.so`'s slot 9 (`0x136b0`) hands a
+  new base to `0x133c0`, which stores the old head at `CCvar+0x30` (`a1[12]`) in the base's
+  `+4` and makes the base the head. The base's `+8` (registered), `+0x10` (help) and `+0x14`
+  (flags) match `con_command_base_t`, so the walk reads the same fields.
 - **How found:** slot 9 (`RegisterConCommand`) of the `CCvar` vtable.
 - **Evidence:** `procedure_pseudo_code` ev_c3996d7994de.
 - **Confidence:** observed (Windows).
@@ -110,7 +117,12 @@ and it hooks two VMT slots.
   `src/frontend/console_takeover.cpp: ConsoleTakeover::ShowConsole`, which hands the request
   to the client's console and returns before `ActivateGameUI`, so nothing pauses.
 - **Signature (Windows):** VMT slot 16 of `VEngineVGui001`.
-- **Signature (Linux):** none yet, port issue #287.
+- **Signature (Linux):** slot 17 (#287), one later than Windows after GCC's destructor pair.
+  `VEngineVGui001`'s vtable is `0x7c1938`: slot 17 (`0x58aed0`) runs its own `+0x10`
+  (`ActivateGameUI`, slot 4) and then the game console's `vtable+8`; 18 (`0x58a180`,
+  `HideConsole`) calls the console's `vtable+0x10`; 19 (`0x58ad30`, `IsConsoleVisible`)
+  checks `IsGameUIVisible` (its `+0xc`, slot 3) and the console's `vtable+0x18`. The console
+  pointer is `0xc3a678`.
 - **How found:** the strings `toggleconsole`, `showconsole`, `hideconsole` → the command
   registration → the callbacks' calls through the engine VGui interface (read as bytes; Ghidra
   had no function at `0x100bf8a0`) → the vtable slots → their bodies.
@@ -137,8 +149,10 @@ and it hooks two VMT slots.
   up and opens the client's console instead.
 - **Signature (Windows):** `"GameConsole004"` from `client.dll`'s `CreateInterface`; slots 1,
   3 and 5.
-- **Signature (Linux):** none yet, port issue #287. GCC's vtable puts two destructor slots where
-  MSVC has one, so these numbers may differ.
+- **Signature (Linux):** `"GameConsole004"` from `client.so` (the name is there, and the module
+  exports `CreateInterface`); slots 2, 4 and 6 (#287), one later than on Windows: the engine's
+  `ShowConsole`, `HideConsole` and `IsConsoleVisible` call the console at `vtable+8`, `+0x10`
+  and `+0x18`.
 - **How found:** the engine's uses of `g_pGameConsole` (xrefs of `0x106b89e4`) in the
   functions above; the panel's own module wasn't opened.
 - **Evidence:** `xrefs` ev_0a2355f2d74d, `search_strings` ev_cbf56dd0c4aa,
@@ -186,8 +200,8 @@ moving.
   ev_e03893f2aaf8, `procedure_pseudo_code` ev_01b0f6d2142f (`0x101a80c0`), ev_611fb4d30639
   (`0x101a82e0`), ev_e41337191775 (`0x101a8240`), ev_73d275fa3881 (`0x102178d0`),
   ev_c057ee5fc033 (`0x101f6d90`), ev_ac2044bc389a (`0x1007b410`, the client pointer).
-- **Confidence:** observed (Windows, static). Linux: same engine source; `engine.so` not
-  opened (port issue #287).
+- **Confidence:** observed (Windows, static). Linux: same engine source; the key release path
+  itself wasn't traced in `engine.so` (#287 covered the takeover and the command list).
 - **Status:** verified (Windows, static). A real key held over the console needs a person to
   try; the test runner can't press keys.
 - **Risks:** none from the engine: a release for a key it never saw pressed is dropped by the
