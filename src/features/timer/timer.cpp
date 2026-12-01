@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <new>
 #include <vector>
 
 namespace p2sr::timer {
@@ -234,6 +235,50 @@ namespace p2sr::timer {
 		return count;
 	}
 
+	std::size_t match_path( const path_point_t* path, std::size_t count, const vector_t& position, std::size_t hint ) noexcept {
+		if( !path || count == 0 )
+			return count;
+
+		// the nearest point between first and last within the distance;
+		// with a hint, each point on from it along the path counts as a unit
+		// further and each point back as two, so of two passes of the same
+		// place the one the player is on wins, and the path runs forward.
+		const float limit   = path_match_distance * path_match_distance;
+		const auto  nearest = [ path, count, &position, limit, hint ]( std::size_t first, std::size_t last, bool along ) noexcept {
+            std::size_t best = count;
+            float       best_cost{ };
+            for( std::size_t index = first; index < last; ++index ) {
+                const float x        = path[ index ].m_position.m_x - position.m_x;
+                const float y        = path[ index ].m_position.m_y - position.m_y;
+                const float z        = path[ index ].m_position.m_z - position.m_z;
+                const float distance = x * x + y * y + z * z;
+                if( distance >= limit )
+                    continue;
+
+                const float away = along ? ( index < hint ? 2.0f * static_cast< float >( hint - index ) : static_cast< float >( index - hint ) ) : 0.0f;
+                const float cost = distance + away * away;
+                if( best == count || cost < best_cost ) {
+                    best      = index;
+                    best_cost = cost;
+                }
+            }
+            return best;
+		};
+
+		// a window of 2 s back and 10 s on (a point every second tick)
+		// around the last match; off it (far ahead, or a reset of the route)
+		// the whole path is searched again.
+		constexpr std::size_t back{ 60 };
+		constexpr std::size_t ahead{ 300 };
+		if( hint < count ) {
+			const std::size_t found = nearest( hint > back ? hint - back : 0, count - hint > ahead ? hint + ahead : count, true );
+			if( found < count )
+				return found;
+		}
+
+		return nearest( 0, count, false );
+	}
+
 	bool compare_command( Timer& timer, const char* id, char* line, std::size_t size ) {
 		comparison_t comparison{ };
 		if( comparison_named( id, comparison ) ) {
@@ -320,8 +365,11 @@ namespace p2sr::timer {
 
 		char final_time[ 16 ];
 		format_time( timer.compare_ticks( ), final_time, sizeof( final_time ), timer.interval_per_tick( ) );
-		const int written = std::snprintf( line, size, "[p2sr] compare: %s on %s, %u splits, final %s; this attempt %u splits", comparison_id( timer.comparison( ) ),
-		                                   timer.map( )[ 0 ] ? timer.map( ) : "no map", static_cast< unsigned >( timer.compare_split_count( ) ), final_time,
+		char pace[ 16 ];
+		format_delta( timer.pace( ), pace, sizeof( pace ), timer.interval_per_tick( ) );
+		const int written = std::snprintf( line, size, "[p2sr] compare: %s (%s) on %s, %u splits, final %s, path %u points, pace %s; this attempt %u splits",
+		                                   comparison_id( timer.comparison( ) ), timer.compare_label( ), timer.map( )[ 0 ] ? timer.map( ) : "no map",
+		                                   static_cast< unsigned >( timer.compare_split_count( ) ), final_time, static_cast< unsigned >( timer.compare_path_count( ) ), pace,
 		                                   static_cast< unsigned >( timer.split_count( ) ) );
 		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
 			line[ 0 ] = '\0';
@@ -345,6 +393,16 @@ namespace p2sr::timer {
 		m_sources = sources;
 		if( !m_sources.m_unix_time )
 			m_sources.m_unix_time = &unix_time;
+
+		// a compared run's path loads into this, never growing it; without
+		// the memory there is just no pace.
+		if( m_sources.m_board_run ) {
+			try {
+				m_path.resize( max_path_points );
+			} catch( const std::bad_alloc& ) {
+				m_path.clear( );
+			}
+		}
 
 		Events&    events = *m_sources.m_events;
 		const bool added  = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) && events.add_listener< cm_timer_start_event_t >( &on_start, this ) &&
@@ -441,6 +499,9 @@ namespace p2sr::timer {
 		m_gold_count          = 0;
 		m_compare_split_count = 0;
 		m_compare_ticks       = no_time;
+		m_path_count          = 0;
+		m_path_match          = 0;
+		m_pace                = no_time;
 		++m_revision;
 	}
 
@@ -450,14 +511,34 @@ namespace p2sr::timer {
 			chosen = comparison_t::personal_best;
 
 		// the board run as the boards know it now; asking never waits.
-		std::int32_t board_run_ticks = no_time;
-		std::size_t  board_run_splits{ };
-		if( ( chosen == comparison_t::world_record || chosen == comparison_t::board_run ) && m_sources.m_board_run && m_map[ 0 ] )
-			board_run_splits = std::min( m_sources.m_board_run( m_sources.m_context, m_map, chosen, board_run_ticks, m_board_run_splits.data( ), m_board_run_splits.size( ) ), m_board_run_splits.size( ) );
+		board_run_t run{ };
+		run.m_ticks          = no_time;
+		run.m_splits         = m_board_run_splits.data( );
+		run.m_split_capacity = m_board_run_splits.size( );
+		run.m_path           = m_path.data( );
+		run.m_path_capacity  = m_path.size( );
+		const bool board     = chosen == comparison_t::world_record || chosen == comparison_t::board_run;
+		if( m_sources.m_board_revision )
+			m_board_revision = m_sources.m_board_revision( m_sources.m_context );
+		if( !board || !m_sources.m_board_run || !m_map[ 0 ] || !m_sources.m_board_run( m_sources.m_context, m_map, chosen, run ) ) {
+			run.m_ticks       = no_time;
+			run.m_label[ 0 ]  = '\0';
+			run.m_split_count = run.m_path_count = 0;
+		}
 
-		const comparison_source_t source{ m_pb_splits.data( ), m_pb_split_count, m_pb_ticks, m_golds.data( ), m_gold_count, board_run_ticks, m_board_run_splits.data( ), board_run_splits };
+		const comparison_source_t source{ m_pb_splits.data( ), m_pb_split_count, m_pb_ticks, m_golds.data( ), m_gold_count, run.m_ticks, run.m_splits, std::min( run.m_split_count, run.m_split_capacity ) };
 		m_comparison          = chosen;
 		m_compare_split_count = build_comparison( chosen, source, m_compare_splits.data( ), m_compare_splits.size( ), m_compare_ticks );
+		copy_text( m_compare_label, board && run.m_label[ 0 ] ? run.m_label : comparison_short_label( chosen ) );
+
+		// a new path matches from its start (the whole path is searched when
+		// the player is far past it); the same one keeps its place.
+		const std::size_t path_count = std::min( run.m_path_count, run.m_path_capacity );
+		if( path_count != m_path_count ) {
+			m_path_count = path_count;
+			m_path_match = 0;
+			m_pace       = no_time;
+		}
 		++m_revision;
 	}
 
@@ -476,6 +557,12 @@ namespace p2sr::timer {
 		if( state.m_interval_per_tick > 0.0f )
 			timer->m_interval = state.m_interval_per_tick;
 		timer->m_challenge_mode = state.m_challenge_mode;
+
+		// a compared board run's splits or path arrived: ask again, once.
+		const bool board = timer->m_comparison == comparison_t::world_record || timer->m_comparison == comparison_t::board_run;
+		if( board && timer->m_sources.m_board_revision && timer->m_sources.m_board_revision( timer->m_sources.m_context ) != timer->m_board_revision )
+			timer->load_comparison( );
+
 		if( timer->m_state != timer_state_t::running ) {
 			timer->m_coop = state.m_coop_role != coop_role_t::none;
 			return;
@@ -492,6 +579,17 @@ namespace p2sr::timer {
 		// ticks, never wall clock: the game's tick since the start.
 		const std::int32_t elapsed = state.m_tick - timer->m_start_tick;
 		timer->m_ticks             = elapsed > 0 ? elapsed : 0;
+
+		// the pace against a compared run's path, once per tick: the player
+		// standing still falls behind; off the run's route it holds.
+		if( timer->m_path_count > 0 && state.m_player.m_known && state.m_tick != timer->m_pace_tick ) {
+			timer->m_pace_tick      = state.m_tick;
+			const std::size_t match = match_path( timer->m_path.data( ), timer->m_path_count, state.m_player.m_position, timer->m_path_match );
+			if( match < timer->m_path_count ) {
+				timer->m_path_match = match;
+				timer->m_pace       = timer->m_ticks - timer->m_path[ match ].m_ticks;
+			}
+		}
 	}
 
 	void Timer::on_start( void* context, const cm_timer_start_event_t& event ) {
@@ -554,6 +652,10 @@ namespace p2sr::timer {
 		m_following   = false;
 		m_held_finish = no_time;
 		check_legal( );
+
+		// the pace starts again from the run's first point.
+		m_path_match = 0;
+		m_pace       = no_time;
 
 		// the comparison comes from the store's cache: read once here, never per tick.
 		m_pb_ticks       = no_time;

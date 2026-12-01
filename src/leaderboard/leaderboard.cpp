@@ -245,6 +245,10 @@ namespace p2sr {
 		return queue( board_request_t::changelog, std::string{ profile } + "/" + map, leaderboard::source_t::new_boards );
 	}
 
+	board_request_id_t Leaderboard::request_segments( std::int64_t changelog_id ) {
+		return changelog_id > 0 ? queue( board_request_t::segments, std::to_string( changelog_id ), leaderboard::source_t::new_boards ) : invalid_board_request;
+	}
+
 	board_request_id_t Leaderboard::request_demo( std::int64_t demo_id, leaderboard::source_t source ) {
 		return demo_id > 0 ? queue( board_request_t::demo, std::to_string( demo_id ), source ) : invalid_board_request;
 	}
@@ -389,6 +393,9 @@ namespace p2sr {
 			fetch( job, "changelog/" + job.m_key, leaderboard::changelog_url( base, profile.c_str( ), map.c_str( ) ), profile_ttl, result, leaderboard::source_t::new_boards );
 			break;
 		}
+		case board_request_t::segments:
+			fetch( job, "segments/" + job.m_key, leaderboard::segments_url( base, std::atoll( job.m_key.c_str( ) ) ), segments_ttl, result, leaderboard::source_t::new_boards );
+			break;
 		}
 
 		return result;
@@ -493,6 +500,8 @@ namespace p2sr {
 			return leaderboard::parse_scores( data, size, result.m_scores );
 		case board_request_t::changelog:
 			return leaderboard::parse_changelog( data, size, result.m_changes );
+		case board_request_t::segments:
+			return leaderboard::parse_segments( data, size, result.m_segments );
 		default:
 			return false;
 		}

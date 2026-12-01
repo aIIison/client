@@ -24,6 +24,7 @@ namespace p2sr {
 		demo,
 		scores,     // the player's PB on every map
 		changelog,  // the player's runs on one map
+		segments,   // a run's mtrigger segments
 	};
 
 	// how an answer came about. never an error dialog: the UI shows a quiet
@@ -52,6 +53,7 @@ namespace p2sr {
 		std::string                               m_demo_path;  // demo: the cached .dem, UTF-8
 		std::vector< leaderboard::score_t >       m_scores;
 		std::vector< leaderboard::change_t >      m_changes;
+		std::vector< leaderboard::segment_t >     m_segments;
 	};
 
 	// reads the challenge mode boards: the new boards first, the old boards as
@@ -71,6 +73,9 @@ namespace p2sr {
 		// the same thing twice within this, whatever the caller does.
 		static constexpr std::int64_t board_ttl{ 5 * 60 };  // a map's board
 		static constexpr std::int64_t profile_ttl{ 10 * 60 };
+		// a run's segments never change, but a run's demo may be read by the
+		// boards after it was asked for.
+		static constexpr std::int64_t segments_ttl{ 60 * 60 };
 
 		static constexpr const char* default_base_url{ "https://preview.portal2.sr" };
 		static constexpr const char* old_base_url{ "https://board.portal2.sr" };
@@ -109,6 +114,10 @@ namespace p2sr {
 		// stay fresh for profile_ttl.
 		board_request_id_t request_scores( const char* profile );
 		board_request_id_t request_changelog( const char* profile, const char* map );
+
+		// a run's mtrigger segments, by its changelog id on the new boards;
+		// fresh for segments_ttl. an empty answer means the boards have none.
+		board_request_id_t request_segments( std::int64_t changelog_id );
 
 		// download a run's demo into the demo cache (or find it there). from
 		// the new boards demo_id is the run's demo id; from the old boards it
