@@ -28,6 +28,14 @@ namespace p2sr::fullgame {
 				category_choices[ count++ ] = { };
 		}
 
+		// the start setting's choices, labelled with their names.
+		constexpr auto start_choice_items = []( ) {
+			std::array< setting_choice_t, start_choice_count > items{ };
+			for( std::size_t index = 0; index < start_choice_count; ++index )
+				items[ index ] = { start_choices[ index ].m_id, start_choices[ index ].m_name };
+			return items;
+		}( );
+
 		// the end rule a map has in this category, or -1.
 		std::int32_t end_rule_on( const category_t& category, const char* map ) noexcept {
 			for( std::size_t index = 0; index < category.m_end_count; ++index ) {
@@ -46,6 +54,28 @@ namespace p2sr::fullgame {
 		}
 
 		return nullptr;
+	}
+
+	const start_choice_t* find_start_choice( const char* id ) noexcept {
+		for( const start_choice_t& choice : start_choices ) {
+			if( equal_without_case( choice.m_id, id ) )
+				return &choice;
+		}
+
+		return nullptr;
+	}
+
+	const rule_t& start_rule( const category_t& category, const start_choice_t& choice ) noexcept {
+		return category.m_start_choice ? choice.m_rule : category.m_start;
+	}
+
+	std::int32_t start_ticks( const category_t& category, const start_choice_t& choice ) noexcept {
+		return category.m_start_choice ? choice.m_ticks : category.m_start_ticks;
+	}
+
+	start_plan_t start_plan( const category_t& category, const start_choice_t& choice ) noexcept {
+		const char* save = category.m_start_choice ? choice.m_save : nullptr;
+		return { save ? nullptr : category.m_first_map, save, category.m_session };
 	}
 
 	void store_category( const category_t& category, char* out, std::size_t size ) noexcept {
@@ -96,15 +126,19 @@ namespace p2sr::fullgame {
 		set.m_maps           = { rule.m_map };
 		set.m_default_action = triggers::action_t::start;
 
-		triggers::rule_t entity;
-		entity.m_name          = "rule";
-		entity.m_kind          = triggers::rule_kind_t::entity;
-		entity.m_target_name   = rule.m_target_name;
-		entity.m_input_name    = rule.m_input_name;
-		entity.m_has_parameter = rule.m_parameter != nullptr;
-		if( rule.m_parameter )
-			entity.m_parameter = rule.m_parameter;
-		set.m_rules.push_back( entity );
+		triggers::rule_t matched;
+		matched.m_name = "rule";
+		if( rule.m_kind == rule_kind_t::entity ) {
+			matched.m_kind          = triggers::rule_kind_t::entity;
+			matched.m_target_name   = rule.m_target_name ? rule.m_target_name : "";
+			matched.m_input_name    = rule.m_input_name ? rule.m_input_name : "";
+			matched.m_has_parameter = rule.m_parameter != nullptr;
+			if( rule.m_parameter )
+				matched.m_parameter = rule.m_parameter;
+		} else {
+			matched.m_kind = rule.m_kind == rule_kind_t::load ? triggers::rule_kind_t::load : triggers::rule_kind_t::end;
+		}
+		set.m_rules.push_back( matched );
 
 		return set;
 	}
@@ -125,8 +159,11 @@ namespace p2sr::fullgame {
 			m_sources.m_unix_time = &unix_time;
 
 		// a matched rule reaches the timer through the matcher's start call.
+		// a coop guest's rules don't run (as in SAR): its run is the host's.
 		const auto matched = []( void* context, std::int32_t tick ) {
 			auto& matcher = *static_cast< rule_matcher_t* >( context );
+			if( matcher.m_timer->m_guest )
+				return;
 			if( matcher.m_start )
 				matcher.m_timer->start( tick );
 			else
@@ -184,8 +221,11 @@ namespace p2sr::fullgame {
 			m_chapters_setting     = setting( { chapter_splits_setting, "client", "Fullgame", "Split per chapter", "Splits once per chapter instead of on every map change.",
 			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			m_experimental_setting = setting( { experimental_setting, "client", "Fullgame", "Experimental categories",
-			                                    "Adds Single Player SLA to the categories. Menuing is timed there, and the client's own menu makes those times differ from the stock game's.",
+			                                    "Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the client's own menu makes those times differ from the stock game's.",
 			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			m_start_setting        = setting( { start_setting, "client", "Fullgame", "Single player start",
+			                                    "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save with the time the rules give it.",
+			                                    setting_type_t::choice, 0.0, 0.0, 0.0, default_start, start_choice_items.data( ), start_choice_items.size( ) } );
 			m_listening            = config->add_listener( &on_setting, this );
 		}
 		read_settings( );
@@ -200,18 +240,19 @@ namespace p2sr::fullgame {
 			m_sources.m_events->remove_listeners( this );
 		if( m_listening && m_sources.m_config )
 			m_sources.m_config->remove_listener( &on_setting, this );
-		m_listening  = false;
-		m_sources    = { };
-		m_state      = timer::timer_state_t::idle;
-		m_ticks      = 0;
-		m_following  = false;
-		m_follow_set = false;
-		m_counting   = false;
+		m_listening   = false;
+		m_sources     = { };
+		m_state       = timer::timer_state_t::idle;
+		m_ticks       = 0;
+		m_following   = false;
+		m_follow_set  = false;
+		m_counting    = false;
+		m_end_pending = false;
 	}
 
 	void Timer::on_setting( void* context, setting_id_t setting ) {
 		auto* timer = static_cast< Timer* >( context );
-		if( setting == timer->m_category_setting || setting == timer->m_chapters_setting || setting == timer->m_experimental_setting )
+		if( setting == timer->m_category_setting || setting == timer->m_chapters_setting || setting == timer->m_experimental_setting || setting == timer->m_start_setting )
 			timer->read_settings( );
 	}
 
@@ -224,7 +265,21 @@ namespace p2sr::fullgame {
 		const bool experimental = config->toggle( m_experimental_setting );
 		offer_categories( experimental );
 		m_chapter_splits = config->toggle( m_chapters_setting );
+		set_start_choice( config->text( m_start_setting ) );
 		set_category( config->text( m_category_setting ), experimental );
+	}
+
+	bool Timer::set_start_choice( const char* id ) {
+		const start_choice_t* choice = find_start_choice( id );
+		if( !choice )
+			return false;
+
+		// the rule changes for the next run; one going keeps its start.
+		if( choice != m_start_choice ) {
+			m_start_choice = choice;
+			apply_rules( );
+		}
+		return true;
 	}
 
 	bool Timer::set_category( const char* id, bool experimental ) {
@@ -244,6 +299,8 @@ namespace p2sr::fullgame {
 	}
 
 	const char* Timer::problem( ) const noexcept {
+		if( m_guest && !m_following )
+			return "a coop guest's rules don't run, so runs start and end only when a host on the client sends its run (coop link)";
 		if( m_sources.m_events && !m_sources.m_events->available( event_t::entity_input ) && !m_following )
 			return "entity inputs unavailable, so runs can't start or end (a coop guest doesn't see them) unless a host on the client sends its run (coop link)";
 
@@ -254,13 +311,16 @@ namespace p2sr::fullgame {
 	// may allocate, which is fine once per map.
 	void Timer::apply_rules( ) {
 		const category_t& category = *m_category;
-		if( m_map[ 0 ] && std::strcmp( category.m_start.m_map, m_map ) == 0 )
-			m_start_matcher.m_matcher.set( rule_set( category.m_start ), m_coop, nullptr );
+		const rule_t&     start    = start_rule( category, *m_start_choice );
+		if( m_map[ 0 ] && std::strcmp( start.m_map, m_map ) == 0 )
+			m_start_matcher.m_matcher.set( rule_set( start ), m_coop, nullptr );
 		else
 			m_start_matcher.m_matcher.clear( );
 
+		// a map end rule is the timer's own (on_level_end): the matcher
+		// can't tell a map change from a death's reload.
 		const std::int32_t end = m_map[ 0 ] ? end_rule_on( category, m_map ) : -1;
-		if( end >= 0 ) {
+		if( end >= 0 && category.m_ends[ static_cast< std::size_t >( end ) ].m_kind != rule_kind_t::end ) {
 			m_end_matcher.m_end = static_cast< std::size_t >( end );
 			m_end_matcher.m_matcher.set( rule_set( category.m_ends[ m_end_matcher.m_end ] ), m_coop, nullptr );
 		} else {
@@ -273,6 +333,16 @@ namespace p2sr::fullgame {
 		const bool changed = std::strcmp( m_map, map ? map : "" ) != 0;
 		copy_text( m_map, map );
 		apply_rules( );
+
+		// the map an end rule waited on ended with a change to another map.
+		const bool ended = m_end_pending && changed && m_map[ 0 ];
+		m_end_pending    = false;
+		if( ended && m_state == timer::timer_state_t::running && !m_following ) {
+			end_fired( m_end_pending_index, m_end_pending_ticks );
+			if( m_state != timer::timer_state_t::running )
+				return;
+		}
+
 		if( m_state != timer::timer_state_t::running || !m_map[ 0 ] || !changed || m_following )
 			return;
 
@@ -334,6 +404,15 @@ namespace p2sr::fullgame {
 			m_ticks = m_level_ticks + extra_ticks( );
 		}
 		m_in_level = false;
+
+		// a map end rule's map ended: the run ends here once the next map
+		// turns out to be another one (on_map_loaded).
+		const std::int32_t end = m_state == timer::timer_state_t::running && m_map[ 0 ] && !m_guest ? end_rule_on( *m_category, m_map ) : -1;
+		if( end >= 0 && m_category->m_ends[ static_cast< std::size_t >( end ) ].m_kind == rule_kind_t::end ) {
+			m_end_pending       = true;
+			m_end_pending_index = static_cast< std::size_t >( end );
+			m_end_pending_ticks = m_ticks;
+		}
 	}
 
 	void Timer::on_mode( run_mode_t mode ) {
@@ -348,6 +427,7 @@ namespace p2sr::fullgame {
 			m_interval = state.m_interval_per_tick;
 		m_challenge_mode = state.m_challenge_mode;
 		m_coop           = state.m_coop_role != coop_role_t::none;
+		m_guest          = state.m_coop_role == coop_role_t::guest;
 		if( m_state != timer::timer_state_t::running )
 			return;
 
@@ -384,32 +464,33 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::start( std::int32_t tick ) {
-		// a followed run starts and ends with the host's.
-		if( m_following && m_state == timer::timer_state_t::running )
+		// a start rule only starts a run that isn't going (SAR's START): a
+		// death or a save reload on the first map fires it again. starting
+		// over is the reset key's, and coming back to the first map from
+		// another one ends the run (on_map_loaded). a followed run starts
+		// and ends with the host's.
+		if( m_state == timer::timer_state_t::running || !m_enabled.load( std::memory_order_relaxed ) )
 			return;
 
-		// the start rule again (a new game) resets the run that was going.
-		if( m_state == timer::timer_state_t::running )
-			end( attempt_result_t::reset, m_ticks );
-		if( !m_enabled.load( std::memory_order_relaxed ) )
-			return;
+		m_following   = false;
+		m_follow_set  = false;
+		m_counting    = false;
+		m_end_pending = false;
 
-		m_following  = false;
-		m_follow_set = false;
-		m_counting   = false;
-
-		m_state         = timer::timer_state_t::running;
-		m_ticks         = 0;
-		m_level_ticks   = 0;
-		m_extra_seconds = 0.0;
-		m_in_level      = true;
-		m_level_base    = tick;
-		m_load_tail     = false;
-		m_split_count   = 0;
-		m_ends_fired    = 0;
-		m_started_at    = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
-		m_practice      = m_practice_mode;
-		m_run_coop      = m_coop;
+		// the rules time a save start, and chapter 6, from a fixed time.
+		const std::int32_t at = start_ticks( *m_category, *m_start_choice );
+		m_state               = timer::timer_state_t::running;
+		m_ticks               = at;
+		m_level_ticks         = at;
+		m_extra_seconds       = 0.0;
+		m_in_level            = true;
+		m_level_base          = tick;
+		m_load_tail           = false;
+		m_split_count         = 0;
+		m_ends_fired          = 0;
+		m_started_at          = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
+		m_practice            = m_practice_mode;
+		m_run_coop            = m_coop;
 		copy_text( m_segment_map, m_map );
 		m_segment_chapter = map_chapter( m_map );
 
@@ -435,6 +516,12 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::end_rule( std::size_t index, std::int32_t tick ) {
+		if( m_state == timer::timer_state_t::running )
+			end_fired( index, m_level_ticks + ( m_in_level ? elapsed( tick ) : 0 ) + extra_ticks( ) );
+	}
+
+	// end rule index fired with the run at ticks.
+	void Timer::end_fired( std::size_t index, std::int32_t ticks ) {
 		if( m_state != timer::timer_state_t::running || index >= m_category->m_end_count || m_following )
 			return;
 
@@ -443,7 +530,6 @@ namespace p2sr::fullgame {
 		if( m_category->m_every_end && m_ends_fired != every )
 			return;
 
-		const std::int32_t ticks = m_level_ticks + ( m_in_level ? elapsed( tick ) : 0 ) + extra_ticks( );
 		segment_split( ticks );
 		end( attempt_result_t::finished, ticks );
 	}
@@ -470,10 +556,10 @@ namespace p2sr::fullgame {
 		if( m_state != timer::timer_state_t::running )
 			return false;
 
-		// time 0 at the start tick, on the map the host started on.
+		// the category's start time at the start tick, on the map the host started on.
 		m_in_level  = in_level;
 		m_following = true;
-		return follow_level( 0, tick, m_category->m_first_map );
+		return follow_level( m_level_ticks, tick, m_category->m_first_map );
 	}
 
 	bool Timer::follow_level( std::int32_t ticks, std::int32_t tick, const char* map ) {
@@ -594,8 +680,12 @@ namespace p2sr::fullgame {
 			std::snprintf( last, sizeof( last ), ", last %s at %s (%d ticks)", split.m_split.m_name, at, static_cast< int >( split.m_split.m_ticks ) );
 		}
 
-		char line[ 384 ];
-		std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s", m_category->m_name,
+		char starts[ 48 ]{ };
+		if( m_category->m_start_choice )
+			std::snprintf( starts, sizeof( starts ), ", start %s", m_start_choice->m_name );
+
+		char line[ 448 ];
+		std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s", m_category->m_name, m_category->m_id, starts,
 		               states[ static_cast< std::size_t >( m_state ) ], time, static_cast< int >( m_ticks ), static_cast< unsigned >( m_split_count ), last,
 		               m_chapter_splits ? "chapter" : "map", m_load_removal ? "removed" : "counted" );
 		print( context, line );
