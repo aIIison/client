@@ -233,8 +233,9 @@ and the whole set when a checkout is in `.tools/portal2-mtriggers`.
 
 ## Split times for a recorded run (#256)
 
-A comparison against a run from a chamber's board (the WR) can show that run's own split
-times when they are worked out from its demo.
+A comparison against a run from a chamber's board (the WR, or a run chosen with *Compare*
+on the CM browser's Board tab, #304) shows that run's own split times when they can be
+worked out from its demo.
 `demos::read_positions` reads where the recording player's eye was on each packet frame
 (each frame's first command info holds the view origin, 4 bytes in), and
 `triggers::replay_splits` runs the map's set over those positions: the level starts on the
@@ -248,4 +249,11 @@ skipped, since the final time comes from the boards. A demo stores the eye, not 
 the caller takes the standing eye height (64 units) off before replaying; a crouched player's
 eye is lower, which can move a split by the ticks spent crouched at a zone's edge.
 
-The timer takes the result through `timer_sources_t::m_board_run_splits`.
+The boards download the run's demo through the Board tab's Watch path, and a worker
+(`boards::RunReader`) reads and replays it with the map's set (your own file, else the base
+set), so the game thread never reads a file. The result is kept per map and run
+(`boards::RunCache`), and the timer takes it through `timer_sources_t::m_board_run` when an
+attempt starts. Recorded runs hold a position every second tick, so a replayed split can be a
+tick off the live one. In the pinned community set only Propulsion Flings
+(`sp_a3_speed_flings`) splits on zones alone; every other chamber compares by the run's
+final time, and the Board tab says why.

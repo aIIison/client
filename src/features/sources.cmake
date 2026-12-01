@@ -43,6 +43,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/game_options/remembered_fov.cpp
   src/features/chamber_backdrop.cpp
   src/features/boards/board_panel.cpp
+  src/features/boards/board_runs.cpp
   src/features/boards/boards.cpp
   src/features/boards/demo_watch.cpp
   src/features/boards/playback.cpp

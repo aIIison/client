@@ -51,10 +51,10 @@ namespace p2sr::sandbox {
 		// before the timer ends each one, as in the client.
 		// the boards' WR here is a made-up 9.20 (552 ticks).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
-		timer_sources.m_config       = &m_config;
-		timer_sources.m_world_record = []( void*, const char*, std::int32_t& ticks ) {
+		timer_sources.m_config    = &m_config;
+		timer_sources.m_board_run = []( void*, const char*, timer::comparison_t, std::int32_t& ticks, split_t*, std::size_t ) -> std::size_t {
 			ticks = 552;
-			return true;
+			return 0;
 		};
 		if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) )
 			return false;

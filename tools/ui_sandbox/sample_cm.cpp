@@ -157,7 +157,7 @@ namespace p2sr::sandbox {
 		sources.m_store   = &m_store;
 		sources.m_config  = &m_config;
 		sources.m_events  = &m_events;
-		sources.m_actions = { &play, &practice, nullptr, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &revision, &history, nullptr, this };
+		sources.m_actions = { &play, &practice, nullptr, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, this };
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -261,7 +261,19 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleCm::panel( void* context, const char* map, boards::board_panel_t& panel ) {
-		static_cast< SampleCm* >( context )->m_boards.panel( map, panel );
+		auto* sample = static_cast< SampleCm* >( context );
+		sample->m_boards.panel( map, panel, sample->m_timer.comparison( ) );
+	}
+
+	// as in the client: the run becomes what the splits compare against.
+	// without a network the sandbox shows the final-time-only note.
+	bool SampleCm::compare_run( void* context, const char* map, std::int32_t row ) {
+		auto* sample = static_cast< SampleCm* >( context );
+		if( !sample->m_boards.compare( map, row ) )
+			return false;
+
+		sample->m_timer.set_comparison( timer::comparison_t::board_run );
+		return true;
 	}
 
 	bool SampleCm::watch_run( void* context, const char* map, std::int32_t row ) {
