@@ -1,0 +1,155 @@
+# Loading screen: who may present during a load
+
+Task #312. Format: [README](README.md). Background: [renderer.md](renderer.md) (the device and its
+Present hook), [frontend.md](frontend.md#the-load-hooks-engine_vgui_load_started_slot-21-engine_vgui_load_finished_slot-22-engine_vgui_update_progress_slot-26)
+(the load hooks), [loads.md](loads.md) (where a load's time goes).
+
+## Binaries
+
+| OS | File | SHA-256 | Notes |
+|---|---|---|---|
+| Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | opened in REA (Ghidra 12.1.2) |
+| Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | |
+
+Copies in `research/rea/bin/` were opened; the game folder was only read. Linux: not checked (no
+Linux binaries on the machine); see each section.
+
+No new signature or slot: the loading screen's presents use the Present the render hook already
+holds (`renderer.md`) and the progress slot the load hooks already swap (`frontend.md`).
+
+---
+
+## What a load looks like from the loading screen
+
+Measured with `tests/game/loading_present.cfg` and `tests/game/loading_bench.cfg` on Windows
+(hidden 640x360 test copy, `p2sr_performance 0`). Each load logs one
+`[p2sr] loading: presents ...` line (`Client::log_load`, from `UiBackend::trace_presents` and
+`LoadingScreen::timing`).
+
+| Load | Total | Engine presents | Presents apart (avg / max) | Engine progress calls | Longest gap between them |
+|---|---:|---:|---|---:|---:|
+| CM `restart_level` | 1.4 to 3.4 s | 10 to 16 | 150 to 330 ms / 0.5 to 1.25 s | ~7,400 | 0.5 to 1.2 s |
+| `changelevel` (first of a session, elevator) | 6.3 to 7.5 s | 13,000 to 16,000 | 0.5 ms / 0.5 to 1.1 s | ~7,000 | 3.0 s |
+| `changelevel` (later ones) | 1.4 to 3.0 s | 11 to 13 | 150 to 240 ms / 0.5 to 1.2 s | ~7,400 | 0.5 to 1.2 s |
+
+- **Every present during a load is on the game thread** (0 off the game thread in every load
+  measured): the engine's repaint inside `UpdateProgressBar` presents from the thread that
+  loads, not the material system's render thread.
+- **The game thread goes 0.5 to 1.2 s without any engine call back** in every load, always
+  before stage 16 (local table: 56 % to 58 %). What it runs then was not traced; no load hook
+  or frame is called during it.
+- **The 3.0 s "gap" in a first changelevel is inside one progress call**: the stock loading
+  dialog's transition, during which the engine repaints in a loop (thousands of presents at
+  0.5 ms). It is the transition that `load_screen_delays` shortens.
+
+### Why the stock loading screen showed on a restart
+
+The client's loading screen opened with its fade (#260) starting at opacity 0. The open is
+applied at the first present after `OnLevelLoadingStarted`, so that present drew it at about
+opacity 0, over the stock loading screen GameUI had just opened. On a restart the next present
+came 100 ms to 1.3 s later, so that frame stayed on screen: the stock screen for up to a
+second. Measured before the fix: 3 or 4 presents per restart without the client's screen fully
+opaque, the first fully opaque one 148 to 1343 ms into the load. After the fix
+(`p2sr-open="instant"`, the screen is opaque on the frame it opens): 0 in every load, the first
+present already covered.
+
+---
+
+## The device is not multithreaded
+
+- **Module:** `shaderapivk.dll` (Windows).
+- **Function:** device init (`0x10023260`, see `dxvk_device` in [renderer.md](renderer.md)) picks
+  the behaviour flags and passes them to the create helper (`0x10023150`), which calls
+  `IDirect3D9::CreateDevice` (slot 16) with them:
+  `D3DCREATE_HARDWARE_VERTEXPROCESSING` (`0x40`), with `D3DCREATE_PUREDEVICE` (`0x10`) when the
+  caps allow it, or `D3DCREATE_SOFTWARE_VERTEXPROCESSING` (`0x20`) on a device without hardware
+  T&L, always `| D3DCREATE_FPU_PRESERVE` (`0x02`). **`D3DCREATE_MULTITHREADED` (`0x04`) is never
+  set**, and the create helper's three tries pass the same flags.
+- **What that means in DXVK:** DXVK's D3D9 device takes its device lock only when it was created
+  with `D3DCREATE_MULTITHREADED` (DXVK's public source, `D3D9Multithread`; zlib-licensed, not
+  game code). Without it no D3D9 call, on the device or on any resource (`Lock`, `Unlock`,
+  `UpdateTexture`, ...), is synchronised. Two threads calling into the game's device at the same
+  time race inside DXVK.
+- **Signature:** n/a, no signature; the flags are read from the two functions above.
+- **How found:** from `dxvk_device` (renderer.md) to device init, decompiled; its `CreateDevice`
+  helper decompiled.
+- **Evidence:** REA `procedure_pseudo_code` of `0x10023260` `ev_0b6b52a40923` and of `0x10023150`
+  `ev_96d26cb6ea6a`.
+- **Confidence:** `observed` (static) for the flags; `inferred` for DXVK's locking, from its
+  public source, for both DXVK builds the game may run (the shipped one and p2boost's 3.0.2).
+- **Status:** `verified` (static, Windows). Linux: `unverified: needs shaderapivk.so's device
+  init` (`0x54f90`, renderer.md) read for the same flags.
+
+---
+
+## The design: present on the game thread, where the engine presents
+
+**Who owns the device:** the game thread, as always. The loading screen never presents from a
+thread of its own.
+
+**When it presents:** `LoadingScreen::progress`, the load hooks' listener for
+`IEngineVGui::UpdateProgressBar`, runs on every engine progress call (about 7,000 a load), on
+the thread that started the load, before the engine's own update. It eases the bar towards the
+engine's stage percentage and calls `RenderHook::present_ui( present_interval_us )`, which
+draws the UI on the back buffer and calls the device's original Present, at most 60 times a
+second counting the engine's own presents. A call on any other thread returns at once (the
+engine's own update does the same; it only repaints on the main thread).
+
+**Why that is safe:** the engine's own repaint presents from inside this very call
+(`0x10216f10` from `UpdateProgressBar`, frontend.md), on the same thread, so at that point no
+other thread uses the device and the engine is ready for a present. The UI's frame saves and
+restores the device state it changes (a state block, the render target and depth surface,
+render_d3d9.h), as it does inside the engine's own Present.
+
+**What is locked:** nothing new. **What is suppressed:** nothing; the engine's own repaints
+still run and are still covered by the client's screen in the Present hook.
+
+**Fail closed:** without a device or an attached UI `present_ui` does nothing and the engine's
+own repaints are all the screen gets, as before. A failed Present (a lost device) stops its
+presents for the rest of that load and is written to the render log.
+
+**Measured** (`loading_bench.cfg`, same machine, the same build with and without the loading
+screen's own presents):
+
+| | Restart presents | apart, avg | apart, max | own presents' time per load |
+|---|---:|---:|---:|---:|
+| without | 10 to 14 | 170 to 330 ms | 0.8 to 1.25 s | 0 |
+| with | 35 to 68 | 37 to 96 ms | 0.5 to 1.2 s | 8 to 41 ms (21 to 52 presents) |
+
+Load totals (command to first playable frame), six restarts: 3.41, 2.03, 1.63, 2.47, 2.40,
+2.42 s without (mean 2.39 s); 3.60, 2.45, 2.53, 1.33, 1.49, 1.39 s with (mean 2.13 s). Four
+changelevels: 7.53, 2.98, 2.21, 2.60 s without; 6.91, 2.74, 1.39, 1.67 s with. The spread
+between loads is far larger than what the presents add (about 10 ms a load), so loads are not
+measurably slower.
+
+**What this doesn't reach:** the 0.5 to 1.2 s stretches in which the game thread makes no
+engine call back. No frame is presented in them, so the bar and the screen stand still there.
+Presents during them need a thread other than the game thread.
+
+---
+
+## Why not present from a second thread on the game's device
+
+Rejected; each option below was weighed against the facts above.
+
+1. **Present from our own thread while the game thread loads.** The device isn't
+   multithreaded, so any of our calls can race any call the game thread makes, including the
+   texture and buffer uploads a load is made of. A race corrupts DXVK's state; it can't be made
+   to fail closed.
+2. **Create the device with `D3DCREATE_MULTITHREADED`.** It would need `CreateDevice` caught
+   before shaderapivk calls it (today the render hook finds the device afterwards), and every
+   D3D9 call of the whole session would take DXVK's lock, also when no load runs. It still
+   isn't enough: the lock is per call, so the game thread's state changes can land between our
+   frame's calls, and our state block's restore would then overwrite them, leaving the device
+   and shaderapivk's shadow of its state out of step after the load.
+3. **Our own lock around every device and resource method** (a copied vtable per interface
+   while a load runs): over a hundred device methods plus every resource interface's, each
+   with its own thunk, on every call of the load. Too wide a change to be confident nothing is
+   missed, and a miss is a race.
+4. **A device and window of the loading screen's own** (a borderless window over the game's
+   during a load, its own D3D9 device on DXVK, presented by a thread of ours): the only design
+   that is independent of the game thread. Its risks are product decisions, not just code: a
+   window over a fullscreen game (exclusive fullscreen, focus, alt-tab), a second Vulkan device's
+   memory and start-up time, a second RmlUi render interface for the loading document, and a
+   separate Linux path. Left for the maintainer's decision in
+   [#323](https://github.com/aIIison/client/issues/323).
