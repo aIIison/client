@@ -457,12 +457,14 @@ namespace p2sr {
 		}
 
 		m_window = window;
-		if( window )
+		if( window ) {
+			os::set_window_icon( window );
 			os::subscribe_window_input(
 			    window, []( void* context, const os::input_event_t& event ) {
 				    return static_cast< UiBackend* >( context )->push_input( event );
 			    },
 			    this );
+		}
 
 		m_attached.store( true, std::memory_order_release );
 
