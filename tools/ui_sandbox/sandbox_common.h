@@ -15,6 +15,7 @@
 #include "sample_pause.h"
 #include "sample_loading.h"
 #include "sample_coop_lobby.h"
+#include "sample_console.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -72,6 +73,8 @@ namespace p2sr::sandbox {
 		bool         m_loading{ };
 		bool         m_coop_lobby{ };
 		std::string  m_coop_lobby_screen;  // --coop-lobby [host|guest]
+		bool         m_console{ };
+		std::string  m_console_state;  // --console [output|complete|search]
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -170,6 +173,8 @@ namespace p2sr::sandbox {
 		SampleLoading m_loading;
 		// --coop-lobby: the coop lobby over a made-up Steam session.
 		SampleCoopLobby m_coop_lobby;
+		// --console: the client's console over made-up game output.
+		SampleConsole m_console;
 
 		std::chrono::steady_clock::time_point m_start;
 		double                                m_last_frame{ };  // seconds since m_start

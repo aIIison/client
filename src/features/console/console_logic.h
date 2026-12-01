@@ -1,0 +1,177 @@
+#pragma once
+
+#include "console_log.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// the client's console (#276) without the UI or the engine: the input line,
+// its history, command completion and the log view the screen shows. plain
+// data, so the unit tests drive all of it.
+namespace p2sr::console {
+
+	// the input line: UTF-8 text and a caret between whole characters.
+	class LineEditor {
+	public:
+		// bytes, the terminator included; the stock console takes no more.
+		static constexpr std::size_t capacity{ 256 };
+
+		void clear( ) noexcept;
+
+		// replaces the text (cut at a whole character), the caret at its end.
+		void set( const char* text ) noexcept;
+
+		// puts text in at the caret, as much of it as fits in whole
+		// characters; control characters are dropped. false when nothing went in.
+		bool insert( const char* text ) noexcept;
+
+		// remove the character before or after the caret.
+		bool backspace( ) noexcept;
+		bool erase( ) noexcept;
+
+		// caret moves; false when it was already there.
+		bool left( ) noexcept;
+		bool right( ) noexcept;
+		bool home( ) noexcept;
+		bool end( ) noexcept;
+
+		const char* text( ) const noexcept {
+			return m_text;
+		}
+
+		std::size_t length( ) const noexcept {
+			return m_length;
+		}
+
+		std::size_t caret( ) const noexcept {
+			return m_caret;
+		}
+
+	private:
+		char        m_text[ capacity ]{ };
+		std::size_t m_length{ };
+		std::size_t m_caret{ };
+	};
+
+	// the commands run, oldest first, browsed from the newest back.
+	class History {
+	public:
+		static constexpr std::size_t max_entries{ 200 };
+
+		// a command just run: blank lines and a repeat of the newest entry
+		// aren't kept; the oldest drops out past max_entries. ends browsing.
+		void add( const char* line );
+
+		// one step back (older) or forward (newer) while browsing: the entry
+		// now shown, or null when there's none further (forward past the
+		// newest ends browsing; the caller shows its draft again).
+		const char* older( ) noexcept;
+		const char* newer( ) noexcept;
+
+		void reset( ) noexcept {
+			m_browse = m_entries.size( );
+		}
+
+		bool browsing( ) const noexcept {
+			return m_browse < m_entries.size( );
+		}
+
+		std::size_t size( ) const noexcept {
+			return m_entries.size( );
+		}
+
+		// index 0 is the oldest.
+		const std::string& at( std::size_t index ) const {
+			return m_entries[ index ];
+		}
+
+		// the history file's text: one command per line, oldest first.
+		std::string save( ) const;
+		void        load( const std::string& text );
+
+	private:
+		std::vector< std::string > m_entries;
+		std::size_t                m_browse{ };  // m_entries.size( ): not browsing
+	};
+
+	// FCVAR_* flags that keep a command out of the completion list, as the
+	// stock console's: hidden ones and those only development builds have.
+	inline constexpr int hidden_flags{ ( 1 << 1 ) | ( 1 << 4 ) };
+
+	struct command_entry_t {
+		std::string m_name;
+		std::string m_help;
+	};
+
+	// every console command and variable, sorted by name, matched against
+	// what's typed.
+	class Completions {
+	public:
+		void clear( ) noexcept {
+			m_entries.clear( );
+		}
+
+		// one engine entry; hidden ones are left out.
+		void add( const char* name, const char* help, int flags );
+
+		// sorts by name and drops repeated names, ignoring case; after the last add.
+		void finish( );
+
+		// what matches typed's first word, at most max, into out: names that
+		// start with it first, then names that contain it, each by name.
+		// once a space follows the word only the entry that is exactly it
+		// matches, so its help stays up while the arguments are typed.
+		// nothing for blank input.
+		std::size_t match( const char* typed, const command_entry_t** out, std::size_t max ) const;
+
+		std::size_t size( ) const noexcept {
+			return m_entries.size( );
+		}
+
+	private:
+		std::vector< command_entry_t > m_entries;
+	};
+
+	// one shown line of the log, as the screen binds it.
+	struct row_t {
+		// a slot's text with each tab as up to four spaces.
+		static constexpr std::size_t text_capacity{ console_line_t::text_capacity * 2 };
+
+		char         m_text[ text_capacity ];
+		char         m_color[ 8 ];  // "#RRGGBB"
+		std::int32_t m_kind;        // console_kind_t
+	};
+
+	// the colour a line shows in: its own for coloured prints, the theme's
+	// text and dimmed developer colours otherwise.
+	void line_color( const console_line_t& line, char ( &out )[ 8 ] ) noexcept;
+
+	// which part of the log to show. scroll counts matching lines up from
+	// the newest; anchor is the newest sequence the last view had, so a view
+	// scrolled up stays on the same lines while new ones arrive. scrolled to
+	// the top, page lines still show.
+	struct view_request_t {
+		const char*   m_filter;  // case-insensitive; empty or null shows every line
+		std::size_t   m_scroll;
+		std::uint64_t m_anchor;
+		bool          m_anchored;  // m_anchor is set
+		std::size_t   m_page;
+	};
+
+	struct view_result_t {
+		std::size_t   m_rows;      // rows filled
+		std::size_t   m_matching;  // lines that match the filter
+		std::size_t   m_scroll;    // the scroll kept on the same lines, clamped
+		std::uint64_t m_newest;    // newest sequence stored, the next anchor
+		bool          m_any;       // the log has a line
+	};
+
+	// fills rows, the newest first (the screen stacks them from the
+	// bottom), with the capacity lines that end m_scroll matching lines up
+	// from the newest. only those lines are formatted; the others are only
+	// matched.
+	view_result_t build_view( const ConsoleLog& log, const view_request_t& request, row_t* rows, std::size_t capacity );
+
+}

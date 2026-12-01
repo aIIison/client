@@ -47,4 +47,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/loading/loading_screen.cpp
   src/features/coop_lobby/coop_lobby_screen.cpp
   src/features/coop/coop_link.cpp
+  src/features/console/console.cpp
+  src/features/console/console_logic.cpp
 )

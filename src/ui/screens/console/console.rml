@@ -1,0 +1,252 @@
+<rml>
+<head>
+	<title>Console</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The client's console (#276), in place of the game's console panel,
+		bound to the 'console' data model from features/console. rows are the
+		shown lines of the game's console output, newest first, each with its
+		colour. input_before and input_after are the input line on either side
+		of the caret, filter_before and filter_after the filter's; focus is 0
+		while keys go to the input line and 1 while they go to the filter.
+		suggestions complete the first word typed. The keys, the typed text
+		and the wheel come in through the body's events; nothing here is a
+		real text field.
+	-->
+	<style>
+		body {
+			background-color: #0E0F11F2;
+		}
+
+		.header {
+			height: 72dp;
+			padding: 0dp 32dp;
+			flex-shrink: 0;
+			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.filter-box {
+			position: relative;
+			width: 320dp;
+			height: 40dp;
+			padding: 0dp 14dp 0dp 40dp;
+			box-sizing: border-box;
+			border-radius: 10dp;
+			border: 1dp #FFFFFF14;
+			background-color: #15171B;
+			line-height: 38dp;
+			font-size: 14dp;
+			color: #ECEDEF;
+			white-space: pre;
+			overflow: hidden;
+		}
+
+		.filter-box.focused {
+			border-color: #5B9DFF;
+		}
+
+		.filter-icon {
+			position: absolute;
+			left: 13dp;
+			top: 11dp;
+			width: 16dp;
+			height: 16dp;
+			image-color: #868C96;
+		}
+
+		.placeholder {
+			color: #868C96;
+		}
+
+		/* not focusable: Space and Enter stay the console's. */
+		.tool {
+			tab-index: none;
+			height: 40dp;
+			line-height: 38dp;
+			padding: 0dp 14dp;
+		}
+
+		.log {
+			position: relative;
+			flex: 1 1 0dp;
+			margin: 0dp 32dp;
+		}
+
+		/* rows come newest first: stacked from the bottom, the newest sits just
+		   above the input and older lines run off the top. */
+		.lines {
+			display: flex;
+			flex-direction: column-reverse;
+			justify-content: flex-start;
+			height: 100%;
+			padding-bottom: 8dp;
+			box-sizing: border-box;
+			overflow: hidden;
+			/* RmlUi clips only overflow past the bottom unless told to always clip. */
+			clip: always;
+		}
+
+		.line {
+			display: block;
+			flex-shrink: 0;
+			min-height: 19dp;
+			font-family: "JetBrains Mono";
+			font-size: 13dp;
+			line-height: 19dp;
+			white-space: pre-wrap;
+			word-break: break-all;
+		}
+
+		.newest {
+			position: absolute;
+			right: 0dp;
+			bottom: 12dp;
+			height: 32dp;
+			line-height: 30dp;
+			padding: 0dp 14dp;
+			border-radius: 16dp;
+			border: 1dp #5B9DFF59;
+			background-color: #15171BF2;
+			color: #ECEDEF;
+			font-size: 13dp;
+		}
+
+		.newest:hover {
+			background-color: #1D2026;
+		}
+
+		.suggestions {
+			margin: 0dp 32dp 8dp 32dp;
+			padding: 6dp;
+			border-radius: 12dp;
+			border: 1dp #FFFFFF12;
+			background-color: #15171B;
+			flex-shrink: 0;
+		}
+
+		.suggestion {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			height: 30dp;
+			padding: 0dp 10dp;
+			border-radius: 8dp;
+			font-size: 13dp;
+			line-height: 18dp;
+			white-space: nowrap;
+		}
+
+		.suggestion:hover {
+			background-color: #1D2026;
+		}
+
+		.suggestion.selected {
+			background-color: #5B9DFF1F;
+		}
+
+		.suggestion-name {
+			width: 300dp;
+			flex-shrink: 0;
+			font-family: "JetBrains Mono";
+			color: #ECEDEF;
+			overflow: hidden;
+		}
+
+		.suggestion-value {
+			width: 160dp;
+			flex-shrink: 0;
+			font-family: "JetBrains Mono";
+			color: #5B9DFF;
+			overflow: hidden;
+		}
+
+		.suggestion-help {
+			flex: 1 1 0dp;
+			color: #9BA1AB;
+			overflow: hidden;
+		}
+
+		.input {
+			height: 52dp;
+			margin: 0dp 32dp;
+			padding: 0dp 16dp;
+			flex-shrink: 0;
+			border-radius: 12dp;
+			border: 1dp #FFFFFF14;
+			background-color: #15171B;
+			line-height: 50dp;
+			font-family: "JetBrains Mono";
+			font-size: 15dp;
+			color: #ECEDEF;
+			white-space: pre;
+			overflow: hidden;
+		}
+
+		.input.focused {
+			border-color: #5B9DFF;
+		}
+
+		.prompt {
+			color: #5B9DFF;
+			margin-right: 10dp;
+		}
+
+		.caret {
+			display: inline-block;
+			width: 2dp;
+			height: 20dp;
+			vertical-align: middle;
+			background-color: #5B9DFF;
+		}
+
+		.footer {
+			height: 56dp;
+			padding: 0dp 32dp;
+			flex-shrink: 0;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="console" data-event-keydown="key(ev.key_identifier, ev.ctrl_key, ev.shift_key)" data-event-textinput="text(ev.text)">
+	<div class="row spread header">
+		<div class="row" style="gap: 16dp;">
+			<span class="title-s">Console</span>
+			<span class="body-s text-4">{{ status }}</span>
+		</div>
+		<div class="row" style="gap: 10dp;">
+			<div class="filter-box" data-class-focused="focus == 1" data-event-click="field(1)">
+				<img class="filter-icon" src="../../theme/icons/search.tga"/>
+				<span>{{ filter_before }}</span><span class="caret" data-if="focus == 1"/><span>{{ filter_after }}</span>
+				<span class="placeholder" data-if="!filtering">Filter the output</span>
+			</div>
+			<div class="button small tool" data-event-click="action('copy')">Copy</div>
+			<div class="button small tool" data-event-click="action('clear')">Clear</div>
+			<div class="button small tool" data-event-click="action('close')">Close</div>
+		</div>
+	</div>
+
+	<div class="log" data-event-mousescroll="scroll(ev.wheel_delta_y)">
+		<div class="lines">
+			<div class="line" data-for="row : rows" data-style-color="row.color">{{ row.text }}</div>
+		</div>
+		<div class="newest" data-if="scrolled" data-event-click="action('newest')">Jump to the newest line</div>
+	</div>
+
+	<div class="column suggestions" data-if="suggestions.size > 0">
+		<div class="suggestion" data-for="item, index : suggestions" data-class-selected="item.selected" data-event-click="complete(index)"><span class="suggestion-name">{{ item.name }}</span><span class="suggestion-value">{{ item.value }}</span><span class="suggestion-help">{{ item.help }}</span></div>
+	</div>
+
+	<div class="input" data-class-focused="focus == 0" data-event-click="field(0)"><span class="prompt">&gt;</span><span>{{ input_before }}</span><span class="caret" data-if="focus == 0"/><span>{{ input_after }}</span></div>
+
+	<div class="row spread footer">
+		<span class="status text-5">Commands run in the game's console, as typed there</span>
+		<div class="hints">
+			<span class="hint"><span class="kbd">Enter</span>Run</span>
+			<span class="hint"><span class="kbd">Tab</span>Complete</span>
+			<span class="hint"><span class="kbd">↑↓</span>History</span>
+			<span class="hint"><span class="kbd">PgUp</span>Scroll</span>
+			<span class="hint"><span class="kbd">Ctrl F</span>Filter</span>
+			<span class="hint"><span class="kbd">Esc</span>Close</span>
+		</div>
+	</div>
+</body>
+</rml>

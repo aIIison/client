@@ -321,6 +321,8 @@ namespace p2sr {
 			return Rml::Input::KI_LCONTROL;
 		case key_t::alt:
 			return Rml::Input::KI_LMENU;
+		case key_t::grave:
+			return Rml::Input::KI_OEM_3;
 		default:
 			return Rml::Input::KI_UNKNOWN;
 		}
@@ -877,8 +879,19 @@ namespace p2sr {
 			m_models[ model - 1 ].m_all_dirty.store( true, std::memory_order_release );
 	}
 
+	bool UiBackend::deliver_shortcut( const os::input_event_t& event ) const {
+		const key_listener_fn_t listener = m_shortcut_listener.load( std::memory_order_acquire );
+		if( !listener || ( event.m_kind != os::input_kind_t::key_down && event.m_kind != os::input_kind_t::key_up ) )
+			return false;
+
+		return listener( m_shortcut_listener_context.load( std::memory_order_relaxed ), rml_key( event.m_key ), event.m_kind == os::input_kind_t::key_down );
+	}
+
 	bool UiBackend::push_input( const os::input_event_t& event ) noexcept {
 		const bool wanted = wants_input( );
+		// with a screen open the shortcut waits for the frame, after any key capture.
+		if( !wanted && deliver_shortcut( event ) )
+			return true;
 		if( !wanted && m_key_listener && ( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::key_up ) )
 			return m_key_listener( m_key_listener_context, rml_key( event.m_key ), event.m_kind == os::input_kind_t::key_down );
 		if( !wanted && event.m_kind != os::input_kind_t::mouse_move && event.m_kind != os::input_kind_t::focus_lost )
@@ -942,8 +955,9 @@ namespace p2sr {
 		while( tail != m_input_head.load( std::memory_order_acquire ) ) {
 			const os::input_event_t& event     = m_input[ tail ];
 			const int                modifiers = static_cast< int >( event.m_modifiers );
-			// a key capture takes presses before RmlUi can act on them.
-			if( deliver_capture( event ) ) {
+			// a key capture takes presses before RmlUi can act on them, and
+			// the shortcuts before the screens.
+			if( deliver_capture( event ) || deliver_shortcut( event ) ) {
 				tail = ( tail + 1 ) % input_capacity;
 				continue;
 			}

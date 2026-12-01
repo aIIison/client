@@ -72,6 +72,7 @@ namespace p2sr::os {
 		shift,
 		control,
 		alt,
+		grave,  // ` and ~, where the console key sits on most layouts
 		count
 	};
 
