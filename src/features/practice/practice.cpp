@@ -87,12 +87,26 @@ namespace p2sr::practice {
 			                                               setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr } );
 			m_timescale_setting           = find_or_add( { timescale_setting, "client", "Practice", "Practice timescale", "The game's speed while the Timescale key has it switched on.",
 			                                               setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
-			const setting_id_t settings[]{ save, load, again, noclip, timescale, loop, save_state, load_state, m_slot_setting, m_savestate_slot_setting, m_timescale_setting };
+			// #309: the loop between two split zones, picked from the map's
+			// split set (the lists change with the map, see refresh_zones).
+			const setting_id_t split_loop = key_setting( split_loop_key_setting, "Loop between splits", "Practice mode: loop the segment between the two split zones below on this map, or stop the loop." );
+			setting_info_t     zone{ split_loop_start_setting, "client", "Practice", "Loop start split", "The split zone Loop between splits starts in, from this map's splits.",
+                                 setting_type_t::choice, 0.0, 0.0, 0.0, first_zone_choice };
+			zone.m_choices       = m_zones.start_choices( );
+			zone.m_choice_count  = SplitZones::choice_count;
+			m_loop_start_setting = find_or_add( zone );
+			zone.m_name          = split_loop_end_setting;
+			zone.m_label         = "Loop end split";
+			zone.m_description   = "The split zone that ends a pass of Loop between splits.";
+			zone.m_default_text  = next_zone_choice;
+			zone.m_choices       = m_zones.end_choices( );
+			m_loop_end_setting   = find_or_add( zone );
+			const setting_id_t settings[]{ save, load, again, noclip, timescale, loop, save_state, load_state, split_loop, m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting, m_loop_end_setting };
 			for( const setting_id_t setting : settings )
 				ok = ok && setting != invalid_setting;
 			ok = ok && keys->bind( save, &on_save_key, this ) && keys->bind( load, &on_load_key, this ) && keys->bind( again, &on_segment_key, this ) &&
 			     keys->bind( noclip, &on_noclip_key, this ) && keys->bind( timescale, &on_timescale_key, this ) && keys->bind( loop, &on_loop_key, this ) &&
-			     keys->bind( save_state, &on_savestate_save_key, this ) && keys->bind( load_state, &on_savestate_load_key, this );
+			     keys->bind( save_state, &on_savestate_save_key, this ) && keys->bind( load_state, &on_savestate_load_key, this ) && keys->bind( split_loop, &on_split_loop_key, this );
 		}
 		m_installed = true;
 		return ok;
@@ -304,7 +318,7 @@ namespace p2sr::practice {
 		return m_sources.m_teleport && m_sources.m_teleport( m_sources.m_context, &segment.m_start, &segment.m_angles, &still );
 	}
 
-	bool Practice::start_segment( const segment_t& segment, print_fn_t print, void* context ) {
+	bool Practice::start_segment( const segment_t& segment, const char* stop_control, print_fn_t print, void* context ) {
 		if( !m_sources.m_teleport ) {
 			say( print, context, "[p2sr] segment: the engine's teleport isn't available in this game session" );
 			return false;
@@ -317,8 +331,45 @@ namespace p2sr::practice {
 		}
 		if( !m_listening_frame )
 			m_listening_frame = m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
-		say( print, context, "[p2sr] segment loops: reach its end to see its time; Restart segment goes back, Loop between bookmarks ends it" );
+		char line[ 160 ];
+		std::snprintf( line, sizeof( line ), "[p2sr] segment loops: reach its end to see its time; Restart segment goes back, %s ends it", stop_control );
+		say( print, context, line );
 		return true;
+	}
+
+	void Practice::refresh_zones( const char* map ) {
+		triggers::trigger_set_t set;
+		std::string             error;
+		if( m_sources.m_user_data && map && map[ 0 ] && triggers::load_for_map( m_sources.m_user_data, map, set, error ) )
+			m_zones.set( set );
+		else
+			m_zones.clear( );
+	}
+
+	bool Practice::start_split_segment( const char* start, const char* end, print_fn_t print, void* context ) {
+		// the map's split trigger set, read once here: a zone rule's box is
+		// where the segment starts or ends. the choices follow what was read.
+		const char*             map = m_sources.m_state->m_map;
+		triggers::trigger_set_t set;
+		std::string             error;
+		if( !m_sources.m_user_data || !triggers::load_for_map( m_sources.m_user_data, map, set, error ) ) {
+			m_zones.clear( );
+			say( print, context, error.empty( ) ? "[p2sr] segment: this map has no split triggers" : ( "[p2sr] segment: " + error ).c_str( ) );
+			return false;
+		}
+		m_zones.set( set );
+
+		const triggers::rule_t *first = nullptr, *second = nullptr;
+		if( !pick_split_zones( set, start, end, first, second ) ) {
+			say( print, context, m_zones.count( ) < 2 ? "[p2sr] segment: this map's splits have fewer than two zones" : "[p2sr] segment: pick two different split zones of this map in Loop start split and Loop end split" );
+			return false;
+		}
+		segment_t segment{ };
+		segment.m_start       = zone_floor( first->m_zone );
+		segment.m_angles      = m_sources.m_state->m_player.m_angles;
+		segment.m_end_is_zone = true;
+		segment.m_zone        = second->m_zone;
+		return start_segment( segment, "Loop between splits", print, context );
 	}
 
 	void Practice::stop_segment( ) {
@@ -363,34 +414,11 @@ namespace p2sr::practice {
 			segment.m_start  = start->m_position;
 			segment.m_angles = start->m_angles;
 			segment.m_end    = end->m_position;
-			start_segment( segment, print, context );
+			start_segment( segment, "Loop between bookmarks", print, context );
 			return;
 		}
 		if( equal_without_case( verb, "splits" ) && count > 3 ) {
-			// the map's split trigger set, read once here: a zone rule's box
-			// is where the segment starts or ends.
-			triggers::trigger_set_t set;
-			std::string             error;
-			if( !triggers::load_for_map( m_sources.m_user_data, map, set, error ) ) {
-				say( print, context, error.empty( ) ? "[p2sr] segment: this map has no split triggers" : ( "[p2sr] segment: " + error ).c_str( ) );
-				return;
-			}
-			const triggers::rule_t* rules[ 2 ]{ };
-			for( const triggers::rule_t& rule : set.m_rules ) {
-				for( int which = 0; which < 2; ++which ) {
-					if( !rules[ which ] && equal_without_case( rule.m_name, arguments[ 2 + which ] ) && triggers::has_zone( rule.m_kind ) )
-						rules[ which ] = &rule;
-				}
-			}
-			if( !rules[ 0 ] || !rules[ 1 ] ) {
-				say( print, context, "[p2sr] segment: both splits must be zone triggers of this map's set (p2sr_trigger list shows them)" );
-				return;
-			}
-			segment.m_start       = zone_floor( rules[ 0 ]->m_zone );
-			segment.m_angles      = m_sources.m_state->m_player.m_angles;
-			segment.m_end_is_zone = true;
-			segment.m_zone        = rules[ 1 ]->m_zone;
-			start_segment( segment, print, context );
+			start_split_segment( arguments[ 2 ], arguments[ 3 ], print, context );
 			return;
 		}
 		say( print, context, "[p2sr] usage: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop" );
@@ -420,16 +448,24 @@ namespace p2sr::practice {
 
 	void Practice::on_mode( void* context, const mode_changed_event_t& event ) {
 		auto& practice = *static_cast< Practice* >( context );
-		if( event.m_mode != run_mode_t::run )
+		if( event.m_mode != run_mode_t::run ) {
+			practice.refresh_zones( practice.m_sources.m_state->m_map );
 			return;
+		}
 
 		// run mode: nothing of the tools may stay.
 		practice.stop_segment( );
 		practice.restore( );
 	}
 
-	void Practice::on_map( void* context, const map_loaded_event_t& ) {
-		static_cast< Practice* >( context )->stop_segment( );
+	// the zone choices follow the map, in practice mode only: run mode reads nothing.
+	void Practice::on_map( void* context, const map_loaded_event_t& event ) {
+		auto& practice = *static_cast< Practice* >( context );
+		practice.stop_segment( );
+		if( practice.m_sources.m_mode( practice.m_sources.m_context ) == run_mode_t::practice )
+			practice.refresh_zones( event.m_map );
+		else
+			practice.m_zones.clear( );
 	}
 
 	void Practice::on_save_key( void* context ) {
@@ -483,6 +519,20 @@ namespace p2sr::practice {
 			return;
 		}
 		const char* arguments[ 4 ]{ "p2sr_segment", "bookmarks", "1", "2" };
+		practice.segment( 4, arguments, &key_say, context );
+	}
+
+	// #309: the segment between the two split zones picked in Settings, or
+	// the end of the loop.
+	void Practice::on_split_loop_key( void* context ) {
+		auto& practice = *static_cast< Practice* >( context );
+		if( practice.m_loop.running( ) ) {
+			const char* arguments[ 2 ]{ "p2sr_segment", "stop" };
+			practice.segment( 2, arguments, &key_say, context );
+			return;
+		}
+		const Config& config = *practice.m_sources.m_config;
+		const char*   arguments[ 4 ]{ "p2sr_segment", "splits", config.text( practice.m_loop_start_setting ), config.text( practice.m_loop_end_setting ) };
 		practice.segment( 4, arguments, &key_say, context );
 	}
 }

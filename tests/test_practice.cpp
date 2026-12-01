@@ -11,7 +11,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace p2sr::tests {
@@ -397,7 +399,128 @@ namespace p2sr::tests {
 			return names && run && missing && loaded && off && pressed;
 		}
 
+		// a set of two entity rules around three zone rules, as a base set has them.
+		triggers::trigger_set_t zone_set( ) {
+			triggers::trigger_set_t set;
+			set.m_name = "Portal Gun";
+			set.m_maps = { "sp_a1_intro3" };
+			const struct {
+				const char*           m_name;
+				triggers::rule_kind_t m_kind;
+				float                 m_x;
+			} rules[]{
+			    { "Start", triggers::rule_kind_t::load, 0 },
+			    { "Portal Entry", triggers::rule_kind_t::zone, 100 },
+			    { "Door Trigger", triggers::rule_kind_t::entity, 0 },
+			    { "Portal Passthrough", triggers::rule_kind_t::zone, 500 },
+			    { "Ledge", triggers::rule_kind_t::zone, 900 },
+			};
+			for( const auto& entry : rules ) {
+				triggers::rule_t rule{ };
+				rule.m_name        = entry.m_name;
+				rule.m_kind        = entry.m_kind;
+				rule.m_zone        = { { entry.m_x, 0, 0 }, { 64, 64, 128 }, 0 };
+				rule.m_target_name = entry.m_kind == triggers::rule_kind_t::entity ? "door" : "";
+				rule.m_input_name  = entry.m_kind == triggers::rule_kind_t::entity ? "Open" : "";
+				set.m_rules.push_back( rule );
+			}
+			return set;
+		}
+
+		// #309: the choices list the set's zone rules after the "first" and
+		// "next" entries, and a pick resolves names and those two entries.
+		bool test_split_zones( ) {
+			const triggers::trigger_set_t set = zone_set( );
+			SplitZones                    zones;
+			const bool                    empty = zones.count( ) == 0 && std::strcmp( zones.start_choices( )[ 0 ].m_id, first_zone_choice ) == 0 &&
+			                   std::strcmp( zones.end_choices( )[ 0 ].m_id, next_zone_choice ) == 0 && !zones.start_choices( )[ 1 ].m_id;
+			zones.set( set );
+			const setting_choice_t* start  = zones.start_choices( );
+			const bool              listed = zones.count( ) == 3 && std::strcmp( start[ 1 ].m_id, "Portal Entry" ) == 0 && std::strcmp( start[ 2 ].m_label, "Portal Passthrough" ) == 0 &&
+			                    std::strcmp( zones.end_choices( )[ 3 ].m_id, "Ledge" ) == 0 && !start[ 4 ].m_id;
+
+			const triggers::rule_t *first = nullptr, *second = nullptr;
+			const bool              defaults = pick_split_zones( set, first_zone_choice, next_zone_choice, first, second ) && first->m_name == "Portal Entry" && second->m_name == "Portal Passthrough";
+			const bool              named    = pick_split_zones( set, "ledge", "Portal Entry", first, second ) && first->m_name == "Ledge" && second->m_name == "Portal Entry";
+			const bool              next     = pick_split_zones( set, "Portal Passthrough", next_zone_choice, first, second ) && second->m_name == "Ledge";
+			// the last zone has no next one; the same zone twice, an entity rule
+			// and an unknown name are no segment.
+			const bool refused = !pick_split_zones( set, "Ledge", next_zone_choice, first, second ) && !pick_split_zones( set, "Ledge", "Ledge", first, second ) &&
+			                     !pick_split_zones( set, "Door Trigger", "Ledge", first, second ) && !pick_split_zones( set, "Portal Entry", "Nowhere", first, second );
+
+			zones.clear( );
+			return empty && listed && defaults && named && next && refused && zones.count( ) == 0 && !zones.start_choices( )[ 1 ].m_id;
+		}
+
+		// #309: Loop between splits loops between the two zones picked in
+		// Settings (the map's first two by default), only in practice mode,
+		// and its second press ends the loop.
+		bool test_practice_split_loop( ) {
+			TempFolder      folder{ "split_loop" };
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( triggers::user_path( folder.path( ), "sp_a1_intro3" ) ).parent_path( ), error );
+			if( !write_file( triggers::user_path( folder.path( ), "sp_a1_intro3" ), triggers::write_set( zone_set( ) ) ) )
+				return false;
+
+			fake_engine_t    engine;
+			Events           events;
+			Config           config;
+			hotkeys::Hotkeys keys;
+			if( !keys.install( config, []( void* ) { return true; }, nullptr ) )
+				return false;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			practice_sources_t sources = fake_sources( engine, events, config );
+			sources.m_hotkeys          = &keys;
+			sources.m_user_data        = folder.path( );
+			Practice practice;
+			if( !practice.install( sources ) || !config.set_key( config.find( split_loop_key_setting ), 50 ) )
+				return false;
+			const auto press = [ & ]( ) {
+				keys.key( 50, true );
+				keys.key( 50, false );
+			};
+			const setting_id_t start = config.find( split_loop_start_setting ), end = config.find( split_loop_end_setting );
+
+			// run mode: refused, and the lists hold no zone (nothing was read).
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+			press( );
+			const bool run = !practice.looping( ) && engine.m_teleports.empty( ) && !config.info( start )->m_choices[ 1 ].m_id;
+
+			// practice mode reads the map's zones into the choices; the defaults loop
+			// from the first zone to the next one.
+			engine.m_mode = run_mode_t::practice;
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool listed = config.info( end )->m_choices[ 3 ].m_id && std::strcmp( config.info( end )->m_choices[ 3 ].m_id, "Ledge" ) == 0;
+			press( );
+			const bool defaults = practice.looping( ) && engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 100 && !engine.m_toasts.empty( ) &&
+			                      engine.m_toasts.back( ).find( "Loop between splits ends it" ) != std::string::npos;
+			press( );
+			const bool stopped = !practice.looping( );
+
+			// picked zones, and a pass timed when the player reaches the end zone.
+			engine.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			engine.m_state.m_tick              = 100;
+			if( !config.set_text( start, "Portal Passthrough" ) || !config.set_text( end, "Ledge" ) )
+				return false;
+			press( );
+			engine.m_state.m_tick              = 160;
+			engine.m_state.m_player.m_position = { 900, 0, 0 };
+			events.dispatch( frame_event_t{ 1, 0.016f, &engine.m_state } );
+			const bool picked = engine.m_teleports.size( ) == 3 && engine.m_teleports[ 1 ].m_x == 500 && engine.m_toasts.back( ).find( "1.00" ) != std::string::npos;
+			press( );
+
+			// the same zone twice says which controls to change.
+			config.set_text( end, "Portal Passthrough" );
+			press( );
+			const bool same = !practice.looping( ) && engine.m_toasts.back( ) == "segment: pick two different split zones of this map in Loop start split and Loop end split";
+			practice.remove( );
+			keys.remove( );
+			return run && listed && defaults && stopped && picked && same;
+		}
+
 		constexpr test_t tests[]{
+		    { "practice split zones", test_split_zones },
+		    { "practice split zone loop", test_practice_split_loop },
 		    { "practice bookmarks", test_bookmarks },
 		    { "practice tools savestates", test_practice_savestates },
 		    { "practice segment loop", test_segment_loop },
