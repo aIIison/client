@@ -44,6 +44,19 @@ failed, so nothing downloaded is read. `p2sr_status` names the active mode, and 
 says workshop maps are paused while the client runs. docs/re/steam_ugc.md has the sync and the signatures; Linux follows in
 [#364](https://github.com/aIIison/client/issues/364).
 
+### 2026-12-01 · maintainer · Release packages come from a version tag, as a draft
+**Decision:** testers install from packages built by CI rather than building the client. A
+version tag is the one source of the version; the release is created as a draft that a
+maintainer checks and publishes. To keep CI minutes down the release workflow runs only on `v*`
+tags and by hand, and a hand run is a dry run that publishes nothing. The installer only copies
+the client into its own folder and shows the launch option; it never touches Steam or the game.
+**Means:** [#384](https://github.com/aIIison/client/issues/384): `.github/workflows/release.yml`
+builds, tests and packages Windows and Linux and drafts the release with `SHA256SUMS.txt`;
+`build.yml` no longer runs on tags or packages. CMake takes the version from `P2SR_VERSION`
+(`0.0.0-dev` otherwise) and writes `version.txt`; `package.ps1` names the packages after it and
+adds `install.ps1` and `Install.cmd`; *Settings > About* shows the version and the client folder.
+docs/releasing.md says how a release is cut; the README's install section describes the packages.
+
 ### 2026-12-01 · maintainer · p2boost's DXVK is an option loaded from the client folder
 **Decision:** p2boost's tested DXVK build becomes a setting that is off by default and not yet
 approved for runs. It is loaded at start from the client's own folder before the game would load

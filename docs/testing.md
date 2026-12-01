@@ -37,6 +37,8 @@ run's folder, so that default is `<run folder>/P2SR Client` (`p2sr-client` on Li
 the player's own. `tests/game/history.ps1` uses it to check the run history across a restart (#354).
 `tests/game/newer_dxvk.ps1` uses it to check which `dxvk_d3d9.dll` the game loads with *Newer DXVK*
 on and off, and that nothing in the game's `bin/` changes (#383).
+With `-Build` set to an extracted release package (docs/releasing.md), it installs and boots the
+package the way a tester would.
 
 ## What the run does
 

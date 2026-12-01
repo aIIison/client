@@ -11,6 +11,7 @@
 #include "render_hook.h"
 #include "config.h"
 #include "store.h"
+#include "settings/about_page.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
@@ -25,6 +26,7 @@
 #include "text.h"
 #include "ui.h"
 #include "ui_backend.h"
+#include "version.h"
 #include "window.h"
 
 #include <RmlUi/Core/Input.h>
@@ -1411,6 +1413,29 @@ namespace p2sr::tests {
 			       document.find( "Fullgame" ) == std::string::npos;
 		}
 
+		// #384: Settings > About shows the client's version and folder, joins
+		// the navigation once even when installed again, and its document
+		// binds both.
+		bool test_settings_about( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen screen( config, ui );
+			settings::AboutPage      about;
+			if( !screen.install( ) || !about.install( ui, screen, version( ), "C:/Programs/P2SR Client" ) )
+				return false;
+
+			const bool shown = std::strcmp( about.version( ), ( std::string{ "Version " } + version( ) ).c_str( ) ) == 0 && std::strcmp( about.folder( ), "C:/Programs/P2SR Client" ) == 0;
+			const bool page  = screen.page_count( ) == 1 && std::strcmp( screen.pages( )[ 0 ].m_id, "about" ) == 0 && std::strcmp( screen.pages( )[ 0 ].m_label, "About" ) == 0;
+			const bool again = about.install( ui, screen, version( ), "" ) && screen.page_count( ) == 1;
+			about.remove( );
+
+			const std::string document = read_text( fixture_path( "../src/ui/screens/settings/about.rml" ) );
+			const bool        bound    = document.find( "data-model=\"about\"" ) != std::string::npos && document.find( "{{ version }}" ) != std::string::npos &&
+			                   document.find( "{{ folder }}" ) != std::string::npos;
+
+			return shown && page && again && bound;
+		}
+
 		// #327: every page under the navigation shows one sub-section at a
 		// time, as the list does. each page's model keeps its own; opening a
 		// page starts it at the one asked for (the first by default), and a
@@ -1773,6 +1798,7 @@ namespace p2sr::tests {
 		    { "settings dropdown", test_settings_dropdown },
 		    { "settings no profiles", test_settings_no_profiles },
 		    { "settings subsections", test_settings_subsections },
+		    { "settings about", test_settings_about },
 		    { "settings steps", test_settings_steps },
 		    { "display formats", test_display_formats },
 		    { "menu view", test_menu_view },
