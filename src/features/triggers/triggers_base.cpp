@@ -149,7 +149,7 @@ namespace p2sr::triggers {
 		if( updates == invalid_setting )
 			updates = config.add( { update_setting, "client", "Triggers", "Update the community trigger sets",
 			                        "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.",
-			                        setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, false } );
+			                        setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 		return updates == invalid_setting || config.toggle( updates );
 	}
 

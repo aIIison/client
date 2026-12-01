@@ -294,8 +294,7 @@ namespace p2sr::timer {
 				                     0.0,
 				                     0.0,
 				                     0.0,
-				                     comparison_id( comparison_t::personal_best ),
-				                     false };
+				                     comparison_id( comparison_t::personal_best ) };
 				info.m_choices      = comparison_choices( );
 				info.m_choice_count = comparison_count;
 				m_compare_setting   = config->add( info );

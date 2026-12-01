@@ -22,29 +22,6 @@ namespace p2sr {
 		const char* m_label;  // shown to the player
 	};
 
-	// the three setting profiles; per-profile settings keep one value each.
-	enum class config_profile_t : std::uint8_t {
-		challenge_mode,
-		fullgame,
-		practice,
-		count
-	};
-
-	inline constexpr std::size_t config_profile_count{ static_cast< std::size_t >( config_profile_t::count ) };
-
-	inline const char* config_profile_name( config_profile_t profile ) noexcept {
-		switch( profile ) {
-		case config_profile_t::challenge_mode:
-			return "challenge_mode";
-		case config_profile_t::fullgame:
-			return "fullgame";
-		case config_profile_t::practice:
-			return "practice";
-		default:
-			return "unknown";
-		}
-	}
-
 	// everything the settings screen and mods need to list and edit a setting.
 	// plain data; every string must outlive the Config (string literals, or a
 	// mod's own storage while it is loaded).
@@ -59,7 +36,6 @@ namespace p2sr {
 		double         m_minimum;       // integer and decimal only
 		double         m_maximum;       // integer and decimal only
 		const char*    m_default_text;  // text default; null means empty
-		bool           m_per_profile;   // one value per profile instead of one shared value
 
 		// choice only. the list outlives the Config and is read live, so its
 		// owner may change it: an entry with a null m_id ends the list early
@@ -72,7 +48,7 @@ namespace p2sr {
 	using setting_id_t = std::uint32_t;
 	inline constexpr setting_id_t invalid_setting{ 0xFFFFFFFFu };
 
-	// typed settings with defaults, profiles and change notification. used on
+	// typed settings with defaults and change notification. used on
 	// the game thread; reads are an index lookup, cheap enough for the frame
 	// path. files live in the user data folder, never in the game install.
 	class Config {
@@ -108,7 +84,7 @@ namespace p2sr {
 		// null for an unknown id.
 		const setting_info_t* info( setting_id_t setting ) const noexcept;
 
-		// the active profile's value; the type's zero for a wrong type or id.
+		// the value; the type's zero for a wrong type or id.
 		bool         toggle( setting_id_t setting ) const noexcept;
 		std::int32_t integer( setting_id_t setting ) const noexcept;
 		float        decimal( setting_id_t setting ) const noexcept;
@@ -117,21 +93,16 @@ namespace p2sr {
 		// valid until the setting changes; never null.
 		const char* text( setting_id_t setting ) const noexcept;
 
-		// set the active profile's value (or the shared one). false for a wrong
-		// type or id, or a value out of range; nothing is clamped.
+		// false for a wrong type or id, or a value out of range; nothing is
+		// clamped.
 		bool set_toggle( setting_id_t setting, bool value );
 		bool set_integer( setting_id_t setting, std::int32_t value );
 		bool set_decimal( setting_id_t setting, float value );
 		bool set_key( setting_id_t setting, std::int32_t value );
 		bool set_text( setting_id_t setting, const char* value );
 
-		// back to the default in the active profile.
+		// back to the default.
 		bool reset( setting_id_t setting );
-
-		config_profile_t profile( ) const noexcept;
-
-		// switch profiles; listeners hear about every setting whose value changed.
-		void set_profile( config_profile_t profile );
 
 		// called after a setting's value changed, on the game thread. false when
 		// the listener is null, already added, or the table is full.

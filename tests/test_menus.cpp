@@ -214,7 +214,7 @@ namespace p2sr::tests {
 			Config             config;
 			Events             events;
 			fullgame_log_t     log;
-			const setting_id_t setting = config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category, false } );
+			const setting_id_t setting = config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category } );
 
 			fullgame::FullgameScreen            screen;
 			fullgame::FullgameScreen::sources_t sources{ };

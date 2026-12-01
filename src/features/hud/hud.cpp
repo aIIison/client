@@ -117,7 +117,7 @@ namespace p2sr::hud {
 				if( existing != invalid_setting )
 					return existing;
 
-				setting_info_t info{ keep_text( name ), "client", "HUD", keep_text( element.m_label + label ), keep_text( description ), type, value, minimum, maximum, text, false };
+				setting_info_t info{ keep_text( name ), "client", "HUD", keep_text( element.m_label + label ), keep_text( description ), type, value, minimum, maximum, text };
 				if( type == setting_type_t::choice ) {
 					info.m_choices      = anchor_choices( );
 					info.m_choice_count = anchor_count;
@@ -397,7 +397,7 @@ namespace p2sr::hud {
 			if( m_hold == invalid_setting )
 				m_hold = config->add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown",
 				                        "Keeps every press lit on the inputs element for at least this many milliseconds, so a one-tick press such as a scroll-wheel jump is easy to see. 0 shows the game's ticks exactly.",
-				                        setting_type_t::integer, static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr, false } );
+				                        setting_type_t::integer, static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr } );
 		}
 
 		if( Events* events = sources.m_events ) {

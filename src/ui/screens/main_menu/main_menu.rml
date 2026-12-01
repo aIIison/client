@@ -92,7 +92,7 @@
 			</div>
 			<div class="menu-item" data-class-selected="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">
 				<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, profiles</div></div>
+				<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, mods</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 4"/>
 			</div>
 			<div class="menu-separator"/>

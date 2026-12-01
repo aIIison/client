@@ -2,6 +2,7 @@
 
 #include "text.h"
 
+#include <algorithm>
 #include <climits>
 #include <cmath>
 #include <cstdio>
@@ -112,18 +113,8 @@ namespace p2sr {
 		return true;
 	}
 
-	int config_section( const std::string& name ) noexcept {
-		if( name == config_shared_section )
-			return 0;
-
-		for( std::size_t profile = 0; profile < config_profile_count; ++profile )
-			if( name == config_profile_name( static_cast< config_profile_t >( profile ) ) )
-				return static_cast< int >( profile ) + 1;
-		return -1;
-	}
-
 	config_parse_t parse_config( const std::string& text, config_document_t& document ) {
-		document = { 0, { }, {} };
+		document = { 0, {} };
 
 		std::size_t position = 0;
 		if( text.compare( 0, 3, "\xEF\xBB\xBF" ) == 0 )
@@ -131,9 +122,9 @@ namespace p2sr {
 
 		// keep reading after a bad line: a newer file's version decides
 		// first, so it is left alone instead of being called corrupt.
-		bool        malformed{ };
-		bool        versioned{ };
-		std::string section;
+		bool malformed{ };
+		bool versioned{ };
+		bool skipping{ };
 		while( position <= text.size( ) ) {
 			std::size_t end = text.find( '\n', position );
 			if( end == std::string::npos )
@@ -152,9 +143,12 @@ namespace p2sr {
 				continue;
 			}
 
+			// a version 1 profile section: [shared] and [challenge_mode] keep
+			// their values, [fullgame] and [practice] are skipped.
 			if( line[ 0 ] == '[' ) {
-				section = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks ) : std::string{ };
-				if( config_section( section ) < 0 )
+				const std::string section = line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks ) : std::string{ };
+				skipping                  = section == "fullgame" || section == "practice";
+				if( !skipping && section != "shared" && section != "challenge_mode" )
 					malformed = true;
 				continue;
 			}
@@ -165,7 +159,7 @@ namespace p2sr {
 				continue;
 			}
 
-			config_line_t     entry{ section, trim( line.substr( 0, equals ), blanks ), { }, false };
+			config_line_t     entry{ trim( line.substr( 0, equals ), blanks ), { }, false };
 			const std::string raw = trim( line.substr( equals + 1 ), blanks );
 			if( !config_name_valid( entry.m_name.c_str( ) ) ) {
 				malformed = true;
@@ -185,21 +179,28 @@ namespace p2sr {
 				entry.m_value = raw;
 			}
 
-			// before any section: the file's own header.
-			if( section.empty( ) ) {
+			// the file's own version; version 1's profile line is ignored.
+			if( entry.m_name == "version" ) {
 				double version{ };
-				if( entry.m_name == "version" && !entry.m_quoted && parse_integer( entry.m_value, version ) && version >= 1 ) {
+				if( !entry.m_quoted && parse_integer( entry.m_value, version ) && version >= 1 ) {
 					document.m_version = static_cast< std::uint32_t >( version );
 					versioned          = true;
-				} else if( entry.m_name == "profile" && config_section( entry.m_value ) > 0 ) {
-					document.m_profile = entry.m_value;
 				} else {
 					malformed = true;
 				}
 				continue;
 			}
+			if( skipping || entry.m_name == "profile" )
+				continue;
 
-			document.m_lines.push_back( std::move( entry ) );
+			// a later line for a name replaces the earlier one.
+			const auto same = std::find_if( document.m_lines.begin( ), document.m_lines.end( ), [ & ]( const config_line_t& other ) {
+				return other.m_name == entry.m_name;
+			} );
+			if( same != document.m_lines.end( ) )
+				*same = std::move( entry );
+			else
+				document.m_lines.push_back( std::move( entry ) );
 		}
 
 		if( versioned && document.m_version > config_file_version )
@@ -213,29 +214,16 @@ namespace p2sr {
 	std::string format_config( const config_document_t& document ) {
 		std::string text;
 		text += "# P2SR Client settings. The client rewrites this file when settings change;\n";
-		text += "# edit it while the game is closed. [shared] applies to every profile, the\n";
-		text += "# other sections hold per-profile values. Text is in double quotes.\n";
-		text += "version = " + std::to_string( document.m_version ) + "\n";
-		if( !document.m_profile.empty( ) )
-			text += "profile = " + document.m_profile + "\n";
-
-		for( int section = 0; section <= static_cast< int >( config_profile_count ); ++section ) {
-			const char* name = section == 0 ? config_shared_section : config_profile_name( static_cast< config_profile_t >( section - 1 ) );
-			text += "\n[";
-			text += name;
-			text += "]\n";
-			for( const config_line_t& line : document.m_lines ) {
-				if( config_section( line.m_section ) != section )
-					continue;
-
-				text += line.m_name;
-				text += " = ";
-				if( line.m_quoted )
-					escape( line.m_value, text );
-				else
-					text += line.m_value;
-				text += '\n';
-			}
+		text += "# edit it while the game is closed. Text is in double quotes.\n";
+		text += "version = " + std::to_string( document.m_version ) + "\n\n";
+		for( const config_line_t& line : document.m_lines ) {
+			text += line.m_name;
+			text += " = ";
+			if( line.m_quoted )
+				escape( line.m_value, text );
+			else
+				text += line.m_value;
+			text += '\n';
 		}
 
 		return text;

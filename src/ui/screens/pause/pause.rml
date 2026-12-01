@@ -81,7 +81,7 @@
 		</div>
 		<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
 			<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, profiles</div></div>
+			<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, mods</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 2"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">

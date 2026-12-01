@@ -379,6 +379,10 @@ What each minor version added:
 | 1.0 | The first API |
 | 1.1 | The client's own timers for challenge mode and fullgame: `TIMER_START`, `TIMER_SPLIT` (trigger splits flagged), `TIMER_RESET` and `TIMER_FINISH` events, `timer_ticks` (the live time, loads excluded) and `set_status` (a line next to the mod on the Mods page and in `p2sr_status`) (#169) |
 
+`p2sr_setting_info_t::m_per_profile` is ignored: the client has no setting profiles any more, so
+every setting keeps one value in every game mode (#337). The field stays so the struct keeps its
+layout; leave it zero.
+
 The mod's own `version` is yours: bump it however you like.
 
 ## Run legality

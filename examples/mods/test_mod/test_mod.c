@@ -165,7 +165,9 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	setting.m_default     = 3;
 	setting.m_minimum     = 0;
 	setting.m_maximum     = 10;
+	setting.m_per_profile = P2SR_TRUE; /* ignored since profiles went (#337): still one value */
 	g_jumps               = api->add_setting( mod, &setting );
+	setting.m_per_profile = P2SR_FALSE;
 	failures += g_jumps == P2SR_INVALID_SETTING;
 
 	setting.m_name         = "enabled";

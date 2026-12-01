@@ -109,7 +109,6 @@ namespace p2sr::settings {
 		bool          m_listening{ };
 
 		// bound scalars.
-		std::int32_t m_profile{ };
 		std::int32_t m_section{ };
 		bool         m_capturing{ };
 		char         m_query[ 64 ]{ };

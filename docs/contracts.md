@@ -30,7 +30,7 @@ Rules that hold for every contract:
 | `core/events.h` | typed game events and the listener table | 0.3 (#3); fired by the engine bridge (#8) | timer (#12), demos (#13), HUD (#14), triggers (#28), coop (#27, 3.12), mod API (#20, #23) |
 | `engine/game_state.h` | the per-tick snapshot | engine bridge (#8) | timer (#12), HUD (#14), triggers (#28), ghost (3.4), mod API (#20) |
 | `engine/game_profile.h` | `game::profile_t`, aggregating each area's signatures | 0.3 (#3); each hooking area fills its own struct | engine (#8), platform (#7), fixes (#21), frontend (#16) |
-| `core/config.h` | typed settings, profiles, change listeners | data layer (#9), in `data/config.cpp` | settings screen (#15), HUD (#14), every feature, mod API (#20) |
+| `core/config.h` | typed settings, change listeners | data layer (#9), in `data/config.cpp` | settings screen (#15), HUD (#14), every feature, mod API (#20) |
 | `data/store.h` | attempts, PBs, splits, sessions, demo index, board cache, mod key/values | data layer (#9), in `data/store.cpp` | timer (#12), demos (#13), CM browser (3.1), attempts (3.2), main menu (#11), leaderboard (#24), mod API (#20) |
 | `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
 | `os/os.h` | pages, protection, modules, dynamic loading, paths, threads | 0.6 (#17), in `os/os_windows.cpp` and `os/os_linux.cpp` | `memory/`, `engine/`, boot (#6, #19), mod loader (#23), leaderboard (#24), every area that needs the OS |
@@ -175,15 +175,19 @@ Typed settings that carry their own description, so the settings screen (#15) an
 them without hand-written rows.
 
 - `setting_info_t`: name, owner (`"client"` or a mod id), section, label, one-sentence
-  description, `setting_type_t` (`toggle`, `integer`, `decimal`, `text`, `key`), default,
-  minimum, maximum, default text, and whether it keeps one value per profile.
-- `config_profile_t`: `challenge_mode`, `fullgame`, `practice`.
+  description, `setting_type_t` (`toggle`, `integer`, `decimal`, `text`, `key`, `choice`),
+  default, minimum, maximum, default text, and a choice setting's list.
 - `Config`: `load( folder )` (a missing or corrupt file keeps the defaults; values for settings
   not added yet are applied when they are), `save( )` (written on a worker), `add( info )`,
   `find( name )`, `count( )`, `info( id )`, typed getters `toggle` / `integer` / `decimal` /
   `key` / `text`, typed setters that reject a wrong type or an out-of-range value instead of
-  clamping, `reset( id )`, `profile( )` / `set_profile( )`, and `add_listener` /
-  `remove_listener` (function pointer plus context, called after a value changes).
+  clamping, `reset( id )`, and `add_listener` / `remove_listener` (function pointer plus
+  context, called after a value changes).
+
+Every setting has one value, the same in every game mode; there are no setting profiles (#337).
+What differs by mode is the HUD, through per-mode HUD layouts (#336). A config file written
+with profiles still loads: its challenge mode values are kept and the next save drops the
+sections.
 
 Each feature adds its settings while it installs. The model, the file format and the save
 worker are implemented in `data/config.cpp` and `data/config_file.cpp` (task 1.4, #9).
