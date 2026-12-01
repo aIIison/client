@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Our own console replaces the game's
+**Decision:** the game's console is hard to use, so the client draws its own console screen. It
+shows the game's console output and runs commands through the game's console behind the scenes;
+the stock console window is no longer shown.
+**Means:** #276. Output capture and hiding the stock console are hooks in `engine/` or
+`frontend/`; the screen is a feature with its own ui_sandbox mode. Dev commands, test scripts, the
+net console and `-condebug` keep working unchanged. Players still never need a console (entry
+below).
+
 ### 2026-11-30 · maintainer · Players never need the console
 **Decision:** every feature, option and action a player uses must be reachable from the client's
 own menus (settings rows, screen buttons, key binds). The console is for development, testing and
