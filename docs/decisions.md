@@ -34,6 +34,14 @@ setting the portal gun field of view.
 on by default, `allowed`, fails closed and is listed by `p2sr_status`, with no row in Settings.
 The Video page's *Portal gun field of view* row sets `cl_viewmodelfov` (40 to 90).
 
+### 2026-12-01 · maintainer · One consistent look, and nothing pops
+**Decision:** the screens must agree with each other on how they show things, such as chamber
+numbers with two digits everywhere. Every visible change is animated, either a fade or a tween;
+nothing appears, disappears or jumps abruptly.
+**Means:** a hard rule in AGENTS.md. [#331](https://github.com/aIIison/client/issues/331) audits
+every screen, adds shared formatters and theme transitions, and writes the rules into a UI
+section of docs/style.md. UI work in flight follows the rule now.
+
 ### 2026-12-01 · maintainer · Console arrows walk the suggestions
 **Decision:** while the console shows suggestions for what's typed, the arrow keys move through
 them, the same way Tab does.
