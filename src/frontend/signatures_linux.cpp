@@ -42,11 +42,13 @@ namespace p2sr::game {
 			// row stays unavailable and the stock coop lobby stays
 			// (docs/re/coop_lobby.md).
 
-			// the console's takeover has no Linux values yet (#287): GCC's
-			// destructor pair may move the slots, and engine.so and client.so
-			// aren't checked. the console key still opens the client's
-			// console; only a scripted showconsole or -console shows the
-			// game's panel (docs/re/console.md).
+			// the console's takeover (#287, docs/re/console.md): one slot later
+			// than on Windows in both interfaces, after GCC's destructor pair.
+			signatures.engine_vgui_show_console_slot = 17;
+			signatures.game_console_interface        = "GameConsole004";
+			signatures.game_console_activate_slot    = 2;
+			signatures.game_console_hide_slot        = 4;
+			signatures.game_console_is_visible_slot  = 6;
 			return signatures;
 		}
 
