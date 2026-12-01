@@ -17,6 +17,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/projected_shadow_cache.cpp
   src/fixes/queued_frames.cpp
   src/fixes/shadow_depth_reuse.cpp
+  src/fixes/ugc_download_guard.cpp
   src/fixes/vgui_screen_cache.cpp
   src/fixes/vgui_screen_shadow_skip.cpp
   src/fixes/xinput_throttle.cpp

@@ -164,6 +164,8 @@ namespace p2sr::game {
 
 			// not ported (docs/re/coop_hud.md): hide_coop_score and
 			// hide_sar_chat (#347); no client.so was at hand for #335.
+			// not ported (docs/re/steam_ugc.md): ugc_download_guard (#364);
+			// no client.so was at hand for #193.
 			// not ported (docs/re/fixes.md, "Linux"): frame_queue_depth (#216).
 			// shadow_depth_reuse and shadow_depth_fps install only with
 			// shadow_cache. partner_view_fps and vgui_screen_fps are
