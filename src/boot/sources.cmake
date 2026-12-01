@@ -16,7 +16,9 @@ list(APPEND P2SR_BOOT_SOURCES
 )
 
 # the boot step's portable logic (command line, Steam library files) also goes
-# into the static library, so the tests run it without the game.
+# into the static library, so the tests run it without the game. the core
+# loads the bundled DXVK from there while p2sr.exe starts.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/boot/boot_launch.cpp
+  src/boot/bundled_dxvk.cpp
 )

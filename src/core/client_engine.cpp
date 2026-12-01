@@ -1,5 +1,6 @@
 #include "client.h"
 
+#include "bundled_dxvk.h"
 #include "callback.h"
 #include "console.h"
 #include "ui_backend.h"
@@ -14,6 +15,19 @@ namespace p2sr {
 		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
 			static_cast< const Client* >( client )->print_status( print, context );
 		}
+	}
+
+	// the bundled DXVK loads now or not at all: the engine, and the game's
+	// own DXVK with it, loads after the client starts. from here its row says
+	// whether this run renders through it, which the run badge reads; its
+	// setting says what the next start loads. the row stays switchable, and
+	// a failure leaves the game's own DXVK and says why in p2sr_status.
+	void Client::install_bundled_dxvk( ) {
+		int&        row = m_features[ static_cast< std::size_t >( feature_t::newer_dxvk ) ];
+		std::string problem;
+		row = row && boot::load_bundled_dxvk( core_folder( ), problem ) ? 1 : 0;
+		require( feature_t::newer_dxvk, true, "" );
+		require( problem.empty( ), ( "newer_dxvk: " + problem + "; the game's own DXVK runs" ).c_str( ) );
 	}
 
 	void Client::install_engine( ) {

@@ -5,6 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'lib/dxvk.ps1')
 
 $platform = if ($IsLinux) { 'linux-x86' } else { 'win32' }
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
@@ -36,6 +37,8 @@ foreach ($folder in 'ui', 'triggers', 'mods') {
     if (-not (Test-Path -LiteralPath $source)) { throw "$folder was not found in $BuildDirectory; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force
 }
+# the newer DXVK the Newer DXVK setting loads (#383).
+Copy-BundledDxvk -Repository $repo -ClientFolder $stage
 Copy-Item -LiteralPath (Join-Path $repo 'README.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt') -Force
@@ -48,7 +51,8 @@ Compress-Archive -LiteralPath $stageItems -DestinationPath $Output -Force
 $hash = (Get-FileHash -LiteralPath $Output -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $(Split-Path -Leaf $Output)" | Set-Content -LiteralPath "$Output.sha256" -Encoding ascii
 Write-Host "Packaged $Output"
-Write-Host "Layout: $boot, $core, ui/, triggers/, mods/, p2sr.png, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"
+$dxvkLayout = if ($IsLinux) { '' } else { ' dxvk/,' }
+Write-Host "Layout: $boot, $core, ui/, triggers/, mods/,$dxvkLayout p2sr.png, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"
 
 # the mod SDK: sdk/, the MIT-licensed example mods and the mod docs, in the
 # repository's layout so the examples' CMake finds sdk/ and the docs' links work.

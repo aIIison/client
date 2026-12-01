@@ -14,6 +14,7 @@ in the files named in each section.
 | FreeType | 2.15.0 | `third_party/freetype/` | FreeType License (FTL) |
 | SQLite | 3.54.1 | `third_party/sqlite/` | Public domain |
 | DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
+| DXVK (binary, Windows) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/` | zlib |
 | Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
@@ -127,6 +128,30 @@ of the Portal 2 install the task was done on.
   notes in `third_party/dxvk_native_headers/directx/COPYING.MinGW-w64.txt`. LGPL-2.1-or-later is
   compatible with GPL-3.0, and MinGW-w64 notes that these headers contain only data structure
   definitions, short macros and short inline functions.
+
+## DXVK 3.0.2 (binary, Windows)
+
+The *Newer DXVK* setting's renderer (#383): p2boost's tested build, loaded by the client from its
+own folder instead of the game's `bin/dxvk_d3d9.dll`, which is never replaced
+([docs/performance.md](docs/performance.md#newer-dxvk-newer_dxvk)). It is the one third-party
+binary the client ships, and it isn't in the repository: `scripts/lib/dxvk.ps1` downloads it
+when `scripts/install.ps1` or `scripts/package.ps1` runs.
+
+- **Source:** https://github.com/doitsujin/dxvk/releases/download/v3.0.2/dxvk-3.0.2.tar.gz, the
+  official release archive, built by DXVK's project from the `v3.0.2` tag (commit
+  `6b20f622a77b87b2921fe5d2c1774d2f2ba3e9b7`)
+- **SHA-256 of the archive:** `9c538924110a7cdef871ca36dee218c0774124374ffdeb38af4b76be55bdf7c2`
+- **SHA-256 of `x32/d3d9.dll`:** `44a2e749694128710cce3a545c954bd9d986dd6a8ea61bb08d931c2ef0190488`,
+  the one replacement p2boost accepts and measured
+- **Verified:** DXVK publishes no checksum. The script refuses an archive or DLL whose hash
+  differs from the two above; the DLL hash is the one p2boost's release checks.
+- **Shipped:** the archive's `x32/d3d9.dll`, byte-for-byte, as `dxvk/dxvk_d3d9.dll` in the
+  client folder, with DXVK's license as `dxvk/LICENSE.txt`. Nothing else from the archive.
+- **License:** zlib/libpng license. The release archive has no license text, so the script copies
+  DXVK's `LICENSE` from the same tag, which is already vendored as
+  `third_party/dxvk_native_headers/LICENSE` (SHA-256
+  `a5cb1a6ded7d2d7e92d550ba28edd21be2d1d4044662b399887351023e30ce64`). The zlib license is
+  compatible with GPL-3.0 and only asks that the notice stay with the binary.
 
 ## Inter 4.1 (font)
 

@@ -197,6 +197,10 @@ namespace p2sr {
 		// loading screen, the load hooks, the popups and the menu cursor.
 		void install_engine( );
 
+		// client_engine.cpp: the newer DXVK from the client folder (#383),
+		// before the engine loads the game's own.
+		void install_bundled_dxvk( );
+
 		// client_engine.cpp: the first frame, with the engine up: the engine
 		// bridge's savestate redirect (#208) goes in, or the row goes off.
 		void install_savestates( );
