@@ -114,6 +114,14 @@ namespace p2sr::game {
 		std::size_t game_console_activate_slot{ };
 		std::size_t game_console_hide_slot{ };
 		std::size_t game_console_is_visible_slot{ };
+
+		// the leaderboard guard (#326, docs/re/frontend.md, "The challenge
+		// mode leaderboard upload"): matchmaking's
+		// PlayerLocal::UpdateLeaderboardData( KeyValues* ), where the
+		// server's write_leaderboard reaches the game's Steam leaderboard
+		// upload. hooked through its one vtable slot. null: an illegal
+		// finish can't be kept from the boards, and p2sr_status says so.
+		const char* player_local_update_leaderboard{ };
 	};
 
 	// Portal 2's values for the running OS.

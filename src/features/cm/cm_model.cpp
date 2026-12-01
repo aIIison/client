@@ -18,20 +18,6 @@ namespace p2sr::cm {
 		constexpr std::int32_t bar_base      = 28;
 		constexpr float        bar_range     = 66.0f;
 
-		// the gap to the WR, when both times exist.
-		bool format_gap( std::int32_t pb_ticks, std::int32_t world_record_ticks, char* buffer, std::size_t size, bool& behind ) noexcept {
-			std::int64_t gap{ };
-			behind = false;
-			if( pb_ticks == no_time || world_record_ticks == no_time || !timer::delta_centiseconds( pb_ticks, world_record_ticks, gap ) ) {
-				copy_text( buffer, size, none_text );
-				return false;
-			}
-
-			timer::format_delta_centiseconds( gap, buffer, size );
-			behind = gap > 0;
-			return true;
-		}
-
 		board_entry_t lookup( const board_source_t& board, const char* map ) {
 			board_entry_t entry{ no_time, 0 };
 			if( !board.m_lookup || !board.m_lookup( board.m_context, map, entry ) )
@@ -71,6 +57,30 @@ namespace p2sr::cm {
 			return mode == cm_mode_t::coop ? "Coop course" : "Chapter";
 		}
 
+	}
+
+	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind ) noexcept {
+		std::int64_t gap{ };
+		behind = false;
+		if( ticks == no_time || reference == no_time || !timer::delta_centiseconds( ticks, reference, gap ) ) {
+			copy_text( buffer, size, none_text );
+			return false;
+		}
+
+		timer::format_delta_centiseconds( gap, buffer, size );
+		behind = gap > 0;
+		return true;
+	}
+
+	void format_eyebrow( std::int32_t index, char* buffer, std::size_t size ) noexcept {
+		if( index < 0 || static_cast< std::size_t >( index ) >= cm_map_count ) {
+			copy_text( buffer, size, "" );
+			return;
+		}
+
+		const cm_map_t& map = cm_maps[ index ];
+		std::snprintf( buffer, size, "Chamber %02u \xC2\xB7 %s %u", static_cast< unsigned >( chamber_number( static_cast< std::size_t >( index ) ) ), chapter_kind( map.m_mode ),
+		               static_cast< unsigned >( map.m_chapter ) );
 	}
 
 	void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept {
@@ -237,8 +247,7 @@ namespace p2sr::cm {
 
 		const cm_map_t& map = cm_maps[ index ];
 		detail.m_index      = index;
-		std::snprintf( detail.m_eyebrow, sizeof( detail.m_eyebrow ), "Chamber %02u \xC2\xB7 %s %u", static_cast< unsigned >( chamber_number( static_cast< std::size_t >( index ) ) ),
-		               chapter_kind( map.m_mode ), static_cast< unsigned >( map.m_chapter ) );
+		format_eyebrow( index, detail.m_eyebrow, sizeof( detail.m_eyebrow ) );
 		copy_text( detail.m_name, map.m_name );
 
 		// PB, where it comes from, and what the boards say.

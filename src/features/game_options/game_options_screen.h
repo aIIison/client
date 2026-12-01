@@ -41,6 +41,10 @@ namespace p2sr::game_options {
 		// closes whichever page shows.
 		void close( );
 
+		// shows one sub-section of the page (its index on the page, as the
+		// navigation's section( index ) does) and ends a search.
+		bool select_section( std::int32_t section );
+
 		// whether one of the pages shows.
 		bool showing( ) const noexcept;
 
@@ -77,10 +81,13 @@ namespace p2sr::game_options {
 		settings::SettingsScreen* m_settings{ };
 		ui_model_t                m_handle{ invalid_model };
 
-		// bound scalars: the page showing, its id and title.
+		// bound scalars: the page showing and its id, the search and
+		// how many of the page's options it lists. the sub-section shown is
+		// the navigation's ("subsection", SettingsScreen::bind_navigation).
 		std::int32_t m_page{ };
 		char         m_page_id[ 16 ]{ "video" };
-		char         m_title[ 16 ]{ "Video" };
+		char         m_query[ 64 ]{ };
+		std::int32_t m_matches{ };
 		bool         m_capturing{ };
 	};
 }

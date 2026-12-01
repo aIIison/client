@@ -50,16 +50,23 @@ namespace p2sr::settings {
 		bool add_page( const char* id, const char* label, const char* screen );
 
 		// a page's document shows the same navigation: this binds the pages
-		// ("pages") and the events "settings( )" and
-		// "page( index )" into the page's own data model. false when the UI
-		// refused them.
+		// ("pages"), the page's sub-section shown ("subsection", listed under
+		// the page by its document as the list's sections are) and the events
+		// "settings( )", "page( index )" and "subsection( index )" into the
+		// page's own data model. false when the UI refused them.
 		bool bind_navigation( ui_model_t model );
 
 		// before the page destroys that model.
 		void unbind_navigation( ui_model_t model ) noexcept;
 
-		// open the list (-1) or a page, closing whichever was showing.
-		bool show( std::int32_t page );
+		// open the list (-1) or a page, closing whichever was showing. a page
+		// opens at that sub-section (its first by default).
+		bool show( std::int32_t page, std::int32_t subsection = 0 );
+
+		// the sub-section a page's model shows, as its "subsection( index )"
+		// event sets it; -1 for a model without the navigation.
+		void         set_subsection( ui_model_t model, std::int32_t subsection );
+		std::int32_t subsection( ui_model_t model ) noexcept;
 
 		// the "Edit layout" button on the HUD section's heading: open runs the
 		// HUD layout editor (#189). null takes the button away.
@@ -117,10 +124,22 @@ namespace p2sr::settings {
 		open_fn_t m_hud_layout{ };
 		void*     m_hud_layout_context{ };
 
-		// the pages and every model showing them (the list's, then each page's).
-		std::array< page_t, max_pages >         m_pages{ };
-		std::size_t                             m_page_count{ };
-		std::array< ui_model_t, max_pages + 1 > m_navigation{ };
-		std::size_t                             m_navigation_count{ };
+		// one model showing the navigation, with the sub-section it shows. a
+		// slot keeps its place while bound, since the UI holds pointers to its
+		// sub-section and to the slot itself (its event's context); a free
+		// one's model is invalid_model.
+		struct navigation_t {
+			SettingsScreen* m_screen;
+			ui_model_t      m_model;
+			std::int32_t    m_subsection;
+		};
+
+		// the slot a model's navigation is bound in; null for none.
+		navigation_t* slot_of( ui_model_t model ) noexcept;
+
+		// the pages and every model showing them: the list's, then each page's.
+		std::array< page_t, max_pages >           m_pages{ };
+		std::size_t                               m_page_count{ };
+		std::array< navigation_t, max_pages + 1 > m_navigation{ };
 	};
 }

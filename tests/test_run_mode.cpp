@@ -59,6 +59,11 @@ namespace p2sr::tests {
 			    !shows( practice, badge_level_t::practice, "Practice" ) || !practice.has( reason_t::practice ) || !practice.has( reason_t::mods ) )
 				return false;
 
+			// fixes awaiting approval show on the badge but never stop an
+			// attempt from counting; everything else still does.
+			if( counting_reasons( pending.m_reasons ) != 0 || counting_reasons( both.m_reasons ) != ( 1u << static_cast< std::uint32_t >( reason_t::mods ) ) )
+				return false;
+
 			// a fix that failed to install doesn't count.
 			feature_flags_t missing                                           = available;
 			missing[ static_cast< std::size_t >( feature_t::frame_limiter ) ] = false;
@@ -263,27 +268,24 @@ namespace p2sr::tests {
 		}
 
 		// the client starts in run mode every time, p2sr_status lists the
-		// badge, and an attempt that touched practice is never a PB.
+		// badge, and an attempt that touched practice is never stored (#326).
 		bool test_client_modes( ) {
 			const TempFolder temp{ "run_mode" };
 			const char*      map = "sp_a1_intro3";
 			Client           client;
-			if( !client.startup( { temp.path( ), false } ) || client.mode( ) != run_mode_t::run )
+			if( !client.startup( { temp.path( ), false, false } ) || client.mode( ) != run_mode_t::run )
 				return false;
 
 			std::string status;
 			client.print_status( &collect_line, &status );
 			const bool legal = status.find( "[p2sr]   badge: Run \xC2\xB7 legal\n" ) != std::string::npos;
 
-			// an attempt that switches to practice and back finishes fast but isn't a PB.
-			game_state_t state{ };
-			state.m_interval_per_tick = 1.0f / 60.0f;
-			state.m_challenge_mode    = true;
-			std::snprintf( state.m_map, sizeof( state.m_map ), "%s", map );
+			// an attempt that switches to practice and back finishes fast but
+			// isn't stored. no frame yet: run mode hasn't looked for the game's
+			// settings, so the badge stays legal.
 			Events& events = client.events( );
 			events.dispatch( map_loaded_event_t{ map } );
 			events.dispatch( level_start_event_t{ map, 0 } );
-			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
 			events.dispatch( cm_timer_start_event_t{ 100 } );
 			client.set_mode( run_mode_t::practice );
 			status.clear( );
@@ -296,17 +298,31 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_start_event_t{ 1000 } );
 			events.dispatch( cm_timer_stop_event_t{ 1500, 500, true } );
 
+			// the first frame: this process has no game, so sv_cheats can't be
+			// read and legality is unknown. a faster attempt isn't stored.
+			game_state_t state{ };
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_challenge_mode    = true;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "%s", map );
+			events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+			events.dispatch( cm_timer_start_event_t{ 2000 } );
+			events.dispatch( cm_timer_stop_event_t{ 2200, 200, true } );
+			status.clear( );
+			client.print_status( &collect_line, &status );
+			const bool unknown = status.find( "sv_cheats or host_timescale can't be read" ) != std::string::npos &&
+			                     status.find( "this attempt: sv_cheats and host_timescale couldn't be read" ) != std::string::npos;
+
 			client.set_mode( run_mode_t::practice );
 			client.shutdown( );
-			const bool restarted = client.startup( { temp.path( ), false } ) && client.mode( ) == run_mode_t::run;
+			const bool restarted = client.startup( { temp.path( ), false, false } ) && client.mode( ) == run_mode_t::run;
 			client.shutdown( );
 
 			Store           store;
 			chamber_stats_t stats{ };
-			const bool      recorded = store.open( temp.path( ) ) && store.chamber( map, timer::cm_category, stats ) && stats.m_attempts == 2 && stats.m_finished == 2 && stats.m_pb_ticks == 500;
+			const bool      recorded = store.open( temp.path( ) ) && store.chamber( map, timer::cm_category, stats ) && stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 500;
 			store.close( );
 
-			return legal && practice && restarted && recorded;
+			return legal && practice && unknown && restarted && recorded;
 		}
 
 		// a native mod loaded by the client turns the badge to "unverified mods".
@@ -322,7 +338,7 @@ namespace p2sr::tests {
 			fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
 
 			Client client;
-			if( error || !client.startup( { temp.path( ), false } ) )
+			if( error || !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
 			std::string status;

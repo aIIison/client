@@ -27,6 +27,42 @@ browser and `p2sr_compare run [row]`), the demo read on a worker, the per map an
 and the WR on the same path, which closes [#256](https://github.com/aIIison/client/issues/256).
 Where a run's splits can't be worked out, the timer compares its final time with "-" splits
 and the Board tab says why.
+### 2026-12-01 · maintainer · Unapproved performance fixes don't stop a run from counting
+**Decision:** the client as a whole isn't approved for submissions yet, and that is a matter for
+the client, not for its performance fixes. Having the fixes on, approved or not, never keeps a
+run from being saved or submitted; cheats, the timescale, practice mode, unknown legality and
+unapproved mods still do.
+**Means:** [#326](https://github.com/aIIison/client/issues/326): `run_mode::counting_reasons`
+leaves the fixes reason out of what the timer and the leaderboard guard check. The run mode
+badge still shows "fixes not verified".
+
+### 2026-12-01 · maintainer · A finished chamber ends like the stock game, and only legal runs count
+**Decision:** reaching the end of a challenge mode chamber finishes the run the way the stock
+game does, the game's own leaderboard submission included, and the client's own run-finished
+panel takes the place of the stock scoreboard. A run only counts when run mode found the setup
+legal for the whole attempt: anything that isn't (cheats or the timescale changed at any point,
+practice mode or its tools, unknown legality, an unapproved mod) is never
+saved and never submitted. Test runs never save to the player's data and never submit.
+**Means:** [#326](https://github.com/aIIison/client/issues/326): the timer stores only attempts
+that count, so an illegal one is never a PB, a gold, a split or a finished attempt (practice
+attempts aren't stored at all any more); the PB ghost and PB demo follow it. Run mode reads
+sv_cheats and host_timescale every frame. `frontend/leaderboard_guard` hooks the game's upload
+and lets it run only for a counting attempt outside `-p2sr_test`; where it can't be hooked,
+`p2sr_status` and the panel say an illegal finish may still be submitted. The panel shows the
+final time, the delta to the PB (a new PB highlighted), golds and sum of best, the board rank
+when known, and "Not saved" with the reason for an illegal attempt, with Restart, Next chamber,
+Back to chamber list and Watch demo on buttons and keys. Game tests assert that no upload ran
+and that the player's own store is unchanged.
+### 2026-12-01 · maintainer · Every Settings category has sub-sections in the side list
+**Decision:** not only the Client category but every Settings category (Video, Audio, Controls,
+Mods, Triggers) is split into sub-sections that the side list shows under it, with the same look
+and behaviour as Client's.
+**Means:** [#327](https://github.com/aIIison/client/issues/327): each page lists its sub-sections
+under its own entry while it shows and shows one at a time, as Client does. Video, Audio and
+Controls group their rows (Display, Quality, Field of view; Volume, Voice; Mouse, Movement,
+Portal gun, Interaction, Coop, Game) and get Client's search; Mods lists each mod by its manifest
+name; Triggers splits the player's sets from the base sets. A typed number past an end of a
+Video, Audio or Controls range is clamped when the field commits instead of refused, as on Client.
 
 ### 2026-12-01 · maintainer · Leaving a demo never leaves a button held
 **Decision:** however a demo is left (Stop, Esc, the playback controls, the demo's own end or a

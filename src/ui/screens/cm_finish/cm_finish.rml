@@ -1,0 +1,119 @@
+<rml>
+<head>
+	<title>Run finished</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<!--
+		The run-finished panel (#326), in place of the game's own scoreboard,
+		over the finished chamber, bound to the 'cm_finish' data model from
+		features/cm/cm_finish_screen. focus is the highlighted button: 0
+		Restart, 1 Next chamber, 2 Back to chamber list, 3 Watch demo. It
+		fades in with the screen fade; what it shows is set before it opens.
+		The new PB badge and the boards line still fade rather than appear,
+		so a panel opened again over itself never jumps.
+	-->
+	<style>
+		/* the finished chamber stays in view behind it, darkened. */
+		body {
+			background-color: #00000000;
+		}
+
+		#screen-content {
+			align-items: center;
+			justify-content: center;
+			background-color: #0E0F11B8;
+		}
+
+		.finish {
+			width: 940dp;
+			max-width: 94%;
+		}
+
+		.finish-name {
+			font-size: 30dp;
+			font-weight: 600;
+			color: #ECEDEF;
+		}
+
+		.new-pb {
+			opacity: 0;
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.new-pb.shown {
+			opacity: 1;
+		}
+
+		.boards-line {
+			font-size: 14dp;
+			color: #9BA1AB;
+			transition: color 0.12s quadratic-out;
+		}
+
+		.boards-line.problem {
+			color: #FF9A4D;
+		}
+
+		.tag.not-saved {
+			background-color: #FF9A4D1F;
+			color: #FF9A4D;
+		}
+
+		.actions {
+			gap: 12dp;
+			flex-wrap: wrap;
+		}
+
+		.hints-row {
+			margin-top: 20dp;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="cm_finish" data-event-keydown="key(ev.key_identifier)">
+	<div class="card finish">
+		<div class="row spread" style="align-items: flex-start; gap: 16dp;">
+			<div class="column" style="gap: 4dp; flex: 1 1 0dp; min-width: 0dp;">
+				<span class="eyebrow" data-if="has_eyebrow">{{ eyebrow }}</span>
+				<span class="finish-name">{{ name }}</span>
+			</div>
+			<div class="tag" data-class-not-saved="!saved"><img src="../../theme/icons/check.tga" data-if="saved"/>{{ status }}</div>
+		</div>
+
+		<div class="row spread" style="align-items: flex-end; gap: 16dp;">
+			<div class="stat large">
+				<div class="stat-label">Final time <span class="badge accent new-pb" data-class-shown="new_pb">New PB</span></div>
+				<div class="stat-value">{{ time }}</div>
+				<div class="caption text-5" data-if="coop_guest">Your host's time</div>
+			</div>
+			<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
+				<div class="stat small"><div class="stat-label">vs PB</div><div class="stat-value" data-class-behind="has_delta &amp;&amp; behind" data-class-ahead="has_delta &amp;&amp; !behind" data-class-empty="!has_delta">{{ delta }}</div></div>
+				<div class="stat small"><div class="stat-label">Previous PB</div><div class="stat-value">{{ pb }}</div></div>
+			</div>
+		</div>
+
+		<div class="card-section">
+			<div class="stat small" style="align-items: flex-start; flex: 1 1 0dp;"><div class="stat-label">Sum of best</div><div class="stat-value">{{ sum_of_best }}</div></div>
+			<div class="stat small"><div class="stat-label">WR</div><div class="stat-value">{{ world_record }}</div></div>
+			<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">{{ rank }}</div></div>
+		</div>
+
+		<div class="column" style="gap: 10dp;">
+			<div class="stat-line"><span>Golds</span><span class="body-s text-3">{{ golds }}</span></div>
+			<span class="boards-line" data-class-problem="boards_problem">{{ boards }}</span>
+		</div>
+
+		<div class="row actions">
+			<div class="button primary" data-class-is-hover="focus == 0" data-class-disabled="!can_restart" data-event-mouseover="focus(0)" data-event-click="select(0)"><img src="../../theme/icons/timer.tga"/>Restart<span class="kbd on-accent">R</span></div>
+			<div class="button" data-class-is-hover="focus == 1" data-class-disabled="!can_next" data-event-mouseover="focus(1)" data-event-click="select(1)"><img src="../../theme/icons/chevron-right.tga"/>Next chamber<span class="kbd">N</span></div>
+			<div class="button" data-class-is-hover="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)"><img src="../../theme/icons/chevron-left.tga"/>Back to chamber list<span class="kbd">B</span></div>
+			<div class="button" data-class-is-hover="focus == 3" data-class-disabled="!can_watch" data-event-mouseover="focus(3)" data-event-click="select(3)"><img src="../../theme/icons/demo.tga"/>Watch demo<span class="kbd">W</span></div>
+		</div>
+	</div>
+
+	<div class="hints hints-row">
+		<span class="hint"><span class="kbd">←→</span>Choose</span>
+		<span class="hint"><span class="kbd">Enter</span>Select</span>
+		<span class="hint" data-if="can_next"><span class="kbd">N</span>{{ next_name }}</span>
+		<span class="hint"><span class="kbd">Esc</span>Close</span>
+	</div>
+</body>
+</rml>

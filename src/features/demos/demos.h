@@ -94,6 +94,11 @@ namespace p2sr::demos {
 
 		// wall clock for names and the index; null uses the system clock.
 		std::int64_t ( *m_unix_time )( );
+
+		// the finished attempt counts (the timer's counts( )): one that
+		// doesn't is never indexed as a PB demo (#326). null: every one counts.
+		bool ( *m_counts )( void* context ){ };
+		void* m_context{ };
 	};
 
 	class Demos {
@@ -123,10 +128,18 @@ namespace p2sr::demos {
 		// false before install or for a name that isn't a file in that folder.
 		bool delete_demo( const char* file );
 
+		// the attempt that just finished, now instead of at the restart or
+		// the level's end: its demo stops and moves into the demos folder
+		// under its final name, so it can be watched at once (the
+		// run-finished panel's Watch demo, #326). waits for the move. the
+		// demo's path, or empty when no finished attempt is being recorded.
+		std::string finish_now( );
+
 	private:
-		void finish( std::int32_t ticks );
-		void post( std::function< void( ) > job );
-		void worker( );
+		// the demo's final path.
+		std::string finish( std::int32_t ticks );
+		void        post( std::function< void( ) > job );
+		void        worker( );
 
 		static void on_frame( void* context, const frame_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );

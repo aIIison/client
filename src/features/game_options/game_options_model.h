@@ -75,9 +75,10 @@ namespace p2sr::game_options {
 
 	// one row as RML binds it (plain fields, fixed buffers).
 	struct option_row_t {
-		std::int32_t m_id;    // the option, for the events
-		std::int32_t m_page;  // page_t
-		std::int32_t m_kind;  // option_kind_t
+		std::int32_t m_id;       // the option, for the events
+		std::int32_t m_page;     // page_t
+		std::int32_t m_section;  // its sub-section's index on the page (option_section_t::m_index)
+		std::int32_t m_kind;     // option_kind_t
 		bool         m_heading;
 		bool         m_on;         // a toggle's value
 		bool         m_capturing;  // a key row waiting for a key
@@ -93,6 +94,13 @@ namespace p2sr::game_options {
 		std::int32_t m_key_count;                    // a key row's keys, all of them
 		std::int32_t m_key_codes[ row_keys ];        // the first ones' engine codes
 		char         m_key_names[ row_keys ][ 24 ];  // and their names for people
+	};
+
+	// one sub-section of a page, as the navigation lists it under the page.
+	struct option_section_t {
+		std::int32_t m_index;  // its place among its page's, for section( index )
+		std::int32_t m_page;   // page_t
+		char         m_label[ 32 ];
 	};
 
 	// the binds the page knows, one command per engine key code.
@@ -121,6 +129,7 @@ namespace p2sr::game_options {
 	public:
 		static constexpr std::size_t max_options{ 48 };
 		static constexpr std::size_t max_rows{ 64 };
+		static constexpr std::size_t max_sections{ 16 };
 		// no option: not capturing, no last bind.
 		static constexpr std::size_t no_option{ ( std::numeric_limits< std::size_t >::max )( ) };
 
@@ -140,8 +149,34 @@ namespace p2sr::game_options {
 		// from the next refresh( ) on; none keeps a fixed list of common ones.
 		void set_display_sizes( const os::display_size_t* sizes, std::size_t count ) noexcept;
 
+		// the search: the rows list only the options whose label,
+		// description, sub-section or variable hold it, without case; empty
+		// lists every option. the sub-sections stay as they are.
+		void set_query( const char* query );
+
+		const char* query( ) const noexcept {
+			return m_query;
+		}
+
+		// how many options of a page the rows list now.
+		std::size_t matching_rows( page_t page ) const noexcept;
+
+		// every page's sub-sections, in order, each page's numbered from 0;
+		// one without a shown option is left out.
+		const option_section_t* sections( ) const noexcept {
+			return m_sections.data( );
+		}
+
+		const std::size_t* section_count( ) const noexcept {
+			return &m_section_count;
+		}
+
+		// a sub-section's index on its page by its label; -1 for none.
+		std::int32_t find_section( page_t page, const char* label ) const noexcept;
+
 		// edits; each runs the game's command at once. false for an unknown
-		// option, a wrong kind or a value out of range.
+		// option, a wrong kind or a value the option can't take. a typed
+		// number past an end of its range is moved to that end.
 		bool toggle( std::size_t option );
 		bool step( std::size_t option, std::int32_t direction );
 		bool set_value( std::size_t option, const char* text );
@@ -215,6 +250,7 @@ namespace p2sr::game_options {
 		void read( );
 		void read_binds( );
 		void build( );
+		bool matches( std::size_t option ) const noexcept;
 		bool apply( std::size_t option, float value );
 		bool run( const char* command );
 		bool set_video_mode( std::int32_t width, std::int32_t height, display_mode_t display );
@@ -236,5 +272,8 @@ namespace p2sr::game_options {
 		std::size_t                                                 m_last_option{ no_option };
 		std::array< option_row_t, max_rows >                        m_rows{ };
 		std::size_t                                                 m_count{ };
+		std::array< option_section_t, max_sections >                m_sections{ };
+		std::size_t                                                 m_section_count{ };
+		char                                                        m_query[ 64 ]{ };
 	};
 }

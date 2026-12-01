@@ -26,6 +26,15 @@ namespace p2sr::cm {
 	// a time as the timer shows it, or none_text for no_time.
 	void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept;
 
+	// a time against another as the timer shows the difference ("+0.59",
+	// "-0.14"), behind when it is slower; none_text and false when either
+	// is no_time. the gap to the WR, the delta to the PB.
+	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind ) noexcept;
+
+	// a chamber's place (into cm_maps): "Chamber 02 · Chapter 1"; empty for
+	// an index out of range.
+	void format_eyebrow( std::int32_t index, char* buffer, std::size_t size ) noexcept;
+
 	// whether the chamber is in the chapter (into cm_chapters).
 	bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept;
 

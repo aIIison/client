@@ -189,7 +189,7 @@ namespace p2sr::tests {
 				Client            fresh;
 				const std::string folder = ( root / "data" ).u8string( );
 				skip_trigger_update( folder );
-				const bool ok = fresh.startup( { folder.c_str( ), false } ) && fresh.errors( ).empty( ) && fs::is_directory( root / "data" );
+				const bool ok = fresh.startup( { folder.c_str( ), false, false } ) && fresh.errors( ).empty( ) && fs::is_directory( root / "data" );
 				// a started client has a store session; cached_response waits
 				// for the queued session write to land.
 				std::string     body;
@@ -212,9 +212,9 @@ namespace p2sr::tests {
 			const std::string blocked = blocker.u8string( );
 
 			Client client;
-			if( client.startup( { nullptr, false } ) || client.started( ) )
+			if( client.startup( { nullptr, false, false } ) || client.started( ) )
 				return false;
-			if( !client.startup( { blocked.c_str( ), false } ) || !client.started( ) )
+			if( !client.startup( { blocked.c_str( ), false, false } ) || !client.started( ) )
 				return false;
 			if( client.errors( ).empty( ) )
 				return false;
@@ -250,7 +250,7 @@ namespace p2sr::tests {
 			const TempFolder  temp{ "client_feature" };
 			const std::string folder = temp.file( "data" );
 			Client            client;
-			if( !client.startup( { folder.c_str( ), false } ) || !client.feature_available( feature_t::cm_timer ) )
+			if( !client.startup( { folder.c_str( ), false, false } ) || !client.feature_available( feature_t::cm_timer ) )
 				return false;
 
 			std::string list;
@@ -296,7 +296,7 @@ namespace p2sr::tests {
 			skip_trigger_update( temp.path( ) );
 
 			Client client;
-			if( !client.startup( { temp.path( ), false } ) || !client.errors( ).empty( ) )
+			if( !client.startup( { temp.path( ), false, false } ) || !client.errors( ).empty( ) )
 				return false;
 			for( const feature_t which : { feature_t::cm_timer, feature_t::triggers, feature_t::hud, feature_t::main_menu, feature_t::settings_screen } ) {
 				if( !client.feature_active( which ) )

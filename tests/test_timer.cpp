@@ -81,6 +81,7 @@ namespace p2sr::tests {
 			timer::Timer  m_timer;
 			game_state_t  m_state{ };
 			std::uint64_t m_frame{ };
+			std::uint32_t m_not_legal{ };  // run mode's reasons right now
 
 			static std::int64_t fixed_clock( ) {
 				return 1700000000;
@@ -89,7 +90,12 @@ namespace p2sr::tests {
 			bool install( const char* folder ) {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
 				m_state.m_challenge_mode    = true;
-				return m_store.open( folder ) && m_timer.install( { &m_events, &m_store, &fixed_clock } );
+				timer::timer_sources_t sources{ &m_events, &m_store, &fixed_clock };
+				sources.m_not_legal = []( void* context ) {
+					return static_cast< rig_t* >( context )->m_not_legal;
+				};
+				sources.m_context = this;
+				return m_store.open( folder ) && m_timer.install( sources );
 			}
 
 			void load( const char* map ) {
@@ -189,16 +195,71 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			rig.stop( 1100, 100, true );
-			const bool practiced = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 100;
+			const bool practiced = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 100 && rig.m_timer.practice( ) &&
+			                       !rig.m_timer.counts( ) && !rig.m_timer.saved( );
 
 			// the next run starts clean in run mode and sets the PB.
 			rig.start( 2000 );
 			rig.stop( 2400, 400, true );
-			if( !unfinished || !restarted || !left || !practiced || !rig.flush( folder.path( ) ) )
+			const bool counted = rig.m_timer.counts( ) && rig.m_timer.saved( );
+			if( !unfinished || !restarted || !left || !practiced || !counted || !rig.flush( folder.path( ) ) )
 				return false;
 
+			// the practice attempt was never stored (#326).
 			chamber_stats_t stats{ };
-			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 5 && stats.m_finished == 2 && stats.m_pb_ticks == 400;
+			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 4 && stats.m_finished == 1 && stats.m_pb_ticks == 400;
+		}
+
+		// the legality gate (#326): an attempt counts only when the setup was
+		// legal from its start to its end. one that wasn't, even for a single
+		// frame, is never stored: no PB, no gold, no finished attempt.
+		bool test_timer_legality( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+
+			// cheats on for one frame in the middle, off again before the end.
+			constexpr std::uint32_t cheats    = 1u << 1;
+			constexpr std::uint32_t timescale = 1u << 2;
+			rig.start( 100 );
+			rig.m_timer.split( "a", 150 );
+			rig.m_not_legal = cheats;
+			rig.frame( 200 );
+			rig.m_not_legal = 0;
+			rig.frame( 250 );
+			rig.stop( 300, 200, true );
+			const bool cheated = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 200 && !rig.m_timer.counts( ) && !rig.m_timer.saved( ) &&
+			                     rig.m_timer.not_legal( ) == cheats;
+
+			// illegal from the start.
+			rig.m_not_legal = timescale;
+			rig.start( 400 );
+			rig.m_not_legal = 0;
+			rig.stop( 500, 100, true );
+			const bool from_start = !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == timescale;
+
+			// illegal only as it ends, with no frame in between.
+			rig.start( 600 );
+			rig.m_not_legal = cheats | timescale;
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 600, 90, true } );
+			rig.m_not_legal       = 0;
+			const bool at_the_end = !rig.m_timer.counts( ) && rig.m_timer.not_legal( ) == ( cheats | timescale );
+
+			// a legal attempt after them starts clean, counts and is the PB.
+			rig.start( 1000 );
+			rig.frame( 1100 );
+			rig.stop( 1400, 400, true );
+			const bool legal = rig.m_timer.counts( ) && rig.m_timer.saved( ) && rig.m_timer.not_legal( ) == 0;
+			if( !cheated || !from_start || !at_the_end || !legal || !rig.flush( folder.path( ) ) )
+				return false;
+
+			// only the legal attempt is stored; the cheated one's split left no gold.
+			chamber_stats_t   stats{ };
+			split_t           golds[ max_store_splits ]{ };
+			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds, max_store_splits );
+			return rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 400 && gold_count == 0;
 		}
 
 		// no events without install, none after remove, and a timer without
@@ -534,6 +595,7 @@ namespace p2sr::tests {
 		    { "timer comparisons", test_comparisons },
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },
+		    { "timer legality", test_timer_legality },
 		    { "timer lifecycle", test_timer_lifecycle },
 		    { "timer events", test_timer_events },
 		    { "timer board pb", test_timer_board_pb },
