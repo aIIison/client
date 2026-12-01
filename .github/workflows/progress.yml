@@ -4,11 +4,18 @@ name: Progress
 # when something changed, as github-actions[bot]. The push cannot start the Build workflow:
 # Build only runs on pull requests, release tags and manual dispatch, and a push made with
 # GITHUB_TOKEN never triggers other workflows anyway.
-# Hourly, not on every issue or merge, so main gets at most one progress commit an hour
-# (maintainer, 2026-11-30).
+# At most one progress commit an hour (maintainer, 2026-11-30), and it should really come
+# hourly (maintainer, 2026-12-01). GitHub drops many scheduled runs on a quiet repo, so the
+# schedule asks every 20 minutes and merges and closed issues ask too; the job only
+# regenerates when the last progress commit is at least 55 minutes old.
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7,27,47 * * * *'
+  pull_request:
+    types: [closed]
+    branches: [main]
+  issues:
+    types: [closed, reopened]
   workflow_dispatch:
 
 permissions:
@@ -23,15 +30,29 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 50
+      - name: Last update under an hour ago?
+        id: recent
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          last=$(git log -1 --format=%ct --grep='^Update progress' || true)
+          now=$(date +%s)
+          if [ -n "$last" ] && [ $((now - last)) -lt 3300 ]; then
+            echo "Last progress commit $(( (now - last) / 60 )) min ago; skipping."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
       - name: Regenerate
+        if: steps.recent.outputs.skip != '1'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/progress.py
       - name: Commit if changed
+        if: steps.recent.outputs.skip != '1'
         run: |
           if [ -z "$(git status --porcelain README.md docs/progress)" ]; then
             echo "Nothing changed."

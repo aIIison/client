@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The README progress really updates hourly
+**Decision:** the progress section should refresh about once an hour; it was set to an hourly
+schedule, but GitHub skipped most of those runs.
+**Means:** `.github/workflows/progress.yml` asks every 20 minutes and after merges and closed
+issues, and only regenerates when the last progress commit is at least 55 minutes old, so main
+still gets at most one progress commit an hour.
+
 ### 2026-12-01 · maintainer · Modpacks start now, practice only
 **Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.
 The first step settles the engine questions and ships modpack folders, their order and a
