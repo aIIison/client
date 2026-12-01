@@ -199,6 +199,16 @@ namespace p2sr::tests {
 				log += ';';
 				return true;
 			}
+
+			static bool lobby( void* context, const char* map, const char* category, bool practice ) {
+				auto& log = static_cast< fullgame_log_t* >( context )->m_log;
+				log += practice ? "lobby practice " : "lobby ";
+				log += map;
+				log += " (";
+				log += category;
+				log += ");";
+				return true;
+			}
 		};
 
 		// keys and actions: New game starts the category's first map as a
@@ -223,7 +233,7 @@ namespace p2sr::tests {
 			sources.m_config  = &config;
 			sources.m_events  = &events;
 			sources.m_saves   = saves.path( );
-			sources.m_actions = { &fullgame_log_t::start, &fullgame_log_t::load, &log };
+			sources.m_actions = { &fullgame_log_t::start, &fullgame_log_t::load, &fullgame_log_t::lobby, &log };
 			if( !screen.install( sources ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
@@ -255,10 +265,57 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 			const bool left = !screen.showing( ) && events.listener_count( event_t::frame ) == 0;
 
-			const bool actions = text_is( log.m_log.c_str( ), "start sp_a1_intro1;practice sp_a2_laser_intro;load autosave;start mp_coop_start;" );
+			// a coop category's New game asks the coop lobby for a campaign run
+			// on the calibration course, never start_map (#390).
+			const bool actions = text_is( log.m_log.c_str( ), "start sp_a1_intro1;practice sp_a2_laser_intro;load autosave;lobby mp_coop_start (Cooperative: All Main Courses);" );
 
 			screen.remove( );
 			return opened && greyed && closed && resumable && coop && kept && left && actions;
+		}
+
+		// every coop category's New game and Chapter select go to the coop
+		// lobby on the run's map, a single player one still starts the map,
+		// and without the lobby a coop one says so instead of starting (#390).
+		bool test_fullgame_coop_lobby( ) {
+			fullgame_store_t   store;
+			Ui                 ui;
+			Config             config;
+			fullgame_log_t     log;
+			const setting_id_t setting = config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category } );
+
+			fullgame::FullgameScreen            screen;
+			fullgame::FullgameScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_config  = &config;
+			sources.m_actions = { &fullgame_log_t::start, &fullgame_log_t::load, &fullgame_log_t::lobby, &log };
+			if( !store.m_store.open( store.m_folder.path( ) ) || !screen.install( sources ) || !screen.open( ) )
+				return false;
+
+			bool every = true;
+			for( const fullgame::category_t& category : fullgame::categories ) {
+				if( !config.set_text( setting, category.m_id ) )
+					return false;
+				log.m_log.clear( );
+				const bool        started  = screen.new_game( );
+				const std::string expected = category.m_coop ? std::string( "lobby mp_coop_start (" ) + category.m_name + ");" : std::string( "start " ) + category.m_first_map + ";";
+				every                      = every && started && text_is( log.m_log.c_str( ), expected.c_str( ) );
+			}
+
+			// Chapter select on a coop category: course 2's first map, in practice, through the lobby.
+			config.set_text( setting, "coop_amc" );
+			screen.open( );
+			log.m_log.clear( );
+			const bool chapter = screen.play_chapter( 10 ) && text_is( log.m_log.c_str( ), "lobby practice mp_coop_fling_3 (Cooperative: All Main Courses);" );
+
+			// no lobby: New game on a coop category fails, and nothing starts.
+			sources.m_actions.m_coop_lobby = nullptr;
+			screen.install( sources );
+			log.m_log.clear( );
+			const bool refused = !screen.new_game( ) && log.m_log.empty( );
+
+			screen.remove( );
+			return every && chapter && refused;
 		}
 
 		// what the practice action was asked.
@@ -322,6 +379,7 @@ namespace p2sr::tests {
 		    { "newest save", test_newest_save },
 		    { "fullgame menu view", test_menu_view },
 		    { "fullgame screen", test_fullgame_screen },
+		    { "fullgame screen starts coop through the lobby", test_fullgame_coop_lobby },
 		    { "practice screen", test_practice_screen },
 		};
 	}

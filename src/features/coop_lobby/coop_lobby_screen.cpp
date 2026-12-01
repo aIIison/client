@@ -3,6 +3,7 @@
 #include "cm_maps.h"
 #include "demos_screen/demos_screen.h"
 #include "display_format.h"
+#include "game_maps.h"
 #include "screen_input.h"
 #include "text.h"
 #include "ui_fonts.h"
@@ -58,6 +59,13 @@ namespace p2sr::coop_lobby {
 			return found && found->m_mode == cm_mode_t::coop ? static_cast< std::int32_t >( found - cm_maps ) : -1;
 		}
 
+		// an official coop map: a chamber, or one without challenge mode
+		// (the calibration course, the hubs, the credits).
+		bool coop_map_known( const char* map ) noexcept {
+			const transition_map_t* transition = map ? find_transition_map( map ) : nullptr;
+			return map_index( map ) >= 0 || ( transition && transition->m_mode == cm_mode_t::coop );
+		}
+
 		std::int32_t course_of( const cm_map_t& map ) noexcept {
 			std::int32_t at = 0;
 			for( const cm_chapter_t& chapter : cm_chapters ) {
@@ -71,22 +79,25 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
-	void build_view( const lobby_state_t& state, lobby_view_t& view ) {
+	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view ) {
 		view                 = { };
 		view.m_role          = static_cast< std::int32_t >( state.m_role );
 		view.m_phase         = static_cast< std::int32_t >( state.m_phase );
 		view.m_in_session    = state.m_role != lobby_role_t::none;
+		view.m_campaign      = state.m_role == lobby_role_t::guest ? campaign_session( state ) : campaign;
 		view.m_has_partner   = state.m_partner;
 		view.m_partner_ready = state.m_partner && state.m_partner_ready;
 		view.m_you_ready     = view.m_in_session && state.m_phase != lobby_phase_t::joining;
-		view.m_can_pick      = state.m_role != lobby_role_t::guest && state.m_phase != lobby_phase_t::joining && state.m_phase != lobby_phase_t::game;
+		view.m_can_pick      = !view.m_campaign && state.m_role != lobby_role_t::guest && state.m_phase != lobby_phase_t::joining && state.m_phase != lobby_phase_t::game;
 		view.m_can_start     = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby && view.m_partner_ready;
 		view.m_can_invite    = state.m_role == lobby_role_t::host && state.m_phase == lobby_phase_t::lobby && state.m_lobby != 0;
 		copy_text( view.m_partner, state.m_partner ? state.m_partner_name : "" );
 		if( state.m_map[ 0 ] )
 			copy_text( view.m_map, demos::map_display_name( state.m_map ) );
 
+		// a campaign session plays a run, not a chamber.
 		const char* partner = state.m_partner_name[ 0 ] ? state.m_partner_name : "Your partner";
+		const char* what    = view.m_campaign ? "run" : "chamber";
 		switch( state.m_phase ) {
 		case lobby_phase_t::joining:
 			copy_text( view.m_status, "Joining your friend's lobby" );
@@ -95,20 +106,20 @@ namespace p2sr::coop_lobby {
 			copy_text( view.m_status, state.m_error[ 0 ] ? state.m_error : "The lobby closed" );
 			break;
 		case lobby_phase_t::game:
-			copy_text( view.m_status, "Starting the chamber" );
+			std::snprintf( view.m_status, sizeof( view.m_status ), "Starting the %s", what );
 			break;
 		case lobby_phase_t::lobby:
 			if( state.m_role == lobby_role_t::guest )
-				std::snprintf( view.m_status, sizeof( view.m_status ), "Waiting for %s to start", partner );
+				std::snprintf( view.m_status, sizeof( view.m_status ), view.m_campaign ? "Waiting for %s to start the run" : "Waiting for %s to start", partner );
 			else if( !state.m_partner )
-				copy_text( view.m_status, "Invite a friend: the chamber starts once they're in and ready" );
+				std::snprintf( view.m_status, sizeof( view.m_status ), "Invite a friend: the %s starts once they're in and ready", what );
 			else if( !view.m_partner_ready )
 				std::snprintf( view.m_status, sizeof( view.m_status ), "%s joined: getting ready", partner );
 			else
 				copy_text( view.m_status, "Both ready: start when you are" );
 			break;
 		default:
-			copy_text( view.m_status, "Pick a chamber and create the lobby, or accept a friend's invite" );
+			copy_text( view.m_status, view.m_campaign ? "Create the lobby for the run, then invite a friend" : "Pick a chamber and create the lobby, or accept a friend's invite" );
 			break;
 		}
 	}
@@ -133,6 +144,7 @@ namespace p2sr::coop_lobby {
 		}
 		m_course   = 0;
 		m_selected = -1;
+		m_campaign = false;
 		build_chambers( );
 		m_avatars.set_source( sources.m_actions.m_avatar, sources.m_actions.m_context );
 
@@ -158,6 +170,7 @@ namespace p2sr::coop_lobby {
 		             text( "lobby_map", view.m_map, sizeof( view.m_map ) ) && toggle( "has_partner", &view.m_has_partner ) && toggle( "partner_ready", &view.m_partner_ready ) &&
 		             toggle( "you_ready", &view.m_you_ready ) && toggle( "in_session", &view.m_in_session ) && toggle( "can_pick", &view.m_can_pick ) &&
 		             toggle( "can_start", &view.m_can_start ) && toggle( "can_invite", &view.m_can_invite ) && toggle( "steam", &m_steam ) &&
+		             toggle( "campaign", &view.m_campaign ) && text( "campaign_label", m_campaign_label, sizeof( m_campaign_label ) ) &&
 		             ui.bind_integer( m_model, "course", &m_course ) && text( "course_name", m_course_name, sizeof( m_course_name ) ) && ui.bind_integer( m_model, "selected", &m_selected ) && ui.bind_integer( m_model, "mode", &m_mode ) &&
 		             m_backdrop.bind( ui, m_model ) &&
 		             ui.bind_list( m_model, "courses", course_fields, field_count( course_fields ), m_courses.data( ), sizeof( course_row_t ), &m_course_count ) &&
@@ -234,6 +247,7 @@ namespace p2sr::coop_lobby {
 		m_last_role    = lobby_role_t::none;
 		m_last_partner = false;
 		m_last_invites = 0;
+		m_campaign     = false;
 	}
 
 	const lobby_state_t* CoopLobbyScreen::state( ) const {
@@ -241,21 +255,30 @@ namespace p2sr::coop_lobby {
 		return actions.m_state ? actions.m_state( actions.m_context ) : nullptr;
 	}
 
-	bool CoopLobbyScreen::open( const char* map ) {
+	bool CoopLobbyScreen::open( const char* map, const char* campaign ) {
 		const lobby_state_t* lobby = state( );
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) || !lobby )
 			return false;
 
-		// a coop chamber to play: hosted on it, unless a friend's lobby runs.
+		// a coop map to play: hosted on it, unless a friend's lobby runs. a
+		// map without challenge mode can only be a campaign run.
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		if( map && map[ 0 ] ) {
-			if( map_index( map ) < 0 )
+			if( !coop_map_known( map ) )
 				return false;
+			const bool run = campaign || map_index( map ) < 0;
 			if( lobby->m_role != lobby_role_t::guest ) {
-				if( !actions.m_host || !actions.m_host( actions.m_context, map ) )
+				if( !actions.m_host || !actions.m_host( actions.m_context, map, run ? lobby_mode_t::campaign : lobby_mode_t::challenge ) )
 					return false;
-				select_map( map );
+				m_campaign = run;
+				copy_text( m_campaign_map, run ? map : "" );
+				copy_text( m_campaign_name, run && campaign ? campaign : "" );
+				if( !run )
+					select_map( map );
 			}
+		} else if( lobby->m_role == lobby_role_t::none ) {
+			// the menu's own way in: the chambers, as before any run.
+			m_campaign = false;
 		}
 
 		refresh_friends( );
@@ -321,8 +344,21 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::refresh( ) {
 		const lobby_state_t* lobby = state( );
-		build_view( lobby ? *lobby : lobby_state_t{ }, m_view );
+		build_view( lobby ? *lobby : lobby_state_t{ }, m_campaign, m_view );
 		m_steam = m_sources.m_actions.m_friends != nullptr;
+
+		// the run instead of the chambers: the category that opened it, else
+		// the run's map (a guest's: the host's).
+		m_campaign_label[ 0 ] = '\0';
+		if( m_view.m_campaign ) {
+			const bool  guest = lobby && lobby->m_role == lobby_role_t::guest;
+			const char* name  = guest ? m_view.m_map : m_campaign_name[ 0 ] ? m_campaign_name
+			                                                                : demos::map_display_name( m_campaign_map );
+			if( name[ 0 ] )
+				std::snprintf( m_campaign_label, sizeof( m_campaign_label ), "Campaign run: %s", name );
+			else
+				copy_text( m_campaign_label, "Campaign run" );
+		}
 
 		// a guest follows the host's chamber.
 		if( lobby && lobby->m_role == lobby_role_t::guest && lobby->m_map[ 0 ] )
@@ -417,13 +453,13 @@ namespace p2sr::coop_lobby {
 		if( map_index_value < 0 || static_cast< std::size_t >( map_index_value ) >= cm_map_count || cm_maps[ map_index_value ].m_mode != cm_mode_t::coop )
 			return false;
 		if( !m_view.m_can_pick ) {
-			notice( "The host picks the chamber" );
+			notice( m_view.m_campaign ? "This lobby is for a campaign run: leave it to play a chamber" : "The host picks the chamber" );
 			return false;
 		}
 
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		const char*                 file    = cm_maps[ map_index_value ].m_file;
-		if( m_view.m_in_session && ( !actions.m_host || !actions.m_host( actions.m_context, file ) ) ) {
+		if( m_view.m_in_session && ( !actions.m_host || !actions.m_host( actions.m_context, file, lobby_mode_t::challenge ) ) ) {
 			notice( "The chamber couldn't change" );
 			return false;
 		}
@@ -436,11 +472,12 @@ namespace p2sr::coop_lobby {
 	bool CoopLobbyScreen::primary( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		if( !m_view.m_in_session || m_view.m_phase == static_cast< std::int32_t >( lobby_phase_t::failed ) ) {
-			if( m_selected < 0 ) {
+			if( !m_campaign && m_selected < 0 ) {
 				notice( "Pick a chamber first" );
 				return false;
 			}
-			if( !actions.m_host || !actions.m_host( actions.m_context, cm_maps[ m_selected ].m_file ) ) {
+			const char* map = m_campaign ? m_campaign_map : cm_maps[ m_selected ].m_file;
+			if( !actions.m_host || !actions.m_host( actions.m_context, map, m_campaign ? lobby_mode_t::campaign : lobby_mode_t::challenge ) ) {
 				notice( "The lobby couldn't be created" );
 				return false;
 			}
@@ -448,7 +485,7 @@ namespace p2sr::coop_lobby {
 			return true;
 		}
 		if( m_view.m_role == static_cast< std::int32_t >( lobby_role_t::guest ) ) {
-			notice( "The host starts the chamber" );
+			notice( m_view.m_campaign ? "The host starts the run" : "The host starts the chamber" );
 			return false;
 		}
 		if( !m_view.m_can_start ) {
@@ -456,7 +493,7 @@ namespace p2sr::coop_lobby {
 			return false;
 		}
 		if( !actions.m_start || !actions.m_start( actions.m_context ) ) {
-			notice( "The chamber couldn't start" );
+			notice( m_view.m_campaign ? "The run couldn't start" : "The chamber couldn't start" );
 			return false;
 		}
 		return true;
@@ -504,7 +541,10 @@ namespace p2sr::coop_lobby {
 		switch( key ) {
 		case ui_key::up:
 		case ui_key::down: {
-			// the next chamber of the course, from the selected one.
+			// the next chamber of the course, from the selected one; a
+			// campaign run has none to pick.
+			if( m_view.m_campaign )
+				break;
 			std::size_t row = 0;
 			while( row < m_chamber_count && m_chambers[ row ].m_index != m_selected )
 				++row;
@@ -544,7 +584,8 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::publish( ) {
 		// every change publishes, so the picture follows the selection.
-		m_backdrop.select( m_selected >= 0 ? cm_maps[ m_selected ].m_file : nullptr );
+		m_backdrop.select( m_view.m_campaign ? nullptr : m_selected >= 0 ? cm_maps[ m_selected ].m_file
+		                                                                 : nullptr );
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}

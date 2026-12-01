@@ -17,7 +17,9 @@
 
 // the Fullgame screen the main menu opens: the category with its PB and sum
 // of best, New game, Continue (the game's newest save) and Chapter select,
-// which starts a chapter in practice mode, never as a timed run. What it
+// which starts a chapter in practice mode, never as a timed run. A coop
+// category needs a partner, so its New game and Chapter select go to the
+// coop lobby for a campaign run instead of starting the map. What it
 // does to the game goes through fullgame_actions_t, which the client
 // provides. Built when it opens; while it is closed no frame reaches it.
 // Everything on the game thread.
@@ -70,6 +72,10 @@ namespace p2sr::fullgame {
 		bool ( *m_start )( void* context, const char* map, bool practice );
 		// load a save by name.
 		bool ( *m_load )( void* context, const char* save );
+		// a coop category's map, played as a campaign run: at once when this
+		// game hosts its partner already, else through the coop lobby
+		// (#390). category is its name for the lobby; practice as for m_start.
+		bool ( *m_coop_lobby )( void* context, const char* map, const char* category, bool practice );
 		void* m_context;
 	};
 
@@ -134,6 +140,7 @@ namespace p2sr::fullgame {
 		void              publish( );
 		void              notice( const char* text );
 		void              show_chapter( );
+		bool              start( const char* map, bool practice, const char* failed );
 
 		static void on_frame( void* context, const frame_event_t& event );
 

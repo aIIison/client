@@ -14,6 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Fullgame and coop fullgame get the same care as challenge mode
+**Decision:** fullgame runs, single player and coop, are to be as well supported as challenge
+mode. A coop fullgame run must be startable from the client; chapter and course runs are timed
+in single player and in coop; the Vault save start and the other setups runners commonly use are
+supported. The work follows research into how runs are actually done (speedrun.com's categories,
+rules.portal2.sr's timing, srconfigs), not guesses.
+**Means:** tracked in [#390](https://github.com/aIIison/client/issues/390) to
+[#402](https://github.com/aIIison/client/issues/402), with the research summary on #402. #390
+comes first: on the Fullgame screen, New game and Chapter select on a coop category open the
+coop lobby for a campaign run instead of failing. The lobby hosts the game's campaign session
+(`coop`, not `coop_challenge`) on the run's first map (the Calibration Course for New game) and
+shows "Campaign run: <category>" in place of the chamber list; Start loads that map for both
+players out of challenge mode, so the fullgame timer's coop start rule fires. A host who already
+plays with a partner starts at once, its online session switched to the campaign first.
+
 ### 2026-12-01 · maintainer · The client's wiring is split by area, and binds members in one line
 **Decision:** following the entry on focused files below, `core/client.cpp` no longer holds
 every feature's wiring, and the context lambdas that only cast the context back to call a
