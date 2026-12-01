@@ -119,4 +119,41 @@ namespace p2sr {
 		std::vector< restored_flags_t >                 m_restored_flags;
 	};
 
+	// one engine-owned console command whose callback is swapped for ours
+	// (#167): the original stays callable, so the wrapper decides per call
+	// whether the command goes through. remove( ) puts the original back
+	// while ours is still the one in place. Game thread only.
+	class CommandWrap {
+	public:
+		using callback_fn_t = con_command_t::callback_fn_t;
+
+		CommandWrap( ) = default;
+		~CommandWrap( ) {
+			remove( );
+		}
+		CommandWrap( const CommandWrap& )            = delete;
+		CommandWrap& operator=( const CommandWrap& ) = delete;
+
+		// false when there is no command of that name, or it isn't a command
+		// taking a CCommand whose callback is code (a ConVar has a VMT where
+		// a command has its callback): then nothing changes.
+		bool install( sdk::ICvar* cvar, const char* name, callback_fn_t callback ) noexcept;
+		void remove( ) noexcept;
+
+		bool installed( ) const noexcept {
+			return m_command != nullptr;
+		}
+
+		// let the command through: the engine's own callback.
+		void call_original( const sdk::CCommand& command ) const {
+			if( m_original )
+				m_original( command );
+		}
+
+	private:
+		con_command_t* m_command{ };
+		callback_fn_t  m_original{ };
+		callback_fn_t  m_callback{ };
+	};
+
 }

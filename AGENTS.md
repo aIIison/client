@@ -90,6 +90,9 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **The mod API is a public promise.** `sdk/p2sr_mod.h` is append-only within a major version.
   Never reorder, remove or change a published function or struct field. Mods get no hook or
   signature-scan access through the API.
+- **Players never need the console.** Everything a player uses gets a menu control (a settings row,
+  a button or a key bind). `p2sr_*` commands are for development, tests and scripts; help text never
+  tells a player to type one.
 - **Run mode is sacred.** Anything that changes gameplay (savestates, noclip, teleports,
   timescale, trigger edits) is `practice_only` in the feature table. Anything not yet approved
   by verifiers (e.g. performance fixes) is `pending_approval`.
@@ -116,8 +119,9 @@ their way.
   capture on the user's desktop. Drive the game through console commands, `-p2sr_test` scripts
   and the net console, and read results from logs (`-condebug`, our log), not screenshots of their screen.
 - Close the game you started when the test ends, and never close a game you didn't start.
-- If Steam isn't running, start it yourself, minimised: `Start-Process "C:\Program Files (x86)\Steam\steam.exe" -ArgumentList "-silent"`
-  on Windows (`steam -silent` on Linux). Never close or restart a Steam you didn't start.
+- `game_test.ps1` and `bench.ps1` make sure Steam is running and signed in before every game
+  start: they start it minimised (`-silent`) when it isn't and wait for it. Never close or
+  restart a Steam you didn't start.
 - If a check truly needs a human to look or play, stop and ask in the issue or chat instead.
 
 ## Reverse engineering: use REA

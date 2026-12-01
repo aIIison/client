@@ -1,0 +1,281 @@
+#include "config.h"
+#include "events.h"
+#include "practice/practice.h"
+#include "practice/practice_logic.h"
+#include "tests.h"
+#include "text.h"
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace p2sr::tests {
+	namespace {
+		using namespace practice;
+
+		player_state_t player_at( float x, float y, float z ) {
+			player_state_t player{ };
+			player.m_position = { x, y, z };
+			player.m_angles   = { 10, 20, 0 };
+			player.m_velocity = { 1, 2, 3 };
+			return player;
+		}
+
+		bool test_bookmarks( ) {
+			Bookmarks   bookmarks;
+			std::size_t slot  = 0;
+			const bool  saved = bookmarks.save( 1, "sp_a1_intro3", player_at( 1, 2, 3 ) ) && !bookmarks.save( 0, "sp_a1_intro3", { } ) &&
+			                   !bookmarks.save( bookmark_slots + 1, "sp_a1_intro3", { } ) && !bookmarks.save( 2, "", { } );
+			const bookmark_t* found = bookmarks.find( 1, "sp_a1_intro3" );
+			const bool        kept  = found && found->m_position.m_x == 1 && found->m_angles.m_y == 20 && found->m_velocity.m_z == 3;
+			// a bookmark belongs to its map; an empty slot has none.
+			const bool other = !bookmarks.find( 1, "sp_a1_intro4" ) && !bookmarks.find( 2, "sp_a1_intro3" );
+			bookmarks.clear( );
+			const bool cleared = !bookmarks.find( 1, "sp_a1_intro3" );
+			return saved && kept && other && cleared && parse_slot( "9", slot ) && slot == 9 && !parse_slot( "0", slot ) && !parse_slot( "10", slot ) && !parse_slot( "x", slot );
+		}
+
+		// a pass: from the start tick to the frame that reaches the end; then the loop goes on.
+		bool test_segment_loop( ) {
+			segment_t segment{ };
+			segment.m_end = { 100, 0, 0 };
+			SegmentLoop  loop;
+			std::int32_t ticks = 0;
+			if( loop.frame( { 100, 0, 0 }, 10, ticks ) )
+				return false;  // not running
+
+			loop.start( segment, 100 );
+			const bool far  = !loop.frame( { 0, 0, 0 }, 130, ticks );
+			const bool same = !loop.frame( { 100, 0, 0 }, 100, ticks );  // no time has passed yet
+			const bool done = loop.frame( { 90, 20, 0 }, 160, ticks ) && ticks == 60;
+			loop.restart( 200 );
+			const bool again  = loop.frame( { 100, 0, 30 }, 245, ticks ) && ticks == 45;
+			const bool radius = !reached_end( segment, { 100 + segment_end_radius + 1, 0, 0 } );
+
+			// a zone end: inside its box only; a zone start stands on its floor.
+			segment_t zoned{ };
+			zoned.m_end_is_zone   = true;
+			zoned.m_zone.m_center = { 0, 0, 64 };
+			zoned.m_zone.m_size   = { 64, 64, 128 };
+			const vector_t floor  = zone_floor( zoned.m_zone );
+			const bool     zone   = reached_end( zoned, { 10, -10, 64 } ) && !reached_end( zoned, { 40, 0, 64 } ) && std::fabs( floor.m_z - 1.0f ) < 0.001f;
+			loop.stop( );
+			return far && same && done && again && radius && zone && !loop.running( );
+		}
+
+		// leaving practice: noclip off first, then the game's values from before the first change.
+		bool test_restore( ) {
+			Restore restore;
+			char    commands[ Restore::max_commands ][ Restore::command_length ];
+			if( restore.changed( ) || restore.take_commands( commands ) != 0 )
+				return false;
+
+			restore.remember( 0, 1.0f );
+			restore.remember( 1, 0.5f );  // already changed: the first values stay
+			restore.set_noclip( true );
+			const std::size_t count = restore.take_commands( commands );
+			const bool        order = count == 3 && std::strcmp( commands[ 0 ], "noclip 0" ) == 0 && std::strcmp( commands[ 1 ], "host_timescale 1.000" ) == 0 &&
+			                   std::strcmp( commands[ 2 ], "sv_cheats 0" ) == 0;
+			float value = 0;
+			return order && !restore.changed( ) && restore.take_commands( commands ) == 0 && parse_timescale( "0.5", value ) && value == 0.5f && !parse_timescale( "0", value ) &&
+			       !parse_timescale( "11", value ) && !parse_timescale( "fast", value );
+		}
+
+		// the engine and client the tools see.
+		struct fake_engine_t {
+			std::vector< std::string > m_commands;
+			std::vector< vector_t >    m_teleports;
+			std::vector< std::string > m_toasts;
+			std::vector< std::string > m_lines;
+			float                      m_cheats{ };
+			float                      m_timescale{ 1.0f };
+			run_mode_t                 m_mode{ run_mode_t::run };
+			bool                       m_rows{ true };
+			game_state_t               m_state{ };
+
+			bool said( const char* text ) const {
+				for( const std::string& line : m_lines ) {
+					if( line.find( text ) != std::string::npos )
+						return true;
+				}
+				return false;
+			}
+		};
+
+		void collect( void* context, const char* line ) {
+			static_cast< fake_engine_t* >( context )->m_lines.emplace_back( line );
+		}
+
+		practice_sources_t fake_sources( fake_engine_t& engine, Events& events, Config& config ) {
+			practice_sources_t sources{ };
+			sources.m_events    = &events;
+			sources.m_config    = &config;
+			sources.m_state     = &engine.m_state;
+			sources.m_user_data = "";
+			sources.m_context   = &engine;
+			sources.m_run       = []( void* context, const char* command ) {
+                static_cast< fake_engine_t* >( context )->m_commands.emplace_back( command );
+                return true;
+			};
+			sources.m_teleport = []( void* context, const vector_t* position, const vector_t*, const vector_t* ) {
+				static_cast< fake_engine_t* >( context )->m_teleports.push_back( position ? *position : vector_t{ } );
+				return true;
+			};
+			sources.m_cvar = []( void* context, const char* name, float& value ) {
+				auto& engine = *static_cast< fake_engine_t* >( context );
+				value        = std::strcmp( name, "sv_cheats" ) == 0 ? engine.m_cheats : engine.m_timescale;
+				return true;
+			};
+			sources.m_toast = []( void* context, const char* text ) {
+				static_cast< fake_engine_t* >( context )->m_toasts.emplace_back( text );
+			};
+			sources.m_mode = []( void* context ) {
+				return static_cast< fake_engine_t* >( context )->m_mode;
+			};
+			sources.m_row = []( void* context, feature_t ) {
+				return static_cast< fake_engine_t* >( context )->m_rows;
+			};
+			return sources;
+		}
+
+		// run mode refuses; practice mode saves and loads through the teleport;
+		// a coop guest and a switched-off row refuse with a reason.
+		bool test_practice_bookmarks( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			engine.m_state.m_player = player_at( 5, 6, 7 );
+			Practice practice;
+			if( !practice.install( fake_sources( engine, events, config ) ) )
+				return false;
+
+			const char* save[ 3 ]{ "p2sr_bookmark", "save", "2" };
+			const char* load[ 3 ]{ "p2sr_bookmark", "load", "2" };
+			practice.bookmark( 3, save, &collect, &engine );
+			practice.bookmark( 3, load, &collect, &engine );
+			const bool run = engine.m_teleports.empty( );
+
+			engine.m_mode = run_mode_t::practice;
+			practice.bookmark( 3, save, &collect, &engine );
+			engine.m_state.m_player = player_at( 50, 60, 70 );
+			practice.bookmark( 3, load, &collect, &engine );
+			const bool loaded = engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 5 && engine.said( "bookmark 2 loaded" );
+
+			engine.m_state.m_coop_role = coop_role_t::guest;
+			practice.bookmark( 3, load, &collect, &engine );
+			const bool guest           = engine.m_teleports.size( ) == 1 && engine.said( "coop guest" );
+			engine.m_state.m_coop_role = coop_role_t::none;
+			engine.m_rows              = false;
+			practice.bookmark( 3, load, &collect, &engine );
+			const bool off = engine.m_teleports.size( ) == 1 && engine.said( "switch it on in Settings, under Practice" );
+			practice.remove( );
+			return run && loaded && guest && off;
+		}
+
+		// noclip and timescale turn sv_cheats on only in practice mode, and
+		// switching to run mode puts everything back as it was.
+		bool test_practice_cheats( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			Practice practice;
+			if( !practice.install( fake_sources( engine, events, config ) ) )
+				return false;
+
+			const char* noclip[ 1 ]{ "p2sr_noclip" };
+			const char* slow[ 2 ]{ "p2sr_timescale", "0.5" };
+			practice.noclip( 1, noclip, &collect, &engine );
+			practice.timescale( 2, slow, &collect, &engine );
+			const bool refused = engine.m_commands.empty( );
+
+			engine.m_mode = run_mode_t::practice;
+			practice.noclip( 1, noclip, &collect, &engine );
+			engine.m_cheats = 1;  // the game has it on now
+			practice.timescale( 2, slow, &collect, &engine );
+			const bool on = engine.m_commands == std::vector< std::string >{ "sv_cheats 1", "noclip 1", "host_timescale 0.500" };
+
+			engine.m_commands.clear( );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool back = engine.m_commands == std::vector< std::string >{ "noclip 0", "host_timescale 1.000", "sv_cheats 0" };
+			// nothing left to put back the second time.
+			engine.m_commands.clear( );
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			practice.remove( );
+			return refused && on && back && engine.m_commands.empty( );
+		}
+
+		// a segment between two bookmarks: it starts at the first, times each
+		// pass to the second with a toast, goes back, and listens to frames
+		// only while it loops.
+		bool test_practice_segment( ) {
+			fake_engine_t engine;
+			Events        events;
+			Config        config;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			engine.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			engine.m_mode                      = run_mode_t::practice;
+			Practice practice;
+			if( !practice.install( fake_sources( engine, events, config ) ) )
+				return false;
+
+			const char* save[ 3 ]{ "p2sr_bookmark", "save", "1" };
+			engine.m_state.m_player = player_at( 0, 0, 0 );
+			practice.bookmark( 3, save, &collect, &engine );
+			save[ 2 ]               = "2";
+			engine.m_state.m_player = player_at( 500, 0, 0 );
+			practice.bookmark( 3, save, &collect, &engine );
+
+			const char* start[ 4 ]{ "p2sr_segment", "bookmarks", "1", "2" };
+			engine.m_state.m_tick = 1000;
+			practice.segment( 4, start, &collect, &engine );
+			const bool started = practice.looping( ) && engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 0 && events.listener_count( event_t::frame ) == 1;
+
+			// halfway, then at the end two seconds later.
+			engine.m_state.m_tick              = 1060;
+			engine.m_state.m_player.m_position = { 250, 0, 0 };
+			events.dispatch( frame_event_t{ 1, 0.016f, &engine.m_state } );
+			engine.m_state.m_tick              = 1120;
+			engine.m_state.m_player.m_position = { 500, 0, 0 };
+			events.dispatch( frame_event_t{ 2, 0.016f, &engine.m_state } );
+			const bool timed = engine.m_toasts.size( ) == 1 && engine.m_toasts[ 0 ].find( "2.00" ) != std::string::npos && engine.m_teleports.size( ) == 2;
+
+			// what a looping segment costs per frame while the end isn't reached
+			// (event dispatch included); with no loop nothing listens at all.
+			constexpr std::int32_t frames      = 200000;
+			engine.m_state.m_player.m_position = { 250, 0, 0 };
+			const auto begin                   = std::chrono::steady_clock::now( );
+			for( std::int32_t frame = 0; frame < frames; ++frame ) {
+				engine.m_state.m_tick = 2000 + frame;
+				events.dispatch( frame_event_t{ static_cast< std::uint64_t >( frame ), 0.016f, &engine.m_state } );
+			}
+			const double nanoseconds = std::chrono::duration< double, std::nano >( std::chrono::steady_clock::now( ) - begin ).count( ) / frames;
+			std::printf( "  segment loop frame: %.1f ns per frame (event dispatch included)\n", nanoseconds );
+			const bool cheap = nanoseconds < 1000.0 && engine.m_toasts.size( ) == 1;
+
+			// run mode ends the loop and stops the frames.
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool stopped = !practice.looping( ) && events.listener_count( event_t::frame ) == 0;
+			practice.remove( );
+			return started && timed && cheap && stopped;
+		}
+
+		constexpr test_t tests[]{
+		    { "practice bookmarks", test_bookmarks },
+		    { "practice segment loop", test_segment_loop },
+		    { "practice restore", test_restore },
+		    { "practice tools bookmarks", test_practice_bookmarks },
+		    { "practice tools cheats", test_practice_cheats },
+		    { "practice tools segment", test_practice_segment },
+		};
+	}
+
+	// practice tests go here, in this file only.
+	test_table_t practice_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

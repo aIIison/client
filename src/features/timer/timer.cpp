@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -133,6 +134,128 @@ namespace p2sr::timer {
 		return sum > std::numeric_limits< std::int32_t >::max( ) ? no_time : static_cast< std::int32_t >( sum );
 	}
 
+	// ---- comparisons ------------------------------------------------------------
+
+	namespace {
+		// in comparison_t order.
+		constexpr setting_choice_t comparisons[]{
+		    { "pb", "Personal best" },
+		    { "best", "Best segments" },
+		    { "wr", "World record" },
+		};
+		constexpr const char* short_labels[]{ "PB", "Best segments", "WR" };
+		static_assert( sizeof( comparisons ) / sizeof( comparisons[ 0 ] ) == comparison_count && sizeof( short_labels ) / sizeof( short_labels[ 0 ] ) == comparison_count,
+		               "one entry per comparison" );
+	}
+
+	const setting_choice_t* comparison_choices( ) noexcept {
+		return comparisons;
+	}
+
+	const char* comparison_id( comparison_t comparison ) noexcept {
+		const auto index = static_cast< std::size_t >( comparison );
+		return index < comparison_count ? comparisons[ index ].m_id : nullptr;
+	}
+
+	const char* comparison_short_label( comparison_t comparison ) noexcept {
+		const auto index = static_cast< std::size_t >( comparison );
+		return index < comparison_count ? short_labels[ index ] : "";
+	}
+
+	bool comparison_named( const char* id, comparison_t& comparison ) noexcept {
+		if( !id )
+			return false;
+
+		for( std::size_t index = 0; index < comparison_count; ++index ) {
+			if( std::strcmp( comparisons[ index ].m_id, id ) == 0 ) {
+				comparison = static_cast< comparison_t >( index );
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) noexcept {
+		final_ticks = no_time;
+		if( !splits )
+			return 0;
+
+		const std::size_t pb_count   = source.m_pb_splits ? source.m_pb_split_count : 0;
+		const std::size_t gold_count = source.m_golds ? source.m_gold_count : 0;
+		std::size_t       count{ };
+		switch( comparison ) {
+		case comparison_t::personal_best:
+			count = std::min( pb_count, capacity );
+			std::copy_n( source.m_pb_splits, count, splits );
+			final_ticks = source.m_pb_ticks;
+			break;
+
+		case comparison_t::best_segments: {
+			// a missing gold leaves every split after it unknown.
+			count = std::min( gold_count, capacity );
+			std::int64_t sum{ };
+			for( std::size_t index = 0; index < count; ++index ) {
+				splits[ index ]         = source.m_golds[ index ];
+				const std::int32_t gold = source.m_golds[ index ].m_ticks;
+				sum                     = sum == no_time || gold == no_time || gold < 0 ? no_time : sum + gold;
+				splits[ index ].m_ticks = sum == no_time || sum > std::numeric_limits< std::int32_t >::max( ) ? no_time : static_cast< std::int32_t >( sum );
+			}
+			final_ticks = sum_of_best( source.m_golds, gold_count );
+			break;
+		}
+
+		case comparison_t::world_record: {
+			// the route's names, so the splits ahead still list.
+			const split_t*    route       = pb_count ? source.m_pb_splits : source.m_golds;
+			const std::size_t route_count = pb_count ? pb_count : gold_count;
+			count                         = std::min( route_count, capacity );
+			for( std::size_t index = 0; index < count; ++index ) {
+				splits[ index ]         = route[ index ];
+				splits[ index ].m_ticks = no_time;
+			}
+			final_ticks = source.m_world_record_ticks;
+			break;
+		}
+
+		default:
+			break;
+		}
+
+		return count;
+	}
+
+	bool compare_command( Timer& timer, const char* id, char* line, std::size_t size ) {
+		comparison_t comparison{ };
+		if( comparison_named( id, comparison ) ) {
+			timer.set_comparison( comparison );
+			return true;
+		}
+
+		if( id && std::strcmp( id, "run" ) == 0 )
+			std::snprintf( line, size, "[p2sr] compare: another run's splits need the store to read one attempt (#254); use pb, best or wr" );
+		else
+			std::snprintf( line, size, "[p2sr] compare: unknown comparison '%s'; use pb, best or wr", id ? id : "" );
+		return false;
+	}
+
+	std::size_t format_comparison( const Timer& timer, char* line, std::size_t size ) {
+		if( !line || size == 0 )
+			return 0;
+
+		char final_time[ 16 ];
+		format_time( timer.compare_ticks( ), final_time, sizeof( final_time ), timer.interval_per_tick( ) );
+		const int written = std::snprintf( line, size, "[p2sr] compare: %s on %s, %u splits, final %s; this attempt %u splits", comparison_id( timer.comparison( ) ),
+		                                   timer.map( )[ 0 ] ? timer.map( ) : "no map", static_cast< unsigned >( timer.compare_split_count( ) ), final_time,
+		                                   static_cast< unsigned >( timer.split_count( ) ) );
+		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
+			line[ 0 ] = '\0';
+			return 0;
+		}
+
+		return static_cast< std::size_t >( written );
+	}
+
 	// ---- Timer ------------------------------------------------------------------
 
 	Timer::~Timer( ) {
@@ -153,22 +276,114 @@ namespace p2sr::timer {
 		                   events.add_listener< cm_timer_stop_event_t >( &on_stop, this ) && events.add_listener< restart_event_t >( &on_restart, this ) &&
 		                   events.add_listener< level_end_event_t >( &on_level_end, this ) && events.add_listener< mode_changed_event_t >( &on_mode_changed, this ) &&
 		                   events.add_listener< frame_event_t >( &on_frame, this );
-		if( !added )
+		if( !added ) {
 			remove( );
+			return false;
+		}
 
-		return added;
+		// the comparison setting; the config may have it from an earlier install.
+		if( Config* config = m_sources.m_config ) {
+			m_compare_setting = config->find( compare_setting );
+			if( m_compare_setting == invalid_setting ) {
+				setting_info_t info{ compare_setting,
+				                     "client",
+				                     "Timer",
+				                     "Compare against",
+				                     "What the timer's splits and final time are measured against: your PB, your best segments added up, or the world record (final time only).",
+				                     setting_type_t::choice,
+				                     0.0,
+				                     0.0,
+				                     0.0,
+				                     comparison_id( comparison_t::personal_best ),
+				                     false };
+				info.m_choices      = comparison_choices( );
+				info.m_choice_count = comparison_count;
+				m_compare_setting   = config->add( info );
+			}
+			m_listening = m_compare_setting != invalid_setting && config->add_listener( &on_setting, this );
+		}
+		load_comparison( );
+
+		return true;
 	}
 
 	void Timer::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
-		m_sources = { };
-		m_state   = timer_state_t::idle;
-		m_ticks   = 0;
+		if( m_listening && m_sources.m_config )
+			m_sources.m_config->remove_listener( &on_setting, this );
+		m_listening       = false;
+		m_compare_setting = invalid_setting;
+		m_sources         = { };
+		m_state           = timer_state_t::idle;
+		m_ticks           = 0;
+		m_following       = false;
+		m_held_finish     = no_time;
 	}
 
 	void Timer::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		copy_text( static_cast< Timer* >( context )->m_map, event.m_map );
+		auto*       timer = static_cast< Timer* >( context );
+		const char* map   = event.m_map ? event.m_map : "";
+
+		// another map: the last attempt's splits and its chamber's
+		// comparison no longer apply. a restart reloads the same map and
+		// keeps them until the next attempt starts.
+		if( std::strncmp( timer->m_map, map, sizeof( timer->m_map ) ) != 0 ) {
+			if( timer->m_state == timer_state_t::running )
+				timer->end_running( );
+			copy_text( timer->m_map, map );
+			timer->clear( );
+		}
+	}
+
+	void Timer::on_setting( void* context, setting_id_t setting ) {
+		auto* timer = static_cast< Timer* >( context );
+		if( setting == timer->m_compare_setting )
+			timer->load_comparison( );
+	}
+
+	void Timer::set_comparison( comparison_t comparison ) {
+		if( !comparison_id( comparison ) )
+			return;
+
+		if( m_sources.m_config && m_compare_setting != invalid_setting ) {
+			if( m_sources.m_config->set_text( m_compare_setting, comparison_id( comparison ) ) )
+				m_sources.m_config->save( );
+			return;
+		}
+
+		m_chosen = comparison;
+		load_comparison( );
+	}
+
+	void Timer::clear( ) {
+		m_state               = timer_state_t::idle;
+		m_ticks               = 0;
+		m_split_count         = 0;
+		m_following           = false;
+		m_held_finish         = no_time;
+		m_pb_ticks            = no_time;
+		m_pb_split_count      = 0;
+		m_gold_count          = 0;
+		m_compare_split_count = 0;
+		m_compare_ticks       = no_time;
+		++m_revision;
+	}
+
+	void Timer::load_comparison( ) {
+		comparison_t chosen = m_chosen;
+		if( m_sources.m_config && m_compare_setting != invalid_setting && !comparison_named( m_sources.m_config->text( m_compare_setting ), chosen ) )
+			chosen = comparison_t::personal_best;
+
+		// the boards' WR as they know it now; asking never waits.
+		std::int32_t world_record = no_time;
+		if( chosen == comparison_t::world_record && m_sources.m_world_record && m_map[ 0 ] && !m_sources.m_world_record( m_sources.m_context, m_map, world_record ) )
+			world_record = no_time;
+
+		const comparison_source_t source{ m_pb_splits.data( ), m_pb_split_count, m_pb_ticks, m_golds.data( ), m_gold_count, world_record };
+		m_comparison          = chosen;
+		m_compare_split_count = build_comparison( chosen, source, m_compare_splits.data( ), m_compare_splits.size( ), m_compare_ticks );
+		++m_revision;
 	}
 
 	void Timer::on_mode_changed( void* context, const mode_changed_event_t& event ) {
@@ -191,6 +406,12 @@ namespace p2sr::timer {
 			return;
 		}
 
+		// a held finish is the time shown until the host's stop.
+		if( timer->m_held_finish != no_time ) {
+			timer->m_ticks = timer->m_held_finish;
+			return;
+		}
+
 		// ticks, never wall clock: the game's tick since the start.
 		const std::int32_t elapsed = state.m_tick - timer->m_start_tick;
 		timer->m_ticks             = elapsed > 0 ? elapsed : 0;
@@ -199,9 +420,14 @@ namespace p2sr::timer {
 	void Timer::on_start( void* context, const cm_timer_start_event_t& event ) {
 		auto* timer = static_cast< Timer* >( context );
 
-		// a start while running means the game restarted without a stop.
-		if( timer->m_state == timer_state_t::running )
-			timer->end( attempt_result_t::reset, timer->m_ticks );
+		// a start while running means the game restarted without a stop. a
+		// coop guest's own start of an attempt that already follows the
+		// host's is the same start, seen a snapshot later.
+		if( timer->m_state == timer_state_t::running ) {
+			if( timer->m_following && timer->m_held_finish == no_time )
+				return;
+			timer->end_running( );
+		}
 		if( timer->m_enabled.load( std::memory_order_relaxed ) )
 			timer->start( event.m_tick );
 	}
@@ -211,6 +437,18 @@ namespace p2sr::timer {
 		if( timer->m_state != timer_state_t::running )
 			return;
 
+		// a coop guest's own finish of the host's attempt waits for the
+		// host's stop, which brings the host's last splits before it.
+		if( timer->m_following ) {
+			if( !event.m_finished ) {
+				timer->end_running( );
+				return;
+			}
+			timer->m_held_finish = event.m_ticks;
+			timer->m_ticks       = event.m_ticks;
+			return;
+		}
+
 		// the game's own count is the official time.
 		timer->end( event.m_finished ? attempt_result_t::finished : attempt_result_t::reset, event.m_ticks );
 	}
@@ -218,13 +456,13 @@ namespace p2sr::timer {
 	void Timer::on_restart( void* context, const restart_event_t& ) {
 		auto* timer = static_cast< Timer* >( context );
 		if( timer->m_state == timer_state_t::running )
-			timer->end( attempt_result_t::reset, timer->m_ticks );
+			timer->end_running( );
 	}
 
 	void Timer::on_level_end( void* context, const level_end_event_t& ) {
 		auto* timer = static_cast< Timer* >( context );
 		if( timer->m_state == timer_state_t::running )
-			timer->end( attempt_result_t::reset, timer->m_ticks );
+			timer->end_running( );
 	}
 
 	void Timer::start( std::int32_t tick ) {
@@ -234,6 +472,8 @@ namespace p2sr::timer {
 		m_split_count = 0;
 		m_started_at  = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
 		m_practice    = m_practice_mode;
+		m_following   = false;
+		m_held_finish = no_time;
 
 		// the comparison comes from the store's cache: read once here, never per tick.
 		m_pb_ticks       = no_time;
@@ -246,14 +486,16 @@ namespace p2sr::timer {
 			m_pb_split_count = store->pb_splits( m_map, cm_category, m_pb_splits.data( ), m_pb_splits.size( ) );
 			m_gold_count     = store->gold_splits( m_map, cm_category, m_golds.data( ), m_golds.size( ) );
 		}
+		load_comparison( );
 
 		if( m_sources.m_events )
 			m_sources.m_events->dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, m_map, cm_category, tick } );
 	}
 
 	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
-		m_ticks = ticks;
-		m_state = result == attempt_result_t::finished ? timer_state_t::finished : timer_state_t::idle;
+		m_ticks       = ticks;
+		m_state       = result == attempt_result_t::finished ? timer_state_t::finished : timer_state_t::idle;
+		m_held_finish = no_time;
 
 		if( Store* store = m_sources.m_store; store && m_map[ 0 ] ) {
 			attempt_t attempt{ };
@@ -282,17 +524,63 @@ namespace p2sr::timer {
 			m_ticks = 0;
 	}
 
+	void Timer::end_running( ) {
+		if( m_held_finish != no_time )
+			end( attempt_result_t::finished, m_held_finish );
+		else
+			end( attempt_result_t::reset, m_ticks );
+	}
+
 	bool Timer::split( const char* name, std::int32_t tick ) {
-		if( m_state != timer_state_t::running || !name || !name[ 0 ] || m_split_count >= m_splits.size( ) )
+		if( m_state != timer_state_t::running || m_following )
+			return false;
+
+		return add_split( name, tick - m_start_tick );
+	}
+
+	bool Timer::follow_start( std::int32_t tick ) {
+		// the guest's own start came first: the host's tick is the start, and
+		// the host's splits, all of them, replace any taken locally.
+		if( m_state == timer_state_t::running && !m_following ) {
+			m_start_tick  = tick;
+			m_split_count = 0;
+			m_following   = true;
+			return true;
+		}
+
+		// a new attempt of the host's while its last one still runs here.
+		if( m_state == timer_state_t::running )
+			end_running( );
+		if( !m_enabled.load( std::memory_order_relaxed ) )
+			return false;
+
+		start( tick );
+		m_following = true;
+		return true;
+	}
+
+	bool Timer::follow_split( const char* name, std::int32_t ticks ) {
+		return m_state == timer_state_t::running && m_following && add_split( name, ticks );
+	}
+
+	bool Timer::follow_stop( std::int32_t ticks, bool finished ) {
+		if( m_state != timer_state_t::running || !m_following )
+			return false;
+
+		end( finished ? attempt_result_t::finished : attempt_result_t::reset, ticks );
+		return true;
+	}
+
+	bool Timer::add_split( const char* name, std::int32_t ticks ) {
+		if( !name || !name[ 0 ] || m_split_count >= m_splits.size( ) )
 			return false;
 
 		live_split_t& live = m_splits[ m_split_count ];
 		live               = { };
 		copy_text( live.m_split.m_name, name );
 
-		const std::int32_t elapsed = tick - m_start_tick;
-		live.m_split.m_ticks       = elapsed > 0 ? elapsed : 0;
-		live.m_segment             = m_split_count == 0 ? live.m_split.m_ticks : live.m_split.m_ticks - m_splits[ m_split_count - 1 ].m_split.m_ticks;
+		live.m_split.m_ticks = ticks > 0 ? ticks : 0;
+		live.m_segment       = m_split_count == 0 ? live.m_split.m_ticks : live.m_split.m_ticks - m_splits[ m_split_count - 1 ].m_split.m_ticks;
 
 		const split_t* pb   = find_split( m_pb_splits.data( ), m_pb_split_count, name );
 		const split_t* gold = find_split( m_golds.data( ), m_gold_count, name );

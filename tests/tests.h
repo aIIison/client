@@ -31,6 +31,7 @@ namespace p2sr::tests {
 	test_table_t demos_tests( ) noexcept;
 	test_table_t triggers_tests( ) noexcept;
 	test_table_t restart_tests( ) noexcept;
+	test_table_t practice_tests( ) noexcept;
 	test_table_t ghost_tests( ) noexcept;
 	test_table_t coop_tests( ) noexcept;
 	test_table_t ui_tests( ) noexcept;
@@ -49,4 +50,7 @@ namespace p2sr::tests {
 	test_table_t frontend_tests( ) noexcept;
 	test_table_t livesplit_tests( ) noexcept;
 	test_table_t pause_tests( ) noexcept;
+	test_table_t loading_tests( ) noexcept;
+	test_table_t coop_lobby_tests( ) noexcept;
+	test_table_t console_tests( ) noexcept;
 }

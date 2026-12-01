@@ -45,7 +45,10 @@ shutdown, while the modules it patched are still loaded.
 
 Each fix is one row of `core/feature_table.h` (group `performance`, run
 status `pending_approval`, defaults and maxima copied from p2boost's fix
-table). The commands:
+table). Players switch each row in *Settings → Client → Performance*, where a
+row whose fix didn't install is greyed with the reason (#263); the setting is
+saved with the config. *All performance fixes* at the top of that section does
+what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The commands below are for development and benchmarks:
 
 - `p2sr_performance 0|1` is p2boost's `p2boost_enable`, the global A/B switch:
   `0` switches every performance row off and remembers their values, `1`
@@ -334,8 +337,9 @@ monitor, and reflection views reuse those maps, so a light visible only
 through a portal can lose its shadow while this is on.
 
 **Result.** In the lobby it culled no light and measured +0.6% (within noise).
-It is on by default so every optimization is active; set
-`p2sr_feature shadow_cull 0` if a shadow seen through a portal ever disappears.
+It is on by default so every optimization is active; switch off *Skip unseen
+shadow depth maps* (Settings → Performance) if a shadow seen through a portal
+ever disappears.
 
 ### Partner view cap (`partner_view_fps`)
 
@@ -366,7 +370,8 @@ display hooks that aren't ported (see
 [Differences from p2boost](#differences-from-p2boost)).
 
 **Visual effect.** The partner's picture updates at N FPS instead of your
-frame rate. Set `p2sr_feature partner_view_fps 0` to render it every frame.
+frame rate. Set *Partner view rate* (Settings → Performance) to 0 to render it
+every frame.
 
 **Result.** Online co-op with remote view held: 270 → 400 FPS at 60.
 Split-screen lobby: 495 → 605 (240), 682 (144), 704 FPS (120); not
@@ -494,6 +499,17 @@ Any other state (another thread mode, a pending mode switch,
 VProf active, a focus loss) drains the ring: every job is waited for, a
 frame recorded into the third context is replayed inline as mode 1 does,
 and the engine's `EndFrame` runs unchanged.
+
+`save` and `load` switch threading off between frames through
+`CMaterialSystem::ForceSingleThreaded`, which replays and shuts down only
+the engine's two contexts. When the third was the one recording (one save
+in three), its half-recorded frame stayed in its call queue (`BeginQueue`
+never clears it) and was replayed after the ring resumed, about a second
+later, through functors whose objects were gone: a null or garbage vtable
+on a worker thread (#201). A detour on `ForceSingleThreaded` now drains the
+ring first, so that frame is replayed in order before the engine's two; a
+config change that forces single-threaded from inside a ring frame ends
+that frame the way the engine's `EndFrame` does, without the flip.
 
 **Visual effect.** None; the display can lag the simulation by up to one
 extra frame (about 1.3 ms at 750 FPS). `p2sr_feature frame_queue_depth 1`
@@ -647,20 +663,22 @@ save 1–2%.
 
 - `src/fixes/fixes.{h,cpp}`: the owner, `Fixes`: install on the game thread,
   the event mapping, `available( )` per row, `apply( )` from the feature
-  values, cache invalidation, `p2sr_performance` and `p2sr_trace`.
+  values, cache invalidation and `p2sr_performance`. `p2sr_trace` is the engine
+  bridge's command; `Client::trace` writes the file.
 - `src/fixes/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*` and
   `load_progress.*`: the load rows (#146).
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache` and `shadow_cull`,
   `shadow_depth_reuse` `shadow_depth_reuse` and `shadow_depth_fps`).
-- `src/fixes/frame_metrics.*`, `frame_target.h`: the frame trace.
+- `src/core/frame_metrics.*`, `qpc.h`: the frame trace and the clock; `src/fixes/frame_target.h`: the frame
+  target.
 - `src/fixes/fixes_signatures.h`, `signatures_windows.cpp`,
   `signatures_linux.cpp`: every signature, offset and slot.
 - `src/fixes/` helpers p2boost kept elsewhere: engine layouts
   (`client_shadow.h`, `client_view.h`, `material_buckets.h`,
   `material_system.h`, `surface_drawing.h`, `view_render.h`), timing and math
-  (`qpc.h`, `math_types.h`, `projected_frustum.*`), D3D9 helpers
+  (`math_types.h`, `projected_frustum.*`), D3D9 helpers
   (`d3d9_util.h`) and `display_hooks.h`. Only the fixes use them.
 - `src/core/client.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
 - `tests/test_fixes.cpp`: p2boost's tests for the exact algorithms and the

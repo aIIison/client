@@ -200,10 +200,13 @@ namespace p2sr::fullgame {
 			m_sources.m_events->remove_listeners( this );
 		if( m_listening && m_sources.m_config )
 			m_sources.m_config->remove_listener( &on_setting, this );
-		m_listening = false;
-		m_sources   = { };
-		m_state     = timer::timer_state_t::idle;
-		m_ticks     = 0;
+		m_listening  = false;
+		m_sources    = { };
+		m_state      = timer::timer_state_t::idle;
+		m_ticks      = 0;
+		m_following  = false;
+		m_follow_set = false;
+		m_counting   = false;
 	}
 
 	void Timer::on_setting( void* context, setting_id_t setting ) {
@@ -229,6 +232,10 @@ namespace p2sr::fullgame {
 		if( !category )
 			return false;
 
+		// a followed run keeps the host's category; follow_stop reads the
+		// setting again.
+		if( m_following && m_state == timer::timer_state_t::running )
+			return true;
 		if( category != m_category && m_state == timer::timer_state_t::running )
 			end( attempt_result_t::reset, m_ticks );
 		m_category = category;
@@ -237,8 +244,8 @@ namespace p2sr::fullgame {
 	}
 
 	const char* Timer::problem( ) const noexcept {
-		if( m_sources.m_events && !m_sources.m_events->available( event_t::entity_input ) )
-			return "entity inputs unavailable, so runs can't start or end (a coop guest doesn't see them)";
+		if( m_sources.m_events && !m_sources.m_events->available( event_t::entity_input ) && !m_following )
+			return "entity inputs unavailable, so runs can't start or end (a coop guest doesn't see them) unless a host on the client sends its run (coop link)";
 
 		return nullptr;
 	}
@@ -266,7 +273,7 @@ namespace p2sr::fullgame {
 		const bool changed = std::strcmp( m_map, map ? map : "" ) != 0;
 		copy_text( m_map, map );
 		apply_rules( );
-		if( m_state != timer::timer_state_t::running || !m_map[ 0 ] || !changed )
+		if( m_state != timer::timer_state_t::running || !m_map[ 0 ] || !changed || m_following )
 			return;
 
 		// a run never comes back to its first map from another one: that is a
@@ -293,6 +300,15 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_level_start( std::int32_t tick ) {
+		// a followed run counts from the host's count for this level when it
+		// came during the load, else from here on the guest's own until it does.
+		if( m_following && m_state == timer::timer_state_t::running ) {
+			const bool host = m_follow_set && std::strcmp( m_follow_map, m_map ) == 0;
+			m_count_ticks   = host ? m_follow_ticks : m_ticks;
+			m_count_tick    = host ? m_follow_tick : tick;
+			m_counting      = true;
+		}
+
 		// a run that a rule started before the level did counts from its rule.
 		if( !m_in_level )
 			m_level_base = tick;
@@ -301,6 +317,18 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_level_end( std::int32_t tick ) {
+		// a followed run stops counting until the next level; the host's
+		// count for the level that ended is done with.
+		if( m_following && m_state == timer::timer_state_t::running ) {
+			if( m_in_level && m_counting )
+				m_ticks = followed_ticks( tick );
+			m_counting = false;
+			if( std::strcmp( m_follow_map, m_map ) == 0 )
+				m_follow_set = false;
+			m_in_level = false;
+			return;
+		}
+
 		if( m_state == timer::timer_state_t::running && m_in_level ) {
 			m_level_ticks += elapsed( tick );
 			m_ticks = m_level_ticks + extra_ticks( );
@@ -323,6 +351,14 @@ namespace p2sr::fullgame {
 		if( m_state != timer::timer_state_t::running )
 			return;
 
+		// a followed run is the host's time: only in-level ticks from its
+		// count, whatever the guest's own loads and settings.
+		if( m_following ) {
+			if( m_in_level && m_counting )
+				m_ticks = followed_ticks( state.m_tick );
+			return;
+		}
+
 		// ticks within a level; between levels, nothing unless loads count
 		// (load_removal off) or the category times the menu. the frame after
 		// a level start still spans the end of the load.
@@ -343,12 +379,24 @@ namespace p2sr::fullgame {
 		return m_interval > 0.0f ? static_cast< std::int32_t >( std::llround( m_extra_seconds / static_cast< double >( m_interval ) ) ) : 0;
 	}
 
+	std::int32_t Timer::followed_ticks( std::int32_t tick ) const noexcept {
+		return m_count_ticks + ( tick > m_count_tick ? tick - m_count_tick : 0 );
+	}
+
 	void Timer::start( std::int32_t tick ) {
+		// a followed run starts and ends with the host's.
+		if( m_following && m_state == timer::timer_state_t::running )
+			return;
+
 		// the start rule again (a new game) resets the run that was going.
 		if( m_state == timer::timer_state_t::running )
 			end( attempt_result_t::reset, m_ticks );
 		if( !m_enabled.load( std::memory_order_relaxed ) )
 			return;
+
+		m_following  = false;
+		m_follow_set = false;
+		m_counting   = false;
 
 		m_state         = timer::timer_state_t::running;
 		m_ticks         = 0;
@@ -387,7 +435,7 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::end_rule( std::size_t index, std::int32_t tick ) {
-		if( m_state != timer::timer_state_t::running || index >= m_category->m_end_count )
+		if( m_state != timer::timer_state_t::running || index >= m_category->m_end_count || m_following )
 			return;
 
 		m_ends_fired |= 1u << index;
@@ -398,6 +446,74 @@ namespace p2sr::fullgame {
 		const std::int32_t ticks = m_level_ticks + ( m_in_level ? elapsed( tick ) : 0 ) + extra_ticks( );
 		segment_split( ticks );
 		end( attempt_result_t::finished, ticks );
+	}
+
+	bool Timer::follow_start( const char* category, std::int32_t tick ) {
+		const category_t* found = find_category( category, true );
+		if( !installed( ) || !found || !m_enabled.load( std::memory_order_relaxed ) )
+			return false;
+
+		// a new run of the host's resets the one going, followed or not.
+		if( m_state == timer::timer_state_t::running ) {
+			m_following = false;
+			end( attempt_result_t::reset, m_ticks );
+		}
+		if( found != m_category ) {
+			m_category = found;
+			apply_rules( );
+		}
+
+		// start( ) takes the run to begin in a level, as a rule fires in
+		// one; the guest may still be loading.
+		const bool in_level = m_in_level;
+		start( tick );
+		if( m_state != timer::timer_state_t::running )
+			return false;
+
+		// time 0 at the start tick, on the map the host started on.
+		m_in_level  = in_level;
+		m_following = true;
+		return follow_level( 0, tick, m_category->m_first_map );
+	}
+
+	bool Timer::follow_level( std::int32_t ticks, std::int32_t tick, const char* map ) {
+		if( m_state != timer::timer_state_t::running || !m_following )
+			return false;
+
+		m_follow_set   = true;
+		m_follow_ticks = ticks;
+		m_follow_tick  = tick;
+		copy_text( m_follow_map, map );
+		if( m_in_level && std::strcmp( m_follow_map, m_map ) == 0 ) {
+			m_count_ticks = ticks;
+			m_count_tick  = tick;
+			m_counting    = true;
+		}
+
+		return true;
+	}
+
+	bool Timer::follow_split( const char* name, std::int32_t ticks ) {
+		if( m_state != timer::timer_state_t::running || !m_following || !name || !name[ 0 ] )
+			return false;
+
+		split( name, ticks );
+
+		// between levels the time stands at the host's.
+		if( !m_counting )
+			m_ticks = ticks;
+
+		return true;
+	}
+
+	bool Timer::follow_stop( std::int32_t ticks, bool finished ) {
+		if( m_state != timer::timer_state_t::running || !m_following )
+			return false;
+
+		m_counting = false;
+		end( finished ? attempt_result_t::finished : attempt_result_t::reset, ticks );
+		read_settings( );
+		return true;
 	}
 
 	// the split that ends the current segment: its map's name, or its chapter's.

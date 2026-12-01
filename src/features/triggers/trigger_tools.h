@@ -27,7 +27,7 @@
 //   from the console.
 // - the view (row trigger_view): the loaded map's zones and their names
 //   drawn in the world.
-// Both draw through WorldDraw, whose shapes stay until cleared: the overlay
+// Both draw into WorldDraw's triggers layer, whose shapes stay until cleared: the overlay
 // is redrawn only when the set, the selection or a switch changes, so it
 // has no per-frame work at all, and while both are off nothing is drawn or
 // listened to but map loads. All calls on the game thread.
@@ -80,8 +80,9 @@ namespace p2sr::triggers {
 
 	class TriggerTools {
 	public:
-		static constexpr const char* screen_id = "trigger_editor";
-		static constexpr const char* document  = "screens/triggers/editor.rml";
+		static constexpr const char* screen_id  = "trigger_editor";
+		static constexpr const char* model_name = "trigger_editor";
+		static constexpr const char* document   = "screens/triggers/editor.rml";
 
 		using print_fn_t = void ( * )( void* context, const char* line );
 

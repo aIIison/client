@@ -104,13 +104,6 @@ namespace p2sr::tests {
 			       std::strcmp( chapters[ 6 ].m_name, "The Courtesy Call" ) == 0;
 		}
 
-		bool test_parse_chapter_maps( ) {
-			const std::string          body = fixture( "chapter_7_maps.json" );
-			std::vector< std::string > maps;
-
-			return leaderboard::parse_chapter_maps( body.data( ), body.size( ), maps ) && maps.size( ) == 9 && maps[ 0 ] == "47458" && maps[ 8 ] == "47735";
-		}
-
 		bool test_parse_maps( ) {
 			const std::string                 body = fixture( "maps.json" );
 			std::vector< leaderboard::map_t > maps;
@@ -157,25 +150,6 @@ namespace p2sr::tests {
 			       std::strcmp( wr.m_runners[ 1 ].m_autorender_id, "G2PjoLoGowc" ) == 0;
 		}
 
-		bool test_parse_profile( ) {
-			const std::string      body = fixture( "profile.json" );
-			leaderboard::profile_t profile;
-			if( !leaderboard::parse_profile( body.data( ), body.size( ), profile ) )
-				return false;
-			if( std::strcmp( profile.m_name, "i spider" ) != 0 || profile.m_single_player.m_runs != 60 || profile.m_coop.m_runs != 48 || profile.m_overall.m_runs != 108 )
-				return false;
-			if( profile.m_single_player.m_place != 28 || profile.m_overall.m_score != 340022 || profile.m_ranks.empty( ) )
-				return false;
-
-			for( const leaderboard::map_rank_t& rank : profile.m_ranks ) {
-				if( std::strcmp( rank.m_map, "47455" ) == 0 )
-					return rank.m_rank == 1;
-			}
-
-			return false;
-		}
-
-		// the player's PB on every map they have a time on, coop included.
 		bool test_parse_scores( ) {
 			const std::string                   body = fixture( "profile_scores.json" );
 			std::vector< leaderboard::score_t > scores;
@@ -250,13 +224,11 @@ namespace p2sr::tests {
 
 		bool test_parse_bad_bodies( ) {
 			std::vector< leaderboard::board_entry_t > entries;
-			std::vector< leaderboard::chapter_t >     chapters;
-			leaderboard::profile_t                    profile;
 			const char                                html[]{ "<html>502 Bad Gateway</html>" };
 			const char                                object[]{ "{}" };
 
-			return !leaderboard::parse_sp_board( html, sizeof( html ) - 1, entries ) && entries.empty( ) && !leaderboard::parse_chapters( object, 2, chapters ) &&
-			       !leaderboard::parse_profile( "[]", 2, profile ) && leaderboard::parse_sp_board( "[{\"rank\":1}]", 12, entries ) && entries.empty( );
+			return !leaderboard::parse_sp_board( html, sizeof( html ) - 1, entries ) && entries.empty( ) &&
+			       !leaderboard::parse_sp_board( object, 2, entries ) && leaderboard::parse_sp_board( "[{\"rank\":1}]", 12, entries ) && entries.empty( );
 		}
 
 		// --- urls, demos, cache ---
@@ -265,9 +237,7 @@ namespace p2sr::tests {
 			const char* base = "https://preview.portal2.sr/";
 			if( leaderboard::sp_board_url( base, "47458" ) != "https://preview.portal2.sr/api/v1/map/sp/47458" || leaderboard::coop_board_url( base, "47825" ) != "https://preview.portal2.sr/api/v1/map/coop/47825" )
 				return false;
-			if( leaderboard::chapter_maps_url( base, 7 ) != "https://preview.portal2.sr/api/v1/chapter/7/maps" || leaderboard::demo_url( base, 166711 ) != "https://preview.portal2.sr/api/v1/demos/166711/file" )
-				return false;
-			if( leaderboard::profile_url( base, "76561198795823814" ) != "https://preview.portal2.sr/api/v1/profile/76561198795823814" )
+			if( leaderboard::demo_url( base, 166711 ) != "https://preview.portal2.sr/api/v1/demos/166711/file" )
 				return false;
 			if( leaderboard::scores_url( base, "76561198795823814" ) != "https://preview.portal2.sr/api/v1/profile/scores/76561198795823814" ||
 			    leaderboard::changelog_url( base, "76561198795823814", "47756" ) != "https://preview.portal2.sr/api/v1/changelog?profile_number=76561198795823814&chamber=47756&limit=64" )
@@ -278,7 +248,7 @@ namespace p2sr::tests {
 				return false;
 
 			// ids go into paths, so nothing but digits gets through.
-			return leaderboard::sp_board_url( base, "../admin" ).empty( ) && leaderboard::profile_url( base, "" ).empty( ) && leaderboard::demo_url( base, 0 ).empty( ) &&
+			return leaderboard::sp_board_url( base, "../admin" ).empty( ) && leaderboard::demo_url( base, 0 ).empty( ) &&
 			       leaderboard::sp_board_url( nullptr, "47458" ).empty( );
 		}
 
@@ -332,8 +302,6 @@ namespace p2sr::tests {
 				body = fixture( "map_sp_47458.json" );
 			else if( url.find( "/map/coop/" ) != std::string::npos )
 				body = fixture( "map_coop_47825.json" );
-			else if( url.find( "/chapters" ) != std::string::npos )
-				body = fixture( "chapters.json" );
 			else if( url.find( "/demos/" ) != std::string::npos || url.find( "getDemo" ) != std::string::npos )
 				body = network->m_bad_demo ? std::string{ "<html>not a demo</html>" } : std::string( "HL2DEMO\0demo body", 17 );
 
@@ -522,8 +490,8 @@ namespace p2sr::tests {
 				return false;
 
 			// queue several; cancel the last before the worker reaches it.
-			board.request_chapters( );
-			board.request_chapters( );
+			board.request_sp_board( "47458" );
+			board.request_sp_board( "47458" );
 			const board_request_id_t last = board.request_coop_board( "47825" );
 			board.cancel( last );
 
@@ -537,7 +505,7 @@ namespace p2sr::tests {
 			}
 			board.remove( );
 
-			return seen == 3 && cancelled && !board.installed( ) && board.request_chapters( ) == invalid_board_request;
+			return seen == 3 && cancelled && !board.installed( ) && board.request_sp_board( "47458" ) == invalid_board_request;
 		}
 
 		// opt-in: an empty file named p2sr_live_tests in the working directory
@@ -555,7 +523,7 @@ namespace p2sr::tests {
 
 			std::string        body;
 			os::http_request_t request{ };
-			const std::string  url = leaderboard::chapters_url( Leaderboard::default_base_url );
+			const std::string  url = leaderboard::sp_board_url( Leaderboard::default_base_url, "47458" );
 			request.m_url          = url.c_str( );
 			request.m_user_agent   = "P2SR-Client/live-test";
 			request.m_timeout_ms   = 15000;
@@ -565,10 +533,10 @@ namespace p2sr::tests {
 			};
 			request.m_sink_context = &body;
 
-			const os::http_response_t             response = os::http_get( request );
-			std::vector< leaderboard::chapter_t > chapters;
-			const bool                            parsed = leaderboard::parse_chapters( body.data( ), body.size( ), chapters );
-			std::printf( "live: chapters %s %d, %zu bytes, %zu chapters\n", os::http_status_name( response.m_status ), response.m_code, body.size( ), chapters.size( ) );
+			const os::http_response_t                 response = os::http_get( request );
+			std::vector< leaderboard::board_entry_t > entries;
+			const bool                                parsed = leaderboard::parse_sp_board( body.data( ), body.size( ), entries );
+			std::printf( "live: board %s %d, %zu bytes, %zu entries\n", os::http_status_name( response.m_status ), response.m_code, body.size( ), entries.size( ) );
 
 			// a real demo's header, cancelled after the first chunk.
 			std::string        head;
@@ -586,7 +554,7 @@ namespace p2sr::tests {
 			const bool                demo_valid    = leaderboard::demo_header_valid( head.data( ), head.size( ) );
 			std::printf( "live: demo %s %d, header %s\n", os::http_status_name( demo_response.m_status ), demo_response.m_code, demo_valid ? "HL2DEMO" : "invalid" );
 
-			return response.m_status == os::http_status_t::ok && parsed && !chapters.empty( ) && demo_valid;
+			return response.m_status == os::http_status_t::ok && parsed && !entries.empty( ) && demo_valid;
 		}
 
 		constexpr test_t tests[]{
@@ -595,11 +563,9 @@ namespace p2sr::tests {
 		    { "json errors", test_json_errors },
 		    { "json typed reads", test_json_typed_reads },
 		    { "board chapters", test_parse_chapters },
-		    { "board chapter maps", test_parse_chapter_maps },
 		    { "board maps", test_parse_maps },
 		    { "board sp", test_parse_sp_board },
 		    { "board coop", test_parse_coop_board },
-		    { "board profile", test_parse_profile },
 		    { "board scores", test_parse_scores },
 		    { "board changelog", test_parse_changelog },
 		    { "board timestamps", test_timestamps },

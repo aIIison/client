@@ -14,6 +14,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/menu/menu_screen.cpp
   src/features/run_mode/run_mode.cpp
   src/features/restart/restart.cpp
+  src/features/practice/practice.cpp
+  src/features/practice/practice_logic.cpp
+  src/features/settings/feature_settings.cpp
   src/features/settings/settings_keys.cpp
   src/features/settings/settings_model.cpp
   src/features/settings/settings_screen.cpp
@@ -33,7 +36,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/triggers/triggers_update.cpp
   src/features/game_options/game_options_model.cpp
   src/features/game_options/game_options_screen.cpp
-  src/features/boards/board_maps.cpp
+  src/features/chamber_backdrop.cpp
   src/features/boards/board_panel.cpp
   src/features/boards/boards.cpp
   src/features/boards/demo_watch.cpp
@@ -42,4 +45,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/triggers/trigger_tools.cpp
   src/features/triggers/triggers_page.cpp
   src/features/pause/pause_screen.cpp
+  src/features/loading/loading_screen.cpp
+  src/features/coop_lobby/coop_lobby_screen.cpp
+  src/features/coop/coop_link.cpp
+  src/features/console/console.cpp
+  src/features/console/console_logic.cpp
 )

@@ -19,12 +19,8 @@ namespace p2sr {
 
 	// what the leaderboard can be asked for.
 	enum class board_request_t : std::uint8_t {
-		chapters,
-		chapter_maps,
-		maps,
 		sp_board,
 		coop_board,
-		profile,
 		demo,
 		scores,     // the player's PB on every map
 		changelog,  // the player's runs on one map
@@ -52,11 +48,7 @@ namespace p2sr {
 		leaderboard::source_t                     m_source{ };
 		std::int64_t                              m_fetched_at{ };  // unix seconds of the answer used; 0 for none
 		std::string                               m_key;            // what was asked: the map, profile or demo id
-		std::vector< leaderboard::chapter_t >     m_chapters;
-		std::vector< std::string >                m_map_ids;
-		std::vector< leaderboard::map_t >         m_maps;
 		std::vector< leaderboard::board_entry_t > m_entries;
-		leaderboard::profile_t                    m_profile{ };
 		std::string                               m_demo_path;  // demo: the cached .dem, UTF-8
 		std::vector< leaderboard::score_t >       m_scores;
 		std::vector< leaderboard::change_t >      m_changes;
@@ -77,8 +69,7 @@ namespace p2sr {
 
 		// how long answers stay fresh, in seconds. a board is never asked for
 		// the same thing twice within this, whatever the caller does.
-		static constexpr std::int64_t catalog_ttl{ 24 * 60 * 60 };  // chapters and maps
-		static constexpr std::int64_t board_ttl{ 5 * 60 };          // a map's board
+		static constexpr std::int64_t board_ttl{ 5 * 60 };  // a map's board
 		static constexpr std::int64_t profile_ttl{ 10 * 60 };
 
 		static constexpr const char* default_base_url{ "https://preview.portal2.sr" };
@@ -105,9 +96,6 @@ namespace p2sr {
 
 		// queue a request; invalid_board_request when not installed or the id
 		// isn't valid. maps and profiles are the board's ids (digits).
-		board_request_id_t request_chapters( );
-		board_request_id_t request_chapter_maps( std::int32_t chapter );
-		board_request_id_t request_maps( );
 		board_request_id_t request_sp_board( const char* map );
 		board_request_id_t request_coop_board( const char* map );
 
@@ -116,7 +104,6 @@ namespace p2sr {
 		// and offline when nothing is cached. for screens that show a time
 		// before anyone asked for the boards (the main menu at start-up).
 		board_request_id_t request_cached_board( const char* map, bool coop );
-		board_request_id_t request_profile( const char* profile );
 
 		// the player's PB on every map, and their runs on one map; both
 		// stay fresh for profile_ttl.

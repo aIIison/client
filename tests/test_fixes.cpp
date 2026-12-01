@@ -3,12 +3,14 @@
 
 #include "address.h"
 #include "client_view.h"
+#include "detour.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "fixes_signatures.h"
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_target.h"
+#include "hold_fov.h"
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
@@ -310,27 +312,57 @@ namespace p2sr::tests {
 			if( !game.flashlight_bucket_flush )
 				return true;
 
-			// CShadowMgr::ClearAllFlashlightMaterialBuckets at engine.dll 0x101222c0
-			// in build 23973718; its calls reach RemoveAll at 0x10120bd0 and 0x10094e30.
-			constexpr std::uint8_t clear_bytes[]{
+			// Windows: CShadowMgr::ClearAllFlashlightMaterialBuckets at engine.dll
+			// 0x101222c0 in build 23973718; its calls reach RemoveAll at 0x10120bd0
+			// and 0x10094e30.
+			static constexpr std::uint8_t windows_clear[]{
 			    0x53, 0x8b, 0xd9, 0x80, 0xbb, 0xb8, 0x41, 0x01, 0x00, 0x00, 0x75, 0x59, 0x0f, 0xb7, 0x83, 0x9c, 0x41, 0x01, 0x00, 0xb9, 0xff,
 			    0xff, 0x00, 0x00, 0x66, 0x3b, 0xc1, 0x74, 0x48, 0x8b, 0x8b, 0x90, 0x41, 0x01, 0x00, 0x56, 0x57, 0x0f, 0xb7, 0xc0, 0x8d, 0x34,
 			    0x40, 0xc1, 0xe6, 0x08, 0xff, 0x84, 0x31, 0x8c, 0x02, 0x00, 0x00, 0x8d, 0xbc, 0x31, 0x40, 0x02, 0x00, 0x00, 0x8d, 0x4f, 0x30,
 			    0xe8, 0xcc, 0xe8, 0xff, 0xff, 0x8b, 0xcf, 0xe8, 0x25, 0x2b, 0xf7, 0xff, 0x8b, 0x8b, 0x90, 0x41, 0x01, 0x00, 0x0f, 0xb7, 0x84,
 			    0x31, 0xf2, 0x02, 0x00, 0x00, 0xba, 0xff, 0xff, 0x00, 0x00, 0x66, 0x3b, 0xc2, 0x75, 0xc2, 0x5f, 0x5e, 0x5b, 0xc3 };
+			// Linux: the clear inlined at engine.so 0x5317fb; its calls reach
+			// RemoveAll at 0x538910 and 0x5389a0 (docs/re/fixes.md).
+			static constexpr std::uint8_t linux_clear[]{
+			    0x75, 0x58, 0x0f, 0xb7, 0x93, 0x9c, 0x41, 0x01, 0x00, 0x66, 0x83, 0xfa, 0xff, 0x74, 0x4b, 0x8b, 0x83, 0x90, 0x41, 0x01, 0x00, 0x0f,
+			    0xb7, 0xd2, 0x83, 0xec, 0x0c, 0x8d, 0x34, 0x52, 0xc1, 0xe6, 0x08, 0x01, 0xf0, 0x83, 0x80, 0x8c, 0x02, 0x00, 0x00, 0x01, 0x8d, 0xb8,
+			    0x40, 0x02, 0x00, 0x00, 0x05, 0x70, 0x02, 0x00, 0x00, 0x50, 0xe8, 0xda, 0x70, 0x00, 0x00, 0x89, 0x3c, 0x24, 0xe8, 0x62, 0x71, 0x00, 0x00 };
 
-			const auto signature = pattern::parse( game.flashlight_bucket_flush );
-			if( signature.size( ) != sizeof( clear_bytes ) )
-				return false;
-			const Address match = pattern::find( Address( clear_bytes ), sizeof( clear_bytes ), signature );
-			if( match.as< const std::uint8_t* >( ) != clear_bytes )
-				return false;
+			struct build_t {
+				const std::uint8_t* m_bytes;
+				std::size_t         m_size;
+				std::uintptr_t      m_address;
+				std::uintptr_t      m_elements;
+				std::uintptr_t      m_sort_ids;
+			};
+			const build_t builds[]{ { windows_clear, sizeof( windows_clear ), 0x101222c0u, 0x10120bd0u, 0x10094e30u },
+			                        { linux_clear, sizeof( linux_clear ), 0x005317fbu, 0x00538910u, 0x005389a0u } };
 
-			// rebase both call operands onto the preferred image address.
-			const std::uintptr_t base     = reinterpret_cast< std::uintptr_t >( clear_bytes );
-			const std::uintptr_t elements = match.rel32( game.xref_flashlight_elements_remove_all ).as< std::uintptr_t >( ) - base + 0x101222c0u;
-			const std::uintptr_t sort_ids = match.rel32( game.xref_flashlight_sort_ids_remove_all ).as< std::uintptr_t >( ) - base + 0x101222c0u;
-			return elements == 0x10120bd0u && sort_ids == 0x10094e30u;
+			// the running OS's signature matches exactly one build's bytes, and
+			// both call operands, rebased onto that build, reach its RemoveAll.
+			std::size_t matched = 0;
+			for( const build_t& build : builds ) {
+				const auto signature = pattern::parse( game.flashlight_bucket_flush );
+				if( signature.size( ) != build.m_size )
+					continue;
+				const Address match = pattern::find( Address( build.m_bytes ), build.m_size, signature );
+				if( match.as< const std::uint8_t* >( ) != build.m_bytes )
+					continue;
+				const std::uintptr_t base     = reinterpret_cast< std::uintptr_t >( build.m_bytes );
+				const std::uintptr_t elements = match.rel32( game.xref_flashlight_elements_remove_all ).as< std::uintptr_t >( ) - base + build.m_address;
+				const std::uintptr_t sort_ids = match.rel32( game.xref_flashlight_sort_ids_remove_all ).as< std::uintptr_t >( ) - base + build.m_address;
+				if( elements != build.m_elements || sort_ids != build.m_sort_ids )
+					return false;
+				++matched;
+			}
+
+			// an inlined clear comes with its second site, the push of the
+			// register it is in, and room for the 14-byte rewrite at both.
+			const bool inlined = !game.flashlight_bucket_flush_second ||
+			                     ( game.flashlight_bucket_flush_push >= 0x50 && game.flashlight_bucket_flush_push <= 0x57 &&
+			                       game.flashlight_bucket_flush_epilogue >= 14 && game.flashlight_bucket_flush_second_epilogue >= 14 &&
+			                       pattern::parse( game.flashlight_bucket_flush_second ).size( ) >= 14 );
+			return matched == 1 && inlined;
 		}
 
 		bool test_xinput_throttle( ) {
@@ -545,16 +577,38 @@ namespace p2sr::tests {
 			    !signature_holds( game.surface_finish_drawing, 0 ) || !signature_holds( game.materials_end_frame, 0 ) ||
 			    !signature_holds( game.materials_begin_frame, 0 ) || !signature_holds( game.materials_queued_context_ctor, 0 ) ||
 			    !signature_holds( game.materials_lock_render_data, 0 ) || !signature_holds( game.materials_memory_stack_init, 0 ) ||
-			    !signature_holds( game.materials_memory_stack_term, 0 ) )
+			    !signature_holds( game.materials_memory_stack_term, 0 ) || !signature_holds( game.materials_force_single_threaded, 0 ) ||
+			    !signature_holds( game.fov_layout_add, 0 ) || !signature_holds( game.fov_layout_remove, 0 ) ||
+			    !signature_holds( game.fov_cvar_ref, game.xref_fov_cvar_ref ) || !signature_holds( game.fov_cvar_ref, game.xref_fov_cvar_name ) ||
+			    !signature_holds( game.fov_write, game.xref_fov_write_ref ) )
 				return false;
 
-			// the frame-limiter call site is the 8-byte clear it replaces.
-			if( game.frame_complete && pattern::parse( game.frame_complete ).size( ) < static_cast< std::size_t >( game.xref_frame_complete ) + 8 )
+			// the frame-limiter call site is the whole clear it replaces (at
+			// least the 5-byte call), and the host register is one of the eight.
+			if( game.frame_complete &&
+			    ( game.frame_complete_length < 5 ||
+			      pattern::parse( game.frame_complete ).size( ) < static_cast< std::size_t >( game.xref_frame_complete + game.frame_complete_length ) ||
+			      game.frame_host_register % 4 != 0 || game.frame_host_register >= static_cast< std::ptrdiff_t >( sizeof( os::registers_t ) ) ) )
+				return false;
+
+			// hold_fov's fields come as one set, and the `call eax` it swaps is
+			// the last two bytes of fov_write.
+			const bool fov = game.fov_layout_add && game.fov_layout_remove && game.fov_cvar_ref && game.fov_write && game.fov_search_length > 0;
+			if( ( game.fov_layout_add || game.fov_write ) && !fov )
+				return false;
+			if( game.fov_write && pattern::parse( game.fov_write ).size( ) != static_cast< std::size_t >( game.fov_write_call ) + fov_write_original.size( ) )
 				return false;
 
 			// the queued-frames OS functions come as one set.
 			const bool thread_functions = game.thread_module && game.tls_get_value_export && game.tls_set_value_export && game.wait_for_object_export;
 			if( game.materials_end_frame && !thread_functions )
+				return false;
+
+			// the ring needs the ForceSingleThreaded detour, whose moved bytes
+			// fit the detour and lie inside the signature (#201).
+			const std::size_t prologue = game.materials_force_single_threaded_prologue;
+			if( game.materials_end_frame && ( !game.materials_force_single_threaded || prologue < Detour::min_prologue || prologue > Detour::max_prologue ||
+			                                  pattern::parse( game.materials_force_single_threaded ).size( ) < prologue ) )
 				return false;
 
 			// any fix's primary signature means this OS has a port.
@@ -600,6 +654,120 @@ namespace p2sr::tests {
 			}
 
 			return count == std::size( rows ) && static_cast< std::size_t >( feature_t::frame_queue_depth ) - static_cast< std::size_t >( feature_t::frame_limiter ) == 12;
+		}
+
+		// one copy of the layout update as build 23973718 has it (docs/re/fov.md):
+		// the ConVarRef( "cl_fov" ) construction at 0x40 and the SetValue
+		// through it at 0x100, with the name and the ref in the same image.
+		struct fov_image_t {
+			static constexpr std::size_t construct{ 0x40 };
+			static constexpr std::size_t write{ 0x100 };
+			static constexpr std::size_t name{ 0x500 };
+			static constexpr std::size_t reference{ 0x520 };
+
+			std::vector< std::uint8_t > bytes = std::vector< std::uint8_t >( 0x600, 0xcc );
+
+			fov_image_t( ) {
+				const std::uint8_t construct_bytes[]{ 0xf6, 0x05, 0, 0, 0, 0, 0x01, 0x75, 0x16, 0x83, 0x0d, 0, 0, 0, 0, 0x01, 0x68, 0, 0, 0, 0, 0xb9, 0, 0, 0, 0, 0xe8 };
+				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0, 0, 0, 0, 0x8b, 0x11, 0xf3, 0x0f, 0x10, 0x45, 0xf8, 0x8b, 0x42, 0x08, 0x83, 0xc4, 0x14, 0xf3, 0x0f, 0x11, 0x04, 0x24, 0xff, 0xd0 };
+				std::memcpy( &bytes[ construct ], construct_bytes, sizeof( construct_bytes ) );
+				std::memcpy( &bytes[ write ], write_bytes, sizeof( write_bytes ) );
+				std::memcpy( &bytes[ name ], "cl_fov", 7 );
+				put( construct + 17, address( name ) );
+				put( construct + 22, address( reference ) );
+				put( write + 2, address( reference ) );
+			}
+
+			std::uintptr_t address( std::size_t offset ) const noexcept {
+				return reinterpret_cast< std::uintptr_t >( bytes.data( ) + offset );
+			}
+
+			void put( std::size_t offset, std::uintptr_t value ) noexcept {
+				std::memcpy( &bytes[ offset ], &value, sizeof( value ) );
+			}
+
+			Address find( const game::fixes_signatures_t& signatures ) const noexcept {
+				return fov_write_call( bytes.data( ), bytes.data( ), bytes.data( ) + bytes.size( ), signatures );
+			}
+		};
+
+		// hold_fov finds the `call eax` only when the write goes through the
+		// ConVarRef named "cl_fov", once, inside the copy and the module; and
+		// it stays off before install, as it does on Linux (#232).
+		bool test_hold_fov( ) {
+			game::fixes_signatures_t signatures{ };
+			signatures.fov_search_length  = 0x400;
+			signatures.fov_cvar_ref       = "F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8";
+			signatures.xref_fov_cvar_name = 17;
+			signatures.xref_fov_cvar_ref  = 22;
+			signatures.fov_write          = "8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 FF D0";
+			signatures.xref_fov_write_ref = 2;
+			signatures.fov_write_call     = 24;
+
+			// the Windows values are exactly these (the layout entries aside).
+			const game::fixes_signatures_t& windows = game::portal2_fixes_signatures( );
+			if( windows.fov_write && ( std::strcmp( windows.fov_write, signatures.fov_write ) != 0 || std::strcmp( windows.fov_cvar_ref, signatures.fov_cvar_ref ) != 0 ||
+			                           windows.xref_fov_cvar_name != 17 || windows.xref_fov_cvar_ref != 22 || windows.xref_fov_write_ref != 2 ||
+			                           windows.fov_write_call != 24 || windows.fov_search_length != 0x400 ) )
+				return false;
+
+			{
+				const fov_image_t image;
+				if( image.find( signatures ).as< std::uintptr_t >( ) != image.address( fov_image_t::write + 24 ) )
+					return false;
+				if( image.find( game::fixes_signatures_t{ } ) )
+					return false;
+			}
+			{
+				// another cvar's ref.
+				fov_image_t image;
+				std::memcpy( &image.bytes[ fov_image_t::name ], "cl_fob", 7 );
+				if( image.find( signatures ) )
+					return false;
+			}
+			{
+				// the write goes through some other ref.
+				fov_image_t image;
+				image.put( fov_image_t::write + 2, image.address( fov_image_t::reference + 8 ) );
+				if( image.find( signatures ) )
+					return false;
+			}
+			{
+				// a second write in the copy: which one is cl_fov's is unknown.
+				fov_image_t image;
+				std::memcpy( &image.bytes[ fov_image_t::write + 0x80 ], &image.bytes[ fov_image_t::write ], 26 );
+				if( image.find( signatures ) )
+					return false;
+			}
+			{
+				// the ref lies outside the module.
+				fov_image_t image;
+				image.put( fov_image_t::construct + 22, 0x10 );
+				image.put( fov_image_t::write + 2, 0x10 );
+				if( image.find( signatures ) )
+					return false;
+			}
+			{
+				// the copy reaches past the module's end.
+				const fov_image_t        image;
+				game::fixes_signatures_t longer = signatures;
+				longer.fov_search_length        = 0x700;
+				if( image.find( longer ) )
+					return false;
+			}
+
+			// before install (no game detected here) nothing is patched.
+			HoldFov hold;
+			hold.set_enabled( true );
+			if( hold.installed( ) || hold.enabled( ) || hold.install( portal2_modules_t{ } ) )
+				return false;
+
+			// a row of its own: on by default, allowed in runs, served by
+			// Fixes but outside what p2sr_performance switches.
+			const auto  index = static_cast< std::size_t >( feature_t::hold_fov );
+			const auto& row   = feature_info( feature_t::hold_fov );
+			return row.m_default == 1 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
+			       fixes_row( index ) && !performance_row( index );
 		}
 
 		// a marked load, an unmarked one (an elevator), the CM timer landing
@@ -690,6 +858,7 @@ namespace p2sr::tests {
 		    { "fixes_signatures", test_fix_signatures },
 		    { "fixes_unavailable_before_install", test_fixes_unavailable_before_install },
 		    { "fixes_performance_rows", test_performance_rows },
+		    { "fixes_hold_fov", test_hold_fov },
 		};
 	}
 

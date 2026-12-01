@@ -306,9 +306,6 @@ function Test-Foreground {
 # starts a game of the given target, loads the map and leaves it ready to
 # measure.
 function Start-Session([string]$Target) {
-    if (-not (Wait-NoRunningGame $WaitForGameSeconds)) {
-        throw "Portal 2 was still running after $WaitForGameSeconds s; the benchmark needs the machine to itself."
-    }
     # hidden, muted and never focused (scripts/lib/game_process.ps1).
     $arguments = @($LaunchOption) + @('-nosound', '-netconport', $NetconPort, '-netconpassword', $password)
     $boot = ''
@@ -317,7 +314,7 @@ function Start-Session([string]$Target) {
         $arguments += @('-p2sr_data', $userData)
     }
     Write-BenchLog ("starting $Target`: $(if ($boot) { $boot } else { 'stock' }) $($arguments -join ' ')").Replace($password, '<password>')
-    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments -OwnDesktop
+    $script:game = Start-BackgroundGame -GameRoot $GameRoot -Boot $boot -ArgumentList $arguments -WaitSeconds $WaitForGameSeconds -OwnDesktop
     $script:traceQpc = 0.0
     $script:gameTarget = $Target
     Connect-Netcon -Port $NetconPort -Password $password -Running { Test-BackgroundGameRunning $script:game }

@@ -31,6 +31,8 @@ namespace p2sr::sandbox {
 
 	bool SampleMods::start( ) {
 		// what the loader would report after a start in Run mode.
+		m_mods.push_back( sample( "livesplit", "LiveSplit", "1.0.0", "P2SR Client", "Starts, splits and stops LiveSplit or LiveSplit One with the client's times.", true ) );
+		m_mods.back( ).m_loaded = m_mods.back( ).m_active = m_mods.back( ).m_first_party = true;
 		m_mods.push_back( sample( "big_timer", "Big timer", "1.0.0", "P2SR Client", "A large timer over the top of the screen, drawn from the client's own HUD values.", false ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_active = true;
 		m_mods.push_back( sample( "jump_counter", "Jump counter", "1.2.0", "someone", "Counts your jumps in each attempt and in total.", true ) );
@@ -49,7 +51,7 @@ namespace p2sr::sandbox {
 				mod.m_switch = mods::add_switch( m_config, mod.m_id, mod.m_name );
 		}
 		// switched back on since the start: the page says it loads at the next one.
-		m_config.set_toggle( m_mods[ 3 ].m_switch, true );
+		m_config.set_toggle( m_mods[ 4 ].m_switch, true );
 
 		mods::mods_sources_t sources{ };
 		sources.m_ui       = &m_ui;

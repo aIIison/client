@@ -1,5 +1,6 @@
 #include "mods_screen.h"
 
+#include "screen_input.h"
 #include "text.h"
 
 #include <cstdio>
@@ -19,6 +20,7 @@ namespace p2sr::mods {
 		    { "switchable", ui_value_t::toggle, offsetof( mod_row_t, m_switchable ), 0 },
 		    { "enabled", ui_value_t::toggle, offsetof( mod_row_t, m_enabled ), 0 },
 		    { "pending", ui_value_t::toggle, offsetof( mod_row_t, m_pending ), 0 },
+		    { "first_party", ui_value_t::toggle, offsetof( mod_row_t, m_first_party ), 0 },
 		    { "name", ui_value_t::text, offsetof( mod_row_t, m_name ), sizeof( mod_row_t::m_name ) },
 		    { "version", ui_value_t::text, offsetof( mod_row_t, m_version ), sizeof( mod_row_t::m_version ) },
 		    { "author", ui_value_t::text, offsetof( mod_row_t, m_author ), sizeof( mod_row_t::m_author ) },
@@ -27,19 +29,6 @@ namespace p2sr::mods {
 		    { "note", ui_value_t::text, offsetof( mod_row_t, m_note ), sizeof( mod_row_t::m_note ) },
 		};
 
-		// event arguments arrive as text; RmlUi may hand integers over as "3.000000".
-		bool argument_index( const char* const* arguments, std::size_t count, std::size_t& index ) {
-			if( count == 0 || !arguments[ 0 ] )
-				return false;
-
-			char*      end    = nullptr;
-			const long parsed = std::strtol( arguments[ 0 ], &end, 10 );
-			if( end == arguments[ 0 ] || ( *end != '\0' && *end != '.' ) || parsed < 0 )
-				return false;
-
-			index = static_cast< std::size_t >( parsed );
-			return true;
-		}
 	}
 
 	void mod_row( const mod_status_t& status, mod_row_t& row ) noexcept {
@@ -51,6 +40,7 @@ namespace p2sr::mods {
 		row.m_switchable        = status.m_switch != invalid_setting;
 		row.m_enabled           = status.m_enabled;
 		row.m_pending           = switch_pending( status );
+		row.m_first_party       = status.m_first_party;
 		copy_text( row.m_name, status.m_name.empty( ) ? status.m_id : status.m_name );
 		copy_text( row.m_version, status.m_version );
 		copy_text( row.m_author, status.m_author );
@@ -93,7 +83,7 @@ namespace p2sr::mods {
 		m_sources = sources;
 		copy_text( m_folder, sources.m_folder );
 		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( "mods" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
@@ -105,13 +95,13 @@ namespace p2sr::mods {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
 		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t index{ };
-			if( argument_index( arguments, count, index ) )
-				static_cast< ModsScreen* >( context )->toggle( index );
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) && index >= 0 )
+				static_cast< ModsScreen* >( context )->toggle( static_cast< std::size_t >( index ) );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::size_t key{ };
-			if( argument_index( arguments, count, key ) && key == ui_escape )
+			std::int32_t key{ };
+			if( argument_number( arguments, count, key ) && key == ui_escape )
 				static_cast< ModsScreen* >( context )->close( );
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {
@@ -166,17 +156,12 @@ namespace p2sr::mods {
 			++m_count;
 		}
 
-		// the navigation's line for the page: the same summary, shorter.
-		char summary[ 64 ];
 		if( mods.empty( ) )
-			copy_text( summary, "No mods" );
+			copy_text( m_status, "No mods" );
 		else if( failed > 0 )
-			std::snprintf( summary, sizeof( summary ), "%zu loaded, %zu failed", loaded, failed );
+			std::snprintf( m_status, sizeof( m_status ), "%zu loaded, %zu failed", loaded, failed );
 		else
-			std::snprintf( summary, sizeof( summary ), "%zu of %zu loaded", loaded, mods.size( ) );
-		copy_text( m_status, summary );
-		if( m_sources.m_settings )
-			m_sources.m_settings->set_page_subtitle( page_id, m_sources.m_safe_mode ? "Safe mode" : summary );
+			std::snprintf( m_status, sizeof( m_status ), "%zu of %zu loaded", loaded, mods.size( ) );
 
 		// mods load once per start, so the screen always says when a switch counts.
 		if( m_sources.m_safe_mode )

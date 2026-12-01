@@ -336,12 +336,70 @@ namespace p2sr::tests {
 			return listed && locked && offered && hidden && restored;
 		}
 
+		// a coop guest's run that follows the host's (#237): the host's
+		// category, the host's time per level whatever the guest's own loads
+		// and load removal, no splits or rules of its own, and the category
+		// setting back once the run ends.
+		bool test_fullgame_follow( ) {
+			TempFolder folder{ "fullgame_follow" };
+			Config     config;
+			rig_t      rig;
+			if( !rig.install( folder.path( ), &config ) )
+				return false;
+			rig.m_timer.set_load_removal( false );
+			const setting_id_t category = config.find( fullgame::category_setting );
+
+			const bool refused = !rig.m_timer.follow_start( "nope", 0 ) && !rig.m_timer.follow_level( 0, 0, "mp_coop_start" ) && !rig.m_timer.follow_split( "a", 1 ) &&
+			                     rig.m_timer.state( ) == timer::timer_state_t::idle;
+
+			rig.load( "mp_coop_start", 50 );
+			const bool started = rig.m_timer.follow_start( "coop_amc", 100 ) && rig.m_timer.following( ) && std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0 &&
+			                     rig.m_timer.problem( ) == nullptr;
+			rig.frame( 160 );
+			const bool counting = rig.m_timer.ticks( ) == 60;
+
+			// its own rules and a setting change don't touch the host's run.
+			rig.m_timer.start( 170 );
+			rig.m_timer.end_rule( 0, 170 );
+			config.set_text( category, "coop_all" );
+			rig.frame( 170 );
+			const bool kept = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 70 && std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0;
+
+			// a map change: no split of its own, and its long load (6 s of
+			// frames that load removal off would count) adds nothing.
+			rig.level_end( 400 );
+			rig.load( "mp_coop_doors", 20 );
+			const bool own  = rig.m_timer.ticks( ) == 300 && rig.m_timer.split_count( ) == 0;
+			const bool host = rig.m_timer.follow_split( "Calibration", 300 ) && rig.m_timer.follow_level( 300, 5, "mp_coop_doors" );
+			rig.frame( 80 );
+			const bool synced = rig.m_timer.ticks( ) == 375 && split_is( rig.m_timer, 0, "Calibration", 300 );
+
+			// the host's level line during the guest's load counts from its level start.
+			rig.level_end( 200 );
+			rig.m_timer.follow_split( "Doors", 495 );
+			rig.m_timer.follow_level( 495, 3, "mp_coop_race_2" );
+			rig.load( "mp_coop_race_2", 30 );
+			const bool loaded = rig.m_timer.ticks( ) == 522;
+
+			const bool stopped = rig.m_timer.follow_stop( 600, true ) && rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 600 &&
+			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_all" ) == 0 && !rig.m_timer.follow_stop( 700, true );
+			chamber_stats_t stats{ };
+			const bool      stored = rig.flush( folder.path( ) ) && rig.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) && stats.m_attempts == 1 && stats.m_finished == 1 &&
+			                    stats.m_pb_ticks == 600;
+			if( !( refused && started && counting && kept && own && host && synced && loaded && stopped && stored ) )
+				std::printf( "  refused=%d started=%d counting=%d kept=%d own=%d host=%d synced=%d loaded=%d stopped=%d stored=%d ticks=%d\n", refused, started, counting, kept, own, host,
+				             synced, loaded, stopped, stored, rig.m_timer.ticks( ) );
+
+			return refused && started && counting && kept && own && host && synced && loaded && stopped && stored;
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame names", test_fullgame_names },
 		    { "fullgame run", test_fullgame_run },
 		    { "fullgame options", test_fullgame_options },
 		    { "fullgame category setting", test_fullgame_category_setting },
 		    { "fullgame events", test_fullgame_events },
+		    { "fullgame follow", test_fullgame_follow },
 		};
 	}
 

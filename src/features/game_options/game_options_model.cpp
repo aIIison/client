@@ -84,6 +84,7 @@ namespace p2sr::game_options {
 		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Effect detail", "Particles, decals and other effects.", "cpu_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
 		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Model and texture detail", "The resolution of textures and models.", "gpu_mem_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
 		    { page_t::video, option_kind_t::toggle, special_t::none, nullptr, "Motion blur", "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, 1, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "View", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, 5.0f, false, 0, false, nullptr, 0 },
 		    // audio
 		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Master volume", "Every sound the game makes.", "volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
 		    { page_t::audio, option_kind_t::number, special_t::none, nullptr, "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
@@ -402,33 +403,6 @@ namespace p2sr::game_options {
 			}
 			}
 		}
-
-		// the navigation's lines.
-		char text[ 64 ];
-		if( m_video_known && m_display != display_mode_t::unknown )
-			std::snprintf( text, sizeof( text ), "%d x %d, %s", m_video.m_width, m_video.m_height, m_display == display_mode_t::fullscreen ? "fullscreen" : "windowed" );
-		else if( m_video_known )
-			std::snprintf( text, sizeof( text ), "%d x %d", m_video.m_width, m_video.m_height );
-		else
-			copy_text( text, "Resolution, quality, FPS cap" );
-		copy_text( m_summaries[ 0 ].data( ), m_summaries[ 0 ].size( ), text );
-
-		const std::size_t volume = find( "volume" );
-		if( valid( volume ) && m_values[ volume ].m_present )
-			std::snprintf( text, sizeof( text ), "Volume %d%%", static_cast< int >( std::lround( m_values[ volume ].m_value * 100.0f ) ) );
-		else
-			copy_text( text, "Volume, music, voice" );
-		copy_text( m_summaries[ 1 ].data( ), m_summaries[ 1 ].size( ), text );
-
-		const std::size_t sensitivity = find( "sensitivity" );
-		if( valid( sensitivity ) && m_values[ sensitivity ].m_present ) {
-			char number[ 16 ];
-			format_fixed( number, sizeof( number ), m_values[ sensitivity ].m_value, 2 );
-			std::snprintf( text, sizeof( text ), "Sensitivity %s", number );
-		} else {
-			copy_text( text, "Mouse and keys" );
-		}
-		copy_text( m_summaries[ 2 ].data( ), m_summaries[ 2 ].size( ), text );
 	}
 
 	std::size_t GameOptionsModel::find( const char* name ) const noexcept {

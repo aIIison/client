@@ -1,4 +1,5 @@
 #include "files.h"
+#include "http_body.h"
 #include "json.h"
 #include "triggers.h"
 
@@ -24,30 +25,14 @@ namespace p2sr::triggers {
 		// more category files than upstream will ever have; a tree beyond this is refused.
 		constexpr std::size_t max_files{ 2000 };
 
-		struct body_t {
-			std::string m_text;
-			bool        m_too_big{ };
-		};
-
-		bool append_body( void* context, const void* data, std::size_t size ) {
-			auto* body = static_cast< body_t* >( context );
-			if( body->m_text.size( ) + size > max_body ) {
-				body->m_too_big = true;
-				return false;
-			}
-			body->m_text.append( static_cast< const char* >( data ), size );
-
-			return true;
-		}
-
 		// one GET into body; false with the reason when it didn't end in a 2xx.
 		bool fetch( const base_update_options_t& options, const std::string& url, std::string& body, std::string& problem ) {
-			body_t             received;
+			http_body_t        received{ max_body };
 			os::http_request_t request{ };
 			request.m_url          = url.c_str( );
 			request.m_user_agent   = options.m_user_agent ? options.m_user_agent : "";
 			request.m_timeout_ms   = request_timeout_ms;
-			request.m_sink         = append_body;
+			request.m_sink         = http_body_sink;
 			request.m_sink_context = &received;
 			request.m_cancel       = options.m_cancel;
 

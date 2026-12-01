@@ -5,11 +5,15 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge_logic.cpp
   src/engine/console.cpp
+  src/engine/console_capture.cpp
+  src/engine/console_log.cpp
   src/engine/console_commands.cpp
+  src/engine/debug_commands.cpp
   src/engine/coop_bridge.cpp
   src/engine/coop_logic.cpp
   src/engine/engine_bridge.cpp
   src/engine/game_profile.cpp
+  src/engine/key_values.cpp
   src/engine/mod_console.cpp
   src/engine/world_draw.cpp
   src/engine/world_view.cpp

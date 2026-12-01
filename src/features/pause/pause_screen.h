@@ -4,6 +4,7 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "ui.h"
+#include "screen_shared.h"
 
 #include <atomic>
 #include <cstddef>
@@ -54,8 +55,9 @@ namespace p2sr::pause {
 
 	class PauseScreen {
 	public:
-		static constexpr const char* screen_id = "pause";
-		static constexpr const char* document  = "screens/pause/pause.rml";
+		static constexpr const char* screen_id  = "pause";
+		static constexpr const char* model_name = "pause";
+		static constexpr const char* document   = "screens/pause/pause.rml";
 
 		struct sources_t {
 			Ui*                 m_ui;
@@ -122,10 +124,9 @@ namespace p2sr::pause {
 		bool       m_installed{ };
 
 		// bound values.
-		pause_view_t m_view{ };
-		std::int32_t m_focus{ };
-		std::int32_t m_mode{ };
-		bool         m_legal{ true };
-		char         m_badge[ 40 ]{ };
+		pause_view_t   m_view{ };
+		std::int32_t   m_focus{ };
+		std::int32_t   m_mode{ };
+		screen_badge_t m_badge;
 	};
 }

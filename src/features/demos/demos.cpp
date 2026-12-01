@@ -2,6 +2,7 @@
 
 #include "address.h"
 #include "clock.h"
+#include "config.h"
 #include "text.h"
 #include "ticks.h"
 
@@ -74,12 +75,19 @@ namespace p2sr::demos {
 			const auto centi   = ticks_to_centiseconds( ticks, interval_per_tick );
 			const auto minutes = static_cast< unsigned >( centi / 6000 > 9999 ? 9999 : centi / 6000 );
 			if( minutes > 0 )
-				std::snprintf( time, sizeof( time ), "%u-%02u.%02u", minutes, static_cast< unsigned >( centi / 100 % 60 ), static_cast< unsigned >( centi % 100 ) );
+				std::snprintf( time, sizeof( time ), "%u-%02u-%02u", minutes, static_cast< unsigned >( centi / 100 % 60 ), static_cast< unsigned >( centi % 100 ) );
 			else
-				std::snprintf( time, sizeof( time ), "%u.%02u", static_cast< unsigned >( centi / 100 ), static_cast< unsigned >( centi % 100 ) );
+				std::snprintf( time, sizeof( time ), "%u-%02u", static_cast< unsigned >( centi / 100 ), static_cast< unsigned >( centi % 100 ) );
 		}
 
 		return std::string( map ? map : "unknown" ) + "_" + stamp + "_" + time + ".dem";
+	}
+
+	bool reset_demo( const char* file ) noexcept {
+		constexpr const char suffix[]{ "_reset.dem" };
+		const std::size_t    length = file ? std::strlen( file ) : 0;
+
+		return length >= sizeof( suffix ) - 1 && std::strcmp( file + length - ( sizeof( suffix ) - 1 ), suffix ) == 0;
 	}
 
 	std::vector< std::string > to_prune( const demo_t* demos, std::size_t count, std::size_t keep ) {
@@ -103,6 +111,17 @@ namespace p2sr::demos {
 
 	Demos::~Demos( ) {
 		remove( );
+	}
+
+	std::size_t keep_setting( Config& config ) {
+		constexpr const char* name{ "demos_keep" };
+		constexpr double      fallback{ 100.0 };
+
+		setting_id_t keep = config.find( name );
+		if( keep == invalid_setting )
+			keep = config.add( { name, "client", "Demos", "Demos to keep", "How many demos that aren't personal bests are kept; 0 keeps them all.", setting_type_t::integer,
+			                     fallback, 0.0, 100000.0, nullptr, false } );
+		return keep == invalid_setting ? static_cast< std::size_t >( fallback ) : static_cast< std::size_t >( config.integer( keep ) );
 	}
 
 	bool Demos::install( const demos_sources_t& sources ) {

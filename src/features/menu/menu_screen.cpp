@@ -54,6 +54,11 @@ namespace p2sr::menu {
 			if( m_last_chamber == invalid_setting )
 				m_last_chamber = config->add( { last_chamber_setting, "client", "Menu", "Last chamber", "The challenge mode chamber the main menu's Continue resumes.",
 				                                setting_type_t::text, 0.0, 0.0, 0.0, "", false } );
+			m_cycle_pictures = config->find( cycle_pictures_setting );
+			if( m_cycle_pictures == invalid_setting )
+				m_cycle_pictures = config->add( { cycle_pictures_setting, "client", "Menu", "Cycle chamber pictures",
+				                                  "The main menu's background drifts slowly through the chamber pictures; off keeps one still picture.", setting_type_t::toggle, 1.0, 0.0, 1.0,
+				                                  nullptr, false } );
 		}
 
 		if( Events* events = m_sources.m_events ) {
@@ -72,8 +77,8 @@ namespace p2sr::menu {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		menu_view_t& view  = m_view;
-		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && ui.bind_toggle( m_model, "legal", &m_legal ) &&
-		             text( "badge", m_badge, sizeof( m_badge ) ) && text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
+		bool         bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) &&
+		             text( "version", m_version, sizeof( m_version ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
 		             text( "continue_name", view.m_continue_name, sizeof( view.m_continue_name ) ) && text( "continue_detail", view.m_continue_detail, sizeof( view.m_continue_detail ) ) &&
 		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "world_record", view.m_world_record, sizeof( view.m_world_record ) ) && text( "gap", view.m_gap, sizeof( view.m_gap ) ) &&
 		             ui.bind_toggle( m_model, "gap_behind", &view.m_gap_behind ) && ui.bind_integer( m_model, "attempts", &view.m_attempts ) &&
@@ -155,7 +160,13 @@ namespace p2sr::menu {
 		if( !m_installed )
 			return false;
 
+		// the pictures start at the Continue card's chamber, then go on in a
+		// new order every time the menu comes back.
 		refresh( );
+		const Config* config = m_sources.m_config;
+		const bool    cycle  = !config || m_cycle_pictures == invalid_setting || config->toggle( m_cycle_pictures );
+		if( m_backdrop.start_slideshow( m_view.m_has_continue ? m_view.m_continue_map : "", static_cast< std::uint32_t >( m_sources.m_unix_time( ) ), cycle ) )
+			publish( );
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		return m_open;
 	}
@@ -163,6 +174,9 @@ namespace p2sr::menu {
 	void MenuScreen::close( ) {
 		if( m_installed && m_open )
 			m_sources.m_ui->close( screen_id );
+		// nothing moves or changes behind a running map.
+		if( m_backdrop.stop( ) )
+			publish( );
 		m_open = false;
 	}
 
@@ -176,12 +190,8 @@ namespace p2sr::menu {
 	}
 
 	void MenuScreen::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
-			return;
-
-		copy_text( m_badge, text );
-		m_legal = legal;
-		publish( );
+		if( m_badge.set( text, legal ) )
+			publish( );
 	}
 
 	void MenuScreen::set_focus( std::int32_t focus ) {
@@ -281,5 +291,8 @@ namespace p2sr::menu {
 		else if( screen->m_open && screen->m_sources.m_actions.m_board_revision &&
 		         screen->m_sources.m_actions.m_board_revision( screen->m_sources.m_actions.m_context ) != screen->m_board_revision )
 			screen->refresh( );
+		// the next picture, every ChamberBackdrop::slide_seconds.
+		if( screen->m_open && screen->m_backdrop.tick( event.m_frame_time ) )
+			screen->publish( );
 	}
 }
