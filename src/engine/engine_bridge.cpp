@@ -466,7 +466,7 @@ namespace p2sr {
 
 	AssetMounts* EngineBridge::asset_mounts( ) {
 		if( !m_asset_mounts.installed( ) && m_signatures && m_game_thread_ready && !m_hooks_removed )
-			m_asset_mounts.install( file_system( ), m_material_system, m_interfaces.cvar( ), m_modules.m_engine, m_modules.m_tier0, *m_signatures );
+			m_asset_mounts.install( file_system( ), m_material_system, m_interfaces.cvar( ), *m_signatures );
 
 		return m_asset_mounts.installed( ) ? &m_asset_mounts : nullptr;
 	}

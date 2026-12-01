@@ -6,7 +6,6 @@
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
 #include "modpacks/vpk.h"
-#include "sound_reload.h"
 #include "vmt.h"
 
 #include <cstring>
@@ -78,8 +77,8 @@ namespace p2sr::tests {
 
 		// which loose files go into the built VPKs, and how a changed one
 		// reaches the game: materials and textures in place, a model's
-		// files through the model reload, sounds through the sound reload,
-		// a model's collision and the rest later.
+		// files through the model reload, sounds when first played, a
+		// model's collision and the rest later.
 		bool test_classify( ) {
 			const bool kinds = reload_kind( "materials/a.vtf" ) == reload_t::material && reload_kind( "materials/a/b.vmt" ) == reload_t::material &&
 			                   reload_kind( "materials/a.txt" ) == reload_t::later && reload_kind( "models/a/b.mdl" ) == reload_t::model &&
@@ -97,17 +96,6 @@ namespace p2sr::tests {
 			                   sorted.m_sounds == std::vector< std::string >{ "sound/a.mp3", "sound/b.wav" } && sorted.m_later == 1;
 			const changes_t none = sort_changes( { } );
 			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 && none.m_collision == 0 && none.m_sounds.empty( ) && none.m_later == 0;
-		}
-
-		// a sound's name in the engine's table, with the characters that
-		// pick how it mixes in front, as a file in the game's layout; and
-		// what the header cache rebuilds it as.
-		bool test_sound_names( ) {
-			const bool paths = sound_file_path( "player/Jump1.wav" ) == "sound/player/jump1.wav" && sound_file_path( "*#)music\\A.MP3" ) == "sound/music/a.mp3" &&
-			                   sound_file_path( "^}$!?@(><ambient/x.wav" ) == "sound/ambient/x.wav" && sound_file_path( "*#" ).empty( ) && sound_file_path( "" ).empty( ) &&
-			                   sound_file_path( nullptr ).empty( );
-			const bool types = sound_source_type( "sound/a.wav" ) == 1 && sound_source_type( "sound/a.mp3" ) == 2 && sound_source_type( "sound/a.ogg" ) == 0;
-			return paths && types;
 		}
 
 		// when a change of mounts may happen in a loaded map: nothing that
@@ -279,7 +267,6 @@ namespace p2sr::tests {
 		    { "modpacks vpk directory", &test_vpk_directory },
 		    { "modpacks names and paths", &test_names_and_paths },
 		    { "modpacks file kinds", &test_classify },
-		    { "modpacks sound names", &test_sound_names },
 		    { "modpacks apply rule", &test_apply_wait },
 		    { "modpacks order", &test_order },
 		    { "modpacks changed paths", &test_changes },

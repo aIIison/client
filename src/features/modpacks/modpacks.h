@@ -21,9 +21,9 @@ namespace p2sr {
 // client's cache (the engine reads every VPK before any folder), its loose
 // sounds into another (#416), its own VPKs are mounted where they are;
 // nothing is written into the game folder or the modpack. a change reloads
-// only the materials and textures whose file changed, every loaded model
-// when a model's file changed (#415), and the loaded sounds whose file
-// changed (#416).
+// only the materials and textures whose file changed and every loaded model
+// when a model's file changed (#415); a changed sound plays from its new
+// file the first time the game plays it (#416).
 //
 // the folders are read and the VPKs built on a worker; the game thread
 // mounts between frames, never while a load runs. a modpack's own VPK and

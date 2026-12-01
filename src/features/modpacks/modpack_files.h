@@ -59,7 +59,7 @@ namespace p2sr::modpacks {
 		material,   // a .vmt or .vtf under materials/: the material system reloads it in place
 		model,      // a .mdl, .vvd, .vtx or .ani under models/: the engine reloads every loaded model
 		collision,  // a .phy under models/: read again only when the game loads that model fresh
-		sound,      // a .wav or .mp3 under sound/: the engine drops its loaded copy, the next play reads the file
+		sound,      // a .wav or .mp3 under sound/: read when the game first plays it; one played keeps its copy
 		later,      // anything else: when the game loads it next
 	};
 
@@ -70,7 +70,7 @@ namespace p2sr::modpacks {
 		std::vector< std::string > m_materials;  // reload_t::material, sorted: what ReloadFilesInList asks for
 		std::size_t                m_models{ };
 		std::size_t                m_collision{ };
-		std::vector< std::string > m_sounds;  // reload_t::sound, sorted: what the sound reload asks for
+		std::vector< std::string > m_sounds;  // reload_t::sound, sorted
 		std::size_t                m_later{ };
 	};
 

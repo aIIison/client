@@ -6,8 +6,9 @@
 # when it goes on, only the edited texture on Reload, a prop of the modpack's
 # model turns from the lab desk into the chamber sign on Reload (#415; both copied
 # out of the game's own pak01, which is only read), a loose sound mounts in the
-# running map, a longer one written over it waits for leaving the map and then
-# plays at its new length (#416, read from `soundlist`), both material files
+# running map at its length, a longer one written over it waits for leaving the
+# map, and the engine keeps the played one's old length (#416, read from
+# `soundlist`: a played sound changes only after a restart), both material files
 # again when it goes off; and that nothing was written into the game folder. Shows
 # where the step captures are (logs/modpacks_*.bmp). Exit code 0 when every
 # check holds.
@@ -242,7 +243,7 @@ function Get-BeepLength([string]$step) {
         $end = [array]::IndexOf($source, "[modpacks] soundlist $step end")
         if ($start -lt 0 -or $end -le $start) { continue }
         foreach ($line in $source[($start + 1)..($end - 1)]) {
-            $found = [regex]::Match($line, '(\d+)\s*:\s*p2sr_test/beep\.wav')
+            $found = [regex]::Match($line, '(\d+)\s*:\s*p2sr_test[\\/]beep\.wav')
             if ($found.Success) { return [int]$found.Groups[1].Value }
         }
     }
@@ -259,18 +260,20 @@ $checks = [ordered]@{
     'edited: only the repainted texture reloaded' = $edited -and (Get-StepState 'edited') -match 'Reloaded 1 material and texture file\.'
     'model: the swapped model reloaded in the running map, its collision later' = $swapped -and (Get-StepState 'model swapped') -match 'Reloaded every loaded model: 4 model files changed\.' -and
         (Get-StepState 'model swapped') -match '1 collision file \(\.phy\) changes once'
-    'sound: the loose sound mounted in the running map' = $sounded -and (Get-StepState 'sound on') -match 'Reloaded 1 sound file'
+    'sound: the loose sound mounted in the running map' = $sounded -and (Get-StepState 'sound on') -match '1 sound file changes the first time'
+
     'sound: replacing it waits for leaving the map' = $resounded -and (Get-StepState 'sound waiting') -match 'Applies when you leave the map'
-    'sound: applied once the map is left' = (Get-StepState 'sound applied') -match 'Reloaded 1 sound file'
+    'sound: applied once the map is left' = (Get-StepState 'sound applied') -match '1 sound file changes the first time'
     'off: nothing mounted, both files reloaded' = (Get-StepState 'off') -match '0 mounted' -and (Get-StepState 'off') -match 'Reloaded 2 material and texture files'
     'the game test passed' = $passed
 }
 
-# the engine played the new file: soundlist's number for the beep grew with it.
+# the first play read the modpack's beep (2 bytes a sample); the played one
+# keeps its length after the change (docs/re/modpacks.md "Sounds").
 $firstBeep = Get-BeepLength 'first'
 $secondBeep = Get-BeepLength 'second'
 Write-Host "soundlist: the beep was $firstBeep, then $secondBeep"
-$checks['sound: the next play after Reload reads the longer beep'] = $firstBeep -gt 0 -and $secondBeep -gt $firstBeep
+$checks['sound: the first play reads the modpack''s beep, a played one keeps it'] = $firstBeep -eq 2 * $shortBeep -and $secondBeep -eq $firstBeep
 
 # the prop shows the chamber sign now: the middle of the frame changed.
 $desk = Join-Path $data 'logs/modpacks_model_desk.bmp'
