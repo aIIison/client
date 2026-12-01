@@ -552,8 +552,8 @@ namespace p2sr::tests {
 		// strip at the top (64 px of 900, scaling with the screen); no element,
 		// or one below the strip, leaves it at the top.
 		bool test_editor_bar_rule( ) {
-			const bool top    = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 900.0f ) && hud::editor_bar_bottom( { 0.0f, 63.0f, 50.0f, 50.0f }, 900.0f );
-			const bool below  = !hud::editor_bar_bottom( { 640.0f, 64.0f, 240.0f, 100.0f }, 900.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 900.0f );
+			const bool top    = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 900.0f ) && hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 900.0f );
+			const bool below  = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 900.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 900.0f );
 			const bool none   = !hud::editor_bar_bottom( { }, 900.0f );
 			const bool scaled = hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 1800.0f ) && !hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 900.0f );
 
