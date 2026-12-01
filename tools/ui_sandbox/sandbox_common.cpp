@@ -88,7 +88,12 @@ namespace p2sr::sandbox {
 				options.m_stylesheet = arguments[ ++index ];
 			else if( argument == "--unstyle" )
 				options.m_unstyle = true;
-			else if( argument == "--wait" && index + 1 < count )
+			else if( argument == "--switch" && index + 1 < count )
+				options.m_switch_page = std::atoi( arguments[ ++index ] );
+			else if( argument == "--probe" && index + 2 < count ) {
+				options.m_probes.emplace_back( arguments[ index + 1 ], arguments[ index + 2 ] );
+				index += 2;
+			} else if( argument == "--wait" && index + 1 < count )
 				options.m_wait = static_cast< float >( std::atof( arguments[ ++index ] ) );
 			else if( argument == "--width" && index + 1 < count )
 				options.m_width = std::atoi( arguments[ ++index ] );
@@ -277,6 +282,16 @@ namespace p2sr::sandbox {
 		if( m_options.m_dropdown && m_frames == 5 )
 			open_dropdown( );
 
+		// --probe: one probe every few frames once the screen shows, and
+		// the report of the one before.
+		if( m_frames % 5 == 0 && m_frames >= 10 ) {
+			print_probe( );
+			if( m_probed < m_options.m_probes.size( ) ) {
+				UiBackend::instance( ).request_probe( m_options.m_probes[ m_probed ].first.c_str( ), m_options.m_probes[ m_probed ].second.c_str( ) );
+				++m_probed;
+			}
+		}
+
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
 		// --pause: a stand-in for the paused game's frame, with hard edges,
 		// so the blurred backdrop behind the menu can be seen (#246).
@@ -310,13 +325,26 @@ namespace p2sr::sandbox {
 		// fonts and images load on the first frames; half a second (the
 		// default --wait) covers them even on a software Vulkan driver.
 		bool running = true;
-		if( !m_options.m_screenshot.empty( ) && seconds > m_options.m_wait && m_frames >= 10 ) {
+		// --switch: the page opens two frames before the picture, well
+		// inside a fade, so a fade would show in it.
+		const bool ready = !m_options.m_screenshot.empty( ) && seconds > m_options.m_wait && m_frames >= 10;
+		if( ready && m_options.m_switch_page > -2 && m_switch_frame == 0 ) {
+			m_settings.show( m_options.m_switch_page );
+			m_switch_frame = m_frames;
+		}
+		if( ready && ( m_switch_frame == 0 || m_frames >= m_switch_frame + 2 ) ) {
 			std::printf( save_back_buffer( m_device, m_options.m_screenshot.c_str( ) ) ? "saved %s\n" : "couldn't save %s\n", m_options.m_screenshot.c_str( ) );
 			running = false;
 		}
 		m_device->Present( nullptr, nullptr, nullptr, nullptr );
 
 		return running;
+	}
+
+	void Sandbox::print_probe( ) {
+		std::string report;
+		if( UiBackend::instance( ).probe_report( report ) )
+			std::printf( "%s", report.c_str( ) );
 	}
 
 	void Sandbox::stop( ) {
@@ -327,6 +355,7 @@ namespace p2sr::sandbox {
 		if( m_options.m_pause && m_hud_frames > 0 )
 			std::printf( "pause frame: %.1f us average over %llu frames (UI update and draw); backdrop capture: %u us, once\n",
 			             m_hud_us / static_cast< double >( m_hud_frames ), static_cast< unsigned long long >( m_hud_frames ), backend.backdrop_us( ) );
+		print_probe( );
 		std::printf( "ui warnings: %u\n", backend.warnings( ) );
 		backend.detach( );
 	}

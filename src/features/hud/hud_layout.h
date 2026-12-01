@@ -43,6 +43,11 @@ namespace p2sr::hud {
 	// every anchor as a choice setting's list, anchor_count entries in anchor_t's order.
 	const setting_choice_t* anchor_choices( ) noexcept;
 
+	// an element's placement settings, hud_<id>_anchor, _x and _y
+	// (HudRegistry::add): the layout editor sets them, so the Settings list
+	// leaves them out (#310).
+	bool placement_setting( const char* name ) noexcept;
+
 	// an element's place: the anchor and the offset, fractions of the screen.
 	struct layout_t {
 		anchor_t m_anchor{ anchor_t::top_left };

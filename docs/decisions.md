@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Settings switch categories in place, number fields take typing, placement stays in the HUD editor
+**Decision:** moving between the Settings categories is a change inside one screen, so it plays
+no screen fade and never shows what is behind Settings. Typing into a number setting has to
+work reliably: the text stays as typed until the edit ends. Where a HUD element sits is set
+only in the HUD layout editor; Settings shows no per-element position, anchor or size rows.
+**Means:** [#310](https://github.com/aIIison/client/issues/310): Settings' pages share one
+screen group, and a switch between screens of a group is instant (fades between other screens,
+#281, stay). Number fields apply their value on Enter or when they lose focus, clamped into the
+setting's range then. The HUD placement settings stay in the config and the editor still
+writes them; the Settings list leaves them out.
+
 ### 2026-12-01 · maintainer · CI is the merge gate again
 **Decision:** GitHub Actions runs again, so the stopgap of merging on a local Windows check ends.
 **Means:** PRs merge once their CI run passes on Windows and Linux, as before the outage. This

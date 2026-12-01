@@ -26,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 // what both ui_sandbox mains share: the command line, the UI over fake data
@@ -56,27 +57,32 @@ namespace p2sr::sandbox {
 		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
 		bool         m_hud_long{ };  // --hud long: the run turns long and the recording chip appears mid-run
 		bool         m_settings{ };
-		std::string  m_settings_section;  // --settings [section]: that section of the list, e.g. Performance
-		bool         m_menu{ };
-		bool         m_mods{ };
-		bool         m_fullgame{ };
-		bool         m_cm{ };
-		bool         m_fullgame_menu{ };
-		bool         m_practice{ };
-		bool         m_demos{ };
-		bool         m_game_options{ };
-		std::string  m_options_page;  // --options [video|audio|controls]
-		bool         m_triggers{ };
-		std::string  m_triggers_screen;  // --triggers [page|editor]
-		bool         m_pause{ };
-		bool         m_hud_editor{ };
-		std::string  m_hud_editor_state;  // --hud-editor [drag|hidden]
-		bool         m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
-		bool         m_loading{ };
-		bool         m_coop_lobby{ };
-		std::string  m_coop_lobby_screen;  // --coop-lobby [host|guest]
-		bool         m_console{ };
-		std::string  m_console_state;  // --console [output|complete|search]
+		std::string  m_settings_section;   // --settings [section]: that section of the list, e.g. Performance
+		std::int32_t m_switch_page{ -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
+
+		// --probe <screen> <action>: the UI probe on a screen a few frames
+		// apart, one per option, each report printed (UiBackend::request_probe).
+		std::vector< std::pair< std::string, std::string > > m_probes;
+		bool                                                 m_menu{ };
+		bool                                                 m_mods{ };
+		bool                                                 m_fullgame{ };
+		bool                                                 m_cm{ };
+		bool                                                 m_fullgame_menu{ };
+		bool                                                 m_practice{ };
+		bool                                                 m_demos{ };
+		bool                                                 m_game_options{ };
+		std::string                                          m_options_page;  // --options [video|audio|controls]
+		bool                                                 m_triggers{ };
+		std::string                                          m_triggers_screen;  // --triggers [page|editor]
+		bool                                                 m_pause{ };
+		bool                                                 m_hud_editor{ };
+		std::string                                          m_hud_editor_state;  // --hud-editor [drag|hidden]
+		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
+		bool                                                 m_loading{ };
+		bool                                                 m_coop_lobby{ };
+		std::string                                          m_coop_lobby_screen;  // --coop-lobby [host|guest]
+		bool                                                 m_console{ };
+		std::string                                          m_console_state;  // --console [output|complete|search]
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -118,6 +124,9 @@ namespace p2sr::sandbox {
 
 		// print the HUD timing and the UI's warnings, then detach the UI.
 		void stop( );
+
+		// --probe: the last probe's report, if a frame ran it.
+		void print_probe( );
 
 	private:
 		// one row of the fake list 'sandbox.rows' (test/list.rml shows it).
@@ -181,6 +190,9 @@ namespace p2sr::sandbox {
 		SampleCoopLobby m_coop_lobby;
 		// --console: the client's console over made-up game output.
 		SampleConsole m_console;
+
+		std::size_t  m_probed{ };        // --probe: the probes asked for so far
+		std::int32_t m_switch_frame{ };  // --switch: the frame it switched in, 0 before
 
 		std::chrono::steady_clock::time_point m_start;
 		double                                m_last_frame{ };  // seconds since m_start

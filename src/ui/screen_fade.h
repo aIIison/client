@@ -26,6 +26,14 @@ namespace p2sr {
 			m_length = screen_fade_seconds * std::fabs( static_cast< double >( m_to - m_from ) );
 		}
 
+		// at target from now on, without a fade.
+		void settle( float target, double now ) noexcept {
+			m_from   = target;
+			m_to     = target;
+			m_start  = now;
+			m_length = 0.0;
+		}
+
 		bool done( double now ) const noexcept {
 			return now >= m_start + m_length;
 		}

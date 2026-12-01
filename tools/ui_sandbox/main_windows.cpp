@@ -9,7 +9,10 @@
 // BMP after half a second, or --wait seconds, and exits. Without a document
 // it opens the UI test document (ui/test/test.rml next to the executable). --settings opens the
 // settings screen over a fake config (sample_settings.cpp) instead; --menu
-// the main menu over a sample store (sample_menu.cpp).
+// the main menu over a sample store (sample_menu.cpp). With --settings,
+// --switch <page> opens a Settings page (-1 the list) two frames before
+// --screenshot, and --probe <screen> <action> (repeatable) runs the UI probe,
+// e.g. --probe settings "type 0 -0.5" types into the first number field.
 
 #include "os.h"
 #include "sandbox_common.h"

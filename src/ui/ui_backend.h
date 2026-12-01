@@ -227,7 +227,9 @@ namespace p2sr {
 		// the documents shown, top first, and, for every clickable element
 		// (data-event-click) of the open screen, what a click at its centre
 		// lands on. click names an element by its action ("play()") to click
-		// there through RmlUi the way the mouse does; empty clicks none.
+		// there through RmlUi the way the mouse does; empty clicks none. the
+		// report also lists the screen's commit fields, and click can instead
+		// type into one: "type <n> <text>" (probe_commit_fields, #310).
 		// probe_report( ) hands the report over once.
 		void request_probe( const char* screen, const char* click );
 		bool probe_report( std::string& report );
@@ -334,6 +336,7 @@ namespace p2sr {
 		void        show_screen( screen_t& screen );
 		void        hide_screen( screen_t& screen );
 		void        start_fade( screen_t& screen, float target );
+		void        end_fade( screen_t& screen );
 		void        update_fades( );
 		float       fade_opacity( const void* document ) const noexcept;
 		void        place_hud( hud_t& element ) const;

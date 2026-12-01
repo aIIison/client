@@ -12,6 +12,7 @@
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "commit_field.h"
 #include "dropdown.h"
 #include "screen_fade.h"
 #include "screen_input.h"
@@ -337,8 +338,14 @@ namespace p2sr::tests {
 
 			// a fade to where it already is ends at once.
 			fade.start( 1.0f, 30.0 );
+			const bool still = fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f;
 
-			return fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f && length >= 0.1 && length <= 0.15;
+			// a page switched to inside its screen group (#310) is shown at
+			// once, even halfway through a fade out.
+			fade.start( 0.0f, 40.0 );
+			fade.settle( 1.0f, 40.0 + length * 0.5 );
+
+			return still && fade.done( 40.0 + length * 0.5 ) && fade.opacity( 40.0 + length * 0.5 ) == 1.0f && length >= 0.1 && length <= 0.15;
 		}
 
 		bool test_dp_ratio( ) {
@@ -1251,7 +1258,8 @@ namespace p2sr::tests {
 			const setting_id_t restart = config.find( "bind_restart" );
 
 			const bool values = model.toggle( visible ) && !config.toggle( visible ) && model.set_value( digits, "2" ) && config.integer( digits ) == 2 &&
-			                    !model.set_value( digits, "2.5" ) && !model.set_value( digits, "9" ) && !model.set_value( digits, "x" ) && model.set_value( scale, "1.25" ) &&
+			                    model.set_value( digits, "1.4" ) && config.integer( digits ) == 1 && model.set_value( digits, "9" ) && config.integer( digits ) == 3 &&
+			                    !model.set_value( digits, "x" ) && config.integer( digits ) == 3 && model.set_value( scale, "1.25" ) &&
 			                    std::fabs( config.decimal( scale ) - 1.25f ) < 1e-6f && model.set_value( name, "pb" ) && std::strcmp( config.text( name ), "pb" ) == 0 &&
 			                    !model.toggle( digits ) && model.reset( digits ) && config.integer( digits ) == 3;
 
@@ -1265,6 +1273,84 @@ namespace p2sr::tests {
 			const bool cleared = model.clear_key( restart ) && config.key( restart ) == settings::key_none;
 
 			return values && started && escaped && waiting && bound && cleared;
+		}
+
+		// a number field (#310): keys typed only edit its text; Enter
+		// commits, and so does leaving it after an edit. the model then takes
+		// what was typed, clamped into range; text that isn't a number
+		// changes nothing.
+		bool test_settings_typed_numbers( ) {
+			bool       edited{ };
+			const bool typing = !commit_now( field_event_t::typed, edited ) && edited && !commit_now( field_event_t::typed, edited ) && edited;
+			const bool enter  = commit_now( field_event_t::enter, edited ) && !edited && !commit_now( field_event_t::left, edited ) && !edited;
+			const bool left   = !commit_now( field_event_t::typed, edited ) && commit_now( field_event_t::left, edited ) && !edited && !commit_now( field_event_t::left, edited );
+
+			Config config;
+			add_settings_fixture( config );
+			config.add( { "tiny", "client", "Timer", "Tiny", "A small range.", setting_type_t::decimal, 0.05, 0.0, 0.1, nullptr, false } );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const setting_id_t digits = config.find( "timer_digits" );
+			const setting_id_t scale  = config.find( "hud_scale" );
+			const setting_id_t tiny   = config.find( "tiny" );
+			const auto         same   = []( float value, float expected ) {
+                return std::fabs( value - expected ) < 1e-6f;
+			};
+			const bool partial = !model.set_value( scale, "-" ) && !model.set_value( scale, "" ) && !model.set_value( scale, "." ) && same( config.decimal( scale ), 1.0f );
+			const bool decimal = model.set_value( scale, "1." ) && same( config.decimal( scale ), 1.0f ) && model.set_value( scale, "0.75" ) && same( config.decimal( scale ), 0.75f ) &&
+			                     model.set_value( scale, "-0.5" ) && same( config.decimal( scale ), 0.5f ) && model.set_value( scale, "99" ) && same( config.decimal( scale ), 2.0f ) &&
+			                     model.set_value( tiny, "5" ) && config.decimal( tiny ) <= 0.1f && config.decimal( tiny ) > 0.0999f;
+			const bool whole = model.set_value( digits, "-3" ) && config.integer( digits ) == 0 && model.set_value( digits, "2.6" ) && config.integer( digits ) == 3;
+
+			model.select( 1 );
+			const settings::row_t* row = settings_row( model, "HUD scale" );
+
+			return typing && enter && left && partial && decimal && whole && row && std::strcmp( row->m_value, "2" ) == 0;
+		}
+
+		// HUD placement belongs to the HUD layout editor (#310): an element's
+		// anchor and position stay in the config but no row lists them, in
+		// its section or in a search; its other settings stay.
+		bool test_settings_placement_rows( ) {
+			const bool names = hud::placement_setting( "hud_timer_x" ) && hud::placement_setting( "hud_timer_y" ) && hud::placement_setting( "hud_value_chip_anchor" ) &&
+			                   !hud::placement_setting( "hud_timer_visible" ) && !hud::placement_setting( "hud_inputs_hold" ) && !hud::placement_setting( "timer_x" ) &&
+			                   !hud::placement_setting( "hud_x" ) && !hud::placement_setting( nullptr );
+
+			Config           config;
+			Ui               ui;
+			hud::HudRegistry registry;
+			registry.install( ui, &config );
+			registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } );
+			config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Keeps presses lit.", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr, false } );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+			std::size_t hud = 0;
+			while( hud < *model.section_count( ) && std::strcmp( model.sections( )[ hud ].m_label, "HUD" ) != 0 )
+				++hud;
+			const bool shown = model.select( hud ) && settings_row( model, "Timer" ) && settings_row( model, "Inputs: shortest press shown" ) &&
+			                   !settings_row( model, "Timer anchor" ) && !settings_row( model, "Timer position (across)" ) && !settings_row( model, "Timer position (down)" );
+			model.set_query( "position" );
+			const bool searched = *model.row_count( ) == 0 && config.find( "hud_timer_x" ) != invalid_setting && config.find( "hud_timer_anchor" ) != invalid_setting;
+
+			return names && shown && searched;
+		}
+
+		// a mod's entry and heading show its manifest name, from its switch
+		// on the Mods page; a mod without one shows its id.
+		bool test_settings_mod_names( ) {
+			Config config;
+			add_settings_fixture( config );
+			config.add( { "mods.zeta", "client", "Mods", "Zeta Tools", "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const bool listed  = sections_outline( model ) == "0:Timer|1:HUD|2:General|3:Binds|4:alpha|5:Zeta Tools|";
+			const bool heading = model.select( 5 ) && settings_outline( model ) == "0:Zeta Tools|1:Display|2:Show zeta|";
+			model.set_query( "zeta" );
+			const bool searched = settings_outline( model ).rfind( "0:Zeta Tools|", 0 ) == 0;
+
+			return listed && heading && searched;
 		}
 
 		// per-profile values follow the profile at once; shared ones don't.
@@ -1545,6 +1631,9 @@ namespace p2sr::tests {
 		    { "settings feature reason", test_feature_reason },
 		    { "settings feature rows", test_feature_settings },
 		    { "settings edits", test_settings_edits },
+		    { "settings typed numbers", test_settings_typed_numbers },
+		    { "settings placement rows", test_settings_placement_rows },
+		    { "settings mod names", test_settings_mod_names },
 		    { "settings choice", test_settings_choice },
 		    { "dropdown", test_dropdown },
 		    { "settings dropdown", test_settings_dropdown },

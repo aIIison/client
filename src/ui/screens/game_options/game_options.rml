@@ -109,7 +109,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="game_options" data-event-show="opened()" data-event-keydown="key(ev.key_identifier)">
+<body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-keydown="key(ev.key_identifier)">
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>
@@ -142,7 +142,7 @@
 						<div class="option-controls">
 							<div class="toggle" data-if="row.kind == 0" data-class-on="row.on" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
 							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
-							<input type="text" class="number-field" data-if="row.kind == 1" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
+							<input type="text" class="number-field" commit="" data-if="row.kind == 1" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
 							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
 							<div data-if="row.kind == 2" data-class-disabled="row.disabled"><template src="p2sr-dropdown"/></div>
 							<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>
