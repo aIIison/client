@@ -124,8 +124,8 @@ namespace p2sr::fullgame {
 		return found;
 	}
 
-	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const char* run_saves,
-	                      const save_t& save, menu_view_t& view ) {
+	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const save_t& save,
+	                      menu_view_t& view ) {
 		view            = { };
 		view.m_category = -1;
 		view.m_group    = static_cast< std::int32_t >( category_group( current ) );
@@ -163,7 +163,8 @@ namespace p2sr::fullgame {
 		} );
 
 		// single player's start: every choice, a save's only once the client
-		// has it, with where to put the ones it doesn't.
+		// folder has it (the packages and install.ps1 bundle both), with why
+		// the others are missing.
 		view.m_start_choice = current.m_start_choice;
 		view.m_start        = static_cast< std::int32_t >( &start - start_choices );
 		std::size_t used    = 0;
@@ -176,16 +177,9 @@ namespace p2sr::fullgame {
 			if( found[ index ] || used >= sizeof( view.m_start_note ) )
 				continue;
 
-			// the file it would be, with the OS's own separators.
-			char*             note = view.m_start_note + used;
-			const std::size_t room = sizeof( view.m_start_note ) - used;
-			int               written{ };
-			if( run_saves && run_saves[ 0 ] ) {
-				const std::string file = ( std::filesystem::u8path( run_saves ) / ( std::string{ choice.m_save } + ".sav" ) ).make_preferred( ).u8string( );
-				written                = std::snprintf( note, room, "%sNo %s yet: copy one to %s.", used ? " " : "", choice.m_name, file.c_str( ) );
-			} else {
-				written = std::snprintf( note, room, "%sNo %s: the client's run saves aren't available.", used ? " " : "", choice.m_name );
-			}
+			// only a build that skipped the bundling has none (#398).
+			const int written = std::snprintf( view.m_start_note + used, sizeof( view.m_start_note ) - used, "%sThe %s is missing from this client: reinstall it to add it.",
+			                                   used ? " " : "", choice.m_name );
 			used += written > 0 ? static_cast< std::size_t >( written ) : 0;
 		}
 		view.m_has_start_note = view.m_start_choice && used > 0;
@@ -350,7 +344,7 @@ namespace p2sr::fullgame {
 	void FullgameScreen::refresh( ) {
 		const category_t& category = current( );
 		if( m_sources.m_store )
-			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_run_saves.c_str( ), m_save, m_view );
+			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_save, m_view );
 		m_backdrop.select( category_picture_map( category ) );
 		publish( );
 	}

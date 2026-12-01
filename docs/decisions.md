@@ -36,6 +36,22 @@ maintainer asked for directly, outside a `contract` issue); `run_mode::counting_
 leaves that status out of what stops an attempt counting. The Modpacks page's "In runs" row and
 `docs/re/modpacks.md` ("Run mode") say so. The badge's reason still reads "Performance fixes: not
 verified", the text every `pending_approval` row shares.
+### 2026-12-01 · maintainer · The approved run saves ship with the client
+**Decision:** the Vault and Container Ride saves are the ones published in speedrun.com's Portal 2
+resources. They are cleared for use and the client ships them by default. Custom saves are not
+offered: the player neither imports their own nor makes one, and there is no download button in
+the client. The files are fetched when the client is packaged or installed, checked against
+pinned hashes, and never committed. This replaces an earlier, unmerged plan in which the client
+would neither ship nor download the community's saves.
+**Means:** [#398](https://github.com/aIIison/client/issues/398): `scripts/lib/run_saves.ps1`
+(called by `package.ps1`, so the release workflow too, and by `install.ps1`) downloads both from
+this repository's `run-saves` prerelease, which holds the speedrun.com downloads unchanged since
+speedrun.com refuses scripts. It checks each SHA-256, takes the `.sav` out of each zip and puts
+them in the client folder as `saves/p2sr_vault.sav` and `saves/p2sr_containerride.sav`. The save
+redirect (#393) loads run saves from there instead of `<user data>/saves`. The Fullgame screen's
+save starts are on whenever the files are there; a build without them greys the start out and
+says it is missing. THIRD_PARTY_NOTICES.md credits the authors (Mlugg, Canteven) and names the
+sources.
 
 ### 2026-12-01 · maintainer · Coop level timing approved; run mode follows the speedrun rules
 **Decision:** two calls. First, the contract change for coop level timing (#392) is approved:

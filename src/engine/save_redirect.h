@@ -21,8 +21,8 @@ namespace p2sr {
 	inline constexpr const char* savestate_prefix{ "p2sr_savestate_" };
 
 	// the run saves (#393): a single player run may start from the Vault
-	// save or the Container Ride save, which the client keeps under these
-	// names in <user data>/saves, never in the game's save folder. moving
+	// save or the Container Ride save, which the client bundles under these
+	// names in its own folder's saves/ (#398), never the game's save folder. moving
 	// where a file lives changes no gameplay, so they work in run mode too.
 	inline constexpr const char* vault_save_name{ "p2sr_vault" };
 	inline constexpr const char* container_ride_save_name{ "p2sr_containerride" };

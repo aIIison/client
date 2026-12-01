@@ -48,6 +48,11 @@ jobs:
 
       - name: Package
         shell: pwsh
+        # the run saves come from this repository's run-saves release (#398),
+        # through gh, which reads GH_TOKEN (contents: read is enough).
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./scripts/package.ps1 -Configuration Release
 
       # the mod SDK is the same on both OSes; this job's goes into the release.
@@ -91,6 +96,11 @@ jobs:
 
       - name: Package
         shell: pwsh
+        # the run saves come from this repository's run-saves release (#398),
+        # through gh, which reads GH_TOKEN (contents: read is enough).
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./scripts/package.ps1 -Configuration Release
 
       - name: Upload packages
