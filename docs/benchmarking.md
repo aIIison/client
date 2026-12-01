@@ -93,6 +93,7 @@ nothing stops that thread when SAR unloads. Unloading SAR while the check still 
 game on SAR's thread (`sar+0x268c00`), with none of the client's code on the stack (#79). Wait
 until the console has printed the check's result, or give it those seconds, before
 `plugin_unload`.
+
 ## Frame times
 `-Capture` picks the source:
 
