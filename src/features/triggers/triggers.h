@@ -361,6 +361,15 @@ namespace p2sr::triggers {
 			return m_running;
 		}
 
+		// the names of the loaded set's split rules in the set's order (the
+		// route), up to capacity; none while no set applies. they
+		// stay valid until the set changes, which revision( ) counts.
+		std::size_t split_names( const char** names, std::size_t capacity ) const noexcept;
+
+		std::uint32_t revision( ) const noexcept {
+			return m_revision;
+		}
+
 		// crouch flying isn't an engine event yet; whoever detects it calls this.
 		void crouch_fly( std::int32_t player, std::int32_t tick );
 
@@ -399,5 +408,6 @@ namespace p2sr::triggers {
 		char                        m_status[ 160 ]{ };
 		std::int32_t                m_start_tick{ };
 		bool                        m_jump_held[ 2 ]{ };
+		std::uint32_t               m_revision{ };
 	};
 }

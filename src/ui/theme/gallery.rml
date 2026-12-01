@@ -175,7 +175,7 @@
 				<div class="g-caption">disabled</div>
 				<div class="menu-item disabled">
 					<div class="menu-icon"><img src="icons/sliders.tga"/></div>
-					<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, profiles</div></div>
+					<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, mods</div></div>
 					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">separator, link: normal / hover / disabled</div>

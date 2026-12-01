@@ -26,11 +26,13 @@
 //   it at once, so the next attempt uses it. p2sr_trigger does the same
 //   from the console.
 // - the view (row trigger_view): the loaded map's zones and their names
-//   drawn in the world.
+//   drawn in the world from the map's load, hit or not.
 // Both draw into WorldDraw's triggers layer, whose shapes stay until cleared: the overlay
-// is redrawn only when the set, the selection or a switch changes, so it
-// has no per-frame work at all, and while both are off nothing is drawn or
-// listened to but map loads. All calls on the game thread.
+// is redrawn only when the set, the selection or a switch changes or a map
+// loads, and cleared when the level ends, so nothing of a map shows over
+// the menu, a loading screen or the next map. It has no per-frame work at
+// all, and while both are off nothing is drawn or listened to but map loads
+// and level ends. All calls on the game thread.
 namespace p2sr::triggers {
 	// the key settings and their defaults (the engine's codes for F7 and F8).
 	inline constexpr const char*  editor_key_setting{ "trigger_editor_key" };
@@ -147,7 +149,8 @@ namespace p2sr::triggers {
 		bool inputs_available( const char*& reason ) const noexcept;
 
 		// p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action
-		// start|split|stop|rotate <degrees>|list|save|done|view 0|1.
+		// start|split|stop|rotate <degrees>|list|save|done|view 0|1|state
+		// (state: what the view holds and draws, for the game tests).
 		// arguments counts the command's name, as the console's does.
 		void command( int arguments, const char* const* argument, print_fn_t print, void* context );
 
@@ -174,6 +177,7 @@ namespace p2sr::triggers {
 
 	private:
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
+		static void on_level_end( void* context, const level_end_event_t& event );
 		static void on_entity_input( void* context, const entity_input_event_t& event );
 		static void on_editor_key( void* context );
 		static void on_zone_key( void* context );

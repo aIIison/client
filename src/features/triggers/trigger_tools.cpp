@@ -107,7 +107,7 @@ namespace p2sr::triggers {
 			return false;
 
 		m_sources = sources;
-		bool ok   = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this );
+		bool ok   = sources.m_events->add_listener< map_loaded_event_t >( &on_map_loaded, this ) && sources.m_events->add_listener< level_end_event_t >( &on_level_end, this );
 		if( sources.m_config && sources.m_hotkeys ) {
 			m_editor_key = key_setting( *sources.m_config, editor_key_setting, "Trigger editor", "Open the split trigger editor on this map (Practice mode).", default_editor_key );
 			m_zone_key   = key_setting( *sources.m_config, zone_key_setting, "Drop a split zone", "Drop a split zone where you stand, for the trigger editor (Practice mode).", default_zone_key );
@@ -232,6 +232,7 @@ namespace p2sr::triggers {
 		if( m_logging )
 			m_sources.m_events->remove_listener< entity_input_event_t >( &on_entity_input, this );
 		m_sources.m_events->remove_listener< map_loaded_event_t >( &on_map_loaded, this );
+		m_sources.m_events->remove_listener< level_end_event_t >( &on_level_end, this );
 		if( m_sources.m_hotkeys )
 			m_sources.m_hotkeys->unbind( this );
 		if( m_drawn && m_sources.m_draw )
@@ -668,6 +669,15 @@ namespace p2sr::triggers {
 		tools.redraw( );
 	}
 
+	void TriggerTools::on_level_end( void* context, const level_end_event_t& ) {
+		// the overlay's shapes would stay over the menu, the loading screen
+		// and the next map until its load: the next map_loaded draws again.
+		auto& tools = *static_cast< TriggerTools* >( context );
+		if( tools.m_drawn && tools.m_sources.m_draw )
+			tools.m_sources.m_draw->clear( draw_layer_t::triggers );
+		tools.m_drawn = false;
+	}
+
 	void TriggerTools::on_entity_input( void* context, const entity_input_event_t& event ) {
 		auto& tools = *static_cast< TriggerTools* >( context );
 		tools.m_inputs.add( event );
@@ -728,6 +738,15 @@ namespace p2sr::triggers {
 			const bool       on   = std::strcmp( value, "0" ) != 0;
 			const run_mode_t mode = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::practice;
 			done( ( !on || run_mode::require_practice( mode, view_tool ) ) && m_sources.m_set_view && m_sources.m_set_view( m_sources.m_context, on ) );
+		} else if( std::strcmp( verb, "state" ) == 0 ) {
+			// for the game tests: what the view holds and what the overlay draws.
+			std::size_t zones = 0;
+			for( const rule_t& rule : m_view_set.m_rules )
+				zones += has_zone( rule.m_kind ) ? 1 : 0;
+			const WorldDraw* draw = m_sources.m_draw;
+			std::snprintf( line, sizeof( line ), "[p2sr] trigger view: %s, map %s, %zu zones loaded, overlay %s (%zu shapes, lines %s)", m_view_enabled.load( std::memory_order_relaxed ) ? "on" : "off",
+			               m_map[ 0 ] ? m_map : "none", zones, m_drawn ? "drawn" : "empty", draw ? draw->count( ) : 0, draw && draw->busy( ) ? "showing" : "none" );
+			print( context, line );
 		} else if( std::strcmp( verb, "inputs" ) == 0 ) {
 			const char* reason{ };
 			if( !inputs_available( reason ) ) {
@@ -753,6 +772,6 @@ namespace p2sr::triggers {
 				print( context, line );
 			}
 		} else
-			print( context, "[p2sr] p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1" );
+			print( context, "[p2sr] p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action start|split|stop|rotate <degrees>|list|save|done|view 0|1|state" );
 	}
 }
