@@ -170,6 +170,10 @@ namespace p2sr {
 		                                     : "hide_coop_score: not ported to this OS yet (#347); the coop score panel shows in coop" );
 		require( m_hide_sar_chat.install( m_modules ), coop.chat_say_text2 ? "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat"
 		                                                                   : "hide_sar_chat: not ported to this OS yet (#347); SAR's sync lines show in chat" );
+		// the workshop download guard (#193); no Linux signature yet (#364).
+		require( m_ugc_download_guard.install( m_modules ),
+		         game::portal2_fixes_signatures( ).ugc_download_finished ? "ugc_download_guard: the game's download-finished handler wasn't found on this build; a workshop map too big for memory stops the game"
+		                                                                 : "ugc_download_guard: not ported to this OS yet (#364); a workshop map too big for memory stops the game" );
 
 		if( !signatures_supported( ) ) {
 			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
@@ -247,6 +251,7 @@ namespace p2sr {
 		m_hold_viewmodel_fov.remove( );
 		m_hide_coop_score.remove( );
 		m_hide_sar_chat.remove( );
+		m_ugc_download_guard.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		m_partner_view.remove( );
 		m_shadow_cache.remove( );
@@ -307,6 +312,8 @@ namespace p2sr {
 			return m_hide_coop_score.installed( );
 		case feature_t::hide_sar_chat:
 			return m_hide_sar_chat.installed( );
+		case feature_t::ugc_download_guard:
+			return m_ugc_download_guard.installed( );
 		default:
 			return false;
 		}
@@ -345,6 +352,7 @@ namespace p2sr {
 		m_hold_viewmodel_fov.set_enabled( on( feature_t::hold_viewmodel_fov ) );
 		m_hide_coop_score.set_enabled( on( feature_t::hide_coop_score ) );
 		m_hide_sar_chat.set_enabled( on( feature_t::hide_sar_chat ) );
+		m_ugc_download_guard.set_enabled( on( feature_t::ugc_download_guard ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
@@ -446,6 +454,9 @@ namespace p2sr {
 		case feature_t::frame_queue_depth:
 			std::snprintf( out, size, "%llu ring frames, %llu drains", static_cast< unsigned long long >( m_queued_frames.ring_frames( ) ),
 			               static_cast< unsigned long long >( m_queued_frames.drained_count( ) ) );
+			break;
+		case feature_t::ugc_download_guard:
+			std::snprintf( out, size, "%u downloads dropped", m_ugc_download_guard.dropped_count( ) );
 			break;
 		default:
 			break;

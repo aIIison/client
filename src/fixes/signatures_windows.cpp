@@ -167,6 +167,18 @@ namespace p2sr::game {
 			signatures.bit_read_available = 0x14;
 			signatures.bit_read_next      = 0x18;
 			signatures.bit_read_end       = 0x1C;
+
+			// ugc_download_guard (#193): the handler's frame setup, its
+			// checks of the I/O failure flag and the result code, and the
+			// GetUGCDetails call through ISteamRemoteStorage (slot 0x68).
+			// the first 9 bytes (push ebp; mov ebp, esp; sub esp, 0x220)
+			// move to the trampoline. the call result is laid out with
+			// Steam's 8-byte packing on Windows.
+			signatures.ugc_download_finished          = "55 8B EC 81 EC 20 02 00 00 80 7D 0C 00 56 57 8B 7D 08 8B F1 0F 85 ? ? ? ? 83 3F 01 0F 85 ? ? ? ? A1 ? ? ? ? 53 33 DB C7 45 0C FF FF FF FF 89 5D EC 89 5D F0 3B C3 74 08 8B 48 28 89 4D FC EB 05 89 5D FC 8B CB 8B 01 8B 40 68";
+			signatures.ugc_download_finished_prologue = 9;
+			signatures.ugc_download_result            = 0x00;
+			signatures.ugc_download_size              = 0x14;
+			signatures.ugc_download_name              = 0x18;
 			return signatures;
 		}
 
