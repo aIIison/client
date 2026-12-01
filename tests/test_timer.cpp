@@ -378,7 +378,7 @@ namespace p2sr::tests {
 			return kept && finished && cleared && ended && recorded;
 		}
 
-		// each comparison's splits and final time from fixed PB splits, golds and a WR.
+		// each comparison's splits and final time from fixed PB splits, golds and a board run.
 		bool test_build_comparison( ) {
 			const split_t                    pb[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
 			const split_t                    golds[]{ { "Entry", 110 }, { "Button", 170 }, { "Exit", 250 } };
@@ -410,6 +410,16 @@ namespace p2sr::tests {
 			                          std::strcmp( splits[ 1 ].m_name, "Button" ) == 0 && splits[ 0 ].m_ticks == 100 && splits[ 1 ].m_ticks == 250 &&
 			                          timer::build_comparison( timer::comparison_t::world_record, timed, splits, 1, final_ticks ) == 1;
 
+			// #304: a chosen board run is built the same way: its replayed
+			// splits and its time, or without them its time and "-" splits.
+			const split_t                    chosen[]{ { "Entry", 105 }, { "Button", 260 }, { "Exit", 530 } };
+			const timer::comparison_source_t picked{ pb, 3, 565, golds, 3, 540, chosen, 3 };
+			const bool                       run_splits = timer::build_comparison( timer::comparison_t::board_run, picked, splits, 4, final_ticks ) == 3 && final_ticks == 540 &&
+			                        splits[ 1 ].m_ticks == 260 && std::strcmp( splits[ 2 ].m_name, "Exit" ) == 0;
+			const timer::comparison_source_t unreplayed{ pb, 3, 565, golds, 3, 540, nullptr, 0 };
+			const bool                       run_final = timer::build_comparison( timer::comparison_t::board_run, unreplayed, splits, 4, final_ticks ) == 3 && final_ticks == 540 &&
+			                       std::strcmp( splits[ 0 ].m_name, "Entry" ) == 0 && splits[ 0 ].m_ticks == no_time && splits[ 2 ].m_ticks == no_time;
+
 			// capacity holds, and nothing at all is nothing.
 			const bool capped = timer::build_comparison( timer::comparison_t::personal_best, source, splits, 2, final_ticks ) == 2 &&
 			                    timer::build_comparison( timer::comparison_t::personal_best, timer::comparison_source_t{ }, splits, 4, final_ticks ) == 0 && final_ticks == 0 &&
@@ -418,10 +428,11 @@ namespace p2sr::tests {
 			// ids round-trip; anything else is refused.
 			timer::comparison_t named{ };
 			const bool          ids = timer::comparison_named( "best", named ) && named == timer::comparison_t::best_segments && timer::comparison_named( "wr", named ) &&
-			                 named == timer::comparison_t::world_record && !timer::comparison_named( "run", named ) && !timer::comparison_named( nullptr, named ) &&
+			                 named == timer::comparison_t::world_record && timer::comparison_named( "run", named ) && named == timer::comparison_t::board_run &&
+			                 !timer::comparison_named( "golds", named ) && !timer::comparison_named( nullptr, named ) &&
 			                 std::strcmp( timer::comparison_id( timer::comparison_t::personal_best ), "pb" ) == 0 && !timer::comparison_id( timer::comparison_t::count );
 
-			return personal && best && world && world_splits && missing && route && capped && ids;
+			return personal && best && world && world_splits && run_splits && run_final && missing && route && capped && ids;
 		}
 
 		// the setting picks the comparison, loaded at a start and when it
@@ -434,15 +445,30 @@ namespace p2sr::tests {
 			if( !store.open( folder.path( ) ) )
 				return false;
 
-			const auto world_record = []( void* context, const char*, std::int32_t& ticks ) {
-				ticks = *static_cast< std::int32_t* >( context );
-				return ticks != no_time;
+			// the boards: a WR of 800 ticks without splits, and a chosen run
+			// of 850 whose splits came from its demo.
+			struct board_runs_t {
+				std::int32_t m_world_record;
+				std::int32_t m_run;
+				split_t      m_run_splits[ 2 ];
 			};
-			std::int32_t           wr = 800;
+			board_runs_t board{ 800, 850, { { "a", 280 }, { "b", 610 } } };
+			const auto   board_run = []( void* context, const char*, timer::comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity ) -> std::size_t {
+                const auto* runs = static_cast< board_runs_t* >( context );
+                if( comparison == timer::comparison_t::world_record ) {
+                    ticks = runs->m_world_record;
+                    return 0;
+                }
+                ticks                   = runs->m_run;
+                const std::size_t count = capacity < 2 ? capacity : 2;
+                for( std::size_t index = 0; index < count; ++index )
+                    splits[ index ] = runs->m_run_splits[ index ];
+                return count;
+			};
 			timer::timer_sources_t sources{ &events, &store, nullptr };
-			sources.m_config       = &config;
-			sources.m_world_record = world_record;
-			sources.m_context      = &wr;
+			sources.m_config    = &config;
+			sources.m_board_run = board_run;
+			sources.m_context   = &board;
 			timer::Timer timer;
 			if( !timer.install( sources ) )
 				return false;
@@ -467,8 +493,8 @@ namespace p2sr::tests {
 			const std::uint32_t before = timer.revision( );
 			const bool          picked = timer::compare_command( timer, "best", line, sizeof( line ) ) && std::strcmp( config.text( setting ), "best" ) == 0 &&
 			                    timer.comparison( ) == timer::comparison_t::best_segments && timer.revision( ) != before;
-			const bool refused = !timer::compare_command( timer, "run", line, sizeof( line ) ) && std::strstr( line, "#254" ) && !timer::compare_command( timer, "golds", line, sizeof( line ) ) &&
-			                     std::strstr( line, "unknown" ) && timer.comparison( ) == timer::comparison_t::best_segments;
+			const bool refused = !timer::compare_command( timer, "golds", line, sizeof( line ) ) && std::strstr( line, "unknown" ) && std::strstr( line, "run" ) &&
+			                     timer.comparison( ) == timer::comparison_t::best_segments;
 
 			// the next attempt compares against the golds added up; the PB is still the PB.
 			events.dispatch( cm_timer_start_event_t{ 2000 } );
@@ -481,14 +507,25 @@ namespace p2sr::tests {
 			if( !status )
 				std::printf( "  status: %s\n", line );
 
+			// the chosen board run, from the console: its splits and its time.
+			const bool run = timer::compare_command( timer, "run", line, sizeof( line ) ) && std::strcmp( config.text( setting ), "run" ) == 0 &&
+			                 timer.comparison( ) == timer::comparison_t::board_run && timer.compare_ticks( ) == 850 && timer.compare_split_count( ) == 2 &&
+			                 timer.compare_splits( )[ 0 ].m_ticks == 280 && timer.compare_splits( )[ 1 ].m_ticks == 610;
+
+			// p2sr_compare lists the attempt's splits against the run's.
+			events.dispatch( cm_timer_start_event_t{ 3000 } );
+			timer.split( "a", 3300 );
+			timer.split( "c", 3400 );
+			const bool listed = timer::format_attempt_splits( timer, line, sizeof( line ) ) > 0 && text_is( line, "[p2sr] compare: a 5.00 (+0.34), c 6.66 (-)" );
+
 			// the config refuses a value that isn't an entry, so the comparison stays.
-			const bool kept = !config.set_text( setting, "golds" ) && timer.comparison( ) == timer::comparison_t::world_record;
+			const bool kept = !config.set_text( setting, "golds" ) && timer.comparison( ) == timer::comparison_t::board_run;
 
 			// removed, it no longer listens to the setting.
 			timer.remove( );
-			const bool removed = config.set_text( setting, "pb" ) && timer.comparison( ) == timer::comparison_t::world_record;
+			const bool removed = config.set_text( setting, "pb" ) && timer.comparison( ) == timer::comparison_t::board_run;
 
-			return added && picked && refused && best && world && status && kept && removed;
+			return added && picked && refused && best && world && status && run && listed && kept && removed;
 		}
 
 		constexpr test_t tests[]{

@@ -576,12 +576,12 @@ namespace p2sr::tests {
 				sources.m_store    = &m_store;
 				sources.m_timer    = &m_timer;
 				sources.m_attempts = &m_attempts;
-				// the boards' WR is m_world_record.
+				// the boards' WR is m_world_record, without splits.
 				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
-				timer_sources.m_config       = &m_config;
-				timer_sources.m_world_record = []( void* context, const char*, std::int32_t& ticks ) {
+				timer_sources.m_config    = &m_config;
+				timer_sources.m_board_run = []( void* context, const char*, timer::comparison_t, std::int32_t& ticks, split_t*, std::size_t ) -> std::size_t {
 					ticks = static_cast< hud_rig_t* >( context )->m_world_record;
-					return ticks != no_time;
+					return 0;
 				};
 				timer_sources.m_context = this;
 				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) || !m_hud.install( sources ) )

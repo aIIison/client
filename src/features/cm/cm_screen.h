@@ -54,6 +54,10 @@ namespace p2sr::cm {
 		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row );
 		bool ( *m_watch_video )( void* context, const char* map, std::int32_t row );
 		void ( *m_cancel_download )( void* context );
+		// Compare against this run on a row of that panel (#304): the
+		// timer's splits compare against that run from now on; false when
+		// it can't. null hides the button.
+		bool ( *m_compare_run )( void* context, const char* map, std::int32_t row );
 		// bumped when the boards' answers changed, so the table and panel
 		// are built again; null never rebuilds for the boards.
 		std::uint32_t ( *m_board_revision )( void* context );
@@ -142,6 +146,7 @@ namespace p2sr::cm {
 		void show_history( bool history );
 		bool watch_run( std::int32_t row );
 		bool watch_video( std::int32_t row );
+		bool compare_run( std::int32_t row );
 
 		bool board_shown( ) const noexcept {
 			return m_board_tab;
@@ -272,6 +277,7 @@ namespace p2sr::cm {
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
 		bool                                                              m_can_watch{ };
 		bool                                                              m_has_board{ };      // the Board tab shows
+		bool                                                              m_can_compare{ };    // its rows have Compare
 		bool                                                              m_needs_partner{ };  // a coop chamber, and no partner
 		bool                                                              m_board_tab{ };
 		bool                                                              m_history_tab{ };

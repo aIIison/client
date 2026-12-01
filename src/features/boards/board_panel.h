@@ -29,6 +29,7 @@ namespace p2sr::boards {
 		bool         m_gap_before;  // places are left out above this one
 		bool         m_can_watch;   // a runner has a demo
 		bool         m_has_video;   // a runner has a YouTube or autorender video
+		bool         m_compared;    // the timer's splits compare against this run (#304)
 	};
 
 	// what the panel shows for one chamber.
@@ -41,11 +42,22 @@ namespace p2sr::boards {
 		bool                                      m_downloading;
 		std::int32_t                              m_download_percent;  // 0 to 100; 0 while the size is unknown
 		char                                      m_download[ 96 ];    // "Downloading the demo · 45%", or why the last download failed
+
+		// the board run the timer compares against (#304), while it compares
+		// against the WR or a chosen run: who it is, and how far its splits
+		// got (format_run_status).
+		bool m_comparing;
+		char m_compare[ 192 ];      // "Your splits compare against i spider · 22.43 (#1)"
+		char m_compare_note[ 96 ];  // "3 splits from the run's demo", "Final time only: ..."
 	};
 
 	// the entry holding profile (a SteamID64 as text) as a runner; -1 for
 	// none or an empty profile.
 	std::int32_t find_entry( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile ) noexcept;
+
+	// one entry as a panel row: its rank, runners and time as the panel
+	// shows them.
+	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept;
 
 	// the panel's rows: the top places, then (a gap, and) the places around
 	// the player's when they are further down. returns the row count.

@@ -531,18 +531,21 @@ namespace p2sr::tests {
 			const auto         owner   = static_cast< std::int32_t >( setting );
 			const bool         shown   = std::strcmp( screen.comparison_text( ), "Personal best" ) == 0;
 
-			// the list holds the three entries with the current one marked; a pick applies.
+			// the list holds the entries with the current one marked; a pick applies.
 			const bool listed = screen.dropdown( ).open( owner ) && screen.dropdown( ).count( ) == timer::comparison_count &&
 			                    std::strcmp( screen.dropdown( ).label( 1 ), "Best segments" ) == 0 && screen.dropdown( ).highlighted( ) == 0;
 			screen.dropdown( ).pick( 2 );
 			const bool picked = std::strcmp( screen.comparison_text( ), "World record" ) == 0 && std::strcmp( config.text( setting ), "wr" ) == 0 &&
 			                    timer.comparison( ) == timer::comparison_t::world_record && !screen.dropdown( ).showing( );
 
-			// Right on the closed row wraps to the first entry; Left goes back.
+			// Right on the closed row steps to the chosen board run, then wraps
+			// to the first entry; Left goes back.
 			screen.dropdown( ).key( owner, ui_key::right );
-			const bool stepped = timer.comparison( ) == timer::comparison_t::personal_best && std::strcmp( screen.comparison_text( ), "Personal best" ) == 0;
+			const bool run = timer.comparison( ) == timer::comparison_t::board_run && std::strcmp( screen.comparison_text( ), "Board run" ) == 0;
+			screen.dropdown( ).key( owner, ui_key::right );
+			const bool stepped = run && timer.comparison( ) == timer::comparison_t::personal_best && std::strcmp( screen.comparison_text( ), "Personal best" ) == 0;
 			screen.dropdown( ).key( owner, ui_key::left );
-			const bool back = timer.comparison( ) == timer::comparison_t::world_record && !screen.choose_comparison( 3 );
+			const bool back = timer.comparison( ) == timer::comparison_t::board_run && !screen.choose_comparison( timer::comparison_count );
 
 			// a change elsewhere (Settings, p2sr_compare) shows when the browser opens again.
 			screen.close( );

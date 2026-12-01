@@ -64,6 +64,12 @@ namespace p2sr::boards {
 		}
 	}
 
+	board_row_t entry_row( const leaderboard::board_entry_t& entry, std::int32_t index ) noexcept {
+		board_row_t row;
+		fill_row( entry, index, false, false, row );
+		return row;
+	}
+
 	std::int32_t find_entry( const leaderboard::board_entry_t* entries, std::size_t count, const char* profile ) noexcept {
 		if( !entries || !profile || !profile[ 0 ] )
 			return -1;

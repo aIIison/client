@@ -55,6 +55,7 @@ namespace p2sr::cm {
 		    { "gap_before", ui_value_t::toggle, offsetof( boards::board_row_t, m_gap_before ), 0 },
 		    { "can_watch", ui_value_t::toggle, offsetof( boards::board_row_t, m_can_watch ), 0 },
 		    { "has_video", ui_value_t::toggle, offsetof( boards::board_row_t, m_has_video ), 0 },
+		    { "compared", ui_value_t::toggle, offsetof( boards::board_row_t, m_compared ), 0 },
 		};
 
 		const ui_field_t reset_fields[]{
@@ -112,9 +113,10 @@ namespace p2sr::cm {
 		m_single_player_count = 0;
 		for( const cm_chapter_t& chapter : cm_chapters )
 			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
-		m_coop_count = chapter_count - m_single_player_count;
-		m_can_watch  = m_sources.m_actions.m_watch != nullptr;
-		m_has_board  = m_sources.m_actions.m_board_panel != nullptr;
+		m_coop_count  = chapter_count - m_single_player_count;
+		m_can_watch   = m_sources.m_actions.m_watch != nullptr;
+		m_has_board   = m_sources.m_actions.m_board_panel != nullptr;
+		m_can_compare = m_sources.m_actions.m_compare_run != nullptr;
 
 		// the mode picks which session the panel shows; the frame listener
 		// is added only while the browser is open.
@@ -165,7 +167,8 @@ namespace p2sr::cm {
 		        ui.bind_list( m_model, "board_rows", board_fields, field_count( board_fields ), panel.m_rows.data( ), sizeof( boards::board_row_t ), &panel.m_count ) &&
 		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
 		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( m_model, "download_percent", &panel.m_download_percent ) &&
-		        text( "download", panel.m_download, sizeof( panel.m_download ) );
+		        text( "download", panel.m_download, sizeof( panel.m_download ) ) && toggle( "can_compare", &m_can_compare ) && toggle( "comparing", &panel.m_comparing ) &&
+		        text( "compare_line", panel.m_compare, sizeof( panel.m_compare ) ) && text( "compare_note", panel.m_compare_note, sizeof( panel.m_compare_note ) );
 
 		// Compare against: the timer's setting, picked from a dropdown as in Settings.
 		Dropdown::source_t dropdown{ };
@@ -255,6 +258,11 @@ namespace p2sr::cm {
 			std::int32_t row{ };
 			if( argument_number( arguments, count, row ) )
 				static_cast< CmScreen* >( context )->watch_video( row );
+		} );
+		event( "compare_run", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t row{ };
+			if( argument_number( arguments, count, row ) )
+				static_cast< CmScreen* >( context )->compare_run( row );
 		} );
 		event( "cancel_download", []( void* context, const char* const*, std::size_t ) {
 			const cm_actions_t& actions = static_cast< CmScreen* >( context )->m_sources.m_actions;
@@ -446,6 +454,7 @@ namespace p2sr::cm {
 
 		m_sources.m_config->save( );
 		read_comparison( );
+		build_panel( );
 		publish( );
 		return true;
 	}
@@ -624,6 +633,22 @@ namespace p2sr::cm {
 		build_panel( );
 		publish( );
 		return started;
+	}
+
+	// the run becomes what the timer compares against; the panel's line
+	// says whose it is and how far its splits got.
+	bool CmScreen::compare_run( std::int32_t row ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( m_selected < 0 || !actions.m_compare_run )
+			return false;
+
+		const bool chosen = actions.m_compare_run( actions.m_context, cm_maps[ m_selected ].m_file, row );
+		if( !chosen )
+			notice( "That run can't be compared against" );
+		read_comparison( );
+		build_panel( );
+		publish( );
+		return chosen;
 	}
 
 	bool CmScreen::watch_video( std::int32_t row ) {

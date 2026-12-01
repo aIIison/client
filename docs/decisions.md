@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · PortalRex's board-run splits are finished on our side
+**Decision:** PortalRex's agents have stopped, so the maintainer had his draft for the WR's
+demo splits finished here instead of redone: brought up to date with main on his own branch
+(merged, never rebased), with the comparison source named for any board run rather than the
+WR alone, and kept to what it already held. The download, read, replay and timer wiring he
+left out, and comparing against any player's board run, came next in one follow-up.
+**Means:** [#299](https://github.com/aIIison/client/pull/299) merged main and renamed the
+source (`m_board_run_splits`); [#304](https://github.com/aIIison/client/issues/304) adds
+*Compare* on each Board tab row, the `run` choice of *Compare against* (Settings, the CM
+browser and `p2sr_compare run [row]`), the demo read on a worker, the per map and run cache,
+and the WR on the same path, which closes [#256](https://github.com/aIIison/client/issues/256).
+Where a run's splits can't be worked out, the timer compares its final time with "-" splits
+and the Board tab says why.
+
 ### 2026-12-01 · maintainer · Leaving a demo never leaves a button held
 **Decision:** however a demo is left (Stop, Esc, the playback controls, the demo's own end or a
 disconnect), no movement or other `+` command it ran may stay on afterwards.

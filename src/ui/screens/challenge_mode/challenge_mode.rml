@@ -17,6 +17,9 @@
 		the local PBs merged (#166). The selected chamber's picture sits
 		behind it all (backdrop, #228). compare_rows is the one choice row,
 		the timer's Compare against setting, with the theme's dropdown (#250).
+		On the board, compare_run(row) makes a run what the splits compare
+		against (#304); compare_line and compare_note say which run and how
+		far its splits got, and entry.compared marks its row.
 	-->
 	<style>
 		body {
@@ -295,6 +298,59 @@
 			width: 64dp;
 		}
 
+		/* Compare against this run (#304): the compared row and its button
+		   take the accent, fading in and out rather than switching. */
+		.board-row {
+			border-width: 1dp;
+			border-color: #FFFFFF00;
+			transition: background-color border-color 0.2s cubic-in-out;
+		}
+
+		.board-row.compared {
+			border-color: #5B9DFF59;
+		}
+
+		.board-compare {
+			width: 84dp;
+		}
+
+		.board-row .button.small.compare {
+			transition: background-color border-color color 0.2s cubic-in-out;
+		}
+
+		.board-row .button.small.compare.on {
+			background-color: #5B9DFF1F;
+			border-color: #5B9DFF59;
+			color: #ECEDEF;
+		}
+
+		.compare-run {
+			display: flex;
+			flex-direction: column;
+			gap: 2dp;
+			padding: 8dp 10dp;
+			border-radius: 8dp;
+			background-color: #FFFFFF00;
+			transition: background-color 0.25s cubic-in-out;
+		}
+
+		.compare-run.comparing {
+			background-color: #5B9DFF14;
+		}
+
+		.compare-run .board-line {
+			color: #ECEDEF;
+		}
+
+		.compare-run .caption {
+			opacity: 0.6;
+			transition: opacity 0.25s cubic-in-out;
+		}
+
+		.compare-run.comparing .caption {
+			opacity: 1;
+		}
+
 		.board-line {
 			font-size: 13dp;
 			color: #9BA1AB;
@@ -427,12 +483,17 @@
 						<span class="session-line">Your place: {{ board_rank }}</span>
 						<span class="caption text-5">{{ board_note }}</span>
 					</div>
+					<div class="compare-run" data-if="can_compare" data-class-comparing="comparing">
+						<span class="board-line">{{ compare_line }}</span>
+						<span class="caption text-5">{{ compare_note }}</span>
+					</div>
 					<div data-for="entry : board_rows">
 						<div class="board-gap" data-if="entry.gap_before">···</div>
-						<div class="board-row" data-class-you="entry.you">
+						<div class="board-row" data-class-you="entry.you" data-class-compared="entry.compared">
 							<span class="mono board-rank">{{ entry.rank }}</span>
 							<span class="board-name">{{ entry.name }}</span>
 							<span class="mono board-time">{{ entry.time }}</span>
+							<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
 							<div class="board-link"><div class="button small" data-if="entry.can_watch" data-event-click="watch_run(entry.row)">Watch</div></div>
 							<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
 						</div>
