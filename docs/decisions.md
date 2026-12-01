@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Loads run uncapped
+**Decision:** like SourceAutoRecord, the client lifts the frame cap while a level loads and puts
+the player's own cap back once the load is over, however it ends. It is on by default, as one of
+the performance fixes still waiting for verifier approval.
+**Means:** [#355](https://github.com/aIIison/client/issues/355): a `load_uncap` row in the
+performance group (on, `pending_approval`, *Settings → Client → Performance*). While a load runs
+`fps_max` is 0; the player's exact value comes back on the first frame after it, in a level or at
+the menu, when the row goes off and when the game shuts down. `fps_max` isn't archived, so no
+config the game writes holds the 0 (docs/re/loads.md). Like the other fixes, it doesn't stop a
+run from counting.
 ### 2026-12-01 · maintainer · A HUD layout per mode, picked automatically
 **Decision:** the HUD gets one layout per mode, Challenge mode, Fullgame and Practice, and the
 client picks the one that fits what the player is doing. Coop needs no layout of its own: coop

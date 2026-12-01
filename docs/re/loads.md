@@ -117,3 +117,46 @@ What the numbers and the binary say:
   `unverified: needs the Linux binaries`.
 - **Risks:** a game update that reorders `IEngineVGui`: the load hooks then stay off and so
   does this row, with a `p2sr_status` line.
+
+### `fps_max` during a load (`load_uncap`)
+
+- **Module:** `bin/engine.dll` (Windows, `49ac3268…`): the cvar and the config writer. Linux:
+  the same cvar by name in `engine.so`, unverified.
+- **Function:** `fps_max` is the engine's frame cap. With `sv_cheats 0` the engine keeps it at
+  30 or above, or 0 (the string at `0x10394d80` says so), so 0 is the uncapped value a player
+  may set. The load call itself runs without frames (frontend.md, "The load hooks"); the frames
+  around it, before the old level shuts down and until the client is in the new level, wait for
+  the cap like any other frame.
+- **Not archived:** `help fps_max` lists no flags (`help sensitivity`, for comparison, ends in
+  `client archive`), and a `host_writeconfig` file written while the row had it at 0 holds no
+  `fps_max` line: running it afterwards left the value as it was (`tests/game/load_uncap.cfg`,
+  the writeconfig case). The game's config writer (`0x101973d0`, it prints
+  `Host_WriteConfiguration: Wrote %s`) is what both `host_writeconfig` and `Host_Shutdown`
+  (`0x101990a0`, which calls it with `config.cfg` before `ClientDLL_Shutdown`, so before the
+  client's `client_shutdown` event) use, and `Host_ReadConfiguration` (`0x101976d0`) when no
+  config exists yet. So no config the game writes holds `fps_max`, the uncapped 0 included,
+  whether the game quits in the middle of a load or not. `scripts/bench.ps1` relies on the
+  same ("fps_max isn't saved to the game's config").
+- **Used by:** `src/fixes/load_uncap.cpp: LoadUncap` (#355), found by name through
+  `ICvar::FindCommand`. On a frame where a load runs (the bridge's `loading`: the loading plaque
+  is up, or the client is connected but not in the level, or the load hooks are between the
+  plaque going up and down) it keeps the player's value as text and runs `fps_max 0` through the
+  engine's client command path; on the first frame where none runs it runs `fps_max <value>`,
+  unless something set fps_max since. Both happen in the frame event, never inside the load call.
+  Off, `p2sr_performance 0` and the client's shutdown put the value back at once.
+- **Signature (Windows):** n/a, found by name.
+- **Signature (Linux):** n/a, found by name; not checked.
+- **Matches:** n/a.
+- **How found:** SourceAutoRecord's `sar_loads_uncap` sets `fps_max 0` when its session ends
+  and puts the old value back at the next sign-on (reference only, no code taken). REA on the
+  engine for the cap's lower bound and for where the config is written.
+- **Evidence:** REA `search_strings` `ev_6d7dd28d12e4` (`fps_max` and its bound) and
+  `ev_1d82eca3a7e7` (the writer's strings), `xrefs` `ev_9feefcd75fb3`, `procedure_pseudo_code` of
+  `Host_Shutdown` `ev_822fe3f0a203`, of the writer `ev_6a3e344183e8` and of
+  `Host_ReadConfiguration` `ev_353456ee5112`. In the game: `tests/game/load_uncap.ps1`.
+- **Confidence:** `observed` (runtime) for the flags and for the value during and after loads;
+  `observed` (static) for the shutdown order.
+- **Status:** `verified in game` on Windows; Linux unverified.
+- **Risks:** a game update that archives fps_max: the row puts the value back on the first
+  frame after a load and at shutdown, but a quit inside the load's own frames would then save
+  the 0.
