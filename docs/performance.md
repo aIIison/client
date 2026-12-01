@@ -47,7 +47,8 @@ Each fix is one row of `core/feature_table.h` (group `performance`, run
 status `pending_approval`, defaults and maxima copied from p2boost's fix
 table). Players switch each row in *Settings → Client → Performance*, where a
 row whose fix didn't install is greyed with the reason (#263); the setting is
-saved with the config. The commands below are for development and benchmarks:
+saved with the config. *All performance fixes* at the top of that section does
+what `p2sr_performance 0|1` does (#289), and a rate takes a typed value. The commands below are for development and benchmarks:
 
 - `p2sr_performance 0|1` is p2boost's `p2boost_enable`, the global A/B switch:
   `0` switches every performance row off and remembers their values, `1`

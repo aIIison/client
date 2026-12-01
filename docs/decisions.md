@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Feature switches sit with the settings they switch
+**Decision:** the maintainer left it to the agent to move each feature's switch out of the one
+Features section into the section of the settings it belongs to, if that reads better. It does:
+the switch now leads its own section (e.g. *Restart behind PB pace* next to the auto-restart
+margin under Challenge mode).
+**Means:** [#289](https://github.com/aIIison/client/issues/289): `FeatureSettings` names each
+row's section; the Features section is gone, *Keep my field of view* sits under Fixes, and the
+Performance section starts with one switch for every performance fix.
+
 ### 2026-12-01 · maintainer · Demo names carry no dot but the extension's
 **Decision:** demos of finished attempts must play. Their file names get no `.` besides the
 `.dem`, and demos already recorded under the older dotted names keep playing, without renaming

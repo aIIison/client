@@ -133,6 +133,9 @@ namespace p2sr {
 		feature_sources.m_apply   = []( void* context, feature_t which, int value ) {
             auto& client                                             = *static_cast< Client* >( context );
             client.m_features[ static_cast< std::size_t >( which ) ] = value;
+            // a performance row set by hand ends what switching them all off remembered.
+            if( performance_row( static_cast< std::size_t >( which ) ) )
+                client.m_fixes.forget_saved_performance( );
             // during start-up, startup( ) applies them all at the end.
             if( client.m_started )
                 client.apply_enabled_state( );
@@ -145,6 +148,11 @@ namespace p2sr {
 		};
 		feature_sources.m_mode = []( void* context ) {
 			return static_cast< const Client* >( context )->m_mode;
+		};
+		feature_sources.m_set_performance = []( void* context, bool on ) {
+			auto& client = *static_cast< Client* >( context );
+			if( client.m_fixes.installed( ) )
+				client.m_fixes.set_performance( on );
 		};
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
@@ -1217,7 +1225,9 @@ namespace p2sr {
 
 		// a broken file is the player's to fix, so they hear about it.
 		console_print( "[p2sr] triggers: %s\n", m_triggers.status( ) );
-		m_ui.toast( "This map's split triggers couldn't be read; p2sr_status says why", toast_t::warning );
+		char toast[ 192 ];
+		std::snprintf( toast, sizeof( toast ), "This map's split triggers couldn't be read: %s", m_triggers.status( ) );
+		m_ui.toast( toast, toast_t::warning );
 	}
 
 	void Client::require( bool installed, const char* error ) {

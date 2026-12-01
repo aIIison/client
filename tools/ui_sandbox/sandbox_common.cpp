@@ -199,8 +199,10 @@ namespace p2sr::sandbox {
 				std::printf( "the console couldn't start\n" );
 		} else if( m_options.m_settings ) {
 			// every page the game adds to the navigation; the list shows.
-			add_sample_settings( m_config );
+			// the feature rows first, as the client adds them, so each
+			// switch leads its section.
 			add_sample_feature_settings( m_config, m_feature_settings );
+			add_sample_settings( m_config );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 			if( !m_settings.install( ) || !m_game_options.start( "video" ) || !m_mods.start( ) || !m_triggers.start( "page" ) || !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );

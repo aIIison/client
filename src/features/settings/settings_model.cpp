@@ -20,19 +20,20 @@ namespace p2sr::settings {
 		// together: running a chamber or a run first, then what you see
 		// and keep, then the menus. any other section follows in the order
 		// its first setting was added.
-		constexpr const char* section_order[]{ "Timer", "Challenge mode", "Fullgame", "Practice", "Triggers", "HUD", "Demos", "Leaderboards", "Features", "Menu", "Performance" };
-		// a decimal setting steps by the smallest of these that crosses its
-		// range in at most max_steps presses.
-		constexpr double decimal_steps[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
+		constexpr const char* section_order[]{ "Timer", "Challenge mode", "Fullgame", "Practice", "Triggers", "HUD", "Demos", "Leaderboards", "Menu", "Console", "Fixes", "Performance" };
+		// a number steps by the smallest of these that crosses its range in
+		// at most max_steps presses; a whole number by at least 1. a wide
+		// range (a rate up to 1000) also takes a typed value.
+		constexpr double number_steps[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0 };
 		constexpr double max_steps = 30.0;
 
-		double decimal_step( double minimum, double maximum ) noexcept {
-			for( const double step : decimal_steps ) {
-				if( ( maximum - minimum ) / step <= max_steps )
+		double number_step( double minimum, double maximum, bool whole ) noexcept {
+			for( const double step : number_steps ) {
+				if( ( !whole || step >= 1.0 ) && ( maximum - minimum ) / step <= max_steps )
 					return step;
 			}
 
-			return ( maximum - minimum ) / max_steps;
+			return whole ? std::ceil( ( maximum - minimum ) / max_steps ) : ( maximum - minimum ) / max_steps;
 		}
 
 		// a choice setting's list as offered now: up to the first null id.
@@ -134,7 +135,7 @@ namespace p2sr::settings {
 			row.m_number     = whole ? static_cast< float >( m_config.integer( setting ) ) : m_config.decimal( setting );
 			row.m_minimum    = static_cast< float >( info.m_minimum );
 			row.m_maximum    = static_cast< float >( info.m_maximum );
-			row.m_step       = whole ? 1.0f : static_cast< float >( decimal_step( info.m_minimum, info.m_maximum ) );
+			row.m_step       = static_cast< float >( number_step( info.m_minimum, info.m_maximum, whole ) );
 			format_number( row.m_value, row.m_number, whole );
 
 			char minimum[ 24 ]{ }, maximum[ 24 ]{ };
@@ -399,17 +400,18 @@ namespace p2sr::settings {
 			return choose( setting, direction < 0 ? ( index + count - 1 ) % count : ( index + 1 ) % count );
 		}
 
-		if( info->m_type == setting_type_t::integer ) {
-			const double next = std::clamp( static_cast< double >( m_config.integer( setting ) ) + ( direction < 0 ? -1.0 : 1.0 ), info->m_minimum, info->m_maximum );
-			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( next ) ) ) );
-		}
-		if( info->m_type != setting_type_t::decimal )
+		const bool whole = info->m_type == setting_type_t::integer;
+		if( !whole && info->m_type != setting_type_t::decimal )
 			return false;
 
-		// onto the step grid from the minimum, so presses never leave 0.30000001.
-		const double size  = decimal_step( info->m_minimum, info->m_maximum );
-		const double steps = std::round( ( m_config.decimal( setting ) - info->m_minimum ) / size ) + ( direction < 0 ? -1.0 : 1.0 );
-		const double next  = std::clamp( info->m_minimum + steps * size, info->m_minimum, info->m_maximum );
+		// to the next point of the step grid from the minimum, so presses
+		// never leave 0.30000001 and a typed 120 goes to 150 or 100.
+		const double size   = number_step( info->m_minimum, info->m_maximum, whole );
+		const double offset = ( ( whole ? static_cast< double >( m_config.integer( setting ) ) : m_config.decimal( setting ) ) - info->m_minimum ) / size;
+		const double steps  = direction < 0 ? std::ceil( offset - 1e-4 ) - 1.0 : std::floor( offset + 1e-4 ) + 1.0;
+		const double next   = std::clamp( info->m_minimum + steps * size, info->m_minimum, info->m_maximum );
+		if( whole )
+			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( next ) ) ) );
 
 		return changed( m_config.set_decimal( setting, static_cast< float >( next ) ) );
 	}
