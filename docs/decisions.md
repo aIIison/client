@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Demo names carry no dot but the extension's
+**Decision:** demos of finished attempts must play. Their file names get no `.` besides the
+`.dem`, and demos already recorded under the older dotted names keep playing, without renaming
+anything outside the client's own folders.
+**Means:** [#282](https://github.com/aIIison/client/issues/282): new names write the time as
+`9-42` or `1-35-13` (`demos::file_name`), and the `playdemo` line keeps the `.dem` so older
+`..._9.42.dem` names still open.
+
 ### 2026-12-01 · maintainer · The main menu must keep taking clicks after a demo
 **Decision:** the maintainer found that once a demo had played and the game was back at the main
 menu, part of the menu no longer reacted to clicks. That is a bug: playing a demo must leave the

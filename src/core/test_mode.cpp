@@ -86,8 +86,8 @@ namespace p2sr {
 			} else if( word == "p2sr_expect_state" ) {
 				step.m_kind = test_step_kind_t::expect_state;
 				split_word( rest, step.m_text, step.m_value );
-				if( step.m_text != "map" && step.m_text != "challenge_mode" && step.m_text != "loading" ) {
-					error = where + "p2sr_expect_state checks map, challenge_mode or loading";
+				if( step.m_text != "map" && step.m_text != "challenge_mode" && step.m_text != "loading" && step.m_text != "demo_playback" ) {
+					error = where + "p2sr_expect_state checks map, challenge_mode, loading or demo_playback";
 					return false;
 				}
 			} else if( word == "p2sr_pass" ) {
@@ -259,6 +259,8 @@ namespace p2sr {
 					actual = state.m_map;
 				else if( step.m_text == "challenge_mode" )
 					actual = state.m_challenge_mode ? "1" : "0";
+				else if( step.m_text == "demo_playback" )
+					actual = state.m_demo_playback ? "1" : "0";
 				else
 					actual = state.m_loading ? "1" : "0";
 				if( actual != step.m_value ) {

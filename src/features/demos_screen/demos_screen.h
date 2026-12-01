@@ -54,9 +54,6 @@ namespace p2sr::demos {
 	// else "Other". The index keeps no category, so it comes from the map.
 	const char* demo_category( const char* map ) noexcept;
 
-	// true for a demo of an attempt that was reset (its name ends in _reset.dem).
-	bool reset_demo( const char* file ) noexcept;
-
 	// the rows of index (newest first) that pass the filters: map (null or
 	// empty for every map) and PBs only. sizes holds each entry's file
 	// size, missing_file when it isn't there. returns the row count.
