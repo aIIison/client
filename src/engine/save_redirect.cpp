@@ -96,10 +96,13 @@ namespace p2sr {
 		const Module module = Module::containing( file_system );
 		void*        base   = Address{ file_system }.add( signatures.file_system_base_offset ).as< void* >( );
 		void**       slots[]{
-            vmt_slot( file_system, signatures.file_system_open_ex_slot ),     vmt_slot( file_system, signatures.file_system_remove_file_slot ),
-            vmt_slot( file_system, signatures.file_system_rename_file_slot ), vmt_slot( file_system, signatures.file_system_async_write_slot ),
-            vmt_slot( base, signatures.base_file_system_size_slot ),          vmt_slot( base, signatures.base_file_system_file_exists_slot ),
-		};
+            vmt_slot( file_system, signatures.file_system_open_ex_slot ),
+            vmt_slot( file_system, signatures.file_system_remove_file_slot ),
+            vmt_slot( file_system, signatures.file_system_rename_file_slot ),
+            vmt_slot( file_system, signatures.file_system_async_write_slot ),
+            vmt_slot( base, signatures.base_file_system_size_slot ),
+            vmt_slot( base, signatures.base_file_system_file_exists_slot ),
+        };
 		for( void** slot : slots ) {
 			if( !slot || !module.contains( Address{ slot } ) || !module.contains( Address{ *slot } ) )
 				return false;

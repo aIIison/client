@@ -922,7 +922,7 @@ namespace p2sr::tests {
 		bool test_save_redirect_names( ) {
 			const char* folder = "C:/data/savestates";
 			char        out[ SaveRedirect::max_path ];
-			const auto  moved  = [ & ]( const char* name, const char* expected ) {
+			const auto  moved = [ & ]( const char* name, const char* expected ) {
                 return redirect_save_name( name, folder, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
 			};
 			const auto kept = [ & ]( const char* name ) {

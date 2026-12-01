@@ -415,7 +415,7 @@ namespace p2sr {
 		const bool savestate_folder = std::filesystem::is_directory( std::filesystem::u8path( m_savestate_folder ), savestate_error );
 		tool_sources.m_savestates   = m_savestate_folder.c_str( );
 		tool_sources.m_context      = this;
-		tool_sources.m_run       = []( void* client, const char* command ) {
+		tool_sources.m_run          = []( void* client, const char* command ) {
             return static_cast< Client* >( client )->run_command( command );
 		};
 		tool_sources.m_teleport = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {

@@ -371,8 +371,8 @@ namespace p2sr {
 		void update_availability( );
 		// VFileSystem017, fetched the first time a feature needs it.
 		sdk::IFileSystem* file_system( );
-		void add_problem( const char* text ) noexcept;
-		void set_state( bridge_state_t state ) noexcept;
+		void              add_problem( const char* text ) noexcept;
+		void              set_state( bridge_state_t state ) noexcept;
 
 		// the per-frame and per-tick work.
 		void         on_frame( );
