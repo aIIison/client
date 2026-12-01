@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "bridge_logic.h"
+#include "console_capture.h"
 #include "console_commands.h"
 #include "coop_logic.h"
 #include "detour.h"
@@ -104,6 +105,25 @@ namespace p2sr {
 		sdk::ICvar* cvar( ) const noexcept {
 			return m_interfaces.cvar( );
 		}
+
+		// the console's output from the first frame on (#276): every line
+		// the game's console gets. null when the capture couldn't install
+		// (p2sr_status says why). any thread may read it.
+		ConsoleLog* console_log( ) noexcept {
+			return m_console_capture.installed( ) ? m_console_capture.log( ) : nullptr;
+		}
+
+		// every console command and variable, for the console's completion;
+		// false before the console is reached or when the command list isn't
+		// known on this OS. game thread only; when the console opens, never
+		// per frame.
+		bool visit_console_commands( console_command_visit_fn_t visit, void* context ) const {
+			return p2sr::visit_console_commands( m_interfaces.cvar( ), visit, context );
+		}
+
+		// a console variable's value as text; null for a command, an unknown
+		// name, or before the console is reached. game thread only.
+		const char* console_variable( const char* name ) const;
 
 		// whether a module other than the core is a Source server plugin
 		// (SAR, say). it walks the module list: for map loads, never per frame.
@@ -410,6 +430,7 @@ namespace p2sr {
 		portal2_modules_t        m_modules;
 		Portal2Interfaces        m_interfaces;
 		ConsoleCommandRegistry   m_commands;
+		ConsoleCapture           m_console_capture;
 		EngineModConsole         m_mod_console{ m_commands };
 		WorldDraw                m_world_draw;
 		bool                     m_debug_draw{ };    // p2sr_debug_draw

@@ -984,6 +984,11 @@
 	color: #FF9A4D;
 }
 
+/* a segment that beat its gold (best segment), whatever the comparison. */
+.split-delta.gold {
+	color: #F2C14E;
+}
+
 .split.current .split-name {
 	color: #ECEDEF;
 	font-weight: 600;
