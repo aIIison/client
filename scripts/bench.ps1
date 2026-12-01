@@ -51,6 +51,10 @@ param(
     # Leave server plugins that the user's configs load (plugin_load in
     # autoexec.cfg) running instead of unloading them before measuring.
     [switch]$KeepPlugins,
+    # How long loaded plugins get to settle before they are unloaded (#79):
+    # SAR checks its board API key on a thread of its own when it loads, and
+    # unloading it while that runs crashes the game inside SAR.
+    [ValidateRange(0, 600)][int]$PluginSettleSeconds = 20,
     [switch]$KeepGameOpen
 )
 
@@ -340,6 +344,11 @@ function Start-Session([string]$Target) {
         ForEach-Object { [pscustomobject]@{ Index = [int]$_.Groups[1].Value; Name = $_.Groups[2].Value.Trim() } })
     $script:pluginsSeen[$Target] = @($loaded.Name)
     if ($loaded.Count -and -not $KeepPlugins) {
+        # SAR's load-time worker must be done before SAR goes (#79).
+        if ($PluginSettleSeconds -gt 0) {
+            Write-BenchLog "waiting $PluginSettleSeconds s before unloading plugins"
+            [Threading.Thread]::Sleep($PluginSettleSeconds * 1000)
+        }
         foreach ($plugin in @($loaded | Sort-Object Index -Descending)) {
             Write-BenchLog "plugin_unload $($plugin.Index) ($($plugin.Name))"
             Invoke-Game @("plugin_unload $($plugin.Index)") 30 | Out-Null
