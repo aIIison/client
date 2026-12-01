@@ -34,101 +34,83 @@ namespace p2sr::sdk {
 		static constexpr int button_code_count{ 0x2a3 };
 
 		bool Con_IsVisible( ) {
-			using function_t = bool( P2SR_THISCALL* )( void* );
-			return invoke< con_is_visible_slot, function_t >( );
+			return call_virtual< bool >( this, con_is_visible_slot );
 		}
 
 		// fills info (player_info_size bytes, docs/re/engine_events.md); false
 		// for a player that isn't there.
 		bool GetPlayerInfo( int player, void* info ) {
-			using function_t = bool( P2SR_THISCALL* )( void*, int, void* );
-			return invoke< get_player_info_slot, function_t >( player, info );
+			return call_virtual< bool, int, void* >( this, get_player_info_slot, player, info );
 		}
 
 		// the main view's world-to-screen matrix (a VMatrix, 16 floats in rows).
 		const float* WorldToScreenMatrix( ) {
-			using function_t = const float*(P2SR_THISCALL*)( void* );
-			return invoke< world_to_screen_matrix_slot, function_t >( );
+			return call_virtual< const float* >( this, world_to_screen_matrix_slot );
 		}
 
 		int GetLocalPlayer( ) {
-			using function_t = int( P2SR_THISCALL* )( void* );
-			return invoke< get_local_player_slot, function_t >( );
+			return call_virtual< int >( this, get_local_player_slot );
 		}
 
 		bool IsInGame( ) {
-			using function_t = bool( P2SR_THISCALL* )( void* );
-			return invoke< is_in_game_slot, function_t >( );
+			return call_virtual< bool >( this, is_in_game_slot );
 		}
 
 		bool IsConnected( ) {
-			using function_t = bool( P2SR_THISCALL* )( void* );
-			return invoke< is_connected_slot, function_t >( );
+			return call_virtual< bool >( this, is_connected_slot );
 		}
 
 		bool IsDrawingLoadingImage( ) {
-			using function_t = bool( P2SR_THISCALL* )( void* );
-			return invoke< is_drawing_loading_image_slot, function_t >( );
+			return call_virtual< bool >( this, is_drawing_loading_image_slot );
 		}
 
 		// the map's file name without "maps/" and ".bsp"; empty when not connected.
 		const char* GetLevelNameShort( ) {
-			using function_t = const char*(P2SR_THISCALL*)( void* );
-			return invoke< get_level_name_short_slot, function_t >( );
+			return call_virtual< const char* >( this, get_level_name_short_slot );
 		}
 
 		bool IsPlayingDemo( ) {
-			using function_t = bool( P2SR_THISCALL* )( void* );
-			return invoke< is_playing_demo_slot, function_t >( );
+			return call_virtual< bool >( this, is_playing_demo_slot );
 		}
 
 		bool IsPaused( ) {
-			using function_t = bool( P2SR_THISCALL* )( void* );
-			return invoke< is_paused_slot, function_t >( );
+			return call_virtual< bool >( this, is_paused_slot );
 		}
 
 		bool IsSplitScreenActive( ) {
-			using function_t = bool( P2SR_THISCALL* )( void* );
-			return invoke< is_split_screen_active_slot, function_t >( );
+			return call_virtual< bool >( this, is_split_screen_active_slot );
 		}
 
 		void GetScreenSize( int& width, int& height ) {
-			using function_t = void( P2SR_THISCALL* )( void*, int&, int& );
-			invoke< get_screen_size_slot, function_t >( width, height );
+			call_virtual< void, int&, int& >( this, get_screen_size_slot, width, height );
 		}
 
 		// the command bound to a key code (ButtonCode_t), the engine's own
 		// string; null when nothing is bound.
 		const char* Key_BindingForKey( int code ) {
-			using function_t = const char*(P2SR_THISCALL*)( void*, int );
-			return invoke< key_binding_for_key_slot, function_t >( code );
+			return call_virtual< const char*, int >( this, key_binding_for_key_slot, code );
 		}
 
 		int GetMaxClients( ) {
-			using function_t = int( P2SR_THISCALL* )( void* );
-			return invoke< get_max_clients_slot, function_t >( );
+			return call_virtual< int >( this, get_max_clients_slot );
 		}
 
 		bool IsRecordingDemo( ) {
-			using function_t = bool( P2SR_THISCALL* )( void* );
-			return invoke< is_recording_demo_slot, function_t >( );
+			return call_virtual< bool >( this, is_recording_demo_slot );
 		}
 
 		void ExecuteClientCmd( const char* command ) {
-			using function_t = void( P2SR_THISCALL* )( void*, const char* );
-			invoke< execute_client_cmd_slot, function_t >( command );
+			call_virtual< void, const char* >( this, execute_client_cmd_slot, command );
 		}
 
 		// queues a command line for the engine's own point in the frame, as
 		// if typed into the console (docs/re/test_mode.md).
 		void ClientCmd_Unrestricted( const char* command ) {
-			using function_t = void( P2SR_THISCALL* )( void*, const char* );
-			invoke< client_cmd_unrestricted_slot, function_t >( command );
+			call_virtual< void, const char* >( this, client_cmd_unrestricted_slot, command );
 		}
 
 		int GetActiveSplitScreenPlayerSlot( ) {
-			using function_t = int( P2SR_THISCALL* )( void* );
-			return invoke< active_split_screen_slot, function_t >( );
+			return call_virtual< int >( this, active_split_screen_slot );
 		}
 
 		Address GetScreenSizeAddress( ) const noexcept {
@@ -183,8 +165,7 @@ namespace p2sr::sdk {
 		// a client's userinfo setting as its last NET_SetConVar gave it, by
 		// client index (1-based, the player's entity index); "" when unset.
 		const char* GetClientConVarValue( int client, const char* name ) {
-			using function_t = const char*(P2SR_THISCALL*)( void*, int, const char* );
-			return invoke< get_client_convar_value_slot, function_t >( client, name );
+			return call_virtual< const char*, int, const char* >( this, get_client_convar_value_slot, client, name );
 		}
 
 		// sends the client a console command line through its reliable

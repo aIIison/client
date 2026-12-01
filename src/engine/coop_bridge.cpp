@@ -19,9 +19,6 @@ namespace p2sr {
 
 	namespace {
 
-		using client_class_fn_t = const sdk::client_class_t*(P2SR_THISCALL*)( void* self );
-		using model_index_fn_t  = int( P2SR_THISCALL* )( void* self, const char* name );
-
 		// the online guest is the server's second client: edict 2.
 		constexpr std::int32_t guest_client{ 2 };
 
@@ -144,7 +141,7 @@ namespace p2sr {
 		if( !m_model_info || !slot )
 			return -1;
 
-		return vfunc< model_index_fn_t >( m_model_info, static_cast< std::ptrdiff_t >( slot ) )( m_model_info, cm_end_node_model );
+		return call_virtual< int >( m_model_info, slot, cm_end_node_model );
 	}
 
 	void EngineBridge::coop_frame( bool playing ) {
@@ -269,7 +266,7 @@ namespace p2sr {
 		for( int index = 1; index <= highest; ++index ) {
 			void* networkable = m_entity_list->GetClientNetworkable( index );
 			if( !networkable ||
-			    vfunc< client_class_fn_t >( networkable, sdk::IClientEntityList::networkable_get_client_class_slot )( networkable ) != fields.m_portal )
+			    call_virtual< const sdk::client_class_t* >( networkable, sdk::IClientEntityList::networkable_get_client_class_slot ) != fields.m_portal )
 				continue;
 			const void* portal = client_entity( index );
 			if( !portal || handle_index( field< std::uint32_t >( portal, fields.m_portal_fired_by ) ) != local || !field< std::uint8_t >( portal, fields.m_portal_activated ) )
@@ -320,7 +317,7 @@ namespace p2sr {
 			for( int index = 1; index <= highest && !m_end_node; ++index ) {
 				void* networkable = m_entity_list->GetClientNetworkable( index );
 				if( !networkable ||
-				    vfunc< client_class_fn_t >( networkable, sdk::IClientEntityList::networkable_get_client_class_slot )( networkable ) != fields.m_base_animating )
+				    call_virtual< const sdk::client_class_t* >( networkable, sdk::IClientEntityList::networkable_get_client_class_slot ) != fields.m_base_animating )
 					continue;
 				const void* entity = client_entity( index );
 				if( entity && field< std::int16_t >( entity, fields.m_model_index ) == model ) {

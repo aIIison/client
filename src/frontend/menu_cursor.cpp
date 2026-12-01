@@ -12,18 +12,6 @@
 
 namespace p2sr {
 
-	namespace {
-
-		using push_fn_t   = void*(P2SR_THISCALL*)( void* self );
-		using toggle_fn_t = void( P2SR_THISCALL* )( void* self, void* context, bool value );
-
-		template < typename fn_t >
-		fn_t stack_call( void* input_stack, std::size_t slot ) noexcept {
-			return vfunc< fn_t >( input_stack, static_cast< std::ptrdiff_t >( slot ) );
-		}
-
-	}
-
 	menu_cursor_step_t menu_cursor_step( bool wanted, bool shown ) noexcept {
 		if( wanted == shown )
 			return menu_cursor_step_t::keep;
@@ -76,7 +64,7 @@ namespace p2sr {
 			return false;
 		}
 
-		m_input_context = stack_call< push_fn_t >( m_input_stack, names.input_stack_push_slot )( m_input_stack );
+		m_input_context = call_virtual< void* >( m_input_stack, names.input_stack_push_slot );
 		if( !m_input_context ) {
 			m_input_stack = nullptr;
 			m_problem     = "the input system didn't give it an input context";
@@ -85,9 +73,9 @@ namespace p2sr {
 
 		// a new context is enabled with the arrow cursor and no capture; it
 		// is switched on only while a screen is open.
-		stack_call< toggle_fn_t >( m_input_stack, names.input_stack_set_cursor_visible_slot )( m_input_stack, m_input_context, true );
-		stack_call< toggle_fn_t >( m_input_stack, names.input_stack_set_mouse_capture_slot )( m_input_stack, m_input_context, false );
-		stack_call< toggle_fn_t >( m_input_stack, names.input_stack_enable_slot )( m_input_stack, m_input_context, false );
+		call_virtual< void, void*, bool >( m_input_stack, names.input_stack_set_cursor_visible_slot, m_input_context, true );
+		call_virtual< void, void*, bool >( m_input_stack, names.input_stack_set_mouse_capture_slot, m_input_context, false );
+		call_virtual< void, void*, bool >( m_input_stack, names.input_stack_enable_slot, m_input_context, false );
 		return true;
 	}
 
@@ -96,7 +84,7 @@ namespace p2sr {
 			return;
 
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		stack_call< toggle_fn_t >( m_input_stack, names.input_stack_enable_slot )( m_input_stack, m_input_context, enabled );
+		call_virtual< void, void*, bool >( m_input_stack, names.input_stack_enable_slot, m_input_context, enabled );
 	}
 
 	void MenuCursor::status( char* buffer, std::size_t size ) const noexcept {

@@ -293,6 +293,9 @@ namespace p2sr {
 		}
 
 	private:
+		// whether the engine's demo recorder is recording right now.
+		bool demo_recording( void* recorder ) const noexcept;
+
 		// the frame stage Source calls first in every frame (cdll_int.h).
 		static constexpr int frame_start{ 0 };
 

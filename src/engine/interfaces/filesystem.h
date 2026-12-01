@@ -17,13 +17,11 @@ namespace p2sr::sdk {
 		// at_tail: searched after every game folder, so the game's own files
 		// always win.
 		void AddSearchPath( const char* path, const char* path_id, bool at_tail ) {
-			using function_t = void( P2SR_THISCALL* )( void*, const char*, const char*, int );
-			invoke< add_search_path_slot, function_t >( path, path_id, at_tail ? 1 : 0 );
+			call_virtual< void, const char*, const char*, int >( this, add_search_path_slot, path, path_id, at_tail ? 1 : 0 );
 		}
 
 		bool RemoveSearchPath( const char* path, const char* path_id ) {
-			using function_t = bool( P2SR_THISCALL* )( void*, const char*, const char* );
-			return invoke< remove_search_path_slot, function_t >( path, path_id );
+			return call_virtual< bool, const char*, const char* >( this, remove_search_path_slot, path, path_id );
 		}
 	};
 

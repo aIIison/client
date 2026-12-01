@@ -59,29 +59,20 @@ namespace p2sr {
 
 		// the game's KeyValues symbol table, for sdk::key_symbols_t.
 		std::int32_t game_symbol( void* context, const char* name, bool create, std::int32_t& case_sensitive ) {
-			using symbol_fn_t                        = std::int32_t( P2SR_THISCALL* )( void* self, const char* name, bool create );
-			using symbol_case_fn_t                   = std::int32_t( P2SR_THISCALL* )( void* self, std::int32_t& case_insensitive, const char* name, bool create );
 			const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
 			case_sensitive                           = sdk::key_symbols_t::invalid_symbol;
 			if( !create )
-				return vfunc< symbol_fn_t >( context, static_cast< std::ptrdiff_t >( names.key_values_symbol_slot ) )( context, name, false );
+				return call_virtual< std::int32_t, const char*, bool >( context, names.key_values_symbol_slot, name, false );
 
 			std::int32_t case_insensitive = sdk::key_symbols_t::invalid_symbol;
-			case_sensitive                = vfunc< symbol_case_fn_t >( context, static_cast< std::ptrdiff_t >( names.key_values_symbol_case_slot ) )( context, case_insensitive, name, true );
+			case_sensitive                = call_virtual< std::int32_t, std::int32_t&, const char*, bool >( context, names.key_values_symbol_case_slot, case_insensitive, name, true );
 			return case_insensitive;
 		}
 
 		const char* game_symbol_name( void* context, std::int32_t case_sensitive ) {
-			using name_fn_t = const char*(P2SR_THISCALL*)( void* self, std::int32_t symbol );
-			return vfunc< name_fn_t >( context, static_cast< std::ptrdiff_t >( game::portal2_frontend_signatures( ).key_values_name_slot ) )( context, case_sensitive );
+			return call_virtual< const char*, std::int32_t >( context, game::portal2_frontend_signatures( ).key_values_name_slot, case_sensitive );
 		}
 
-		using no_argument_fn_t = void*(P2SR_THISCALL*)( void* self );
-		using pointer_fn_t     = void( P2SR_THISCALL* )( void* self, void* argument );
-
-		void* call( void* object, std::size_t slot ) noexcept {
-			return object ? vfunc< no_argument_fn_t >( object, static_cast< std::ptrdiff_t >( slot ) )( object ) : nullptr;
-		}
 	}
 
 	bool MatchLobby::supported( ) noexcept {
@@ -112,8 +103,7 @@ namespace p2sr {
 		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
 		// at process exit the game's modules may be gone before the client.
 		if( m_subscription && names.matchmaking_module && Module{ names.matchmaking_module } ) {
-			using sink_fn_t = void( P2SR_THISCALL* )( void* self, void* sink );
-			vfunc< sink_fn_t >( m_subscription, static_cast< std::ptrdiff_t >( names.match_events_unsubscribe_slot ) )( m_subscription, &m_sink );
+			call_virtual< void, void* >( m_subscription, names.match_events_unsubscribe_slot, &m_sink );
 		}
 		if( ( m_callback.m_flags & callback_registered ) != 0 ) {
 			using unregister_fn_t = void( P2SR_CDECL* )( void* callback );
@@ -170,7 +160,7 @@ namespace p2sr {
 		}
 		m_symbols = { &game_symbol, &game_symbol_name, m_key_values_system };
 
-		void* subscription = call( m_framework, names.match_framework_events_slot );
+		void* subscription = call_virtual< void* >( m_framework, names.match_framework_events_slot );
 		if( !subscription ) {
 			m_framework = nullptr;
 			fail( "the match framework's events weren't found; the stock coop lobby stays" );
@@ -181,8 +171,7 @@ namespace p2sr {
 		// with an event it deletes afterwards.
 		m_sink_vmt[ 0 ] = reinterpret_cast< void* >( &OnEvent );
 		m_sink          = { m_sink_vmt, this };
-		using sink_fn_t = void( P2SR_THISCALL* )( void* self, void* sink );
-		vfunc< sink_fn_t >( subscription, static_cast< std::ptrdiff_t >( names.match_events_subscribe_slot ) )( subscription, &m_sink );
+		call_virtual< void, void* >( subscription, names.match_events_subscribe_slot, &m_sink );
 		m_subscription = subscription;
 
 		connect_steam( );
@@ -326,7 +315,7 @@ namespace p2sr {
 	}
 
 	void* MatchLobby::session( ) const noexcept {
-		return m_framework ? call( m_framework, game::portal2_frontend_signatures( ).match_framework_session_slot ) : nullptr;
+		return m_framework ? call_virtual< void* >( m_framework, game::portal2_frontend_signatures( ).match_framework_session_slot ) : nullptr;
 	}
 
 	void MatchLobby::read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system, const sdk::key_values_t* settings, lobby_state_t& state ) {
@@ -365,14 +354,14 @@ namespace p2sr {
 		// an error ends the session the stock way: the game's own error box
 		// would close it, but that box is hidden with the stock front end.
 		if( m_failed && found ) {
-			call( m_framework, names.match_framework_close_slot );
+			call_virtual< void* >( m_framework, names.match_framework_close_slot );
 			found = session( );
 		}
 
 		lobby_state_t state{ };
 		if( found ) {
-			read_session( m_symbols, static_cast< const sdk::key_values_t* >( call( found, names.match_session_system_data_slot ) ),
-			              static_cast< const sdk::key_values_t* >( call( found, names.match_session_settings_slot ) ), state );
+			read_session( m_symbols, static_cast< const sdk::key_values_t* >( call_virtual< void* >( found, names.match_session_system_data_slot ) ),
+			              static_cast< const sdk::key_values_t* >( call_virtual< void* >( found, names.match_session_settings_slot ) ), state );
 		}
 
 		if( state.m_role != lobby_role_t::none ) {
@@ -420,7 +409,7 @@ namespace p2sr {
 		if( !tree )
 			return false;
 
-		vfunc< pointer_fn_t >( object, static_cast< std::ptrdiff_t >( slot ) )( object, tree );
+		call_virtual< void, void* >( object, slot, tree );
 		return true;
 	}
 
@@ -466,7 +455,7 @@ namespace p2sr {
 			return false;
 		}
 
-		call( m_framework, game::portal2_frontend_signatures( ).match_framework_close_slot );
+		call_virtual< void* >( m_framework, game::portal2_frontend_signatures( ).match_framework_close_slot );
 		m_dirty = true;
 		return true;
 	}

@@ -215,7 +215,7 @@ namespace p2sr::tests {
 				return false;
 
 			const int    hooked  = object->add( 5 );
-			const int    called  = vfunc< add_fn_t >( object, 0 )( object, 7 );
+			const int    called  = call_virtual< int, int >( object, 0, 7 );
 			const bool   self    = g_add_self == object;
 			const bool   removed = g_add_hook.remove( );
 			os::region_t after{ };
