@@ -113,6 +113,9 @@ namespace p2sr::sandbox {
 		// the sandbox should quit.
 		bool frame( const D3DPRESENT_PARAMETERS& parameters );
 
+		// --pause: draw a stand-in for the game's frame on the back buffer.
+		void paint_game_frame( std::int32_t width, std::int32_t height );
+
 		// print the HUD timing and the UI's warnings, then detach the UI.
 		void stop( );
 

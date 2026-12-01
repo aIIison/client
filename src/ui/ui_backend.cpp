@@ -558,6 +558,7 @@ namespace p2sr {
 			m_width  = width;
 			m_height = height;
 			m_context->SetDimensions( { width, height } );
+			m_backdrop_wanted = m_backdrop_wanted || m_open_screens.load( std::memory_order_relaxed ) > 0;
 			m_context->SetDensityIndependentPixelRatio( ui_dp_ratio( height ) );
 		}
 
@@ -584,6 +585,15 @@ namespace p2sr {
 				m_context->Update( );
 		}
 		if( m_render->begin_frame( width, height ) ) {
+			// before anything of ours is drawn, the back buffer holds only the
+			// game's frame.
+			if( m_backdrop_wanted ) {
+				m_backdrop_wanted  = false;
+				const auto started = std::chrono::steady_clock::now( );
+				m_render->capture_backdrop( );
+				const auto duration = std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - started ).count( );
+				m_backdrop_us.store( static_cast< std::uint32_t >( duration ), std::memory_order_relaxed );
+			}
 			m_render->draw_lines( lines, line_count );
 			if( documents )
 				m_context->Render( );
@@ -656,7 +666,8 @@ namespace p2sr {
 		screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
 		start_fade( screen, 1.0f );
 		screen.m_document->Show( );
-		screen.m_open = true;
+		screen.m_open     = true;
+		m_backdrop_wanted = true;
 	}
 
 	void UiBackend::hide_screen( screen_t& screen ) {
@@ -693,6 +704,13 @@ namespace p2sr {
 			}
 			screen.m_fading = false;
 			--m_fading;
+		}
+
+		// the last screen has faded out: the blurred game frame (#246) goes
+		// with it, not before, so a closing pause menu keeps its blur.
+		if( m_fading == 0 && m_open_screens.load( std::memory_order_relaxed ) == 0 ) {
+			m_render->release_backdrop( );
+			m_backdrop_wanted = false;
 		}
 	}
 
@@ -844,7 +862,8 @@ namespace p2sr {
 	// at its centre hits. render thread, test runs only.
 	void UiBackend::probe( const std::string& id, const std::string& click ) {
 		std::string report = "[p2sr] ui probe " + id + ": input " + ( wants_input( ) ? "to the UI" : "to the game" ) + ", " +
-		                     std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) + " screens open\n";
+		                     std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) + " screens open, backdrop " +
+		                     ( m_render->backdrop_ready( ) ? "blurred in " + std::to_string( backdrop_us( ) ) + " us" : std::string( "none" ) ) + "\n";
 		const auto name = [ & ]( const Rml::ElementDocument* document ) -> std::string {
 			for( const screen_t& screen : m_screens ) {
 				if( screen.m_document == document )

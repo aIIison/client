@@ -252,6 +252,19 @@ namespace p2sr::sandbox {
 		}
 	}
 
+	void Sandbox::paint_game_frame( std::int32_t width, std::int32_t height ) {
+		// coloured bands and a bright panel, like a test chamber's lit walls.
+		constexpr D3DCOLOR     colours[]{ D3DCOLOR_XRGB( 196, 120, 40 ), D3DCOLOR_XRGB( 60, 130, 200 ), D3DCOLOR_XRGB( 230, 230, 225 ), D3DCOLOR_XRGB( 40, 160, 90 ),
+		                                  D3DCOLOR_XRGB( 30, 32, 36 ) };
+		constexpr std::int32_t bands = 10;
+		for( std::int32_t band = 0; band < bands; ++band ) {
+			const D3DRECT rect{ band * width / bands, 0, ( band + 1 ) * width / bands, height };
+			m_device->Clear( 1, &rect, D3DCLEAR_TARGET, colours[ band % 5 ], 1.0f, 0 );
+		}
+		const D3DRECT panel{ width / 2, height / 4, width * 3 / 4, height * 3 / 4 };
+		m_device->Clear( 1, &panel, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 250, 250, 250 ), 1.0f, 0 );
+	}
+
 	bool Sandbox::frame( const D3DPRESENT_PARAMETERS& parameters ) {
 		const double seconds = std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
 		++m_frames;
@@ -265,7 +278,11 @@ namespace p2sr::sandbox {
 			open_dropdown( );
 
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
-		// --hud: the HUD's frame (its update and the UI's draw) is timed.
+		// --pause: a stand-in for the paused game's frame, with hard edges,
+		// so the blurred backdrop behind the menu can be seen (#246).
+		if( m_options.m_pause )
+			paint_game_frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+		// --hud and --pause: the frame (the update and the UI's draw) is timed.
 		const auto drawn_from = std::chrono::steady_clock::now( );
 		if( m_options.m_hud )
 			m_hud.tick( );
@@ -285,7 +302,7 @@ namespace p2sr::sandbox {
 			m_menu.frame( static_cast< float >( seconds - m_last_frame ) );
 		m_last_frame = seconds;
 		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
-		if( m_options.m_hud && m_frames > 5 ) {
+		if( ( m_options.m_hud || m_options.m_pause ) && m_frames > 5 ) {
 			m_hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
 			++m_hud_frames;
 		}
@@ -307,6 +324,9 @@ namespace p2sr::sandbox {
 		if( m_options.m_hud && m_hud_frames > 0 )
 			std::printf( "hud frame: %.1f us average over %llu frames (HUD update and UI draw)\n", m_hud_us / static_cast< double >( m_hud_frames ),
 			             static_cast< unsigned long long >( m_hud_frames ) );
+		if( m_options.m_pause && m_hud_frames > 0 )
+			std::printf( "pause frame: %.1f us average over %llu frames (UI update and draw); backdrop capture: %u us, once\n",
+			             m_hud_us / static_cast< double >( m_hud_frames ), static_cast< unsigned long long >( m_hud_frames ), backend.backdrop_us( ) );
 		std::printf( "ui warnings: %u\n", backend.warnings( ) );
 		backend.detach( );
 	}
