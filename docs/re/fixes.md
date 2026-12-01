@@ -1457,3 +1457,36 @@ signature they belong to matched, so a Linux build never reads them.
 - **Confidence:** `observed` (documented OS API).
 - **Status:** `verified` as API names; the use is unverified in game.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+### frame_queue_depth on Linux (#216): what a port needs
+
+The row stays unavailable on Linux. A look at `materialsystem.so` (`b3926e4624570bac`, first 16;
+IDA 9, idalib; REA's Ghidra provider reads only PE files on this host) shows that the port is a
+new implementation of the ring's install for GCC's code, not a set of values for the existing one:
+
+- **The thread-local render context is ELF TLS.** `CMaterialSystem::EndFrame` (`0x4bba0`, the one
+  function that uses the VPROF name `CMaterialSystem::EndFrame`, `0x117971`) reads the current
+  render context with `___tls_get_addr` on a GOT-relative TLS index (`lea eax, [ebx-0x30]` at
+  `0x4bbfb`, `call ___tls_get_addr` at `0x4bc02`), falling back to the hardware context at
+  `this+0x22f0`. There is no `TlsGetValue` / `TlsSetValue` pair to resolve by name, so
+  `thread_module` and the `tls_*_export` fields don't apply: the ring would need an `os/`
+  function that calls `___tls_get_addr` (its argument comes in `eax`) with the module's TLS
+  index read from that `lea`, and writes the context through the pointer it returns.
+- **The `CMaterialSystem` layout differs.** Read from the start of the Linux `EndFrame`: the
+  hardware context is `+0x22f0` (Windows `+0x22f4`), the thread mode `+0x2a74` (Windows
+  `+0x2aa8`), the threading flags `+0x2b80` / `+0x2b81` (Windows `+0x2bb4` / `+0x2bb5`) and
+  the in-end-frame flag checked first `+0x2b7f`. Most fields sit `0x34` lower, but not all, so
+  each constant in `fixes/material_system.h` needs its own check and a per-OS value.
+- **`EndFrame` is a different function.** It is `0xc04` bytes long and GCC orders and inlines it
+  differently, so none of the 19 operand offsets (`op_*`) carries over; each has to be found in
+  the Linux body and the install's opcode checks rewritten for GCC's encodings (for example the
+  `ThreadInMainThread` call is a direct `call` to the PLT, not `call [imm]`). Some slots match:
+  the shader API's threading query is `vtable+0x23c` on both (`vmt_shader_threading_ok` 143).
+- **The job wait.** Windows waits on the previous job's event with `WaitForSingleObject`; on
+  Linux the same event is tier0's `CThreadEvent`, so the wait is that type's `Wait`, through
+  `libtier0.so`, not a kernel32-style export.
+
+So a port needs, in `fixes/`: per-OS layout constants (a struct the signature files fill, as the
+other areas do), a Linux operand table for `EndFrame`, an `os/` TLS accessor for GCC's model and
+the tier0 event wait, then the `materials_*` signatures in `materialsystem.so`, and an in-game
+run on Linux. That is beyond a signature task; #216 stays open for it.
+
