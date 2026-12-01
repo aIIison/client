@@ -158,7 +158,7 @@ namespace p2sr::tests {
 				events.dispatch( frame_event_t{ 20 + frame, 0.016f, &state } );
 			const bool stays = screen.showing( ) && events.listener_count( event_t::frame ) == 1;
 			screen.remove( );
-			if( !screen.install( { &ui, &events, &count_close, &closed } ) )
+			if( !screen.install( { &ui, &events, &count_close, &closed, nullptr } ) )
 				return false;
 
 			screen.set_enabled( false );
