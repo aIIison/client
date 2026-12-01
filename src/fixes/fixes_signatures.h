@@ -251,21 +251,15 @@ namespace p2sr::game {
 		std::ptrdiff_t bit_read_end{ };
 
 		// ugc_download_guard (#193, #382, docs/re/steam_ugc.md): the stock
-		// game's workshop sync, detoured at three prologues. BaseModPanel's
-		// handler of Steam's list of subscribed files, and where in that call
-		// result (Steamworks' public
-		// RemoteStorageEnumerateUserSubscribedFilesResult_t) the total count
-		// is; a UGC file request's start, which asks Steam for the download,
-		// and where the request keeps its state; and the request's handler
-		// of a finished download, the fallback when the start isn't found.
-		const char*    ugc_subscribed_files{ };
-		std::size_t    ugc_subscribed_files_prologue{ };
-		std::ptrdiff_t ugc_subscribed_total{ };
-		const char*    ugc_download_start{ };
-		std::size_t    ugc_download_start_prologue{ };
-		std::ptrdiff_t ugc_request_state{ };
-		const char*    ugc_download_finished{ };
-		std::size_t    ugc_download_finished_prologue{ };
+		// game's workshop sync, detoured at a prologue. the workshop
+		// manager's per-frame update, which runs its file request manager
+		// (every download) and its query queue (every details query); and a
+		// file request's handler of a finished download, the fallback when
+		// the update isn't found.
+		const char* ugc_workshop_update{ };
+		std::size_t ugc_workshop_update_prologue{ };
+		const char* ugc_download_finished{ };
+		std::size_t ugc_download_finished_prologue{ };
 	};
 
 	// CClientShadow entry size. compile-time because the shadow cache stores

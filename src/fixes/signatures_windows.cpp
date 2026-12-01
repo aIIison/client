@@ -168,24 +168,16 @@ namespace p2sr::game {
 			signatures.bit_read_next      = 0x18;
 			signatures.bit_read_end       = 0x1C;
 
-			// ugc_download_guard (#382): BaseModPanel's handler of the
-			// subscribed files list, up to the pointer to the list's times
-			// (result + 0x1a0); its first 6 bytes (push ebp; mov ebp, esp;
-			// sub esp, 0x14) move to the trampoline. the total count sits at
-			// 0x08 of the call result.
-			signatures.ugc_subscribed_files          = "55 8B EC 83 EC 14 80 7D 0C 00 89 4D FC 0F 85 ? ? ? ? 8B 55 08 83 3A 01 0F 85 ? ? ? ? 8B 42 04 85 C0 0F 8E ? ? ? ? 53 8D 4A 10 56 81 C2 A0 01 00 00";
-			signatures.ugc_subscribed_files_prologue = 6;
-			signatures.ugc_subscribed_total          = 0x08;
+			// ugc_download_guard (#382): the workshop manager's update, whole:
+			// the test of its byte at +0x144, the file request manager's
+			// update (+0x110) and the tail jump to the query queue's (+0x70).
+			// the first 10 bytes (push esi; mov esi, ecx; cmp byte [esi +
+			// 0x144], 0) move to the trampoline, and the jnz after them keeps
+			// the flags the cmp set.
+			signatures.ugc_workshop_update          = "56 8B F1 80 BE 44 01 00 00 00 75 0B 8D 8E 10 01 00 00 E8 ? ? ? ? 8D 4E 70 5E E9";
+			signatures.ugc_workshop_update_prologue = 10;
 
-			// ugc_download_guard (#382): the file request's start, up to its
-			// on-disk check; it first sets the request's state (this + 0x594)
-			// to -1. the first 6 bytes (push ebp; mov ebp, esp; sub esp, 8)
-			// move to the trampoline.
-			signatures.ugc_download_start          = "55 8B EC 83 EC 08 80 7D 1C 00 53 8B 5D 14 56 8B F1 57 8B 7D 10 C7 86 94 05 00 00 FF FF FF FF 0F 85 ? ? ? ? 8B 45 18 50 53 57 E8";
-			signatures.ugc_download_start_prologue = 6;
-			signatures.ugc_request_state           = 0x594;
-
-			// ugc_download_guard (#193): the finished handler's frame setup,
+			// ugc_download_guard (#193, the fallback): the finished handler's frame setup,
 			// its checks of the I/O failure flag and the result code, and the
 			// GetUGCDetails call through ISteamRemoteStorage (slot 0x68).
 			// the first 9 bytes (push ebp; mov ebp, esp; sub esp, 0x220)

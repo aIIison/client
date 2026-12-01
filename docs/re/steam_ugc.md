@@ -4,7 +4,7 @@ Issue #193: the game stopped a few seconds to two minutes into a run, most often
 challenge mode, inside `client.dll`'s handler for a finished UGC download. Issue #382: the
 maintainer then decided that workshop maps don't download at all while the client runs. This
 note gives the crash's root cause, how the stock game's background sync starts its downloads,
-and the three signatures the `ugc_download_guard` row uses
+and the two signatures the `ugc_download_guard` row uses
 (`src/fixes/ugc_download_guard.cpp`). Format: [README](README.md).
 
 ## Binaries
@@ -70,164 +70,103 @@ nothing downloads now (below), and the size check is gone.
 
 Everything below is `client.dll`, on the game thread. The channel the `[BaseModPanel]`,
 `[CUGCRequestManager]` and `[UGC]` lines go to (`0x10a2e85c`) writes the game's own
-`workshop_log.txt`, not the console; the console only gets the `Warning`s.
+`workshop_log.txt` (in the profile's `portal2` folder), not the console; the console only gets
+the `Warning`s.
 
-1. **The query.** BaseModPanel's scheme setup (`0x103038c0`) runs once and opens
-   `workshop_log.txt`, then calls the subscribed files query (`0x103037e0`,
-   `[BaseModPanel] Querying for subscribed files`) and the published files query (`0x10303710`,
-   the player's own puzzles). Each gets `ISteamRemoteStorage` through `0x10415e10` (the Steam
-   context's `+0x28`), calls `EnumerateUserSubscribedFiles` (slot `0xac`) or
-   `EnumerateUserPublishedFiles` (slot `0xa4`) and registers a call result: `0x10303220` for the
-   subscribed list, `0x103033e0` for the published one.
-2. **The list.** `0x10303220` (BaseModPanel, `this` in `ecx`; the call result and the I/O failure
-   flag, `ret 8`) walks the page Steam returned (`RemoteStorageEnumerateUserSubscribedFilesResult_t`:
-   the result code at `0x00`, the count on this page at `0x04`, the total at `0x08`, the IDs from
-   `0x10`, the subscription times from `0x1a0`). For each file it makes a `CCommunityMapRequest`
-   and adds it to the workshop query queue (`0x10416bc0`, which is `0x10412180` on the manager's
-   `+0x70`), and fires `CommunityMapListener_Added`. While the files seen are fewer than the
-   total, it calls `0x103037e0` again for the next page; at the end it logs
-   `[BaseModPanel] Queue complete.`. Seven functions add requests to that queue (`0x102fb410`,
-   `0x103016f0`, `0x103017e0`, `0x103018b0`, `0x10303220`, `0x103033e0`, `0x103cbd20`): the two
-   lists, and Steam's callbacks for a file subscribed or changed while the game runs.
-3. **The downloads.** Each request asks Steam for the file's details
-   (`[BaseModPanel] Querying for details of published file`) and then queues the map and its
-   thumbnail with the UGC request manager (`[CUGCFileRequestManager] Inserted Download`). The
-   manager's update (`0x104158c0`) takes the first queued request and reads its state
-   (`0x10416440`, the field at `this+0x594`); for a download not started yet (state 0, and 0 in
-   the request's kind at `this+0x314`; 1 is an upload) it calls the request's start
-   `0x10416700`, then logs
-   `[CUGCRequestManager] Beginning download of %llu`. The start sets the state to -1 and, unless
-   told to force it, checks whether the file is on disk already (`0x10415e20`; then
-   `[UGC] File %s already in sync on client` and state 4). Otherwise it calls
+1. **The lists.** BaseModPanel's scheme setup (`0x103038c0`) runs once, opens
+   `workshop_log.txt` and asks Steam for three lists: the subscribed files (`0x103037e0`,
+   `[BaseModPanel] Querying for subscribed files`, `ISteamRemoteStorage` slot `0xac`, handler
+   `0x10303220`), the player's published files (`0x10303710`, slot `0xa4`, handler
+   `0x103033e0`) and the maps the player has played (`0x10303650`, slot `0xd0`, handler
+   `0x10303510`, which ends with `[BaseModPanel] Queue history complete.`). The subscribed
+   list's handler asks for the next page itself until it has the total.
+2. **The queue.** Each handler makes a request per file (`CCommunityMapRequest`,
+   `CUserPublishedFileRequest`) and adds it to the workshop manager's query queue (`0x10416bc0`,
+   which is `0x10412180` on the manager's `+0x70`, `[BaseModPanel] Added query for published
+   file %llu`). Seven functions add to that queue (`0x102fb410`, `0x103016f0`, `0x103017e0`,
+   `0x103018b0`, `0x10303220`, `0x103033e0`, `0x103cbd20`): the lists, and Steam's callbacks for
+   a file subscribed or changed while the game runs.
+3. **The workshop manager's update.** `0x10416e60` runs every frame (through `0x102fb610`):
+   unless its byte at `+0x144` is set it runs the UGC request manager's update (`0x104158c0` on
+   `+0x110`), then it jumps to the query queue's update (`0x104132e0` on `+0x70`). Those two
+   functions have no other caller.
+4. **The details.** The query queue's update asks Steam for each queued file's details and
+   voting (`[BaseModPanel] Querying for details of published file`,
+   `[CWorkshopFileInfoManager] Querying for voting details`) and then queues the map and its
+   thumbnail with the UGC request manager (`[CUGCFileRequestManager] Inserted Download`).
+5. **The downloads.** The request manager's update takes the first queued request and reads its
+   state (`0x10416440`, the field at `this+0x594`); for a download not started yet (state 0, and
+   0 in the request's kind at `this+0x314`; 1 is an upload) it calls the request's start
+   `0x10416700`, then logs `[CUGCRequestManager] Beginning download of %llu`. The start sets the
+   state to -1 and, unless told to force it, checks whether the file is on disk already
+   (`0x10415e20`; then `[UGC] File %s already in sync on client` and state 4). Otherwise it calls
    `ISteamRemoteStorage::UGCDownload` (slot `0x60`) and registers `0x10416100` as the call
-   result's handler (state 1); an invalid call handle fails the request (`0x10415d50`, state -1).
-4. **The end of a request.** On a later update the manager reads the state (`0x10416440`): -1
-   prints `An error occurred while attempting to download a file from the UGC server!` and drops
-   the request (`0x10413c30`), 4 logs `Finished downloading` and drops it.
+   result's handler (state 1). On a later update a state of -1 prints `An error occurred while
+   attempting to download a file from the UGC server!` and drops the request (`0x10413c30`).
 
-On the account used for the tests one start queried 478 subscribed files and began 116 file
-requests (maps and thumbnails) in its first minute, all in `workshop_log.txt`.
+On the account used for the tests one start queued 424 files from the lists and inserted 144
+file downloads (maps and thumbnails) within a few minutes, all in `workshop_log.txt`.
 
 One more `UGCDownload` call sits outside the request manager: `0x1024c110` downloads a cloud
 image for a VGUI panel (`Started download of cloud file %08X%08X`, into `VGUI textures`), for the
 stock menus' workshop screens. It fetches no map, and the client's menus never show those
-screens; the guard leaves it alone.
+screens; the guard leaves it alone. A scan of every load of the Steam context (`0x1092b0c0`)
+followed by a call through slot `0x60` of its `+0x28` finds only these two callers.
 
 ## What the guard does (#382)
 
-While the row is on:
+While the row is on, the workshop manager's update (`0x10416e60`) is detoured and doesn't run.
+The lists are still asked for and their requests queued (the game's own `[BaseModPanel] Added
+query` lines), but the queues are never worked: no details query, no file request started, no
+download, and no download error in the console. The client logs one line the first time it holds
+the update. Turning the row off lets the next frame's update run, and the sync goes on as in the
+stock game.
 
-- **The list is dropped.** `0x10303220` is detoured; the client doesn't call it, so no request is
-  made, no next page is asked for, and the game logs nothing more about the sync. The query
-  itself may go out before the client installs (BaseModPanel is set up before the first frame,
-  where the fixes install), but its answer comes back through Steam's callbacks afterwards. The
-  client logs one line with the total.
-- **Every download is refused.** `0x10416700` is detoured; the client sets the request's state to
-  -1 and returns -1 without calling Steam, which is what the start does itself when Steam won't
-  start a download. The manager then prints its download error and drops the request. With the
-  list dropped this only meets the rare request from another path (the player's own puzzles, a
-  map subscribed while the game runs), and the client logs each one.
-- **The fallback.** Only when the start isn't found, `0x10416100` is detoured and every finished
-  download goes to the handler with Steam's I/O failure flag set: the handler takes its own
-  failure path (`0x10416413`, `[UGC] Download of file %s from cloud failed with result %d (%llu)`,
-  state -1 through `0x10415d50`), so nothing downloaded is read. Steam has fetched the file by
-  then; this is the fail-closed backstop, and `p2sr_status` says it is the one active
-  (`fallback, N finished downloads dropped unread`, against `workshop sync stopped, N downloads
-  refused before Steam was asked`).
+Stopping the sync at a list was tried first: dropping the subscribed list's answer
+(`0x10303220`) left the played-maps list, which queued 424 files on its own, and refusing every
+start (`0x10416700`) made the manager print its download error once per file. The manager's
+update is the one place every path goes through.
 
-Turning the row off lets the next request download as the stock game does; the list dropped
-earlier isn't asked for again until the next start.
+**The fallback.** Only when the update isn't found, `0x10416100` is detoured and every finished
+download goes to the handler with Steam's I/O failure flag set: the handler takes its own failure
+path (`0x10416413`, `[UGC] Download of file %s from cloud failed with result %d (%llu)`, state -1
+through `0x10415d50`), so nothing downloaded is read. Steam has fetched the file by then; it is
+the fail-closed backstop, and `p2sr_status` says which mode is active (`workshop sync paused,
+nothing downloads` or `fallback, N finished downloads dropped unread`).
 
 ---
 
-### ugc_subscribed_files
+### ugc_workshop_update
 
 - **Module:** `client.dll` (Windows); `client.so` (Linux) not analysed, #364.
-- **Function:** BaseModPanel's handler of Steam's list of subscribed files, `0x10303220`
-  (RVA `0x303220`), a member function (`this` in `ecx`) taking the call result and the I/O
-  failure flag, `ret 8`. Described in "How the sync starts its downloads" above.
-- **Used by:** `src/fixes/ugc_download_guard.cpp: UgcDownloadGuard::install, Subscribed` (#382):
-  a `Detour` on its first 6 bytes.
-- **Signature (Windows):** `55 8B EC 83 EC 14 80 7D 0C 00 89 4D FC 0F 85 ? ? ? ? 8B 55 08 83 3A 01 0F 85 ? ? ? ? 8B 42 04 85 C0 0F 8E ? ? ? ? 53 8D 4A 10 56 81 C2 A0 01 00 00`:
-  the frame setup, the test of the I/O failure flag (`[ebp+0xc]`), the result code check
-  (`cmp [edx], 1`), the page's count (`[edx+4]`) and the pointers to the IDs (`+0x10`) and the
-  subscription times (`+0x1a0`), which only this list has. The branch displacements are
-  wildcarded. `ugc_subscribed_files_prologue` = 6: `push ebp; mov ebp, esp; sub esp, 0x14`,
-  whole instructions with nothing position-dependent.
+- **Function:** the workshop manager's per-frame update, `0x10416e60` (RVA `0x416e60`), a member
+  function (`this` in `ecx`) with no arguments, a plain `ret` through its tail jump. Described
+  above.
+- **Used by:** `src/fixes/ugc_download_guard.cpp: UgcDownloadGuard::install, Update` (#382): a
+  `Detour` on its first 10 bytes.
+- **Signature (Windows):** `56 8B F1 80 BE 44 01 00 00 00 75 0B 8D 8E 10 01 00 00 E8 ? ? ? ? 8D 4E 70 5E E9`:
+  the whole function up to the tail jump's displacement: the test of the byte at `+0x144`, the
+  call of the request manager's update on `+0x110` and the query queue on `+0x70`. The call's
+  displacement is wildcarded. `ugc_workshop_update_prologue` = 10: `push esi; mov esi, ecx;
+  cmp byte ptr [esi + 0x144], 0`, whole instructions with nothing position-dependent; the `jnz`
+  after them stays in place and reads the flags the moved `cmp` set.
 - **Signature (Linux):** none yet, port issue #364.
 - **Matches:** one in the Windows `client.dll` (a byte scan of the copy, at file offset
-  `0x302620`, `0x10303220` in REA). Enforced at runtime by `Module::find`.
-- **How found:** the string `[BaseModPanel] Querying for subscribed files` is used only in
-  `0x103037e0`, which stores `0x10303220` as its call result's handler; that store is the
-  function's only reference.
-- **Evidence:** `ev_fc098ab5c5cb` (the query's assembly), `ev_ff06b739fe52` (the handler),
-  `ev_d8cb0d35bd6b` (its one reference), `ev_5cfec09eeecf` (its bytes), `ev_8206a937273e` (the
-  query's two callers: the handler's paging and `0x103038c0`), `ev_acb495484e21` (the scheme
-  setup), `ev_af042b1d5a20` (the seven callers of the queue's add).
+  `0x416260`, `0x10416e60` in REA). Enforced at runtime by `Module::find`.
+- **How found:** the request manager's update `0x104158c0` (which calls the download start, the
+  only store of the finished handler) has one caller, `0x10416e60`, which also is the only
+  caller of the query queue's update `0x104132e0`.
+- **Evidence:** `ev_e51c4bd7a0e3` (its assembly), `ev_90693c6b944a` (its bytes), `ev_d923043aa41e`
+  (the request manager update's one caller), `ev_6706afb99e6a` (the query queue update's one
+  caller), `ev_229fa8d6c682` and `ev_a2f8d7753b05` (its caller `0x102fb610`), `ev_1b7fd6ae8034`
+  (the request manager's update), `ev_cc180502b03f` (the start), `ev_b0b7bf660658` (the state
+  read), `ev_fc098ab5c5cb`, `ev_5dc7b9877b6c` and `ev_61485642ddfb` (the three list queries),
+  `ev_ff06b739fe52` and `ev_33846df9c9af` (two list handlers), `ev_af042b1d5a20` (the queue add's
+  seven callers), `ev_99cdaf156422` (the queue add), `ev_e2d68dac4f37` (the VGUI cloud image).
 - **Confidence:** `observed`.
-- **Status:** `verified`, then `verified in game` (below).
-- **Risks:** a game update moves it; the start below still refuses every download, and the
-  game then logs a download error for each.
-
-### ugc_subscribed_total
-
-- **Module:** the call result Steam hands the handler,
-  `RemoteStorageEnumerateUserSubscribedFilesResult_t` from the public Steamworks SDK.
-- **Function:** the total number of subscribed files, at `0x08`.
-- **Used by:** `UgcDownloadGuard::Subscribed` (#382), for its log line only.
-- **Signature (Windows):** n/a, field offset: `ugc_subscribed_total` = 0x08.
-- **Signature (Linux):** none yet, #364.
-- **Matches:** n/a.
-- **How found:** the public SDK layout; the handler compares the files it has seen with
-  `[param_1 + 8]` before it asks for the next page.
-- **Evidence:** `ev_ff06b739fe52`.
-- **Confidence:** `observed`.
-- **Status:** `verified in game` (the log line's total, below).
-- **Risks:** none beyond the handler's signature.
-
-### ugc_download_start
-
-- **Module:** `client.dll` (Windows); `client.so` (Linux) not analysed, #364.
-- **Function:** a UGC file request's start, `0x10416700` (RVA `0x416700`; Ghidra makes no
-  function of it, its only caller is the request manager's update `0x104158c0`), a member
-  function (`this` in `ecx`) taking the file's 64-bit handle, its folder, its name, a priority
-  and a force flag, `ret 0x18`, returning the request's new state. Described above.
-- **Used by:** `UgcDownloadGuard::install, Start` (#382): a `Detour` on its first 6 bytes.
-- **Signature (Windows):** `55 8B EC 83 EC 08 80 7D 1C 00 53 8B 5D 14 56 8B F1 57 8B 7D 10 C7 86 94 05 00 00 FF FF FF FF 0F 85 ? ? ? ? 8B 45 18 50 53 57 E8`:
-  the frame setup, the test of the force flag (`[ebp+0x1c]`), the loads of the name and folder,
-  the state set to -1 and the call of the on-disk check. The branch and call displacements are
-  wildcarded. `ugc_download_start_prologue` = 6: `push ebp; mov ebp, esp; sub esp, 8`.
-- **Signature (Linux):** none yet, port issue #364.
-- **Matches:** one in the Windows `client.dll` (a byte scan, file offset `0x415b00`). Enforced at
-  runtime by `Module::find`.
-- **How found:** the request manager's update calls it for a download not started yet, and it
-  is the only place that stores `0x10416100` as a call result's handler. A scan of every load of
-  the Steam context (`0x1092b0c0`) followed by a call through slot `0x60` of its `+0x28`
-  (`ISteamRemoteStorage::UGCDownload`) found it and `0x1024c110` (the VGUI cloud image above).
-- **Evidence:** `ev_cc180502b03f` (assembly), `ev_42a2cf956e9e` (bytes), `ev_1b7fd6ae8034` (the
-  update), `ev_e2d68dac4f37` (the other `UGCDownload` caller), `ev_0e10cea6d6f0` (`0x10415e10`).
-- **Confidence:** `observed`.
-- **Status:** `verified`, then `verified in game` (below).
+- **Status:** `verified in game` (below).
 - **Risks:** a game update moves it; the row then falls back to the finished handler and
   `p2sr_status` says so.
-
-### ugc_request_state
-
-- **Module:** `client.dll`, the UGC file request.
-- **Function:** the request's state, at `this+0x594`: 0 not started, 1 downloading, 4 done, -1
-  failed (2 and 3 are the steps of an upload).
-- **Used by:** `UgcDownloadGuard::Start` (#382): set to -1 for a refused download.
-- **Signature (Windows):** n/a, field offset: `ugc_request_state` = 0x594. The start's signature
-  holds its store (`C7 86 94 05 00 00 FF FF FF FF`), so the offset can't move without the
-  signature failing.
-- **Signature (Linux):** none yet, #364.
-- **Matches:** n/a.
-- **How found:** the start's first store, the state read (`0x10416440`, a jump table on 0 to 4,
-  -1 for anything else) and the manager's test for -1.
-- **Evidence:** `ev_cc180502b03f`, `ev_b0b7bf660658` (`0x10416440`), `ev_1b7fd6ae8034`.
-- **Confidence:** `observed`.
-- **Status:** `verified`.
-- **Risks:** none beyond the start's signature.
 
 ### ugc_download_finished
 
@@ -236,7 +175,7 @@ earlier isn't asked for again until the next start.
   (RVA `0x416100`), a member function (`this` in `ecx`) taking the call result and the I/O
   failure flag, `ret 8`. Described in "What happened" above.
 - **Used by:** `UgcDownloadGuard::install, Finished` (#193, #382): a `Detour` on its first 9
-  bytes, installed only when the start isn't found (the fallback).
+  bytes, installed only when the update isn't found (the fallback).
 - **Signature (Windows):** `55 8B EC 81 EC 20 02 00 00 80 7D 0C 00 56 57 8B 7D 08 8B F1 0F 85 ? ? ? ? 83 3F 01 0F 85 ? ? ? ? A1 ? ? ? ? 53 33 DB C7 45 0C FF FF FF FF 89 5D EC 89 5D F0 3B C3 74 08 8B 48 28 89 4D FC EB 05 89 5D FC 8B CB 8B 01 8B 40 68`:
   the frame setup, the test of the I/O failure flag (`[ebp+0xc]`), the result code check
   (`cmp [edi], 1`), the remote storage interface load and the `GetUGCDetails` slot. The branch
@@ -252,9 +191,9 @@ earlier isn't asked for again until the next start.
   `ev_98c652094e52`, `ev_1b7fd6ae8034`.
 - **Confidence:** `observed`.
 - **Status:** `verified in game` for #193 (its hook fired on the downloads seen in the dumps). The
-  fallback that drops every download was not run in game: it needs a build where the start
-  isn't found.
-- **Risks:** a game update moves it; with the start gone too, the row fails closed and
+  fallback that drops every finished download wasn't run in game: it needs a build where the
+  update isn't found.
+- **Risks:** a game update moves it; with the update gone too, the row fails closed and
   `p2sr_status` lists it.
 
 ### The game test
