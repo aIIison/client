@@ -218,14 +218,21 @@ files, not code, and aren't covered by the client's GPL-3.0 license. The maintai
 shipping them on 2026-12-01: they are the ones speedrun.com's Portal 2 resources publish and
 verifiers accept.
 
-- **Vault Save**, by Mlugg: https://www.speedrun.com/portal_2/resources (resource `azdcg`),
-  downloaded from https://www.speedrun.com/static/resource/azdcg.zip?v=a398542
-  (`vault_save_47a447f3.zip`). Ships as `saves/p2sr_vault.sav`, the `.sav` from that zip.
-- **Container Ride Save**, by Canteven: https://www.speedrun.com/portal_2/resources (resource
-  `kmkjv`), which links https://bit.ly/2CSJgWf, a Google Drive file
-  (`1ZwhBdnYNeFi2pVEvhlAq_EU1OD1WFS8k`). Ships as `saves/p2sr_containerride.sav`.
-- **Verified:** `scripts/lib/run_saves.ps1` pins each download's SHA-256 and refuses a file
-  that doesn't match; the hashes are there.
-- **Bundled:** never committed; `scripts/package.ps1` and `scripts/install.ps1` fetch them
-  through that script and put them in the client folder's `saves/`, with a `README.txt` that
-  names each source and author.
+- **Vault Save**, by Mlugg. Original: https://www.speedrun.com/portal_2/resources (resource
+  `azdcg`), https://www.speedrun.com/static/resource/azdcg.zip?v=a398542
+  (`vault_save_47a447f3.zip`). Ships as `saves/p2sr_vault.sav`, the zip's `vault.sav`
+  (1,052,578 bytes).
+- **Container Ride Save**, by Canteven. Original: https://www.speedrun.com/portal_2/resources
+  (resource `kmkjv`), which links https://bit.ly/2CSJgWf, a Google Drive file
+  (`1ZwhBdnYNeFi2pVEvhlAq_EU1OD1WFS8k`). Ships as `saves/p2sr_containerride.sav`, the zip's
+  `containerridesave.sav` (1,016,751 bytes); its demo is left out.
+- **Fetched from:** this repository's prerelease `run-saves`, which holds the two original
+  downloads unchanged, since speedrun.com refuses scripts: `vault_save.zip` (219,693 bytes,
+  SHA-256 `923cbe217807a95368cdb514af94799d2329da1087a62ad73a470505b44b45a0`) and
+  `containerride_save.zip` (1,368,470 bytes, SHA-256
+  `45aca1e3a8433f5c96103fec1cb15d37a7b9f8200c05d066c3f4d38af7c10fcf`).
+- **Verified:** `scripts/lib/run_saves.ps1` pins both hashes and refuses a file that doesn't
+  match.
+- **Bundled:** never committed; `scripts/package.ps1` (so the release workflow) and
+  `scripts/install.ps1` (for a repository build) fetch them through that script and put them in
+  the client folder's `saves/`, with a `README.txt` that names each original and author.

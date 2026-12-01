@@ -23,7 +23,8 @@ pinned hashes, and never committed. This replaces an earlier, unmerged plan in w
 would neither ship nor download the community's saves.
 **Means:** [#398](https://github.com/aIIison/client/issues/398): `scripts/lib/run_saves.ps1`
 (called by `package.ps1`, so the release workflow too, and by `install.ps1`) downloads both from
-their speedrun.com sources, checks each SHA-256, takes the `.sav` out of the Vault zip and puts
+this repository's `run-saves` prerelease, which holds the speedrun.com downloads unchanged since
+speedrun.com refuses scripts. It checks each SHA-256, takes the `.sav` out of each zip and puts
 them in the client folder as `saves/p2sr_vault.sav` and `saves/p2sr_containerride.sav`. The save
 redirect (#393) loads run saves from there instead of `<user data>/saves`. The Fullgame screen's
 save starts are on whenever the files are there; a build without them greys the start out and
