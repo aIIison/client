@@ -96,6 +96,8 @@ namespace p2sr {
 		// the game's coop score panel and SAR's chat sync lines (#335, appended rows)
 		hide_coop_score,
 		hide_sar_chat,
+		// the game's workshop download that doesn't fit in memory (#193, appended row)
+		ugc_download_guard,
 
 		count
 	};
@@ -158,6 +160,7 @@ namespace p2sr {
 	    { "hold_viewmodel_fov", 1, 1, "keep the portal gun field of view you set (cl_viewmodelfov) through every load instead of the game putting it back to 50", run_status_t::allowed, feature_group_t::client },
 	    { "hide_coop_score", 1, 1, "never draw the game's coop score panel (portals and steps) in coop maps and coop demos", run_status_t::allowed, feature_group_t::client },
 	    { "hide_sar_chat", 1, 1, "keep the sync messages a partner's SourceAutoRecord sends over chat out of the chat and the console; they still arrive", run_status_t::allowed, feature_group_t::client },
+	    { "ugc_download_guard", 1, 1, "when a workshop map the game syncs in the background is too big for its memory, drop that download instead of letting the game crash; it is tried again at the next start", run_status_t::allowed, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

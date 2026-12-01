@@ -20,6 +20,7 @@
 #include "pattern.h"
 #include "projected_frustum.h"
 #include "qpc.h"
+#include "ugc_download_guard.h"
 #include "xinput_throttle.h"
 
 #include <algorithm>
@@ -1031,6 +1032,32 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// #193: the download-finished handler's Windows signature against
+		// client.dll build 23973718 (docs/re/steam_ugc.md), none on Linux yet
+		// (#364); the row is on by default, allowed in runs and served by
+		// Fixes; and the room test passes a small download and fails one no
+		// 32-bit process can hold twice.
+		bool test_ugc_download_guard( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			// the handler at 0x10416100, up to its GetUGCDetails slot.
+			static constexpr std::uint8_t handler[]{ 0x55, 0x8b, 0xec, 0x81, 0xec, 0x20, 0x02, 0x00, 0x00, 0x80, 0x7d, 0x0c, 0x00, 0x56, 0x57, 0x8b, 0x7d, 0x08, 0x8b, 0xf1,
+			                                         0x0f, 0x85, 0xf9, 0x02, 0x00, 0x00, 0x83, 0x3f, 0x01, 0x0f, 0x85, 0xf0, 0x02, 0x00, 0x00, 0xa1, 0xc0, 0xb0, 0x92, 0x10,
+			                                         0x53, 0x33, 0xdb, 0xc7, 0x45, 0x0c, 0xff, 0xff, 0xff, 0xff, 0x89, 0x5d, 0xec, 0x89, 0x5d, 0xf0, 0x3b, 0xc3, 0x74, 0x08,
+			                                         0x8b, 0x48, 0x28, 0x89, 0x4d, 0xfc, 0xeb, 0x05, 0x89, 0x5d, 0xfc, 0x8b, 0xcb, 0x8b, 0x01, 0x8b, 0x40, 0x68 };
+			const bool on_windows = matches_recorded( game.ugc_download_finished, handler, sizeof( handler ) ) && game.ugc_download_finished_prologue == 9 &&
+			                        game.ugc_download_result == 0 && game.ugc_download_size == 0x14 && game.ugc_download_name == 0x18;
+			const bool on_linux = !game.ugc_download_finished;
+			if( on_windows == on_linux )
+				return false;
+
+			const auto& row = feature_info( feature_t::ugc_download_guard );
+			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
+			    !fixes_row( static_cast< std::size_t >( feature_t::ugc_download_guard ) ) )
+				return false;
+
+			return ugc_download_fits( 1024 * 1024 ) && !ugc_download_fits( 0x7ff00000ull ) && !ugc_download_fits( 0xfffffff0ull );
+		}
+
 		// a marked load, an unmarked one (an elevator), the CM timer landing
 		// after level_start, and the ring keeping only the newest records.
 		bool test_load_trace( ) {
@@ -1137,6 +1164,7 @@ namespace p2sr::tests {
 		    { "fixes_sar_chat_filter", test_sar_chat_filter },
 		    { "fixes_say_text2_text", test_say_text2_text },
 		    { "fixes_coop_hud", test_coop_hud },
+		    { "fixes_ugc_download_guard", test_ugc_download_guard },
 		};
 	}
 
