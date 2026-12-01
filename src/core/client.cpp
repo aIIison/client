@@ -470,6 +470,7 @@ namespace p2sr {
 			sources.m_timer    = client.feature_available( feature_t::cm_timer ) ? &client.m_timer : nullptr;
 			sources.m_attempts = &client.m_attempts;
 			sources.m_link     = client.feature_available( feature_t::coop_link ) ? &client.m_coop_link : nullptr;
+			sources.m_triggers = &client.m_triggers;
 			return client.m_hud.install( sources );
 		} );
 
@@ -1631,6 +1632,13 @@ namespace p2sr {
 				console_print( "[p2sr]   %s: %s at %.0f,%.0f %.0fx%.0f, %s %+.4f %+.4f%s\n", g_client.m_hud.registry( ).element( index )->m_id.c_str( ), item.m_measured ? "measured" : "not measured",
 				               item.m_left, item.m_top, item.m_width, item.m_height, hud::anchor_name( layout.m_anchor ), layout.m_x, layout.m_y, item.m_visible ? "" : ", hidden" );
 			}
+		} );
+		// p2sr_hud_splits: the HUD's splits panel in a line, for the game
+		// tests (tests/game/trigger_view.cfg).
+		client.m_engine.add_command( "p2sr_hud_splits", "Print the HUD's splits panel: each split, x when reached, * on the next.", []( const sdk::CCommand& ) {
+			char line[ 512 ];
+			g_client.m_hud.format_splits( line, sizeof( line ) );
+			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
 		} );
 		// p2sr_pause [entry]: whether the pause menu is open and the game
 		// paused; with an entry (resume, restart, settings, exit, quit, hud_layout) the

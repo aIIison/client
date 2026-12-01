@@ -1216,6 +1216,17 @@ namespace p2sr::tests {
 			tools.set_view_enabled( true );
 			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
 			ok = ok && tools.drawing( ) && fixture->m_draw.count( ) == 2;
+
+			// #313: the level ends (the menu, a loading screen, a restart or the next
+			// map): nothing of it stays drawn, and the next load draws its own set.
+			fixture->m_events.dispatch( level_end_event_t{ "sp_test", 100 } );
+			ok = ok && fixture->m_draw.count( ) == 0 && !tools.drawing( );
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
+			ok = ok && tools.drawing( ) && fixture->m_draw.count( ) == 2;
+			fixture->m_events.dispatch( level_end_event_t{ "sp_test", 200 } );
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_other" } );
+			ok = ok && fixture->m_draw.count( ) == 0 && !tools.drawing( );
+			fixture->m_events.dispatch( map_loaded_event_t{ "sp_test" } );
 			tools.set_view_enabled( false );
 			ok = ok && fixture->m_draw.count( ) == 0 && !tools.drawing( );
 
@@ -1230,6 +1241,40 @@ namespace p2sr::tests {
 			return ok && !tools.installed( );
 		}
 
+		// #313: the route the HUD lists: the set's split rules in order,
+		// without starts and stops; none without a set that applies; every
+		// change of the set counted.
+		bool test_matcher_route( ) {
+			trigger_set_t set;
+			set.m_name           = "Route";
+			set.m_maps           = { "sp_test" };
+			set.m_default_action = action_t::split;
+			const auto rule      = [ & ]( const char* name, action_t action ) {
+                rule_t added;
+                added.m_name   = name;
+                added.m_kind   = rule_kind_t::zone;
+                added.m_action = action;
+                added.m_zone   = { { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };
+                set.m_rules.push_back( added );
+			};
+			rule( "Begin", action_t::start );
+			rule( "Entry", action_t::inherit );
+			rule( "Button", action_t::split );
+			rule( "End", action_t::stop );
+
+			Matcher             matcher;
+			const char*         names[ 8 ]{ };
+			const std::uint32_t empty = matcher.revision( );
+			const bool          none  = matcher.split_names( names, 8 ) == 0;
+			const bool          route = matcher.set( set, false, "cm" ) && matcher.revision( ) != empty && matcher.split_names( names, 8 ) == 2 &&
+			                   std::strcmp( names[ 0 ], "Entry" ) == 0 && std::strcmp( names[ 1 ], "Button" ) == 0 && matcher.split_names( names, 1 ) == 1;
+
+			const std::uint32_t loaded = matcher.revision( );
+			set.m_conditions.m_coop    = 1;
+			const bool skipped         = matcher.set( set, false, "cm" ) && !matcher.active( ) && matcher.split_names( names, 8 ) == 0 && matcher.revision( ) != loaded;
+			return none && route && skipped;
+		}
+
 		constexpr test_t tests[]{
 		    { "triggers names and numbers", test_names_and_numbers },
 		    { "triggers zones and names", test_zones_and_names },
@@ -1237,6 +1282,7 @@ namespace p2sr::tests {
 		    { "triggers format errors", test_format_errors },
 		    { "triggers matcher doors", test_matcher_doors },
 		    { "triggers matcher rules", test_matcher_rules },
+		    { "triggers matcher route", test_matcher_route },
 		    { "triggers loading", test_loading },
 		    { "triggers load map", test_load_map },
 		    { "triggers update setting", test_base_updates_setting },

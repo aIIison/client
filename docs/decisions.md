@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Trigger displays show the whole set from the map's load
+**Decision:** when a map loads, every split trigger of that map is shown at once, whether or not
+it has been hit yet. A hit may be marked for the attempt in progress, and that mark goes away
+on a restart. Nothing of an earlier map, attempt or game session is shown.
+**Means:** [#313](https://github.com/aIIison/client/issues/313): the HUD's splits panel lists the
+loaded map's split triggers (`Matcher::split_names`) from the level's start, with the
+comparison's time beside the ones not reached, instead of only the PB's splits and this
+attempt's hits. After a restart, no split counts as reached until the next attempt starts.
+This replaces the part of #250 that kept the splits shown on a restart; the timer itself still
+keeps them for `p2sr_compare`. The `trigger_view` overlay is cleared when the level ends, so
+none of it stays over the menu, a loading screen or the next map (docs/triggers.md).
+
 ### 2026-12-01 · maintainer · Settings switch categories in place, number fields take typing, placement stays in the HUD editor
 **Decision:** moving between the Settings categories is a change inside one screen, so it plays
 no screen fade and never shows what is behind Settings. Typing into a number setting has to

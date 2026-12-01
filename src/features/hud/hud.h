@@ -7,6 +7,7 @@
 #include "hud_layout.h"
 #include "store.h"
 #include "timer/timer.h"
+#include "triggers/triggers.h"
 #include "ui.h"
 
 #include <array>
@@ -180,6 +181,9 @@ namespace p2sr::hud {
 		timer::Timer*                 m_timer;     // may be null: the timer element shows nothing
 		const attempts::SessionStats* m_attempts;  // may be null: no session numbers
 		const coop::Link*             m_link;      // may be null: no coop partner's deltas
+		// the loaded map's split triggers, listed from the map's load; null or
+		// without a set, the splits panel lists the comparison's splits and this attempt's.
+		const triggers::Matcher* m_triggers;
 	};
 
 	class Hud {
@@ -265,6 +269,11 @@ namespace p2sr::hud {
 			return m_splits.data( );
 		}
 
+		// the splits panel in a line, for tests and p2sr_hud_splits: each
+		// row's name, then " x" when reached or " -" when not, and "*" on the
+		// next to reach: "Entry x, Button -*, Exit -". "" without rows.
+		void format_splits( char* line, std::size_t size ) const noexcept;
+
 		const char* status_text( ) const noexcept {
 			return m_status;
 		}
@@ -341,6 +350,10 @@ namespace p2sr::hud {
 		std::size_t   m_last_split_count{ static_cast< std::size_t >( -1 ) };
 		std::int32_t  m_last_timer_state{ -1 };
 		std::uint32_t m_last_timer_revision{ };  // Timer::revision( ) the splits were worked out with
+		std::uint32_t m_last_route_revision{ };  // Matcher::revision( ) the splits were worked out with
+		// a level started with no attempt running: the last attempt's splits
+		// aren't marked as reached until the next one starts.
+		bool m_hits_stale{ };
 
 		std::array< split_row_t, max_splits > m_splits{ };
 		std::size_t                           m_split_count{ };
