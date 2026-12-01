@@ -30,7 +30,7 @@ namespace p2sr::practice {
 			practice.m_sources.m_toast( practice.m_sources.m_context, shown( line ) );
 	}
 
-	setting_id_t Practice::number_setting( const setting_info_t& info ) {
+	setting_id_t Practice::find_or_add( const setting_info_t& info ) {
 		Config&            config  = *m_sources.m_config;
 		const setting_id_t setting = config.find( info.m_name );
 		return setting != invalid_setting ? setting : config.add( info );
@@ -46,11 +46,6 @@ namespace p2sr::practice {
 	}
 
 	setting_id_t Practice::key_setting( const char* name, const char* label, const char* description ) {
-		Config&      config  = *m_sources.m_config;
-		setting_id_t setting = config.find( name );
-		if( setting != invalid_setting )
-			return setting;
-
 		setting_info_t key{ };
 		key.m_name        = name;
 		key.m_owner       = "client";
@@ -59,7 +54,7 @@ namespace p2sr::practice {
 		key.m_description = description;
 		key.m_type        = setting_type_t::key;
 		key.m_default     = 0;  // not bound until the player picks a key
-		return config.add( key );
+		return find_or_add( key );
 	}
 
 	bool Practice::install( const practice_sources_t& sources ) {
@@ -76,12 +71,12 @@ namespace p2sr::practice {
 			const setting_id_t noclip    = key_setting( noclip_key_setting, "Noclip", "Practice mode: fly through walls, or stop." );
 			const setting_id_t timescale = key_setting( timescale_key_setting, "Timescale", "Practice mode: switch between normal speed and the practice timescale below." );
 			const setting_id_t loop      = key_setting( loop_key_setting, "Loop between bookmarks", "Practice mode: loop the segment from bookmark 1 to bookmark 2 on this map, or stop the loop." );
-			m_slot_setting               = number_setting( { bookmark_slot_setting, "client", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.",
-			                                                 setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr, false } );
-			m_timescale_setting          = number_setting( { timescale_setting, "client", "Practice", "Practice timescale", "The game's speed while the Timescale key has it switched on.",
-			                                                 setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr, false } );
-			const setting_id_t keys_needed[]{ save, load, again, noclip, timescale, loop, m_slot_setting, m_timescale_setting };
-			for( const setting_id_t setting : keys_needed )
+			m_slot_setting               = find_or_add( { bookmark_slot_setting, "client", "Practice", "Bookmark slot", "The bookmark, 1 to 9, that Save bookmark and Load bookmark use.",
+			                                              setting_type_t::integer, 1.0, 1.0, static_cast< double >( bookmark_slots ), nullptr, false } );
+			m_timescale_setting          = find_or_add( { timescale_setting, "client", "Practice", "Practice timescale", "The game's speed while the Timescale key has it switched on.",
+			                                              setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr, false } );
+			const setting_id_t settings[]{ save, load, again, noclip, timescale, loop, m_slot_setting, m_timescale_setting };
+			for( const setting_id_t setting : settings )
 				ok = ok && setting != invalid_setting;
 			ok = ok && keys->bind( save, &on_save_key, this ) && keys->bind( load, &on_load_key, this ) && keys->bind( again, &on_segment_key, this ) &&
 			     keys->bind( noclip, &on_noclip_key, this ) && keys->bind( timescale, &on_timescale_key, this ) && keys->bind( loop, &on_loop_key, this );

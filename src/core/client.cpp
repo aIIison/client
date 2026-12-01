@@ -1570,6 +1570,12 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
 			g_client.m_restart.request( );
 		} );
+		// p2sr_hotkey: a gameplay key's action as its press runs it, by its
+		// setting, for game tests (tests/game/practice_keys.cfg).
+		client.m_engine.add_command( "p2sr_hotkey", "Run a gameplay key's action as if its key went down: p2sr_hotkey <key setting>.", []( const sdk::CCommand& command ) {
+			if( !g_client.m_hotkeys.press( g_client.m_config.find( command.Arg( 1 ) ) ) )
+				console_print( "[p2sr] p2sr_hotkey: %s isn't a bound key setting, or keys can't act now\n", command.Arg( 1 ) );
+		} );
 		// p2sr_compare: what the timer's splits compare against (timer_compare).
 		client.m_engine.add_command( "p2sr_compare", "Show or pick what the timer's splits compare against: p2sr_compare [pb|best|wr].", []( const sdk::CCommand& command ) {
 			char line[ 160 ];

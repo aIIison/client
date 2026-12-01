@@ -47,6 +47,11 @@ namespace p2sr::hotkeys {
 		// table lookup.
 		bool key( std::int32_t code, bool down );
 
+		// runs the action bound to key_setting as its key's press would, gate
+		// included, whatever key it holds: for game tests (p2sr_hotkey). false
+		// when nothing is bound to it or the gate says no.
+		bool press( setting_id_t key_setting );
+
 		// UiBackend's key listener: RmlUi's key identifier to the engine's code.
 		static bool on_ui_key( void* context, std::int32_t ui_key, bool down );
 

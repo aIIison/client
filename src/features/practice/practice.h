@@ -105,7 +105,7 @@ namespace p2sr::practice {
 		bool         to_segment_start( );
 		void         stop_segment( );
 		setting_id_t key_setting( const char* name, const char* label, const char* description );
-		setting_id_t number_setting( const setting_info_t& info );
+		setting_id_t find_or_add( const setting_info_t& info );
 		// the bookmark the Save and Load keys use, 1 to 9.
 		std::size_t bookmark_slot( ) const noexcept;
 
