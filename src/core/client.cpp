@@ -371,7 +371,10 @@ namespace p2sr {
 		guard_sources.m_failed = []( void* context, const char* why ) {
 			static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "leaderboard guard: " } + why );
 		};
-		m_leaderboard_guard.install( guard_sources );
+		// on an OS without its signature (Linux until #342) it stays off,
+		// which p2sr_status and the panel already say.
+		if( LeaderboardGuard::supported( ) )
+			m_leaderboard_guard.install( guard_sources );
 		// gameplay hotkeys act only in a map with the console closed; the UI
 		// hands over the keys no open screen took.
 		require( m_hotkeys.install(
