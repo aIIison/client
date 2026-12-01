@@ -76,6 +76,12 @@ apply them; anything past that stays practice only.
 `coop_level_resume` and `coop_level_transition` to `core/events.h` and the event table in
 `docs/contracts.md`, fired by the engine bridge ([docs/re/coop.md](re/coop.md), "Coop level
 timing"). The rules call shapes the variable and Solo Co-op work in #401 and #402.
+### 2026-12-01 · maintainer · The README progress really updates hourly
+**Decision:** the progress section should refresh about once an hour; it was set to an hourly
+schedule, but GitHub skipped most of those runs.
+**Means:** `.github/workflows/progress.yml` asks every 20 minutes and after merges and closed
+issues, and only regenerates when the last progress commit is at least 55 minutes old, so main
+still gets at most one progress commit an hour.
 
 ### 2026-12-01 · maintainer · Modpacks start now, practice only
 **Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.
