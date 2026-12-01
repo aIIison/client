@@ -49,9 +49,12 @@ namespace p2sr::sandbox {
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_fullgame_menu_" + std::to_string( stamp ) );
 		std::filesystem::create_directories( path / "save" / "12345", error );
-		m_folder = path.u8string( );
-		m_saves  = ( path / "save" ).u8string( );
+		std::filesystem::create_directories( path / "saves", error );
+		m_folder    = path.u8string( );
+		m_saves     = ( path / "save" ).u8string( );
+		m_run_saves = ( path / "saves" ).u8string( );
 		std::ofstream{ path / "save" / "12345" / "quick.sav" } << "sample";
+		std::ofstream{ path / "saves" / "p2sr_containerride.sav" } << "sample";
 		if( !m_store.open( m_folder.c_str( ) ) )
 			return false;
 
@@ -93,15 +96,17 @@ namespace p2sr::sandbox {
 		// the fullgame timer's settings, as the client has them.
 		m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category } );
 		m_config.add( { fullgame::experimental_setting, "client", "Fullgame", "Experimental categories", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+		m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "", setting_type_t::text, 0.0, 0.0, 0.0, "container_ride" } );
 
-		// no coop lobby here: a coop category's New game says it isn't available.
+		// no coop lobby here: a coop category's Play says it isn't available.
 		fullgame::FullgameScreen::sources_t sources{ };
-		sources.m_ui      = &m_ui;
-		sources.m_store   = &m_store;
-		sources.m_config  = &m_config;
-		sources.m_events  = &m_events;
-		sources.m_saves   = m_saves.c_str( );
-		sources.m_actions = { &start_map, &load, nullptr, this };
+		sources.m_ui        = &m_ui;
+		sources.m_store     = &m_store;
+		sources.m_config    = &m_config;
+		sources.m_events    = &m_events;
+		sources.m_saves     = m_saves.c_str( );
+		sources.m_run_saves = m_run_saves.c_str( );
+		sources.m_actions   = { &start_map, &load, nullptr, this };
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -114,14 +119,14 @@ namespace p2sr::sandbox {
 
 	bool SampleFullgameMenu::start_map( void* context, const char* map, bool practice ) {
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), practice ? "The game would switch to practice and start %s now" : "The game would start a new game at %s now", map );
+		std::snprintf( text, sizeof( text ), practice ? "The game would switch to practice and start %s now" : "The game would start a run at %s now", map );
 		static_cast< SampleFullgameMenu* >( context )->m_ui.toast( text, toast_t::success );
 		return true;
 	}
 
-	bool SampleFullgameMenu::load( void* context, const char* save ) {
+	bool SampleFullgameMenu::load( void* context, const char* save, bool practice ) {
 		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), "The game would load %s now", save );
+		std::snprintf( text, sizeof( text ), practice ? "The game would switch to practice and load %s now" : "The game would load %s now", save );
 		static_cast< SampleFullgameMenu* >( context )->m_ui.toast( text, toast_t::success );
 		return true;
 	}

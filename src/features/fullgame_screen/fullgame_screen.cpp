@@ -19,10 +19,53 @@ namespace p2sr::fullgame {
 		    { "pb", ui_value_t::text, offsetof( category_row_t, m_pb ), sizeof( category_row_t::m_pb ) },
 		};
 
-		const ui_field_t tab_fields[]{
-		    { "index", ui_value_t::integer, offsetof( cm::chapter_tab_t, m_index ), 0 },
-		    { "label", ui_value_t::text, offsetof( cm::chapter_tab_t, m_label ), sizeof( cm::chapter_tab_t::m_label ) },
+		const ui_field_t start_fields[]{
+		    { "index", ui_value_t::integer, offsetof( start_row_t, m_index ), 0 },
+		    { "name", ui_value_t::text, offsetof( start_row_t, m_name ), sizeof( start_row_t::m_name ) },
+		    { "available", ui_value_t::toggle, offsetof( start_row_t, m_available ), 0 },
 		};
+
+		// a category is offered unless it is experimental and the switch is off.
+		bool offered( const category_t& category, bool experimental ) noexcept {
+			return !category.m_experimental || experimental;
+		}
+
+		// the group's categories in the order the list shows them: those
+		// always offered first, then the experimental ones (Single Player
+		// SLA after Solo Co-op, as speedrun.com lists them).
+		template < typename visit_t >
+		void for_each_in_group( group_t group, bool experimental, visit_t visit ) {
+			for( const bool late : { false, true } ) {
+				for( std::size_t index = 0; index < category_count; ++index ) {
+					const category_t& category = categories[ index ];
+					if( category.m_experimental == late && offered( category, experimental ) && category_group( category ) == group )
+						visit( index );
+				}
+			}
+		}
+
+		// the first chamber with a picture in the chapter of the category's
+		// first map: a chapter may open on a map without one (a transition).
+		// null without any.
+		const char* category_picture_map( const category_t& category ) noexcept {
+			const cm_map_t* maps = game_maps( );
+			char            picture[ 48 ];
+			for( std::size_t chapter = 0; chapter < cm::chapter_count; ++chapter ) {
+				bool holds = false;
+				for( std::size_t index = 0; index < game_map_count && !holds; ++index )
+					holds = cm::in_chapter( maps[ index ], chapter ) && std::strcmp( maps[ index ].m_file, category.m_first_map ) == 0;
+				if( !holds )
+					continue;
+
+				for( std::size_t index = 0; index < game_map_count; ++index ) {
+					if( cm::in_chapter( maps[ index ], chapter ) && chamber_picture( maps[ index ].m_file, picture, sizeof( picture ) ) )
+						return maps[ index ].m_file;
+				}
+				return nullptr;
+			}
+
+			return nullptr;
+		}
 	}
 
 	save_t newest_save( const char* folder ) {
@@ -58,31 +101,53 @@ namespace p2sr::fullgame {
 		return save;
 	}
 
-	void build_menu_view( const Store& store, const category_t& current, bool experimental, const save_t& save, menu_view_t& view ) {
-		view            = { };
-		view.m_category = -1;
-		char key[ max_store_category ]{ };
-		for( std::size_t index = 0; index < category_count; ++index ) {
-			const category_t& category = categories[ index ];
-			if( category.m_experimental && !experimental && &category != &current )
+	group_t category_group( const category_t& category ) noexcept {
+		if( category.m_coop )
+			return std::strcmp( category.m_first_map, coop_start.m_map ) == 0 ? group_t::full_game : group_t::courses;
+
+		const bool to_the_end = category.m_end_count > 0 && std::strcmp( category.m_ends[ category.m_end_count - 1 ].m_map, sp_end.m_map ) == 0;
+		return category.m_start_choice && to_the_end ? group_t::full_game : group_t::chapters;
+	}
+
+	saves_found_t find_run_saves( const char* run_saves ) {
+		saves_found_t found{ };
+		for( std::size_t index = 0; index < start_choice_count; ++index ) {
+			const char* save = start_choices[ index ].m_save;
+			found[ index ]   = !save;
+			if( !save || !run_saves || !run_saves[ 0 ] )
 				continue;
 
-			category_row_t& row = view.m_categories[ view.m_category_count++ ];
-			row.m_index         = static_cast< std::int32_t >( index );
+			std::error_code error;
+			found[ index ] = std::filesystem::is_regular_file( std::filesystem::u8path( run_saves ) / ( std::string{ save } + ".sav" ), error );
+		}
+
+		return found;
+	}
+
+	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const char* run_saves,
+	                      const save_t& save, menu_view_t& view ) {
+		view            = { };
+		view.m_category = -1;
+		view.m_group    = static_cast< std::int32_t >( category_group( current ) );
+		char key[ max_store_category ]{ };
+		for_each_in_group( category_group( current ), experimental, [ & ]( std::size_t index ) {
+			const category_t& category = categories[ index ];
+			category_row_t&   row      = view.m_categories[ view.m_category_count++ ];
+			row.m_index                = static_cast< std::int32_t >( index );
 			copy_text( row.m_name, category.m_name );
 
 			store_category( category, key, sizeof( key ) );
 			chamber_stats_t stats{ };
 			store.chamber( category.m_first_map, key, stats );
 			char pb[ 16 ]{ };
-			timer::format_time( stats.m_pb_ticks, pb, sizeof( pb ) );
+			display::format_time( stats.m_pb_ticks, pb, sizeof( pb ) );
 			if( stats.m_pb_ticks == no_time )
 				copy_text( row.m_pb, "No PB yet" );
 			else
 				std::snprintf( row.m_pb, sizeof( row.m_pb ), "PB %s", pb );
 
 			if( &category != &current )
-				continue;
+				return;
 
 			// the current category's card.
 			view.m_category = row.m_index;
@@ -95,7 +160,40 @@ namespace p2sr::fullgame {
 			const std::int32_t                      sum_of_best = timer::sum_of_best( golds.data( ), gold_count );
 			view.m_has_sum_of_best                              = sum_of_best != no_time;
 			display::format_time( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
+		} );
+
+		// single player's start: every choice, a save's only once the client
+		// has it, with where to put the ones it doesn't.
+		view.m_start_choice = current.m_start_choice;
+		view.m_start        = static_cast< std::int32_t >( &start - start_choices );
+		std::size_t used    = 0;
+		for( std::size_t index = 0; index < start_choice_count; ++index ) {
+			const start_choice_t& choice = start_choices[ index ];
+			start_row_t&          row    = view.m_starts[ view.m_start_count++ ];
+			row.m_index                  = static_cast< std::int32_t >( index );
+			row.m_available              = found[ index ];
+			copy_text( row.m_name, choice.m_name );
+			if( found[ index ] || used >= sizeof( view.m_start_note ) )
+				continue;
+
+			// the file it would be, with the OS's own separators.
+			char*             note = view.m_start_note + used;
+			const std::size_t room = sizeof( view.m_start_note ) - used;
+			int               written{ };
+			if( run_saves && run_saves[ 0 ] ) {
+				const std::string file = ( std::filesystem::u8path( run_saves ) / ( std::string{ choice.m_save } + ".sav" ) ).make_preferred( ).u8string( );
+				written                = std::snprintf( note, room, "%sNo %s yet: copy one to %s.", used ? " " : "", choice.m_name, file.c_str( ) );
+			} else {
+				written = std::snprintf( note, room, "%sNo %s: the client's run saves aren't available.", used ? " " : "", choice.m_name );
+			}
+			used += written > 0 ? static_cast< std::size_t >( written ) : 0;
 		}
+		view.m_has_start_note = view.m_start_choice && used > 0;
+
+		// Solo Co-op runs need splitscreen starts (#401).
+		view.m_playable = current.m_session != session_t::splitscreen;
+		if( !view.m_playable )
+			copy_text( view.m_unavailable, solo_unavailable_text );
 
 		// Continue: the newest save, and how old it is.
 		view.m_has_continue = save.m_found;
@@ -108,37 +206,6 @@ namespace p2sr::fullgame {
 		}
 	}
 
-	const char* chapter_first_map( std::size_t chapter ) noexcept {
-		if( chapter >= cm::chapter_count )
-			return nullptr;
-
-		const cm_map_t* maps = game_maps( );
-		for( std::size_t index = 0; index < game_map_count; ++index ) {
-			if( cm::in_chapter( maps[ index ], chapter ) )
-				return maps[ index ].m_file;
-		}
-
-		return nullptr;
-	}
-
-	namespace {
-		// the chapter's first chamber with a picture: a chapter may open on
-		// a map without one (a transition). null without any.
-		const char* chapter_picture_map( std::size_t chapter ) noexcept {
-			if( chapter >= cm::chapter_count )
-				return nullptr;
-
-			const cm_map_t* maps = game_maps( );
-			char            picture[ 48 ];
-			for( std::size_t index = 0; index < game_map_count; ++index ) {
-				if( cm::in_chapter( maps[ index ], chapter ) && chamber_picture( maps[ index ].m_file, picture, sizeof( picture ) ) )
-					return maps[ index ].m_file;
-			}
-
-			return nullptr;
-		}
-	}
-
 	FullgameScreen::~FullgameScreen( ) {
 		remove( );
 	}
@@ -148,8 +215,9 @@ namespace p2sr::fullgame {
 			return false;
 
 		remove( );
-		m_sources = sources;
-		m_saves   = sources.m_saves ? sources.m_saves : "";
+		m_sources   = sources;
+		m_saves     = sources.m_saves ? sources.m_saves : "";
+		m_run_saves = sources.m_run_saves ? sources.m_run_saves : "";
 
 		Ui& ui  = *m_sources.m_ui;
 		m_model = ui.create_model( model_name );
@@ -159,37 +227,46 @@ namespace p2sr::fullgame {
 		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
+		const auto list = [ & ]( const char* name, const ui_field_t* fields, std::size_t field_count, const void* rows, std::size_t row_size, const std::size_t* count ) {
+			return ui.bind_list( m_model, name, fields, field_count, rows, row_size, count );
+		};
 		menu_view_t& view  = m_view;
 		bool         bound = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "name", view.m_name, sizeof( view.m_name ) ) &&
 		             text( "pb", view.m_pb, sizeof( view.m_pb ) ) && text( "sum_of_best", view.m_sum_of_best, sizeof( view.m_sum_of_best ) ) &&
 		             ui.bind_toggle( m_model, "has_pb", &view.m_has_pb ) && ui.bind_toggle( m_model, "has_sum_of_best", &view.m_has_sum_of_best ) &&
 		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) && ui.bind_integer( m_model, "category", &view.m_category ) &&
-		             ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) && text( "continue", view.m_continue, sizeof( view.m_continue ) ) &&
-		             ui.bind_integer( m_model, "chapter", &m_chapter ) &&
-		             ui.bind_list( m_model, "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ), view.m_categories.data( ),
-		                           sizeof( category_row_t ), &view.m_category_count ) &&
-		             ui.bind_list( m_model, "chapters", tab_fields, sizeof( tab_fields ) / sizeof( tab_fields[ 0 ] ), m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_tab_count );
+		             ui.bind_integer( m_model, "group", &view.m_group ) && ui.bind_toggle( m_model, "start_choice", &view.m_start_choice ) &&
+		             ui.bind_integer( m_model, "start", &view.m_start ) && ui.bind_toggle( m_model, "has_start_note", &view.m_has_start_note ) &&
+		             text( "start_note", view.m_start_note, sizeof( view.m_start_note ) ) && ui.bind_toggle( m_model, "playable", &view.m_playable ) &&
+		             text( "unavailable", view.m_unavailable, sizeof( view.m_unavailable ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
+		             text( "continue", view.m_continue, sizeof( view.m_continue ) ) &&
+		             list( "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ), view.m_categories.data( ), sizeof( category_row_t ),
+		                   &view.m_category_count ) &&
+		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ), view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
+		event( "group", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t group{ };
+			if( argument_number( arguments, count, group ) )
+				static_cast< FullgameScreen* >( context )->select_group( group );
+		} );
 		event( "category", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
 			if( argument_number( arguments, count, index ) )
 				static_cast< FullgameScreen* >( context )->select_category( index );
 		} );
-		event( "chapter", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t chapter{ };
-			if( argument_number( arguments, count, chapter ) )
-				static_cast< FullgameScreen* >( context )->select_chapter( chapter );
+		event( "start", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			if( argument_number( arguments, count, index ) )
+				static_cast< FullgameScreen* >( context )->select_start( index );
 		} );
-		event( "play_chapter", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t chapter{ };
-			if( argument_number( arguments, count, chapter ) )
-				static_cast< FullgameScreen* >( context )->play_chapter( chapter );
+		event( "play", []( void* context, const char* const*, std::size_t ) {
+			static_cast< FullgameScreen* >( context )->play( );
 		} );
-		event( "new_game", []( void* context, const char* const*, std::size_t ) {
-			static_cast< FullgameScreen* >( context )->new_game( );
+		event( "practice", []( void* context, const char* const*, std::size_t ) {
+			static_cast< FullgameScreen* >( context )->practice( );
 		} );
 		event( "resume", []( void* context, const char* const*, std::size_t ) {
 			static_cast< FullgameScreen* >( context )->resume( );
@@ -230,6 +307,13 @@ namespace p2sr::fullgame {
 		return category ? *category : categories[ 0 ];
 	}
 
+	const start_choice_t& FullgameScreen::start( ) const noexcept {
+		const Config*         config  = m_sources.m_config;
+		const setting_id_t    setting = config ? config->find( start_setting ) : invalid_setting;
+		const start_choice_t* choice  = setting != invalid_setting ? find_start_choice( config->text( setting ) ) : nullptr;
+		return choice ? *choice : start_choices[ 0 ];
+	}
+
 	bool FullgameScreen::experimental( ) const noexcept {
 		const Config*      config  = m_sources.m_config;
 		const setting_id_t setting = config ? config->find( experimental_setting ) : invalid_setting;
@@ -240,8 +324,9 @@ namespace p2sr::fullgame {
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
-		// the save folder is read once per opening.
-		m_save = newest_save( m_saves.c_str( ) );
+		// the save folders are read once per opening.
+		m_save  = newest_save( m_saves.c_str( ) );
+		m_found = find_run_saves( m_run_saves.c_str( ) );
 		refresh( );
 		if( m_open )
 			return true;
@@ -265,20 +350,8 @@ namespace p2sr::fullgame {
 	void FullgameScreen::refresh( ) {
 		const category_t& category = current( );
 		if( m_sources.m_store )
-			build_menu_view( *m_sources.m_store, category, experimental( ), m_save, m_view );
-
-		// the chapters of the category's mode; the selection stays in it.
-		std::array< cm::chapter_tab_t, cm::chapter_count > all{ };
-		cm::build_tabs( all );
-		const cm_mode_t mode = category.m_coop ? cm_mode_t::coop : cm_mode_t::single_player;
-		m_tab_count          = 0;
-		for( std::size_t chapter = 0; chapter < cm::chapter_count; ++chapter ) {
-			if( cm_chapters[ chapter ].m_mode == mode )
-				m_tabs[ m_tab_count++ ] = all[ chapter ];
-		}
-		if( m_tab_count > 0 && cm_chapters[ static_cast< std::size_t >( m_chapter ) ].m_mode != mode )
-			m_chapter = m_tabs[ 0 ].m_index;
-		show_chapter( );
+			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_run_saves.c_str( ), m_save, m_view );
+		m_backdrop.select( category_picture_map( category ) );
 		publish( );
 	}
 
@@ -287,14 +360,21 @@ namespace p2sr::fullgame {
 			m_sources.m_ui->dirty_all( m_model );
 	}
 
-	// the selected chapter's picture behind the screen.
-	void FullgameScreen::show_chapter( ) {
-		m_backdrop.select( m_chapter >= 0 ? chapter_picture_map( static_cast< std::size_t >( m_chapter ) ) : nullptr );
-	}
-
 	void FullgameScreen::notice( const char* text ) {
 		if( m_sources.m_ui )
 			m_sources.m_ui->toast( text, toast_t::info );
+	}
+
+	void FullgameScreen::select_group( std::int32_t group ) {
+		if( group < 0 || static_cast< std::size_t >( group ) >= group_count || group == m_view.m_group )
+			return;
+
+		std::int32_t first = -1;
+		for_each_in_group( static_cast< group_t >( group ), experimental( ), [ & ]( std::size_t index ) {
+			if( first < 0 )
+				first = static_cast< std::int32_t >( index );
+		} );
+		select_category( first );
 	}
 
 	// the category is the fullgame timer's setting, so the timer follows it.
@@ -309,38 +389,75 @@ namespace p2sr::fullgame {
 		refresh( );
 	}
 
-	void FullgameScreen::select_chapter( std::int32_t chapter ) {
-		for( std::size_t tab = 0; tab < m_tab_count; ++tab ) {
-			if( m_tabs[ tab ].m_index == chapter ) {
-				m_chapter = chapter;
-				show_chapter( );
-				publish( );
-				return;
-			}
+	// the start is the fullgame timer's setting too.
+	bool FullgameScreen::select_start( std::int32_t index ) {
+		Config*            config  = m_sources.m_config;
+		const setting_id_t setting = config ? config->find( start_setting ) : invalid_setting;
+		if( index < 0 || static_cast< std::size_t >( index ) >= start_choice_count || setting == invalid_setting )
+			return false;
+		if( !m_found[ static_cast< std::size_t >( index ) ] ) {
+			notice( m_view.m_start_note );
+			return false;
 		}
+
+		if( config->set_text( setting, start_choices[ index ].m_id ) )
+			config->save( );
+		refresh( );
+
+		return true;
 	}
 
-	// a coop map never starts alone (#390): the coop lobby plays it as a
-	// campaign run, or says why it can't.
-	bool FullgameScreen::start( const char* map, bool practice, const char* failed ) {
-		const fullgame_actions_t& actions = m_sources.m_actions;
-		if( map && cm::coop_map( map ) ) {
-			if( actions.m_coop_lobby && actions.m_coop_lobby( actions.m_context, map, current( ).m_name, practice ) )
+	// how the category's run begins (start_plan): a coop map never starts
+	// alone (#390), the coop lobby plays it as a campaign run or says why
+	// it can't; a save loads; any other map starts.
+	bool FullgameScreen::launch( bool practice ) {
+		const fullgame_actions_t& actions  = m_sources.m_actions;
+		const category_t&         category = current( );
+		const start_choice_t&     choice   = start( );
+		if( category.m_session == session_t::splitscreen ) {
+			notice( solo_unavailable_text );
+			return false;
+		}
+		if( category.m_start_choice && choice.m_save ) {
+			// the save may have come or gone since the screen opened, or it
+			// never did (the tests' console command).
+			m_found = find_run_saves( m_run_saves.c_str( ) );
+			refresh( );
+			if( !m_found[ static_cast< std::size_t >( &choice - start_choices ) ] ) {
+				notice( m_view.m_start_note );
+				return false;
+			}
+		}
+
+		const start_plan_t plan = start_plan( category, choice );
+		if( plan.m_save ) {
+			if( actions.m_load && actions.m_load( actions.m_context, plan.m_save, practice ) )
+				return true;
+
+			notice( "The save couldn't load" );
+			return false;
+		}
+		if( plan.m_session == session_t::coop ) {
+			if( actions.m_coop_lobby && actions.m_coop_lobby( actions.m_context, plan.m_map, category.m_name, practice ) )
 				return true;
 
 			notice( cm::lobby_unavailable_text );
 			return false;
 		}
-		if( !map || !actions.m_start || !actions.m_start( actions.m_context, map, practice ) ) {
-			notice( failed );
+		if( !actions.m_start || !actions.m_start( actions.m_context, plan.m_map, practice ) ) {
+			notice( "The run couldn't start" );
 			return false;
 		}
 
 		return true;
 	}
 
-	bool FullgameScreen::new_game( ) {
-		return start( current( ).m_first_map, false, "The new game couldn't start" );
+	bool FullgameScreen::play( ) {
+		return launch( false );
+	}
+
+	bool FullgameScreen::practice( ) {
+		return launch( true );
 	}
 
 	bool FullgameScreen::resume( ) {
@@ -349,7 +466,7 @@ namespace p2sr::fullgame {
 			notice( "No save to continue yet" );
 			return false;
 		}
-		if( !actions.m_load || !actions.m_load( actions.m_context, m_save.m_name ) ) {
+		if( !actions.m_load || !actions.m_load( actions.m_context, m_save.m_name, false ) ) {
 			notice( "The save couldn't load" );
 			return false;
 		}
@@ -357,44 +474,34 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
-	// a chapter is practice, never a timed run.
-	bool FullgameScreen::play_chapter( std::int32_t chapter ) {
-		return start( chapter >= 0 ? chapter_first_map( static_cast< std::size_t >( chapter ) ) : nullptr, true, "The chapter couldn't start" );
-	}
-
 	void FullgameScreen::key( std::int32_t key ) {
-		std::int32_t row = 0;
-		while( static_cast< std::size_t >( row ) < m_view.m_category_count && m_view.m_categories[ static_cast< std::size_t >( row ) ].m_index != m_view.m_category )
+		std::size_t row = 0;
+		while( row < m_view.m_category_count && m_view.m_categories[ row ].m_index != m_view.m_category )
 			++row;
-		std::int32_t tab = 0;
-		while( static_cast< std::size_t >( tab ) < m_tab_count && m_tabs[ static_cast< std::size_t >( tab ) ].m_index != m_chapter )
-			++tab;
 
 		switch( key ) {
 		case ui_key::up:
-			if( row > 0 && static_cast< std::size_t >( row ) < m_view.m_category_count )
-				select_category( m_view.m_categories[ static_cast< std::size_t >( row - 1 ) ].m_index );
+			if( row > 0 && row < m_view.m_category_count )
+				select_category( m_view.m_categories[ row - 1 ].m_index );
 			break;
 		case ui_key::down:
-			if( static_cast< std::size_t >( row + 1 ) < m_view.m_category_count )
-				select_category( m_view.m_categories[ static_cast< std::size_t >( row + 1 ) ].m_index );
+			if( row + 1 < m_view.m_category_count )
+				select_category( m_view.m_categories[ row + 1 ].m_index );
 			break;
 		case ui_key::left:
-			if( tab > 0 && static_cast< std::size_t >( tab ) < m_tab_count )
-				select_chapter( m_tabs[ static_cast< std::size_t >( tab - 1 ) ].m_index );
+			select_group( m_view.m_group - 1 );
 			break;
 		case ui_key::right:
-			if( static_cast< std::size_t >( tab + 1 ) < m_tab_count )
-				select_chapter( m_tabs[ static_cast< std::size_t >( tab + 1 ) ].m_index );
+			select_group( m_view.m_group + 1 );
 			break;
 		case ui_key::enter:
-			new_game( );
+			play( );
+			break;
+		case ui_key::p:
+			practice( );
 			break;
 		case ui_key::c:
 			resume( );
-			break;
-		case ui_key::p:
-			play_chapter( m_chapter );
 			break;
 		case ui_key::escape:
 			close( );
@@ -405,7 +512,7 @@ namespace p2sr::fullgame {
 	}
 
 	// only while open: a map that runs or the switch going off closes it, and
-	// a quick run of selections shows its last chapter's picture once it settles.
+	// a quick run of selections shows its last category's picture once it settles.
 	void FullgameScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< FullgameScreen* >( context );
 		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) )

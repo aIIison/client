@@ -79,10 +79,10 @@ namespace p2sr {
 			console_print( g_client.m_cm.play_map( map ) ? "[p2sr] cm browser: playing %s\n" : "[p2sr] cm browser: %s couldn't start\n", map );
 		} );
 		// p2sr_fullgame_new and p2sr_practice_start <map>: the Fullgame
-		// screen's New game and the Practice screen's Start, for the game
-		// tests (tests/game/fullgame_menu.cfg).
-		client.m_engine.add_command( "p2sr_fullgame_new", "Start a new game through the Fullgame screen.", []( const sdk::CCommand& ) {
-			console_print( g_client.m_fullgame_menu.new_game( ) ? "[p2sr] fullgame screen: new game\n" : "[p2sr] fullgame screen: the new game couldn't start\n" );
+		// screen's Play and the Practice screen's Start, for the game tests
+		// (tests/game/fullgame_menu.cfg, fullgame_categories.cfg).
+		client.m_engine.add_command( "p2sr_fullgame_new", "Play the selected category through the Fullgame screen.", []( const sdk::CCommand& ) {
+			console_print( g_client.m_fullgame_menu.play( ) ? "[p2sr] fullgame screen: playing\n" : "[p2sr] fullgame screen: the run couldn't start\n" );
 		} );
 		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map>.", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
