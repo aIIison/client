@@ -1,0 +1,632 @@
+#include "console.h"
+
+#include "files.h"
+#include "screen_input.h"
+#include "settings/settings_keys.h"
+#include "shell.h"
+#include "text.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace p2sr::console {
+	namespace {
+		// RmlUi's key identifiers the console reads beyond ui_key's.
+		constexpr std::int32_t key_backspace{ 69 };
+		constexpr std::int32_t key_l{ ui_key::a + ( 'l' - 'a' ) };
+
+		// lines a wheel notch moves.
+		constexpr float wheel_lines{ 3.0f };
+
+		// the binds that open the stock console.
+		bool console_binding( const char* binding ) noexcept {
+			return binding && ( equal_without_case( binding, "toggleconsole" ) || equal_without_case( binding, "showconsole" ) );
+		}
+
+		// the part of the help a suggestion shows: its first line.
+		void first_line( char* out, std::size_t capacity, const std::string& help ) {
+			const std::size_t end = help.find( '\n' );
+			copy_text( out, capacity, help.data( ), end == std::string::npos ? help.size( ) : end );
+		}
+
+		void split_at_caret( const LineEditor& editor, char* before, char* after, std::size_t capacity ) {
+			copy_text( before, capacity, editor.text( ), editor.caret( ) );
+			copy_text( after, capacity, editor.text( ) + editor.caret( ) );
+		}
+	}
+
+	Console::~Console( ) {
+		remove( );
+	}
+
+	bool Console::install( const console_sources_t& sources ) {
+		if( !sources.m_ui || !sources.m_events || !sources.m_run )
+			return false;
+
+		remove( );
+		m_sources = sources;
+		if( m_sources.m_config ) {
+			Config& config = *m_sources.m_config;
+			m_key_setting  = config.find( key_setting );
+			if( m_key_setting == invalid_setting ) {
+				setting_info_t key{ };
+				key.m_name        = key_setting;
+				key.m_owner       = "client";
+				key.m_section     = "Console";
+				key.m_label       = "Open the console";
+				key.m_description = "Open and close the client's console, as the game's console key (toggleconsole) also does.";
+				key.m_type        = setting_type_t::key;
+				key.m_default     = settings::key_none;
+				m_key_setting     = config.add( key );
+			}
+		}
+
+		Ui& ui  = *m_sources.m_ui;
+		m_model = ui.create_model( model_name );
+		if( m_model == invalid_model )
+			return false;
+
+		const ui_field_t row_fields[]{
+		    { "text", ui_value_t::text, offsetof( row_t, m_text ), sizeof( row_t::m_text ) },
+		    { "color", ui_value_t::text, offsetof( row_t, m_color ), sizeof( row_t::m_color ) },
+		    { "kind", ui_value_t::integer, offsetof( row_t, m_kind ), 0 },
+		};
+		const ui_field_t suggestion_fields[]{
+		    { "name", ui_value_t::text, offsetof( suggestion_t, m_name ), sizeof( suggestion_t::m_name ) },
+		    { "value", ui_value_t::text, offsetof( suggestion_t, m_value ), sizeof( suggestion_t::m_value ) },
+		    { "help", ui_value_t::text, offsetof( suggestion_t, m_help ), sizeof( suggestion_t::m_help ) },
+		    { "variable", ui_value_t::toggle, offsetof( suggestion_t, m_variable ), 0 },
+		    { "selected", ui_value_t::toggle, offsetof( suggestion_t, m_selected ), 0 },
+		};
+		bool bound = ui.bind_text( m_model, "input_before", m_input_before, sizeof( m_input_before ) ) &&
+		             ui.bind_text( m_model, "input_after", m_input_after, sizeof( m_input_after ) ) &&
+		             ui.bind_text( m_model, "filter_before", m_filter_before, sizeof( m_filter_before ) ) &&
+		             ui.bind_text( m_model, "filter_after", m_filter_after, sizeof( m_filter_after ) ) && ui.bind_integer( m_model, "focus", &m_focus ) &&
+		             ui.bind_toggle( m_model, "filtering", &m_filtering ) && ui.bind_toggle( m_model, "scrolled", &m_scrolled ) &&
+		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
+		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows, sizeof( row_t ), &m_row_count ) &&
+		             ui.bind_list( m_model, "suggestions", suggestion_fields, sizeof( suggestion_fields ) / sizeof( suggestion_fields[ 0 ] ), m_suggestions, sizeof( suggestion_t ),
+		                           &m_suggestion_count );
+
+		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
+			bound = bound && ui.bind_event( m_model, name, callback, this );
+		};
+		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t key{ };
+			std::int32_t control{ };
+			std::int32_t shift{ };
+			argument_number( arguments, count, control, 1 );
+			argument_number( arguments, count, shift, 2 );
+			if( argument_number( arguments, count, key ) )
+				static_cast< Console* >( context )->key( key, control != 0, shift != 0 );
+		} );
+		event( "text", []( void* context, const char* const* arguments, std::size_t count ) {
+			if( count > 0 )
+				static_cast< Console* >( context )->text( arguments[ 0 ] );
+		} );
+		event( "scroll", []( void* context, const char* const* arguments, std::size_t count ) {
+			if( count > 0 && arguments[ 0 ] )
+				static_cast< Console* >( context )->scroll( std::strtof( arguments[ 0 ], nullptr ) * wheel_lines );
+		} );
+		event( "field", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t field{ };
+			if( !argument_number( arguments, count, field ) )
+				return;
+			auto&                 console = *static_cast< Console* >( context );
+			const std::lock_guard lock{ console.m_mutex };
+			console.m_field = field == 1 ? field_t::filter : field_t::input;
+			++console.m_state_revision;
+		} );
+		event( "complete", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t index{ };
+			auto&        console = *static_cast< Console* >( context );
+			if( !argument_number( arguments, count, index ) || index < 0 || static_cast< std::size_t >( index ) >= console.m_suggestion_count )
+				return;
+			const std::string name{ console.m_suggestions[ index ].m_name };
+			console.set_input( ( name + ' ' ).c_str( ) );
+		} );
+		event( "action", []( void* context, const char* const* arguments, std::size_t count ) {
+			auto&                 console = *static_cast< Console* >( context );
+			const std::lock_guard lock{ console.m_mutex };
+			const char*           action = count > 0 ? arguments[ 0 ] : "";
+			if( std::strcmp( action, "copy" ) == 0 )
+				console.m_copy = true;
+			else if( std::strcmp( action, "clear" ) == 0 )
+				console.m_clear = true;
+			else if( std::strcmp( action, "close" ) == 0 )
+				console.m_close = true;
+			else if( std::strcmp( action, "newest" ) == 0 )
+				console.m_scroll = 0;
+			++console.m_state_revision;
+		} );
+
+		bound = bound && ui.add_screen( screen_id, document ) && m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		if( !bound ) {
+			remove( );
+			return false;
+		}
+
+		load_history( );
+		m_installed = true;
+		return true;
+	}
+
+	void Console::remove( ) {
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listeners( this );
+		if( m_installed )
+			save_history( );
+		if( m_sources.m_ui && m_model != invalid_model ) {
+			m_sources.m_ui->close( screen_id );
+			m_sources.m_ui->destroy_model( m_model );
+		}
+		m_model     = invalid_model;
+		m_open      = false;
+		m_installed = false;
+		m_have_log.store( false, std::memory_order_relaxed );
+		m_sources = { };
+	}
+
+	bool Console::open( ) {
+		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) || !m_sources.m_log || !m_sources.m_log( m_sources.m_context ) )
+			return false;
+		if( m_open )
+			return true;
+
+		Ui& ui = *m_sources.m_ui;
+		if( !ui.available( ) || !( ui.open( screen_id ) || ui.showing( screen_id ) ) )
+			return false;
+
+		m_open = true;
+		refresh_keys( );
+		refresh_commands( );
+		{
+			const std::lock_guard lock{ m_mutex };
+			m_field  = field_t::input;
+			m_scroll = 0;
+			++m_state_revision;
+		}
+		m_rows_stale = true;
+		frame( );
+		return true;
+	}
+
+	void Console::close( ) {
+		if( !m_open )
+			return;
+
+		m_open = false;
+		if( m_sources.m_ui )
+			m_sources.m_ui->close( screen_id );
+		save_history( );
+		// the next open lists what the game has registered by then.
+		m_completions.clear( );
+	}
+
+	bool Console::console_key( std::int32_t code ) const noexcept {
+		if( code <= 0 || code >= 128 )
+			return false;
+		return ( m_keys[ code / 64 ].load( std::memory_order_relaxed ) >> ( code % 64 ) ) & 1u;
+	}
+
+	bool Console::on_shortcut( void* context, std::int32_t ui_key, bool down ) {
+		auto& console = *static_cast< Console* >( context );
+		if( !console.m_enabled.load( std::memory_order_relaxed ) || !console.m_have_log.load( std::memory_order_relaxed ) ||
+		    !console.console_key( settings::key_from_ui( ui_key ) ) )
+			return false;
+
+		// a held key's repeats don't toggle it again.
+		if( down && !console.m_key_held.exchange( true, std::memory_order_relaxed ) ) {
+			console.m_swallow_text.store( true, std::memory_order_relaxed );
+			console.m_toggle.store( true, std::memory_order_release );
+		}
+		if( !down )
+			console.m_key_held.store( false, std::memory_order_relaxed );
+		return true;
+	}
+
+	// ---- the screen's input ---------------------------------------------------------
+
+	void Console::input_changed( ) {
+		m_history.reset( );
+		m_cycling  = false;
+		m_selected = -1;
+		++m_state_revision;
+	}
+
+	void Console::key( std::int32_t key, bool control, bool shift ) {
+		const std::lock_guard lock{ m_mutex };
+		m_swallow_text.store( false, std::memory_order_relaxed );
+		LineEditor& field = editor( );
+		if( control ) {
+			if( key == ui_key::c )
+				m_copy = true;
+			else if( key == key_l )
+				m_clear = true;
+			else if( key == ui_key::f )
+				m_field = field_t::filter;
+			++m_state_revision;
+			return;
+		}
+
+		switch( key ) {
+		case ui_key::enter:
+		case ui_key::numpad_enter:
+			if( m_field == field_t::filter ) {
+				m_field = field_t::input;
+				break;
+			}
+			// a blank line runs nothing, as in the stock console.
+			if( !trim( m_input.text( ) ).empty( ) ) {
+				m_pending.emplace_back( m_input.text( ) );
+				m_history.add( m_input.text( ) );
+				m_history_dirty = true;
+			}
+			m_input.clear( );
+			m_draft.clear( );
+			m_scroll = 0;
+			input_changed( );
+			break;
+		case ui_key::escape:
+			if( m_field == field_t::filter ) {
+				// a first Escape empties the filter, a second goes back to the line.
+				if( m_filter.length( ) > 0 )
+					m_filter.clear( );
+				else
+					m_field = field_t::input;
+				m_scroll = 0;
+			} else if( m_cycling ) {
+				m_input.set( m_cycle_prefix.c_str( ) );
+				input_changed( );
+			} else
+				m_close = true;
+			break;
+		case ui_key::tab:
+			if( m_field == field_t::input )
+				cycle( shift );
+			break;
+		case ui_key::up:
+			if( m_field == field_t::input )
+				browse( true );
+			break;
+		case ui_key::down:
+			if( m_field == field_t::input )
+				browse( false );
+			break;
+		case ui_key::page_up:
+			scroll_by( static_cast< std::ptrdiff_t >( page_lines ) );
+			break;
+		case ui_key::page_down:
+			scroll_by( -static_cast< std::ptrdiff_t >( page_lines ) );
+			break;
+		case ui_key::left:
+			field.left( );
+			break;
+		case ui_key::right:
+			field.right( );
+			break;
+		case ui_key::home:
+			field.home( );
+			break;
+		case ui_key::end:
+			field.end( );
+			break;
+		case key_backspace:
+			if( field.backspace( ) && m_field == field_t::input )
+				input_changed( );
+			break;
+		case ui_key::del:
+			if( field.erase( ) && m_field == field_t::input )
+				input_changed( );
+			break;
+		default:
+			return;
+		}
+		++m_state_revision;
+	}
+
+	void Console::text( const char* text ) {
+		if( !text || !text[ 0 ] )
+			return;
+
+		// the console key's own character, typed as it opened or closed the console.
+		if( m_swallow_text.exchange( false, std::memory_order_relaxed ) && ( std::strcmp( text, "`" ) == 0 || std::strcmp( text, "~" ) == 0 ) )
+			return;
+
+		const std::lock_guard lock{ m_mutex };
+		if( !editor( ).insert( text ) )
+			return;
+		if( m_field == field_t::input )
+			input_changed( );
+		else {
+			m_scroll = 0;
+			++m_state_revision;
+		}
+	}
+
+	void Console::scroll( float lines ) {
+		const std::lock_guard lock{ m_mutex };
+		// the wheel's delta is positive towards the user: down, to newer lines.
+		scroll_by( static_cast< std::ptrdiff_t >( -lines ) );
+	}
+
+	void Console::scroll_by( std::ptrdiff_t lines ) {
+		if( lines < 0 && static_cast< std::size_t >( -lines ) >= m_scroll )
+			m_scroll = 0;
+		else
+			m_scroll += static_cast< std::size_t >( lines );
+		++m_state_revision;
+	}
+
+	void Console::set_input( const char* text ) {
+		const std::lock_guard lock{ m_mutex };
+		m_input.set( text );
+		m_field = field_t::input;
+		input_changed( );
+	}
+
+	void Console::set_filter( const char* text ) {
+		const std::lock_guard lock{ m_mutex };
+		m_filter.set( text );
+		m_scroll = 0;
+		++m_state_revision;
+	}
+
+	void Console::submit( ) {
+		key( ui_key::enter, false, false );
+	}
+
+	// Tab: the next suggestion (Shift+Tab the one before) goes into the line;
+	// the list stays the one for what was typed until something else is.
+	void Console::cycle( bool back ) {
+		if( !m_cycling ) {
+			m_cycle_prefix = m_input.text( );
+			m_cycling      = true;
+			m_selected     = -1;
+		}
+
+		const command_entry_t* matches[ suggestion_capacity ]{ };
+		const std::size_t      count = m_completions.match( m_cycle_prefix.c_str( ), matches, suggestion_capacity );
+		if( count == 0 ) {
+			m_cycling = false;
+			return;
+		}
+
+		const auto total = static_cast< std::int32_t >( count );
+		m_selected       = m_selected < 0 ? ( back ? total - 1 : 0 ) : ( m_selected + ( back ? total - 1 : 1 ) ) % total;
+		m_input.set( ( matches[ m_selected ]->m_name + ' ' ).c_str( ) );
+		m_history.reset( );
+		++m_state_revision;
+	}
+
+	// Up and Down: the history, the line typed so far kept as a draft.
+	void Console::browse( bool older ) {
+		if( !m_history.browsing( ) )
+			m_draft = m_input.text( );
+
+		const char* line = older ? m_history.older( ) : m_history.newer( );
+		if( line )
+			m_input.set( line );
+		else if( !older )
+			m_input.set( m_draft.c_str( ) );
+		else
+			return;
+
+		m_cycling  = false;
+		m_selected = -1;
+		++m_state_revision;
+	}
+
+	// ---- the frame ------------------------------------------------------------------
+
+	void Console::on_frame( void* context, const frame_event_t& ) {
+		static_cast< Console* >( context )->frame( );
+	}
+
+	void Console::frame( ) {
+		if( !m_installed )
+			return;
+
+		ConsoleLog* log = m_sources.m_log ? m_sources.m_log( m_sources.m_context ) : nullptr;
+		m_have_log.store( log != nullptr, std::memory_order_relaxed );
+		// the binds change rarely; a few seconds late is fine.
+		if( m_frames++ % binding_interval_frames == 0 )
+			refresh_keys( );
+
+		const bool enabled = m_enabled.load( std::memory_order_relaxed );
+		if( m_toggle.exchange( false, std::memory_order_acquire ) ) {
+			if( m_open )
+				close( );
+			else
+				open( );
+		}
+		if( !m_open )
+			return;
+
+		bool                       close_now{ };
+		bool                       copy_now{ };
+		bool                       clear_now{ };
+		std::vector< std::string > pending;
+		{
+			const std::lock_guard lock{ m_mutex };
+			close_now = m_close || !enabled || !log;
+			copy_now  = m_copy;
+			clear_now = m_clear;
+			m_close = m_copy = m_clear = false;
+			pending.swap( m_pending );
+		}
+		if( close_now ) {
+			close( );
+			return;
+		}
+
+		// the engine's clear empties its own panel; the console's view follows it.
+		for( const std::string& line : pending ) {
+			if( equal_without_case( trim( line ), "clear" ) )
+				clear_now = true;
+			m_sources.m_run( m_sources.m_context, line.c_str( ) );
+		}
+		if( clear_now )
+			log->clear( );
+		if( copy_now )
+			copy_lines( *log );
+
+		const std::uint64_t revision = log->revision( );
+		std::uint32_t       state{ };
+		{
+			const std::lock_guard lock{ m_mutex };
+			state = m_state_revision;
+		}
+		if( state == m_built_revision && revision == m_built_log && !m_rows_stale )
+			return;
+
+		if( state != m_built_revision )
+			build_suggestions( );
+		build_rows( *log );
+		m_built_revision = state;
+		m_built_log      = revision;
+		m_rows_stale     = false;
+		publish( );
+	}
+
+	void Console::refresh_keys( ) {
+		std::uint64_t keys[ 2 ]{ };
+		const auto    add = [ & ]( std::int32_t code ) {
+            if( code > 0 && code < 128 )
+                keys[ code / 64 ] |= 1ull << ( code % 64 );
+		};
+		if( m_sources.m_binding ) {
+			for( std::int32_t code = 1; code <= settings::key_last; ++code ) {
+				if( console_binding( m_sources.m_binding( m_sources.m_context, code ) ) )
+					add( code );
+			}
+		}
+		if( m_sources.m_config && m_key_setting != invalid_setting )
+			add( m_sources.m_config->key( m_key_setting ) );
+
+		m_keys[ 0 ].store( keys[ 0 ], std::memory_order_relaxed );
+		m_keys[ 1 ].store( keys[ 1 ], std::memory_order_relaxed );
+	}
+
+	void Console::refresh_commands( ) {
+		m_completions.clear( );
+		if( m_sources.m_commands ) {
+			m_sources.m_commands(
+			    m_sources.m_context,
+			    []( void* context, const char* name, const char* help, int flags ) {
+				    static_cast< Completions* >( context )->add( name, help, flags );
+			    },
+			    &m_completions );
+		}
+		m_completions.finish( );
+	}
+
+	void Console::build_suggestions( ) {
+		const std::lock_guard  lock{ m_mutex };
+		const command_entry_t* matches[ suggestion_capacity ]{ };
+		const std::size_t      count = m_completions.match( m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( ), matches, suggestion_capacity );
+		for( std::size_t index = 0; index < count; ++index ) {
+			suggestion_t&          suggestion = m_suggestions[ index ];
+			const command_entry_t& entry      = *matches[ index ];
+			const char*            value      = m_sources.m_value ? m_sources.m_value( m_sources.m_context, entry.m_name.c_str( ) ) : nullptr;
+			copy_text( suggestion.m_name, entry.m_name );
+			copy_text( suggestion.m_value, value ? value : "" );
+			first_line( suggestion.m_help, sizeof( suggestion.m_help ), entry.m_help );
+			suggestion.m_variable = value != nullptr;
+			suggestion.m_selected = static_cast< std::int32_t >( index ) == m_selected;
+		}
+		m_suggestion_count = count;
+
+		split_at_caret( m_input, m_input_before, m_input_after, sizeof( m_input_before ) );
+		split_at_caret( m_filter, m_filter_before, m_filter_after, sizeof( m_filter_before ) );
+		m_focus     = static_cast< std::int32_t >( m_field );
+		m_filtering = m_filter.length( ) > 0 || m_field == field_t::filter;
+	}
+
+	void Console::build_rows( ConsoleLog& log ) {
+		std::string filter;
+		std::size_t scroll{ };
+		{
+			const std::lock_guard lock{ m_mutex };
+			filter = m_filter.text( );
+			scroll = m_scroll;
+		}
+
+		const view_request_t request{ filter.c_str( ), scroll, m_anchor, m_anchored, page_lines };
+		const view_result_t  view = build_view( log, request, m_rows, row_capacity );
+		m_row_count               = view.m_rows;
+		m_anchor                  = view.m_newest;
+		m_anchored                = view.m_any;
+		m_scrolled                = view.m_scroll > 0;
+		{
+			const std::lock_guard lock{ m_mutex };
+			// the scroll the view kept: on the same lines, or clamped at the top.
+			if( m_scroll == scroll )
+				m_scroll = view.m_scroll;
+		}
+
+		if( filter.empty( ) )
+			std::snprintf( m_status, sizeof( m_status ), "%zu lines", view.m_matching );
+		else
+			std::snprintf( m_status, sizeof( m_status ), "%zu of %zu lines match", view.m_matching, log.count( ) );
+	}
+
+	void Console::copy_lines( ConsoleLog& log ) {
+		struct copy_t {
+			std::string                m_filter;
+			std::vector< std::string > m_lines;
+		};
+		copy_t copy{ };
+		{
+			const std::lock_guard lock{ m_mutex };
+			copy.m_filter = m_filter.text( );
+		}
+		log.visit(
+		    []( void* context, const console_line_t& line ) {
+			    auto& copy = *static_cast< copy_t* >( context );
+			    if( !copy.m_filter.empty( ) && !contains_without_case( line.m_text, copy.m_filter.c_str( ) ) )
+				    return true;
+			    copy.m_lines.emplace_back( line.m_text, line.m_length );
+			    return copy.m_lines.size( ) < copy_limit;
+		    },
+		    &copy );
+
+		std::string text;
+		for( auto line = copy.m_lines.rbegin( ); line != copy.m_lines.rend( ); ++line ) {
+			text += *line;
+			text += '\n';
+		}
+		const bool copied = os::copy_text( text.c_str( ) );
+		if( m_sources.m_ui ) {
+			char message[ 64 ];
+			std::snprintf( message, sizeof( message ), copied ? "Copied %zu lines" : "The clipboard couldn't be reached", copy.m_lines.size( ) );
+			m_sources.m_ui->toast( message, copied ? toast_t::success : toast_t::error );
+		}
+	}
+
+	void Console::load_history( ) {
+		std::string text;
+		if( !m_sources.m_history_path.empty( ) && read_file( m_sources.m_history_path, text ) ) {
+			const std::lock_guard lock{ m_mutex };
+			m_history.load( text );
+		}
+	}
+
+	void Console::save_history( ) {
+		std::string text;
+		{
+			const std::lock_guard lock{ m_mutex };
+			if( !m_history_dirty || m_sources.m_history_path.empty( ) )
+				return;
+			text            = m_history.save( );
+			m_history_dirty = false;
+		}
+		write_file( m_sources.m_history_path, text );
+	}
+
+	void Console::publish( ) {
+		if( m_sources.m_ui && m_model != invalid_model )
+			m_sources.m_ui->dirty_all( m_model );
+	}
+}

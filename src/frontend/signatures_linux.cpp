@@ -41,6 +41,12 @@ namespace p2sr::game {
 			// libsteam_api.so and GCC's slot order aren't checked, so the
 			// row stays unavailable and the stock coop lobby stays
 			// (docs/re/coop_lobby.md).
+
+			// the console's takeover has no Linux values yet (#287): GCC's
+			// destructor pair may move the slots, and engine.so and client.so
+			// aren't checked. the console key still opens the client's
+			// console; only a scripted showconsole or -console shows the
+			// game's panel (docs/re/console.md).
 			return signatures;
 		}
 

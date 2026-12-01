@@ -5,6 +5,7 @@
 #include "config.h"
 #include "events.h"
 #include "store.h"
+#include "timer/timer.h"
 #include "ui.h"
 
 #include <string>
@@ -49,6 +50,7 @@ namespace p2sr::sandbox {
 		Events           m_events;
 		boards::Boards   m_boards;
 		cm::CmScreen     m_screen;
+		timer::Timer     m_timer;  // adds the Compare against setting the panel's dropdown shows
 		feature_values_t m_values{ };
 		std::string      m_folder;
 	};

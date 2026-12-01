@@ -805,15 +805,20 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
 ### `playdemo` with a path outside the game folder (#91)
 
 - **Module:** `engine.dll`, `CL_PlayDemo_f` (`0x1007e310`, public `cl_demo.cpp` layout).
-- **What it does:** with exactly one argument it copies the name, adds `.dem` when missing,
-  and calls the demo player's `StartPlayback( name, false )` (vtable `+0x14`). Unlike
-  `record`, it has no `:` or `..` check, so an absolute path plays from anywhere.
+- **What it does:** with exactly one argument it copies the name, adds `.dem` when the name
+  has no extension, and calls the demo player's `StartPlayback( name, false )` (vtable
+  `+0x14`). Unlike `record`, it has no `:` or `..` check, so an absolute path plays from
+  anywhere. "No extension" means no `.` in the file name: `..._2.83` counts as having the
+  extension `.83`, gets no `.dem`, and `CDemoFile::Open` fails (#282).
 - **Used by:** `EngineBridge::play_demo( path )`. It checks the path (`.dem`, no quote,
   semicolon or line break that would end or split the console line), refuses while a demo
-  records, and queues `playdemo "<path without .dem>"`.
+  records, and queues `playdemo "<path>"` with the `.dem` kept, so a name with another dot
+  plays too. New demo names have no other dot (`demos::file_name`).
 - **Status:** verified in the game on Windows: a hidden test copy ran
   `playdemo "<absolute path outside the game folder>"`, which printed
-  `Playing demo from <that path>.dem` and loaded the demo's map.
+  `Playing demo from <that path>.dem` and loaded the demo's map. With the `.dem` kept
+  (#282), `tests/game/demo_menu.cfg` played a demo named `..._7.86.dem` from the Demos screen
+  on Windows (`Playing demo from ..._7.86.dem.`, and `IsPlayingDemo` true after it).
 
 ### `base_entity_teleport_slot` (#91)
 

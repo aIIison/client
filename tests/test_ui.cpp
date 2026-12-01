@@ -462,6 +462,7 @@ namespace p2sr::tests {
 			hud::Hud               m_hud;
 			game_state_t           m_state{ };
 			std::uint64_t          m_frame{ };
+			std::int32_t           m_world_record{ no_time };
 
 			~hud_rig_t( ) {
 				m_hud.remove( );
@@ -493,7 +494,15 @@ namespace p2sr::tests {
 				sources.m_store    = &m_store;
 				sources.m_timer    = &m_timer;
 				sources.m_attempts = &m_attempts;
-				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( { &m_events, &m_store, nullptr } ) || !m_hud.install( sources ) )
+				// the boards' WR is m_world_record.
+				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
+				timer_sources.m_config       = &m_config;
+				timer_sources.m_world_record = []( void* context, const char*, std::int32_t& ticks ) {
+					ticks = static_cast< hud_rig_t* >( context )->m_world_record;
+					return ticks != no_time;
+				};
+				timer_sources.m_context = this;
+				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) || !m_hud.install( sources ) )
 					return false;
 
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
@@ -568,6 +577,72 @@ namespace p2sr::tests {
 				             rig.m_hud.time_text( ) );
 
 			return menu && loading && shown && idle && key && tick && splits && practice && hidden;
+		}
+
+		// the splits panel against each comparison (#250): its label, the
+		// deltas, the splits ahead, gold colouring and the finished line.
+		bool test_hud_comparison( ) {
+			hud_rig_t rig;
+			rig.m_world_record = 540;  // 9.00
+			if( !rig.start( ) )
+				return false;
+
+			// a reset with a faster Entry: its gold is 100, Button's stays 183.
+			attempt_t reset{ };
+			std::snprintf( reset.m_map, sizeof( reset.m_map ), "sp_a1_intro2" );
+			std::snprintf( reset.m_category, sizeof( reset.m_category ), "cm" );
+			reset.m_result = attempt_result_t::reset;
+			reset.m_ticks  = 200;
+			const split_t entry[]{ { "Entry", 100 } };
+			rig.m_store.record_attempt( reset, entry, 1 );
+			const std::string folder = rig.m_folder.path( );
+			rig.m_store.close( );
+			if( !rig.m_store.open( folder.c_str( ) ) )
+				return false;
+
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
+			rig.m_timer.set_comparison( timer::comparison_t::best_segments );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+			rig.m_timer.split( "Entry", 1115 );
+			rig.m_timer.split( "Button", 1292 );
+			rig.m_state.m_tick = 1438;
+			rig.frame( );
+
+			// best segments: Entry 1.66, Button 1.66 + 3.05 = 4.71, Exit 9.11.
+			// Button's segment (2.95) beats its gold, Entry's doesn't.
+			const hud::split_row_t* rows = rig.m_hud.splits( );
+			const bool              best = std::strcmp( rig.m_hud.comparison_text( ), "vs Best segments" ) == 0 && rig.m_hud.split_count( ) == 3 &&
+			                  std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 && rows[ 0 ].m_behind && !rows[ 0 ].m_gold && std::strcmp( rows[ 1 ].m_delta, "+0.15" ) == 0 &&
+			                  rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "9.11" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "+0.15" ) == 0;
+
+			// nothing changed: nothing pushed but the time.
+			const std::uint64_t before = rig.m_hud.pushes( );
+			rig.frame( );
+			const bool idle = rig.m_hud.pushes( ) == before;
+
+			// switched to the WR mid-attempt: no split times, so "-".
+			rig.m_timer.set_comparison( timer::comparison_t::world_record );
+			rig.frame( );
+			const bool world = std::strcmp( rig.m_hud.comparison_text( ), "vs WR" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "-" ) == 0 && !rows[ 0 ].m_ahead && !rows[ 0 ].m_behind &&
+			                   rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "-" ) == 0 && rig.m_hud.delta_text( )[ 0 ] == '\0';
+
+			// the finish compares against the WR's time: 9.33 against 9.00.
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 1560, 560, true } );
+			rig.frame( );
+			const bool finished = std::strcmp( rig.m_hud.delta_text( ), "+0.33" ) == 0 && std::strcmp( rig.m_hud.time_text( ), "9.33" ) == 0;
+
+			// and against the PB's (9.41) once switched back.
+			rig.m_timer.set_comparison( timer::comparison_t::personal_best );
+			rig.frame( );
+			const bool personal = std::strcmp( rig.m_hud.comparison_text( ), "vs PB" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
+			                      std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead;
+			if( !( best && idle && world && finished && personal ) )
+				std::printf( "  best=%d idle=%d world=%d finished=%d personal=%d label=%s delta=%s rows=%s %s %s\n", best, idle, world, finished, personal, rig.m_hud.comparison_text( ),
+				             rig.m_hud.delta_text( ), rows[ 0 ].m_delta, rows[ 1 ].m_delta, rows[ 2 ].m_delta );
+
+			return best && idle && world && finished && personal;
 		}
 
 		// segment names from the PB's splits, and the finished line.
@@ -1381,6 +1456,7 @@ namespace p2sr::tests {
 		    { "hud speed", test_hud_speed },
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },
+		    { "hud comparison", test_hud_comparison },
 		    { "hud reset rows", test_hud_reset_rows },
 		    { "hud session", test_hud_session },
 		    { "hud cost", test_hud_cost },

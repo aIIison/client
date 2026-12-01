@@ -14,6 +14,31 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Demo names carry no dot but the extension's
+**Decision:** demos of finished attempts must play. Their file names get no `.` besides the
+`.dem`, and demos already recorded under the older dotted names keep playing, without renaming
+anything outside the client's own folders.
+**Means:** [#282](https://github.com/aIIison/client/issues/282): new names write the time as
+`9-42` or `1-35-13` (`demos::file_name`), and the `playdemo` line keeps the `.dem` so older
+`..._9.42.dem` names still open.
+
+### 2026-12-01 · maintainer · The main menu must keep taking clicks after a demo
+**Decision:** the maintainer found that once a demo had played and the game was back at the main
+menu, part of the menu no longer reacted to clicks. That is a bug: playing a demo must leave the
+menus exactly as usable as before.
+**Means:** [#277](https://github.com/aIIison/client/issues/277): the cause is fixed where it
+lives, and `tests/game/demo_menu.cfg` checks in the game that every main menu entry is still
+reached by a click after a demo played and stopped.
+
+### 2026-12-01 · maintainer · Our own console replaces the game's
+**Decision:** the game's console is hard to use, so the client draws its own console screen. It
+shows the game's console output and runs commands through the game's console behind the scenes;
+the stock console window is no longer shown.
+**Means:** #276. Output capture and hiding the stock console are hooks in `engine/` or
+`frontend/`; the screen is a feature with its own ui_sandbox mode. Dev commands, test scripts, the
+net console and `-condebug` keep working unchanged. Players still never need a console (entry
+below).
+
 ### 2026-11-30 · maintainer · Players never need the console
 **Decision:** every feature, option and action a player uses must be reachable from the client's
 own menus (settings rows, screen buttons, key binds). The console is for development, testing and
@@ -27,6 +52,14 @@ players where a control is, not which command to type.
 fade, for example the pause menu fading in when the game pauses.
 **Means:** #260, one shared fade in the UI layer rather than per screen. The pause blur (#246)
 stays separate.
+
+### 2026-11-30 · maintainer · HUD elements stay at their anchor whatever their size
+**Decision:** the maintainer saw HUD elements end up out of place when their content changed
+size. An element has to stay attached to its anchor point at any size: one at the right edge
+grows to the left, a centred one grows both ways, one at the bottom grows upward.
+**Means:** [#261](https://github.com/aIIison/client/issues/261): the client's own elements are
+anchored to the corner or edge they sit at by default instead of all hanging from their top-left
+corner, and configs still holding the old top-left defaults move to the new ones.
 
 ### 2026-11-30 · maintainer · Contract #234 approved: two dead feature rows go, one shutdown event
 **Decision:** the maintainer approved the contract change in #234. The `hide_workshop` and
@@ -47,6 +80,17 @@ listed beneath it so a player can go straight to one.
 "Client" page whose sections (and each mod with settings) sit under it in the navigation, one
 section shown at a time; the page subtitles and the settings count are gone from every Settings
 page's navigation.
+
+### 2026-11-30 · maintainer · Choose what splits compare against; splits reset on a map change
+**Decision:** the player picks what the timer's splits are measured against: the world record
+or another run instead of only the PB. The maintainer also reported that the last attempt's
+splits stayed on the HUD after moving to a different map; a new map must start with clean splits.
+**Means:** [#250](https://github.com/aIIison/client/issues/250): the timer clears its splits and
+comparison when a different map loads (a restart of the same chamber keeps them), and a
+`timer_compare` setting (Personal best, Best segments, World record) is picked from a dropdown in
+Settings › Timer, in the CM browser's panel, or with `p2sr_compare`. The HUD names the active
+comparison. Comparing against another saved run waits for a store read of one attempt's splits
+(contract #254); WR split times from a downloaded demo are #256.
 
 ### 2026-11-30 · maintainer · Readable, uncrowded screens; the pause menu blurs the game
 **Decision:** text over chamber pictures must stay readable, so list screens fade the picture from

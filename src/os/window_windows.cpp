@@ -70,6 +70,8 @@ namespace p2sr::os {
 				return key_t::control;
 			case VK_MENU:
 				return key_t::alt;
+			case VK_OEM_3:
+				return key_t::grave;
 			default:
 				return key_t::unknown;
 			}

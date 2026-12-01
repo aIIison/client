@@ -3,6 +3,8 @@
 #include "attempts/attempts.h"
 #include "cm/cm_screen.h"
 #include "config.h"
+#include "console/console.h"
+#include "console_takeover.h"
 #include "demos/demos.h"
 #include "demos/engine_demo_recorder.h"
 #include "demos_screen/demos_screen.h"
@@ -303,6 +305,9 @@ namespace p2sr {
 
 		// a `map` typed or scripted in challenge mode leaves the map first (#158).
 		MapFromChallenge m_map_from_challenge;
+		// the client's console, and the takeover of the game's own panel (#276).
+		console::Console m_console;
+		ConsoleTakeover  m_console_takeover;
 	};
 
 	extern Client g_client;
