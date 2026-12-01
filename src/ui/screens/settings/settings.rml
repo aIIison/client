@@ -16,48 +16,11 @@
 		why in its note and has no Reset.
 		The navigation lists this page ("Client") with its sections under it,
 		section being the one shown (-1 while searching), then the other pages
-		(SettingsScreen::add_page). Those pages share this screen-group, so
+		(SettingsScreen::add_page), each of which lists its own sub-sections
+		under itself while it shows. Those pages share this screen-group, so
 		moving between them switches in place, without a fade.
 	-->
 	<style>
-		.text-field {
-			width: 240dp;
-			height: 36dp;
-			padding: 8dp 12dp;
-			box-sizing: border-box;
-			border-radius: 8dp;
-			border: 1dp #FFFFFF1F;
-			background-color: #15171B;
-			color: #ECEDEF;
-			font-size: 14dp;
-		}
-
-		.text-field:focus {
-			border-color: #5B9DFF;
-		}
-
-		.search {
-			flex: 1 1 auto;
-			width: auto;
-		}
-
-		.owner-heading {
-			font-size: 20dp;
-			font-weight: 700;
-			color: #FFFFFF;
-			margin: 24dp 0dp 4dp 0dp;
-		}
-
-		.settings-empty {
-			margin: 24dp 4dp;
-			font-size: 14dp;
-			color: #868C96;
-		}
-
-		.section-heading {
-			margin: 16dp 0dp 4dp 4dp;
-		}
-
 		.setting {
 			height: auto;
 			min-height: 56dp;
@@ -109,7 +72,9 @@
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div class="nav-page selected">Client</div>
-				<div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)">{{ entry.label }}</div>
+				<div class="nav-sections">
+					<div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)">{{ entry.label }}</div>
+				</div>
 				<div class="nav-page" data-for="page : pages" data-event-click="page(page.index)">{{ page.label }}</div>
 			</div>
 			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>

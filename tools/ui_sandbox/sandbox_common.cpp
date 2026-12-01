@@ -28,6 +28,8 @@ namespace p2sr::sandbox {
 				options.m_settings = true;
 				if( index + 1 < count && arguments[ index + 1 ][ 0 ] != '-' && std::string{ arguments[ index + 1 ] }.find( ".rml" ) == std::string::npos )
 					options.m_settings_section = arguments[ ++index ];
+				if( index + 1 < count && arguments[ index + 1 ][ 0 ] >= '1' && arguments[ index + 1 ][ 0 ] <= '9' )
+					options.m_settings_subsection = std::atoi( arguments[ ++index ] );
 			} else if( argument == "--menu" )
 				options.m_menu = true;
 			else if( argument == "--mods" )
@@ -211,8 +213,8 @@ namespace p2sr::sandbox {
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
 			if( !m_settings.install( ) || !m_game_options.start( "video" ) || !m_mods.start( ) || !m_triggers.start( "page" ) || !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );
-			else if( !m_options.m_settings_section.empty( ) && !m_settings.select_section( m_options.m_settings_section.c_str( ) ) )
-				std::printf( "no settings section %s\n", m_options.m_settings_section.c_str( ) );
+			else if( !m_options.m_settings_section.empty( ) && !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )
+				std::printf( "no settings page or section %s\n", m_options.m_settings_section.c_str( ) );
 		} else {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );
@@ -229,6 +231,18 @@ namespace p2sr::sandbox {
 
 		m_start = std::chrono::steady_clock::now( );
 		return true;
+	}
+
+	bool Sandbox::show_settings( const std::string& name, std::int32_t subsection ) {
+		// a page by its id or label, at its sub-section (counted from 1), as
+		// clicking them in the navigation shows them.
+		for( std::size_t page = 0; page < m_settings.page_count( ); ++page ) {
+			if( equal_without_case( name, m_settings.pages( )[ page ].m_id ) || equal_without_case( name, m_settings.pages( )[ page ].m_label ) )
+				return m_settings.show( static_cast< std::int32_t >( page ), subsection - 1 );
+		}
+
+		// otherwise one of the list's sections.
+		return m_settings.select_section( name.c_str( ) );
 	}
 
 	void Sandbox::resize( D3DPRESENT_PARAMETERS& parameters, std::int32_t width, std::int32_t height ) {

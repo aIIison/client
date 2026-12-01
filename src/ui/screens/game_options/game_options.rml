@@ -11,14 +11,13 @@
 		0 a switch, 1 a number, 2 a choice (a dropdown, ui/dropdown.h), 3 a key binding: its keys one by one
 		(key0..key3 with their codes, key_count of them in all), each with its
 		own remove. The values are the game's own cvars and binds, read when the
-		page opens. The navigation
-		is Settings' own (SettingsScreen::bind_navigation), bound into this model.
+		page opens. The navigation is Settings' own (SettingsScreen::bind_navigation),
+		bound into this model; under this page it lists the page's sub-sections
+		(sections, each row's section), and one shows at a time (subsection),
+		as on the settings list. A search (query) lists the page's matches from
+		every sub-section under their headings, matches of them in all.
 	-->
 	<style>
-		.options-heading {
-			margin: 20dp 0dp 4dp 4dp;
-		}
-
 		.option {
 			height: auto;
 			min-height: 56dp;
@@ -115,14 +114,21 @@
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div class="nav-page" data-event-click="settings()">Client</div>
-				<div class="nav-page" data-for="entry : pages" data-class-selected="entry.id == page_id" data-event-click="page(entry.index)">{{ entry.label }}</div>
+				<div data-for="entry : pages">
+					<div class="nav-page" data-class-selected="entry.id == page_id" data-event-click="page(entry.index)">{{ entry.label }}</div>
+					<div class="nav-sections" data-if="entry.id == page_id">
+						<div data-for="section : sections">
+							<div class="nav-section" data-if="section.page == page" data-class-selected="section.index == subsection &amp;&amp; query == ''" data-event-click="section(section.index)">{{ section.label }}</div>
+						</div>
+					</div>
+				</div>
 			</div>
 			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<span class="title-s text-strong" style="flex: 1 1 auto;">{{ title }}</span>
+				<input type="text" class="text-field search" placeholder="Search settings" data-attr-value="query" data-event-change="search(ev.value)"/>
 				<div class="button small" data-event-click="close()">Close</div>
 				<div id="key-capture" class="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
@@ -131,9 +137,11 @@
 			</div>
 
 			<div class="settings-list">
+				<div class="settings-empty" data-if="matches == 0">No settings match your search.</div>
 				<div data-for="row : rows">
-					<div class="eyebrow options-heading" data-if="row.page == page &amp;&amp; row.heading">{{ row.label }}</div>
-					<div class="setting option" data-if="row.page == page &amp;&amp; !row.heading">
+					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; query == '' &amp;&amp; row.section == subsection">{{ row.label }}</div>
+					<div class="eyebrow section-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; query != ''">{{ row.label }}</div>
+					<div class="setting option" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; (query != '' || row.section == subsection)">
 						<div class="option-text">
 							<div class="setting-label">{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>

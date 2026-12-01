@@ -9,7 +9,9 @@
 		(features/triggers/triggers_page): set.user is the player's own set,
 		which wins over the base set and can be reverted (only the player's
 		file is deleted) or exported to SAR's cfg syntax. The navigation is
-		Settings' own (SettingsScreen::bind_navigation), bound into this model.
+		Settings' own (SettingsScreen::bind_navigation), bound into this model;
+		under this page it lists two sub-sections, the player's own sets (0) and
+		the base sets (1), and the one picked (subsection) shows.
 	-->
 	<style>
 		.triggers-heading {
@@ -77,7 +79,13 @@
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div class="nav-page" data-event-click="settings()">Client</div>
-				<div class="nav-page" data-for="page : pages" data-class-selected="page.id == 'triggers'" data-event-click="page(page.index)">{{ page.label }}</div>
+				<div data-for="page : pages">
+					<div class="nav-page" data-class-selected="page.id == 'triggers'" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections" data-if="page.id == 'triggers'">
+						<div class="nav-section" data-class-selected="subsection == 0" data-event-click="subsection(0)">Your sets</div>
+						<div class="nav-section" data-class-selected="subsection == 1" data-event-click="subsection(1)">Base sets</div>
+					</div>
+				</div>
 			</div>
 			<div class="hints"><span class="hint"><span class="kbd">Esc</span>Back</span></div>
 		</div>
@@ -91,9 +99,13 @@
 			<div class="triggers-notice" data-if="notice == ''">Your own set for a map always wins over the base set. Make one in game with the trigger editor (Practice mode). Reverting deletes only your file.</div>
 
 			<div class="settings-list">
+				<div class="owner-heading" data-if="subsection == 0">Your sets</div>
+				<div class="owner-heading" data-if="subsection == 1">Base sets</div>
+				<div class="setting-description" data-if="subsection == 0">The sets you made or changed in the trigger editor. Each one replaces its map's base set.</div>
+				<div class="setting-description" data-if="subsection == 1">The sets from portal2-mtriggers, for every map you haven't made your own set for.</div>
 				<div class="triggers-empty" data-if="sets.size == 0">No trigger sets yet. They live in {{ folder }}.</div>
 				<div data-for="set : sets">
-					<div class="trigger-set">
+					<div class="trigger-set" data-if="set.user == (subsection == 0)">
 						<div class="trigger-text">
 							<div class="trigger-title">
 								<span class="setting-label">{{ set.title }}</span><span class="trigger-map">{{ set.map }}</span>

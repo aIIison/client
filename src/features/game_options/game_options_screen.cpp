@@ -15,6 +15,7 @@ namespace p2sr::game_options {
 		const ui_field_t row_fields[]{
 		    { "id", ui_value_t::integer, offsetof( option_row_t, m_id ), 0 },
 		    { "page", ui_value_t::integer, offsetof( option_row_t, m_page ), 0 },
+		    { "section", ui_value_t::integer, offsetof( option_row_t, m_section ), 0 },
 		    { "kind", ui_value_t::integer, offsetof( option_row_t, m_kind ), 0 },
 		    { "heading", ui_value_t::toggle, offsetof( option_row_t, m_heading ), 0 },
 		    { "on", ui_value_t::toggle, offsetof( option_row_t, m_on ), 0 },
@@ -39,6 +40,12 @@ namespace p2sr::game_options {
 		    { "key3", ui_value_t::text, offsetof( option_row_t, m_key_names ) + 3 * sizeof( option_row_t::m_key_names[ 0 ] ), sizeof( option_row_t::m_key_names[ 0 ] ) },
 		};
 		static_assert( row_keys == 4, "one code and key field per shown key" );
+
+		const ui_field_t section_fields[]{
+		    { "index", ui_value_t::integer, offsetof( option_section_t, m_index ), 0 },
+		    { "page", ui_value_t::integer, offsetof( option_section_t, m_page ), 0 },
+		    { "label", ui_value_t::text, offsetof( option_section_t, m_label ), sizeof( option_section_t::m_label ) },
+		};
 
 		// the option an event names; option_count( ) for none.
 		std::size_t argument_option( const char* const* arguments, std::size_t count ) {
@@ -93,8 +100,11 @@ namespace p2sr::game_options {
 		dropdown.m_context = this;
 
 		bool bound = ui.bind_list( m_handle, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_model.rows( ), sizeof( option_row_t ), m_model.row_count( ) ) &&
+		             ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( option_section_t ),
+		                           m_model.section_count( ) ) &&
 		             ui.bind_integer( m_handle, "page", &m_page ) && ui.bind_text( m_handle, "page_id", m_page_id, sizeof( m_page_id ) ) &&
-		             ui.bind_text( m_handle, "title", m_title, sizeof( m_title ) ) && ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
+		             ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
+		             ui.bind_integer( m_handle, "matches", &m_matches ) && ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
 		             m_dropdown.bind( ui, m_handle, dropdown );
 
 		// each event edits the model, then the page shows the result.
@@ -103,6 +113,18 @@ namespace p2sr::game_options {
 		};
 		event( "opened", []( void* context, const char* const*, std::size_t ) {
 			screen_of( context ).opened( );
+		} );
+		// a search lists the page's matches from every sub-section; picking
+		// a sub-section ends it, as on the settings list.
+		event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
+			GameOptionsScreen& screen = screen_of( context );
+			screen.m_model.set_query( count > 0 ? arguments[ 0 ] : "" );
+			screen.publish( );
+		} );
+		event( "section", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t section{ };
+			if( argument_number( arguments, count, section ) )
+				screen_of( context ).select_section( section );
 		} );
 		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
@@ -198,16 +220,29 @@ namespace p2sr::game_options {
 			return;
 
 		m_capturing = m_model.capturing( );
+		m_matches   = static_cast< std::int32_t >( m_model.matching_rows( static_cast< page_t >( m_page ) ) );
+		copy_text( m_query, m_model.query( ) );
 		m_ui->dirty_all( m_handle );
 	}
 
+	bool GameOptionsScreen::select_section( std::int32_t section ) {
+		if( m_handle == invalid_model || section < 0 )
+			return false;
+
+		m_model.set_query( "" );
+		m_settings->set_subsection( m_handle, section );
+		publish( );
+		return true;
+	}
+
 	void GameOptionsScreen::opened( ) {
-		// every page is the same document: the one showing says which page this is.
+		// every page is the same document: the one showing says which page
+		// this is. another page's search doesn't follow it there.
 		for( std::size_t page = 0; page < page_count; ++page ) {
-			if( m_ui->showing( screen_ids[ page ] ) ) {
+			if( m_ui->showing( screen_ids[ page ] ) && m_page != static_cast< std::int32_t >( page ) ) {
 				m_page = static_cast< std::int32_t >( page );
 				copy_text( m_page_id, page_ids[ page ] );
-				copy_text( m_title, titles[ page ] );
+				m_model.set_query( "" );
 			}
 		}
 		m_model.cancel_capture( );
@@ -225,10 +260,12 @@ namespace p2sr::game_options {
 		if( m_handle == invalid_model || index >= page_count )
 			return false;
 
-		// Settings closes the list and the other pages first.
+		// Settings closes the list and the other pages first; the page
+		// starts at its first sub-section, as from the navigation.
 		m_settings->close( );
 		for( const char* screen : screen_ids )
 			m_ui->close( screen );
+		select_section( 0 );
 		return m_ui->open( screen_ids[ index ] );
 	}
 

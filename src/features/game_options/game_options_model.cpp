@@ -3,6 +3,7 @@
 #include "settings/settings_keys.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -29,7 +30,7 @@ namespace p2sr::game_options {
 			page_t          m_page;
 			option_kind_t   m_kind;
 			special_t       m_special;
-			const char*     m_heading;  // a heading row before it; may be null
+			const char*     m_section;  // its sub-section on the page; the options of one sit together
 			const char*     m_label;
 			const char*     m_description;
 			const char*     m_variable;  // the cvar, or the bind command
@@ -67,55 +68,56 @@ namespace p2sr::game_options {
 		    { 3840, 2160 },
 		};
 
-		// the stock options menus' options a runner needs, in their order.
+		// the stock options menus' options a runner needs, in their order,
+		// grouped into the sub-sections the navigation lists under each page.
 		// the cvar names were read from the shipped engine.dll's strings
 		// (mat_setvideomode takes width, height, windowed and an optional
 		// no-border flag); one the game doesn't have is left out.
 		const option_t options[]{
 		    // video
 		    { page_t::video, option_kind_t::choice, special_t::resolution, "Display", "Resolution", "The game's size in pixels.", "", 0, 0, 0, false, 0, true, nullptr, 0 },
-		    { page_t::video, option_kind_t::choice, special_t::display, nullptr, "Display mode", "Fullscreen, a window, or a window without a border.", "", 0, 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
-		    { page_t::video, option_kind_t::number, special_t::none, nullptr, "Brightness", "The display gamma: lower is darker.", "mat_monitorgamma", 1.6f, 2.6f, 0.1f, false, 1, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, nullptr, "FPS cap", "The highest frame rate the game draws at; 0 removes the cap.", "fps_max", 0.0f, 1000.0f, 10.0f, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::toggle, special_t::none, nullptr, "Vertical sync", "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, 1, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::choice, special_t::display, "Display", "Display mode", "Fullscreen, a window, or a window without a border.", "", 0, 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Brightness", "The display gamma: lower is darker.", "mat_monitorgamma", 1.6f, 2.6f, 0.1f, false, 1, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "FPS cap", "The highest frame rate the game draws at; 0 removes the cap.", "fps_max", 0.0f, 1000.0f, 10.0f, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::toggle, special_t::none, "Display", "Vertical sync", "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, 1, false, 0, true, nullptr, 0 },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anti-aliasing", "Smooths the edges of geometry.", "mat_antialias", 0, 0, 0, false, 0, true, antialias_choices, std::size( antialias_choices ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Anisotropic filtering", "Keeps textures sharp at steep angles.", "mat_forceaniso", 0, 0, 0, false, 0, true, aniso_choices, std::size( aniso_choices ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Shader detail", "The quality of lighting and surface shaders.", "gpu_level", 0, 0, 0, false, 0, true, four_levels, std::size( four_levels ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Effect detail", "Particles, decals and other effects.", "cpu_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
-		    { page_t::video, option_kind_t::choice, special_t::none, nullptr, "Model and texture detail", "The resolution of textures and models.", "gpu_mem_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
-		    { page_t::video, option_kind_t::toggle, special_t::none, nullptr, "Motion blur", "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, 1, false, 0, true, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, "View", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, 5.0f, false, 0, false, nullptr, 0 },
-		    { page_t::video, option_kind_t::number, special_t::none, nullptr, "Portal gun field of view", "How wide the portal gun is drawn, in degrees; the client keeps it through every load.", "cl_viewmodelfov", 40.0f, 90.0f, 5.0f, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anisotropic filtering", "Keeps textures sharp at steep angles.", "mat_forceaniso", 0, 0, 0, false, 0, true, aniso_choices, std::size( aniso_choices ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Shader detail", "The quality of lighting and surface shaders.", "gpu_level", 0, 0, 0, false, 0, true, four_levels, std::size( four_levels ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Effect detail", "Particles, decals and other effects.", "cpu_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
+		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Model and texture detail", "The resolution of textures and models.", "gpu_mem_level", 0, 0, 0, false, 0, true, three_levels, std::size( three_levels ) },
+		    { page_t::video, option_kind_t::toggle, special_t::none, "Quality", "Motion blur", "Blurs the view while it turns fast.", "mat_motion_blur_enabled", 0, 1, 1, false, 0, true, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Field of view", "Field of view", "How wide the view is, in degrees; the client keeps it through every load.", "cl_fov", 45.0f, 140.0f, 5.0f, false, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Field of view", "Portal gun field of view", "How wide the portal gun is drawn, in degrees; the client keeps it through every load.", "cl_viewmodelfov", 40.0f, 90.0f, 5.0f, false, 0, false, nullptr, 0 },
 		    // audio
 		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Master volume", "Every sound the game makes.", "volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::number, special_t::none, nullptr, "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::number, special_t::none, nullptr, "Voice volume", "Your coop partner's voice chat.", "voice_scale", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
-		    { page_t::audio, option_kind_t::toggle, special_t::none, nullptr, "Mute in the background", "No sound while the game window isn't focused.", "snd_mute_losefocus", 0, 1, 1, false, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::toggle, special_t::none, "Volume", "Mute in the background", "No sound while the game window isn't focused.", "snd_mute_losefocus", 0, 1, 1, false, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::number, special_t::none, "Voice", "Voice volume", "Your coop partner's voice chat.", "voice_scale", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
 		    // controls
 		    { page_t::controls, option_kind_t::number, special_t::none, "Mouse", "Mouse sensitivity", "How far the view turns for each count of the mouse.", "sensitivity", 0.01f, 20.0f, 0.05f, false, 2, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::toggle, special_t::invert, nullptr, "Invert mouse", "Moving the mouse forward looks down.", "m_pitch", 0, 1, 1, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::toggle, special_t::none, nullptr, "Raw input", "Reads the mouse directly, without the system's acceleration.", "m_rawinput", 0, 1, 1, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::toggle, special_t::invert, "Mouse", "Invert mouse", "Moving the mouse forward looks down.", "m_pitch", 0, 1, 1, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::toggle, special_t::none, "Mouse", "Raw input", "Reads the mouse directly, without the system's acceleration.", "m_rawinput", 0, 1, 1, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move forward", "", "+forward", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Move back", "", "+back", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Move left", "", "+moveleft", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Move right", "", "+moveright", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Jump", "", "+jump", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Duck", "", "+duck", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, "Actions", "Use", "Pick up and use things.", "+use", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Fire blue portal", "", "+attack", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Fire orange portal", "", "+attack2", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Zoom", "", "+zoom", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move back", "", "+back", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move left", "", "+moveleft", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Move right", "", "+moveright", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Jump", "", "+jump", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Movement", "Duck", "", "+duck", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire blue portal", "", "+attack", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Portal gun", "Fire orange portal", "", "+attack2", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Use", "Pick up and use things.", "+use", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Interaction", "Zoom", "", "+zoom", 0, 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Ping", "", "+mouse_menu", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Gestures", "", "+mouse_menu_taunt", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Remote view", "Your partner's view.", "+remote_view", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Voice chat", "", "+voicerecord", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Chat", "", "say", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Team chat", "", "say_team", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Gestures", "", "+mouse_menu_taunt", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Remote view", "Your partner's view.", "+remote_view", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Voice chat", "", "+voicerecord", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Chat", "", "say", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Coop", "Team chat", "", "say_team", 0, 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick save", "", "save_quick", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Quick load", "", "load_quick", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Pause", "", "pause", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Screenshot", "", "jpeg", 0, 0, 0, false, 0, false, nullptr, 0 },
-		    { page_t::controls, option_kind_t::key, special_t::none, nullptr, "Console", "", "toggleconsole", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Quick load", "", "load_quick", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Pause", "", "pause", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Screenshot", "", "jpeg", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::controls, option_kind_t::key, special_t::none, "Game", "Console", "", "toggleconsole", 0, 0, 0, false, 0, false, nullptr, 0 },
 		};
 
 		constexpr std::size_t options_size = std::size( options );
@@ -303,28 +305,82 @@ namespace p2sr::game_options {
 		build( );
 	}
 
+	bool GameOptionsModel::matches( std::size_t index ) const noexcept {
+		const option_t& option = options[ index ];
+		return !m_query[ 0 ] || contains_without_case( option.m_label, m_query ) || contains_without_case( option.m_description, m_query ) ||
+		       contains_without_case( option.m_section, m_query ) || contains_without_case( option.m_variable, m_query );
+	}
+
+	void GameOptionsModel::set_query( const char* query ) {
+		copy_text( m_query, query ? query : "" );
+		build( );
+	}
+
+	std::int32_t GameOptionsModel::find_section( page_t page, const char* label ) const noexcept {
+		for( std::size_t index = 0; label && index < m_section_count; ++index ) {
+			if( m_sections[ index ].m_page == static_cast< std::int32_t >( page ) && std::strcmp( m_sections[ index ].m_label, label ) == 0 )
+				return m_sections[ index ].m_index;
+		}
+
+		return -1;
+	}
+
+	std::size_t GameOptionsModel::matching_rows( page_t page ) const noexcept {
+		std::size_t count{ };
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			if( m_rows[ index ].m_page == static_cast< std::int32_t >( page ) && !m_rows[ index ].m_heading )
+				++count;
+		}
+
+		return count;
+	}
+
 	void GameOptionsModel::build( ) {
-		m_count = 0;
+		m_count         = 0;
+		m_section_count = 0;
+		const option_t* section_start{ };   // the first shown option of the section being listed
+		const option_t* heading_start{ };   // the same, for the section whose heading is the last one in the rows
+		std::int32_t    page_sections[ page_count ]{ };
 		for( std::size_t index = 0; index < options_size && m_count < max_rows; ++index ) {
 			const option_t& option = options[ index ];
 			const value_t&  value  = m_values[ index ];
 			if( !value.m_present )
 				continue;
 
-			// a heading goes before the first shown option of its group.
-			if( option.m_heading && m_count < max_rows - 1 ) {
+			// a sub-section starts with its first shown option, whatever the
+			// search: the navigation lists it all the same.
+			const auto page = static_cast< std::size_t >( option.m_page );
+			if( !section_start || section_start->m_page != option.m_page || std::strcmp( section_start->m_section, option.m_section ) != 0 ) {
+				section_start = &option;
+				if( m_section_count < max_sections ) {
+					option_section_t& section = m_sections[ m_section_count++ ];
+					section                   = { };
+					section.m_index           = page_sections[ page ]++;
+					section.m_page            = static_cast< std::int32_t >( option.m_page );
+					copy_text( section.m_label, option.m_section );
+				}
+			}
+			if( !matches( index ) )
+				continue;
+
+			// a heading goes before the first listed option of its sub-section.
+			const std::int32_t section = page_sections[ page ] - 1;
+			if( heading_start != section_start && m_count < max_rows - 1 ) {
+				heading_start         = section_start;
 				option_row_t& heading = m_rows[ m_count++ ];
 				heading               = { };
 				heading.m_id          = -1;
 				heading.m_page        = static_cast< std::int32_t >( option.m_page );
+				heading.m_section     = section;
 				heading.m_heading     = true;
-				copy_text( heading.m_label, option.m_heading );
+				copy_text( heading.m_label, option.m_section );
 			}
 
 			option_row_t& row = m_rows[ m_count++ ];
 			row               = { };
 			row.m_id          = static_cast< std::int32_t >( index );
 			row.m_page        = static_cast< std::int32_t >( option.m_page );
+			row.m_section     = section;
 			row.m_kind        = static_cast< std::int32_t >( option.m_kind );
 			row.m_number      = value.m_value;
 			row.m_minimum     = option.m_minimum;
@@ -568,12 +624,11 @@ namespace p2sr::game_options {
 		float value = static_cast< float >( parsed );
 		switch( option.m_kind ) {
 		case option_kind_t::number:
-			// a percent row is typed as a percent.
+			// a percent row is typed as a percent; a value past an end is
+			// moved to it, as the client's own settings do.
 			if( option.m_percent )
 				value /= 100.0f;
-			if( value < option.m_minimum - 0.0001f || value > option.m_maximum + 0.0001f )
-				return false;
-			return apply( index, value );
+			return apply( index, std::clamp( value, option.m_minimum, option.m_maximum ) );
 
 		case option_kind_t::toggle:
 			if( option.m_special == special_t::invert )
