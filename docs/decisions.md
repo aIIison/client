@@ -14,6 +14,11 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Console arrows walk the suggestions
+**Decision:** while the console shows suggestions for what's typed, the arrow keys move through
+them, the same way Tab does.
+**Means:** Down picks the next suggestion and Up the one before. With nothing typed, or while a
+line from the history is shown, Up and Down browse the history as before.
 ### 2026-12-01 · maintainer · The coop invite list gets room and profile pictures
 **Decision:** the coop lobby's list of friends to invite has to read cleanly: every row keeps its
 own height with space around it, shows the friend's Steam profile picture, and has an Invite
