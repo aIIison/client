@@ -30,6 +30,18 @@ save starts are on whenever the files are there; a build without them greys the 
 says it is missing. THIRD_PARTY_NOTICES.md credits the authors (Mlugg, Canteven) and names the
 sources.
 
+### 2026-12-01 · maintainer · Coop level timing approved; run mode follows the speedrun rules
+**Decision:** two calls. First, the contract change for coop level timing (#392) is approved:
+two events are appended for the moment a coop level's players get their screens back and the
+moment its end video starts. Second, run mode allows exactly what the main game's speedrun
+rules allow. The chapter variables (Betsrighter, the crouch fly in chapter 9) and Solo Co-op's
+robot switch are legal in a run when they are applied the way the rules and their srconfigs
+apply them; anything past that stays practice only.
+**Means:** [#395](https://github.com/aIIison/client/issues/395) appends
+`coop_level_resume` and `coop_level_transition` to `core/events.h` and the event table in
+`docs/contracts.md`, fired by the engine bridge ([docs/re/coop.md](re/coop.md), "Coop level
+timing"). The rules call shapes the variable and Solo Co-op work in #401 and #402.
+
 ### 2026-12-01 · maintainer · Modpacks start now, practice only
 **Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.
 The first step settles the engine questions and ships modpack folders, their order and a

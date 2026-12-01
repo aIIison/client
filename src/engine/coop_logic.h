@@ -80,6 +80,39 @@ namespace p2sr {
 		return static_cast< std::int32_t >( handle & 0xffffu );
 	}
 
+	// the commands and the variable that time a coop level (#395,
+	// docs/re/coop.md "Coop level timing"); all three are client.dll's.
+	inline constexpr const char* coop_transition_video_command{ "playvideo_end_level_transition" };
+	inline constexpr const char* coop_transition_fadeout_command{ "stop_transition_videos_fadeout" };
+	inline constexpr const char* coop_primary_fullscreen_variable{ "ss_force_primary_fullscreen" };
+
+	// the order of those within a level: the level resumes the first time
+	// the variable is set to 0 after the fadeout, and its transition is the
+	// first transition video. timed: a coop session out of challenge mode;
+	// otherwise nothing is reported. nothing here allocates.
+	class CoopLevelTracker {
+	public:
+		// the level ended (map change, restart, disconnect): the next one
+		// starts over.
+		void level_end( ) noexcept;
+
+		// stop_transition_videos_fadeout ran.
+		void fadeout( ) noexcept;
+
+		// ss_force_primary_fullscreen was set to value. true: the level
+		// resumes now.
+		bool fullscreen( std::int32_t value, bool timed ) noexcept;
+
+		// playvideo_end_level_transition ran. true: the level's transition
+		// starts now.
+		bool transition( bool timed ) noexcept;
+
+	private:
+		bool m_faded{ };
+		bool m_resumed{ };
+		bool m_transitioned{ };
+	};
+
 	// knows whether the partner runs P2SR. the host reads its guest's
 	// setting and says hello once it knows; the guest waits for the hello
 	// and takes the partner for stock when none came in stock_after_seconds
