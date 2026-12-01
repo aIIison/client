@@ -73,6 +73,7 @@ namespace p2sr {
 			remove_stylesheet,
 			add_font,
 			hud_anchor,
+			probe,
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -203,6 +204,15 @@ namespace p2sr {
 		// hidden game's frame rate swings from thousands to a handful.
 		void request_capture( const char* path, std::uint32_t delay_ms );
 
+		// the game tests' click check (#277): the next frame writes a report of
+		// the documents shown, top first, and, for every clickable element
+		// (data-event-click) of the open screen, what a click at its centre
+		// lands on. click names an element by its action ("play()") to click
+		// there through RmlUi the way the mouse does; empty clicks none.
+		// probe_report( ) hands the report over once.
+		void request_probe( const char* screen, const char* click );
+		bool probe_report( std::string& report );
+
 		// also send RmlUi's warnings and errors here (ui_sandbox prints them).
 		using log_fn_t = void ( * )( const char* line );
 		static void set_log_sink( log_fn_t sink ) noexcept;
@@ -298,6 +308,7 @@ namespace p2sr {
 		bool        visible( ) const noexcept;
 		void        place_hud( hud_t& element ) const;
 		bool        measure_hud( );
+		void        probe( const std::string& id, const std::string& click );
 
 		std::mutex                  m_frame_mutex;    // held while a frame runs
 		std::mutex                  m_command_mutex;  // guards m_commands
@@ -340,7 +351,8 @@ namespace p2sr {
 			std::chrono::steady_clock::time_point m_due{ };  // set when it reaches the front
 		};
 
-		std::vector< capture_t > m_captures;  // guarded by m_command_mutex
+		std::vector< capture_t > m_captures;      // guarded by m_command_mutex
+		std::string              m_probe_report;  // guarded by m_command_mutex
 		std::atomic_bool         m_capture_pending{ };
 
 		// what hud_size( ) answers from: written by the render thread (with

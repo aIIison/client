@@ -1418,6 +1418,23 @@ namespace p2sr {
 			const bool done = g_client.m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
 			console_print( done ? "[p2sr] playback: %s %s\n" : "[p2sr] playback: %s %s didn't run\n", command.Arg( 1 ), command.Arg( 2 ) );
 		} );
+		// p2sr_ui_probe <screen> [action]: what clicks on the screen's
+		// elements reach, and a click on the element with that action
+		// ("play()"), for the game tests (tests/game/demo_menu.cfg); the
+		// report comes with the next p2sr_ui_probe, after a frame ran it.
+		client.m_engine.add_command( "p2sr_ui_probe", "Check what clicks on an open screen reach: p2sr_ui_probe <screen> [action to click]; without a screen, print the last report.", []( const sdk::CCommand& command ) {
+			std::string report;
+			if( UiBackend::instance( ).probe_report( report ) ) {
+				for( std::size_t start = 0, end; start < report.size( ); start = end + 1 ) {
+					end = report.find( '\n', start );
+					console_print( "%s\n", report.substr( start, end - start ).c_str( ) );
+					if( end == std::string::npos )
+						break;
+				}
+			}
+			if( command.ArgC( ) > 1 )
+				UiBackend::instance( ).request_probe( command.Arg( 1 ), command.Arg( 2 ) );
+		} );
 		client.m_engine.add_command( "p2sr_cm_watch_latest", "Watch the newest recorded demo through the challenge mode browser's watch flow.", []( const sdk::CCommand& ) {
 			demo_t            newest{ };
 			const std::size_t count  = g_client.m_store.demos( nullptr, &newest, 1 );
