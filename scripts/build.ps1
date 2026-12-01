@@ -14,7 +14,10 @@ try {
     & cmake --preset $configure
     if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
     # --parallel also builds independent projects at once; MSBuild otherwise runs them in turn.
-    & cmake --build --preset $build --parallel
+    # Ninja (Linux) stops at the first failed file unless told to keep going; a CI run should
+    # list every error at once.
+    $keepGoing = if ($IsLinux) { @('--', '-k', '0') } else { @() }
+    & cmake --build --preset $build --parallel @keepGoing
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
     if (-not $SkipTests) {
         & ctest --preset $build

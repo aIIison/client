@@ -724,10 +724,13 @@ namespace p2sr::tests {
 			}
 
 			// the Windows values are exactly these (the layout entries aside).
+			// the table in use is the Windows one when its patch is Windows'
+			// pop eax; nop; Linux has its own values (docs/re/fov.md).
 			const game::fixes_signatures_t& windows = game::portal2_fixes_signatures( );
-			if( windows.fov_write && ( std::strcmp( windows.fov_write, signatures.fov_write ) != 0 || std::strcmp( windows.fov_cvar_ref, signatures.fov_cvar_ref ) != 0 ||
-			                           windows.xref_fov_cvar_name != 17 || windows.xref_fov_cvar_ref != 22 || windows.xref_fov_write_ref != 2 ||
-			                           windows.fov_write_call != 24 || windows.fov_search_length != 0x400 ) )
+			if( windows.fov_write && windows.fov_write_skip && std::strcmp( windows.fov_write_skip, "58 90" ) == 0 &&
+			    ( std::strcmp( windows.fov_write, signatures.fov_write ) != 0 || std::strcmp( windows.fov_cvar_ref, signatures.fov_cvar_ref ) != 0 ||
+			      windows.xref_fov_cvar_name != 17 || windows.xref_fov_cvar_ref != 22 || windows.xref_fov_write_ref != 2 ||
+			      windows.fov_write_call != 24 || windows.fov_search_length != 0x400 ) )
 				return false;
 
 			{
