@@ -13,9 +13,9 @@
 
 namespace p2sr::ghost {
 	namespace {
-		// the player's eyes over its feet while ducked (standing:
-		// demos::standing_eye_height), and the ghost's middle, where its
-		// distance is measured to.
+		// the player's eyes over its feet standing and ducked, and the
+		// ghost's middle, where its distance is measured to.
+		constexpr float standing_eye_height{ 64.0f };
 		constexpr float ducked_eye_height{ 28.0f };
 		constexpr float ghost_middle{ 36.0f };
 	}
@@ -419,7 +419,7 @@ namespace p2sr::ghost {
 		if( state.m_player.m_known ) {
 			const vector_t& player = state.m_player.m_position;
 			const float     dx = position.m_x - player.m_x, dy = position.m_y - player.m_y;
-			const float     dz = position.m_z + ghost_middle - ( player.m_z + ( state.m_player.m_ducked ? ducked_eye_height : demos::standing_eye_height ) );
+			const float     dz = position.m_z + ghost_middle - ( player.m_z + ( state.m_player.m_ducked ? ducked_eye_height : standing_eye_height ) );
 			opacity            = ghost_opacity( std::sqrt( dx * dx + dy * dy + dz * dz ) );
 		}
 

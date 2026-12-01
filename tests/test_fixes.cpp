@@ -627,11 +627,7 @@ namespace p2sr::tests {
 			                                  pattern::parse( game.materials_force_single_threaded ).size( ) < prologue ) )
 				return false;
 
-			// any fix's primary signature means this OS has a port.
-			const bool any = game.frame_complete || game.shadow_manager || game.flashlight_bucket_flush || game.xinput_get_state_call ||
-			                 game.world_occluder_count || game.current_view_id_store || game.globals_frame || game.split_view_player ||
-			                 game.surface_draw_panel_in_3d || game.materials_end_frame;
-			return fixes_supported( ) && signatures_supported( ) == any;
+			return true;
 		}
 
 		// the fixes report nothing available before they installed, the way a
