@@ -26,9 +26,14 @@ Evidence bundles (gitignored): `research/rea/coop_lobby_matchmaking.evidence.jso
 `research/rea/coop_lobby_client.evidence.json`. Evidence ids below are the first 12 hex digits
 of REA's `ev_...` ids.
 
-Linux: none of this is checked on Linux. `signatures_linux.cpp` leaves every coop lobby field
-empty, so `MatchLobby::supported( )` is false there and the stock lobby stays. The port is
-#219, which lists what GCC's vtables may change.
+Linux (#219): checked in IDA 9 (idalib) on `portal2/bin/linux32/matchmaking.so`
+(`7d3ada29db7fc7e4`, first 16), `bin/linux32/libvstdlib.so` (`e75a31ddabdd225d`) and
+`bin/linux32/libsteam_api.so` (`43fc556d8255dd17`); REA's Ghidra provider reads only PE files
+on this host. Every slot is the Windows one except the Steam callback's two `Run` overloads,
+which GCC keeps in declaration order. Each section has a **Linux** line. In the game (WSL,
+Xvfb, hidden and muted, through `p2sr`) `tests/game/coop_lobby.cfg` passes: connected with
+Steam, hosts `mp_coop_doors` with a Steam lobby, moves it to `mp_coop_race_2`, refuses Start
+without a partner, and leaves.
 
 ## How the lobby uses the game
 
@@ -59,7 +64,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 
 ### match_framework_interface
 
-- **Module:** `matchmaking.dll` (Windows); `matchmaking.so` (Linux, unverified, #219)
+- **Module:** `matchmaking.dll` (Windows); `matchmaking.so` (Linux, #219)
 - **Function:** the match framework, `IMatchFramework`, exported through `CreateInterface` as
   `MATCHFRAMEWORK_001`. Vtable `0x10043ac4`: slots 0 to 7 are `IAppSystem`, 8 `RunFrame`
   (`0x10010a70`), 10 `GetEventsSubscription` (returns the `CMatchEventsSubscription` object at
@@ -70,7 +75,13 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `session` (#143). Fields `match_framework_interface`, `match_framework_{events, session,
   create, match, close}_slot` = 10, 12, 15, 16, 18.
 - **Signature (Windows):** n/a: interface name and slots.
-- **Signature (Linux):** none yet, port issue #219.
+- **Signature (Linux):** the same slots. `CMatchFramework`'s primary vtable is `0x864d4`
+  (offset 0, typeinfo `0x864ac`): 10 (`0x3bcc0`) returns the events subscription object, 12
+  (`0x3bef0`) returns `this+8`, 15 (`0x3bf00`) creates an offline or online session from
+  `system/network` and closes the old one through slot 18, 16 (`0x3bfb0`) handles
+  `joinsession` / `joininvitesession`, 18 (`0x3c090`) destroys the session and broadcasts
+  `OnMatchSessionUpdate state closed`. No destructor pair: `IAppSystem` has no virtual
+  destructor.
 - **Matches:** n/a.
 - **How found:** the string `MATCHFRAMEWORK_001` leads to the interface registration and the
   vtable. Each slot's body was decompiled: `CreateSession` reads `system/network` and makes
@@ -97,7 +108,9 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   deletes the event, queueing it if a broadcast is already running. So a sink must not keep the
   event after `OnEvent` returns.
 - **Used by:** `MatchLobby::connect` / `remove`, the sink `MatchLobby::OnEvent` (one-slot vtable).
-- **Signature (Windows / Linux):** n/a; Linux #219.
+- **Signature (Windows / Linux):** n/a. **Linux:** `CMatchEventsSubscription`'s vtable
+  (`0x8c498`): slot 0 (`0x5e420`) adds a sink or counts it again, slot 1 (`0x5e130`) counts it
+  down and removes it at 0; the framework broadcasts through slot 2 (`+8`).
 - **Matches:** n/a.
 - **How found:** `GetEventsSubscription`'s object `0x10065630` and its vtable; the three bodies decompiled.
 - **Evidence:** `ev_6a8cdd2b1697`.
@@ -117,7 +130,11 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   key, or `run local`, runs locally (`0x10015440`), where `Start` in the lobby state goes to
   `0x100144f0` and starts the game; otherwise it broadcasts `Command::<name>` from a copy).
 - **Used by:** `MatchLobby::refresh`, `read_session`, `host` (change of map), `start`.
-- **Signature (Windows / Linux):** n/a; Linux #219.
+- **Signature (Windows / Linux):** n/a. **Linux:** `CMatchSessionOfflineCustom`'s vtable
+  (`0x87044`): 0 `GetSessionSystemData` (`0x3e940`, null offline), 1 `GetSessionSettings`
+  (`0x3dba0`, `this+8`), 2 `UpdateSessionSettings` (`0x3dbf0`, applies the update to the
+  settings), 3 `Command` (`0x3e4e0`, `Start` and the broadcast `Command::%s`). No destructor
+  pair at the top.
 - **Matches:** n/a.
 - **How found:** `GetMatchSession` returns the session; its vtables were found from the
   constructors that `CreateSession` and `MatchSession` call. Each slot decompiled.
@@ -212,7 +229,12 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   is why the client reads values itself (`key_text`, `key_integer`, `key_uint64`).
 - **Used by:** `src/engine/key_values.*`; `MatchLobby::connect` (fields
   `key_values_system_export`, `key_values_symbol_slot` = 3, `key_values_name_slot` = 4,
-  `key_values_symbol_case_slot` = 9). vstdlib's module name is the engine's existing
+  `key_values_symbol_case_slot` = 9; the same on Linux, #219: `KeyValuesSystem( )` returns
+  `0x64680`, `CKeyValuesSystem`'s vtable `0x46550` has 0 `RegisterSizeofKeyValues`, 3
+  `GetSymbolForString( name, create )` (`0x22a70`), 4 `GetStringForSymbol` (`0x22a30`) and 9
+  `GetSymbolForStringCaseSensitive` (`0x22cb0`), no destructor; `matchmaking.so` allocates
+  `KeyValues` as 36 bytes and its constructor (`0x280c0`) writes the case-sensitive symbol's
+  upper 16 bits at `+18`, as `key_values_t` reads them). vstdlib's module name is the engine's existing
   `vstdlib_module`.
 - **Signature:** n/a (export and slots).
 - **Matches:** n/a.
@@ -245,7 +267,13 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `SteamAPI_UnregisterCallback`. It lists a friend's invite in the lobby's Invites section; the
   stock `GameLobbyJoinRequested_t` listener still handles the overlay's accept.
 - **Signature (Windows):** n/a (slots 0 / 1 / 2 as above).
-- **Signature (Linux):** none yet, #219 (GCC keeps declaration order, so expected 1 / 0 / 2).
+- **Signature (Linux):** `steam_callback_run_slot = 0`, `steam_callback_run_result_slot = 1`,
+  `steam_callback_size_slot = 2` (#219). `matchmaking.so`'s
+  `CCallbackManual< CMatchSteamInviteListener, GameLobbyJoinRequested_t >` vtable (`0x86920`):
+  0 `Run( data )` (`0x3c350`, calls the listener's member function), 1 `Run( data,
+  io_failure, call )` (`0x3c4c0`, calls slot 0's function), 2 `GetCallbackSizeBytes`
+  (`0x3c380`, returns 16), then the two destructors (3, 4), which Steam doesn't call. The
+  `CCallbackImpl< 16 >` vtable (`0x86904`) has the same order with slot 0 pure.
 - **Matches:** n/a.
 - **How found:** REA's string search finds the listener's RTTI type name; from its type
   descriptor to the complete object locator and the vtable that follows it, then the three
@@ -260,7 +288,8 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 
 ### Steam flat API exports
 
-- **Module:** `steam_api.dll` (Windows); `libsteam_api.so` (Linux, #219)
+- **Module:** `steam_api.dll` (Windows); `libsteam_api.so` (Linux, #219: every name above is
+  a defined dynamic symbol, `nm -D --defined-only`, once each)
 - **Function:** `SteamAPI_SteamFriends_v017`, `SteamAPI_SteamMatchmaking_v009`,
   `SteamAPI_SteamUtils_v010`, `SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog`,
   `_GetFriendCount`, `_GetFriendByIndex`, `_GetFriendPersonaName`, `_GetFriendPersonaState`,

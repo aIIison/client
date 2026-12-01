@@ -1,14 +1,17 @@
 #include "ui_backend.h"
 
+#include "commit_field.h"
 #include "files.h"
 #include "os.h"
 #include "screen_input.h"
+#include "text_hit.h"
 
 #include <RmlUi/Core.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -17,7 +20,7 @@
 namespace p2sr {
 	// screen_input.h spells RmlUi's key identifiers without its headers.
 	static_assert( ui_key::space == Rml::Input::KI_SPACE && ui_key::digit_0 == Rml::Input::KI_0 && ui_key::digit_9 == Rml::Input::KI_9 && ui_key::a == Rml::Input::KI_A &&
-	               ui_key::z == Rml::Input::KI_Z && ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
+	               ui_key::v == Rml::Input::KI_V && ui_key::x == Rml::Input::KI_X && ui_key::z == Rml::Input::KI_Z && ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
 	               ui_key::numpad_enter == Rml::Input::KI_NUMPADENTER && ui_key::tab == Rml::Input::KI_TAB && ui_key::enter == Rml::Input::KI_RETURN &&
 	               ui_key::escape == Rml::Input::KI_ESCAPE && ui_key::page_up == Rml::Input::KI_PRIOR && ui_key::page_down == Rml::Input::KI_NEXT &&
 	               ui_key::end == Rml::Input::KI_END && ui_key::home == Rml::Input::KI_HOME && ui_key::up == Rml::Input::KI_UP && ui_key::down == Rml::Input::KI_DOWN &&
@@ -109,6 +112,7 @@ namespace p2sr {
 		// live as long as the process: RmlUi keeps the pointers until Shutdown.
 		SystemInterface* g_system{ };
 		FileInterface*   g_files{ };
+		TextHitEvents*   g_events{ };
 
 		// the toast container, styled by the theme's .toasts and .toast.
 		constexpr const char* toast_rml{
@@ -420,6 +424,11 @@ namespace p2sr {
 		if( !m_render )
 			m_render = std::make_unique< D3d9RenderInterface >( );
 		m_render->set_device( device );
+		m_render->set_fade_source(
+		    []( void* context, const void* document ) {
+			    return static_cast< const UiBackend* >( context )->fade_opacity( document );
+		    },
+		    this );
 		m_folder = ui_folder ? ui_folder : "";
 		if( !m_folder.empty( ) && m_folder.back( ) != '/' )
 			m_folder += '/';
@@ -435,6 +444,10 @@ namespace p2sr {
 			Rml::SetRenderInterface( m_render.get( ) );
 			if( !Rml::Initialise( ) )
 				return false;
+			// after Initialise, which puts its default in place.
+			if( !g_events )
+				g_events = new TextHitEvents{ };
+			Rml::Factory::RegisterEventInstancer( g_events );
 
 			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );
 			if( !m_context ) {
@@ -451,12 +464,14 @@ namespace p2sr {
 		}
 
 		m_window = window;
-		if( window )
+		if( window ) {
+			os::set_window_icon( window );
 			os::subscribe_window_input(
 			    window, []( void* context, const os::input_event_t& event ) {
 				    return static_cast< UiBackend* >( context )->push_input( event );
 			    },
 			    this );
+		}
 
 		m_attached.store( true, std::memory_order_release );
 
@@ -470,6 +485,7 @@ namespace p2sr {
 
 		// the stylesheets are RmlUi's: let them go before it shuts down.
 		m_screens.clear( );
+		m_fading = 0;
 		m_hud.clear( );
 		m_stylesheets.clear( );
 		m_toast_style.reset( );
@@ -497,7 +513,7 @@ namespace p2sr {
 	}
 
 	bool UiBackend::visible( ) const noexcept {
-		if( !m_toasts.empty( ) || m_open_screens.load( std::memory_order_relaxed ) > 0 )
+		if( !m_toasts.empty( ) || m_fading > 0 || m_open_screens.load( std::memory_order_relaxed ) > 0 )
 			return true;
 		if( !m_hud_visible.load( std::memory_order_relaxed ) )
 			return false;
@@ -552,6 +568,7 @@ namespace p2sr {
 			m_width  = width;
 			m_height = height;
 			m_context->SetDimensions( { width, height } );
+			m_backdrop_wanted = m_backdrop_wanted || m_open_screens.load( std::memory_order_relaxed ) > 0;
 			m_context->SetDensityIndependentPixelRatio( ui_dp_ratio( height ) );
 		}
 
@@ -569,6 +586,8 @@ namespace p2sr {
 		const bool timed  = m_capture_pending.load( std::memory_order_acquire );
 		const auto before = timed ? std::chrono::steady_clock::now( ) : std::chrono::steady_clock::time_point{ };
 		if( documents ) {
+			if( m_fading > 0 )
+				update_fades( );
 			m_context->Update( );
 			// an anchored element that changed size moved: laid out again
 			// before drawing, so it never shows a frame out of place.
@@ -576,6 +595,15 @@ namespace p2sr {
 				m_context->Update( );
 		}
 		if( m_render->begin_frame( width, height ) ) {
+			// before anything of ours is drawn, the back buffer holds only the
+			// game's frame.
+			if( m_backdrop_wanted ) {
+				m_backdrop_wanted  = false;
+				const auto started = std::chrono::steady_clock::now( );
+				m_render->capture_backdrop( );
+				const auto duration = std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - started ).count( );
+				m_backdrop_us.store( static_cast< std::uint32_t >( duration ), std::memory_order_relaxed );
+			}
 			m_render->draw_lines( lines, line_count );
 			if( documents )
 				m_context->Render( );
@@ -601,6 +629,136 @@ namespace p2sr {
 				m_capture_pending.store( !m_captures.empty( ), std::memory_order_release );
 			}
 		}
+	}
+
+	// --- screen fades (#260) ---
+	// a fading screen's document carries the render interface's fade filter:
+	// RmlUi draws it into a layer, which is composited with the screen's
+	// opacity of the moment. nothing is restyled or rebuilt while it fades,
+	// and a screen that isn't fading carries no filter and costs nothing.
+	namespace {
+		double fade_clock( ) noexcept {
+			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
+		}
+
+		class FadeFilter final : public Rml::Filter {
+		public:
+			Rml::CompiledFilter CompileFilter( Rml::Element* element ) const override {
+				return element->GetRenderManager( )->CompileFilter( D3d9RenderInterface::fade_filter, Rml::Dictionary{ { "document", Rml::Variant( static_cast< void* >( element ) ) } } );
+			}
+		};
+
+		class FadeFilterInstancer final : public Rml::FilterInstancer {
+		public:
+			Rml::SharedPtr< Rml::Filter > InstanceFilter( const Rml::String&, const Rml::PropertyDictionary& ) override {
+				static const Rml::SharedPtr< Rml::Filter > filter = std::make_shared< FadeFilter >( );
+				return filter;
+			}
+		};
+
+		// the filter property, made once.
+		const Rml::Property& fade_property( ) {
+			static FadeFilterInstancer instancer;
+			static const Rml::Property property{
+			    Rml::FiltersPtr{ std::make_shared< const Rml::FilterDeclarationList >( Rml::FilterDeclarationList{ { { D3d9RenderInterface::fade_filter, &instancer, {} } }, D3d9RenderInterface::fade_filter } ) },
+			    Rml::Unit::FILTER };
+
+			return property;
+		}
+	}
+
+	// input: a screen takes it the moment it opens, even while it fades in,
+	// and is closed the moment it closes: RmlUi hides it, so its hide
+	// handlers run and focus moves on as before. only then is it drawn
+	// again to fade out, out of the mouse's reach. this is all the input
+	// handling fades add.
+	//
+	// pages of one screen (Settings' categories: the body's screen-group
+	// attribute) switch in place: a page that opens while another of its
+	// group fades out after closing (the switch closes the one and opens
+	// the other) replaces it at once, with no fade either way, so nothing
+	// behind them shows through (#310).
+	void UiBackend::show_screen( screen_t& screen ) {
+		screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+		screen.m_document->Show( );
+		screen.m_open     = true;
+		m_backdrop_wanted = true;
+
+		const Rml::String group = screen.m_document->GetAttribute< Rml::String >( "screen-group", "" );
+		bool              swap{ };
+		for( screen_t& other : m_screens ) {
+			if( group.empty( ) || &other == &screen || other.m_open || !other.m_fading || !other.m_document ||
+			    other.m_document->GetAttribute< Rml::String >( "screen-group", "" ) != group )
+				continue;
+
+			end_fade( other );
+			swap = true;
+		}
+		if( !swap ) {
+			start_fade( screen, 1.0f );
+			return;
+		}
+
+		m_fade_now = fade_clock( );
+		screen.m_fade.settle( 1.0f, m_fade_now );
+		if( screen.m_fading )
+			end_fade( screen );
+	}
+
+	void UiBackend::hide_screen( screen_t& screen ) {
+		screen.m_document->Hide( );
+		screen.m_open = false;
+		screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
+		screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Visible ) );
+		start_fade( screen, 0.0f );
+	}
+
+	void UiBackend::start_fade( screen_t& screen, float target ) {
+		m_fade_now = fade_clock( );
+		screen.m_fade.start( target, m_fade_now );
+		if( screen.m_fading )
+			return;
+
+		screen.m_document->SetProperty( Rml::PropertyId::Filter, fade_property( ) );
+		screen.m_fading = true;
+		++m_fading;
+	}
+
+	// the filter goes, and a closed screen is hidden.
+	void UiBackend::end_fade( screen_t& screen ) {
+		screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
+		if( !screen.m_open ) {
+			screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
+			screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+		}
+		screen.m_fading = false;
+		--m_fading;
+	}
+
+	// once a frame while a screen fades: the time its opacity is read at,
+	// and the fades that are done end.
+	void UiBackend::update_fades( ) {
+		m_fade_now = fade_clock( );
+		for( screen_t& screen : m_screens ) {
+			if( screen.m_fading && screen.m_fade.done( m_fade_now ) )
+				end_fade( screen );
+		}
+
+		// the last screen has faded out: the blurred game frame (#246) goes
+		// with it, not before, so a closing pause menu keeps its blur.
+		if( m_fading == 0 && m_open_screens.load( std::memory_order_relaxed ) == 0 ) {
+			m_render->release_backdrop( );
+			m_backdrop_wanted = false;
+		}
+	}
+
+	float UiBackend::fade_opacity( const void* document ) const noexcept {
+		for( const screen_t& screen : m_screens ) {
+			if( screen.m_document == document )
+				return screen.m_fade.opacity( m_fade_now );
+		}
+
+		return 1.0f;
 	}
 
 	void UiBackend::place_hud( hud_t& element ) const {
@@ -742,7 +900,8 @@ namespace p2sr {
 	// at its centre hits. render thread, test runs only.
 	void UiBackend::probe( const std::string& id, const std::string& click ) {
 		std::string report = "[p2sr] ui probe " + id + ": input " + ( wants_input( ) ? "to the UI" : "to the game" ) + ", " +
-		                     std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) + " screens open\n";
+		                     std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) + " screens open, backdrop " +
+		                     ( m_render->backdrop_ready( ) ? "blurred in " + std::to_string( backdrop_us( ) ) + " us" : std::string( "none" ) ) + "\n";
 		const auto name = [ & ]( const Rml::ElementDocument* document ) -> std::string {
 			for( const screen_t& screen : m_screens ) {
 				if( screen.m_document == document )
@@ -774,6 +933,16 @@ namespace p2sr {
 			clickable_elements( screen->m_document, clickable );
 			std::size_t   reached{ };
 			Rml::Vector2f target{ -1.0f, -1.0f };
+
+			// "wheel <action> <notches>" turns the mouse wheel over that
+			// element instead of clicking it: a list scrolls (#314).
+			std::string action_wanted = click;
+			float       notches{ };
+			if( click.rfind( "wheel ", 0 ) == 0 ) {
+				const std::size_t last = click.find_last_of( ' ' );
+				action_wanted          = click.substr( 6, last > 6 ? last - 6 : 0 );
+				notches                = static_cast< float >( std::atof( click.c_str( ) + last + 1 ) );
+			}
 			for( Rml::Element* element : clickable ) {
 				const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) + element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
 				Rml::Element*       hit    = m_context->GetElementAtPoint( centre );
@@ -783,13 +952,18 @@ namespace p2sr {
 				reached += inside ? 1 : 0;
 				const Rml::String action = element->GetAttribute< Rml::String >( "data-event-click", "" );
 				report += "[p2sr] ui probe   " + action + ( inside ? ": reached" : ": blocked by " + name( hit ? hit->GetOwnerDocument( ) : nullptr ) + " " + ( hit ? hit->GetAddress( ) : "" ) ) + "\n";
-				if( target.x < 0.0f && !click.empty( ) && action == click )
+				if( target.x < 0.0f && !action_wanted.empty( ) && action == action_wanted )
 					target = centre;
 			}
 			report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) + " clickable elements reached\n";
+			report += probe_text_fields( screen->m_document, click );
 
 			// the first element with that action, clicked where the mouse would.
-			if( target.x >= 0.0f ) {
+			if( target.x >= 0.0f && notches != 0.0f ) {
+				report += "[p2sr] ui probe   turned the wheel over " + action_wanted + "\n";
+				m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
+				m_context->ProcessMouseWheel( notches, 0 );
+			} else if( target.x >= 0.0f ) {
 				report += "[p2sr] ui probe   clicked " + click + "\n";
 				m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
 				m_context->ProcessMouseButtonDown( 0, 0 );
@@ -1020,7 +1194,7 @@ namespace p2sr {
 		using kind_t = ui_command_t::kind_t;
 		switch( command.m_kind ) {
 		case kind_t::add_screen:
-			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false, nullptr } );
+			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false, nullptr, { }, false } );
 			break;
 		case kind_t::open:
 			for( screen_t& screen : m_screens ) {
@@ -1030,10 +1204,10 @@ namespace p2sr {
 				if( !screen.m_document ) {
 					screen.m_document = m_context->LoadDocument( screen.m_path );
 					screen.m_style    = adopt( screen.m_document );
+					watch_commit_fields( screen.m_document );
 				}
 				if( screen.m_document && !screen.m_open ) {
-					screen.m_document->Show( );
-					screen.m_open = true;
+					show_screen( screen );
 					return;
 				}
 				break;
@@ -1044,18 +1218,15 @@ namespace p2sr {
 		case kind_t::close:
 			for( screen_t& screen : m_screens ) {
 				if( screen.m_id == command.m_name && screen.m_open ) {
-					screen.m_document->Hide( );
-					screen.m_open = false;
+					hide_screen( screen );
 					m_open_screens.fetch_sub( 1, std::memory_order_relaxed );
 				}
 			}
 			break;
 		case kind_t::close_all:
 			for( screen_t& screen : m_screens ) {
-				if( screen.m_open ) {
-					screen.m_document->Hide( );
-					screen.m_open = false;
-				}
+				if( screen.m_open )
+					hide_screen( screen );
 			}
 			m_open_screens.store( 0, std::memory_order_relaxed );
 			break;
@@ -1224,10 +1395,14 @@ namespace p2sr {
 			break;
 		}
 		case kind_t::add_font:
-			Rml::LoadFontFace( command.m_text );
+			// m_value 1: a fallback face, for the characters no other face has.
+			Rml::LoadFontFace( command.m_text, command.m_value != 0 );
 			break;
 		case kind_t::probe:
 			probe( command.m_name, command.m_text );
+			break;
+		case kind_t::release_image:
+			Rml::ReleaseTexture( command.m_text );
 			break;
 		}
 	}

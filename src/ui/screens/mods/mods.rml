@@ -95,7 +95,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="mods" data-event-keydown="key(ev.key_identifier)">
+<body template="p2sr-screen" screen-group="settings" data-model="mods" data-event-keydown="key(ev.key_identifier)">
 	<div class="settings-page">
 		<div class="settings-nav">
 			<div class="settings-title">Settings</div>

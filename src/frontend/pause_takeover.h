@@ -1,8 +1,10 @@
 #pragma once
 
 #include "abi.h"
+#include "address.h"
 #include "detour.h"
 #include "events.h"
+#include "hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -55,10 +57,14 @@ namespace p2sr {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
-		// the detour is in place.
+		// the detour is in place (and, on Linux, the delayed activation's call).
 		bool hooked( ) const noexcept {
 			return m_detour.installed( );
 		}
+
+		// an activation, from the detour or from RunFrame's delayed call on
+		// Linux: the client's menu, or the stock one through the original.
+		static void activate( void* self );
 
 		// IEngineVGui::IsGameUIVisible: the game's UI is up, so the game is
 		// paused for it. false before the engine is there.
@@ -74,10 +80,12 @@ namespace p2sr {
 
 		// hooks the client module; false (and m_failed told why) when it can't.
 		bool hook( );
+		bool hook_delayed( const Address& activated );
 		void fail( const char* why );
 
 		sources_t        m_sources{ };
 		Detour           m_detour;
+		CallSitePatch    m_delayed;  // Linux: RunFrame's direct call of the body
 		void*            m_engine_vgui{ };
 		std::uint32_t    m_frames{ };
 		std::atomic_bool m_enabled{ true };

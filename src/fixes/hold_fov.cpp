@@ -26,40 +26,97 @@ namespace p2sr {
 		}
 	}
 
-	Address fov_write_call( Address function, Address image_begin, Address image_end, const game::fixes_signatures_t& signatures ) noexcept {
-		if( !function || !signatures.fov_cvar_ref || !signatures.fov_write || signatures.fov_search_length <= 0 )
+	cvar_write_t held_write( const game::fixes_signatures_t& signatures, held_cvar_t cvar ) noexcept {
+		if( cvar == held_cvar_t::viewmodel_fov )
+			return { "cl_viewmodelfov",
+			         signatures.viewmodel_fov_cvar_ref,
+			         signatures.xref_viewmodel_fov_cvar_name,
+			         signatures.xref_viewmodel_fov_cvar_ref,
+			         signatures.viewmodel_fov_write,
+			         signatures.xref_viewmodel_fov_write_ref,
+			         signatures.viewmodel_fov_write_call,
+			         signatures.viewmodel_fov_write_skip };
+
+		return { "cl_fov",
+		         signatures.fov_cvar_ref,
+		         signatures.xref_fov_cvar_name,
+		         signatures.xref_fov_cvar_ref,
+		         signatures.fov_write,
+		         signatures.xref_fov_write_ref,
+		         signatures.fov_write_call,
+		         signatures.fov_write_skip };
+	}
+
+	bool cvar_write_patch( const cvar_write_t& write, std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& skip ) {
+		original.clear( );
+		skip.clear( );
+		if( !write.m_write || !write.m_skip || write.m_call < 0 )
+			return false;
+
+		const pattern::bytes_t call_bytes = pattern::parse( write.m_write );
+		const pattern::bytes_t patch      = pattern::parse( write.m_skip );
+		const auto             call       = static_cast< std::size_t >( write.m_call );
+		if( call >= call_bytes.size( ) || patch.size( ) != call_bytes.size( ) - call )
+			return false;
+
+		for( std::size_t index = 0; index < patch.size( ); ++index ) {
+			if( call_bytes[ call + index ].m_wildcard || patch[ index ].m_wildcard )
+				return false;
+			original.push_back( call_bytes[ call + index ].m_value );
+			skip.push_back( patch[ index ].m_value );
+		}
+		return true;
+	}
+
+	Address cvar_write_call( Address function, Address image_begin, Address image_end, std::ptrdiff_t search_length, const cvar_write_t& write ) noexcept {
+		if( !function || !write.m_name || !write.m_cvar_ref || !write.m_write || search_length <= 0 )
 			return { };
 
-		const auto length = static_cast< std::size_t >( signatures.fov_search_length );
+		const auto length = static_cast< std::size_t >( search_length );
 		if( !inside( function.as< std::uintptr_t >( ), length, image_begin, image_end ) )
 			return { };
 
+		// the lazy ConVarRef built with the cvar's name, a string of this
+		// module: exactly one of the constructions in the copy.
+		const std::size_t name_size = std::strlen( write.m_name ) + 1;
+		const auto        named     = [ & ]( Address match ) {
+            const auto name = match.at< std::uintptr_t >( write.m_xref_name );
+            return inside( name, name_size, image_begin, image_end ) && std::memcmp( reinterpret_cast< const void* >( name ), write.m_name, name_size ) == 0;
+		};
 		Address construct{ };
-		Address write{ };
+		Address call_site{ };
 		try {
-			construct = find_once( function, length, signatures.fov_cvar_ref );
-			write     = find_once( function, length, signatures.fov_write );
+			const pattern::bytes_t bytes = pattern::parse( write.m_cvar_ref );
+			for( Address match = pattern::find( function, length, bytes ); match; ) {
+				if( named( match ) ) {
+					if( construct )
+						return { };
+					construct = match;
+				}
+				const std::size_t used = match.as< std::uintptr_t >( ) - function.as< std::uintptr_t >( ) + 1;
+				match                  = used < length ? pattern::find( match.add( 1 ), length - used, bytes ) : Address{ };
+			}
+			call_site = find_once( function, length, write.m_write );
 		} catch( ... ) {
 			return { };
 		}
-		if( !construct || !write )
-			return { };
-
-		// the lazy ConVarRef is built with the name "cl_fov", a string of
-		// this module.
-		constexpr char cvar_name[]{ "cl_fov" };
-		const auto     name = construct.at< std::uintptr_t >( signatures.xref_fov_cvar_name );
-		if( !inside( name, sizeof( cvar_name ), image_begin, image_end ) || std::memcmp( reinterpret_cast< const void* >( name ), cvar_name, sizeof( cvar_name ) ) != 0 )
+		if( !construct || !call_site )
 			return { };
 
 		// and the SetValue goes through that same ConVarRef.
-		const auto reference = construct.at< std::uintptr_t >( signatures.xref_fov_cvar_ref );
-		if( !inside( reference, sizeof( void* ), image_begin, image_end ) || write.at< std::uintptr_t >( signatures.xref_fov_write_ref ) != reference )
+		const auto reference = construct.at< std::uintptr_t >( write.m_xref_ref );
+		if( !inside( reference, sizeof( void* ), image_begin, image_end ) || call_site.at< std::uintptr_t >( write.m_xref_write_ref ) != reference )
 			return { };
 
-		const Address call = write.add( signatures.fov_write_call );
-		if( !inside( call.as< std::uintptr_t >( ), fov_write_original.size( ), image_begin, image_end ) ||
-		    std::memcmp( call.as< const void* >( ), fov_write_original.data( ), fov_write_original.size( ) ) != 0 )
+		std::vector< std::uint8_t > original, skip;
+		try {
+			if( !cvar_write_patch( write, original, skip ) )
+				return { };
+		} catch( ... ) {
+			return { };
+		}
+		const Address call = call_site.add( write.m_call );
+		if( !inside( call.as< std::uintptr_t >( ), original.size( ), image_begin, image_end ) || std::memcmp( call.as< const void* >( ), original.data( ), original.size( ) ) != 0 )
 			return { };
 
 		return call;
@@ -69,30 +126,40 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool HoldFov::install( const portal2_modules_t& modules ) {
+	bool HoldFov::install( const portal2_modules_t& modules, held_cvar_t cvar ) {
 		remove( );
 		const game::fixes_signatures_t* game   = game::fixes( );
 		const Module&                   client = modules.m_client;
-		if( !game || !client || !game->fov_layout_add || !game->fov_layout_remove )
+		if( !game || !client || !game->fov_layout_add )
 			return false;
 
-		// each copy of the layout update has its own entry; the call sites in
-		// them are byte for byte the same, so each is looked for in its copy.
-		const Address                     copies[ copy_count ]{ client.find( game->fov_layout_add ), client.find( game->fov_layout_remove ) };
+		const cvar_write_t write = held_write( *game, cvar );
+		if( !cvar_write_patch( write, m_original, m_skip ) )
+			return false;
+
+		// each copy of the layout update has its own entry (one on Linux);
+		// the call sites in them are byte for byte the same, so each is looked
+		// for in its copy.
+		const char* const                 layouts[ copy_count ]{ game->fov_layout_add, game->fov_layout_remove };
 		std::array< Address, copy_count > sites{ };
-		for( std::size_t index = 0; index < copy_count; ++index ) {
-			sites[ index ] = fov_write_call( copies[ index ], client.base( ), client.end( ), *game );
-			if( !sites[ index ] )
+		std::size_t                       count = 0;
+		for( const char* layout : layouts ) {
+			if( !layout )
+				continue;
+			sites[ count ] = cvar_write_call( client.find( layout ), client.base( ), client.end( ), game->fov_search_length, write );
+			if( !sites[ count++ ] )
 				return false;
 		}
 
 		m_sites = sites;
+		m_count = count;
 		return true;
 	}
 
 	void HoldFov::remove( ) {
 		set_enabled( false );
 		m_sites = { };
+		m_count = 0;
 	}
 
 	void HoldFov::set_enabled( bool enabled ) {
@@ -105,12 +172,10 @@ namespace p2sr {
 			return;
 		}
 
-		const std::vector< std::uint8_t > original{ fov_write_original.begin( ), fov_write_original.end( ) };
-		const std::vector< std::uint8_t > skip{ fov_write_skip.begin( ), fov_write_skip.end( ) };
-		for( std::size_t index = 0; index < copy_count; ++index ) {
+		for( std::size_t index = 0; index < m_count; ++index ) {
 			if( m_patches[ index ].installed( ) )
 				continue;
-			if( !m_patches[ index ].install( m_sites[ index ].as< void* >( ), original, skip ) ) {
+			if( !m_patches[ index ].install( m_sites[ index ].as< void* >( ), m_original, m_skip ) ) {
 				for( BytePatch& patch : m_patches )
 					patch.remove( );
 				return;

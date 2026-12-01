@@ -1,5 +1,6 @@
 #pragma once
 
+#include "screen_fade.h"
 #include "screen_lines.h"
 #include "render_d3d9.h"
 #include "ui.h"
@@ -74,6 +75,7 @@ namespace p2sr {
 			add_font,
 			hud_anchor,
 			probe,
+			release_image,  // the texture of a picture ui_images.h dropped (#314)
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -92,7 +94,7 @@ namespace p2sr {
 		void*         m_pointer{ };
 		std::size_t   m_capacity{ };
 		ui_event_fn_t m_event{ };
-		std::int32_t  m_value{ };  // toast kind, visibility
+		std::int32_t  m_value{ };  // toast kind, visibility, add_font's fallback
 		float         m_x{ };
 		float         m_y{ };
 
@@ -208,6 +210,13 @@ namespace p2sr {
 			return m_warnings.load( std::memory_order_relaxed );
 		}
 
+		// how long the last backdrop capture took on the presenting thread,
+		// in microseconds (#246): the copy and the blur passes, sent to the
+		// GPU once per screen that opens. 0 before the first.
+		std::uint32_t backdrop_us( ) const noexcept {
+			return m_backdrop_us.load( std::memory_order_relaxed );
+		}
+
 		// save the back buffer, UI included, as a 32-bit BMP once the UI has
 		// been drawing for delay_ms more milliseconds: the in-game check for
 		// -p2sr_ui_test and the background test runner (#26). Requests run in
@@ -219,7 +228,10 @@ namespace p2sr {
 		// the documents shown, top first, and, for every clickable element
 		// (data-event-click) of the open screen, what a click at its centre
 		// lands on. click names an element by its action ("play()") to click
-		// there through RmlUi the way the mouse does; empty clicks none.
+		// there through RmlUi the way the mouse does; empty clicks none. the
+		// report also lists the screen's text fields, and click can instead
+		// type into one: "type <n> <text>" (probe_text_fields, #310), or turn the
+		// mouse wheel over an element: "wheel <action> <notches>" (#314).
 		// probe_report( ) hands the report over once.
 		void request_probe( const char* screen, const char* click );
 		bool probe_report( std::string& report );
@@ -262,6 +274,11 @@ namespace p2sr {
 			Rml::ElementDocument* m_document{ };
 			bool                  m_open{ };
 			style_t               m_style;
+
+			// opening and closing fade (#260). a closed screen stays drawn,
+			// taking no input, until it has faded out.
+			screen_fade_t m_fade;
+			bool          m_fading{ };
 		};
 
 		struct hud_t {
@@ -318,6 +335,12 @@ namespace p2sr {
 		void        restyle_all( ) const;
 		std::string resolve( const std::string& path ) const;
 		bool        visible( ) const noexcept;
+		void        show_screen( screen_t& screen );
+		void        hide_screen( screen_t& screen );
+		void        start_fade( screen_t& screen, float target );
+		void        end_fade( screen_t& screen );
+		void        update_fades( );
+		float       fade_opacity( const void* document ) const noexcept;
 		void        place_hud( hud_t& element ) const;
 		bool        measure_hud( );
 		void        probe( const std::string& id, const std::string& click );
@@ -352,6 +375,8 @@ namespace p2sr {
 		style_t                                m_toast_style;
 		std::vector< stylesheet_t >            m_stylesheets;
 		std::vector< screen_t >                m_screens;
+		std::size_t                            m_fading{ };    // screens fading in or out
+		double                                 m_fade_now{ };  // seconds, read by fade_opacity( )
 		std::vector< hud_t >                   m_hud;
 		std::vector< toast_t >                 m_toasts;
 		std::string                            m_folder;
@@ -359,6 +384,12 @@ namespace p2sr {
 		std::int32_t                           m_width{ };
 		std::int32_t                           m_height{ };
 		bool                                   m_rml_started{ };
+
+		// a screen opened or the size changed while one is open: the next
+		// frame copies and blurs the game's frame for documents that show
+		// it (D3d9RenderInterface::backdrop_source). render thread only.
+		bool                         m_backdrop_wanted{ };
+		std::atomic< std::uint32_t > m_backdrop_us{ };
 		struct capture_t {
 			std::string                           m_path;
 			std::chrono::milliseconds             m_delay;

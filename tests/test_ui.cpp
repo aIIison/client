@@ -1,4 +1,6 @@
 #include "ui_image.h"
+#include "ui_fonts.h"
+#include "ui_images.h"
 #include "config.h"
 #include "render_d3d9.h"
 #include "attempts/attempts.h"
@@ -12,7 +14,9 @@
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "commit_field.h"
 #include "dropdown.h"
+#include "screen_fade.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
@@ -198,6 +202,43 @@ namespace p2sr::tests {
 			return pixels[ 0 ] == 0 && pixels[ 1 ] == 0 && pixels[ 4 ] == 200 && pixels[ 5 ] == 100 && pixels[ 8 ] == 64;
 		}
 
+		// a picture made at run time: kept premultiplied under its source,
+		// replaced by name, found only by its own source, and dropped.
+		bool test_run_time_images( ) {
+			char       source[ 48 ];
+			const bool named = ui_image_source( "avatar-1", source, sizeof( source ) ) && std::strcmp( source, "?p2sr/image/avatar-1" ) == 0 &&
+			                   !ui_image_source( "a b", source, sizeof( source ) ) && source[ 0 ] == '\0' && !ui_image_source( "", source, sizeof( source ) ) &&
+			                   !ui_image_source( "avatar-1", source, 8 );
+
+			const std::size_t  before = ui_image_count( );
+			const std::uint8_t half[]{ 255, 255, 255, 128, 0, 0, 0, 255 };
+			const std::uint8_t red[]{ 255, 0, 0, 255, 255, 0, 0, 255 };
+			image_t            image;
+			const bool         refused = !add_ui_image( "test-image", 0, 1, half ) && !add_ui_image( "test image", 2, 1, half ) &&
+			                     !add_ui_image( "test-image", max_ui_image_side + 1, 1, half ) && !add_ui_image( "test-image", 2, 1, nullptr );
+			const bool added = add_ui_image( "test-image", 2, 1, half ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
+			                   image.m_width == 2 && image.m_height == 1 && image.m_pixels.size( ) == 8 && image.m_pixels[ 0 ] == 128 && image.m_pixels[ 3 ] == 128;
+			const bool replaced = add_ui_image( "test-image", 2, 1, red ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
+			                      image.m_pixels[ 0 ] == 255 && image.m_pixels[ 1 ] == 0;
+			const bool others = !find_ui_image( "?p2sr/image/other", image ) && !find_ui_image( "theme/icons/check.tga", image ) && !find_ui_image( nullptr, image );
+			remove_ui_image( "test-image" );
+			const bool removed = ui_image_count( ) == before && !find_ui_image( "?p2sr/image/test-image", image );
+
+			return named && refused && added && replaced && others && removed;
+		}
+
+		// the scripts a name needs a fallback font for.
+		bool test_font_scripts( ) {
+			return missing_font_scripts( "Atlas" ) == 0 && missing_font_scripts( "Gr\xc3\xbc\xc3\x9f"
+			                                                                     "e" ) == 0 &&
+			       missing_font_scripts( "\xd0\x9c\xd0\xb8\xd1\x88\xd0\xb0" ) == 0 &&
+			       missing_font_scripts( "\xce\x91\xce\xb8\xce\xae\xce\xbd\xce\xb1" ) == 0 && missing_font_scripts( "\xe2\x80\x94 \xe2\x84\xa2" ) == 0 &&
+			       missing_font_scripts( "\xe3\x83\x9d\xe3\x83\xbc\xe3\x82\xbf\xe3\x83\xab" ) == font_script_cjk && missing_font_scripts( "\xe4\xb8\xad\xe6\x96\x87" ) == font_script_cjk &&
+			       missing_font_scripts( "\xed\x95\x9c\xea\xb5\xad" ) == font_script_hangul && missing_font_scripts( "\xd8\xb3\xd9\x84\xd8\xa7\xd9\x85" ) == font_script_other &&
+			       missing_font_scripts( "Atlas \xe0\xb8\xaa \xe4\xb8\xad" ) == ( font_script_other | font_script_cjk ) && missing_font_scripts( "\xf0\x9f\x98\x80" ) == 0 &&
+			       missing_font_scripts( "\xff\xfe broken \xe4" ) == 0 && missing_font_scripts( nullptr ) == 0;
+		}
+
 		// the projection puts pixel centres on D3D9's whole coordinates: the
 		// top-left pixel centre (0.5, 0.5) maps to (-1, 1).
 		bool test_projection( ) {
@@ -304,6 +345,47 @@ namespace p2sr::tests {
 
 			return os::decode_sdl_event( focus.m_bytes, 3, events, 8 ) == 1 && events[ 0 ].m_kind == os::input_kind_t::focus_lost && os::decode_sdl_event( moved.m_bytes, 3, events, 8 ) == 0 &&
 			       os::decode_sdl_event( other.m_bytes, 3, events, 8 ) == 0 && os::decode_sdl_event( nullptr, 0, events, 8 ) == 0;
+		}
+
+		// a screen fades in over screen_fade_seconds, eased out, and back
+		// out the same way; turned round midway it starts where it is and
+		// takes only the share of the time that is left to cover.
+		bool test_screen_fade( ) {
+			const double  length = screen_fade_seconds;
+			screen_fade_t fade;
+			if( fade.opacity( 0.0 ) != 0.0f || !fade.done( 0.0 ) )
+				return false;
+
+			fade.start( 1.0f, 10.0 );
+			const float early = fade.opacity( 10.0 + length * 0.25 );
+			const float half  = fade.opacity( 10.0 + length * 0.5 );
+			if( fade.opacity( 10.0 ) != 0.0f || fade.done( 10.0 + length * 0.5 ) || std::fabs( half - 0.75f ) > 1e-4f || early <= 0.0f || early >= half )
+				return false;
+			if( !fade.done( 10.0 + length + 1e-9 ) || fade.opacity( 10.0 + length + 1e-9 ) != 1.0f || fade.opacity( 99.0 ) != 1.0f )
+				return false;
+
+			// closing: from 1 down to 0 in the full time.
+			fade.start( 0.0f, 20.0 );
+			if( fade.opacity( 20.0 ) != 1.0f || std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || !fade.done( 20.0 + length + 1e-9 ) || fade.opacity( 20.0 + length + 1e-9 ) != 0.0f )
+				return false;
+
+			// opened again halfway through closing: from 0.25, in 0.75 of the time.
+			fade.start( 1.0f, 20.0 + length * 0.5 );
+			const double end = 20.0 + length * 0.5 + length * 0.75;
+			// (end is a hair later: x87 and SSE round the sum differently.)
+			if( std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || fade.done( end - 1e-6 ) || !fade.done( end + 1e-9 ) || fade.opacity( end + 1e-9 ) != 1.0f )
+				return false;
+
+			// a fade to where it already is ends at once.
+			fade.start( 1.0f, 30.0 );
+			const bool still = fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f;
+
+			// a page switched to inside its screen group (#310) is shown at
+			// once, even halfway through a fade out.
+			fade.start( 0.0f, 40.0 );
+			fade.settle( 1.0f, 40.0 + length * 0.5 );
+
+			return still && fade.done( 40.0 + length * 0.5 ) && fade.opacity( 40.0 + length * 0.5 ) == 1.0f && length >= 0.1 && length <= 0.15;
 		}
 
 		bool test_dp_ratio( ) {
@@ -908,10 +990,10 @@ namespace p2sr::tests {
                 ++self.applied;
 			};
 			sources.m_available = []( void*, feature_t which ) {
-				return which != feature_t::hold_fov;
+				return which != feature_t::auto_demos;
 			};
 			sources.m_reason = []( void*, feature_t which ) {
-				return which == feature_t::hold_fov ? "the reset wasn't found" : static_cast< const char* >( nullptr );
+				return which == feature_t::auto_demos ? "the demo hook wasn't found" : static_cast< const char* >( nullptr );
 			};
 			sources.m_mode = []( void* context ) {
 				return static_cast< client_t* >( context )->mode;
@@ -935,21 +1017,25 @@ namespace p2sr::tests {
 			bool ok     = rows.install( config, sources );
 
 			// a setting per row a player switches; none that would switch off
-			// the way into the menus. every saved value went to the client.
+			// the way into the menus, nor for a fix or menu takeover with no
+			// downside (#310). every saved value went to the client.
 			std::size_t listed = 0;
 			for( std::size_t index = 0; index < feature_count; ++index )
 				listed += settings::FeatureSettings::listed( static_cast< feature_t >( index ) ) ? 1 : 0;
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 3;
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 11;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race a replay of your best run." ) == 0;
 
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
-			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_hold_fov" ) )->m_section, "Fixes" ) == 0;
+			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
+			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
+			     config.find( "feature_lean_mounts" ) == invalid_setting && config.find( "feature_loading_screen" ) == invalid_setting && config.find( "feature_hide_cm_popup" ) == invalid_setting &&
+			     config.find( "feature_coop_lobby" ) == invalid_setting;
 
 			// the player's edit, through the settings list.
 			settings::SettingsModel model( config );
@@ -962,9 +1048,9 @@ namespace p2sr::tests {
 			ok                = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.applied == applied && !rows.set( feature_t::main_menu, 0 );
 
 			// a row that couldn't start: locked, with why.
-			model.set_query( "Keep my field of view" );
-			const settings::row_t* fov = settings_row( model, "Keep my field of view" );
-			ok                         = ok && fov && fov->m_locked && std::strcmp( fov->m_note, "Unavailable: the reset wasn't found" ) == 0 && !model.toggle( config.find( "feature_hold_fov" ) );
+			model.set_query( "Auto demos" );
+			const settings::row_t* demos = settings_row( model, "Auto demos" );
+			ok                           = ok && demos && demos->m_locked && std::strcmp( demos->m_note, "Unavailable: the demo hook wasn't found" ) == 0 && !model.toggle( config.find( "feature_auto_demos" ) );
 
 			// a practice tool: locked in run mode, free in practice mode.
 			model.set_query( "Noclip" );
@@ -981,7 +1067,7 @@ namespace p2sr::tests {
 			ok                          = ok && cull && !cull->m_locked && std::strncmp( cull->m_note, "Not approved for runs", 21 ) == 0;
 
 			// a locked row can't be reset either.
-			ok = ok && !model.reset( config.find( "feature_hold_fov" ) );
+			ok = ok && !model.reset( config.find( "feature_auto_demos" ) );
 
 			// the switch for all performance rows: off switches every one
 			// off, and it follows the rows (one row on is on again).
@@ -1216,7 +1302,8 @@ namespace p2sr::tests {
 			const setting_id_t restart = config.find( "bind_restart" );
 
 			const bool values = model.toggle( visible ) && !config.toggle( visible ) && model.set_value( digits, "2" ) && config.integer( digits ) == 2 &&
-			                    !model.set_value( digits, "2.5" ) && !model.set_value( digits, "9" ) && !model.set_value( digits, "x" ) && model.set_value( scale, "1.25" ) &&
+			                    model.set_value( digits, "1.4" ) && config.integer( digits ) == 1 && model.set_value( digits, "9" ) && config.integer( digits ) == 3 &&
+			                    !model.set_value( digits, "x" ) && config.integer( digits ) == 3 && model.set_value( scale, "1.25" ) &&
 			                    std::fabs( config.decimal( scale ) - 1.25f ) < 1e-6f && model.set_value( name, "pb" ) && std::strcmp( config.text( name ), "pb" ) == 0 &&
 			                    !model.toggle( digits ) && model.reset( digits ) && config.integer( digits ) == 3;
 
@@ -1230,6 +1317,84 @@ namespace p2sr::tests {
 			const bool cleared = model.clear_key( restart ) && config.key( restart ) == settings::key_none;
 
 			return values && started && escaped && waiting && bound && cleared;
+		}
+
+		// a number field (#310): keys typed only edit its text; Enter
+		// commits, and so does leaving it after an edit. the model then takes
+		// what was typed, clamped into range; text that isn't a number
+		// changes nothing.
+		bool test_settings_typed_numbers( ) {
+			bool       edited{ };
+			const bool typing = !commit_now( field_event_t::typed, edited ) && edited && !commit_now( field_event_t::typed, edited ) && edited;
+			const bool enter  = commit_now( field_event_t::enter, edited ) && !edited && !commit_now( field_event_t::left, edited ) && !edited;
+			const bool left   = !commit_now( field_event_t::typed, edited ) && commit_now( field_event_t::left, edited ) && !edited && !commit_now( field_event_t::left, edited );
+
+			Config config;
+			add_settings_fixture( config );
+			config.add( { "tiny", "client", "Timer", "Tiny", "A small range.", setting_type_t::decimal, 0.05, 0.0, 0.1, nullptr, false } );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const setting_id_t digits = config.find( "timer_digits" );
+			const setting_id_t scale  = config.find( "hud_scale" );
+			const setting_id_t tiny   = config.find( "tiny" );
+			const auto         same   = []( float value, float expected ) {
+                return std::fabs( value - expected ) < 1e-6f;
+			};
+			const bool partial = !model.set_value( scale, "-" ) && !model.set_value( scale, "" ) && !model.set_value( scale, "." ) && same( config.decimal( scale ), 1.0f );
+			const bool decimal = model.set_value( scale, "1." ) && same( config.decimal( scale ), 1.0f ) && model.set_value( scale, "0.75" ) && same( config.decimal( scale ), 0.75f ) &&
+			                     model.set_value( scale, "-0.5" ) && same( config.decimal( scale ), 0.5f ) && model.set_value( scale, "99" ) && same( config.decimal( scale ), 2.0f ) &&
+			                     model.set_value( tiny, "5" ) && config.decimal( tiny ) <= 0.1f && config.decimal( tiny ) > 0.0999f && model.set_value( tiny, "-0.5" ) && !std::signbit( config.decimal( tiny ) ) && model.set_value( tiny, "-0" ) && !std::signbit( config.decimal( tiny ) ) && config.decimal( tiny ) == 0.0f;
+			const bool whole = model.set_value( digits, "-3" ) && config.integer( digits ) == 0 && model.set_value( digits, "2.6" ) && config.integer( digits ) == 3;
+
+			model.select( 1 );
+			const settings::row_t* row = settings_row( model, "HUD scale" );
+
+			return typing && enter && left && partial && decimal && whole && row && std::strcmp( row->m_value, "2" ) == 0;
+		}
+
+		// HUD placement belongs to the HUD layout editor (#310): an element's
+		// anchor and position stay in the config but no row lists them, in
+		// its section or in a search; its other settings stay.
+		bool test_settings_placement_rows( ) {
+			const bool names = hud::placement_setting( "hud_timer_x" ) && hud::placement_setting( "hud_timer_y" ) && hud::placement_setting( "hud_value_chip_anchor" ) &&
+			                   !hud::placement_setting( "hud_timer_visible" ) && !hud::placement_setting( "hud_inputs_hold" ) && !hud::placement_setting( "timer_x" ) &&
+			                   !hud::placement_setting( "hud_x" ) && !hud::placement_setting( nullptr );
+
+			Config           config;
+			Ui               ui;
+			hud::HudRegistry registry;
+			registry.install( ui, &config );
+			registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } );
+			config.add( { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown", "Keeps presses lit.", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr, false } );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+			std::size_t hud = 0;
+			while( hud < *model.section_count( ) && std::strcmp( model.sections( )[ hud ].m_label, "HUD" ) != 0 )
+				++hud;
+			const bool shown = model.select( hud ) && settings_row( model, "Timer" ) && settings_row( model, "Inputs: shortest press shown" ) &&
+			                   !settings_row( model, "Timer anchor" ) && !settings_row( model, "Timer position (across)" ) && !settings_row( model, "Timer position (down)" );
+			model.set_query( "position" );
+			const bool searched = *model.row_count( ) == 0 && config.find( "hud_timer_x" ) != invalid_setting && config.find( "hud_timer_anchor" ) != invalid_setting;
+
+			return names && shown && searched;
+		}
+
+		// a mod's entry and heading show its manifest name, from its switch
+		// on the Mods page; a mod without one shows its id.
+		bool test_settings_mod_names( ) {
+			Config config;
+			add_settings_fixture( config );
+			config.add( { "mods.zeta", "client", "Mods", "Zeta Tools", "Loads this mod when the client starts.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
+			settings::SettingsModel model( config );
+			model.rebuild( );
+
+			const bool listed  = sections_outline( model ) == "0:Timer|1:HUD|2:General|3:Binds|4:alpha|5:Zeta Tools|";
+			const bool heading = model.select( 5 ) && settings_outline( model ) == "0:Zeta Tools|1:Display|2:Show zeta|";
+			model.set_query( "zeta" );
+			const bool searched = settings_outline( model ).rfind( "0:Zeta Tools|", 0 ) == 0;
+
+			return listed && heading && searched;
 		}
 
 		// per-profile values follow the profile at once; shared ones don't.
@@ -1484,6 +1649,8 @@ namespace p2sr::tests {
 		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
 		    { "ui jpeg rejects", test_jpeg_rejects },
 		    { "ui premultiply", test_premultiply },
+		    { "ui run time images", test_run_time_images },
+		    { "ui fallback font scripts", test_font_scripts },
 		    { "ui projection", test_projection },
 		    { "ui transform projection", test_transform_projection },
 		    { "ui colour", test_colour },
@@ -1491,6 +1658,7 @@ namespace p2sr::tests {
 		    { "ui sdl keys", test_sdl_keys },
 		    { "ui sdl events", test_sdl_events },
 		    { "ui dp ratio", test_dp_ratio },
+		    { "ui screen fade", test_screen_fade },
 		    { "ui without device", test_ui_without_device },
 		    { "ui lists", test_ui_lists },
 		    { "ui file paths", test_ui_file_paths },
@@ -1509,6 +1677,9 @@ namespace p2sr::tests {
 		    { "settings feature reason", test_feature_reason },
 		    { "settings feature rows", test_feature_settings },
 		    { "settings edits", test_settings_edits },
+		    { "settings typed numbers", test_settings_typed_numbers },
+		    { "settings placement rows", test_settings_placement_rows },
+		    { "settings mod names", test_settings_mod_names },
 		    { "settings choice", test_settings_choice },
 		    { "dropdown", test_dropdown },
 		    { "settings dropdown", test_settings_dropdown },
