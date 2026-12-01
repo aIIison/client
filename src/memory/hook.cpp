@@ -62,6 +62,7 @@ namespace p2sr {
 		// preserve the current chain target before replacing the VMT entry.
 		m_method      = method;
 		m_previous    = *method;
+		m_owner       = ModuleWatch{ method };
 		m_replacement = replacement;
 		m_installed   = write_method( m_method, m_previous, m_replacement ) == write_result_t::written;
 
@@ -78,8 +79,9 @@ namespace p2sr {
 		if( !m_installed )
 			return true;
 
-		// restore only while our replacement still owns the entry.
-		write_result_t result{ write_method( m_method, m_replacement, m_previous ) };
+		// restore only while our replacement still owns the entry, and only
+		// while its image is mapped: an unloaded one has nothing to restore.
+		write_result_t result{ m_owner.mapped( ) ? write_method( m_method, m_replacement, m_previous ) : write_result_t::written };
 		if( result == write_result_t::protection_failed )
 			return false;
 
@@ -100,6 +102,7 @@ namespace p2sr {
 
 		// replace the full verified instruction sequence with CALL and NOP padding.
 		m_address  = static_cast< std::uint8_t* >( address );
+		m_owner    = ModuleWatch{ address };
 		m_original = expected;
 		m_patched  = x86::relative_call( Address{ m_address }, Address{ replacement }, expected.size( ) );
 		if( m_patched.empty( ) )
@@ -116,8 +119,9 @@ namespace p2sr {
 		if( !m_installed )
 			return true;
 
-		// a later owner wins; never overwrite bytes changed after installation.
-		write_result_t result{ write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), os::protection_t::read_write_execute ) };
+		// a later owner wins; never overwrite bytes changed after installation,
+		// nor an image that's unloaded.
+		write_result_t result{ m_owner.mapped( ) ? write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), os::protection_t::read_write_execute ) : write_result_t::written };
 		if( result == write_result_t::protection_failed )
 			return false;
 
@@ -135,6 +139,7 @@ namespace p2sr {
 			return false;
 
 		m_address  = static_cast< std::uint8_t* >( address );
+		m_owner    = ModuleWatch{ address };
 		m_original = expected;
 		m_patched  = replacement;
 
@@ -149,8 +154,9 @@ namespace p2sr {
 		if( !m_installed )
 			return true;
 
-		// a later owner wins; never overwrite bytes changed after installation.
-		write_result_t result{ write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), os::protection_t::read_write_execute ) };
+		// a later owner wins; never overwrite bytes changed after installation,
+		// nor an image that's unloaded.
+		write_result_t result{ m_owner.mapped( ) ? write_bytes( m_address, m_patched.data( ), m_original.data( ), m_original.size( ), os::protection_t::read_write_execute ) : write_result_t::written };
 		if( result == write_result_t::protection_failed )
 			return false;
 
