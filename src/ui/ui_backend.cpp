@@ -862,7 +862,8 @@ namespace p2sr {
 	// at its centre hits. render thread, test runs only.
 	void UiBackend::probe( const std::string& id, const std::string& click ) {
 		std::string report = "[p2sr] ui probe " + id + ": input " + ( wants_input( ) ? "to the UI" : "to the game" ) + ", " +
-		                     std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) + " screens open\n";
+		                     std::to_string( m_open_screens.load( std::memory_order_relaxed ) ) + " screens open, backdrop " +
+		                     ( m_render->backdrop_ready( ) ? "blurred in " + std::to_string( backdrop_us( ) ) + " us" : std::string( "none" ) ) + "\n";
 		const auto name = [ & ]( const Rml::ElementDocument* document ) -> std::string {
 			for( const screen_t& screen : m_screens ) {
 				if( screen.m_document == document )

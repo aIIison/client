@@ -90,6 +90,11 @@ namespace p2sr {
 		// free the backdrop's textures.
 		void release_backdrop( ) noexcept;
 
+		// whether the backdrop holds a capture (for the game test's probe).
+		bool backdrop_ready( ) const noexcept {
+			return m_backdrop_ready;
+		}
+
 		// the filter a fading screen's document carries (#260): its layer is
 		// composited with the opacity this source gives for the document,
 		// read on every frame it is drawn. without a source it is opaque.
