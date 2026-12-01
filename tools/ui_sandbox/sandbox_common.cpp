@@ -52,6 +52,11 @@ namespace p2sr::sandbox {
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( screen == "page" || screen == "editor" )
 					options.m_triggers_screen = arguments[ ++index ];
+			} else if( argument == "--console" ) {
+				options.m_console       = true;
+				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
+				if( state == "output" || state == "complete" || state == "search" )
+					options.m_console_state = arguments[ ++index ];
 			} else if( argument == "--pause" )
 				options.m_pause = true;
 			else if( argument == "--hud-editor" ) {
@@ -112,7 +117,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_settings ), m_triggers( m_ui, m_config, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ) {
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_menu( m_ui, m_config, m_settings ), m_mods( m_ui, m_config, m_settings ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ), m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_game_options( m_ui, m_settings ), m_triggers( m_ui, m_config, m_settings ), m_pause( m_ui ), m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -187,6 +192,9 @@ namespace p2sr::sandbox {
 		} else if( m_options.m_coop_lobby ) {
 			if( !m_coop_lobby.start( m_options.m_coop_lobby_screen ) )
 				std::printf( "the coop lobby couldn't start\n" );
+		} else if( m_options.m_console ) {
+			if( !m_console.start( m_options.m_console_state ) )
+				std::printf( "the console couldn't start\n" );
 		} else if( m_options.m_settings ) {
 			// every page the game adds to the navigation; the list shows.
 			add_sample_settings( m_config );
@@ -196,7 +204,7 @@ namespace p2sr::sandbox {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );
 		}
-		if( !m_options.m_hud && !m_options.m_fullgame && !m_options.m_cm && !m_options.m_fullgame_menu && !m_options.m_practice && !m_options.m_demos && !m_options.m_triggers && !m_options.m_pause && !m_options.m_loading && !m_options.m_coop_lobby )
+		if( !m_options.m_hud && !m_options.m_fullgame && !m_options.m_cm && !m_options.m_fullgame_menu && !m_options.m_practice && !m_options.m_demos && !m_options.m_triggers && !m_options.m_pause && !m_options.m_loading && !m_options.m_coop_lobby && !m_options.m_console )
 			m_ui.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
 		for( std::size_t index = 0; index < m_options.m_hud_elements.size( ); ++index ) {
 			const std::string id = "sandbox_element_" + std::to_string( index );
@@ -263,6 +271,8 @@ namespace p2sr::sandbox {
 			m_pause.frame( );
 		if( m_options.m_coop_lobby )
 			m_coop_lobby.frame( );
+		if( m_options.m_console )
+			m_console.frame( );
 		if( m_options.m_menu )
 			m_menu.frame( static_cast< float >( seconds - m_last_frame ) );
 		m_last_frame = seconds;

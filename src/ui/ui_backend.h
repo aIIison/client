@@ -191,6 +191,17 @@ namespace p2sr {
 			m_key_listener         = listener;
 		}
 
+		// keys that act over every screen and over the game (the console
+		// key, #276) go to one listener before anything else, except while a
+		// key capture waits for a key: the same arguments and answer as the
+		// key listener's. called on the window thread when no screen is open,
+		// on the presenting thread otherwise, so it only sets flags. null
+		// removes it.
+		void set_shortcut_listener( key_listener_fn_t listener, void* context ) noexcept {
+			m_shortcut_listener_context.store( context, std::memory_order_relaxed );
+			m_shortcut_listener.store( listener, std::memory_order_release );
+		}
+
 		// errors RmlUi reported, for p2sr_status. render thread writes, any
 		// thread reads the count.
 		std::uint32_t warnings( ) const noexcept {
@@ -298,6 +309,7 @@ namespace p2sr {
 		void        apply( ui_command_t& command );
 		void        apply_input( );
 		bool        deliver_capture( const os::input_event_t& event );
+		bool        deliver_shortcut( const os::input_event_t& event ) const;
 		void        apply_dirty( );
 		void        show_toast( const std::string& text, std::int32_t kind );
 		void        expire_toasts( );
@@ -315,8 +327,10 @@ namespace p2sr {
 		std::vector< ui_command_t > m_commands;
 		std::atomic_bool            m_has_commands{ };
 
-		key_listener_fn_t m_key_listener{ };
-		void*             m_key_listener_context{ };
+		key_listener_fn_t                m_key_listener{ };
+		void*                            m_key_listener_context{ };
+		std::atomic< key_listener_fn_t > m_shortcut_listener{ };
+		std::atomic< void* >             m_shortcut_listener_context{ };
 
 		ScreenLines* m_screen_lines{ };
 

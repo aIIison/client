@@ -1,5 +1,6 @@
 #include "shell.h"
 
+#include <dlfcn.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -89,5 +90,17 @@ namespace p2sr::os {
 			return false;
 
 		return xdg_open( path );
+	}
+
+	// the game's own SDL2 holds the clipboard; found already loaded, like
+	// window_linux.cpp's, and never released.
+	bool copy_text( const char* text ) {
+		using set_clipboard_fn_t                      = int ( * )( const char* text );
+		static const set_clipboard_fn_t set_clipboard = [] {
+			void* library = dlopen( "libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD );
+			return library ? reinterpret_cast< set_clipboard_fn_t >( dlsym( library, "SDL_SetClipboardText" ) ) : nullptr;
+		}( );
+
+		return text && set_clipboard && set_clipboard( text ) == 0;
 	}
 }

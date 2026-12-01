@@ -933,6 +933,60 @@ namespace p2sr {
 			} );
 		}
 
+		// the client's console (#276): the game's console output, captured
+		// by the engine bridge, and the game's console underneath. the
+		// console key opens it through the UI's shortcut listener over every
+		// screen; the takeover sends showconsole, toggleconsole and -console
+		// to it, so the game's panel never shows. without the capture it
+		// doesn't open and the game's own console stays (p2sr_status says why).
+		require_ui( feature_t::console, console::Console::document, []( Client& client ) {
+			console::console_sources_t sources{ };
+			sources.m_ui      = &client.m_ui;
+			sources.m_events  = &client.m_events;
+			sources.m_config  = &client.m_config;
+			sources.m_context = &client;
+			sources.m_log     = []( void* context ) {
+                return static_cast< Client* >( context )->m_engine.console_log( );
+			};
+			sources.m_commands = []( void* context, console_command_visit_fn_t visit, void* visit_context ) {
+				return static_cast< const Client* >( context )->m_engine.visit_console_commands( visit, visit_context );
+			};
+			sources.m_value = []( void* context, const char* name ) {
+				return static_cast< const Client* >( context )->m_engine.console_variable( name );
+			};
+			sources.m_binding = []( void* context, std::int32_t code ) {
+				return static_cast< const Client* >( context )->m_engine.key_binding( code );
+			};
+			// echoed the way the game's console echoes what is typed.
+			sources.m_run = []( void* context, const char* line ) {
+				console_print( "] %s\n", line );
+				static_cast< Client* >( context )->run_command( line );
+			};
+			sources.m_history_path = client.m_user_data + "/console_history.txt";
+			if( !client.m_console.install( sources ) )
+				return false;
+
+			UiBackend::instance( ).set_shortcut_listener( &console::Console::on_shortcut, &client.m_console );
+			if( !ConsoleTakeover::supported( ) ) {
+				client.m_errors.emplace_back( "console: the game's console panel can't be hidden on this OS yet; the console key opens the client's console" );
+				return true;
+			}
+
+			ConsoleTakeover::sources_t takeover{ };
+			takeover.m_events  = &client.m_events;
+			takeover.m_context = &client;
+			takeover.m_open    = []( void* context ) {
+                auto& client = *static_cast< Client* >( context );
+                return client.feature_active( feature_t::console ) && client.m_console.open( );
+			};
+			// the client's console still opens with its key; only a scripted
+			// showconsole may show the game's panel then.
+			takeover.m_failed = []( void* context, const char* why ) {
+				static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "console: " } + why );
+			};
+			return client.m_console_takeover.install( takeover );
+		} );
+
 		// run mode: the badge goes to the HUD chip and the menu tag whenever
 		// it changes (apply_enabled_state, or a game setting it reads), and
 		// p2sr_mode switches through set_mode.
@@ -1198,6 +1252,12 @@ namespace p2sr {
 		// pause menu opens the settings screen and restarts through restart.
 		m_pause_takeover.remove( );
 		m_pause.remove( );
+		// the takeover opens the console, so its hooks go first; the console's
+		// key reaches it through the UI backend, which stops calling it here.
+		m_console_takeover.remove( );
+		if( UiBackend::alive( ) )
+			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
+		m_console.remove( );
 		// the match lobby tells the lobby screen of changes, so it goes first;
 		// it leaves any session to the game, which ends it at its own shutdown.
 		m_match_lobby.remove( );
@@ -1331,6 +1391,8 @@ namespace p2sr {
 		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		m_coop_link.set_enabled( feature_active( feature_t::coop_link ) );
+		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
+		m_console.set_enabled( feature_active( feature_t::console ) );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -1540,6 +1602,40 @@ namespace p2sr {
 			}
 			console_print( "[p2sr] pause menu: %s, game %s, game ui %s, takeover %s\n", g_client.m_pause.showing( ) ? "open" : "closed", g_client.m_game_state.m_paused ? "paused" : "running",
 			               g_client.m_pause_takeover.game_ui_visible( ) ? "up" : "down", g_client.m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
+		} );
+		// p2sr_console [open|close|type <text>|submit|filter <text>]: the
+		// client's console's state after the action, for the game test
+		// (tests/game/console.cfg). type and submit go through the screen's
+		// own input, as typing and Enter do; showconsole opens it the way the
+		// console key's bind does.
+		client.m_engine.add_command( "p2sr_console", "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter <text>].", []( const sdk::CCommand& command ) {
+			console::Console& console = g_client.m_console;
+			const char*       action  = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			std::string       text;
+			for( int index = 2; index < command.ArgC( ); ++index )
+				text += ( index > 2 ? " " : "" ) + std::string{ command.Arg( index ) };
+			if( std::strcmp( action, "open" ) == 0 ) {
+				if( g_client.feature_active( feature_t::console ) )
+					console.open( );
+			} else if( std::strcmp( action, "close" ) == 0 )
+				console.close( );
+			else if( std::strcmp( action, "type" ) == 0 )
+				console.set_input( text.c_str( ) );
+			else if( std::strcmp( action, "submit" ) == 0 )
+				console.submit( );
+			else if( std::strcmp( action, "filter" ) == 0 )
+				console.set_filter( text.c_str( ) );
+			// the state as of the next frame's work, which runs a submitted line.
+			console.frame( );
+
+			const ConsoleLog* log = g_client.m_engine.console_log( );
+			console_print( "[p2sr] console: %s, game console %s, takeover %s, capture %s (%zu lines), %zu shown, %zu suggestions%s%s, %zu history\n", console.showing( ) ? "open" : "closed",
+			               g_client.m_engine.console_visible( ) ? "visible" : "hidden", g_client.m_console_takeover.hooked( ) ? "hooked" : "not hooked", log ? "on" : "off",
+			               log ? log->count( ) : 0, console.row_count( ), console.suggestion_count( ), console.suggestion_count( ) ? ", first " : "",
+			               console.suggestion_count( ) ? console.suggestions( )[ 0 ].m_name : "", console.history_size( ) );
+			// the three newest shown lines, oldest first; the state line above isn't among them yet.
+			for( std::size_t index = console.row_count( ) < 3 ? console.row_count( ) : 3; index > 0; --index )
+				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );
 		} );
 		// p2sr_coop_lobby [open [map]|leave|start]: the coop lobby's state;
 		// with an action, the lobby screen's own first (open hosts the

@@ -38,6 +38,7 @@ int main( ) {
 	    pause_tests,
 	    loading_tests,
 	    coop_lobby_tests,
+	    console_tests,
 	};
 
 	bool passed = true;

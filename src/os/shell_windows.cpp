@@ -6,6 +6,7 @@
 #include <objbase.h>
 #include <shellapi.h>
 
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -56,5 +57,36 @@ namespace p2sr::os {
 		std::wstring wide = to_wide_path( path );
 
 		return !wide.empty( ) && shell_open( std::move( wide ), L"explore" );
+	}
+
+	bool copy_text( const char* text ) {
+		if( !text )
+			return false;
+
+		const std::wstring wide  = to_wide( text );
+		const SIZE_T       bytes = ( wide.size( ) + 1 ) * sizeof( wchar_t );
+		HGLOBAL            block = GlobalAlloc( GMEM_MOVEABLE, bytes );
+		if( !block )
+			return false;
+
+		void* data = GlobalLock( block );
+		if( !data ) {
+			GlobalFree( block );
+			return false;
+		}
+		std::memcpy( data, wide.c_str( ), bytes );
+		GlobalUnlock( block );
+
+		// once SetClipboardData takes the block, the clipboard owns it.
+		if( !OpenClipboard( nullptr ) ) {
+			GlobalFree( block );
+			return false;
+		}
+		const bool set = EmptyClipboard( ) && SetClipboardData( CF_UNICODETEXT, block );
+		CloseClipboard( );
+		if( !set )
+			GlobalFree( block );
+
+		return set;
 	}
 }
