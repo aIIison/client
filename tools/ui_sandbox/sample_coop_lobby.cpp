@@ -11,13 +11,30 @@ namespace p2sr::sandbox {
 		constexpr int        join_frames   = 120;
 		constexpr int        ready_frames  = 210;
 		constexpr int        reopen_frames = 60;
-		constexpr int        friend_count  = 5;
+		// enough friends to scroll, one name too long for its row, and
+		// names in scripts the theme's font may not have.
+		constexpr int        friend_count  = 20;
 		const lobby_friend_t friends[ friend_count ]{
 		    { 76561190000000001ull, "Atlas", true },
 		    { 76561190000000002ull, "P-body", true },
+		    { 76561190000000006ull, "GLaDOS", true },
 		    { 76561190000000003ull, "Wheatley", false },
 		    { 76561190000000004ull, "Cave Johnson", false },
 		    { 76561190000000005ull, "Caroline", false },
+		    { 76561190000000007ull, "Chell", false },
+		    { 76561190000000008ull, "Doug Rattmann", false },
+		    { 76561190000000009ull, "Space Core, who really wants to go to space right now", false },
+		    { 76561190000000010ull, "Fact Core", false },
+		    { 76561190000000011ull, "Adventure Core", false },
+		    { 76561190000000012ull, "Turret", false },
+		    { 76561190000000013ull, "Oracle Turret", false },
+		    { 76561190000000014ull, "Defective Turret", false },
+		    { 76561190000000015ull, "Announcer", false },
+		    { 76561190000000016ull, "\xd0\x9c\xd0\xb8\xd1\x88\xd0\xb0", false },
+		    { 76561190000000017ull, "\xe3\x83\x9d\xe3\x83\xbc\xe3\x82\xbf\xe3\x83\xab", false },
+		    { 76561190000000018ull, "Gr\xc3\xbc\xc3\x9f" "e", false },
+		    { 76561190000000019ull, "Weighted Cube", false },
+		    { 76561190000000020ull, "Companion Cube", false },
 		};
 		const lobby_invite_t invite{ 76561190000000003ull, 109775241234567890ull, "Wheatley" };
 	}
