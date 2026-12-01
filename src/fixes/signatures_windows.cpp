@@ -168,17 +168,30 @@ namespace p2sr::game {
 			signatures.bit_read_next      = 0x18;
 			signatures.bit_read_end       = 0x1C;
 
-			// ugc_download_guard (#193): the handler's frame setup, its
-			// checks of the I/O failure flag and the result code, and the
+			// ugc_download_guard (#382): BaseModPanel's handler of the
+			// subscribed files list, up to the pointer to the list's times
+			// (result + 0x1a0); its first 6 bytes (push ebp; mov ebp, esp;
+			// sub esp, 0x14) move to the trampoline. the total count sits at
+			// 0x08 of the call result.
+			signatures.ugc_subscribed_files          = "55 8B EC 83 EC 14 80 7D 0C 00 89 4D FC 0F 85 ? ? ? ? 8B 55 08 83 3A 01 0F 85 ? ? ? ? 8B 42 04 85 C0 0F 8E ? ? ? ? 53 8D 4A 10 56 81 C2 A0 01 00 00";
+			signatures.ugc_subscribed_files_prologue = 6;
+			signatures.ugc_subscribed_total          = 0x08;
+
+			// ugc_download_guard (#382): the file request's start, up to its
+			// on-disk check; it first sets the request's state (this + 0x594)
+			// to -1. the first 6 bytes (push ebp; mov ebp, esp; sub esp, 8)
+			// move to the trampoline.
+			signatures.ugc_download_start          = "55 8B EC 83 EC 08 80 7D 1C 00 53 8B 5D 14 56 8B F1 57 8B 7D 10 C7 86 94 05 00 00 FF FF FF FF 0F 85 ? ? ? ? 8B 45 18 50 53 57 E8";
+			signatures.ugc_download_start_prologue = 6;
+			signatures.ugc_request_state           = 0x594;
+
+			// ugc_download_guard (#193): the finished handler's frame setup,
+			// its checks of the I/O failure flag and the result code, and the
 			// GetUGCDetails call through ISteamRemoteStorage (slot 0x68).
 			// the first 9 bytes (push ebp; mov ebp, esp; sub esp, 0x220)
-			// move to the trampoline. the call result is laid out with
-			// Steam's 8-byte packing on Windows.
+			// move to the trampoline.
 			signatures.ugc_download_finished          = "55 8B EC 81 EC 20 02 00 00 80 7D 0C 00 56 57 8B 7D 08 8B F1 0F 85 ? ? ? ? 83 3F 01 0F 85 ? ? ? ? A1 ? ? ? ? 53 33 DB C7 45 0C FF FF FF FF 89 5D EC 89 5D F0 3B C3 74 08 8B 48 28 89 4D FC EB 05 89 5D FC 8B CB 8B 01 8B 40 68";
 			signatures.ugc_download_finished_prologue = 9;
-			signatures.ugc_download_result            = 0x00;
-			signatures.ugc_download_size              = 0x14;
-			signatures.ugc_download_name              = 0x18;
 			return signatures;
 		}
 

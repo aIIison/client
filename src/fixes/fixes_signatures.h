@@ -250,17 +250,22 @@ namespace p2sr::game {
 		std::ptrdiff_t bit_read_next{ };
 		std::ptrdiff_t bit_read_end{ };
 
-		// ugc_download_guard (#193, docs/re/steam_ugc.md): the stock game's
-		// handler of a finished UGC download (its UGC file request's Steam
-		// call result), detoured at its prologue, and three fields of the
-		// call result it is given (Steamworks' public
-		// RemoteStorageDownloadUGCResult_t): the result code, the file's
-		// size in bytes and its file name.
+		// ugc_download_guard (#193, #382, docs/re/steam_ugc.md): the stock
+		// game's workshop sync, detoured at three prologues. BaseModPanel's
+		// handler of Steam's list of subscribed files, and where in that call
+		// result (Steamworks' public
+		// RemoteStorageEnumerateUserSubscribedFilesResult_t) the total count
+		// is; a UGC file request's start, which asks Steam for the download,
+		// and where the request keeps its state; and the request's handler
+		// of a finished download, the fallback when the start isn't found.
+		const char*    ugc_subscribed_files{ };
+		std::size_t    ugc_subscribed_files_prologue{ };
+		std::ptrdiff_t ugc_subscribed_total{ };
+		const char*    ugc_download_start{ };
+		std::size_t    ugc_download_start_prologue{ };
+		std::ptrdiff_t ugc_request_state{ };
 		const char*    ugc_download_finished{ };
 		std::size_t    ugc_download_finished_prologue{ };
-		std::ptrdiff_t ugc_download_result{ };
-		std::ptrdiff_t ugc_download_size{ };
-		std::ptrdiff_t ugc_download_name{ };
 	};
 
 	// CClientShadow entry size. compile-time because the shadow cache stores

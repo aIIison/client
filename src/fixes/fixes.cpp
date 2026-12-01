@@ -170,10 +170,11 @@ namespace p2sr {
 		                                     : "hide_coop_score: not ported to this OS yet (#347); the coop score panel shows in coop" );
 		require( m_hide_sar_chat.install( m_modules ), coop.chat_say_text2 ? "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat"
 		                                                                   : "hide_sar_chat: not ported to this OS yet (#347); SAR's sync lines show in chat" );
-		// the workshop download guard (#193); no Linux signature yet (#364).
+		// workshop maps don't download (#193, #382); no Linux signatures yet
+		// (#364). p2sr_status names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
-		         game::portal2_fixes_signatures( ).ugc_download_finished ? "ugc_download_guard: the game's download-finished handler wasn't found on this build; a workshop map too big for memory stops the game"
-		                                                                 : "ugc_download_guard: not ported to this OS yet (#364); a workshop map too big for memory stops the game" );
+		         game::portal2_fixes_signatures( ).ugc_download_start ? "ugc_download_guard: neither the game's workshop download start nor its download-finished handler was found on this build; workshop maps download and a big one can stop the game"
+		                                                              : "ugc_download_guard: not ported to this OS yet (#364); workshop maps download and a big one can stop the game" );
 
 		if( !signatures_supported( ) ) {
 			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
@@ -456,7 +457,7 @@ namespace p2sr {
 			               static_cast< unsigned long long >( m_queued_frames.drained_count( ) ) );
 			break;
 		case feature_t::ugc_download_guard:
-			std::snprintf( out, size, "%u downloads dropped", m_ugc_download_guard.dropped_count( ) );
+			ugc_guard_status( m_ugc_download_guard.mode( ), m_ugc_download_guard.sync_stopped( ), m_ugc_download_guard.count( ), out, size );
 			break;
 		default:
 			break;

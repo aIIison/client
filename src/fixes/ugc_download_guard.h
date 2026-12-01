@@ -10,34 +10,45 @@
 
 namespace p2sr {
 
-	// room a finished download of size bytes needs in the game's address
-	// space before the game reads it: one block for the game's read buffer,
-	// one for Steam's own read (a little bigger than the file), and one more
-	// for what other threads allocate meanwhile (a load in progress), each
-	// with headroom. two blocks with 16 MiB each still let Steam's read run
-	// out of memory during a load (docs/re/steam_ugc.md), so the test errs on
-	// dropping a download: one the game can't read now is retried at its
-	// next start.
-	inline constexpr std::size_t   ugc_download_blocks{ 3 };
-	inline constexpr std::uint64_t ugc_download_headroom{ 64ull * 1024 * 1024 };
+	// how the guard keeps workshop maps from downloading: it turns every
+	// download away before Steam is asked (refused), or, when the game's
+	// download start wasn't found, lets Steam fetch the file and drops it
+	// before the game reads it (dropped, the fail-closed fallback).
+	enum class ugc_guard_mode_t : std::uint8_t {
+		off,
+		refused,
+		dropped,
+	};
 
-	// whether ugc_download_blocks blocks of size plus ugc_download_headroom
-	// bytes can be committed side by side right now. each is committed, held
-	// until all are and then freed, so the answer costs a few system calls
-	// and no memory once it returns. false for a size no 32-bit block holds.
-	bool ugc_download_fits( std::uint64_t size ) noexcept;
+	// the mode the hooks found give: the download start wins, the finished
+	// handler is the fallback. Pure, for the tests.
+	ugc_guard_mode_t ugc_guard_mode( bool start_hooked, bool finished_hooked ) noexcept;
 
-	// ugc_download_guard (#193): the stock game syncs the player's subscribed
-	// workshop maps in the background (BaseModPanel through its UGC request
-	// manager) and reads each finished download whole into one buffer.
-	// a big map (a 242 MiB one on the account that found it) doesn't fit in
-	// the 32-bit game's address space once a level is loaded, and tier0 then
-	// stops the game ("OUT OF MEMORY", abort). the guard looks at the
-	// download's size before the game's handler runs and, when room for it
-	// isn't free, hands the handler a failed download instead: the game logs
-	// its own download error, drops the request and tries again at its next
-	// start. downloads that fit are untouched. everything on the game thread,
-	// from Steam's callback dispatch.
+	// whether the finished handler hands the game a failed download: only in
+	// the fallback, with the row on, for a download Steam says it finished
+	// (one that failed already takes the game's own failure path). Pure, for
+	// the tests.
+	bool ugc_drop_finished( ugc_guard_mode_t mode, bool enabled, bool io_failure ) noexcept;
+
+	// the row's p2sr_status detail: which mode is active, whether the sync
+	// itself is stopped, and how many downloads were refused or dropped.
+	void ugc_guard_status( ugc_guard_mode_t mode, bool sync_stopped, std::uint32_t count, char* out, std::size_t size ) noexcept;
+
+	// ugc_download_guard (#193, #382, docs/re/steam_ugc.md): workshop maps
+	// don't download while the client runs. the stock game syncs the
+	// player's subscribed workshop maps in the background (BaseModPanel asks
+	// Steam for the subscribed files, then queues each map and thumbnail with
+	// its UGC request manager, which starts a Steam download for each), and a
+	// big map read whole into the 32-bit game's memory used to stop the game.
+	// while the row is on, the guard
+	// - drops Steam's list of subscribed files before BaseModPanel queues
+	//   anything, so the sync never starts (and the game logs nothing);
+	// - turns away every download the request manager would still start
+	//   (the player's own published puzzles, a map subscribed while the game
+	//   runs) the way the game fails one itself, before Steam is asked;
+	// - only when the download start isn't found: hands the game every
+	//   finished download as failed, so nothing downloaded is read.
+	// everything on the game thread, from the menu's and Steam's callbacks.
 	class UgcDownloadGuard {
 	public:
 		UgcDownloadGuard( ) = default;
@@ -45,8 +56,9 @@ namespace p2sr {
 		UgcDownloadGuard( const UgcDownloadGuard& )            = delete;
 		UgcDownloadGuard& operator=( const UgcDownloadGuard& ) = delete;
 
-		// detours the game's download-finished handler; false, changing
-		// nothing, when the signature isn't on this OS or doesn't match.
+		// detours the download start and the subscribed-files handler, or
+		// the finished handler when the start isn't found; false, changing
+		// nothing, when no download can be stopped on this OS or build.
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
@@ -55,32 +67,58 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_downloaded.installed( );
+			return mode( ) != ugc_guard_mode_t::off;
 		}
 
-		// downloads handed to the game as failed so far.
-		std::uint32_t dropped_count( ) const noexcept {
-			return m_dropped.load( std::memory_order_relaxed );
+		ugc_guard_mode_t mode( ) const noexcept {
+			return ugc_guard_mode( m_started.installed( ), m_finished.installed( ) );
+		}
+
+		// whether the subscribed-files handler is detoured too.
+		bool sync_stopped( ) const noexcept {
+			return m_subscribed.installed( );
+		}
+
+		// downloads refused or dropped so far.
+		std::uint32_t count( ) const noexcept {
+			return m_count.load( std::memory_order_relaxed );
 		}
 
 	private:
-		// the game's handler: a member of its file request, given Steam's
-		// call result and whether Steam's I/O failed.
-		using downloaded_fn_t = void( P2SR_THISCALL* )( void* request, const void* result, bool io_failure );
+		// BaseModPanel's handler of Steam's list of subscribed files: given
+		// the call result and whether Steam's I/O failed.
+		using subscribed_fn_t = void( P2SR_THISCALL* )( void* panel, const void* result, bool io_failure );
+		// a UGC file request's start: the file's 64-bit handle, its folder
+		// and name, a priority and whether to download even when the file is
+		// on disk. returns the request's new state.
+		using start_fn_t = int( P2SR_THISCALL* )( void* request, std::uint32_t handle_low, std::uint32_t handle_high, const char* folder, const char* file, int priority, bool force );
+		// the request's handler of a finished download: given Steam's call
+		// result and whether Steam's I/O failed.
+		using finished_fn_t = void( P2SR_THISCALL* )( void* request, const void* result, bool io_failure );
 
-		static void P2SR_THISCALL_HOOK Downloaded( void* request P2SR_EDX, const void* result, bool io_failure );
+		static void P2SR_THISCALL_HOOK Subscribed( void* panel P2SR_EDX, const void* result, bool io_failure );
+		static int P2SR_THISCALL_HOOK  Start( void* request P2SR_EDX, std::uint32_t handle_low, std::uint32_t handle_high, const char* folder, const char* file, int priority, bool force );
+		static void P2SR_THISCALL_HOOK Finished( void* request P2SR_EDX, const void* result, bool io_failure );
+
+		bool enabled( ) const noexcept {
+			return m_enabled.load( std::memory_order_relaxed );
+		}
 
 		static UgcDownloadGuard* m_instance;
-		// the detour's trampoline outlives a remove( ) that another tool's
-		// later patch keeps in place, so the hook reaches it on its own.
-		static std::atomic< downloaded_fn_t > m_original;
+		// a detour's trampoline outlives a remove( ) that another tool's
+		// later patch keeps in place, so each hook reaches it on its own.
+		static std::atomic< subscribed_fn_t > m_subscribed_original;
+		static std::atomic< start_fn_t >      m_start_original;
+		static std::atomic< finished_fn_t >   m_finished_original;
 
-		Detour                       m_downloaded;
-		std::ptrdiff_t               m_result_offset{ };
-		std::ptrdiff_t               m_size_offset{ };
-		std::ptrdiff_t               m_name_offset{ };
+		Detour                       m_subscribed;
+		Detour                       m_started;
+		Detour                       m_finished;
+		std::ptrdiff_t               m_subscribed_total{ };
+		std::ptrdiff_t               m_request_state{ };
 		std::atomic_bool             m_enabled{ };
-		std::atomic< std::uint32_t > m_dropped{ };
+		std::atomic< std::uint32_t > m_count{ };
+		bool                         m_sync_logged{ };
 	};
 
 }
