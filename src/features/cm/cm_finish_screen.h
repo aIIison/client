@@ -38,7 +38,8 @@ namespace p2sr::cm {
 		// the game pauses behind the panel the way it does behind the stock
 		// scoreboard (#350): m_pause starts that pause as the panel opens
 		// (false: it can't, and the game runs on); m_resume ends it before
-		// any action runs and when the panel is closed; m_paused says the
+		// Restart and Watch demo run and when the panel is closed (Next and
+		// Back leave the map, which ends it, unless leaving fails); m_paused says the
 		// pause still holds, so one ended elsewhere closes the panel too.
 		bool ( *m_pause )( void* context );
 		void ( *m_resume )( void* context );

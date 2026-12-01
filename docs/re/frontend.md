@@ -551,8 +551,10 @@ No signature and no new hook: only console commands and the pause takeover's exi
   exactly as behind the stock scoreboard. The pause takeover's detour on
   `CBaseModPanel::OnGameUIActivated` returns without opening anything while the panel holds the
   pause (`PauseTakeover::sources_t::m_keep_closed`), whatever the `pause_menu` row says, so
-  neither the client's pause menu nor the stock in-game menu opens over it. Every action and
-  Esc end the pause with `gameui_hide`, the stock Resume. Without the takeover's hook the
+  neither the client's pause menu nor the stock in-game menu opens over it. Restart, Watch
+  demo and Esc end the pause with `gameui_hide`, the stock Resume. Next chamber and Back leave
+  the map without it, as the stock scoreboard's buttons do: the map's end ends the pause, and
+  a `gameui_hide` right before the disconnect cost the hidden test game about 300 MB. Without the takeover's hook the
   stock menu would open over the panel, so the panel doesn't pause then.
 - **Evidence (REA, Ghidra 12.1.2):** `procedure_pseudo_code` of the `leaderboard_open` callback
   (`ev_b7e1e3e98180`), of `0x102df440` (`ev_6d1da54a5a46`) and of `0x102df540`

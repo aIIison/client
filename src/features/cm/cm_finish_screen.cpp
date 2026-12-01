@@ -257,8 +257,14 @@ namespace p2sr::cm {
 	// with it), so it would end without the game's own upload.
 	void CmFinishScreen::leave( std::int32_t next ) {
 		const finish_actions_t& actions = m_sources.m_actions;
+		// the pause ends with the map, and the GameUI it raised is the
+		// menu's own, as when the stock scoreboard's buttons leave it.
+		const bool held = m_holding;
+		m_holding       = false;
 		close( );
 		if( !actions.m_leave || !actions.m_leave( actions.m_context ) ) {
+			if( held && actions.m_resume )
+				actions.m_resume( actions.m_context );
 			notice( "Couldn't leave the chamber" );
 			return;
 		}

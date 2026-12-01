@@ -853,7 +853,8 @@ namespace p2sr::tests {
 			screen.open( view, true );
 			const bool held = screen.showing( ) && screen.holding( ) && log.m_log == "pause;";
 
-			// Restart, Watch and Next each unpause first; Esc unpauses too.
+			// Restart and Watch unpause first, and so does Esc; Next leaves
+			// the map, whose pause ends with it, as the stock scoreboard's does.
 			screen.key( ui_key::r );
 			const bool restart = !screen.holding( ) && log.m_log == "pause;resume;restart;";
 			log.m_log.clear( );
@@ -863,7 +864,7 @@ namespace p2sr::tests {
 			screen.key( ui_key::n );
 			screen.open( view, true );
 			screen.key( ui_key::escape );
-			const bool actions_resume = log.m_log == "pause;resume;watch;pause;resume;leave;pause;resume;" && !screen.holding( );
+			const bool actions_resume = log.m_log == "pause;resume;watch;pause;leave;pause;resume;" && !screen.holding( );
 			log.m_log.clear( );
 			frame( );
 			copy_text( state.m_map, "sp_a1_intro3" );

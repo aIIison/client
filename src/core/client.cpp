@@ -784,7 +784,8 @@ namespace p2sr {
 			// nomsg (docs/re/frontend.md). the panel does the same, and the
 			// pause takeover keeps any menu from opening over it; without the
 			// takeover the stock in-game menu would, so the game runs on.
-			// gameui_hide, the stock Resume, ends it.
+			// gameui_hide, the stock Resume, ends it after Restart, Watch
+			// demo and Esc; Next and Back leave the map, which ends it.
 			finish_actions.m_pause = []( void* context ) {
 				auto& client = *static_cast< Client* >( context );
 				return client.m_pause_takeover.hooked( ) && client.run_command( "gameui_activate" );
