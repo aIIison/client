@@ -270,6 +270,9 @@ namespace p2sr {
 			// the coop lobby holds the game's own auto start while it hosts
 			// (frontend/match_lobby.h); development-only, so the console couldn't.
 			m_commands.remove_flags( "ui_lobby_noautostart", cvar_flag_development_only );
+			// the Video page's Portal gun field of view (#248); development-only,
+			// so the console couldn't set it.
+			m_commands.remove_flags( "cl_viewmodelfov", cvar_flag_development_only );
 			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 			m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
 		} else {

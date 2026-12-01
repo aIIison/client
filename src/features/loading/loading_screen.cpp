@@ -2,8 +2,11 @@
 
 #include "game_maps.h"
 #include "game_state.h"
+#include "os.h"
+#include "present_trace.h"
 #include "text.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -152,6 +155,16 @@ namespace p2sr::loading {
 		return idle_seconds >= abandon_seconds;
 	}
 
+	// exponential: the same share of what is left in every equal step of
+	// time, so it reads the same whether frames come often or seldom.
+	float ease_progress( float shown, float target, float seconds ) noexcept {
+		if( target <= shown || seconds <= 0.0f )
+			return shown;
+
+		const float next = target - ( target - shown ) * std::exp( -3.0f * seconds / ease_seconds );
+		return target - next < 0.1f ? target : next;
+	}
+
 	LoadingScreen::~LoadingScreen( ) {
 		remove( );
 	}
@@ -171,7 +184,7 @@ namespace p2sr::loading {
 			return ui.bind_text( m_model, name, buffer, size );
 		};
 		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) && text( "where", m_text.m_where, sizeof( m_text.m_where ) ) && text( "file", m_file, sizeof( m_file ) ) &&
-		              text( "badge", m_badge, sizeof( m_badge ) ) && ui.bind_toggle( m_model, "legal", &m_legal ) && ui.bind_integer( m_model, "progress", &m_progress ) &&
+		              text( "badge", m_badge, sizeof( m_badge ) ) && ui.bind_toggle( m_model, "legal", &m_legal ) && ui.bind_integer( m_model, "progress", &m_shown ) && ui.bind_decimal( m_model, "bar", &m_bar ) &&
 		              m_backdrop.bind( ui, m_model ) && ui.add_screen( screen_id, document );
 
 		return m_installed;
@@ -198,10 +211,17 @@ namespace p2sr::loading {
 		level_map( level, m_file, sizeof( m_file ) );
 		describe_map( m_file, m_text );
 		m_backdrop.show( m_file );
-		m_local_server = local_server;
-		m_finished     = false;
-		m_idle_seconds = 0.0f;
-		m_progress     = 0;
+		m_local_server   = local_server;
+		m_finished       = false;
+		m_idle_seconds   = 0.0f;
+		m_progress       = 0;
+		m_bar            = 0.0f;
+		m_shown          = 0;
+		m_start_us       = steady_us( );
+		m_last_update_us = m_start_us;
+		m_eased_us       = m_start_us;
+		m_thread         = os::current_thread_id( );
+		m_timing         = { 0, 0, -1, -1 };
 		m_sources.m_ui->dirty_all( m_model );
 		if( m_open )
 			return true;
@@ -217,25 +237,55 @@ namespace p2sr::loading {
 		return m_open;
 	}
 
+	// the engine calls this thousands of times a load; on any thread but the
+	// load's it returns at once (and so does the engine's own update).
 	void LoadingScreen::progress( std::int32_t stage ) {
-		if( !m_open )
+		if( !m_open || os::current_thread_id( ) != m_thread )
 			return;
 
-		const std::int32_t percent = stage_percent( stage, m_local_server, m_progress );
-		if( percent == m_progress )
+		const std::int64_t now = steady_us( );
+		if( now - m_last_update_us > m_timing.m_max_update_gap_us )
+			m_timing.m_max_update_gap_us = now - m_last_update_us;
+		m_last_update_us = now;
+		++m_timing.m_updates;
+
+		m_progress = stage_percent( stage, m_local_server, m_progress );
+		advance( now );
+		if( m_sources.m_present )
+			m_sources.m_present( m_sources.m_context );
+	}
+
+	// the bar one step closer to the engine's percentage; the UI hears of it
+	// only when it moved enough to show.
+	void LoadingScreen::advance( std::int64_t now_us ) {
+		const float bar = ease_progress( m_bar, static_cast< float >( m_progress ), static_cast< float >( now_us - m_eased_us ) / 1000000.0f );
+		if( bar - m_bar < 0.01f && bar != static_cast< float >( m_progress ) )
 			return;
 
-		m_progress = percent;
-		m_sources.m_ui->dirty( m_model, "progress" );
+		m_eased_us = now_us;
+		if( bar != m_bar ) {
+			m_bar = bar;
+			m_sources.m_ui->dirty( m_model, "bar" );
+		}
+
+		const auto shown = static_cast< std::int32_t >( bar );
+		if( shown != m_shown ) {
+			m_shown = shown;
+			m_sources.m_ui->dirty( m_model, "progress" );
+		}
 	}
 
 	void LoadingScreen::finish( ) {
 		if( !m_open )
 			return;
 
-		m_finished = true;
-		if( m_progress != 100 ) {
+		m_finished             = true;
+		m_timing.m_finished_us = steady_us( ) - m_start_us;
+		if( m_progress != 100 || m_shown != 100 ) {
 			m_progress = 100;
+			m_bar      = 100.0f;
+			m_shown    = 100;
+			m_sources.m_ui->dirty( m_model, "bar" );
 			m_sources.m_ui->dirty( m_model, "progress" );
 		}
 	}
@@ -254,8 +304,9 @@ namespace p2sr::loading {
 
 	void LoadingScreen::close( ) {
 		m_sources.m_ui->close( screen_id );
-		m_open          = false;
-		m_settle_frames = settle_frames;
+		m_open               = false;
+		m_settle_frames      = settle_frames;
+		m_timing.m_closed_us = steady_us( ) - m_start_us;
 		if( m_sources.m_closed )
 			m_sources.m_closed( m_sources.m_context );
 	}

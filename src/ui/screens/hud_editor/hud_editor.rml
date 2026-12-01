@@ -98,37 +98,67 @@
 			height: 1px;
 		}
 
-		.toolbar {
+		/* the info bar: one line at the top centre, or the bottom when the
+		   element it is about is up there. it fades out and lets clicks
+		   through while an element is dragged or it is hidden (H). its
+		   track spans the screen inside the 12dp gap and takes no clicks;
+		   the row centring the bar slides along it between the edges. every
+		   change tweens in the screen fade's time and easing (#331). the
+		   centring is the row's flex, not a translate: RmlUi keeps a
+		   tweened percentage in the pixels of the width it started from. */
+		.bar-track {
 			position: absolute;
 			z-index: 1;
-			left: 50%;
-			top: 24dp;
-			width: 900dp;
-			margin-left: -450dp;
+			left: 0dp;
+			right: 0dp;
+			top: 12dp;
+			bottom: 12dp;
+			pointer-events: none;
+		}
+
+		.bar-row {
+			position: absolute;
+			left: 0dp;
+			right: 0dp;
+			top: 0%;
+			transform: translateY(0%);
 			display: flex;
-			flex-direction: column;
-			gap: 12dp;
-			padding: 16dp 20dp;
-			box-sizing: border-box;
-			border-radius: 14dp;
-			border: 1dp #FFFFFF1F;
-			background-color: #0E0F11F2;
+			flex-direction: row;
+			justify-content: center;
+			transition: top transform 0.12s quadratic-out;
 		}
 
-		.toolbar.bottom {
-			top: auto;
-			bottom: 24dp;
+		.bar-row.bottom {
+			top: 100%;
+			transform: translateY(-100%);
 		}
 
-		.toolbar-row {
+		.bar {
+			pointer-events: auto;
+			opacity: 1;
+			transition: opacity 0.12s quadratic-out;
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			gap: 12dp;
+			gap: 8dp;
+			height: 46dp;
+			padding: 0dp 8dp 0dp 16dp;
+			box-sizing: border-box;
+			border-radius: 12dp;
+			border: 1dp #FFFFFF1F;
+			background-color: #0E0F11F2;
+			white-space: nowrap;
 		}
 
-		.toolbar-title {
-			flex: 1 1 auto;
+		.bar.passive {
+			opacity: 0;
+			pointer-events: none;
+		}
+
+		.bar-gap {
+			width: 1dp;
+			height: 20dp;
+			background-color: #FFFFFF1F;
 		}
 
 		.switch {
@@ -140,15 +170,37 @@
 			color: #C9CDD3;
 		}
 
-		.selection {
-			min-height: 36dp;
-			padding-top: 12dp;
-			border-top: 1dp #FFFFFF0F;
+		/* while the bar is hidden: how to bring it back, in the corner on
+		   the bar's edge. it fades in and out and slides with the bar. */
+		.hint-track {
+			position: absolute;
+			z-index: 1;
+			left: 0dp;
+			right: 6dp;
+			top: 6dp;
+			bottom: 6dp;
+			pointer-events: none;
 		}
 
-		.hints {
-			flex-wrap: wrap;
-			gap: 16dp;
+		.bar-hint {
+			position: absolute;
+			right: 0dp;
+			top: 0%;
+			transform: translateY(0%);
+			padding: 4dp 8dp;
+			border-radius: 8dp;
+			background-color: #0E0F11B8;
+			opacity: 0;
+			transition: top transform opacity 0.12s quadratic-out;
+		}
+
+		.bar-hint.on {
+			opacity: 0.8;
+		}
+
+		.bar-hint.bottom {
+			top: 100%;
+			transform: translateY(-100%);
 		}
 	</style>
 </head>
@@ -165,33 +217,25 @@
 		</div>
 	</div>
 
-	<div class="toolbar" data-class-bottom="toolbar_bottom">
-		<div class="toolbar-row">
-			<div class="column toolbar-title">
-				<span class="title-m">HUD layout</span>
-				<span class="body-s text-4">Drag an element. It snaps to the screen and to the others.</span>
-			</div>
-			<div class="switch" data-event-click="show_hidden()"><div class="toggle" data-class-on="show_hidden"><div class="toggle-knob"/></div><span>Show hidden</span></div>
-			<div class="button small" data-event-click="reset_all()">Reset all</div>
-			<div class="button small" data-event-click="cancel()">Cancel</div>
-			<div class="button small primary" data-event-click="done()">Done</div>
-		</div>
-		<div class="toolbar-row selection">
-			<span class="body-s text-4" data-if="!has_selection">Click an element to select it.</span>
+	<div class="bar-track">
+		<div class="bar-row" data-class-bottom="bar_bottom"><div class="bar" data-class-passive="bar_passive">
+			<span class="strong">HUD layout</span>
+			<div class="bar-gap"/>
+			<span class="hint" data-if="!has_selection"><span class="kbd">Alt</span>No snapping</span>
+			<span class="hint" data-if="!has_selection"><span class="kbd">Tab</span>Next</span>
 			<span class="strong" data-if="has_selection">{{ selected_label }}</span>
-			<span class="mono body-s text-3 toolbar-title" data-if="has_selection">{{ selected_detail }}</span>
+			<span class="mono body-s text-3" data-if="has_selection">{{ selected_detail }}</span>
 			<div class="switch" data-if="has_selection" data-event-click="toggle_visible()"><div class="toggle" data-class-on="selected_visible"><div class="toggle-knob"/></div><span>Visible</span></div>
-			<div class="button small" data-if="has_selection" data-event-click="reset()">Reset</div>
-		</div>
-		<div class="hints">
-			<span class="hint"><span class="kbd">←↑↓→</span>Nudge</span>
-			<span class="hint"><span class="kbd">Shift</span>×10</span>
-			<span class="hint"><span class="kbd">Alt</span>No snapping</span>
-			<span class="hint"><span class="kbd">Tab</span>Next</span>
-			<span class="hint"><span class="kbd">R</span>Reset</span>
-			<span class="hint"><span class="kbd">Enter</span>Done</span>
-			<span class="hint"><span class="kbd">Esc</span>Cancel</span>
-		</div>
+			<span class="hint" data-if="has_selection"><span class="kbd">←↑↓→</span>Nudge</span>
+			<div class="button small compact" data-if="has_selection" data-event-click="reset()">Reset</div>
+			<div class="bar-gap"/>
+			<div class="switch" data-event-click="show_hidden()"><div class="toggle" data-class-on="show_hidden"><div class="toggle-knob"/></div><span>Show hidden</span></div>
+			<div class="button small compact" data-event-click="reset_all()">Reset all</div>
+			<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
+			<div class="button small compact" data-event-click="cancel()">Cancel</div>
+			<div class="button small compact primary" data-event-click="done()">Done</div>
+		</div></div>
 	</div>
+	<div class="hint-track"><div class="bar-hint hint" data-class-on="bar_hidden" data-class-bottom="bar_bottom"><span class="kbd">H</span>Show the bar</div></div>
 </body>
 </rml>

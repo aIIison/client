@@ -1,4 +1,6 @@
 #include "ui_image.h"
+#include "ui_fonts.h"
+#include "ui_images.h"
 #include "config.h"
 #include "render_d3d9.h"
 #include "attempts/attempts.h"
@@ -198,6 +200,43 @@ namespace p2sr::tests {
 			premultiply_alpha( pixels, 3 );
 
 			return pixels[ 0 ] == 0 && pixels[ 1 ] == 0 && pixels[ 4 ] == 200 && pixels[ 5 ] == 100 && pixels[ 8 ] == 64;
+		}
+
+		// a picture made at run time: kept premultiplied under its source,
+		// replaced by name, found only by its own source, and dropped.
+		bool test_run_time_images( ) {
+			char       source[ 48 ];
+			const bool named = ui_image_source( "avatar-1", source, sizeof( source ) ) && std::strcmp( source, "?p2sr/image/avatar-1" ) == 0 &&
+			                   !ui_image_source( "a b", source, sizeof( source ) ) && source[ 0 ] == '\0' && !ui_image_source( "", source, sizeof( source ) ) &&
+			                   !ui_image_source( "avatar-1", source, 8 );
+
+			const std::size_t  before = ui_image_count( );
+			const std::uint8_t half[]{ 255, 255, 255, 128, 0, 0, 0, 255 };
+			const std::uint8_t red[]{ 255, 0, 0, 255, 255, 0, 0, 255 };
+			image_t            image;
+			const bool         refused = !add_ui_image( "test-image", 0, 1, half ) && !add_ui_image( "test image", 2, 1, half ) &&
+			                     !add_ui_image( "test-image", max_ui_image_side + 1, 1, half ) && !add_ui_image( "test-image", 2, 1, nullptr );
+			const bool added = add_ui_image( "test-image", 2, 1, half ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
+			                   image.m_width == 2 && image.m_height == 1 && image.m_pixels.size( ) == 8 && image.m_pixels[ 0 ] == 128 && image.m_pixels[ 3 ] == 128;
+			const bool replaced = add_ui_image( "test-image", 2, 1, red ) && ui_image_count( ) == before + 1 && find_ui_image( "?p2sr/image/test-image", image ) &&
+			                      image.m_pixels[ 0 ] == 255 && image.m_pixels[ 1 ] == 0;
+			const bool others = !find_ui_image( "?p2sr/image/other", image ) && !find_ui_image( "theme/icons/check.tga", image ) && !find_ui_image( nullptr, image );
+			remove_ui_image( "test-image" );
+			const bool removed = ui_image_count( ) == before && !find_ui_image( "?p2sr/image/test-image", image );
+
+			return named && refused && added && replaced && others && removed;
+		}
+
+		// the scripts a name needs a fallback font for.
+		bool test_font_scripts( ) {
+			return missing_font_scripts( "Atlas" ) == 0 && missing_font_scripts( "Gr\xc3\xbc\xc3\x9f"
+			                                                                     "e" ) == 0 &&
+			       missing_font_scripts( "\xd0\x9c\xd0\xb8\xd1\x88\xd0\xb0" ) == 0 &&
+			       missing_font_scripts( "\xce\x91\xce\xb8\xce\xae\xce\xbd\xce\xb1" ) == 0 && missing_font_scripts( "\xe2\x80\x94 \xe2\x84\xa2" ) == 0 &&
+			       missing_font_scripts( "\xe3\x83\x9d\xe3\x83\xbc\xe3\x82\xbf\xe3\x83\xab" ) == font_script_cjk && missing_font_scripts( "\xe4\xb8\xad\xe6\x96\x87" ) == font_script_cjk &&
+			       missing_font_scripts( "\xed\x95\x9c\xea\xb5\xad" ) == font_script_hangul && missing_font_scripts( "\xd8\xb3\xd9\x84\xd8\xa7\xd9\x85" ) == font_script_other &&
+			       missing_font_scripts( "Atlas \xe0\xb8\xaa \xe4\xb8\xad" ) == ( font_script_other | font_script_cjk ) && missing_font_scripts( "\xf0\x9f\x98\x80" ) == 0 &&
+			       missing_font_scripts( "\xff\xfe broken \xe4" ) == 0 && missing_font_scripts( nullptr ) == 0;
 		}
 
 		// the projection puts pixel centres on D3D9's whole coordinates: the
@@ -986,7 +1025,7 @@ namespace p2sr::tests {
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 10;
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 11;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race a replay of your best run." ) == 0;
@@ -994,7 +1033,7 @@ namespace p2sr::tests {
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
 			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
-			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
+			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
 			     config.find( "feature_lean_mounts" ) == invalid_setting && config.find( "feature_loading_screen" ) == invalid_setting && config.find( "feature_hide_cm_popup" ) == invalid_setting &&
 			     config.find( "feature_coop_lobby" ) == invalid_setting;
 
@@ -1610,6 +1649,8 @@ namespace p2sr::tests {
 		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
 		    { "ui jpeg rejects", test_jpeg_rejects },
 		    { "ui premultiply", test_premultiply },
+		    { "ui run time images", test_run_time_images },
+		    { "ui fallback font scripts", test_font_scripts },
 		    { "ui projection", test_projection },
 		    { "ui transform projection", test_transform_projection },
 		    { "ui colour", test_colour },

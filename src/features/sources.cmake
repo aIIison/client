@@ -36,6 +36,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/triggers/triggers_update.cpp
   src/features/game_options/game_options_model.cpp
   src/features/game_options/game_options_screen.cpp
+  src/features/game_options/remembered_fov.cpp
   src/features/chamber_backdrop.cpp
   src/features/boards/board_panel.cpp
   src/features/boards/boards.cpp
@@ -47,6 +48,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/pause/pause_screen.cpp
   src/features/loading/loading_screen.cpp
   src/features/coop_lobby/coop_lobby_screen.cpp
+  src/features/coop_lobby/avatar_cache.cpp
   src/features/coop/coop_link.cpp
   src/features/console/console.cpp
   src/features/console/console_logic.cpp

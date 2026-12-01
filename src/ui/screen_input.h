@@ -20,6 +20,8 @@ namespace p2sr::ui_key {
 	inline constexpr std::int32_t o{ 26 };
 	inline constexpr std::int32_t p{ 27 };
 	inline constexpr std::int32_t r{ 29 };
+	inline constexpr std::int32_t v{ 33 };
+	inline constexpr std::int32_t x{ 35 };
 	inline constexpr std::int32_t z{ 37 };
 	inline constexpr std::int32_t numpad_0{ 51 };
 	inline constexpr std::int32_t numpad_9{ 60 };
@@ -67,6 +69,19 @@ namespace p2sr::ui_key {
 namespace p2sr::ui_capture {
 	inline constexpr const char* element_id{ "key-capture" };
 	inline constexpr const char* event{ "keycapture" };
+}
+
+// where in its text the mouse is (a text field's click or drag, selecting
+// text): mouse events (mousedown, mousemove, mouseup, click, dblclick) inside
+// an element that carries the attribute carry text_offset, the byte offset
+// into the element's text (every text inside it, in order, joined) of the
+// character boundary nearest the mouse:
+//   <div text-hit="" data-event-mousedown="press(ev.text_offset)"><span>{{ a }}</span><span>{{ b }}</span></div>
+// the nearest such element around the mouse counts; elsewhere the parameter
+// is missing.
+namespace p2sr::ui_text_hit {
+	inline constexpr const char* attribute{ "text-hit" };
+	inline constexpr const char* parameter{ "text_offset" };
 }
 
 namespace p2sr {

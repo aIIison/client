@@ -10,6 +10,7 @@
 #include "ui_backend.h"
 #include "version.h"
 #include "os.h"
+#include "screen_input.h"
 #include "shell.h"
 
 #include <cstdio>
@@ -126,6 +127,11 @@ namespace p2sr {
 		// settings and history come first: features read their settings and
 		// write attempts while they install.
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
+		// cl_fov and cl_viewmodelfov aren't archived by the game; the client
+		// keeps them (#249).
+		require( m_remembered_fov.install( m_config, game_options::remembered_fov ), "the field of view won't be kept across restarts: its setting couldn't be added" );
+		require( m_remembered_viewmodel_fov.install( m_config, game_options::remembered_viewmodel_fov ),
+		         "the portal gun field of view won't be kept across restarts: its setting couldn't be added" );
 		// the feature rows' saved values, before anything reads them; the
 		// settings screen shows each row with why it can't be used.
 		settings::FeatureSettings::sources_t feature_sources{ };
@@ -241,9 +247,14 @@ namespace p2sr {
 		require_ui( feature_t::loading_screen, loading::LoadingScreen::document, []( Client& client ) {
 			return client.m_loading.install( { &client.m_ui, &client.m_events,
 			                                   []( void* context ) {
-				                                   static_cast< Client* >( context )->m_hide_stock_menu.release_load( );
+				                                   auto& client = *static_cast< Client* >( context );
+				                                   client.m_hide_stock_menu.release_load( );
+				                                   client.log_load( );
 			                                   },
-			                                   &client } );
+			                                   &client,
+			                                   []( void* context ) {
+				                                   return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );
+			                                   } } );
 		} );
 		if( LoadHooks::supported( ) ) {
 			const load_listener_t load_listener{
@@ -251,6 +262,8 @@ namespace p2sr {
 				    auto&      client = *static_cast< Client* >( context );
 				    const bool hidden = client.m_hide_stock_menu.hiding( );
 				    const bool shown  = client.m_loading.begin( level, local_server );
+				    UiBackend::instance( ).trace_presents( shown ? loading::LoadingScreen::screen_id : nullptr );
+				    client.m_render.set_load_presents( shown );
 				    client.m_hide_stock_menu.load_started( shown );
 				    console_print( "[p2sr] loading: %s started (%s server); the stock front end was %s; %s loading screen\n", level ? level : "(no name)", local_server ? "local" : "remote",
 				                   hidden ? "hidden" : "shown", shown ? "the client's" : "the stock" );
@@ -261,6 +274,7 @@ namespace p2sr {
 			    []( void* context ) {
 				    auto& client = *static_cast< Client* >( context );
 				    client.m_loading.finish( );
+				    client.m_render.set_load_presents( false );
 				    console_print( "[p2sr] loading: finished\n" );
 			    },
 			    this,
@@ -938,6 +952,9 @@ namespace p2sr {
 				actions.m_invites = []( void* context, lobby_invite_t* out, std::size_t capacity ) {
 					return static_cast< Client* >( context )->m_match_lobby.invites( out, capacity );
 				};
+				actions.m_avatar = []( void* context, std::uint64_t id, lobby_avatar_t& out ) {
+					return static_cast< Client* >( context )->m_match_lobby.avatar( id, out );
+				};
 				actions.m_set_mode = []( void* context, run_mode_t mode ) {
 					static_cast< Client* >( context )->set_mode( mode );
 				};
@@ -1180,12 +1197,44 @@ namespace p2sr {
 	}
 
 	void Client::level_started( const char* map ) {
+		remember_fovs( );
 		if( !m_start_map[ 0 ] )
 			return;
 
 		if( map && std::strcmp( map, m_start_map ) == 0 )
 			m_engine.run_command( m_start_challenge ? "sv_bonus_challenge 1" : "sv_bonus_challenge 0" );
 		m_start_map[ 0 ] = '\0';
+	}
+
+	// while hold_fov and hold_viewmodel_fov keep their cvars through loads,
+	// the client also keeps them through restarts (#249): the live values go
+	// into its own config.
+	void Client::remember_fovs( ) {
+		remember_fov( m_remembered_fov, feature_t::hold_fov );
+		remember_fov( m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov );
+	}
+
+	// with hold off, the next load resets the cvar anyway: nothing is kept.
+	void Client::remember_fov( game_options::RememberedFov& fov, feature_t hold ) {
+		if( !feature_active( hold ) || !fov.cvar( ) )
+			return;
+
+		const con_var_t* variable = m_engine.find_variable( fov.cvar( ) );
+		if( variable )
+			fov.remember( variable->value_float( ) );
+	}
+
+	// the game started at 90 and 50: the last session's values come back.
+	void Client::restore_fovs( ) {
+		const struct {
+			const game_options::RememberedFov* m_fov;
+			feature_t                          m_hold;
+		} kept[]{ { &m_remembered_fov, feature_t::hold_fov }, { &m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov } };
+		for( const auto& entry : kept ) {
+			char line[ 48 ]{ };
+			if( feature_active( entry.m_hold ) && entry.m_fov->restore_command( line, sizeof( line ) ) )
+				m_engine.run_command( line );
+		}
 	}
 
 	// the controls learn the demo's title and length before it plays.
@@ -1213,6 +1262,22 @@ namespace p2sr {
 		std::filesystem::create_directories( folder, error );
 		const std::string path = ( folder / "frame_metrics.csv" ).u8string( );
 		console_print( "[p2sr] metrics %s: %s\n", m_frame_metrics->dump( path ) ? "written" : "write failed", path.c_str( ) );
+	}
+
+	// once per load, at its end.
+	void Client::log_load( ) {
+		UiBackend&                    backend = UiBackend::instance( );
+		const present_stats_t         stats   = backend.present_stats( );
+		const loading::load_timing_t& timing  = m_loading.timing( );
+		backend.trace_presents( nullptr );
+		m_render.set_load_presents( false );
+		const double average_ms = stats.m_presents > 1 ? static_cast< double >( stats.m_total_interval_us ) / 1000.0 / static_cast< double >( stats.m_presents - 1 ) : 0.0;
+		console_print( "[p2sr] loading: presents %u, %u without the loading screen opaque, %u off the game thread; first %.1f ms, first covered %.1f ms, interval avg %.1f ms max %.1f "
+		               "ms; own presents %u taking %.1f ms; engine updates %u, longest gap %.1f ms; finished %.1f ms, closed %.1f ms\n",
+		               stats.m_presents, stats.m_uncovered, stats.m_other_thread, static_cast< double >( stats.m_first_us ) / 1000.0, static_cast< double >( stats.m_first_covered_us ) / 1000.0,
+		               average_ms, static_cast< double >( stats.m_max_interval_us ) / 1000.0, m_render.load_presents( ), static_cast< double >( m_render.load_present_us( ) ) / 1000.0,
+		               timing.m_updates, static_cast< double >( timing.m_max_update_gap_us ) / 1000.0, static_cast< double >( timing.m_finished_us ) / 1000.0,
+		               static_cast< double >( timing.m_closed_us ) / 1000.0 );
 	}
 
 	// once per map load, never during the level: the set is read from disk here.
@@ -1244,6 +1309,11 @@ namespace p2sr {
 	void Client::shutdown( ) {
 		if( !m_started )
 			return;
+
+		// the FOVs the player ends the session with, before the engine goes.
+		remember_fovs( );
+		m_remembered_fov.remove( );
+		m_remembered_viewmodel_fov.remove( );
 
 		// the engine bridge goes first: no game event reaches a feature
 		// that is being removed. features go next, in the reverse of their
@@ -1468,6 +1538,10 @@ namespace p2sr {
 			m_errors.emplace_back( m_fixes.problem( index ) );
 
 		apply_enabled_state( );
+		// the FOVs of the last session come back (#249), now that hold_fov
+		// and hold_viewmodel_fov are known to be active. this is the first
+		// frame, once: the game's own startup config has run.
+		restore_fovs( );
 	}
 
 	// p2sr_performance (Fixes): every performance row at once, so the fixes
@@ -1654,12 +1728,12 @@ namespace p2sr {
 			console_print( "[p2sr] pause menu: %s, game %s, game ui %s, takeover %s\n", g_client.m_pause.showing( ) ? "open" : "closed", g_client.m_game_state.m_paused ? "paused" : "running",
 			               g_client.m_pause_takeover.game_ui_visible( ) ? "up" : "down", g_client.m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
 		} );
-		// p2sr_console [open|close|type <text>|submit|filter <text>]: the
+		// p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input <from> <to>|up|down|select_all|copy|cut|paste <text>]: the
 		// client's console's state after the action, for the game test
 		// (tests/game/console.cfg). type and submit go through the screen's
 		// own input, as typing and Enter do; showconsole opens it the way the
 		// console key's bind does.
-		client.m_engine.add_command( "p2sr_console", "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter <text>].", []( const sdk::CCommand& command ) {
+		client.m_engine.add_command( "p2sr_console", "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input <from> <to>|up|down|select_all|copy|cut|paste <text>].", []( const sdk::CCommand& command ) {
 			console::Console& console = g_client.m_console;
 			const char*       action  = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
 			std::string       text;
@@ -1674,8 +1748,45 @@ namespace p2sr {
 				console.set_input( text.c_str( ) );
 			else if( std::strcmp( action, "submit" ) == 0 )
 				console.submit( );
+			// up, down: the arrow keys in the input line.
+			else if( std::strcmp( action, "up" ) == 0 || std::strcmp( action, "down" ) == 0 )
+				console.key( action[ 0 ] == 'u' ? ui_key::up : ui_key::down, false, false );
 			else if( std::strcmp( action, "filter" ) == 0 )
 				console.set_filter( text.c_str( ) );
+			// select <row> <offset> <row> <offset>: output, as a drag selects it.
+			else if( std::strcmp( action, "select" ) == 0 && command.ArgC( ) == 6 )
+				console.select_output( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ), std::strtoul( command.Arg( 4 ), nullptr, 10 ),
+				                       std::strtoul( command.Arg( 5 ), nullptr, 10 ) );
+			// select_input <from> <to>: part of the input line.
+			else if( std::strcmp( action, "select_input" ) == 0 && command.ArgC( ) == 4 )
+				console.select_input( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ) );
+			// select_all, copy, cut, paste: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V.
+			// what copy and cut put on the clipboard is printed, and paste
+			// pastes text; the clipboard gets back the text it held before, so
+			// a test run doesn't leave its own text on the player's clipboard.
+			else if( std::strcmp( action, "select_all" ) == 0 )
+				console.key( ui_key::a, true, false );
+			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 || std::strcmp( action, "paste" ) == 0 ) {
+				std::string kept;
+				const bool  had_text = os::paste_text( kept );
+				const bool  paste    = std::strcmp( action, "paste" ) == 0;
+				if( paste )
+					os::copy_text( text.c_str( ) );
+				console.key( paste ? ui_key::v : action[ 1 ] == 'o' ? ui_key::c
+				                                                    : ui_key::x,
+				             true, false );
+				console.frame( );
+				std::string clipboard;
+				os::paste_text( clipboard );
+				if( !paste ) {
+					for( char& character : clipboard )
+						character = character == '\n' ? '|' : character;
+					console_print( "[p2sr] console clipboard: %s\n", clipboard.c_str( ) );
+				}
+				// a clipboard without text before (empty, or a picture it
+				// can't hold on to) is left empty rather than with the test's text.
+				os::copy_text( had_text ? kept.c_str( ) : "" );
+			}
 			// the state as of the next frame's work, which runs a submitted line.
 			console.frame( );
 
@@ -1687,6 +1798,13 @@ namespace p2sr {
 			// the three newest shown lines, oldest first; the state line above isn't among them yet.
 			for( std::size_t index = console.row_count( ) < 3 ? console.row_count( ) : 3; index > 0; --index )
 				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );
+			// the input line with its selection in brackets.
+			std::size_t       start{ };
+			std::size_t       end{ };
+			const std::string input    = console.input( );
+			const bool        selected = console.input_selection( start, end );
+			console_print( "[p2sr] console input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "", input.substr( start, end - start ).c_str( ), selected ? "]" : "",
+			               input.substr( end ).c_str( ) );
 		} );
 		// p2sr_coop_lobby [open [map]|leave|start]: the coop lobby's state;
 		// with an action, the lobby screen's own first (open hosts the
@@ -1702,6 +1820,12 @@ namespace p2sr {
 				console_print( g_client.m_coop_lobby.primary( ) ? "[p2sr] coop lobby: started\n" : "[p2sr] coop lobby: couldn't start\n" );
 			}
 			g_client.m_match_lobby.print_status( []( void*, const char* line ) { console_print( "[p2sr] %s\n", line ); }, nullptr );
+			// the invite list (#314): how many friends it lists and how many show their picture.
+			const coop_lobby::CoopLobbyScreen& lobby = g_client.m_coop_lobby;
+			unsigned                           pictures{ };
+			for( std::size_t row = 0; row < lobby.friend_count( ); ++row )
+				pictures += lobby.friend_avatar( row )[ 0 ] ? 1u : 0u;
+			console_print( "[p2sr] coop lobby invite list: %u friends, %u with a picture\n", static_cast< unsigned >( lobby.friend_count( ) ), pictures );
 		} );
 	}
 

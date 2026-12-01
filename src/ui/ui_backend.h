@@ -1,5 +1,6 @@
 #pragma once
 
+#include "present_trace.h"
 #include "screen_fade.h"
 #include "screen_lines.h"
 #include "render_d3d9.h"
@@ -75,6 +76,7 @@ namespace p2sr {
 			add_font,
 			hud_anchor,
 			probe,
+			release_image,  // the texture of a picture ui_images.h dropped (#314)
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -93,7 +95,7 @@ namespace p2sr {
 		void*         m_pointer{ };
 		std::size_t   m_capacity{ };
 		ui_event_fn_t m_event{ };
-		std::int32_t  m_value{ };  // toast kind, visibility
+		std::int32_t  m_value{ };  // toast kind, visibility, add_font's fallback
 		float         m_x{ };
 		float         m_y{ };
 
@@ -203,6 +205,15 @@ namespace p2sr {
 			m_shortcut_listener.store( listener, std::memory_order_release );
 		}
 
+		// a load's presents (#312): from now on every frame records whether
+		// the screen with this id was drawn on it fully opaque, until
+		// trace_presents( nullptr ). game thread; the stats can be read at
+		// any time.
+		void            trace_presents( const char* screen ) noexcept;
+		present_stats_t present_stats( ) const noexcept {
+			return m_present_trace.read( );
+		}
+
 		// errors RmlUi reported, for p2sr_status. render thread writes, any
 		// thread reads the count.
 		std::uint32_t warnings( ) const noexcept {
@@ -229,7 +240,8 @@ namespace p2sr {
 		// lands on. click names an element by its action ("play()") to click
 		// there through RmlUi the way the mouse does; empty clicks none. the
 		// report also lists the screen's text fields, and click can instead
-		// type into one: "type <n> <text>" (probe_text_fields, #310).
+		// type into one: "type <n> <text>" (probe_text_fields, #310), or turn the
+		// mouse wheel over an element: "wheel <action> <notches>" (#314).
 		// probe_report( ) hands the report over once.
 		void request_probe( const char* screen, const char* click );
 		bool probe_report( std::string& report );
@@ -321,6 +333,8 @@ namespace p2sr {
 		~UiBackend( );
 
 		// ui_backend.cpp
+		bool        draw( std::int32_t width, std::int32_t height );
+		bool        traced_screen_covers( ) const noexcept;
 		void        apply( ui_command_t& command );
 		void        apply_input( );
 		bool        deliver_capture( const os::input_event_t& event );
@@ -365,6 +379,10 @@ namespace p2sr {
 		std::atomic< std::int32_t >  m_open_screens{ };
 		std::atomic< std::uint32_t > m_warnings{ };
 		std::atomic_bool             m_hud_visible{ true };
+
+		// trace_presents: the screen's id is written only while disarmed.
+		PresentTrace m_present_trace;
+		char         m_traced_screen[ 32 ]{ };
 
 		// render thread only.
 		std::unique_ptr< D3d9RenderInterface > m_render;
