@@ -382,7 +382,7 @@ namespace p2sr::tests {
 		bool test_build_comparison( ) {
 			const split_t                    pb[]{ { "Entry", 118 }, { "Button", 301 }, { "Exit", 565 } };
 			const split_t                    golds[]{ { "Entry", 110 }, { "Button", 170 }, { "Exit", 250 } };
-			const timer::comparison_source_t source{ pb, 3, 565, golds, 3, 520 };
+			const timer::comparison_source_t source{ pb, 3, 565, golds, 3, 520, nullptr, 0 };
 			split_t                          splits[ 4 ]{ };
 			std::int32_t                     final_ticks{ };
 
@@ -396,11 +396,19 @@ namespace p2sr::tests {
 			// a missing gold leaves the splits after it, and the final, unknown;
 			// a WR without a PB takes the golds' names.
 			const split_t                    gap[]{ { "Entry", 110 }, { "Button", no_time }, { "Exit", 250 } };
-			const timer::comparison_source_t partial{ nullptr, 0, no_time, gap, 3, no_time };
+			const timer::comparison_source_t partial{ nullptr, 0, no_time, gap, 3, no_time, nullptr, 0 };
 			const bool                       missing = timer::build_comparison( timer::comparison_t::best_segments, partial, splits, 4, final_ticks ) == 3 && final_ticks == no_time && splits[ 0 ].m_ticks == 110 &&
 			                     splits[ 1 ].m_ticks == no_time && splits[ 2 ].m_ticks == no_time;
 			const bool route = timer::build_comparison( timer::comparison_t::world_record, partial, splits, 4, final_ticks ) == 3 && final_ticks == no_time &&
 			                   std::strcmp( splits[ 1 ].m_name, "Button" ) == 0;
+
+			// #256: the WR's own splits, from its demo, replace the route's
+			// names; its final stays the boards' time.
+			const split_t                    wr[]{ { "Entry", 100 }, { "Button", 250 } };
+			const timer::comparison_source_t timed{ pb, 3, 565, golds, 3, 520, wr, 2 };
+			const bool                       world_splits = timer::build_comparison( timer::comparison_t::world_record, timed, splits, 4, final_ticks ) == 2 && final_ticks == 520 &&
+			                          std::strcmp( splits[ 1 ].m_name, "Button" ) == 0 && splits[ 0 ].m_ticks == 100 && splits[ 1 ].m_ticks == 250 &&
+			                          timer::build_comparison( timer::comparison_t::world_record, timed, splits, 1, final_ticks ) == 1;
 
 			// capacity holds, and nothing at all is nothing.
 			const bool capped = timer::build_comparison( timer::comparison_t::personal_best, source, splits, 2, final_ticks ) == 2 &&
@@ -413,7 +421,7 @@ namespace p2sr::tests {
 			                 named == timer::comparison_t::world_record && !timer::comparison_named( "run", named ) && !timer::comparison_named( nullptr, named ) &&
 			                 std::strcmp( timer::comparison_id( timer::comparison_t::personal_best ), "pb" ) == 0 && !timer::comparison_id( timer::comparison_t::count );
 
-			return personal && best && world && missing && route && capped && ids;
+			return personal && best && world && world_splits && missing && route && capped && ids;
 		}
 
 		// the setting picks the comparison, loaded at a start and when it

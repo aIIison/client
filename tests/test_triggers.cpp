@@ -309,6 +309,72 @@ namespace p2sr::tests {
 			return timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "End Trigger Blue" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 150;
 		}
 
+		// #256: a recorded run's split times from its positions: zone splits
+		// count from the load start, stop-only flags and end rules are
+		// skipped, and a set that needs any other event gives none.
+		bool test_replay_splits( ) {
+			trigger_set_t set;
+			set.m_name           = "Test";
+			set.m_maps           = { "sp_test" };
+			set.m_default_action = action_t::split;
+
+			rule_t start;
+			start.m_name   = "Start";
+			start.m_kind   = rule_kind_t::load;
+			start.m_action = action_t::start;
+			rule_t first;
+			first.m_name   = "First";
+			first.m_kind   = rule_kind_t::zone;
+			first.m_zone   = { { 100.0f, 0.0f, 0.0f }, { 20.0f, 20.0f, 20.0f }, 0.0f };
+			rule_t second  = first;
+			second.m_name  = "Second";
+			second.m_zone  = { { 200.0f, 0.0f, 0.0f }, { 20.0f, 20.0f, 20.0f }, 0.0f };
+			second.m_after = "First";
+			rule_t finish;
+			finish.m_name   = "Finish";
+			finish.m_kind   = rule_kind_t::flags;
+			finish.m_action = action_t::stop;
+			set.m_rules     = { start, first, second, finish };
+
+			// the player stands in second's box first (too early: it waits for
+			// First), then walks along x through first's box and second's.
+			std::vector< replay_point_t > points;
+			for( std::int32_t tick = 50; tick <= 300; ++tick ) {
+				const float x = tick < 80 ? 200.0f : static_cast< float >( tick - 80 );
+				points.push_back( { tick, { x, 0.0f, 0.0f } } );
+			}
+
+			// x = tick - 80 enters (90, 110) at tick 171 and (190, 210) at 271.
+			split_t           splits[ 4 ]{ };
+			const std::size_t count = replay_splits( set, "cm", points.data( ), points.size( ), splits, 4 );
+			const bool        timed = count == 2 && std::strcmp( splits[ 0 ].m_name, "First" ) == 0 && splits[ 0 ].m_ticks == 121 && std::strcmp( splits[ 1 ].m_name, "Second" ) == 0 &&
+			                   splits[ 1 ].m_ticks == 221;
+			const bool capped = replay_splits( set, "cm", points.data( ), points.size( ), splits, 1 ) == 1 && splits[ 0 ].m_ticks == 121;
+
+			// an entity split can't be seen in positions; a flags split neither.
+			trigger_set_t entity = set;
+			rule_t        door;
+			door.m_name        = "Door";
+			door.m_kind        = rule_kind_t::entity;
+			door.m_target_name = "door";
+			door.m_input_name  = "Open";
+			entity.m_rules.push_back( door );
+			trigger_set_t flags            = set;
+			flags.m_rules.back( ).m_action = action_t::split;
+
+			// no start rule: nothing runs, so no splits.
+			trigger_set_t unstarted = set;
+			unstarted.m_rules.erase( unstarted.m_rules.begin( ) );
+
+			const bool refused = replay_splits( entity, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
+			                     replay_splits( flags, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
+			                     replay_splits( unstarted, "cm", points.data( ), points.size( ), splits, 4 ) == 0 && replay_splits( set, "cm", nullptr, 0, splits, 4 ) == 0;
+
+			if( !( timed && capped && refused ) )
+				std::printf( "  count=%zu first=%d second=%d capped=%d refused=%d\n", count, splits[ 0 ].m_ticks, splits[ 1 ].m_ticks, capped, refused );
+			return timed && capped && refused;
+		}
+
 		// the rest by hand: start versus force_start, after, cycle, jump,
 		// crouch fly, pause and resume, rotated zones, class names, wildcards.
 		bool test_matcher_rules( ) {
@@ -1253,6 +1319,7 @@ namespace p2sr::tests {
 		    { "triggers editor save", test_editor_save },
 		    { "triggers page", test_triggers_page },
 		    { "triggers tools", test_trigger_tools },
+		    { "triggers replay splits", test_replay_splits },
 		};
 	}
 

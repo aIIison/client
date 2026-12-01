@@ -1,3 +1,4 @@
+#include "demos/demo_positions.h"
 #include "demos/demos.h"
 #include "config.h"
 #include "events.h"
@@ -48,6 +49,86 @@ namespace p2sr::tests {
 
 			return read && !demos::parse_header( wrong.data( ), wrong.size( ), header ) && !demos::parse_header( bytes.data( ), bytes.size( ) - 1, header ) &&
 			       !demos::parse_header( unterminated.data( ), unterminated.size( ), header ) && !demos::parse_header( nullptr, 0, header );
+		}
+
+		// one frame: command, tick, slot.
+		void add_frame( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick ) {
+			bytes.push_back( command );
+			const auto* tick_bytes = reinterpret_cast< const std::uint8_t* >( &tick );
+			bytes.insert( bytes.end( ), tick_bytes, tick_bytes + sizeof( tick ) );
+			bytes.push_back( 0 );
+		}
+
+		void add_int( std::vector< std::uint8_t >& bytes, std::int32_t value ) {
+			const auto* value_bytes = reinterpret_cast< const std::uint8_t* >( &value );
+			bytes.insert( bytes.end( ), value_bytes, value_bytes + sizeof( value ) );
+		}
+
+		// a packet or sign-on frame: two command infos (the first's view
+		// origin at +4), two sequence numbers, then a body of body_size bytes.
+		void add_packet( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick, const vector_t& eye, std::int32_t body_size ) {
+			add_frame( bytes, command, tick );
+			std::uint8_t info[ 2 * 76 ]{ };
+			std::memcpy( info + 4, &eye, sizeof( eye ) );
+			bytes.insert( bytes.end( ), info, info + sizeof( info ) );
+			add_int( bytes, 1 );
+			add_int( bytes, 2 );
+			add_int( bytes, body_size );
+			bytes.insert( bytes.end( ), static_cast< std::size_t >( body_size ), 0xAB );
+		}
+
+		// #256: each packet frame's eye position, in order, past every other
+		// command; sign-on frames and negative ticks are left out; a cut file
+		// or an unknown command fails after what came before.
+		bool test_positions( ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
+			add_packet( bytes, 1, -1, { 9.0f, 9.0f, 9.0f }, 40 );  // sign-on
+			add_frame( bytes, 6, -1 );                             // data tables
+			add_int( bytes, 3 );
+			bytes.insert( bytes.end( ), 3, 0 );
+			add_frame( bytes, 3, 0 );  // sync tick
+			add_packet( bytes, 2, 0, { 1.0f, 2.0f, 64.0f }, 10 );
+			add_frame( bytes, 5, 1 );  // user command
+			add_int( bytes, 7 );
+			add_int( bytes, 2 );
+			bytes.insert( bytes.end( ), 2, 0 );
+			add_frame( bytes, 4, 1 );  // console command
+			add_int( bytes, 4 );
+			bytes.insert( bytes.end( ), { 'j', 'u', 'm', 0 } );
+			add_frame( bytes, 8, 1 );  // custom data
+			add_int( bytes, 0 );
+			add_int( bytes, 1 );
+			bytes.push_back( 0 );
+			add_frame( bytes, 9, 1 );  // string tables
+			add_int( bytes, 0 );
+			add_packet( bytes, 2, 1, { 3.0f, 4.0f, 128.0f }, 0 );
+			add_packet( bytes, 2, -5, { 5.0f, 5.0f, 5.0f }, 0 );  // before the run: left out
+			const std::vector< std::uint8_t > open = bytes;
+			add_frame( bytes, 7, 2 );                            // stop
+			add_packet( bytes, 2, 3, { 7.0f, 7.0f, 7.0f }, 0 );  // after the stop: never read
+
+			std::vector< demos::demo_position_t > positions;
+			const bool                            read = demos::read_positions( bytes.data( ), bytes.size( ), positions ) && positions.size( ) == 2 && positions[ 0 ].m_tick == 0 &&
+			                  positions[ 0 ].m_eye.m_y == 2.0f && positions[ 0 ].m_eye.m_z == 64.0f && positions[ 1 ].m_tick == 1 && positions[ 1 ].m_eye.m_x == 3.0f;
+
+			// without a stop the file just ends; cut inside a frame it fails.
+			const bool ended = demos::read_positions( open.data( ), open.size( ), positions ) && positions.size( ) == 2;
+			const bool cut   = !demos::read_positions( open.data( ), open.size( ) - 1, positions ) && positions.size( ) == 2;
+
+			std::vector< std::uint8_t > unknown = demo_bytes( "sp_a1_intro2", 565 );
+			add_packet( unknown, 2, 0, { 1.0f, 1.0f, 1.0f }, 0 );
+			add_frame( unknown, 42, 1 );
+			const bool refused = !demos::read_positions( unknown.data( ), unknown.size( ), positions ) && positions.size( ) == 1;
+
+			std::vector< std::uint8_t > negative = demo_bytes( "sp_a1_intro2", 565 );
+			add_frame( negative, 4, 0 );
+			add_int( negative, -1 );
+			const bool bad_length = !demos::read_positions( negative.data( ), negative.size( ), positions ) && positions.empty( );
+			const bool not_demo   = !demos::read_positions( bytes.data( ) + 1, bytes.size( ) - 1, positions ) && !demos::read_positions( nullptr, 0, positions );
+
+			if( !( read && ended && cut && refused && bad_length && not_demo ) )
+				std::printf( "  read=%d ended=%d cut=%d refused=%d bad_length=%d not_demo=%d\n", read, ended, cut, refused, bad_length, not_demo );
+			return read && ended && cut && refused && bad_length && not_demo;
 		}
 
 		bool test_names( ) {
@@ -183,6 +264,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "demos header", test_header },
 		    { "demos names", test_names },
+		    { "demos positions", test_positions },
 		    { "demos prune", test_prune },
 		    { "demos recording", test_recording },
 		    { "demos keep setting", test_keep_setting },
