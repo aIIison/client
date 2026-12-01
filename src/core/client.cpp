@@ -127,8 +127,11 @@ namespace p2sr {
 		// settings and history come first: features read their settings and
 		// write attempts while they install.
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
-		// cl_fov isn't archived by the game; the client keeps it (#249).
-		require( m_remembered_fov.install( m_config ), "the field of view won't be kept across restarts: its setting couldn't be added" );
+		// cl_fov and cl_viewmodelfov aren't archived by the game; the client
+		// keeps them (#249).
+		require( m_remembered_fov.install( m_config, game_options::remembered_fov ), "the field of view won't be kept across restarts: its setting couldn't be added" );
+		require( m_remembered_viewmodel_fov.install( m_config, game_options::remembered_viewmodel_fov ),
+		         "the portal gun field of view won't be kept across restarts: its setting couldn't be added" );
 		// the feature rows' saved values, before anything reads them; the
 		// settings screen shows each row with why it can't be used.
 		settings::FeatureSettings::sources_t feature_sources{ };
@@ -1182,7 +1185,7 @@ namespace p2sr {
 	}
 
 	void Client::level_started( const char* map ) {
-		remember_fov( );
+		remember_fovs( );
 		if( !m_start_map[ 0 ] )
 			return;
 
@@ -1191,15 +1194,35 @@ namespace p2sr {
 		m_start_map[ 0 ] = '\0';
 	}
 
-	// while hold_fov keeps cl_fov through loads, the client also keeps it
-	// through restarts (#249): the live value goes into its own config.
-	void Client::remember_fov( ) {
-		if( !feature_active( feature_t::hold_fov ) )
+	// while hold_fov and hold_viewmodel_fov keep their cvars through loads,
+	// the client also keeps them through restarts (#249): the live values go
+	// into its own config.
+	void Client::remember_fovs( ) {
+		remember_fov( m_remembered_fov, feature_t::hold_fov );
+		remember_fov( m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov );
+	}
+
+	// with hold off, the next load resets the cvar anyway: nothing is kept.
+	void Client::remember_fov( game_options::RememberedFov& fov, feature_t hold ) {
+		if( !feature_active( hold ) || !fov.cvar( ) )
 			return;
 
-		const con_var_t* fov = m_engine.find_variable( "cl_fov" );
-		if( fov )
-			m_remembered_fov.remember( fov->value_float( ) );
+		const con_var_t* variable = m_engine.find_variable( fov.cvar( ) );
+		if( variable )
+			fov.remember( variable->value_float( ) );
+	}
+
+	// the game started at 90 and 50: the last session's values come back.
+	void Client::restore_fovs( ) {
+		const struct {
+			const game_options::RememberedFov* m_fov;
+			feature_t                          m_hold;
+		} kept[]{ { &m_remembered_fov, feature_t::hold_fov }, { &m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov } };
+		for( const auto& entry : kept ) {
+			char line[ 48 ]{ };
+			if( feature_active( entry.m_hold ) && entry.m_fov->restore_command( line, sizeof( line ) ) )
+				m_engine.run_command( line );
+		}
 	}
 
 	// the controls learn the demo's title and length before it plays.
@@ -1259,9 +1282,10 @@ namespace p2sr {
 		if( !m_started )
 			return;
 
-		// the FOV the player ends the session with, before the engine goes.
-		remember_fov( );
+		// the FOVs the player ends the session with, before the engine goes.
+		remember_fovs( );
 		m_remembered_fov.remove( );
+		m_remembered_viewmodel_fov.remove( );
 
 		// the engine bridge goes first: no game event reaches a feature
 		// that is being removed. features go next, in the reverse of their
@@ -1486,6 +1510,10 @@ namespace p2sr {
 			m_errors.emplace_back( m_fixes.problem( index ) );
 
 		apply_enabled_state( );
+		// the FOVs of the last session come back (#249), now that hold_fov
+		// and hold_viewmodel_fov are known to be active. this is the first
+		// frame, once: the game's own startup config has run.
+		restore_fovs( );
 	}
 
 	// p2sr_performance (Fixes): every performance row at once, so the fixes
@@ -1504,11 +1532,6 @@ namespace p2sr {
 	void Client::connect_console( void* context, const frame_event_t& ) {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
-		// the game started at 90: the FOV of the last session comes back (#249).
-		// the game's own startup config has run by the first frame.
-		char fov[ 32 ]{ };
-		if( client.feature_active( feature_t::hold_fov ) && client.m_remembered_fov.restore_command( fov, sizeof( fov ) ) )
-			client.m_engine.run_command( fov );
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
