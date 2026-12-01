@@ -9,9 +9,9 @@
 #include <string>
 
 // ui_sandbox --fullgame-menu: the Fullgame screen over a throwaway store and
-// save folder (in a temp folder, deleted on exit) with a few Single Player
-// runs split by chapter. New game, Continue and Chapter select say what the
-// game would do.
+// save folders (in a temp folder, deleted on exit) with a few Single Player
+// runs split by chapter and a Container Ride save but no Vault save. Play,
+// Practice and Continue say what the game would do.
 namespace p2sr::sandbox {
 	class SampleFullgameMenu {
 	public:
@@ -25,7 +25,7 @@ namespace p2sr::sandbox {
 
 	private:
 		static bool start_map( void* context, const char* map, bool practice );
-		static bool load( void* context, const char* save );
+		static bool load( void* context, const char* save, bool practice );
 
 		Ui&                      m_ui;
 		Config                   m_config;
@@ -34,5 +34,6 @@ namespace p2sr::sandbox {
 		fullgame::FullgameScreen m_screen;
 		std::string              m_folder;
 		std::string              m_saves;
+		std::string              m_run_saves;
 	};
 }
