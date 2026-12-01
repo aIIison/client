@@ -487,8 +487,9 @@ The copies were read with REA (Ghidra provider) and cross-checked in IDA (idalib
   `0x103d62fc`) to every fully connected player. With `1`, this is the popup when a chamber is
   finished.
 - **The score isn't part of it.** At level end the server writes the result with its own
-  `write_leaderboard` client command (string `0x1068c004`) before it sends
-  `leaderboard_open`. Dropping the open command leaves the score submission as it is.
+  `write_leaderboard` KeyValues (string `0x1068c004`) before it sends
+  `leaderboard_open`. Dropping the open command leaves the score submission as it is; the
+  leaderboard guard below is what keeps an illegal finish off the boards.
 - **`leaderboard_open` (client).** Registered at `0x10701ab0` with the help text
   "Activate main leaderboard" and flags `0x40000000`. The callback is `0x103531e0`:
   - with fewer than two arguments it does nothing;
@@ -525,6 +526,75 @@ The copies were read with REA (Ghidra provider) and cross-checked in IDA (idalib
 - **Confidence:** observed on Windows. On Linux, inferred from the same command strings in
   `client.so` and `server.so`.
 - **Status:** verified on Windows in REA and in unit tests. In game: see the PR.
+
+### The challenge mode leaderboard upload (`player_local_update_leaderboard`, #326)
+
+An illegal finish must never reach the boards, and test runs never submit. The upload isn't
+part of the stock end-of-run board (above): the server sends the result, and the client's
+matchmaking module writes it to Steam's leaderboards. The leaderboard guard
+(`frontend/leaderboard_guard`) hooks the one call where that write starts.
+
+Binaries: Windows `portal2/bin/matchmaking.dll`
+`3173517b0fe3055b44ba5d1ca4ecd69ebec1f073bf918d3c615bac625c7a280e` and `portal2/bin/server.dll`
+`deb9fc30…` (as above). A copy was read with REA (Ghidra provider); the game folder was only
+read. No Linux build of the game on this machine has a `matchmaking.so` in
+`portal2/bin/linux32` that could be read, so the Linux value is null (port issue linked in
+the PR).
+
+- **The server's end of a chamber.** `server.dll` `0x103d69c0`, the stats controller's
+  level-end input, calls `0x103d6770`. When the match session's `game/sv_cheats` is set
+  (the session saw cheats at some point), it sends the user message
+  `ChallengeModeCheatSession` and nothing else: no `write_leaderboard`, no
+  `leaderboard_open`. Otherwise `0x103d64a0` builds the KeyValues `write_leaderboard` (the
+  time and the portal count) for every player and sends it, with `ScoreboardTempUpdate`;
+  then `0x103d62b0( 1 )` sends `leaderboard_open 1`.
+- **The client's end.** The engine hands the KeyValues to the match framework as a
+  `Client::CmdKeyValues` event. matchmaking's player manager (`0x10007120`, its event
+  handler) finds the local player for `write_leaderboard` and calls its vtable slot 8
+  (`+0x20`): `PlayerLocal::UpdateLeaderboardData( KeyValues* )` at `0x1000cdb0`. That
+  function logs `PlayerLocal::UpdateLeaderboardData for %s ...` (string `0x10042f88`, a
+  developer message) and starts the Steam leaderboard writes. Nothing else calls it.
+- **`player_local_update_leaderboard` (Windows).**
+  `55 8B EC 83 EC 08 53 8B D9 8B 03 8B 50 08 89 5D F8 FF D2 50 68 ? ? ? ? FF 15 ? ? ? ? 8B 4D 08 83 C4 08 E8`:
+  the prologue, the virtual call that names the player, the string push and the import call
+  of the log line (both wildcarded), and the start of the next call. It was found at run
+  time (`p2sr_status`: `leaderboard guard: hooked`). The function's address is stored once
+  in the module, in
+  `PlayerLocal`'s vtable, so `Module::unique_slot` finds the slot and `VmtHook` swaps it.
+  The hook is `thiscall` with one argument; it either returns without calling the original
+  or calls it unchanged.
+- **Linux:** null. The guard then stays off, `p2sr_status` says the upload can't be blocked,
+  and the run-finished panel says an illegal finish may still be submitted.
+- **Fail closed.** The guard waits for `matchmaking.dll` on frames, then hooks once. When
+  the signature or the slot isn't found, the client lists it in `p2sr_status` and the panel
+  says so; nothing else changes. When the hook runs and nobody answers whether the finish
+  counts (no attempt timed, run mode not installed), the upload is kept back.
+- **Evidence (REA, Ghidra 12.1.2):**
+  - matchmaking strings `ev_bf827475a6f6`; references to `write_leaderboard`
+    `ev_eddc6d1baf50` and their function `ev_a57b47bf339f`; the event handler's pseudocode
+    `ev_5b9efae6fbfd`;
+  - references to the log line `ev_4aa3f4b50319`, its function `ev_551fcecca3eb`, the
+    function's assembly `ev_775a5615114b` and its bytes `ev_d00dd2bd2c60`;
+  - references to the function (the vtable only) `ev_dd005191bbe5` and the vtable's bytes
+    `ev_a696d40d3b0f`;
+  - server: the level-end input `ev_bd41d528a690`, the cheat branch and the write
+    `ev_915b8f0d29fd`, the open helper `ev_296da2dbfc2b`, `ev_f92b92752d94`; the
+    `sv_cheats` session key's strings `ev_f949b057179a`.
+- **Confidence:** observed on Windows (static), and in game: with the guard in place, a
+  finish reached without `sv_cheats` (test mode) logged
+  `leaderboard guard: kept the finish from the boards (test runs never go to the boards)`
+  right before `hide_cm_popup: kept the stock popup closed (leaderboard_open 1)`, with no
+  `PlayerLocal::UpdateLeaderboardData for` line under `developer 1`. Both messages arrive in
+  the frame of the finish. The pass-through (a legal finish outside test mode) wasn't run
+  in game, as it would submit a real score. `tests/game/cm_finish.cfg` checks this for
+  three finishes. The third was slower than the second and still asked for the upload:
+  the game asks at every finish of a chamber started with its challenge mode session.
+- **Needs the game's session:** a chamber started while another challenge mode map runs
+  (`p2sr_challenge_mode` from inside a chamber) loads with `NO GAME SESSION` in the console:
+  the session's own `map` goes through the `map_from_challenge` wrapper, whose `disconnect`
+  ends the new session too. Such a finish asks for no upload at all. The run-finished panel's
+  Next chamber therefore leaves the map first and starts the chamber from the menu.
+- **Status:** Windows verified; Linux open.
 
 ### A `map` from challenge mode (`map_from_challenge`, #158)
 

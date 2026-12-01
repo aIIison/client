@@ -14,6 +14,7 @@
 #include "shell.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -96,6 +97,7 @@ namespace p2sr {
 
 		m_user_data = startup.m_user_data;
 		m_safe_mode = startup.m_safe_mode;
+		m_test_mode = startup.m_test_mode;
 		m_errors.clear( );
 		m_available.fill( false );
 		m_start_map[ 0 ] = '\0';
@@ -232,6 +234,10 @@ namespace p2sr {
 		demo_sources.m_recorder = &m_demo_recorder;
 		demo_sources.m_folder   = demo_folder;
 		demo_sources.m_keep     = demos::keep_setting( m_config );
+		demo_sources.m_context  = this;
+		demo_sources.m_counts   = []( void* context ) {
+            return static_cast< const Client* >( context )->m_timer.counts( );
+		};
 		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
 		// front-end trims; on an OS without their values the rows just stay
 		// unavailable in p2sr_status.
@@ -342,8 +348,33 @@ namespace p2sr {
 			ticks = entry.m_world_record_ticks;
 			return true;
 		};
+		// an attempt counts only while run mode's badge is legal (#326);
+		// without run mode nothing vouches for it.
+		timer_sources.m_not_legal = []( void* context ) {
+			const run_mode::RunMode& run_mode = static_cast< const Client* >( context )->m_run_mode;
+			return run_mode.installed( ) ? run_mode::counting_reasons( run_mode.badge( ).m_reasons ) : 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
+		};
 		timer_sources.m_context = this;
 		require( feature_t::cm_timer, m_timer.install( timer_sources ), "cm_timer couldn't start: no room for its event listeners" );
+
+		// the game's own leaderboard upload runs only for a finish that
+		// counts, and never in test mode (#326). not a row: it can't be
+		// switched off. found out on the game thread: when the upload can't
+		// be guarded, p2sr_status and the run-finished panel say so.
+		LeaderboardGuard::sources_t guard_sources{ };
+		guard_sources.m_events  = &m_events;
+		guard_sources.m_context = this;
+		guard_sources.m_allowed = []( void* context, const char*& why ) {
+			const Client& client = *static_cast< const Client* >( context );
+			return cm::may_upload( client.upload_check( ), why );
+		};
+		guard_sources.m_failed = []( void* context, const char* why ) {
+			static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "leaderboard guard: " } + why );
+		};
+		// on an OS without its signature (Linux until #342) it stays off,
+		// which p2sr_status and the panel already say.
+		if( LeaderboardGuard::supported( ) )
+			m_leaderboard_guard.install( guard_sources );
 		// gameplay hotkeys act only in a map with the console closed; the UI
 		// hands over the keys no open screen took.
 		require( m_hotkeys.install(
@@ -702,6 +733,47 @@ namespace p2sr {
 			cm_sources.m_attempts = &m_attempts;
 			cm_sources.m_actions  = cm_actions;
 			require( m_cm.install( cm_sources ), "the challenge mode browser couldn't start: the UI refused its document or data" );
+
+			// the run-finished panel (#326) replaces the stock scoreboard,
+			// which hide_cm_popup keeps closed: it opens at each challenge
+			// mode finish while that row is active (finish_opened).
+			cm::finish_actions_t finish_actions{ };
+			finish_actions.m_context = this;
+			finish_actions.m_restart = []( void* context ) {
+				return static_cast< Client* >( context )->m_restart.request( );
+			};
+			finish_actions.m_next = []( void* context, const char* map ) {
+				return static_cast< Client* >( context )->m_cm.play_map( map );
+			};
+			finish_actions.m_leave = []( void* context ) {
+				return static_cast< Client* >( context )->run_command( "disconnect" );
+			};
+			finish_actions.m_browser = []( void* context ) {
+				return static_cast< Client* >( context )->m_cm.open( );
+			};
+			// the attempt's demo, finished now, through the browser's watch
+			// flow, which opens the browser again at the end.
+			finish_actions.m_watch = []( void* context, const char* map ) {
+				auto&             client = *static_cast< Client* >( context );
+				const std::string path   = client.m_demos.finish_now( );
+				if( path.empty( ) )
+					return false;
+
+				char            time[ 16 ];
+				char            title[ 128 ];
+				const cm_map_t* chamber = find_cm_map( map );
+				timer::format_time( client.m_timer.ticks( ), time, sizeof( time ), client.m_timer.interval_per_tick( ) );
+				std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
+				return client.m_cm_watch.play( path.c_str( ), title );
+			};
+			require( m_cm_finish.install( { &m_ui, &m_events, finish_actions } ) &&
+			             m_events.add_listener< timer_finish_event_t >(
+			                 []( void* context, const timer_finish_event_t& event ) {
+				                 if( event.m_timer == timer_kind_t::challenge_mode )
+					                 static_cast< Client* >( context )->finish_opened( );
+			                 },
+			                 this ),
+			         "the run-finished panel couldn't start: the UI refused its document or data" );
 
 			// the Fullgame and Practice screens follow the menu's row too. New
 			// game loads the category's first map, out of challenge mode, so
@@ -1168,6 +1240,36 @@ namespace p2sr {
 	// the map loads and sv_bonus_challenge is set once it started
 	// (level_started): a level load recomputes it from the match session,
 	// and one left from a challenge mode run could otherwise keep it on.
+	cm::upload_check_t Client::upload_check( ) const noexcept {
+		return { m_test_mode, m_timer.state( ) != timer::timer_state_t::idle, m_timer.practice( ), m_timer.not_legal( ) };
+	}
+
+	void Client::finish_opened( ) {
+		// the stock scoreboard shows when hide_cm_popup is off; a demo's
+		// finish isn't the player's.
+		if( !feature_active( feature_t::hide_cm_popup ) || m_game_state.m_demo_playback || m_timer.state( ) != timer::timer_state_t::finished )
+			return;
+
+		cm::finish_input_t input{ };
+		input.m_map         = m_timer.map( );
+		input.m_ticks       = m_timer.ticks( );
+		input.m_previous_pb = m_timer.pb_ticks( );
+		input.m_splits      = m_timer.splits( );
+		input.m_split_count = m_timer.split_count( );
+		input.m_sum_of_best = m_timer.chamber_sum_of_best( );
+		input.m_check       = upload_check( );
+		input.m_saved       = m_timer.saved( );
+		input.m_guarded     = m_leaderboard_guard.hooked( );
+		input.m_board_known = feature_available( feature_t::leaderboards ) && m_boards.lookup( input.m_map, input.m_board );
+		input.m_coop_guest  = m_timer.following( );
+
+		cm::finish_view_t view{ };
+		cm::build_finish( input, view );
+		const bool can_watch = feature_active( feature_t::auto_demos ) && m_demos.recording( );
+		console_print( "[p2sr] run finished: %s %s, %s; %s\n", view.m_name, view.m_time, view.m_status, view.m_boards );
+		m_cm_finish.open( view, can_watch );
+	}
+
 	bool Client::start_map( const char* map, bool challenge ) {
 		if( !map || ( challenge ? !find_cm_map( map ) : !find_cm_map( map ) && !find_transition_map( map ) ) )
 			return false;
@@ -1322,6 +1424,8 @@ namespace p2sr {
 		m_engine.remove( );
 		m_events.remove_listeners( this );
 		m_feature_settings.remove( );
+		// the guard asks the timer and run mode, so it goes before them.
+		m_leaderboard_guard.remove( );
 		// the badge goes to the HUD and the menu, so it goes before them.
 		m_run_mode.remove( );
 		// the trigger tools hold hotkey bindings, world shapes and a page in
@@ -1369,6 +1473,7 @@ namespace p2sr {
 		// the menu and the HUD read the timer and the triggers split it, so
 		// the timer goes last of them, before the store it records into.
 		// the browser reads the session stats and the store, and the menu opens it.
+		m_cm_finish.remove( );
 		m_cm.remove( );
 		// the browser's watch flow opens it again, and the controls run
 		// engine commands, so both go with the browser.
@@ -1563,6 +1668,15 @@ namespace p2sr {
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
+		// p2sr_test_teleport <x> <y> <z>: moves the player without sv_cheats,
+		// so a game test reaches a chamber's end the way a run does
+		// (tests/game/cm_finish.cfg). only under -p2sr_test, which never
+		// reaches the boards.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_teleport", "Move the player (test mode only): p2sr_test_teleport <x> <y> <z>.", []( const sdk::CCommand& command ) {
+				const vector_t position{ std::strtof( command.Arg( 1 ), nullptr ), std::strtof( command.Arg( 2 ), nullptr ), std::strtof( command.Arg( 3 ), nullptr ) };
+				console_print( g_client.m_engine.teleport( 0, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
+			} );
 		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
 		// game tests (tests/game/cm_browser.cfg).
 		client.m_engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.", []( const sdk::CCommand& command ) {
@@ -1907,6 +2021,12 @@ namespace p2sr {
 		timer::format_time( m_timer.ticks( ), time, sizeof( time ), m_timer.interval_per_tick( ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   timer: %s%s%s, %s, %u splits", timer_states[ static_cast< std::size_t >( m_timer.state( ) ) ], m_timer.map( )[ 0 ] ? " on " : "",
 		               m_timer.map( ), time, static_cast< unsigned >( m_timer.split_count( ) ) );
+		print( context, line );
+		const char* why{ };
+		const bool  counts = cm::may_upload( upload_check( ), why );
+		std::snprintf( line, sizeof( line ), "[p2sr]   leaderboard guard: %s; this attempt: %s; %u kept from the boards, %u let through",
+		               m_leaderboard_guard.hooked( ) ? "hooked" : "not hooked, the game's own upload can't be blocked", counts ? "may go to the boards" : why,
+		               static_cast< unsigned >( m_leaderboard_guard.kept( ) ), static_cast< unsigned >( m_leaderboard_guard.passed( ) ) );
 		print( context, line );
 		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers.status( )[ 0 ] ? m_triggers.status( ) : "no map loaded" );
 		print( context, line );

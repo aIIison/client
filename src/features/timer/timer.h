@@ -169,6 +169,12 @@ namespace p2sr::timer {
 		// false when unknown. null: the WR comparison has no final time.
 		bool ( *m_world_record )( void* context, const char* map, std::int32_t& ticks ){ };
 
+		// what keeps the setup from counting right now, as run mode's reason
+		// bits (features/run_mode); 0 when it is legal. asked at the start,
+		// every frame of the attempt and at its end, so a setting changed
+		// for a moment still marks the attempt. null: every attempt counts
+		// (the tests' rigs; the client always connects run mode).
+		std::uint32_t ( *m_not_legal )( void* context ){ };
 		// the splits (cumulative) of the board run compared against (the
 		// WR), worked out from its demo (#256); 0 when unknown. asking never
 		// waits. null: board runs have no split times.
@@ -252,7 +258,8 @@ namespace p2sr::timer {
 			return m_split_count;
 		}
 
-		// sum of best for the current chamber, golds updated by this attempt.
+		// sum of best for the current chamber, golds updated by this attempt
+		// while it counts.
 		std::int32_t chamber_sum_of_best( ) const noexcept;
 
 		// what the splits are measured against (build_comparison): loaded
@@ -295,6 +302,25 @@ namespace p2sr::timer {
 			return m_practice;
 		}
 
+		// every reason (m_not_legal's bits) the setup had at any point of the
+		// running (or last) attempt; 0 when it stayed legal throughout.
+		std::uint32_t not_legal( ) const noexcept {
+			return m_not_legal;
+		}
+
+		// the running (or last) attempt counts: legal from start to finish
+		// and never in practice mode. one that doesn't is never stored, so
+		// it can't be a PB, a gold or a finished attempt, and never goes to
+		// the boards (frontend/leaderboard_guard).
+		bool counts( ) const noexcept {
+			return !m_practice && m_not_legal == 0;
+		}
+
+		// the last attempt that ended was written to the store.
+		bool saved( ) const noexcept {
+			return m_saved;
+		}
+
 		float interval_per_tick( ) const noexcept {
 			return m_interval;
 		}
@@ -328,6 +354,9 @@ namespace p2sr::timer {
 		// one split at the run's time ticks, compared to the PB and golds.
 		bool add_split( const char* name, std::int32_t ticks );
 
+		// adds what keeps the setup from counting right now to the attempt's.
+		void check_legal( );
+
 		// set_enabled( ): read by the event handlers.
 		std::atomic_bool m_enabled{ true };
 
@@ -340,6 +369,8 @@ namespace p2sr::timer {
 		float           m_interval{ default_interval_per_tick };
 		bool            m_practice{ };       // this attempt touched practice mode
 		bool            m_practice_mode{ };  // the mode right now is practice
+		std::uint32_t   m_not_legal{ };      // every reason this attempt had (counts( ))
+		bool            m_saved{ };          // the last attempt that ended was stored
 		bool            m_coop{ };
 		bool            m_challenge_mode{ };
 
