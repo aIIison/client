@@ -5,6 +5,7 @@
 #include "game_state.h"
 #include "store.h"
 #include "ticks.h"
+#include "timer/timer.h"
 #include "world_draw.h"
 
 #include <atomic>
@@ -17,15 +18,13 @@
 #include <thread>
 #include <vector>
 
-namespace p2sr::timer {
-	class Timer;
-}
-
-// the PB ghost (task 3.4): the local player's position and angles are
+// the ghost (task 3.4, #371): the local player's position and angles are
 // recorded every tick of a challenge mode attempt; the PB attempt's recording
-// becomes that chamber's ghost and replays during later attempts, in step
-// with the attempt's tick, as a player-sized box with a line along its view
-// in WorldDraw's ghost layer. Files live in
+// becomes that chamber's ghost file. During later attempts the ghost races
+// the run the splits compare against: the PB (the file, or the player's board
+// run's demo when that is the PB), the WR or the run chosen on the Board tab,
+// from its demo. It replays in step with the attempt's tick as a soft
+// player figure with a short trail in WorldDraw's ghost layer. Files live in
 // <user data>/ghosts/ and are read and written on a worker; recording and
 // replay run on the game thread and never allocate.
 namespace p2sr::ghost {
@@ -45,7 +44,7 @@ namespace p2sr::ghost {
 	// where a ghost came from.
 	enum class ghost_source_t : std::uint32_t {
 		attempt = 0,  // the player's own PB attempt
-		demo    = 1,  // the player's board run, from its demo (#360); never written to a file
+		demo    = 1,  // a board run, from its demo (#360, #371); never written to a file
 	};
 
 	// what a ghost file says about itself.
@@ -95,24 +94,69 @@ namespace p2sr::ghost {
 	// an angle in degrees between a and b by the shorter way round.
 	float lerp_angle( float a, float b, float fraction ) noexcept;
 
-	// ---- the feature --------------------------------------------------------------
+	// ---- which run races -----------------------------------------------------------
 
-	// the ghost's shapes at a position (the player's origin, at the feet),
-	// facing angles: a box the size of the standing player and a line from
-	// its eyes along the view. into the ghost layer only.
-	void draw_ghost( WorldDraw& draw, const vector_t& position, const vector_t& angles ) noexcept;
+	// the run the ghost races (#371): the one the splits compare against.
+	enum class race_t : std::uint8_t {
+		local_pb,      // the client's own PB attempt, from its ghost file
+		board_pb,      // the player's board run while it is the PB (#360), from its demo
+		world_record,  // the chamber's WR, from its demo
+		board_run,     // the run chosen on the Board tab (the WR while none is), from its demo
+	};
+
+	// the run a comparison races. best segments are no single run, so they
+	// race the PB, as the PB comparison does: the board run's demo when that
+	// run is the PB, else the local PB's file.
+	race_t race_for( timer::comparison_t comparison, bool pb_from_board ) noexcept;
+
+	// the comparison the boards are asked about for a race's demo.
+	timer::comparison_t race_comparison( race_t race ) noexcept;
+
+	// what it is called in p2sr_status: "PB", "WR", "board run".
+	const char* race_label( race_t race ) noexcept;
+
+	// how far a board run's demo got, as the boards answer.
+	enum class demo_state_t : std::uint8_t {
+		unknown,      // the boards don't know the run yet (or there is none)
+		downloading,  // its demo is on its way
+		ready,        // its demo is downloaded
+		no_demo,      // the board has no demo of it
+		failed,       // its demo couldn't be downloaded
+	};
+
+	// ---- the look -------------------------------------------------------------------
+
+	// the most points of the trail behind the ghost, and how many ticks apart.
+	inline constexpr std::size_t  trail_points{ 8 };
+	inline constexpr std::int32_t trail_step{ 3 };
+
+	// how see-through the ghost is from distance units away (from the
+	// player's eyes to its middle): it fades out as it comes close, so it
+	// never covers the view, and a little with distance. 0 to 1.
+	float ghost_opacity( float distance ) noexcept;
+
+	// the ghost at a position (the player's origin, at the feet), facing
+	// angles, into the ghost layer only: a soft figure the size of the
+	// standing player in the theme's accent (a body and a head, with a short
+	// beam along its view) and a trail fading out through trail, the points
+	// it passed (feet, newest first). opacity scales all of it.
+	void draw_ghost( WorldDraw& draw, const vector_t& position, const vector_t& angles, const vector_t* trail, std::size_t trail_count, float opacity ) noexcept;
+
+	// ---- the feature --------------------------------------------------------------
 
 	struct ghost_sources_t {
 		Events*             m_events;
-		const timer::Timer* m_timer;  // whether a finished attempt became a PB, and which run is the PB
+		const timer::Timer* m_timer;  // whether a finished attempt became a PB, which run is the PB, what the splits compare against
 		const char*         m_user_data;
 		WorldDraw*          m_draw;  // null: recorded and replayed, never drawn (no UI)
 
-		// the demo of the player's board run on a map, downloaded (the boards'
-		// own_demo): when that run is the PB, the ghost races it (#360). the
-		// first ask starts the download. null: only the local PB's ghost.
-		bool ( *m_board_demo )( void* context, const char* map, char* path, std::size_t size ){ };
-		// moves when the board demo may have arrived; asked once per frame.
+		// the demo of the board run a comparison measures against on a map
+		// (the boards' run_demo): the player's own for personal_best, the WR
+		// for world_record, the chosen run for board_run. path gets the
+		// downloaded file when it is ready; the first ask starts the
+		// download. null: only the local PB's ghost.
+		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, char* path, std::size_t size ){ };
+		// moves when a board demo may have arrived; asked once per frame.
 		std::uint32_t ( *m_board_revision )( void* context ){ };
 		void* m_context{ };
 	};
@@ -134,8 +178,14 @@ namespace p2sr::ghost {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
-		// the p2sr_status line: the chamber's ghost, or why there is none.
+		// the p2sr_status line: the chamber's ghost and the run it is, or
+		// why there is none.
 		void status( char* buffer, std::size_t size ) const noexcept;
+
+		// the run the ghost races now.
+		race_t race( ) const noexcept {
+			return m_race;
+		}
 
 		// for tests and the status line.
 		bool has_ghost( ) const noexcept {
@@ -162,6 +212,7 @@ namespace p2sr::ghost {
 		struct job_t {
 			bool                    m_write{ };
 			bool                    m_demo{ };  // load: a board run's demo, not a ghost file
+			race_t                  m_race{ };  // load: the run it is
 			std::string             m_path;
 			ghost_header_t          m_header;
 			std::vector< sample_t > m_samples;    // write: the samples; load: the result
@@ -181,8 +232,10 @@ namespace p2sr::ghost {
 		void post( job_t&& job );
 		void take_loaded( );
 		void load_file( );
-		// races the board run's demo when it is the PB, else the file's ghost.
+		// races the compared run: its demo, or the PB's file.
 		void pick_ghost( );
+		// the ghost goes until the newly picked run loads.
+		void drop( ) noexcept;
 		void frame( const game_state_t& state );
 		void hide( ) noexcept;
 
@@ -209,10 +262,12 @@ namespace p2sr::ghost {
 		bool                    m_shown{ };           // the ghost layer holds our shapes
 		char                    m_problem[ 160 ]{ };  // the last load or write failure
 
-		// which run the ghost is: the board demo's path while it races the
-		// player's board run, empty for the file's; and the revisions it was
-		// picked at.
+		// which run the ghost races, the board demo's path while it races
+		// one (empty for the file's), how far that run's demo got, and the
+		// revisions it was picked at.
+		race_t        m_race{ race_t::local_pb };
 		std::string   m_demo_path;
+		demo_state_t  m_demo_state{ };
 		std::uint32_t m_board_revision{ };
 		std::uint32_t m_timer_revision{ };
 

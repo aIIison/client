@@ -128,11 +128,15 @@ namespace p2sr::boards {
 		// no run is compared against on that map.
 		bool board_run_status( const char* map, timer::comparison_t comparison, char* line, std::size_t size );
 
-		// the demo of the player's own run on a map's board, for the PB
-		// ghost (#360): path gets the downloaded file. the first ask starts
-		// the download; runs_revision( ) moves when it ends. false while it
-		// downloads, when the run has no demo or it couldn't be had.
-		bool own_demo( const char* map, char* path, std::size_t size );
+		// the demo of the board run a comparison measures against on a map,
+		// for the ghost (#360, #371): the player's own run for personal_best,
+		// the WR for world_record, the chosen run (else the WR) for
+		// board_run. ready puts the downloaded file in path. the first ask
+		// starts the download (one at a time: asking for another run
+		// cancels it); runs_revision( ) moves when it ends. otherwise:
+		// unknown without such a run (best_segments, or a board not known
+		// yet), downloading, no_demo, offline or download_failed.
+		run_status_t run_demo( const char* map, timer::comparison_t comparison, char* path, std::size_t size );
 
 		// tests (-p2sr_test only): the runner of a panel row of a loaded
 		// board becomes "you", as if the game ran as them; not saved. false
@@ -233,7 +237,7 @@ namespace p2sr::boards {
 		void                finish_run_segments( board_result_t& result, run_fetch_t& fetch );
 		void                finish_run_download( board_result_t& result, run_fetch_t& fetch );
 		void                finish_run_job( const run_key_t& key );
-		void                finish_own_demo( const board_result_t& result );
+		void                finish_ghost_demo( const board_result_t& result );
 		void                cancel_runs( );
 		void                compare_panel( std::size_t index, timer::comparison_t comparison, board_panel_t& panel );
 
@@ -273,11 +277,12 @@ namespace p2sr::boards {
 		run_fetch_t                              m_own_fetch;
 		RunReader                                m_reader;
 
-		// the player's own run's demo for the PB ghost (#360): the request
-		// out, the run, the file once downloaded, and whether it failed.
-		board_request_id_t m_own_demo{ invalid_board_request };
-		run_key_t          m_own_demo_key{ };
-		std::string        m_own_demo_path;
-		bool               m_own_demo_failed{ };
+		// the raced run's demo for the ghost (#360, #371): the request out,
+		// the run, the file once downloaded, and how a failed download ended
+		// (ready while none did).
+		board_request_id_t m_ghost_demo{ invalid_board_request };
+		run_key_t          m_ghost_demo_key{ };
+		std::string        m_ghost_demo_path;
+		run_status_t       m_ghost_demo_failure{ run_status_t::ready };
 	};
 }

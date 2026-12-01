@@ -527,7 +527,7 @@
 
 				<div class="column" style="gap: 4dp;" data-if="!board_tab">
 					<div class="setting" data-class-disabled="!ghost_available" data-event-click="toggle(0)">
-						<div class="setting-text"><span class="setting-label">PB ghost</span><span class="setting-description">Race a replay of your best run</span></div>
+						<div class="setting-text"><span class="setting-label">Ghost</span><span class="setting-description">Race the run your splits compare against</span></div>
 						<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div>
 					</div>
 					<div class="setting" data-class-disabled="!auto_restart_available" data-event-click="toggle(1)">

@@ -243,7 +243,7 @@
 			<div class="g-cell wide" style="width: 480dp;">
 				<div class="g-caption">setting rows: on, off, hover, disabled</div>
 				<div class="setting">
-					<div class="setting-text"><div class="setting-label">PB ghost</div><div class="setting-description">Race a replay of your best run</div></div>
+					<div class="setting-text"><div class="setting-label">Ghost</div><div class="setting-description">Race the run your splits compare against</div></div>
 					<div class="toggle on"><div class="toggle-knob"/></div>
 				</div>
 				<div class="setting">

@@ -881,6 +881,55 @@ namespace p2sr::tests {
 			return !draw.add_line( draw_layer_t::ghost, { 100, 0, 0 }, { 110, 0, 0 }, 0 );
 		}
 
+		// the soft shapes (#371): a capsule's outline hugs its two circles and
+		// turns once around them; its triangles and a ribbon's reach the
+		// screen beside the lines; a capsule the camera is in, or a ribbon
+		// behind it, draws nothing; clearing publishes one empty frame.
+		bool test_world_draw_shapes( ) {
+			const view_matrix_t view = test_view( );
+			float               x = 0, y = 0, depth = 0;
+			const bool          projected = world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y, depth ) && std::fabs( depth - 100 ) < 0.01f &&
+			                       std::fabs( pixel_scale( view, 1280, 720 ) - 500 ) < 0.01f && scale_alpha( 0x80FF0000u, 0.5f ) == 0x40FF0000u &&
+			                       scale_alpha( 0x80FF0000u, 2.0f ) == 0x80FF0000u && scale_alpha( 0x80FF0000u, -1.0f ) == 0x00FF0000u;
+
+			// circles of 10 and 20 pixels, 100 apart: every point on its circle,
+			// the bigger one owning more of the outline, facing outward.
+			outline_point_t outline[ outline_points ];
+			capsule_outline( { 100, 100, 10 }, { 200, 100, 20 }, outline );
+			std::size_t on_b = 0, switches = 0;
+			bool        hugs = true;
+			for( std::size_t index = 0; index < outline_points; ++index ) {
+				const outline_point_t& point  = outline[ index ];
+				const float            cx     = point.m_on_b ? 200.0f : 100.0f;
+				const float            radius = point.m_on_b ? 20.0f : 10.0f;
+				hugs                          = hugs && std::fabs( std::hypot( point.m_x - cx, point.m_y - 100.0f ) - radius ) < 0.01f && ( point.m_x - cx ) * point.m_nx + ( point.m_y - 100.0f ) * point.m_ny > 0;
+				on_b += point.m_on_b ? 1 : 0;
+				switches += point.m_on_b != outline[ ( index + 1 ) % outline_points ].m_on_b ? 1 : 0;
+			}
+			if( !projected || !hugs || on_b <= outline_points / 2 || switches != 2 )
+				return false;
+
+			auto      lines = std::make_unique< ScreenLines >( );
+			WorldDraw draw;
+			// 200 units ahead: a capsule, a ribbon, a line; a capsule around
+			// the camera and a ribbon behind it draw nothing.
+			if( !draw.add_capsule( draw_layer_t::ghost, { 210, 20, 20 }, { 210, 20, 40 }, 10, 0x665B9DFFu, 0xE6ADCEFFu ) ||
+			    !draw.add_ribbon( draw_layer_t::ghost, { 210, 0, 30 }, { 210, 40, 30 }, 8, 0, 0x805B9DFFu, 0x005B9DFFu ) ||
+			    !draw.add_line( draw_layer_t::ghost, { 210, 0, 0 }, { 210, 10, 0 }, 0xFFFFFFFFu ) || !draw.add_capsule( draw_layer_t::ghost, { 12, 20, 30 }, { 12, 20, 30 }, 10, 1, 1 ) ||
+			    !draw.add_ribbon( draw_layer_t::ghost, { -50, 0, 30 }, { 210, 0, 30 }, 8, 8, 1, 1 ) || draw.add_capsule( draw_layer_t::ghost, { }, { }, 0.0f, 1, 1 ) )
+				return false;
+			draw.frame( lines.get( ), view, 1280, 720 );
+			std::size_t count = 0, triangles = 0;
+			lines->read( count );
+			const shape_vertex_t* vertices = lines->triangles( triangles );
+			const bool            drawn    = count == 1 && triangles == outline_points * 7 + 2 + 4 && vertices[ 0 ].m_colour == 0x1A5B9DFFu;
+			draw.clear( draw_layer_t::ghost );
+			draw.frame( lines.get( ), view, 1280, 720 );
+			lines->read( count );
+			lines->triangles( triangles );
+			return drawn && count == 0 && triangles == 0 && !draw.busy( );
+		}
+
 		// a batch of user commands: the newest first, then backups; only the
 		// newest and the dropped ones count, and none while paused.
 		bool test_batch_buttons( ) {
@@ -1023,6 +1072,7 @@ namespace p2sr::tests {
 		    { "mod_console", test_mod_console },
 		    { "world_view", test_world_view },
 		    { "world_draw", test_world_draw },
+		    { "world_draw shapes", test_world_draw_shapes },
 		    { "batch_buttons", test_batch_buttons },
 		    { "video_mode_from_config", test_video_mode_from_config },
 		    { "held_buttons", test_held_buttons },

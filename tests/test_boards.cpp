@@ -936,19 +936,29 @@ namespace p2sr::tests {
 			const bool fetched = wait_until( rig.m_boards, [ & ] {
 				const std::size_t wr  = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::world_record, wr_ticks, wr_splits, 8 );
 				const std::size_t own = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 );
-				return wr == 4 && own == 0 && own_ticks == expected && rig.m_boards.own_demo( "sp_a2_ricochet", demo, sizeof( demo ) );
+				return wr == 4 && own == 0 && own_ticks == expected && rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, demo, sizeof( demo ) ) == boards::run_status_t::ready;
 			} );
 			const bool demo_ok = fetched && std::filesystem::exists( std::filesystem::u8path( demo ) ) && rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
 			                     rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
 
+			// a ghost racing the WR (#371) gets the WR's demo, another run's,
+			// the same way; best segments race no board run.
+			char       wr_demo[ 512 ]{ };
+			const bool wr = wait_until( rig.m_boards,
+			                            [ & ] {
+				                            return rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::world_record, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::ready;
+			                            } ) &&
+			                std::strcmp( wr_demo, demo ) != 0 && rig.m_network.m_urls.find( "/demos/500/file" ) != std::string::npos &&
+			                rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::best_segments, wr_demo, sizeof( wr_demo ) ) == boards::run_status_t::unknown;
+
 			// someone not on the board has no run there.
 			rig.m_boards.set_steam_id( 99999ULL );
 			const bool none = run_splits( rig.m_boards, "sp_a2_ricochet", timer::comparison_t::personal_best, own_ticks, own_splits, 8 ) == 0 && own_ticks == no_time &&
-			                  !rig.m_boards.own_demo( "sp_a2_ricochet", demo, sizeof( demo ) );
+			                  rig.m_boards.run_demo( "sp_a2_ricochet", timer::comparison_t::personal_best, demo, sizeof( demo ) ) == boards::run_status_t::unknown;
 
-			if( !( fetched && demo_ok && none ) )
-				std::printf( "  fetched=%d demo=%d none=%d\n", fetched, demo_ok, none );
-			return fetched && demo_ok && none;
+			if( !( fetched && demo_ok && wr && none ) )
+				std::printf( "  fetched=%d demo=%d wr=%d none=%d\n", fetched, demo_ok, wr, none );
+			return fetched && demo_ok && wr && none;
 		}
 
 		// --- the watch flow, the controls and the browser's board tab ---

@@ -1,4 +1,6 @@
 #include "ghost/ghost.h"
+#include "files.h"
+#include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
@@ -94,14 +96,21 @@ namespace p2sr::tests {
 			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
 			std::size_t                  m_racing_shapes{ };  // the most shapes seen during an attempt
 
-			bool install( const char* folder ) {
+			bool install( const char* folder, ghost_sources_t sources = { } ) {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
 				m_state.m_challenge_mode    = true;
 				m_state.m_player.m_known    = true;
-				const bool ok               = m_store.open( folder ) && m_timer.install( { &m_events, &m_store, nullptr } ) &&
-				                m_ghost.install( { &m_events, &m_timer, folder, m_draw.get( ) } );
+				sources.m_events            = &m_events;
+				sources.m_timer             = &m_timer;
+				sources.m_user_data         = folder;
+				sources.m_draw              = m_draw.get( );
+				const bool ok               = m_store.open( folder ) && m_timer.install( { &m_events, &m_store, nullptr } ) && m_ghost.install( sources );
 				m_ghost.set_enabled( true );
 				return ok;
+			}
+
+			void frame( ) {
+				m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 			}
 
 			// the store's worker has the attempt: the next start reads the PB.
@@ -119,12 +128,15 @@ namespace p2sr::tests {
 			}
 
 			// an attempt of length ticks, one frame a tick (every third tick
-			// repeated, to show repeats add nothing); finished or reset.
-			void attempt( std::int32_t start, std::int32_t length, bool finished ) {
+			// repeated, to show repeats add nothing); finished or reset. the
+			// player runs along x, side units off it (a ghost on the same
+			// path would be inside the player's view and drawn faded out).
+			void attempt( std::int32_t start, std::int32_t length, bool finished, float side = 0.0f ) {
 				m_events.dispatch( cm_timer_start_event_t{ start } );
 				for( std::int32_t tick = start; tick <= start + length; ++tick ) {
 					m_state.m_tick                  = tick;
 					m_state.m_player.m_position.m_x = static_cast< float >( tick - start );
+					m_state.m_player.m_position.m_y = side;
 					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 					m_racing_shapes = std::max( m_racing_shapes, m_draw->count( ) );
 					if( tick % 3 == 0 )
@@ -154,12 +166,13 @@ namespace p2sr::tests {
 					return false;
 
 				// slower and reset attempts race the ghost but don't replace it.
-				// the ghost draws into its own layer (a box and a view line) while
-				// racing, beside a trigger box that stays, and is gone between attempts.
+				// the ghost draws into its own layer (its trail's ribbons, a body,
+				// a head and a view beam) while racing, beside a trigger box that
+				// stays, and is gone between attempts.
 				rig.m_draw->add_box( draw_layer_t::triggers, { }, { 8, 8, 8 }, 0.0f, 0xFFFFFFFFu );
-				rig.attempt( 3000, 700, true );
-				rig.attempt( 5000, 100, false );
-				if( rig.m_ghost.ghost_header( ).m_ticks != 600 || rig.m_ghost.drawn( ) < 700 || rig.m_racing_shapes != 3 || rig.m_draw->count( ) != 1 )
+				rig.attempt( 3000, 700, true, 200.0f );
+				rig.attempt( 5000, 100, false, 200.0f );
+				if( rig.m_ghost.ghost_header( ).m_ticks != 600 || rig.m_ghost.drawn( ) < 700 || rig.m_racing_shapes != 1 + trail_points + 3 || rig.m_draw->count( ) != 1 )
 					return false;
 				rig.m_draw->clear( draw_layer_t::triggers );
 
@@ -233,7 +246,147 @@ namespace p2sr::tests {
 			return made && facing && empty;
 		}
 
+		// the ghost races what the splits compare against (#371): the PB (the
+		// board run's demo while that run is the PB), the WR, the chosen board
+		// run; best segments are no single run, so they race the PB.
+		bool test_race_choice( ) {
+			using timer::comparison_t;
+			const bool picked = race_for( comparison_t::personal_best, false ) == race_t::local_pb && race_for( comparison_t::personal_best, true ) == race_t::board_pb &&
+			                    race_for( comparison_t::world_record, false ) == race_t::world_record && race_for( comparison_t::world_record, true ) == race_t::world_record &&
+			                    race_for( comparison_t::board_run, true ) == race_t::board_run;
+			const bool best  = race_for( comparison_t::best_segments, false ) == race_t::local_pb && race_for( comparison_t::best_segments, true ) == race_t::board_pb;
+			const bool asked = race_comparison( race_t::board_pb ) == comparison_t::personal_best && race_comparison( race_t::world_record ) == comparison_t::world_record &&
+			                   race_comparison( race_t::board_run ) == comparison_t::board_run;
+			const bool named = std::strcmp( race_label( race_t::local_pb ), "PB" ) == 0 && std::strcmp( race_label( race_t::board_pb ), "PB" ) == 0 &&
+			                   std::strcmp( race_label( race_t::world_record ), "WR" ) == 0 && std::strcmp( race_label( race_t::board_run ), "board run" ) == 0;
+			return picked && best && asked && named;
+		}
+
+		// the look: gone when the camera is inside it, whole at a few metres,
+		// half as solid far away; a figure (body, head, view beam) over a
+		// trail that narrows and fades out; nothing new at no opacity.
+		bool test_ghost_look( ) {
+			const bool faded = ghost_opacity( 0.0f ) == 0.0f && ghost_opacity( 32.0f ) == 0.0f && ghost_opacity( 72.0f ) > 0.0f && ghost_opacity( 72.0f ) < 1.0f &&
+			                   near( ghost_opacity( 300.0f ), 1.0f ) && near( ghost_opacity( 5000.0f ), 0.5f ) && ghost_opacity( 1500.0f ) < 1.0f && ghost_opacity( 1500.0f ) > 0.5f;
+
+			auto                draw = std::make_unique< WorldDraw >( );
+			const vector_t      trail[ 3 ]{ { -10, 0, 0 }, { -20, 0, 0 }, { -30, 0, 0 } };
+			const view_matrix_t view{ { { 0, -1, 0, 0 }, { 0, 0, 1, -40 }, { 1, 0, 0, 200 }, { 1, 0, 0, 200 } } };  // 200 units in front, looking along x
+			auto                lines = std::make_unique< ScreenLines >( );
+			draw_ghost( *draw, { 0, 0, 0 }, { 0, 90, 0 }, trail, 3, 1.0f );
+			const std::size_t shapes = draw->count( );
+			draw->frame( lines.get( ), view, 1280, 720 );
+			std::size_t line_count = 0, triangles = 0;
+			lines->read( line_count );
+			const shape_vertex_t* vertices = lines->triangles( triangles );
+			// two capsules (the body with the two triangles where its outline
+			// goes from one end's circle to the other's, the head a ball) and
+			// four ribbons (three of trail, the beam).
+			const bool drawn = shapes == 6 && line_count == 0 && triangles == 2 * outline_points * 7 + 2 + 4 * 4;
+
+			draw->clear( draw_layer_t::ghost );
+			draw_ghost( *draw, { 0, 0, 0 }, { 0, 0, 0 }, nullptr, 0, 0.5f );
+			draw->frame( lines.get( ), view, 1280, 720 );
+			lines->read( line_count );
+			vertices = lines->triangles( triangles );
+			// half as solid: the rim's alpha halves.
+			std::uint32_t most = 0;
+			for( std::size_t index = 0; index < triangles * 3; ++index )
+				most = std::max( most, vertices[ index ].m_colour >> 24 );
+			return faded && drawn && draw->count( ) == 3 && most == 0x73u;
+		}
+
+		// the boards' side of a run's demo, as the test sets it.
+		struct fake_boards_t {
+			demo_state_t        m_state{ demo_state_t::downloading };
+			std::string         m_path;
+			std::uint32_t       m_revision{ 1 };
+			timer::comparison_t m_asked{ timer::comparison_t::count };
+		};
+
+		// the race follows the comparison: the WR's demo once downloaded
+		// (none and why while it isn't), the local PB for best segments; a
+		// new PB doesn't push the WR out; a comparison changed while a ghost
+		// races waits for the attempt's end.
+		bool test_ghost_races( ) {
+			const TempFolder folder{ "ghost_races" };
+			fake_boards_t    boards;
+			ghost_sources_t  sources{ };
+			sources.m_run_demo = []( void* context, const char*, timer::comparison_t comparison, char* path, std::size_t size ) {
+				auto& fake   = *static_cast< fake_boards_t* >( context );
+				fake.m_asked = comparison;
+				if( fake.m_state == demo_state_t::ready )
+					copy_text( path, size, fake.m_path.c_str( ) );
+				return fake.m_state;
+			};
+			sources.m_board_revision = []( void* context ) {
+				return static_cast< fake_boards_t* >( context )->m_revision;
+			};
+			sources.m_context = &boards;
+			rig_t rig;
+			if( !rig.install( folder.path( ), sources ) )
+				return false;
+			rig.load( "sp_a2_ricochet" );
+
+			// the WR's demo downloads: no ghost, and the status says so.
+			char status[ 200 ];
+			rig.m_timer.set_comparison( timer::comparison_t::world_record );
+			rig.frame( );
+			rig.m_ghost.status( status, sizeof( status ) );
+			const bool waiting = rig.m_ghost.race( ) == race_t::world_record && boards.m_asked == timer::comparison_t::world_record && !rig.m_ghost.has_ghost( ) &&
+			                     std::strcmp( status, "no WR ghost for sp_a2_ricochet: its demo is downloading" ) == 0;
+
+			// it arrived: it loads and races.
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a2_ricochet", 30 );
+			for( std::int32_t tick = 0; tick < 30; ++tick )
+				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 64.0f }, 0 );
+			add_frame( bytes, 7, 30 );
+			boards.m_path = std::string{ folder.path( ) } + "/wr.dem";
+			if( !write_file( boards.m_path, std::string( bytes.begin( ), bytes.end( ) ) ) )
+				return false;
+			boards.m_state = demo_state_t::ready;
+			++boards.m_revision;
+			rig.frame( );
+			rig.settle( );
+			rig.m_ghost.status( status, sizeof( status ) );
+			const bool wr = rig.m_ghost.has_ghost( ) && rig.m_ghost.ghost_samples( ) == 30 && rig.m_ghost.ghost_header( ).m_source == ghost_source_t::demo &&
+			                std::strstr( status, "WR ghost for sp_a2_ricochet, 30 samples" ) && std::strstr( status, "from the WR's demo" );
+
+			// a new local PB is saved but the WR's ghost stays.
+			rig.attempt( 1000, 120, true );
+			const bool kept = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.ghost_samples( ) == 30 &&
+			                  fs::exists( fs::u8path( ghost_path( folder.path( ), "sp_a2_ricochet", "cm" ) ) );
+
+			// switched mid-attempt to best segments: the WR races on to the
+			// attempt's end, then the local PB (best segments race the PB).
+			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
+			rig.m_timer.set_comparison( timer::comparison_t::best_segments );
+			rig.frame( );
+			const bool held = rig.m_ghost.race( ) == race_t::world_record && rig.m_ghost.has_ghost( );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 2010, 10, false } );
+			rig.frame( );
+			rig.settle( );
+			rig.m_ghost.status( status, sizeof( status ) );
+			const bool pb = rig.m_ghost.race( ) == race_t::local_pb && rig.m_ghost.ghost_samples( ) == 121 && std::strstr( status, "PB ghost for sp_a2_ricochet, 121 samples" ) &&
+			                !std::strstr( status, "demo" );
+
+			// the chosen run has no demo on the board: no ghost, and why.
+			boards.m_state = demo_state_t::no_demo;
+			rig.m_timer.set_comparison( timer::comparison_t::board_run );
+			rig.frame( );
+			rig.m_ghost.status( status, sizeof( status ) );
+			const bool missing = !rig.m_ghost.has_ghost( ) && boards.m_asked == timer::comparison_t::board_run &&
+			                     std::strcmp( status, "no board run ghost for sp_a2_ricochet: it has no demo on the board" ) == 0;
+
+			if( !( waiting && wr && kept && held && pb && missing ) )
+				std::printf( "  waiting=%d wr=%d kept=%d held=%d pb=%d missing=%d status='%s'\n", waiting, wr, kept, held, pb, missing, status );
+			return waiting && wr && kept && held && pb && missing;
+		}
+
 		constexpr test_t tests[]{
+		    { "ghost race choice", test_race_choice },
+		    { "ghost look", test_ghost_look },
+		    { "ghost races", test_ghost_races },
 		    { "ghost demo samples", test_demo_samples },
 		    { "ghost format", test_format },
 		    { "ghost replay", test_replay },

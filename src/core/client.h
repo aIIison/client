@@ -267,7 +267,7 @@ namespace p2sr {
 		restart::Restart         m_restart;  // the restart key, p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;
 		triggers::BaseInstaller  m_base_triggers;  // the shipped sets into user data
-		ghost::Ghost             m_ghost;          // the PB ghost; reads the timer
+		ghost::Ghost             m_ghost;          // the ghost of the compared run; reads the timer
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
 		// the switchable feature rows as settings rows (#263), saved with the config.

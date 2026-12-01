@@ -25,6 +25,16 @@ namespace p2sr {
 		return ( static_cast< D3DCOLOR >( alpha ) << 24 ) | ( static_cast< D3DCOLOR >( red ) << 16 ) | ( static_cast< D3DCOLOR >( green ) << 8 ) | blue;
 	}
 
+	// a world drawing colour (straight 0xAARRGGBB, screen_line_t) as D3D9's
+	// premultiplied ARGB.
+	inline D3DCOLOR line_colour( std::uint32_t colour ) noexcept {
+		const std::uint32_t alpha   = colour >> 24;
+		const auto          channel = [ alpha ]( std::uint32_t value ) {
+            return static_cast< std::uint8_t >( ( value & 0xFFu ) * alpha / 255u );
+		};
+		return to_d3d_colour( channel( colour >> 16 ), channel( colour >> 8 ), channel( colour ), static_cast< std::uint8_t >( alpha ) );
+	}
+
 	// the orthographic projection for a target of width x height pixels, with
 	// D3D9's half-pixel offset, row-major as D3DMATRIX stores it.
 	D3DMATRIX ui_projection( float width, float height ) noexcept;
@@ -62,6 +72,9 @@ namespace p2sr {
 		// screen lines (world drawing, #91) between begin_frame and end_frame,
 		// in back buffer pixels. the vertices go through a buffer made once.
 		void draw_lines( const screen_line_t* lines, std::size_t count );
+		// filled triangles of the world drawing (#371), three vertices each,
+		// the same way; drawn before the lines.
+		void draw_triangles( const shape_vertex_t* vertices, std::size_t triangles );
 
 		// before IDirect3DDevice9::Reset: drop default-pool objects.
 		void device_lost( ) noexcept;
@@ -146,6 +159,8 @@ namespace p2sr {
 		void             release_layers( ) noexcept;
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
+		// the untextured colour shader with no offset, for the world drawing.
+		void untextured( );
 
 		// whether the module that made the device (DXVK's d3d9) is still
 		// loaded. at process exit the game unloads it before the client's
@@ -190,7 +205,8 @@ namespace p2sr {
 		bool                             m_in_frame{ };
 		bool                             m_textured{ true };
 		bool                             m_shutting_down{ };
-		std::unique_ptr< ui_vertex_t[] > m_line_vertices;  // 2 per line, ScreenLines::capacity lines
+		std::unique_ptr< ui_vertex_t[] > m_line_vertices;      // 2 per line, ScreenLines::capacity lines
+		std::unique_ptr< ui_vertex_t[] > m_triangle_vertices;  // 3 per triangle, ScreenLines::triangle_capacity triangles
 
 		// the backdrop: two render targets the passes go back and forth
 		// between (the result ends in the second), and a full-size copy for a

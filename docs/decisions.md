@@ -14,6 +14,23 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The ghost races the compared run, and looks like a player
+**Decision:** the ghost is always the run the splits compare against: the PB for the PB
+comparison, the WR's demo for the WR, the run picked on the Board tab for a board run. Best
+segments are no single run, so they keep the PB's ghost. The old in-world drawing (a wire box
+with a view line) wasn't good enough; the ghost should look polished and read as a player.
+**Means:** [#371](https://github.com/aIIison/client/issues/371): the ghost picks its run from
+the timer's comparison (`ghost::race_for`) and gets the WR's or the chosen run's demo through
+`Boards::run_demo`, which replaces `own_demo`. A comparison changed while a ghost races takes over
+at the next attempt; a demo that is missing or still downloading shows no ghost, and `p2sr_status`
+says why. The ghost is now a soft figure in the theme's accent (a filled capsule body and a head
+with a light rim, a short beam along its view) with a fading trail, faded out when it comes close
+to the player's eyes and a little with distance. For that the world drawing gained filled,
+soft-edged capsules and ribbons drawn as triangles beside its lines (`WorldDraw::add_capsule`,
+`add_ribbon`), and its colours are now premultiplied as the UI's blend expects. The player-facing
+name is now "Ghost" ("Race the run your splits compare against"); the `pb_ghost` row id stays.
+`p2sr_test_capture <name>` (test mode only) saves a frame to `logs/` for `tests/game/ghost_wr.cfg`.
+
 ### 2026-12-01 · maintainer · The main menu shows the board PB too
 **Decision:** the main menu's Continue card was still showing the client's own PB when the
 player's run on the boards was faster. Like every other screen since #360, it shows the faster

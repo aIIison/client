@@ -15,6 +15,14 @@ namespace p2sr {
 	// it is behind the camera.
 	bool world_to_screen( const view_matrix_t& matrix, const vector_t& point, float width, float height, float& x, float& y ) noexcept;
 
+	// the same with its depth: how far in front of the camera the point is,
+	// along the view (the clip w; units with the engine's perspective).
+	bool world_to_screen( const view_matrix_t& matrix, const vector_t& point, float width, float height, float& x, float& y, float& depth ) noexcept;
+
+	// pixels per unit across the view at depth 1: a length across the view
+	// at depth d is length * pixel_scale / d pixels long on the screen.
+	float pixel_scale( const view_matrix_t& matrix, float width, float height ) noexcept;
+
 	// a world segment on the screen, cut where it passes behind the camera;
 	// false when all of it is behind.
 	bool segment_to_screen( const view_matrix_t& matrix, const vector_t& from, const vector_t& to, float width, float height, float& x0, float& y0, float& x1, float& y1 ) noexcept;

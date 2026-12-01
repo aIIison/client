@@ -59,7 +59,7 @@ namespace p2sr {
 		if( m_count >= max_shapes || !text )
 			return false;
 		shape_t& shape     = m_shapes[ m_count ];
-		shape              = { shape_kind_t::text, layer, at, { }, 0.0f, colour, {} };
+		shape              = { shape_kind_t::text, layer, at, { }, 0.0f, colour, { }, 0.0f, 0.0f, 0 };
 		std::size_t length = 0;
 		for( ; text[ length ] && length < max_text; ++length )
 			shape.m_text[ length ] = text[ length ];
@@ -71,15 +71,98 @@ namespace p2sr {
 	bool WorldDraw::add_box( draw_layer_t layer, const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour ) noexcept {
 		if( m_count >= max_shapes )
 			return false;
-		m_shapes[ m_count++ ] = { shape_kind_t::box, layer, centre, size, yaw, colour, {} };
+		m_shapes[ m_count++ ] = { shape_kind_t::box, layer, centre, size, yaw, colour, { }, 0.0f, 0.0f, 0 };
 		return true;
 	}
 
 	bool WorldDraw::add_line( draw_layer_t layer, const vector_t& from, const vector_t& to, std::uint32_t colour ) noexcept {
 		if( m_count >= max_shapes )
 			return false;
-		m_shapes[ m_count++ ] = { shape_kind_t::line, layer, from, to, 0.0f, colour, {} };
+		m_shapes[ m_count++ ] = { shape_kind_t::line, layer, from, to, 0.0f, colour, { }, 0.0f, 0.0f, 0 };
 		return true;
+	}
+
+	bool WorldDraw::add_capsule( draw_layer_t layer, const vector_t& a, const vector_t& b, float radius, std::uint32_t fill, std::uint32_t rim ) noexcept {
+		if( m_count >= max_shapes || !( radius > 0.0f ) )
+			return false;
+		m_shapes[ m_count++ ] = { shape_kind_t::capsule, layer, a, b, 0.0f, fill, { }, radius, radius, rim };
+		return true;
+	}
+
+	bool WorldDraw::add_ribbon( draw_layer_t layer, const vector_t& from, const vector_t& to, float from_width, float to_width, std::uint32_t from_colour,
+	                            std::uint32_t to_colour ) noexcept {
+		if( m_count >= max_shapes )
+			return false;
+		m_shapes[ m_count++ ] = { shape_kind_t::ribbon, layer, from, to, 0.0f, from_colour, { }, from_width, to_width, to_colour };
+		return true;
+	}
+
+	std::uint32_t scale_alpha( std::uint32_t colour, float factor ) noexcept {
+		factor                    = factor < 0.0f ? 0.0f : ( factor > 1.0f ? 1.0f : factor );
+		const std::uint32_t alpha = static_cast< std::uint32_t >( static_cast< float >( colour >> 24 ) * factor + 0.5f );
+		return ( alpha << 24 ) | ( colour & 0x00FFFFFFu );
+	}
+
+	void capsule_outline( const screen_circle_t& a, const screen_circle_t& b, outline_point_t ( &points )[ outline_points ] ) noexcept {
+		// the hull's furthest point in a direction is on the circle whose
+		// centre and radius reach furthest that way; between the two arcs
+		// the neighbouring points join along the tangent.
+		constexpr float step = 2.0f * 3.14159265f / static_cast< float >( outline_points );
+		for( std::size_t index = 0; index < outline_points; ++index ) {
+			const float            angle = step * static_cast< float >( index );
+			const float            nx = std::cos( angle ), ny = std::sin( angle );
+			const bool             on_b   = b.m_x * nx + b.m_y * ny + b.m_radius > a.m_x * nx + a.m_y * ny + a.m_radius;
+			const screen_circle_t& circle = on_b ? b : a;
+			points[ index ]               = { circle.m_x + circle.m_radius * nx, circle.m_y + circle.m_radius * ny, nx, ny, on_b };
+		}
+	}
+
+	void add_capsule_triangles( shape_vertex_t* out, std::size_t& count, std::size_t capacity, const screen_circle_t& a, const screen_circle_t& b, std::uint32_t fill,
+	                            std::uint32_t rim ) noexcept {
+		if( count > capacity || capacity - count < capsule_triangles )
+			return;
+
+		outline_point_t outline[ outline_points ];
+		capsule_outline( a, b, outline );
+
+		// the rings, as offsets from the outline in pixels (inward negative):
+		// the fill's inner edge, the rim's inner and outer edge, the feather.
+		// a small capsule keeps its rings inside its smaller circle.
+		const float smaller           = a.m_radius < b.m_radius ? a.m_radius : b.m_radius;
+		float       rim_width         = smaller * 0.12f;
+		rim_width                     = rim_width < 1.0f ? 1.0f : ( rim_width > 3.0f ? 3.0f : rim_width );
+		const float         inner     = rim_width + 1.5f < smaller * 0.8f ? rim_width + 1.5f : smaller * 0.8f;
+		const float         rim_inner = rim_width < inner ? rim_width : inner;
+		const float         offsets[ 4 ]{ -inner, -rim_inner, 0.0f, 1.0f };
+		const std::uint32_t colours[ 4 ]{ fill, rim, rim, rim & 0x00FFFFFFu };
+		const std::uint32_t middle = scale_alpha( fill, 0.25f );
+
+		const auto ring = [ & ]( std::size_t point, std::size_t level ) -> shape_vertex_t {
+			const outline_point_t& at = outline[ point % outline_points ];
+			return { at.m_x + at.m_nx * offsets[ level ], at.m_y + at.m_ny * offsets[ level ], colours[ level ] };
+		};
+		const auto centre = [ & ]( std::size_t point ) -> shape_vertex_t {
+			const screen_circle_t& circle = outline[ point % outline_points ].m_on_b ? b : a;
+			return { circle.m_x, circle.m_y, middle };
+		};
+		const auto triangle = [ & ]( const shape_vertex_t& first, const shape_vertex_t& second, const shape_vertex_t& third ) {
+			out[ count * 3 ]     = first;
+			out[ count * 3 + 1 ] = second;
+			out[ count * 3 + 2 ] = third;
+			++count;
+		};
+
+		for( std::size_t point = 0; point < outline_points; ++point ) {
+			const std::size_t next = point + 1;
+			// the middle: from the line between the centres to the fill's edge.
+			triangle( centre( point ), ring( point, 0 ), ring( next, 0 ) );
+			if( outline[ point ].m_on_b != outline[ next % outline_points ].m_on_b )
+				triangle( centre( point ), ring( next, 0 ), centre( next ) );
+			for( std::size_t level = 0; level < 3; ++level ) {
+				triangle( ring( point, level ), ring( point, level + 1 ), ring( next, level + 1 ) );
+				triangle( ring( point, level ), ring( next, level + 1 ), ring( next, level ) );
+			}
+		}
 	}
 
 	void WorldDraw::clear( draw_layer_t layer ) noexcept {
@@ -144,32 +227,80 @@ namespace p2sr {
 		if( !lines || !busy( ) )
 			return;
 
-		screen_line_t* out   = lines->write_buffer( );
-		std::size_t    count = 0;
+		screen_line_t*  out       = lines->write_buffer( );
+		shape_vertex_t* vertices  = lines->write_triangles( );
+		std::size_t     count     = 0;
+		std::size_t     triangles = 0;
+		const float     scale     = pixel_scale( view, width, height );
 		// a segment that passes behind the camera is cut there.
 		const auto add = [ & ]( const vector_t& from, const vector_t& to, std::uint32_t colour ) {
 			float x0, y0, x1, y1;
 			if( count < ScreenLines::capacity && segment_to_screen( view, from, to, width, height, x0, y0, x1, y1 ) )
 				out[ count++ ] = { x0, y0, x1, y1, colour };
 		};
+		// a world ball on the screen; false when it isn't wholly in front.
+		const auto circle = [ & ]( const vector_t& centre, float radius, screen_circle_t& on_screen ) {
+			float depth = 0;
+			if( !world_to_screen( view, centre, width, height, on_screen.m_x, on_screen.m_y, depth ) || depth < radius )
+				return false;
+			on_screen.m_radius = radius * scale / depth;
+			return true;
+		};
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const shape_t& shape = m_shapes[ index ];
-			if( shape.m_kind == shape_kind_t::line ) {
+			switch( shape.m_kind ) {
+			case shape_kind_t::line:
 				add( shape.m_a, shape.m_b, shape.m_colour );
-				continue;
-			}
-			if( shape.m_kind == shape_kind_t::text ) {
+				break;
+			case shape_kind_t::text: {
 				float x = 0, y = 0;
 				if( world_to_screen( view, shape.m_a, width, height, x, y ) )
 					add_label( out, count, shape.m_text, x, y, shape.m_colour );
-				continue;
+				break;
 			}
-			vector_t edges[ 12 ][ 2 ];
-			box_edges( shape.m_a, shape.m_b, shape.m_yaw, edges );
-			for( const auto& edge : edges )
-				add( edge[ 0 ], edge[ 1 ], shape.m_colour );
+			case shape_kind_t::box: {
+				vector_t edges[ 12 ][ 2 ];
+				box_edges( shape.m_a, shape.m_b, shape.m_yaw, edges );
+				for( const auto& edge : edges )
+					add( edge[ 0 ], edge[ 1 ], shape.m_colour );
+				break;
+			}
+			case shape_kind_t::capsule: {
+				screen_circle_t a{ }, b{ };
+				if( circle( shape.m_a, shape.m_size_a, a ) && circle( shape.m_b, shape.m_size_a, b ) )
+					add_capsule_triangles( vertices, triangles, ScreenLines::triangle_capacity, a, b, shape.m_colour, shape.m_colour_b );
+				break;
+			}
+			case shape_kind_t::ribbon: {
+				// half its width either side of the middle, at least a pixel,
+				// across the way it runs on the screen.
+				screen_circle_t from{ }, to{ };
+				if( triangles + 4 > ScreenLines::triangle_capacity || !circle( shape.m_a, shape.m_size_a * 0.5f, from ) || !circle( shape.m_b, shape.m_size_b * 0.5f, to ) )
+					break;
+				const float dx = to.m_x - from.m_x, dy = to.m_y - from.m_y;
+				const float length = std::sqrt( dx * dx + dy * dy );
+				if( length < 0.01f )
+					break;
+				const float          from_half = std::fmax( from.m_radius, 1.0f );
+				const float          to_half   = std::fmax( to.m_radius, 1.0f );
+				const float          nx = -dy / length, ny = dx / length;
+				const shape_vertex_t corners[ 6 ]{
+				    { from.m_x + nx * from_half, from.m_y + ny * from_half, shape.m_colour & 0x00FFFFFFu },
+				    { from.m_x, from.m_y, shape.m_colour },
+				    { from.m_x - nx * from_half, from.m_y - ny * from_half, shape.m_colour & 0x00FFFFFFu },
+				    { to.m_x + nx * to_half, to.m_y + ny * to_half, shape.m_colour_b & 0x00FFFFFFu },
+				    { to.m_x, to.m_y, shape.m_colour_b },
+				    { to.m_x - nx * to_half, to.m_y - ny * to_half, shape.m_colour_b & 0x00FFFFFFu },
+				};
+				static constexpr std::uint8_t order[ 12 ]{ 0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4 };
+				for( std::size_t corner = 0; corner < 12; ++corner )
+					vertices[ triangles * 3 + corner ] = corners[ order[ corner ] ];
+				triangles += 4;
+				break;
+			}
+			}
 		}
-		lines->publish( count );
-		m_showing = count != 0;
+		lines->publish( count, triangles );
+		m_showing = count != 0 || triangles != 0;
 	}
 }
