@@ -27,7 +27,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleHud::start( const std::string& badge, bool coop, bool grow ) {
+	bool SampleHud::start( const std::string& badge, bool coop, bool grow, const std::string& compare ) {
 		m_grow = grow;
 		std::error_code error;
 		const auto      path = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_hud_" + std::to_string( std::chrono::steady_clock::now( ).time_since_epoch( ).count( ) ) );
@@ -49,7 +49,14 @@ namespace p2sr::sandbox {
 		// this session so far: resets on the way to Button (twice), Entry and
 		// Exit, and finishes in 9.83 and 9.52. the session stats count them
 		// before the timer ends each one, as in the client.
-		if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( { &m_events, &m_store, nullptr } ) )
+		// the boards' WR here is a made-up 9.20 (552 ticks).
+		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
+		timer_sources.m_config       = &m_config;
+		timer_sources.m_world_record = []( void*, const char*, std::int32_t& ticks ) {
+			ticks = 552;
+			return true;
+		};
+		if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) )
 			return false;
 		m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 		const auto reset = [ & ]( std::int32_t start, std::size_t reached ) {
@@ -127,6 +134,9 @@ namespace p2sr::sandbox {
 		m_state.m_challenge_mode    = true;
 		m_state.m_demo_recording    = !grow;
 		m_state.m_player.m_known    = true;
+		timer::comparison_t comparison{ };
+		if( timer::comparison_named( compare.c_str( ), comparison ) )
+			m_timer.set_comparison( comparison );
 		m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
 		m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 		m_timer.split( "Entry", 1115 );

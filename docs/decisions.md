@@ -65,6 +65,17 @@ listed beneath it so a player can go straight to one.
 section shown at a time; the page subtitles and the settings count are gone from every Settings
 page's navigation.
 
+### 2026-11-30 · maintainer · Choose what splits compare against; splits reset on a map change
+**Decision:** the player picks what the timer's splits are measured against: the world record
+or another run instead of only the PB. The maintainer also reported that the last attempt's
+splits stayed on the HUD after moving to a different map; a new map must start with clean splits.
+**Means:** [#250](https://github.com/aIIison/client/issues/250): the timer clears its splits and
+comparison when a different map loads (a restart of the same chamber keeps them), and a
+`timer_compare` setting (Personal best, Best segments, World record) is picked from a dropdown in
+Settings › Timer, in the CM browser's panel, or with `p2sr_compare`. The HUD names the active
+comparison. Comparing against another saved run waits for a store read of one attempt's splits
+(contract #254); WR split times from a downloaded demo are #256.
+
 ### 2026-11-30 · maintainer · Readable, uncrowded screens; the pause menu blurs the game
 **Decision:** text over chamber pictures must stay readable, so list screens fade the picture from
 the left like the main menu. Long lists scroll with proper row spacing instead of being crammed,

@@ -73,6 +73,8 @@ namespace p2sr::sandbox {
 				options.m_game = arguments[ ++index ];
 			else if( argument == "--badge" && index + 1 < count )
 				options.m_badge = arguments[ ++index ];
+			else if( argument == "--compare" && index + 1 < count )
+				options.m_compare = arguments[ ++index ];
 			else if( argument == "--hud-element" && index + 1 < count )
 				options.m_hud_elements.push_back( arguments[ ++index ] );
 			else if( argument == "--stylesheet" && index + 1 < count )
@@ -141,7 +143,7 @@ namespace p2sr::sandbox {
 		m_ui.bind_list( m_model, "rows", row_fields, 3, m_rows, sizeof( row_t ), &m_row_count );
 
 		if( m_options.m_hud ) {
-			if( !m_hud.start( m_options.m_badge, m_options.m_hud_coop, m_options.m_hud_long ) )
+			if( !m_hud.start( m_options.m_badge, m_options.m_hud_coop, m_options.m_hud_long, m_options.m_compare ) )
 				std::printf( "the HUD couldn't start\n" );
 			else if( m_options.m_hud_editor && !m_hud.edit( m_options.m_hud_editor_state ) )
 				std::printf( "the HUD layout editor couldn't start\n" );

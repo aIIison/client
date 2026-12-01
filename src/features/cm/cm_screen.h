@@ -5,6 +5,7 @@
 #include "chamber_backdrop.h"
 #include "cm_model.h"
 #include "config.h"
+#include "dropdown.h"
 #include "events.h"
 #include "feature_table.h"
 #include "store.h"
@@ -64,6 +65,13 @@ namespace p2sr::cm {
 		// false or null: the browser only says a partner is needed.
 		bool ( *m_coop_lobby )( void* context, const char* map, bool practice );
 		void* m_context;
+	};
+
+	// the panel's choice row (a dropdown): what the timer's splits compare
+	// against, the timer's timer_compare setting.
+	struct choice_row_t {
+		std::int32_t m_id;           // the setting
+		char         m_value[ 64 ];  // its current entry's label
 	};
 
 	// the panel's toggles, in the order the document shows them.
@@ -183,6 +191,21 @@ namespace p2sr::cm {
 			return m_toggles[ static_cast< std::size_t >( which ) ];
 		}
 
+		// "Compare against": the timer's comparison setting as the panel's
+		// dropdown shows it; "" without the setting (no config, no timer).
+		const char* comparison_text( ) const noexcept {
+			return m_compare_count ? m_compare.m_value : "";
+		}
+
+		// picks the comparison's entry (in the setting's order), as the
+		// dropdown does; false without the setting or for a bad index.
+		bool choose_comparison( std::size_t index );
+
+		// the panel's dropdown; its owner is the setting.
+		Dropdown& dropdown( ) noexcept {
+			return m_dropdown;
+		}
+
 		// how often the table was built: once per store revision, chapter
 		// or search.
 		std::uint32_t builds( ) const noexcept {
@@ -198,12 +221,16 @@ namespace p2sr::cm {
 		void          build_panel( );
 		std::uint32_t board_revision( ) const;
 		void          read_toggles( );
+		void          read_comparison( );
 		void          publish( );
-		void          notice( const char* text );
-		void          move_selection( std::int32_t step );
-		void          remember( const char* map );
-		bool          partner_missing( const cm_map_t& map ) const;
-		bool          open_lobby( const cm_map_t& map, bool practice );
+
+		// the comparison setting's info and id; null without it.
+		const setting_info_t* comparison_setting( setting_id_t& setting ) const;
+		void                  notice( const char* text );
+		void                  move_selection( std::int32_t step );
+		void                  remember( const char* map );
+		bool                  partner_missing( const cm_map_t& map ) const;
+		bool                  open_lobby( const cm_map_t& map, bool practice );
 
 		board_source_t board( ) const noexcept {
 			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
@@ -249,6 +276,9 @@ namespace p2sr::cm {
 		bool                                                              m_board_tab{ };
 		bool                                                              m_history_tab{ };
 		boards::board_panel_t                                             m_panel{ };
+		choice_row_t                                                      m_compare{ };
+		std::size_t                                                       m_compare_count{ };  // 1 while the setting exists
+		Dropdown                                                          m_dropdown;
 		screen_badge_t                                                    m_badge;
 		ChamberBackdrop                                                   m_backdrop;  // the selected chamber's picture
 	};

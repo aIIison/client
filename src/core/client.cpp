@@ -285,8 +285,21 @@ namespace p2sr {
 		require( m_attempts.install( { &m_events, &m_timer } ), "session attempt stats unavailable: no room for their event listeners" );
 
 		// the challenge mode timer follows the bridge's cm_timer events and
-		// records each attempt with its splits in the store.
-		require( feature_t::cm_timer, m_timer.install( { &m_events, &m_store, nullptr } ), "cm_timer couldn't start: no room for its event listeners" );
+		// records each attempt with its splits in the store. its splits
+		// compare against what timer_compare picks; the WR comes from what
+		// the boards (installed later) know when an attempt starts.
+		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
+		timer_sources.m_config       = &m_config;
+		timer_sources.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
+			cm::board_entry_t entry{ no_time, 0 };
+			if( !static_cast< Client* >( context )->m_boards.lookup( map, entry ) )
+				return false;
+
+			ticks = entry.m_world_record_ticks;
+			return true;
+		};
+		timer_sources.m_context = this;
+		require( feature_t::cm_timer, m_timer.install( timer_sources ), "cm_timer couldn't start: no room for its event listeners" );
 		// gameplay hotkeys act only in a map with the console closed; the UI
 		// hands over the keys no open screen took.
 		require( m_hotkeys.install(
@@ -1440,6 +1453,16 @@ namespace p2sr {
 		// p2sr_restart: the restart key's command, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
 			g_client.m_restart.request( );
+		} );
+		// p2sr_compare: what the timer's splits compare against (timer_compare).
+		client.m_engine.add_command( "p2sr_compare", "Show or pick what the timer's splits compare against: p2sr_compare [pb|best|wr].", []( const sdk::CCommand& command ) {
+			char line[ 160 ];
+			if( command.ArgC( ) > 1 && !timer::compare_command( g_client.m_timer, command.Arg( 1 ), line, sizeof( line ) ) ) {
+				console_print( "%s\n", line );
+				return;
+			}
+			timer::format_comparison( g_client.m_timer, line, sizeof( line ) );
+			console_print( "%s\n", line );
 		} );
 		// p2sr_trigger: the trigger editor from the console, and the game test (tests/game/trigger_editor.cfg).
 		client.m_engine.add_command( "p2sr_trigger", "Edit this map's split triggers: p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action <a>|rotate <deg>|list|save|done|view 0|1.",
