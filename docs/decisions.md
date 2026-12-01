@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Ghosts stand on the floor
+**Decision:** ghosts were drawn about 64 units into the ground and have to stand on the floor,
+for ghosts from the player's own runs and from board demos alike, crouched or not.
+**Means:** [#430](https://github.com/aIIison/client/issues/430): a Portal 2 demo's recorded view
+origin is the player's origin (the feet), not the eye, standing or ducked, as a hidden run
+showed (the demo's height equals the player's origin height on the floor, and does not change
+when ducking). The ghost took it for an eye and subtracted 64. Board-demo ghost samples now keep
+the position as read; local samples were already right (they record the origin). The same
+mistaken offset is still in `boards/board_runs.cpp` (the run path and split replay) and the
+`demos` doc comments; that is [#430](https://github.com/aIIison/client/issues/430)'s follow-up
+outside this scope.
 ### 2026-12-01 · maintainer · Modpacks load in runs too
 **Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
 Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved
