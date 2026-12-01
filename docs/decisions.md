@@ -25,6 +25,18 @@ the position as read; local samples were already right (they record the origin).
 mistaken offset is still in `boards/board_runs.cpp` (the run path and split replay) and the
 `demos` doc comments; that is [#430](https://github.com/aIIison/client/issues/430)'s follow-up
 outside this scope.
+### 2026-12-01 · maintainer · Find why the frame rate halves while playing
+**Decision:** with `fps_max 999` the maintainer sees the frame rate drop to about half while the
+game takes input (playing) and come straight back when it is paused or the console is open. The
+cause is to be found by switching features one at a time, fixed where it lives, and named.
+The maintainer then marked the issue critical, to be fixed ahead of other work.
+**Means:** [#427](https://github.com/aIIison/client/issues/427). A hidden test game never has
+input focus, so it couldn't be reproduced there; the maintainer has exact steps on the issue to
+narrow it down further. The first fix takes away the client's share of the in-game path: while
+no client screen is open, the pointer moves a captured cursor sends every frame are no longer
+queued for the UI (which hit-tested the HUD with each one); the UI keeps only the last
+position and applies it once when a screen opens (`ui/ui_backend`).
+
 ### 2026-12-01 · maintainer · Modpacks load in runs too
 **Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
 Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved
