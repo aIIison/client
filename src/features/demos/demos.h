@@ -15,7 +15,9 @@
 #include <vector>
 
 // automatic demos: every attempt is recorded, named predictably, indexed in
-// the store, PBs kept forever and the rest pruned to a limit. How a demo is
+// the store, PBs kept forever and the rest pruned to a limit. A fullgame or
+// chapter run's demos are one attempt, kept together in a folder of their
+// own (run_folder). How a demo is
 // actually recorded (the engine's record command, and where its file ends
 // up) is the engine bridge's job behind DemoRecorder; this side never
 // touches the game folder itself.
@@ -54,18 +56,32 @@ namespace p2sr::demos {
 
 	// ---- names --------------------------------------------------------------------
 
-	// <map>_<yyyymmdd-hhmmss>_<time|reset>.dem, with the date in UTC and the
-	// time as "9-42" or "1-35-13": no ':' (not allowed on Windows) and no
-	// '.', which playdemo would take as the extension (#282). Demos recorded
-	// before that are named "9.42" or "1-35.13" and still play: the playdemo
-	// line keeps the .dem. ticks < 0 means reset.
+	// <yyyymmdd-hhmmss>_<time|reset>: when an attempt started, with the date
+	// in UTC, and its time as "9-42" or "1-35-13": no ':' (not allowed on
+	// Windows) and no '.', which playdemo would take as the extension
+	// (#282). ticks < 0 means reset.
+	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
+
+	// <map>_<attempt_stamp>.dem. Demos recorded before #282 are named "9.42"
+	// or "1-35.13" and still play: the playdemo line keeps the .dem.
 	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
 
 	// true for a demo of an attempt that was reset (its name ends in _reset.dem).
 	bool reset_demo( const char* file ) noexcept;
 
-	// the demos to delete so at most keep non-PB demos remain: given the
-	// index newest first, the files beyond the limit that aren't PBs.
+	// a fullgame or chapter run's demos (#394) go into one folder per
+	// attempt, relative to the demos folder: fullgame/<id>/<attempt_stamp>,
+	// each demo numbered in play order, <nn>_<map>.dem. category is the
+	// store key "fullgame:<id>" or the bare id; anything in it but letters,
+	// digits, '_' and '-' becomes '_', so it always stays one folder.
+	std::string run_folder( const char* category, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
+	std::string run_demo_name( std::uint32_t number, const char* map );
+
+	// the demos to delete so at most keep non-PB attempts remain: given the
+	// index newest first, the files beyond the limit that aren't PBs. A
+	// run's folder (what comes before the last '/' of a file) is one
+	// attempt: kept or deleted whole, and kept forever when one of its
+	// demos is a PB.
 	std::vector< std::string > to_prune( const demo_t* demos, std::size_t count, std::size_t keep );
 
 	// ---- recording ----------------------------------------------------------------
@@ -90,7 +106,7 @@ namespace p2sr::demos {
 		Store*        m_store;     // may be null: nothing is indexed
 		DemoRecorder* m_recorder;  // may be null: nothing is recorded
 		std::string   m_folder;    // <user data>/demos
-		std::size_t   m_keep;      // non-PB demos to keep; 0 keeps everything
+		std::size_t   m_keep;      // non-PB attempts to keep (a run's folder is one); 0 keeps everything
 
 		// wall clock for names and the index; null uses the system clock.
 		std::int64_t ( *m_unix_time )( );
@@ -139,9 +155,19 @@ namespace p2sr::demos {
 			return m_finished;
 		}
 
+		// a fullgame or chapter run is going: its demos go into its folder.
+		bool in_run( ) const noexcept {
+			return m_run;
+		}
+
 	private:
 		// the demo's final path.
 		std::string finish( std::int32_t ticks );
+		void        begin_recording( );
+		void        stop_recording( );
+		void        file_run_demo( );
+		void        end_run( std::int32_t ticks, bool finished );
+		void        index_and_prune( const demo_t* fresh, std::size_t count );
 		void        post( std::function< void( ) > job );
 		void        worker( );
 
@@ -150,11 +176,16 @@ namespace p2sr::demos {
 		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
 		static void on_restart( void* context, const restart_event_t& event );
 		static void on_level_end( void* context, const level_end_event_t& event );
+		static void on_mode( void* context, const mode_changed_event_t& event );
+		static void on_run_start( void* context, const timer_start_event_t& event );
+		static void on_run_finish( void* context, const timer_finish_event_t& event );
+		static void on_run_reset( void* context, const timer_reset_event_t& event );
 
 		demos_sources_t m_sources{ };
 		bool            m_enabled{ true };
 		bool            m_recording{ };
 		bool            m_other_recording{ };  // another tool (SAR) records already
+		bool            m_in_level{ };         // between level_start and level_end
 		std::string     m_name;                // what the recorder records under
 		std::uint32_t   m_take{ };             // attempts recorded, for m_name
 		std::string     m_map;
@@ -162,6 +193,20 @@ namespace p2sr::demos {
 		std::string     m_finished;  // finished_demo( )
 		std::int32_t    m_previous_pb{ no_time };
 		float           m_interval{ default_interval_per_tick };
+		bool            m_practice_mode{ };  // the client is in practice mode
+
+		// the fullgame or chapter run going (#394): the recording that runs
+		// when it starts, and every one after it until it ends, is its own.
+		// each moves into the run's folder as it ends, under the folder's
+		// working name (its start stamp alone); the run's end renames the
+		// folder with the time and indexes its demos.
+		bool                  m_run{ };
+		bool                  m_run_recording{ };  // the current recording is the run's
+		std::string           m_run_category;      // the store key, "fullgame:<id>"
+		std::int64_t          m_run_started_at{ };
+		std::int32_t          m_run_previous_pb{ no_time };
+		bool                  m_run_practice{ };  // the run touched practice mode: never a PB
+		std::vector< demo_t > m_run_demos;        // filed so far; m_file is the name inside the folder
 
 		// file moves and deletions run here, never on the game thread.
 		std::thread                            m_thread;
