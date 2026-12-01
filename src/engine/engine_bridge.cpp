@@ -457,6 +457,17 @@ namespace p2sr {
 		return m_file_system;
 	}
 
+	AssetMounts* EngineBridge::asset_mounts( ) {
+		if( !m_asset_mounts.installed( ) && m_signatures && m_game_thread_ready && !m_hooks_removed )
+			m_asset_mounts.install( file_system( ), m_material_system, *m_signatures );
+
+		return m_asset_mounts.installed( ) ? &m_asset_mounts : nullptr;
+	}
+
+	bool EngineBridge::asset_mounts_supported( ) const noexcept {
+		return m_signatures && m_signatures->file_system_module && AssetMounts::supported( *m_signatures );
+	}
+
 	bool EngineBridge::savestates_supported( ) const noexcept {
 		return m_signatures && m_signatures->file_system_module && m_signatures->file_system_open_ex_slot;
 	}
@@ -706,7 +717,8 @@ namespace p2sr {
 		if( m_file_system && m_savestate_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_savestate_folder, savestate_path_id );
 		m_savestate_folder[ 0 ] = '\0';
-		m_file_system           = nullptr;
+		m_asset_mounts.remove( );
+		m_file_system = nullptr;
 		m_level_shutdown.remove( );
 		m_level_init_post_entity.remove( );
 		m_client_shutdown.remove( );

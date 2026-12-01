@@ -11,6 +11,7 @@
 #include "hud/hud_editor.h"
 #include "loading/loading_screen.h"
 #include "menu/menu_screen.h"
+#include "modpacks/modpacks_page.h"
 #include "mods_screen.h"
 #include "pause/pause_screen.h"
 #include "practice_screen/practice_screen.h"
@@ -43,6 +44,7 @@ namespace p2sr::mods {
 		    triggers::TriggersPage::model_name,
 		    triggers::TriggerTools::model_name,
 		    ModsScreen::model_name,
+		    modpacks::ModpacksPage::model_name,
 		    "cm",
 		    "menu",
 		    "game_options",
@@ -61,6 +63,7 @@ namespace p2sr::mods {
 		    triggers::TriggersPage::screen_id,
 		    triggers::TriggerTools::screen_id,
 		    ModsScreen::screen_id,
+		    modpacks::ModpacksPage::screen_id,
 		    game_options::GameOptionsScreen::screen_ids[ 0 ],
 		    game_options::GameOptionsScreen::screen_ids[ 1 ],
 		    game_options::GameOptionsScreen::screen_ids[ 2 ],

@@ -1029,7 +1029,7 @@ namespace p2sr::tests {
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 13;
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 14;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
@@ -1037,7 +1037,7 @@ namespace p2sr::tests {
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
 			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
-			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_hide_coop_score" ) == invalid_setting && config.find( "feature_hide_sar_chat" ) == invalid_setting && config.find( "feature_ugc_download_guard" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
+			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_hide_coop_score" ) == invalid_setting && config.find( "feature_hide_sar_chat" ) == invalid_setting && config.find( "feature_ugc_download_guard" ) == invalid_setting && config.find( "feature_modpacks" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
 			     config.find( "feature_loading_screen" ) == invalid_setting && config.find( "feature_hide_cm_popup" ) == invalid_setting &&
 			     config.find( "feature_coop_lobby" ) == invalid_setting;
 
@@ -1437,7 +1437,8 @@ namespace p2sr::tests {
 
 			// each page's document lists its sub-sections under its own entry.
 			bool listed = true;
-			for( const char* path : { "../src/ui/screens/game_options/game_options.rml", "../src/ui/screens/mods/mods.rml", "../src/ui/screens/triggers/triggers.rml" } ) {
+			for( const char* path : { "../src/ui/screens/game_options/game_options.rml", "../src/ui/screens/mods/mods.rml", "../src/ui/screens/triggers/triggers.rml",
+			                          "../src/ui/screens/modpacks/modpacks.rml" } ) {
 				const std::string document = read_text( fixture_path( path ) );
 				listed                     = listed && document.find( "nav-sections" ) != std::string::npos && document.find( "subsection" ) != std::string::npos;
 			}

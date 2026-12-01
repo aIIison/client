@@ -14,7 +14,8 @@ namespace p2sr::settings {
 		// one; the rest are left out (FeatureSettings::listed), and so are
 		// fixes and menu takeovers that only correct the game, with nothing
 		// to lose by having them on (#310): they stay on, and p2sr_status
-		// lists them.
+		// lists them. modpacks (#230) too: the Modpacks page switches each
+		// modpack, so the row has nothing to add.
 		struct row_label_t {
 			feature_t   m_feature;
 			const char* m_section;

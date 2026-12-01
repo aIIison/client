@@ -39,6 +39,7 @@ int main( ) {
 	    loading_tests,
 	    coop_lobby_tests,
 	    console_tests,
+	    modpacks_tests,
 	};
 
 	bool passed = true;
