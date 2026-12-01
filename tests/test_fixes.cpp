@@ -874,12 +874,18 @@ namespace p2sr::tests {
 			signatures.viewmodel_fov_write_call     = 22;
 			signatures.viewmodel_fov_write_skip     = "58 90";
 
-			// the Windows values are exactly these.
-			const game::fixes_signatures_t& windows = game::portal2_fixes_signatures( );
-			if( windows.viewmodel_fov_write &&
-			    ( std::strcmp( windows.viewmodel_fov_write, signatures.viewmodel_fov_write ) != 0 || std::strcmp( windows.viewmodel_fov_cvar_ref, signatures.viewmodel_fov_cvar_ref ) != 0 ||
-			      windows.xref_viewmodel_fov_cvar_name != 1 || windows.xref_viewmodel_fov_cvar_ref != 6 || windows.xref_viewmodel_fov_write_ref != 2 ||
-			      windows.viewmodel_fov_write_call != 22 || std::strcmp( windows.viewmodel_fov_write_skip, "58 90" ) != 0 ) )
+			// the shipped values are exactly these on Windows, and on Linux
+			// the cl_fov construction's shape with their own write.
+			const game::fixes_signatures_t& shipped        = game::portal2_fixes_signatures( );
+			const bool                      windows_values = shipped.viewmodel_fov_write && std::strcmp( shipped.viewmodel_fov_write, signatures.viewmodel_fov_write ) == 0 &&
+			                            std::strcmp( shipped.viewmodel_fov_cvar_ref, signatures.viewmodel_fov_cvar_ref ) == 0 && shipped.xref_viewmodel_fov_cvar_name == 1 &&
+			                            shipped.xref_viewmodel_fov_cvar_ref == 6 && shipped.xref_viewmodel_fov_write_ref == 2 && shipped.viewmodel_fov_write_call == 22 &&
+			                            std::strcmp( shipped.viewmodel_fov_write_skip, "58 90" ) == 0;
+			const bool linux_values = shipped.viewmodel_fov_write && std::strcmp( shipped.viewmodel_fov_write, "A1 ? ? ? ? 59 5B 8B 10 FF 75 C0 50 FF 52 04" ) == 0 &&
+			                          std::strcmp( shipped.viewmodel_fov_cvar_ref, shipped.fov_cvar_ref ) == 0 && shipped.xref_viewmodel_fov_cvar_name == shipped.xref_fov_cvar_name &&
+			                          shipped.xref_viewmodel_fov_cvar_ref == shipped.xref_fov_cvar_ref && shipped.xref_viewmodel_fov_write_ref == 1 && shipped.viewmodel_fov_write_call == 13 &&
+			                          std::strcmp( shipped.viewmodel_fov_write_skip, "90 90 90" ) == 0 && shipped.fov_search_length == 0x500;
+			if( !windows_values && !linux_values )
 				return false;
 
 			std::vector< std::uint8_t > original, skip;
