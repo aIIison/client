@@ -37,6 +37,55 @@ namespace p2sr {
 		std::int32_t m_wheel;           // -1 up, 1 down, 0 for none
 	};
 
+	// what push_input does with one window event once the key listeners had
+	// it (#427): queue it for the next frame, park it (a pointer move while no
+	// screen takes input, see ParkedPointer) or leave it to the game alone.
+	enum class input_route_t : std::uint8_t {
+		queue,
+		park,
+		game,
+	};
+	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept;
+
+	// the pointer's latest position while no screen takes input. A game that
+	// owns the mouse re-centres the cursor every frame, so the window gets a
+	// move or two per frame; queueing them made RmlUi hit-test the HUD on
+	// every frame (#427). They are kept here instead, one store each, and a
+	// screen that opens takes the last one once. Any thread; lock-free.
+	class ParkedPointer {
+	public:
+		void park( std::int32_t x, std::int32_t y ) noexcept {
+			m_packed.store( pack( x ) | ( pack( y ) << 16 ), std::memory_order_relaxed );
+		}
+
+		void clear( ) noexcept {
+			m_packed.store( none, std::memory_order_relaxed );
+		}
+
+		// the last parked position, once: false when none was parked since.
+		bool take( std::int32_t& x, std::int32_t& y ) noexcept {
+			const std::uint32_t packed = m_packed.exchange( none, std::memory_order_relaxed );
+			if( packed == none )
+				return false;
+
+			x = static_cast< std::int16_t >( packed & 0xffffu );
+			y = static_cast< std::int16_t >( packed >> 16 );
+			return true;
+		}
+
+	private:
+		// both halves at -32768, which pack( ) never makes.
+		static constexpr std::uint32_t none{ 0x80008000u };
+
+		static std::uint32_t pack( std::int32_t value ) noexcept {
+			const std::int32_t clamped = value < -32767 ? -32767 : value > 32767 ? 32767
+			                                                                     : value;
+			return static_cast< std::uint16_t >( static_cast< std::int16_t >( clamped ) );
+		}
+
+		std::atomic< std::uint32_t > m_packed{ none };
+	};
+
 	// false for the events a capture leaves alone: moves, releases, typed
 	// text and keys RmlUi has no name for.
 	bool capture_input( const os::input_event_t& event, ui_capture_t& capture ) noexcept;
@@ -345,6 +394,7 @@ namespace p2sr {
 		bool        traced_screen_covers( ) const noexcept;
 		void        apply( ui_command_t& command );
 		void        apply_input( );
+		void        to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept;
 		bool        deliver_capture( const os::input_event_t& event );
 		bool        deliver_shortcut( const os::input_event_t& event ) const;
 		void        apply_dirty( );
@@ -382,6 +432,7 @@ namespace p2sr {
 		std::array< os::input_event_t, input_capacity > m_input{ };
 		std::atomic< std::size_t >                      m_input_head{ };
 		std::atomic< std::size_t >                      m_input_tail{ };
+		ParkedPointer                                   m_parked_pointer;
 
 		std::array< model_t, max_models > m_models;
 

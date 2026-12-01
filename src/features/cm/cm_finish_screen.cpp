@@ -3,6 +3,8 @@
 #include "screen_input.h"
 #include "screen_shared.h"
 
+#include <cstdio>
+
 namespace p2sr::cm {
 	namespace {
 		constexpr std::int32_t action_count = static_cast< std::int32_t >( finish_action_t::count );
@@ -234,24 +236,25 @@ namespace p2sr::cm {
 			leave( m_view.m_next );
 			break;
 		case finish_action_t::back:
-			leave( -1 );
+			leave( browser_after_leave );
 			break;
 		case finish_action_t::watch:
 			if( !m_can_watch ) {
 				notice( "This attempt's demo wasn't recorded" );
 				break;
 			}
-			close( );
-			if( !actions.m_watch || !actions.m_watch( context, m_view.m_index >= 0 ? cm_maps[ m_view.m_index ].m_file : "" ) )
-				notice( "The demo couldn't play" );
+			// played over the map, the demo stops at once: the chamber's
+			// game session closes as the demo starts, and that ends the
+			// demo too (#426). from the menu it plays, as from the browser.
+			leave( watch_after_leave );
 			break;
 		default:
 			break;
 		}
 	}
 
-	// Next chamber and Back leave the map first; the chamber starts, or the
-	// browser opens, once the game is at its menu.
+	// Next chamber, Back and Watch demo leave the map first; the chamber
+	// starts, the browser opens or the demo plays once the game is at its menu.
 	void CmFinishScreen::leave( std::int32_t next ) {
 		const finish_actions_t& actions = m_sources.m_actions;
 		// the pause ends with the map, and the GameUI it raised is the
@@ -321,6 +324,11 @@ namespace p2sr::cm {
 		if( next >= 0 && static_cast< std::size_t >( next ) < cm_map_count ) {
 			if( !actions.m_next || !actions.m_next( actions.m_context, cm_maps[ next ].m_file ) )
 				screen->notice( "The next chamber couldn't start" );
+		} else if( next == watch_after_leave ) {
+			char title[ 128 ];
+			std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", screen->m_view.m_name, screen->m_view.m_time );
+			if( !actions.m_watch || !actions.m_watch( actions.m_context, title ) )
+				screen->notice( "The demo couldn't play" );
 		} else if( actions.m_browser ) {
 			actions.m_browser( actions.m_context );
 		}

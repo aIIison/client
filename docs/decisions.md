@@ -32,6 +32,31 @@ defaults to on (the maintainer's own issue stands in for the contract issue a de
 needs), so a run that loads it is `pending_approval` until verifiers approve the build; the
 Linux side still waits on #389. The audit of every option is in the PR.
 
+### 2026-12-01 · maintainer · Board runs read demo positions as the feet
+**Decision:** the run path and the split replay made from a board run's demo took the demo's
+position for an eye and lowered it by 64 units, like the ghost did. They now use it as read.
+**Means:** [#435](https://github.com/aIIison/client/issues/435): `boards/board_runs.cpp` keeps
+the position, `demo_position_t` names it `m_origin`, and the `demos` comments and
+`docs/triggers.md` say it is the feet. Board-run splits replayed from demos can move, since zones
+are now judged at the true height; the compared path sits on the floor.
+
+### 2026-12-01 · maintainer · Rewinding keeps the playback bar; Watch demo has to really work
+**Decision:** in the demo viewer, going back in a demo must not take the progress bar away: it
+stays up and shows where the demo now is, without popping. The run-finished panel's Watch demo
+still did nothing after #350/#359, and its real cause had to be found in the game and fixed.
+**Means:** [#426](https://github.com/aIIison/client/issues/426). A hidden run showed both causes
+(`docs/re/demo_playback.md`, "Seeking back" and "Playing a demo over a challenge mode map"):
+- a seek back makes the game stop the demo, load its map again and skip to the tick. The
+  controls took that for a new demo and lost its length, so the seek bar went away and the
+  position started from 0. They now stay up through it, keep the demo's length and title, and
+  show the target position at once; the game's tick during playback is the demo's own, so the
+  position stays right. The seek bar shows and hides with `.swap` instead of `data-if`.
+- Watch demo ran `playdemo` over the paused chamber. The demo started and was stopped in the same
+  moment, as the game closed the chamber's session and shut its server down after it. Watch
+  demo now leaves the map like Next chamber and Back, and plays the demo from the menu, the way
+  the browser's watch flow does; the finished demo is kept through the level's end for that.
+`tests/game/cm_finish.ps1` checks both.
+
 ### 2026-12-01 · maintainer · Ghosts stand on the floor
 **Decision:** ghosts were drawn about 64 units into the ground and have to stand on the floor,
 for ghosts from the player's own runs and from board demos alike, crouched or not.
@@ -43,6 +68,32 @@ the position as read; local samples were already right (they record the origin).
 mistaken offset is still in `boards/board_runs.cpp` (the run path and split replay) and the
 `demos` doc comments; that is [#430](https://github.com/aIIison/client/issues/430)'s follow-up
 outside this scope.
+### 2026-12-01 · maintainer · Find why the frame rate halves while playing
+**Decision:** with `fps_max 999` the maintainer sees the frame rate drop to about half while the
+game takes input (playing) and come straight back when it is paused or the console is open. The
+cause is to be found by switching features one at a time, fixed where it lives, and named.
+The maintainer then marked the issue critical, to be fixed ahead of other work.
+**Means:** [#427](https://github.com/aIIison/client/issues/427). A hidden test game never has
+input focus, so it couldn't be reproduced there; the maintainer has exact steps on the issue to
+narrow it down further. The first fix takes away the client's share of the in-game path: while
+no client screen is open, the pointer moves a captured cursor sends every frame are no longer
+queued for the UI (which hit-tested the HUD with each one); the UI keeps only the last
+position and applies it once when a screen opens (`ui/ui_backend`).
+
+mistake in the board run path and split replay was fixed in [#435](https://github.com/aIIison/client/issues/435).
+### 2026-12-01 · maintainer · Changing chamber from the pause menu keeps the session
+**Decision:** the pause menu gets a way to pick another chamber that moves the player there
+inside the session they are already in. Coop partners can then switch chambers together without
+a new invite: only the host chooses, the guest sees that the choice is the host's, and both end
+up in the new chamber. In single player the chamber loads in whatever mode the player is in.
+**Means:** [#425](https://github.com/aIIison/client/issues/425): the pause menu's "Select
+chamber" entry swaps its entries for a chamber list built with the CM browser's rows
+(`cm::build_rows`), limited to the session's kind of chamber (coop courses in coop, single
+player chapters otherwise). Loading resumes the game and goes through `Client::start_map` in
+the current mode: in coop that is the host's `changelevel`, which keeps the partner and starts
+no match session. For a guest and during demo playback the entry is greyed out with the reason
+as its subtitle. `tests/game/pause_select_chamber.cfg` checks it in splitscreen coop.
+
 ### 2026-12-01 · maintainer · Modpacks load in runs too
 **Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
 Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved
@@ -82,6 +133,12 @@ apply them; anything past that stays practice only.
 `coop_level_resume` and `coop_level_transition` to `core/events.h` and the event table in
 `docs/contracts.md`, fired by the engine bridge ([docs/re/coop.md](re/coop.md), "Coop level
 timing"). The rules call shapes the variable and Solo Co-op work in #401 and #402.
+### 2026-12-01 · maintainer · The README progress really updates hourly
+**Decision:** the progress section should refresh about once an hour; it was set to an hourly
+schedule, but GitHub skipped most of those runs.
+**Means:** `.github/workflows/progress.yml` asks every 20 minutes and after merges and closed
+issues, and only regenerates when the last progress commit is at least 55 minutes old, so main
+still gets at most one progress commit an hour.
 
 ### 2026-12-01 · maintainer · Modpacks start now, practice only
 **Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.

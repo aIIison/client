@@ -640,11 +640,11 @@ namespace p2sr::tests {
 		}
 
 		// a demo whose player walks 10 units along x per tick from the
-		// origin, eye 64 units over the feet, for 30 ticks.
+		// origin (the feet), on the floor, for 30 ticks.
 		std::string walking_demo( const char* map ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
 			for( std::int32_t tick = 0; tick < 30; ++tick )
-				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 64.0f }, 0 );
+				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
 			add_frame( bytes, 7, 30 );
 			return std::string( bytes.begin( ), bytes.end( ) );
 		}
@@ -1126,6 +1126,22 @@ namespace p2sr::tests {
 			frame( );
 			const bool capped = controls.position( ) == 600;
 
+			// a seek back (#426): the game stops the demo, loads its map again
+			// and skips to the tick, its own. the controls stay up through
+			// that, the same demo with its length, at the new position at once.
+			commands.clear( );
+			const bool back       = controls.seek( -300 ) && controls.position( ) == 300 && commands == "demo_gototick -300 1 1;";
+			state.m_demo_playback = false;
+			frame( );
+			state.m_loading       = true;
+			state.m_demo_playback = true;
+			frame( );
+			const bool kept = controls.showing( ) && ui.showing( boards::PlaybackControls::screen_id ) && controls.length( ) == 600 && controls.has_length( ) && controls.position( ) == 300;
+			state.m_loading = false;
+			state.m_tick    = 5010;
+			frame( );
+			const bool rewound = controls.showing( ) && controls.length( ) == 600 && controls.position( ) == 310;
+
 			commands.clear( );
 			const bool console = controls.command( "seek", "-60" ) && controls.command( "stop", "" ) && !controls.command( "dance", "" ) && commands == "demo_gototick -60 1 1;stopdemo;";
 
@@ -1140,7 +1156,7 @@ namespace p2sr::tests {
 			const bool speed_line = std::strcmp( text, "demo_timescale 0.25" ) == 0;
 
 			controls.remove( );
-			return idle && shown && moved && keys && segment && rebased && capped && console && hidden && speed_line && events.listener_count( event_t::frame ) == 0;
+			return idle && shown && moved && keys && segment && rebased && capped && back && kept && rewound && console && hidden && speed_line && events.listener_count( event_t::frame ) == 0;
 		}
 
 		// the browser's Board tab: the boards' panel for the selected chamber,

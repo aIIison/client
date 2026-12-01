@@ -99,8 +99,16 @@ namespace p2sr {
 		} );
 		// p2sr_playback <control> [value] and p2sr_cm_watch_latest: the
 		// playback controls and the CM browser's watch flow, for the game
-		// test (tests/game/watch.cfg).
-		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|stop.", []( const sdk::CCommand& command ) {
+		// tests (tests/game/demo_menu.cfg, cm_finish_watch.cfg); "state"
+		// prints what the controls show, with the game's tick.
+		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|stop|state.", []( const sdk::CCommand& command ) {
+			const boards::PlaybackControls& playback = g_client.m_playback;
+			if( std::strcmp( command.Arg( 1 ), "state" ) == 0 ) {
+				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",
+				               static_cast< int >( playback.position( ) ), static_cast< int >( playback.length( ) ), playback.has_length( ) ? "shown" : "hidden",
+				               static_cast< int >( g_client.m_game_state.m_tick ), g_client.m_game_state.m_demo_playback ? "plays" : "stopped", g_client.m_game_state.m_loading ? "yes" : "no" );
+				return;
+			}
 			const bool done = g_client.m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
 			console_print( done ? "[p2sr] playback: %s %s\n" : "[p2sr] playback: %s %s didn't run\n", command.Arg( 1 ), command.Arg( 2 ) );
 		} );
@@ -288,14 +296,27 @@ namespace p2sr {
 		} );
 		// p2sr_pause [entry]: whether the pause menu is open and the game
 		// paused; with an entry (resume, restart, settings, exit, quit, hud_layout) the
-		// open menu's entry is chosen first, and mode flips its Run/Practice
-		// switch as Tab does, for the game tests (tests/game/pause.cfg,
-		// hud_layouts.cfg). gameui_activate opens the menu the way Esc does.
-		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit|hud_layout|mode].", []( const sdk::CCommand& command ) {
-			const char* const names[]{ "resume", "restart", "settings", "exit", "quit", "hud_layout" };
-			const char*       name = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
-			if( std::strcmp( name, "mode" ) == 0 && g_client.m_pause.showing( ) )
-				g_client.m_pause.key( ui_key::tab );
+		// open menu's entry is chosen first, mode flips its Run/Practice
+		// switch as Tab does, and chamber <map> takes Select chamber, picks
+		// the map in its list and loads it, as a click on each would, for
+		// the game tests (tests/game/pause.cfg, hud_layouts.cfg,
+		// pause_select_chamber.cfg). gameui_activate opens the menu the way Esc does.
+		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit|hud_layout|mode|chamber <map>].", []( const sdk::CCommand& command ) {
+			const char* const   names[]{ "resume", "restart", "settings", "exit", "quit", "hud_layout" };
+			const char*         name   = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			pause::PauseScreen& screen = g_client.m_pause;
+			if( std::strcmp( name, "mode" ) == 0 && screen.showing( ) )
+				screen.key( ui_key::tab );
+			if( std::strcmp( name, "chamber" ) == 0 && command.ArgC( ) > 2 && screen.showing( ) ) {
+				const char* map = command.Arg( 2 );
+				screen.activate( pause::entry_t::select_chamber );
+				const bool listed = screen.show_chapter( static_cast< std::int32_t >( cm::chapter_of( map ) ) ) && screen.pick_chamber( cm::map_index( map ) );
+				console_print( "[p2sr] pause menu: select chamber %s, list %s, %u chambers\n", map, listed ? "picked it" : "doesn't hold it", static_cast< unsigned >( screen.chamber_count( ) ) );
+				if( listed )
+					screen.load_chamber( );
+				else
+					screen.key( ui_key::escape );
+			}
 			for( std::size_t entry = 0; name[ 0 ] && entry < sizeof( names ) / sizeof( names[ 0 ] ); ++entry ) {
 				if( std::strcmp( name, names[ entry ] ) == 0 && g_client.m_pause.showing( ) )
 					g_client.m_pause.activate( static_cast< pause::entry_t >( entry ) );
