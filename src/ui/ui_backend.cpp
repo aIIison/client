@@ -1147,7 +1147,7 @@ namespace p2sr {
 		using kind_t = ui_command_t::kind_t;
 		switch( command.m_kind ) {
 		case kind_t::add_screen:
-			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false, nullptr } );
+			m_screens.push_back( { command.m_name, resolve( command.m_text ), nullptr, false, nullptr, { }, false } );
 			break;
 		case kind_t::open:
 			for( screen_t& screen : m_screens ) {

@@ -706,7 +706,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_text_numbers( ) {
-			if( !numbers_round_trip( ) )
+			if( !numbers_round_trip( ) || !test_parse_whole( ) )
 				return false;
 
 			const char*       current = std::setlocale( LC_NUMERIC, nullptr );
