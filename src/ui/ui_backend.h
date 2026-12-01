@@ -1,5 +1,6 @@
 #pragma once
 
+#include "screen_fade.h"
 #include "screen_lines.h"
 #include "render_d3d9.h"
 #include "ui.h"
@@ -262,6 +263,11 @@ namespace p2sr {
 			Rml::ElementDocument* m_document{ };
 			bool                  m_open{ };
 			style_t               m_style;
+
+			// opening and closing fade (#260). a closed screen stays drawn,
+			// taking no input, until it has faded out.
+			screen_fade_t m_fade;
+			bool          m_fading{ };
 		};
 
 		struct hud_t {
@@ -318,6 +324,11 @@ namespace p2sr {
 		void        restyle_all( ) const;
 		std::string resolve( const std::string& path ) const;
 		bool        visible( ) const noexcept;
+		void        show_screen( screen_t& screen );
+		void        hide_screen( screen_t& screen );
+		void        start_fade( screen_t& screen, float target );
+		void        update_fades( );
+		float       fade_opacity( const void* document ) const noexcept;
 		void        place_hud( hud_t& element ) const;
 		bool        measure_hud( );
 		void        probe( const std::string& id, const std::string& click );
@@ -352,6 +363,8 @@ namespace p2sr {
 		style_t                                m_toast_style;
 		std::vector< stylesheet_t >            m_stylesheets;
 		std::vector< screen_t >                m_screens;
+		std::size_t                            m_fading{ };    // screens fading in or out
+		double                                 m_fade_now{ };  // seconds, read by fade_opacity( )
 		std::vector< hud_t >                   m_hud;
 		std::vector< toast_t >                 m_toasts;
 		std::string                            m_folder;

@@ -1,12 +1,169 @@
 #include "fixes_signatures.h"
 
+#include "abi.h"
+
+#include <cstddef>
+
 namespace p2sr::game {
 
-	// Portal 2 on Linux. no fix has Linux signatures yet (#100; hold_fov's
-	// fov_* fields: #232), so every field stays null or 0, every fix fails
-	// closed, and p2sr_status lists their rows as unavailable.
+	namespace {
+
+		// Portal 2 on Linux (bin/linux32/engine.so, portal2/bin/linux32/
+		// client.so; hashes in docs/re/fixes.md). Every value was found by
+		// matching the Windows function in the stripped Linux binary, and each
+		// has a note in docs/re/fixes.md ("Linux"). A field left null is a
+		// fix not ported to Linux: it stays off, and the note says why.
+		fixes_signatures_t portal2_linux( ) noexcept {
+			fixes_signatures_t signatures{ };
+
+			// frame limiter (#212): CEngine::Frame's clear of the accumulated
+			// interval at the end of its run branch, mov dword [ebx+18h], 0,
+			// then its epilogue. CEngine is in ebx here; the target interval
+			// is the out-parameter local at [ebp-1Ch] the limiter check fills.
+			signatures.frame_complete        = "C7 43 18 00 00 00 00 8D 65 F4 5B 5E 5F 5D C3";
+			signatures.xref_frame_complete   = 0;
+			signatures.frame_complete_length = 7;
+			signatures.frame_host_register   = offsetof( os::registers_t, m_ebx );
+			signatures.frame_accumulator     = 0x18;
+			signatures.frame_target_local    = 0x1c;
+
+			// flashlight buckets (#214): ClearAllFlashlightMaterialBuckets is
+			// inlined at the end of two CShadowMgr functions (engine.so
+			// 0x5317c0 and 0x531660), with the shadow manager in ebx. The first
+			// signature (0x5317fb, after the 0x5317c0 function's own reset)
+			// holds the two RemoveAll calls; each site runs to its function's
+			// epilogue. The CShadowMgr and FlashlightInfo_t offsets match Windows.
+			signatures.flashlight_bucket_flush                 = "75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 "
+			                                                     "83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?";
+			signatures.xref_flashlight_elements_remove_all     = 55;
+			signatures.xref_flashlight_sort_ids_remove_all     = 63;
+			signatures.flashlight_bucket_flush_epilogue        = 0x5a;
+			signatures.flashlight_bucket_flush_second          = "80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 "
+			                                                     "01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?";
+			signatures.flashlight_bucket_flush_second_epilogue = 0x5e;
+			signatures.flashlight_bucket_flush_push            = 0x53;  // push ebx
+			signatures.shadow_flashlight_states                = 0x14190;
+			signatures.shadow_flashlight_head                  = 0x1419c;
+			signatures.shadow_single_pass_flashlight           = 0x141b8;
+			signatures.flashlight_state_size                   = 0x300;
+			signatures.flashlight_state_next                   = 0x2f2;
+			signatures.flashlight_material_buckets             = 0x240;
+
+			// shadow depth reuse (#215): CViewRender::Render (its prologue; the
+			// only vtable that holds it is CViewRender's), whose slots 5, 6 and
+			// 29 are Render, RenderView and UpdateShadowDepthTexture as on
+			// Windows; the per-view function that stores gpGlobals->framecount
+			// - 1 before SetupCurrentView. CViewSetup is ints, floats and bools
+			// only, so GCC lays it out as MSVC does: the same offsets.
+			signatures.view_render             = "55 89 E5 57 56 53 81 EC 9C 01 00 00 A1 ? ? ? ? 89 85 5C FE FF FF 85 C0 0F 85 ? ? ? ? C7 85 9C FE FF FF 00 00 00 00 8B 45 08";
+			signatures.vmt_view_render         = 5;
+			signatures.vmt_render_view         = 6;
+			signatures.vmt_update_shadow_depth = 29;
+			signatures.globals_frame           = "A1 ? ? ? ? 83 EC 0C 8B 40 04 83 E8 01 A3 ? ? ? ? A1 ? ? ? ? 8B 10 50 FF 52 38";
+			signatures.xref_globals_pointer    = 1;
+			signatures.globals_framecount      = 4;
+			signatures.view_x                  = 0x00;
+			signatures.view_y                  = 0x08;
+			signatures.view_width              = 0x10;
+			signatures.view_height             = 0x18;
+			signatures.view_unscaled_x         = 0x04;
+			signatures.view_unscaled_y         = 0x0c;
+			signatures.view_unscaled_width     = 0x14;
+			signatures.view_unscaled_height    = 0x1c;
+			signatures.view_ortho              = 0x20;
+			signatures.view_ortho_rect         = 0x24;
+			signatures.view_ortho_rect_end     = 0x34;
+			signatures.view_flags              = 0x34;
+			signatures.view_fov                = 0x68;
+			signatures.view_origin             = 0x70;
+			signatures.view_angles             = 0x7c;
+			signatures.view_near_z             = 0x88;
+			signatures.view_far_z              = 0x8c;
+			signatures.view_aspect_ratio       = 0x98;
+			signatures.view_projection_end     = 0xbc;
+			signatures.view_draw_flags         = 0x100;
+
+			// projected shadow cache (#213), client.so: a call that passes the
+			// CClientShadowMgr singleton (0x193b9c0), whose vtable (0x121b548)
+			// has GCC's destructor pair, so UpdateProjectedTexture is slot 25
+			// and DestroyShadow 18 (Windows 24 and 17); UpdateProjectedTexture's
+			// second direct call removes the handle from the dirty trees; the
+			// r_flashlightmodels read (m_pParent at 0x193c05c, the value at +0x30);
+			// ComputeShadowDepthTextures' call to the active depth-list builder,
+			// the builder, its load of the engine IShadowMgr global after the
+			// 0x114-stride entry, and its depth-slot count. ClientShadow_t has the
+			// Windows layout (276 bytes, entries at +0x2c).
+			signatures.shadow_manager                    = "89 F8 0F B6 F8 89 F0 0F B6 F0 57 56 68 ? ? ? ? E8 ? ? ? ? 83 C4 10 5B 5E";
+			signatures.xref_shadow_manager_object        = 13;
+			signatures.vmt_update_projected              = 25;
+			signatures.vmt_destroy_shadow                = 18;
+			signatures.shadow_remove_dirty_call          = 0x4e;
+			signatures.flashlight_models                 = "A1 ? ? ? ? 8B 0D ? ? ? ? 8B 40 30 89 85 ? ? ? ? 8B 83 A0 00 00 00 83 F8 FF";
+			signatures.xref_flashlight_models_global     = 1;
+			signatures.shadow_flashlight_models          = 0x30;
+			signatures.active_shadow_depth_call          = "8D 85 ? ? ? ? 50 68 00 04 00 00 57 53 E8 ? ? ? ? 8B 95 ? ? ? ? 83 C4 20";
+			signatures.xref_active_shadow_depth_call     = 14;
+			signatures.active_shadow_depth_list          = "55 57 56 53 81 EC 98 11 00 00 8B 84 24 BC 11 00 00 8B 9C 24 B8 11 00 00 C7 00 00 00 00 00";
+			signatures.active_shadow_manager             = "69 C0 14 01 00 00 03 43 2C 89 C1 89 85 ? ? ? ? A1 ? ? ? ? 0F B7 49 04";
+			signatures.xref_active_shadow_manager_global = 18;
+			signatures.depth_slot_capacity               = "8B 83 ? ? 00 00 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? 8B 93 ? ? 00 00";
+			signatures.xref_depth_slot_capacity          = 2;
+			signatures.shadow_entries                    = 0x2c;
+			signatures.shadow_engine_handle              = 0x04;
+			signatures.shadow_world_to_shadow            = 0x0c;
+			signatures.shadow_high_priority              = 0x94;
+			signatures.shadow_target_entity              = 0xa0;
+
+			// occlusion skip: RecomputeOccluderEdgeList's load of
+			// host_state.worldbrush (the -buildmodelforworld function), the
+			// client's one call to ExtractOccludedRenderables (cdecl, this
+			// first), and that function (the static r_occlusion ConVarRef).
+			signatures.world_occluder_count           = "A1 ? ? ? ? C7 87 CC 00 00 00 00 00 00 00 C7 87 FC 00 00 00 00 00 00 00 C7 87 E0 00 00 00 00 00 00 00 C7 87 70 01 00 00 00 00 00 00 "
+			                                            "C7 87 84 01 00 00 00 00 00 00 C7 87 84 02 00 00 00 00 00 00 C7 87 98 02 00 00 00 00 00 00 C7 87 AC 02 00 00 00 00 00 00 "
+			                                            "8B 58 24 8B 50 2C 89 5D ? 8B 58 3C 8B 40 28";
+			signatures.xref_world_brush_pointer       = 1;
+			signatures.world_occluder_count_offset    = 0x28;
+			signatures.occluded_renderables_call      = "8B BD ? ? ? ? 57 56 50 53 E8 ? ? ? ? 83 C4 0C FF B5 ? ? ? ? FF 75 ? 57 56 50";
+			signatures.xref_occluded_renderables_call = 10;
+			signatures.occluded_renderables           = "55 89 E5 57 56 53 83 EC 1C 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 8B 7D 0C 8B 40 30 85 C0 0F 84";
+
+			// vgui screen shadow skip: the non-virtual thunk (this - 4) that is
+			// C_VGuiScreen's IClientRenderable::DrawModel slot, with the start
+			// of the function after it to make it unique; and the
+			// CurrentViewID( ) getter's load of g_CurrentViewID, after the
+			// byte getter before it (the same order as on Windows).
+			signatures.vgui_screen_draw_model = "83 6C 24 04 04 E9 ? ? ? ? 8D B6 00 00 00 00 8B 44 24 04 8B 0D ? ? ? ? 8B 80 FC 0A 00 00";
+			signatures.current_view_id_store  = "0F B6 05 ? ? ? ? C3 8D B4 26 00 00 00 00 90 A1 ? ? ? ? C3";
+			signatures.xref_current_view_id   = 17;
+
+			// hold_fov (#232, docs/re/fov.md): client.so keeps the layout
+			// update as one function, so there is no second copy. three lazy
+			// ConVarRefs are built in it; the one named "cl_fov" is used. the
+			// SetValue is a cdecl call whose caller pops the arguments, so
+			// skipping it is three nops.
+			signatures.fov_layout_add     = "55 89 E5 57 56 8D 75 D4 53 83 EC 58 C7 45 D4 00 00 00 00 56 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 C7 45 E4 00 00 00 00 E8 ? ? ? ? A1";
+			signatures.fov_search_length  = 0x400;
+			signatures.fov_cvar_ref       = "83 EC 08 68 ? ? ? ? 68 ? ? ? ? E8";
+			signatures.xref_fov_cvar_name = 4;
+			signatures.xref_fov_cvar_ref  = 9;
+			signatures.fov_write          = "A1 ? ? ? ? 83 C4 18 8B 10 FF 75 BC 50 FF 52 04";
+			signatures.xref_fov_write_ref = 1;
+			signatures.fov_write_call     = 14;
+			signatures.fov_write_skip     = "90 90 90";
+
+			// not ported (docs/re/fixes.md, "Linux"): frame_queue_depth (#216).
+			// shadow_depth_reuse and shadow_depth_fps install only with
+			// shadow_cache. partner_view_fps and vgui_screen_fps are
+			// unavailable on every OS for now; xinput_throttle doesn't apply
+			// (no XInput).
+			return signatures;
+		}
+
+	}
+
+	// Portal 2 on Linux.
 	const fixes_signatures_t& portal2_fixes_signatures( ) noexcept {
-		static const fixes_signatures_t signatures{ };
+		static const fixes_signatures_t signatures{ portal2_linux( ) };
 		return signatures;
 	}
 
