@@ -1,8 +1,10 @@
 #include "events.h"
 #include "game_state.h"
 #include "hide_cm_popup.h"
+#include "map_from_challenge.h"
 #include "menu_cursor.h"
 #include "tests.h"
+#include "text.h"
 #include "ui.h"
 #include "ui_backend.h"
 
@@ -10,6 +12,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <string>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -226,6 +229,88 @@ namespace p2sr::tests {
 			return refused && no_cvar;
 		}
 
+		// the engine's map command as ICvar finds it, with a callback that counts.
+		struct map_cvar_t {
+			void**                 m_vmt;
+			static inline int      calls{ };
+			static void P2SR_CDECL map( const sdk::CCommand& ) {
+				++calls;
+			}
+			static inline con_command_t command{ "map", "", &map };
+
+			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+				return std::strcmp( name, "map" ) == 0 ? &command : nullptr;
+			}
+		};
+
+		// when a map has to leave challenge mode first, and the line that does it.
+		bool test_map_from_challenge_lines( ) {
+			game_state_t state{ };
+			const bool   menu = !MapFromChallenge::needs_disconnect( state );
+			copy_text( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
+			const bool level       = !MapFromChallenge::needs_disconnect( state );
+			state.m_challenge_mode = true;
+			const bool cm          = MapFromChallenge::needs_disconnect( state );
+			state.m_loading        = true;
+			const bool loading     = !MapFromChallenge::needs_disconnect( state );
+
+			char       line[ 64 ];
+			const bool forward = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, sizeof( line ) ) &&
+			                     std::strcmp( line, "disconnect; map sp_a1_intro4" ) == 0;
+			const bool two = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4", "x" }.command( ), line, sizeof( line ) ) &&
+			                 std::strcmp( line, "disconnect; map sp_a1_intro4 x" ) == 0;
+			const bool refused = !MapFromChallenge::forward_line( popup_command_t{ "map" }.command( ), line, sizeof( line ) ) &&
+			                     !MapFromChallenge::forward_line( popup_command_t{ "map", "a;quit" }.command( ), line, sizeof( line ) ) &&
+			                     !MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, 12 );
+			return menu && level && cm && loading && forward && two && refused;
+		}
+
+		// in challenge mode the call is re-run as disconnect; map, and that
+		// forwarded map goes through; anywhere else map runs as it was.
+		bool test_map_from_challenge_wrap( ) {
+			void* table[ 14 ]{ };
+			table[ 13 ] = reinterpret_cast< void* >( &map_cvar_t::Find );
+			map_cvar_t cvar{ table };
+			map_cvar_t::calls = 0;
+
+			struct engine_t {
+				game_state_t               m_state{ };
+				std::vector< std::string > m_commands;
+			} engine;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			engine.m_state.m_challenge_mode = true;
+
+			Events                      events;
+			MapFromChallenge            wrap;
+			MapFromChallenge::sources_t sources{ };
+			sources.m_events  = &events;
+			sources.m_state   = &engine.m_state;
+			sources.m_context = &engine;
+			sources.m_cvar    = []( void* ) -> sdk::ICvar* {
+                return nullptr;
+			};
+			sources.m_run = []( void* context, const char* command ) {
+				static_cast< engine_t* >( context )->m_commands.emplace_back( command );
+				return true;
+			};
+			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
+				return false;
+
+			con_command_t& map = map_cvar_t::command;
+			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
+			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 && engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" &&
+			                       wrap.forwarded( ) == 1;
+			// the forwarded map, while the snapshot still says challenge mode.
+			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
+			const bool through = map_cvar_t::calls == 1 && engine.m_commands.size( ) == 1;
+			// outside challenge mode it runs as it was.
+			engine.m_state.m_challenge_mode = false;
+			map.m_callback( popup_command_t{ "map", "sp_a1_intro5" }.command( ) );
+			const bool plain = map_cvar_t::calls == 2 && engine.m_commands.size( ) == 1;
+			wrap.remove( );
+			return forwarded && through && plain && map.m_callback == &map_cvar_t::map;
+		}
+
 		constexpr test_t tests[]{
 		    { "menu cursor step", test_menu_cursor_step },
 		    { "menu cursor transitions", test_menu_cursor_transitions },
@@ -234,6 +319,8 @@ namespace p2sr::tests {
 		    { "cm popup lines", test_cm_popup_lines },
 		    { "cm popup wrap", test_cm_popup_wrap },
 		    { "cm popup fail closed", test_cm_popup_fail_closed },
+		    { "map from challenge lines", test_map_from_challenge_lines },
+		    { "map from challenge wrap", test_map_from_challenge_wrap },
 		};
 	}
 

@@ -3,6 +3,7 @@
 #include "pause/pause_screen.h"
 #include "pause_takeover.h"
 #include "screen_input.h"
+#include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
@@ -13,14 +14,6 @@
 
 namespace p2sr::tests {
 	namespace {
-		bool text_is( const char* text, const char* expected ) {
-			if( std::strcmp( text, expected ) == 0 )
-				return true;
-
-			std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
-			return false;
-		}
-
 		// the header names the map and the mode; Restart only acts where the
 		// restart key does: a challenge mode chamber, not as a coop guest.
 		bool test_view( ) {

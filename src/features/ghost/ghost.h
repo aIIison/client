@@ -3,6 +3,7 @@
 #include "events.h"
 #include "game_state.h"
 #include "store.h"
+#include "ticks.h"
 #include "world_draw.h"
 
 #include <atomic>
@@ -52,7 +53,7 @@ namespace p2sr::ghost {
 		ghost_source_t m_source{ ghost_source_t::attempt };
 		char           m_map[ max_store_map ]{ };
 		char           m_category[ max_store_category ]{ };
-		float          m_interval_per_tick{ 1.0f / 60.0f };
+		float          m_interval_per_tick{ default_interval_per_tick };
 		std::int32_t   m_ticks{ };  // the attempt's final time
 	};
 
@@ -178,7 +179,7 @@ namespace p2sr::ghost {
 		bool                    m_practice_mode{ };  // the mode right now is practice
 		std::int32_t            m_start_tick{ };
 		char                    m_map[ max_store_map ]{ };
-		float                   m_interval{ 1.0f / 60.0f };
+		float                   m_interval{ default_interval_per_tick };
 
 		// the chamber's ghost, replayed while an attempt runs; reserved at install.
 		std::vector< sample_t > m_ghost;

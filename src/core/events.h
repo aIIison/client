@@ -31,6 +31,7 @@ namespace p2sr {
 		timer_split,
 		timer_reset,
 		timer_finish,
+		client_shutdown,
 		count
 	};
 
@@ -55,6 +56,7 @@ namespace p2sr {
 	    "timer_split",
 	    "timer_reset",
 	    "timer_finish",
+	    "client_shutdown",
 	};
 	static_assert( sizeof( event_names ) / sizeof( event_names[ 0 ] ) == event_count, "every event needs a name" );
 
@@ -231,6 +233,14 @@ namespace p2sr {
 		std::int32_t m_ticks;              // the final time; for CM the game's own count
 		float        m_interval_per_tick;  // seconds per tick for this run
 		double       m_seconds;            // m_ticks * m_interval_per_tick
+	};
+
+	// the game quits: the client's Shutdown is about to run, and the engine
+	// bridge takes its own hooks out right after this. listeners take theirs
+	// out now, while the game's modules are still loaded. internal: the mod
+	// API doesn't mirror it.
+	struct client_shutdown_event_t {
+		static constexpr event_t type{ event_t::client_shutdown };
 	};
 
 	// typed listeners: plain function pointers plus a void* context, kept in

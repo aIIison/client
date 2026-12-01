@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "bridge_logic.h"
+#include "console_capture.h"
 #include "console_commands.h"
 #include "coop_logic.h"
 #include "detour.h"
@@ -105,6 +106,25 @@ namespace p2sr {
 			return m_interfaces.cvar( );
 		}
 
+		// the console's output from the first frame on (#276): every line
+		// the game's console gets. null when the capture couldn't install
+		// (p2sr_status says why). any thread may read it.
+		ConsoleLog* console_log( ) noexcept {
+			return m_console_capture.installed( ) ? m_console_capture.log( ) : nullptr;
+		}
+
+		// every console command and variable, for the console's completion;
+		// false before the console is reached or when the command list isn't
+		// known on this OS. game thread only; when the console opens, never
+		// per frame.
+		bool visit_console_commands( console_command_visit_fn_t visit, void* context ) const {
+			return p2sr::visit_console_commands( m_interfaces.cvar( ), visit, context );
+		}
+
+		// a console variable's value as text; null for a command, an unknown
+		// name, or before the console is reached. game thread only.
+		const char* console_variable( const char* name ) const;
+
 		// whether a module other than the core is a Source server plugin
 		// (SAR, say). it walks the module list: for map loads, never per frame.
 		bool server_plugins_loaded( ) const;
@@ -203,6 +223,18 @@ namespace p2sr {
 			m_coop_sync_context  = context;
 		}
 
+		// a userinfo setting of this player for its P2SR partner (#104, the
+		// coop link's PB): setinfo, which the engine sends to the server on
+		// every change. false unless the partner is known to run P2SR, so a
+		// stock host never gets one; the value must be coop_line_safe. a
+		// handful per session (docs/re/coop.md, rule 7). game thread only.
+		bool set_coop_setting( const char* name, const char* value );
+
+		// the host's read of its P2SR guest's setting; "" for any other
+		// partner, and for a name this client hasn't set itself (the engine
+		// would print a developer line). game thread only.
+		const char* coop_partner_setting( const char* name ) const;
+
 		// removes every hook and command; safe to call twice. the game's own
 		// shutdown already does this while its modules are still loaded.
 		void remove( );
@@ -299,6 +331,7 @@ namespace p2sr {
 		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
 		void                   debug_draw_frame( ) noexcept;
+		void                   add_debug_commands( );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugVideoModeCommand( const sdk::CCommand& command );
@@ -367,6 +400,7 @@ namespace p2sr {
 		std::int32_t end_node_model( ) const noexcept;
 		void         reset_guest( ) noexcept;
 		void         print_coop_status( print_fn_t print, void* context ) const;
+		bool         set_user_setting( const char* name, const char* value );
 
 		// p2sr_debug_events: 0 off, 1 every event but frame, 2 frame too.
 		void set_debug_events( int level );
@@ -396,6 +430,7 @@ namespace p2sr {
 		portal2_modules_t        m_modules;
 		Portal2Interfaces        m_interfaces;
 		ConsoleCommandRegistry   m_commands;
+		ConsoleCapture           m_console_capture;
 		EngineModConsole         m_mod_console{ m_commands };
 		WorldDraw                m_world_draw;
 		bool                     m_debug_draw{ };    // p2sr_debug_draw

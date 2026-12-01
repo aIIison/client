@@ -1,0 +1,291 @@
+# Coop lobby: the match session, KeyValues and Steam invites
+
+Task #143. What the client's coop lobby (`src/frontend/match_lobby.*`, `src/engine/key_values.*`)
+relies on in `matchmaking.dll`, `client.dll`, `vstdlib.dll` and `steam_api.dll`.
+Background on coop sessions and partners: [coop.md](coop.md). Format: [README](README.md).
+
+There are **no byte signatures** here. Everything is reached through a `CreateInterface` name,
+a vtable slot, or a named export, so a game update that moves code doesn't break it; one that
+reorders an interface would. Each fact below was checked statically on Windows. Nothing here
+was seen in a real two-player session on the analysis machine: inviting and joining need a
+second Steam account, and the friend test steps are in the PR.
+
+## Binaries
+
+| OS | File | SHA-256 | Notes |
+|---|---|---|---|
+| Windows | `bin/matchmaking.dll` | `3173517b0fe3055b44ba5d1ca4ecd69ebec1f073bf918d3c615bac625c7a280e` | image base `0x10000000`; RTTI present |
+| Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | same file as in coop.md |
+| Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | same file as in coop.md |
+| Windows | `bin/steam_api.dll` | `25a1975363e587f7c64eee7cf2fdcb02eb7511e178f1ae0b38783322a2bd6339` | export table only |
+
+All were copied to `research/rea/bin/` and only the copies were opened.
+
+Evidence bundles (gitignored): `research/rea/coop_lobby_matchmaking.evidence.json`,
+`research/rea/coop_lobby_matchmaking_join.evidence.json` (a superset of the first) and
+`research/rea/coop_lobby_client.evidence.json`. Evidence ids below are the first 12 hex digits
+of REA's `ev_...` ids.
+
+Linux: none of this is checked on Linux. `signatures_linux.cpp` leaves every coop lobby field
+empty, so `MatchLobby::supported( )` is false there and the stock lobby stays. The port is
+#219, which lists what GCC's vtables may change.
+
+## How the lobby uses the game
+
+- **Host:** `IMatchFramework::CreateSession` with the client's own tree
+  `system { network LIVE access private } game { mode coop_challenge map <map> } options { action create }`.
+  The game makes a `CMatchSessionOnlineHost` and a private Steam lobby.
+- **Change the chamber:** `IMatchSession::UpdateSessionSettings` with `update { game { map <map> } }`.
+- **Invite:** Steam's flat API: `ISteamMatchmaking::InviteUserToLobby( lobby, friend )`, the lobby
+  id being the session's `xuidReserve`; or the overlay's invite dialog
+  (`ISteamFriends::ActivateGameOverlayInviteDialog`).
+- **Accept from our screen:** `IMatchFramework::MatchSession` with
+  `system { network LIVE } options { action joinsession sessionid <id> }`, the tree the stock
+  `JoinInviteSession` builds. Accepting from the Steam overlay stays the game's own path.
+- **Readiness:** the guest's `Portal2::ClientReadyToStart` command reaches the host as the event
+  `Command::Portal2::ClientReadyToStart`. The host's `CBaseModPanel` would start the map at once;
+  the client sets `ui_lobby_noautostart 1` while it hosts, so the host starts with
+  `IMatchSession::Command( "Start" )` from the lobby's Start button.
+- **Leave:** `IMatchFramework::CloseSession`.
+- **State:** `IMatchSession::GetSessionSystemData` (`type`, `state`, `xuidReserve`) and
+  `GetSessionSettings` (`system/network`, `game/mode`, `game/map`, `members/numMachines`,
+  `members/machine1/player0/name`), read in place without changing a node.
+- **Events:** a sink subscribed through `IMatchEventsSubscription::Subscribe`.
+
+Every tree the client passes is built in its own fixed storage (`KeyValuesBuilder`) and is only
+handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-trees).
+
+---
+
+### match_framework_interface
+
+- **Module:** `matchmaking.dll` (Windows); `matchmaking.so` (Linux, unverified, #219)
+- **Function:** the match framework, `IMatchFramework`, exported through `CreateInterface` as
+  `MATCHFRAMEWORK_001`. Vtable `0x10043ac4`: slots 0 to 7 are `IAppSystem`, 8 `RunFrame`
+  (`0x10010a70`), 10 `GetEventsSubscription` (returns the `CMatchEventsSubscription` object at
+  `0x10065630`), 11 `GetMatchTitle`, 12 `GetMatchSession` (`0x10019430`, returns `this+8`),
+  15 `CreateSession` (`0x100106e0`), 16 `MatchSession` (`0x10010770`), 17 `AcceptInvite`
+  (`0x1001b470`, empty), 18 `CloseSession` (`0x10010830`).
+- **Used by:** `src/frontend/match_lobby.cpp: MatchLobby::connect`, `host`, `join`, `leave`,
+  `session` (#143). Fields `match_framework_interface`, `match_framework_{events, session,
+  create, match, close}_slot` = 10, 12, 15, 16, 18.
+- **Signature (Windows):** n/a: interface name and slots.
+- **Signature (Linux):** none yet, port issue #219.
+- **Matches:** n/a.
+- **How found:** the string `MATCHFRAMEWORK_001` leads to the interface registration and the
+  vtable. Each slot's body was decompiled: `CreateSession` reads `system/network` and makes
+  `CMatchSessionOnlineHost` (`FUN_10015000`) for anything but `offline`; `MatchSession` reads
+  `options/action` and for `joinsession` makes `CMatchSessionOnlineClient` (ctor `0x1001a1d0`);
+  `CloseSession` deletes the current session. The framework's own event handler
+  (`0x10010890`, secondary vtable `0x10043abc`) handles `OnSteamOverlayCall::LobbyJoin` and
+  `mmF->CloseSession` with these same slots.
+- **Evidence:** vtable bytes `ev_80ddec3d0554`, getter bytes `ev_e992237ac913`,
+  `MatchSession` `ev_5db550f5dab5` / `ev_466d81234967`, `CreateSession` and the host
+  session `ev_af202f11e45d`, framework events `ev_821cbdd34ad3`.
+- **Confidence:** observed.
+- **Status:** verified (Windows, static).
+- **Risks:** a reordered `IMatchFramework` would call the wrong slot. The interface version
+  string would change with it, so `create_interface` would return null and the row would
+  turn unavailable with a reason in `p2sr_status`.
+
+### match_events_{subscribe, unsubscribe}_slot
+
+- **Module:** `matchmaking.dll`
+- **Function:** `CMatchEventsSubscription`, vtable `0x100424a4`: 0 `Subscribe( sink )`
+  (`0x10007f40`), 1 `Unsubscribe( sink )` (`0x10007da0`), 2 `BroadcastEvent( event )`
+  (`0x10008040`). `BroadcastEvent` calls each sink's slot 0 (`OnEvent( KeyValues* )`) and then
+  deletes the event, queueing it if a broadcast is already running. So a sink must not keep the
+  event after `OnEvent` returns.
+- **Used by:** `MatchLobby::connect` / `remove`, the sink `MatchLobby::OnEvent` (one-slot vtable).
+- **Signature (Windows / Linux):** n/a; Linux #219.
+- **Matches:** n/a.
+- **How found:** `GetEventsSubscription`'s object `0x10065630` and its vtable; the three bodies decompiled.
+- **Evidence:** `ev_6a8cdd2b1697`.
+- **Confidence:** observed.
+- **Status:** verified (Windows, static).
+- **Risks:** the sink is removed in `MatchLobby::remove( )` only while `matchmaking.dll` is still
+  loaded (at shutdown it may be gone).
+
+### match_session_{system_data, settings, update, command}_slot
+
+- **Module:** `matchmaking.dll`
+- **Function:** `IMatchSession`, the host session's vtable `0x1004530c` (client `0x10045cc0`,
+  offline `0x100457c8`): 0 `GetSessionSystemData` (`0x10014180`: `type`, `state` `lobby` or
+  `game`, `xuidHost`, `xuidReserve` = the Steam lobby id), 1 `GetSessionSettings` (`this+8`),
+  2 `UpdateSessionSettings` (`0x10014240`: merges an `update` / `delete` tree once the session
+  is created; the caller deletes the tree), 3 `Command` (`0x10015fe0`: a command with no `run`
+  key, or `run local`, runs locally (`0x10015440`), where `Start` in the lobby state goes to
+  `0x100144f0` and starts the game; otherwise it broadcasts `Command::<name>` from a copy).
+- **Used by:** `MatchLobby::refresh`, `read_session`, `host` (change of map), `start`.
+- **Signature (Windows / Linux):** n/a; Linux #219.
+- **Matches:** n/a.
+- **How found:** `GetMatchSession` returns the session; its vtables were found from the
+  constructors that `CreateSession` and `MatchSession` call. Each slot decompiled.
+- **Evidence:** `ev_af202f11e45d`, `ev_534530c5487b`, `ev_d5da3bef1ed5`.
+- **Confidence:** observed for the host session; the client (guest) session's first four slots
+  are the same interface (inferred from the shared `IMatchSession` base and its vtable layout).
+- **Status:** verified (Windows, static).
+- **Risks:** as for the framework.
+
+### OnMatchSessionUpdate and the session errors
+
+- **Module:** `matchmaking.dll`
+- **Function:** the client session's event handler (`0x10019a30`) turns a system error into
+  `OnMatchSessionUpdate { state error }`; `created` and `ready` come from `0x10019650`. The
+  title settings code (`0x10002ec0`) sets `mode coop` / `coop_challenge` and puts the map
+  `default` in the lobby on `mp_coop_lobby_3` / `mp_coop_start`; the title's event handler
+  (`0x10001b00`) only updates settings when machines connect.
+- **Used by:** `MatchLobby::on_event` (error closes the session after a frame and reports it;
+  `OnPlayerMachinesConnected` / `Disconnected`, `OnPlayerUpdated` / `Removed` re-read the state).
+- **Signature:** n/a (event names).
+- **Matches:** n/a.
+- **How found:** the strings `OnMatchSessionUpdate` and `error` in `matchmaking.dll`, their
+  references.
+- **Evidence:** `ev_7e602d1b6e0e`, `ev_39d13341b5bb`, `ev_80244059d5ce`, strings `ev_e6c66d2492bd`.
+- **Confidence:** observed.
+- **Status:** verified (Windows, static).
+- **Risks:** an unknown state is ignored.
+
+### Command::Portal2::ClientReadyToStart and ui_lobby_noautostart
+
+- **Module:** `client.dll`
+- **Function:** the guest's `CBaseModPanel` code (`0x102faa90`) runs the session command
+  `Portal2::ClientReadyToStart` when it is ready to load. On the host, `CBaseModPanel`'s match
+  event handler (`0x10302730`) receives it as `Command::Portal2::ClientReadyToStart` and starts
+  the map, unless the ConVar `ui_lobby_noautostart` is nonzero (it then warns
+  `ui_lobby_noautostart prevented map start!` and returns). The ConVar is registered at
+  `0x10700d67` (`push 2; push "0"; push "ui_lobby_noautostart"; mov ecx, 0x10a16c58; call`),
+  so its flags are `2`, `FCVAR_DEVELOPMENTONLY`; the check reads its parent's `m_nValue`.
+- **Used by:** `MatchLobby::on_event` (the guest's readiness), `MatchLobby::hold_auto_start`
+  (`ui_lobby_noautostart 1` while hosting, `0` otherwise, through the engine's command runner),
+  and `src/engine/engine_bridge.cpp` (clears the development-only flag so the command reaches it).
+- **Signature:** n/a (event and ConVar names).
+- **Matches:** the ConVar's name is pushed once in `client.dll`.
+- **How found:** the string `Command::Portal2::ClientReadyToStart` to `0x10302730`; the string
+  `Portal2::ClientReadyToStart` to `0x102faa90`. The ConVar's registration was found by
+  scanning the copied `client.dll` with a script for a `push` of the name's address
+  (`0x107dad28`); REA's Ghidra analysis of `client.dll` is slow (see coop.md), so this step
+  wasn't done in REA.
+- **Evidence:** `ev_69a91dfe9b4e` (host handler, the ConVar check), `ev_f7ebfbc400a9` (guest
+  ready), `CBaseModPanel` strings `ev_90bf64c8d3aa`; the ConVar's flags by script (above).
+- **Confidence:** observed.
+- **Status:** verified (Windows, static). Holding the auto start and starting with `Start` still
+  needs a two-player session to be seen.
+- **Risks:** if the guest's readiness never arrives (a stock guest that doesn't send it), Start
+  stays disabled and the lobby says the partner is getting ready. Leaving the lobby or the
+  client shutting down puts the ConVar back to 0, so the stock flow works again.
+
+### Who owns the trees
+
+- **Module:** `matchmaking.dll`
+- **Function:** `CreateSession` and `MatchSession` copy the settings they get (the session
+  constructors call `KeyValues::MakeCopy`, `0x1001f440`); `UpdateSessionSettings` merges and
+  leaves the tree to the caller; `Command` reads it, copying it only to broadcast. The stock
+  `JoinInviteSession` (`0x100103f0`) builds its tree from the text at `0x10042e40`
+  (` system { network LIVE } options { action joinsession } `), sets `options/sessionid` as a
+  uint64, calls `MatchSession` and deletes the tree itself.
+- **Used by:** `KeyValuesBuilder` (`src/engine/key_values.h`): the client's trees live in its own
+  fixed storage and are never freed by the game.
+- **Signature:** n/a.
+- **Matches:** n/a.
+- **How found:** the client and host session constructors, `JoinInviteSession` and the template
+  string's bytes.
+- **Evidence:** `ev_466d81234967`, `ev_78c3305bd503` (constructors and `MakeCopy`), `ev_ee62f7c64e4b`
+  (`JoinInviteSession`), `ev_ccc12ba59fea` (the template's bytes).
+- **Confidence:** observed.
+- **Status:** verified (Windows, static).
+- **Risks:** a game update that kept a pointer into the caller's tree would read freed storage
+  after the call; the copies are seen in this build only.
+
+### KeyValues layout and key_values_{symbol, name, symbol_case}_slot
+
+- **Module:** `matchmaking.dll` (its own KeyValues code), `vstdlib.dll` (`KeyValuesSystem`)
+- **Function:** a `KeyValues` node is `0x24` bytes: `+0` key (low 24 bits the case-insensitive
+  symbol, high 8 bits the low byte of the case-sensitive one), `+4` string, `+8` wide string,
+  `+0xC` int / float / pointer, `+0x10` type, `+0x11` has escapes, `+0x12` the case-sensitive
+  symbol's upper 16 bits, `+0x14` peer, `+0x18` sub, `+0x1C` chain, `+0x20` expression. Types:
+  0 none, 1 string, 2 int, 3 float, 4 pointer, 5 wide string, 7 uint64 (the string pointer
+  points to the 8 bytes). Its symbol table is `IKeyValuesSystem` from vstdlib's export
+  `KeyValuesSystem`: slot 3 `GetSymbolForString( name, create )`, slot 4
+  `GetStringForSymbol( symbol )`, slot 9 `GetSymbolForStringCaseSensitive( &case_insensitive,
+  name, create )`. `GetString` (`0x100202a0`) turns a number node into a string in place, which
+  is why the client reads values itself (`key_text`, `key_integer`, `key_uint64`).
+- **Used by:** `src/engine/key_values.*`; `MatchLobby::connect` (fields
+  `key_values_system_export`, `key_values_symbol_slot` = 3, `key_values_name_slot` = 4,
+  `key_values_symbol_case_slot` = 9). vstdlib's module name is the engine's existing
+  `vstdlib_module`.
+- **Signature:** n/a (export and slots).
+- **Matches:** n/a.
+- **How found:** `matchmaking.dll` imports `KeyValuesSystem` from vstdlib; its `GetName`
+  (`0x1001e710`) calls slot 4, `FindKey` (`0x1001ef10`) slot 3 and compares the low 24 bits,
+  the constructor (`0x1001eea0`) slot 9 and splits the case-sensitive symbol as above; the
+  destructor (`0x1001e670`) frees the string fields and children.
+- **Evidence:** `ev_f166abf06f46`, `ev_ec97d44129de`, `ev_70ef66f23002`, `ev_9a2b06c747fa`.
+- **Confidence:** observed. `tests/test_coop_lobby.cpp` checks the client's builder and readers
+  against this layout with a fake symbol table.
+- **Status:** verified (Windows, static). The slot 9 call shape is observed from the
+  constructor only; the client's first call to it at runtime is the in-game test.
+- **Risks:** the `static_assert` on 36 bytes catches a layout change at build time, not a
+  game change; a changed layout would show as an empty lobby state, not a crash, because every
+  read checks for null and the node's type.
+
+### steam_callback_{run_result, run, size}_slot
+
+- **Module:** `matchmaking.dll` (the model), `steam_api.dll` (registration)
+- **Function:** a Steam callback object is `CCallbackBase`: vtable pointer, `+4` flags (uint8),
+  `+8` the callback id. matchmaking's
+  `CCallbackManual< CMatchSteamInviteListener, GameLobbyJoinRequested_t >` (a `CCallback`; vtable `0x10043d1c`,
+  named by RTTI) has slot 0 `Run( data, io_failure, call )` (`ret 0x10`, calls slot 1),
+  slot 1 `Run( data )`, slot 2 `GetCallbackSizeBytes` (returns `0x10`). MSVC puts the two
+  `Run` overloads in reverse declaration order. `LobbyInvite_t` is callback 503 (three 64-bit
+  ids, 24 bytes), from the public Steamworks headers that ship in Source SDK 2013
+  (`public/steam/isteammatchmaking.h`).
+- **Used by:** `MatchLobby::connect_steam`: the lobby's own callback object with that vtable
+  shape, registered with `SteamAPI_RegisterCallback( callback, 503 )` and removed with
+  `SteamAPI_UnregisterCallback`. It lists a friend's invite in the lobby's Invites section; the
+  stock `GameLobbyJoinRequested_t` listener still handles the overlay's accept.
+- **Signature (Windows):** n/a (slots 0 / 1 / 2 as above).
+- **Signature (Linux):** none yet, #219 (GCC keeps declaration order, so expected 1 / 0 / 2).
+- **Matches:** n/a.
+- **How found:** REA's string search finds the listener's RTTI type name; from its type
+  descriptor to the complete object locator and the vtable that follows it, then the three
+  slots' bodies were disassembled. That last walk was done with a script on the copied file,
+  not in REA.
+- **Evidence:** strings `ev_78634c53bebc`, `ev_c90f34a1efbb`; the vtable and bodies by script.
+- **Confidence:** observed for matchmaking's own object; that Steam calls the client's object
+  the same way is inferred (same compiler, same `CCallbackBase`).
+- **Status:** unverified at runtime: needs a real invite from a second account.
+- **Risks:** a wrong slot would run the size function as `Run` or the other way round. The
+  invite list is only an extra; the overlay's accept doesn't depend on it.
+
+### Steam flat API exports
+
+- **Module:** `steam_api.dll` (Windows); `libsteam_api.so` (Linux, #219)
+- **Function:** `SteamAPI_SteamFriends_v017`, `SteamAPI_SteamMatchmaking_v009`,
+  `SteamAPI_SteamUtils_v010`, `SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog`,
+  `_GetFriendCount`, `_GetFriendByIndex`, `_GetFriendPersonaName`, `_GetFriendPersonaState`,
+  `_GetFriendGamePlayed`, `SteamAPI_ISteamMatchmaking_InviteUserToLobby`,
+  `SteamAPI_ISteamUtils_IsOverlayEnabled`, `SteamAPI_RegisterCallback`,
+  `SteamAPI_UnregisterCallback`; all `cdecl`.
+- **Used by:** `MatchLobby` (friends list, invites, overlay); field `steam_api_module`.
+- **Signature:** n/a (exports by name).
+- **Matches:** each name is in the export table once (1059 exports).
+- **How found:** the copied file's PE export table, read with a script.
+- **Evidence:** script output (no REA record; the export table is not code).
+- **Confidence:** observed.
+- **Status:** verified (Windows, static).
+- **Risks:** a missing export leaves that action off (friends list empty, overlay button says
+  so); the lobby still hosts and joins through matchmaking.
+
+### client.dll LeaveLobby
+
+- **Module:** `client.dll`
+- **Function:** the stock lobby's `LeaveLobby` command (`0x1032dd20`, from the command handler
+  `0x10365d90`) asks for confirmation in an online session. The client doesn't call it; it is
+  why Leave closes the session through `CloseSession` directly.
+- **Used by:** n/a (why the client's Leave doesn't go through the stock UI).
+- **Evidence:** `ev_25fdb2fea000`, `ev_94200ed7c078`; the overlay join path in `client.dll`
+  (`0x1034a3c0`, `Connecting to lobby`, `OnSteamOverlayCall::LobbyJoin`) `ev_8ac2c81a3a87`.
+- **Confidence:** observed.
+- **Status:** verified (Windows, static).
+- **Risks:** none for the client.

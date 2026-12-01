@@ -127,7 +127,7 @@ namespace p2sr::triggers {
 		Ui& ui = *m_sources.m_ui;
 		m_rule_rows.assign( Matcher::max_rules, editor_rule_row_t{ } );
 		m_input_rows.assign( InputLog::capacity, editor_input_row_t{ } );
-		m_model = ui.create_model( "trigger_editor" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
@@ -276,7 +276,7 @@ namespace p2sr::triggers {
 		if( !run_mode::require_practice( mode, editor_tool ) )
 			say( "The trigger editor is a practice tool: switch to Practice mode to use it." );
 		else
-			say( "The trigger editor is switched off (p2sr_feature trigger_editor 1)." );
+			say( "The trigger editor is switched off: switch it on in Settings, under Practice." );
 
 		return false;
 	}
@@ -408,7 +408,7 @@ namespace p2sr::triggers {
 		if( m_sources.m_state && m_sources.m_state->m_coop_role == coop_role_t::guest )
 			reason = "As a coop guest, entity inputs run only on the host's server, so they can't be picked here. Zones still work.";
 		else
-			reason = "Entity inputs can't be seen in this game session (p2sr_status says why). Zones still work.";
+			reason = "Entity inputs can't be seen in this game session. Zones still work.";
 
 		return false;
 	}
@@ -709,9 +709,10 @@ namespace p2sr::triggers {
 			done( edit( ) || m_editor.editing( ) );
 		else if( std::strcmp( verb, "zone" ) == 0 )
 			done( drop_zone( ) && ( !value[ 0 ] || rename( value ) ) );
-		else if( std::strcmp( verb, "pick" ) == 0 )
-			done( value[ 0 ] && pick_input( static_cast< std::size_t >( std::strtoul( value, nullptr, 10 ) ) ) );
-		else if( std::strcmp( verb, "rename" ) == 0 )
+		else if( std::strcmp( verb, "pick" ) == 0 ) {
+			std::int32_t input{ };
+			done( parse_whole( value, input ) && input >= 0 && pick_input( static_cast< std::size_t >( input ) ) );
+		} else if( std::strcmp( verb, "rename" ) == 0 )
 			done( rename( value ) );
 		else if( std::strcmp( verb, "action" ) == 0 ) {
 			action_t action{ };

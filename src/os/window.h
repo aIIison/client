@@ -72,6 +72,7 @@ namespace p2sr::os {
 		shift,
 		control,
 		alt,
+		grave,  // ` and ~, where the console key sits on most layouts
 		count
 	};
 
@@ -107,6 +108,16 @@ namespace p2sr::os {
 	// return true to consume the event: the game never sees it. called on
 	// the thread that owns the window, the game's main thread.
 	using input_fn_t = bool ( * )( void* context, const input_event_t& event );
+
+	// events the game gets even when the listener consumed them: focus
+	// changes, and key releases. the engine hands a release only to whoever
+	// took the key's press, so a key held in a map when a screen opens is let
+	// go there (+forward ends), and a release of a key whose press a screen
+	// took is ignored. that is how the game's own console lets go of held
+	// keys (docs/re/console.md, "Key releases").
+	inline bool always_reaches_game( input_kind_t kind ) noexcept {
+		return kind == input_kind_t::focus_lost || kind == input_kind_t::key_up;
+	}
 
 	// route a window's mouse and keyboard input through listener first. window
 	// is the native handle the renderer reports: an HWND on Windows, the

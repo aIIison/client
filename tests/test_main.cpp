@@ -17,6 +17,7 @@ int main( ) {
 	    demos_tests,
 	    triggers_tests,
 	    restart_tests,
+	    practice_tests,
 	    ghost_tests,
 	    coop_tests,
 	    ui_tests,
@@ -36,6 +37,8 @@ int main( ) {
 	    livesplit_tests,
 	    pause_tests,
 	    loading_tests,
+	    coop_lobby_tests,
+	    console_tests,
 	};
 
 	bool passed = true;

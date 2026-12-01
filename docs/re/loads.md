@@ -35,9 +35,10 @@ before):
 What the numbers and the binary say:
 
 - **The second before the level shuts down is the loading screen fading in.** The old level is
-  paused meanwhile: its tick moves by 0 (restart) or 2 (changelevel, the frame the command lands
-  in) between the command and the shutdown, the same in every round. So the fade costs time
-  but no game ticks.
+  paused meanwhile: its tick moves by 0 (restart) or by the frame the command lands in
+  (changelevel: 2 or 4, depending on frame timing alone, with the load rows off as well,
+  #207) between the command and the shutdown. So the fade costs time but no game ticks, and
+  `tests/game/fast_loads.ps1` allows a changelevel's old level that one frame.
 - **Most of the 4.7 s "load" is the loading screen waiting, not loading.** A save load of the
   same map takes about 1 s. The engine's progress repaint (`update_progress_bar`, below) asks
   the GameUI loading dialog whether it is still transitioning and, while it is, repaints in a

@@ -3,6 +3,7 @@
 #include "menu/menu_screen.h"
 #include "screen_input.h"
 #include "text.h"
+#include "timer/timer.h"
 
 #include <cstdio>
 #include <cstring>
@@ -67,6 +68,30 @@ namespace p2sr::cm {
 		    { "source", ui_value_t::text, offsetof( history_row_t, m_source ), sizeof( history_row_t::m_source ) },
 		};
 
+		const ui_field_t choice_fields[]{
+		    { "id", ui_value_t::integer, offsetof( choice_row_t, m_id ), 0 },
+		    { "value", ui_value_t::text, offsetof( choice_row_t, m_value ), sizeof( choice_row_t::m_value ) },
+		};
+
+		// the entries a choice setting offers now: its list ends early at a null id.
+		std::size_t offered( const setting_info_t& info ) noexcept {
+			std::size_t count{ };
+			while( info.m_choices && count < info.m_choice_count && info.m_choices[ count ].m_id )
+				++count;
+			return count;
+		}
+
+		// the entry the setting holds; count when it holds none of them.
+		std::size_t current_entry( const Config& config, setting_id_t setting, const setting_info_t& info ) noexcept {
+			const char*       value = config.text( setting );
+			const std::size_t count = offered( info );
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( value && std::strcmp( info.m_choices[ index ].m_id, value ) == 0 )
+					return index;
+			}
+			return count;
+		}
+
 		template < std::size_t count >
 		constexpr std::size_t field_count( const ui_field_t ( & )[ count ] ) noexcept {
 			return count;
@@ -110,7 +135,7 @@ namespace p2sr::cm {
 			return ui.bind_toggle( m_model, name, value );
 		};
 		detail_t& detail = m_detail;
-		bool      bound  = text( "badge", m_badge, sizeof( m_badge ) ) && toggle( "legal", &m_legal ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
+		bool      bound  = m_badge.bind( ui, m_model ) && m_backdrop.bind( ui, m_model ) && text( "subtitle", m_subtitle, sizeof( m_subtitle ) ) &&
 		             text( "search", m_search, sizeof( m_search ) ) && ui.bind_integer( m_model, "chapter", &m_chapter_value ) &&
 		             ui.bind_integer( m_model, "selected", &m_selected ) && text( "sum", m_summary.m_sum, sizeof( m_summary.m_sum ) ) &&
 		             text( "completed", m_summary.m_completed, sizeof( m_summary.m_completed ) ) &&
@@ -141,6 +166,41 @@ namespace p2sr::cm {
 		        text( "board_rank", panel.m_rank, sizeof( panel.m_rank ) ) && text( "board_note", panel.m_note, sizeof( panel.m_note ) ) && toggle( "board_loading", &panel.m_loading ) &&
 		        toggle( "downloading", &panel.m_downloading ) && ui.bind_integer( m_model, "download_percent", &panel.m_download_percent ) &&
 		        text( "download", panel.m_download, sizeof( panel.m_download ) );
+
+		// Compare against: the timer's setting, picked from a dropdown as in Settings.
+		Dropdown::source_t dropdown{ };
+		dropdown.m_fill = []( void* context, std::int32_t, Dropdown& list ) {
+			const auto*           screen = static_cast< CmScreen* >( context );
+			setting_id_t          setting{ };
+			const setting_info_t* info = screen->comparison_setting( setting );
+			if( !info )
+				return false;
+
+			const std::size_t count   = offered( *info );
+			const std::size_t current = current_entry( *screen->m_sources.m_config, setting, *info );
+			for( std::size_t index = 0; index < count; ++index )
+				list.add( info->m_choices[ index ].m_label, index == current );
+			return count > 0;
+		};
+		dropdown.m_pick = []( void* context, std::int32_t, std::size_t index ) {
+			static_cast< CmScreen* >( context )->choose_comparison( index );
+		};
+		dropdown.m_step = []( void* context, std::int32_t, std::int32_t direction ) {
+			auto*                 screen = static_cast< CmScreen* >( context );
+			setting_id_t          setting{ };
+			const setting_info_t* info  = screen->comparison_setting( setting );
+			const std::size_t     count = info ? offered( *info ) : 0;
+			if( count == 0 )
+				return;
+
+			// from a value outside the list, Left goes to the last entry and Right to the first.
+			const std::size_t current = current_entry( *screen->m_sources.m_config, setting, *info );
+			const std::size_t next    = current == count ? ( direction < 0 ? count - 1 : 0 ) : ( current + count + ( direction < 0 ? count - 1 : 1 ) ) % count;
+			screen->choose_comparison( next );
+		};
+		dropdown.m_context = this;
+		bound              = bound && ui.bind_list( m_model, "compare_rows", choice_fields, field_count( choice_fields ), &m_compare, sizeof( choice_row_t ), &m_compare_count ) &&
+		        m_dropdown.bind( ui, m_model, dropdown );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -248,30 +308,22 @@ namespace p2sr::cm {
 		}
 
 		refresh( );
-		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
 		// the store and the game are watched only while it is open.
-		if( m_open && m_sources.m_events )
-			m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
 
 		return m_open;
 	}
 
 	void CmScreen::close( ) {
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-		if( m_installed && m_open )
-			m_sources.m_ui->close( screen_id );
+		m_dropdown.close( );
+		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open      = false;
 		m_searching = false;
 	}
 
 	void CmScreen::set_badge( const char* text, bool legal ) {
-		if( !text || ( legal == m_legal && std::strcmp( text, m_badge ) == 0 ) )
-			return;
-
-		copy_text( m_badge, text );
-		m_legal = legal;
-		publish( );
+		if( m_badge.set( text, legal ) )
+			publish( );
 	}
 
 	void CmScreen::refresh( ) {
@@ -287,6 +339,7 @@ namespace p2sr::cm {
 		}
 		build_detail( );
 		read_toggles( );
+		read_comparison( );
 		publish( );
 	}
 
@@ -316,14 +369,28 @@ namespace p2sr::cm {
 		else
 			m_detail = { };
 		m_needs_partner = m_selected >= 0 && partner_missing( cm_maps[ m_selected ] );
+		m_backdrop.select( m_selected >= 0 ? cm_maps[ m_selected ].m_file : nullptr );
 		build_panel( );
 	}
 
-	// a coop chamber never starts in single player: without a partner the
-	// browser says why instead (the coop lobby, #143, replaces this).
+	// a coop chamber never starts in single player: without a partner Play
+	// and Practice open the coop lobby (#143) on it, or say why they can't.
 	bool CmScreen::partner_missing( const cm_map_t& map ) const {
 		const cm_actions_t& actions = m_sources.m_actions;
 		return map.m_mode == cm_mode_t::coop && ( !actions.m_partner || !actions.m_partner( actions.m_context ) );
+	}
+
+	// the lobby starts the chamber once a partner is in and ready; the map
+	// itself never starts from here.
+	bool CmScreen::open_lobby( const cm_map_t& map, bool practice ) {
+		const cm_actions_t& actions = m_sources.m_actions;
+		if( !actions.m_coop_lobby || !actions.m_coop_lobby( actions.m_context, map.m_file, practice ) ) {
+			notice( lobby_unavailable_text );
+			return false;
+		}
+
+		remember( map.m_file );
+		return true;
 	}
 
 	// the board is asked for only while its tab shows.
@@ -349,6 +416,38 @@ namespace p2sr::cm {
 			m_toggles[ index ]           = actions.m_feature && actions.m_feature( actions.m_context, toggles[ index ].m_feature, available ) != 0;
 			m_toggles_available[ index ] = available;
 		}
+	}
+
+	const setting_info_t* CmScreen::comparison_setting( setting_id_t& setting ) const {
+		const Config* config       = m_sources.m_config;
+		setting                    = config ? config->find( timer::compare_setting ) : invalid_setting;
+		const setting_info_t* info = setting != invalid_setting ? config->info( setting ) : nullptr;
+
+		return info && info->m_type == setting_type_t::choice ? info : nullptr;
+	}
+
+	void CmScreen::read_comparison( ) {
+		setting_id_t          setting{ };
+		const setting_info_t* info = comparison_setting( setting );
+		m_compare_count            = info ? 1 : 0;
+		if( !info )
+			return;
+
+		const std::size_t current = current_entry( *m_sources.m_config, setting, *info );
+		m_compare.m_id            = static_cast< std::int32_t >( setting );
+		copy_text( m_compare.m_value, current < offered( *info ) ? info->m_choices[ current ].m_label : m_sources.m_config->text( setting ) );
+	}
+
+	bool CmScreen::choose_comparison( std::size_t index ) {
+		setting_id_t          setting{ };
+		const setting_info_t* info = comparison_setting( setting );
+		if( !info || index >= offered( *info ) || !m_sources.m_config->set_text( setting, info->m_choices[ index ].m_id ) )
+			return false;
+
+		m_sources.m_config->save( );
+		read_comparison( );
+		publish( );
+		return true;
 	}
 
 	void CmScreen::publish( ) {
@@ -452,10 +551,8 @@ namespace p2sr::cm {
 			return false;
 
 		const cm_map_t& map = cm_maps[ m_selected ];
-		if( partner_missing( map ) ) {
-			notice( partner_needed_text );
-			return false;
-		}
+		if( partner_missing( map ) )
+			return open_lobby( map, false );
 		if( !actions.m_play || !actions.m_play( actions.m_context, map.m_file ) ) {
 			notice( "The chamber couldn't start" );
 			return false;
@@ -471,10 +568,8 @@ namespace p2sr::cm {
 			return false;
 
 		const cm_map_t& map = cm_maps[ m_selected ];
-		if( partner_missing( map ) ) {
-			notice( partner_needed_text );
-			return false;
-		}
+		if( partner_missing( map ) )
+			return open_lobby( map, true );
 		if( !actions.m_practice || !actions.m_practice( actions.m_context, map.m_file ) ) {
 			notice( "The chamber couldn't start in practice mode" );
 			return false;
@@ -587,7 +682,7 @@ namespace p2sr::cm {
 	// off closes the browser, and a store that caught up rebuilds it.
 	void CmScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto* screen = static_cast< CmScreen* >( context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || ( event.m_state->m_map[ 0 ] != '\0' && !event.m_state->m_loading ) ) {
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
 			screen->close( );
 			return;
 		}
@@ -595,5 +690,8 @@ namespace p2sr::cm {
 		const bool store_changed = screen->m_sources.m_store && screen->m_sources.m_store->revision( ) != screen->m_built_revision;
 		if( store_changed || screen->board_revision( ) != screen->m_built_board_revision )
 			screen->refresh( );
+		// a quick run of selections shows its last chamber's picture once it settles.
+		if( screen->m_backdrop.tick( event.m_frame_time ) )
+			screen->publish( );
 	}
 }

@@ -72,7 +72,7 @@ namespace p2sr::sandbox {
 		constexpr std::size_t pb_attempt     = 11;
 
 		std::int32_t ticks( double seconds ) {
-			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( timer::default_interval_per_tick ) ) );
+			return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
 		}
 
 		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks ) {
@@ -136,6 +136,10 @@ namespace p2sr::sandbox {
 		// the mockup selects Portal Carousel: it is the chamber Continue offers.
 		const setting_id_t chamber = m_config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "", false } );
 		m_config.set_text( chamber, "sp_a1_intro2" );
+		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
+		timer_sources.m_config = &m_config;
+		if( !m_timer.install( timer_sources ) )
+			return false;
 		m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ]   = 1;
 		m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
 
@@ -153,7 +157,7 @@ namespace p2sr::sandbox {
 		sources.m_store   = &m_store;
 		sources.m_config  = &m_config;
 		sources.m_events  = &m_events;
-		sources.m_actions = { &play, &practice, nullptr, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &revision, &history, this };
+		sources.m_actions = { &play, &practice, nullptr, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &revision, &history, nullptr, this };
 		if( !m_screen.install( sources ) )
 			return false;
 

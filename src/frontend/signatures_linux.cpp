@@ -1,4 +1,4 @@
-﻿#include "frontend_signatures.h"
+#include "frontend_signatures.h"
 
 namespace p2sr::game {
 
@@ -31,11 +31,22 @@ namespace p2sr::game {
 			// the pause menu's takeover isn't found in client.so yet (#160):
 			// without it the stock pause menu stays (docs/re/frontend.md).
 			signatures.engine_vgui_is_game_ui_visible_slot = 3;
-			// one later than on Windows, as GetPanel is. not yet checked
-			// against engine.so (#187).
+			// one later than on Windows, as GetPanel is; read from engine.so's
+			// VEngineVGui001 vtable (#187, docs/re/frontend.md).
 			signatures.engine_vgui_load_started_slot    = 22;
 			signatures.engine_vgui_load_finished_slot   = 23;
 			signatures.engine_vgui_update_progress_slot = 27;
+
+			// the coop lobby has no Linux values yet (#219): matchmaking.so,
+			// libsteam_api.so and GCC's slot order aren't checked, so the
+			// row stays unavailable and the stock coop lobby stays
+			// (docs/re/coop_lobby.md).
+
+			// the console's takeover has no Linux values yet (#287): GCC's
+			// destructor pair may move the slots, and engine.so and client.so
+			// aren't checked. the console key still opens the client's
+			// console; only a scripted showconsole or -console shows the
+			// game's panel (docs/re/console.md).
 			return signatures;
 		}
 

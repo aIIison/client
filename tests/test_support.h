@@ -5,6 +5,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -72,5 +74,14 @@ namespace p2sr::tests {
 		read_file( path, text );
 
 		return text;
+	}
+
+	// true when text is expected; prints both when it isn't.
+	inline bool text_is( const char* text, const char* expected ) {
+		if( std::strcmp( text, expected ) == 0 )
+			return true;
+
+		std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
+		return false;
 	}
 }

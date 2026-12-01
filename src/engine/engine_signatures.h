@@ -133,6 +133,12 @@ namespace p2sr::game {
 		std::ptrdiff_t player_portals_placed{ };   // int, the portals placed statistic
 		std::ptrdiff_t portal_is_secondary{ };     // bool, set on the second portal of a pair
 		std::ptrdiff_t portal_placed_position{ };  // Vector, where the placement put the portal
+
+		// the console (#276, docs/re/console.md): the offset in vstdlib's
+		// CCvar of the head of its list of every registered command and
+		// variable, linked through ConCommandBase::m_pNext. 0: unknown, and
+		// the client's console completes nothing.
+		std::ptrdiff_t cvar_command_list{ };
 	};
 
 	// Portal 2's values for the running OS.

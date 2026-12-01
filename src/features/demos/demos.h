@@ -2,6 +2,7 @@
 
 #include "events.h"
 #include "store.h"
+#include "ticks.h"
 
 #include <condition_variable>
 #include <cstddef>
@@ -18,6 +19,10 @@
 // actually recorded (the engine's record command, and where its file ends
 // up) is the engine bridge's job behind DemoRecorder; this side never
 // touches the game folder itself.
+namespace p2sr {
+	class Config;
+}
+
 namespace p2sr::demos {
 	// ---- the .dem header ----------------------------------------------------------
 
@@ -50,9 +55,14 @@ namespace p2sr::demos {
 	// ---- names --------------------------------------------------------------------
 
 	// <map>_<yyyymmdd-hhmmss>_<time|reset>.dem, with the date in UTC and the
-	// time as "9.42" or "1-35.13" (no ':' in file names on Windows).
-	// ticks < 0 means reset.
-	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = 1.0f / 60.0f );
+	// time as "9-42" or "1-35-13": no ':' (not allowed on Windows) and no
+	// '.', which playdemo would take as the extension (#282). Demos recorded
+	// before that are named "9.42" or "1-35.13" and still play: the playdemo
+	// line keeps the .dem. ticks < 0 means reset.
+	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick = default_interval_per_tick );
+
+	// true for a demo of an attempt that was reset (its name ends in _reset.dem).
+	bool reset_demo( const char* file ) noexcept;
 
 	// the demos to delete so at most keep non-PB demos remain: given the
 	// index newest first, the files beyond the limit that aren't PBs.
@@ -70,6 +80,10 @@ namespace p2sr::demos {
 		virtual void        stop( )                           = 0;
 		virtual std::string finished_path( const char* name ) = 0;
 	};
+
+	// how many demos that aren't personal bests are kept: the "demos_keep"
+	// setting (0 keeps them all), added to config when it isn't there yet.
+	std::size_t keep_setting( Config& config );
 
 	struct demos_sources_t {
 		Events*       m_events;
@@ -129,7 +143,7 @@ namespace p2sr::demos {
 		std::int64_t    m_started_at{ };
 		std::int32_t    m_finished_ticks{ -1 };
 		std::int32_t    m_previous_pb{ no_time };
-		float           m_interval{ 1.0f / 60.0f };
+		float           m_interval{ default_interval_per_tick };
 
 		// file moves and deletions run here, never on the game thread.
 		std::thread                            m_thread;
