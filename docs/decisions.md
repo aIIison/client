@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Board runs read demo positions as the feet
+**Decision:** the run path and the split replay made from a board run's demo took the demo's
+position for an eye and lowered it by 64 units, like the ghost did. They now use it as read.
+**Means:** [#435](https://github.com/aIIison/client/issues/435): `boards/board_runs.cpp` keeps
+the position, `demo_position_t` names it `m_origin`, and the `demos` comments and
+`docs/triggers.md` say it is the feet. Board-run splits replayed from demos can move, since zones
+are now judged at the true height; the compared path sits on the floor.
+
 ### 2026-12-01 · maintainer · Ghosts stand on the floor
 **Decision:** ghosts were drawn about 64 units into the ground and have to stand on the floor,
 for ghosts from the player's own runs and from board demos alike, crouched or not.
@@ -37,6 +45,7 @@ no client screen is open, the pointer moves a captured cursor sends every frame 
 queued for the UI (which hit-tested the HUD with each one); the UI keeps only the last
 position and applies it once when a screen opens (`ui/ui_backend`).
 
+mistake in the board run path and split replay was fixed in [#435](https://github.com/aIIison/client/issues/435).
 ### 2026-12-01 · maintainer · Modpacks load in runs too
 **Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
 Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved

@@ -124,8 +124,7 @@ namespace p2sr::boards {
 	void demo_path( const demos::demo_position_t* positions, std::size_t count, std::vector< timer::path_point_t >& path );
 
 	// works out a demo's split times for a map: reads where the player was
-	// on each tick (demos::read_positions_file), takes the standing eye
-	// height off, and replays the map's split set (user file, else base, as
+	// on each tick (demos::read_positions_file) and replays the map's split set (user file, else base, as
 	// triggers::load_for_map) for challenge mode. when no split can be
 	// replayed, path gets the run's path (path_only). reads files: never on
 	// the game thread.

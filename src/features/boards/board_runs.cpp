@@ -191,9 +191,8 @@ namespace p2sr::boards {
 		path.reserve( count / step + 1 );
 		for( std::size_t index = 0; index < count; index += step ) {
 			timer::path_point_t point{ };
-			point.m_ticks        = positions[ index ].m_tick - positions[ 0 ].m_tick;
-			point.m_position     = positions[ index ].m_eye;
-			point.m_position.m_z = positions[ index ].m_eye.m_z - demos::standing_eye_height;
+			point.m_ticks    = positions[ index ].m_tick - positions[ 0 ].m_tick;
+			point.m_position = positions[ index ].m_origin;
 			path.push_back( point );
 		}
 	}
@@ -215,12 +214,10 @@ namespace p2sr::boards {
 		std::string             error;
 		const bool              loaded = triggers::load_for_map( user_data, map, set, error );
 		if( loaded ) {
-			// the demo holds the eye; the triggers match the feet.
 			std::vector< triggers::replay_point_t > points( positions.size( ) );
 			for( std::size_t index = 0; index < positions.size( ); ++index ) {
-				points[ index ].m_tick         = positions[ index ].m_tick;
-				points[ index ].m_position     = positions[ index ].m_eye;
-				points[ index ].m_position.m_z = positions[ index ].m_eye.m_z - demos::standing_eye_height;
+				points[ index ].m_tick     = positions[ index ].m_tick;
+				points[ index ].m_position = positions[ index ].m_origin;
 			}
 
 			count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ), splits, capacity );
