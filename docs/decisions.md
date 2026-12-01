@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Splits compare against other players' runs, not your older ones
+**Decision:** for your own runs, comparing against your PB and best segments is enough. The
+comparison the maintainer wants beyond that is against another player's run from a chamber's
+board.
+**Means:** contract [#254](https://github.com/aIIison/client/issues/254) (reading any past
+attempt's splits) is closed without a change.
+[#304](https://github.com/aIIison/client/issues/304) adds *Compare against this run* to each board
+row, with that player's splits replayed from their demo through the split triggers, building on
+the WR demo replay in [#299](https://github.com/aIIison/client/pull/299).
+
 ### 2026-12-01 · maintainer · The client's console pastes, and lets go of held keys
 **Decision:** following up on the client's own console, text can be pasted into its input line,
 and keys held in a map when it opens must not stay held, matching what the game's own console
