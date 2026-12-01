@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The portal gun field of view holds through loads, with no switch
+**Decision:** the client keeps the portal gun field of view the player sets, as it does the
+field of view. Like that fix, it only changes how this client draws the view, so it is allowed
+in runs, and it has no Settings switch: it is simply on. The Video page keeps its row for
+setting the portal gun field of view.
+**Means:** [#248](https://github.com/aIIison/client/issues/248) /
+[#300](https://github.com/aIIison/client/pull/300): `hold_viewmodel_fov` is a feature table row,
+on by default, `allowed`, fails closed and is listed by `p2sr_status`, with no row in Settings.
+The Video page's *Portal gun field of view* row sets `cl_viewmodelfov` (40 to 90).
+
 ### 2026-12-01 · maintainer · The client's console is a top bar with selectable text
 **Decision:** the client's console drops down as a bar across the top of the screen, with the
 game still visible beneath it, instead of covering the whole screen. Text in both its output

@@ -598,7 +598,18 @@ namespace p2sr::tests {
 			if( ( game.fov_layout_add || game.fov_layout_remove || game.fov_write ) && !fov )
 				return false;
 			std::vector< std::uint8_t > original, skip;
-			if( game.fov_write && !fov_write_patch( game, original, skip ) )
+			if( game.fov_write && !cvar_write_patch( held_write( game, held_cvar_t::fov ), original, skip ) )
+				return false;
+
+			// hold_viewmodel_fov's come as one set too, only with hold_fov's
+			// layout entries, and swap a fixed call as well (#248).
+			const bool viewmodel = game.viewmodel_fov_cvar_ref && game.viewmodel_fov_write && game.viewmodel_fov_write_skip;
+			if( ( game.viewmodel_fov_cvar_ref || game.viewmodel_fov_write ) && ( !viewmodel || !fov ) )
+				return false;
+			if( game.viewmodel_fov_write && ( !cvar_write_patch( held_write( game, held_cvar_t::viewmodel_fov ), original, skip ) ||
+			                                  !signature_holds( game.viewmodel_fov_cvar_ref, game.xref_viewmodel_fov_cvar_ref ) ||
+			                                  !signature_holds( game.viewmodel_fov_cvar_ref, game.xref_viewmodel_fov_cvar_name ) ||
+			                                  !signature_holds( game.viewmodel_fov_write, game.xref_viewmodel_fov_write_ref ) ) )
 				return false;
 
 			// the queued-frames OS functions come as one set.
@@ -689,7 +700,38 @@ namespace p2sr::tests {
 			}
 
 			Address find( const game::fixes_signatures_t& signatures ) const noexcept {
-				return fov_write_call( bytes.data( ), bytes.data( ), bytes.data( ) + bytes.size( ), signatures );
+				return cvar_write_call( bytes.data( ), bytes.data( ), bytes.data( ) + bytes.size( ), signatures.fov_search_length, held_write( signatures, held_cvar_t::fov ) );
+			}
+		};
+
+		// the same copy with the cl_viewmodelfov write after it, as build
+		// 23973718 has the second copy (docs/re/fov.md): three ConVarRefs
+		// built with the shared tail push name, mov ecx ref, call; the one
+		// named cl_viewmodelfov at 0x80 and its SetValue at 0x140.
+		struct viewmodel_image_t : fov_image_t {
+			static constexpr std::size_t viewmodel_construct{ 0x80 };
+			static constexpr std::size_t desired_construct{ 0xc0 };
+			static constexpr std::size_t viewmodel_write{ 0x140 };
+			static constexpr std::size_t viewmodel_name{ 0x540 };
+			static constexpr std::size_t viewmodel_reference{ 0x560 };
+
+			viewmodel_image_t( ) {
+				const std::uint8_t tail[]{ 0x68, 0, 0, 0, 0, 0xb9, 0, 0, 0, 0, 0xe8 };
+				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0, 0, 0, 0, 0x8b, 0x11, 0xf3, 0x0f, 0x10, 0x45, 0xf4, 0x8b, 0x42, 0x08, 0x51, 0xf3, 0x0f, 0x11, 0x04, 0x24, 0xff, 0xd0 };
+				std::memcpy( &bytes[ viewmodel_construct ], tail, sizeof( tail ) );
+				std::memcpy( &bytes[ desired_construct ], tail, sizeof( tail ) );
+				std::memcpy( &bytes[ viewmodel_write ], write_bytes, sizeof( write_bytes ) );
+				std::memcpy( &bytes[ viewmodel_name ], "cl_viewmodelfov", 16 );
+				std::memcpy( &bytes[ viewmodel_name + 0x10 ], "fov_desired", 12 );
+				put( viewmodel_construct + 1, address( viewmodel_name ) );
+				put( viewmodel_construct + 6, address( viewmodel_reference ) );
+				put( desired_construct + 1, address( viewmodel_name + 0x10 ) );
+				put( desired_construct + 6, address( viewmodel_reference + 8 ) );
+				put( viewmodel_write + 2, address( viewmodel_reference ) );
+			}
+
+			Address find_viewmodel( const game::fixes_signatures_t& signatures ) const noexcept {
+				return cvar_write_call( bytes.data( ), bytes.data( ), bytes.data( ) + bytes.size( ), signatures.fov_search_length, held_write( signatures, held_cvar_t::viewmodel_fov ) );
 			}
 		};
 
@@ -712,14 +754,18 @@ namespace p2sr::tests {
 			// refused.
 			{
 				std::vector< std::uint8_t > original, skip;
-				if( !fov_write_patch( signatures, original, skip ) || original != std::vector< std::uint8_t >{ 0xff, 0xd0 } || skip != std::vector< std::uint8_t >{ 0x58, 0x90 } )
+				if( !cvar_write_patch( held_write( signatures, held_cvar_t::fov ), original, skip ) || original != std::vector< std::uint8_t >{ 0xff, 0xd0 } ||
+				    skip != std::vector< std::uint8_t >{ 0x58, 0x90 } )
 					return false;
 				game::fixes_signatures_t wrong = signatures;
 				wrong.fov_write_skip           = "90 90 90";
-				if( fov_write_patch( wrong, original, skip ) )
+				if( cvar_write_patch( held_write( wrong, held_cvar_t::fov ), original, skip ) )
 					return false;
 				wrong.fov_write_skip = "58 ?";
-				if( fov_write_patch( wrong, original, skip ) )
+				if( cvar_write_patch( held_write( wrong, held_cvar_t::fov ), original, skip ) )
+					return false;
+				// the viewmodel fields are empty here: nothing to patch.
+				if( cvar_write_patch( held_write( signatures, held_cvar_t::viewmodel_fov ), original, skip ) )
 					return false;
 			}
 
@@ -795,13 +841,92 @@ namespace p2sr::tests {
 			// before install (no game detected here) nothing is patched.
 			HoldFov hold;
 			hold.set_enabled( true );
-			if( hold.installed( ) || hold.enabled( ) || hold.install( portal2_modules_t{ } ) )
+			if( hold.installed( ) || hold.enabled( ) || hold.install( portal2_modules_t{ }, held_cvar_t::fov ) ||
+			    hold.install( portal2_modules_t{ }, held_cvar_t::viewmodel_fov ) )
 				return false;
 
 			// a row of its own: on by default, allowed in runs, served by
 			// Fixes but outside what p2sr_performance switches.
 			const auto  index = static_cast< std::size_t >( feature_t::hold_fov );
 			const auto& row   = feature_info( feature_t::hold_fov );
+			return row.m_default == 1 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
+			       fixes_row( index ) && !performance_row( index );
+		}
+
+		// #248: hold_viewmodel_fov finds the cl_viewmodelfov write the same
+		// way, beside the cl_fov one, through the construction carrying its
+		// name among several of the same shape.
+		bool test_hold_viewmodel_fov( ) {
+			game::fixes_signatures_t signatures{ };
+			signatures.fov_search_length            = 0x400;
+			signatures.fov_cvar_ref                 = "F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8";
+			signatures.xref_fov_cvar_name           = 17;
+			signatures.xref_fov_cvar_ref            = 22;
+			signatures.fov_write                    = "8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 FF D0";
+			signatures.xref_fov_write_ref           = 2;
+			signatures.fov_write_call               = 24;
+			signatures.fov_write_skip               = "58 90";
+			signatures.viewmodel_fov_cvar_ref       = "68 ? ? ? ? B9 ? ? ? ? E8";
+			signatures.xref_viewmodel_fov_cvar_name = 1;
+			signatures.xref_viewmodel_fov_cvar_ref  = 6;
+			signatures.viewmodel_fov_write          = "8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F4 8B 42 08 51 F3 0F 11 04 24 FF D0";
+			signatures.xref_viewmodel_fov_write_ref = 2;
+			signatures.viewmodel_fov_write_call     = 22;
+			signatures.viewmodel_fov_write_skip     = "58 90";
+
+			// the Windows values are exactly these.
+			const game::fixes_signatures_t& windows = game::portal2_fixes_signatures( );
+			if( windows.viewmodel_fov_write &&
+			    ( std::strcmp( windows.viewmodel_fov_write, signatures.viewmodel_fov_write ) != 0 || std::strcmp( windows.viewmodel_fov_cvar_ref, signatures.viewmodel_fov_cvar_ref ) != 0 ||
+			      windows.xref_viewmodel_fov_cvar_name != 1 || windows.xref_viewmodel_fov_cvar_ref != 6 || windows.xref_viewmodel_fov_write_ref != 2 ||
+			      windows.viewmodel_fov_write_call != 22 || std::strcmp( windows.viewmodel_fov_write_skip, "58 90" ) != 0 ) )
+				return false;
+
+			std::vector< std::uint8_t > original, skip;
+			if( !cvar_write_patch( held_write( signatures, held_cvar_t::viewmodel_fov ), original, skip ) || original != std::vector< std::uint8_t >{ 0xff, 0xd0 } ||
+			    skip != std::vector< std::uint8_t >{ 0x58, 0x90 } )
+				return false;
+
+			{
+				// both writes found in the same copy, each at its own call.
+				const viewmodel_image_t image;
+				if( image.find_viewmodel( signatures ).as< std::uintptr_t >( ) != image.address( viewmodel_image_t::viewmodel_write + 22 ) ||
+				    image.find( signatures ).as< std::uintptr_t >( ) != image.address( fov_image_t::write + 24 ) )
+					return false;
+			}
+			{
+				// the write through fov_desired's ref instead: not ours.
+				viewmodel_image_t image;
+				image.put( viewmodel_image_t::viewmodel_write + 2, image.address( viewmodel_image_t::viewmodel_reference + 8 ) );
+				if( image.find_viewmodel( signatures ) )
+					return false;
+			}
+			{
+				// no construction named cl_viewmodelfov.
+				viewmodel_image_t image;
+				std::memcpy( &image.bytes[ viewmodel_image_t::viewmodel_name ], "cl_viewmodelfob", 16 );
+				if( image.find_viewmodel( signatures ) )
+					return false;
+			}
+			{
+				// two named cl_viewmodelfov: which one the write uses is unknown.
+				viewmodel_image_t image;
+				image.put( viewmodel_image_t::desired_construct + 1, image.address( viewmodel_image_t::viewmodel_name ) );
+				if( image.find_viewmodel( signatures ) )
+					return false;
+			}
+			{
+				// beyond the search length: not found.
+				const viewmodel_image_t  image;
+				game::fixes_signatures_t shorter = signatures;
+				shorter.fov_search_length        = 0x100;
+				if( image.find_viewmodel( shorter ) )
+					return false;
+			}
+
+			// its own row, like hold_fov's, and the Video page row unlocked.
+			const auto  index = static_cast< std::size_t >( feature_t::hold_viewmodel_fov );
+			const auto& row   = feature_info( feature_t::hold_viewmodel_fov );
 			return row.m_default == 1 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
 			       fixes_row( index ) && !performance_row( index );
 		}
@@ -895,6 +1020,7 @@ namespace p2sr::tests {
 		    { "fixes_unavailable_before_install", test_fixes_unavailable_before_install },
 		    { "fixes_performance_rows", test_performance_rows },
 		    { "fixes_hold_fov", test_hold_fov },
+		    { "fixes_hold_viewmodel_fov", test_hold_viewmodel_fov },
 		};
 	}
 
