@@ -57,7 +57,7 @@ namespace p2sr::sandbox {
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "output" || state == "complete" || state == "search" || state == "select" )
+				if( state == "output" || state == "complete" || state == "search" || state == "select" || state == "drag" )
 					options.m_console_state = arguments[ ++index ];
 			} else if( argument == "--pause" )
 				options.m_pause = true;

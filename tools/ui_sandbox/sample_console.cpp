@@ -144,11 +144,66 @@ namespace p2sr::sandbox {
 			m_console.set_input( "sv_gravity 300" );
 			for( int character = 0; character < 3; ++character )
 				m_console.key( ui_key::left, false, true );
+		} else if( state == "drag" ) {
+			m_console.set_input( "sv_gravity 300" );
+			m_drag = true;
 		}
 		return true;
 	}
 
+	// --console drag: a press on the red error line, a drag down to the
+	// "] sv_gravity" line, a drag over the input line's first word and a
+	// right press on the selection for its menu, one event a frame, at the default 1600x900 window's places for them.
+	void SampleConsole::drag( ) {
+		struct step_t {
+			std::uint32_t    m_frame;
+			os::input_kind_t m_kind;
+			std::int32_t     m_x;
+			std::int32_t     m_y;
+			std::int32_t     m_button;  // 0 left, 1 right
+		};
+		constexpr step_t steps[]{
+		    { 10, os::input_kind_t::mouse_move, 100, 172, 0 },
+		    { 11, os::input_kind_t::mouse_down, 100, 172, 0 },
+		    { 12, os::input_kind_t::mouse_move, 200, 200, 0 },
+		    { 13, os::input_kind_t::mouse_move, 300, 229, 0 },
+		    { 14, os::input_kind_t::mouse_up, 300, 229, 0 },
+		    { 16, os::input_kind_t::mouse_move, 150, 303, 0 },
+		    { 17, os::input_kind_t::mouse_down, 150, 303, 0 },
+		    { 18, os::input_kind_t::mouse_move, 60, 303, 0 },
+		    { 19, os::input_kind_t::mouse_up, 60, 303, 0 },
+		    { 20, os::input_kind_t::mouse_move, 400, 191, 0 },
+		    { 20, os::input_kind_t::mouse_down, 400, 191, 1 },
+		    { 21, os::input_kind_t::mouse_up, 400, 191, 1 },
+		};
+		for( const step_t& step : steps ) {
+			if( step.m_frame != m_frames )
+				continue;
+			os::input_event_t event{ };
+			event.m_kind   = step.m_kind;
+			event.m_x      = step.m_x;
+			event.m_y      = step.m_y;
+			event.m_button = step.m_button;
+			UiBackend::instance( ).push_input( event );
+		}
+		if( m_frames != 22 )
+			return;
+
+		for( std::size_t row = m_console.row_count( ); row > 0; --row ) {
+			const console::row_t& shown = m_console.rows( )[ row - 1 ];
+			if( shown.m_marked[ 0 ] )
+				std::printf( "console drag: line marked [%s]\n", shown.m_marked );
+		}
+		std::size_t       start{ };
+		std::size_t       end{ };
+		const bool        selected = m_console.input_selection( start, end );
+		const std::string input    = m_console.input( );
+		std::printf( "console drag: input [%s]\n", selected ? input.substr( start, end - start ).c_str( ) : "" );
+	}
+
 	void SampleConsole::frame( ) {
+		if( m_drag )
+			drag( );
 		m_events.dispatch( frame_event_t{ m_frames, 0.0f, &m_state } );
 		// a line now and then, so the view follows new output.
 		if( ++m_frames % 120 == 0 ) {
