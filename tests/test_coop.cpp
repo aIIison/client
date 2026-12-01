@@ -111,6 +111,17 @@ namespace p2sr::tests {
 				m_events.dispatch( level_end_event_t{ m_state.m_map, m_state.m_tick } );
 			}
 
+			// the coop level timing events (#395), as the engine bridge fires them.
+			void resume( std::int32_t tick ) {
+				frame( tick );
+				m_events.dispatch( coop_level_resume_event_t{ m_state.m_map, tick } );
+			}
+
+			void transition( std::int32_t tick ) {
+				frame( tick );
+				m_events.dispatch( coop_level_transition_event_t{ m_state.m_map, tick } );
+			}
+
 			void frame( std::int32_t tick ) {
 				m_state.m_tick = tick;
 				m_events.dispatch( frame_event_t{ ++m_frame, 0.016f, &m_state } );
@@ -616,8 +627,13 @@ namespace p2sr::tests {
 			stop.m_finished = true;
 			stop.m_splits   = 40;
 
+			coop::sync_line_t resume = level;
+			resume.m_kind            = coop::sync_kind_t::fullgame_resume;
+			resume.m_tick            = 40;
+
 			const bool formatted = line_is( start, "fullgame_start 7 2 4410 coop_amc" ) && line_is( split, "fullgame_split 7 2 3 9000 Doors%20%282%29" ) &&
-			                       line_is( level, "fullgame_level 7 2 4 9000 12 mp_coop_race_2" ) && line_is( stop, "fullgame_stop 7 2 99000 1 40" );
+			                       line_is( level, "fullgame_level 7 2 4 9000 12 mp_coop_race_2" ) && line_is( stop, "fullgame_stop 7 2 99000 1 40" ) &&
+			                       line_is( resume, "fullgame_resume 7 2 4 9000 40 mp_coop_race_2" );
 
 			coop::sync_line_t line{ };
 			const bool        round_trip = parses( { "fullgame_start", "7", "2", "4410", "coop_amc" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_start && line.m_tick == 4410 &&
@@ -625,9 +641,12 @@ namespace p2sr::tests {
 			                        line.m_kind == coop::sync_kind_t::fullgame_split && line.m_index == 3 && text_is( line.m_name, "Doors (2)" ) &&
 			                        parses( { "fullgame_level", "7", "2", "4", "9000", "12", "mp_coop_race_2" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_level &&
 			                        line.m_splits == 4 && line.m_ticks == 9000 && line.m_tick == 12 && text_is( line.m_map, "mp_coop_race_2" ) &&
-			                        parses( { "fullgame_stop", "7", "2", "99000", "0", "40" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_stop && !line.m_finished;
+			                        parses( { "fullgame_stop", "7", "2", "99000", "0", "40" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_stop && !line.m_finished &&
+			                        parses( { "fullgame_resume", "7", "2", "4", "9000", "40", "mp_coop_race_2" }, line ) && line.m_kind == coop::sync_kind_t::fullgame_resume &&
+			                        line.m_splits == 4 && line.m_ticks == 9000 && line.m_tick == 40 && text_is( line.m_map, "mp_coop_race_2" );
 
-			const bool strict = !parses( { "fullgame_start", "7", "2", "4410" }, line ) && !parses( { "fullgame_start", "7", "2", "4410", "" }, line ) &&
+			const bool strict = !parses( { "fullgame_resume", "7", "2", "4", "9000", "40" }, line ) && !parses( { "fullgame_start", "7", "2", "4410" }, line ) &&
+			                    !parses( { "fullgame_start", "7", "2", "4410", "" }, line ) &&
 			                    !parses( { "fullgame_split", "7", "2", "64", "1", "a" }, line ) && !parses( { "fullgame_level", "7", "2", "65", "1", "1", "m" }, line ) &&
 			                    !parses( { "fullgame_level", "7", "2", "1", "1", "-1", "m" }, line ) && !parses( { "fullgame_stop", "7", "2", "1", "2", "0" }, line ) &&
 			                    !parses( { "fullgame_pause", "7", "2", "1" }, line );
@@ -755,6 +774,87 @@ namespace p2sr::tests {
 			return waiting && applied && second && stale && held && caught_up;
 		}
 
+		// a coop run timed by the rules (#444): the host's count comes at its
+		// level start, but the host counts the level only from its resume a
+		// few ticks later, so the guest holds its live time until a resume:
+		// the host's resume line, or, from a host without one, its own.
+		bool test_coop_fullgame_resume( ) {
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+			for( player_t* player : { &host, &guest } ) {
+				player->m_state.m_challenge_mode = false;
+				player->m_events.set_available( event_t::coop_level_resume, true );
+				player->m_events.set_available( event_t::coop_level_transition, true );
+			}
+			if( !host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+			host.load( "mp_coop_start" );
+			guest.load( "mp_coop_start" );
+			host.resume( 20 );
+			guest.resume( 20 );
+			host.frame( 100 );
+			host.m_fullgame.start( 100 );  // line 0: the start input, after the resume
+			pair.deliver_all( );
+			guest.frame( 130 );
+			const bool started = host.m_fullgame.coop_rules( ) && guest.m_fullgame.following( ) && guest.m_fullgame.ticks( ) == 30;
+
+			// the end video holds both at 300 through the load.
+			host.transition( 400 );
+			guest.transition( 400 );
+			host.level_end( );
+			guest.level_end( );
+
+			// the next map starts at tick 5 on the host (lines 1, the split, and
+			// 2, the level), at 8 on the guest; the level resumes at 40.
+			host.m_state.m_tick = 5;
+			host.load( "mp_coop_doors" );
+			pair.deliver_all( );
+			guest.m_state.m_tick = 8;
+			guest.load( "mp_coop_doors" );
+			host.frame( 39 );
+			guest.frame( 39 );
+			const bool held = host.m_fullgame.ticks( ) == 300 && guest.m_fullgame.ticks( ) == 300 && host.m_sent.size( ) == 3;
+
+			// the host's resume line (3) comes before the guest's own resume.
+			host.resume( 40 );
+			guest.frame( 41 );
+			const bool waiting = guest.m_fullgame.ticks( ) == 300;
+			pair.deliver_all( );
+			host.frame( 50 );
+			guest.frame( 50 );
+			const bool counting = host.m_sent.size( ) == 4 && host.m_fullgame.ticks( ) == 310 && guest.m_fullgame.ticks( ) == 310;
+			guest.resume( 43 );
+			host.frame( 60 );
+			guest.frame( 60 );
+			const bool same = host.m_fullgame.ticks( ) == 320 && guest.m_fullgame.ticks( ) == 320;
+
+			// a host without resume lines: the guest's own resume starts the level.
+			host.transition( 100 );
+			guest.transition( 100 );
+			host.level_end( );
+			guest.level_end( );
+			host.m_state.m_tick = 5;
+			host.load( "mp_coop_race_2" );  // lines 4 (split) and 5 (level)
+			pair.deliver_all( );
+			guest.m_state.m_tick = 8;
+			guest.load( "mp_coop_race_2" );
+			host.resume( 30 );  // line 6, never delivered
+			guest.frame( 30 );
+			const bool old_held = guest.m_fullgame.ticks( ) == 360;
+			guest.resume( 30 );
+			host.frame( 80 );
+			guest.frame( 80 );
+			const bool old_host = host.m_sent.size( ) == 7 && host.m_fullgame.ticks( ) == 410 && guest.m_fullgame.ticks( ) == 410 && guest.m_link.dropped( ) == 0;
+
+			if( !( started && held && waiting && counting && same && old_held && old_host ) )
+				std::printf( "  started=%d held=%d waiting=%d counting=%d same=%d old_held=%d old_host=%d guest=%d host=%d sent=%u\n", started, held, waiting, counting, same,
+				             old_held, old_host, guest.m_fullgame.ticks( ), host.m_fullgame.ticks( ), static_cast< unsigned >( host.m_sent.size( ) ) );
+			return started && held && waiting && counting && same && old_held && old_host;
+		}
+
 		// a disconnect mid-run ends the guest's followed run as a reset, and
 		// nothing of the host's comes in after it.
 		bool test_coop_fullgame_disconnect( ) {
@@ -819,6 +919,7 @@ namespace p2sr::tests {
 		    { "coop fullgame lines", test_coop_fullgame_lines },
 		    { "coop fullgame run", test_coop_fullgame_run },
 		    { "coop fullgame reorder", test_coop_fullgame_reorder },
+		    { "coop fullgame resume", test_coop_fullgame_resume },
 		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },
 		    { "coop fullgame stock", test_coop_fullgame_stock },
 		};
