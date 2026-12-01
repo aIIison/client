@@ -4,7 +4,7 @@
 # writes the modpack's files while the game runs (see the cfg) and checks
 # what p2sr_modpacks printed at each step: the modpack's two files reload
 # when it goes on, only the edited texture on Reload, a prop of the modpack's
-# model turns from the cube into the lab chair on Reload (#415; both copied
+# model turns from the lab desk into the chamber sign on Reload (#415; both copied
 # out of the game's own pak01, which is only read), both material files again
 # when it goes off; and that nothing was written into the game folder. Shows
 # where the step captures are (logs/modpacks_*.bmp). Exit code 0 when every
@@ -137,7 +137,7 @@ $texture = Join-Path $pack 'solid.vtf'
 [IO.File]::WriteAllBytes($texture, (New-SolidVtf 255 0 255))
 $models = Join-Path $data 'modpacks/p2sr_test/models/p2sr_test'
 New-Item -ItemType Directory -Force -Path $models | Out-Null
-Write-SwapModel 'props/metal_box'
+Write-SwapModel 'props/lab_desk01/lab_desk01'
 
 $before = Get-GameFiles
 $started = Get-Date
@@ -182,9 +182,9 @@ try {
             Write-Host 'texture repainted green'
         }
         if (-not $swapped -and ($lines -contains '[modpacks] model swap')) {
-            Write-SwapModel 'props/lab_chair/lab_chair'
+            Write-SwapModel 'props/testchambersign'
             $swapped = $true
-            Write-Host 'model swapped: the cube''s files replaced by the lab chair''s'
+            Write-Host 'model swapped: the desk''s files replaced by the chamber sign''s'
         }
         Start-Sleep -Milliseconds 100
     }
@@ -214,12 +214,12 @@ $checks = [ordered]@{
     'the game test passed' = $passed
 }
 
-# the prop shows the chair now: the middle of the frame changed.
-$box = Join-Path $data 'logs/modpacks_model_box.bmp'
-$chair = Join-Path $data 'logs/modpacks_model_chair.bmp'
-$difference = if ((Test-Path -LiteralPath $box) -and (Test-Path -LiteralPath $chair)) { Get-CaptureDifference $box $chair } else { 0 }
+# the prop shows the chamber sign now: the middle of the frame changed.
+$desk = Join-Path $data 'logs/modpacks_model_desk.bmp'
+$sign = Join-Path $data 'logs/modpacks_model_sign.bmp'
+$difference = if ((Test-Path -LiteralPath $desk) -and (Test-Path -LiteralPath $sign)) { Get-CaptureDifference $desk $sign } else { 0 }
 Write-Host ('model captures differ in {0:P1} of the middle' -f $difference)
-$checks['model: the prop in view changed from the cube to the chair'] = $difference -gt 0.02
+$checks['model: the prop in view changed from the desk to the chamber sign'] = $difference -gt 0.02
 
 # nothing new or changed in the game folder but the game's own files.
 $after = Get-GameFiles
@@ -233,6 +233,6 @@ foreach ($check in $checks.GetEnumerator()) {
     $failed = $failed -or -not $check.Value
 }
 Write-Host "steps: on '$(Get-StepState 'on')'; edited '$(Get-StepState 'edited')'; model swapped '$(Get-StepState 'model swapped')'; off '$(Get-StepState 'off')'"
-Write-Host "captures in $data/logs (modpacks_stock, _on, _edited, _model_box, _model_chair, _off .bmp)"
+Write-Host "captures in $data/logs (modpacks_stock, _on, _edited, _model_desk, _model_sign, _off .bmp)"
 if ($failed) { exit 1 }
 exit 0

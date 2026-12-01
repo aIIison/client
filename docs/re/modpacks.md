@@ -254,7 +254,8 @@ again, so the client runs it once per change that touched a model's file, and on
   vtable `ev_961b6ebc2326`, flush-all `ev_7a09b5106806`, per-model flush `ev_78560cfc96a1`;
   engine strings `ev_3b1518a979ee`, datacache strings `ev_c0c0084e3e62`.
 - **Confidence:** observed (calls, flags, slots); inferred (what the client and server slots are
-  called, the guard byte). **Status:** see [Checked in game](#checked-in-game).
+  called, the guard byte). **Status:** verified in game on Windows, see
+  [Checked in game](#checked-in-game).
 
 ### What a map load does with models
 
@@ -352,8 +353,20 @@ Windows 11, `tests/game/modpacks.ps1` (one hidden run of `tests/game/modpacks.cf
 - The modpack switched off: nothing mounted, 2 files reloaded, the map's own wall back. The
   material system then prints `"materials/p2sr_test/solid.vtf": can't be found on disk` once:
   the modpack's own texture, which nothing uses any more, is reloaded too and is gone.
+- Models (#415): the modpack also held `models/p2sr_test/swap.*` (`.mdl`, `.vvd`, `.dx90.vtx`,
+  `.vtx`, `.phy`), the game's `props/lab_desk01` copied out of its own `pak01` (read only).
+  Switching the modpack on reported 4 model files and 1 collision file along with the materials.
+  `prop_dynamic_create p2sr_test/swap` put the desk in view (a model with `prop_data`, such as
+  the cube, is refused by `prop_dynamic`). The wrapper then wrote `props/testchambersign`'s files
+  over it, and Reload ran `r_flushlod`'s callback in the running map: "Reloaded every loaded
+  model: 4 model files changed", the desk gone from the frame and the sign in its place, no
+  crash and nothing new in the console. Switching the modpack off reloaded the models again;
+  the engine then prints `Failed to load models/p2sr_test/swap.mdl!` once, since the prop's
+  model exists nowhere any more, and the game runs on.
 - Nothing was written into the game folder but the game's own `steam_appid.txt` (see the
   decisions log, 2026-11-28).
 
-Not checked in game: a modpack's own VPK (unit tested), the wait for leaving the map, and the
-fallback to a full reload.
+Not checked in game: a modpack's own VPK (unit tested), the wait for leaving the map, the
+fallback to a full reload, a changed `.phy` after the model loads fresh, a model with more bones
+or other animations than the one it replaces, and a model in use by a ragdoll or a physics
+object.
