@@ -30,10 +30,18 @@ that folder instead of a new one. Two runs given the same folder check what last
 restart (`tests/game/fov_restart_set.cfg`, then `fov_restart_check.cfg`). Give it a folder of the
 test's own, never the player's user data folder.
 
+`-Installed` runs the client the way a player does: the build is installed into `client/` of the
+run's folder (`scripts/install.ps1`) and started without `-p2sr_data`, so the client picks its
+default user data folder. The game alone gets `APPDATA` (`XDG_DATA_HOME` on Linux) pointing at the
+run's folder, so that default is `<run folder>/P2SR Client` (`p2sr-client` on Linux), laid out like
+the player's own. `tests/game/history.ps1` uses it to check the run history across a restart (#354).
+
 ## What the run does
 
 1. Makes a user data folder for this run only, in the temp folder (or uses `-DataFolder`), and
-   passes it with `-p2sr_data`. The player's own settings, history and logs are never read or written.
+   passes it with `-p2sr_data` (or, with `-Installed`, points the default folder at it). The
+   player's own settings, history and logs are never read or written: the boot step's log and the
+   core's first lines go to that folder too.
 2. Starts the game through the boot binary with `-p2sr_test <script>`.
    - **Windows:** the game runs as a second copy beside any game the player has open, in its own
      profile under `%TEMP%\p2sr-test`. Its window is never shown or activated, it can't make
@@ -106,3 +114,10 @@ settable), but every level load resets it.
 The person running an agent is usually using the same computer (AGENTS.md, "Testing in the
 game"). Start the game only through `game_test.ps1`, never with input injection or anything that
 takes focus, and read results from logs, not from screenshots of their screen.
+
+An agent run from a packaged app (the Claude desktop app on Windows, for one) may see a
+virtualized `%APPDATA%`: files that processes of that app created there live in the app's own
+`%LOCALAPPDATA%\Packages\<app>\LocalCache\Roaming` and hide the player's files of the same name.
+What such an agent reads in `%APPDATA%\P2SR Client` (`history.db`, `logs\`) may then not be what
+the player's game uses (#354). Say so when reporting on the player's data, and ask the player for
+a copy when it matters.

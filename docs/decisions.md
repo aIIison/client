@@ -22,9 +22,37 @@ level ends, and the panel's Watch demo plays that demo.
 **Means:** [#350](https://github.com/aIIison/client/issues/350): the panel runs the game's
 `gameui_activate` as the stock scoreboard's `leaderboard_open` does, which pauses the game
 (`setpause nomsg`), and the pause takeover opens no menu over it; Restart, Watch demo and Esc
-unpause with `gameui_hide`, and Next chamber and Back leave the map, which ends the pause (docs/re/frontend.md, "How the stock scoreboard pauses the game"). Demos files
-a finished attempt's demo at the game timer's finish, and Watch demo plays that file.
+unpause with `gameui_hide`, and Next chamber and Back leave the map, which ends the pause
+(docs/re/frontend.md, "How the stock scoreboard pauses the game"). Demos files a finished
+attempt's demo at the game timer's finish, and Watch demo plays that file.
 `tests/game/cm_finish.ps1` checks the pause, the demo and Watch demo.
+
+### 2026-12-01 · maintainer · A HUD layout per mode, picked automatically
+**Decision:** the HUD gets one layout per mode, Challenge mode, Fullgame and Practice, and the
+client picks the one that fits what the player is doing. Coop needs no layout of its own: coop
+challenge mode uses the Challenge mode layout, where the partner's delta shows only with a
+partner. Layouts are the only thing that differs by mode. A switch happens on a mode change,
+never per frame, and its elements fade. The HUD editor's bar picks the layout to edit, says which
+one is in use, shows or hides each element per layout and resets one layout. Everyone's existing
+placement carries over into every layout, minus the elements that don't belong in a mode.
+**Means:** [#336](https://github.com/aIIison/client/issues/336): each element keeps one text
+setting per layout, `hud.<cm|fullgame|practice>.<id>`, which Settings leaves to the editor (its HUD
+section no longer lists element switches). Practice mode picks Practice, otherwise the map's
+challenge mode flag picks Challenge mode or Fullgame. The CM timer and the attempt element are
+hidden in the Fullgame layout, the fullgame timer (now at the CM timer's corner) in the other two.
+The old `hud_<id>_visible`, `_anchor`, `_x` and `_y` values move into every layout once and go
+back to their defaults. `Ui::set_hud_element_visible` now fades an element in and out (no
+signature change), and the fullgame timer element no longer hides itself in challenge mode.
+`ui_sandbox --hud cm|fullgame|practice` shows each layout; `p2sr_hud_layout` and `p2sr_pause mode`
+serve `tests/game/hud_layouts.cfg`.
+### 2026-12-01 · maintainer · Lean mounts are dropped
+**Decision:** the client won't skip the game's extra content mounts at startup. The gain isn't
+worth it, and DLC and other mounted content should keep working whatever happens with
+hot-reloadable modpacks later.
+**Means:** the `lean_mounts` row is removed from `core/feature_table.h` (it had no code behind it),
+and the plan no longer lists it. [#16](https://github.com/aIIison/client/issues/16) drops mount
+trimming from its scope, and [#230](https://github.com/aIIison/client/issues/230) doesn't take it
+over. This replaces the lean mounts part of "Savestates redirect by file name; lean mounts wait".
 
 ### 2026-12-01 · maintainer · The coop score panel and SAR's chat sync lines are hidden
 **Decision:** the game's coop score panel never shows, in coop maps or coop demos, and the
@@ -76,6 +104,7 @@ final time, the delta to the PB (a new PB highlighted), golds and sum of best, t
 when known, and "Not saved" with the reason for an illegal attempt, with Restart, Next chamber,
 Back to chamber list and Watch demo on buttons and keys. Game tests assert that no upload ran
 and that the player's own store is unchanged.
+
 ### 2026-12-01 · maintainer · Every Settings category has sub-sections in the side list
 **Decision:** not only the Client category but every Settings category (Video, Audio, Controls,
 Mods, Triggers) is split into sub-sections that the side list shows under it, with the same look

@@ -101,7 +101,8 @@ namespace p2sr::boot {
 		}
 
 		int boot( int argc, char** argv ) {
-			open_log( );
+			// a test run's -p2sr_data, which the game gets too, else the player's folder.
+			open_log( os::user_data_folder( parse_launch_options( std::vector< std::string >( argv, argv + argc ) ).m_data ) );
 			write_log( "[p2sr] p2sr %s starting", P2SR_VERSION );
 
 			const std::string self = os::executable_path( );

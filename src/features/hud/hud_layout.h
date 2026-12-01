@@ -1,9 +1,11 @@
 #pragma once
 
 #include "config.h"
+#include "feature_table.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // where a HUD element sits, and the HUD layout editor's geometry: anchors,
 // snapping with guides, clamping and hit testing. Pure functions on plain
@@ -43,10 +45,11 @@ namespace p2sr::hud {
 	// every anchor as a choice setting's list, anchor_count entries in anchor_t's order.
 	const setting_choice_t* anchor_choices( ) noexcept;
 
-	// an element's placement settings, hud_<id>_anchor, _x and _y
-	// (HudRegistry::add): the layout editor sets them, so the Settings list
-	// leaves them out (#310).
-	bool placement_setting( const char* name ) noexcept;
+	// an element's settings from when the HUD had one layout for every
+	// mode, hud_<id>_visible, _anchor, _x and _y (HudRegistry::add): kept
+	// only to move what they hold into the layouts (#336), so the Settings
+	// list leaves them out.
+	bool single_layout_setting( const char* name ) noexcept;
 
 	// an element's place: the anchor and the offset, fractions of the screen.
 	struct layout_t {
@@ -54,6 +57,46 @@ namespace p2sr::hud {
 		float    m_x{ };
 		float    m_y{ };
 	};
+
+	// the HUD layouts (#336): one per mode, each with its own elements
+	// shown and their places. coop challenge mode is challenge mode.
+	enum class layout_id_t : std::int32_t {
+		challenge_mode,
+		fullgame,
+		practice,
+		count
+	};
+
+	inline constexpr std::size_t layout_count{ static_cast< std::size_t >( layout_id_t::count ) };
+
+	inline constexpr std::uint32_t layout_bit( layout_id_t layout ) noexcept {
+		return 1u << static_cast< std::uint32_t >( layout );
+	}
+
+	// the stored names ("cm", "fullgame", "practice") and the labels the
+	// editor shows; null for an unknown layout. layout_named is false for
+	// an unknown name.
+	const char* layout_name( layout_id_t layout ) noexcept;
+	const char* layout_label( layout_id_t layout ) noexcept;
+	bool        layout_named( const char* name, layout_id_t& layout ) noexcept;
+
+	// the layout a mode uses: practice whenever practice mode is on, else
+	// challenge mode while the map is played in challenge mode (in coop
+	// too), else fullgame.
+	layout_id_t choose_layout( run_mode_t mode, bool challenge_mode ) noexcept;
+
+	// an element in one layout: where it sits and whether it shows.
+	struct placement_t {
+		layout_t m_layout{ };
+		bool     m_visible{ true };
+	};
+
+	bool same_placement( const placement_t& a, const placement_t& b ) noexcept;
+
+	// a placement as one layout's setting holds it: "1 top_right -0.025 0.044".
+	// parse_placement is false, and leaves placement alone, for anything else.
+	std::string format_placement( const placement_t& placement );
+	bool        parse_placement( const char* text, placement_t& placement );
 
 	// a rectangle in screen pixels, from its top-left corner.
 	struct box_t {

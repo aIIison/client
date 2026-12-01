@@ -175,6 +175,10 @@ namespace p2sr {
 		// console: the client's own commands go into its registry.
 		static void connect_console( void* client, const frame_event_t& event );
 
+		// client.cpp: the same first frame, with the engine up: the engine
+		// bridge's savestate redirect (#208) goes in, or the row goes off.
+		void install_savestates( );
+
 		// client.cpp: a UI feature installs only when the UI can draw and its
 		// document is next to the core; otherwise its row says why it's off.
 		void require_ui( feature_t which, const char* document, bool ( *install )( Client& client ) );
@@ -273,7 +277,8 @@ namespace p2sr {
 		cm::CmFinishScreen        m_cm_finish;                      // the run-finished panel (#326)
 		fullgame::FullgameScreen  m_fullgame_menu;                  // the Fullgame screen the menu opens
 		practice::PracticeScreen  m_practice;                       // the Practice screen the menu opens
-		practice::Practice        m_practice_tools;                 // bookmarks, noclip, timescale, segment loops (3.6)
+		practice::Practice        m_practice_tools;                 // bookmarks, savestates, noclip, timescale, segment loops (3.6)
+		std::string               m_savestate_folder;               // <user data>/savestates, where the redirect keeps them (#208)
 		demos::DemosScreen        m_demos_screen;                   // the Demos screen the menu opens
 		attempts::SessionStats    m_attempts;                       // this session's attempts, for the HUD and the CM browser
 		char                      m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts

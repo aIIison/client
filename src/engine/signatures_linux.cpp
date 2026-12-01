@@ -84,6 +84,9 @@ namespace p2sr::game {
 			// vstdlib's CCvar keeps the command list's head at +0x30 on Linux
 			// too (docs/re/console.md, #287).
 			signatures.cvar_command_list = 0x30;
+
+			// the savestate redirect's file system slots aren't checked on
+			// Linux yet, so they stay unknown and savestates stay off (#351).
 			return signatures;
 		}
 

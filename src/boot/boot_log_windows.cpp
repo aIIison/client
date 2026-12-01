@@ -46,8 +46,7 @@ namespace p2sr::boot {
 		}
 	}
 
-	void open_log( ) {
-		const std::string folder = os::user_data_folder( );
+	void open_log( const std::string& folder ) {
 		if( folder.empty( ) )
 			return;
 

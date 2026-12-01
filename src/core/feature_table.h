@@ -71,7 +71,6 @@ namespace p2sr {
 
 		// frontend
 		hide_stock_menu,
-		lean_mounts,
 
 		// the client's own screens (appended rows)
 		main_menu,
@@ -145,7 +144,6 @@ namespace p2sr {
 	    { "frame_queue_depth", 2, 2, "frames the render thread may run behind the game (1 = the engine's one)", run_status_t::pending_approval, feature_group_t::performance },
 
 	    { "hide_stock_menu", 1, 1, "hide the game's own main menu behind ours", run_status_t::allowed, feature_group_t::frontend },
-	    { "lean_mounts", 1, 1, "skip content mounts no official map needs, at runtime", run_status_t::pending_approval, feature_group_t::frontend },
 
 	    { "main_menu", 1, 1, "show the client's main menu whenever the game is at its menu", run_status_t::allowed, feature_group_t::frontend },
 	    { "settings_screen", 1, 1, "open the settings screen from the main menu", run_status_t::allowed, feature_group_t::client },

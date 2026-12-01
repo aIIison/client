@@ -45,7 +45,8 @@ namespace p2sr::sandbox {
 		// the HUD layer is the HUD's to show in the game; here nothing else does.
 		m_ui.set_hud_visible( true );
 		m_registry.install( m_ui, &m_config );
-		if( !m_timer.install( { &m_events, &m_store, &m_config, nullptr } ) || !m_hud.install( m_ui, &m_config, m_events, m_registry, m_timer ) )
+		m_registry.select( hud::layout_id_t::fullgame, 0.0, false );
+		if( !m_timer.install( { &m_events, &m_store, &m_config, nullptr } ) || !m_hud.install( m_ui, m_events, m_registry, m_timer ) )
 			return false;
 
 		// a run 2.32 behind after Portal Carousel, now in Portal Gun.

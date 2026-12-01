@@ -1,5 +1,6 @@
 #include "practice_logic.h"
 
+#include "save_redirect.h"
 #include "text.h"
 
 #include <cstdio>
@@ -79,6 +80,14 @@ namespace p2sr::practice {
 		m_saved  = false;
 		m_noclip = false;
 		return count;
+	}
+
+	bool savestate_name( std::size_t slot, char* out, std::size_t size ) noexcept {
+		if( slot < 1 || slot > bookmark_slots || !out || !size )
+			return false;
+
+		const int written = std::snprintf( out, size, "%s%u", savestate_prefix, static_cast< unsigned >( slot ) );
+		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 
 	bool parse_slot( const char* text, std::size_t& slot ) noexcept {

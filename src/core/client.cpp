@@ -407,8 +407,15 @@ namespace p2sr {
 		tool_sources.m_hotkeys   = &m_hotkeys;
 		tool_sources.m_state     = &m_game_state;
 		tool_sources.m_user_data = m_user_data.c_str( );
-		tool_sources.m_context   = this;
-		tool_sources.m_run       = []( void* client, const char* command ) {
+		// savestates (#208): the game's own save and load, which the engine
+		// bridge keeps in this folder (install_savestates, at the first frame).
+		std::error_code savestate_error;
+		m_savestate_folder = ( std::filesystem::u8path( m_user_data ) / "savestates" ).u8string( );
+		std::filesystem::create_directories( std::filesystem::u8path( m_savestate_folder ), savestate_error );
+		const bool savestate_folder = std::filesystem::is_directory( std::filesystem::u8path( m_savestate_folder ), savestate_error );
+		tool_sources.m_savestates   = m_savestate_folder.c_str( );
+		tool_sources.m_context      = this;
+		tool_sources.m_run          = []( void* client, const char* command ) {
             return static_cast< Client* >( client )->run_command( command );
 		};
 		tool_sources.m_teleport = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
@@ -435,10 +442,11 @@ namespace p2sr {
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
 			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;
 		require( practice_ready, "practice tools unavailable: their key settings or listeners couldn't be added" );
-		// savestates (the game's own save and load, redirected to <user
-		// data>/savestates/) stay unavailable: the engine writes every save
-		// through its default write path, so there is no safe redirect yet
-		// (docs/re/practice.md).
+		// the redirect itself goes in at the first frame (install_savestates),
+		// which takes the row away again on an OS without its slots; until
+		// then nothing can be saved anyway.
+		require( feature_t::savestates, practice_ready && savestate_folder,
+		         !practice_ready ? "savestates unavailable: the practice tools couldn't start" : "savestates unavailable: <user data>/savestates couldn't be made" );
 
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
@@ -517,7 +525,7 @@ namespace p2sr {
 
 		// the fullgame timer's own HUD element joins the HUD's registry.
 		if( feature_available( feature_t::hud ) && feature_available( feature_t::autosplitter ) )
-			require( m_fullgame_hud.install( m_ui, &m_config, m_events, m_hud.registry( ), m_fullgame ), "the fullgame HUD element couldn't start: the UI refused its document or data" );
+			require( m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ), "the fullgame HUD element couldn't start: the UI refused its document or data" );
 
 		// the settings screen lists every setting the features above added;
 		// each edit saves config.ini.
@@ -1639,6 +1647,7 @@ namespace p2sr {
 		m_coop_link.set_enabled( feature_active( feature_t::coop_link ) );
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
+		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -1697,9 +1706,26 @@ namespace p2sr {
 		apply_enabled_state( );
 	}
 
+	void Client::install_savestates( ) {
+		if( !feature_available( feature_t::savestates ) )
+			return;
+
+		// a failed redirect: the bridge lists what it couldn't find among its
+		// own problems.
+		if( !m_engine.savestates_supported( ) ) {
+			m_available[ static_cast< std::size_t >( feature_t::savestates ) ] = false;
+			m_errors.emplace_back( "savestates unavailable: the file system's slots for them aren't known on this OS yet (#351)" );
+		} else if( !m_engine.redirect_savestates( m_savestate_folder.c_str( ) ) ) {
+			m_available[ static_cast< std::size_t >( feature_t::savestates ) ] = false;
+			m_errors.emplace_back( "savestates unavailable: the game's saves couldn't be kept out of its folder (see the engine bridge above)" );
+		}
+		apply_enabled_state( );
+	}
+
 	void Client::connect_console( void* context, const frame_event_t& ) {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
+		client.install_savestates( );
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
@@ -1778,6 +1804,10 @@ namespace p2sr {
 			const char* arguments[ 3 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ) };
 			g_client.m_practice_tools.bookmark( command.ArgC( ), arguments, &console_print_line, nullptr );
 		} );
+		client.m_engine.add_command( "p2sr_savestate", "Practice: save or load a savestate: p2sr_savestate save|load [1-9].", []( const sdk::CCommand& command ) {
+			const char* arguments[ 3 ]{ command.Arg( 0 ), command.Arg( 1 ), command.Arg( 2 ) };
+			g_client.m_practice_tools.savestate( command.ArgC( ), arguments, &console_print_line, nullptr );
+		} );
 		client.m_engine.add_command( "p2sr_noclip", "Practice: noclip on or off: p2sr_noclip [0|1].", []( const sdk::CCommand& command ) {
 			const char* arguments[ 2 ]{ command.Arg( 0 ), command.Arg( 1 ) };
 			g_client.m_practice_tools.noclip( command.ArgC( ), arguments, &console_print_line, nullptr );
@@ -1833,12 +1863,13 @@ namespace p2sr {
 		// p2sr_hud_edit [done|cancel|drag x y to_x to_y [free]]: open the HUD
 		// layout editor, close the open one keeping or dropping its changes,
 		// or drag in it the way the mouse does (screen pixels; free is Alt),
-		// for the game tests (tests/game/hud_editor.cfg). then its state and
-		// every element it measured.
-		client.m_engine.add_command( "p2sr_hud_edit", "Open the HUD layout editor, close it, or drag in it: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]].", []( const sdk::CCommand& command ) {
-			hud::HudEditor& editor = g_client.m_hud_editor;
-			const char*     action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
-			int             point[ 4 ]{ };
+		// or edit another layout (cm, fullgame, practice), for the game tests
+		// (tests/game/hud_editor.cfg). then its state and every element it measured.
+		client.m_engine.add_command( "p2sr_hud_edit", "Open the HUD layout editor, close it, drag in it or edit another layout: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>].", []( const sdk::CCommand& command ) {
+			hud::HudEditor&  editor = g_client.m_hud_editor;
+			const char*      action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			int              point[ 4 ]{ };
+			hud::layout_id_t picked{ };
 			if( std::strcmp( action, "done" ) == 0 )
 				editor.done( );
 			else if( std::strcmp( action, "cancel" ) == 0 )
@@ -1855,20 +1886,34 @@ namespace p2sr {
 				editor.press( static_cast< float >( point[ 0 ] ), static_cast< float >( point[ 1 ] ) );
 				editor.move( static_cast< float >( point[ 2 ] ), static_cast< float >( point[ 3 ] ), free );
 				editor.release( static_cast< float >( point[ 2 ] ), static_cast< float >( point[ 3 ] ), free );
-			} else if( action[ 0 ] ) {
-				console_print( "[p2sr] usage: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]]\n" );
+			} else if( std::strcmp( action, "layout" ) == 0 && command.ArgC( ) == 3 && hud::layout_named( command.Arg( 2 ), picked ) )
+				editor.pick_layout( picked );
+			else if( action[ 0 ] ) {
+				console_print( "[p2sr] usage: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>]\n" );
 				return;
 			} else if( !g_client.open_hud_editor( ) )
 				console_print( "[p2sr] the HUD layout editor isn't available: see p2sr_status\n" );
 
-			console_print( "[p2sr] hud editor: %s, %u elements, screen %.0fx%.0f\n", editor.showing( ) ? "open" : "closed", static_cast< unsigned >( g_client.m_hud.registry( ).count( ) ),
-			               editor.screen_width( ), editor.screen_height( ) );
+			console_print( "[p2sr] hud editor: %s, %u elements, screen %.0fx%.0f, editing %s, in use %s\n", editor.showing( ) ? "open" : "closed",
+			               static_cast< unsigned >( g_client.m_hud.registry( ).count( ) ), editor.screen_width( ), editor.screen_height( ), hud::layout_name( editor.layout( ) ),
+			               hud::layout_name( g_client.m_hud.layout( ) ) );
 			for( std::size_t index = 0; editor.showing( ) && index < editor.item_count( ); ++index ) {
 				const hud::editor_item_t& item   = editor.items( )[ index ];
 				const hud::layout_t       layout = g_client.m_hud.registry( ).layout( index );
 				console_print( "[p2sr]   %s: %s at %.0f,%.0f %.0fx%.0f, %s %+.4f %+.4f%s\n", g_client.m_hud.registry( ).element( index )->m_id.c_str( ), item.m_measured ? "measured" : "not measured",
 				               item.m_left, item.m_top, item.m_width, item.m_height, hud::anchor_name( layout.m_anchor ), layout.m_x, layout.m_y, item.m_visible ? "" : ", hidden" );
 			}
+		} );
+		// p2sr_hud_layout: the HUD layout the mode uses, the one shown, and
+		// whether each element shows in it, for the game test
+		// (tests/game/hud_layouts.cfg).
+		client.m_engine.add_command( "p2sr_hud_layout", "Print the HUD layout in use and which elements it shows.", []( const sdk::CCommand& ) {
+			const hud::HudRegistry& registry = g_client.m_hud.registry( );
+			std::string             elements;
+			for( std::size_t index = 0; index < registry.count( ); ++index )
+				elements += ( index ? ", " : "" ) + registry.element( index )->m_id + ( registry.visible( index ) ? " shown" : " hidden" );
+			console_print( "[p2sr] hud layout: %s (showing %s%s): %s\n", hud::layout_name( g_client.m_hud.layout( ) ), hud::layout_name( registry.selected( ) ),
+			               registry.switching( ) ? ", switching" : "", elements.empty( ) ? "no elements" : elements.c_str( ) );
 		} );
 		// p2sr_hud_splits: the HUD's splits panel in a line, for the game
 		// tests (tests/game/trigger_view.cfg).
@@ -1879,11 +1924,14 @@ namespace p2sr {
 		} );
 		// p2sr_pause [entry]: whether the pause menu is open and the game
 		// paused; with an entry (resume, restart, settings, exit, quit, hud_layout) the
-		// open menu's entry is chosen first, for the game tests
-		// (tests/game/pause.cfg). gameui_activate opens the menu the way Esc does.
-		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit|hud_layout].", []( const sdk::CCommand& command ) {
+		// open menu's entry is chosen first, and mode flips its Run/Practice
+		// switch as Tab does, for the game tests (tests/game/pause.cfg,
+		// hud_layouts.cfg). gameui_activate opens the menu the way Esc does.
+		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit|hud_layout|mode].", []( const sdk::CCommand& command ) {
 			const char* const names[]{ "resume", "restart", "settings", "exit", "quit", "hud_layout" };
 			const char*       name = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			if( std::strcmp( name, "mode" ) == 0 && g_client.m_pause.showing( ) )
+				g_client.m_pause.key( ui_key::tab );
 			for( std::size_t entry = 0; name[ 0 ] && entry < sizeof( names ) / sizeof( names[ 0 ] ); ++entry ) {
 				if( std::strcmp( name, names[ entry ] ) == 0 && g_client.m_pause.showing( ) )
 					g_client.m_pause.activate( static_cast< pause::entry_t >( entry ) );
@@ -2070,6 +2118,8 @@ namespace p2sr {
 		timer::format_time( m_timer.ticks( ), time, sizeof( time ), m_timer.interval_per_tick( ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   timer: %s%s%s, %s, %u splits", timer_states[ static_cast< std::size_t >( m_timer.state( ) ) ], m_timer.map( )[ 0 ] ? " on " : "",
 		               m_timer.map( ), time, static_cast< unsigned >( m_timer.split_count( ) ) );
+		print( context, line );
+		timer::format_history( m_store, m_timer.map( ), line, sizeof( line ), m_timer.interval_per_tick( ) );
 		print( context, line );
 		const char* why{ };
 		const bool  counts = cm::may_upload( upload_check( ), why );

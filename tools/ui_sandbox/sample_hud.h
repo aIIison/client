@@ -4,6 +4,8 @@
 #include "config.h"
 #include "coop/coop_link.h"
 #include "events.h"
+#include "fullgame/fullgame.h"
+#include "fullgame/fullgame_hud.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "store.h"
@@ -21,7 +23,10 @@
 // partner runs the client too, so each split shows the partner's delta.
 // --hud long starts the same and, 240 frames in, jumps the run past ten
 // minutes and starts a demo, so the timer's text and the status chips grow
-// mid-run and every element has to stay at its anchor (#261).
+// mid-run and every element has to stay at its anchor (#261). --hud cm (the
+// default), fullgame or practice runs in that mode, so the HUD shows that
+// mode's layout (#336): fullgame plays a single player run in its third map
+// with the fullgame timer, practice switches to practice mode.
 namespace p2sr::sandbox {
 	class SampleHud {
 	public:
@@ -32,8 +37,9 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the status chip shows; coop: --hud coop;
 		// grow: --hud long; compare: the --compare comparison (pb, best,
-		// wr), empty keeps the setting's.
-		bool start( const std::string& badge, bool coop, bool grow, const std::string& compare );
+		// wr), empty keeps the setting's; layout: cm, fullgame or practice,
+		// empty for cm.
+		bool start( const std::string& badge, bool coop, bool grow, const std::string& compare, const std::string& layout );
 		void tick( );
 
 		// --hud-editor [drag|top|hidden|nobar]: the HUD layout editor over the
@@ -56,8 +62,11 @@ namespace p2sr::sandbox {
 		std::string            m_partner_pb;  // the partner's p2sr_coop_pb
 		hud::Hud               m_hud;
 		hud::HudEditor         m_editor;
+		fullgame::Timer        m_fullgame;
+		fullgame::FullgameHud  m_fullgame_hud;
 		bool                   m_edit{ };
 		bool                   m_grow{ };
+		bool                   m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
 		std::string            m_edit_state;
 		game_state_t           m_state{ };
 		std::string            m_folder;

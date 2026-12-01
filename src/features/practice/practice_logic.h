@@ -130,7 +130,15 @@ namespace p2sr::practice {
 		bool         m_noclip{ };
 	};
 
-	// a bookmark slot from text: "1" to "9"; false for anything else.
+	// ---- savestates -----------------------------------------------------------------
+
+	// a savestate's name for the game's save and load: savestate_prefix and
+	// the slot, 1 to bookmark_slots like a bookmark's ("p2sr_savestate_3").
+	// the engine keeps the files under that name in <user data>/savestates
+	// (#208). false for a slot out of range.
+	bool savestate_name( std::size_t slot, char* out, std::size_t size ) noexcept;
+
+	// a bookmark or savestate slot from text: "1" to "9"; false for anything else.
 	bool parse_slot( const char* text, std::size_t& slot ) noexcept;
 
 	// a timescale from text: 0.1 to 10; false for anything else.

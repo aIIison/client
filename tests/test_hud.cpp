@@ -1,8 +1,12 @@
 #include "tests.h"
 
 #include "config.h"
+#include "config_file.h"
 #include "coop/coop_link.h"
 #include "events.h"
+#include "files.h"
+#include "fullgame/fullgame.h"
+#include "fullgame/fullgame_hud.h"
 #include "game_state.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
@@ -215,9 +219,7 @@ namespace p2sr::tests {
 		}
 
 		// the client's elements anchored where they sit, 2.5% and 40 of 900
-		// pixels in from the screen's edges; a config still holding an old
-		// top-left default moves to the new one, a position the player chose
-		// stays.
+		// pixels in from the screen's edges.
 		bool test_default_anchors( ) {
 			Events             events;
 			Config             config;
@@ -245,21 +247,176 @@ namespace p2sr::tests {
 			const bool anchored = at( "timer", hud::anchor_t::top_left, 0.025f, 0.044f ) && at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) &&
 			                      at( "inputs", hud::anchor_t::bottom_left, 0.025f, -0.044f ) && at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
 			                      at( "attempt", hud::anchor_t::bottom_right, -0.025f, -0.044f ) &&
-			                      std::strcmp( config.text( config.find( "hud_status_anchor" ) ), "top_right" ) == 0;
-
-			// a config saved with the old defaults, and one element the player moved.
-			hud.registry( ).set_layout( find( "status" ), { hud::anchor_t::top_left, 0.805f, 0.044f } );
-			hud.registry( ).set_layout( find( "speed" ), { hud::anchor_t::top_left, 0.4f, 0.823f } );
-			hud.registry( ).set_layout( find( "attempt" ), { hud::anchor_t::top_left, 0.5f, 0.5f } );
+			                      std::strcmp( config.text( config.find( "hud.cm.status" ) ), "1 top_right -0.025 0.044" ) == 0;
 			hud.remove( );
+
+			return anchored;
+		}
+
+		// the layout each mode uses: practice whenever practice mode is on,
+		// else challenge mode or fullgame by the map's challenge mode flag,
+		// coop included. the HUD picks it on the mode change and on the flag
+		// changing, nothing else; and the names and setting text read back.
+		bool test_layout_choice( ) {
+			using hud::layout_id_t;
+			const bool choose = hud::choose_layout( run_mode_t::run, true ) == layout_id_t::challenge_mode && hud::choose_layout( run_mode_t::run, false ) == layout_id_t::fullgame &&
+			                    hud::choose_layout( run_mode_t::practice, true ) == layout_id_t::practice && hud::choose_layout( run_mode_t::practice, false ) == layout_id_t::practice;
+
+			bool names = true;
+			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
+				layout_id_t named{ };
+				names = names && hud::layout_named( hud::layout_name( static_cast< layout_id_t >( index ) ), named ) && named == static_cast< layout_id_t >( index ) &&
+				        hud::layout_label( named ) != nullptr;
+			}
+			layout_id_t coop{ };
+			names = names && !hud::layout_named( "coop", coop ) && !hud::layout_named( nullptr, coop ) && !hud::layout_name( layout_id_t::count );
+
+			const hud::placement_t placement{ { hud::anchor_t::top_right, -0.025f, 0.044f }, true };
+			hud::placement_t       read{ };
+			const bool             text = hud::format_placement( placement ) == "1 top_right -0.025 0.044" && hud::parse_placement( "1 top_right -0.025 0.044", read ) &&
+			                  hud::same_placement( read, placement ) && hud::parse_placement( "0 center 0 -0.5", read ) && !read.m_visible && read.m_layout.m_anchor == hud::anchor_t::center &&
+			                  !hud::parse_placement( "1 top_right 0.1", read ) && !hud::parse_placement( "2 top_left 0 0", read ) && !hud::parse_placement( "1 top_left 0 0 0", read ) &&
+			                  !hud::parse_placement( "1 top_left 1.5 0", read ) && !hud::parse_placement( "1 nowhere 0 0", read ) && !hud::parse_placement( nullptr, read ) &&
+			                  read.m_layout.m_anchor == hud::anchor_t::center;
+
+			// a coop host in a challenge mode map: the challenge mode layout.
+			Events             events;
+			Ui                 ui;
+			hud::Hud           hud;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_events = &events;
 			if( !hud.install( sources ) )
 				return false;
 
-			const bool moved = at( "status", hud::anchor_t::top_right, -0.025f, 0.044f ) && at( "speed", hud::anchor_t::bottom, 0.0f, -0.044f ) &&
-			                   at( "attempt", hud::anchor_t::top_left, 0.5f, 0.5f );
+			game_state_t state{ };
+			state.m_map[ 0 ]       = 'x';
+			state.m_challenge_mode = true;
+			state.m_coop_role      = coop_role_t::host;
+			const auto frame       = [ & ]( ) {
+                events.dispatch( frame_event_t{ 0, 0.016f, &state } );
+                return hud.layout( );
+			};
+			const bool coop_cm = frame( ) == layout_id_t::challenge_mode && hud.registry( ).selected( ) == layout_id_t::challenge_mode;
+
+			// the pause menu's switch to practice and back, then a fullgame map.
+			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool practice = hud.layout( ) == layout_id_t::practice && frame( ) == layout_id_t::practice;
+			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool run = hud.layout( ) == layout_id_t::challenge_mode;
+			// the status chips sit elsewhere in the fullgame layout, so they move.
+			hud.registry( ).set_placement( 1, layout_id_t::fullgame, { { hud::anchor_t::top_left, 0.1f, 0.1f }, true } );
+			state.m_challenge_mode = false;
+			const bool fullgame    = frame( ) == layout_id_t::fullgame;
+
+			// the HUD shows, so the switch fades: the elements that go fade out
+			// first, and the rest follow once the fade's time has passed.
+			const bool fading = hud.registry( ).switching( );
+			for( int step = 0; step < 10; ++step )
+				frame( );
+			const bool done = !hud.registry( ).switching( ) && hud.registry( ).selected( ) == layout_id_t::fullgame;
 			hud.remove( );
 
-			return anchored && moved;
+			return choose && names && text && coop_cm && practice && run && fullgame && fading && done;
+		}
+
+		// the defaults: the challenge mode and practice layouts show the CM
+		// timer and not the fullgame one, the fullgame layout the other way
+		// round and no attempt element; the fullgame timer has the CM timer's
+		// corner.
+		bool test_layout_defaults( ) {
+			Events             events;
+			Config             config;
+			Ui                 ui;
+			hud::Hud           hud;
+			fullgame::Timer    timer;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_config = &config;
+			sources.m_events = &events;
+			fullgame::FullgameHud fullgame_hud;
+			if( !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) || !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+				return false;
+
+			const hud::HudRegistry& registry = hud.registry( );
+			const auto              shows    = [ & ]( const char* id, hud::layout_id_t layout ) {
+                for( std::size_t index = 0; index < registry.count( ); ++index ) {
+                    if( registry.element( index )->m_id == id )
+                        return registry.placement( index, layout ).m_visible;
+                }
+                return false;
+			};
+			using hud::layout_id_t;
+			const bool cm = shows( "timer", layout_id_t::challenge_mode ) && !shows( "fullgame", layout_id_t::challenge_mode ) && shows( "attempt", layout_id_t::challenge_mode ) &&
+			                shows( "status", layout_id_t::challenge_mode ) && shows( "speed", layout_id_t::challenge_mode ) && shows( "inputs", layout_id_t::challenge_mode );
+			const bool full = shows( "fullgame", layout_id_t::fullgame ) && !shows( "timer", layout_id_t::fullgame ) && !shows( "attempt", layout_id_t::fullgame ) &&
+			                  shows( "status", layout_id_t::fullgame ) && shows( "speed", layout_id_t::fullgame ) && shows( "inputs", layout_id_t::fullgame );
+			const bool practice = shows( "timer", layout_id_t::practice ) && !shows( "fullgame", layout_id_t::practice ) && shows( "speed", layout_id_t::practice ) &&
+			                      shows( "inputs", layout_id_t::practice ) && shows( "attempt", layout_id_t::practice );
+			const bool corner = std::strcmp( config.text( config.find( "hud.fullgame.fullgame" ) ), "1 top_left 0.025 0.044" ) == 0 &&
+			                    std::strcmp( config.text( config.find( "hud.cm.fullgame" ) ), "0 top_left 0.025 0.044" ) == 0;
+			fullgame_hud.remove( );
+			timer.remove( );
+			hud.remove( );
+
+			return cm && full && practice && corner;
+		}
+
+		// a config from when the HUD had one layout: what the player changed
+		// moves into every layout, except an element stays hidden in a layout
+		// it is wrong for; an old default (#261) is no change; the old settings
+		// go back to their defaults, so it moves once, and the layouts are saved.
+		bool test_single_layout_migration( ) {
+			using hud::layout_id_t;
+			TempFolder folder{ "hud_single_layout" };
+			write_file( folder.file( config_file_name ), "version = 2\nhud_status_anchor = top_left\nhud_status_x = 0.805\nhud_status_y = 0.044\nhud_attempt_anchor = top_left\n"
+			                                             "hud_attempt_x = 0.5\nhud_attempt_y = 0.5\nhud_inputs_visible = 0\nhud_timer_x = 0.3\nhud_fullgame_x = 0.1\nhud_fullgame_y = 0.3\n" );
+			const auto check = [ & ]( bool first ) {
+				Config             config;
+				Events             events;
+				Ui                 ui;
+				hud::Hud           hud;
+				fullgame::Timer    timer;
+				hud::hud_sources_t sources{ };
+				sources.m_ui     = &ui;
+				sources.m_config = &config;
+				sources.m_events = &events;
+				fullgame::FullgameHud fullgame_hud;
+				if( !config.load( folder.path( ) ) || !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) ||
+				    !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+					return false;
+
+				const hud::HudRegistry& registry = hud.registry( );
+				const auto              at       = [ & ]( const char* id, layout_id_t layout, bool visible, hud::anchor_t anchor, float x, float y ) {
+                    for( std::size_t index = 0; index < registry.count( ); ++index ) {
+                        if( registry.element( index )->m_id == id ) {
+                            const hud::placement_t place = registry.placement( index, layout );
+                            return place.m_visible == visible && place.m_layout.m_anchor == anchor && near( place.m_layout.m_x, x, 0.0001f ) && near( place.m_layout.m_y, y, 0.0001f );
+                        }
+                    }
+                    return false;
+				};
+				bool ok = true;
+				for( std::size_t index = 0; index < hud::layout_count; ++index ) {
+					const auto layout  = static_cast< layout_id_t >( index );
+					const bool chamber = layout != layout_id_t::fullgame;
+					ok                 = ok && at( "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) && at( "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+					     at( "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) && at( "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
+					     at( "timer", layout, chamber, hud::anchor_t::top_left, 0.3f, 0.044f ) && at( "fullgame", layout, !chamber, hud::anchor_t::top_left, 0.1f, 0.3f );
+				}
+				const bool reset = near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) && config.toggle( config.find( "hud_inputs_visible" ) ) &&
+				                   std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ), "bottom_right" ) == 0;
+				if( first && !config.save( ) )
+					return false;
+
+				fullgame_hud.remove( );
+				timer.remove( );
+				hud.remove( );
+				return ok && reset;
+			};
+
+			// the second time, from the saved layouts alone.
+			return check( true ) && check( false );
 		}
 
 		// snapping to the screen's edges, centre and safe margin and to other
@@ -310,10 +467,12 @@ namespace p2sr::tests {
 			return edge && centre && safety && element && stays && free && clamped && hits;
 		}
 
-		// the registry's settings: an anchor next to the offsets, old values
-		// read as top-left fractions, set_layout and reset; a mod's element
-		// (added the way the mod loader does) gets the same.
+		// the registry's settings: one per layout and element, holding the
+		// anchor and offsets; set_layout, set_visible and reset change the
+		// selected layout only; a mod's element (added the way the mod loader
+		// does) gets the same.
 		bool test_registry_layout( ) {
+			using hud::layout_id_t;
 			Config           config;
 			Ui               ui;
 			hud::HudRegistry registry;
@@ -321,32 +480,36 @@ namespace p2sr::tests {
 			const bool added = registry.add( { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true } ) &&
 			                   registry.add( { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.2f, true } );
 
-			const setting_id_t anchor = config.find( "hud_timer_anchor" );
-			const setting_id_t x      = config.find( "hud_timer_x" );
-			const bool         fresh  = added && anchor != invalid_setting && std::strcmp( config.text( anchor ), "top_left" ) == 0 && registry.layout( 0 ).m_anchor == hud::anchor_t::top_left &&
-			                   near( registry.layout( 0 ).m_x, 0.025f ) && config.info( anchor )->m_choice_count == hud::anchor_count;
+			const setting_id_t cm    = config.find( "hud.cm.timer" );
+			const bool         fresh = added && cm != invalid_setting && std::strcmp( config.text( cm ), "1 top_left 0.025 0.044" ) == 0 &&
+			                   registry.selected( ) == layout_id_t::challenge_mode && registry.layout( 0 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 0 ).m_x, 0.025f );
 
-			// a value saved before anchors: still the top-left corner.
-			const bool old = config.set_decimal( x, 0.3f ) && near( registry.layout( 0 ).m_x, 0.3f ) && registry.layout( 0 ).m_anchor == hud::anchor_t::top_left;
-
-			// a layout anchored to the bottom right, then back to the defaults.
+			// a layout anchored to the bottom right, in this layout alone.
 			const bool set = registry.set_layout( 1, { hud::anchor_t::bottom_right, -0.02f, -0.05f } ) &&
-			                 std::strcmp( config.text( config.find( "hud_hud_value_chip_anchor" ) ), "bottom_right" ) == 0 && near( config.decimal( config.find( "hud_hud_value_chip_x" ) ), -0.02f ) &&
-			                 registry.layout( 1 ).m_anchor == hud::anchor_t::bottom_right;
-			const bool refuse = !registry.set_layout( 1, { hud::anchor_t::top_left, 1.5f, 0.0f } ) && !registry.set_layout( 7, { } );
-			const bool hidden = registry.set_visible( 1, false ) && !registry.visible( 1 );
-			registry.reset( 1 );
-			const bool reset = registry.layout( 1 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 1 ).m_x, 0.4f ) && near( registry.layout( 1 ).m_y, 0.2f ) && registry.visible( 1 );
+			                 std::strcmp( config.text( config.find( "hud.cm.hud_value_chip" ) ), "1 bottom_right -0.02 -0.05" ) == 0 &&
+			                 registry.layout( 1 ).m_anchor == hud::anchor_t::bottom_right && registry.placement( 1, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left;
+			const bool refuse = !registry.set_layout( 1, { hud::anchor_t::top_left, 1.5f, 0.0f } ) && !registry.set_layout( 7, { } ) &&
+			                    !registry.set_placement( 0, layout_id_t::count, { } );
+			const bool hidden = registry.set_visible( 1, false ) && !registry.visible( 1 ) && registry.placement( 1, layout_id_t::practice ).m_visible;
 
-			// without a config the registry keeps the layout itself.
+			// another layout shows its own placements; reset changes only it.
+			registry.select( layout_id_t::practice, 0.0, false );
+			const bool other = registry.selected( ) == layout_id_t::practice && registry.visible( 1 ) && registry.layout( 1 ).m_anchor == hud::anchor_t::top_left;
+			registry.set_layout( 1, { hud::anchor_t::center, 0.0f, 0.1f } );
+			registry.reset( 1 );
+			const bool reset = registry.layout( 1 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 1 ).m_x, 0.4f ) && near( registry.layout( 1 ).m_y, 0.2f ) &&
+			                   registry.visible( 1 ) && registry.placement( 1, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right;
+
+			// without a config the registry keeps the layouts itself.
 			hud::HudRegistry bare;
 			bare.install( ui, nullptr );
 			const bool kept = bare.add( { "bare", "x.rml", "Bare", 0.1f, 0.1f, true } ) && bare.set_layout( 0, { hud::anchor_t::center, 0.0f, 0.1f } ) &&
-			                  bare.layout( 0 ).m_anchor == hud::anchor_t::center && near( bare.layout( 0 ).m_y, 0.1f );
+			                  bare.layout( 0 ).m_anchor == hud::anchor_t::center && near( bare.layout( 0 ).m_y, 0.1f ) &&
+			                  bare.placement( 0, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left;
 			bare.remove( );
 			registry.remove( );
 
-			return fresh && old && set && refuse && hidden && reset && kept;
+			return fresh && set && refuse && hidden && other && reset && kept;
 		}
 
 		// sizes as the UI would measure them on a 1600x900 screen.
@@ -388,9 +551,13 @@ namespace p2sr::tests {
 				if( !m_hud.install( sources ) || !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ) )
 					return false;
 
-				// a mod's element joins like the mod loader adds it.
+				// a mod's element joins like the mod loader adds it, in a
+				// challenge mode map (the HUD hidden: no map), so the CM layout is in use.
 				m_editor.set_measure( &measured_t::measure, &m_measured );
-				return m_hud.registry( ).add( { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.4f, true } );
+				m_state.m_challenge_mode = true;
+				frame( );
+				return m_hud.registry( ).add( { "hud_value_chip", "/mods/hud_value/chip.rml", "Value chip", 0.4f, 0.4f, true } ) &&
+				       m_hud.layout( ) == hud::layout_id_t::challenge_mode;
 			}
 
 			bool open( ) {
@@ -477,7 +644,7 @@ namespace p2sr::tests {
 			editor.release( 2400.0f, -300.0f, true );
 			const hud::layout_t saved   = rig.m_hud.registry( ).layout( chip );
 			const bool          dropped = !editor.dragging( ) && editor.guide_count( ) == 0 && saved.m_anchor == hud::anchor_t::top_right && near( saved.m_x, 0.0f, 0.0001f ) &&
-			                     near( saved.m_y, 0.0f, 0.0001f ) && std::strcmp( rig.m_config.text( rig.m_config.find( "hud_hud_value_chip_anchor" ) ), "top_right" ) == 0;
+			                     near( saved.m_y, 0.0f, 0.0001f ) && std::strncmp( rig.m_config.text( rig.m_config.find( "hud.cm.hud_value_chip" ) ), "1 top_right ", 12 ) == 0;
 
 			// arrows: 1 px, 10 with Shift; clamped at the edge.
 			editor.key( ui_key::left, false );
@@ -548,6 +715,69 @@ namespace p2sr::tests {
 			                 rig.m_closed == 2 && rig.m_saved;
 
 			return listed && aligned && reset && moved && cancelled && all;
+		}
+
+		// the editor opens on the layout in use and edits another one picked
+		// on its bar, which the HUD shows meanwhile (fading over); moving,
+		// showing and resetting there leave the layout in use alone. Done
+		// keeps it and the HUD goes back to the layout in use; Cancel puts
+		// every layout back.
+		bool test_editor_layouts( ) {
+			using hud::layout_id_t;
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+			const std::size_t chip     = rig.find( "hud_value_chip" );
+			const std::size_t timer    = rig.find( "timer" );
+			registry.set_layout( chip, { hud::anchor_t::bottom_right, -0.1f, -0.1f } );
+			if( !rig.open( ) )
+				return false;
+
+			const bool opened = editor.layout( ) == layout_id_t::challenge_mode && registry.selected( ) == layout_id_t::challenge_mode;
+
+			// the fullgame layout: shown while the CM one stays in use.
+			editor.pick_layout( layout_id_t::fullgame );
+			const bool picked = editor.layout( ) == layout_id_t::fullgame && registry.selected( ) == layout_id_t::fullgame && rig.m_hud.layout( ) == layout_id_t::challenge_mode &&
+			                    registry.switching( );
+			for( int frame = 0; frame < 10; ++frame )
+				rig.frame( );
+			const bool faded = !registry.switching( ) && registry.layout( chip ).m_anchor == hud::anchor_t::top_left;
+
+			// the timer is hidden there; shown and nudged, there only.
+			const bool hidden_there = rig.m_editor.items( )[ timer ].m_shown && !rig.m_editor.items( )[ timer ].m_visible;
+			editor.select( static_cast< std::int32_t >( timer ) );
+			editor.toggle_visible( );
+			editor.key( ui_key::down, true );
+			const hud::placement_t full   = registry.placement( timer, layout_id_t::fullgame );
+			const hud::placement_t cm     = registry.placement( timer, layout_id_t::challenge_mode );
+			const bool             edited = hidden_there && full.m_visible && !near( full.m_layout.m_y, 0.044f, 0.0001f ) && cm.m_visible && near( cm.m_layout.m_y, 0.044f, 0.0001f ) &&
+			                    std::strncmp( rig.m_config.text( rig.m_config.find( "hud.fullgame.timer" ) ), "1 top_left ", 11 ) == 0;
+
+			// Reset layout: the fullgame one only.
+			editor.reset_all( );
+			const bool reset = !registry.placement( timer, layout_id_t::fullgame ).m_visible && registry.placement( chip, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right;
+
+			// a change kept with Done; the HUD shows the CM layout again.
+			editor.select( static_cast< std::int32_t >( chip ) );
+			editor.key( ui_key::right, true );
+			editor.done( );
+			const bool done = !editor.showing( ) && registry.selected( ) == layout_id_t::challenge_mode && !registry.switching( ) &&
+			                  !near( registry.placement( chip, layout_id_t::fullgame ).m_layout.m_x, 0.4f, 0.0001f );
+
+			// Cancel after editing the practice layout: every layout as it was.
+			const hud::placement_t before = registry.placement( chip, layout_id_t::practice );
+			const bool             again  = rig.open( ) && editor.layout( ) == layout_id_t::challenge_mode;
+			editor.pick_layout( layout_id_t::practice );
+			editor.select( static_cast< std::int32_t >( chip ) );
+			editor.toggle_visible( );
+			const bool changed = !registry.placement( chip, layout_id_t::practice ).m_visible;
+			editor.cancel( );
+			const bool cancelled = again && changed && hud::same_placement( registry.placement( chip, layout_id_t::practice ), before ) && registry.selected( ) == layout_id_t::challenge_mode;
+
+			return opened && picked && faded && edited && reset && done && cancelled;
 		}
 
 		// the info bar moves to the bottom when the element reaches into its
@@ -861,11 +1091,15 @@ namespace p2sr::tests {
 		    { "layout_anchors", test_layout_anchors },
 		    { "anchor_resize", test_anchor_resize },
 		    { "default_anchors", test_default_anchors },
+		    { "layout_choice", test_layout_choice },
+		    { "layout_defaults", test_layout_defaults },
+		    { "single_layout_migration", test_single_layout_migration },
 		    { "snap", test_snap },
 		    { "registry_layout", test_registry_layout },
 		    { "editor_closed_cost", test_editor_closed_cost },
 		    { "editor_drag", test_editor_drag },
 		    { "editor_reset_cancel", test_editor_reset_cancel },
+		    { "editor_layouts", test_editor_layouts },
 		    { "editor_bar_rule", test_editor_bar_rule },
 		    { "editor_bar", test_editor_bar },
 		    { "partner_delta", test_partner_delta },

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="250" viewBox="0 0 800 250" role="img" aria-label="Progress per wave: wave 0 Foundation: 8 of 8; wave 1 Platform: 9 of 9; wave 2 Product shell: 13 of 14; wave 3 Runner features: 48 of 60; wave 4 Polish and release: 0 of 2">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="250" viewBox="0 0 800 250" role="img" aria-label="Progress per wave: wave 0 Foundation: 8 of 8; wave 1 Platform: 9 of 9; wave 2 Product shell: 13 of 14; wave 3 Runner features: 58 of 67; wave 4 Polish and release: 0 of 2">
 <rect x=".5" y=".5" width="799" height="249" rx="12" fill="#ffffff" stroke="#d0d7de"/>
 <g font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
 <text x="32" y="30" font-size="13" font-weight="600" fill="#59636e">Wave 0</text>
@@ -18,9 +18,9 @@
 <rect x="32" y="127" width="683" height="8" rx="4.0" fill="#c2540a"/>
 <text x="32" y="162" font-size="13" font-weight="600" fill="#59636e">Wave 3</text>
 <text x="92" y="162" font-size="14" font-weight="600" fill="#1f2328">Runner features</text>
-<text x="768" y="162" font-size="13" text-anchor="end" fill="#59636e">48 / 60 · 80%</text>
+<text x="768" y="162" font-size="13" text-anchor="end" fill="#59636e">58 / 67 · 86%</text>
 <rect x="32" y="171" width="736" height="8" rx="4.0" fill="#e6eaef"/>
-<rect x="32" y="171" width="589" height="8" rx="4.0" fill="#c2540a"/>
+<rect x="32" y="171" width="637" height="8" rx="4.0" fill="#c2540a"/>
 <text x="32" y="206" font-size="13" font-weight="600" fill="#59636e">Wave 4</text>
 <text x="92" y="206" font-size="14" font-weight="600" fill="#1f2328">Polish and release</text>
 <text x="768" y="206" font-size="13" text-anchor="end" fill="#59636e">0 / 2 · 0%</text>
