@@ -57,9 +57,9 @@ namespace p2sr::sandbox {
 		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
 		bool         m_hud_long{ };  // --hud long: the run turns long and the recording chip appears mid-run
 		bool         m_settings{ };
-		std::string  m_settings_section;       // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
+		std::string  m_settings_section;          // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
 		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
-		std::int32_t m_switch_page{ -2 };      // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
+		std::int32_t m_switch_page{ -2 };         // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
 
 		// --probe <screen> <action>: the UI probe on a screen a few frames
 		// apart, one per option, each report printed (UiBackend::request_probe).

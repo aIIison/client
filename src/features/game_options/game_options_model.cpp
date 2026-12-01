@@ -338,8 +338,8 @@ namespace p2sr::game_options {
 	void GameOptionsModel::build( ) {
 		m_count         = 0;
 		m_section_count = 0;
-		const option_t* section_start{ };   // the first shown option of the section being listed
-		const option_t* heading_start{ };   // the same, for the section whose heading is the last one in the rows
+		const option_t* section_start{ };  // the first shown option of the section being listed
+		const option_t* heading_start{ };  // the same, for the section whose heading is the last one in the rows
 		std::int32_t    page_sections[ page_count ]{ };
 		for( std::size_t index = 0; index < options_size && m_count < max_rows; ++index ) {
 			const option_t& option = options[ index ];

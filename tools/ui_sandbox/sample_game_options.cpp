@@ -76,6 +76,8 @@ namespace p2sr::sandbox {
 		    { "cpu_level", 2.0f },
 		    { "gpu_mem_level", 2.0f },
 		    { "mat_motion_blur_enabled", 0.0f },
+		    { "cl_fov", 90.0f },
+		    { "cl_viewmodelfov", 50.0f },
 		    { "volume", 0.35f },
 		    { "snd_musicvolume", 0.0f },
 		    { "voice_scale", 1.0f },
