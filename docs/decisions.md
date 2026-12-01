@@ -14,6 +14,22 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Workshop maps don't download while the client runs
+**Decision:** for now the game fetches no workshop map at all while the client runs. Dropping
+only the downloads too big for memory (the entry on #193 below) still let Steam download every
+subscribed map and the game read the small ones; the stock game's background sync is stopped
+where it starts its downloads instead, with dropping every finished download as the fallback
+when that place isn't found. This supersedes the size check of #193.
+**Means:** [#382](https://github.com/aIIison/client/issues/382): the `ugc_download_guard` row
+(same id, on by default, `allowed`, no Settings switch, like the other fixes that only correct
+the game) drops Steam's list of the player's subscribed files before BaseModPanel queues
+anything, and refuses every download the game's UGC request manager would still start, before
+Steam is asked. When the download start isn't found it falls back to handing the game every
+finished download as failed, so nothing downloaded is read. `p2sr_status` names the active
+mode, and the row's help says workshop maps are paused while the client runs.
+docs/re/steam_ugc.md has the sync and the signatures; Linux follows in
+[#364](https://github.com/aIIison/client/issues/364).
+
 ### 2026-12-01 · maintainer · The client's wiring is split by area, and binds members in one line
 **Decision:** following the entry on focused files below, `core/client.cpp` no longer holds
 every feature's wiring, and the context lambdas that only cast the context back to call a
