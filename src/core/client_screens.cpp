@@ -124,7 +124,8 @@ namespace p2sr {
 	// the pause menu: Esc in a level opens it instead of the game's own,
 	// after the game paused the stock way (frontend/pause_takeover.h).
 	// Resume is the engine's gameui_hide, the stock unpause; Restart
-	// resumes, then takes the restart key's path; Exit to menu leaves the
+	// resumes, then takes the restart key's path; Select chamber resumes,
+	// then loads the picked chamber in this session; Exit to menu leaves the
 	// map, so the main menu shows. on an OS without the takeover's
 	// signature the row just stays unavailable and the stock menu stays.
 	void Client::install_pause( ) {
@@ -148,7 +149,14 @@ namespace p2sr {
 			actions.m_set_mode   = member_callback< &Client::set_mode >;
 			actions.m_paused     = member_callback< &Client::m_pause_takeover, &PauseTakeover::game_ui_visible >;
 			actions.m_hud_layout = member_callback< &Client::open_hud_editor >;
-			if( !client.m_pause.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions } ) )
+			// Select chamber (#425) stays in the session and the mode: in
+			// coop start_map's changelevel takes the partner along, so no
+			// new session starts and no one is invited again.
+			actions.m_load_chamber = []( void* context, const char* map ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.resume_game( ) && client.start_map( map, client.m_game_state.m_challenge_mode );
+			};
+			if( !client.m_pause.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions, &client.m_store } ) )
 				return false;
 
 			PauseTakeover::sources_t takeover{ };
