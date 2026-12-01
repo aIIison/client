@@ -950,10 +950,10 @@ namespace p2sr::tests {
                 ++self.applied;
 			};
 			sources.m_available = []( void*, feature_t which ) {
-				return which != feature_t::hold_fov;
+				return which != feature_t::auto_demos;
 			};
 			sources.m_reason = []( void*, feature_t which ) {
-				return which == feature_t::hold_fov ? "the reset wasn't found" : static_cast< const char* >( nullptr );
+				return which == feature_t::auto_demos ? "the demo hook wasn't found" : static_cast< const char* >( nullptr );
 			};
 			sources.m_mode = []( void* context ) {
 				return static_cast< client_t* >( context )->mode;
@@ -977,21 +977,25 @@ namespace p2sr::tests {
 			bool ok     = rows.install( config, sources );
 
 			// a setting per row a player switches; none that would switch off
-			// the way into the menus. every saved value went to the client.
+			// the way into the menus, nor for a fix or menu takeover with no
+			// downside (#310). every saved value went to the client.
 			std::size_t listed = 0;
 			for( std::size_t index = 0; index < feature_count; ++index )
 				listed += settings::FeatureSettings::listed( static_cast< feature_t >( index ) ) ? 1 : 0;
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 3;
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 10;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race a replay of your best run." ) == 0;
 
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
-			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_hold_fov" ) )->m_section, "Fixes" ) == 0;
+			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
+			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
+			     config.find( "feature_lean_mounts" ) == invalid_setting && config.find( "feature_loading_screen" ) == invalid_setting && config.find( "feature_hide_cm_popup" ) == invalid_setting &&
+			     config.find( "feature_coop_lobby" ) == invalid_setting;
 
 			// the player's edit, through the settings list.
 			settings::SettingsModel model( config );
@@ -1004,9 +1008,9 @@ namespace p2sr::tests {
 			ok                = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.applied == applied && !rows.set( feature_t::main_menu, 0 );
 
 			// a row that couldn't start: locked, with why.
-			model.set_query( "Keep my field of view" );
-			const settings::row_t* fov = settings_row( model, "Keep my field of view" );
-			ok                         = ok && fov && fov->m_locked && std::strcmp( fov->m_note, "Unavailable: the reset wasn't found" ) == 0 && !model.toggle( config.find( "feature_hold_fov" ) );
+			model.set_query( "Auto demos" );
+			const settings::row_t* demos = settings_row( model, "Auto demos" );
+			ok                           = ok && demos && demos->m_locked && std::strcmp( demos->m_note, "Unavailable: the demo hook wasn't found" ) == 0 && !model.toggle( config.find( "feature_auto_demos" ) );
 
 			// a practice tool: locked in run mode, free in practice mode.
 			model.set_query( "Noclip" );
@@ -1023,7 +1027,7 @@ namespace p2sr::tests {
 			ok                          = ok && cull && !cull->m_locked && std::strncmp( cull->m_note, "Not approved for runs", 21 ) == 0;
 
 			// a locked row can't be reset either.
-			ok = ok && !model.reset( config.find( "feature_hold_fov" ) );
+			ok = ok && !model.reset( config.find( "feature_auto_demos" ) );
 
 			// the switch for all performance rows: off switches every one
 			// off, and it follows the rows (one row on is on again).
@@ -1300,7 +1304,7 @@ namespace p2sr::tests {
 			const bool partial = !model.set_value( scale, "-" ) && !model.set_value( scale, "" ) && !model.set_value( scale, "." ) && same( config.decimal( scale ), 1.0f );
 			const bool decimal = model.set_value( scale, "1." ) && same( config.decimal( scale ), 1.0f ) && model.set_value( scale, "0.75" ) && same( config.decimal( scale ), 0.75f ) &&
 			                     model.set_value( scale, "-0.5" ) && same( config.decimal( scale ), 0.5f ) && model.set_value( scale, "99" ) && same( config.decimal( scale ), 2.0f ) &&
-			                     model.set_value( tiny, "5" ) && config.decimal( tiny ) <= 0.1f && config.decimal( tiny ) > 0.0999f;
+			                     model.set_value( tiny, "5" ) && config.decimal( tiny ) <= 0.1f && config.decimal( tiny ) > 0.0999f && model.set_value( tiny, "-0.5" ) && !std::signbit( config.decimal( tiny ) ) && model.set_value( tiny, "-0" ) && !std::signbit( config.decimal( tiny ) ) && config.decimal( tiny ) == 0.0f;
 			const bool whole = model.set_value( digits, "-3" ) && config.integer( digits ) == 0 && model.set_value( digits, "2.6" ) && config.integer( digits ) == 3;
 
 			model.select( 1 );

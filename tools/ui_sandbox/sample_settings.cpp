@@ -45,6 +45,9 @@ namespace p2sr::sandbox {
 		    key( "bind_restart", "client", "Restart", "Restarts the current chamber.", 29.0 ),
 		    key( "bind_practice", "client", "Practice menu", "Opens the practice tools.", 26.0 ),
 		    key( "bind_settings", "client", "Settings", "Opens this screen from anywhere.", 92.0 ),
+		    // a mod's switch on the Mods page (ModLoader's add_switch), whose
+		    // label is the manifest's name: the mod's section shows it.
+		    toggle( "mods.jumpstats", "client", "Mods", "Jump Stats", "Loads this mod when the client starts.", true, false ),
 		    toggle( "jumpstats_enabled", "jumpstats", "Display", "Show jump stats", "A pretend mod's setting: speed and distance per jump.", true, false ),
 		    key( "jumpstats_reset", "jumpstats", "Reset stats", "A pretend mod's bind, on the same key as Restart.", 29.0 ),
 		};
@@ -57,10 +60,10 @@ namespace p2sr::sandbox {
 		settings::FeatureSettings::sources_t sources{ };
 		sources.m_apply     = []( void*, feature_t, int ) {};
 		sources.m_available = []( void*, feature_t which ) {
-			return which != feature_t::hold_fov && which != feature_t::shadow_depth_reuse;
+			return which != feature_t::auto_demos && which != feature_t::shadow_depth_reuse;
 		};
 		sources.m_reason = []( void*, feature_t which ) {
-			return which == feature_t::hold_fov ? "the client's cl_fov reset wasn't found on this build" : "optional shadow-depth reuse unavailable";
+			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build" : "optional shadow-depth reuse unavailable";
 		};
 		sources.m_mode = []( void* ) {
 			return run_mode_t::run;

@@ -105,7 +105,9 @@ body {
 	min-width: 0dp;
 }
 
+/* relative: a key capture's prompt lies over it. */
 .settings-bar {
+	position: relative;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -134,13 +136,10 @@ body {
 	color: #5B9DFF;
 }
 
-.settings-main {
-	position: relative;
-}
-
 .key-capture {
 	position: absolute;
 	top: 0dp;
+	bottom: 0dp;
 	left: 0dp;
 	right: 0dp;
 	z-index: 1;
@@ -148,8 +147,7 @@ body {
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
-	height: 44dp;
-	padding: 0dp 0dp 0dp 16dp;
+	padding: 0dp 4dp 0dp 16dp;
 	box-sizing: border-box;
 	border-radius: 12dp;
 	border: 1dp #5B9DFF59;

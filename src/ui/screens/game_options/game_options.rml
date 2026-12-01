@@ -124,10 +124,10 @@
 			<div class="settings-bar">
 				<span class="title-s text-strong" style="flex: 1 1 auto;">{{ title }}</span>
 				<div class="button small" data-event-click="close()">Close</div>
-			</div>
-			<div id="key-capture" class="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
-				<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
-				<div class="button small" data-event-click="cancel()">Cancel</div>
+				<div id="key-capture" class="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
+					<div class="button small" data-event-click="cancel()">Cancel</div>
+				</div>
 			</div>
 
 			<div class="settings-list">
@@ -142,7 +142,7 @@
 						<div class="option-controls">
 							<div class="toggle" data-if="row.kind == 0" data-class-on="row.on" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
 							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
-							<input type="text" class="number-field" commit="" data-if="row.kind == 1" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
+							<input type="text" class="number-field" data-if="row.kind == 1" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)"/>
 							<div class="button small" data-if="row.kind == 1" data-class-disabled="row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
 							<div data-if="row.kind == 2" data-class-disabled="row.disabled"><template src="p2sr-dropdown"/></div>
 							<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>

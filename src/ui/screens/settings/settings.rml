@@ -124,11 +124,10 @@
 					<div class="segment" data-class-selected="profile == 2" data-event-click="profile(2)">Practice</div>
 				</div>
 				<div class="button small" data-event-click="close()">Close</div>
-			</div>
-
-			<div id="key-capture" class="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
-				<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
-				<div class="button small" data-event-click="cancel()">Cancel</div>
+				<div id="key-capture" class="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+					<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
+					<div class="button small" data-event-click="cancel()">Cancel</div>
+				</div>
 			</div>
 
 			<div class="settings-list">
@@ -153,7 +152,7 @@
 						<div class="setting-controls">
 							<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
 							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
-							<input type="text" class="text-field number-value" commit="" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
+							<input type="text" class="text-field number-value" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)"/>
 							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
 							<input type="text" class="text-field" data-if="row.type == 3" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
 							<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>

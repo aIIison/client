@@ -68,7 +68,7 @@ namespace p2sr::settings {
 		// a decimal setting's value in its range, as the float the config
 		// stores: one that rounds past an end (a maximum of 0.1) steps back in.
 		float decimal_in_range( double value, const setting_info_t& info ) noexcept {
-			float decimal = static_cast< float >( std::clamp( value, info.m_minimum, info.m_maximum ) );
+			float decimal = static_cast< float >( std::clamp( value, info.m_minimum, info.m_maximum ) + 0.0 );  // + 0.0: a typed -0 is 0
 			if( decimal > info.m_maximum )
 				decimal = std::nextafter( decimal, static_cast< float >( info.m_minimum ) );
 			if( decimal < info.m_minimum )
