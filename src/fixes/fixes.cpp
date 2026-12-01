@@ -478,7 +478,10 @@ namespace p2sr {
 			return;
 		}
 		fixes->m_state = event.m_state;
-		fixes->m_load_trace.frame( );
+		// the fixes listen before test mode does (they start first), so a
+		// "p2sr_loads mark" a test script runs at this frame's start ends
+		// its frame at the next one, as one typed in the console does.
+		fixes->m_load_trace.frame( event.m_state->m_tick );
 
 		// Mel's logic_auto re-forces mat_queue_mode 0 after map spawn;
 		// re-assert multicore every frame so the override never sticks.
