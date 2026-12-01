@@ -586,7 +586,14 @@ the PR).
   right before `hide_cm_popup: kept the stock popup closed (leaderboard_open 1)`, with no
   `PlayerLocal::UpdateLeaderboardData for` line under `developer 1`. Both messages arrive in
   the frame of the finish. The pass-through (a legal finish outside test mode) wasn't run
-  in game, as it would submit a real score.
+  in game, as it would submit a real score. `tests/game/cm_finish.cfg` checks this for
+  three finishes. The third was slower than the second and still asked for the upload:
+  the game asks at every finish of a chamber started with its challenge mode session.
+- **Needs the game's session:** a chamber started while another challenge mode map runs
+  (`p2sr_challenge_mode` from inside a chamber) loads with `NO GAME SESSION` in the console:
+  the session's own `map` goes through the `map_from_challenge` wrapper, whose `disconnect`
+  ends the new session too. Such a finish asks for no upload at all. The run-finished panel's
+  Next chamber therefore leaves the map first and starts the chamber from the menu.
 - **Status:** Windows verified; Linux open.
 
 ### A `map` from challenge mode (`map_from_challenge`, #158)

@@ -731,6 +731,47 @@ namespace p2sr {
 			cm_sources.m_actions  = cm_actions;
 			require( m_cm.install( cm_sources ), "the challenge mode browser couldn't start: the UI refused its document or data" );
 
+			// the run-finished panel (#326) replaces the stock scoreboard,
+			// which hide_cm_popup keeps closed: it opens at each challenge
+			// mode finish while that row is active (finish_opened).
+			cm::finish_actions_t finish_actions{ };
+			finish_actions.m_context = this;
+			finish_actions.m_restart = []( void* context ) {
+				return static_cast< Client* >( context )->m_restart.request( );
+			};
+			finish_actions.m_next = []( void* context, const char* map ) {
+				return static_cast< Client* >( context )->m_cm.play_map( map );
+			};
+			finish_actions.m_leave = []( void* context ) {
+				return static_cast< Client* >( context )->run_command( "disconnect" );
+			};
+			finish_actions.m_browser = []( void* context ) {
+				return static_cast< Client* >( context )->m_cm.open( );
+			};
+			// the attempt's demo, finished now, through the browser's watch
+			// flow, which opens the browser again at the end.
+			finish_actions.m_watch = []( void* context, const char* map ) {
+				auto&             client = *static_cast< Client* >( context );
+				const std::string path   = client.m_demos.finish_now( );
+				if( path.empty( ) )
+					return false;
+
+				char            time[ 16 ];
+				char            title[ 128 ];
+				const cm_map_t* chamber = find_cm_map( map );
+				timer::format_time( client.m_timer.ticks( ), time, sizeof( time ), client.m_timer.interval_per_tick( ) );
+				std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
+				return client.m_cm_watch.play( path.c_str( ), title );
+			};
+			require( m_cm_finish.install( { &m_ui, &m_events, finish_actions } ) &&
+			             m_events.add_listener< timer_finish_event_t >(
+			                 []( void* context, const timer_finish_event_t& event ) {
+				                 if( event.m_timer == timer_kind_t::challenge_mode )
+					                 static_cast< Client* >( context )->finish_opened( );
+			                 },
+			                 this ),
+			         "the run-finished panel couldn't start: the UI refused its document or data" );
+
 			// the Fullgame and Practice screens follow the menu's row too. New
 			// game loads the category's first map, out of challenge mode, so
 			// the fullgame timer's start rule fires; Chapter select and
@@ -1200,6 +1241,32 @@ namespace p2sr {
 		return { m_test_mode, m_timer.state( ) != timer::timer_state_t::idle, m_timer.practice( ), m_timer.not_legal( ) };
 	}
 
+	void Client::finish_opened( ) {
+		// the stock scoreboard shows when hide_cm_popup is off; a demo's
+		// finish isn't the player's.
+		if( !feature_active( feature_t::hide_cm_popup ) || m_game_state.m_demo_playback || m_timer.state( ) != timer::timer_state_t::finished )
+			return;
+
+		cm::finish_input_t input{ };
+		input.m_map         = m_timer.map( );
+		input.m_ticks       = m_timer.ticks( );
+		input.m_previous_pb = m_timer.pb_ticks( );
+		input.m_splits      = m_timer.splits( );
+		input.m_split_count = m_timer.split_count( );
+		input.m_sum_of_best = m_timer.chamber_sum_of_best( );
+		input.m_check       = upload_check( );
+		input.m_saved       = m_timer.saved( );
+		input.m_guarded     = m_leaderboard_guard.hooked( );
+		input.m_board_known = feature_available( feature_t::leaderboards ) && m_boards.lookup( input.m_map, input.m_board );
+		input.m_coop_guest  = m_timer.following( );
+
+		cm::finish_view_t view{ };
+		cm::build_finish( input, view );
+		const bool can_watch = feature_active( feature_t::auto_demos ) && m_demos.recording( );
+		console_print( "[p2sr] run finished: %s %s, %s; %s\n", view.m_name, view.m_time, view.m_status, view.m_boards );
+		m_cm_finish.open( view, can_watch );
+	}
+
 	bool Client::start_map( const char* map, bool challenge ) {
 		if( !map || ( challenge ? !find_cm_map( map ) : !find_cm_map( map ) && !find_transition_map( map ) ) )
 			return false;
@@ -1403,6 +1470,7 @@ namespace p2sr {
 		// the menu and the HUD read the timer and the triggers split it, so
 		// the timer goes last of them, before the store it records into.
 		// the browser reads the session stats and the store, and the menu opens it.
+		m_cm_finish.remove( );
 		m_cm.remove( );
 		// the browser's watch flow opens it again, and the controls run
 		// engine commands, so both go with the browser.

@@ -12,6 +12,7 @@
 #include "sample_practice.h"
 #include "sample_game_options.h"
 #include "sample_triggers.h"
+#include "sample_cm_finish.h"
 #include "sample_pause.h"
 #include "sample_loading.h"
 #include "sample_coop_lobby.h"
@@ -83,6 +84,8 @@ namespace p2sr::sandbox {
 		std::string                                          m_coop_lobby_screen;  // --coop-lobby [host|guest]
 		bool                                                 m_console{ };
 		std::string                                          m_console_state;  // --console [output|complete|search|select|drag]
+		bool                                                 m_cm_finish{ };
+		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest]
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -190,6 +193,8 @@ namespace p2sr::sandbox {
 		SampleCoopLobby m_coop_lobby;
 		// --console: the client's console over made-up game output.
 		SampleConsole m_console;
+		// --cm-finish: the run-finished panel over a finished chamber.
+		SampleCmFinish m_cm_finish;
 
 		std::size_t  m_probed{ };        // --probe: the probes asked for so far
 		std::int32_t m_switch_frame{ };  // --switch: the frame it switched in, 0 before

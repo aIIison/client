@@ -1,0 +1,113 @@
+#pragma once
+
+#include "cm_finish.h"
+#include "events.h"
+#include "ui.h"
+
+#include <cstdint>
+
+// the run-finished panel (#326): in place of the game's own scoreboard, it
+// opens over the chamber with the screen fade once a challenge mode attempt
+// is finished, and shows what cm_finish builds. Restart, Next chamber, Back
+// to chamber list and Watch demo each have a button and a key (R, N, B, W);
+// Esc closes it and leaves the player in the chamber. It closes by itself
+// when the map ends or loads. What it does to the game goes through
+// finish_actions_t, which the client provides. While it is closed no frame
+// reaches it. Everything on the game thread.
+namespace p2sr::cm {
+	// what the panel does.
+	enum class finish_action_t : std::int32_t {
+		restart,
+		next,
+		back,
+		watch,
+		count
+	};
+
+	// what the panel asks of the client. any may be null; false (or null)
+	// shows a notice instead.
+	struct finish_actions_t {
+		bool ( *m_restart )( void* context );                 // a new attempt, like the restart key
+		bool ( *m_next )( void* context, const char* map );   // start this chamber from the menu, like the browser's Play
+		bool ( *m_leave )( void* context );                   // leave the map; at the menu the panel starts the next chamber or opens the browser
+		bool ( *m_browser )( void* context );                 // open the challenge mode browser
+		bool ( *m_watch )( void* context, const char* map );  // play this attempt's demo
+		void* m_context;
+	};
+
+	class CmFinishScreen {
+	public:
+		static constexpr const char* screen_id  = "cm_finish";
+		static constexpr const char* model_name = "cm_finish";
+		static constexpr const char* document   = "screens/cm_finish/cm_finish.rml";
+
+		struct sources_t {
+			Ui*              m_ui;
+			Events*          m_events;  // may be null: it never closes by itself, and Back doesn't reach the browser
+			finish_actions_t m_actions;
+		};
+
+		CmFinishScreen( ) = default;
+		~CmFinishScreen( );
+		CmFinishScreen( const CmFinishScreen& )            = delete;
+		CmFinishScreen& operator=( const CmFinishScreen& ) = delete;
+
+		bool install( const sources_t& sources );
+		void remove( );
+
+		// shows the panel for this finish; can_watch: this attempt's demo is
+		// recorded. false when not installed or the UI can't show it.
+		bool open( const finish_view_t& view, bool can_watch );
+		void close( );
+		bool showing( ) const noexcept {
+			return m_open;
+		}
+
+		// keyboard: R restarts, N the next chamber, B back to the chamber
+		// list, W watches the demo, Enter the focused button, the arrows
+		// move the focus, Esc closes.
+		void key( std::int32_t key );
+		void activate( finish_action_t action );
+
+		const finish_view_t& view( ) const noexcept {
+			return m_view;
+		}
+
+		finish_action_t focus( ) const noexcept {
+			return static_cast< finish_action_t >( m_focus );
+		}
+
+		// the button can act.
+		bool can( finish_action_t action ) const noexcept;
+
+	private:
+		void publish( );
+		void notice( const char* text );
+		void set_focus( std::int32_t focus );
+		void move_focus( std::int32_t step );
+		void leave( std::int32_t next );
+
+		static void on_frame( void* context, const frame_event_t& event );
+		static void on_leaving( void* context, const frame_event_t& event );
+
+		sources_t  m_sources{ };
+		ui_model_t m_model{ invalid_model };
+		bool       m_open{ };
+		bool       m_installed{ };
+
+		// Next chamber or Back: waiting for the menu, then a frame more so
+		// the browser opens above it (as boards::DemoWatch does).
+		bool         m_leaving{ };
+		bool         m_at_menu{ };         // the last frame was at the menu
+		bool         m_left{ };            // the map was left since
+		std::int32_t m_after_leave{ -1 };  // the chamber to start at the menu, or -1 for the browser
+
+		// bound values.
+		finish_view_t m_view{ };
+		std::int32_t  m_focus{ };
+		bool          m_can_restart{ };
+		bool          m_can_next{ };
+		bool          m_can_watch{ };
+		bool          m_has_eyebrow{ };
+	};
+}

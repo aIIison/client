@@ -29,6 +29,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/fullgame/fullgame.cpp
   src/features/fullgame/fullgame_hud.cpp
   src/features/cm/cm_finish.cpp
+  src/features/cm/cm_finish_screen.cpp
   src/features/cm/cm_model.cpp
   src/features/cm/cm_screen.cpp
   src/features/fullgame_screen/fullgame_screen.cpp

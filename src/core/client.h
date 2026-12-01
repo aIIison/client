@@ -1,7 +1,7 @@
 #pragma once
 
 #include "attempts/attempts.h"
-#include "cm/cm_finish.h"
+#include "cm/cm_finish_screen.h"
 #include "cm/cm_screen.h"
 #include "config.h"
 #include "console/console.h"
@@ -201,6 +201,10 @@ namespace p2sr {
 		// (#326): the timer's attempt and its legality, and test mode.
 		cm::upload_check_t upload_check( ) const noexcept;
 
+		// client.cpp: a challenge mode attempt finished: the run-finished
+		// panel opens with it, unless the stock scoreboard shows (#326).
+		void finish_opened( );
+
 		// client.cpp: p2sr_trace 0|1, served by the engine bridge: 1 records
 		// frame times, 0 writes them to <user data>/logs/frame_metrics.csv.
 		void trace( bool enabled );
@@ -266,6 +270,7 @@ namespace p2sr {
 		settings::FeatureSettings m_feature_settings;
 		menu::MenuScreen          m_menu;
 		cm::CmScreen              m_cm;                             // the challenge mode browser the menu opens
+		cm::CmFinishScreen        m_cm_finish;                      // the run-finished panel (#326)
 		fullgame::FullgameScreen  m_fullgame_menu;                  // the Fullgame screen the menu opens
 		practice::PracticeScreen  m_practice;                       // the Practice screen the menu opens
 		practice::Practice        m_practice_tools;                 // bookmarks, noclip, timescale, segment loops (3.6)

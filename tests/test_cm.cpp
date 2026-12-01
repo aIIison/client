@@ -1,10 +1,12 @@
 #include "attempts/attempts.h"
 #include "chamber_backdrop.h"
+#include "cm/cm_finish_screen.h"
 #include "cm/cm_model.h"
 #include "cm/cm_screen.h"
 #include "config.h"
 #include "events.h"
 #include "menu/menu_screen.h"
+#include "run_mode/run_mode.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
@@ -556,7 +558,243 @@ namespace p2sr::tests {
 			return hidden && shown && listed && picked && stepped && back && reopened;
 		}
 
+		// the legality gate's words and the upload decision (#326): only a
+		// timed attempt that counts goes to the boards, never in test mode.
+		bool test_cm_finish_gate( ) {
+			constexpr std::uint32_t cheats    = 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats );
+			constexpr std::uint32_t timescale = 1u << static_cast< std::uint32_t >( run_mode::reason_t::timescale );
+			constexpr std::uint32_t fixes     = 1u << static_cast< std::uint32_t >( run_mode::reason_t::fixes );
+			constexpr std::uint32_t unknown   = 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
+			const bool              reasons   = !cm::not_counted_reason( false, 0 ) && text_is( cm::not_counted_reason( true, 0 ), "practice mode was on" ) &&
+			                     text_is( cm::not_counted_reason( false, cheats | fixes ), "cheats were on" ) &&
+			                     text_is( cm::not_counted_reason( false, timescale ), "the timescale was changed" ) &&
+			                     text_is( cm::not_counted_reason( false, fixes ), "performance fixes aren't verified yet" ) &&
+			                     text_is( cm::not_counted_reason( true, cheats ), "practice mode was on" );
+
+			const char* why      = nullptr;
+			const bool  legal    = cm::may_upload( { false, true, false, 0 }, why ) && why == nullptr;
+			const bool  test     = !cm::may_upload( { true, true, false, 0 }, why ) && text_is( why, "test runs never go to the boards" );
+			const bool  untimed  = !cm::may_upload( { false, false, false, 0 }, why ) && text_is( why, "the client didn't time this run" );
+			const bool  cheated  = !cm::may_upload( { false, true, false, cheats }, why ) && text_is( why, "cheats were on" );
+			const bool  practice = !cm::may_upload( { false, true, true, 0 }, why ) && text_is( why, "practice mode was on" );
+			const bool  unread   = !cm::may_upload( { false, true, false, unknown }, why ) && text_is( why, "sv_cheats and host_timescale couldn't be read" );
+			return reasons && legal && test && untimed && cheated && practice && unread;
+		}
+
+		// the panel's model: a new PB or not, golds, missing board data, an
+		// attempt that wasn't saved and why, the boards line, the next chamber.
+		bool test_cm_finish_view( ) {
+			timer::live_split_t splits[ 3 ]{ };
+			splits[ 0 ].m_new_gold = true;
+			splits[ 2 ].m_new_gold = true;
+
+			// a legal new PB with the boards known.
+			cm::finish_input_t input{ };
+			input.m_map         = "sp_a1_intro3";
+			input.m_ticks       = 565;
+			input.m_previous_pb = 600;
+			input.m_splits      = splits;
+			input.m_split_count = 3;
+			input.m_sum_of_best = 530;
+			input.m_check       = { false, true, false, 0 };
+			input.m_saved       = true;
+			input.m_guarded     = true;
+			input.m_board_known = true;
+			input.m_board       = { 500, 142 };
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+			const std::int32_t intro3 = cm::map_index( "sp_a1_intro3" );
+			const bool         pb     = view.m_index == intro3 && text_is( view.m_eyebrow, "Chamber 03 \xC2\xB7 Chapter 1" ) && text_is( view.m_name, "Portal Gun" ) &&
+			                text_is( view.m_time, "9.41" ) && view.m_has_delta && !view.m_behind && text_is( view.m_delta, "-0.59" ) && view.m_new_pb &&
+			                text_is( view.m_pb, "10.00" ) && text_is( view.m_golds, "2 new golds \xC2\xB7 3 splits" ) && text_is( view.m_sum_of_best, "8.83" ) &&
+			                text_is( view.m_rank, "#142" ) && text_is( view.m_world_record, "8.33" ) && view.m_saved && text_is( view.m_status, "Saved" ) &&
+			                text_is( view.m_boards, "The game submits it to the boards" ) && !view.m_boards_problem && view.m_next == intro3 + 1 &&
+			                text_is( view.m_next_name, "Smooth Jazz" );
+
+			// slower than the PB, no new golds, the boards unknown.
+			splits[ 0 ].m_new_gold = splits[ 2 ].m_new_gold = false;
+			input.m_ticks                                   = 660;
+			input.m_board_known                             = false;
+			cm::build_finish( input, view );
+			const bool slower = view.m_has_delta && view.m_behind && text_is( view.m_delta, "+1.00" ) && !view.m_new_pb && text_is( view.m_golds, "No new golds \xC2\xB7 3 splits" ) &&
+			                    text_is( view.m_rank, dash ) && text_is( view.m_world_record, dash ) && view.m_saved;
+
+			// the first finish: no PB to compare with, and it is the PB.
+			input.m_previous_pb = no_time;
+			input.m_split_count = 0;
+			input.m_sum_of_best = no_time;
+			cm::build_finish( input, view );
+			const bool first = !view.m_has_delta && text_is( view.m_delta, dash ) && view.m_new_pb && text_is( view.m_pb, dash ) && text_is( view.m_golds, "No splits" ) &&
+			                   text_is( view.m_sum_of_best, dash );
+
+			// cheats on at some point: faster, but not saved and not submitted.
+			input.m_previous_pb = 600;
+			input.m_ticks       = 500;
+			input.m_split_count = 1;
+			input.m_saved       = false;
+			input.m_check       = { false, true, false, 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
+			cm::build_finish( input, view );
+			const bool cheated = !view.m_new_pb && !view.m_saved && view.m_has_delta && !view.m_behind && text_is( view.m_status, "Not saved \xC2\xB7 cheats were on" ) &&
+			                     text_is( view.m_golds, "1 split \xC2\xB7 no golds saved" ) && text_is( view.m_boards, "Not submitted to the boards" ) && !view.m_boards_problem;
+
+			// the same without the guard: the panel says the game may still submit it.
+			input.m_guarded = false;
+			cm::build_finish( input, view );
+			const bool unguarded = view.m_boards_problem && text_is( view.m_boards, "The game's own upload couldn't be blocked, so it may still submit this run" );
+
+			// a legal test run is saved (in the test's own data) but never submitted.
+			input.m_guarded = true;
+			input.m_saved   = true;
+			input.m_check   = { true, true, false, 0 };
+			cm::build_finish( input, view );
+			const bool test = view.m_saved && text_is( view.m_boards, "A test run: not submitted to the boards" );
+
+			// a coop guest: the host's time, the host picks the next chamber.
+			input.m_map        = "mp_coop_doors";
+			input.m_check      = { false, true, false, 0 };
+			input.m_coop_guest = true;
+			cm::build_finish( input, view );
+			const bool guest = view.m_coop_guest && text_is( view.m_name, "Doors" ) && text_is( view.m_boards, "Your host's time; the game submits it to the boards" ) &&
+			                   text_is( view.m_next_name, "Buttons" );
+
+			// the last chamber has no next one; a map the browser doesn't list keeps its file name.
+			input.m_map = "sp_a4_finale4";
+			cm::build_finish( input, view );
+			const bool last = view.m_next == -1 && view.m_next_name[ 0 ] == '\0' && cm::next_chamber( -1 ) == -1;
+			input.m_map     = "my_workshop_map";
+			cm::build_finish( input, view );
+			const bool workshop = view.m_index == -1 && text_is( view.m_name, "my_workshop_map" ) && view.m_eyebrow[ 0 ] == '\0';
+
+			return pb && slower && first && cheated && unguarded && test && guest && last && workshop;
+		}
+
+		// what the panel's buttons did, in order.
+		struct finish_log_t {
+			std::string m_log;
+		};
+
+		bool finish_action( void* context, const char* name ) {
+			static_cast< finish_log_t* >( context )->m_log += std::string( name ) + ";";
+			return true;
+		}
+
+		// the panel opens with a finish, its keys and buttons reach the
+		// client, buttons that can't act are skipped, it closes with the map,
+		// and Next chamber and Back act only once the game is at its menu.
+		bool test_cm_finish_screen( ) {
+			Ui                   ui;
+			Events               events;
+			finish_log_t         log;
+			cm::CmFinishScreen   screen;
+			cm::finish_actions_t actions{ };
+			actions.m_context = &log;
+			actions.m_restart = []( void* context ) {
+				return finish_action( context, "restart" );
+			};
+			actions.m_next = []( void* context, const char* map ) {
+				return finish_action( context, ( std::string( "next " ) + map ).c_str( ) );
+			};
+			actions.m_leave = []( void* context ) {
+				return finish_action( context, "leave" );
+			};
+			actions.m_browser = []( void* context ) {
+				return finish_action( context, "browser" );
+			};
+			actions.m_watch = []( void* context, const char* map ) {
+				return finish_action( context, ( std::string( "watch " ) + map ).c_str( ) );
+			};
+			if( !screen.install( { &ui, &events, actions } ) || events.listener_count( event_t::frame ) != 0 )
+				return false;
+
+			cm::finish_input_t input{ };
+			input.m_map         = "sp_a1_intro3";
+			input.m_ticks       = 565;
+			input.m_previous_pb = no_time;
+			input.m_check       = { false, true, false, 0 };
+			input.m_saved       = true;
+			input.m_guarded     = true;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro3" );
+			state.m_challenge_mode = true;
+			const auto frame       = [ & ] {
+                events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			};
+
+			// opened without a demo: Restart is focused, Watch is skipped.
+			const bool opened = screen.open( view, false ) && screen.showing( ) && ui.showing( cm::CmFinishScreen::screen_id ) && events.listener_count( event_t::frame ) == 1 &&
+			                    screen.focus( ) == cm::finish_action_t::restart;
+			frame( );
+			screen.key( ui_key::right );
+			screen.key( ui_key::right );
+			screen.key( ui_key::right );
+			const bool skipped = screen.showing( ) && screen.focus( ) == cm::finish_action_t::back;
+			screen.key( ui_key::w );
+			const bool no_demo = screen.showing( ) && log.m_log.empty( );
+
+			// N closes the panel and leaves the map; the next chamber starts
+			// from the menu, on its second frame there, so it gets the game's
+			// own challenge mode session.
+			screen.key( ui_key::n );
+			const bool leaves = !screen.showing( ) && log.m_log == "leave;" && events.listener_count( event_t::frame ) == 1;
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			const bool at_menu = log.m_log == "leave;";
+			frame( );
+			const bool next = leaves && at_menu && log.m_log == "leave;next sp_a1_intro4;" && events.listener_count( event_t::frame ) == 0;
+			copy_text( state.m_map, "sp_a1_intro3" );
+
+			// R restarts; W watches this attempt's demo when it was recorded.
+			screen.open( view, true );
+			screen.key( ui_key::r );
+			screen.open( view, true );
+			screen.key( ui_key::left );
+			screen.activate( cm::finish_action_t::watch );
+			const bool keys = log.m_log == "leave;next sp_a1_intro4;restart;watch sp_a1_intro3;";
+
+			// the map loading closes it.
+			screen.open( view, true );
+			state.m_loading = true;
+			frame( );
+			const bool closed = !screen.showing( ) && !ui.showing( cm::CmFinishScreen::screen_id );
+			state.m_loading   = false;
+
+			// B leaves the map; the browser opens on the second frame at the menu.
+			log.m_log.clear( );
+			screen.open( view, true );
+			screen.key( ui_key::b );
+			const bool left = !screen.showing( ) && log.m_log == "leave;";
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			const bool waits = log.m_log == "leave;";
+			frame( );
+			const bool browser = log.m_log == "leave;browser;" && events.listener_count( event_t::frame ) == 0;
+
+			// a coop guest's host restarts and picks the next chamber.
+			input.m_map        = "mp_coop_doors";
+			input.m_coop_guest = true;
+			cm::build_finish( input, view );
+			copy_text( state.m_map, "mp_coop_doors" );
+			log.m_log.clear( );
+			screen.open( view, true );
+			screen.key( ui_key::r );
+			screen.key( ui_key::n );
+			const bool guest = screen.showing( ) && log.m_log.empty( ) && screen.focus( ) == cm::finish_action_t::back && !screen.can( cm::finish_action_t::restart );
+			screen.key( ui_key::escape );
+			const bool escaped = !screen.showing( ) && log.m_log.empty( );
+
+			screen.remove( );
+			return opened && skipped && no_demo && next && keys && closed && left && waits && browser && guest && escaped && !screen.open( view, true );
+		}
+
 		constexpr test_t tests[]{
+		    { "cm finish gate", test_cm_finish_gate },
+		    { "cm finish view", test_cm_finish_view },
+		    { "cm finish screen", test_cm_finish_screen },
 		    { "chamber pictures", test_chamber_pictures },
 		    { "chamber backdrop", test_chamber_backdrop },
 		    { "cm rows", test_cm_rows },
