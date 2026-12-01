@@ -1,5 +1,6 @@
 #include "ui_backend.h"
 
+#include "commit_field.h"
 #include "files.h"
 #include "os.h"
 #include "screen_input.h"
@@ -662,12 +663,37 @@ namespace p2sr {
 	// handlers run and focus moves on as before. only then is it drawn
 	// again to fade out, out of the mouse's reach. this is all the input
 	// handling fades add.
+	//
+	// pages of one screen (Settings' categories: the body's screen-group
+	// attribute) switch in place: a page that opens while another of its
+	// group fades out after closing (the switch closes the one and opens
+	// the other) replaces it at once, with no fade either way, so nothing
+	// behind them shows through (#310).
 	void UiBackend::show_screen( screen_t& screen ) {
 		screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
-		start_fade( screen, 1.0f );
 		screen.m_document->Show( );
 		screen.m_open     = true;
 		m_backdrop_wanted = true;
+
+		const Rml::String group = screen.m_document->GetAttribute< Rml::String >( "screen-group", "" );
+		bool              swap{ };
+		for( screen_t& other : m_screens ) {
+			if( group.empty( ) || &other == &screen || other.m_open || !other.m_fading || !other.m_document ||
+			    other.m_document->GetAttribute< Rml::String >( "screen-group", "" ) != group )
+				continue;
+
+			end_fade( other );
+			swap = true;
+		}
+		if( !swap ) {
+			start_fade( screen, 1.0f );
+			return;
+		}
+
+		m_fade_now = fade_clock( );
+		screen.m_fade.settle( 1.0f, m_fade_now );
+		if( screen.m_fading )
+			end_fade( screen );
 	}
 
 	void UiBackend::hide_screen( screen_t& screen ) {
@@ -689,21 +715,24 @@ namespace p2sr {
 		++m_fading;
 	}
 
+	// the filter goes, and a closed screen is hidden.
+	void UiBackend::end_fade( screen_t& screen ) {
+		screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
+		if( !screen.m_open ) {
+			screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
+			screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+		}
+		screen.m_fading = false;
+		--m_fading;
+	}
+
 	// once a frame while a screen fades: the time its opacity is read at,
-	// and at the end the filter goes, or the closed screen is hidden.
+	// and the fades that are done end.
 	void UiBackend::update_fades( ) {
 		m_fade_now = fade_clock( );
 		for( screen_t& screen : m_screens ) {
-			if( !screen.m_fading || !screen.m_fade.done( m_fade_now ) )
-				continue;
-
-			screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
-			if( !screen.m_open ) {
-				screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
-				screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
-			}
-			screen.m_fading = false;
-			--m_fading;
+			if( screen.m_fading && screen.m_fade.done( m_fade_now ) )
+				end_fade( screen );
 		}
 
 		// the last screen has faded out: the blurred game frame (#246) goes
@@ -908,6 +937,7 @@ namespace p2sr {
 					target = centre;
 			}
 			report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) + " clickable elements reached\n";
+			report += probe_text_fields( screen->m_document, click );
 
 			// the first element with that action, clicked where the mouse would.
 			if( target.x >= 0.0f ) {
@@ -1151,6 +1181,7 @@ namespace p2sr {
 				if( !screen.m_document ) {
 					screen.m_document = m_context->LoadDocument( screen.m_path );
 					screen.m_style    = adopt( screen.m_document );
+					watch_commit_fields( screen.m_document );
 				}
 				if( screen.m_document && !screen.m_open ) {
 					show_screen( screen );

@@ -86,6 +86,8 @@ namespace p2sr::settings {
 
 		// edits; each saves the config. false for an unknown id, a wrong
 		// type or a value the setting doesn't accept. a choice is set by id.
+		// a typed number is moved into its range (a whole one rounded); text
+		// that isn't a number is refused.
 		bool toggle( setting_id_t setting );
 		bool set_value( setting_id_t setting, const char* text );
 
@@ -138,7 +140,8 @@ namespace p2sr::settings {
 		bool locked( setting_id_t setting ) const;
 
 		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
-		// it itself (SettingsScreen::add_page); the list leaves it out.
+		// it itself (SettingsScreen::add_page); the list leaves it out, and
+		// a HUD element's placement, which the HUD layout editor sets.
 		static bool listed( const setting_info_t& info ) noexcept;
 
 	private:
@@ -154,6 +157,7 @@ namespace p2sr::settings {
 		void                       add_settings( const std::string& owner, const std::string& section );
 		std::vector< std::string > sections_of( const std::string& owner, bool searching ) const;
 		bool                       matches( const setting_info_t& info ) const noexcept;
+		const char*                owner_label( const std::string& owner ) const;
 		bool                       changed( bool result );
 
 		Config&                                   m_config;
