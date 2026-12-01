@@ -200,6 +200,7 @@ namespace p2sr::triggers {
 		static void on_map_loaded( void* context, const map_loaded_event_t& event );
 		static void on_level_start( void* context, const level_start_event_t& event );
 		static void on_level_end( void* context, const level_end_event_t& event );
+		static void on_frame( void* context, const frame_event_t& event );
 		static void on_setting( void* context, setting_id_t setting );
 		static void on_entity_input( void* context, const entity_input_event_t& event );
 		static void on_editor_key( void* context );
@@ -211,6 +212,7 @@ namespace p2sr::triggers {
 		void load_view( );
 		void load_entities( );
 		void forget_entities( );
+		void stop_waiting( );
 		void redraw( );
 		void publish( );
 		void publish_selection( );
@@ -238,6 +240,8 @@ namespace p2sr::triggers {
 		map_entities_t            m_entities;
 		bool                      m_entities_read{ };
 		const char*               m_entities_reason{ "" };  // why they couldn't be read
+		bool                      m_level_running{ };       // between level_start and level_end
+		bool                      m_waiting{ };             // the frame listener is in until the server runs the level
 		std::vector< map_pick_t > m_picks;
 		setting_id_t              m_every_setting{ invalid_setting };
 		bool                      m_every{ };

@@ -39,8 +39,9 @@ folder was only read. Evidence bundle: `research/rea/triggers-429.evidence.json`
 - **Evidence:** `ev_842f3ff77143` (the getter and its vftable slot), `ev_533139074a27` (the
   data map: `0x94` fields at `0x10724cc4`, base map null).
 - **Confidence:** `observed`.
-- **Status:** `verified` (Windows, static); `verified in game` by the hidden run below (the
-  entities' classes, names and outputs came out right).
+- **Status:** `verified in game` (Windows): the hidden run of `tests/game/map_triggers.cfg` on
+  `sp_a1_intro3` read 238 entities, and the outputs led to the triggers of three of the set's
+  entity rules.
 - **Risks:** a game update that adds a virtual before it. A wrong slot calls the wrong virtual;
   the walk only reads what comes back through checked counts (`0 < count < 4096`), but a call
   into the wrong function can't be made safe, so the slot is re-checked with every update.
@@ -64,7 +65,7 @@ folder was only read. Evidence bundle: `research/rea/triggers-429.evidence.json`
   `CCollisionProperty` map).
 - **Evidence:** `ev_533139074a27`, `ev_f79844b161f4`.
 - **Confidence:** `observed`.
-- **Status:** `verified` (Windows, static and in game).
+- **Status:** `verified in game` (Windows), through the reads above.
 - **Risks:** an update that changes the struct. The walk caps its depth (32) and each count.
 
 ### Outputs (`m_OnUser1`, `CBaseEntityOutput`, `CEventAction`)
@@ -86,8 +87,9 @@ folder was only read. Evidence bundle: `research/rea/triggers-429.evidence.json`
   by its name string in CBaseEntity's data map (`0x100f20c2` loads the entry).
 - **Evidence:** `ev_f611c0a2b9be` (FireOutput), `ev_bbefc989ab58` (`m_OnUser1`).
 - **Confidence:** `observed`.
-- **Status:** `verified` (Windows, static and in game: the outputs listed by `p2sr_trigger
-  state` match the map's I/O).
+- **Status:** `verified in game` (Windows): on `sp_a1_intro3` the outputs led from the rules'
+  targets (`door_0-proxy`, `room_1_portal_deactivate_rl`, `door_3-proxy`) to the triggers that
+  send them.
 - **Risks:** a field that shares the ops but isn't an output (none in this build). Each list is
   capped at 64 actions.
 
@@ -104,8 +106,8 @@ folder was only read. Evidence bundle: `research/rea/triggers-429.evidence.json`
   table built at `0x1011a62e` registers `"m_vecMins"` at `0x8` and `"m_vecMaxs"` at `0x14`.
 - **Evidence:** `ev_f79844b161f4`, `ev_acef0b8d5c89`.
 - **Confidence:** `observed`.
-- **Status:** `verified` (Windows, static and in game: the boxes sit on the map's triggers in
-  the capture).
+- **Status:** `verified in game` (Windows): the boxes read on `sp_a1_intro3` have sensible sizes
+  (a 450 x 18 x 322 door trigger) and sit at the doors and rooms they belong to in the capture.
 - **Risks:** an update moving the property. A box flat on any axis or over 32768 units is
   dropped, so a wrong offset draws nothing rather than nonsense, in most cases.
 
@@ -130,5 +132,8 @@ folder was only read. Evidence bundle: `research/rea/triggers-429.evidence.json`
 - Only entities with an edict are seen. Server-only entities (`logic_relay`, `logic_auto`,
   most `logic_*`) have none, so a rule whose input comes through one of them shows only the
   entities on its side of the relay that have edicts.
-- The entities are read once per level start; a moving trigger is drawn where it started.
+- On `sp_a1_intro3` the "Drop Trigger" rule (`podium_collapse`, `EnableRefire`, an input of a
+  `logic_relay`) shows nothing for this reason.
+- The entities are read once per level, after the server's first frame (the level can start
+  before it); a moving trigger is drawn where it started.
 - A coop guest has no server and draws zones only.

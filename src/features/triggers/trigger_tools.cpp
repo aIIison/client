@@ -266,6 +266,7 @@ namespace p2sr::triggers {
 		forget_entities( );
 		m_every_setting = invalid_setting;
 		m_listening     = false;
+		m_level_running = false;
 		m_view_set      = { };
 		m_view_loaded   = false;
 		m_logging       = false;
@@ -572,9 +573,22 @@ namespace p2sr::triggers {
 		const char* reason{ "" };
 		m_entities_read   = m_sources.m_map_entities( m_sources.m_context, m_entities, reason );
 		m_entities_reason = reason ? reason : "";
+
+		// the level can start before the server ran its first frame: read
+		// again once it has. until then a frame listener checks one flag.
+		const bool server_runs = !m_sources.m_state || m_sources.m_state->m_server_visible;
+		if( !m_entities_read && m_level_running && !server_runs && !m_waiting )
+			m_waiting = m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+	}
+
+	void TriggerTools::stop_waiting( ) {
+		if( m_waiting )
+			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+		m_waiting = false;
 	}
 
 	void TriggerTools::forget_entities( ) {
+		stop_waiting( );
 		m_entities.m_entities.clear( );
 		m_entities.m_outputs.clear( );
 		m_picks.clear( );
@@ -727,10 +741,22 @@ namespace p2sr::triggers {
 		// the server runs the level now, so its entities can be read (a
 		// restart made them anew). nothing is read while the view and the
 		// editor are off.
-		auto& tools = *static_cast< TriggerTools* >( context );
+		auto& tools           = *static_cast< TriggerTools* >( context );
+		tools.m_level_running = true;
 		if( !tools.m_view_enabled.load( std::memory_order_relaxed ) && !tools.m_editor.editing( ) )
 			return;
 
+		tools.load_entities( );
+		tools.redraw( );
+	}
+
+	void TriggerTools::on_frame( void* context, const frame_event_t& event ) {
+		// only while a read waits for the server's first frame of the level.
+		auto& tools = *static_cast< TriggerTools* >( context );
+		if( !event.m_state->m_server_visible )
+			return;
+
+		tools.stop_waiting( );
 		tools.load_entities( );
 		tools.redraw( );
 	}
@@ -752,7 +778,8 @@ namespace p2sr::triggers {
 		auto& tools = *static_cast< TriggerTools* >( context );
 		if( tools.m_drawn && tools.m_sources.m_draw )
 			tools.m_sources.m_draw->clear( draw_layer_t::triggers );
-		tools.m_drawn = false;
+		tools.m_drawn         = false;
+		tools.m_level_running = false;
 		tools.forget_entities( );
 	}
 

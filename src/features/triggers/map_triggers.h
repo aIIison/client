@@ -19,9 +19,10 @@
 namespace p2sr::triggers {
 	// the overlay's colours (docs/style.md, World overlay): map triggers a
 	// rule is tied to in the accent blue, every other trigger in the theme's
-	// quiet text colour (Text 4).
+	// quiet text colour (Text 4) at a little over half strength, so a room's
+	// many triggers stay behind the splits'.
 	inline constexpr std::uint32_t map_trigger_colour{ overlay::accent };
-	inline constexpr std::uint32_t other_trigger_colour{ 0xFF9BA1AB };
+	inline constexpr std::uint32_t other_trigger_colour{ 0x8C9BA1AB };
 
 	// how many entities without a box a rule's input is followed back through.
 	inline constexpr std::size_t max_hops{ 3 };

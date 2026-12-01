@@ -1464,6 +1464,16 @@ namespace p2sr::tests {
 			fixture->command( tools, "state" );
 			ok = ok && tools.map_picks( ).empty( ) && fixture->m_printed.find( "not read" ) != std::string::npos &&
 			     fixture->m_printed.find( "no map runs on the server" ) != std::string::npos;
+
+			// the level started before the server's first frame: they are read
+			// once it ran, and then nothing listens to the frames any more.
+			ok                         = ok && fixture->m_events.listener_count( event_t::frame ) == 1;
+			fixture->m_entities_reason = nullptr;
+			fixture->m_events.dispatch( frame_event_t{ 1, 0.01f, &fixture->m_state } );
+			ok                                = ok && tools.map_picks( ).empty( );
+			fixture->m_state.m_server_visible = true;
+			fixture->m_events.dispatch( frame_event_t{ 2, 0.01f, &fixture->m_state } );
+			ok = ok && tools.map_picks( ).size( ) == 4 && fixture->m_events.listener_count( event_t::frame ) == 0;
 			if( !ok )
 				std::printf( "%s", fixture->m_printed.c_str( ) );
 
