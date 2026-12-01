@@ -257,14 +257,16 @@ namespace p2sr {
 		trigger_sources.m_state     = &m_game_state;
 		trigger_sources.m_user_data = m_user_data.c_str( );
 		trigger_sources.m_draw      = m_screen_lines ? &m_engine.world_draw( ) : nullptr;
+		trigger_sources.m_config    = &m_config;
 		trigger_sources.m_view      = member_callback< &Client::m_engine, &EngineBridge::view >;
 		trigger_sources.m_mode      = member_callback< &Client::mode >;
 		trigger_sources.m_set_view  = []( void* context, bool on ) {
             return static_cast< Client* >( context )->set_feature( feature_t::trigger_view, on ? 1 : 0 );
 		};
-		trigger_sources.m_reload  = reload_triggers;
-		trigger_sources.m_context = this;
-		const bool tools_ready    = m_trigger_tools.install( trigger_sources );
+		trigger_sources.m_reload       = reload_triggers;
+		trigger_sources.m_map_entities = member_callback< &Client::m_engine, &EngineBridge::map_entities >;
+		trigger_sources.m_context      = this;
+		const bool tools_ready         = m_trigger_tools.install( trigger_sources );
 		require( feature_t::trigger_editor, tools_ready, "trigger_editor couldn't start: its keys, listener or panel were refused" );
 		require( feature_t::trigger_view, tools_ready, "trigger_view couldn't start: the trigger editor's tools were refused" );
 		if( feature_available( feature_t::settings_screen ) ) {
