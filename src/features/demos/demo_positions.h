@@ -15,10 +15,6 @@
 // command: packets and sign-on data carry two command infos (76 bytes each,
 // the view origin at +4), two sequence numbers and a length-prefixed body.
 namespace p2sr::demos {
-	// how far a standing player's eye is above their feet. A demo's view
-	// origin is the feet (#430), so this is not for demo positions.
-	inline constexpr float standing_eye_height{ 64.0f };
-
 	struct demo_position_t {
 		std::int32_t m_tick;
 		vector_t     m_origin;

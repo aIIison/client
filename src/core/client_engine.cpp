@@ -85,10 +85,7 @@ namespace p2sr {
 		    m_frame_metrics.get( ),
 		    &m_load_hooks,
 		};
-		// on an OS without the fixes' signatures (Linux until #100) every
-		// performance row just stays unavailable in p2sr_status.
-		if( fixes_supported( ) )
-			require( m_fixes.start( m_events, fixes_host ), "performance fixes couldn't start" );
+		require( m_fixes.start( m_events, fixes_host ), "performance fixes couldn't start" );
 		// automatic demos record through the bridge; the files stay in the
 		// user data folder.
 		m_demo_folder = ( std::filesystem::u8path( m_user_data ) / "demos" ).u8string( );

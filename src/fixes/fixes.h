@@ -33,14 +33,6 @@
 namespace p2sr {
 	class Client;
 
-	// whether the fixes start on this OS: always, since the load rows need
-	// only the console (#146).
-	bool fixes_supported( ) noexcept;
-
-	// whether this OS has any fix signature at all; false on Linux until
-	// #100, so every signature fix stays unavailable there and says so.
-	bool signatures_supported( ) noexcept;
-
 	// a row of the performance group: what p2sr_performance switches.
 	inline bool performance_row( std::size_t index ) noexcept {
 		return feature_table[ index ].m_group == feature_group_t::performance;
