@@ -38,7 +38,7 @@ namespace p2sr {
 		client.install_savestates( );
 		// the modpacks' file system and material system slots (#230).
 		if( client.feature_available( feature_t::modpacks ) && !client.m_engine.asset_mounts_supported( ) )
-			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS yet (#LINUX_PORT)" );
+			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS yet (#414)" );
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );

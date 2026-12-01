@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Modpacks start now, practice only
+**Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.
+The first step settles the engine questions and ships modpack folders, their order and a
+reload of the materials and textures that changed; models, sounds, a folder watcher and the
+Linux side follow as their own issues. Of the two run statuses the issue offered, the safer
+one applies until verifiers say otherwise: modpacks load in Practice mode only.
+**Means:** [#413](https://github.com/aIIison/client/pull/413): `core/feature_table.h` gains the
+appended `modpacks` row (`practice_only`, group client, not listed in Settings, Client: the
+Modpacks page switches each modpack); `docs/re/modpacks.md` holds the RE. Modpacks are mounted
+as VPKs at the head of the file system's VPK list, never as search paths, so the game's own DLC
+mounting stays exactly as it is (see "Lean mounts are dropped" below).
+
 ### 2026-12-01 · maintainer · The client's wiring is split by area, and binds members in one line
 **Decision:** following the entry on focused files below, `core/client.cpp` no longer holds
 every feature's wiring, and the context lambdas that only cast the context back to call a
