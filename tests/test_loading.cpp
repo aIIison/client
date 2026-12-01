@@ -6,6 +6,7 @@
 #include "tests.h"
 #include "ui.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -77,8 +78,33 @@ namespace p2sr::tests {
 			return loading && finished && waits && gives_up;
 		}
 
+		// the bar eases towards the engine's percentage: most of the way in
+		// ease_seconds, the same whether in one step or many, never back and
+		// never past it.
+		bool test_ease_progress( ) {
+			const float seconds = loading::ease_seconds;
+			const float one     = loading::ease_progress( 20.0f, 50.0f, seconds );
+			float       many    = 20.0f;
+			for( int step = 0; step < 30; ++step )
+				many = loading::ease_progress( many, 50.0f, seconds / 30.0f );
+			const bool most    = one > 48.0f && one < 50.0f && std::fabs( one - many ) < 0.01f;
+			const bool moves   = loading::ease_progress( 20.0f, 50.0f, 0.016f ) > 20.0f && loading::ease_progress( 20.0f, 50.0f, 0.016f ) < 25.0f;
+			const bool arrives = loading::ease_progress( 49.95f, 50.0f, 0.001f ) == 50.0f && loading::ease_progress( 20.0f, 50.0f, 10.0f ) == 50.0f;
+			const bool holds   = loading::ease_progress( 60.0f, 50.0f, 1.0f ) == 60.0f && loading::ease_progress( 20.0f, 50.0f, 0.0f ) == 20.0f &&
+			                   loading::ease_progress( 20.0f, 50.0f, -1.0f ) == 20.0f;
+
+			return most && moves && arrives && holds;
+		}
+
 		void count_close( void* context ) {
 			++*static_cast< int* >( context );
+		}
+
+		int g_presents{ };
+
+		bool count_present( void* ) {
+			++g_presents;
+			return true;
 		}
 
 		// a load opens it with the map, moves the bar, and the first frame
@@ -90,7 +116,8 @@ namespace p2sr::tests {
 			int    closed = 0;
 
 			loading::LoadingScreen screen;
-			if( !screen.install( { &ui, &events, &count_close, &closed } ) || events.listener_count( event_t::frame ) != 0 )
+			g_presents = 0;
+			if( !screen.install( { &ui, &events, &count_close, &closed, &count_present } ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
 
 			screen.set_badge( "Run \xC2\xB7 legal", true );
@@ -98,7 +125,8 @@ namespace p2sr::tests {
 			                    text_is( screen.name( ), "Smooth Jazz" ) && text_is( screen.file( ), "sp_a1_intro4" ) && screen.percent( ) == 0;
 			screen.progress( 9 );
 			screen.progress( 2 );
-			const bool moved = screen.percent( ) == 20;
+			// every progress call offers the UI a present.
+			const bool moved = screen.percent( ) == 20 && g_presents == 2;
 
 			// frames while loading keep it; the finish fills the bar.
 			game_state_t state{ };
@@ -194,6 +222,7 @@ namespace p2sr::tests {
 		    { "describe_map", &test_describe_map },
 		    { "stage_percent", &test_stage_percent },
 		    { "load_over", &test_load_over },
+		    { "ease_progress", &test_ease_progress },
 		    { "loading_screen", &test_loading_screen },
 		    { "load_hooks_listeners", &test_load_hooks_listeners },
 		    { "present_trace", &test_present_trace },

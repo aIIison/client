@@ -6,9 +6,11 @@
 	<!--
 		The client's loading screen (#172), bound to the 'loading' data model
 		from features/loading. It covers every load: name and where are the
-		map's name and chapter, file its file, progress the engine's progress
-		in percent. Nothing on it moves by itself: the engine repaints it as
-		the load goes on. p2sr-open="instant" opens it fully opaque, since
+		map's name and chapter, file its file, bar the load's progress in
+		percent, eased between the engine's stages, and progress the same
+		rounded. Nothing on it moves by itself: it is presented from the
+		engine's progress calls during the load, up to 60 times a second
+		(#312). p2sr-open="instant" opens it fully opaque, since
 		the first frame of a load may stay up for a second and already holds
 		the stock loading screen (#312). z-index keeps it above any screen still open when
 		the load starts. A chamber's picture fills the background at once,
@@ -78,7 +80,7 @@
 	</div>
 
 	<div class="column progress">
-		<div class="meter"><div class="meter-fill" data-style-width="progress + '%'"/></div>
+		<div class="meter"><div class="meter-fill" data-style-width="bar + '%'"/></div>
 		<span class="percent mono">{{ progress }}%</span>
 	</div>
 </body>

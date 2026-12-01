@@ -245,7 +245,10 @@ namespace p2sr {
 				                                   client.m_hide_stock_menu.release_load( );
 				                                   client.log_load( );
 			                                   },
-			                                   &client } );
+			                                   &client,
+			                                   []( void* context ) {
+				                                   return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );
+			                                   } } );
 		} );
 		if( LoadHooks::supported( ) ) {
 			const load_listener_t load_listener{
@@ -254,6 +257,7 @@ namespace p2sr {
 				    const bool hidden = client.m_hide_stock_menu.hiding( );
 				    const bool shown  = client.m_loading.begin( level, local_server );
 				    UiBackend::instance( ).trace_presents( shown ? loading::LoadingScreen::screen_id : nullptr );
+				    client.m_render.set_load_presents( shown );
 				    client.m_hide_stock_menu.load_started( shown );
 				    console_print( "[p2sr] loading: %s started (%s server); the stock front end was %s; %s loading screen\n", level ? level : "(no name)", local_server ? "local" : "remote",
 				                   hidden ? "hidden" : "shown", shown ? "the client's" : "the stock" );
@@ -264,6 +268,7 @@ namespace p2sr {
 			    []( void* context ) {
 				    auto& client = *static_cast< Client* >( context );
 				    client.m_loading.finish( );
+				    client.m_render.set_load_presents( false );
 				    console_print( "[p2sr] loading: finished\n" );
 			    },
 			    this,
@@ -1223,12 +1228,14 @@ namespace p2sr {
 		const present_stats_t         stats   = backend.present_stats( );
 		const loading::load_timing_t& timing  = m_loading.timing( );
 		backend.trace_presents( nullptr );
+		m_render.set_load_presents( false );
 		const double average_ms = stats.m_presents > 1 ? static_cast< double >( stats.m_total_interval_us ) / 1000.0 / static_cast< double >( stats.m_presents - 1 ) : 0.0;
 		console_print( "[p2sr] loading: presents %u, %u without the loading screen opaque, %u off the game thread; first %.1f ms, first covered %.1f ms, interval avg %.1f ms max %.1f "
-		               "ms; engine updates %u, longest gap %.1f ms; finished %.1f ms, closed %.1f ms\n",
+		               "ms; own presents %u taking %.1f ms; engine updates %u, longest gap %.1f ms; finished %.1f ms, closed %.1f ms\n",
 		               stats.m_presents, stats.m_uncovered, stats.m_other_thread, static_cast< double >( stats.m_first_us ) / 1000.0, static_cast< double >( stats.m_first_covered_us ) / 1000.0,
-		               average_ms, static_cast< double >( stats.m_max_interval_us ) / 1000.0, timing.m_updates, static_cast< double >( timing.m_max_update_gap_us ) / 1000.0,
-		               static_cast< double >( timing.m_finished_us ) / 1000.0, static_cast< double >( timing.m_closed_us ) / 1000.0 );
+		               average_ms, static_cast< double >( stats.m_max_interval_us ) / 1000.0, m_render.load_presents( ), static_cast< double >( m_render.load_present_us( ) ) / 1000.0,
+		               timing.m_updates, static_cast< double >( timing.m_max_update_gap_us ) / 1000.0, static_cast< double >( timing.m_finished_us ) / 1000.0,
+		               static_cast< double >( timing.m_closed_us ) / 1000.0 );
 	}
 
 	// once per map load, never during the level: the set is read from disk here.
