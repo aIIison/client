@@ -317,7 +317,11 @@ Features never draw their own lines or text.
 - Nothing pops: a layer fades in and out in 0.12 s, `quadratic-out`. Give shapes that are drawn
   again after an edit a key (`text_key` of the thing's name) so they keep their fade and tween to
   a new colour instead of flashing.
-- What a wall hides isn't told apart yet (#408). When it is, it is drawn dimmed with dashed edges.
+- What a wall hides is drawn dimmed with dashed edges (#408): fills at 0.35 of their strength,
+  edges at 0.6 in 5.5 dp dashes every 9 dp (`overlay::hidden_*`, `dash_*`). Shapes are tested a
+  little nearer than they are, so a zone's floor isn't hidden by the floor it lies on. Labels
+  always show. Where the scene's depth isn't known (Linux for now, split screen, loads) the
+  overlay is drawn whole, as before.
 - No overlay shown costs nothing: `WorldDraw::frame` is one branch and the UI skips the drawing.
 
 ## Performance

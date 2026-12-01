@@ -187,51 +187,6 @@ namespace p2sr::game_options {
 		}
 	}
 
-	bool bind_has( const char* bind, const char* command ) noexcept {
-		if( !bind || !command || !command[ 0 ] )
-			return false;
-
-		const std::size_t length = std::strlen( command );
-		const char*       part   = bind;
-		while( *part ) {
-			while( *part == ' ' || *part == '\t' )
-				++part;
-			const char* end = part;
-			while( *end && *end != ';' )
-				++end;
-			const char* last = end;
-			while( last > part && ( last[ -1 ] == ' ' || last[ -1 ] == '\t' ) )
-				--last;
-			if( static_cast< std::size_t >( last - part ) == length && std::strncmp( part, command, length ) == 0 )
-				return true;
-
-			part = *end ? end + 1 : end;
-		}
-
-		return false;
-	}
-
-	std::string bind_without( const char* bind, const char* command ) {
-		std::string result;
-		std::string text = bind ? bind : "";
-		std::size_t start{ };
-		while( start <= text.size( ) ) {
-			std::size_t end = text.find( ';', start );
-			if( end == std::string::npos )
-				end = text.size( );
-
-			const std::string part = trim( text.substr( start, end - start ) );
-			if( !part.empty( ) && part != command ) {
-				if( !result.empty( ) )
-					result += "; ";
-				result += part;
-			}
-			start = end + 1;
-		}
-
-		return result;
-	}
-
 	const char* aspect_name( std::int32_t width, std::int32_t height ) noexcept {
 		if( width <= 0 || height <= 0 )
 			return nullptr;
@@ -445,7 +400,7 @@ namespace p2sr::game_options {
 				std::string keys;
 				for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 					const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-					if( !bind_has( current, option.m_variable ) )
+					if( !settings::bind_has( current, option.m_variable ) )
 						continue;
 
 					if( !keys.empty( ) )
@@ -459,7 +414,7 @@ namespace p2sr::game_options {
 
 					// another action on the same key: both go off together.
 					for( std::size_t other = 0; other < options_size && !row.m_conflict; ++other ) {
-						if( other != index && options[ other ].m_kind == option_kind_t::key && bind_has( current, options[ other ].m_variable ) ) {
+						if( other != index && options[ other ].m_kind == option_kind_t::key && settings::bind_has( current, options[ other ].m_variable ) ) {
 							row.m_conflict = true;
 							std::snprintf( row.m_note, sizeof( row.m_note ), "%s also does %s", key_label( code ), options[ other ].m_label );
 						}
@@ -724,7 +679,7 @@ namespace p2sr::game_options {
 
 		// a key the action has already: nothing to send.
 		const std::string previous = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-		if( bind_has( previous.c_str( ), command ) ) {
+		if( settings::bind_has( previous.c_str( ), command ) ) {
 			build( );
 			return true;
 		}
@@ -732,7 +687,7 @@ namespace p2sr::game_options {
 		// what the key did before: the actions on it lose it, and the row says so.
 		std::string taken;
 		for( std::size_t other = 0; other < options_size; ++other ) {
-			if( other != index && options[ other ].m_kind == option_kind_t::key && bind_has( previous.c_str( ), options[ other ].m_variable ) ) {
+			if( other != index && options[ other ].m_kind == option_kind_t::key && settings::bind_has( previous.c_str( ), options[ other ].m_variable ) ) {
 				if( !taken.empty( ) )
 					taken += ", ";
 				taken += options[ other ].m_label;
@@ -755,12 +710,12 @@ namespace p2sr::game_options {
 
 		const char* command = options[ index ].m_variable;
 		const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-		if( !bind_has( current, command ) )
+		if( !settings::bind_has( current, command ) )
 			return false;
 
 		if( m_last_option == index )
 			m_last_note[ 0 ] = '\0';
-		const bool done = bind( code, bind_without( current, command ).c_str( ) );
+		const bool done = bind( code, settings::bind_without( current, command ).c_str( ) );
 		build( );
 		return done;
 	}
@@ -777,8 +732,8 @@ namespace p2sr::game_options {
 		bool        done    = true;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
 			const char* current = m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( );
-			if( bind_has( current, command ) )
-				done = bind( code, bind_without( current, command ).c_str( ) ) && done;
+			if( settings::bind_has( current, command ) )
+				done = bind( code, settings::bind_without( current, command ).c_str( ) ) && done;
 		}
 		build( );
 		return done;
@@ -813,7 +768,7 @@ namespace p2sr::game_options {
 	std::string GameOptionsModel::keys_of( const char* command ) const {
 		std::string keys;
 		for( std::int32_t code = 1; code < static_cast< std::int32_t >( bind_code_count ); ++code ) {
-			if( !bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), command ) )
+			if( !settings::bind_has( m_binds.m_commands[ static_cast< std::size_t >( code ) ].data( ), command ) )
 				continue;
 
 			if( !keys.empty( ) )

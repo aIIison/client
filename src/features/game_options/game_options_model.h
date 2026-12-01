@@ -126,12 +126,6 @@ namespace p2sr::game_options {
 	// ratio shows reduced when its terms are small ("1280 × 768 (5:3)").
 	void resolution_label( char* buffer, std::size_t size, std::int32_t width, std::int32_t height ) noexcept;
 
-	// whether a bind holds the command as one of its ';'-separated parts.
-	bool bind_has( const char* bind, const char* command ) noexcept;
-
-	// the bind without that part; empty when nothing else was in it.
-	std::string bind_without( const char* bind, const char* command );
-
 	class GameOptionsModel {
 	public:
 		static constexpr std::size_t max_options{ 64 };

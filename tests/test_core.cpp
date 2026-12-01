@@ -773,6 +773,8 @@ namespace p2sr::tests {
 			return folder_of( R"(a/b\c.txt)" ) == R"(a/b)" && folder_of( "c.txt" ).empty( ) && base_name( R"(a/b\c.txt)" ) == "c.txt" && base_name( "c.txt" ) == "c.txt" &&
 			       equal_without_case( "Portal2.EXE", "portal2.exe" ) && !equal_without_case( "portal2.ex", "portal2.exe" ) && equal_without_case( std::string{ "-NoVid" }, "-novid" ) &&
 			       contains_without_case( "Timer Visible", "visi" ) && !contains_without_case( "Timer", "timers" ) && contains_without_case( "", "" ) &&
+			       starts_without_case( "Save01.sav", "SAVE" ) && !starts_without_case( "sav", "save" ) && starts_without_case( "abc", "" ) && starts_without_case( "AbcD", "abcX", 3 ) &&
+			       !starts_without_case( "ab", "abc", 3 ) && !starts_without_case( "abd", "abc", 3 ) &&
 			       ends_with( "hud.rml", ".rml" ) && !ends_with( "rml", ".rml" ) && trim( " \t a b \r\n" ) == "a b" && trim( " \r", " " ) == "\r" && trim( "   " ).empty( ) &&
 			       valid_identifier( "hud_timer2", 1, 32 ) && !valid_identifier( "Hud", 1, 32 ) && !valid_identifier( "2hud", 1, 32 ) && !valid_identifier( "a", 2, 32 ) &&
 			       !valid_identifier( "abc", 1, 2 ) && !valid_identifier( std::string( "ab\0c", 4 ), 1, 32 ) && !valid_identifier( static_cast< const char* >( nullptr ), 0, 32 );

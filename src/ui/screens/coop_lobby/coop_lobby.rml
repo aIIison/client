@@ -240,7 +240,7 @@
 	</div>
 	<div class="row spread header">
 		<div class="row" style="gap: 20dp;">
-			<div class="button small" data-event-click="leave()"><img src="../../theme/icons/chevron-left.tga"/><span data-if="in_session">Leave</span><span data-if="!in_session">Back</span></div>
+			<div class="button small" data-event-click="leave()"><img src="../../theme/icons/chevron-left.tga"/><span>{{ in_session ? 'Leave' : 'Back' }}</span></div>
 			<div class="column" style="gap: 2dp;">
 				<span class="title-m">Coop lobby</span>
 				<span class="body-s text-4">{{ status }}</span>
@@ -292,10 +292,8 @@
 
 		<div class="card lobby">
 			<div class="column" style="gap: 4dp;">
-				<span class="eyebrow" data-if="role == 0">No lobby yet</span>
-				<span class="eyebrow" data-if="role == 1">You host</span>
-				<span class="eyebrow" data-if="role == 2">You joined</span>
-				<span class="lobby-map" data-if="lobby_map != ''">{{ lobby_map }}</span>
+				<span class="eyebrow">{{ role == 1 ? 'You host' : role == 2 ? 'You joined' : 'No lobby yet' }}</span>
+				<span class="lobby-map swap" data-class-hidden="lobby_map == ''">{{ lobby_map }}</span>
 				<span class="status-line">{{ status }}</span>
 			</div>
 
@@ -303,14 +301,13 @@
 				<div class="player">
 					<span class="player-name">You</span>
 					<span class="tag swap" data-class-hidden="!campaign || !you_reset">Progress reset</span>
-					<span class="tag" data-if="you_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
+					<span class="tag swap" data-class-hidden="!you_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
 				</div>
 				<div class="player" data-class-empty="!has_partner">
-					<span class="player-name" data-if="has_partner">{{ partner }}</span>
-					<span class="player-name" data-if="!has_partner">Waiting for a partner</span>
+					<span class="player-name">{{ has_partner ? partner : 'Waiting for a partner' }}</span>
 					<span class="tag swap" data-class-hidden="!campaign || !has_partner || partner_reset != 1">Progress reset</span>
-					<span class="tag" data-if="partner_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
-					<span class="tag" data-if="has_partner &amp;&amp; !partner_ready">Getting ready</span>
+					<span class="tag swap" data-class-hidden="!partner_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
+					<span class="tag swap" data-class-hidden="!has_partner || partner_ready">Getting ready</span>
 				</div>
 			</div>
 
@@ -327,7 +324,7 @@
 					<span class="eyebrow">Invite a friend</span>
 					<div class="row" style="gap: 8dp;">
 						<div class="button small" data-event-click="invite_overlay()">Steam overlay<span class="kbd">I</span></div>
-						<div class="button small" data-if="steam" data-event-click="refresh()">Refresh<span class="kbd">R</span></div>
+						<div class="button small swap" data-class-hidden="!steam" data-event-click="refresh()">Refresh<span class="kbd">R</span></div>
 					</div>
 				</div>
 				<div class="friends swap" data-class-hidden="friends.size == 0">
@@ -340,14 +337,14 @@
 						<div class="button small" data-event-click="invite(entry.index)">Invite</div>
 					</div>
 				</div>
-				<span class="caption text-5" data-if="friends.size == 0">No friend online: invite through the Steam overlay</span>
+				<span class="caption text-5 swap" data-class-hidden="friends.size != 0">No friend online: invite through the Steam overlay</span>
 			</div>
 
 			<div class="row actions">
-				<div class="button primary" data-if="role == 0 || phase == 4" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Create lobby<span class="kbd on-accent">Enter</span></div>
-				<div class="button primary" data-if="role == 1 &amp;&amp; phase != 4" data-class-disabled="!can_start" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Start<span class="kbd on-accent">Enter</span></div>
-				<div class="button primary disabled" data-if="role == 2">Waiting for the host</div>
-				<div class="button" data-if="in_session" data-event-click="leave()">Leave lobby</div>
+				<div class="button primary swap" data-class-hidden="role != 0 &amp;&amp; phase != 4" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Create lobby<span class="kbd on-accent">Enter</span></div>
+				<div class="button primary swap" data-class-hidden="role != 1 || phase == 4" data-class-disabled="!can_start" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Start<span class="kbd on-accent">Enter</span></div>
+				<div class="button primary disabled swap" data-class-hidden="role != 2">Waiting for the host</div>
+				<div class="button swap" data-class-hidden="!in_session" data-event-click="leave()">Leave lobby</div>
 			</div>
 		</div>
 	</div>

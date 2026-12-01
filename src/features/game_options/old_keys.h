@@ -36,8 +36,6 @@ namespace p2sr::game_options {
 	    { "console_key", 0, "toggleconsole" },
 	};
 
-	inline constexpr std::size_t old_key_count{ sizeof( old_keys ) / sizeof( old_keys[ 0 ] ) };
-
 	// moves every old key setting that still holds a key into a game bind
 	// through sources' m_binding and m_command, and saves the config when
 	// one was cleared. only once the game has run its config (which starts

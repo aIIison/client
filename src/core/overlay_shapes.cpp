@@ -45,7 +45,7 @@ namespace p2sr {
 			return result;
 		}
 
-		bool add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour ) noexcept {
+		bool add_line( triangle_sink_t& sink, float x0, float y0, float x1, float y1, float width, std::uint32_t colour, const line_depth_t* depth ) noexcept {
 			if( !sink.room( line_triangles ) )
 				return false;
 
@@ -69,9 +69,14 @@ namespace p2sr {
 			const float         offsets[ 4 ]{ -half - feather, -half, half, half + feather };
 			const std::uint32_t clear = colour & 0x00FFFFFFu;
 			const std::uint32_t colours[ 4 ]{ clear, colour, colour, clear };
-			const auto          at = [ & ]( bool end, int level ) -> shape_vertex_t {
-                return end ? shape_vertex_t{ end_x + nx * offsets[ level ], end_y + ny * offsets[ level ], colours[ level ], 0.0f, 0.0f }
-				                    : shape_vertex_t{ start_x + nx * offsets[ level ], start_y + ny * offsets[ level ], colours[ level ], 0.0f, 0.0f };
+			// a world edge: its depth at either end, and pixels along it
+			// from where it starts.
+			const float start_z = depth ? depth->m_from : 0.0f, end_z = depth ? depth->m_to : 0.0f;
+			const float edge  = depth ? 1.0f : 0.0f;
+			const float along = depth ? length + width : 0.0f;
+			const auto  at    = [ & ]( bool end, int level ) -> shape_vertex_t {
+                return end ? shape_vertex_t{ end_x + nx * offsets[ level ], end_y + ny * offsets[ level ], end_z, colours[ level ], along, edge }
+				               : shape_vertex_t{ start_x + nx * offsets[ level ], start_y + ny * offsets[ level ], start_z, colours[ level ], 0.0f, edge };
 			};
 			for( int level = 0; level < 3; ++level ) {
 				sink.add( at( false, level ), at( false, level + 1 ), at( true, level + 1 ) );
@@ -110,7 +115,7 @@ namespace p2sr {
 			}
 		}
 
-		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill, std::uint32_t border, float border_width ) noexcept {
+		bool add_shape( triangle_sink_t& sink, const edge_point_t* points, std::size_t count, std::uint32_t fill, std::uint32_t border, float border_width, float depth ) noexcept {
 			const bool bordered = border_width > 0.0f && ( border >> 24 ) != 0;
 			if( !points || count < 3 || !sink.room( shape_triangles( count, bordered ) ) )
 				return false;
@@ -129,9 +134,9 @@ namespace p2sr {
 			const std::uint32_t edge  = bordered ? border : fill;
 			const auto          ring  = [ & ]( std::size_t point, float offset, std::uint32_t colour ) -> shape_vertex_t {
                 const edge_point_t& at = points[ point % count ];
-                return { at.m_x + at.m_nx * offset, at.m_y + at.m_ny * offset, colour, 0.0f, 0.0f };
+                return { at.m_x + at.m_nx * offset, at.m_y + at.m_ny * offset, depth, colour, 0.0f, 0.0f };
 			};
-			const shape_vertex_t centre{ centre_x, centre_y, fill, 0.0f, 0.0f };
+			const shape_vertex_t centre{ centre_x, centre_y, depth, fill, 0.0f, 0.0f };
 			for( std::size_t point = 0; point < count; ++point ) {
 				const std::size_t next = point + 1;
 				sink.add( centre, ring( point, inset, fill ), ring( next, inset, fill ) );

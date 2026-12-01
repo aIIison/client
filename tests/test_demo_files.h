@@ -44,10 +44,10 @@ namespace p2sr::tests {
 
 	// a packet or sign-on frame: two command infos (the first's view
 	// origin at +4), two sequence numbers, then a body of body_size bytes.
-	inline void add_packet( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick, const vector_t& eye, std::int32_t body_size ) {
+	inline void add_packet( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick, const vector_t& origin, std::int32_t body_size ) {
 		add_frame( bytes, command, tick );
 		std::uint8_t info[ 2 * 76 ]{ };
-		std::memcpy( info + 4, &eye, sizeof( eye ) );
+		std::memcpy( info + 4, &origin, sizeof( origin ) );
 		bytes.insert( bytes.end( ), info, info + sizeof( info ) );
 		add_int( bytes, 1 );
 		add_int( bytes, 2 );

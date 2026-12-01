@@ -1,6 +1,5 @@
 #include "trigger_tools.h"
 
-#include "game_options/game_options_model.h"
 #include "run_mode/run_mode.h"
 #include "screen_input.h"
 #include "settings/settings_keys.h"
@@ -215,9 +214,9 @@ namespace p2sr::triggers {
 
 			const std::int32_t code    = settings::key_from_ui( key );
 			const char*        binding = tools.m_sources.m_binding && code != settings::key_none ? tools.m_sources.m_binding( tools.m_sources.m_context, code ) : nullptr;
-			if( key == ui_key::escape || game_options::bind_has( binding, "p2sr_trigger edit" ) )
+			if( key == ui_key::escape || settings::bind_has( binding, "p2sr_trigger edit" ) )
 				tools.close( );
-			else if( game_options::bind_has( binding, "p2sr_trigger zone" ) )
+			else if( settings::bind_has( binding, "p2sr_trigger zone" ) )
 				tools.drop_zone( );
 		} );
 

@@ -560,6 +560,15 @@ namespace p2sr {
 		return false;
 	}
 
+	bool UiBackend::DrawScene( void* context, const screen_frame_t& frame ) {
+		auto* backend = static_cast< UiBackend* >( context );
+		if( !backend->m_attached.load( std::memory_order_acquire ) )
+			return false;
+
+		const std::unique_lock lock{ backend->m_frame_mutex, std::try_to_lock };
+		return lock.owns_lock( ) && backend->m_render && backend->m_render->draw_scene_shapes( frame.m_vertices.data( ), frame.m_triangles );
+	}
+
 	// true when the traced screen (trace_presents) was drawn fully opaque.
 	bool UiBackend::draw( std::int32_t width, std::int32_t height ) {
 		if( !m_attached.load( std::memory_order_acquire ) )
@@ -567,7 +576,8 @@ namespace p2sr {
 
 		// the fast path: nothing queued and nothing on screen.
 		const bool has_commands = m_has_commands.load( std::memory_order_acquire );
-		if( !has_commands && !visible( ) && m_input_head.load( std::memory_order_acquire ) == m_input_tail.load( std::memory_order_relaxed ) )
+		if( !has_commands && !visible( ) && m_input_head.load( std::memory_order_acquire ) == m_input_tail.load( std::memory_order_relaxed ) &&
+		    !( m_screen_lines && m_screen_lines->pending( ) ) )
 			return false;
 
 		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };
@@ -610,13 +620,18 @@ namespace p2sr {
 		apply_input( );
 		apply_dirty( );
 		expire_toasts( );
-		// the world drawing shows even with every document hidden.
-		std::size_t           triangle_count = 0;
-		std::size_t           label_count    = 0;
-		const shape_vertex_t* triangles      = m_screen_lines ? m_screen_lines->read( triangle_count ) : nullptr;
-		const screen_label_t* labels         = m_screen_lines ? m_screen_lines->labels( label_count ) : nullptr;
+		// the world drawing shows even with every document hidden: drawn
+		// against the scene's depth already (in_scene), only its picture and
+		// labels are left.
+		bool                  in_scene       = false;
+		const screen_frame_t* lines          = m_screen_lines ? m_screen_lines->present( in_scene ) : nullptr;
+		const shape_vertex_t* triangles      = lines && !in_scene ? lines->m_vertices.data( ) : nullptr;
+		const std::size_t     triangle_count = triangles ? lines->m_triangles : 0;
+		const screen_label_t* labels         = lines ? lines->m_labels.data( ) : nullptr;
+		const std::size_t     label_count    = lines ? lines->m_label_count : 0;
+		const bool            scene          = in_scene && lines->m_triangles != 0;
 		const bool            documents      = visible( );
-		if( !documents && triangle_count == 0 && label_count == 0 )
+		if( !documents && triangle_count == 0 && label_count == 0 && !scene )
 			return false;
 
 		// only a test run waiting for a capture times the frame.
@@ -642,6 +657,8 @@ namespace p2sr {
 				const auto duration = std::chrono::duration_cast< std::chrono::microseconds >( std::chrono::steady_clock::now( ) - started ).count( );
 				m_backdrop_us.store( static_cast< std::uint32_t >( duration ), std::memory_order_relaxed );
 			}
+			if( scene )
+				m_render->composite_scene( );
 			m_render->draw_shapes( triangles, triangle_count, 0 );
 			m_world_labels.draw( *m_render, labels, label_count, height );
 			if( documents )

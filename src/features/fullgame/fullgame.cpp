@@ -395,9 +395,7 @@ namespace p2sr::fullgame {
 		// came during the load, else from here on the guest's own until it does.
 		if( m_following && m_state == timer::timer_state_t::running ) {
 			const bool host = m_follow_set && std::strcmp( m_follow_map, m_map ) == 0;
-			m_count_ticks   = host ? m_follow_ticks : m_ticks;
-			m_count_tick    = host ? m_follow_tick : tick;
-			m_counting      = true;
+			follow_count( host ? m_follow_ticks : m_ticks, host ? m_follow_tick : tick );
 		}
 
 		// a run that a rule started before the level did counts from its
@@ -456,7 +454,17 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_coop_resume( std::int32_t tick ) {
-		m_resumed = true;
+		const bool first = !m_resumed;
+		m_resumed        = true;
+		if( first )
+			m_resume_tick = tick;
+
+		// a followed level held for its resume counts from here on, unless the host's resume came first.
+		if( m_following ) {
+			if( first && m_state == timer::timer_state_t::running && m_in_level && !m_transitioned )
+				follow_count( m_count_ticks, m_count_tick );
+			return;
+		}
 		if( m_transitioned || !coop_rules( ) )
 			return;
 
@@ -558,6 +566,22 @@ namespace p2sr::fullgame {
 		return m_count_ticks + ( tick > m_count_tick ? tick - m_count_tick : 0 );
 	}
 
+	// the guest's own resume may never come when the game can't fire it.
+	bool Timer::follow_holds( ) const noexcept {
+		return m_following && m_category->m_coop && !m_challenge_mode && coop_events( );
+	}
+
+	// a host count from before the level's resume (its level start) counts
+	// from the resume, where the host's time stood still until.
+	void Timer::follow_count( std::int32_t ticks, std::int32_t tick ) {
+		const bool hold = follow_holds( );
+		m_count_ticks   = ticks;
+		m_count_tick    = hold && m_resumed ? std::max( tick, m_resume_tick ) : tick;
+		m_counting      = !hold || m_resumed;
+		if( !m_counting )
+			m_ticks = ticks;
+	}
+
 	void Timer::start( std::int32_t tick ) {
 		// a start rule only starts a run that isn't going (SAR's START): a
 		// death or a save reload on the first map fires it again. starting
@@ -651,9 +675,15 @@ namespace p2sr::fullgame {
 		if( m_state != timer::timer_state_t::running )
 			return false;
 
-		// the category's start time at the start tick, on the map the host started on.
+		// the category's start time at the start tick, on the map the host
+		// started on. the host's run counts from there: a coop course starts
+		// at the host's resume, any other run after it.
 		m_in_level  = in_level;
 		m_following = true;
+		if( m_in_level ) {
+			m_resumed     = true;
+			m_resume_tick = tick;
+		}
 		return follow_level( m_level_ticks, tick, m_category->m_first_map );
 	}
 
@@ -665,13 +695,22 @@ namespace p2sr::fullgame {
 		m_follow_ticks = ticks;
 		m_follow_tick  = tick;
 		copy_text( m_follow_map, map );
-		if( m_in_level && !m_transitioned && std::strcmp( m_follow_map, m_map ) == 0 ) {
-			m_count_ticks = ticks;
-			m_count_tick  = tick;
-			m_counting    = true;
-		}
+		if( m_in_level && !m_transitioned && std::strcmp( m_follow_map, m_map ) == 0 )
+			follow_count( ticks, tick );
 
 		return true;
+	}
+
+	bool Timer::follow_resume( std::int32_t ticks, std::int32_t tick, const char* map ) {
+		if( m_state != timer::timer_state_t::running || !m_following )
+			return false;
+
+		// the host's resume is the level's, whenever the guest's own comes.
+		if( m_in_level && !m_transitioned && std::strcmp( map, m_map ) == 0 ) {
+			m_resumed     = true;
+			m_resume_tick = tick;
+		}
+		return follow_level( ticks, tick, map );
 	}
 
 	bool Timer::follow_split( const char* name, std::int32_t ticks ) {

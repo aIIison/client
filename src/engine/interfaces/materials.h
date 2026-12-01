@@ -1,6 +1,7 @@
 #pragma once
 
 #include "interface.h"
+#include "module.h"
 
 #include <cstdint>
 #include <cstring>
@@ -168,8 +169,17 @@ namespace p2sr::sdk {
 			return call_virtual< ICallQueue* >( this, get_call_queue_slot );
 		}
 
-		Address GetCallQueueAddress( ) const noexcept {
-			return method( get_call_queue_slot );
+		// whether get_call_queue_slot is one of the two getters above in
+		// module (the material system), so calling it is safe.
+		bool CallQueueKnown( const Module& module ) const noexcept {
+			const Address function = method( get_call_queue_slot );
+			if( !module.contains( function, 7 ) )
+				return false;
+
+			const auto* bytes     = function.as< const std::uint8_t* >( );
+			const bool  queued    = bytes[ 0 ] == 0x8d && bytes[ 1 ] == 0x81 && bytes[ 6 ] == 0xc3;
+			const bool  immediate = bytes[ 0 ] == 0x33 && bytes[ 1 ] == 0xc0 && bytes[ 2 ] == 0xc3;
+			return queued || immediate;
 		}
 
 		Address BindAddress( ) const noexcept {

@@ -99,17 +99,17 @@ namespace p2sr::practice {
 		static void on_mode( void* context, const mode_changed_event_t& event );
 		static void on_map( void* context, const map_loaded_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
-		static void on_save_key( void* context );
-		static void on_load_key( void* context );
-		static void on_savestate_save_key( void* context );
-		static void on_savestate_load_key( void* context );
-		static void on_segment_key( void* context );
-		static void on_noclip_key( void* context );
-		static void on_timescale_key( void* context );
-		static void on_loop_key( void* context );
-		static void on_split_loop_key( void* context );
+		static void save_bookmark_action( void* context );
+		static void load_bookmark_action( void* context );
+		static void save_savestate_action( void* context );
+		static void load_savestate_action( void* context );
+		static void restart_segment_action( void* context );
+		static void noclip_action( void* context );
+		static void timescale_action( void* context );
+		static void loop_bookmarks_action( void* context );
+		static void loop_splits_action( void* context );
 		// an action's message: the console, and a toast the player sees.
-		static void key_say( void* context, const char* line );
+		static void action_say( void* context, const char* line );
 
 		// whether the tool may act now; says why not through print.
 		bool allowed( feature_t row, const char* tool, print_fn_t print, void* context ) const;
@@ -119,20 +119,20 @@ namespace p2sr::practice {
 		bool load_bookmark( std::size_t slot, print_fn_t print, void* context );
 		bool save_savestate( std::size_t slot, print_fn_t print, void* context );
 		bool load_savestate( std::size_t slot, print_fn_t print, void* context );
-		// stop_control names the key that ends the loop, for the player.
+		// stop_control names the bind that ends the loop, for the player.
 		bool start_segment( const segment_t& segment, const char* stop_control, print_fn_t print, void* context );
 		// the loop between the zone rules named start and end (or the
 		// SplitZones choices) of the map's split set.
 		bool start_split_segment( const char* start, const char* end, print_fn_t print, void* context );
 		// the map's split zones for the Loop start split and Loop end split
-		// choices; read from disk, so only on a map load or a key press.
+		// choices; read from disk, so only on a map load or an action.
 		void         refresh_zones( const char* map );
 		bool         to_segment_start( );
 		void         stop_segment( );
 		setting_id_t find_or_add( const setting_info_t& info );
-		// the bookmark the Save and Load keys use, 1 to 9.
+		// the bookmark the save and load actions use, 1 to 9.
 		std::size_t bookmark_slot( ) const noexcept;
-		// the savestate the Save and Load savestate keys use, 1 to 9.
+		// the savestate the save and load savestate actions use, 1 to 9.
 		std::size_t savestate_slot( ) const noexcept;
 
 		practice_sources_t m_sources{ };

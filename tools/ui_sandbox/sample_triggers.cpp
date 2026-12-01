@@ -147,6 +147,11 @@ namespace p2sr::sandbox {
 
 		m_width  = static_cast< float >( width );
 		m_height = static_cast< float >( height );
-		m_draw->frame( m_lines.get( ), camera( m_width, m_height ), m_width, m_height );
+		// the sandbox has no scene depth: every frame is drawn whole.
+		screen_frame_t* frame = m_lines->begin( );
+		if( !frame )
+			return;
+		m_draw->frame( *frame, camera( m_width, m_height ), m_width, m_height );
+		m_lines->publish( frame );
 	}
 }

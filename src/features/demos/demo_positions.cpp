@@ -1,5 +1,6 @@
 #include "demo_positions.h"
 
+#include "demo_reader.h"
 #include "demos.h"
 #include "files.h"
 
@@ -22,35 +23,6 @@ namespace p2sr::demos {
 
 		constexpr std::size_t command_info_bytes{ 76 };  // flags, then view origin and angles for two views
 		constexpr std::size_t command_infos{ 2 };        // one per split-screen slot
-
-		// a cursor over the file that refuses to read past its end.
-		struct reader_t {
-			const std::uint8_t* m_bytes;
-			std::size_t         m_size;
-			std::size_t         m_offset;
-
-			bool skip( std::size_t count ) noexcept {
-				if( count > m_size - m_offset )
-					return false;
-				m_offset += count;
-				return true;
-			}
-
-			template < typename value_t >
-			bool read( value_t& value ) noexcept {
-				if( sizeof( value_t ) > m_size - m_offset )
-					return false;
-				std::memcpy( &value, m_bytes + m_offset, sizeof( value_t ) );
-				m_offset += sizeof( value_t );
-				return true;
-			}
-
-			// an int32 length, then that many bytes.
-			bool skip_body( ) noexcept {
-				std::int32_t length{ };
-				return read( length ) && length >= 0 && skip( static_cast< std::size_t >( length ) );
-			}
-		};
 	}
 
 	bool read_positions( const std::uint8_t* bytes, std::size_t size, std::vector< demo_position_t >& positions ) {

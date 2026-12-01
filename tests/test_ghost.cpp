@@ -296,14 +296,14 @@ namespace p2sr::tests {
 			auto                draw = std::make_unique< WorldDraw >( );
 			const vector_t      trail[ 3 ]{ { -10, 0, 0 }, { -20, 0, 0 }, { -30, 0, 0 } };
 			const view_matrix_t view{ { { 0, -1, 0, 0 }, { 0, 0, 1, -40 }, { 1, 0, 0, 200 }, { 1, 0, 0, 200 } } };  // 200 units in front, looking along x
-			auto                lines = std::make_unique< ScreenLines >( );
+			auto                frame = std::make_unique< screen_frame_t >( );
 			draw_ghost( *draw, { 0, 0, 0 }, { 0, 90, 0 }, trail, 3, 1.0f );
 			const std::size_t shapes = draw->count( );
 			// it fades in over the first frames.
-			draw->frame( lines.get( ), view, 1280, 720, 0.0 );
-			draw->frame( lines.get( ), view, 1280, 720, 0.2 );
-			std::size_t           triangles = 0;
-			const shape_vertex_t* vertices  = lines->read( triangles );
+			draw->frame( *frame, view, 1280, 720, 0.0 );
+			draw->frame( *frame, view, 1280, 720, 0.2 );
+			std::size_t           triangles = frame->m_triangles;
+			const shape_vertex_t* vertices  = frame->m_vertices.data( );
 			// two capsules (the body with the two triangles where its outline
 			// goes from one end's circle to the other's, the head a ball) and
 			// four ribbons (three of trail, the beam).
@@ -311,8 +311,8 @@ namespace p2sr::tests {
 
 			draw->clear( draw_layer_t::ghost );
 			draw_ghost( *draw, { 0, 0, 0 }, { 0, 0, 0 }, nullptr, 0, 0.5f );
-			draw->frame( lines.get( ), view, 1280, 720, 0.21 );
-			vertices = lines->read( triangles );
+			draw->frame( *frame, view, 1280, 720, 0.21 );
+			triangles = frame->m_triangles;
 			// half as solid: the rim's alpha halves.
 			std::uint32_t most = 0;
 			for( std::size_t index = 0; index < triangles * 3; ++index )

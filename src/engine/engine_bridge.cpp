@@ -164,6 +164,10 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   engine bridge  %s", bridge_state_text( state( ) ) );
 		print( context, line );
 		print_coop_status( print, context );
+		if( m_scene_depth.installed( ) ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]   world overlay  against the scene's depth (%u frames drawn so, %u whole)", m_scene_depth.drawn( ), m_scene_depth.whole( ) );
+			print( context, line );
+		}
 		if( const std::uint64_t steam_id = local_steam_id( ) ) {
 			std::snprintf( line, sizeof( line ), "[p2sr]   steam id       %llu", static_cast< unsigned long long >( steam_id ) );
 			print( context, line );
@@ -291,6 +295,13 @@ namespace p2sr {
 		}
 		install_server( );
 		install_coop( );
+		// the world overlay against the scene's depth (#408); without it the
+		// UI draws the overlay whole over the picture.
+		if( m_screen_lines && m_signatures ) {
+			const char* problem{ };
+			if( !m_scene_depth.install( m_modules, *m_signatures, m_material_system, m_screen_lines, &SceneFrame, this, problem ) && problem )
+				add_problem( problem );
+		}
 
 		update_availability( );
 		set_state( bridge_state_t::running );
@@ -556,6 +567,25 @@ namespace p2sr {
 		return true;
 	}
 
+	screen_frame_t* EngineBridge::SceneFrame( void* context ) {
+		// one projection a frame: a second view (split screen) adds none.
+		auto* bridge = static_cast< EngineBridge* >( context );
+		if( !bridge->m_world_draw.busy( ) || !bridge->m_screen_lines || bridge->m_scene_frame == bridge->m_frame )
+			return nullptr;
+
+		view_matrix_t matrix{ };
+		float         width = 0, height = 0;
+		if( !bridge->view( matrix, width, height ) )
+			return nullptr;
+		screen_frame_t* frame = bridge->m_screen_lines->begin( );
+		if( !frame )
+			return nullptr;
+
+		bridge->m_world_draw.frame( *frame, matrix, width, height );
+		bridge->m_scene_frame = bridge->m_frame;
+		return frame;
+	}
+
 	bool EngineBridge::view( view_matrix_t& matrix, float& width, float& height ) const noexcept {
 		if( !m_engine_client || m_hooks_removed )
 			return false;
@@ -737,6 +767,7 @@ namespace p2sr {
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
 		m_demo_folder[ 0 ] = '\0';
 		m_save_redirect.remove( );
+		m_scene_depth.remove( );
 		remove_save_search_paths( );
 		m_asset_mounts.remove( );
 		m_file_system = nullptr;
@@ -908,14 +939,25 @@ namespace p2sr {
 
 		m_events->dispatch( frame_event_t{ m_frame++, frame_time, m_game_state } );
 
-		// world drawing: one branch with nothing drawn.
+		// world drawing: one branch with nothing drawn. while the 3D views
+		// reach the scene depth's call, the shapes are projected there, with
+		// each view's own matrix (SceneFrame); while they don't (a load, the
+		// menu, no call found), here, and drawn whole over the picture.
 		if( m_debug_draw && m_game_state->m_map[ 0 ] )
 			debug_draw_frame( );
 		if( m_world_draw.busy( ) && m_screen_lines ) {
-			view_matrix_t matrix{ };
-			float         width = 0, height = 0;
-			if( view( matrix, width, height ) )
-				m_world_draw.frame( m_screen_lines, matrix, width, height );
+			const std::uint32_t views = m_scene_depth.views( );
+			m_scene_quiet             = views != m_scene_views ? 0 : ( m_scene_quiet < 2 ? m_scene_quiet + 1 : 2 );
+			m_scene_views             = views;
+			view_matrix_t   matrix{ };
+			float           width = 0, height = 0;
+			screen_frame_t* frame = !m_scene_depth.installed( ) || m_scene_quiet >= 2 ? m_screen_lines->begin( ) : nullptr;
+			if( frame && view( matrix, width, height ) ) {
+				m_world_draw.frame( *frame, matrix, width, height );
+				m_screen_lines->publish( frame );
+			} else if( frame ) {
+				m_screen_lines->release( frame );
+			}
 		}
 	}
 

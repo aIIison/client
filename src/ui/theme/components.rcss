@@ -58,6 +58,11 @@
 	transition: opacity 0.12s quadratic-out;
 }
 
+/* a button keeps its own colour transitions while it fades. */
+.button.swap {
+	transition: opacity background-color border-color color 0.12s quadratic-out;
+}
+
 .reveal.hidden,
 .swap.hidden {
 	display: none;

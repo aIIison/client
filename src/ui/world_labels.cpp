@@ -310,10 +310,10 @@ namespace p2sr {
 					const float          x0 = pen + found->m_left, y0 = baseline - found->m_top;
 					const float          x1 = x0 + found->m_width, y1 = y0 + found->m_height;
 					const shape_vertex_t corners[ 4 ]{
-					    { x0, y0, colour, found->m_u0, found->m_v0 },
-					    { x1, y0, colour, found->m_u1, found->m_v0 },
-					    { x1, y1, colour, found->m_u1, found->m_v1 },
-					    { x0, y1, colour, found->m_u0, found->m_v1 },
+					    { x0, y0, 0.0f, colour, found->m_u0, found->m_v0 },
+					    { x1, y0, 0.0f, colour, found->m_u1, found->m_v0 },
+					    { x1, y1, 0.0f, colour, found->m_u1, found->m_v1 },
+					    { x0, y1, 0.0f, colour, found->m_u0, found->m_v1 },
 					};
 					sink.add( corners[ 0 ], corners[ 1 ], corners[ 2 ] );
 					sink.add( corners[ 0 ], corners[ 2 ], corners[ 3 ] );

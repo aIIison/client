@@ -35,27 +35,6 @@ namespace p2sr {
 		}
 	}
 
-	bool fixes_supported( ) noexcept {
-		// the load rows need only the console, so the fixes start on every OS;
-		// the signature fixes stay unavailable where signatures_supported( ) is false.
-		return true;
-	}
-
-	bool signatures_supported( ) noexcept {
-		// one primary signature per fix; any of them means the OS has a port.
-		const game::fixes_signatures_t& signatures = game::portal2_fixes_signatures( );
-		const char* const               primary[]{ signatures.frame_complete, signatures.shadow_manager, signatures.flashlight_bucket_flush,
-		                                           signatures.xinput_get_state_call, signatures.world_occluder_count, signatures.current_view_id_store,
-		                                           signatures.globals_frame, signatures.split_view_player, signatures.surface_draw_panel_in_3d,
-		                                           signatures.materials_end_frame };
-		for( const char* signature : primary ) {
-			if( signature )
-				return true;
-		}
-
-		return false;
-	}
-
 	Fixes::~Fixes( ) {
 		remove( );
 	}
@@ -63,7 +42,7 @@ namespace p2sr {
 	bool Fixes::start( Events& events, const host_t& host ) {
 		if( m_started )
 			return true;
-		if( m_instance || !fixes_supported( ) )
+		if( m_instance )
 			return false;
 
 		m_events        = &events;
@@ -175,11 +154,6 @@ namespace p2sr {
 		require( m_ugc_download_guard.install( m_modules ),
 		         game::portal2_fixes_signatures( ).ugc_workshop_update ? "ugc_download_guard: neither the game's workshop update nor its download-finished handler was found on this build; workshop maps download and a big one can stop the game"
 		                                                               : "ugc_download_guard: not ported to this OS yet (#364); workshop maps download and a big one can stop the game" );
-
-		if( !signatures_supported( ) ) {
-			require( false, "performance fixes: no signatures for this OS yet (#100); only the load rows install" );
-			return;
-		}
 
 		m_device = find_dxvk_device( m_modules );
 

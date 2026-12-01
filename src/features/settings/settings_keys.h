@@ -2,10 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // key settings hold the engine's key code (ButtonCode_t). These map the UI's
 // key events to those codes and the codes to names, without the engine or
-// RmlUi headers.
+// RmlUi headers, and read the bind strings those keys run.
 namespace p2sr::settings {
 	// "no key": a key setting that isn't bound.
 	inline constexpr std::int32_t key_none{ 0 };
@@ -45,4 +46,10 @@ namespace p2sr::settings {
 	// the code the engine names so ("SPACE", "mwheeldown"), ignoring case;
 	// key_none for none.
 	std::int32_t key_named( const char* name ) noexcept;
+
+	// whether a bind holds the command as one of its ';'-separated parts.
+	bool bind_has( const char* bind, const char* command ) noexcept;
+
+	// the bind without that part; empty when nothing else was in it.
+	std::string bind_without( const char* bind, const char* command );
 }

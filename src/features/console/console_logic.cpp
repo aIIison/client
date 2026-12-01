@@ -27,16 +27,6 @@ namespace p2sr::console {
 				++length;
 			return length;
 		}
-
-		bool starts_without_case( const std::string& name, const char* word, std::size_t length ) noexcept {
-			if( name.size( ) < length )
-				return false;
-			for( std::size_t at = 0; at < length; ++at ) {
-				if( lowercase( name[ at ] ) != lowercase( word[ at ] ) )
-					return false;
-			}
-			return true;
-		}
 	}
 
 	// ---- LineEditor -----------------------------------------------------------------
@@ -325,7 +315,7 @@ namespace p2sr::console {
 		std::size_t count{ };
 		if( typed[ length ] ) {
 			for( const command_entry_t& entry : m_entries ) {
-				if( entry.m_name.size( ) == length && starts_without_case( entry.m_name, typed, length ) ) {
+				if( entry.m_name.size( ) == length && starts_without_case( entry.m_name.c_str( ), typed, length ) ) {
 					out[ count++ ] = &entry;
 					break;
 				}
@@ -334,11 +324,11 @@ namespace p2sr::console {
 		}
 
 		for( const command_entry_t& entry : m_entries ) {
-			if( count < max && starts_without_case( entry.m_name, typed, length ) )
+			if( count < max && starts_without_case( entry.m_name.c_str( ), typed, length ) )
 				out[ count++ ] = &entry;
 		}
 		for( const command_entry_t& entry : m_entries ) {
-			if( count < max && !starts_without_case( entry.m_name, typed, length ) && contains_without_case( entry.m_name.c_str( ), typed ) )
+			if( count < max && !starts_without_case( entry.m_name.c_str( ), typed, length ) && contains_without_case( entry.m_name.c_str( ), typed ) )
 				out[ count++ ] = &entry;
 		}
 		return count;
