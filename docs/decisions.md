@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · A fullgame run's time is its demos' time
+**Decision:** the rules time a run by its demos, so the fullgame timer must count exactly the
+ticks the run's demos hold from the start rule, not a few more per load.
+**Means:** [#412](https://github.com/aIIison/client/issues/412): the extra ticks were at each
+level's start, not its end. A recording started in a level counts from the full update it asks
+for, 4 to 10 ticks after the level start, and nothing records the ticks before. The engine
+bridge now fires `demo_start` when the recording counts its first tick (the recorder's
+`SetSignonState`, docs/re/engine_events.md), with that tick, and the timer counts a level from
+the later of its start and its demo's first tick. The live time holds still for those few ticks
+instead of stepping back. `tests/game/fullgame_demos.ps1` checks the match in the game.
+
 ### 2026-12-01 · maintainer · p2boost's DXVK is an option loaded from the client folder
 **Decision:** p2boost's tested DXVK build becomes a setting that is off by default and not yet
 approved for runs. It is loaded at start from the client's own folder before the game would load

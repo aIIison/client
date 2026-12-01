@@ -4,6 +4,10 @@
 
 namespace p2sr::sdk {
 
+	// SIGNONSTATE_FULL in the public SDK's const.h: the client has the
+	// full game state and runs.
+	inline constexpr int signon_state_full{ 6 };
+
 	// VEngineClient015: screen size, client count, key bindings, level and
 	// demo state, and console commands. Portal 2 has one slot more than the Alien Swarm SDK
 	// between IsDrawingLoadingImage and GetLevelName, and one fewer again

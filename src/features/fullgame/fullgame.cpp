@@ -5,6 +5,7 @@
 #include "game_maps.h"
 #include "text.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -192,6 +193,11 @@ namespace p2sr::fullgame {
 		                   events.add_listener< level_end_event_t >(
 		                       []( void* context, const level_end_event_t& event ) {
 			                       static_cast< Timer* >( context )->on_level_end( event.m_tick );
+		                       },
+		                       this ) &&
+		                   events.add_listener< demo_start_event_t >(
+		                       []( void* context, const demo_start_event_t& event ) {
+			                       static_cast< Timer* >( context )->on_demo_start( event.m_tick );
 		                       },
 		                       this ) &&
 		                   events.add_listener< mode_changed_event_t >(
@@ -415,6 +421,16 @@ namespace p2sr::fullgame {
 		}
 	}
 
+	void Timer::on_demo_start( std::int32_t tick ) {
+		// the rules time a run by its demos, and a recording that begins with
+		// the level has its first tick a few ticks after the level start (the
+		// recorder waits for a full update): those ticks are in no demo, so
+		// the level counts from the demo's first tick. a followed run is the
+		// host's time.
+		if( m_state == timer::timer_state_t::running && !m_following && m_in_level && tick > m_level_base )
+			m_level_base = tick;
+	}
+
 	void Timer::on_mode( run_mode_t mode ) {
 		// a run that touched practice mode is never a PB.
 		m_practice_mode = mode == run_mode_t::practice;
@@ -448,7 +464,9 @@ namespace p2sr::fullgame {
 			m_extra_seconds += frame_time;
 		m_load_tail = false;
 
-		m_ticks = m_level_ticks + ( m_in_level ? elapsed( state.m_tick ) : 0 ) + extra_ticks( );
+		// the live time holds still rather than step back when a level's
+		// count moves to its demo's first tick (on_demo_start).
+		m_ticks = std::max( m_ticks, m_level_ticks + ( m_in_level ? elapsed( state.m_tick ) : 0 ) + extra_ticks( ) );
 	}
 
 	std::int32_t Timer::elapsed( std::int32_t tick ) const noexcept {
