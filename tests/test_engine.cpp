@@ -963,18 +963,19 @@ namespace p2sr::tests {
 			return buttons.ready( ) && buttons.releases( ) == expected;
 		}
 
-		// #208: only a savestate's files in the game's save folder move to the
-		// client's folder; the game's own saves, the level state files and
-		// anything else keep their names.
+		// #208, #393: only a savestate's or a run save's files in the game's
+		// save folder move to the client's folders; the game's own saves, the
+		// level state files and anything else keep their names.
 		bool test_save_redirect_names( ) {
-			const char* folder = "C:/data/savestates";
+			const char* folder    = "C:/data/savestates";
+			const char* run_saves = "C:/data/saves";
 			char        out[ SaveRedirect::max_path ];
 			const auto  moved = [ & ]( const char* name, const char* expected ) {
-                return redirect_save_name( name, folder, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
+                return redirect_save_name( name, folder, run_saves, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
 			};
 			const auto kept = [ & ]( const char* name ) {
 				copy_text( out, "untouched" );
-				return !redirect_save_name( name, folder, out, sizeof( out ) ) && std::strcmp( out, "untouched" ) == 0;
+				return !redirect_save_name( name, folder, run_saves, out, sizeof( out ) ) && std::strcmp( out, "untouched" ) == 0;
 			};
 			const bool savestates = moved( "SAVE\\76561198000000000\\p2sr_savestate_1.sav", "C:/data/savestates/p2sr_savestate_1.sav" ) &&
 			                        moved( "save/76561198000000000/P2SR_SAVESTATE_9.tga", "C:/data/savestates/P2SR_SAVESTATE_9.tga" ) &&
@@ -986,8 +987,35 @@ namespace p2sr::tests {
 			                    kept( "C:/data/savestates/p2sr_savestate_1.sav" ) && kept( "//DEFAULT_WRITE_PATH" ) && kept( "" ) && kept( nullptr );
 			// a name that wouldn't fit is left alone too.
 			char       small[ 16 ];
-			const bool fits = !redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", folder, small, sizeof( small ) );
-			return savestates && others && fits && !redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", "", out, sizeof( out ) );
+			const bool fits = !redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", folder, run_saves, small, sizeof( small ) );
+			return savestates && others && fits && !redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", "", "", out, sizeof( out ) );
+		}
+
+		// #393: the Vault and Container Ride saves go to the run saves'
+		// folder, also while savestates are off (no savestates folder), and
+		// only under exactly their names.
+		bool test_run_save_redirect_names( ) {
+			const char* run_saves = "C:/data/saves";
+			char        out[ SaveRedirect::max_path ];
+			const auto  moved = [ & ]( const char* name, const char* expected ) {
+                return redirect_save_name( name, nullptr, run_saves, out, sizeof( out ) ) && std::strcmp( out, expected ) == 0;
+			};
+			const auto kept = [ & ]( const char* name ) {
+				copy_text( out, "untouched" );
+				return !redirect_save_name( name, nullptr, run_saves, out, sizeof( out ) ) && std::strcmp( out, "untouched" ) == 0;
+			};
+			const bool run = moved( "SAVE\\76561198000000000\\p2sr_vault.sav", "C:/data/saves/p2sr_vault.sav" ) &&
+			                 moved( "save/76561198000000000/P2SR_VAULT.TGA", "C:/data/saves/P2SR_VAULT.TGA" ) &&
+			                 moved( "//DEFAULT_WRITE_PATH/SAVE/76561198000000000/p2sr_containerride.sav", "C:/data/saves/p2sr_containerride.sav" ) &&
+			                 moved( "//MOD\\Save\\p2sr_ContainerRide.sav", "C:/data/saves/p2sr_ContainerRide.sav" ) && moved( "SAVE/1/p2sr_vault", "C:/data/saves/p2sr_vault" );
+			const bool others = kept( "SAVE\\76561198000000000\\vault.sav" ) && kept( "SAVE\\76561198000000000\\containerridesave.sav" ) &&
+			                    kept( "SAVE\\76561198000000000\\p2sr_vault2.sav" ) && kept( "SAVE\\76561198000000000\\p2sr_vault_old.sav" ) &&
+			                    kept( "SAVE\\76561198000000000\\p2sr_savestate_1.sav" ) && kept( "SAVE\\76561198000000000\\sp_a1_intro1.HL1" ) && kept( "maps/p2sr_vault.sav" ) &&
+			                    kept( "p2sr_vault.sav" ) && kept( "SAVE\\1\\2\\p2sr_vault.sav" );
+			// with no run saves' folder only savestates move.
+			const bool savestates_only = !redirect_save_name( "SAVE/1/p2sr_vault.sav", "C:/data/savestates", nullptr, out, sizeof( out ) ) &&
+			                             redirect_save_name( "SAVE/1/p2sr_savestate_1.sav", "C:/data/savestates", nullptr, out, sizeof( out ) );
+			return run && others && savestates_only;
 		}
 
 		// the redirect's slots: known on Windows (docs/re/practice.md), and
@@ -1048,6 +1076,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "save_redirect_names", test_save_redirect_names },
+		    { "run_save_redirect_names", test_run_save_redirect_names },
 		    { "save_redirect_slots", test_save_redirect_slots },
 		    { "functor_abi", test_functor_abi },
 		    { "bridge_slots", test_bridge_slots },

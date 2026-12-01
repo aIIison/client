@@ -1,6 +1,6 @@
 # Practice tools
 
-Task 3.6 (#97), savestates #208. Format: [README](README.md).
+Task 3.6 (#97), savestates #208, run saves #393. Format: [README](README.md).
 
 Bookmarks, noclip, timescale and segment loops add no signature, slot or hook of their own.
 They use the engine bridge's teleport (`CBaseEntity::Teleport`, see [coop.md](coop.md) and #91)
@@ -88,12 +88,29 @@ unavailable and there's no player-only fallback.
 
 The practice tools save and load savestate N with the game's own `save p2sr_savestate_N` and
 `load p2sr_savestate_N`. The engine bridge (`src/engine/save_redirect.cpp`, installed by
-`EngineBridge::redirect_savestates`) hooks six `IFileSystem` slots. Each hook rewrites a name
+`EngineBridge::redirect_saves`) hooks six `IFileSystem` slots. Each hook rewrites a name
 only when it is a file in the game's save folder whose name starts with `p2sr_savestate_`:
 `[//<path id>/]SAVE<sep>[<digits><sep>]p2sr_savestate_<anything>`, either slash, `SAVE` in any
 case (`redirect_save_name`). Such a name becomes `<user data>/savestates/<file>`. Every other
 name passes through untouched. That includes the game's own saves and the level state files a
 save packs.
+
+The run saves (#393) use the same hooks. A single player run may start from the Vault save or
+the Container Ride save; the client keeps them as `p2sr_vault` and `p2sr_containerride`
+(`vault_save_name`, `container_ride_save_name` in `save_redirect.h`). A file in the game's save
+folder named exactly one of those, then an extension or nothing (`p2sr_vault.sav`,
+`p2sr_vault.tga`), becomes `<user data>/saves/<file>`. The game's own `vault.sav` and any
+other name keep theirs. Savestate names follow the `savestates` row (`practice_only`); the run
+saves don't, since they only move where a file lives, so they are redirected in run mode too.
+The redirect is installed at the first frame whatever the row says.
+
+Verified in game (Windows, `tests/game/vault_save_redirect.ps1`, a hidden test copy): in run
+mode, with the `savestates` row off, `save p2sr_vault` on `sp_a1_intro1` (after
+`map_wants_save_disable 0`, since the intro turns saving off) wrote `p2sr_vault.sav` and `.tga`
+into the user data's `saves` folder. After `disconnect`, `load p2sr_vault` logged "Loading game
+from SAVE\<steam id>\p2sr_vault.sav..." and loaded `sp_a1_intro1`. The test profile's `SAVE`
+folder only ever held `sp_a1_intro1.hl1` to `.hl3`; the install's `SAVE` folder (only listed:
+names, sizes and times) was the same before and after.
 
 ### How the save and load name their files
 
@@ -149,7 +166,7 @@ save packs.
     constructor `0x100113f0` copies the name with `g_pMemAlloc`, so the hook's stack buffer
     may go once the call returns.
 - **Used by:** `SaveRedirect::install` (`src/engine/save_redirect.cpp`), through
-  `EngineBridge::redirect_savestates`, for the `savestates` row (#208).
+  `EngineBridge::redirect_saves`, for the `savestates` row (#208) and the run saves (#393).
 - **Signature (Windows):** n/a, interface slots. `file_system_open_ex_slot = 71`,
   `file_system_remove_file_slot = 18`, `file_system_rename_file_slot = 19`,
   `file_system_async_write_slot = 79` (`src/engine/signatures_windows.cpp`).
@@ -213,9 +230,10 @@ save packs.
 ### The search path
 
 The file system writes only under one of its search paths' roots
-([engine_events.md](engine_events.md), the `0x10003950` check). So `redirect_savestates` first
-adds `<user data>/savestates` at the tail with the path ID `P2SR_SAVESTATES`
-(`VFileSystem017` slot 10, the same call the demo recorder uses). It takes the path out again,
+([engine_events.md](engine_events.md), the `0x10003950` check). So `redirect_saves` first
+adds `<user data>/savestates` at the tail with the path ID `P2SR_SAVESTATES`, and
+`<user data>/saves` with `P2SR_SAVES` (`VFileSystem017` slot 10, the same call the demo
+recorder uses). It takes the paths out again,
 with slot 11, when the hooks come out. At the tail every game folder is searched first, so the
 folder can't shadow a game file.
 
@@ -231,4 +249,5 @@ The save's screenshot (`p2sr_savestate_N.tga`) takes the savestate's name, so it
 ### Linux
 
 Unavailable until #351. The slot fields are 0 in `src/engine/signatures_linux.cpp`, so
-`EngineBridge::savestates_supported` is false and the row says so in `p2sr_status`.
+`EngineBridge::save_redirect_supported` is false; the `savestates` row says so in `p2sr_status`,
+and so does a line for the run saves, which then stay off too.
