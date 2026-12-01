@@ -113,8 +113,9 @@ namespace p2sr {
 			std::vector< demo_t > found( 64 );
 			const std::size_t     count = client.m_store.demos( map, found.data( ), found.size( ) );
 			for( std::size_t index = 0; index < count; ++index ) {
+				// a fullgame run's PB demos (in their run's folder) are no chamber's.
 				const demo_t& demo = found[ index ];
-				if( !demo.m_pb )
+				if( !demo.m_pb || std::strchr( demo.m_file, '/' ) )
 					continue;
 
 				char            time[ 24 ];

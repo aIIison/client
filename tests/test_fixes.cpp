@@ -1034,30 +1034,54 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// #193: the download-finished handler's Windows signature against
-		// client.dll build 23973718 (docs/re/steam_ugc.md), none on Linux yet
-		// (#364); the row is on by default, allowed in runs and served by
-		// Fixes; and the room test passes a small download and fails one no
-		// 32-bit process can hold twice.
-		bool test_ugc_download_guard( ) {
+		// #193, #382: the two Windows signatures against client.dll build
+		// 23973718 (docs/re/steam_ugc.md), none on Linux yet (#364); the row
+		// is on by default, allowed in runs and served by Fixes.
+		bool test_ugc_download_signatures( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			// the handler at 0x10416100, up to its GetUGCDetails slot.
-			static constexpr std::uint8_t handler[]{ 0x55, 0x8b, 0xec, 0x81, 0xec, 0x20, 0x02, 0x00, 0x00, 0x80, 0x7d, 0x0c, 0x00, 0x56, 0x57, 0x8b, 0x7d, 0x08, 0x8b, 0xf1,
-			                                         0x0f, 0x85, 0xf9, 0x02, 0x00, 0x00, 0x83, 0x3f, 0x01, 0x0f, 0x85, 0xf0, 0x02, 0x00, 0x00, 0xa1, 0xc0, 0xb0, 0x92, 0x10,
-			                                         0x53, 0x33, 0xdb, 0xc7, 0x45, 0x0c, 0xff, 0xff, 0xff, 0xff, 0x89, 0x5d, 0xec, 0x89, 0x5d, 0xf0, 0x3b, 0xc3, 0x74, 0x08,
-			                                         0x8b, 0x48, 0x28, 0x89, 0x4d, 0xfc, 0xeb, 0x05, 0x89, 0x5d, 0xfc, 0x8b, 0xcb, 0x8b, 0x01, 0x8b, 0x40, 0x68 };
-			const bool                    on_windows = matches_recorded( game.ugc_download_finished, handler, sizeof( handler ) ) && game.ugc_download_finished_prologue == 9 &&
-			                        game.ugc_download_result == 0 && game.ugc_download_size == 0x14 && game.ugc_download_name == 0x18;
-			const bool on_linux = !game.ugc_download_finished;
+			// the workshop manager's update at 0x10416e60, whole.
+			static constexpr std::uint8_t update[]{ 0x56, 0x8b, 0xf1, 0x80, 0xbe, 0x44, 0x01, 0x00, 0x00, 0x00, 0x75, 0x0b, 0x8d, 0x8e,
+			                                        0x10, 0x01, 0x00, 0x00, 0xe8, 0x49, 0xea, 0xff, 0xff, 0x8d, 0x4e, 0x70, 0x5e, 0xe9 };
+			// the finished handler at 0x10416100, up to its GetUGCDetails slot.
+			static constexpr std::uint8_t finished[]{ 0x55, 0x8b, 0xec, 0x81, 0xec, 0x20, 0x02, 0x00, 0x00, 0x80, 0x7d, 0x0c, 0x00, 0x56, 0x57, 0x8b, 0x7d, 0x08, 0x8b, 0xf1,
+			                                          0x0f, 0x85, 0xf9, 0x02, 0x00, 0x00, 0x83, 0x3f, 0x01, 0x0f, 0x85, 0xf0, 0x02, 0x00, 0x00, 0xa1, 0xc0, 0xb0, 0x92, 0x10,
+			                                          0x53, 0x33, 0xdb, 0xc7, 0x45, 0x0c, 0xff, 0xff, 0xff, 0xff, 0x89, 0x5d, 0xec, 0x89, 0x5d, 0xf0, 0x3b, 0xc3, 0x74, 0x08,
+			                                          0x8b, 0x48, 0x28, 0x89, 0x4d, 0xfc, 0xeb, 0x05, 0x89, 0x5d, 0xfc, 0x8b, 0xcb, 0x8b, 0x01, 0x8b, 0x40, 0x68 };
+			const bool                    on_windows = matches_recorded( game.ugc_workshop_update, update, sizeof( update ) ) && game.ugc_workshop_update_prologue == 10 &&
+			                        matches_recorded( game.ugc_download_finished, finished, sizeof( finished ) ) && game.ugc_download_finished_prologue == 9;
+			const bool on_linux = !game.ugc_workshop_update && !game.ugc_download_finished;
 			if( on_windows == on_linux )
 				return false;
 
 			const auto& row = feature_info( feature_t::ugc_download_guard );
-			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
-			    !fixes_row( static_cast< std::size_t >( feature_t::ugc_download_guard ) ) )
+			return row.m_default == 1 && row.m_maximum == 1 && row.m_run_status == run_status_t::allowed && row.m_group == feature_group_t::client &&
+			       fixes_row( static_cast< std::size_t >( feature_t::ugc_download_guard ) );
+		}
+
+		// #382: the paused update wins over the finished handler, which only
+		// drops downloads in the fallback, with the row on, and leaves one
+		// Steam already failed to the game; p2sr_status names the mode.
+		bool test_ugc_download_guard( ) {
+			if( ugc_guard_mode( true, false ) != ugc_guard_mode_t::paused || ugc_guard_mode( true, true ) != ugc_guard_mode_t::paused ||
+			    ugc_guard_mode( false, true ) != ugc_guard_mode_t::dropped || ugc_guard_mode( false, false ) != ugc_guard_mode_t::off )
 				return false;
 
-			return ugc_download_fits( 1024 * 1024 ) && !ugc_download_fits( 0x7ff00000ull ) && !ugc_download_fits( 0xfffffff0ull );
+			if( !ugc_drop_finished( ugc_guard_mode_t::dropped, true, false ) || ugc_drop_finished( ugc_guard_mode_t::dropped, false, false ) ||
+			    ugc_drop_finished( ugc_guard_mode_t::dropped, true, true ) || ugc_drop_finished( ugc_guard_mode_t::paused, true, false ) ||
+			    ugc_drop_finished( ugc_guard_mode_t::off, true, false ) )
+				return false;
+
+			char text[ 64 ]{ };
+			ugc_guard_status( ugc_guard_mode_t::paused, 0, text, sizeof( text ) );
+			if( std::strcmp( text, "workshop sync paused, nothing downloads" ) != 0 )
+				return false;
+
+			ugc_guard_status( ugc_guard_mode_t::dropped, 3, text, sizeof( text ) );
+			if( std::strcmp( text, "fallback, 3 finished downloads dropped unread" ) != 0 )
+				return false;
+
+			ugc_guard_status( ugc_guard_mode_t::off, 0, text, sizeof( text ) );
+			return text[ 0 ] == '\0';
 		}
 
 		// a marked load, an unmarked one (an elevator), the CM timer landing
@@ -1194,6 +1218,7 @@ namespace p2sr::tests {
 		    { "fixes_sar_chat_filter", test_sar_chat_filter },
 		    { "fixes_say_text2_text", test_say_text2_text },
 		    { "fixes_coop_hud", test_coop_hud },
+		    { "fixes_ugc_download_signatures", test_ugc_download_signatures },
 		    { "fixes_ugc_download_guard", test_ugc_download_guard },
 		};
 	}

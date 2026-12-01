@@ -14,6 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Workshop maps don't download while the client runs
+**Decision:** for now the game fetches no workshop map at all while the client runs. Dropping
+only the downloads too big for memory (the entry on #193 below) still let Steam download every
+subscribed map and the game read the small ones; the stock game's background sync is stopped
+where it starts its downloads instead, with dropping every finished download as the fallback
+when that place isn't found. This replaces #193's size check.
+**Means:** [#382](https://github.com/aIIison/client/issues/382): the `ugc_download_guard` row
+(same id, on by default, `allowed`, no Settings switch, like the other fixes that only correct
+the game) holds the game's workshop manager, whose per-frame update runs every details query
+and every download the sync queues: the queues are never worked, so Steam is asked for nothing.
+When that update isn't found it falls back to handing the game every finished download as
+failed, so nothing downloaded is read. `p2sr_status` names the active mode, and the row's help
+says workshop maps are paused while the client runs. docs/re/steam_ugc.md has the sync and the signatures; Linux follows in
+[#364](https://github.com/aIIison/client/issues/364).
+
 ### 2026-12-01 · maintainer · Release packages come from a version tag, as a draft
 **Decision:** testers install from packages built by CI rather than building the client. A
 version tag is the one source of the version; the release is created as a draft that a

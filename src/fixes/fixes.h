@@ -48,7 +48,7 @@ namespace p2sr {
 
 	// a row Fixes owns and Fixes::apply reads: every performance row, and
 	// hold_fov (#210), hold_viewmodel_fov (#248), hide_coop_score and
-	// hide_sar_chat (#335) and ugc_download_guard (#193), fixes that aren't
+	// hide_sar_chat (#335) and ugc_download_guard (#193, #382), fixes that aren't
 	// about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
