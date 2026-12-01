@@ -322,18 +322,19 @@ namespace p2sr::tests {
 			const float half  = fade.opacity( 10.0 + length * 0.5 );
 			if( fade.opacity( 10.0 ) != 0.0f || fade.done( 10.0 + length * 0.5 ) || std::fabs( half - 0.75f ) > 1e-4f || early <= 0.0f || early >= half )
 				return false;
-			if( !fade.done( 10.0 + length ) || fade.opacity( 10.0 + length ) != 1.0f || fade.opacity( 99.0 ) != 1.0f )
+			if( !fade.done( 10.0 + length + 1e-9 ) || fade.opacity( 10.0 + length + 1e-9 ) != 1.0f || fade.opacity( 99.0 ) != 1.0f )
 				return false;
 
 			// closing: from 1 down to 0 in the full time.
 			fade.start( 0.0f, 20.0 );
-			if( fade.opacity( 20.0 ) != 1.0f || std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || !fade.done( 20.0 + length ) || fade.opacity( 20.0 + length ) != 0.0f )
+			if( fade.opacity( 20.0 ) != 1.0f || std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || !fade.done( 20.0 + length + 1e-9 ) || fade.opacity( 20.0 + length + 1e-9 ) != 0.0f )
 				return false;
 
 			// opened again halfway through closing: from 0.25, in 0.75 of the time.
 			fade.start( 1.0f, 20.0 + length * 0.5 );
 			const double end = 20.0 + length * 0.5 + length * 0.75;
-			if( std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || fade.done( end - 1e-6 ) || !fade.done( end ) || fade.opacity( end ) != 1.0f )
+			// (end is a hair later: x87 and SSE round the sum differently.)
+			if( std::fabs( fade.opacity( 20.0 + length * 0.5 ) - 0.25f ) > 1e-4f || fade.done( end - 1e-6 ) || !fade.done( end + 1e-9 ) || fade.opacity( end + 1e-9 ) != 1.0f )
 				return false;
 
 			// a fade to where it already is ends at once.
