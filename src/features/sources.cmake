@@ -59,4 +59,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/coop/coop_link.cpp
   src/features/console/console.cpp
   src/features/console/console_logic.cpp
+  src/features/modpacks/modpack_files.cpp
+  src/features/modpacks/modpack_scan.cpp
+  src/features/modpacks/modpacks.cpp
+  src/features/modpacks/modpacks_page.cpp
+  src/features/modpacks/vpk.cpp
 )

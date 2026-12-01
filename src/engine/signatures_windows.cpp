@@ -90,6 +90,12 @@ namespace p2sr::game {
 			signatures.file_system_base_offset           = 4;
 			signatures.base_file_system_size_slot        = 6;
 			signatures.base_file_system_file_exists_slot = 10;
+
+			// docs/re/modpacks.md.
+			signatures.file_system_add_vpk_file_slot     = 110;
+			signatures.file_system_remove_vpk_file_slot  = 111;
+			signatures.file_system_async_finish_all_slot = 44;
+			signatures.material_system_reload_files_slot = 131;
 			return signatures;
 		}
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "asset_mounts.h"
 #include "bridge_logic.h"
 #include "console_capture.h"
 #include "console_commands.h"
@@ -104,6 +105,16 @@ namespace p2sr {
 		void set_savestates_enabled( bool enabled ) noexcept {
 			m_save_redirect.set_savestates_enabled( enabled );
 		}
+
+		// modpacks (#230, docs/re/modpacks.md): the file system's VPK list
+		// and the material system's reloads, reached once the engine is up
+		// (from the first frame event on). null when the file system or the
+		// material system wasn't found, or before the engine is up; the
+		// slots' absence on an OS is asset_mounts_supported. game thread only.
+		AssetMounts* asset_mounts( );
+
+		// the modpack slots are known on this OS.
+		bool asset_mounts_supported( ) const noexcept;
 
 		// stops the current recording, whoever started it; nothing when none runs.
 		void stop_recording( );
@@ -494,6 +505,7 @@ namespace p2sr {
 		char                     m_savestate_folder[ 260 ]{ };  // the search paths redirect_saves added
 		char                     m_run_save_folder[ 260 ]{ };
 		SaveRedirect             m_save_redirect;
+		AssetMounts              m_asset_mounts;  // the modpacks' VPKs, out before the file system goes
 		std::ptrdiff_t           m_seconds_offset{ };
 		std::ptrdiff_t           m_sad_horn_offset{ };
 

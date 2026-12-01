@@ -237,6 +237,10 @@ namespace p2sr {
 		// service they use. their page goes with them.
 		m_mods_screen.remove( );
 		m_mods.stop( );
+		// the modpacks' page asks them; their worker stops. the bridge, gone
+		// above, took their VPKs out while the file system was loaded.
+		m_modpacks_page.remove( );
+		m_modpacks.remove( );
 		// the game options pages sit in Settings' navigation like the Mods page.
 		m_game_options.remove( );
 
@@ -409,6 +413,8 @@ namespace p2sr {
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
 		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
+		m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
+		m_modpacks_page.refresh( );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -417,6 +423,8 @@ namespace p2sr {
 			m_settings.close( );
 		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( mods::ModsScreen::screen_id ) )
 			m_mods_screen.close( );
+		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( modpacks::ModpacksPage::screen_id ) )
+			m_modpacks_page.close( );
 		if( !feature_active( feature_t::settings_screen ) && m_game_options.showing( ) )
 			m_game_options.close( );
 
