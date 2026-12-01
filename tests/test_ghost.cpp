@@ -148,6 +148,29 @@ namespace p2sr::tests {
 			}
 		};
 
+		// a local attempt's samples are the player's origin, the feet, whether
+		// standing or ducked: recorded as they are, with no eye offset (#430).
+		bool test_local_feet( ) {
+			const TempFolder folder{ "ghost_feet" };
+			rig_t            rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+			for( const bool ducked : { false, true } ) {
+				rig.m_state.m_player.m_position.m_z = ducked ? 160.0f : 100.0f;
+				rig.m_state.m_player.m_ducked       = ducked;
+				rig.attempt( 1000, ducked ? 20 : 30, true );  // the second is faster, so it replaces the first
+				std::string             bytes;
+				ghost_header_t          header{ };
+				std::vector< sample_t > samples;
+				std::string             error;
+				if( !read_file( ghost_path( folder.path( ), "sp_a1_intro3", "cm" ), bytes ) || !read_ghost( bytes, header, samples, error ) || samples.empty( ) ||
+				    !near( samples.front( ).m_position.m_z, rig.m_state.m_player.m_position.m_z ) || !near( samples.back( ).m_position.m_z, rig.m_state.m_player.m_position.m_z ) )
+					return false;
+			}
+			return true;
+		}
+
 		// a PB becomes the ghost and its file; a slower or reset attempt
 		// doesn't replace it; a faster one does; the next start loads it.
 		bool test_pb_ghost( ) {
@@ -232,14 +255,15 @@ namespace p2sr::tests {
 		}
 
 		// a board run's demo as a ghost (#360): ticks from its first position,
-		// feet under the eye, facing the way it moves; a repeated tick and a
-		// standstill add nothing new.
+		// standing where the demo's view origin is (the player's origin, the
+		// feet, at any height: #430), facing the way it moves; a repeated tick
+		// and a standstill add nothing new.
 		bool test_demo_samples( ) {
-			const demos::demo_position_t positions[]{ { 100, { 0, 0, 64 } }, { 102, { 0, 20, 64 } }, { 102, { 5, 5, 5 } }, { 104, { 0, 20, 64 } }, { 106, { -20, 20, 128 } } };
+			const demos::demo_position_t positions[]{ { 100, { 0, 0, 100 } }, { 102, { 0, 20, 100 } }, { 102, { 5, 5, 5 } }, { 104, { 0, 20, 100 } }, { 106, { -20, 20, 164 } } };
 			std::vector< sample_t >      samples;
 			const std::size_t            count = demo_samples( positions, 5, samples );
-			const bool                   made  = count == 4 && samples[ 0 ].m_tick == 0 && samples[ 3 ].m_tick == 6 && near( samples[ 0 ].m_position.m_z, 0.0f ) &&
-			                  near( samples[ 3 ].m_position.m_z, 64.0f ) && near( samples[ 1 ].m_position.m_y, 20.0f );
+			const bool                   made  = count == 4 && samples[ 0 ].m_tick == 0 && samples[ 3 ].m_tick == 6 && near( samples[ 0 ].m_position.m_z, 100.0f ) &&
+			                  near( samples[ 3 ].m_position.m_z, 164.0f ) && near( samples[ 1 ].m_position.m_y, 20.0f );
 			const bool facing = near( samples[ 0 ].m_angles.m_y, 90.0f ) && near( samples[ 1 ].m_angles.m_y, 90.0f ) && near( samples[ 2 ].m_angles.m_y, 180.0f ) &&
 			                    near( samples[ 3 ].m_angles.m_y, 180.0f ) && near( samples[ 0 ].m_angles.m_x, 0.0f );
 			const bool empty = demo_samples( nullptr, 0, samples ) == 0 && samples.empty( );
@@ -391,6 +415,7 @@ namespace p2sr::tests {
 		    { "ghost format", test_format },
 		    { "ghost replay", test_replay },
 		    { "ghost pb", test_pb_ghost },
+		    { "ghost local feet", test_local_feet },
 		    { "ghost rules", test_ghost_rules },
 		};
 	}
