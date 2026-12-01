@@ -13,7 +13,11 @@ param(
     [string]$Game = '',
     [int]$TimeoutSeconds = 300,
     # keep the run's user data folder (logs) for a look afterwards
-    [switch]$KeepData
+    [switch]$KeepData,
+    # use this user data folder instead of a new one, and keep it: two runs
+    # that share it check what lasts across a game restart. a folder of the
+    # test's own, never the player's.
+    [string]$DataFolder = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,9 +38,17 @@ if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 no
 
 # the client's user data for this run only: its log holds the result, and
 # the player's own data folder is never touched.
-$data = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-data-" + [guid]::NewGuid().ToString('N'))
+if ($DataFolder) {
+    $KeepData = $true
+    $data = $DataFolder
+} else {
+    $data = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-data-" + [guid]::NewGuid().ToString('N'))
+}
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
+$data = (Resolve-Path -LiteralPath $data).Path
 $log = Join-Path $data 'logs/test.log'
+# a reused folder holds the last run's result; this run writes its own.
+Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
 $gameArgs = @('-p2sr_data', $data, '-p2sr_test', $scriptPath)
 # a profile folder of its own, so two runs on one machine never delete each other's.
 $job = 'game-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)

@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The client remembers both fields of view across restarts
+**Decision:** the game forgets the field of view every time it starts, so the client remembers
+it. The portal gun field of view is remembered the same way.
+**Means:** [#249](https://github.com/aIIison/client/issues/249) /
+[#301](https://github.com/aIIison/client/pull/301): while `hold_fov` and `hold_viewmodel_fov`
+are on, the client keeps `cl_fov` and `cl_viewmodelfov` in its own config (`game_options.fov`
+and `game_options.viewmodel_fov`, not shown in Settings) and sets them again when the game has
+started. The game's `config.cfg` is never written. `scripts/game_test.ps1 -DataFolder` lets two
+test runs share one user data folder, for checks across a restart.
 ### 2026-12-01 · maintainer · The HUD editor's info bar keeps out of the way
 **Decision:** the HUD layout editor's info bar must never stop an element from being placed,
 or seen, in the part of the screen it covers.
