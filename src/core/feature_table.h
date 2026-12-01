@@ -100,6 +100,8 @@ namespace p2sr {
 		load_uncap,
 		// the game's workshop downloads, paused (#193, #382, appended row)
 		ugc_download_guard,
+		// p2boost's tested DXVK, loaded from the client folder at start (#383, appended row)
+		newer_dxvk,
 
 		count
 	};
@@ -164,6 +166,7 @@ namespace p2sr {
 	    { "hide_sar_chat", 1, 1, "keep the sync messages a partner's SourceAutoRecord sends over chat out of the chat and the console; they still arrive", run_status_t::allowed, feature_group_t::client },
 	    { "load_uncap", 1, 1, "lift the frame cap (fps_max) while a level loads and put your value back when it's over", run_status_t::pending_approval, feature_group_t::performance },
 	    { "ugc_download_guard", 1, 1, "workshop maps are paused while the client runs: the game's background sync of your subscribed maps downloads nothing", run_status_t::allowed, feature_group_t::client },
+	    { "newer_dxvk", 0, 1, "render through DXVK 3.0.2, p2boost's tested build that comes with the client, instead of the game's older DXVK, from the next start; the game's own file stays as it is", run_status_t::pending_approval, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

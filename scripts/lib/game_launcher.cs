@@ -222,13 +222,16 @@ static class Child {
 	public static Process Start(string exe, string args, string workingDir, string desktop, out bool focusBlocked) {
 		var si = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)), desktop = desktop, flags = STARTF_USESHOWWINDOW, showWindow = SW_SHOWNOACTIVATE };
 		var env = new StringBuilder();
+		string dxvkLog = null;
 		foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables()) {
 			string key = (string)e.Key;
+			if (string.Equals(key, "DXVK_LOG_PATH", StringComparison.OrdinalIgnoreCase)) dxvkLog = (string)e.Value;
 			if (string.Equals(key, "VPROJECT", StringComparison.OrdinalIgnoreCase) || string.Equals(key, "DXVK_LOG_PATH", StringComparison.OrdinalIgnoreCase)) continue;
 			env.Append(key).Append('=').Append(e.Value).Append('\0');
 		}
-		// DXVK would write its log (portal2_d3d9.log) into the game folder, the working directory
-		env.Append("DXVK_LOG_PATH=none").Append('\0');
+		// DXVK would write its log (portal2_d3d9.log) into the game folder, the working directory,
+		// unless the caller names a folder (scripts/game_test.ps1: the run's logs/).
+		env.Append("DXVK_LOG_PATH=").Append(string.IsNullOrEmpty(dxvkLog) ? "none" : dxvkLog).Append('\0');
 		env.Append("VPROJECT=").Append(workingDir).Append('\0').Append('\0');
 		IntPtr block = Marshal.StringToHGlobalUni(env.ToString());
 		try {

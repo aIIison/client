@@ -20,24 +20,32 @@ namespace p2sr {
 	// load p2sr_savestate_<slot> through the game's own save and load (#208).
 	inline constexpr const char* savestate_prefix{ "p2sr_savestate_" };
 
-	// the redirected name for a file name the game's save or load passes to
-	// the file system: folder/<file> when name is a savestate's file in the
-	// game's save folder ("SAVE/<steam id>/p2sr_savestate_1.sav", either
-	// slash, any case, any extension, optionally after a "//<path id>/"
-	// prefix), true. false for every other name, and for a redirect that
-	// doesn't fit in size: the caller keeps the name, so the game's own
-	// saves, the level state files a save packs and every other file are
-	// untouched.
-	bool redirect_save_name( const char* name, const char* folder, char* out, std::size_t size ) noexcept;
+	// the run saves (#393): a single player run may start from the Vault
+	// save or the Container Ride save, which the client keeps under these
+	// names in <user data>/saves, never in the game's save folder. moving
+	// where a file lives changes no gameplay, so they work in run mode too.
+	inline constexpr const char* vault_save_name{ "p2sr_vault" };
+	inline constexpr const char* container_ride_save_name{ "p2sr_containerride" };
 
-	// keeps the client's savestates out of the game folder (#208,
-	// docs/re/practice.md): the game's save and load name a savestate's
+	// the redirected name for a file name the game's save or load passes to
+	// the file system, when name is a file in the game's save folder
+	// ("SAVE/<steam id>/<file>", either slash, any case, optionally after a
+	// "//<path id>/" prefix): savestates/<file> for a savestate's file
+	// (savestate_prefix, then anything), run_saves/<file> for a run save's
+	// (vault_save_name or container_ride_save_name, then an extension or
+	// nothing), true. a null or empty folder leaves its kind alone. false
+	// for every other name, and for a redirect that doesn't fit in size: the
+	// caller keeps the name, so the game's own saves (its vault.sav too),
+	// the level state files a save packs and every other file are untouched.
+	bool redirect_save_name( const char* name, const char* savestates, const char* run_saves, char* out, std::size_t size ) noexcept;
+
+	// keeps the client's savestates (#208) and run saves (#393) out of the
+	// game folder (docs/re/practice.md): the game's save and load name their
 	// files after the game's save folder, and these hooks on the file
 	// system's open, size, exists, rename, remove and asynchronous write
-	// give the file system the same file in the client's own folder instead.
-	// every other name passes through untouched. the hooks run on any thread
-	// the file system is called on; while switched off they cost one relaxed
-	// atomic load.
+	// give the file system the same file in the client's own folders
+	// instead. every other name passes through untouched. the hooks run on
+	// any thread the file system is called on.
 	class SaveRedirect {
 	public:
 		~SaveRedirect( );
@@ -45,11 +53,13 @@ namespace p2sr {
 		SaveRedirect( const SaveRedirect& )            = delete;
 		SaveRedirect& operator=( const SaveRedirect& ) = delete;
 
-		// folder is where savestates live; it must be a search path of the
-		// file system already, or it refuses to write there. false, with
+		// savestates and run_saves are the folders the two kinds live in;
+		// each must be a search path of the file system already, or it
+		// refuses to write there. run saves are redirected from now on,
+		// savestates while set_savestates_enabled( true ). false, with
 		// nothing hooked, when a slot is unknown on this OS or doesn't point
 		// into the file system's module.
-		bool install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures, const char* folder );
+		bool install( sdk::IFileSystem* file_system, const game::engine_signatures_t& signatures, const char* savestates, const char* run_saves );
 		void remove( );
 
 		bool installed( ) const noexcept {
@@ -57,9 +67,9 @@ namespace p2sr {
 		}
 
 		// whether savestate names are redirected; off, they reach the game's
-		// own save folder like any other save's.
-		void set_enabled( bool enabled ) noexcept {
-			m_enabled.store( enabled, std::memory_order_relaxed );
+		// own save folder like any other save's. run saves don't follow it.
+		void set_savestates_enabled( bool enabled ) noexcept {
+			m_savestates_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
 		static constexpr std::size_t max_path{ 260 };
@@ -72,10 +82,11 @@ namespace p2sr {
 		using size_fn_t        = unsigned( P2SR_THISCALL* )( void* self, const char* name, const char* path_id );
 		using exists_fn_t      = bool( P2SR_THISCALL* )( void* self, const char* name, const char* path_id );
 
-		// read on file system threads: the folder is written before the
-		// hooks go in and never changes while they are in.
-		static std::atomic_bool m_enabled;
-		static char             m_folder[ max_path ];
+		// read on file system threads: the folders are written before the
+		// hooks go in and never change while they are in.
+		static std::atomic_bool m_savestates_enabled;
+		static char             m_savestates[ max_path ];
+		static char             m_run_saves[ max_path ];
 
 		// the originals outlive remove( ): when another tool hooked on top of
 		// ours, our function stays in its chain and must keep forwarding.

@@ -69,6 +69,9 @@ if ($Installed) {
     $data = $runFolder
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
+# DXVK's own log (its version, the device it picked) goes with the client's,
+# never into the game folder.
+$gameEnvironment.DXVK_LOG_PATH = (Resolve-Path -LiteralPath (Join-Path $data 'logs')).Path
 $log = Join-Path $data 'logs/test.log'
 # a reused folder holds the last run's result; this run writes its own.
 Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue

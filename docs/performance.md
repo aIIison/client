@@ -133,6 +133,44 @@ The comparison p2boost made (above) needs a normal, visible start and is still t
 
 ## Performance changes
 
+### Newer DXVK (`newer_dxvk`)
+
+**Problem.** Portal 2 ships a 2020-era DXVK whose per-draw translation cost
+dominates CPU-bound scenes. GPU utilization stays low while the CPU feeds
+draws.
+
+**Change.** p2boost accepts exactly one replacement for the shipped binary:
+the official DXVK 3.0.2 x86 `d3d9.dll`
+(`44a2e749694128710cce3a545c954bd9d986dd6a8ea61bb08d931c2ef0190488`). p2boost
+swaps it into `bin\`; the client never touches the game folder (plan section 2),
+so it ships the same file in its own folder as `dxvk/dxvk_d3d9.dll` and loads it
+there (#383). `scripts/lib/dxvk.ps1` downloads the pinned release, checks the
+archive's and the DLL's hashes, and `scripts/install.ps1` and `scripts/package.ps1`
+copy it into the client folder with DXVK's license; it is never committed.
+
+The row is off by default, `pending_approval`, and in *Settings → Client →
+Performance* as *Newer DXVK*. It applies at the next start: the core reads it
+while `p2sr.exe` starts it, before `launcher.dll`, and loads
+`<client>/dxvk/dxvk_d3d9.dll` by full path. `shaderapivk.dll` imports
+`dxvk_d3d9.dll` by bare name, so when the engine loads it later the Windows
+loader binds that import to the module already loaded under that name and
+never opens `bin\dxvk_d3d9.dll` ([re/renderer.md](re/renderer.md#loading-a-different-dxvk-without-touching-the-game-folder)).
+From then on the row says whether this run renders through it (what the run
+badge reads), and the setting says what the next start loads; switching it in
+a session changes only the setting. If the file is missing or the loader
+refuses it, the game loads its own DXVK as usual and `p2sr_status` says why
+under `issues:`. A game that doesn't end up on the `-vulkan` renderer (the boot
+step always adds `-vulkan`, but `-noshaderapi` or gamepad UI mode with `-dx9`
+win) never loads shaderapivk, so neither DXVK runs, and the render hook's own
+line in `p2sr_status` says so. Windows only for now; Linux needs a DXVK-native
+build (#389).
+
+**Result (p2boost's measurement).** Split-screen lobby: 2.03x frame rate
+(3.94 → 1.94 ms mean) with GPU busy time unchanged, so the whole saving is CPU
+translation cost. A light 1400 FPS scene is unchanged. The client loads the
+byte-identical file, so these numbers stand; no new bench was run.
+
+### Multicore rendering (`multicore`)
 
 **Problem.** `mat_queue_mode -1` (the default) already selects queued
 multithreaded rendering on any CPU with two or more physical cores
@@ -712,5 +750,7 @@ save 1–2%.
   (`math_types.h`, `projected_frustum.*`), D3D9 helpers
   (`d3d9_util.h`) and `display_hooks.h`. Only the fixes use them.
 - `src/core/client.cpp` and `client_status.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
+- `src/boot/bundled_dxvk.*`, `Client::install_bundled_dxvk` (`client_engine.cpp`) and
+  `scripts/lib/dxvk.ps1`: `newer_dxvk`.
 - `tests/test_fixes.cpp`: p2boost's tests for the exact algorithms and the
   signature shapes.

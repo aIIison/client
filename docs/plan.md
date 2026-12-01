@@ -285,9 +285,10 @@ each fix is one class, one feature-table row, signature-checked and fail-closed.
   `allowed` one by one as verifiers approve them.
 - **Measured, not assumed.** p2boost's benchmark harness (`bench.ps1`) is ported to run on both
   OSes. Any new fix comes with numbers, the same way p2boost's do.
-- **DXVK upgrade.** p2boost's tested DXVK build becomes an option (Wave 4) that the boot binary
-  loads from the client folder at runtime, before the game asks for its own copy. The game's
-  `bin/dxvk_d3d9.dll` is never replaced (see "The game install is never modified").
+- **DXVK upgrade.** p2boost's tested DXVK build (3.0.2) is an option, *Newer DXVK* (#383): the
+  core loads it from the client folder while `p2sr.exe` starts, before `launcher.dll` and so
+  before the game asks for its own copy. The game's `bin/dxvk_d3d9.dll` is never replaced (see
+  "The game install is never modified"). Windows first; Linux in #389.
 
 ---
 
