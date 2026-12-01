@@ -27,6 +27,19 @@ unpause with `gameui_hide`, and Next chamber and Back leave the map, which ends 
 attempt's demo at the game timer's finish, and Watch demo plays that file.
 `tests/game/cm_finish.ps1` checks the pause, the demo and Watch demo.
 
+### 2026-12-01 · maintainer · Loads run uncapped
+**Decision:** like SourceAutoRecord, the client lifts the frame cap while a level loads and puts
+the player's own cap back once the load is over, however it ends. It is on by default, as one of
+the performance fixes still waiting for verifier approval.
+**Means:** [#355](https://github.com/aIIison/client/issues/355): a `load_uncap` row in the
+performance group (on, `pending_approval`, *Settings → Client → Performance*). While a load runs
+`fps_max` is 0; the player's exact value comes back on the first frame after it, in a level or at
+the menu, when the row goes off and when the game shuts down. `fps_max` isn't archived, so no
+config the game writes holds the 0 (docs/re/loads.md). Like the other fixes, it doesn't stop a
+run from counting. The maintainer knows from experience that it makes loads faster, so it
+ships without a load-time benchmark (the entry below); unit tests and one hidden game test
+cover the restore.
+
 ### 2026-12-01 · maintainer · Spend as little time as possible; test just enough
 **Decision:** everything should take the least time it can. Testing stays necessary, but only
 as much as it takes to show a change works; long series of runs and benchmarks for something

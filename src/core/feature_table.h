@@ -96,6 +96,8 @@ namespace p2sr {
 		// the game's coop score panel and SAR's chat sync lines (#335, appended rows)
 		hide_coop_score,
 		hide_sar_chat,
+		// fps_max lifted while a level loads (#355, appended row)
+		load_uncap,
 
 		count
 	};
@@ -158,6 +160,7 @@ namespace p2sr {
 	    { "hold_viewmodel_fov", 1, 1, "keep the portal gun field of view you set (cl_viewmodelfov) through every load instead of the game putting it back to 50", run_status_t::allowed, feature_group_t::client },
 	    { "hide_coop_score", 1, 1, "never draw the game's coop score panel (portals and steps) in coop maps and coop demos", run_status_t::allowed, feature_group_t::client },
 	    { "hide_sar_chat", 1, 1, "keep the sync messages a partner's SourceAutoRecord sends over chat out of the chat and the console; they still arrive", run_status_t::allowed, feature_group_t::client },
+	    { "load_uncap", 1, 1, "lift the frame cap (fps_max) while a level loads and put your value back when it's over", run_status_t::pending_approval, feature_group_t::performance },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };
