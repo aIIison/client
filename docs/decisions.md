@@ -14,6 +14,19 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The HUD works for the coop guest
+**Decision:** playing coop as orange, the player who doesn't host, the HUD was dead. Every HUD
+element has to work for the guest as it does for the host: the timer, splits, speed, inputs and
+comparisons. Whatever the guest's game lacks because the server runs on the host has to come
+from the guest's own client or from the coop link.
+**Means:** [#428](https://github.com/aIIison/client/issues/428): the engine bridge filled
+`game_state_t`'s players only from the server's player entities, so a guest's own player was
+always unknown (speed 0, no inputs, no zone or jump splits). On a guest it now reads them from
+the client: the local player's networked position, velocity and flags, its view angles, and its
+buttons from the client's own `+`/`-` button commands; the partner's networked position too
+(docs/re/coop.md, "A guest's own player"). The guest's timer events were already its own
+(#103), and comparisons are local. Splitscreen keeps the server's players; the one HUD there
+follows the first player, and a HUD per screen half is a separate question.
 ### 2026-12-01 · maintainer · Every gameplay key is a game bind on one Binds page
 **Decision:** Each gameplay action, the client's included, is a console command, and its key is
 the game's own bind of that command. One Binds page sets, clears and reads those binds; no
