@@ -206,6 +206,9 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 - **Calling conventions** come from `os/abi.h` (`P2SR_THISCALL`, `P2SR_STDCALL`, `P2SR_CDECL`),
   the one place macros are allowed besides build defines. Never write `__thiscall` directly.
   On Linux, member functions use the cdecl-with-`this` ABI, so `P2SR_THISCALL` expands to nothing there.
+- **Virtual calls on engine objects** go through `call_virtual< return_t, args_t... >( object, slot, arguments... )`
+  from `memory/vmt.h`: no per-file `fn_t` alias and no `vfunc` at a call site. Only a hook that
+  needs the raw slot pointer (a detour's original) keeps its own alias.
 - **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,
   SEH and `#pragma comment` each have a per-compiler version in `os/`, or a portable spelling
   (`P2SR_FORCEINLINE`).

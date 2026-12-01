@@ -1481,6 +1481,11 @@ namespace p2sr {
 		if( !m_started )
 			return;
 
+		// at process exit this runs after the game unloaded its modules. every
+		// CommandWrap, hook and patch below then leaves that memory alone
+		// (ModuleWatch, #369), so the order here only follows what the
+		// features need of each other.
+
 		// the FOVs the player ends the session with, before the engine goes.
 		remember_fovs( );
 		m_remembered_fov.remove( );
@@ -1973,6 +1978,16 @@ namespace p2sr {
 			char line[ 512 ];
 			g_client.m_hud.format_splits( line, sizeof( line ) );
 			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
+		} );
+		// p2sr_menu: what the main menu's Continue card and Recent PBs show,
+		// for the game tests (tests/game/menu_board_pb.cfg).
+		client.m_engine.add_command( "p2sr_menu", "Print the main menu's Continue card and recent PBs.", []( const sdk::CCommand& ) {
+			const menu::menu_view_t& view = g_client.m_menu.view( );
+			std::string              recent;
+			for( std::size_t index = 0; index < view.m_recent_count; ++index )
+				recent += std::string{ index ? ", " : "" } + view.m_recent[ index ].m_name + " " + view.m_recent[ index ].m_time;
+			console_print( "[p2sr] main menu: %s, continue %s, PB %s, WR %s, gap %s; recent PBs: %s\n", g_client.m_menu.showing( ) ? "open" : "closed", view.m_has_continue ? view.m_continue_map : "none",
+			               view.m_pb, view.m_world_record, view.m_gap, recent.empty( ) ? "none" : recent.c_str( ) );
 		} );
 		// p2sr_pause [entry]: whether the pause menu is open and the game
 		// paused; with an entry (resume, restart, settings, exit, quit, hud_layout) the

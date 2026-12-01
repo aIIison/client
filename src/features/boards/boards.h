@@ -69,7 +69,9 @@ namespace p2sr::boards {
 		void set_enabled( bool enabled );
 
 		// the account "you" is on the boards: the Steam ID the game runs as.
-		// 0 keeps the one remembered.
+		// 0 keeps the one remembered. as soon as it is known (here, or the
+		// remembered one at install) the player's times on every map are
+		// asked for and go to the store as their board PBs.
 		void set_steam_id( std::uint64_t steam_id );
 
 		const char* profile( ) const noexcept {

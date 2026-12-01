@@ -84,17 +84,15 @@ namespace p2sr::tests {
 				int* m_runs;
 				int* m_destroyed;
 			};
-			using int_fn_t  = int( P2SR_THISCALL* )( void* );
-			using void_fn_t = void( P2SR_THISCALL* )( void* );
 
 			int   runs = 0, destroyed = 0;
 			auto* probe = new probe_t( &runs, &destroyed );
-			if( vfunc< int_fn_t >( probe, 0 )( probe ) != 2 )
+			if( call_virtual< int >( probe, 0 ) != 2 )
 				return false;
-			vfunc< void_fn_t >( probe, 3 )( probe );
-			if( vfunc< int_fn_t >( probe, 1 )( probe ) != 1 || destroyed != 0 )
+			call_virtual< void >( probe, 3 );
+			if( call_virtual< int >( probe, 1 ) != 1 || destroyed != 0 )
 				return false;
-			return runs == 1 && vfunc< int_fn_t >( probe, 1 )( probe ) == 0 && destroyed == 1;
+			return runs == 1 && call_virtual< int >( probe, 1 ) == 0 && destroyed == 1;
 		}
 
 		// the engine bridge's interface slots (docs/re/engine_events.md).

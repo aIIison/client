@@ -31,6 +31,26 @@ soft-edged capsules and ribbons drawn as triangles beside its lines (`WorldDraw:
 name is now "Ghost" ("Race the run your splits compare against"); the `pb_ghost` row id stays.
 `p2sr_test_capture <name>` (test mode only) saves a frame to `logs/` for `tests/game/ghost_wr.cfg`.
 
+### 2026-12-01 · maintainer · The main menu shows the board PB too
+**Decision:** the main menu's Continue card was still showing the client's own PB when the
+player's run on the boards was faster. Like every other screen since #360, it shows the faster
+of the two and measures its gap to the WR from it, and Recent PBs leaves out local PBs the board
+run beat.
+**Means:** [#372](https://github.com/aIIison/client/issues/372): the player's board times were
+only asked for when a board screen (the CM browser, the finish panel) opened, so the menu shown
+at start-up never had them. The boards now ask for them as soon as the player is known (the
+remembered Steam ID at start-up, a new Steam ID, the leaderboards row switched on), once per
+profile time-to-live and from the cache when offline; the menu rebuilds when they arrive.
+`p2sr_menu` prints what the menu shows, for `tests/game/menu_board_pb.cfg`.
+
+### 2026-12-01 · maintainer · One shared virtual-call helper
+**Decision:** keep files focused and small, and don't repeat helpers: a virtual call on an
+engine object is written with the one shared `call_virtual` in `memory/vmt.h`, not with
+per-file function-pointer aliases or local wrapper functions. Shared utilities live in the
+lowest layer that fits.
+**Means:** `docs/style.md` (cross-platform rules) names the helper (#321); every call site in
+`src/` moved over, and the old `Interface::invoke` and the local wrappers are gone.
+
 ### 2026-12-01 · maintainer · The shared display formats and capitalisation
 **Decision:** following the "one consistent look" rule, the UI uses one set of formats: an em
 dash for a missing value, two-digit chamber numbers, `#12` ranks, `7 / 12` counts, a space
@@ -42,6 +62,15 @@ record"), and empty states are short sentences ending in a period. Showing and h
 formats for every screen, `components.rcss` holds the motion helpers (`.reveal`, `.swap`,
 `.appear`), `.text-field` and `.empty-state`, and docs/style.md has a UI section with the rules.
 The timer's own console and log lines keep their `-` for no time.
+### 2026-12-01 · maintainer · Undoing a patch never writes into an unloaded module
+**Decision:** the exit-crash fix is general, not one guard in the feature that crashed: no
+wrapped command, hook or patch is put back into a game module the game has already unloaded.
+It reuses the client's existing module lookup instead of a second unload tracker, and the client's
+shutdown order stays readable.
+**Means:** [#369](https://github.com/aIIison/client/issues/369): `ModuleWatch` in
+`memory/module.h` remembers the image a patch went into; `VmtHook`, `CallSitePatch`,
+`BytePatch` (and so `Detour`), `CommandWrap` and the console registry's flag restore skip the
+write once that image is gone. A unit test removes a hook and a patch from an unloaded library.
 
 ### 2026-12-01 · maintainer · Your PB is the faster of your board run and the local PB
 **Decision:** a PB the client stored locally is only used or shown when it beats the player's

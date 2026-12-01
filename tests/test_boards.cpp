@@ -5,6 +5,7 @@
 #include "boards/playback.h"
 #include "cm/cm_screen.h"
 #include "demos/demos.h"
+#include "menu/menu_model.h"
 #include "menu/menu_screen.h"
 #include "cm_maps.h"
 #include "config.h"
@@ -475,6 +476,52 @@ namespace p2sr::tests {
 			const bool on = board_pb( "sp_a2_turret_intro" ) == turret;
 
 			return times && now && changes && coop && once && dropped && offline && off && on;
+		}
+
+		// #372: a start with a remembered Steam ID asks for the player's
+		// board times at once, with no board screen open, so the main menu's
+		// Continue card and Recent PBs show the board PB where it beats the
+		// local one; the menu rebuilds when the revision moves.
+		bool test_boards_menu_pb( ) {
+			boards_rig_t rig;
+			rig.m_config.add( { boards::Boards::steam_id_setting, "client", "Leaderboards", "Your Steam ID", "", setting_type_t::text, 0, 0, 0, "76561198795823814" } );
+
+			// a local Turret Intro PB of 15.50, slower than the board's 14.75.
+			const auto record = [ & ]( std::int32_t ticks, std::int64_t at ) {
+				attempt_t attempt{ };
+				copy_text( attempt.m_map, "sp_a2_turret_intro" );
+				copy_text( attempt.m_category, timer::cm_category );
+				attempt.m_result     = attempt_result_t::finished;
+				attempt.m_ticks      = ticks;
+				attempt.m_started_at = at;
+				rig.m_store.record_attempt( attempt, nullptr, 0 );
+			};
+			const std::uint32_t before = rig.m_boards.revision( );
+			if( !rig.start( ) )
+				return false;
+			record( ticks_from_centiseconds( 1600, default_interval_per_tick ), 1000 );
+			record( ticks_from_centiseconds( 1550, default_interval_per_tick ), 1100 );
+
+			// before the answer (nothing polls the boards yet): the local PB,
+			// once the store's worker has it, and Recent PBs lists both.
+			menu::menu_view_t view{ };
+			for( int attempt = 0; attempt < 500 && view.m_recent_count < 2; ++attempt ) {
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+				menu::build_view( rig.m_store, "sp_a2_turret_intro", 1200, no_time, view );
+			}
+			const bool local = std::strcmp( view.m_pb, "15.50" ) == 0 && view.m_recent_count == 2;
+
+			// the answer arrives with no lookup, history or peek: the board PB
+			// takes over the card, and the local PBs it beat leave Recent PBs.
+			const bool asked   = wait_revision( rig.m_boards, before ) && rig.m_network.m_urls.find( "/profile/scores/76561198795823814" ) != std::string::npos;
+			const bool arrived = wait_until( rig.m_boards, [ & ] {
+				chamber_stats_t stats{ };
+				return rig.m_store.chamber( "sp_a2_turret_intro", timer::cm_category, stats ) && stats.m_board_pb_ticks != no_time;
+			} );
+			menu::build_view( rig.m_store, "sp_a2_turret_intro", 1200, no_time, view );
+			const bool board = std::strcmp( view.m_pb, "14.75" ) == 0 && view.m_recent_count == 0;
+
+			return local && asked && arrived && board;
 		}
 
 		// offline with nothing cached: a quiet note, no places; a later
@@ -1195,6 +1242,7 @@ namespace p2sr::tests {
 		    { "boards requests", test_boards_requests },
 		    { "boards offline and cache", test_boards_offline },
 		    { "boards player pbs", test_boards_player_pbs },
+		    { "boards board pb on the menu", test_boards_menu_pb },
 		    { "boards watch", test_boards_watch },
 		    { "boards run cache", test_run_cache },
 		    { "boards compare against a run", test_boards_compare },

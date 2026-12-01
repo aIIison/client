@@ -78,15 +78,16 @@ namespace p2sr {
 				return true;
 		}
 
-		m_restored_flags.push_back( { command, command->m_flags } );
+		m_restored_flags.push_back( { command, command->m_flags, ModuleWatch{ command } } );
 		command->m_flags &= ~flags;
 		return true;
 	}
 
 	void ConsoleCommandRegistry::disconnect( ) {
-		// restore engine-owned cvars before releasing the ICvar interface.
+		// restore engine-owned cvars before releasing the ICvar interface,
+		// those of a module the game still has loaded.
 		for( const restored_flags_t& restored : m_restored_flags ) {
-			if( restored.m_command )
+			if( restored.m_command && restored.m_owner.mapped( ) )
 				restored.m_command->m_flags = restored.m_original;
 		}
 		m_restored_flags.clear( );
@@ -125,6 +126,7 @@ namespace p2sr {
 			return false;
 
 		m_command           = command;
+		m_owner             = ModuleWatch{ command };
 		m_original          = command->m_callback;
 		m_callback          = callback;
 		command->m_callback = callback;
@@ -133,8 +135,9 @@ namespace p2sr {
 
 	void CommandWrap::remove( ) noexcept {
 		// another plugin may have wrapped it after us; then its wrapper calls
-		// ours, and the original can't go back without dropping it.
-		if( m_command && m_command->m_callback == m_callback )
+		// ours, and the original can't go back without dropping it. a command
+		// of a module the game unloaded is gone with it (#369).
+		if( m_command && m_owner.mapped( ) && m_command->m_callback == m_callback )
 			m_command->m_callback = m_original;
 		m_command  = nullptr;
 		m_original = nullptr;

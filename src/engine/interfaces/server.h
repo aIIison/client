@@ -88,8 +88,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t get_global_vars_slot{ 1 };
 
 		server_globals_t* GetGlobalVars( ) {
-			using function_t = server_globals_t*(P2SR_THISCALL*)( void* );
-			return invoke< get_global_vars_slot, function_t >( );
+			return call_virtual< server_globals_t* >( this, get_global_vars_slot );
 		}
 	};
 
