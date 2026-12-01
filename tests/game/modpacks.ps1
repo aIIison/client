@@ -5,8 +5,10 @@
 # what p2sr_modpacks printed at each step: the modpack's two files reload
 # when it goes on, only the edited texture on Reload, a prop of the modpack's
 # model turns from the lab desk into the chamber sign on Reload (#415; both copied
-# out of the game's own pak01, which is only read), both material files again
-# when it goes off; and that nothing was written into the game folder. Shows
+# out of the game's own pak01, which is only read), a loose sound mounts in the
+# running map, a longer one written over it waits for leaving the map and then
+# plays at its new length (#416, read from `soundlist`), both material files
+# again when it goes off; and that nothing was written into the game folder. Shows
 # where the step captures are (logs/modpacks_*.bmp). Exit code 0 when every
 # check holds.
 #
@@ -42,6 +44,21 @@ function New-SolidVtf([byte]$Red, [byte]$Green, [byte]$Blue) {
     $writer.Write([uint16]1)                              # depth
     while ($stream.Length -lt 80) { $writer.Write([byte]0) }
     for ($pixel = 0; $pixel -lt 16; ++$pixel) { $writer.Write([byte[]]($Red, $Green, $Blue, 255)) }
+    $writer.Flush()
+    return $stream.ToArray()
+}
+
+# a 16-bit mono 22050 Hz PCM WAV of a square wave, Samples long.
+function New-BeepWav([int]$Samples) {
+    $stream = [IO.MemoryStream]::new()
+    $writer = [IO.BinaryWriter]::new($stream)
+    $writer.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $writer.Write([uint32](36 + 2 * $Samples))
+    $writer.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $writer.Write([uint32]16)
+    $writer.Write([uint16]1); $writer.Write([uint16]1)          # PCM, mono
+    $writer.Write([uint32]22050); $writer.Write([uint32]44100)  # rate, bytes a second
+    $writer.Write([uint16]2); $writer.Write([uint16]16)         # block align, bits
+    $writer.Write([Text.Encoding]::ASCII.GetBytes('data')); $writer.Write([uint32](2 * $Samples))
+    for ($sample = 0; $sample -lt $Samples; ++$sample) { $writer.Write([int16]$(if (($sample -shr 5) % 2) { 4000 } else { -4000 })) }
     $writer.Flush()
     return $stream.ToArray()
 }
@@ -141,7 +158,7 @@ Write-SwapModel 'props/lab_desk01/lab_desk01'
 
 $before = Get-GameFiles
 $started = Get-Date
-$arguments = @{ Script = (Join-Path $PSScriptRoot 'modpacks.cfg'); DataFolder = $data; TimeoutSeconds = 400 }
+$arguments = @{ Script = (Join-Path $PSScriptRoot 'modpacks.cfg'); DataFolder = $data; TimeoutSeconds = 600 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
 $run = Start-Job -ScriptBlock { param($script, $arguments) & $script @arguments 6>&1 | ForEach-Object { "$_" } } -ArgumentList (Join-Path $repo 'scripts/game_test.ps1'), $arguments
@@ -155,9 +172,16 @@ function Get-ConsoleLines {
     try { return @([IO.File]::ReadAllLines($console.FullName) | ForEach-Object { $_.Trim() }) } catch { return @() }
 }
 
+$sounds = Join-Path $data 'modpacks/p2sr_test/sound/p2sr_test'
+$beep = Join-Path $sounds 'beep.wav'
+$shortBeep = 2205
+$longBeep = 8820
+
 $material = $null
 $edited = $false
 $swapped = $false
+$sounded = $false
+$resounded = $false
 # the game closes only through game_test.ps1, so this waits for it whatever happens here.
 try {
     while ($run.State -eq 'Running') {
@@ -186,6 +210,17 @@ try {
             $swapped = $true
             Write-Host 'model swapped: the desk''s files replaced by the chamber sign''s'
         }
+        if (-not $sounded -and ($lines -contains '[modpacks] sound')) {
+            New-Item -ItemType Directory -Force -Path $sounds | Out-Null
+            [IO.File]::WriteAllBytes($beep, (New-BeepWav $shortBeep))
+            $sounded = $true
+            Write-Host "sound written: $shortBeep samples"
+        }
+        if (-not $resounded -and ($lines -contains '[modpacks] sound edit')) {
+            [IO.File]::WriteAllBytes($beep, (New-BeepWav $longBeep))
+            $resounded = $true
+            Write-Host "sound rewritten: $longBeep samples"
+        }
         Start-Sleep -Milliseconds 100
     }
 } finally {
@@ -199,6 +234,20 @@ $passed = ($output | Select-Object -Last 1) -eq 'PASS'
 $console = Join-Path $data 'logs/console.log'
 $lines = @()
 if (Test-Path -LiteralPath $console) { $lines = @(Get-Content -LiteralPath $console | ForEach-Object { $_.Trim() }) }
+$gameLines = @(Get-ConsoleLines)
+# the number soundlist prints for the test's beep between two markers.
+function Get-BeepLength([string]$step) {
+    foreach ($source in @($lines, $gameLines)) {
+        $start = [array]::IndexOf($source, "[modpacks] soundlist $step")
+        $end = [array]::IndexOf($source, "[modpacks] soundlist $step end")
+        if ($start -lt 0 -or $end -le $start) { continue }
+        foreach ($line in $source[($start + 1)..($end - 1)]) {
+            $found = [regex]::Match($line, '(\d+)\s*:\s*p2sr_test/beep\.wav')
+            if ($found.Success) { return [int]$found.Groups[1].Value }
+        }
+    }
+    return 0
+}
 function Get-StepState([string]$step) {
     $at = [array]::IndexOf($lines, "[modpacks] $step")
     if ($at -lt 0) { return '' }
@@ -210,9 +259,18 @@ $checks = [ordered]@{
     'edited: only the repainted texture reloaded' = $edited -and (Get-StepState 'edited') -match 'Reloaded 1 material and texture file\.'
     'model: the swapped model reloaded in the running map, its collision later' = $swapped -and (Get-StepState 'model swapped') -match 'Reloaded every loaded model: 4 model files changed\.' -and
         (Get-StepState 'model swapped') -match '1 collision file \(\.phy\) changes once'
+    'sound: the loose sound mounted in the running map' = $sounded -and (Get-StepState 'sound on') -match 'Reloaded 1 sound file'
+    'sound: replacing it waits for leaving the map' = $resounded -and (Get-StepState 'sound waiting') -match 'Applies when you leave the map'
+    'sound: applied once the map is left' = (Get-StepState 'sound applied') -match 'Reloaded 1 sound file'
     'off: nothing mounted, both files reloaded' = (Get-StepState 'off') -match '0 mounted' -and (Get-StepState 'off') -match 'Reloaded 2 material and texture files'
     'the game test passed' = $passed
 }
+
+# the engine played the new file: soundlist's number for the beep grew with it.
+$firstBeep = Get-BeepLength 'first'
+$secondBeep = Get-BeepLength 'second'
+Write-Host "soundlist: the beep was $firstBeep, then $secondBeep"
+$checks['sound: the next play after Reload reads the longer beep'] = $firstBeep -gt 0 -and $secondBeep -gt $firstBeep
 
 # the prop shows the chamber sign now: the middle of the frame changed.
 $desk = Join-Path $data 'logs/modpacks_model_desk.bmp'
@@ -224,7 +282,7 @@ $checks['model: the prop in view changed from the desk to the chamber sign'] = $
 # nothing new or changed in the game folder but the game's own files.
 $after = Get-GameFiles
 $written = @($after.Keys | Where-Object { -not $before.ContainsKey($_) -or $before[$_] -ne $after[$_] })
-$checks['nothing of the client in the game folder'] = -not ($written | Where-Object { $_ -match '\.(vpk|vmt|vtf|mdl|vvd|vtx|phy)$' -or $_ -match 'p2sr' })
+$checks['nothing of the client in the game folder'] = -not ($written | Where-Object { $_ -match '\.(vpk|vmt|vtf|mdl|vvd|vtx|phy|wav)$' -or $_ -match 'p2sr' })
 if ($written.Count -gt 0) { Write-Host "the game itself wrote: $($written -join ', ')" }
 
 $failed = $false
@@ -232,7 +290,7 @@ foreach ($check in $checks.GetEnumerator()) {
     Write-Host ('{0}: {1}' -f ($(if ($check.Value) { 'ok' } else { 'FAIL' })), $check.Key)
     $failed = $failed -or -not $check.Value
 }
-Write-Host "steps: on '$(Get-StepState 'on')'; edited '$(Get-StepState 'edited')'; model swapped '$(Get-StepState 'model swapped')'; off '$(Get-StepState 'off')'"
+Write-Host "steps: on '$(Get-StepState 'on')'; edited '$(Get-StepState 'edited')'; model swapped '$(Get-StepState 'model swapped')'; sound on '$(Get-StepState 'sound on')'; sound waiting '$(Get-StepState 'sound waiting')'; sound applied '$(Get-StepState 'sound applied')'; off '$(Get-StepState 'off')'"
 Write-Host "captures in $data/logs (modpacks_stock, _on, _edited, _model_desk, _model_sign, _off .bmp)"
 if ($failed) { exit 1 }
 exit 0

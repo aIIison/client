@@ -1,13 +1,15 @@
 # Modpacks
 
-#230 (first PR #413), models #415. Format: [README](README.md).
+#230 (first PR #413), models #415, sounds #416. Format: [README](README.md).
 
 Modpacks are folders in the client's user data (`modpacks/<name>/`) with loose files in the
 game's layout or VPKs. The client mounts them while the game runs, through the file system's
 own VPK list, reloads the materials and textures whose file changed through the material
-system's own reload, and every loaded model when a model's file changed through the engine's own
-model reload. No hook and no patch: three file system slots, one material system slot and one
-engine command's callback, called on the game thread between frames. This note answers the questions #230 asked
+system's own reload, every loaded model when a model's file changed through the engine's own
+model reload, and the loaded sounds whose file changed through the steps of the engine's own
+sound purge. No hook and no patch: three file system slots, one material system slot, one
+engine command's callback and the sound system's own globals and slots, called on the game
+thread between frames. This note answers the questions #230 asked
 before any code: how to add and remove content at runtime, what has to be flushed, what can
 reload live, and what keeps a running map safe.
 
@@ -17,7 +19,7 @@ reload live, and what keeps a running map safe.
 |---|---|---|---|
 | Windows | `bin/filesystem_stdio.dll` | `96150e5d9e605a651a0e1ebc0068fb5f8bb761d6fbe74d57a989ae849621ef5e` | `VFileSystem017`: search paths, the VPK list, the read queue; image base `0x10000000` |
 | Windows | `bin/materialsystem.dll` | `b8f69f58a3c9b2021343d9e961fbbbdccf571f2c7fd59301e58dbea90953c449` | `VMaterialSystem080`: material and texture reloads; image base `0x10000000` |
-| Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | the model reload (`r_flushlod`, `CModelLoader`), the map load's model purge; strings for the sound split-off |
+| Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | the model reload (`r_flushlod`, `CModelLoader`), the map load's model purge; the sound table, channels, header cache and purge (#416); image base `0x10000000` |
 | Windows | `bin/datacache.dll` | `83b003117f814dc8d5c0b931be966c72c0eb18b3ae6b4445511cbacc3a6a3fc6` | `MDLCache004`: the model cache's flush flags; image base `0x10000000` |
 | Windows | `portal2/pak01_dir.vpk`, `portal2_dlc1/pak01_dir.vpk`, `portal2_dlc2/pak01_dir.vpk` | not pinned | read for their header only: VPK version 1 |
 | Linux | `bin/filesystem_stdio.so`, `bin/materialsystem.so` | not checked | no Linux copy was available; port issue #414 |
@@ -180,17 +182,16 @@ There is no engine command that reloads one texture; `mat_reloadtextures` reload
 | Materials (`.vmt`) and textures (`.vtf`) | yes | `ReloadFilesInList`, above: only the changed ones |
 | Models (`.mdl`, `.vvd`, `.vtx`, `.ani`) | yes | the engine's reload of every loaded model, [Models](#models-415) |
 | Collision (`.phy`) | no | never flushed by that reload; read when the model loads fresh, after a map without it or a restart |
-| Sounds (`.wav`, `.mp3`) | not yet | `snd_async_flush` ("Flush all unlocked async audio data"), `playflush` ("Play a sound, reloading from disk") and the map load purge (`CResourcePreloadSound`, `-nopreloadsounds`) are the leads; a split-off issue |
+| Sounds (`.wav`, `.mp3`) | when their VPK may change | each loaded one whose file changed is dropped and its header read again, [Sounds](#sounds-416); the next play reads the new file. A change that takes out a VPK a sound may stream from waits until no map is loaded |
 
-Evidence for the engine strings: `ev_47d8ae0caa5d`. Confidence: observed (strings); what they
-do is inferred from their help text and not yet checked.
-
-So materials, textures (#230) and models (#415) reload live. A modpack's loose model files
-(`.mdl`, `.vvd`, `.vtx` of any LOD or renderer, `.ani`, `.phy` under `models/`) are packed into
-the VPK the client builds for it, with its materials; anything else under `models/` isn't. A
-modpack's own VPK may hold sounds too: they are mounted with it and the game reads them whenever
-it loads them next. Loose `sound/` files aren't mounted yet; the Modpacks page counts them as
-"not loaded yet".
+So materials, textures (#230), models (#415) and sounds (#416) reload live, sounds within the
+rule of what may come out of a loaded map. A modpack's loose model files (`.mdl`, `.vvd`, `.vtx`
+of any LOD or renderer, `.ani`, `.phy` under `models/`) are packed into the VPK the client
+builds for it, with its materials; anything else under `models/` isn't. Its loose sounds
+(`.wav`, `.mp3` under `sound/`) go into a second VPK of their own, which may stream and so
+follows the rule of a modpack's own VPK; keeping them apart lets an edited texture reload in a
+running map without taking a sound's VPK out. Any other loose file is counted on the Modpacks
+page as "not loaded".
 
 ## Models (#415)
 
@@ -302,14 +303,133 @@ changed, in a map or in the menu. Evidence: trace `ev_4d071475976c`, pseudocode 
   them (slot 19 never writes the model). A model that grew may be culled by its old box at the
   edges of the view until the map loads again. Not seen in the in-game check.
 
+## Sounds (#416)
+
+How the engine keeps a sound, from the copy above (REA, Ghidra; addresses at image base
+`0x10000000`). Names are inferred from strings, RTTI and the callers named here.
+
+- **The sound table.** Every sound the engine has precached or played is a `CSfxTable` (RTTI
+  `.?AVCSfxTable@@`, vtable `0x10348990`) in a `CUtlMap< FileNameHandle_t, CSfxTable* >` at
+  `0x104303cc`: nodes at `+4` (16 bytes: left, right, parent, tag, key, value at `+0xc`), the
+  root's index at `+0x10`, `0xffff` for none (the public SDK's `utlrbtree.h` layout; the in-order
+  walk `0x10015d00` reads exactly these). `S_FindName` (`0x1001a800`) finds or adds a name under
+  the fast mutex `0x10459f28`. A `CSfxTable`'s slot 0 (`0x10015040`) writes its name into a
+  buffer and returns it; the name may start with the characters that pick how it mixes, which
+  the engine skips with `0x10001030` (`* ? ! # @ ( > < ^ ) } $`). Its `CAudioSource*` is at
+  `+8`, null until the sound loads.
+- **The source.** A `CAudioSourceWave` (`MemWave` for cached, `StreamWave` for streamed; MP3
+  alike) holds the header it read: format, sample count, where the data starts. Slot 17 is
+  `CacheUnload`: a cached source (`0x1003f210`) gives its handle back to the wave data cache
+  (`0x1043185c`, `CAsyncWavDataCache`, slot 10); a streamed one does nothing (`0x1004eae0`,
+  `ret`). Slot 0 is the deleting destructor.
+- **The data.** A cached source's samples live in the async wave data cache and are read again
+  from the file whenever the cache dropped them; a streamed source reads from the open file for
+  as long as it plays. `snd_async_flush` ("Flush all unlocked async audio data", callback
+  `0x1003cbd0`) only drops that data: the source keeps its old header, so a new file of another
+  length would be read with the old offsets.
+- **The header cache.** `audiosourcecache` (pointer `0x10431aac` to the object `0x10431ab8`,
+  `CAudioSourceCache`, vtable `0x1034ded8`) keeps each file's header in a
+  `CUtlCachedFileData< CAudioSourceCachedInfo >` (the master cache at `+0x44`, the map's
+  `maps/soundcache` at `+0x48`). Slot 4, `GetInfo( type, stream, sfx )` (`0x10044320`), formats
+  `"sound/%s"` and looks it up (`0x10043d30`): the entry's file size is checked against the
+  stored one only the first time (a stamp of `-2` means not checked yet), so a file that changes
+  after its first use keeps its old header. A source asks for it when it is made (type 1 from
+  the wave source, `0x1003f6b0`; 2 from the MP3 source, `0x10035e70`). Slot 6,
+  `RebuildCacheEntry( type, stream, sfx )` (`0x10044400`), resets that entry's stamp and reads
+  the header again (`0x10043df0`, then `CAudioSourceCachedInfo` slot 2 `0x100414c0`, which makes
+  a throwaway source of that type to parse the file); `stream` isn't read.
+- **What `playflush` does.** "Play a sound, reloading from disk in case of changes"
+  (callback `0x1001d160`, per name `0x1001cfe0`): finds the sound and calls only its source's
+  `CacheUnload` before playing it. The data comes again from disk, the header stays: not enough
+  for a file that changed length.
+- **The map load's purge.** `CResourcePreloadSound` (vtable `0x103487ac`) slot 0 (`0x10019d10`)
+  calls `0x10017c40` at a map load: for every sound with a source that the new map doesn't
+  use (bit `0x20` of the byte at `+0xc`), `CacheUnload`, delete the source, null the pointer;
+  the next play makes a new source from the file. It runs with no channel playing and takes no
+  lock. Sounds the new map uses keep their source, so "the next map load" isn't a promise the
+  engine keeps for a changed sound either.
+- **The channels.** `S_StopAllSounds` (`0x10017880`) takes the mixer's `CThreadMutex` at
+  `0x10459e18` (tier0's `?Lock@CThreadMutex@@QAEXXZ` and `?Unlock@CThreadMutex@@QAEXXZ`), copies
+  the active channel list (count `int` at `0x1044f0b8`, `int16` channel indices at
+  `0x1044f0bc`) and stops each channel of the array at `0x1044f818` (`0x14c` bytes each,
+  128 of them: it clears `0xa600` bytes), whose `CSfxTable*` is at `+8`.
+- **`soundlist`** (callback `0x10019990`) walks the same table and prints each loaded sound's
+  sample size and length with its name, `"(%2db) %6i : %s"`: the in-game check reads it.
+
+### `sound_stop_all`, `sound_purge`, `sound_cache_init` and the sound slots
+
+- **Module:** `engine.dll` (Windows), `engine.so` (Linux); `tier0.dll` for the mutex.
+- **Function:** `SoundReload::reload` (`src/engine/sound_reload.cpp`) does for each changed
+  sound what the purge does, then rebuilds its header: it walks the sound table, keeps the
+  sounds whose `sound/<name>` changed, then under the mixer's mutex skips any an active channel
+  plays and, for the rest, calls the source's `CacheUnload` (slot 17), deletes it (slot 0 with
+  1) and nulls the pointer; after the lock, `audiosourcecache`'s `RebuildCacheEntry` (slot 6)
+  with type 1 (`.wav`) or 2 (`.mp3`). The next play makes a new source with the new header from
+  the file the mounts find now.
+- **Used by:** `AssetMounts::reload_sounds`, from `Modpacks::apply` after the mount change, in
+  the same frame.
+- **Signature (Windows):** `src/engine/signatures_windows.cpp`.
+  - `sound_stop_all`: `S_StopAllSounds` from its start to the channel loop's `mov ecx, [esi+8]`
+    (`55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ...`); operands: the mutex at `0x0a`
+    (`mov ecx, imm32`), the active count at `0x49` (`mov eax, [imm32]`), the active list at
+    `0x64` (`push imm32`), the channel array at `0x92` (`add esi, imm32`); the channel size
+    (`imul esi, esi, 0x14c`) and the sfx offset (`+8`) are fixed bytes in it.
+  - `sound_purge`: the purge's start, `55 8B EC 81 EC 08 01 00 00 8B 0D ? ? ? ? 8B 01 8B 50 50
+    57 FF D2 C1 E8 03 24 01 B9 ? ? ? ? 88 45 FF E8`; the sound table at `0x1d`
+    (`mov ecx, imm32` before the in-order walk).
+  - `sound_cache_init`: `68 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83 C4 0C
+    C1 EA 02 52 FF D0 C3`, the `audiosourcecache->Init( host_parms.memsize >> 2 )` step of the
+    sound system's start (`0x10017d90`); the pointer at `0x0c`.
+  - `thread_mutex_lock_export`, `thread_mutex_unlock_export`: the tier0 exports
+    `S_StopAllSounds` imports. `sfx_get_name_slot = 0`, `sfx_source = 8`,
+    `audio_source_cache_unload_slot = 17`, `audio_source_delete_slot = 0`,
+    `audio_source_cache_rebuild_slot = 6`, `sound_channel_size = 0x14c`,
+    `sound_channel_sfx = 8`, `sound_max_channels = 128`.
+- **Signature (Linux):** none yet; the fields stay null and a changed sound that was loaded
+  keeps its old data until a restart (port issue #414, where modpacks are off on Linux anyway).
+- **Matches:** each signature once in `engine.dll` (checked with a plain scanner over the
+  mapped image); `install` also checks every global it reads lies in the engine's image, and
+  needs both tier0 exports, or the reload stays off.
+- **How found:** the strings `playflush`, `snd_async_flush`, `CResourcePreloadSound: Purging:
+  %s`, `Stopping: Channel:%2d %s` and `Forced rebuild of bsp cache sound '%s'` lead to their
+  command registrations and functions; RTTI type descriptors to the vtables of `CSfxTable`, the
+  audio sources and `CAudioSourceCache` (whose only data reference is its static object, and
+  the object's address is stored once, at `0x10431aac`); the purge's and `soundlist`'s loops
+  to the table's layout; the `audiosourcecache->Init` string to the step the pointer is read
+  in.
+- **Evidence:** string searches `ev_81312a826f34`, `ev_c8d7ccc356b7`, `ev_93d53e2721ff`,
+  `ev_0cd1e274e0c6`; xrefs `playflush` `ev_7b0a0a4b5199`, `snd_async_flush` `ev_e6f015d8bdfb`,
+  purge string `ev_c2a7d0d8219e`, `Stopping` `ev_0430bf6f1f66`, forced rebuild
+  `ev_b22888b49c7a`; pseudocode `playflush`'s per name step `ev_0114ecadd616`, the purge
+  `ev_c71b99666276` and its caller `ev_2d4a2c4009c5`, `GetInfo` `ev_dfaacc355ff2`, the cached
+  file data lookup `ev_2bfb5e50695`, `soundlist` `ev_b0b19266a2f2`, the cached info's rebuild
+  `ev_0dd10d8479ac`. The instructions of `S_StopAllSounds`, `S_FindName`, the slots and
+  `RebuildCacheEntry` were read with a plain disassembler over the same copy; the bundle is in
+  `research/rea/modpacks-416/`.
+- **Confidence:** observed (layouts, slots, calls); inferred (the names, and that bit `0x20`
+  marks a sound the new map doesn't use). **Status:** verified in game on Windows, see
+  [Checked in game](#checked-in-game).
+
+### When a VPK holding sounds can come out
+
+A streamed sound reads from the file it opened for as long as it plays, and a cached one reads
+its data again from the file whenever the wave data cache dropped it. So a VPK that may hold a
+sound can come out only when no sound of it can play: when no map is loaded. A change that would
+take such a VPK out of a loaded map waits ("Applies when you leave the map"); a change that only
+adds VPKs at the head applies in the running map, and its changed sounds reload as above. In the
+menu a sound may still play (the menu's music); the reload leaves one a channel plays alone, and
+the page says how many kept their old data.
+
 ## Crash safety while a map runs
 
 - Mounts change only on the game thread, between frames, never while a load runs
   (`game_state_t::m_loading`), and only after `settle( )`: the material system single-threaded
   for the frame and the read queue empty.
-- A VPK the client built holds materials and textures, read whole, and models, which reload in
-  the same frame (see [Models](#models-415)): it comes out at any time.
-- A modpack's own VPK may hold a sound that is streaming: when a change would take one out
+- The VPK the client built of a modpack's materials and models holds materials and textures,
+  read whole, and models, which reload in the same frame (see [Models](#models-415)): it comes
+  out at any time.
+- A modpack's own VPK, and the VPK of its loose sounds, may hold a sound that is streaming
+  (`mount_t::m_streams`, the rule is `apply_wait`): when a change would take one out
   while a map is loaded, the whole change waits until no map is loaded and the page says
   "Applies when you leave the map".
 - At shutdown the engine bridge takes every mounted VPK out in `remove_hooks` (the game's
