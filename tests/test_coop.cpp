@@ -34,9 +34,11 @@ namespace p2sr::tests {
 			coop_partner_t  m_partner{ coop_partner_t::p2sr };
 			player_t*       m_other{ };
 
-			std::vector< std::string > m_sent;      // lines the host's link sent
-			std::size_t                m_sends{ };  // every send it tried, sent or not
-			std::string                m_setting;   // its p2sr_coop_pb
+			std::vector< std::string > m_sent;       // lines the host's link sent
+			std::size_t                m_sends{ };   // every send it tried, sent or not
+			std::string                m_setting;    // its p2sr_coop_pb
+			std::string                m_reset;      // its p2sr_coop_reset
+			std::size_t                m_resets{ };  // the link's reset listener calls
 			std::size_t                m_settings{ };
 
 			static std::int64_t fixed_clock( ) {
@@ -72,17 +74,29 @@ namespace p2sr::tests {
 				sources.m_set_setting = []( void* context, const char* name, const char* value ) {
 					auto& player = *static_cast< player_t* >( context );
 					++player.m_settings;
-					if( player.m_partner != coop_partner_t::p2sr || std::strcmp( name, coop::pb_setting ) != 0 || !coop_line_safe( value ) )
+					if( player.m_partner != coop_partner_t::p2sr || !coop_line_safe( value ) )
 						return false;
-					player.m_setting = value;
+					if( std::strcmp( name, coop::pb_setting ) == 0 )
+						player.m_setting = value;
+					else if( std::strcmp( name, coop::reset_setting ) == 0 )
+						player.m_reset = value;
+					else
+						return false;
 					return true;
 				};
-				sources.m_partner_setting = []( void* context, const char* ) {
+				sources.m_partner_setting = []( void* context, const char* name ) {
 					const auto& player = *static_cast< const player_t* >( context );
-					return player.m_role == coop_role_t::host && player.m_other ? player.m_other->m_setting.c_str( ) : "";
+					if( player.m_role != coop_role_t::host || !player.m_other )
+						return "";
+					return std::strcmp( name, coop::reset_setting ) == 0 ? player.m_other->m_reset.c_str( ) : player.m_other->m_setting.c_str( );
 				};
 
 				sources.m_fullgame = &m_fullgame;
+				m_link.set_reset_listener(
+				    []( void* context ) {
+					    ++static_cast< player_t* >( context )->m_resets;
+				    },
+				    this );
 				return m_store.open( m_folder.path( ) ) && m_timer.install( { &m_events, &m_store, &fixed_clock } ) && m_link.install( sources ) &&
 				       m_fullgame.install( { &m_events, &m_store, nullptr, &fixed_clock } );
 			}
@@ -480,6 +494,46 @@ namespace p2sr::tests {
 			return silent && ignored && local && alone && quiet;
 		}
 
+		// the progress reset (#399): the host's line round-trips, the guest
+		// answers in its setting and its lobby hears of it, the host reads
+		// the answer for that request only; a stock guest gets nothing, and
+		// anything off the format is refused, as an older client refuses
+		// the kind.
+		bool test_coop_reset_progress( ) {
+			coop::sync_line_t line{ };
+			line.m_kind          = coop::sync_kind_t::reset_progress;
+			line.m_session       = 7;
+			line.m_attempt       = 2;
+			const bool formatted = line_is( line, "reset_progress 7 2" ) && parses( { "reset_progress", "7", "2" }, line ) &&
+			                       line.m_kind == coop::sync_kind_t::reset_progress && line.m_attempt == 2 && !parses( { "reset_progress", "7" }, line ) &&
+			                       !parses( { "reset_progress", "7", "2", "1" }, line ) && !parses( { "reset_progress", "7", "0" }, line );
+
+			pair_t pair;
+			if( !pair.install( ) )
+				return false;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			const bool sent    = host.m_link.send_reset( 1 ) && host.m_sent.size( ) == 1 && host.m_sent[ 0 ] == "reset_progress 7 1" && host.m_reset == "7.1";
+			const bool waiting = !host.m_link.reset_confirmed( 1 );
+			const bool taken   = pair.deliver( 0 ) && guest.m_resets == 1 && guest.m_reset == "7.1";
+			const bool answer  = host.m_link.reset_confirmed( 1 ) && !host.m_link.reset_confirmed( 2 ) && !guest.m_link.reset_confirmed( 1 );
+
+			// a guest never sends one, and a host's line reaches no host.
+			const bool one_way = !guest.m_link.send_reset( 1 ) && !host.m_link.receive( 3, std::vector< const char* >{ "reset_progress", "7", "1" }.data( ) );
+
+			// a stock guest: nothing goes out and nothing is confirmed.
+			pair_t stock;
+			if( !stock.install( ) )
+				return false;
+			stock.m_host.m_partner  = coop_partner_t::stock;
+			stock.m_guest.m_partner = coop_partner_t::unknown;
+			const bool silent       = !stock.m_host.m_link.send_reset( 1 ) && stock.m_host.m_sent.empty( ) && !stock.m_host.m_link.reset_confirmed( 1 ) &&
+			                    !stock.deliver_text( "reset_progress 7 1" ) && stock.m_guest.m_resets == 0;
+
+			return formatted && sent && waiting && taken && answer && one_way && silent;
+		}
+
 		// the guest's synced final time is the official one: for recorded
 		// ScoreboardTempUpdate times (the coop board's centiseconds) the
 		// host's finish, sent over the link, shows to the centisecond on
@@ -760,6 +814,7 @@ namespace p2sr::tests {
 		    { "coop link late", test_coop_link_late },
 		    { "coop link disconnect", test_coop_link_disconnect },
 		    { "coop link stock", test_coop_link_stock },
+		    { "coop reset progress", test_coop_reset_progress },
 		    { "coop final time", test_coop_final_time },
 		    { "coop fullgame lines", test_coop_fullgame_lines },
 		    { "coop fullgame run", test_coop_fullgame_run },

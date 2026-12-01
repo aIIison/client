@@ -315,9 +315,11 @@ namespace p2sr::tests {
 		// a pretend match lobby behind the screen's actions: what was asked,
 		// in order, and the state it answers with.
 		struct lobby_log_t {
-			std::string   m_log;
-			lobby_state_t m_state{ };
-			bool          m_connected{ true };
+			std::string    m_log;
+			lobby_state_t  m_state{ };
+			bool           m_connected{ true };
+			coop_partner_t m_partner{ coop_partner_t::p2sr };  // as the engine knows it, for the reset
+			bool           m_confirmed{ };                     // the link's answer to the reset
 
 			static lobby_log_t& of( void* context ) {
 				return *static_cast< lobby_log_t* >( context );
@@ -387,6 +389,24 @@ namespace p2sr::tests {
 				};
 				out.m_set_mode = []( void* context, run_mode_t mode ) {
 					of( context ).m_log += mode == run_mode_t::practice ? "practice " : "run ";
+				};
+				out.m_command = []( void* context, const char* line ) {
+					of( context ).m_log += std::string( "cmd:" ) + line + " ";
+					return true;
+				};
+				out.m_leave_map = []( void* context ) {
+					of( context ).m_log += "menu ";
+					return true;
+				};
+				out.m_partner = []( void* context ) {
+					return of( context ).m_partner;
+				};
+				out.m_send_reset = []( void* context, std::uint32_t request ) {
+					of( context ).m_log += "ask:" + std::to_string( request ) + " ";
+					return of( context ).m_partner == coop_partner_t::p2sr;
+				};
+				out.m_reset_confirmed = []( void* context, std::uint32_t ) {
+					return of( context ).m_confirmed;
 				};
 				return out;
 			}
@@ -551,6 +571,226 @@ namespace p2sr::tests {
 			return opened && kept && single && started && course && hub && chamber;
 		}
 
+		// the game as the reset pass sees it: this game hosts a coop map with
+		// its partner in it, or the menu.
+		void host_map( game_state_t& game, const char* map, bool partner ) {
+			copy_text( game.m_map, map );
+			game.m_loading         = false;
+			game.m_server_visible  = true;
+			game.m_coop_role       = coop_role_t::host;
+			game.m_partner.m_known = partner;
+		}
+
+		void at_menu( game_state_t& game ) {
+			game             = { };
+			game.m_coop_role = coop_role_t::none;
+		}
+
+		// frames of seconds each, as the game would send them.
+		void run_frames( Events& events, game_state_t& game, std::size_t count, float seconds ) {
+			for( std::size_t frame = 0; frame < count; ++frame )
+				events.dispatch( frame_event_t{ frame + 1, seconds, &game } );
+		}
+
+		// the reset pass alone: it waits for the map and the partner, runs the
+		// game's two commands, asks a client partner and waits for its answer
+		// (or, without a client, a moment), then goes to the menu; a map that
+		// never comes fails it; marks hold until a run starts.
+		bool test_progress_reset( ) {
+			std::string                 log;
+			coop_lobby::reset_actions_t actions{ };
+			actions.m_context = &log;
+			actions.m_command = []( void* context, const char* line ) {
+				*static_cast< std::string* >( context ) += std::string( line ) + " ";
+				return true;
+			};
+			actions.m_leave_map = []( void* context ) {
+				*static_cast< std::string* >( context ) += "menu ";
+				return true;
+			};
+			actions.m_send = []( void* context, std::uint32_t request ) {
+				*static_cast< std::string* >( context ) += "ask:" + std::to_string( request ) + " ";
+				return true;
+			};
+			coop_lobby::ProgressReset reset;
+			const bool                bare = !reset.begin( );
+			reset.set_actions( actions );
+
+			// loading, then the map without the partner, then with it.
+			coop_lobby::reset_frame_t frame{ false, false, false, coop_partner_t::unknown, 0.5f };
+			const bool                begun = reset.begin( ) && !reset.begin( ) && reset.phase( ) == coop_lobby::reset_phase_t::loading && reset.request( ) == 1;
+			reset.frame( frame );
+			frame.m_host_in_map = true;
+			reset.frame( frame );
+			const bool waits        = log.empty( ) && reset.phase( ) == coop_lobby::reset_phase_t::loading;
+			frame.m_partner_present = true;
+			reset.frame( frame );
+			const bool ran = log == "mp_mark_all_maps_incomplete mp_lock_all_taunts " && reset.phase( ) == coop_lobby::reset_phase_t::settling &&
+			                 reset.you( ) == coop_lobby::reset_mark_t::reset;
+
+			// a client partner: asked once, waited for, then the menu.
+			frame.m_partner = coop_partner_t::p2sr;
+			reset.frame( frame );
+			reset.frame( frame );
+			reset.frame( frame );
+			const bool asked = log.find( "ask:1 " ) != std::string::npos && log.find( "ask:1 ", log.find( "ask:1 " ) + 1 ) == std::string::npos &&
+			                   reset.phase( ) == coop_lobby::reset_phase_t::settling;
+			actions.m_context   = &log;
+			actions.m_confirmed = []( void*, std::uint32_t request ) {
+				return request == 1;
+			};
+			reset.set_actions( actions );
+			reset.frame( frame );
+			const bool left = reset.phase( ) == coop_lobby::reset_phase_t::leaving && log.find( "menu " ) != std::string::npos &&
+			                  reset.partner( ) == coop_lobby::reset_mark_t::reset;
+			frame.m_host_in_map = false;
+			frame.m_at_menu     = true;
+			const bool done     = reset.frame( frame ) && !reset.active( ) && !reset.failure( )[ 0 ];
+
+			// a stock partner: no ask, unconfirmed after a moment.
+			log.clear( );
+			reset.begin( );
+			frame = { true, true, false, coop_partner_t::stock, 0.6f };
+			reset.frame( frame );
+			reset.frame( frame );
+			reset.frame( frame );
+			const bool stock = log == "mp_mark_all_maps_incomplete mp_lock_all_taunts menu " && reset.partner( ) == coop_lobby::reset_mark_t::unconfirmed && reset.request( ) == 2;
+			frame.m_at_menu  = true;
+			reset.frame( frame );
+
+			// a client partner that never answers: unconfirmed after the wait.
+			log.clear( );
+			actions.m_confirmed = nullptr;
+			reset.set_actions( actions );
+			reset.begin( );
+			frame = { true, true, false, coop_partner_t::p2sr, 1.0f };
+			for( int at = 0; at < 14 && reset.phase( ) != coop_lobby::reset_phase_t::leaving; ++at )
+				reset.frame( frame );
+			const bool silent = reset.partner( ) == coop_lobby::reset_mark_t::unconfirmed && log.find( "menu " ) != std::string::npos;
+			frame.m_at_menu   = true;
+			reset.frame( frame );
+
+			// the map never loads: it fails and says why, nothing ran.
+			log.clear( );
+			reset.begin( );
+			frame      = { false, false, false, coop_partner_t::p2sr, 10.0f };
+			bool ended = false;
+			for( int at = 0; at < 10 && !ended; ++at )
+				ended = reset.frame( frame );
+			const bool failed = ended && !reset.active( ) && reset.failure( )[ 0 ] && log.empty( );
+
+			// a guest's host reset it; a run starting clears the marks.
+			reset.reset_by_host( );
+			const bool guest = reset.you( ) == coop_lobby::reset_mark_t::reset && reset.partner( ) == coop_lobby::reset_mark_t::reset;
+			reset.clear( );
+			const bool cleared = reset.you( ) == coop_lobby::reset_mark_t::none && reset.partner( ) == coop_lobby::reset_mark_t::none;
+
+			// the words: a stock partner's notice says their game can't confirm it.
+			const bool words = text_is( coop_lobby::reset_notice( coop_lobby::reset_mark_t::unconfirmed, true ),
+			                            "Coop progress reset. Your partner doesn't run the client: the game reset theirs too, but their game can't confirm it" ) &&
+			                   text_is( coop_lobby::reset_notice( coop_lobby::reset_mark_t::reset, true ), "Coop progress reset for both of you" ) &&
+			                   text_is( coop_lobby::reset_status_text( false, coop_lobby::reset_mark_t::none, coop_lobby::reset_mark_t::none, false ),
+			                            "Not reset since the last run: online runs start from reset progress" ) &&
+			                   text_is( coop_lobby::reset_status_text( false, coop_lobby::reset_mark_t::reset, coop_lobby::reset_mark_t::reset, true ), "Reset by the host, for both of you" );
+
+			return bare && begun && waits && ran && asked && left && done && stock && silent && failed && guest && cleared && words;
+		}
+
+		// the lobby's Reset progress step (#399): only a campaign run has
+		// it; with a ready partner it starts the run's first map, resets both
+		// there, goes to the menu, hosts the run again and invites the partner
+		// again, and both show as reset; alone it resets in a splitscreen game
+		// of its own; a run started without a reset says so; a guest is reset
+		// by its host and can't reset itself; a run's map clears the marks.
+		bool test_screen_reset( ) {
+			Ui                          ui;
+			Events                      events;
+			game_state_t                game{ };
+			lobby_log_t                 log;
+			coop_lobby::CoopLobbyScreen screen;
+			if( !screen.install( { &ui, &events, &game, log.actions( ) } ) )
+				return false;
+
+			// a chamber has no reset step.
+			const bool chamber = screen.open( "mp_coop_doors" ) && !screen.can_reset( ) && !screen.reset_progress( ) && log.m_log == "host:mp_coop_doors ";
+			screen.leave( );
+
+			// a campaign run with a ready partner on the client.
+			log.m_log           = "";
+			const bool campaign = screen.open( "mp_coop_start", "Cooperative: All Main Courses" ) && screen.can_reset( ) &&
+			                      text_is( screen.reset_status( ), "Not reset since the last run: online runs start from reset progress" );
+			log.m_state.m_partner       = true;
+			log.m_state.m_partner_ready = true;
+			copy_text( log.m_state.m_partner_name, "Atlas" );
+			screen.changed( );
+			log.m_log          = "";
+			const bool started = screen.reset_progress( ) && log.m_log == "start " && !screen.can_reset( ) && screen.progress( ).active( ) &&
+			                     text_is( screen.reset_status( ), "Resetting: the run's first map loads, then the lobby comes back" );
+			const bool once = !screen.reset_progress( );
+
+			// the map loads for both: the host's server resets them, the partner's client confirms.
+			game.m_loading = true;
+			run_frames( events, game, 2, 0.1f );
+			host_map( game, "mp_coop_start", true );
+			log.m_state.m_phase = lobby_phase_t::game;
+			run_frames( events, game, 1, 0.1f );
+			const bool ran  = log.m_log == "start cmd:mp_mark_all_maps_incomplete cmd:mp_lock_all_taunts ";
+			log.m_confirmed = true;
+			run_frames( events, game, 12, 0.1f );
+			const bool asked = log.m_log.find( "ask:1 " ) != std::string::npos && log.m_log.find( "menu " ) != std::string::npos;
+
+			// back at the menu: the run is hosted again and Atlas invited again.
+			at_menu( game );
+			log.m_state.m_phase = lobby_phase_t::lobby;
+			run_frames( events, game, 1, 0.1f );
+			const bool again = log.m_log.find( "host:mp_coop_start:campaign ", log.m_log.find( "menu " ) ) != std::string::npos && log.m_log.find( "invite:7 " ) != std::string::npos &&
+			                   screen.showing( ) && !screen.progress( ).active( ) && screen.progress( ).you( ) == coop_lobby::reset_mark_t::reset &&
+			                   screen.progress( ).partner( ) == coop_lobby::reset_mark_t::reset && text_is( screen.reset_status( ), "Reset for both of you" ) &&
+			                   text_is( screen.campaign_label( ), "Campaign run: Cooperative: All Main Courses" );
+
+			// Start then; the run's map loading clears the marks.
+			log.m_log        = "";
+			const bool start = screen.primary( ) && log.m_log == "start ";
+			events.dispatch( map_loaded_event_t{ "mp_coop_start" } );
+			const bool fresh = screen.progress( ).you( ) == coop_lobby::reset_mark_t::none;
+			// without a reset, Start still starts.
+			log.m_log         = "";
+			const bool anyway = screen.primary( ) && log.m_log == "start ";
+			screen.leave( );
+
+			// alone: a splitscreen game of its own; nobody to invite again.
+			log.m_log = "";
+			screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
+			log.m_log        = "";
+			const bool alone = screen.reset_progress( ) && log.m_log == "leave cmd:ss_map mp_coop_start ";
+			host_map( game, "mp_coop_start", false );
+			run_frames( events, game, 15, 0.1f );
+			at_menu( game );
+			run_frames( events, game, 1, 0.1f );
+			const bool own = log.m_log.find( "cmd:mp_lock_all_taunts menu " ) != std::string::npos && log.m_log.find( "invite:" ) == std::string::npos &&
+			                 screen.progress( ).you( ) == coop_lobby::reset_mark_t::reset && screen.progress( ).partner( ) == coop_lobby::reset_mark_t::none &&
+			                 text_is( screen.reset_status( ), "Yours is reset. Reset again once your partner is in, for both of you" );
+			screen.leave( );
+
+			// a guest can't; its host's reset shows on it.
+			log.m_state                 = { };
+			log.m_state.m_role          = lobby_role_t::guest;
+			log.m_state.m_phase         = lobby_phase_t::lobby;
+			log.m_state.m_partner       = true;
+			log.m_state.m_partner_ready = true;
+			copy_text( log.m_state.m_mode, "coop" );
+			copy_text( log.m_state.m_map, "mp_coop_start" );
+			events.dispatch( map_loaded_event_t{ "mp_coop_start" } );
+			screen.changed( );
+			log.m_log        = "";
+			const bool guest = screen.showing( ) && !screen.can_reset( ) && !screen.reset_progress( ) && log.m_log.empty( );
+			screen.reset_by_host( );
+			const bool by_host = text_is( screen.reset_status( ), "Reset by the host, for both of you" );
+
+			screen.remove( );
+			return chamber && campaign && started && once && ran && asked && again && start && fresh && anyway && alone && own && guest && by_host;
+		}
+
 		// Play and Practice on a coop chamber without a partner open the
 		// lobby on it and never start the map; without the lobby the browser
 		// only says so.
@@ -712,6 +952,8 @@ namespace p2sr::tests {
 		    { "coop lobby screen hosts", &test_screen_host },
 		    { "coop lobby screen as a guest", &test_screen_guest },
 		    { "coop lobby screen for a campaign run", &test_screen_campaign },
+		    { "coop progress reset", &test_progress_reset },
+		    { "coop lobby resets progress", &test_screen_reset },
 		    { "cm browser opens the coop lobby", &test_cm_opens_lobby },
 		    { "coop lobby avatar cache", &test_avatar_cache },
 		};

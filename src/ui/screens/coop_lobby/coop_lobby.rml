@@ -12,7 +12,9 @@
 		1 joining, 2 the lobby, 3 starting, 4 failed. selected is the
 		chamber's index in the map list; mode 0 challenge mode, 1 practice.
 		campaign is set for a campaign run (#390): the run's name takes the
-		place of the course pills and the chamber table.
+		place of the course pills and the chamber table, with the run's
+		Reset progress step (#399). partner_reset is 0 not reset, 1 reset,
+		2 reset by the host's game but not confirmed by the partner's.
 	-->
 	<style>
 		body {
@@ -50,6 +52,14 @@
 		.campaign {
 			gap: 10dp;
 			padding-top: 8dp;
+		}
+
+		.reset {
+			gap: 8dp;
+			margin-top: 18dp;
+			padding-top: 18dp;
+			border-top: 1dp #FFFFFF12;
+			align-items: flex-start;
 		}
 
 		.table-row.locked {
@@ -245,6 +255,11 @@
 		<div class="column grow campaign swap" data-class-hidden="!campaign">
 			<span class="title-m">{{ campaign_label }}</span>
 			<span class="body-m text-4">Start loads the run's first map for both of you, out of challenge mode.</span>
+			<div class="column reset">
+				<span class="eyebrow">Coop progress</span>
+				<span class="body-m">{{ reset_status }}</span>
+				<div class="button" data-class-disabled="!can_reset" data-event-click="reset()">Reset progress</div>
+			</div>
 		</div>
 		<div class="column grow swap" data-class-hidden="campaign">
 			<div class="table-head">
@@ -270,11 +285,13 @@
 			<div class="players swap" data-class-hidden="!in_session">
 				<div class="player">
 					<span class="player-name">You</span>
+					<span class="tag swap" data-class-hidden="!campaign || !you_reset">Progress reset</span>
 					<span class="tag" data-if="you_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
 				</div>
 				<div class="player" data-class-empty="!has_partner">
 					<span class="player-name" data-if="has_partner">{{ partner }}</span>
 					<span class="player-name" data-if="!has_partner">Waiting for a partner</span>
+					<span class="tag swap" data-class-hidden="!campaign || !has_partner || partner_reset != 1">Progress reset</span>
 					<span class="tag" data-if="partner_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
 					<span class="tag" data-if="has_partner &amp;&amp; !partner_ready">Getting ready</span>
 				</div>
