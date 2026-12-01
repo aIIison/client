@@ -2,6 +2,7 @@
 #include "game_state.h"
 #include "load_hooks.h"
 #include "loading/loading_screen.h"
+#include "present_trace.h"
 #include "tests.h"
 #include "ui.h"
 
@@ -161,6 +162,33 @@ namespace p2sr::tests {
 			return added && empty && room && !hooks.hooked( ) && !hooks.loading( );
 		}
 
+		// a load's presents: the first one, the covered ones, the longest
+		// interval, other threads; nothing counts while disarmed.
+		bool test_present_trace( ) {
+			PresentTrace trace;
+			trace.record( 100, false, 1 );
+			const bool idle = !trace.armed( ) && trace.read( ).m_presents == 0;
+
+			trace.arm( 1000, 7 );
+			trace.record( 1500, false, 7 );
+			trace.record( 2000, true, 7 );
+			trace.record( 12000, true, 9 );
+			trace.record( 14000, true, 7 );
+			const present_stats_t stats   = trace.read( );
+			const bool            counted = stats.m_presents == 4 && stats.m_uncovered == 1 && stats.m_other_thread == 1 && stats.m_first_us == 500 && stats.m_first_covered_us == 1000 &&
+			                     stats.m_max_interval_us == 10000 && stats.m_total_interval_us == 12500;
+			trace.disarm( );
+			trace.record( 20000, false, 7 );
+			const bool stopped = trace.read( ).m_presents == 4;
+
+			// armed again, it starts over.
+			trace.arm( 30000, 7 );
+			const present_stats_t fresh = trace.read( );
+			const bool            again = fresh.m_presents == 0 && fresh.m_first_us == -1 && fresh.m_first_covered_us == -1 && fresh.m_total_interval_us == 0;
+
+			return idle && counted && stopped && again;
+		}
+
 		const test_t tests[]{
 		    { "level_map", &test_level_map },
 		    { "describe_map", &test_describe_map },
@@ -168,6 +196,7 @@ namespace p2sr::tests {
 		    { "load_over", &test_load_over },
 		    { "loading_screen", &test_loading_screen },
 		    { "load_hooks_listeners", &test_load_hooks_listeners },
+		    { "present_trace", &test_present_trace },
 		};
 	}
 

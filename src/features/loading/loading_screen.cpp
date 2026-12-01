@@ -2,6 +2,7 @@
 
 #include "game_maps.h"
 #include "game_state.h"
+#include "present_trace.h"
 #include "text.h"
 
 #include <cstdio>
@@ -198,10 +199,13 @@ namespace p2sr::loading {
 		level_map( level, m_file, sizeof( m_file ) );
 		describe_map( m_file, m_text );
 		m_backdrop.show( m_file );
-		m_local_server = local_server;
-		m_finished     = false;
-		m_idle_seconds = 0.0f;
-		m_progress     = 0;
+		m_local_server   = local_server;
+		m_finished       = false;
+		m_idle_seconds   = 0.0f;
+		m_progress       = 0;
+		m_start_us       = steady_us( );
+		m_last_update_us = m_start_us;
+		m_timing         = { 0, 0, -1, -1 };
 		m_sources.m_ui->dirty_all( m_model );
 		if( m_open )
 			return true;
@@ -221,6 +225,12 @@ namespace p2sr::loading {
 		if( !m_open )
 			return;
 
+		const std::int64_t now = steady_us( );
+		if( now - m_last_update_us > m_timing.m_max_update_gap_us )
+			m_timing.m_max_update_gap_us = now - m_last_update_us;
+		m_last_update_us = now;
+		++m_timing.m_updates;
+
 		const std::int32_t percent = stage_percent( stage, m_local_server, m_progress );
 		if( percent == m_progress )
 			return;
@@ -233,7 +243,8 @@ namespace p2sr::loading {
 		if( !m_open )
 			return;
 
-		m_finished = true;
+		m_finished             = true;
+		m_timing.m_finished_us = steady_us( ) - m_start_us;
 		if( m_progress != 100 ) {
 			m_progress = 100;
 			m_sources.m_ui->dirty( m_model, "progress" );
@@ -254,8 +265,9 @@ namespace p2sr::loading {
 
 	void LoadingScreen::close( ) {
 		m_sources.m_ui->close( screen_id );
-		m_open          = false;
-		m_settle_frames = settle_frames;
+		m_open               = false;
+		m_settle_frames      = settle_frames;
+		m_timing.m_closed_us = steady_us( ) - m_start_us;
 		if( m_sources.m_closed )
 			m_sources.m_closed( m_sources.m_context );
 	}

@@ -45,6 +45,16 @@ namespace p2sr::loading {
 	inline constexpr float abandon_seconds{ 2.0f };
 	bool                   load_over( bool finished, bool loading, float frame_time, float& idle_seconds ) noexcept;
 
+	// how one load went, in microseconds from its start (#312): the engine's
+	// progress calls, the longest gap between two of them (the longest the
+	// game thread went without calling back), and when it finished.
+	struct load_timing_t {
+		std::uint32_t m_updates;
+		std::int64_t  m_max_update_gap_us;
+		std::int64_t  m_finished_us;  // -1 while it runs
+		std::int64_t  m_closed_us;    // -1 while the screen is up
+	};
+
 	class LoadingScreen {
 	public:
 		static constexpr const char* screen_id  = "loading";
@@ -105,6 +115,10 @@ namespace p2sr::loading {
 		// a second.
 		static constexpr std::uint32_t settle_frames{ 30 };
 
+		const load_timing_t& timing( ) const noexcept {
+			return m_timing;
+		}
+
 		std::int32_t percent( ) const noexcept {
 			return m_progress;
 		}
@@ -135,6 +149,9 @@ namespace p2sr::loading {
 		bool          m_finished{ };
 		bool          m_local_server{ };
 		float         m_idle_seconds{ };
+		std::int64_t  m_start_us{ };
+		std::int64_t  m_last_update_us{ };
+		load_timing_t m_timing{ };
 		std::uint32_t m_settle_frames{ };
 
 		// bound values.

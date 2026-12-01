@@ -8,7 +8,9 @@
 		from features/loading. It covers every load: name and where are the
 		map's name and chapter, file its file, progress the engine's progress
 		in percent. Nothing on it moves by itself: the engine repaints it as
-		the load goes on. z-index keeps it above any screen still open when
+		the load goes on. p2sr-open="instant" opens it fully opaque, since
+		the first frame of a load may stay up for a second and already holds
+		the stock loading screen (#312). z-index keeps it above any screen still open when
 		the load starts. A chamber's picture fills the background at once,
 		without a crossfade, since frames are few during a load (backdrop,
 		#228).
@@ -56,7 +58,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="loading">
+<body template="p2sr-screen" data-model="loading" p2sr-open="instant">
 	<div class="backdrop instant">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>

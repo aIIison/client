@@ -337,8 +337,18 @@ namespace p2sr::tests {
 
 			// a fade to where it already is ends at once.
 			fade.start( 1.0f, 30.0 );
+			if( !fade.done( 30.0 ) || fade.opacity( 30.0 ) != 1.0f )
+				return false;
 
-			return fade.done( 30.0 ) && fade.opacity( 30.0 ) == 1.0f && length >= 0.1 && length <= 0.15;
+			// an instant open (the loading screen, #312) is opaque on its
+			// first frame, and still fades out.
+			fade.start( 0.0f, 40.0 );
+			fade.start( 1.0f, 40.0 + length );
+			fade.jump( 1.0f, 40.0 + length );
+			const bool instant = fade.done( 40.0 + length ) && fade.opacity( 40.0 + length ) == 1.0f;
+			fade.start( 0.0f, 50.0 );
+
+			return instant && fade.opacity( 50.0 ) == 1.0f && fade.done( 50.0 + length ) && fade.opacity( 50.0 + length ) == 0.0f && length >= 0.1 && length <= 0.15;
 		}
 
 		bool test_dp_ratio( ) {

@@ -192,6 +192,10 @@ namespace p2sr {
 		// frame times, 0 writes them to <user data>/logs/frame_metrics.csv.
 		void trace( bool enabled );
 
+		// client.cpp: the loading screen closed after a load: one line on how
+		// it presented during it (#312), for the game tests.
+		void log_load( );
+
 		// client.cpp: play a demo file (an absolute path) with the playback
 		// controls showing title: the Demos screen, the CM browser's PB demo
 		// and board runs.
