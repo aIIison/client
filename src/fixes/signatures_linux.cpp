@@ -1,5 +1,9 @@
 #include "fixes_signatures.h"
 
+#include "abi.h"
+
+#include <cstddef>
+
 namespace p2sr::game {
 
 	namespace {
@@ -11,6 +15,17 @@ namespace p2sr::game {
 		// fix not ported to Linux: it stays off, and the note says why.
 		fixes_signatures_t portal2_linux( ) noexcept {
 			fixes_signatures_t signatures{ };
+
+			// frame limiter (#212): CEngine::Frame's clear of the accumulated
+			// interval at the end of its run branch, mov dword [ebx+18h], 0,
+			// then its epilogue. CEngine is in ebx here; the target interval
+			// is the out-parameter local at [ebp-1Ch] the limiter check fills.
+			signatures.frame_complete        = "C7 43 18 00 00 00 00 8D 65 F4 5B 5E 5F 5D C3";
+			signatures.xref_frame_complete   = 0;
+			signatures.frame_complete_length = 7;
+			signatures.frame_host_register   = offsetof( os::registers_t, m_ebx );
+			signatures.frame_accumulator     = 0x18;
+			signatures.frame_target_local    = 0x1c;
 
 			// occlusion skip: RecomputeOccluderEdgeList's load of
 			// host_state.worldbrush (the -buildmodelforworld function), the
@@ -34,9 +49,9 @@ namespace p2sr::game {
 			signatures.current_view_id_store  = "0F B6 05 ? ? ? ? C3 8D B4 26 00 00 00 00 90 A1 ? ? ? ? C3";
 			signatures.xref_current_view_id   = 17;
 
-			// not ported (docs/re/fixes.md, "Linux"): frame_limiter (#212),
-			// shadow_cache and shadow_cull (#213), flashlight_flush (#214,
-			// inlined into its three callers), shadow_depth_reuse and
+			// not ported (docs/re/fixes.md, "Linux"): shadow_cache and
+			// shadow_cull (#213), flashlight_flush (#214, inlined into its
+			// three callers), shadow_depth_reuse and
 			// shadow_depth_fps (#215), frame_queue_depth (#216). partner_view_fps
 			// and vgui_screen_fps are unavailable on every OS for now;
 			// xinput_throttle doesn't apply (no XInput); hold_fov's fov_* fields:

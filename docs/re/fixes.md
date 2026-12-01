@@ -72,7 +72,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `occlusion_skip` | runs | `world_occluder_count`, `occluded_renderables_call`, `occluded_renderables` below |
 | `vgui_shadow_skip` | runs | `vgui_screen_draw_model`, `current_view_id_store` below |
 | `xinput_throttle` | doesn't apply | Linux has no XInput; `p2sr_status`: "not applicable here: this OS has no XInput" |
-| `frame_limiter` | not ported, #212 | a register-level call-site patch; GCC keeps the host state and target interval elsewhere |
+| `frame_limiter` | runs (#212) | `frame_complete` and its fields below: the clear is 7 bytes and CEngine is in `ebx` |
 | `shadow_cache`, `shadow_cull` | not ported, #213 | many slots and ClientShadow_t offsets to find and check against GCC's layout |
 | `flashlight_flush` | not ported, #214 | `ClearAllFlashlightMaterialBuckets` is inlined into its three callers on Linux |
 | `shadow_depth_reuse`, `shadow_depth_fps` | not ported, #215 | CViewRender slots shift (two-slot virtual destructor); CViewSetup offsets to check |
@@ -92,11 +92,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### frame_complete
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` `0x5790eb`, in CEngine::Frame (`0x578eb0`, the function that enters the `CEngine::Frame` VProf scope): the clear `mov dword [ebx+18h], 0` at the end of its run branch, then its epilogue.
 - **Function:** the tail of CEngine::Frame that zeroes the frame limiter's accumulated interval after a frame (`xorps xmm0, xmm0; movss [esi+18h], xmm0`); p2boost puts the reset at engine RVA `0x1fa043`.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** `84 DB 5B 74 0C 8B 0D ? ? ? ? FF 15 ? ? ? ? 0F 57 C0 F3 0F 11 46 18 5E 8B E5 5D C3`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `C7 43 18 00 00 00 00 8D 65 F4 5B 5E 5F 5D C3` (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -106,11 +106,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_frame_complete
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the clear is the start of the Linux signature.
 - **Function:** offset of the 8-byte accumulator reset inside `frame_complete`; the call-site patch checks the bytes `0F 57 C0 F3 0F 11 46 18` before writing.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** n/a, an offset into `frame_complete`: `xref_frame_complete` = 17.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_frame_complete` = 0, `frame_complete_length` = 7 (Windows: 8) (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `frame_complete` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -120,11 +120,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### frame_accumulator
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same float at `+0x18`, here in `ebx` (`frame_host_register` = `registers_t::m_ebx`; Windows `m_esi`).
 - **Function:** the accumulated-interval float in the host state, which is in esi at the patch (`movss [esi+18h]`).
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** n/a, a field offset: `frame_accumulator` = 0x18.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `frame_accumulator` = 0x18 (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -134,11 +134,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### frame_target_local
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the out-parameter local `[ebp-1Ch]` that the limiter check (`0x578d80`, called with this, the accumulated interval and that address) fills.
 - **Function:** the fps_max target interval, a local float at ebp-8 in CEngine::Frame.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** n/a, a field offset: `frame_target_local` = 8.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `frame_target_local` = 0x1c (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.

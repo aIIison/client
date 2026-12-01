@@ -553,8 +553,12 @@ namespace p2sr::tests {
 			    !signature_holds( game.fov_write, game.xref_fov_write_ref ) )
 				return false;
 
-			// the frame-limiter call site is the 8-byte clear it replaces.
-			if( game.frame_complete && pattern::parse( game.frame_complete ).size( ) < static_cast< std::size_t >( game.xref_frame_complete ) + 8 )
+			// the frame-limiter call site is the whole clear it replaces (at
+			// least the 5-byte call), and the host register is one of the eight.
+			if( game.frame_complete &&
+			    ( game.frame_complete_length < 5 ||
+			      pattern::parse( game.frame_complete ).size( ) < static_cast< std::size_t >( game.xref_frame_complete + game.frame_complete_length ) ||
+			      game.frame_host_register % 4 != 0 || game.frame_host_register >= static_cast< std::ptrdiff_t >( sizeof( os::registers_t ) ) ) )
 				return false;
 
 			// hold_fov's fields come as one set, and the `call eax` it swaps is
