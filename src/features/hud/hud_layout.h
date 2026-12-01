@@ -87,7 +87,7 @@ namespace p2sr::hud {
 
 	// an element in one layout: where it sits and whether it shows.
 	struct placement_t {
-		layout_t m_layout;
+		layout_t m_layout{ };
 		bool     m_visible{ true };
 	};
 

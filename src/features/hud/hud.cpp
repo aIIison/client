@@ -20,7 +20,7 @@ namespace p2sr::hud {
 		// that corner gets the new default.
 		struct built_in_t {
 			hud_element_t m_element;
-			layout_t      m_old;
+			layout_t      m_old{ };
 		};
 
 		// the client's elements: documents in ui/screens/hud, each anchored to

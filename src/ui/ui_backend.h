@@ -312,7 +312,7 @@ namespace p2sr {
 
 			// set_hud_element_visible fades it in and out (#336), as a
 			// screen fades; a hidden one stays drawn until it has faded.
-			screen_fade_t m_fade;
+			screen_fade_t m_fade{ };
 			bool          m_fading{ };
 		};
 

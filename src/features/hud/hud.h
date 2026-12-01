@@ -151,7 +151,7 @@ namespace p2sr::hud {
 
 			// each layout's placement: the settings' values, read when they
 			// change, or without a config what was set.
-			placement_t m_places[ layout_count ];
+			placement_t m_places[ layout_count ]{ };
 			bool        m_held{ };
 		};
 

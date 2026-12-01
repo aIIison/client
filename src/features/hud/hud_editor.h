@@ -191,7 +191,7 @@ namespace p2sr::hud {
 		// an element in every layout when the editor opened, for Cancel.
 		struct saved_t {
 			std::string m_id;
-			placement_t m_places[ layout_count ];
+			placement_t m_places[ layout_count ]{ };
 		};
 
 		HudRegistry& registry( ) const noexcept {
