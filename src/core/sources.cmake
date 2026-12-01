@@ -2,6 +2,12 @@
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/core/client.cpp
+  src/core/client_commands.cpp
+  src/core/client_engine.cpp
+  src/core/client_menu.cpp
+  src/core/client_run.cpp
+  src/core/client_screens.cpp
+  src/core/client_status.cpp
   src/core/core_start.cpp
   src/core/events.cpp
   src/core/files.cpp

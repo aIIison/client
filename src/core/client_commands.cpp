@@ -1,0 +1,382 @@
+#include "client.h"
+
+#include "console.h"
+#include "screen_input.h"
+#include "shell.h"
+#include "text.h"
+#include "ui_backend.h"
+
+#include <array>
+#include <cctype>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+namespace p2sr {
+
+	namespace {
+		// p2sr_feature lives in the engine bridge's registry, for the core's
+		// one client.
+		void P2SR_CDECL FeatureCommand( const sdk::CCommand& command ) {
+			g_client.feature_command( command.ArgC( ), command.Arg( 1 ), command.Arg( 2 ), &console_print_line, nullptr );
+		}
+
+		// a command's first count arguments, its name first and "" past its
+		// end, the way the features' command handlers take them.
+		template < std::size_t count >
+		std::array< const char*, count > arguments_of( const sdk::CCommand& command ) {
+			std::array< const char*, count > arguments{ };
+			for( std::size_t index = 0; index < count; ++index )
+				arguments[ index ] = command.Arg( static_cast< int >( index ) );
+			return arguments;
+		}
+	}
+
+	void Client::connect_console( void* context, const frame_event_t& ) {
+		auto& client = *static_cast< Client* >( context );
+		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
+		client.install_savestates( );
+		// without the console the bridge already lists that p2sr_status and
+		// its other commands are missing; these go with them.
+		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
+		// p2sr_test_teleport <x> <y> <z>: moves the player without sv_cheats,
+		// so a game test reaches a chamber's end the way a run does
+		// (tests/game/cm_finish.cfg). only under -p2sr_test, which never
+		// reaches the boards.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_teleport", "Move the player (test mode only): p2sr_test_teleport <x> <y> <z>.", []( const sdk::CCommand& command ) {
+				const vector_t position{ std::strtof( command.Arg( 1 ), nullptr ), std::strtof( command.Arg( 2 ), nullptr ), std::strtof( command.Arg( 3 ), nullptr ) };
+				console_print( g_client.m_engine.teleport( 0, &position, nullptr, nullptr ) ? "[p2sr] test teleport: moved\n" : "[p2sr] test teleport: the player couldn't be moved\n" );
+			} );
+		// p2sr_test_you <board row>: the runner of that row of the loaded
+		// chamber's board is "you" until the next level start, so a game
+		// test has a board run of its own (tests/game/pb_board.cfg, #360).
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_you", "Be the runner of a board row of this chamber (test mode only): p2sr_test_you <row>.", []( const sdk::CCommand& command ) {
+				std::int32_t row{ };
+				const char*  map = g_client.m_timer.map( );
+				const bool   ok  = parse_whole( command.Arg( 1 ), row ) && g_client.m_boards.be_row( map, row );
+				console_print( ok ? "[p2sr] test you: %s on the board of %s\n" : "[p2sr] test you: no row %s on the board of %s yet\n", command.Arg( 1 ), map[ 0 ] ? map : "no map" );
+			} );
+		// p2sr_test_capture <name>: the next frame as the player sees it, the
+		// client's drawing included, into <user data>/logs/<name>.bmp, so a
+		// game test can show a look without a screenshot of anyone's screen
+		// (tests/game/ghost_wr.cfg, #371). letters, digits, - and _ only.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_capture", "Save the next frame to logs/<name>.bmp (test mode only): p2sr_test_capture <name>.", []( const sdk::CCommand& command ) {
+				const char* name = command.Arg( 1 );
+				bool        ok   = name[ 0 ] != '\0' && std::strlen( name ) < 64;
+				for( const char* at = name; ok && *at; ++at )
+					ok = std::isalnum( static_cast< unsigned char >( *at ) ) || *at == '-' || *at == '_';
+				if( ok )
+					UiBackend::instance( ).request_capture( ( g_client.m_user_data + "/logs/" + name + ".bmp" ).c_str( ), 0 );
+				console_print( ok ? "[p2sr] test capture: logs/%s.bmp\n" : "[p2sr] test capture: %s isn't a name of letters, digits, - and _\n", name );
+			} );
+		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
+		// game tests (tests/game/cm_browser.cfg).
+		client.m_engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.", []( const sdk::CCommand& command ) {
+			const char* map = command.Arg( 1 );
+			console_print( g_client.m_cm.play_map( map ) ? "[p2sr] cm browser: playing %s\n" : "[p2sr] cm browser: %s couldn't start\n", map );
+		} );
+		// p2sr_fullgame_new and p2sr_practice_start <map>: the Fullgame
+		// screen's New game and the Practice screen's Start, for the game
+		// tests (tests/game/fullgame_menu.cfg).
+		client.m_engine.add_command( "p2sr_fullgame_new", "Start a new game through the Fullgame screen.", []( const sdk::CCommand& ) {
+			console_print( g_client.m_fullgame_menu.new_game( ) ? "[p2sr] fullgame screen: new game\n" : "[p2sr] fullgame screen: the new game couldn't start\n" );
+		} );
+		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map>.", []( const sdk::CCommand& command ) {
+			const char* map = command.Arg( 1 );
+			console_print( g_client.m_practice.start_map( map ) ? "[p2sr] practice screen: starting %s\n" : "[p2sr] practice screen: %s couldn't start\n", map );
+		} );
+		// p2sr_demos_play <file>: the Demos screen's Play for one demo of the
+		// index, for the game tests.
+		client.m_engine.add_command( "p2sr_demos_play", "Play a recorded demo through the Demos screen: p2sr_demos_play <file>.", []( const sdk::CCommand& command ) {
+			const char* file = command.Arg( 1 );
+			console_print( g_client.m_demos_screen.play_file( file ) ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n", file );
+		} );
+		// p2sr_playback <control> [value] and p2sr_cm_watch_latest: the
+		// playback controls and the CM browser's watch flow, for the game
+		// test (tests/game/watch.cfg).
+		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|stop.", []( const sdk::CCommand& command ) {
+			const bool done = g_client.m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
+			console_print( done ? "[p2sr] playback: %s %s\n" : "[p2sr] playback: %s %s didn't run\n", command.Arg( 1 ), command.Arg( 2 ) );
+		} );
+		// p2sr_ui_probe <screen> [action]: what clicks on the screen's
+		// elements reach, and a click on the element with that action
+		// ("play()"), for the game tests (tests/game/demo_menu.cfg); the
+		// report comes with the next p2sr_ui_probe, after a frame ran it.
+		client.m_engine.add_command( "p2sr_ui_probe", "Check what clicks on an open screen reach: p2sr_ui_probe <screen> [action to click]; without a screen, print the last report.", []( const sdk::CCommand& command ) {
+			std::string report;
+			if( UiBackend::instance( ).probe_report( report ) ) {
+				for( std::size_t start = 0, end; start < report.size( ); start = end + 1 ) {
+					end = report.find( '\n', start );
+					console_print( "%s\n", report.substr( start, end - start ).c_str( ) );
+					if( end == std::string::npos )
+						break;
+				}
+			}
+			if( command.ArgC( ) > 1 )
+				UiBackend::instance( ).request_probe( command.Arg( 1 ), command.Arg( 2 ) );
+		} );
+		client.m_engine.add_command( "p2sr_cm_watch_latest", "Watch the newest recorded demo through the challenge mode browser's watch flow.", []( const sdk::CCommand& ) {
+			demo_t            newest{ };
+			const std::size_t count  = g_client.m_store.demos( nullptr, &newest, 1 );
+			const bool        played = count == 1 && g_client.m_cm_watch.play( ( g_client.m_demo_folder + "/" + newest.m_file ).c_str( ), newest.m_file );
+			if( played )
+				console_print( "[p2sr] cm browser: watching %s\n", newest.m_file );
+			else
+				console_print( "[p2sr] cm browser: no demo to watch\n" );
+		} );
+		// p2sr_options: the game options pages' reads and edits, for the
+		// game test (tests/game/options.cfg).
+		client.m_engine.add_command( "p2sr_options", "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.", []( const sdk::CCommand& command ) {
+			g_client.m_game_options.command( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
+		} );
+		// the practice tools' commands (3.6); each says why when it can't act.
+		client.m_engine.add_command( "p2sr_bookmark", "Practice: save or load a bookmark: p2sr_bookmark save|load [1-9].", []( const sdk::CCommand& command ) {
+			g_client.m_practice_tools.bookmark( command.ArgC( ), arguments_of< 3 >( command ).data( ), &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_savestate", "Practice: save or load a savestate: p2sr_savestate save|load [1-9].", []( const sdk::CCommand& command ) {
+			g_client.m_practice_tools.savestate( command.ArgC( ), arguments_of< 3 >( command ).data( ), &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_noclip", "Practice: noclip on or off: p2sr_noclip [0|1].", []( const sdk::CCommand& command ) {
+			g_client.m_practice_tools.noclip( command.ArgC( ), arguments_of< 2 >( command ).data( ), &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_timescale", "Practice: the game's speed: p2sr_timescale <0.1 to 10>.", []( const sdk::CCommand& command ) {
+			g_client.m_practice_tools.timescale( command.ArgC( ), arguments_of< 2 >( command ).data( ), &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_segment", "Practice: loop a segment: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop.", []( const sdk::CCommand& command ) {
+			g_client.m_practice_tools.segment( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
+		} );
+		// p2sr_restart: the restart key's command, answered by the restart feature.
+		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
+			g_client.m_restart.request( );
+		} );
+		// p2sr_hotkey: a gameplay key's action as its press runs it, by its
+		// setting, for game tests (tests/game/practice_keys.cfg).
+		client.m_engine.add_command( "p2sr_hotkey", "Run a gameplay key's action as if its key went down: p2sr_hotkey <key setting>.", []( const sdk::CCommand& command ) {
+			if( !g_client.m_hotkeys.press( g_client.m_config.find( command.Arg( 1 ) ) ) )
+				console_print( "[p2sr] p2sr_hotkey: %s isn't a bound key setting, or keys can't act now\n", command.Arg( 1 ) );
+		} );
+		// p2sr_compare: what the timer's splits compare against
+		// (timer_compare); run <row> picks that row of the loaded chamber's
+		// Board tab, as its Compare button does (#304).
+		client.m_engine.add_command( "p2sr_compare", "Show or pick what the timer's splits compare against: p2sr_compare [pb|best|wr|run [board row]].", []( const sdk::CCommand& command ) {
+			char        line[ 1024 ];
+			const char* map = g_client.m_timer.map( );
+			if( command.ArgC( ) > 2 && std::strcmp( command.Arg( 1 ), "run" ) == 0 ) {
+				std::int32_t row{ };
+				if( !parse_whole( command.Arg( 2 ), row ) || !g_client.m_boards.compare( map, row ) ) {
+					console_print( "[p2sr] compare: no row %s on the board of %s yet (a board not loaded yet is asked for now)\n", command.Arg( 2 ), map[ 0 ] ? map : "no map" );
+					return;
+				}
+			}
+			if( command.ArgC( ) > 1 && !timer::compare_command( g_client.m_timer, command.Arg( 1 ), line, sizeof( line ) ) ) {
+				console_print( "%s\n", line );
+				return;
+			}
+			timer::format_comparison( g_client.m_timer, line, sizeof( line ) );
+			console_print( "%s\n", line );
+			if( timer::format_attempt_splits( g_client.m_timer, line, sizeof( line ) ) > 0 )
+				console_print( "%s\n", line );
+			if( g_client.m_boards.board_run_status( map, g_client.m_timer.comparison( ), line, sizeof( line ) ) )
+				console_print( "[p2sr] compare: board run %s\n", line );
+			// what the HUD shows of it: the label and target, the time and the delta.
+			console_print( "[p2sr] compare: hud \"%s\" time %s delta %s\n", g_client.m_hud.comparison_text( ), g_client.m_hud.time_text( ), g_client.m_hud.delta_text( )[ 0 ] ? g_client.m_hud.delta_text( ) : "none" );
+		} );
+		// p2sr_trigger: the trigger editor from the console, and the game test (tests/game/trigger_editor.cfg).
+		client.m_engine.add_command( "p2sr_trigger", "Edit this map's split triggers: p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action <a>|rotate <deg>|list|save|done|view 0|1.",
+		                             []( const sdk::CCommand& command ) {
+			                             g_client.m_trigger_tools.command( command.ArgC( ), arguments_of< 3 >( command ).data( ), &console_print_line, nullptr );
+		                             } );
+		// p2sr_hud_edit [done|cancel|drag x y to_x to_y [free]]: open the HUD
+		// layout editor, close the open one keeping or dropping its changes,
+		// or drag in it the way the mouse does (screen pixels; free is Alt),
+		// or edit another layout (cm, fullgame, practice), for the game tests
+		// (tests/game/hud_editor.cfg). then its state and every element it measured.
+		client.m_engine.add_command( "p2sr_hud_edit", "Open the HUD layout editor, close it, drag in it or edit another layout: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>].", []( const sdk::CCommand& command ) {
+			hud::HudEditor&  editor = g_client.m_hud_editor;
+			const char*      action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			std::int32_t     point[ 4 ]{ };
+			hud::layout_id_t picked{ };
+			if( std::strcmp( action, "done" ) == 0 )
+				editor.done( );
+			else if( std::strcmp( action, "cancel" ) == 0 )
+				editor.cancel( );
+			else if( std::strcmp( action, "drag" ) == 0 ) {
+				const bool free  = command.ArgC( ) == 7 && std::strcmp( command.Arg( 6 ), "free" ) == 0;
+				bool       valid = editor.showing( ) && ( command.ArgC( ) == 6 || free );
+				for( int index = 0; index < 4; ++index )
+					valid = valid && parse_whole( command.Arg( 2 + index ), point[ index ] ) && point[ index ] >= 0;
+				if( !valid ) {
+					console_print( "[p2sr] usage: p2sr_hud_edit drag <x> <y> <to x> <to y> [free], with the editor open\n" );
+					return;
+				}
+				editor.press( static_cast< float >( point[ 0 ] ), static_cast< float >( point[ 1 ] ) );
+				editor.move( static_cast< float >( point[ 2 ] ), static_cast< float >( point[ 3 ] ), free );
+				editor.release( static_cast< float >( point[ 2 ] ), static_cast< float >( point[ 3 ] ), free );
+			} else if( std::strcmp( action, "layout" ) == 0 && command.ArgC( ) == 3 && hud::layout_named( command.Arg( 2 ), picked ) )
+				editor.pick_layout( picked );
+			else if( action[ 0 ] ) {
+				console_print( "[p2sr] usage: p2sr_hud_edit [done|cancel|drag <x> <y> <to x> <to y> [free]|layout <cm|fullgame|practice>]\n" );
+				return;
+			} else if( !g_client.open_hud_editor( ) )
+				console_print( "[p2sr] the HUD layout editor isn't available: see p2sr_status\n" );
+
+			console_print( "[p2sr] hud editor: %s, %u elements, screen %.0fx%.0f, editing %s, in use %s\n", editor.showing( ) ? "open" : "closed",
+			               static_cast< unsigned >( g_client.m_hud.registry( ).count( ) ), editor.screen_width( ), editor.screen_height( ), hud::layout_name( editor.layout( ) ),
+			               hud::layout_name( g_client.m_hud.layout( ) ) );
+			for( std::size_t index = 0; editor.showing( ) && index < editor.item_count( ); ++index ) {
+				const hud::editor_item_t& item   = editor.items( )[ index ];
+				const hud::layout_t       layout = g_client.m_hud.registry( ).layout( index );
+				console_print( "[p2sr]   %s: %s at %.0f,%.0f %.0fx%.0f, %s %+.4f %+.4f%s\n", g_client.m_hud.registry( ).element( index )->m_id.c_str( ), item.m_measured ? "measured" : "not measured",
+				               item.m_left, item.m_top, item.m_width, item.m_height, hud::anchor_name( layout.m_anchor ), layout.m_x, layout.m_y, item.m_visible ? "" : ", hidden" );
+			}
+		} );
+		// p2sr_hud_layout: the HUD layout the mode uses, the one shown, and
+		// whether each element shows in it, for the game test
+		// (tests/game/hud_layouts.cfg).
+		client.m_engine.add_command( "p2sr_hud_layout", "Print the HUD layout in use and which elements it shows.", []( const sdk::CCommand& ) {
+			const hud::HudRegistry& registry = g_client.m_hud.registry( );
+			std::string             elements;
+			for( std::size_t index = 0; index < registry.count( ); ++index )
+				elements += ( index ? ", " : "" ) + registry.element( index )->m_id + ( registry.visible( index ) ? " shown" : " hidden" );
+			console_print( "[p2sr] hud layout: %s (showing %s%s): %s\n", hud::layout_name( g_client.m_hud.layout( ) ), hud::layout_name( registry.selected( ) ),
+			               registry.switching( ) ? ", switching" : "", elements.empty( ) ? "no elements" : elements.c_str( ) );
+		} );
+		// p2sr_hud_splits: the HUD's splits panel in a line, for the game
+		// tests (tests/game/trigger_view.cfg).
+		client.m_engine.add_command( "p2sr_hud_splits", "Print the HUD's splits panel: each split, x when reached, * on the next.", []( const sdk::CCommand& ) {
+			char line[ 512 ];
+			g_client.m_hud.format_splits( line, sizeof( line ) );
+			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
+		} );
+		// p2sr_menu: what the main menu's Continue card and Recent PBs show,
+		// for the game tests (tests/game/menu_board_pb.cfg).
+		client.m_engine.add_command( "p2sr_menu", "Print the main menu's Continue card and recent PBs.", []( const sdk::CCommand& ) {
+			const menu::menu_view_t& view = g_client.m_menu.view( );
+			std::string              recent;
+			for( std::size_t index = 0; index < view.m_recent_count; ++index )
+				recent += std::string{ index ? ", " : "" } + view.m_recent[ index ].m_name + " " + view.m_recent[ index ].m_time;
+			console_print( "[p2sr] main menu: %s, continue %s, PB %s, WR %s, gap %s; recent PBs: %s\n", g_client.m_menu.showing( ) ? "open" : "closed", view.m_has_continue ? view.m_continue_map : "none",
+			               view.m_pb, view.m_world_record, view.m_gap, recent.empty( ) ? "none" : recent.c_str( ) );
+		} );
+		// p2sr_pause [entry]: whether the pause menu is open and the game
+		// paused; with an entry (resume, restart, settings, exit, quit, hud_layout) the
+		// open menu's entry is chosen first, and mode flips its Run/Practice
+		// switch as Tab does, for the game tests (tests/game/pause.cfg,
+		// hud_layouts.cfg). gameui_activate opens the menu the way Esc does.
+		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit|hud_layout|mode].", []( const sdk::CCommand& command ) {
+			const char* const names[]{ "resume", "restart", "settings", "exit", "quit", "hud_layout" };
+			const char*       name = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			if( std::strcmp( name, "mode" ) == 0 && g_client.m_pause.showing( ) )
+				g_client.m_pause.key( ui_key::tab );
+			for( std::size_t entry = 0; name[ 0 ] && entry < sizeof( names ) / sizeof( names[ 0 ] ); ++entry ) {
+				if( std::strcmp( name, names[ entry ] ) == 0 && g_client.m_pause.showing( ) )
+					g_client.m_pause.activate( static_cast< pause::entry_t >( entry ) );
+			}
+			console_print( "[p2sr] pause menu: %s, game %s, game ui %s, takeover %s\n", g_client.m_pause.showing( ) ? "open" : "closed", g_client.m_game_state.m_paused ? "paused" : "running",
+			               g_client.m_pause_takeover.game_ui_visible( ) ? "up" : "down", g_client.m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
+		} );
+		// p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input <from> <to>|up|down|select_all|copy|cut|paste <text>]: the
+		// client's console's state after the action, for the game test
+		// (tests/game/console.cfg). type and submit go through the screen's
+		// own input, as typing and Enter do; showconsole opens it the way the
+		// console key's bind does.
+		client.m_engine.add_command( "p2sr_console", "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input <from> <to>|up|down|select_all|copy|cut|paste <text>].", []( const sdk::CCommand& command ) {
+			console::Console& console = g_client.m_console;
+			const char*       action  = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			std::string       text;
+			for( int index = 2; index < command.ArgC( ); ++index )
+				text += ( index > 2 ? " " : "" ) + std::string{ command.Arg( index ) };
+			if( std::strcmp( action, "open" ) == 0 ) {
+				if( g_client.feature_active( feature_t::console ) )
+					console.open( );
+			} else if( std::strcmp( action, "close" ) == 0 )
+				console.close( );
+			else if( std::strcmp( action, "type" ) == 0 )
+				console.set_input( text.c_str( ) );
+			else if( std::strcmp( action, "submit" ) == 0 )
+				console.submit( );
+			// up, down: the arrow keys in the input line.
+			else if( std::strcmp( action, "up" ) == 0 || std::strcmp( action, "down" ) == 0 )
+				console.key( action[ 0 ] == 'u' ? ui_key::up : ui_key::down, false, false );
+			else if( std::strcmp( action, "filter" ) == 0 )
+				console.set_filter( text.c_str( ) );
+			// select <row> <offset> <row> <offset>: output, as a drag selects it.
+			else if( std::strcmp( action, "select" ) == 0 && command.ArgC( ) == 6 )
+				console.select_output( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ), std::strtoul( command.Arg( 4 ), nullptr, 10 ),
+				                       std::strtoul( command.Arg( 5 ), nullptr, 10 ) );
+			// select_input <from> <to>: part of the input line.
+			else if( std::strcmp( action, "select_input" ) == 0 && command.ArgC( ) == 4 )
+				console.select_input( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ) );
+			// select_all, copy, cut, paste: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V.
+			// what copy and cut put on the clipboard is printed, and paste
+			// pastes text; the clipboard gets back the text it held before, so
+			// a test run doesn't leave its own text on the player's clipboard.
+			else if( std::strcmp( action, "select_all" ) == 0 )
+				console.key( ui_key::a, true, false );
+			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 || std::strcmp( action, "paste" ) == 0 ) {
+				std::string kept;
+				const bool  had_text = os::paste_text( kept );
+				const bool  paste    = std::strcmp( action, "paste" ) == 0;
+				if( paste )
+					os::copy_text( text.c_str( ) );
+				console.key( paste ? ui_key::v : action[ 1 ] == 'o' ? ui_key::c
+				                                                    : ui_key::x,
+				             true, false );
+				console.frame( );
+				std::string clipboard;
+				os::paste_text( clipboard );
+				if( !paste ) {
+					for( char& character : clipboard )
+						character = character == '\n' ? '|' : character;
+					console_print( "[p2sr] console clipboard: %s\n", clipboard.c_str( ) );
+				}
+				// a clipboard without text before (empty, or a picture it
+				// can't hold on to) is left empty rather than with the test's text.
+				os::copy_text( had_text ? kept.c_str( ) : "" );
+			}
+			// the state as of the next frame's work, which runs a submitted line.
+			console.frame( );
+
+			const ConsoleLog* log = g_client.m_engine.console_log( );
+			console_print( "[p2sr] console: %s, game console %s, takeover %s, capture %s (%zu lines), %zu shown, %zu suggestions%s%s, %zu history\n", console.showing( ) ? "open" : "closed",
+			               g_client.m_engine.console_visible( ) ? "visible" : "hidden", g_client.m_console_takeover.hooked( ) ? "hooked" : "not hooked", log ? "on" : "off",
+			               log ? log->count( ) : 0, console.row_count( ), console.suggestion_count( ), console.suggestion_count( ) ? ", first " : "",
+			               console.suggestion_count( ) ? console.suggestions( )[ 0 ].m_name : "", console.history_size( ) );
+			// the three newest shown lines, oldest first; the state line above isn't among them yet.
+			for( std::size_t index = console.row_count( ) < 3 ? console.row_count( ) : 3; index > 0; --index )
+				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );
+			// the input line with its selection in brackets.
+			std::size_t       start{ };
+			std::size_t       end{ };
+			const std::string input    = console.input( );
+			const bool        selected = console.input_selection( start, end );
+			console_print( "[p2sr] console input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "", input.substr( start, end - start ).c_str( ), selected ? "]" : "",
+			               input.substr( end ).c_str( ) );
+		} );
+		// p2sr_coop_lobby [open [map]|leave|start]: the coop lobby's state;
+		// with an action, the lobby screen's own first (open hosts the
+		// chamber), for the game test (tests/game/coop_lobby.cfg).
+		client.m_engine.add_command( "p2sr_coop_lobby", "Show the coop lobby's state, or act on it: p2sr_coop_lobby [open [map]|leave|start].", []( const sdk::CCommand& command ) {
+			const char* action = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			if( std::strcmp( action, "open" ) == 0 ) {
+				const bool opened = g_client.feature_active( feature_t::coop_lobby ) && g_client.m_coop_lobby.open( command.ArgC( ) > 2 ? command.Arg( 2 ) : nullptr );
+				console_print( opened ? "[p2sr] coop lobby: open\n" : "[p2sr] coop lobby: couldn't open\n" );
+			} else if( std::strcmp( action, "leave" ) == 0 ) {
+				g_client.m_coop_lobby.leave( );
+			} else if( std::strcmp( action, "start" ) == 0 ) {
+				console_print( g_client.m_coop_lobby.primary( ) ? "[p2sr] coop lobby: started\n" : "[p2sr] coop lobby: couldn't start\n" );
+			}
+			g_client.m_match_lobby.print_status( []( void*, const char* line ) { console_print( "[p2sr] %s\n", line ); }, nullptr );
+			// the invite list (#314): how many friends it lists and how many show their picture.
+			const coop_lobby::CoopLobbyScreen& lobby = g_client.m_coop_lobby;
+			unsigned                           pictures{ };
+			for( std::size_t row = 0; row < lobby.friend_count( ); ++row )
+				pictures += lobby.friend_avatar( row )[ 0 ] ? 1u : 0u;
+			console_print( "[p2sr] coop lobby invite list: %u friends, %u with a picture\n", static_cast< unsigned >( lobby.friend_count( ) ), pictures );
+		} );
+	}
+
+}

@@ -1,0 +1,216 @@
+#include "client.h"
+
+#include "callback.h"
+#include "console.h"
+#include "ui_backend.h"
+
+#include <filesystem>
+#include <system_error>
+
+namespace p2sr {
+
+	namespace {
+		// the engine bridge serves p2sr_status from the console.
+		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
+			static_cast< const Client* >( client )->print_status( print, context );
+		}
+	}
+
+	void Client::install_engine( ) {
+		// the UI draws through the game's D3D9 device once it exists; the
+		// documents live next to the core in ui/. whether the renderer chain
+		// is right is only known later, so the hook reports that itself.
+		const std::string ui_log = ( std::filesystem::u8path( m_user_data ) / "logs" / "ui.log" ).u8string( );
+		m_ui_folder              = core_folder( ) + "/ui";
+		require( m_render.install( m_ui_folder.c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
+
+		// the engine bridge fires the game events and fills m_game_state. it
+		// waits for the engine in the background, so which of its pieces
+		// failed is only known later; it reports those itself.
+		// the frame trace records on every frame the bridge sees, with or
+		// without the performance fixes; p2sr_trace is the bridge's command.
+		m_frame_metrics.reset( new( std::nothrow ) FrameMetrics{ } );
+		require( m_frame_metrics != nullptr, "p2sr_trace unavailable: no memory for the frame trace" );
+		m_engine.set_frame_trace( m_frame_metrics.get( ), member_callback< &Client::trace >, this );
+		// world drawing: the bridge projects its shapes into these lines every
+		// frame and the UI draws them.
+		m_screen_lines.reset( new( std::nothrow ) ScreenLines{ } );
+		require( m_screen_lines != nullptr, "world drawing unavailable: no memory for its lines" );
+		m_engine.set_screen_lines( m_screen_lines.get( ) );
+		UiBackend::instance( ).set_screen_lines( m_screen_lines.get( ) );
+		require( m_engine.install( m_events, m_game_state, &print_client_status, this ), "game events unavailable: the engine bridge couldn't start" );
+		// p2sr_feature goes next to p2sr_status once the bridge reached the
+		// console, on every OS and game, with or without the performance fixes.
+		require( m_events.add_listener< frame_event_t >( &connect_console, this ), "p2sr_feature is missing: no room for its frame listener" );
+
+		// the performance fixes install on the game thread at the first frame
+		// (Fixes::start), so every performance row stays unavailable until
+		// fixes_installed( ) fills them in from what actually installed.
+		const Fixes::host_t fixes_host{
+		    this,
+		    []( Client& client ) {
+			    client.fixes_installed( );
+		    },
+		    []( Client& client, const feature_values_t& values ) {
+			    client.set_performance( values );
+		    },
+		    m_frame_metrics.get( ),
+		    &m_load_hooks,
+		};
+		// on an OS without the fixes' signatures (Linux until #100) every
+		// performance row just stays unavailable in p2sr_status.
+		if( fixes_supported( ) )
+			require( m_fixes.start( m_events, fixes_host ), "performance fixes couldn't start" );
+		// automatic demos record through the bridge; the files stay in the
+		// user data folder.
+		m_demo_folder = ( std::filesystem::u8path( m_user_data ) / "demos" ).u8string( );
+		m_demo_recorder.connect( &m_engine, m_demo_folder + "/recording" );
+		demos::demos_sources_t demo_sources{ };
+		demo_sources.m_events   = &m_events;
+		demo_sources.m_store    = &m_store;
+		demo_sources.m_recorder = &m_demo_recorder;
+		demo_sources.m_folder   = m_demo_folder;
+		demo_sources.m_keep     = demos::keep_setting( m_config );
+		demo_sources.m_context  = this;
+		demo_sources.m_counts   = member_callback< &Client::m_timer, &timer::Timer::counts >;
+		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
+		// front-end trims; on an OS without their values the rows just stay
+		// unavailable in p2sr_status.
+		if( HideStockMenu::supported( ) )
+			require( feature_t::hide_stock_menu, m_hide_stock_menu.install( m_events ), "hide_stock_menu couldn't start" );
+		// the client's loading screen (#172) covers every load. the engine
+		// says when a load starts, moves on and finishes through the load
+		// hooks; frames don't run meanwhile. at the start the stock front
+		// end stays hidden under the client's screen, or is shown so the
+		// stock loading screen draws when the client's is off. the screen's
+		// frame listener comes before the menu cursor's, so the frame that
+		// closes it never shows the cursor.
+		require_ui( feature_t::loading_screen, loading::LoadingScreen::document, []( Client& client ) {
+			return client.m_loading.install( { &client.m_ui, &client.m_events,
+			                                   []( void* context ) {
+				                                   auto& client = *static_cast< Client* >( context );
+				                                   client.m_hide_stock_menu.release_load( );
+				                                   client.log_load( );
+			                                   },
+			                                   &client,
+			                                   []( void* context ) {
+				                                   return static_cast< Client* >( context )->m_render.present_ui( loading::present_interval_us );
+			                                   } } );
+		} );
+		if( LoadHooks::supported( ) ) {
+			const load_listener_t load_listener{
+			    []( void* context, const char* level, bool local_server ) {
+				    auto&      client = *static_cast< Client* >( context );
+				    const bool hidden = client.m_hide_stock_menu.hiding( );
+				    const bool shown  = client.m_loading.begin( level, local_server );
+				    UiBackend::instance( ).trace_presents( shown ? loading::LoadingScreen::screen_id : nullptr );
+				    client.m_render.set_load_presents( shown );
+				    client.m_hide_stock_menu.load_started( shown );
+				    console_print( "[p2sr] loading: %s started (%s server); the stock front end was %s; %s loading screen\n", level ? level : "(no name)", local_server ? "local" : "remote",
+				                   hidden ? "hidden" : "shown", shown ? "the client's" : "the stock" );
+			    },
+			    member_callback< &Client::m_loading, &loading::LoadingScreen::progress >,
+			    []( void* context ) {
+				    auto& client = *static_cast< Client* >( context );
+				    client.m_loading.finish( );
+				    client.m_render.set_load_presents( false );
+				    console_print( "[p2sr] loading: finished\n" );
+			    },
+			    this,
+			};
+			require( m_load_hooks.install( m_events ) && m_load_hooks.add_listener( load_listener ), "the load hooks couldn't start: the loading screen and load_progress_fps are off" );
+		}
+		// the game's own challenge mode stats popups never show (#167); found
+		// out on the game thread: without the commands the row goes off, and
+		// p2sr_status says why.
+		HideCmPopup::sources_t popup_sources{ };
+		popup_sources.m_events  = &m_events;
+		popup_sources.m_context = this;
+		popup_sources.m_cvar    = member_callback< &Client::m_engine, &EngineBridge::cvar >;
+		popup_sources.m_failed  = &row_failed< feature_t::hide_cm_popup >;
+		require( feature_t::hide_cm_popup, m_hide_cm_popup.install( popup_sources ), "hide_cm_popup couldn't start" );
+		// a `map` from a challenge mode session runs as `disconnect; map` (#158).
+		MapFromChallenge::sources_t map_sources{ };
+		map_sources.m_events  = &m_events;
+		map_sources.m_state   = &m_game_state;
+		map_sources.m_context = this;
+		map_sources.m_cvar    = member_callback< &Client::m_engine, &EngineBridge::cvar >;
+		map_sources.m_run     = member_callback< &Client::run_command >;
+		map_sources.m_failed  = []( void* context, const char* why ) {
+            static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "map from challenge mode: " } + why );
+		};
+		require( m_map_from_challenge.install( map_sources ), "map from challenge mode couldn't start" );
+		// the OS cursor shows while a client screen is open (#177); without
+		// it the game's own input context hides it at the menu. a load keeps
+		// the game's cursor: the loading screen takes no clicks.
+		if( MenuCursor::supported( ) )
+			require( m_menu_cursor.install(
+			             m_events,
+			             []( void* context ) {
+				             return UiBackend::instance( ).wants_input( ) && !static_cast< Client* >( context )->m_loading.covering( );
+			             },
+			             this ),
+			         "menu cursor couldn't start" );
+	}
+
+	void Client::install_savestates( ) {
+		if( !feature_available( feature_t::savestates ) )
+			return;
+
+		// a failed redirect: the bridge lists what it couldn't find among its
+		// own problems.
+		if( !m_engine.savestates_supported( ) )
+			feature_failed( feature_t::savestates, "the file system's slots for them aren't known on this OS yet (#351)" );
+		else if( !m_engine.redirect_savestates( m_savestate_folder.c_str( ) ) )
+			feature_failed( feature_t::savestates, "the game's saves couldn't be kept out of its folder (see the engine bridge above)" );
+		else
+			apply_enabled_state( );
+	}
+
+	bool Client::variable_value( const char* name, float& value ) const {
+		const con_var_t* variable = m_engine.find_variable( name );
+		if( !variable )
+			return false;
+
+		value = variable->value_float( );
+		return true;
+	}
+
+	// p2boost's p2boost_trace: the buffer keeps earlier traces, and stopping
+	// writes all of it to the user data folder, never next to the game.
+	void Client::trace( bool enabled ) {
+		if( !m_frame_metrics ) {
+			console_print( "[p2sr] frame metrics are unavailable\n" );
+			return;
+		}
+
+		m_frame_metrics->set_tracing( enabled );
+		if( enabled ) {
+			console_print( "[p2sr] tracing frames; p2sr_trace 0 writes logs/frame_metrics.csv\n" );
+			return;
+		}
+
+		std::error_code             error;
+		const std::filesystem::path folder = std::filesystem::u8path( m_user_data ) / "logs";
+		std::filesystem::create_directories( folder, error );
+		const std::string path = ( folder / "frame_metrics.csv" ).u8string( );
+		console_print( "[p2sr] metrics %s: %s\n", m_frame_metrics->dump( path ) ? "written" : "write failed", path.c_str( ) );
+	}
+
+	// once per load, at its end.
+	void Client::log_load( ) {
+		UiBackend&                    backend = UiBackend::instance( );
+		const present_stats_t         stats   = backend.present_stats( );
+		const loading::load_timing_t& timing  = m_loading.timing( );
+		backend.trace_presents( nullptr );
+		m_render.set_load_presents( false );
+		const double average_ms = stats.m_presents > 1 ? static_cast< double >( stats.m_total_interval_us ) / 1000.0 / static_cast< double >( stats.m_presents - 1 ) : 0.0;
+		console_print( "[p2sr] loading: presents %u, %u without the loading screen opaque, %u off the game thread; first %.1f ms, first covered %.1f ms, interval avg %.1f ms max %.1f "
+		               "ms; own presents %u taking %.1f ms; engine updates %u, longest gap %.1f ms; finished %.1f ms, closed %.1f ms\n",
+		               stats.m_presents, stats.m_uncovered, stats.m_other_thread, static_cast< double >( stats.m_first_us ) / 1000.0, static_cast< double >( stats.m_first_covered_us ) / 1000.0,
+		               average_ms, static_cast< double >( stats.m_max_interval_us ) / 1000.0, m_render.load_presents( ), static_cast< double >( m_render.load_present_us( ) ) / 1000.0,
+		               timing.m_updates, static_cast< double >( timing.m_max_update_gap_us ) / 1000.0, static_cast< double >( timing.m_finished_us ) / 1000.0,
+		               static_cast< double >( timing.m_closed_us ) / 1000.0 );
+	}
+
+}

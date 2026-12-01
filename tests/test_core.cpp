@@ -1,4 +1,5 @@
 #include "boot_launch.h"
+#include "callback.h"
 #include "client.h"
 #include "clock.h"
 #include "events.h"
@@ -788,6 +789,47 @@ namespace p2sr::tests {
 			return !metrics->collecting( ) && metrics->count( ) == 0;
 		}
 
+		// member_callback reaches a member function through data members, with
+		// the callback's arguments, and a void callback drops the result.
+		struct callback_inner_t {
+			int m_total{ };
+
+			int add( int value ) noexcept {
+				m_total += value;
+				return m_total;
+			}
+
+			int total( ) const noexcept {
+				return m_total;
+			}
+		};
+
+		struct callback_outer_t {
+			callback_inner_t m_inner;
+
+			bool empty( ) const {
+				return m_inner.m_total == 0;
+			}
+		};
+
+		bool test_member_callback( ) {
+			using add_t   = int ( * )( void*, int );
+			using drop_t  = void ( * )( void*, int );
+			using total_t = int ( * )( void* );
+			using empty_t = bool ( * )( void* );
+
+			callback_outer_t outer{ };
+			const add_t      add   = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
+			const drop_t     drop  = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
+			const total_t    total = member_callback< &callback_outer_t::m_inner, &callback_inner_t::total >;
+			const empty_t    empty = member_callback< &callback_outer_t::empty >;
+			if( !empty( &outer ) || add( &outer, 2 ) != 2 )
+				return false;
+
+			drop( &outer, 3 );
+			return total( &outer ) == 5 && !empty( &outer );
+		}
+
 		constexpr test_t tests[]{
 		    { "files", test_files },
 		    { "frame_metrics", test_metrics },
@@ -800,6 +842,7 @@ namespace p2sr::tests {
 		    { "test mode same frame", test_test_mode_same_frame },
 		    { "test mode failures", test_test_mode_failures },
 		    { "version", test_version },
+		    { "member_callback", test_member_callback },
 		    { "feature_table", test_feature_table },
 		    { "run_status", test_run_status },
 		    { "event_dispatch", test_event_dispatch },

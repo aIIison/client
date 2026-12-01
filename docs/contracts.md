@@ -62,9 +62,11 @@ their own.
   once the console is connected (#8, #17); tests read them directly.
 - `errors( )`: the install failures, in order.
 
-**Adding a feature to the client** is the one expected edit of `client.h`/`client.cpp` outside a
-contract issue, and it is append-only: the feature's member, one `require( feature_t::x, ... )`
-line in `install_features( )`, one `remove( )` line in `shutdown( )` at the place its
+**Adding a feature to the client** is the one expected edit of `client.h` and the `client*.cpp`
+files outside a contract issue, and it is append-only: the feature's member, one
+`require( feature_t::x, ... )` line in its area's `install_x( )` (`client_run.cpp`,
+`client_menu.cpp`, `client_screens.cpp` or `client_engine.cpp`; `install_features( )` in
+`client.cpp` calls them in order), one `remove( )` line in `shutdown( )` at the place its
 dependencies demand (with a comment saying why), and one
 `m_x.set_enabled( feature_active( feature_t::x ) )` line in `apply_enabled_state( )`. Changing
 any existing public member is a contract change.

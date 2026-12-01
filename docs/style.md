@@ -119,6 +119,8 @@ namespace p2sr {
 - `Client::install_features( )` calls each feature's `install( ... )`, passing dependencies by
   reference or as non-owning pointers, and wraps the call in `require( ok, "reason" )`.
   A failure is collected and shown by `p2sr_status`. It never crashes the game.
+  Its sources table binds a client member in one line with `member_callback< ... >`
+  (`core/callback.h`); a lambda is only for a callback with logic of its own.
 - `bool install( ... )`, an idempotent `void remove( )` (also called from the destructor),
   `installed( ) const noexcept`, `set_enabled( bool ) noexcept` backed by a `std::atomic_bool`
   (relaxed).

@@ -1,0 +1,418 @@
+#include "client.h"
+
+#include "callback.h"
+#include "clock.h"
+#include "cm_maps.h"
+#include "console.h"
+#include "game_maps.h"
+#include "shell.h"
+#include "text.h"
+#include "ui_backend.h"
+#include "version.h"
+
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <system_error>
+
+namespace p2sr {
+
+	void Client::install_run( ) {
+		// this session's attempt stats count the timer's attempts as they
+		// end; they listen before the timer so they still see each one.
+		require( m_attempts.install( { &m_events, &m_timer } ), "session attempt stats unavailable: no room for their event listeners" );
+
+		// the challenge mode timer follows the bridge's cm_timer events and
+		// records each attempt with its splits in the store. its splits
+		// compare against what timer_compare picks; a board run (the WR or
+		// the run chosen on the Board tab, #304) comes from what the boards
+		// (installed later) know when an attempt starts, and again whenever
+		// its splits or path arrive (#356).
+		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
+		timer_sources.m_config         = &m_config;
+		timer_sources.m_board_run      = member_callback< &Client::m_boards, &boards::Boards::board_run >;
+		timer_sources.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::runs_revision >;
+		// an attempt counts only while run mode's badge is legal (#326);
+		// without run mode nothing vouches for it.
+		timer_sources.m_not_legal = []( void* context ) {
+			const run_mode::RunMode& run_mode = static_cast< const Client* >( context )->m_run_mode;
+			return run_mode.installed( ) ? run_mode::counting_reasons( run_mode.badge( ).m_reasons ) : 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
+		};
+		timer_sources.m_context = this;
+		require( feature_t::cm_timer, m_timer.install( timer_sources ), "cm_timer couldn't start: no room for its event listeners" );
+
+		// the game's own leaderboard upload runs only for a finish that
+		// counts, and never in test mode (#326). not a row: it can't be
+		// switched off. found out on the game thread: when the upload can't
+		// be guarded, p2sr_status and the run-finished panel say so.
+		LeaderboardGuard::sources_t guard_sources{ };
+		guard_sources.m_events  = &m_events;
+		guard_sources.m_context = this;
+		guard_sources.m_allowed = []( void* context, const char*& why ) {
+			return cm::may_upload( static_cast< const Client* >( context )->upload_check( ), why );
+		};
+		guard_sources.m_failed = []( void* context, const char* why ) {
+			static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "leaderboard guard: " } + why );
+		};
+		// on an OS without its signature (Linux until #342) it stays off,
+		// which p2sr_status and the panel already say.
+		if( LeaderboardGuard::supported( ) )
+			m_leaderboard_guard.install( guard_sources );
+		// gameplay hotkeys act only in a map with the console closed; the UI
+		// hands over the keys no open screen took.
+		require( m_hotkeys.install(
+		             m_config,
+		             []( void* context ) {
+			             const Client& client = *static_cast< const Client* >( context );
+			             return client.m_game_state.m_map[ 0 ] && !client.m_game_state.m_loading && !client.m_engine.console_visible( );
+		             },
+		             this ),
+		         "gameplay hotkeys unavailable: no room for their settings listener" );
+		UiBackend::instance( ).set_key_listener( &hotkeys::Hotkeys::on_ui_key, &m_hotkeys );
+		// the restart key and command always work; the row switches auto-restart.
+		// it listens after the timer, so the timer has loaded the PB at a start.
+		const restart::restart_sources_t restart_sources{
+		    &m_events,
+		    &m_config,
+		    &m_timer,
+		    &m_hotkeys,
+		    &m_game_state,
+		    member_callback< &Client::run_command >,
+		    this,
+		    &console_print_line,
+		    nullptr,
+		};
+		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
+
+		// the practice tools (3.6): each checks its row and run mode when used,
+		// so nothing here depends on the mode at start.
+		practice::practice_sources_t tool_sources{ };
+		tool_sources.m_events    = &m_events;
+		tool_sources.m_config    = &m_config;
+		tool_sources.m_hotkeys   = &m_hotkeys;
+		tool_sources.m_state     = &m_game_state;
+		tool_sources.m_user_data = m_user_data.c_str( );
+		// savestates (#208): the game's own save and load, which the engine
+		// bridge keeps in this folder (install_savestates, at the first frame).
+		std::error_code savestate_error;
+		m_savestate_folder = ( std::filesystem::u8path( m_user_data ) / "savestates" ).u8string( );
+		std::filesystem::create_directories( std::filesystem::u8path( m_savestate_folder ), savestate_error );
+		const bool savestate_folder = std::filesystem::is_directory( std::filesystem::u8path( m_savestate_folder ), savestate_error );
+		tool_sources.m_savestates   = m_savestate_folder.c_str( );
+		tool_sources.m_context      = this;
+		tool_sources.m_run          = member_callback< &Client::run_command >;
+		tool_sources.m_teleport     = []( void* client, const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+            return static_cast< Client* >( client )->m_engine.teleport( 0, position, angles, velocity );
+		};
+		tool_sources.m_cvar  = member_callback< &Client::variable_value >;
+		tool_sources.m_toast = []( void* client, const char* text ) {
+			static_cast< Client* >( client )->m_ui.toast( text, toast_t::success );
+		};
+		tool_sources.m_mode = member_callback< &Client::mode >;
+		tool_sources.m_row  = []( void* client, feature_t row ) {
+            const auto&       self  = *static_cast< Client* >( client );
+            const std::size_t index = static_cast< std::size_t >( row );
+            return index < feature_count && self.m_features[ index ] != 0 && self.m_available[ index ];
+		};
+		const bool practice_ready = m_practice_tools.install( tool_sources );
+		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
+			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;
+		require( practice_ready, "practice tools unavailable: their key settings or listeners couldn't be added" );
+		// the redirect itself goes in at the first frame (install_savestates),
+		// which takes the row away again on an OS without its slots; until
+		// then nothing can be saved anyway.
+		require( feature_t::savestates, practice_ready && savestate_folder,
+		         !practice_ready ? "savestates unavailable: the practice tools couldn't start" : "savestates unavailable: <user data>/savestates couldn't be made" );
+
+		// split triggers split that timer. a map's set is read when the map
+		// loads: the user's file, else the base set (docs/triggers.md).
+		const bool timer_ready = feature_available( feature_t::cm_timer );
+		require( feature_t::triggers, timer_ready && m_triggers.install( m_events, triggers::timer_listener( m_timer ) ),
+		         timer_ready ? "triggers couldn't start: no room for their event listeners" : "triggers unavailable: they split the CM timer, which couldn't start" );
+		// the ghost listens after the timer, so the timer has judged the
+		// attempt when the ghost sees it end. it draws into the world while an
+		// attempt races it: the run the splits compare against, from the
+		// boards' demo of it unless it is the local PB (#360, #371; the boards
+		// install later, before any frame).
+		ghost::ghost_sources_t ghost_sources{ &m_events, &m_timer, m_user_data.c_str( ), m_screen_lines ? &m_engine.world_draw( ) : nullptr };
+		ghost_sources.m_run_demo = []( void* context, const char* map, timer::comparison_t comparison, char* path, std::size_t size ) {
+			switch( static_cast< Client* >( context )->m_boards.run_demo( map, comparison, path, size ) ) {
+			case boards::run_status_t::ready:
+				return ghost::demo_state_t::ready;
+			case boards::run_status_t::downloading:
+				return ghost::demo_state_t::downloading;
+			case boards::run_status_t::no_demo:
+				return ghost::demo_state_t::no_demo;
+			case boards::run_status_t::unknown:
+				return ghost::demo_state_t::unknown;
+			default:
+				return ghost::demo_state_t::failed;
+			}
+		};
+		ghost_sources.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::runs_revision >;
+		ghost_sources.m_context        = this;
+		require( feature_t::pb_ghost, timer_ready && m_ghost.install( ghost_sources ),
+		         timer_ready ? "pb_ghost couldn't start: no memory for its buffers or no room for its listeners" : "pb_ghost unavailable: it needs the CM timer, which couldn't start" );
+		// the coop link (#104): with a partner on the client too, both show
+		// the host's timer. it follows the CM timer and talks through the
+		// engine bridge's coop channel (#103), whose lines it takes as a guest.
+		coop::link_sources_t link_sources{ };
+		link_sources.m_events  = &m_events;
+		link_sources.m_timer   = &m_timer;
+		link_sources.m_context = this;
+		link_sources.m_role    = []( void* context ) {
+            return static_cast< Client* >( context )->m_game_state.m_coop_role;
+		};
+		link_sources.m_partner         = member_callback< &Client::m_engine, &EngineBridge::coop_partner >;
+		link_sources.m_send            = member_callback< &Client::m_engine, &EngineBridge::send_coop_sync >;
+		link_sources.m_set_setting     = member_callback< &Client::m_engine, &EngineBridge::set_coop_setting >;
+		link_sources.m_partner_setting = member_callback< &Client::m_engine, &EngineBridge::coop_partner_setting >;
+		// coop fullgame runs too (#237); the timer refuses to follow until it is installed below.
+		link_sources.m_fullgame = &m_fullgame;
+		require( feature_t::coop_link, timer_ready && m_coop_link.install( link_sources ),
+		         timer_ready ? "coop_link couldn't start: no room for its event listeners" : "coop_link unavailable: it shares the CM timer, which couldn't start" );
+		if( feature_available( feature_t::coop_link ) )
+			m_engine.set_coop_sync_listener( &coop::Link::sync_listener, &m_coop_link );
+		require( m_events.add_listener< map_loaded_event_t >(
+		             []( void* client, const map_loaded_event_t& event ) {
+			             static_cast< Client* >( client )->map_loaded( event.m_map );
+		             },
+		             this ),
+		         "map loads go unheard: no trigger set loads" );
+		// the shipped base sets are copied into user data on a worker; user/ is never touched.
+		// then, unless the setting is off, newer upstream sets are fetched online once a day.
+		const triggers::base_update_options_t update{ nullptr, nullptr, user_agent( ), unix_time( ), nullptr };
+		m_base_triggers.start( ( core_folder( ) + "/triggers/base" ).c_str( ), m_user_data.c_str( ), triggers::base_updates_enabled( m_config ) ? &update : nullptr );
+		require( m_events.add_listener< level_start_event_t >(
+		             []( void* client, const level_start_event_t& event ) {
+			             static_cast< Client* >( client )->level_started( event.m_map );
+		             },
+		             this ),
+		         "level starts go unheard: the main menu's Continue loads its chamber outside challenge mode" );
+
+		// the fullgame timer is the autosplitter row: its category's rules
+		// start and end a run across maps, and it splits on map changes.
+		// load_removal is how it counts the time between maps.
+		require( feature_t::autosplitter, m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ), "autosplitter couldn't start: no room for its event listeners" );
+		require( feature_t::load_removal, feature_available( feature_t::autosplitter ), "load_removal unavailable: the fullgame timer couldn't start" );
+	}
+
+	// the boards: the leaderboard's worker starts here but asks nothing
+	// until a screen wants a board (the CM browser, when it shows a
+	// chamber; the menu only reads the cache). a board run's demo plays
+	// through the CM browser's watch flow, a video opens in the browser.
+	void Client::install_boards( ) {
+		boards::boards_sources_t boards_sources{ };
+		boards_sources.m_leaderboard = &m_leaderboard;
+		boards_sources.m_events      = &m_events;
+		boards_sources.m_config      = &m_config;
+		boards_sources.m_actions     = { member_callback< &Client::m_cm_watch, &boards::DemoWatch::play >,
+		                                 []( void*, const char* url ) {
+                                         return os::open_url( url );
+                                     },
+		                                 this };
+		boards_sources.m_store       = &m_store;
+		boards_sources.m_user_data   = m_user_data.c_str( );
+		require( feature_t::leaderboards, m_leaderboard.install( m_config, m_store, m_user_data.c_str( ) ) && m_boards.install( boards_sources ),
+		         "leaderboards unavailable: the board worker couldn't start or no room for its frame listener" );
+		// "you" on the boards is the Steam ID the game runs as, known once a map loads.
+		require( m_events.add_listener< level_start_event_t >(
+		             []( void* client, const level_start_event_t& ) {
+			             auto& self = *static_cast< Client* >( client );
+			             self.m_boards.set_steam_id( self.m_engine.local_steam_id( ) );
+		             },
+		             this ),
+		         "level starts go unheard: the boards don't know your Steam ID" );
+	}
+
+	// run mode: the badge goes to the HUD chip and the menu tag whenever
+	// it changes (apply_enabled_state, or a game setting it reads), and
+	// p2sr_mode switches through set_mode.
+	void Client::install_run_mode( ) {
+		run_mode::RunMode::sources_t run_sources{ };
+		run_sources.m_events   = &m_events;
+		run_sources.m_engine   = &m_engine;
+		run_sources.m_context  = this;
+		run_sources.m_set_mode = member_callback< &Client::set_mode >;
+		run_sources.m_badge    = []( void* context, const run_mode::badge_t& badge ) {
+            auto&      client = *static_cast< Client* >( context );
+            const bool legal  = badge.m_level == run_mode::badge_level_t::legal;
+            client.m_hud.set_badge( badge.m_text, legal );
+            client.m_menu.set_badge( badge.m_text, legal );
+            client.m_cm.set_badge( badge.m_text, legal );
+            client.m_fullgame_menu.set_badge( badge.m_text, legal );
+            client.m_practice.set_badge( badge.m_text, legal );
+            client.m_demos_screen.set_badge( badge.m_text, legal );
+            client.m_pause.set_badge( badge.m_text, legal );
+            client.m_loading.set_badge( badge.m_text, legal );
+		};
+		require( m_run_mode.install( run_sources ), "run mode couldn't start: no room for its event listeners; the badge doesn't see the game's settings" );
+		// a loaded native mod makes the badge "unverified mods" (plan section
+		// 4). mods load and unload only at start, so it's read once here.
+		m_run_mode.set_mods_source( member_callback< &mods::ModLoader::unverified_loaded >, &m_mods );
+	}
+
+	// the trigger editor and the trigger view: zones drawn in the world
+	// through the bridge, keys through the hotkeys, and a save that the
+	// matcher reads at once (map_loaded again), so the next attempt uses
+	// it. the Triggers page joins Settings and works in both modes.
+	void Client::install_trigger_tools( ) {
+		const auto reload_triggers = []( void* context ) {
+			auto& client = *static_cast< Client* >( context );
+			client.map_loaded( client.m_game_state.m_map );
+			client.m_trigger_tools.refresh_view( );
+		};
+		triggers::tools_sources_t trigger_sources{ };
+		trigger_sources.m_events    = &m_events;
+		trigger_sources.m_config    = &m_config;
+		trigger_sources.m_hotkeys   = &m_hotkeys;
+		trigger_sources.m_ui        = m_render.installed( ) ? &m_ui : nullptr;
+		trigger_sources.m_state     = &m_game_state;
+		trigger_sources.m_user_data = m_user_data.c_str( );
+		trigger_sources.m_draw      = m_screen_lines ? &m_engine.world_draw( ) : nullptr;
+		trigger_sources.m_view      = member_callback< &Client::m_engine, &EngineBridge::view >;
+		trigger_sources.m_mode      = member_callback< &Client::mode >;
+		trigger_sources.m_set_view  = []( void* context, bool on ) {
+            return static_cast< Client* >( context )->set_feature( feature_t::trigger_view, on ? 1 : 0 );
+		};
+		trigger_sources.m_reload  = reload_triggers;
+		trigger_sources.m_context = this;
+		const bool tools_ready    = m_trigger_tools.install( trigger_sources );
+		require( feature_t::trigger_editor, tools_ready, "trigger_editor couldn't start: its keys, listener or panel were refused" );
+		require( feature_t::trigger_view, tools_ready, "trigger_view couldn't start: the trigger editor's tools were refused" );
+		if( feature_available( feature_t::settings_screen ) ) {
+			triggers::page_sources_t page_sources{ };
+			page_sources.m_ui        = &m_ui;
+			page_sources.m_events    = &m_events;
+			page_sources.m_settings  = &m_settings;
+			page_sources.m_user_data = m_user_data.c_str( );
+			page_sources.m_state     = &m_game_state;
+			page_sources.m_reload    = reload_triggers;
+			page_sources.m_context   = this;
+			require( m_triggers_page.install( page_sources ), "the Triggers page couldn't start: the UI refused its document or data" );
+		}
+	}
+
+	cm::upload_check_t Client::upload_check( ) const noexcept {
+		return { m_test_mode, m_timer.state( ) != timer::timer_state_t::idle, m_timer.practice( ), m_timer.not_legal( ) };
+	}
+
+	void Client::finish_opened( ) {
+		// the stock scoreboard shows when hide_cm_popup is off; a demo's
+		// finish isn't the player's.
+		if( !feature_active( feature_t::hide_cm_popup ) || m_game_state.m_demo_playback || m_timer.state( ) != timer::timer_state_t::finished )
+			return;
+
+		cm::finish_input_t input{ };
+		input.m_map         = m_timer.map( );
+		input.m_ticks       = m_timer.ticks( );
+		input.m_previous_pb = m_timer.pb_ticks( );
+		input.m_splits      = m_timer.splits( );
+		input.m_split_count = m_timer.split_count( );
+		input.m_sum_of_best = m_timer.chamber_sum_of_best( );
+		input.m_check       = upload_check( );
+		input.m_saved       = m_timer.saved( );
+		input.m_guarded     = m_leaderboard_guard.hooked( );
+		input.m_board_known = feature_available( feature_t::leaderboards ) && m_boards.lookup( input.m_map, input.m_board );
+		input.m_coop_guest  = m_timer.following( );
+
+		cm::finish_view_t view{ };
+		cm::build_finish( input, view );
+		// the attempt's demo was filed at the game's finish, just before this (#350).
+		const bool can_watch = !m_demos.finished_demo( ).empty( );
+		console_print( "[p2sr] run finished: %s %s, %s; %s\n", view.m_name, view.m_time, view.m_status, view.m_boards );
+		m_cm_finish.open( view, can_watch );
+	}
+
+	// challenge mode starts the way the game's challenge mode menu does.
+	// without that path (p2sr_status says why), and for every other start,
+	// the map loads and sv_bonus_challenge is set once it started
+	// (level_started): a level load recomputes it from the match session,
+	// and one left from a challenge mode run could otherwise keep it on.
+	bool Client::start_map( const char* map, bool challenge ) {
+		if( !map || ( challenge ? !find_cm_map( map ) : !find_cm_map( map ) && !find_transition_map( map ) ) )
+			return false;
+
+		// a coop map never starts in single player (#168): only the host of
+		// a coop session with its partner there starts one, and changelevel
+		// keeps the partner where disconnect and the challenge mode menu's
+		// path would drop them.
+		const bool coop = cm::coop_map( map );
+		if( coop && !cm::coop_partner_ready( m_game_state.m_coop_role, m_engine.coop_partner( ) ) )
+			return false;
+
+		if( !coop && challenge && m_engine.start_challenge_mode( map ) )
+			return true;
+
+		// a map command straight from a challenge mode session ends in a
+		// fatal error in client.dll (seen in game, #140); leaving the map
+		// first doesn't. at the menu it does nothing.
+		char command[ 96 ];
+		std::snprintf( command, sizeof( command ), "%s %s", coop ? "changelevel" : "disconnect; map", map );
+		if( !m_engine.run_command( command ) )
+			return false;
+
+		copy_text( m_start_map, map );
+		m_start_challenge = challenge;
+		return true;
+	}
+
+	bool Client::play_chamber( const char* map ) {
+		return start_map( map, true );
+	}
+
+	void Client::level_started( const char* map ) {
+		remember_fovs( );
+		if( !m_start_map[ 0 ] )
+			return;
+
+		if( map && std::strcmp( map, m_start_map ) == 0 )
+			m_engine.run_command( m_start_challenge ? "sv_bonus_challenge 1" : "sv_bonus_challenge 0" );
+		m_start_map[ 0 ] = '\0';
+	}
+
+	// while hold_fov and hold_viewmodel_fov keep their cvars through loads,
+	// the client also keeps them through restarts (#249): the live values go
+	// into its own config.
+	void Client::remember_fovs( ) {
+		remember_fov( m_remembered_fov, feature_t::hold_fov );
+		remember_fov( m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov );
+	}
+
+	// with hold off, the next load resets the cvar anyway: nothing is kept.
+	void Client::remember_fov( game_options::RememberedFov& fov, feature_t hold ) {
+		float value{ };
+		if( feature_active( hold ) && fov.cvar( ) && variable_value( fov.cvar( ), value ) )
+			fov.remember( value );
+	}
+
+	// the game started at 90 and 50: the last session's values come back.
+	void Client::restore_fovs( ) {
+		const struct {
+			const game_options::RememberedFov* m_fov;
+			feature_t                          m_hold;
+		} kept[]{ { &m_remembered_fov, feature_t::hold_fov }, { &m_remembered_viewmodel_fov, feature_t::hold_viewmodel_fov } };
+		for( const auto& entry : kept ) {
+			char line[ 48 ]{ };
+			if( feature_active( entry.m_hold ) && entry.m_fov->restore_command( line, sizeof( line ) ) )
+				m_engine.run_command( line );
+		}
+	}
+
+	// once per map load, never during the level: the set is read from disk here.
+	void Client::map_loaded( const char* map ) {
+		// a key let go during the load never reached us; without this the
+		// next press of a hotkey would count as a repeat and do nothing.
+		m_hotkeys.release_all( );
+		const bool coop = m_game_state.m_coop_role != coop_role_t::none;
+		if( m_triggers.load_map( m_user_data.c_str( ), feature_active( feature_t::triggers ) ? map : nullptr, coop, timer::cm_category ) )
+			return;
+
+		// a broken file is the player's to fix, so they hear about it.
+		console_print( "[p2sr] triggers: %s\n", m_triggers.status( ) );
+		char toast[ 192 ];
+		std::snprintf( toast, sizeof( toast ), "This map's split triggers couldn't be read: %s", m_triggers.status( ) );
+		m_ui.toast( toast, toast_t::warning );
+	}
+
+}

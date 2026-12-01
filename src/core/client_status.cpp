@@ -1,0 +1,197 @@
+#include "client.h"
+
+#include "text.h"
+#include "version.h"
+
+#include <cstdio>
+#include <cstring>
+
+namespace p2sr {
+
+	namespace {
+		// a whole non-negative decimal number; anything else is rejected
+		// rather than coerced (docs/style.md).
+		bool parse_value( const char* text, int& value ) noexcept {
+			std::int32_t parsed{ };
+			if( !parse_whole( text, parsed ) || parsed < 0 )
+				return false;
+
+			value = parsed;
+			return true;
+		}
+
+		// the feature with this name, or feature_count.
+		std::size_t find_feature( const char* name ) noexcept {
+			if( !name )
+				return feature_count;
+
+			std::size_t index = 0;
+			while( index < feature_count && std::strcmp( feature_table[ index ].m_name, name ) != 0 )
+				++index;
+			return index;
+		}
+
+		// one feature row, as p2sr_status and p2sr_feature list it.
+		void format_feature_row( const Client& client, std::size_t index, const char* detail, char* line, std::size_t size ) {
+			const auto  which = static_cast< feature_t >( index );
+			const char* state = !client.feature_available( which ) ? "unavailable"
+			                    : client.feature_active( which )   ? "active"
+			                    : client.feature( which )          ? "off in run mode"
+			                                                       : "off";
+			std::snprintf( line, size, "[p2sr]   %-18s %4d  %-16s %s%s%s", feature_table[ index ].m_name, client.feature( which ), state,
+			               run_status_name( feature_table[ index ].m_run_status ), detail && detail[ 0 ] ? ", " : "", detail ? detail : "" );
+		}
+	}
+
+	// p2sr_feature, as p2boost_fix does for its fixes, for every row.
+	void Client::feature_command( int arguments, const char* name, const char* value, print_fn_t print, void* context ) {
+		if( !print )
+			return;
+
+		char       line[ 512 ];
+		const auto print_row = [ & ]( std::size_t index, bool described ) {
+			const auto which = static_cast< feature_t >( index );
+			char       detail[ 160 ]{ };
+			if( performance_row( index ) && feature_available( which ) )
+				m_fixes.describe( which, detail, sizeof( detail ) );
+			format_feature_row( *this, index, detail, line, sizeof( line ) );
+			print( context, line );
+			if( !described )
+				return;
+
+			std::snprintf( line, sizeof( line ), "[p2sr]   %s (0..%d, default %d)", feature_table[ index ].m_help, feature_table[ index ].m_maximum, feature_table[ index ].m_default );
+			print( context, line );
+		};
+
+		if( arguments <= 1 ) {
+			for( std::size_t index = 0; index < feature_count; ++index )
+				print_row( index, false );
+			print( context, "[p2sr]   p2sr_feature <name> says what one does" );
+			return;
+		}
+
+		const std::size_t index = find_feature( name );
+		if( index == feature_count || arguments > 3 ) {
+			print( context, "[p2sr] usage: p2sr_feature [name] [value]; run p2sr_feature for the list" );
+			return;
+		}
+
+		if( arguments == 3 ) {
+			int number{ };
+			if( !parse_value( value, number ) || number > feature_table[ index ].m_maximum ) {
+				std::snprintf( line, sizeof( line ), "[p2sr] usage: p2sr_feature %s <0..%d>", feature_table[ index ].m_name, feature_table[ index ].m_maximum );
+				print( context, line );
+				return;
+			}
+			if( !set_feature( static_cast< feature_t >( index ), number ) ) {
+				std::snprintf( line, sizeof( line ), "[p2sr] %s is unavailable on this build", feature_table[ index ].m_name );
+				print( context, line );
+				return;
+			}
+
+			// a performance row set by hand ends what p2sr_performance 0 remembered.
+			if( performance_row( index ) )
+				m_fixes.forget_saved_performance( );
+		}
+
+		print_row( index, arguments == 2 );
+	}
+
+	void Client::print_status( print_fn_t print, void* context ) const {
+		if( !print )
+			return;
+
+		char line[ 512 ];
+		std::snprintf( line, sizeof( line ), "[p2sr] p2sr %s: %s, %s mode, run status %s%s", version( ),
+		               m_started ? "started" : "not started", run_mode_name( m_mode ), run_status_name( run_status( ) ),
+		               m_safe_mode ? ", safe mode" : "" );
+		print( context, line );
+		std::snprintf( line, sizeof( line ), "[p2sr]   user data  %s", m_user_data.empty( ) ? "(none)" : m_user_data.c_str( ) );
+		print( context, line );
+		m_run_mode.print_status( print, context );
+
+		for( std::size_t index = 0; index < feature_count; ++index ) {
+			format_feature_row( *this, index, nullptr, line, sizeof( line ) );
+			print( context, line );
+		}
+
+		// what the challenge mode run is doing right now.
+		char              time[ 16 ];
+		const char* const timer_states[]{ "idle", "running", "finished" };
+		timer::format_time( m_timer.ticks( ), time, sizeof( time ), m_timer.interval_per_tick( ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   timer: %s%s%s, %s, %u splits", timer_states[ static_cast< std::size_t >( m_timer.state( ) ) ], m_timer.map( )[ 0 ] ? " on " : "",
+		               m_timer.map( ), time, static_cast< unsigned >( m_timer.split_count( ) ) );
+		print( context, line );
+		timer::format_history( m_store, m_timer.map( ), line, sizeof( line ), m_timer.interval_per_tick( ) );
+		print( context, line );
+		const char* why{ };
+		const bool  counts = cm::may_upload( upload_check( ), why );
+		std::snprintf( line, sizeof( line ), "[p2sr]   leaderboard guard: %s; this attempt: %s; %u kept from the boards, %u let through",
+		               m_leaderboard_guard.hooked( ) ? "hooked" : "not hooked, the game's own upload can't be blocked", counts ? "may go to the boards" : why,
+		               static_cast< unsigned >( m_leaderboard_guard.kept( ) ), static_cast< unsigned >( m_leaderboard_guard.passed( ) ) );
+		print( context, line );
+		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers.status( )[ 0 ] ? m_triggers.status( ) : "no map loaded" );
+		print( context, line );
+		m_coop_link.print_status( print, context );
+		m_fullgame.print_status( print, context );
+		char ghost[ 200 ];
+		m_ghost.status( ghost, sizeof( ghost ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   ghost: %s", ghost );
+		print( context, line );
+		char cursor[ 160 ];
+		m_menu_cursor.status( cursor, sizeof( cursor ) );
+		std::snprintf( line, sizeof( line ), "[p2sr]   menu cursor: %s", cursor );
+		print( context, line );
+		// the load hooks go in at the first frame.
+		if( m_load_hooks.problem( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   load hooks: unavailable, %s", m_load_hooks.problem( ) );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   load hooks: %s", m_load_hooks.hooked( ) ? "hooked" : LoadHooks::supported( ) ? "waiting for the engine"
+			                                                                                                                            : "unavailable on this OS" );
+		print( context, line );
+		// the base sets: a folder that can't be written leaves the user/ sets working.
+		const triggers::base_install_t& base = m_base_triggers.result( );
+		if( !m_base_triggers.done( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %s", m_started ? "installing" : "not installed" );
+		else if( !base.m_problem.empty( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %s; your own sets in triggers/user still load", base.m_problem.c_str( ) );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers base: %u sets at %.7s%s, %u updated this start", static_cast< unsigned >( base.m_sets ), base.m_commit.c_str( ),
+			               base.m_kept_newer ? " (downloaded)" : "", static_cast< unsigned >( base.m_updated ) );
+		print( context, line );
+		// the online update of those sets; a failure leaves them as they were.
+		const triggers::base_update_t& update = m_base_triggers.update_result( );
+		if( !m_base_triggers.update_asked( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: off" );
+		else if( !m_base_triggers.done( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: checking" );
+		else if( !update.m_problem.empty( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: failed, the installed sets stay: %s", update.m_problem.c_str( ) );
+		else if( update.m_updated )
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: updated to %.7s", update.m_commit.c_str( ) );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: %s", update.m_checked ? "up to date" : "checked within the last day" );
+		print( context, line );
+
+		m_mods.print_status( print, context );
+
+		m_engine.print_status( print, context );
+
+		// the render hook finds out late (after the engine loads) whether it
+		// can draw; its problem joins the install failures.
+		const char* render_problem = m_render.problem( );
+		if( m_errors.empty( ) && !render_problem )
+			return;
+
+		print( context, "[p2sr]   issues:" );
+		for( const std::string& error : m_errors ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", error.c_str( ) );
+			print( context, line );
+		}
+		if( render_problem ) {
+			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", render_problem );
+			print( context, line );
+		}
+	}
+
+}
