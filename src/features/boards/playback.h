@@ -50,8 +50,9 @@ namespace p2sr::boards {
 
 	class PlaybackControls {
 	public:
-		static constexpr const char* screen_id = "playback";
-		static constexpr const char* document  = "screens/playback/playback.rml";
+		static constexpr const char* screen_id  = "playback";
+		static constexpr const char* model_name = "playback";
+		static constexpr const char* document   = "screens/playback/playback.rml";
 
 		struct sources_t {
 			Ui*               m_ui;

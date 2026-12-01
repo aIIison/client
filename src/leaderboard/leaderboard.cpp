@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "demos/demos.h"
+#include "http_body.h"
 #include "store.h"
 #include "version.h"
 
@@ -38,17 +39,6 @@ namespace p2sr {
 			const auto text = path.generic_u8string( );
 
 			return std::string{ text.begin( ), text.end( ) };
-		}
-
-		// collects a JSON body in memory, refusing anything absurdly large.
-		bool append_body( void* context, const void* data, std::size_t size ) {
-			auto* body = static_cast< std::string* >( context );
-			if( body->size( ) + size > max_body )
-				return false;
-
-			body->append( static_cast< const char* >( data ), size );
-
-			return true;
 		}
 
 		// writes a download to its .part file and checks the demo magic as
@@ -228,18 +218,6 @@ namespace p2sr {
 		m_clock_context = context;
 	}
 
-	board_request_id_t Leaderboard::request_chapters( ) {
-		return queue( board_request_t::chapters, { }, leaderboard::source_t::new_boards );
-	}
-
-	board_request_id_t Leaderboard::request_chapter_maps( std::int32_t chapter ) {
-		return chapter > 0 ? queue( board_request_t::chapter_maps, std::to_string( chapter ), leaderboard::source_t::new_boards ) : invalid_board_request;
-	}
-
-	board_request_id_t Leaderboard::request_maps( ) {
-		return queue( board_request_t::maps, { }, leaderboard::source_t::new_boards );
-	}
-
 	board_request_id_t Leaderboard::request_sp_board( const char* map ) {
 		return leaderboard::sp_board_url( "x://", map ).empty( ) ? invalid_board_request : queue( board_request_t::sp_board, map, leaderboard::source_t::new_boards );
 	}
@@ -253,10 +231,6 @@ namespace p2sr {
 			return invalid_board_request;
 
 		return queue( coop ? board_request_t::coop_board : board_request_t::sp_board, map, leaderboard::source_t::new_boards, true );
-	}
-
-	board_request_id_t Leaderboard::request_profile( const char* profile ) {
-		return leaderboard::profile_url( "x://", profile ).empty( ) ? invalid_board_request : queue( board_request_t::profile, profile, leaderboard::source_t::new_boards );
 	}
 
 	board_request_id_t Leaderboard::request_scores( const char* profile ) {
@@ -387,15 +361,6 @@ namespace p2sr {
 
 		const char* base = job.m_base_url.c_str( );
 		switch( job.m_request ) {
-		case board_request_t::chapters:
-			fetch( job, "chapters", leaderboard::chapters_url( base ), catalog_ttl, result, leaderboard::source_t::new_boards );
-			break;
-		case board_request_t::chapter_maps:
-			fetch( job, "chapter_maps/" + job.m_key, leaderboard::chapter_maps_url( base, std::atoi( job.m_key.c_str( ) ) ), catalog_ttl, result, leaderboard::source_t::new_boards );
-			break;
-		case board_request_t::maps:
-			fetch( job, "maps", leaderboard::maps_url( base ), catalog_ttl, result, leaderboard::source_t::new_boards );
-			break;
 		case board_request_t::sp_board:
 			fetch( job, "sp/" + job.m_key, leaderboard::sp_board_url( base, job.m_key.c_str( ) ), board_ttl, result, leaderboard::source_t::new_boards );
 
@@ -410,9 +375,6 @@ namespace p2sr {
 			break;
 		case board_request_t::coop_board:
 			fetch( job, "coop/" + job.m_key, leaderboard::coop_board_url( base, job.m_key.c_str( ) ), board_ttl, result, leaderboard::source_t::new_boards );
-			break;
-		case board_request_t::profile:
-			fetch( job, "profile/" + job.m_key, leaderboard::profile_url( base, job.m_key.c_str( ) ), profile_ttl, result, leaderboard::source_t::new_boards );
 			break;
 		case board_request_t::demo:
 			download( job, result );
@@ -455,14 +417,15 @@ namespace p2sr {
 		}
 
 		validator_t* known = validator( cache_key );
-		std::string  body;
+		http_body_t  received{ max_body };
+		std::string& body = received.m_text;
 
 		os::http_request_t request{ };
 		request.m_url          = url.c_str( );
 		request.m_user_agent   = user_agent( );
 		request.m_timeout_ms   = request_timeout_ms;
-		request.m_sink         = append_body;
-		request.m_sink_context = &body;
+		request.m_sink         = http_body_sink;
+		request.m_sink_context = &received;
 		request.m_cancel       = &m_cancel_current;
 		if( known && have_cache ) {
 			request.m_if_none_match     = known->m_etag.c_str( );
@@ -522,18 +485,10 @@ namespace p2sr {
 		const char*       data = body.data( );
 		const std::size_t size = body.size( );
 		switch( request ) {
-		case board_request_t::chapters:
-			return leaderboard::parse_chapters( data, size, result.m_chapters );
-		case board_request_t::chapter_maps:
-			return leaderboard::parse_chapter_maps( data, size, result.m_map_ids );
-		case board_request_t::maps:
-			return leaderboard::parse_maps( data, size, result.m_maps );
 		case board_request_t::sp_board:
 			return source == leaderboard::source_t::old_boards ? leaderboard::parse_old_chamber( data, size, result.m_entries ) : leaderboard::parse_sp_board( data, size, result.m_entries );
 		case board_request_t::coop_board:
 			return leaderboard::parse_coop_board( data, size, result.m_entries );
-		case board_request_t::profile:
-			return leaderboard::parse_profile( data, size, result.m_profile );
 		case board_request_t::scores:
 			return leaderboard::parse_scores( data, size, result.m_scores );
 		case board_request_t::changelog:

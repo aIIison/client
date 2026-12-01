@@ -39,11 +39,6 @@ namespace p2sr {
 			return Address{ entity }.at< value_t >( offset );
 		}
 
-		const char* role_name( coop_role_t role ) noexcept {
-			return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest"
-			                                                                       : "none";
-		}
-
 	}
 
 	void EngineBridge::install_coop( ) {
@@ -65,14 +60,10 @@ namespace p2sr {
 
 		// the setting: setinfo makes it a userinfo ConVar the engine owns, and
 		// every change of it goes to the server, so it is set once per game.
-		char             setting[ 16 ];
-		const con_var_t* current = m_commands.find_variable( coop_setting );
+		char setting[ 16 ];
 		std::snprintf( setting, sizeof( setting ), "%d", coop_protocol );
-		if( hello && ( !current || std::strcmp( current->value_text( ), setting ) != 0 ) ) {
-			char command[ 96 ];
-			std::snprintf( command, sizeof( command ), "setinfo %s %s", coop_setting, setting );
-			run_command( command );
-		}
+		if( hello )
+			set_user_setting( coop_setting, setting );
 
 		if( !m_engine_server )
 			add_problem( "coop: the engine's server interface wasn't found; as a host, a P2SR guest is taken for stock" );
@@ -200,6 +191,34 @@ namespace p2sr {
 		std::snprintf( command, sizeof( command ), "%s %s", coop_sync_command, line );
 		m_engine_server->ClientCommand( m_server_globals->m_edicts + static_cast< std::size_t >( guest_client ) * sdk::edict_size, command );
 		return true;
+	}
+
+	// setinfo, only when the value changes: each change goes to the server.
+	bool EngineBridge::set_user_setting( const char* name, const char* value ) {
+		const con_var_t* current = m_commands.find_variable( name );
+		if( current && std::strcmp( current->value_text( ), value ) == 0 )
+			return true;
+
+		char      command[ max_coop_line + 64 ];
+		const int written = std::snprintf( command, sizeof( command ), "setinfo %s \"%s\"", name, value );
+		return written > 0 && static_cast< std::size_t >( written ) < sizeof( command ) && run_command( command );
+	}
+
+	bool EngineBridge::set_coop_setting( const char* name, const char* value ) {
+		if( m_hooks_removed || m_role == coop_role_t::none || m_coop.partner( ) != coop_partner_t::p2sr || !coop_line_safe( name ) || !coop_line_safe( value ) ||
+		    std::strchr( name, ' ' ) )
+			return false;
+
+		return set_user_setting( name, value );
+	}
+
+	const char* EngineBridge::coop_partner_setting( const char* name ) const {
+		if( m_hooks_removed || m_role != coop_role_t::host || m_coop.partner( ) != coop_partner_t::p2sr || !m_engine_server || !m_server_active || !name ||
+		    !m_commands.find_variable( name ) )
+			return "";
+
+		const char* value = m_engine_server->GetClientConVarValue( guest_client, name );
+		return value ? value : "";
 	}
 
 	// a guest's events from its own client entities. the server sends the
@@ -386,39 +405,12 @@ namespace p2sr {
 
 		char line[ 256 ];
 		if( m_coop.partner( ) == coop_partner_t::p2sr )
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop           %s, partner p2sr (protocol %d)", role_name( m_role ), m_coop.protocol( ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop           %s, partner p2sr (protocol %d)", coop_role_name( m_role ), m_coop.protocol( ) );
 		else
-			std::snprintf( line, sizeof( line ), "[p2sr]   coop           %s, partner %s", role_name( m_role ), coop_partner_name( m_coop.partner( ) ) );
+			std::snprintf( line, sizeof( line ), "[p2sr]   coop           %s, partner %s", coop_role_name( m_role ), coop_partner_name( m_coop.partner( ) ) );
 		print( context, line );
 		if( m_role == coop_role_t::guest )
 			print( context, "[p2sr]   coop guest     entity_input and player_spawn need the server, so they are off as a guest" );
-	}
-
-	void P2SR_CDECL EngineBridge::DebugCoopCommand( const sdk::CCommand& ) {
-		EngineBridge* bridge = m_instance;
-		if( !bridge || !bridge->m_engine_client ) {
-			console_print( "[p2sr] p2sr_debug_coop: the engine client isn't there\n" );
-			return;
-		}
-
-		const client_fields_t& fields = bridge->m_client_fields;
-		console_print( "[p2sr] coop role %s, partner %s, protocol %d, splitscreen %d\n", role_name( bridge->m_role ), coop_partner_name( bridge->m_coop.partner( ) ),
-		               bridge->m_coop.protocol( ), bridge->m_game_state->m_splitscreen ? 1 : 0 );
-		console_print( "[p2sr] coop fields seconds %d portals %d team %d skin %d model %d portal origin %d secondary %d activated %d fired_by %d\n",
-		               fields.m_seconds_taken, fields.m_portals_placed, fields.m_team, fields.m_skin, fields.m_model_index, fields.m_portal_origin,
-		               fields.m_portal_secondary, fields.m_portal_activated, fields.m_portal_fired_by );
-
-		// the client's own view next to the server's, to compare in splitscreen.
-		const std::int32_t local  = bridge->m_engine_client->GetLocalPlayer( );
-		const void*        player = bridge->client_entity( local );
-		if( player && fields.m_seconds_taken > 0 && fields.m_portals_placed > 0 && fields.m_team > 0 )
-			console_print( "[p2sr] coop client player %d seconds %.4f portals %d team %d tick %d\n", local, static_cast< double >( field< float >( player, fields.m_seconds_taken ) ),
-			               field< std::int32_t >( player, fields.m_portals_placed ), field< std::int32_t >( player, fields.m_team ), bridge->current_tick( ) );
-		if( bridge->m_server_active )
-			console_print( "[p2sr] coop server seconds %.4f tick %d\n", static_cast< double >( bridge->seconds_taken( ) ), bridge->current_tick( ) );
-		console_print( "[p2sr] coop end node model %d entity %d skin %d\n", bridge->end_node_model( ), bridge->m_end_node ? bridge->m_end_node_index : -1,
-		               bridge->m_end_node && fields.m_skin > 0 ? static_cast< int >( field< std::uint8_t >( bridge->m_end_node, fields.m_skin ) ) : -1 );
-		console_print( "[p2sr] coop scoreboard portals %d centiseconds %d\n", bridge->m_scoreboard_portals, bridge->m_scoreboard_centiseconds );
 	}
 
 }

@@ -24,6 +24,10 @@ namespace p2sr::sandbox {
 		// badge: the --badge state the tag shows; the mode switch keeps it.
 		bool start( const std::string& badge );
 
+		// the game's frame while the menu shows, seconds after the last one:
+		// the chamber pictures behind it move on.
+		void frame( float seconds );
+
 	private:
 		static bool resume( void* context, const char* map );
 		static bool open( void* context, const char* screen );
@@ -39,5 +43,6 @@ namespace p2sr::sandbox {
 		std::string               m_folder;
 		std::string               m_badge;
 		run_mode_t                m_mode{ run_mode_t::run };
+		std::uint64_t             m_frame{ 1 };
 	};
 }

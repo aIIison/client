@@ -72,10 +72,10 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `occlusion_skip` | runs | `world_occluder_count`, `occluded_renderables_call`, `occluded_renderables` below |
 | `vgui_shadow_skip` | runs | `vgui_screen_draw_model`, `current_view_id_store` below |
 | `xinput_throttle` | doesn't apply | Linux has no XInput; `p2sr_status`: "not applicable here: this OS has no XInput" |
-| `frame_limiter` | not ported, #212 | a register-level call-site patch; GCC keeps the host state and target interval elsewhere |
+| `frame_limiter` | runs (#212) | `frame_complete` and its fields below: the clear is 7 bytes and CEngine is in `ebx` |
 | `shadow_cache`, `shadow_cull` | runs (#213) | the CClientShadowMgr values below; its vtable has GCC's destructor pair (slots 25 and 18), ClientShadow_t the Windows layout |
-| `flashlight_flush` | not ported, #214 | `ClearAllFlashlightMaterialBuckets` is inlined into its three callers on Linux |
-| `shadow_depth_reuse`, `shadow_depth_fps` | not ported, #215 | CViewRender slots shift (two-slot virtual destructor); CViewSetup offsets to check |
+| `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
+| `shadow_depth_reuse`, `shadow_depth_fps` | values found (#215); installs with `shadow_cache` (#213) | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
 | `frame_queue_depth` | not ported, #216 | Windows-only layouts in `material_system.h` and kernel32 TLS functions |
 | `partner_view_fps` | unavailable on every OS | needs display hooks not ported yet (same reason on Windows) |
 | `vgui_screen_fps` | unavailable on every OS | needs an in-memory atlas material (same reason on Windows) |
@@ -92,11 +92,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### frame_complete
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` `0x5790eb`, in CEngine::Frame (`0x578eb0`, the function that enters the `CEngine::Frame` VProf scope): the clear `mov dword [ebx+18h], 0` at the end of its run branch, then its epilogue.
 - **Function:** the tail of CEngine::Frame that zeroes the frame limiter's accumulated interval after a frame (`xorps xmm0, xmm0; movss [esi+18h], xmm0`); p2boost puts the reset at engine RVA `0x1fa043`.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** `84 DB 5B 74 0C 8B 0D ? ? ? ? FF 15 ? ? ? ? 0F 57 C0 F3 0F 11 46 18 5E 8B E5 5D C3`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `C7 43 18 00 00 00 00 8D 65 F4 5B 5E 5F 5D C3` (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -106,11 +106,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_frame_complete
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the clear is the start of the Linux signature.
 - **Function:** offset of the 8-byte accumulator reset inside `frame_complete`; the call-site patch checks the bytes `0F 57 C0 F3 0F 11 46 18` before writing.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** n/a, an offset into `frame_complete`: `xref_frame_complete` = 17.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_frame_complete` = 0, `frame_complete_length` = 7 (Windows: 8) (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `frame_complete` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -120,11 +120,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### frame_accumulator
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same float at `+0x18`, here in `ebx` (`frame_host_register` = `registers_t::m_ebx`; Windows `m_esi`).
 - **Function:** the accumulated-interval float in the host state, which is in esi at the patch (`movss [esi+18h]`).
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** n/a, a field offset: `frame_accumulator` = 0x18.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `frame_accumulator` = 0x18 (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -134,11 +134,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### frame_target_local
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the out-parameter local `[ebp-1Ch]` that the limiter check (`0x578d80`, called with this, the accumulated interval and that address) fills.
 - **Function:** the fps_max target interval, a local float at ebp-8 in CEngine::Frame.
 - **Used by:** `src/fixes/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
 - **Signature (Windows):** n/a, a field offset: `frame_target_local` = 8.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `frame_target_local` = 0x1c (#212; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -428,11 +428,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### flashlight_bucket_flush
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the clear has no callers as a function on Linux (a stray copy at `0x531740` is unreferenced); it is inlined at the end of two CShadowMgr functions, `0x5317c0` (a vtable entry, also called from `0x531860`) and `0x531660`. Both sites are rewritten to `push ebx; call ClearAll; add esp, 4; jmp <epilogue>`: the first at `0x5317fb` (after its function's own reset of `+0x1418c`), epilogue `0x5a` on, and `flashlight_bucket_flush_second` at `0x5316d7`, epilogue `0x5e` on (`flashlight_bucket_flush_push` = `0x53`, push ebx).
 - **Function:** CShadowMgr::ClearAllFlashlightMaterialBuckets, matched in full (engine `0x101222c0`), so every offset it uses is pinned by its own bytes; the entry is replaced with a jump after checking `53 8B D9 80 BB`.
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** `53 8B D9 80 BB B8 41 01 00 00 75 59 0F B7 83 9C 41 01 00 B9 FF FF 00 00 66 3B C1 74 48 8B 8B 90 41 01 00 56 57 0F B7 C0 8D 34 40 C1 E6 08 FF 84 31 8C 02 00 00 8D BC 31 40 02 00 00 8D 4F 30 E8 ? ? ? ? 8B CF E8 ? ? ? ? 8B 8B 90 41 01 00 0F B7 84 31 F2 02 00 00 BA FF FF 00 00 66 3B C2 75 C2 5F 5E 5B C3`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?`; second site `80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C 24 E8 ? ? ? ?` (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -442,11 +442,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_flashlight_elements_remove_all
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the first call in the first site, to `0x538910` (its argument is the state + `0x270`, the elements list).
 - **Function:** the rel32 of the m_Elements multilist RemoveAll call (to `0x10120bd0`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, an offset into `flashlight_bucket_flush`: `xref_flashlight_elements_remove_all` = 64.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_flashlight_elements_remove_all` = 55 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a (read only after `flashlight_bucket_flush` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -456,11 +456,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_flashlight_sort_ids_remove_all
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the second call, to `0x5389a0` (the state + `0x240`, the used sort ids).
 - **Function:** the rel32 of the m_UsedSortIDs RemoveAll call (to `0x10094e30`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, an offset into `flashlight_bucket_flush`: `xref_flashlight_sort_ids_remove_all` = 71.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_flashlight_sort_ids_remove_all` = 63 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a (read only after `flashlight_bucket_flush` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -470,11 +470,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### shadow_flashlight_states
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`mov eax, [ebx+14190h]`).
 - **Function:** CShadowMgr::m_FlashlightStates, the FlashlightInfo_t node array (16-byte aligned); appears as `mov ecx, [ebx+14190h]` in the signature.
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `shadow_flashlight_states` = 0x14190.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `shadow_flashlight_states` = 0x14190 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -484,11 +484,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### shadow_flashlight_head
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`movzx edx, word [ebx+1419Ch]`).
 - **Function:** the head index of that list (`movzx eax, word [ebx+1419Ch]`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `shadow_flashlight_head` = 0x1419c.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `shadow_flashlight_head` = 0x1419c (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -498,11 +498,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### shadow_single_pass_flashlight
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`cmp byte [ebx+141B8h], 0`).
 - **Function:** m_bSinglePassFlashlightStateEnabled (`cmp byte [ebx+141B8h], 0`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `shadow_single_pass_flashlight` = 0x141b8.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `shadow_single_pass_flashlight` = 0x141b8 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -512,11 +512,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### flashlight_state_size
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same stride (`lea esi, [edx+edx*2]; shl esi, 8`: `0x300`).
 - **Function:** the FlashlightInfo_t node stride (`lea esi, [eax*3]; shl esi, 8`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `flashlight_state_size` = 0x300.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `flashlight_state_size` = 0x300 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -526,11 +526,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### flashlight_state_next
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`movzx edx, word [eax+esi+2F2h]`).
 - **Function:** the node's next index (`movzx eax, word [ecx+esi+2F2h]`).
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `flashlight_state_next` = 0x2f2.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `flashlight_state_next` = 0x2f2 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -540,11 +540,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### flashlight_material_buckets
 
-- **Module:** `bin/engine.dll`; Linux: none yet.
+- **Module:** `bin/engine.dll`; Linux: the same offset (`lea edi, [eax+240h]`; the flush count at `+0x28c`, the elements at `+0x270`, as on Windows).
 - **Function:** the node's CMaterialsBuckets (`lea edi, [ecx+esi+240h]`); its layout is `fixes/material_buckets.h`.
 - **Used by:** `src/fixes/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `flashlight_material_buckets` = 0x240.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `flashlight_material_buckets` = 0x240 (#214; found with IDA, see "Linux" above; each matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -708,11 +708,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### view_render
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0xd8c570`, CViewRender::Render (it enters the `CViewRender::Render` VProf scope), in slot 5 of the only vtable that refers to the typeinfo `11CViewRender` (`0x142c5a0`).
 - **Function:** CViewRender::Render, whose address is the CViewRender vtable's slot 5 (found through `unique_slot`).
 - **Used by:** `src/fixes/view_render.h: view_render_slot` (#21).
 - **Signature (Windows):** `55 8B EC 81 EC 70 01 00 00 53 56 57 8B F9 8B 0D ? ? ? ? 89 7D F4 FF 15 ? ? ? ? 33 F6 88 45 FB 84 C0 74 1A 8B 0D ? ? ? ? 6A 04 56 68 ? ? ? ? 56 68`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `55 89 E5 57 56 53 81 EC 9C 01 00 00 A1 ? ? ? ? 89 85 5C FE FF FF 85 C0 0F 85 ? ? ? ? C7 85 9C FE FF FF 00 00 00 00 8B 45 08` (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -722,11 +722,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### vmt_view_render
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: slot 5 there too: the CViewRender vtable has no virtual destructor before it.
 - **Function:** CViewRender::Render's vtable slot, the base the two slots below are relative to.
 - **Used by:** `src/fixes/view_render.h: view_render_slot` (#21).
 - **Signature (Windows):** n/a, a vtable slot: `vmt_view_render` = 5.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `vmt_view_render` = 5 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -736,11 +736,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### vmt_render_view
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: slot 6, `0xda6230` (the `CViewRender::RenderView` VProf scope).
 - **Function:** CViewRender::RenderView's vtable slot (partner view).
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** n/a, a vtable slot: `vmt_render_view` = 6.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `vmt_render_view` = 6 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -750,11 +750,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### vmt_update_shadow_depth
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: slot 29, `0xda2f90` (it counts "shadow depth textures rendered" and takes this, color, depth and the view).
 - **Function:** CViewRender::UpdateShadowDepthTexture's vtable slot (depth reuse).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a vtable slot: `vmt_update_shadow_depth` = 29.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `vmt_update_shadow_depth` = 29 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -764,11 +764,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### globals_frame
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: client.so `0xda39e1`, in the per-view function that calls SetupCurrentView (`0xd9def0`) with the view's origin (`+0x70`) and angles (`+0x7c`): it stores `gpGlobals->framecount - 1` (gpGlobals `0x18ab550`).
 - **Function:** CViewRender's per-view prologue reading gpGlobals->framecount.
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 56 57 8B F9 8B 48 04 49 89 0D ? ? ? ? 8B 0D ? ? ? ? 8B 11`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `A1 ? ? ? ? 83 EC 0C 8B 40 04 83 E8 01 A3 ? ? ? ? A1 ? ? ? ? 8B 10 50 FF 52 38` (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -778,11 +778,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_globals_pointer
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: the first `A1` operand.
 - **Function:** the gpGlobals pointer's address operand (`A1 imm32`).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, an offset into `globals_frame`: `xref_globals_pointer` = 5.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_globals_pointer` = 1 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a (read only after `globals_frame` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -792,11 +792,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### globals_framecount
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: `+4`, as on Windows.
 - **Function:** framecount in CGlobalVarsBase (`mov ecx, [eax+4]`).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `globals_framecount` = 4.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `globals_framecount` = 4 (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -810,7 +810,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup's x (an int; every field is followed by its m_nUnscaled twin).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_x` = 0x00.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -824,7 +824,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup's y (an int; every field is followed by its m_nUnscaled twin).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_y` = 0x08.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -838,7 +838,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup's width (an int; every field is followed by its m_nUnscaled twin).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_width` = 0x10.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -852,7 +852,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup's height (an int; every field is followed by its m_nUnscaled twin).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_height` = 0x18.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -866,7 +866,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup's unscaled x, the rect before mat_viewportscale, which the slot's finished picture covers.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_unscaled_x` = 0x04.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -880,7 +880,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup's unscaled y, the rect before mat_viewportscale, which the slot's finished picture covers.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_unscaled_y` = 0x0c.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -894,7 +894,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup's unscaled width, the rect before mat_viewportscale, which the slot's finished picture covers.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_unscaled_width` = 0x14.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -908,7 +908,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup's unscaled height, the rect before mat_viewportscale, which the slot's finished picture covers.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_unscaled_height` = 0x1c.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -922,7 +922,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup::m_bOrtho.
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_ortho` = 0x20.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -936,7 +936,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** the start of CViewSetup's ortho rect (four floats).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_ortho_rect` = 0x24.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -950,7 +950,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** the end of that rect.
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_ortho_rect_end` = 0x34.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -964,7 +964,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** m_bViewToProjectionOverride, a bool: only its first byte is written, the three after it are leftover stack (the cross-frame key bug p2boost fixed).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_flags` = 0x34.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -978,7 +978,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup::fov, the start of the projection block the depth key compares.
 - **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_fov` = 0x68.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -992,7 +992,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup::origin (Vector).
 - **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_origin` = 0x70.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1006,7 +1006,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup::angles (QAngle).
 - **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_angles` = 0x7c.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1020,7 +1020,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup::zNear.
 - **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_near_z` = 0x88.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1034,7 +1034,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup::zFar.
 - **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_far_z` = 0x8c.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1048,7 +1048,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** CViewSetup::m_flAspectRatio.
 - **Used by:** `src/fixes/client_view.h: client_view_t` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_aspect_ratio` = 0x98.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1062,7 +1062,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** the end of the projection block (fov through the far planes).
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_projection_end` = 0xbc.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1076,7 +1076,7 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Function:** the draw-flags byte ComputeShadowDepthTextures writes for a light.
 - **Used by:** `src/fixes/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_draw_flags` = 0x100.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset (#215): CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does; the origin (`+0x70`), angles (`+0x7c`) and draw flags (`+0x100`) were checked in client.so's code.
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1391,6 +1391,48 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### materials_force_single_threaded
+
+- **Module:** `bin/materialsystem.dll` (SHA-256 above); Linux: none yet.
+- **Function:** CMaterialSystem::ForceSingleThreaded (RVA `0xd360`, not a vtable entry), named by its
+  `Error( "Can't force single thread from within thread!\n" )` and `Warning( "Forcing queued mode off!\n" )`
+  strings. It waits for `m_pActiveAsyncJob` (+0x2bbc) only while the job's status (+0xc) is 1, 2 or 4,
+  sets the TLS render context to the hardware context (+0x22f4), runs `EndQueue( true )` and then
+  `Shutdown` on the two embedded queued contexts (+0x2534, stride 0x2b8) only, and sets the thread mode
+  (+0x2aa8) to 0 and `m_bForceSingleThreaded` (+0x2bb4). The frame-queue ring detours it to drain first
+  (#201).
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` / `QueuedFrames::ForceSingleThreaded` (#201).
+- **Signature (Windows):** `57 8B F9 FF 15 ? ? ? ? 84 C0 75 0E 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 8B 07 8B 50 38 8B CF FF D2 85 C0 0F 84 ? ? ? ? 8B 8F BC 2B 00 00`;
+  `materials_force_single_threaded_prologue` = 9: `push edi; mov edi, ecx; call [ThreadInMainThread]`,
+  three whole instructions with no relative operand, so the detour can move them.
+- **Signature (Linux):** none yet, task 3.9 (the ring itself is Windows-only so far).
+- **Matches:** exactly one in the module (counted over the whole mapped image of the hash above; the
+  prefix without the `8B 8F BC 2B 00 00` tail is unique too). `Module::find` enforces it at runtime.
+- **Callers:** direct calls only, from CMaterialSystem vtable slots 19 (the per-frame config update
+  EndFrame calls, through slot 20's config override when a change needs it), 20, 30, 79, 80 and 135
+  (the function with the "Allow Threading" / "Disallow Threading" strings). A test build that printed
+  the return address showed `save` and `load` reaching it from slot 135, between frames, with the ring
+  active; after a load the config update (slot 19) reached it with the ring active too.
+- **How found:** crash dumps of #201 (worker thread, `CallQueued` loop at RVA `0x23ee0` calling
+  CMemberFunctor0's run at `0x13e90`, which jumps through the vcall thunk at `0xcfc0` on an object with a
+  null or garbage vtable) all replayed the ring's private (heap) context. The member pointer `0xcfc0` is
+  queued only by `CCallQueueExternal` (vtable `0x1009ac5c`, the context's `GetCallQueue` queue) and by a
+  call on the hardware context. Following who replays or shuts down the engine's queued contexts outside
+  EndFrame (callers of EndQueue `0x25080` and Shutdown `0x235f0`) led here.
+- **Evidence:** REA (Ghidra 12.1.2) on the hash above: pseudocode of `0x1000d360`
+  `ev_2152b8c576bc44ac3c1d48af0e35a85dc3486ddcf083ce2d027967a41ed239b0`, of EndFrame `0x10012a70`
+  `ev_4954f070ccc648a745b6829aab98033ad67dd0175e9a59437f9e59cd6512c077` (it reads the thread mode only
+  after the slot-19 hook, so a mode switch there skips the flip), of the config override `0x100113a0`
+  `ev_7453f6d7d02f2378a21c43d395ad25a7fc9b364fe2e42be98fae5738c3344c07`, of BeginQueue `0x100236a0`
+  `ev_8f65d72f873ee19331e4d313d84fec184614732078d4bd5f11a9cd06ecb6a725` (it copies state and never clears
+  the call queue); xrefs to the thunk `0x1000cfc0` `ev_064b8df68c8e20cf32afce00aeb739077f1a056eb09618390bebaf14e22f7f27`.
+  Runtime: an instrumented build logged every drain the force caused (16 in 4 runs of the #201 repro): the
+  one run that crashed was the only one where the private context was recording when it ran.
+- **Confidence:** `observed` (static analysis of the shipped binary, and the in-game runs above).
+- **Status:** `verified` in the client (REA and the #201 game runs).
+- **Risks:** a game update moves it; the ring then fails closed (it doesn't install without the detour)
+  and is listed in `p2sr_status`.
 
 ### thread_module
 

@@ -35,9 +35,10 @@ before):
 What the numbers and the binary say:
 
 - **The second before the level shuts down is the loading screen fading in.** The old level is
-  paused meanwhile: its tick moves by 0 (restart) or 2 (changelevel, the frame the command lands
-  in) between the command and the shutdown, the same in every round. So the fade costs time
-  but no game ticks.
+  paused meanwhile: its tick moves by 0 (restart) or by the frame the command lands in
+  (changelevel: 2 or 4, depending on frame timing alone, with the load rows off as well,
+  #207) between the command and the shutdown. So the fade costs time but no game ticks, and
+  `tests/game/fast_loads.ps1` allows a changelevel's old level that one frame.
 - **Most of the 4.7 s "load" is the loading screen waiting, not loading.** A save load of the
   same map takes about 1 s. The engine's progress repaint (`update_progress_bar`, below) asks
   the GameUI loading dialog whether it is still transitioning and, while it is, repaints in a
@@ -77,9 +78,9 @@ What the numbers and the binary say:
   the game ever archives them, the zero would be saved to the profile's config; the row puts
   the originals back when it is switched off and when the client shuts down.
 
-### `engine_vgui_update_progress`
+### `CEngineVGui::UpdateProgressBar` (the progress repaint)
 
-- **Module:** `bin/engine.dll` (Windows); Linux: none yet, port issue linked in the PR.
+- **Module:** `bin/engine.dll` (Windows); Linux: `engine.so`, slot inferred (#187).
 - **Function:** `CEngineVGui::UpdateProgressBar( progress )` at `0x10217960` (RVA `0x217960`),
   the only entry at slot 26 of CEngineVGui's vtable (`0x1039d454`, the vtable the constructor at
   `0x10342b35` stores into the `VEngineVGui001` object at `0x10443ea8`). It returns at once
@@ -88,13 +89,15 @@ What the numbers and the binary say:
   the last repaint (`0x106b89ec`, a `Plat_FloatTime` stamp), and the repaint (`0x10216f10`)
   hands the progress to the GameUI loading dialog and redraws the screen (`0x10127ae0`), in a
   loop for as long as the dialog reports it is still transitioning.
-- **Used by:** `src/fixes/load_progress.cpp: LoadProgress::install, UpdateProgressBar`
-  (#146, row `load_progress_fps`). The scan result must be the target of exactly one vtable slot
-  in `engine.dll` (`Module::unique_slot`); that slot is swapped.
-- **Signature (Windows):** `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 0F 84 ? ? ? ? FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 90 A4 00 00 00 FF D2 84 C0 0F 85 ? ? ? ? 83 3D ? ? ? ? 00 0F 84 ? ? ? ? 8B 86 9C 00 00 00`
+- **Used by:** `src/fixes/load_progress.cpp` (#146, row `load_progress_fps`) as the progress
+  filter of the client's load hooks (`src/frontend/load_hooks.cpp`, #172), which swap the
+  method's slot: `engine_vgui_update_progress_slot` in `docs/re/frontend.md`. #146 first found
+  the method by the scan below and swapped its one slot itself; with two hooks on one slot the
+  shutdown order could leave the slot pointing into an unloaded client, so the scan is gone.
+- **Signature (Windows):** none now; the slot is 26 (`docs/re/frontend.md`). The scan #146
+  used, kept for reference: `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 0F 84 ? ? ? ? FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 90 A4 00 00 00 FF D2 84 C0 0F 85 ? ? ? ? 83 3D ? ? ? ? 00 0F 84 ? ? ? ? 8B 86 9C 00 00 00`
   (the prologue through the read of the last progress at `+0x9c`).
-- **Signature (Linux):** none yet (no Linux binary to analyse); SAR's offsets put the slot one
-  later on Linux (27), which is a hint, not a check.
+- **Signature (Linux):** slot 27, inferred (#187).
 - **Matches:** 1 in the hashed `engine.dll` (byte scan of the file); the function's address
   appears once in the module (`0x1039d4bc`, slot 26).
 - **How found:** `VEngineVGui001` (`0x1039e074`) is referenced once, by the interface
@@ -112,8 +115,5 @@ What the numbers and the binary say:
   (the hook installs, loads finish and count the same ticks; one changelevel with the row on
   let 8 repaints through and skipped about 14,000 calls). Linux:
   `unverified: needs the Linux binaries`.
-- **Risks:** a game update moves it; the scan or the unique slot fails and the row stays
-  unavailable with a `p2sr_status` issue. Another tool hooking the same slot after us is never
-  overwritten (`VmtHook`). The client's own loading screen (#172) may need the same method; it
-  should then take the hook over into `src/frontend/` and hand `load_progress_fps` the call
-  instead of hooking the slot a second time.
+- **Risks:** a game update that reorders `IEngineVGui`: the load hooks then stay off and so
+  does this row, with a `p2sr_status` line.

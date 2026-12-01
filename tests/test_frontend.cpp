@@ -1,11 +1,18 @@
 #include "events.h"
 #include "game_state.h"
+#include "hide_cm_popup.h"
+#include "map_from_challenge.h"
 #include "menu_cursor.h"
 #include "tests.h"
+#include "text.h"
 #include "ui.h"
 #include "ui_backend.h"
 
+#include <cstdint>
 #include <cstring>
+#include <initializer_list>
+#include <string>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -103,11 +110,217 @@ namespace p2sr::tests {
 			return screens.m_asked == 2 && std::strcmp( status, "unavailable, the input system's InputStackSystemVersion001 wasn't found" ) == 0;
 		}
 
+		// the client module's two commands as the engine's ICvar finds them
+		// (slot 13, FindCommand), with callbacks that count their calls.
+		struct popup_cvar_t {
+			void**                     m_vmt;
+			static inline int          open_calls{ };
+			static inline int          show_calls{ };
+			static inline std::uint8_t not_code[ 16 ]{ };
+			static void P2SR_CDECL     open( const sdk::CCommand& ) {
+                ++open_calls;
+			}
+			static void P2SR_CDECL show( const sdk::CCommand& ) {
+				++show_calls;
+			}
+			static inline con_command_t open_command{ "leaderboard_open", "", &open };
+			static inline con_command_t show_command{ "+leaderboard", "", &show };
+
+			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+				if( std::strcmp( name, "leaderboard_open" ) == 0 )
+					return &open_command;
+				if( std::strcmp( name, "+leaderboard" ) == 0 )
+					return &show_command;
+				return nullptr;
+			}
+		};
+
+		// an engine CCommand as callbacks receive it: argc first, argv at 1032.
+		struct popup_command_t {
+			alignas( 8 ) std::uint8_t m_bytes[ sizeof( sdk::CCommand ) ]{ };
+
+			popup_command_t( std::initializer_list< const char* > arguments ) {
+				const int count = static_cast< int >( arguments.size( ) );
+				std::memcpy( m_bytes, &count, sizeof( count ) );
+				std::size_t index = 0;
+				for( const char* argument : arguments )
+					std::memcpy( m_bytes + 1032 + index++ * sizeof( const char* ), &argument, sizeof( argument ) );
+			}
+			const sdk::CCommand& command( ) const noexcept {
+				return *reinterpret_cast< const sdk::CCommand* >( m_bytes );
+			}
+		};
+
+		// which command lines the row drops: opening ones only.
+		bool test_cm_popup_lines( ) {
+			return HideCmPopup::drops_open( popup_command_t{ "+leaderboard", "4" }.command( ) ) && HideCmPopup::drops_open( popup_command_t{ "+leaderboard" }.command( ) ) &&
+			       HideCmPopup::drops_open( popup_command_t{ "leaderboard_open", "1" }.command( ) ) &&
+			       HideCmPopup::drops_open( popup_command_t{ "LEADERBOARD_OPEN", "1", "0" }.command( ) ) &&
+			       !HideCmPopup::drops_open( popup_command_t{ "leaderboard_open", "0" }.command( ) ) &&
+			       !HideCmPopup::drops_open( popup_command_t{ "leaderboard_open" }.command( ) ) && !HideCmPopup::drops_open( popup_command_t{ "-leaderboard" }.command( ) ) &&
+			       !HideCmPopup::drops_open( popup_command_t{ "map", "sp_a1_intro3" }.command( ) );
+		}
+
+		// the commands wrapped: opening calls dropped while the row is on,
+		// closing ones and everything with the row off go through, and
+		// removing puts the game's callbacks back.
+		bool test_cm_popup_wrap( ) {
+			void* table[ 14 ]{ };
+			table[ 13 ] = reinterpret_cast< void* >( &popup_cvar_t::Find );
+			popup_cvar_t cvar{ table };
+			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
+			popup_cvar_t::open_calls = popup_cvar_t::show_calls = 0;
+
+			Events      events;
+			std::string why;
+			HideCmPopup popup;
+			const auto  failed = []( void* context, const char* reason ) {
+                *static_cast< std::string* >( context ) = reason;
+			};
+			const auto no_cvar = []( void* ) -> sdk::ICvar* {
+				return nullptr;
+			};
+			if( !popup.install( { &events, no_cvar, failed, &why } ) || !popup.hook( engine_cvar ) || !popup.hooked( ) || !why.empty( ) )
+				return false;
+
+			con_command_t& open = popup_cvar_t::open_command;
+			con_command_t& show = popup_cvar_t::show_command;
+			open.m_callback( popup_command_t{ "leaderboard_open", "1", "0" }.command( ) );
+			show.m_callback( popup_command_t{ "+leaderboard", "4" }.command( ) );
+			const bool dropped = popup_cvar_t::open_calls == 0 && popup_cvar_t::show_calls == 0;
+			open.m_callback( popup_command_t{ "leaderboard_open", "0" }.command( ) );
+			show.m_callback( popup_command_t{ "-leaderboard" }.command( ) );
+			const bool closed = popup_cvar_t::open_calls == 1 && popup_cvar_t::show_calls == 1;
+			popup.set_enabled( false );
+			open.m_callback( popup_command_t{ "leaderboard_open", "1" }.command( ) );
+			show.m_callback( popup_command_t{ "+leaderboard", "4" }.command( ) );
+			const bool off = popup_cvar_t::open_calls == 2 && popup_cvar_t::show_calls == 2;
+
+			popup.remove( );
+			const bool restored = open.m_callback == &popup_cvar_t::open && show.m_callback == &popup_cvar_t::show && !popup.hooked( );
+			return dropped && closed && off && restored;
+		}
+
+		// a name that isn't a command taking a CCommand with code behind it
+		// (a ConVar has its VMT there) wraps nothing, and the row says why.
+		bool test_cm_popup_fail_closed( ) {
+			void* table[ 14 ]{ };
+			table[ 13 ] = reinterpret_cast< void* >( &popup_cvar_t::Find );
+			popup_cvar_t cvar{ table };
+			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
+
+			con_command_t& show = popup_cvar_t::show_command;
+			show.m_callback     = reinterpret_cast< con_command_t::callback_fn_t >( reinterpret_cast< std::uintptr_t >( popup_cvar_t::not_code ) );
+			Events      events;
+			std::string why;
+			HideCmPopup popup;
+			const auto  failed = []( void* context, const char* reason ) {
+                *static_cast< std::string* >( context ) = reason;
+			};
+			const auto none = []( void* ) -> sdk::ICvar* {
+				return nullptr;
+			};
+			const bool refused = popup.install( { &events, none, failed, &why } ) && !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
+			                     popup_cvar_t::open_command.m_callback == &popup_cvar_t::open;
+			why.clear( );
+			const bool no_cvar = !popup.hook( nullptr ) && !why.empty( );
+			show.m_callback    = &popup_cvar_t::show;
+			popup.remove( );
+			return refused && no_cvar;
+		}
+
+		// the engine's map command as ICvar finds it, with a callback that counts.
+		struct map_cvar_t {
+			void**                 m_vmt;
+			static inline int      calls{ };
+			static void P2SR_CDECL map( const sdk::CCommand& ) {
+				++calls;
+			}
+			static inline con_command_t command{ "map", "", &map };
+
+			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+				return std::strcmp( name, "map" ) == 0 ? &command : nullptr;
+			}
+		};
+
+		// when a map has to leave challenge mode first, and the line that does it.
+		bool test_map_from_challenge_lines( ) {
+			game_state_t state{ };
+			const bool   menu = !MapFromChallenge::needs_disconnect( state );
+			copy_text( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
+			const bool level       = !MapFromChallenge::needs_disconnect( state );
+			state.m_challenge_mode = true;
+			const bool cm          = MapFromChallenge::needs_disconnect( state );
+			state.m_loading        = true;
+			const bool loading     = !MapFromChallenge::needs_disconnect( state );
+
+			char       line[ 64 ];
+			const bool forward = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, sizeof( line ) ) &&
+			                     std::strcmp( line, "disconnect; map sp_a1_intro4" ) == 0;
+			const bool two = MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4", "x" }.command( ), line, sizeof( line ) ) &&
+			                 std::strcmp( line, "disconnect; map sp_a1_intro4 x" ) == 0;
+			const bool refused = !MapFromChallenge::forward_line( popup_command_t{ "map" }.command( ), line, sizeof( line ) ) &&
+			                     !MapFromChallenge::forward_line( popup_command_t{ "map", "a;quit" }.command( ), line, sizeof( line ) ) &&
+			                     !MapFromChallenge::forward_line( popup_command_t{ "map", "sp_a1_intro4" }.command( ), line, 12 );
+			return menu && level && cm && loading && forward && two && refused;
+		}
+
+		// in challenge mode the call is re-run as disconnect; map, and that
+		// forwarded map goes through; anywhere else map runs as it was.
+		bool test_map_from_challenge_wrap( ) {
+			void* table[ 14 ]{ };
+			table[ 13 ] = reinterpret_cast< void* >( &map_cvar_t::Find );
+			map_cvar_t cvar{ table };
+			map_cvar_t::calls = 0;
+
+			struct engine_t {
+				game_state_t               m_state{ };
+				std::vector< std::string > m_commands;
+			} engine;
+			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
+			engine.m_state.m_challenge_mode = true;
+
+			Events                      events;
+			MapFromChallenge            wrap;
+			MapFromChallenge::sources_t sources{ };
+			sources.m_events  = &events;
+			sources.m_state   = &engine.m_state;
+			sources.m_context = &engine;
+			sources.m_cvar    = []( void* ) -> sdk::ICvar* {
+                return nullptr;
+			};
+			sources.m_run = []( void* context, const char* command ) {
+				static_cast< engine_t* >( context )->m_commands.emplace_back( command );
+				return true;
+			};
+			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
+				return false;
+
+			con_command_t& map = map_cvar_t::command;
+			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
+			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 && engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" &&
+			                       wrap.forwarded( ) == 1;
+			// the forwarded map, while the snapshot still says challenge mode.
+			map.m_callback( popup_command_t{ "map", "sp_a1_intro4" }.command( ) );
+			const bool through = map_cvar_t::calls == 1 && engine.m_commands.size( ) == 1;
+			// outside challenge mode it runs as it was.
+			engine.m_state.m_challenge_mode = false;
+			map.m_callback( popup_command_t{ "map", "sp_a1_intro5" }.command( ) );
+			const bool plain = map_cvar_t::calls == 2 && engine.m_commands.size( ) == 1;
+			wrap.remove( );
+			return forwarded && through && plain && map.m_callback == &map_cvar_t::map;
+		}
+
 		constexpr test_t tests[]{
 		    { "menu cursor step", test_menu_cursor_step },
 		    { "menu cursor transitions", test_menu_cursor_transitions },
 		    { "menu cursor screens", test_menu_cursor_screens },
 		    { "menu cursor fail closed", test_menu_cursor_fail_closed },
+		    { "cm popup lines", test_cm_popup_lines },
+		    { "cm popup wrap", test_cm_popup_wrap },
+		    { "cm popup fail closed", test_cm_popup_fail_closed },
+		    { "map from challenge lines", test_map_from_challenge_lines },
+		    { "map from challenge wrap", test_map_from_challenge_wrap },
 		};
 	}
 

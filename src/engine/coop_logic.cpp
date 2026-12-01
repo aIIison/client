@@ -21,6 +21,11 @@ namespace p2sr {
 		}
 	}
 
+	const char* coop_role_name( coop_role_t role ) noexcept {
+		return role == coop_role_t::host ? "host" : role == coop_role_t::guest ? "guest"
+		                                                                       : "none";
+	}
+
 	bool cm_end_flags_from_skin( std::int32_t skin, cm_end_flags_t& flags ) noexcept {
 		if( skin < 0 || skin > 3 )
 			return false;

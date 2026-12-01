@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "detour.h"
 #include "hook.h"
 #include "portal2_context.h"
 
@@ -22,7 +23,8 @@ namespace p2sr {
 	// worker thread, which keeps device calls serialized and keeps the
 	// engine's own m_pActiveAsyncJob meaningful. Any other state (another
 	// thread mode, a pending mode switch, VProf) drains the ring and lets the
-	// engine's EndFrame run unchanged.
+	// engine's EndFrame run unchanged, and so does the engine's
+	// ForceSingleThreaded, which a save or a load calls between frames.
 	class QueuedFrames {
 	public:
 		~QueuedFrames( );
@@ -89,6 +91,7 @@ namespace p2sr {
 
 		static void P2SR_THISCALL_HOOK EndFrame( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK BeginFrame( void* self P2SR_EDX, float frame_time );
+		static void P2SR_THISCALL_HOOK ForceSingleThreaded( void* self P2SR_EDX );
 
 		bool  fast_path_allowed( void* self ) const noexcept;
 		void* recording_context( void* self ) const noexcept;
@@ -102,9 +105,13 @@ namespace p2sr {
 		void  run_ring( void* self );
 
 		static QueuedFrames* m_instance;
+		// the detour's trampoline outlives a remove( ) that another tool's
+		// later patch refused, so the hook reaches it without the instance.
+		static std::atomic< void_fn_t > m_force_single_original;
 
 		VmtHook m_end_frame;
 		VmtHook m_begin_frame;
+		Detour  m_force_single;
 		void*   m_materials{ };
 
 		// everything below is read from CMaterialSystem::EndFrame's own body.

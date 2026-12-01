@@ -15,21 +15,31 @@ namespace p2sr {
 	// and drawn by the UI on the game's picture. Client-side only: no
 	// entities, nothing on the network. Walls don't hide them: the picture's
 	// depth isn't available where the UI draws. A segment passing behind
-	// the camera is cut there. Shapes stay until cleared.
+	// the camera is cut there. Shapes stay until their layer is cleared.
 	// Game thread only.
+
+	// who drew a shape: each owner adds to and clears only its own layer,
+	// so the trigger overlay and the ghost never wipe each other.
+	enum class draw_layer_t : std::uint8_t {
+		triggers,  // the trigger view and the trigger editor
+		ghost,     // the PB ghost
+		debug,     // p2sr_debug_draw
+	};
+
 	class WorldDraw {
 	public:
 		static constexpr std::size_t max_shapes{ 128 };
 
 		// false when the list is full.
-		bool add_box( const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour ) noexcept;
-		bool add_line( const vector_t& from, const vector_t& to, std::uint32_t colour ) noexcept;
+		bool add_box( draw_layer_t layer, const vector_t& centre, const vector_t& size, float yaw, std::uint32_t colour ) noexcept;
+		bool add_line( draw_layer_t layer, const vector_t& from, const vector_t& to, std::uint32_t colour ) noexcept;
 		// a short label centred above a world point, drawn in line strokes:
 		// letters (shown upper case), digits, space and - . : / + _ ; other
 		// characters are left blank. up to max_text characters.
-		bool                         add_text( const vector_t& at, const char* text, std::uint32_t colour ) noexcept;
+		bool                         add_text( draw_layer_t layer, const vector_t& at, const char* text, std::uint32_t colour ) noexcept;
 		static constexpr std::size_t max_text{ 31 };
-		void                         clear( ) noexcept;
+		// removes the layer's shapes; the others keep their order.
+		void clear( draw_layer_t layer ) noexcept;
 
 		std::size_t count( ) const noexcept {
 			return m_count;
@@ -53,6 +63,7 @@ namespace p2sr {
 
 		struct shape_t {
 			shape_kind_t  m_kind;
+			draw_layer_t  m_layer;
 			vector_t      m_a;  // box: centre; line: from
 			vector_t      m_b;  // box: size; line: to
 			float         m_yaw;

@@ -1,12 +1,8 @@
 #include "load_progress.h"
 
-#include "address.h"
-#include "fixes_signatures.h"
 #include "load_trace.h"
 
 namespace p2sr {
-
-	LoadProgress* LoadProgress::m_instance{ };
 
 	bool progress_repaint_due( double now_ms, double last_ms, int max_per_second ) noexcept {
 		if( max_per_second <= 0 || last_ms < 0.0 )
@@ -19,55 +15,39 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool LoadProgress::install( const portal2_modules_t& modules ) {
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || m_update.installed( ) || !modules.m_engine || !game || !game->engine_vgui_update_progress )
+	bool LoadProgress::install( LoadHooks* hooks ) {
+		if( m_hooks || !hooks || !LoadHooks::supported( ) )
 			return false;
 
-		// the method has exactly one vtable entry: CEngineVGui's.
-		const Address update = modules.m_engine.find( game->engine_vgui_update_progress );
-		void**        slot   = modules.m_engine.unique_slot( update );
-		if( !slot )
-			return false;
-
-		m_instance = this;
-		if( !m_update.install( slot, reinterpret_cast< void* >( &UpdateProgressBar ) ) ) {
-			m_instance = nullptr;
-			return false;
-		}
+		m_hooks = hooks;
+		m_hooks->set_progress_filter( &due, this );
 		return true;
 	}
 
 	void LoadProgress::remove( ) {
-		m_update.remove( );
+		if( m_hooks )
+			m_hooks->set_progress_filter( nullptr, nullptr );
+		m_hooks = nullptr;
 		m_max_fps.store( 0, std::memory_order_relaxed );
-		if( m_instance == this )
-			m_instance = nullptr;
 	}
 
-	// the engine calls it on the main thread only (it checks first), so the
-	// last repaint time needs no synchronisation.
-	void P2SR_THISCALL_HOOK LoadProgress::UpdateProgressBar( void* self P2SR_EDX, int progress ) {
-		LoadProgress* load     = m_instance;
-		const auto    original = load ? load->m_update.previous< update_fn_t >( ) : nullptr;
-		if( !original )
-			return;
-
+	// the load hooks call it on the main thread only, so the last repaint
+	// time needs no synchronisation.
+	bool LoadProgress::due( void* context, std::int32_t ) {
+		auto*     load    = static_cast< LoadProgress* >( context );
 		const int max_fps = load->m_max_fps.load( std::memory_order_relaxed );
-		if( max_fps <= 0 ) {
-			original( self, progress );
-			return;
-		}
+		if( max_fps <= 0 )
+			return true;
 
 		const double now = load_clock_ms( );
 		if( !progress_repaint_due( now, load->m_last_ms, max_fps ) ) {
 			load->m_skipped.fetch_add( 1, std::memory_order_relaxed );
-			return;
+			return false;
 		}
 
 		load->m_last_ms = now;
 		load->m_painted.fetch_add( 1, std::memory_order_relaxed );
-		original( self, progress );
+		return true;
 	}
 
 }

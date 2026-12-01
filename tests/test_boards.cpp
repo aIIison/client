@@ -1,10 +1,11 @@
-#include "boards/board_maps.h"
+#include "board_maps.h"
 #include "boards/board_panel.h"
 #include "boards/boards.h"
 #include "boards/demo_watch.h"
 #include "boards/playback.h"
 #include "cm/cm_screen.h"
 #include "demos/demos.h"
+#include "menu/menu_screen.h"
 #include "cm_maps.h"
 #include "config.h"
 #include "events.h"
@@ -145,10 +146,10 @@ namespace p2sr::tests {
 			bool      round_trip = true;
 			const int scores[]{ 2243, 2253, 941, 13391, 1, 0 };
 			for( const int score : scores ) {
-				timer::format_time( ticks_from_centiseconds( score, timer::default_interval_per_tick ), time, sizeof( time ) );
-				round_trip = round_trip && ticks_to_centiseconds( ticks_from_centiseconds( score, timer::default_interval_per_tick ), timer::default_interval_per_tick ) == score;
+				timer::format_time( ticks_from_centiseconds( score, default_interval_per_tick ), time, sizeof( time ) );
+				round_trip = round_trip && ticks_to_centiseconds( ticks_from_centiseconds( score, default_interval_per_tick ), default_interval_per_tick ) == score;
 			}
-			timer::format_time( ticks_from_centiseconds( 13391, timer::default_interval_per_tick ), time, sizeof( time ) );
+			timer::format_time( ticks_from_centiseconds( 13391, default_interval_per_tick ), time, sizeof( time ) );
 
 			// YouTube with its start time, else the autorender; ids only.
 			const auto entries = sp_board( );
@@ -343,7 +344,7 @@ namespace p2sr::tests {
 			                                 [ & ] {
 				                                 return rig.m_boards.lookup( "sp_a1_intro3", entry ) && entry.m_world_record_ticks != no_time && rig.m_network.m_requests == 2;
 			                                 } ) &&
-			                     entry.m_world_record_ticks == ticks_from_centiseconds( 2243, timer::default_interval_per_tick ) && entry.m_rank == 4 &&
+			                     entry.m_world_record_ticks == ticks_from_centiseconds( 2243, default_interval_per_tick ) && entry.m_rank == 4 &&
 			                     rig.m_network.m_urls.find( "/map/sp/47458" ) != std::string::npos && rig.m_network.m_urls.find( "/profile/scores/76561198254956991" ) != std::string::npos;
 			rig.m_boards.panel( "sp_a1_intro3", panel );
 			const bool shown = !panel.m_loading && panel.m_count == 8 && panel.m_rows[ 3 ].m_you && std::strncmp( panel.m_rank, "#4 of ", 6 ) == 0 && panel.m_note[ 0 ] == '\0';
@@ -391,13 +392,13 @@ namespace p2sr::tests {
 			// i spider: Turret Intro 14.75 on the board, and a coop time.
 			rig.m_boards.set_steam_id( 76561198795823814ULL );
 			cm::board_entry_t  entry{ no_time, 0 };
-			const std::int32_t turret = ticks_from_centiseconds( 1475, timer::default_interval_per_tick );
+			const std::int32_t turret = ticks_from_centiseconds( 1475, default_interval_per_tick );
 			const bool         times  = wait_until( rig.m_boards,
 			                                        [ & ] {
                                                rig.m_boards.lookup( "sp_a2_turret_intro", entry );
                                                return board_pb( "sp_a2_turret_intro" ) != no_time;
                                            } ) &&
-			                   board_pb( "sp_a2_turret_intro" ) == turret && board_pb( "mp_coop_paint_longjump_intro" ) == ticks_from_centiseconds( 3753, timer::default_interval_per_tick );
+			                   board_pb( "sp_a2_turret_intro" ) == turret && board_pb( "mp_coop_paint_longjump_intro" ) == ticks_from_centiseconds( 3753, default_interval_per_tick );
 
 			// the history: the current time at once, then the changelog
 			// (19 runs, the banned one left out) with it.
@@ -410,7 +411,7 @@ namespace p2sr::tests {
                                                  count = rig.m_boards.history( "sp_a2_turret_intro", records, 64 );
                                                  return count > 1;
                                              } ) &&
-			                     count == 20 && records[ 0 ].m_ticks == turret && records[ 18 ].m_ticks == ticks_from_centiseconds( 2180, timer::default_interval_per_tick ) &&
+			                     count == 20 && records[ 0 ].m_ticks == turret && records[ 18 ].m_ticks == ticks_from_centiseconds( 2180, default_interval_per_tick ) &&
 			                     rig.m_network.m_urls.find( "/changelog?profile_number=76561198795823814&chamber=47756&limit=64" ) != std::string::npos;
 
 			// coop chambers have a changelog too.
@@ -576,9 +577,10 @@ namespace p2sr::tests {
 			state.m_demo_playback = false;
 			state.m_loading       = true;
 			frame( );
-			state.m_loading   = false;
-			state.m_map[ 0 ]  = '\0';
-			const bool during = watch.waiting( );
+			state.m_loading  = false;
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			const bool during = watch.waiting( ) && log.m_log == "play:/x/a.dem:A;";
 			frame( );
 			const bool back = !watch.waiting( ) && log.m_log == "play:/x/a.dem:A;back;" && events.listener_count( event_t::frame ) == 0;
 
@@ -595,6 +597,48 @@ namespace p2sr::tests {
 			const bool refused = !watch.play( "/x/c.dem", nullptr ) && !watch.waiting( ) && events.listener_count( event_t::frame ) == 0;
 
 			return played && during && back && still && given_up && refused;
+		}
+
+		// #277: the screen a watch brings back opens after the main menu,
+		// so it sits above it, even when the watch hears each frame first.
+		bool test_demo_watch_above_menu( ) {
+			struct order_t {
+				Ui*  m_ui;
+				bool m_back{ };
+				bool m_menu_first{ };
+			};
+
+			Ui                ui;
+			Events            events;
+			order_t           order{ &ui };
+			boards::DemoWatch watch;
+			watch.install( { &events, []( void*, const char*, const char* ) { return true; },
+			                 []( void* context ) {
+				                 auto* out         = static_cast< order_t* >( context );
+				                 out->m_back       = true;
+				                 out->m_menu_first = out->m_ui->showing( menu::MenuScreen::screen_id );
+			                 },
+			                 &order } );
+
+			// the watch's frame listener comes before the menu's.
+			const bool                  played = watch.play( "/x/a.dem", "A" );
+			menu::MenuScreen            menu;
+			menu::MenuScreen::sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_events = &events;
+			if( !played || !menu.install( sources ) )
+				return false;
+
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro3" );
+			state.m_demo_playback = true;
+			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			state.m_demo_playback = false;
+			state.m_map[ 0 ]      = '\0';
+			for( int index = 0; index < 3; ++index )
+				events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+
+			return order.m_back && order.m_menu_first && menu.showing( ) && !watch.waiting( );
 		}
 
 		bool test_playback_controls( ) {
@@ -775,6 +819,7 @@ namespace p2sr::tests {
 		    { "boards player pbs", test_boards_player_pbs },
 		    { "boards watch", test_boards_watch },
 		    { "boards demo watch", test_demo_watch },
+		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },
 		    { "boards cm board tab", test_cm_board_tab },
 		};

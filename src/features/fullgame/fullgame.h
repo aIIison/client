@@ -219,6 +219,38 @@ namespace p2sr::fullgame {
 		// why the rules can't fire (a coop guest doesn't see entity inputs); null when they can.
 		const char* problem( ) const noexcept;
 
+		// a coop guest whose host runs the client takes the host's run (#237,
+		// features/coop): a guest sees no entity inputs, so its rules never
+		// fire. follow_start starts a run in the host's category (an unknown
+		// one is refused) with time 0 at the host's start tick on the
+		// category's first map, ending any run going as a reset. From then
+		// on the run is the host's: the guest's own map changes don't split
+		// it, its own rules don't start or end it, and its own loads don't
+		// count. The guest counts in-level ticks only until a level's
+		// follow_level arrives, which sets the time to the host's. false
+		// when the timer is off or not installed.
+		bool follow_start( const char* category, std::int32_t tick );
+
+		// the host's count in a level: the run's time is ticks at server
+		// tick tick on map, and runs on from there while the level does.
+		// For the level the guest is in, or the one it loads next. false
+		// unless a followed run is going.
+		bool follow_level( std::int32_t ticks, std::int32_t tick, const char* map );
+
+		// the host's split: its name and the run's time at it. false unless
+		// a followed run is going.
+		bool follow_split( const char* name, std::int32_t ticks );
+
+		// the host's end of the run with its final time; not finished is a
+		// reset. The category setting applies again afterwards. false unless
+		// a followed run is going.
+		bool follow_stop( std::int32_t ticks, bool finished );
+
+		// the running (or last) run follows a coop host.
+		bool following( ) const noexcept {
+			return m_following;
+		}
+
 		// for tests and tools: what the matchers call when a rule fires.
 		void start( std::int32_t tick );
 		void end_rule( std::size_t index, std::int32_t tick );
@@ -255,6 +287,9 @@ namespace p2sr::fullgame {
 		std::int32_t elapsed( std::int32_t tick ) const noexcept;
 		std::int32_t extra_ticks( ) const noexcept;
 
+		// a followed run's time at tick in the level it counts in.
+		std::int32_t followed_ticks( std::int32_t tick ) const noexcept;
+
 		std::atomic_bool m_enabled{ true };
 
 		fullgame_sources_t m_sources{ };
@@ -271,7 +306,7 @@ namespace p2sr::fullgame {
 
 		// the game.
 		char         m_map[ max_store_map ]{ };
-		float        m_interval{ timer::default_interval_per_tick };
+		float        m_interval{ default_interval_per_tick };
 		bool         m_challenge_mode{ };
 		bool         m_coop{ };
 		bool         m_practice_mode{ };
@@ -290,6 +325,18 @@ namespace p2sr::fullgame {
 		std::uint32_t        m_ends_fired{ };                    // bit per end rule
 		char                 m_segment_map[ max_store_map ]{ };  // where the current split began
 		std::uint8_t         m_segment_chapter{ };
+
+		// a followed run (follow_start): the host's latest count, for the
+		// level on m_follow_map, and the count this level runs on: the
+		// host's once it came, else the guest's own from its level start.
+		bool         m_following{ };
+		bool         m_follow_set{ };
+		std::int32_t m_follow_ticks{ };
+		std::int32_t m_follow_tick{ };
+		char         m_follow_map[ max_store_map ]{ };
+		bool         m_counting{ };
+		std::int32_t m_count_ticks{ };
+		std::int32_t m_count_tick{ };
 
 		// the comparison, loaded from the store when a run starts.
 		std::int32_t                            m_pb_ticks{ no_time };

@@ -21,14 +21,6 @@ namespace p2sr::tests {
 	namespace {
 		constexpr const char* dash = "\xE2\x80\x94";
 
-		bool text_is( const char* text, const char* expected ) {
-			if( std::strcmp( text, expected ) == 0 )
-				return true;
-
-			std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
-			return false;
-		}
-
 		std::size_t game_index( const char* file ) {
 			for( std::size_t index = 0; index < game_map_count; ++index ) {
 				if( std::strcmp( game_maps( )[ index ].m_file, file ) == 0 )

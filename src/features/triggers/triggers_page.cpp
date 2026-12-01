@@ -168,7 +168,7 @@ namespace p2sr::triggers {
 		m_rows.assign( max_rows, page_row_t{ } );
 		std::snprintf( m_folder, sizeof( m_folder ), "%s/triggers", m_user_data.c_str( ) );
 		Ui& ui  = *sources.m_ui;
-		m_model = ui.create_model( "triggers" );
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
@@ -251,9 +251,6 @@ namespace p2sr::triggers {
 			copy_text( m_status, "No sets yet" );
 		else
 			std::snprintf( m_status, sizeof( m_status ), "%zu maps, %zu of yours", entries.size( ), yours );
-		if( m_sources.m_settings )
-			m_sources.m_settings->set_page_subtitle( page_id, yours ? m_status : commit.m_commit.empty( ) ? "Base sets"
-			                                                                                              : "Base sets only" );
 
 		m_sources.m_ui->dirty_all( m_model );
 	}

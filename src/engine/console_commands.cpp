@@ -1,5 +1,7 @@
 #include "console_commands.h"
 
+#include "os.h"
+
 #include <cstring>
 
 namespace p2sr {
@@ -101,6 +103,42 @@ namespace p2sr {
 		m_commands.clear( );
 		m_command_vmt = nullptr;
 		m_cvar        = nullptr;
+	}
+
+	bool CommandWrap::install( sdk::ICvar* cvar, const char* name, callback_fn_t callback ) noexcept {
+		remove( );
+		if( !cvar || !name || !callback )
+			return false;
+
+		auto* command = static_cast< con_command_t* >( cvar->FindCommand( name ) );
+		if( !command )
+			return false;
+
+		// only a command that takes a CCommand, no callback interface, and
+		// whose callback is in executable memory: a ConVar's VMT at that
+		// offset is in read-only data.
+		constexpr std::uint8_t callback_interface{ 0x04 };
+		if( !( command->m_callback_flags & con_command_t::new_callback ) || ( command->m_callback_flags & callback_interface ) || !command->m_callback )
+			return false;
+		os::region_t region{ };
+		if( !os::query( reinterpret_cast< const void* >( command->m_callback ), region ) || !os::executable( region.m_protection ) )
+			return false;
+
+		m_command           = command;
+		m_original          = command->m_callback;
+		m_callback          = callback;
+		command->m_callback = callback;
+		return true;
+	}
+
+	void CommandWrap::remove( ) noexcept {
+		// another plugin may have wrapped it after us; then its wrapper calls
+		// ours, and the original can't go back without dropping it.
+		if( m_command && m_command->m_callback == m_callback )
+			m_command->m_callback = m_original;
+		m_command  = nullptr;
+		m_original = nullptr;
+		m_callback = nullptr;
 	}
 
 }

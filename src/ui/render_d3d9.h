@@ -5,6 +5,7 @@
 
 #include <RmlUi/Core/RenderInterface.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 
@@ -27,6 +28,10 @@ namespace p2sr {
 	// the orthographic projection for a target of width x height pixels, with
 	// D3D9's half-pixel offset, row-major as D3DMATRIX stores it.
 	D3DMATRIX ui_projection( float width, float height ) noexcept;
+
+	// projection after an RmlUi transform (16 floats, RmlUi's column-major
+	// storage): what the vertex shader takes while an element is transformed.
+	D3DMATRIX ui_transformed_projection( const float* transform, const D3DMATRIX& projection ) noexcept;
 
 	// RmlUi's render interface on a D3D9 device: on DXVK in the game, on the
 	// system's D3D9 in ui_sandbox. fixed-function only (DXVK supports it), so
@@ -68,6 +73,16 @@ namespace p2sr {
 			m_shutting_down = true;
 		}
 
+		// the filter a fading screen's document carries (#260): its layer is
+		// composited with the opacity this source gives for the document,
+		// read on every frame it is drawn. without a source it is opaque.
+		static constexpr const char* fade_filter{ "p2sr_fade" };
+		using fade_fn_t = float ( * )( void* context, const void* document );
+		void set_fade_source( fade_fn_t fade, void* context ) noexcept {
+			m_fade         = fade;
+			m_fade_context = context;
+		}
+
 		// Rml::RenderInterface
 		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex > vertices, Rml::Span< const int > indices ) override;
 		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation, Rml::TextureHandle texture ) override;
@@ -77,8 +92,36 @@ namespace p2sr {
 		void                        ReleaseTexture( Rml::TextureHandle texture ) override;
 		void                        EnableScissorRegion( bool enable ) override;
 		void                        SetScissorRegion( Rml::Rectanglei region ) override;
+		// transformed elements (the menu backgrounds' slow pan and zoom, #228).
+		// clip masks aren't drawn, so a transformed element isn't clipped
+		// by an ancestor's overflow.
+		void SetTransform( const Rml::Matrix4f* transform ) override;
+
+		// layers, for filters: a fading screen (p2sr_fade) and opacity( ).
+		// other filters are not compiled, so RmlUi draws those elements
+		// without them. a layer is a render target texture the size of the
+		// back buffer, made on first use and kept until a Reset or a resize;
+		// past max_layers deep, or if one can't be made, the content is
+		// drawn straight into the layer below.
+		Rml::LayerHandle          PushLayer( ) override;
+		void                      CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode, Rml::Span< const Rml::CompiledFilterHandle > filters ) override;
+		void                      PopLayer( ) override;
+		Rml::CompiledFilterHandle CompileFilter( const Rml::String& name, const Rml::Dictionary& parameters ) override;
+		void                      ReleaseFilter( Rml::CompiledFilterHandle filter ) override;
+
+		static constexpr std::size_t max_layers{ 4 };
 
 	private:
+		struct layer_t {
+			com_ptr< IDirect3DTexture9 > m_texture;
+			com_ptr< IDirect3DSurface9 > m_surface;
+		};
+
+		// draw to a layer (0 the back buffer); the scissor rect is set again,
+		// since a new render target resets it.
+		void             set_target( Rml::LayerHandle layer );
+		Rml::LayerHandle top_layer( ) const noexcept;
+		void             release_layers( ) noexcept;
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
 
@@ -95,9 +138,25 @@ namespace p2sr {
 		com_ptr< IDirect3DVertexShader9 > m_vertex_shader;
 		com_ptr< IDirect3DPixelShader9 >  m_textured_shader;
 		com_ptr< IDirect3DPixelShader9 >  m_colour_shader;
-		bool                              m_in_frame{ };
-		bool                              m_textured{ true };
-		bool                              m_shutting_down{ };
-		std::unique_ptr< ui_vertex_t[] >  m_line_vertices;  // 2 per line, ScreenLines::capacity lines
+		D3DMATRIX                         m_projection{ };   // this frame's, without a transform
+		D3DMATRIX                         m_transformed{ };  // what the vertex shader has now
+		RECT                              m_scissor{ };
+		std::int32_t                      m_width{ };
+		std::int32_t                      m_height{ };
+		com_ptr< IDirect3DSurface9 >      m_back_buffer;  // during a frame
+
+		// layer k (1-based) draws to m_layers[ k - 1 ]; m_stack holds the
+		// pushed layers' handles, which repeat one below when a layer
+		// couldn't be made.
+		std::array< layer_t, max_layers >          m_layers;
+		std::array< Rml::LayerHandle, max_layers > m_stack{ };
+		std::size_t                                m_depth{ };  // layers pushed, past max_layers too
+
+		fade_fn_t                        m_fade{ };
+		void*                            m_fade_context{ };
+		bool                             m_in_frame{ };
+		bool                             m_textured{ true };
+		bool                             m_shutting_down{ };
+		std::unique_ptr< ui_vertex_t[] > m_line_vertices;  // 2 per line, ScreenLines::capacity lines
 	};
 }

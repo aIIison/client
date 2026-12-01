@@ -3,14 +3,14 @@
 // game's own DXVK-native (bin/linux32/libdxvk_d3d9.so, loaded from the game
 // folder, never copied) and the SDL2 the game uses, from the Steam runtime.
 //
-//   ui_sandbox [document.rml] [--hud | --settings | --menu] [--game <Portal 2 folder>] [--width W] [--height H]
-//              [--hidden] [--screenshot out.bmp]
+//   ui_sandbox [document.rml] [--hud [coop | long] | --settings [section] | --menu] [--game <Portal 2 folder>] [--width W] [--height H]
+//              [--hidden] [--screenshot out.bmp] [--wait seconds]
 //
 // Without --game, $P2SR_GAME or Steam's default library is used. Run it like
 // the game, through ~/.local/share/Steam/ubuntu12_32/steam-runtime/run.sh,
 // which supplies 32-bit SDL2 and the Vulkan loader.
 // --hidden never maps the window; --screenshot saves the back buffer after
-// half a second and exits.
+// half a second, or --wait seconds, and exits.
 
 #include "os.h"
 #include "sandbox_common.h"

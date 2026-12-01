@@ -4,10 +4,12 @@
 #include "text.h"
 #include "timer/timer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -88,18 +90,16 @@ namespace p2sr::tests {
 			timer::Timer m_timer;
 			ghost::Ghost m_ghost;
 			game_state_t m_state{ };
-			std::size_t  m_draws{ };
-
-			static void draw( void* context, const vector_t&, const vector_t& ) {
-				++static_cast< rig_t* >( context )->m_draws;
-			}
+			// a WorldDraw is too big for a test's stack.
+			std::unique_ptr< WorldDraw > m_draw{ std::make_unique< WorldDraw >( ) };
+			std::size_t                  m_racing_shapes{ };  // the most shapes seen during an attempt
 
 			bool install( const char* folder ) {
 				m_state.m_interval_per_tick = 1.0f / 60.0f;
 				m_state.m_challenge_mode    = true;
 				m_state.m_player.m_known    = true;
 				const bool ok               = m_store.open( folder ) && m_timer.install( { &m_events, &m_store, nullptr } ) &&
-				                m_ghost.install( { &m_events, &m_timer, folder, &draw, this } );
+				                m_ghost.install( { &m_events, &m_timer, folder, m_draw.get( ) } );
 				m_ghost.set_enabled( true );
 				return ok;
 			}
@@ -126,10 +126,12 @@ namespace p2sr::tests {
 					m_state.m_tick                  = tick;
 					m_state.m_player.m_position.m_x = static_cast< float >( tick - start );
 					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+					m_racing_shapes = std::max( m_racing_shapes, m_draw->count( ) );
 					if( tick % 3 == 0 )
 						m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
 				}
 				m_events.dispatch( cm_timer_stop_event_t{ start + length, length, finished } );
+				m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 				settle( );
 			}
 		};
@@ -152,10 +154,14 @@ namespace p2sr::tests {
 					return false;
 
 				// slower and reset attempts race the ghost but don't replace it.
+				// the ghost draws into its own layer (a box and a view line) while
+				// racing, beside a trigger box that stays, and is gone between attempts.
+				rig.m_draw->add_box( draw_layer_t::triggers, { }, { 8, 8, 8 }, 0.0f, 0xFFFFFFFFu );
 				rig.attempt( 3000, 700, true );
 				rig.attempt( 5000, 100, false );
-				if( rig.m_ghost.ghost_header( ).m_ticks != 600 || rig.m_draws < 700 )
+				if( rig.m_ghost.ghost_header( ).m_ticks != 600 || rig.m_ghost.drawn( ) < 700 || rig.m_racing_shapes != 3 || rig.m_draw->count( ) != 1 )
 					return false;
+				rig.m_draw->clear( draw_layer_t::triggers );
 
 				rig.attempt( 7000, 500, true );
 				if( rig.m_ghost.ghost_header( ).m_ticks != 500 || rig.m_ghost.ghost_samples( ) != 501 )
@@ -173,11 +179,12 @@ namespace p2sr::tests {
 
 			// another map has no ghost, and doesn't draw this one.
 			rig.load( "sp_a1_intro4" );
-			const std::size_t draws = rig.m_draws;
+			const std::uint32_t draws = rig.m_ghost.drawn( );
+			rig.m_racing_shapes       = 0;
 			rig.attempt( 9000, 50, false );
 			char status[ 200 ];
 			rig.m_ghost.status( status, sizeof( status ) );
-			return !rig.m_ghost.has_ghost( ) && rig.m_draws == draws && std::strstr( status, "no ghost for sp_a1_intro4" ) != nullptr;
+			return !rig.m_ghost.has_ghost( ) && rig.m_ghost.drawn( ) == draws && rig.m_racing_shapes == 0 && std::strstr( status, "no ghost for sp_a1_intro4" ) != nullptr;
 		}
 
 		// practice attempts are never PBs; switched off, nothing records; a
