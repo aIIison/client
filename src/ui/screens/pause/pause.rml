@@ -72,22 +72,22 @@
 		<div class="menu-item" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
 			<div class="menu-icon"><img src="../../theme/icons/play.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Resume</div><div class="menu-subtitle">Back to the game</div></div>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 0"/>
+			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 1" data-class-disabled="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
 			<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Restart chamber</div><div class="menu-subtitle" data-if="can_restart">A new attempt, like the restart key</div><div class="menu-subtitle" data-if="!can_restart">Only in a challenge mode chamber</div></div>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 1"/>
+			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
 			<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Settings</div><div class="menu-subtitle">HUD editor, binds, mods</div></div>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 2"/>
+			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">
 			<div class="menu-icon"><img src="../../theme/icons/target.tga"/></div>
 			<div class="menu-text"><div class="menu-title">HUD layout</div><div class="menu-subtitle">Drag the HUD's elements into place</div></div>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga" data-if="focus == 5"/>
+			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-separator"/>
 		<div class="menu-link" data-class-focused="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">Exit to menu</div>

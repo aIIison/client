@@ -776,7 +776,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 1200 } );
 			rig.frame( );
 			const hud::reset_row_t* rows  = rig.m_hud.reset_rows( );
-			const bool              reset = std::strcmp( rig.m_hud.finished_text( ), "0/1 \xC2\xB7 0%" ) == 0 && rig.m_hud.resets( ) == 1 && rig.m_hud.reset_row_count( ) == 1 &&
+			const bool              reset = std::strcmp( rig.m_hud.finished_text( ), "0 / 1 \xC2\xB7 0%" ) == 0 && rig.m_hud.resets( ) == 1 && rig.m_hud.reset_row_count( ) == 1 &&
 			                   std::strcmp( rows[ 0 ].m_name, "Button" ) == 0 && rows[ 0 ].m_count == 1;
 
 			// nothing new counted: nothing pushed.
@@ -1214,9 +1214,10 @@ namespace p2sr::tests {
 			dropdown.hover( 11 );
 			const bool hovered = dropdown.highlighted( ) == 11 && page.m_log.empty( );
 
-			// Enter picks the highlighted entry and closes the list.
+			// Enter picks the highlighted entry and closes the list, which keeps
+			// its entries while it fades out.
 			dropdown.captured( ui_key::enter, -1, 0 );
-			const bool picked = page.m_log == "pick 0 11;" && !dropdown.showing( ) && *dropdown.item_count( ) == 0;
+			const bool picked = page.m_log == "pick 0 11;" && !dropdown.showing( ) && *dropdown.item_count( ) == Dropdown::shown_items;
 			page.m_log.clear( );
 
 			// Escape and a click outside close it with nothing picked; keys

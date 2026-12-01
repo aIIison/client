@@ -5,6 +5,7 @@
 #include "text.h"
 #include "ui_backend.h"
 #include "version.h"
+#include "window.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -84,6 +85,12 @@ namespace p2sr::sandbox {
 				const std::string screen = index + 1 < count ? arguments[ index + 1 ] : "";
 				if( screen == "host" || screen == "guest" )
 					options.m_coop_lobby_screen = arguments[ ++index ];
+			} else if( argument == "--mid" && index + 1 < count ) {
+				options.m_mid = arguments[ ++index ];
+				if( options.m_mid == "hover" && index + 2 < count ) {
+					options.m_mid_x = std::atoi( arguments[ ++index ] );
+					options.m_mid_y = std::atoi( arguments[ ++index ] );
+				}
 			} else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
@@ -282,6 +289,20 @@ namespace p2sr::sandbox {
 		}
 	}
 
+	void Sandbox::start_mid( ) {
+		if( m_options.m_mid == "dropdown" )
+			open_dropdown( );
+		else if( m_options.m_mid == "toast" )
+			m_ui.toast( "Saved: Portal Carousel 9.41, a new personal best", toast_t::success );
+		else if( m_options.m_mid == "hover" ) {
+			os::input_event_t move{ };
+			move.m_kind = os::input_kind_t::mouse_move;
+			move.m_x    = m_options.m_mid_x;
+			move.m_y    = m_options.m_mid_y;
+			UiBackend::instance( ).push_input( move );
+		}
+	}
+
 	void Sandbox::paint_game_frame( std::int32_t width, std::int32_t height ) {
 		// coloured bands and a bright panel, like a test chamber's lit walls.
 		constexpr D3DCOLOR     colours[]{ D3DCOLOR_XRGB( 196, 120, 40 ), D3DCOLOR_XRGB( 60, 130, 200 ), D3DCOLOR_XRGB( 230, 230, 225 ), D3DCOLOR_XRGB( 40, 160, 90 ),
@@ -354,6 +375,13 @@ namespace p2sr::sandbox {
 		// fonts and images load on the first frames; half a second (the
 		// default --wait) covers them even on a software Vulkan driver.
 		bool running = true;
+		// --mid: the change a few frames before the picture, so the picture
+		// catches its transition (0.12 s) on the way.
+		constexpr double mid_lead{ 0.05 };
+		if( !m_options.m_mid.empty( ) && m_mid_at < 0.0 && seconds > m_options.m_wait - mid_lead && m_frames >= 10 ) {
+			start_mid( );
+			m_mid_at = seconds;
+		}
 		// --switch: the page opens two frames before the picture, well
 		// inside a fade, so a fade would show in it.
 		const bool ready = !m_options.m_screenshot.empty( ) && seconds > m_options.m_wait && m_frames >= 10;
@@ -361,7 +389,9 @@ namespace p2sr::sandbox {
 			m_settings.show( m_options.m_switch_page );
 			m_switch_frame = m_frames;
 		}
-		if( ready && ( m_switch_frame == 0 || m_frames >= m_switch_frame + 2 ) ) {
+		if( ready && ( m_switch_frame == 0 || m_frames >= m_switch_frame + 2 ) && ( m_options.m_mid.empty( ) || ( m_mid_at >= 0.0 && seconds > m_mid_at + mid_lead ) ) ) {
+			if( m_mid_at >= 0.0 )
+				std::printf( "--mid %s: %.0f ms before the picture\n", m_options.m_mid.c_str( ), ( seconds - m_mid_at ) * 1000.0 );
 			std::printf( save_back_buffer( m_device, m_options.m_screenshot.c_str( ) ) ? "saved %s\n" : "couldn't save %s\n", m_options.m_screenshot.c_str( ) );
 			running = false;
 		}

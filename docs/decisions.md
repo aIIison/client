@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The shared display formats and capitalisation
+**Decision:** following the "one consistent look" rule, the UI uses one set of formats: an em
+dash for a missing value, two-digit chamber numbers, `#12` ranks, `7 / 12` counts, a space
+between a number and its unit, ISO dates in UTC and relative times for recent events. Labels and
+titles are sentence case ("Challenge mode"), labels are spelled out where they fit ("World
+record"), and empty states are short sentences ending in a period. Showing and hiding fade in
+0.12 s and toasts in 0.2 s, all with the same easing; HUD readouts stay instant.
+**Means:** [#331](https://github.com/aIIison/client/issues/331): `features/display_format.h`
+formats for every screen, `components.rcss` holds the motion helpers (`.reveal`, `.swap`,
+`.appear`), `.text-field` and `.empty-state`, and docs/style.md has a UI section with the rules.
+The timer's own console and log lines keep their `-` for no time.
+
 ### 2026-12-01 · maintainer · The run-finished panel pauses the game, and its demo ends at the finish
 **Decision:** finishing a challenge mode chamber pauses the game behind the client's
 run-finished panel, the way the stock scoreboard pauses it, until one of the panel's actions

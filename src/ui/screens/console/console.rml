@@ -145,6 +145,7 @@
 			background-color: #15171BF2;
 			color: #ECEDEF;
 			font-size: 13dp;
+			transition: background-color 0.12s quadratic-out;
 		}
 
 		.newest:hover {
@@ -222,6 +223,7 @@
 			font-size: 13dp;
 			line-height: 18dp;
 			white-space: nowrap;
+			transition: background-color 0.12s quadratic-out;
 		}
 
 		.suggestion:hover {
@@ -271,6 +273,7 @@
 			border-radius: 7dp;
 			font-size: 13dp;
 			color: #ECEDEF;
+			transition: background-color 0.12s quadratic-out;
 		}
 
 		.context-item:hover {
@@ -300,7 +303,7 @@
 			<div class="lines">
 				<div class="line" text-hit="" data-for="row, index : rows" data-style-color="row.color" data-event-mousedown="output_press(index, ev.text_offset, ev.button, ev.shift_key, ev.mouse_x, ev.mouse_y)" data-event-mousemove="output_drag(index, ev.text_offset)"><span>{{ row.before }}</span><span class="marked">{{ row.marked }}</span><span>{{ row.after }}</span></div>
 			</div>
-			<div class="newest" data-if="scrolled" data-event-click="action('newest')">Jump to the newest line</div>
+			<div class="newest reveal" data-class-hidden="!scrolled" data-event-click="action('newest')">Jump to the newest line</div>
 		</div>
 
 		<div class="input" data-class-focused="focus == 0" data-event-mousedown="field_press(0, ev.text_offset, ev.button, ev.shift_key)" data-event-mousemove="field_drag(0, ev.text_offset)"><span class="prompt">&gt;</span><div class="field-text" text-hit=""><span>{{ input_before }}</span><span class="caret" data-if="focus == 0 &amp;&amp; input_caret_first"/><span class="marked">{{ input_marked }}</span><span class="caret" data-if="focus == 0 &amp;&amp; !input_caret_first"/><span>{{ input_after }}</span></div></div>
@@ -321,11 +324,11 @@
 
 	<div class="below" data-event-mousedown="action('close')"/>
 
-	<div class="column suggestions" data-if="suggestions.size > 0" data-style-top="height + '%'">
+	<div class="column suggestions swap" data-class-hidden="suggestions.size == 0" data-style-top="height + '%'">
 		<div class="suggestion" data-for="item, index : suggestions" data-class-selected="item.selected" data-event-click="complete(index)"><span class="suggestion-name">{{ item.name }}</span><span class="suggestion-value">{{ item.value }}</span><span class="suggestion-help">{{ item.help }}</span></div>
 	</div>
 
-	<div class="context-menu" data-if="menu" data-style-left="menu_left + 'px'" data-style-top="menu_top + 'px'">
+	<div class="context-menu reveal" data-class-hidden="!menu" data-style-left="menu_left + 'px'" data-style-top="menu_top + 'px'">
 		<div class="context-item" data-event-mousedown="action('copy')">Copy</div>
 		<div class="context-item" data-event-mousedown="action('select_all')">Select all</div>
 	</div>

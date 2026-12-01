@@ -331,7 +331,8 @@ namespace p2sr {
 
 		struct toast_t {
 			void*  m_element{ };  // Rml::Element*
-			double m_expires{ };
+			double m_expires{ };  // when it starts fading out, then when it goes
+			bool   m_leaving{ };  // fading out (.toast.leaving)
 		};
 
 		UiBackend( ) = default;

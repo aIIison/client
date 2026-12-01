@@ -62,22 +62,28 @@
 		.col-category {
 			width: 140dp;
 			flex-shrink: 0;
-			font-size: 13dp;
-			color: #B4B9C1;
 		}
 
 		.col-date {
 			width: 150dp;
 			margin-left: 28dp;
 			flex-shrink: 0;
-			font-size: 13dp;
-			color: #9BA1AB;
 		}
 
 		.col-size {
 			width: 90dp;
 			flex-shrink: 0;
 			text-align: right;
+		}
+
+		/* the cells; the head keeps the theme's header type. */
+		.table-row .col-category {
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+
+		.table-row .col-date,
+		.table-row .col-size {
 			font-size: 13dp;
 			color: #9BA1AB;
 		}
@@ -133,9 +139,6 @@
 			flex: 1 1 0dp;
 		}
 
-		.empty-list {
-			padding: 16dp 17dp;
-		}
 
 		.footer {
 			height: 56dp;
@@ -190,12 +193,12 @@
 					<span class="col-date mono">{{ row.date }}</span>
 					<span class="col-size mono" data-class-missing="row.missing">{{ row.file_size }}</span>
 				</div>
-				<div class="body-s text-5 empty-list" data-if="rows.size == 0 &amp;&amp; total &gt; 0">No demo matches the filters.</div>
-				<div class="body-s text-5 empty-list" data-if="total == 0">Demos are recorded automatically while you play; they show up here.</div>
+				<div class="empty-state swap" data-class-hidden="rows.size != 0 || total == 0">No demo matches the filters.</div>
+				<div class="empty-state swap" data-class-hidden="total != 0">No demos yet. They are recorded while you play and show up here.</div>
 			</div>
 		</div>
 
-		<div class="card detail" data-if="selected &gt;= 0">
+		<div class="card detail swap" data-class-hidden="selected &lt; 0">
 			<div class="column" style="gap: 4dp;">
 				<span class="eyebrow">{{ category }}</span>
 				<span class="detail-name">{{ name }}<span class="badge accent pb-mark" data-if="pb">PB</span></span>
@@ -211,7 +214,7 @@
 			<span class="note warning" data-if="missing">The file isn't in the demos folder any more. Delete removes it from this list.</span>
 			<span class="note" data-if="!missing">Play watches it in the game; this screen comes back when it ends.</span>
 
-			<div class="column confirm" data-if="confirm &gt; 0">
+			<div class="column confirm swap" data-class-hidden="confirm == 0">
 				<span class="body-s text" data-if="confirm == 1">Delete this demo? The file is removed for good.</span>
 				<span class="body-s text" data-if="confirm == 2">This is a personal best demo. Delete it anyway?</span>
 				<div class="row" style="gap: 10dp;">
@@ -220,7 +223,7 @@
 				</div>
 			</div>
 
-			<div class="row actions" data-if="confirm == 0">
+			<div class="row actions swap" data-class-hidden="confirm != 0">
 				<div class="button primary" data-class-disabled="missing" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
 				<div class="button" data-if="can_open_folder" data-event-click="folder()">Open folder</div>
 				<div class="button" data-event-click="delete()">Delete</div>
