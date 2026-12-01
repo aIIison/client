@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Undoing a patch never writes into an unloaded module
+**Decision:** the exit-crash fix is general, not one guard in the feature that crashed: no
+wrapped command, hook or patch is put back into a game module the game has already unloaded.
+It reuses the client's existing module lookup instead of a second unload tracker, and the client's
+shutdown order stays readable.
+**Means:** [#369](https://github.com/aIIison/client/issues/369): `ModuleWatch` in
+`memory/module.h` remembers the image a patch went into; `VmtHook`, `CallSitePatch`,
+`BytePatch` (and so `Detour`), `CommandWrap` and the console registry's flag restore skip the
+write once that image is gone. A unit test removes a hook and a patch from an unloaded library.
+
 ### 2026-12-01 · maintainer · A workshop download too big for memory is dropped, not a crash
 **Decision:** the game's background sync of subscribed workshop maps no longer stops the game
 when a map is too big for the memory left: that download is dropped and the game tries it again

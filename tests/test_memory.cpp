@@ -323,6 +323,27 @@ namespace p2sr::tests {
 			return found == reinterpret_cast< void** >( const_cast< std::uintptr_t* >( &g_first_slot ) ) && !ambiguous;
 		}
 
+		// a hook and a patch in a module the game unloaded before the client
+		// shuts down, as it does at process exit (#369): removing them writes
+		// nothing into the gone image and leaves them removed.
+		bool test_remove_after_unload( ) {
+			void* const library = os::load_library( P2SR_TEST_MOD_LIBRARY );
+			auto* const code    = static_cast< std::uint8_t* >( os::library_symbol( library, "p2sr_mod_init" ) );
+			if( !code ) {
+				os::free_library( library );
+				return false;
+			}
+
+			VmtHook   hook;
+			BytePatch patch;
+			bool      ok = hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
+			          patch.install( code + 8, { code[ 8 ] }, { static_cast< std::uint8_t >( code[ 8 ] ^ 0xff ) } );
+			os::free_library( library );
+			ok = ok && !os::module_containing( code );
+
+			return ok && hook.remove( ) && !hook.installed( ) && patch.remove( ) && !patch.installed( );
+		}
+
 		constexpr test_t tests[]{
 		    { "address", test_address_and_stack_frame },
 		    { "relative_call", test_relative_call_encoding },
@@ -335,6 +356,7 @@ namespace p2sr::tests {
 		    { "callsite_chain", test_call_site_chain },
 		    { "byte_patch_protection", test_byte_patch_protection },
 		    { "unique_slot", test_unique_slot },
+		    { "remove_after_unload", test_remove_after_unload },
 		};
 	}
 

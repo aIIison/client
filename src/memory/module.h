@@ -144,4 +144,26 @@ namespace p2sr {
 		std::size_t m_size{ };
 	};
 
+	// the image that maps one patched address, remembered when the patch goes
+	// in. at process exit the game unloads its modules before the client's
+	// shutdown, so whatever undoes a patch asks mapped( ) first and never
+	// writes into an image that's gone (#369). memory outside every image,
+	// such as the heap, stays mapped( ).
+	class ModuleWatch {
+	public:
+		ModuleWatch( ) noexcept = default;
+
+		explicit ModuleWatch( const void* address ) noexcept
+		    : m_address{ address }, m_base{ os::module_containing( address ) } {
+		}
+
+		bool mapped( ) const noexcept {
+			return os::module_containing( m_address ) == m_base;
+		}
+
+	private:
+		const void*    m_address{ };
+		std::uintptr_t m_base{ };
+	};
+
 }

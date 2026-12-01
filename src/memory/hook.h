@@ -1,5 +1,7 @@
 #pragma once
 
+#include "module.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -9,10 +11,11 @@ namespace p2sr {
 	// hooks one VMT entry while preserving the previous hook in the chain.
 	class VmtHook {
 	private:
-		void** m_method{ };
-		void*  m_previous{ };
-		void*  m_replacement{ };
-		bool   m_installed{ };
+		void**      m_method{ };
+		void*       m_previous{ };
+		void*       m_replacement{ };
+		ModuleWatch m_owner;
+		bool        m_installed{ };
 
 	public:
 		// default ctor / dtor.
@@ -22,7 +25,8 @@ namespace p2sr {
 		VmtHook( const VmtHook& )            = delete;
 		VmtHook& operator=( const VmtHook& ) = delete;
 
-		// install or remove this virtual method replacement.
+		// install or remove this virtual method replacement. removing it once
+		// the game unloaded the table's image writes nothing and returns true.
 		bool install( void** method, void* replacement );
 		bool remove( );
 
@@ -51,6 +55,7 @@ namespace p2sr {
 		std::uint8_t*               m_address{ };
 		std::vector< std::uint8_t > m_original;
 		std::vector< std::uint8_t > m_patched;
+		ModuleWatch                 m_owner;
 		bool                        m_installed{ };
 
 	public:
@@ -61,7 +66,8 @@ namespace p2sr {
 		CallSitePatch( const CallSitePatch& )            = delete;
 		CallSitePatch& operator=( const CallSitePatch& ) = delete;
 
-		// install or remove this call patch.
+		// install or remove this call patch; as VmtHook, removing it from an
+		// unloaded image writes nothing.
 		bool install( void* address, const std::vector< std::uint8_t >& expected, void* replacement );
 		bool remove( );
 
@@ -76,6 +82,7 @@ namespace p2sr {
 		std::uint8_t*               m_address{ };
 		std::vector< std::uint8_t > m_original;
 		std::vector< std::uint8_t > m_patched;
+		ModuleWatch                 m_owner;
 		bool                        m_installed{ };
 
 	public:
@@ -86,7 +93,8 @@ namespace p2sr {
 		BytePatch( const BytePatch& )            = delete;
 		BytePatch& operator=( const BytePatch& ) = delete;
 
-		// install or remove this in-place patch. expected must match exactly.
+		// install or remove this in-place patch. expected must match exactly;
+		// as VmtHook, removing it from an unloaded image writes nothing.
 		bool install( void* address, const std::vector< std::uint8_t >& expected, const std::vector< std::uint8_t >& replacement );
 		bool remove( );
 
