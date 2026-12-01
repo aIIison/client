@@ -17,7 +17,9 @@ namespace p2sr {
 	P2SR_REGISTER_THUNK( FrameCompleteHook, p2sr_frame_complete_dispatch )
 
 	extern "C" void P2SR_CDECL p2sr_frame_complete_dispatch( os::registers_t* registers ) {
-		FrameCompleteDispatch( reinterpret_cast< void* >( static_cast< std::uintptr_t >( registers->m_esi ) ),
+		// the host state is in a different register per compiler (fixes_signatures.h).
+		const std::uint32_t host = Address{ registers }.at< std::uint32_t >( game::fixes( )->frame_host_register );
+		FrameCompleteDispatch( reinterpret_cast< void* >( static_cast< std::uintptr_t >( host ) ),
 		                       reinterpret_cast< void* >( static_cast< std::uintptr_t >( registers->m_ebp ) ) );
 	}
 
@@ -39,10 +41,14 @@ namespace p2sr {
 		// accumulated interval in build 23973718.
 		const Address frame_tail     = modules.m_engine.find( game->frame_complete );
 		const Address frame_complete = frame_tail ? frame_tail.add( game->xref_frame_complete ) : Address{ };
-		if( !frame_complete )
+		const auto    length         = static_cast< std::size_t >( game->frame_complete_length );
+		const auto    host_register  = static_cast< std::size_t >( game->frame_host_register );
+		if( !frame_complete || length < 5 || host_register % 4 != 0 || host_register >= sizeof( os::registers_t ) )
 			return false;
 
-		const std::vector< std::uint8_t > expected{ 0x0f, 0x57, 0xc0, 0xf3, 0x0f, 0x11, 0x46, 0x18 };
+		// the clear the call replaces, as the signature matched it.
+		const auto*                       clear = frame_complete.as< const std::uint8_t* >( );
+		const std::vector< std::uint8_t > expected( clear, clear + length );
 		m_instance = this;
 
 		if( !m_frame_complete.install( frame_complete.as< void* >( ), expected, reinterpret_cast< void* >( &FrameCompleteHook ) ) ) {
