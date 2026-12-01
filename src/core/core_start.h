@@ -10,6 +10,11 @@ namespace p2sr {
 	// which the boot step opened. callable before the core's globals exist.
 	void early_log( const char* format, ... );
 
+	// points early_log at the run's user data folder: -p2sr_data when given,
+	// else the player's. the library entries call it as the core loads,
+	// before their first line; until then lines reach only the debugger.
+	void use_user_data( const boot::launch_options_t& options );
+
 	// starts the client in the user data folder from -p2sr_data (else the
 	// default), then sets up -p2sr_test and -p2sr_ui_test. false when the
 	// client can't start (no user data folder); the game still runs then.

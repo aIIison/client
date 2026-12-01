@@ -147,10 +147,28 @@ function Start-BackgroundGame {
         [int]$WaitSeconds = 900,
         # Windows: run on a desktop of its own instead of the user's, where the
         # game is the active window and doesn't throttle itself (benchmarks).
-        [switch]$OwnDesktop
+        [switch]$OwnDesktop,
+        # environment variables for the game alone (a test's own APPDATA): set
+        # once Steam is up, so a Steam started here never gets them, and put
+        # back as they were once the game has started.
+        [hashtable]$Environment = @{}
     )
     Wait-NoOtherGame $WaitSeconds
     Wait-SteamReady
+    $saved = @{}
+    foreach ($name in $Environment.Keys) {
+        $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+        [Environment]::SetEnvironmentVariable($name, $Environment[$name])
+    }
+    try {
+        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -OwnDesktop:$OwnDesktop
+    } finally {
+        foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+    }
+}
+
+# Start-BackgroundGame's launch, once Steam is up and the game's environment is set.
+function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$OwnDesktop) {
     # the game's sockets (its server, client and HLTV ports) bind to the ip
     # ConVar's address, or to every address without one (engine
     # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip

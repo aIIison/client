@@ -100,17 +100,23 @@ namespace p2sr::boards {
 		void panel( const char* map, board_panel_t& panel, timer::comparison_t comparison = timer::comparison_t::personal_best );
 
 		// Compare against this run on a panel row (#304): the row's run
-		// becomes the chamber's chosen run, and its splits are worked out
-		// from its demo (downloaded, then read and replayed on a worker)
+		// becomes the chamber's chosen run, and its splits are fetched (the
+		// boards' segments, else worked out from its demo on a worker)
 		// unless they are known. false for a bad row.
 		bool compare( const char* map, std::int32_t row );
 
 		// the board run a comparison measures against on a map: the WR for
 		// world_record (the board's first entry), the chosen run for
-		// board_run. ticks is its time, no_time when unknown. copies its
-		// splits once they are worked out and returns their count; until
-		// then 0, and the first ask starts working them out. never waits.
-		std::size_t board_run( const char* map, timer::comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity );
+		// board_run (the WR while none is chosen on that chamber). fills
+		// its time, label, and its splits or path once known; the first ask
+		// starts fetching them. false without one. never waits.
+		bool board_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run );
+
+		// bumped when a board run's splits or path changed, so the timer
+		// asks board_run again.
+		std::uint32_t runs_revision( ) const noexcept {
+			return m_runs_revision;
+		}
 
 		// the status of a board run's splits, for p2sr_compare: false when
 		// no run is compared against on that map.
@@ -193,10 +199,14 @@ namespace p2sr::boards {
 		bool         fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
 		// board_runs.cpp: which run a comparison measures against, and
 		// working out its splits.
-		bool                compared_run( std::size_t index, timer::comparison_t comparison, run_key_t& key, board_row_t& row, std::int32_t& ticks );
+		bool                compared_run( std::size_t index, timer::comparison_t comparison, run_key_t& key, board_row_t& row, std::int32_t& ticks, bool& world_record );
 		const cached_run_t* known_run( const run_key_t& key );
 		void                fetch_run( const run_key_t& key );
+		void                request_run( const run_key_t& key, bool segments );
+		void                fill_run( const run_key_t& key, const board_row_t& row, bool world_record, timer::board_run_t& run );
+		void                finish_run_segments( board_result_t& result );
 		void                finish_run_download( board_result_t& result );
+		void                finish_run_job( const run_key_t& key );
 		void                compare_panel( std::size_t index, timer::comparison_t comparison, board_panel_t& panel );
 
 		static void on_frame( void* context, const frame_event_t& event );
@@ -224,11 +234,13 @@ namespace p2sr::boards {
 		std::int32_t       m_download_percent{ };
 		char               m_download_note[ 96 ]{ };
 
-		// board runs to compare against (#304): the run chosen per chamber,
-		// their splits, the one run demo downloading (beside Watch's) and
-		// the worker that reads them.
+		// board runs to compare against (#304, #356): the run chosen per
+		// chamber, their splits, the one run request out (its segments or
+		// its demo, beside Watch's download) and the worker that matches and
+		// reads them.
 		std::array< chosen_run_t, cm_map_count > m_chosen{ };
 		RunCache                                 m_runs;
+		std::uint32_t                            m_runs_revision{ 1 };
 		board_request_id_t                       m_run_download{ invalid_board_request };
 		run_key_t                                m_run_download_key{ };
 		RunReader                                m_reader;

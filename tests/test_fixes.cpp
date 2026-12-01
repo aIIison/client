@@ -15,6 +15,7 @@
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
+#include "load_uncap.h"
 #include "material_buckets.h"
 #include "occlusion_skip.h"
 #include "pattern.h"
@@ -651,13 +652,14 @@ namespace p2sr::tests {
 		}
 
 		// the thirteen performance rows p2boost's fix table had, in its order,
-		// then the load rows appended after them (#146),
+		// then the load rows appended after them (#146, #355),
 		// all pending approval and in the performance group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{ feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush,
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
 			                        feature_t::shadow_cull, feature_t::partner_view_fps, feature_t::shadow_depth_fps, feature_t::vgui_screen_fps,
-			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps };
+			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps,
+			                        feature_t::load_uncap };
 			std::size_t     count = 0;
 			for( std::size_t index = 0; index < feature_count; ++index ) {
 				if( feature_table[ index ].m_group == feature_group_t::performance )
@@ -1145,8 +1147,36 @@ namespace p2sr::tests {
 			return !format_cvar_command( "ui_loadingscreen_mintransition_time", "1.000000", line, 20 ) && load_screen_delay_count == 3;
 		}
 
+		// load_uncap (#355): lifted while a load runs, the player's exact value
+		// back when it ends, the row goes off or something else set fps_max.
+		bool test_load_uncap( ) {
+			using action = load_uncap_action_t;
+			if( load_uncap_step( false, true, true, false ) != action::lift || load_uncap_step( false, true, false, false ) != action::none ||
+			    load_uncap_step( false, false, true, false ) != action::none || load_uncap_step( false, true, true, true ) != action::none )
+				return false;
+			// lifted: kept through the load, back at its end or with the row off.
+			if( load_uncap_step( true, true, true, false ) != action::none || load_uncap_step( true, true, false, false ) != action::restore ||
+			    load_uncap_step( true, false, true, false ) != action::restore || load_uncap_step( true, true, true, true ) != action::none )
+				return false;
+
+			// the exact text comes back, once.
+			LoadUncapValue value;
+			if( value.restore( 0.0f ) || !value.lift( "300.5", 300.5f ) || !value.lifted( ) || value.lift( "1", 1.0f ) )
+				return false;
+			const char* back = value.restore( 0.0f );
+			if( !back || std::strcmp( back, "300.5" ) != 0 || value.lifted( ) || value.restore( 0.0f ) )
+				return false;
+
+			// already uncapped: nothing to lift. set by someone else meanwhile:
+			// theirs stays. a value that doesn't fit is never lifted.
+			if( value.lift( "0", 0.0f ) || value.lifted( ) || !value.lift( "60", 60.0f ) || value.restore( 144.0f ) || value.lifted( ) )
+				return false;
+			return !value.lift( "this text is far too long to be an fps_max value", 1.0f ) && !value.lifted( );
+		}
+
 		constexpr test_t tests[]{
 		    { "fixes_load_trace", test_load_trace },
+		    { "fixes_load_uncap", test_load_uncap },
 		    { "fixes_load_progress", test_load_progress },
 		    { "fixes_frame_target", test_frame_target },
 		    { "fixes_phase", test_frame_phase_carry },

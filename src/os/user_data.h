@@ -11,9 +11,14 @@
 namespace p2sr::os {
 	// %APPDATA%/P2SR Client on Windows; $XDG_DATA_HOME/p2sr-client, else
 	// ~/.local/share/p2sr-client, on Linux. UTF-8 with '/' separators; empty
-	// when the environment doesn't say. -p2sr_data <path> moves it: a caller
-	// that has the command line checks that first.
+	// when the environment doesn't say.
 	std::string user_data_folder( );
+
+	// the folder a run uses: the value of -p2sr_data <path> when it was
+	// given (on Windows with '/' separators, like the default), else the
+	// default above. a test run passes its own folder, and nothing of it,
+	// logs included, may reach the player's.
+	std::string user_data_folder( const std::string& data_switch );
 
 	// the local time as "hh:mm:ss.mmm", for log lines.
 	void local_time_text( char ( &out )[ 32 ] ) noexcept;

@@ -1,6 +1,7 @@
 #include "sample_hud.h"
 
 #include "sandbox_common.h"
+#include "text.h"
 
 #include <chrono>
 #include <cmath>
@@ -64,9 +65,10 @@ namespace p2sr::sandbox {
 		// the boards' WR here is a made-up 9.20 (552 ticks).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 		timer_sources.m_config    = &m_config;
-		timer_sources.m_board_run = []( void*, const char*, timer::comparison_t, std::int32_t& ticks, split_t*, std::size_t ) -> std::size_t {
-			ticks = 552;
-			return 0;
+		timer_sources.m_board_run = []( void*, const char*, timer::comparison_t, timer::board_run_t& run ) {
+			run.m_ticks = 552;
+			copy_text( run.m_label, "i spider (WR)" );
+			return true;
 		};
 		if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) )
 			return false;

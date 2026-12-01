@@ -19,6 +19,10 @@ namespace p2sr::os {
 		return { };
 	}
 
+	std::string user_data_folder( const std::string& data_switch ) {
+		return data_switch.empty( ) ? user_data_folder( ) : data_switch;
+	}
+
 	void local_time_text( char ( &out )[ 32 ] ) noexcept {
 		timespec now{ };
 		clock_gettime( CLOCK_REALTIME, &now );

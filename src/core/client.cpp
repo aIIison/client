@@ -338,11 +338,15 @@ namespace p2sr {
 		// records each attempt with its splits in the store. its splits
 		// compare against what timer_compare picks; a board run (the WR or
 		// the run chosen on the Board tab, #304) comes from what the boards
-		// (installed later) know when an attempt starts.
+		// (installed later) know when an attempt starts, and again whenever
+		// its splits or path arrive (#356).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 		timer_sources.m_config    = &m_config;
-		timer_sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity ) {
-			return static_cast< Client* >( context )->m_boards.board_run( map, comparison, ticks, splits, capacity );
+		timer_sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
+			return static_cast< Client* >( context )->m_boards.board_run( map, comparison, run );
+		};
+		timer_sources.m_board_revision = []( void* context ) {
+			return static_cast< Client* >( context )->m_boards.runs_revision( );
 		};
 		// an attempt counts only while run mode's badge is legal (#326);
 		// without run mode nothing vouches for it.
@@ -768,20 +772,41 @@ namespace p2sr {
 			finish_actions.m_browser = []( void* context ) {
 				return static_cast< Client* >( context )->m_cm.open( );
 			};
-			// the attempt's demo, finished now, through the browser's watch
-			// flow, which opens the browser again at the end.
+			// the attempt's demo, filed at the finish (#350), through the
+			// browser's watch flow, which opens the browser again at the end.
 			finish_actions.m_watch = []( void* context, const char* map ) {
 				auto&             client = *static_cast< Client* >( context );
-				const std::string path   = client.m_demos.finish_now( );
+				const std::string path   = client.m_demos.finished_demo( );
 				if( path.empty( ) )
 					return false;
 
+				// its move into the demos folder lands first.
+				client.m_demos.flush( );
 				char            time[ 16 ];
 				char            title[ 128 ];
 				const cm_map_t* chamber = find_cm_map( map );
 				timer::format_time( client.m_timer.ticks( ), time, sizeof( time ), client.m_timer.interval_per_tick( ) );
 				std::snprintf( title, sizeof( title ), "%s \xC2\xB7 this run \xC2\xB7 %s", chamber ? chamber->m_name : map, time );
-				return client.m_cm_watch.play( path.c_str( ), title );
+				const bool played = client.m_cm_watch.play( path.c_str( ), title );
+				console_print( "[p2sr] run finished: watch demo %s: %s\n", played ? "plays" : "couldn't play", path.c_str( ) );
+				return played;
+			};
+			// the stock scoreboard pauses the game: its leaderboard_open runs
+			// gameui_activate, and the GameUI's activation sends setpause
+			// nomsg (docs/re/frontend.md). the panel does the same, and the
+			// pause takeover keeps any menu from opening over it; without the
+			// takeover the stock in-game menu would, so the game runs on.
+			// gameui_hide, the stock Resume, ends it after Restart, Watch
+			// demo and Esc; Next and Back leave the map, which ends it.
+			finish_actions.m_pause = []( void* context ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.m_pause_takeover.hooked( ) && client.run_command( "gameui_activate" );
+			};
+			finish_actions.m_resume = []( void* context ) {
+				static_cast< Client* >( context )->run_command( "gameui_hide" );
+			};
+			finish_actions.m_paused = []( void* context ) {
+				return static_cast< const Client* >( context )->m_pause_takeover.game_ui_visible( );
 			};
 			require( m_cm_finish.install( { &m_ui, &m_events, finish_actions } ) &&
 			             m_events.add_listener< timer_finish_event_t >(
@@ -992,6 +1017,10 @@ namespace p2sr {
 					auto&               client = *static_cast< Client* >( context );
 					const game_state_t& state  = client.m_game_state;
 					return client.feature_active( feature_t::pause_menu ) && state.m_map[ 0 ] && !state.m_loading && client.m_pause.open( );
+				};
+				// the run-finished panel paused the game the stock way: it stays the only thing over it.
+				takeover.m_keep_closed = []( void* context ) {
+					return static_cast< const Client* >( context )->m_cm_finish.holding( );
 				};
 				// found out on the game thread: the row goes off, and p2sr_status says why.
 				takeover.m_failed = []( void* context, const char* why ) {
@@ -1282,7 +1311,8 @@ namespace p2sr {
 
 		cm::finish_view_t view{ };
 		cm::build_finish( input, view );
-		const bool can_watch = feature_active( feature_t::auto_demos ) && m_demos.recording( );
+		// the attempt's demo was filed at the game's finish, just before this (#350).
+		const bool can_watch = !m_demos.finished_demo( ).empty( );
 		console_print( "[p2sr] run finished: %s %s, %s; %s\n", view.m_name, view.m_time, view.m_status, view.m_boards );
 		m_cm_finish.open( view, can_watch );
 	}
@@ -1827,6 +1857,8 @@ namespace p2sr {
 				console_print( "%s\n", line );
 			if( g_client.m_boards.board_run_status( map, g_client.m_timer.comparison( ), line, sizeof( line ) ) )
 				console_print( "[p2sr] compare: board run %s\n", line );
+			// what the HUD shows of it: the label and target, the time and the delta.
+			console_print( "[p2sr] compare: hud \"%s\" time %s delta %s\n", g_client.m_hud.comparison_text( ), g_client.m_hud.time_text( ), g_client.m_hud.delta_text( )[ 0 ] ? g_client.m_hud.delta_text( ) : "none" );
 		} );
 		// p2sr_trigger: the trigger editor from the console, and the game test (tests/game/trigger_editor.cfg).
 		client.m_engine.add_command( "p2sr_trigger", "Edit this map's split triggers: p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action <a>|rotate <deg>|list|save|done|view 0|1.",
@@ -2092,6 +2124,8 @@ namespace p2sr {
 		timer::format_time( m_timer.ticks( ), time, sizeof( time ), m_timer.interval_per_tick( ) );
 		std::snprintf( line, sizeof( line ), "[p2sr]   timer: %s%s%s, %s, %u splits", timer_states[ static_cast< std::size_t >( m_timer.state( ) ) ], m_timer.map( )[ 0 ] ? " on " : "",
 		               m_timer.map( ), time, static_cast< unsigned >( m_timer.split_count( ) ) );
+		print( context, line );
+		timer::format_history( m_store, m_timer.map( ), line, sizeof( line ), m_timer.interval_per_tick( ) );
 		print( context, line );
 		const char* why{ };
 		const bool  counts = cm::may_upload( upload_check( ), why );

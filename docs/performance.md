@@ -573,6 +573,34 @@ the renderer, for every new load stage and every 50 ms within one, while the loa
 through (default 4); the others return at once, and the next repaint shows the newest progress.
 0 is the stock rate. Windows only until #151.
 
+### Uncapped loads (`load_uncap`)
+
+**Problem.** The load call itself runs without frames, but the frames around it (before the old
+level shuts down, and from the end of the call until the player is in the new level) each wait
+for `fps_max` like any other frame.
+
+**Change.** On a frame where a load runs (the bridge's `loading`, or the load hooks between the
+plaque going up and down) the row keeps the player's `fps_max` as text and sets 0, the uncapped
+value the engine accepts without cheats; on the first frame without a load it sets the player's
+exact value back, unless something else set `fps_max` meanwhile. Switching the row off,
+`p2sr_performance 0` and the client's shutdown put it back at once. Demo loads are left alone.
+`fps_max` isn't archived, so no config the game writes ever holds the 0 (re/loads.md). No
+signature, so it works on every OS the fixes start on. SourceAutoRecord's `sar_loads_uncap` does
+the same (reference only).
+
+**Timing.** Not measured: the maintainer confirmed from experience that loads are faster with
+the cap lifted and asked for no benchmark (decisions log, 2026-12-01, "Spend as little time as possible"). The ticks a load counts
+come from the tick rate, not the frame rate, so the cap doesn't change them.
+
+**In the game.** `tests/game/load_uncap.ps1` prints `fps_max` before, during and after a
+changelevel, a save load, a CM restart, a config write and a disconnect in the middle of a load,
+and with the row off, and checks the player's exact value comes back each time.
+
+**Unfocused game.** A game that isn't the active window sleeps on every frame (Portal 2 has no
+cvar for it), during loads too: a hidden test copy ran about 30 to 40 frames per load against
+about 500 in the bench's focused game, with the row on or off. So a player who alt-tabs during a
+load doesn't gain from the row; skipping that sleep during loads would be a separate fix.
+
 ### Results
 
 Windows, `scripts/bench.ps1 -Preset loads` (own desktop, `fps_max 0`), warm loads, total time from
@@ -669,7 +697,7 @@ save 1–2%.
   values, cache invalidation and `p2sr_performance`. `p2sr_trace` is the engine
   bridge's command; `Client::trace` writes the file.
 - `src/fixes/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*` and
-  `load_progress.*`: the load rows (#146).
+  `load_progress.*`: the load rows (#146); `load_uncap.*`: `load_uncap` (#355).
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache` and `shadow_cull`,

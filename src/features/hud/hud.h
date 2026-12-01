@@ -308,7 +308,8 @@ namespace p2sr::hud {
 			return m_partner ? m_partner_delta : "";
 		}
 
-		// the splits panel's label: "vs PB", "vs Best segments", "vs WR".
+		// the splits panel's label: what is compared and its final time,
+		// "vs PB 17.02", "vs AngerySnek (WR) 16.31", "vs Rex (#2) 16.33".
 		const char* comparison_text( ) const noexcept {
 			return m_comparison;
 		}
@@ -414,8 +415,9 @@ namespace p2sr::hud {
 		bool          m_partner{ };
 		bool          m_partner_ahead{ };
 		bool          m_partner_behind{ };
-		char          m_comparison[ 32 ]{ };
+		char          m_comparison[ 128 ]{ };
 		std::int32_t  m_last_ticks{ -1 };
+		std::int32_t  m_last_pace{ no_time };        // Timer::pace( ) m_delta last showed
 		std::int32_t  m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
 		std::size_t   m_last_split_count{ static_cast< std::size_t >( -1 ) };
 		std::int32_t  m_last_timer_state{ -1 };
