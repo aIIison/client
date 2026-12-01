@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Find why the frame rate halves while playing
+**Decision:** with `fps_max 999` the maintainer sees the frame rate drop to about half while the
+game takes input (playing) and come straight back when it is paused or the console is open. The
+cause is to be found by switching features one at a time, fixed where it lives, and named.
+**Means:** [#427](https://github.com/aIIison/client/issues/427). A hidden test game never has
+input focus, so the first step reproduces it without focus where it can; where it can't, the
+maintainer gets exact steps to run instead (posted on the issue).
+
 ### 2026-12-01 · maintainer · Modpacks start now, practice only
 **Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.
 The first step settles the engine questions and ships modpack folders, their order and a
