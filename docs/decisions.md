@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Console arrows walk the suggestions
+**Decision:** while the console shows suggestions for what's typed, the arrow keys move through
+them, the same way Tab does.
+**Means:** Down picks the next suggestion and Up the one before. With nothing typed, or while a
+line from the history is shown, Up and Down browse the history as before.
+
 ### 2026-12-01 · maintainer · The client's console is a top bar with selectable text
 **Decision:** the client's console drops down as a bar across the top of the screen, with the
 game still visible beneath it, instead of covering the whole screen. Text in both its output
