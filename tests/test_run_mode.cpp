@@ -105,7 +105,8 @@ namespace p2sr::tests {
 				++rows;
 			}
 
-			return rows == 8 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
+			// modpacks left these rows for runs (#415).
+			return rows == 7 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
 			       shows( make_badge( run_mode_t::run, values, available, false, { } ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 		}
 
@@ -273,7 +274,9 @@ namespace p2sr::tests {
 			const TempFolder temp{ "run_mode" };
 			const char*      map = "sp_a1_intro3";
 			Client           client;
-			if( !client.startup( { temp.path( ), false, false } ) || client.mode( ) != run_mode_t::run )
+			// modpacks, on by default and awaiting approval (#415), would make
+			// the badge "fixes not verified": off, the badge is the game's.
+			if( !client.startup( { temp.path( ), false, false } ) || client.mode( ) != run_mode_t::run || !client.set_feature( feature_t::modpacks, 0 ) )
 				return false;
 
 			std::string status;
@@ -337,8 +340,9 @@ namespace p2sr::tests {
 				fs::copy_file( fs::u8path( P2SR_TEST_MOD_FOLDER ) / file, target / file, fs::copy_options::overwrite_existing, error );
 			fs::copy_file( library, target / library.filename( ), fs::copy_options::overwrite_existing, error );
 
+			// modpacks off: the mod is the only reason (#415).
 			Client client;
-			if( error || !client.startup( { temp.path( ), false, false } ) )
+			if( error || !client.startup( { temp.path( ), false, false } ) || !client.set_feature( feature_t::modpacks, 0 ) )
 				return false;
 
 			std::string status;

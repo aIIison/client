@@ -125,8 +125,8 @@
 				</div>
 				<div class="setting">
 					<div class="setting-text">
-						<span class="setting-label">Practice only</span>
-						<span class="setting-description">Modpacks change what the game shows, so they load in Practice mode only. A modpack's own VPK comes out when you leave the map.</span>
+						<span class="setting-label">In runs</span>
+						<span class="setting-description">Modpacks load in Run mode too. Verifiers haven't approved them yet, so the run badge says not verified while one is on, and your times still count. A modpack's own VPK comes out when you leave the map.</span>
 					</div>
 				</div>
 			</div>

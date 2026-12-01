@@ -20,11 +20,11 @@ namespace p2sr::modpacks {
 			return ( std::filesystem::u8path( user_data ? user_data : "" ) / name ).generic_u8string( );
 		}
 
-		// one sentence of the state: format takes the count and the
-		// plural's "s".
+		// one sentence of the state: format takes the count, the noun's
+		// plural "s" and the verb's singular "s".
 		void append_sentence( std::string& text, const char* format, std::size_t count ) {
 			char sentence[ 192 ];
-			std::snprintf( sentence, sizeof( sentence ), format, count, count == 1 ? "" : "s" );
+			std::snprintf( sentence, sizeof( sentence ), format, count, count == 1 ? "" : "s", count == 1 ? "s" : "" );
 			if( !text.empty( ) )
 				text += ' ';
 			text += sentence;
@@ -40,12 +40,12 @@ namespace p2sr::modpacks {
 			else if( materials > 0 )
 				append_sentence( text, "Reloaded %zu material and texture file%s.", materials );
 			if( changes.m_models > 0 )
-				append_sentence( text, models_live ? "Reloaded every loaded model: %zu model file%s changed." : "%zu model file%s change when the game loads the model again.",
+				append_sentence( text, models_live ? "Reloaded every loaded model: %zu model file%s changed." : "%zu model file%s change%s when the game loads the model again.",
 				                 changes.m_models );
 			if( changes.m_collision > 0 )
-				append_sentence( text, "%zu collision file%s (.phy) change once the game loads the model fresh: after a map without it, or a restart.", changes.m_collision );
+				append_sentence( text, "%zu collision file%s (.phy) change%s once the game loads the model fresh: after a map without it, or a restart.", changes.m_collision );
 			if( changes.m_later > 0 )
-				append_sentence( text, "%zu other file%s (sounds) change when the game loads them again.", changes.m_later );
+				append_sentence( text, "%zu other file%s (sounds) change%s when the game loads it again.", changes.m_later );
 			if( text.empty( ) )
 				text = mounted ? "Up to date: nothing changed." : "No modpack is mounted.";
 

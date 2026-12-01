@@ -60,7 +60,7 @@ namespace p2sr::modpacks {
 		// game when it goes (it goes first).
 		void remove( );
 
-		// the feature row is active (on, and in Practice mode): mounts the
+		// the feature row is active (on and available, in either mode): mounts the
 		// enabled modpacks, or takes them all out.
 		void set_enabled( bool active );
 

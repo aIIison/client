@@ -59,10 +59,6 @@ namespace p2sr::modpacks {
 		remove( );
 	}
 
-	void ModpacksPage::on_mode( void* context, const mode_changed_event_t& ) {
-		static_cast< ModpacksPage* >( context )->refresh( );
-	}
-
 	bool ModpacksPage::install( const page_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
@@ -117,8 +113,6 @@ namespace p2sr::modpacks {
 		// the page sits in Settings' navigation, which its document shows too.
 		if( settings::SettingsScreen* settings = sources.m_settings )
 			bound = bound && settings->bind_navigation( m_model ) && settings->add_page( page_id, "Modpacks", screen_id );
-		if( sources.m_events )
-			m_listening = sources.m_events->add_listener< mode_changed_event_t >( &on_mode, this );
 
 		bound = bound && ui.add_screen( screen_id, document );
 		// the list is there when the page first opens.
@@ -129,17 +123,14 @@ namespace p2sr::modpacks {
 	}
 
 	void ModpacksPage::remove( ) {
-		if( m_listening )
-			m_sources.m_events->remove_listener< mode_changed_event_t >( &on_mode, this );
 		if( m_model != invalid_model ) {
 			if( m_sources.m_settings )
 				m_sources.m_settings->unbind_navigation( m_model );
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
-		m_listening = false;
-		m_model     = invalid_model;
-		m_count     = 0;
+		m_model = invalid_model;
+		m_count = 0;
 	}
 
 	void ModpacksPage::refresh( ) {
