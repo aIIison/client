@@ -14,20 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
-### 2026-12-01 · maintainer · Players set up the Vault and Container Ride saves from the menu
-**Decision:** a player gets a Vault or Container Ride save into the client through menu controls,
-never the console: either their own save, read from the game's save folder only when they choose
-it and copied into the client's folder, or one the client makes in a new game just before the
-run's start. Nothing is ever written, moved or deleted in the game install, and the client neither
-ships nor downloads the community's save files while their licensing isn't cleared. Tests never
-read or copy the player's real saves; they make their own inside a hidden test game.
-**Means:** [#398](https://github.com/aIIison/client/issues/398): the Fullgame screen's start card
-lists both saves with when they were made, *Use your save* (the game's
-`SAVE/<account>/vault.sav` or `containerridesave.sav`, checked as a save of `sp_a1_intro1` and
-copied on a worker) and *Make one* (a new game that saves on the frame after the input just before
-the save's start rule). The old "copy one to <path>" note is gone. docs/re/practice.md, "Save
-files", has the save header and the save points; `tests/game/vault_save_make.ps1` checks Make one
-in game.
+### 2026-12-01 · maintainer · The approved run saves ship with the client
+**Decision:** the Vault and Container Ride saves are the ones published in speedrun.com's Portal 2
+resources. They are cleared for use and the client ships them by default. Custom saves are not
+offered: the player neither imports their own nor makes one, and there is no download button in
+the client. The files are fetched when the client is packaged or installed, checked against
+pinned hashes, and never committed. This replaces an earlier, unmerged plan in which the client
+would neither ship nor download the community's saves.
+**Means:** [#398](https://github.com/aIIison/client/issues/398): `scripts/lib/run_saves.ps1`
+(called by `package.ps1`, so the release workflow too, and by `install.ps1`) downloads both from
+their speedrun.com sources, checks each SHA-256, takes the `.sav` out of the Vault zip and puts
+them in the client folder as `saves/p2sr_vault.sav` and `saves/p2sr_containerride.sav`. The save
+redirect (#393) loads run saves from there instead of `<user data>/saves`. The Fullgame screen's
+save starts are on whenever the files are there; a build without them greys the start out and
+says it is missing. THIRD_PARTY_NOTICES.md credits the authors (Mlugg, Canteven) and names the
+sources.
 
 ### 2026-12-01 · maintainer · Modpacks start now, practice only
 **Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.

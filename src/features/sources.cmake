@@ -36,7 +36,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/cm/cm_model.cpp
   src/features/cm/cm_screen.cpp
   src/features/fullgame_screen/fullgame_screen.cpp
-  src/features/fullgame_screen/run_saves.cpp
   src/features/practice_screen/practice_screen.cpp
   src/features/demos_screen/demos_screen.cpp
   src/features/triggers/triggers_update.cpp

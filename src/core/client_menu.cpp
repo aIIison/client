@@ -222,8 +222,7 @@ namespace p2sr {
 		// with its partner there starts it at once, its online session
 		// switched to the campaign first (else a coop_challenge session
 		// would load it in challenge mode); without a partner the coop
-		// lobby hosts the campaign on it. Make one saves a run save with the
-		// game's own save (#398).
+		// lobby hosts the campaign on it.
 		fullgame::FullgameScreen::sources_t fullgame_sources{ };
 		fullgame_sources.m_ui      = &m_ui;
 		fullgame_sources.m_store   = &m_store;
@@ -260,24 +259,10 @@ namespace p2sr {
 				                               client.set_mode( run_mode_t::practice );
 			                               return true;
 		                               },
-		                               []( void* context, const char* save ) {
-			                               // Make one (#398): the map turns saving off for
-			                               // its container ride (map_wants_save_disable),
-			                               // where the Container Ride save is made, as the
-			                               // community's is; it's on just for this save,
-			                               // then back as the map had it. The save redirect
-			                               // writes the run save into the client's folder.
-			                               auto&            client   = *static_cast< Client* >( context );
-			                               const con_var_t* disabled = client.m_engine.find_variable( "map_wants_save_disable" );
-			                               const int        previous = disabled ? disabled->value_integer( ) : 0;
-			                               char             command[ 160 ];
-			                               std::snprintf( command, sizeof( command ), "map_wants_save_disable 0; save %s; map_wants_save_disable %d", save, previous );
-			                               return client.run_command( command );
-		                               },
 		                               this };
 
-		// the run saves' folder; the screen keeps its own copy.
-		const std::string run_saves  = m_user_data + "/saves";
+		// the bundled run saves (#398); the screen keeps its own copy.
+		const std::string run_saves  = run_saves_folder( );
 		fullgame_sources.m_run_saves = run_saves.c_str( );
 		require( m_fullgame_menu.install( fullgame_sources ), "the Fullgame screen couldn't start: the UI refused its document or data" );
 

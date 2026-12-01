@@ -9,9 +9,7 @@
 		group (0 Full game, 1 Chapters, 2 Courses) and categories that group's
 		list; category is the selected category's index (categories[].index);
 		start is the chosen start (starts[].index), shown for single player's
-		full game and chapter 1, with saves, the starts that load a save, each
-		set up from the player's own (use_save) or made in a new game
-		(make_save) (#398). The picture of the selected category's chapter
+		full game and chapter 1. The picture of the selected category's chapter
 		sits behind it all (backdrop, #243).
 	-->
 	<style>
@@ -48,8 +46,6 @@
 
 		.side {
 			gap: 24dp;
-			overflow-y: auto;
-			min-height: 0dp;
 		}
 
 		.stats {
@@ -65,35 +61,12 @@
 			align-self: flex-start;
 		}
 
-		.saves {
-			gap: 6dp;
-		}
-
-		.save {
-			gap: 10dp;
-			align-items: center;
-		}
-
-		.save-text {
-			gap: 2dp;
-		}
-
 		.actions {
 			gap: 10dp;
 		}
 
 		.actions .button {
 			flex: 1 1 0dp;
-		}
-
-		.resume {
-			gap: 16dp;
-			align-items: center;
-		}
-
-		.resume .button {
-			width: 240dp;
-			flex-shrink: 0;
 		}
 
 		.note {
@@ -158,13 +131,7 @@
 					<div class="segmented">
 						<div class="segment" data-for="choice : starts" data-class-selected="choice.index == start" data-class-disabled="!choice.available" data-event-click="start(choice.index)">{{ choice.name }}</div>
 					</div>
-					<div class="column saves">
-						<div class="row save" data-for="entry : saves">
-							<div class="column grow save-text"><span class="body-s text">{{ entry.name }}</span><span class="note">{{ entry.status }}</span></div>
-							<div class="button small" data-class-disabled="!entry.own || entry.busy" data-event-click="use_save(entry.index)">Use your save</div>
-							<div class="button small" data-class-disabled="entry.busy" data-event-click="make_save(entry.index)">Make one</div>
-						</div>
-					</div>
+					<span class="note swap" data-class-hidden="!has_start_note">{{ start_note }}</span>
 				</div>
 				<div class="row actions">
 					<div class="button primary" data-class-disabled="!playable" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
@@ -173,15 +140,15 @@
 				<span class="note swap" data-class-hidden="playable">{{ unavailable }}</span>
 			</div>
 
-			<div class="card compact">
+			<div class="card">
 				<div class="card-head">
 					<span class="eyebrow">Continue</span>
 					<span class="body-s text-4">Loads the game's newest save in the current mode</span>
 				</div>
-				<div class="row resume">
+				<div class="row actions">
 					<div class="button" data-class-disabled="!has_continue" data-event-click="resume()">Continue<span class="kbd">C</span></div>
-					<span class="note">{{ continue }}</span>
 				</div>
+				<span class="note">{{ continue }}</span>
 			</div>
 		</div>
 	</div>

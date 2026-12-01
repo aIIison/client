@@ -180,22 +180,17 @@ namespace p2sr {
 			         "menu cursor couldn't start" );
 	}
 
-	// the run saves (#393) live in <user data>/saves whatever the mode and
-	// the savestates row, so the redirect goes in for them alone too.
+	// the run saves (#393) are the approved ones bundled in the client
+	// folder (#398), whatever the mode and the savestates row, so the
+	// redirect goes in for them alone too. A build without them still gets
+	// the redirect; the Fullgame screen says they are missing.
 	void Client::install_save_redirect( ) {
-		std::error_code             error;
-		const std::filesystem::path run_saves = std::filesystem::u8path( m_user_data ) / "saves";
-		std::filesystem::create_directories( run_saves, error );
-		const bool folder = std::filesystem::is_directory( run_saves, error );
-
 		// a failed redirect: the bridge lists what it couldn't find among its
 		// own problems.
 		const char* problem = nullptr;
-		if( !folder )
-			problem = "<user data>/saves couldn't be made";
-		else if( !m_engine.save_redirect_supported( ) )
+		if( !m_engine.save_redirect_supported( ) )
 			problem = "the file system's slots for them aren't known on this OS yet (#351)";
-		else if( !m_engine.redirect_saves( m_savestate_folder.c_str( ), run_saves.u8string( ).c_str( ) ) )
+		else if( !m_engine.redirect_saves( m_savestate_folder.c_str( ), run_saves_folder( ).c_str( ) ) )
 			problem = "the game's saves couldn't be kept out of its folder (see the engine bridge above)";
 		require( !problem, ( std::string{ "run saves (Vault, Container Ride) unavailable: " } + ( problem ? problem : "" ) ).c_str( ) );
 		if( !feature_available( feature_t::savestates ) )

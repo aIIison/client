@@ -19,6 +19,7 @@ in the files named in each section.
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
 | Chamber pictures (images) | supplied 2026-11 | `src/ui/theme/chambers/` | Portal 2 screenshots: content by Valve, not under the GPL |
+| Run saves (data) | Vault Save (Mlugg), Container Ride Save (Canteven) | fetched by `scripts/lib/run_saves.ps1`, never committed; ships as `saves/` | save files from speedrun.com's Portal 2 resources, approved for runs |
 
 To update a library, download the new official archive, verify it the same way, replace the
 folder's files with the same selection, and update its section here.
@@ -209,3 +210,22 @@ GPL-3.0 license.
 - **Content:** Portal 2 and everything shown in it are by Valve Corporation.
 - **Bundled:** `src/ui/theme/chambers/<board id>.jpg`, each blurred, downscaled to 512x133 and
   re-encoded by `scripts/chamber_images.py`; the script is the only way they are made.
+
+## Run saves (data)
+
+The Vault and Container Ride saves a single player run may start from (#398). They are save
+files, not code, and aren't covered by the client's GPL-3.0 license. The maintainer approved
+shipping them on 2026-12-01: they are the ones speedrun.com's Portal 2 resources publish and
+verifiers accept.
+
+- **Vault Save**, by Mlugg: https://www.speedrun.com/portal_2/resources (resource `azdcg`),
+  downloaded from https://www.speedrun.com/static/resource/azdcg.zip?v=a398542
+  (`vault_save_47a447f3.zip`). Ships as `saves/p2sr_vault.sav`, the `.sav` from that zip.
+- **Container Ride Save**, by Canteven: https://www.speedrun.com/portal_2/resources (resource
+  `kmkjv`), which links https://bit.ly/2CSJgWf, a Google Drive file
+  (`1ZwhBdnYNeFi2pVEvhlAq_EU1OD1WFS8k`). Ships as `saves/p2sr_containerride.sav`.
+- **Verified:** `scripts/lib/run_saves.ps1` pins each download's SHA-256 and refuses a file
+  that doesn't match; the hashes are there.
+- **Bundled:** never committed; `scripts/package.ps1` and `scripts/install.ps1` fetch them
+  through that script and put them in the client folder's `saves/`, with a `README.txt` that
+  names each source and author.
