@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -932,6 +933,16 @@ namespace p2sr {
 			clickable_elements( screen->m_document, clickable );
 			std::size_t   reached{ };
 			Rml::Vector2f target{ -1.0f, -1.0f };
+
+			// "wheel <action> <notches>" turns the mouse wheel over that
+			// element instead of clicking it: a list scrolls (#314).
+			std::string action_wanted = click;
+			float       notches{ };
+			if( click.rfind( "wheel ", 0 ) == 0 ) {
+				const std::size_t last = click.find_last_of( ' ' );
+				action_wanted          = click.substr( 6, last > 6 ? last - 6 : 0 );
+				notches                = static_cast< float >( std::atof( click.c_str( ) + last + 1 ) );
+			}
 			for( Rml::Element* element : clickable ) {
 				const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) + element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
 				Rml::Element*       hit    = m_context->GetElementAtPoint( centre );
@@ -941,14 +952,18 @@ namespace p2sr {
 				reached += inside ? 1 : 0;
 				const Rml::String action = element->GetAttribute< Rml::String >( "data-event-click", "" );
 				report += "[p2sr] ui probe   " + action + ( inside ? ": reached" : ": blocked by " + name( hit ? hit->GetOwnerDocument( ) : nullptr ) + " " + ( hit ? hit->GetAddress( ) : "" ) ) + "\n";
-				if( target.x < 0.0f && !click.empty( ) && action == click )
+				if( target.x < 0.0f && !action_wanted.empty( ) && action == action_wanted )
 					target = centre;
 			}
 			report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) + " clickable elements reached\n";
 			report += probe_text_fields( screen->m_document, click );
 
 			// the first element with that action, clicked where the mouse would.
-			if( target.x >= 0.0f ) {
+			if( target.x >= 0.0f && notches != 0.0f ) {
+				report += "[p2sr] ui probe   turned the wheel over " + action_wanted + "\n";
+				m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
+				m_context->ProcessMouseWheel( notches, 0 );
+			} else if( target.x >= 0.0f ) {
 				report += "[p2sr] ui probe   clicked " + click + "\n";
 				m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
 				m_context->ProcessMouseButtonDown( 0, 0 );
@@ -1380,10 +1395,14 @@ namespace p2sr {
 			break;
 		}
 		case kind_t::add_font:
-			Rml::LoadFontFace( command.m_text );
+			// m_value 1: a fallback face, for the characters no other face has.
+			Rml::LoadFontFace( command.m_text, command.m_value != 0 );
 			break;
 		case kind_t::probe:
 			probe( command.m_name, command.m_text );
+			break;
+		case kind_t::release_image:
+			Rml::ReleaseTexture( command.m_text );
 			break;
 		}
 	}

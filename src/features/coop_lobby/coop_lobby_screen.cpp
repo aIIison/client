@@ -4,6 +4,7 @@
 #include "demos_screen/demos_screen.h"
 #include "screen_input.h"
 #include "text.h"
+#include "ui_fonts.h"
 
 #include <cstdio>
 #include <cstring>
@@ -24,7 +25,9 @@ namespace p2sr::coop_lobby {
 		const ui_field_t friend_fields[]{
 		    { "name", ui_value_t::text, offsetof( friend_row_t, m_name ), sizeof( friend_row_t::m_name ) },
 		    { "detail", ui_value_t::text, offsetof( friend_row_t, m_detail ), sizeof( friend_row_t::m_detail ) },
+		    { "avatar", ui_value_t::text, offsetof( friend_row_t, m_avatar ), sizeof( friend_row_t::m_avatar ) },
 		    { "index", ui_value_t::integer, offsetof( friend_row_t, m_index ), 0 },
+		    { "in_game", ui_value_t::toggle, offsetof( friend_row_t, m_in_game ), 0 },
 		};
 
 		const ui_field_t invite_fields[]{
@@ -130,6 +133,7 @@ namespace p2sr::coop_lobby {
 		m_course   = 0;
 		m_selected = -1;
 		build_chambers( );
+		m_avatars.set_source( sources.m_actions.m_avatar, sources.m_actions.m_context );
 
 		if( Events* events = m_sources.m_events ) {
 			if( !events->add_listener< mode_changed_event_t >( &on_mode_changed, this ) )
@@ -220,6 +224,8 @@ namespace p2sr::coop_lobby {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+		m_avatars.release( );
+		m_friend_count = 0;
 		m_model        = invalid_model;
 		m_open         = false;
 		m_installed    = false;
@@ -267,8 +273,15 @@ namespace p2sr::coop_lobby {
 	void CoopLobbyScreen::close( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
-		if( m_installed && m_open )
+		if( m_installed && m_open ) {
+			// the rows let go of the pictures before they are freed: the
+			// screen is still drawn while it fades out.
+			for( std::size_t row = 0; row < m_friend_count; ++row )
+				m_friends[ row ].m_avatar[ 0 ] = '\0';
+			publish( );
 			m_sources.m_ui->close( screen_id );
+		}
+		m_avatars.release( );
 		m_open = false;
 	}
 
@@ -317,24 +330,41 @@ namespace p2sr::coop_lobby {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		m_invite_count                      = actions.m_invites ? actions.m_invites( actions.m_context, m_invite_ids.data( ), invite_capacity ) : 0;
 		// newest first.
+		std::uint32_t scripts = missing_font_scripts( m_view.m_partner );
 		for( std::size_t row = 0; row < m_invite_count; ++row ) {
 			const lobby_invite_t& invite = m_invite_ids[ m_invite_count - 1 - row ];
 			copy_text( m_invites[ row ].m_name, invite.m_name );
 			m_invites[ row ].m_index = static_cast< std::int32_t >( row );
+			scripts |= missing_font_scripts( invite.m_name );
 		}
 		m_last_invites = m_invite_count;
+		load_fallback_fonts( scripts );
 		publish( );
 	}
 
 	void CoopLobbyScreen::refresh_friends( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		m_friend_count                      = actions.m_friends ? actions.m_friends( actions.m_context, m_friend_ids.data( ), friend_capacity ) : 0;
+		std::uint32_t scripts               = 0;
 		for( std::size_t row = 0; row < m_friend_count; ++row ) {
 			copy_text( m_friends[ row ].m_name, m_friend_ids[ row ].m_name );
 			copy_text( m_friends[ row ].m_detail, m_friend_ids[ row ].m_in_game ? "In Portal 2" : "Online" );
-			m_friends[ row ].m_index = static_cast< std::int32_t >( row );
+			m_friends[ row ].m_index   = static_cast< std::int32_t >( row );
+			m_friends[ row ].m_in_game = m_friend_ids[ row ].m_in_game;
+			scripts |= missing_font_scripts( m_friend_ids[ row ].m_name );
 		}
+		// a name in a script the theme's fonts lack gets an OS font first.
+		load_fallback_fonts( scripts );
+
+		// Steam is asked for new friends' pictures now; the rest are kept.
+		m_avatars.request( m_friend_ids.data( ), m_friend_count );
+		show_avatars( );
 		publish( );
+	}
+
+	void CoopLobbyScreen::show_avatars( ) {
+		for( std::size_t row = 0; row < m_friend_count; ++row )
+			copy_text( m_friends[ row ].m_avatar, m_avatars.source( m_friend_ids[ row ].m_id ) );
 	}
 
 	void CoopLobbyScreen::build_chambers( ) {
@@ -534,9 +564,15 @@ namespace p2sr::coop_lobby {
 	void CoopLobbyScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto*      screen  = static_cast< CoopLobbyScreen* >( context );
 		const bool playing = event.m_state && ( event.m_state->m_map[ 0 ] != '\0' || event.m_state->m_loading );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || playing )
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || playing ) {
 			screen->close( );
-		else if( screen->m_backdrop.tick( event.m_frame_time ) )
+			return;
+		}
+
+		const bool arrived = screen->m_avatars.tick( event.m_frame_time );
+		if( arrived )
+			screen->show_avatars( );
+		if( screen->m_backdrop.tick( event.m_frame_time ) || arrived )
 			screen->publish( );
 	}
 
