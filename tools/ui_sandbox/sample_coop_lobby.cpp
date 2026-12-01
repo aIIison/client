@@ -78,7 +78,7 @@ namespace p2sr::sandbox {
 		static_cast< SampleCoopLobby* >( context )->m_ui.toast( text, toast_t::success );
 	}
 
-	void SampleCoopLobby::host( const char* map ) {
+	void SampleCoopLobby::host( const char* map, lobby_mode_t mode ) {
 		if( m_lobby.m_role == lobby_role_t::none ) {
 			m_lobby         = { };
 			m_lobby.m_role  = lobby_role_t::host;
@@ -87,7 +87,7 @@ namespace p2sr::sandbox {
 		}
 		m_lobby.m_phase = lobby_phase_t::lobby;
 		copy_text( m_lobby.m_map, map );
-		copy_text( m_lobby.m_mode, "coop_challenge" );
+		copy_text( m_lobby.m_mode, mode == lobby_mode_t::campaign ? "coop" : "coop_challenge" );
 	}
 
 	bool SampleCoopLobby::start( const std::string& screen ) {
@@ -96,16 +96,16 @@ namespace p2sr::sandbox {
 		actions.m_state   = []( void* context ) -> const lobby_state_t* {
             return &static_cast< SampleCoopLobby* >( context )->m_lobby;
 		};
-		actions.m_host = []( void* context, const char* map ) {
+		actions.m_host = []( void* context, const char* map, lobby_mode_t mode ) {
 			auto& sample = *static_cast< SampleCoopLobby* >( context );
-			sample.host( map );
+			sample.host( map, mode );
 			char text[ 96 ];
 			std::snprintf( text, sizeof( text ), "The session would host %s now", map );
 			say( context, text );
 			return true;
 		};
 		actions.m_start = []( void* context ) {
-			say( context, "Both players would load the chamber now" );
+			say( context, campaign_session( static_cast< SampleCoopLobby* >( context )->m_lobby ) ? "Both players would load the run's first map now" : "Both players would load the chamber now" );
 			return true;
 		};
 		actions.m_leave = []( void* context ) {
@@ -174,6 +174,9 @@ namespace p2sr::sandbox {
 			actions.m_join( this, invite.m_lobby );
 			return m_screen.showing( ) || m_screen.open( );
 		}
+		// the Fullgame screen's New game on a coop category.
+		if( screen == "campaign" )
+			return m_screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
 		return m_screen.open( "mp_coop_doors" );
 	}
 

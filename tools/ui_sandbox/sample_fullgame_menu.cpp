@@ -94,13 +94,14 @@ namespace p2sr::sandbox {
 		m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category } );
 		m_config.add( { fullgame::experimental_setting, "client", "Fullgame", "Experimental categories", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 
+		// no coop lobby here: a coop category's New game says it isn't available.
 		fullgame::FullgameScreen::sources_t sources{ };
 		sources.m_ui      = &m_ui;
 		sources.m_store   = &m_store;
 		sources.m_config  = &m_config;
 		sources.m_events  = &m_events;
 		sources.m_saves   = m_saves.c_str( );
-		sources.m_actions = { &start_map, &load, this };
+		sources.m_actions = { &start_map, &load, nullptr, this };
 		if( !m_screen.install( sources ) )
 			return false;
 

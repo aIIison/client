@@ -14,7 +14,8 @@ namespace p2sr {
 	// the coop lobby's way into the game: the match session the stock coop
 	// lobby runs on, driven without the stock lobby window
 	// (docs/re/coop_lobby.md). Hosting creates the session the game's own
-	// "play online" does (coop_challenge, a private Steam lobby); joining is
+	// "play online" does (a private Steam lobby), for a challenge mode
+	// chamber (coop_challenge) or the campaign (coop); joining is
 	// the call the game's own invite accept makes; Start is the session's
 	// own Start command, which loads the map for both players. The session
 	// talks to a stock partner exactly as the stock lobby would, so a
@@ -79,10 +80,10 @@ namespace p2sr {
 			return m_state;
 		}
 
-		// host a private coop session on map (a coop_challenge session), or
-		// change the map of the one this game hosts. false when it isn't
-		// connected, or this game is a guest.
-		bool host( const char* map );
+		// host a private coop session on map in mode, or change the map and
+		// mode of the one this game hosts. false when it isn't connected, or
+		// this game is a guest.
+		bool host( const char* map, lobby_mode_t mode );
 
 		// the host starts the map for both: the session's Start command.
 		// false unless this game hosts and the partner is ready.
@@ -112,6 +113,11 @@ namespace p2sr {
 		// the invites Steam announced since install, newest last.
 		std::size_t invites( lobby_invite_t* out, std::size_t capacity ) const;
 		void        forget_invite( std::uint64_t lobby ) noexcept;
+
+		// the KeyValues text host( ) hands the game: a new session's
+		// settings, or with update the change of the hosted one. false for a
+		// map that isn't one plain word. tests read it back with read_session.
+		static bool session_text( const char* map, lobby_mode_t mode, bool update, char* out, std::size_t size );
 
 		// reading a session's settings into state, without the game; tests
 		// call it with their own trees. system is the session's system
