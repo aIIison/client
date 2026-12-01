@@ -2,8 +2,8 @@
 # A finished challenge mode attempt never reaches the boards from a test run
 # and is saved only when it's legal (#326); the game pauses behind the
 # run-finished panel, the attempt's demo stops at the finish and Watch demo
-# plays it (#350). Runs tests/game/cm_finish.cfg
-# through scripts/game_test.ps1 with its own throwaway user data, then checks
+# plays it (#350). Runs tests/game/cm_finish.cfg and cm_finish_watch.cfg
+# through scripts/game_test.ps1 with their own throwaway user data, then checks
 # the run's console.log and that the player's own run history didn't change.
 # Exit code 0 when every check passed.
 #
@@ -27,23 +27,29 @@ function Get-StoreHash {
 }
 $storeBefore = Get-StoreHash
 
-$arguments = @{ Script = (Join-Path $PSScriptRoot 'cm_finish.cfg'); KeepData = $true; TimeoutSeconds = 420 }
-if ($Build) { $arguments.Build = $Build }
-if ($Game) { $arguments.Game = $Game }
-$output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
-$output | ForEach-Object { Write-Host $_ }
-if ($LASTEXITCODE -ne 0) {
-    Write-Host 'FAIL: the game test itself failed'
-    exit 1
-}
+# two game runs, each short: the finishes and the panel's Restart, Next and
+# Back (cm_finish.cfg), then Watch demo (cm_finish_watch.cfg). their
+# console logs are checked together.
+$lines = @()
+foreach ($script in 'cm_finish.cfg', 'cm_finish_watch.cfg') {
+    $arguments = @{ Script = (Join-Path $PSScriptRoot $script); KeepData = $true; TimeoutSeconds = 420 }
+    if ($Build) { $arguments.Build = $Build }
+    if ($Game) { $arguments.Game = $Game }
+    $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }
+    $output | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "FAIL: the game test itself failed ($script)"
+        exit 1
+    }
 
-$kept = $output | ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } | Where-Object Success | Select-Object -Last 1
-$console = Join-Path $kept.Groups[1].Value.Trim() 'logs/console.log'
-if (-not (Test-Path -LiteralPath $console)) {
-    Write-Host "FAIL: no console.log at $console"
-    exit 1
+    $kept = $output | ForEach-Object { [regex]::Match($_, 'user data kept in (.+)$') } | Where-Object Success | Select-Object -Last 1
+    $console = Join-Path $kept.Groups[1].Value.Trim() 'logs/console.log'
+    if (-not (Test-Path -LiteralPath $console)) {
+        Write-Host "FAIL: no console.log at $console"
+        exit 1
+    }
+    $lines += Get-Content -LiteralPath $console -Encoding UTF8
 }
-$lines = Get-Content -LiteralPath $console -Encoding UTF8
 
 $failed = $false
 function Test-Check([string]$name, [bool]$ok, [string]$detail) {
