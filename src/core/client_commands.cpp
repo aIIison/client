@@ -75,6 +75,15 @@ namespace p2sr {
 					UiBackend::instance( ).request_capture( ( g_client.m_user_data + "/logs/" + name + ".bmp" ).c_str( ), 0 );
 				console_print( ok ? "[p2sr] test capture: logs/%s.bmp\n" : "[p2sr] test capture: %s isn't a name of letters, digits, - and _\n", name );
 			} );
+		// p2sr_test_key <letter>: a press and release of a letter key posted
+		// to the game's window, so a game test shows a game bind running
+		// (tests/game/binds.cfg, #424) without anyone's keyboard or focus.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_key", "Press and let go of a letter key in the game's window (test mode only): p2sr_test_key <a-z>.", []( const sdk::CCommand& command ) {
+				const char* key = command.Arg( 1 );
+				const bool  ok  = key[ 0 ] && !key[ 1 ] && os::post_letter_key( UiBackend::instance( ).window( ), key[ 0 ] );
+				console_print( ok ? "[p2sr] test key: %s pressed\n" : "[p2sr] test key: %s couldn't be pressed (one letter, a to z; Windows only for now)\n", key );
+			} );
 		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
 		// game tests (tests/game/cm_browser.cfg).
 		client.m_engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.", []( const sdk::CCommand& command ) {

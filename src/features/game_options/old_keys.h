@@ -8,9 +8,11 @@
 
 // the client's own key settings from before the Binds page (#424). Each
 // gameplay action is now a console command the game's own bind runs, so a
-// key a player picked (or a default they kept) becomes that bind once: the
-// key is bound to the command when the game binds it to nothing else, then
-// the old setting is cleared for good. SettingsModel never lists them.
+// key a player picked (or a default they kept) becomes that bind once, then
+// the old setting is cleared for good. The key does what it did before:
+// the client's listener took it in a map before the game saw it, so its
+// game bind is replaced (R's swap_ss_input and F7's load quick in the stock
+// config). SettingsModel never lists them.
 namespace p2sr::game_options {
 	struct old_key_t {
 		const char*  m_setting;  // its name in config.ini
@@ -38,7 +40,8 @@ namespace p2sr::game_options {
 
 	// moves every old key setting that still holds a key into a game bind
 	// through sources' m_binding and m_command, and saves the config when
-	// one was cleared. once the game's startup config has run (the first
-	// frame), so its binds are known. returns how many binds it made.
+	// one was cleared. only once the game has run its config (which starts
+	// with unbindall): the client waits for the first level start. returns
+	// how many binds it made.
 	std::size_t move_old_keys( Config& config, const sources_t& sources );
 }

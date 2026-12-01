@@ -5,6 +5,7 @@
 #include "cm_maps.h"
 #include "console.h"
 #include "game_maps.h"
+#include "game_options/old_keys.h"
 #include "shell.h"
 #include "text.h"
 #include "version.h"
@@ -349,6 +350,20 @@ namespace p2sr {
 
 	void Client::level_started( const char* map ) {
 		remember_options( );
+		// the client's keys from before the Binds page become game binds
+		// once (#424). not on the first frame: the game runs its config,
+		// which starts with unbindall, a little later (a game run saw a
+		// bind made then wiped), and by a level start it surely has.
+		if( !m_old_keys_moved ) {
+			m_old_keys_moved = true;
+			game_options::sources_t binds{ };
+			binds.m_binding         = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
+			binds.m_command         = member_callback< &Client::run_command >;
+			binds.m_context         = this;
+			const std::size_t moved = game_options::move_old_keys( m_config, binds );
+			if( moved > 0 )
+				console_print( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the Binds page lists them)\n", static_cast< unsigned >( moved ) );
+		}
 		if( !m_start_map[ 0 ] )
 			return;
 

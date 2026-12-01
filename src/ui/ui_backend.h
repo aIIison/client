@@ -277,6 +277,11 @@ namespace p2sr {
 		// hidden game's frame rate swings from thousands to a handful.
 		void request_capture( const char* path, std::uint32_t delay_ms );
 
+		// the game's window (os/window.h), null before it is known.
+		void* window( ) const noexcept {
+			return m_window;
+		}
+
 		// the game tests' click check (#277): the next frame writes a report of
 		// the documents shown, top first, and, for every clickable element
 		// (data-event-click) of the open screen, what a click at its centre

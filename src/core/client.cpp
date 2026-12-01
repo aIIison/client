@@ -3,7 +3,6 @@
 #include "callback.h"
 #include "clock.h"
 #include "console.h"
-#include "game_options/old_keys.h"
 #include "store_schema.h"
 #include "text.h"
 #include "ui_backend.h"
@@ -458,13 +457,6 @@ namespace p2sr {
 		// hold_fov and hold_viewmodel_fov are known to be active. this is the
 		// first frame, once: the game's own startup config has run.
 		restore_options( );
-		// the client's keys from before the Binds page become game binds
-		// once (#424), now that the game's binds are known.
-		game_options::sources_t binds{ };
-		binds.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
-		binds.m_command = member_callback< &Client::run_command >;
-		binds.m_context = this;
-		game_options::move_old_keys( m_config, binds );
 	}
 
 	// p2sr_performance (Fixes): every performance row at once, so the fixes

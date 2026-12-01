@@ -26,8 +26,8 @@ Binds, which takes every key row from Controls (now the mouse only) plus Restart
 editor (`p2sr_trigger edit` and `zone`). `features/hotkeys/` and UiBackend's key listener are
 removed, and with them the `restart_key`, practice, trigger and `console_key` key settings and
 `p2sr_hotkey`. A key a player had in one of those settings (or its default: R for Restart, F7
-and F8 for the trigger editor) becomes the matching game bind once, on the first frame, when
-the game binds that key to nothing else (`game_options/old_keys.h`); Settings never lists a
+and F8 for the trigger editor) becomes the matching game bind once, at the first level start, replacing
+the key's game bind as the old listener overrode it in a map (`game_options/old_keys.h`); Settings never lists a
 client key setting. Mods' own key settings stay in their mod's section, since the mod API is
 append-only.
 

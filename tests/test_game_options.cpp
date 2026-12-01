@@ -767,12 +767,14 @@ namespace p2sr::tests {
 			return only_binds && keys > 13 && all && restart;
 		}
 
-		// #424: an old key setting becomes a game bind once: a key the game
-		// binds to nothing gets the command, a key in use keeps its bind,
-		// and every old setting is cleared, so the next start does nothing.
+		// #424: an old key setting becomes a game bind once, over what the
+		// game bound to the key (the old listener took it first), unless it
+		// runs the command already; every old setting is cleared, so the
+		// next start does nothing.
 		bool test_old_keys( ) {
-			fake_game_t game                           = sample_game( );
-			game.m_binds[ settings::key_named( "g" ) ] = "+mouse_menu";
+			fake_game_t game                            = sample_game( );
+			game.m_binds[ settings::key_named( "g" ) ]  = "+mouse_menu";
+			game.m_binds[ settings::key_named( "F8" ) ] = "say hi; p2sr_trigger zone";
 			Config config;
 			config.add( { "noclip_key", "client", "Practice", "Noclip", "An old key.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr } );
 			config.add( { "timescale_key", "client", "Practice", "Timescale", "An old key.", setting_type_t::key, 0.0, 0.0, 0.0, nullptr } );
@@ -781,11 +783,11 @@ namespace p2sr::tests {
 
 			const sources_t   sources = game.sources( );
 			const std::size_t made    = move_old_keys( config, sources );
-			// noclip on V, restart on its old default R, the trigger keys on F7
-			// and F8; G stays the game's.
+			// noclip on V, the timescale over G's +mouse_menu, restart on its
+			// old default R, the editor on F7; F8 runs its command already.
 			const bool bound = made == 4 && game.m_binds[ settings::key_named( "v" ) ] == "p2sr_practice noclip" && game.m_binds[ settings::key_named( "r" ) ] == "p2sr_restart" &&
-			                   game.m_binds[ settings::key_named( "F7" ) ] == "p2sr_trigger edit" && game.m_binds[ settings::key_named( "F8" ) ] == "p2sr_trigger zone" &&
-			                   game.m_binds[ settings::key_named( "g" ) ] == "+mouse_menu";
+			                   game.m_binds[ settings::key_named( "F7" ) ] == "p2sr_trigger edit" && game.m_binds[ settings::key_named( "F8" ) ] == "say hi; p2sr_trigger zone" &&
+			                   game.m_binds[ settings::key_named( "g" ) ] == "p2sr_practice timescale";
 			bool cleared = true;
 			for( const old_key_t& old : old_keys )
 				cleared = cleared && config.find( old.m_setting ) != invalid_setting && config.key( config.find( old.m_setting ) ) == settings::key_none;

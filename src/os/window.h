@@ -139,6 +139,13 @@ namespace p2sr::os {
 	// set. Only the running window changes, never a game file.
 	bool set_window_icon( void* window ) noexcept;
 
+	// for game tests only: a letter key's press and release (a to z) posted
+	// to the window the way the keyboard sends them, so a test shows a game
+	// bind running without the user's keyboard, cursor or focus. false for
+	// an invalid window or another character, and on Linux until it is
+	// ported.
+	bool post_letter_key( void* window, char letter ) noexcept;
+
 	// SDL2, which owns the game's window on Linux, read without its headers:
 	// these take the raw bytes of an SDL_Event (56 bytes in SDL2's stable
 	// ABI). They are portable so the tests run them on every OS.
