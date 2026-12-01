@@ -8,7 +8,6 @@ name: Release
 on:
   push:
     tags: ['v*']
-    branches: ['384-release-packages']  # TEMPORARY: one dry run before the workflow is on main
   workflow_dispatch:
     inputs:
       version:
