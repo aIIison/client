@@ -33,6 +33,15 @@ record"), and empty states are short sentences ending in a period. Showing and h
 formats for every screen, `components.rcss` holds the motion helpers (`.reveal`, `.swap`,
 `.appear`), `.text-field` and `.empty-state`, and docs/style.md has a UI section with the rules.
 The timer's own console and log lines keep their `-` for no time.
+### 2026-12-01 · maintainer · Undoing a patch never writes into an unloaded module
+**Decision:** the exit-crash fix is general, not one guard in the feature that crashed: no
+wrapped command, hook or patch is put back into a game module the game has already unloaded.
+It reuses the client's existing module lookup instead of a second unload tracker, and the client's
+shutdown order stays readable.
+**Means:** [#369](https://github.com/aIIison/client/issues/369): `ModuleWatch` in
+`memory/module.h` remembers the image a patch went into; `VmtHook`, `CallSitePatch`,
+`BytePatch` (and so `Detour`), `CommandWrap` and the console registry's flag restore skip the
+write once that image is gone. A unit test removes a hook and a patch from an unloaded library.
 
 ### 2026-12-01 · maintainer · Your PB is the faster of your board run and the local PB
 **Decision:** a PB the client stored locally is only used or shown when it beats the player's
