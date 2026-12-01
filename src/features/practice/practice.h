@@ -36,6 +36,10 @@ namespace p2sr::practice {
 	inline constexpr const char* savestate_save_key_setting{ "savestate_save_key" };
 	inline constexpr const char* savestate_load_key_setting{ "savestate_load_key" };
 	inline constexpr const char* savestate_slot_setting{ "savestate_slot" };
+	// #309: a loop between two of the map's split zones, picked in Settings.
+	inline constexpr const char* split_loop_key_setting{ "split_loop_key" };
+	inline constexpr const char* split_loop_start_setting{ "split_loop_start" };
+	inline constexpr const char* split_loop_end_setting{ "split_loop_end" };
 
 	using print_fn_t = void ( * )( void* context, const char* line );
 
@@ -83,6 +87,7 @@ namespace p2sr::practice {
 		// p2sr_timescale <0.1 to 10>
 		void timescale( int count, const char* const* arguments, print_fn_t print, void* context );
 		// p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop
+		// (a split name may be "first", or "next" for the end: see SplitZones)
 		void segment( int count, const char* const* arguments, print_fn_t print, void* context );
 
 		bool looping( ) const noexcept {
@@ -104,18 +109,26 @@ namespace p2sr::practice {
 		static void on_noclip_key( void* context );
 		static void on_timescale_key( void* context );
 		static void on_loop_key( void* context );
+		static void on_split_loop_key( void* context );
 		// a key's message: the console, and a toast the player sees.
 		static void key_say( void* context, const char* line );
 
 		// whether the tool may act now; says why not through print.
 		bool allowed( feature_t row, const char* tool, print_fn_t print, void* context ) const;
 		// sv_cheats on, remembering what to put back; false when it couldn't.
-		bool         cheats_on( print_fn_t print, void* context );
-		bool         save_bookmark( std::size_t slot, print_fn_t print, void* context );
-		bool         load_bookmark( std::size_t slot, print_fn_t print, void* context );
-		bool         save_savestate( std::size_t slot, print_fn_t print, void* context );
-		bool         load_savestate( std::size_t slot, print_fn_t print, void* context );
-		bool         start_segment( const segment_t& segment, print_fn_t print, void* context );
+		bool cheats_on( print_fn_t print, void* context );
+		bool save_bookmark( std::size_t slot, print_fn_t print, void* context );
+		bool load_bookmark( std::size_t slot, print_fn_t print, void* context );
+		bool save_savestate( std::size_t slot, print_fn_t print, void* context );
+		bool load_savestate( std::size_t slot, print_fn_t print, void* context );
+		// stop_control names the key that ends the loop, for the player.
+		bool start_segment( const segment_t& segment, const char* stop_control, print_fn_t print, void* context );
+		// the loop between the zone rules named start and end (or the
+		// SplitZones choices) of the map's split set.
+		bool start_split_segment( const char* start, const char* end, print_fn_t print, void* context );
+		// the map's split zones for the Loop start split and Loop end split
+		// choices; read from disk, so only on a map load or a key press.
+		void         refresh_zones( const char* map );
 		bool         to_segment_start( );
 		void         stop_segment( );
 		setting_id_t key_setting( const char* name, const char* label, const char* description );
@@ -134,5 +147,8 @@ namespace p2sr::practice {
 		setting_id_t       m_slot_setting{ invalid_setting };
 		setting_id_t       m_savestate_slot_setting{ invalid_setting };
 		setting_id_t       m_timescale_setting{ invalid_setting };
+		SplitZones         m_zones;
+		setting_id_t       m_loop_start_setting{ invalid_setting };
+		setting_id_t       m_loop_end_setting{ invalid_setting };
 	};
 }

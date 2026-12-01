@@ -58,6 +58,66 @@ namespace p2sr::practice {
 		return true;
 	}
 
+	bool pick_split_zones( const triggers::trigger_set_t& set, const char* start, const char* end, const triggers::rule_t*& first, const triggers::rule_t*& second ) noexcept {
+		first  = nullptr;
+		second = nullptr;
+		if( !start || !end )
+			return false;
+
+		// the start first: next_zone_choice for the end counts from it.
+		for( const triggers::rule_t& rule : set.m_rules ) {
+			if( !triggers::has_zone( rule.m_kind ) )
+				continue;
+
+			if( !first && ( std::strcmp( start, first_zone_choice ) == 0 || equal_without_case( rule.m_name.c_str( ), start ) ) )
+				first = &rule;
+			else if( first && !second && std::strcmp( end, next_zone_choice ) == 0 )
+				second = &rule;
+		}
+		if( !first )
+			return false;
+
+		if( !second ) {
+			for( const triggers::rule_t& rule : set.m_rules ) {
+				if( triggers::has_zone( rule.m_kind ) && ( std::strcmp( end, first_zone_choice ) == 0 || equal_without_case( rule.m_name.c_str( ), end ) ) ) {
+					second = &rule;
+					break;
+				}
+			}
+		}
+
+		return second && second != first;
+	}
+
+	SplitZones::SplitZones( )
+	    : m_lists{ std::make_unique< lists_t >( ) } {
+		clear( );
+	}
+
+	void SplitZones::clear( ) noexcept {
+		m_lists->m_start      = { };
+		m_lists->m_end        = { };
+		m_lists->m_start[ 0 ] = { first_zone_choice, "First split zone" };
+		m_lists->m_end[ 0 ]   = { next_zone_choice, "Next split zone" };
+		m_count               = 0;
+	}
+
+	void SplitZones::set( const triggers::trigger_set_t& set ) noexcept {
+		clear( );
+		for( const triggers::rule_t& rule : set.m_rules ) {
+			if( m_count == max_split_zones )
+				break;
+			if( !triggers::has_zone( rule.m_kind ) || rule.m_name.empty( ) || rule.m_name.size( ) >= split_zone_name_length )
+				continue;
+
+			char* name = m_lists->m_names[ m_count ];
+			copy_text( name, split_zone_name_length, rule.m_name );
+			++m_count;
+			m_lists->m_start[ m_count ] = { name, name };
+			m_lists->m_end[ m_count ]   = { name, name };
+		}
+	}
+
 	void Restore::remember( std::int32_t cheats, float timescale ) noexcept {
 		if( m_saved )
 			return;

@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · A loop between two split zones gets its own key and choices
+**Decision:** the last practice tool that still needed the console, a segment loop between two
+of the map's split zones, gets a control like the others, practice mode only.
+**Means:** [#309](https://github.com/aIIison/client/issues/309): *Settings → Client → Practice*
+has a *Loop between splits* key and two choices, *Loop start split* and *Loop end split*,
+listing the current map's split zones (read from its split set when a map loads in practice
+mode, or when the mode switches to practice). They default to *First split zone* and *Next
+split zone*, so the key alone loops between a map's first two zones. The key starts the loop or
+ends any running one; messages name these controls. `tests/game/practice_split_loop.cfg`
+checks it in a map.
+
 ### 2026-12-01 · maintainer · The ghost races the compared run, and looks like a player
 **Decision:** the ghost is always the run the splits compare against: the PB for the PB
 comparison, the WR's demo for the WR, the run picked on the Board tab for a board run. Best
