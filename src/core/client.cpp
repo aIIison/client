@@ -338,11 +338,15 @@ namespace p2sr {
 		// records each attempt with its splits in the store. its splits
 		// compare against what timer_compare picks; a board run (the WR or
 		// the run chosen on the Board tab, #304) comes from what the boards
-		// (installed later) know when an attempt starts.
+		// (installed later) know when an attempt starts, and again whenever
+		// its splits or path arrive (#356).
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 		timer_sources.m_config    = &m_config;
-		timer_sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity ) {
-			return static_cast< Client* >( context )->m_boards.board_run( map, comparison, ticks, splits, capacity );
+		timer_sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
+			return static_cast< Client* >( context )->m_boards.board_run( map, comparison, run );
+		};
+		timer_sources.m_board_revision = []( void* context ) {
+			return static_cast< Client* >( context )->m_boards.runs_revision( );
 		};
 		// an attempt counts only while run mode's badge is legal (#326);
 		// without run mode nothing vouches for it.

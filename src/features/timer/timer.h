@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 // the challenge mode timer: time in game ticks from the engine's events,
 // splits, comparison to the PB and to golds, sum of best. No UI; the HUD, the
@@ -80,7 +81,7 @@ namespace p2sr::timer {
 	enum class comparison_t : std::uint8_t {
 		personal_best,  // the PB run's splits and final time ("pb", the default)
 		best_segments,  // the golds added up split by split; the final is the sum of best ("best")
-		world_record,   // the WR on the chamber's board: its time, and its splits worked out from its demo ("wr")
+		world_record,   // the WR on the chamber's board: its time, and its splits from the boards or its demo ("wr")
 		board_run,      // a run chosen on the chamber's Board tab, the same way ("run")
 		count
 	};
@@ -102,8 +103,8 @@ namespace p2sr::timer {
 
 	// what a comparison is built from: the PB's splits and time, the golds
 	// (best segments in route order), and the board run compared against
-	// (the WR or a chosen run): its time and its splits worked out from its
-	// demo (#256, #304), when known.
+	// (the WR or a chosen run): its time and its splits, from the boards or
+	// worked out from its demo (#256, #304, #356), when known.
 	struct comparison_source_t {
 		const split_t* m_pb_splits;
 		std::size_t    m_pb_split_count;
@@ -114,6 +115,33 @@ namespace p2sr::timer {
 		const split_t* m_board_run_splits;
 		std::size_t    m_board_run_split_count;
 	};
+
+	// ---- pace against a compared run's path -----------------------------------
+
+	// where a compared run's player was, m_ticks into the run: from its
+	// demo, for a run whose splits can't be had (#356).
+	struct path_point_t {
+		std::int32_t m_ticks;
+		vector_t     m_position;  // feet, as player_state_t::m_position
+	};
+
+	// the most points a path keeps: a demo holds one every second tick, so
+	// this is over four minutes; a longer run keeps every few.
+	inline constexpr std::size_t max_path_points{ 8192 };
+
+	// how near (in units) a point of the path must be to count as where the
+	// player is on it.
+	inline constexpr float path_match_distance{ 160.0f };
+
+	// the point of a path the player at position is at: the nearest one
+	// within path_match_distance, looked for first in a window around the
+	// last match (hint), where points further along the path from it count
+	// as a little further away, so a place the route passes twice keeps the
+	// pass the player is on; then on the whole path. hint == count means no
+	// match yet. count when no point is near. never allocates.
+	std::size_t match_path( const path_point_t* path, std::size_t count, const vector_t& position, std::size_t hint ) noexcept;
+
+	// ---- what the splits compare against, built --------------------------------
 
 	// the splits (cumulative, route order) and final time an attempt is
 	// measured against. personal_best copies the PB. best_segments adds the
@@ -131,9 +159,10 @@ namespace p2sr::timer {
 	// an unknown id.
 	bool compare_command( Timer& timer, const char* id, char* line, std::size_t size );
 
-	// p2sr_compare without arguments: the comparison, its splits and final
-	// time, and the splits shown now, with the map: "[p2sr] compare: pb on
-	// sp_a1_intro3, 3 splits, final 9.41; this attempt 0 splits".
+	// p2sr_compare without arguments: the comparison, its splits, final
+	// time, path and pace, and the splits shown now, with the map:
+	// "[p2sr] compare: pb (PB) on sp_a1_intro3, 3 splits, final 9.41, path 0
+	// points, pace -; this attempt 0 splits".
 	std::size_t format_comparison( const Timer& timer, char* line, std::size_t size );
 
 	// the attempt's splits against the comparison's, for p2sr_compare:
@@ -157,6 +186,22 @@ namespace p2sr::timer {
 		bool         m_new_gold;  // this segment beat it
 	};
 
+	// the label of a compared board run: "AngerySnek (WR)", "Rex (#2)".
+	inline constexpr std::size_t max_compare_label{ 96 };
+
+	// a board run as timer_sources_t::m_board_run answers it. the timer
+	// sets the buffers and capacities; the boards fill the rest.
+	struct board_run_t {
+		std::int32_t  m_ticks;                       // its time; no_time when unknown
+		char          m_label[ max_compare_label ];  // who, and its place; "" when unknown
+		split_t*      m_splits;                      // its splits (cumulative), from the boards or its demo (#256, #304, #356)
+		std::size_t   m_split_capacity;
+		std::size_t   m_split_count;  // 0 while they aren't known
+		path_point_t* m_path;         // where it went, for a run without splits (#356)
+		std::size_t   m_path_capacity;
+		std::size_t   m_path_count;  // 0 without one
+	};
+
 	// what the timer does with the game; Timer::install takes it.
 	struct timer_sources_t {
 		Events* m_events;
@@ -178,11 +223,13 @@ namespace p2sr::timer {
 		std::uint32_t ( *m_not_legal )( void* context ){ };
 		// the board run a comparison measures against on a map, from what
 		// the boards know now: the WR for world_record, the run chosen on
-		// the Board tab for board_run. ticks is its time (no_time when
-		// unknown) and splits its splits (cumulative), worked out from its
-		// demo (#256, #304); returns the split count, 0 while they aren't
-		// known. asking never waits. null: board runs are unknown.
-		std::size_t ( *m_board_run )( void* context, const char* map, comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity ){ };
+		// the Board tab for board_run (board_run_t). false when there is
+		// none. asking never waits. null: board runs are unknown.
+		bool ( *m_board_run )( void* context, const char* map, comparison_t comparison, board_run_t& run ){ };
+		// bumped when what m_board_run answers may have changed (a run's
+		// splits arrived); the timer then asks again. null: asked only at
+		// an attempt's start and when the setting changes.
+		std::uint32_t ( *m_board_revision )( void* context ){ };
 		void* m_context{ };
 	};
 
@@ -285,6 +332,25 @@ namespace p2sr::timer {
 		// the final time it is measured against; no_time when unknown.
 		std::int32_t compare_ticks( ) const noexcept {
 			return m_compare_ticks;
+		}
+
+		// what it is, for the HUD: "PB", "Best segments", or the board run's
+		// runner and place ("AngerySnek (WR)", "Rex (#2)") once known.
+		const char* compare_label( ) const noexcept {
+			return m_compare_label;
+		}
+
+		// against a board run without splits (#356): how far behind (+) or
+		// ahead (-) of where that run was at the point of its path the player
+		// last passed, in ticks; no_time without a path or before the first
+		// point matched. worked out once per game tick while running.
+		std::int32_t pace( ) const noexcept {
+			return m_pace;
+		}
+
+		// the compared run's path; 0 points without one.
+		std::size_t compare_path_count( ) const noexcept {
+			return m_path_count;
 		}
 
 		// bumped whenever what the HUD shows changes without a split or a
@@ -399,7 +465,17 @@ namespace p2sr::timer {
 		std::array< split_t, max_store_splits > m_board_run_splits{ };  // load_comparison's input
 		std::size_t                             m_compare_split_count{ };
 		std::int32_t                            m_compare_ticks{ no_time };
+		char                                    m_compare_label[ max_compare_label ]{ "PB" };
 		std::uint32_t                           m_revision{ };
+		std::uint32_t                           m_board_revision{ };  // m_board_revision's answer at the last load
+
+		// the compared run's path (reserved at install, so loading one never
+		// allocates) and the pace against it.
+		std::vector< path_point_t > m_path;
+		std::size_t                 m_path_count{ };
+		std::size_t                 m_path_match{ };  // the last matched point; m_path_count for none
+		std::int32_t                m_pace_tick{ };   // the game tick the pace was last worked out on
+		std::int32_t                m_pace{ no_time };
 
 		std::array< live_split_t, max_store_splits > m_splits{ };
 		std::size_t                                  m_split_count{ };

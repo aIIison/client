@@ -84,6 +84,15 @@ namespace p2sr::leaderboard {
 	// the most changelog entries asked for per map.
 	inline constexpr std::int32_t max_changes{ 64 };
 
+	// one segment of a run's mtrigger splits as the new boards read them from
+	// its demo (#356): "<category> - <rule>", e.g. "Ricochet - Door Trigger",
+	// and the ticks from the split before (60 per second; they add up to the
+	// run's time).
+	struct segment_t {
+		char         m_name[ max_name ];
+		std::int32_t m_ticks;
+	};
+
 	// --- URLs ---
 
 	// base is the board's address without a trailing slash, e.g.
@@ -97,6 +106,9 @@ namespace p2sr::leaderboard {
 	// newest max_changes).
 	std::string scores_url( const char* base, const char* profile );
 	std::string changelog_url( const char* base, const char* profile, const char* map );
+
+	// a run's segments by its changelog id (the new boards only).
+	std::string segments_url( const char* base, std::int64_t changelog_id );
 
 	// the old boards; base is e.g. "https://board.portal2.sr".
 	std::string old_chamber_url( const char* base, const char* map );
@@ -116,6 +128,11 @@ namespace p2sr::leaderboard {
 	// newest first, as the board sends it; banned and unverified runs are
 	// left out, so they never count as a PB.
 	bool parse_changelog( const char* body, std::size_t size, std::vector< change_t >& out );
+
+	// /changelog/{id}/segments: run order, a segment's own splits in place
+	// of it when it lists them. "null" (the run's demo had no mtrigger data,
+	// or the boards haven't read it yet) is an answer: true, out empty.
+	bool parse_segments( const char* body, std::size_t size, std::vector< segment_t >& out );
 
 	// a board timestamp ("2026-06-12T17:42:44", UTC) in unix seconds; 0 when
 	// it isn't one.

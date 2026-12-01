@@ -469,8 +469,9 @@ namespace p2sr::boards {
 			return;
 
 		// a board run's splits the worker worked out.
-		while( m_reader.take( m_runs ) )
-			++m_revision;
+		run_key_t finished{ };
+		while( m_reader.take( m_runs, finished ) )
+			finish_run_job( finished );
 
 		board_result_t result;
 		while( source->take_result( result ) ) {
@@ -479,6 +480,11 @@ namespace p2sr::boards {
 					finish_download( result );
 				else if( result.m_id == m_run_download )
 					finish_run_download( result );
+				continue;
+			}
+			if( result.m_request == board_request_t::segments ) {
+				if( result.m_id == m_run_download )
+					finish_run_segments( result );
 				continue;
 			}
 			if( result.m_request == board_request_t::scores ) {

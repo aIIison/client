@@ -122,6 +122,10 @@ namespace p2sr::leaderboard {
 		return joined( base, std::string{ "/api/v1/changelog?profile_number=" } + profile + "&chamber=" + map + "&limit=" + std::to_string( max_changes ) );
 	}
 
+	std::string segments_url( const char* base, std::int64_t changelog_id ) {
+		return changelog_id > 0 ? joined( base, "/api/v1/changelog/" + std::to_string( changelog_id ) + "/segments" ) : std::string{ };
+	}
+
 	std::string old_chamber_url( const char* base, const char* map ) {
 		return digits_only( map ) ? joined( base, std::string{ "/chamber/" } + map + "/json" ) : std::string{ };
 	}
@@ -225,6 +229,47 @@ namespace p2sr::leaderboard {
 			copy_text( change.m_map, sizeof( change.m_map ), map );
 			copy_text( change.m_timestamp, sizeof( change.m_timestamp ), json::text( item, "timestamp" ) );
 			out.push_back( change );
+		}
+
+		return true;
+	}
+
+	bool parse_segments( const char* body, std::size_t size, std::vector< segment_t >& out ) {
+		out.clear( );
+		json::value_t root;
+		if( !json::parse( body, size, root ) )
+			return false;
+		if( root.m_type == json::type_t::null )
+			return true;
+		if( root.m_type != json::type_t::array )
+			return false;
+
+		const auto add = [ &out ]( const json::value_t& item ) {
+			segment_t segment{ };
+			segment.m_ticks = static_cast< std::int32_t >( json::integer( item, "ticks", -1 ) );
+			copy_text( segment.m_name, sizeof( segment.m_name ), json::text( item, "name" ) );
+			if( segment.m_ticks < 0 || segment.m_name[ 0 ] == '\0' )
+				return false;
+
+			out.push_back( segment );
+			return true;
+		};
+
+		// a segment that groups several splits lists them; their ticks add
+		// up to its own. a segment that can't be read spoils the cumulative
+		// times after it, so none are kept.
+		for( const json::value_t& item : root.m_items ) {
+			const json::value_t* splits = json::member( item, "splits" );
+			bool                 read   = true;
+			if( splits && splits->m_type == json::type_t::array && splits->m_items.size( ) > 1 )
+				for( const json::value_t& split : splits->m_items )
+					read = read && add( split );
+			else
+				read = add( item );
+			if( !read ) {
+				out.clear( );
+				return false;
+			}
 		}
 
 		return true;

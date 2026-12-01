@@ -600,8 +600,15 @@ namespace p2sr::hud {
 			push( "delta_ahead" );
 			push( "delta_behind" );
 
-			std::snprintf( m_comparison, sizeof( m_comparison ), "vs %s", timer::comparison_short_label( timer.comparison( ) ) );
+			// what is compared and its final time: "vs AngerySnek (WR) 16.31".
+			char target[ 16 ];
+			timer::format_time( timer.compare_ticks( ), target, sizeof( target ), timer.interval_per_tick( ) );
+			if( timer.compare_ticks( ) == no_time )
+				std::snprintf( m_comparison, sizeof( m_comparison ), "vs %s", timer.compare_label( ) );
+			else
+				std::snprintf( m_comparison, sizeof( m_comparison ), "vs %s %s", timer.compare_label( ), target );
 			push( "comparison" );
+			m_last_pace = no_time;
 
 			// the partner's pace under it, at the same split; pushed only while
 			// shown or just hidden, so without a partner it costs nothing.
@@ -613,6 +620,19 @@ namespace p2sr::hud {
 				push( "partner_ahead" );
 				push( "partner_behind" );
 			}
+		}
+
+		// against a board run without splits, the pace stands in for the
+		// split delta while running (#356): formatted only when it moves.
+		const std::int32_t pace = timer.state( ) == timer::timer_state_t::running ? timer.pace( ) : no_time;
+		if( pace != no_time && pace != m_last_pace ) {
+			m_last_pace = pace;
+			timer::format_delta( pace, m_delta, sizeof( m_delta ), timer.interval_per_tick( ) );
+			m_delta_ahead  = pace < 0;
+			m_delta_behind = pace > 0;
+			push( "delta" );
+			push( "delta_ahead" );
+			push( "delta_behind" );
 		}
 
 		// the time changes every tick while running; formatted only then.

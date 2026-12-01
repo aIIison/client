@@ -579,9 +579,9 @@ namespace p2sr::tests {
 				// the boards' WR is m_world_record, without splits.
 				timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
 				timer_sources.m_config    = &m_config;
-				timer_sources.m_board_run = []( void* context, const char*, timer::comparison_t, std::int32_t& ticks, split_t*, std::size_t ) -> std::size_t {
-					ticks = static_cast< hud_rig_t* >( context )->m_world_record;
-					return 0;
+				timer_sources.m_board_run = []( void* context, const char*, timer::comparison_t, timer::board_run_t& run ) {
+					run.m_ticks = static_cast< hud_rig_t* >( context )->m_world_record;
+					return true;
 				};
 				timer_sources.m_context = this;
 				if( !m_attempts.install( { &m_events, &m_timer } ) || !m_timer.install( timer_sources ) || !m_hud.install( sources ) )
@@ -695,7 +695,7 @@ namespace p2sr::tests {
 			// best segments: Entry 1.66, Button 1.66 + 3.05 = 4.71, Exit 9.11.
 			// Button's segment (2.95) beats its gold, Entry's doesn't.
 			const hud::split_row_t* rows = rig.m_hud.splits( );
-			const bool              best = std::strcmp( rig.m_hud.comparison_text( ), "vs Best segments" ) == 0 && rig.m_hud.split_count( ) == 3 &&
+			const bool              best = std::strcmp( rig.m_hud.comparison_text( ), "vs Best segments 9.11" ) == 0 && rig.m_hud.split_count( ) == 3 &&
 			                  std::strcmp( rows[ 0 ].m_delta, "+0.25" ) == 0 && rows[ 0 ].m_behind && !rows[ 0 ].m_gold && std::strcmp( rows[ 1 ].m_delta, "+0.15" ) == 0 &&
 			                  rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "9.11" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "+0.15" ) == 0;
 
@@ -707,7 +707,7 @@ namespace p2sr::tests {
 			// switched to the WR mid-attempt: no split times, so "-".
 			rig.m_timer.set_comparison( timer::comparison_t::world_record );
 			rig.frame( );
-			const bool world = std::strcmp( rig.m_hud.comparison_text( ), "vs WR" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "-" ) == 0 && !rows[ 0 ].m_ahead && !rows[ 0 ].m_behind &&
+			const bool world = std::strcmp( rig.m_hud.comparison_text( ), "vs WR 9.00" ) == 0 && std::strcmp( rows[ 0 ].m_delta, "-" ) == 0 && !rows[ 0 ].m_ahead && !rows[ 0 ].m_behind &&
 			                   rows[ 1 ].m_gold && std::strcmp( rows[ 2 ].m_delta, "-" ) == 0 && rig.m_hud.delta_text( )[ 0 ] == '\0';
 
 			// the finish compares against the WR's time: 9.33 against 9.00.
@@ -718,7 +718,7 @@ namespace p2sr::tests {
 			// and against the PB's (9.41) once switched back.
 			rig.m_timer.set_comparison( timer::comparison_t::personal_best );
 			rig.frame( );
-			const bool personal = std::strcmp( rig.m_hud.comparison_text( ), "vs PB" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
+			const bool personal = std::strcmp( rig.m_hud.comparison_text( ), "vs PB 9.41" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
 			                      std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 && rows[ 0 ].m_ahead;
 			if( !( best && idle && world && finished && personal ) )
 				std::printf( "  best=%d idle=%d world=%d finished=%d personal=%d label=%s delta=%s rows=%s %s %s\n", best, idle, world, finished, personal, rig.m_hud.comparison_text( ),
