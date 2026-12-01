@@ -13,6 +13,7 @@
 #include "load_progress.h"
 #include "load_screen_delays.h"
 #include "load_trace.h"
+#include "load_uncap.h"
 #include "occlusion_skip.h"
 #include "partner_view.h"
 #include "portal2_context.h"
@@ -186,6 +187,7 @@ namespace p2sr {
 
 		LoadScreenDelays m_load_screen_delays;
 		LoadProgress     m_load_progress;
+		LoadUncap        m_load_uncap;  // fps_max during loads (#355)
 
 		// the game's cl_fov and cl_viewmodelfov resets on every load (#210, #248).
 		HoldFov m_hold_fov;
