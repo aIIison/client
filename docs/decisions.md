@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Modpacks load in runs too
+**Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
+Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved
+client features have: the badge says not verified while modpacks are on, and attempts still
+count, as with the performance fixes. This reverses the "practice only" part of the entry below.
+**Means:** [#415](https://github.com/aIIison/client/issues/415): the `modpacks` row in
+`core/feature_table.h` is `pending_approval` instead of `practice_only` (a run status change the
+maintainer asked for directly, outside a `contract` issue); `run_mode::counting_reasons` already
+leaves that status out of what stops an attempt counting. The Modpacks page's "In runs" row and
+`docs/re/modpacks.md` ("Run mode") say so. The badge's reason still reads "Performance fixes: not
+verified", the text every `pending_approval` row shares.
+
 ### 2026-12-01 · maintainer · Coop level timing approved; run mode follows the speedrun rules
 **Decision:** two calls. First, the contract change for coop level timing (#392) is approved:
 two events are appended for the moment a coop level's players get their screens back and the

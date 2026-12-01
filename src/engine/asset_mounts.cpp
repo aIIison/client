@@ -26,7 +26,7 @@ namespace p2sr {
 		       signatures.material_system_reload_files_slot;
 	}
 
-	bool AssetMounts::install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, const game::engine_signatures_t& signatures ) {
+	bool AssetMounts::install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar, const game::engine_signatures_t& signatures ) {
 		if( installed( ) )
 			return true;
 		if( !file_system || !material_system || !supported( signatures ) )
@@ -38,6 +38,7 @@ namespace p2sr {
 		m_reload_files_slot = signatures.material_system_reload_files_slot;
 		m_material_system   = material_system;
 		m_file_system       = file_system;
+		m_models.install( cvar, signatures );
 		return true;
 	}
 
@@ -48,6 +49,7 @@ namespace p2sr {
 				call_virtual< void, const char* >( m_file_system, m_remove_vpk_slot, base.c_str( ) );
 		}
 		m_mounted.clear( );
+		m_models.remove( );
 		m_file_system     = nullptr;
 		m_material_system = nullptr;
 	}
@@ -99,6 +101,10 @@ namespace p2sr {
 
 		m_material_system->ReloadMaterials( nullptr );
 		m_material_system->ReloadTextures( );
+	}
+
+	bool AssetMounts::reload_models( ) {
+		return m_file_system && m_models.reload( );
 	}
 
 }

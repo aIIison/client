@@ -17,10 +17,11 @@ namespace p2sr {
 // modpacks (#230, docs/re/modpacks.md): folders in <user data>/modpacks/ with
 // loose files in the game's layout or VPKs, mounted while the game runs in
 // the player's order, first wins, over the game's own files and its DLC.
-// a modpack's loose materials are built into a VPK in the client's cache
-// (the engine reads every VPK before any folder), its own VPKs are mounted
-// where they are; nothing is written into the game folder or the modpack.
-// a change reloads only the materials and textures whose file changed.
+// a modpack's loose materials and models are built into a VPK in the
+// client's cache (the engine reads every VPK before any folder), its own
+// VPKs are mounted where they are; nothing is written into the game folder
+// or the modpack. a change reloads only the materials and textures whose
+// file changed, and every loaded model when a model's file changed (#415).
 //
 // the folders are read and the VPKs built on a worker; the game thread
 // mounts between frames, never while a load runs. a modpack's own VPK may
@@ -59,7 +60,7 @@ namespace p2sr::modpacks {
 		// game when it goes (it goes first).
 		void remove( );
 
-		// the feature row is active (on, and in Practice mode): mounts the
+		// the feature row is active (on and available, in either mode): mounts the
 		// enabled modpacks, or takes them all out.
 		void set_enabled( bool active );
 
@@ -101,9 +102,12 @@ namespace p2sr::modpacks {
 		void start_scan( );
 		void finish_scan( );
 		// false while it has to wait: a load runs, the engine isn't up, or
-		// a modpack's own VPK would come out of a loaded map.
+		// a modpack's own VPK would come out of a loaded map, or a model
+		// would change under one without the engine's model reload.
 		bool try_apply( const game_state_t& state );
 		void apply( AssetMounts& mounts );
+		// what the engine should have next, and what that changes.
+		void set_plan( std::vector< mount_t > plan );
 		void save_order( );
 		void listen( );
 		void changed( );
@@ -114,6 +118,7 @@ namespace p2sr::modpacks {
 		std::vector< pack_info_t >  m_packs;
 		std::vector< mount_t >      m_mounted;  // what the engine has, first wins
 		std::vector< mount_t >      m_plan;     // what it should have
+		changes_t                   m_changes;  // what the plan changes
 		std::uint32_t               m_generation{ };
 		std::string                 m_state;
 		bool                        m_installed{ };

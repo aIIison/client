@@ -99,7 +99,6 @@ namespace p2sr {
 		if( feature_available( feature_t::modpacks ) ) {
 			modpacks::page_sources_t modpacks{ };
 			modpacks.m_ui         = &m_ui;
-			modpacks.m_events     = &m_events;
 			modpacks.m_settings   = &m_settings;
 			modpacks.m_modpacks   = &m_modpacks;
 			modpacks.m_context    = this;
@@ -109,8 +108,6 @@ namespace p2sr {
 					return nullptr;
 				if( !client.feature_available( feature_t::modpacks ) )
 					return "Modpacks aren't available: the client's status lists why.";
-				if( client.mode( ) == run_mode_t::run && client.m_features[ static_cast< std::size_t >( feature_t::modpacks ) ] )
-					return "Off in Run mode: modpacks load in Practice mode.";
 				return "Modpacks are switched off for this client.";
 			};
 			require( m_modpacks_page.install( modpacks ), "the Modpacks page couldn't start: the UI refused its document or data" );
