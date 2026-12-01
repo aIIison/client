@@ -128,12 +128,16 @@ namespace p2sr::demos {
 		// false before install or for a name that isn't a file in that folder.
 		bool delete_demo( const char* file );
 
-		// the attempt that just finished, now instead of at the restart or
-		// the level's end: its demo stops and moves into the demos folder
-		// under its final name, so it can be watched at once (the
-		// run-finished panel's Watch demo, #326). waits for the move. the
-		// demo's path, or empty when no finished attempt is being recorded.
-		std::string finish_now( );
+		// the demo of the attempt finished in this map: a finished attempt's
+		// recording stops at the game's finish (cm_timer_stop) and moves
+		// into the demos folder under its final name, so the run-finished
+		// panel's Watch demo (#326, #350) plays it at once. its path, or
+		// empty when no finished attempt was recorded since the map (or the
+		// attempt) started. the move runs on the worker: flush( ) before
+		// opening the file.
+		const std::string& finished_demo( ) const noexcept {
+			return m_finished;
+		}
 
 	private:
 		// the demo's final path.
@@ -154,7 +158,7 @@ namespace p2sr::demos {
 		std::string     m_name;                // what the recorder records under
 		std::string     m_map;
 		std::int64_t    m_started_at{ };
-		std::int32_t    m_finished_ticks{ -1 };
+		std::string     m_finished;  // finished_demo( )
 		std::int32_t    m_previous_pb{ no_time };
 		float           m_interval{ default_interval_per_tick };
 

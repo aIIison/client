@@ -205,15 +205,6 @@ namespace p2sr::demos {
 
 	// the attempt ended: stop, move the file into the demos folder under its
 	// final name on the worker, index it and prune.
-	std::string Demos::finish_now( ) {
-		if( !m_recording || m_finished_ticks < 0 )
-			return { };
-
-		std::string path = finish( m_finished_ticks );
-		flush( );
-		return path;
-	}
-
 	std::string Demos::finish( std::int32_t ticks ) {
 		m_recording = false;
 		m_sources.m_recorder->stop( );
@@ -284,13 +275,13 @@ namespace p2sr::demos {
 
 	void Demos::on_level_start( void* context, const level_start_event_t& event ) {
 		auto* demos = static_cast< Demos* >( context );
+		demos->m_finished.clear( );
 		if( !demos->m_enabled || demos->m_recording || demos->m_other_recording || !demos->m_sources.m_recorder || !event.m_map || !event.m_map[ 0 ] )
 			return;
 
 		demos->m_map            = event.m_map;
-		demos->m_started_at     = demos->m_sources.m_unix_time( );
-		demos->m_finished_ticks = -1;
-		demos->m_name           = "p2sr_" + demos->m_map;
+		demos->m_started_at = demos->m_sources.m_unix_time( );
+		demos->m_name       = "p2sr_" + demos->m_map;
 
 		// the PB before this attempt decides whether it becomes one.
 		demos->m_previous_pb = no_time;
@@ -301,22 +292,29 @@ namespace p2sr::demos {
 		demos->m_recording = demos->m_sources.m_recorder->start( demos->m_name.c_str( ) );
 	}
 
+	// a finished attempt's demo ends at the finish, not at the restart or
+	// the level's end: nothing after it (the run-finished panel, the
+	// player walking around) is recorded, and Watch demo has the file at
+	// once (#350). an attempt that ends without finishing is a reset, filed
+	// at the restart or the level's end.
 	void Demos::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
 		auto* demos = static_cast< Demos* >( context );
 		if( demos->m_recording && event.m_finished )
-			demos->m_finished_ticks = event.m_ticks;
+			demos->m_finished = demos->finish( event.m_ticks );
 	}
 
 	void Demos::on_restart( void* context, const restart_event_t& ) {
 		auto* demos = static_cast< Demos* >( context );
+		demos->m_finished.clear( );
 		if( demos->m_recording )
-			demos->finish( demos->m_finished_ticks );
+			demos->finish( -1 );
 	}
 
 	void Demos::on_level_end( void* context, const level_end_event_t& ) {
 		auto* demos = static_cast< Demos* >( context );
+		demos->m_finished.clear( );
 		if( demos->m_recording )
-			demos->finish( demos->m_finished_ticks );
+			demos->finish( -1 );
 	}
 
 	bool Demos::delete_demo( const char* file ) {

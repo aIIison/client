@@ -159,17 +159,22 @@ namespace p2sr::tests {
                                                                          return g_clock;
                                                                      } } );
 
-			// a finished attempt: recorded, moved out under its final name, a PB.
+			// a finished attempt: recorded, stopped at the finish itself (#350),
+			// moved out under its final name, a PB, and what Watch demo plays;
+			// the level's end that follows records nothing more.
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-			const bool started = demos.recording( ) && recorder.m_starts == 1;
+			const bool started = demos.recording( ) && recorder.m_starts == 1 && demos.finished_demo( ).empty( );
 			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
+			const fs::path       first   = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
+			demos.flush( );
+			const std::string    watched = demos.finished_demo( );
+			const bool           at_stop = !demos.recording( ) && recorder.m_stops == 1 && fs::u8path( watched ) == first && fs::exists( first );
+			demos::demo_header_t header{ };
+			ok = ok && started && at_stop && !fs::exists( root / "game" / "p2sr_sp_a1_intro2.dem" ) && demos::read_header( first.u8string( ), header ) && header.m_ticks == 565;
 			events.dispatch( level_end_event_t{ "sp_a1_intro2", 700 } );
 			demos.flush( );
-			const fs::path       first = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
-			demos::demo_header_t header{ };
-			ok = ok && started && !demos.recording( ) && fs::exists( first ) && !fs::exists( root / "game" / "p2sr_sp_a1_intro2.dem" ) && demos::read_header( first.u8string( ), header ) &&
-			     header.m_ticks == 565;
+			ok = ok && recorder.m_stops == 1 && fs::exists( first ) && demos.finished_demo( ).empty( );
 
 			// three resets, a second apart: with two non-PB demos kept, the oldest reset goes.
 			for( int attempt = 0; attempt < 3; ++attempt ) {
@@ -210,6 +215,52 @@ namespace p2sr::tests {
 			return ok && pruned && indexed && coexist && disabled;
 		}
 
+		std::int64_t g_finish_clock{ };
+
+		// Watch demo plays the finished attempt's own file (#350): the one
+		// filed at its finish, never an older attempt's, and nothing once a
+		// restart or a new map began another attempt; a reset stopping the
+		// game's timer files nothing early.
+		bool test_finished_demo( ) {
+			const TempFolder folder{ "demos_finished" };
+			const fs::path   root = fs::u8path( folder.path( ) );
+			std::error_code  error;
+			fs::create_directories( root / "game", error );
+			const std::string user = root.u8string( );
+
+			Events       events;
+			FakeRecorder recorder( root / "game" );
+			demos::Demos demos;
+			g_finish_clock = 1700000000;
+			bool ok        = demos.install( { &events, nullptr, &recorder, user + "/demos", 0, []( ) {
+                                          return g_finish_clock;
+                                      } } );
+
+			// a reset: the game's timer stops unfinished, the demo keeps recording.
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			events.dispatch( cm_timer_stop_event_t{ 300, 200, false } );
+			ok = ok && demos.recording( ) && recorder.m_stops == 0 && demos.finished_demo( ).empty( );
+			events.dispatch( restart_event_t{ "sp_a1_intro2", 310 } );
+
+			// the next attempt finishes: its file, under its own start time.
+			++g_finish_clock;
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
+			demos.flush( );
+			const fs::path finished = root / "demos" / "sp_a1_intro2_20231114-221321_9-41.dem";
+			ok                      = ok && !demos.recording( ) && recorder.m_stops == 2 && fs::u8path( demos.finished_demo( ) ) == finished && fs::exists( finished );
+
+			// Restart on the panel: a new attempt, nothing to watch until it finishes.
+			events.dispatch( restart_event_t{ "sp_a1_intro2", 700 } );
+			ok = ok && demos.finished_demo( ).empty( ) && recorder.m_stops == 2;
+			++g_finish_clock;
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			ok = ok && demos.recording( ) && demos.finished_demo( ).empty( );
+
+			demos.remove( );
+			return ok;
+		}
+
 		// the setting is added on first use, read as set, and rejects nothing it should keep.
 		bool test_keep_setting( ) {
 			Config             config;
@@ -225,6 +276,7 @@ namespace p2sr::tests {
 		    { "demos positions", test_positions },
 		    { "demos prune", test_prune },
 		    { "demos recording", test_recording },
+		    { "demos finished demo", test_finished_demo },
 		    { "demos keep setting", test_keep_setting },
 		};
 	}

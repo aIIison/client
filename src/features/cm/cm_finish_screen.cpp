@@ -86,6 +86,7 @@ namespace p2sr::cm {
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
+		m_holding   = false;
 		m_leaving   = false;
 		m_sources   = { };
 	}
@@ -122,12 +123,31 @@ namespace p2sr::cm {
 
 		// the map ending or loading closes it, so it watches frames only while open.
 		m_open = show_screen( *m_sources.m_ui, m_sources.m_events, screen_id, &on_frame, this );
-		return m_open;
+		if( !m_open )
+			return false;
+
+		// the game pauses behind it, as behind the stock scoreboard.
+		const finish_actions_t& actions = m_sources.m_actions;
+		m_holding                       = actions.m_pause && actions.m_pause( actions.m_context );
+		m_pause_seen                    = false;
+		return true;
 	}
 
+	// closed by the player or an action: the game runs again.
 	void CmFinishScreen::close( ) {
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
+		resume( );
+	}
+
+	void CmFinishScreen::resume( ) {
+		if( !m_holding )
+			return;
+
+		m_holding                       = false;
+		const finish_actions_t& actions = m_sources.m_actions;
+		if( actions.m_resume )
+			actions.m_resume( actions.m_context );
 	}
 
 	void CmFinishScreen::publish( ) {
@@ -251,10 +271,27 @@ namespace p2sr::cm {
 		}
 	}
 
-	// only while open: the map ending or loading closes it.
+	// only while open: the map ending or loading closes it, and so does its
+	// pause ending without it (a second Esc the engine took): either way
+	// there is nothing left to unpause.
 	void CmFinishScreen::on_frame( void* context, const frame_event_t& event ) {
-		if( !map_started( event ) )
-			static_cast< CmFinishScreen* >( context )->close( );
+		auto*                   screen  = static_cast< CmFinishScreen* >( context );
+		const finish_actions_t& actions = screen->m_sources.m_actions;
+		if( !map_started( event ) ) {
+			screen->m_holding = false;
+			screen->close( );
+			return;
+		}
+		if( !screen->m_holding || !actions.m_paused )
+			return;
+
+		const bool paused = actions.m_paused( actions.m_context );
+		if( paused )
+			screen->m_pause_seen = true;
+		else if( screen->m_pause_seen ) {
+			screen->m_holding = false;
+			screen->close( );
+		}
 	}
 
 	// after Next chamber or Back: a frame after the game reached its menu,

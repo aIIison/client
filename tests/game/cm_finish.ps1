@@ -1,6 +1,8 @@
 #!/usr/bin/env pwsh
 # A finished challenge mode attempt never reaches the boards from a test run
-# and is saved only when it's legal (#326). Runs tests/game/cm_finish.cfg
+# and is saved only when it's legal (#326); the game pauses behind the
+# run-finished panel, the attempt's demo stops at the finish and Watch demo
+# plays it (#350). Runs tests/game/cm_finish.cfg
 # through scripts/game_test.ps1 with its own throwaway user data, then checks
 # the run's console.log and that the player's own run history didn't change.
 # Exit code 0 when every check passed.
@@ -72,6 +74,45 @@ $sessionless = @($lines | Where-Object { $_ -match 'NO GAME SESSION' })
 Test-Check 'every chamber had the game''s challenge mode session' ($sessionless.Count -eq 0) "$($sessionless.Count) loads without one"
 $browser = @($lines | Where-Object { $_ -match 'ui probe +challenge_mode isn''t open' })
 Test-Check 'Back to chamber list opened the browser' ($browser.Count -eq 0) 'the browser wasn''t open'
+
+# the game paused behind the panel the stock way, and ran again after Restart (#350).
+$pauseLines = @($lines | Where-Object { $_ -match 'pause menu: (open|closed), game (paused|running), game ui (up|down)' })
+$pausedBehind = @($pauseLines | Where-Object { $_ -match 'pause menu: closed, game paused, game ui up' })
+Test-Check 'the game paused behind the panel after every finish' ($pausedBehind.Count -ge 3) ($pauseLines -join ' | ')
+$running = @($pauseLines | Where-Object { $_ -match 'pause menu: closed, game running' })
+Test-Check 'the game ran again after Restart' ($running.Count -ge 1) ($pauseLines -join ' | ')
+
+# each finished attempt's demo stopped at the finish: the engine's "Completed
+# demo" comes before the panel's line, not after it.
+$stoppedAtFinish = $true
+$lastRecording = ''
+foreach ($line in $lines) {
+    if ($line -match '^Recording to ') { $lastRecording = 'recording' }
+    elseif ($line -match '^Completed demo') { $lastRecording = 'completed' }
+    elseif ($line -match 'run finished: [^w]' -and $lastRecording -ne 'completed') { $stoppedAtFinish = $false }
+}
+Test-Check 'every finished attempt''s demo stopped at the finish' $stoppedAtFinish 'a demo was still recording when the panel opened'
+
+# Watch demo played the finished attempt's own file, complete and in the demos folder.
+$watch = $lines | ForEach-Object { [regex]::Match($_, 'run finished: watch demo plays: (.+)$') } | Where-Object Success | Select-Object -Last 1
+$watchOk = $false
+$watchDetail = 'no "watch demo plays" line'
+if ($watch) {
+    $demoPath = $watch.Groups[1].Value.Trim()
+    $demoName = Split-Path -Leaf $demoPath
+    $inFolder = (Split-Path -Leaf (Split-Path -Parent $demoPath)) -eq 'demos'
+    $ticks = 0
+    if (Test-Path -LiteralPath $demoPath) {
+        # the header's playback ticks (after the magic, two ints, four
+        # 260-byte strings and the playback time) are written when it stops.
+        $bytes = [IO.File]::ReadAllBytes($demoPath)
+        if ($bytes.Length -gt 1064) { $ticks = [BitConverter]::ToInt32($bytes, 1060) }
+    }
+    $played = @($lines | Where-Object { $_ -match '^Playing demo from ' -and $_.Contains($demoName) })
+    $watchOk = $inFolder -and $ticks -gt 0 -and $played.Count -ge 1
+    $watchDetail = "$demoPath, in demos: $inFolder, ticks: $ticks, playdemo lines: $($played.Count)"
+}
+Test-Check 'Watch demo played the finished attempt''s complete demo' $watchOk $watchDetail
 
 $storeAfter = Get-StoreHash
 Test-Check "the player's run history is unchanged" ($storeBefore -eq $storeAfter) 'history.db changed during the run'
