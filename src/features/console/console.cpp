@@ -15,11 +15,15 @@ namespace p2sr::console {
 		// RmlUi's key identifiers the console reads beyond ui_key's.
 		constexpr std::int32_t key_backspace{ 69 };
 		constexpr std::int32_t key_l{ ui_key::a + ( 'l' - 'a' ) };
-		constexpr std::int32_t key_v{ ui_key::a + ( 'v' - 'a' ) };
 		constexpr std::int32_t key_insert{ 98 };
 
-		// the right mouse button, as RmlUi numbers it.
+		// mouse buttons, as RmlUi numbers them.
+		constexpr std::int32_t left_button{ 0 };
 		constexpr std::int32_t right_button{ 1 };
+
+		// the console's height setting's bounds, in percent of the screen.
+		constexpr std::int32_t min_height{ 20 };
+		constexpr std::int32_t max_height{ 90 };
 
 		// lines a wheel notch moves.
 		constexpr float wheel_lines{ 3.0f };
@@ -35,9 +39,14 @@ namespace p2sr::console {
 			copy_text( out, capacity, help.data( ), end == std::string::npos ? help.size( ) : end );
 		}
 
-		void split_at_caret( const LineEditor& editor, char* before, char* after, std::size_t capacity ) {
-			copy_text( before, capacity, editor.text( ), editor.caret( ) );
-			copy_text( after, capacity, editor.text( ) + editor.caret( ) );
+		// a whole number event argument that can't be negative.
+		bool argument_size( const char* const* arguments, std::size_t count, std::size_t& value, std::size_t index ) noexcept {
+			std::int32_t number{ };
+			if( !argument_number( arguments, count, number, index ) || number < 0 )
+				return false;
+
+			value = static_cast< std::size_t >( number );
+			return true;
 		}
 	}
 
@@ -65,6 +74,20 @@ namespace p2sr::console {
 				key.m_default     = settings::key_none;
 				m_key_setting     = config.add( key );
 			}
+			m_height_setting = config.find( height_setting );
+			if( m_height_setting == invalid_setting ) {
+				setting_info_t height{ };
+				height.m_name        = height_setting;
+				height.m_owner       = "client";
+				height.m_section     = "Console";
+				height.m_label       = "Console height";
+				height.m_description = "How far down the screen the console reaches, in percent; the game stays in view below it.";
+				height.m_type        = setting_type_t::integer;
+				height.m_default     = default_height;
+				height.m_minimum     = min_height;
+				height.m_maximum     = max_height;
+				m_height_setting     = config.add( height );
+			}
 		}
 
 		Ui& ui  = *m_sources.m_ui;
@@ -73,7 +96,9 @@ namespace p2sr::console {
 			return false;
 
 		const ui_field_t row_fields[]{
-		    { "text", ui_value_t::text, offsetof( row_t, m_text ), sizeof( row_t::m_text ) },
+		    { "before", ui_value_t::text, offsetof( row_t, m_before ), sizeof( row_t::m_before ) },
+		    { "marked", ui_value_t::text, offsetof( row_t, m_marked ), sizeof( row_t::m_marked ) },
+		    { "after", ui_value_t::text, offsetof( row_t, m_after ), sizeof( row_t::m_after ) },
 		    { "color", ui_value_t::text, offsetof( row_t, m_color ), sizeof( row_t::m_color ) },
 		    { "kind", ui_value_t::integer, offsetof( row_t, m_kind ), 0 },
 		};
@@ -84,13 +109,19 @@ namespace p2sr::console {
 		    { "variable", ui_value_t::toggle, offsetof( suggestion_t, m_variable ), 0 },
 		    { "selected", ui_value_t::toggle, offsetof( suggestion_t, m_selected ), 0 },
 		};
-		bool bound = ui.bind_text( m_model, "input_before", m_input_before, sizeof( m_input_before ) ) &&
-		             ui.bind_text( m_model, "input_after", m_input_after, sizeof( m_input_after ) ) &&
-		             ui.bind_text( m_model, "filter_before", m_filter_before, sizeof( m_filter_before ) ) &&
-		             ui.bind_text( m_model, "filter_after", m_filter_after, sizeof( m_filter_after ) ) && ui.bind_integer( m_model, "focus", &m_focus ) &&
+		const auto bind_field = [ & ]( const char* prefix, field_view_t& view ) {
+			const std::string name{ prefix };
+			return ui.bind_text( m_model, ( name + "_before" ).c_str( ), view.m_before, sizeof( view.m_before ) ) &&
+			       ui.bind_text( m_model, ( name + "_marked" ).c_str( ), view.m_marked, sizeof( view.m_marked ) ) &&
+			       ui.bind_text( m_model, ( name + "_after" ).c_str( ), view.m_after, sizeof( view.m_after ) ) &&
+			       ui.bind_toggle( m_model, ( name + "_caret_first" ).c_str( ), &view.m_caret_first );
+		};
+		bool bound = bind_field( "input", m_input_view ) && bind_field( "filter", m_filter_view ) && ui.bind_integer( m_model, "focus", &m_focus ) &&
 		             ui.bind_toggle( m_model, "filtering", &m_filtering ) && ui.bind_toggle( m_model, "scrolled", &m_scrolled ) &&
+		             ui.bind_integer( m_model, "height", &m_height ) && ui.bind_toggle( m_model, "menu", &m_menu_shown ) &&
+		             ui.bind_integer( m_model, "menu_left", &m_menu_left ) && ui.bind_integer( m_model, "menu_top", &m_menu_top ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) &&
-		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows, sizeof( row_t ), &m_row_count ) &&
+		             ui.bind_list( m_model, "rows", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.get( ), sizeof( row_t ), &m_row_count ) &&
 		             ui.bind_list( m_model, "suggestions", suggestion_fields, sizeof( suggestion_fields ) / sizeof( suggestion_fields[ 0 ] ), m_suggestions, sizeof( suggestion_t ),
 		                           &m_suggestion_count );
 
@@ -114,26 +145,87 @@ namespace p2sr::console {
 			if( count > 0 && arguments[ 0 ] )
 				static_cast< Console* >( context )->scroll( std::strtof( arguments[ 0 ], nullptr ) * wheel_lines );
 		} );
-		event( "field", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t field{ };
-			if( !argument_number( arguments, count, field ) )
-				return;
-			auto&                 console = *static_cast< Console* >( context );
-			const std::lock_guard lock{ console.m_mutex };
-			console.m_field = field == 1 ? field_t::filter : field_t::input;
-			++console.m_state_revision;
-		} );
-		// a right click on the input line or the filter pastes into it.
-		event( "mouse", []( void* context, const char* const* arguments, std::size_t count ) {
+		// a press on the input line or the filter: the left button puts the
+		// caret under the mouse (Shift selects to it) and starts a drag; the
+		// right one pastes. arguments: field, text offset, button, shift.
+		event( "field_press", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t field{ };
 			std::int32_t button{ };
-			if( !argument_number( arguments, count, field ) || !argument_number( arguments, count, button, 1 ) || button != right_button )
+			std::int32_t shift{ };
+			std::size_t  offset{ LineEditor::capacity };
+			if( !argument_number( arguments, count, field ) || !argument_number( arguments, count, button, 2 ) )
+				return;
+			argument_size( arguments, count, offset, 1 );
+			argument_number( arguments, count, shift, 3 );
+			auto&                 console = *static_cast< Console* >( context );
+			const std::lock_guard lock{ console.m_mutex };
+			console.m_field        = field == 1 ? field_t::filter : field_t::input;
+			console.m_output_focus = false;
+			console.m_menu         = false;
+			if( button == right_button )
+				console.m_paste = true;
+			else if( button == left_button ) {
+				console.editor( ).place( offset, shift != 0 );
+				console.m_drag = console.m_field == field_t::filter ? drag_t::filter : drag_t::input;
+			}
+			++console.m_state_revision;
+		} );
+		// the mouse moving over a field during a drag that started in it.
+		event( "field_drag", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t field{ };
+			std::size_t  offset{ };
+			if( !argument_number( arguments, count, field ) || !argument_size( arguments, count, offset, 1 ) )
 				return;
 			auto&                 console = *static_cast< Console* >( context );
 			const std::lock_guard lock{ console.m_mutex };
-			console.m_field = field == 1 ? field_t::filter : field_t::input;
-			console.m_paste = true;
+			if( console.m_drag != ( field == 1 ? drag_t::filter : drag_t::input ) )
+				return;
+			console.editor( ).place( offset, true );
 			++console.m_state_revision;
+		} );
+		// a press on a shown line: the left button starts a selection there
+		// (Shift extends the one there is); the right one opens the menu at
+		// the mouse. arguments: row, text offset, button, shift, x, y.
+		event( "output_press", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::size_t  row{ };
+			std::size_t  offset{ };
+			std::int32_t button{ };
+			std::int32_t shift{ };
+			if( !argument_size( arguments, count, row, 0 ) || !argument_number( arguments, count, button, 2 ) )
+				return;
+			argument_size( arguments, count, offset, 1 );
+			argument_number( arguments, count, shift, 3 );
+			auto&                 console = *static_cast< Console* >( context );
+			const std::lock_guard lock{ console.m_mutex };
+			console.m_output_focus = true;
+			console.m_menu         = button == right_button;
+			if( button == right_button ) {
+				argument_number( arguments, count, console.m_menu_x, 4 );
+				argument_number( arguments, count, console.m_menu_y, 5 );
+			} else if( button == left_button ) {
+				console.press_output( row, offset, shift != 0 );
+				console.m_drag = drag_t::output;
+			}
+			++console.m_state_revision;
+		} );
+		event( "output_drag", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::size_t   row{ };
+			std::size_t   offset{ };
+			std::uint64_t line{ };
+			if( !argument_size( arguments, count, row, 0 ) || !argument_size( arguments, count, offset, 1 ) )
+				return;
+			auto&                 console = *static_cast< Console* >( context );
+			const std::lock_guard lock{ console.m_mutex };
+			if( console.m_drag != drag_t::output || !console.row_line( row, line ) )
+				return;
+			console.m_selection.extend( { line, offset } );
+			++console.m_state_revision;
+		} );
+		// the left button let go anywhere: the drag ends.
+		event( "release", []( void* context, const char* const*, std::size_t ) {
+			auto&                 console = *static_cast< Console* >( context );
+			const std::lock_guard lock{ console.m_mutex };
+			console.m_drag = drag_t::none;
 		} );
 		event( "complete", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t index{ };
@@ -147,9 +239,13 @@ namespace p2sr::console {
 			auto&                 console = *static_cast< Console* >( context );
 			const std::lock_guard lock{ console.m_mutex };
 			const char*           action = count > 0 ? arguments[ 0 ] : "";
+			console.m_menu               = false;
 			if( std::strcmp( action, "copy" ) == 0 )
 				console.m_copy = true;
-			else if( std::strcmp( action, "paste" ) == 0 )
+			else if( std::strcmp( action, "select_all" ) == 0 ) {
+				console.m_selection.select_all( );
+				console.m_output_focus = true;
+			} else if( std::strcmp( action, "paste" ) == 0 )
 				console.m_paste = true;
 			else if( std::strcmp( action, "clear" ) == 0 )
 				console.m_clear = true;
@@ -202,8 +298,11 @@ namespace p2sr::console {
 		refresh_commands( );
 		{
 			const std::lock_guard lock{ m_mutex };
-			m_field  = field_t::input;
-			m_scroll = 0;
+			m_field        = field_t::input;
+			m_scroll       = 0;
+			m_output_focus = false;
+			m_drag         = drag_t::none;
+			m_menu         = false;
 			++m_state_revision;
 		}
 		m_rows_stale = true;
@@ -258,12 +357,25 @@ namespace p2sr::console {
 		const std::lock_guard lock{ m_mutex };
 		m_swallow_text.store( false, std::memory_order_relaxed );
 		LineEditor& field = editor( );
+		const bool  menu  = m_menu;
+		m_menu            = false;
 		if( control ) {
-			if( key == ui_key::c )
+			// Ctrl+A and Ctrl+C act on the output after a press in it, on the
+			// field otherwise; Ctrl+C with no selection in the field copies
+			// the output, as it did before fields could select.
+			if( key == ui_key::a && m_output_focus )
+				m_selection.select_all( );
+			else if( key == ui_key::a )
+				field.select_all( );
+			else if( key == ui_key::c && !m_output_focus && field.selected( ) )
+				copy_field( false );
+			else if( key == ui_key::c )
 				m_copy = true;
+			else if( key == ui_key::x )
+				copy_field( true );
 			else if( key == key_l )
 				m_clear = true;
-			else if( key == key_v )
+			else if( key == ui_key::v )
 				m_paste = true;
 			else if( key == ui_key::f )
 				m_field = field_t::filter;
@@ -276,6 +388,16 @@ namespace p2sr::console {
 			++m_state_revision;
 			return;
 		}
+
+		// Escape closes the menu first.
+		if( menu && key == ui_key::escape ) {
+			++m_state_revision;
+			return;
+		}
+
+		// the keys that edit go to the fields again, as typing does.
+		if( key != ui_key::page_up && key != ui_key::page_down )
+			m_output_focus = false;
 
 		switch( key ) {
 		case ui_key::enter:
@@ -313,13 +435,23 @@ namespace p2sr::console {
 			if( m_field == field_t::input )
 				cycle( shift );
 			break;
+		// with suggestions shown the arrows walk them, as Tab does (Up the
+		// one before); otherwise they browse the history.
 		case ui_key::up:
-			if( m_field == field_t::input )
-				browse( true );
+			if( m_field == field_t::input ) {
+				if( suggesting( ) )
+					cycle( true );
+				else
+					browse( true );
+			}
 			break;
 		case ui_key::down:
-			if( m_field == field_t::input )
-				browse( false );
+			if( m_field == field_t::input ) {
+				if( suggesting( ) )
+					cycle( false );
+				else
+					browse( false );
+			}
 			break;
 		case ui_key::page_up:
 			scroll_by( static_cast< std::ptrdiff_t >( page_lines ) );
@@ -328,16 +460,16 @@ namespace p2sr::console {
 			scroll_by( -static_cast< std::ptrdiff_t >( page_lines ) );
 			break;
 		case ui_key::left:
-			field.left( );
+			field.left( shift );
 			break;
 		case ui_key::right:
-			field.right( );
+			field.right( shift );
 			break;
 		case ui_key::home:
-			field.home( );
+			field.home( shift );
 			break;
 		case ui_key::end:
-			field.end( );
+			field.end( shift );
 			break;
 		case key_backspace:
 			if( field.backspace( ) && m_field == field_t::input )
@@ -367,6 +499,7 @@ namespace p2sr::console {
 	// typed or pasted text goes in at the field's caret.
 	void Console::insert( const char* text ) {
 		const std::lock_guard lock{ m_mutex };
+		m_output_focus = false;
 		if( !editor( ).insert( text ) )
 			return;
 		if( m_field == field_t::input )
@@ -409,6 +542,71 @@ namespace p2sr::console {
 		key( ui_key::enter, false, false );
 	}
 
+	// ---- selections -----------------------------------------------------------------
+
+	bool Console::row_line( std::size_t row, std::uint64_t& line ) const noexcept {
+		if( row >= m_row_line_count )
+			return false;
+
+		line = m_row_lines[ row ];
+		return true;
+	}
+
+	void Console::press_output( std::size_t row, std::size_t offset, bool extend ) {
+		std::uint64_t line{ };
+		if( !row_line( row, line ) )
+			return;
+
+		if( extend )
+			m_selection.extend( { line, offset } );
+		else
+			m_selection.start( { line, offset } );
+	}
+
+	// Ctrl+C and Ctrl+X in a field: its selection goes on the clipboard at
+	// the next frame, the game thread's; a cut takes it out now.
+	void Console::copy_field( bool cut ) {
+		LineEditor& field = editor( );
+		if( !field.selected( ) )
+			return;
+
+		m_clipboard     = field.selection( );
+		m_put_clipboard = true;
+		if( cut && field.erase_selection( ) && m_field == field_t::input )
+			input_changed( );
+	}
+
+	void Console::select_output( std::size_t from_row, std::size_t from_offset, std::size_t to_row, std::size_t to_offset ) {
+		const std::lock_guard lock{ m_mutex };
+		std::uint64_t         line{ };
+		press_output( from_row, from_offset, false );
+		if( row_line( to_row, line ) )
+			m_selection.extend( { line, to_offset } );
+		m_output_focus = true;
+		++m_state_revision;
+	}
+
+	void Console::select_input( std::size_t from, std::size_t to ) {
+		const std::lock_guard lock{ m_mutex };
+		m_field        = field_t::input;
+		m_output_focus = false;
+		m_input.place( from, false );
+		m_input.place( to, true );
+		++m_state_revision;
+	}
+
+	std::string Console::input( ) const {
+		const std::lock_guard lock{ m_mutex };
+		return m_input.text( );
+	}
+
+	bool Console::input_selection( std::size_t& start, std::size_t& end ) const {
+		const std::lock_guard lock{ m_mutex };
+		start = m_input.selection_start( );
+		end   = m_input.selection_end( );
+		return m_input.selected( );
+	}
+
 	// Tab: the next suggestion (Shift+Tab the one before) goes into the line;
 	// the list stays the one for what was typed until something else is.
 	void Console::cycle( bool back ) {
@@ -430,6 +628,16 @@ namespace p2sr::console {
 		m_input.set( ( matches[ m_selected ]->m_name + ' ' ).c_str( ) );
 		m_history.reset( );
 		++m_state_revision;
+	}
+
+	// whether the suggestion list is up: something typed matches a command,
+	// and the line isn't one browsed from the history.
+	bool Console::suggesting( ) const {
+		if( m_history.browsing( ) )
+			return false;
+
+		const command_entry_t* match[ 1 ]{ };
+		return m_completions.match( m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( ), match, 1 ) > 0;
 	}
 
 	// Up and Down: the history, the line typed so far kept as a draft.
@@ -481,14 +689,18 @@ namespace p2sr::console {
 		bool                       paste_now{ };
 		bool                       clear_now{ };
 		std::vector< std::string > pending;
+		std::string                clipboard;
+		bool                       put_clipboard{ };
 		{
 			const std::lock_guard lock{ m_mutex };
-			close_now = m_close || !enabled || !log;
-			copy_now  = m_copy;
-			paste_now = m_paste;
-			clear_now = m_clear;
-			m_close = m_copy = m_paste = m_clear = false;
+			close_now     = m_close || !enabled || !log;
+			copy_now      = m_copy;
+			paste_now     = m_paste;
+			clear_now     = m_clear;
+			put_clipboard = m_put_clipboard;
+			m_close = m_copy = m_paste = m_clear = m_put_clipboard = false;
 			pending.swap( m_pending );
+			clipboard.swap( m_clipboard );
 		}
 		if( close_now ) {
 			close( );
@@ -501,12 +713,26 @@ namespace p2sr::console {
 				clear_now = true;
 			m_sources.m_run( m_sources.m_context, line.c_str( ) );
 		}
-		if( clear_now )
+		if( clear_now ) {
 			log->clear( );
+			const std::lock_guard lock{ m_mutex };
+			m_selection.clear( );
+		}
 		if( copy_now )
-			copy_lines( *log );
+			copy_output( *log );
+		if( put_clipboard )
+			os::copy_text( clipboard.c_str( ) );
 		if( paste_now )
 			paste( );
+
+		// the height setting, read live: the settings screen may change it while the console is open.
+		if( m_sources.m_config && m_height_setting != invalid_setting ) {
+			const std::int32_t height = m_sources.m_config->integer( m_height_setting );
+			if( height != m_height ) {
+				m_height     = height;
+				m_rows_stale = true;
+			}
+		}
 
 		const std::uint64_t revision = log->revision( );
 		std::uint32_t       state{ };
@@ -518,7 +744,7 @@ namespace p2sr::console {
 			return;
 
 		if( state != m_built_revision )
-			build_suggestions( );
+			build_fields( );
 		build_rows( *log );
 		m_built_revision = state;
 		m_built_log      = revision;
@@ -558,7 +784,9 @@ namespace p2sr::console {
 		m_completions.finish( );
 	}
 
-	void Console::build_suggestions( ) {
+	// what the screen shows besides the output: the suggestions, the fields
+	// and the menu.
+	void Console::build_fields( ) {
 		const std::lock_guard  lock{ m_mutex };
 		const command_entry_t* matches[ suggestion_capacity ]{ };
 		const std::size_t      count = m_completions.match( m_cycling ? m_cycle_prefix.c_str( ) : m_input.text( ), matches, suggestion_capacity );
@@ -574,32 +802,42 @@ namespace p2sr::console {
 		}
 		m_suggestion_count = count;
 
-		split_at_caret( m_input, m_input_before, m_input_after, sizeof( m_input_before ) );
-		split_at_caret( m_filter, m_filter_before, m_filter_after, sizeof( m_filter_before ) );
-		m_focus     = static_cast< std::int32_t >( m_field );
-		m_filtering = m_filter.length( ) > 0 || m_field == field_t::filter;
+		view_field( m_input, m_input_view );
+		view_field( m_filter, m_filter_view );
+		m_focus      = static_cast< std::int32_t >( m_field );
+		m_filtering  = m_filter.length( ) > 0 || m_field == field_t::filter;
+		m_menu_shown = m_menu;
+		m_menu_left  = m_menu_x;
+		m_menu_top   = m_menu_y;
 	}
 
 	void Console::build_rows( ConsoleLog& log ) {
-		std::string filter;
-		std::size_t scroll{ };
+		std::string     filter;
+		std::size_t     scroll{ };
+		OutputSelection selection;
 		{
 			const std::lock_guard lock{ m_mutex };
-			filter = m_filter.text( );
-			scroll = m_scroll;
+			filter    = m_filter.text( );
+			scroll    = m_scroll;
+			selection = m_selection;
 		}
 
 		const view_request_t request{ filter.c_str( ), scroll, m_anchor, m_anchored, page_lines };
-		const view_result_t  view = build_view( log, request, m_rows, row_capacity );
-		m_row_count               = view.m_rows;
-		m_anchor                  = view.m_newest;
-		m_anchored                = view.m_any;
-		m_scrolled                = view.m_scroll > 0;
+		const view_result_t  view = build_view( log, request, m_rows.get( ), row_capacity );
+		mark_rows( m_rows.get( ), view.m_rows, selection );
+		m_row_count = view.m_rows;
+		m_anchor    = view.m_newest;
+		m_anchored  = view.m_any;
+		m_scrolled  = view.m_scroll > 0;
 		{
 			const std::lock_guard lock{ m_mutex };
 			// the scroll the view kept: on the same lines, or clamped at the top.
 			if( m_scroll == scroll )
 				m_scroll = view.m_scroll;
+			// what a press on a row names, for the UI's events.
+			for( std::size_t row = 0; row < view.m_rows; ++row )
+				m_row_lines[ row ] = m_rows[ row ].m_line;
+			m_row_line_count = view.m_rows;
 		}
 
 		if( filter.empty( ) )
@@ -608,35 +846,24 @@ namespace p2sr::console {
 			std::snprintf( m_status, sizeof( m_status ), "%zu of %zu lines match", view.m_matching, log.count( ) );
 	}
 
-	void Console::copy_lines( ConsoleLog& log ) {
-		struct copy_t {
-			std::string                m_filter;
-			std::vector< std::string > m_lines;
-		};
-		copy_t copy{ };
+	// the selection, or every shown line when nothing is selected.
+	void Console::copy_output( ConsoleLog& log ) {
+		std::string     filter;
+		OutputSelection selection;
 		{
 			const std::lock_guard lock{ m_mutex };
-			copy.m_filter = m_filter.text( );
+			filter    = m_filter.text( );
+			selection = m_selection;
 		}
-		log.visit(
-		    []( void* context, const console_line_t& line ) {
-			    auto& copy = *static_cast< copy_t* >( context );
-			    if( !copy.m_filter.empty( ) && !contains_without_case( line.m_text, copy.m_filter.c_str( ) ) )
-				    return true;
-			    copy.m_lines.emplace_back( line.m_text, line.m_length );
-			    return copy.m_lines.size( ) < copy_limit;
-		    },
-		    &copy );
+		if( selection.empty( ) )
+			selection.select_all( );
 
-		std::string text;
-		for( auto line = copy.m_lines.rbegin( ); line != copy.m_lines.rend( ); ++line ) {
-			text += *line;
-			text += '\n';
-		}
-		const bool copied = os::copy_text( text.c_str( ) );
+		std::size_t       lines{ };
+		const std::string text   = selection_text( log, filter.c_str( ), selection, lines );
+		const bool        copied = os::copy_text( text.c_str( ) );
 		if( m_sources.m_ui ) {
 			char message[ 64 ];
-			std::snprintf( message, sizeof( message ), copied ? "Copied %zu lines" : "The clipboard couldn't be reached", copy.m_lines.size( ) );
+			std::snprintf( message, sizeof( message ), copied ? "Copied %zu lines" : "The clipboard couldn't be reached", lines );
 			m_sources.m_ui->toast( message, copied ? toast_t::success : toast_t::error );
 		}
 	}

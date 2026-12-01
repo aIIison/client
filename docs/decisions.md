@@ -28,6 +28,76 @@ it (`tests/game/loading_present.cfg`). A second thread can't present on the game
 pauses for those stretches; [#323](https://github.com/aIIison/client/issues/323) (its own window
 and device) is closed.
 
+### 2026-12-01 · maintainer · The portal gun field of view holds through loads, with no switch
+**Decision:** the client keeps the portal gun field of view the player sets, as it does the
+field of view. Like that fix, it only changes how this client draws the view, so it is allowed
+in runs, and it has no Settings switch: it is simply on. The Video page keeps its row for
+setting the portal gun field of view.
+**Means:** [#248](https://github.com/aIIison/client/issues/248) /
+[#300](https://github.com/aIIison/client/pull/300): `hold_viewmodel_fov` is a feature table row,
+on by default, `allowed`, fails closed and is listed by `p2sr_status`, with no row in Settings.
+The Video page's *Portal gun field of view* row sets `cl_viewmodelfov` (40 to 90).
+
+### 2026-12-01 · maintainer · One consistent look, and nothing pops
+**Decision:** the screens must agree with each other on how they show things, such as chamber
+numbers with two digits everywhere. Every visible change is animated, either a fade or a tween;
+nothing appears, disappears or jumps abruptly.
+**Means:** a hard rule in AGENTS.md. [#331](https://github.com/aIIison/client/issues/331) audits
+every screen, adds shared formatters and theme transitions, and writes the rules into a UI
+section of docs/style.md. UI work in flight follows the rule now.
+
+### 2026-12-01 · maintainer · Console arrows walk the suggestions
+**Decision:** while the console shows suggestions for what's typed, the arrow keys move through
+them, the same way Tab does.
+**Means:** Down picks the next suggestion and Up the one before. With nothing typed, or while a
+line from the history is shown, Up and Down browse the history as before.
+
+### 2026-12-01 · maintainer · The coop invite list gets room and profile pictures
+**Decision:** the coop lobby's list of friends to invite has to read cleanly: every row keeps its
+own height with space around it, shows the friend's Steam profile picture, and has an Invite
+button at full size.
+**Means:** [#314](https://github.com/aIIison/client/issues/314): the rows no longer shrink to fit
+the card (the list scrolls instead), long names end in an ellipsis, and the status sits under the
+name. Pictures come from Steam through `frontend/match_lobby`, are asked for once per friend
+off the per-frame path, show a neutral square until they arrive and are freed when the lobby
+closes; `ui/ui_images.h` turns them into textures. Names in scripts the theme's fonts lack use a
+font the OS already has; no font file is added.
+
+### 2026-12-01 · maintainer · The client's console is a top bar with selectable text
+**Decision:** the client's console drops down as a bar across the top of the screen, with the
+game still visible beneath it, instead of covering the whole screen. Text in both its output
+and its input line can be selected and copied.
+**Means:** [#311](https://github.com/aIIison/client/issues/311): the bar's height is a setting
+(*Console height*, 40% by default) and it opens and closes with the screen fade. A drag selects
+output across lines, Ctrl+A selects all of it, and Ctrl+C, the Copy button or a right click's
+Copy puts the selection on the clipboard. The input line selects with Shift and the arrows, a
+drag or Ctrl+A, and copies, cuts and pastes.
+
+### 2026-12-01 · maintainer · The client's icon
+**Decision:** the maintainer supplied the client's icon: a stick figure stepping out of a blue
+portal beside a white R.
+**Means:** `res/p2sr.png` and `res/p2sr.ico` hold it. `p2sr.exe` carries it, the game window
+gets it at runtime on both OSes (`os::set_window_icon`, from `os/app_icon.h`), and the package
+ships the PNG. No game file changes.
+
+### 2026-12-01 · maintainer · Settings switch categories in place, number fields take typing, placement stays in the HUD editor
+**Decision:** moving between the Settings categories is a change inside one screen, so it plays
+no screen fade and never shows what is behind Settings. Typing into a number setting has to
+work reliably: the text stays as typed until the edit ends. Where a HUD element sits is set
+only in the HUD layout editor; Settings shows no per-element position, anchor or size rows.
+Following up: controls must not jump or shift when they are clicked or change state; a mod is
+shown by its manifest name, not its id; and a fix or menu takeover that only corrects the game,
+with no downside, gets no switch in Settings.
+**Means:** [#310](https://github.com/aIIison/client/issues/310): Settings' pages share one
+screen group, and a switch between screens of a group is instant (fades between other screens,
+#281, stay). Number fields apply their value on Enter or when they lose focus, clamped into the
+setting's range then. The HUD placement settings stay in the config and the editor still
+writes them; the Settings list leaves them out. The key capture prompt lies over the top bar
+instead of pushing the list down, and key buttons keep one width. A mod's side-list entry and
+heading use its name. The rows for hold_fov, hide_stock_menu, lean_mounts, loading_screen,
+hide_cm_popup, coop_lobby and console are gone: those features stay in the feature table, on
+by default, fail closed and listed by `p2sr_status`.
+
 ### 2026-12-01 · maintainer · CI is the merge gate again
 **Decision:** GitHub Actions runs again, so the stopgap of merging on a local Windows check ends.
 **Means:** PRs merge once their CI run passes on Windows and Linux, as before the outage. This

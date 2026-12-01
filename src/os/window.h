@@ -134,6 +134,11 @@ namespace p2sr::os {
 	// the window's client area in pixels; false for an invalid window.
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept;
 
+	// give the window the client's icon (app_icon.h) in its title bar and
+	// the taskbar; false when the window is invalid or the icon couldn't be
+	// set. Only the running window changes, never a game file.
+	bool set_window_icon( void* window ) noexcept;
+
 	// SDL2, which owns the game's window on Linux, read without its headers:
 	// these take the raw bytes of an SDL_Event (56 bytes in SDL2's stable
 	// ABI). They are portable so the tests run them on every OS.

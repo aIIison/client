@@ -142,6 +142,19 @@ namespace p2sr::game {
 			signatures.fov_write_call     = 24;
 			// the thiscall callee pops its float: pop eax; nop.
 			signatures.fov_write_skip = "58 90";
+
+			// the cl_viewmodelfov write right after it. the two copies build
+			// its ConVarRef with different guard tests, so only the shared
+			// tail (push name, mov ecx ref, call) is matched; three in each
+			// copy, one named cl_viewmodelfov. the float goes into the slot
+			// a push ecx made, which the callee pops: pop eax; nop again.
+			signatures.viewmodel_fov_cvar_ref       = "68 ? ? ? ? B9 ? ? ? ? E8";
+			signatures.xref_viewmodel_fov_cvar_name = 1;
+			signatures.xref_viewmodel_fov_cvar_ref  = 6;
+			signatures.viewmodel_fov_write          = "8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F4 8B 42 08 51 F3 0F 11 04 24 FF D0";
+			signatures.xref_viewmodel_fov_write_ref = 2;
+			signatures.viewmodel_fov_write_call     = 22;
+			signatures.viewmodel_fov_write_skip     = "58 90";
 			return signatures;
 		}
 

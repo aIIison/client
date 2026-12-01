@@ -10,6 +10,7 @@
 #include "ui_backend.h"
 #include "version.h"
 #include "os.h"
+#include "screen_input.h"
 #include "shell.h"
 
 #include <cstdio>
@@ -945,6 +946,9 @@ namespace p2sr {
 				actions.m_invites = []( void* context, lobby_invite_t* out, std::size_t capacity ) {
 					return static_cast< Client* >( context )->m_match_lobby.invites( out, capacity );
 				};
+				actions.m_avatar = []( void* context, std::uint64_t id, lobby_avatar_t& out ) {
+					return static_cast< Client* >( context )->m_match_lobby.avatar( id, out );
+				};
 				actions.m_set_mode = []( void* context, run_mode_t mode ) {
 					static_cast< Client* >( context )->set_mode( mode );
 				};
@@ -1670,12 +1674,12 @@ namespace p2sr {
 			console_print( "[p2sr] pause menu: %s, game %s, game ui %s, takeover %s\n", g_client.m_pause.showing( ) ? "open" : "closed", g_client.m_game_state.m_paused ? "paused" : "running",
 			               g_client.m_pause_takeover.game_ui_visible( ) ? "up" : "down", g_client.m_pause_takeover.hooked( ) ? "hooked" : "not hooked" );
 		} );
-		// p2sr_console [open|close|type <text>|submit|filter <text>]: the
+		// p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input <from> <to>|up|down|select_all|copy|cut|paste <text>]: the
 		// client's console's state after the action, for the game test
 		// (tests/game/console.cfg). type and submit go through the screen's
 		// own input, as typing and Enter do; showconsole opens it the way the
 		// console key's bind does.
-		client.m_engine.add_command( "p2sr_console", "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter <text>].", []( const sdk::CCommand& command ) {
+		client.m_engine.add_command( "p2sr_console", "Show the client's console's state, or act on it: p2sr_console [open|close|type <text>|submit|filter <text>|select <row> <offset> <row> <offset>|select_input <from> <to>|up|down|select_all|copy|cut|paste <text>].", []( const sdk::CCommand& command ) {
 			console::Console& console = g_client.m_console;
 			const char*       action  = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
 			std::string       text;
@@ -1690,8 +1694,45 @@ namespace p2sr {
 				console.set_input( text.c_str( ) );
 			else if( std::strcmp( action, "submit" ) == 0 )
 				console.submit( );
+			// up, down: the arrow keys in the input line.
+			else if( std::strcmp( action, "up" ) == 0 || std::strcmp( action, "down" ) == 0 )
+				console.key( action[ 0 ] == 'u' ? ui_key::up : ui_key::down, false, false );
 			else if( std::strcmp( action, "filter" ) == 0 )
 				console.set_filter( text.c_str( ) );
+			// select <row> <offset> <row> <offset>: output, as a drag selects it.
+			else if( std::strcmp( action, "select" ) == 0 && command.ArgC( ) == 6 )
+				console.select_output( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ), std::strtoul( command.Arg( 4 ), nullptr, 10 ),
+				                       std::strtoul( command.Arg( 5 ), nullptr, 10 ) );
+			// select_input <from> <to>: part of the input line.
+			else if( std::strcmp( action, "select_input" ) == 0 && command.ArgC( ) == 4 )
+				console.select_input( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ) );
+			// select_all, copy, cut, paste: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V.
+			// what copy and cut put on the clipboard is printed, and paste
+			// pastes text; the clipboard gets back the text it held before, so
+			// a test run doesn't leave its own text on the player's clipboard.
+			else if( std::strcmp( action, "select_all" ) == 0 )
+				console.key( ui_key::a, true, false );
+			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 || std::strcmp( action, "paste" ) == 0 ) {
+				std::string kept;
+				const bool  had_text = os::paste_text( kept );
+				const bool  paste    = std::strcmp( action, "paste" ) == 0;
+				if( paste )
+					os::copy_text( text.c_str( ) );
+				console.key( paste ? ui_key::v : action[ 1 ] == 'o' ? ui_key::c
+				                                                    : ui_key::x,
+				             true, false );
+				console.frame( );
+				std::string clipboard;
+				os::paste_text( clipboard );
+				if( !paste ) {
+					for( char& character : clipboard )
+						character = character == '\n' ? '|' : character;
+					console_print( "[p2sr] console clipboard: %s\n", clipboard.c_str( ) );
+				}
+				// a clipboard without text before (empty, or a picture it
+				// can't hold on to) is left empty rather than with the test's text.
+				os::copy_text( had_text ? kept.c_str( ) : "" );
+			}
 			// the state as of the next frame's work, which runs a submitted line.
 			console.frame( );
 
@@ -1703,6 +1744,13 @@ namespace p2sr {
 			// the three newest shown lines, oldest first; the state line above isn't among them yet.
 			for( std::size_t index = console.row_count( ) < 3 ? console.row_count( ) : 3; index > 0; --index )
 				console_print( "[p2sr] console line: %s\n", console.rows( )[ index - 1 ].m_text );
+			// the input line with its selection in brackets.
+			std::size_t       start{ };
+			std::size_t       end{ };
+			const std::string input    = console.input( );
+			const bool        selected = console.input_selection( start, end );
+			console_print( "[p2sr] console input: %s%s%s%s%s\n", input.substr( 0, start ).c_str( ), selected ? "[" : "", input.substr( start, end - start ).c_str( ), selected ? "]" : "",
+			               input.substr( end ).c_str( ) );
 		} );
 		// p2sr_coop_lobby [open [map]|leave|start]: the coop lobby's state;
 		// with an action, the lobby screen's own first (open hosts the
@@ -1718,6 +1766,12 @@ namespace p2sr {
 				console_print( g_client.m_coop_lobby.primary( ) ? "[p2sr] coop lobby: started\n" : "[p2sr] coop lobby: couldn't start\n" );
 			}
 			g_client.m_match_lobby.print_status( []( void*, const char* line ) { console_print( "[p2sr] %s\n", line ); }, nullptr );
+			// the invite list (#314): how many friends it lists and how many show their picture.
+			const coop_lobby::CoopLobbyScreen& lobby = g_client.m_coop_lobby;
+			unsigned                           pictures{ };
+			for( std::size_t row = 0; row < lobby.friend_count( ); ++row )
+				pictures += lobby.friend_avatar( row )[ 0 ] ? 1u : 0u;
+			console_print( "[p2sr] coop lobby invite list: %u friends, %u with a picture\n", static_cast< unsigned >( lobby.friend_count( ) ), pictures );
 		} );
 	}
 

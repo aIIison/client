@@ -120,6 +120,8 @@ if(MSVC)
   # or the 32-bit game gets 2 GB instead of 4 and -vulkan runs out of address
   # space loading a map (docs/re/loader.md, "The executable's header").
   target_link_options(p2sr PRIVATE /guard:cf /DEBUG:FULL /LARGEADDRESSAWARE)
+  # the client's icon (res/p2sr.ico) on the executable.
+  target_sources(p2sr PRIVATE src/boot/p2sr.rc)
 else()
   target_link_libraries(p2sr PRIVATE ${CMAKE_DL_LIBS})
 endif()

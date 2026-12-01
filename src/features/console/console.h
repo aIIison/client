@@ -9,18 +9,24 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
 // the client's console (#276): its own screen in place of the game's console
-// panel, which never shows (frontend/console_takeover.h). It shows the
-// game's console output live from the engine's capture (engine/
-// console_capture.h), with the engine's colours, a filter and copy, and runs
-// what is typed through the engine's command buffer, exactly as the stock
-// console does. The input line keeps a history (saved in the user data
-// folder) and completes command and variable names with each variable's
-// value and help; Ctrl+V, Shift+Insert or a right click pastes into it.
+// panel, which never shows (frontend/console_takeover.h). It drops down from
+// the top of the screen as a bar over the game (#311), as tall as the
+// console height setting says, and shows the game's console output live
+// from the engine's capture (engine/console_capture.h), with the engine's
+// colours and a filter, and runs what is typed through the engine's command
+// buffer, exactly as the stock console does. A drag selects output across
+// lines, Ctrl+A all of it; Ctrl+C, the Copy button or a right click's Copy
+// copies the selection (everything shown when nothing is selected). The
+// input line keeps a history (saved in the user data folder), completes
+// command and variable names with each variable's value and help, and
+// selects with Shift and the arrows, a drag or Ctrl+A for Ctrl+C and Ctrl+X;
+// Ctrl+V, Shift+Insert or a right click pastes into it.
 // The console key (whatever toggleconsole or showconsole is
 // bound to, ` by default) and the console's own key setting open and close
 // it, over the menus and in a map alike; the game keeps running behind it.
@@ -67,6 +73,9 @@ namespace p2sr::console {
 		static constexpr const char* model_name  = "console";
 		static constexpr const char* document    = "screens/console/console.rml";
 		static constexpr const char* key_setting = "console_key";
+		// how far down the screen the bar reaches, in percent of its height.
+		static constexpr const char*  height_setting = "console_height";
+		static constexpr std::int32_t default_height{ 40 };
 
 		// rows bound: more than the screen shows at once, so it is always full.
 		static constexpr std::size_t row_capacity{ 64 };
@@ -75,8 +84,6 @@ namespace p2sr::console {
 		static constexpr std::size_t page_lines{ 20 };
 		// how many frames apart the console key's binds are looked up again.
 		static constexpr std::uint32_t binding_interval_frames{ 300 };
-		// the most lines Copy puts on the clipboard.
-		static constexpr std::size_t copy_limit{ 2000 };
 
 		Console( ) = default;
 		~Console( );
@@ -114,12 +121,23 @@ namespace p2sr::console {
 		// runs what the input line holds, as Enter does.
 		void submit( );
 
+		// selections as a drag makes them, for the sandbox and p2sr_console:
+		// in the output from a shown row's byte offset to another's (rows
+		// count from the newest, as rows( ) has them), and in the input line.
+		// either one takes Ctrl+A and Ctrl+C after.
+		void select_output( std::size_t from_row, std::size_t from_offset, std::size_t to_row, std::size_t to_offset );
+		void select_input( std::size_t from, std::size_t to );
+
+		// the input line's text and its selection, for p2sr_console.
+		std::string input( ) const;
+		bool        input_selection( std::size_t& start, std::size_t& end ) const;
+
 		// what the frame last bound, for tests and p2sr_console.
 		std::size_t row_count( ) const noexcept {
 			return m_row_count;
 		}
 		const row_t* rows( ) const noexcept {
-			return m_rows;
+			return m_rows.get( );
 		}
 		std::size_t suggestion_count( ) const noexcept {
 			return m_suggestion_count;
@@ -142,6 +160,14 @@ namespace p2sr::console {
 			filter,
 		};
 
+		// what a held left button is selecting.
+		enum class drag_t : std::uint8_t {
+			none,
+			input,
+			filter,
+			output,
+		};
+
 		static void on_frame( void* context, const frame_event_t& event );
 
 		LineEditor& editor( ) noexcept {
@@ -153,6 +179,10 @@ namespace p2sr::console {
 
 		// under m_mutex.
 		void input_changed( );
+		void press_output( std::size_t row, std::size_t offset, bool extend );
+		bool row_line( std::size_t row, std::uint64_t& line ) const noexcept;
+		void copy_field( bool cut );
+		bool suggesting( ) const;
 		void cycle( bool back );
 		void browse( bool older );
 		void scroll_by( std::ptrdiff_t lines );
@@ -160,9 +190,9 @@ namespace p2sr::console {
 		// the frame's parts, game thread.
 		void refresh_keys( );
 		void refresh_commands( );
-		void build_suggestions( );
+		void build_fields( );
 		void build_rows( ConsoleLog& log );
-		void copy_lines( ConsoleLog& log );
+		void copy_output( ConsoleLog& log );
 		void paste( );
 		void load_history( );
 		void save_history( );
@@ -173,6 +203,7 @@ namespace p2sr::console {
 		console_sources_t m_sources{ };
 		ui_model_t        m_model{ invalid_model };
 		setting_id_t      m_key_setting{ invalid_setting };
+		setting_id_t      m_height_setting{ invalid_setting };
 		bool              m_installed{ };
 		bool              m_open{ };
 		std::uint32_t     m_frames{ };
@@ -186,7 +217,7 @@ namespace p2sr::console {
 		std::atomic< std::uint64_t > m_keys[ 2 ]{ };
 
 		// the console's own state, changed by the UI's events.
-		std::mutex                 m_mutex;
+		mutable std::mutex         m_mutex;
 		LineEditor                 m_input;
 		LineEditor                 m_filter;
 		std::string                m_draft;  // the line before history browsing
@@ -196,6 +227,16 @@ namespace p2sr::console {
 		std::size_t                m_scroll{ };
 		std::uint64_t              m_anchor{ };
 		bool                       m_anchored{ };
+		OutputSelection            m_selection;
+		bool                       m_output_focus{ };  // Ctrl+A and Ctrl+C act on the output
+		drag_t                     m_drag{ drag_t::none };
+		bool                       m_menu{ };  // the right click's menu shows
+		std::int32_t               m_menu_x{ };
+		std::int32_t               m_menu_y{ };
+		std::uint64_t              m_row_lines[ row_capacity ]{ };  // the shown rows' lines, for the UI's events
+		std::size_t                m_row_line_count{ };
+		std::string                m_clipboard;  // goes on the clipboard at the next frame
+		bool                       m_put_clipboard{ };
 		std::int32_t               m_selected{ -1 };  // the suggestion Tab chose
 		std::string                m_cycle_prefix;    // what was typed before Tab
 		bool                       m_cycling{ };
@@ -212,18 +253,23 @@ namespace p2sr::console {
 		std::uint64_t m_built_log{ ~0ull };
 		bool          m_rows_stale{ true };
 
-		// bound values.
-		char         m_input_before[ LineEditor::capacity ]{ };
-		char         m_input_after[ LineEditor::capacity ]{ };
-		char         m_filter_before[ LineEditor::capacity ]{ };
-		char         m_filter_after[ LineEditor::capacity ]{ };
+		// bound values. each field shows as the text before its selection (or
+		// its caret), the selection and the rest; the caret sits at the
+		// selection's start or end.
+		field_view_t m_input_view{ };
+		field_view_t m_filter_view{ };
 		std::int32_t m_focus{ };  // field_t
 		bool         m_filtering{ };
 		bool         m_scrolled{ };
+		std::int32_t m_height{ default_height };
+		bool         m_menu_shown{ };
+		std::int32_t m_menu_left{ };
+		std::int32_t m_menu_top{ };
 		char         m_status[ 96 ]{ };
-		row_t        m_rows[ row_capacity ]{ };
-		std::size_t  m_row_count{ };
-		suggestion_t m_suggestions[ suggestion_capacity ]{ };
-		std::size_t  m_suggestion_count{ };
+		// made once, off the stack: each row holds its text four times.
+		std::unique_ptr< row_t[] > m_rows{ new row_t[ row_capacity ]{} };
+		std::size_t                m_row_count{ };
+		suggestion_t               m_suggestions[ suggestion_capacity ]{ };
+		std::size_t                m_suggestion_count{ };
 	};
 }

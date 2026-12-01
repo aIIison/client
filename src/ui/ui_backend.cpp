@@ -1,14 +1,17 @@
 #include "ui_backend.h"
 
+#include "commit_field.h"
 #include "files.h"
 #include "os.h"
 #include "screen_input.h"
+#include "text_hit.h"
 
 #include <RmlUi/Core.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -17,7 +20,7 @@
 namespace p2sr {
 	// screen_input.h spells RmlUi's key identifiers without its headers.
 	static_assert( ui_key::space == Rml::Input::KI_SPACE && ui_key::digit_0 == Rml::Input::KI_0 && ui_key::digit_9 == Rml::Input::KI_9 && ui_key::a == Rml::Input::KI_A &&
-	               ui_key::z == Rml::Input::KI_Z && ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
+	               ui_key::v == Rml::Input::KI_V && ui_key::x == Rml::Input::KI_X && ui_key::z == Rml::Input::KI_Z && ui_key::numpad_0 == Rml::Input::KI_NUMPAD0 && ui_key::numpad_9 == Rml::Input::KI_NUMPAD9 &&
 	               ui_key::numpad_enter == Rml::Input::KI_NUMPADENTER && ui_key::tab == Rml::Input::KI_TAB && ui_key::enter == Rml::Input::KI_RETURN &&
 	               ui_key::escape == Rml::Input::KI_ESCAPE && ui_key::page_up == Rml::Input::KI_PRIOR && ui_key::page_down == Rml::Input::KI_NEXT &&
 	               ui_key::end == Rml::Input::KI_END && ui_key::home == Rml::Input::KI_HOME && ui_key::up == Rml::Input::KI_UP && ui_key::down == Rml::Input::KI_DOWN &&
@@ -109,6 +112,7 @@ namespace p2sr {
 		// live as long as the process: RmlUi keeps the pointers until Shutdown.
 		SystemInterface* g_system{ };
 		FileInterface*   g_files{ };
+		TextHitEvents*   g_events{ };
 
 		// the toast container, styled by the theme's .toasts and .toast.
 		constexpr const char* toast_rml{
@@ -440,6 +444,10 @@ namespace p2sr {
 			Rml::SetRenderInterface( m_render.get( ) );
 			if( !Rml::Initialise( ) )
 				return false;
+			// after Initialise, which puts its default in place.
+			if( !g_events )
+				g_events = new TextHitEvents{ };
+			Rml::Factory::RegisterEventInstancer( g_events );
 
 			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );
 			if( !m_context ) {
@@ -456,12 +464,14 @@ namespace p2sr {
 		}
 
 		m_window = window;
-		if( window )
+		if( window ) {
+			os::set_window_icon( window );
 			os::subscribe_window_input(
 			    window, []( void* context, const os::input_event_t& event ) {
 				    return static_cast< UiBackend* >( context )->push_input( event );
 			    },
 			    this );
+		}
 
 		m_attached.store( true, std::memory_order_release );
 
@@ -692,18 +702,42 @@ namespace p2sr {
 	// handlers run and focus moves on as before. only then is it drawn
 	// again to fade out, out of the mouse's reach. this is all the input
 	// handling fades add.
-	// a document whose body says p2sr-open="instant" (the loading screen,
-	// #312) is fully opaque on the frame it opens: that frame may stay on
-	// screen for a second, and the first frame of a load already shows the
-	// stock loading screen behind it. it still fades out.
+	//
+	// pages of one screen (Settings' categories: the body's screen-group
+	// attribute) switch in place: a page that opens while another of its
+	// group fades out after closing (the switch closes the one and opens
+	// the other) replaces it at once, with no fade either way, so nothing
+	// behind them shows through (#310).
 	void UiBackend::show_screen( screen_t& screen ) {
 		screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
-		start_fade( screen, 1.0f );
-		if( screen.m_document->GetAttribute< Rml::String >( "p2sr-open", "" ) == "instant" )
-			screen.m_fade.jump( 1.0f, m_fade_now );
 		screen.m_document->Show( );
 		screen.m_open     = true;
 		m_backdrop_wanted = true;
+
+		const Rml::String group = screen.m_document->GetAttribute< Rml::String >( "screen-group", "" );
+		bool              swap{ };
+		for( screen_t& other : m_screens ) {
+			if( group.empty( ) || &other == &screen || other.m_open || !other.m_fading || !other.m_document ||
+			    other.m_document->GetAttribute< Rml::String >( "screen-group", "" ) != group )
+				continue;
+
+			end_fade( other );
+			swap = true;
+		}
+		// a document whose body says p2sr-open="instant" (the loading
+		// screen, #312) is fully opaque on the frame it opens: that frame may
+		// stay on screen for a second, and the first frame of a load already
+		// shows the stock loading screen behind it. it still fades out.
+		const bool instant = screen.m_document->GetAttribute< Rml::String >( "p2sr-open", "" ) == "instant";
+		if( !swap && !instant ) {
+			start_fade( screen, 1.0f );
+			return;
+		}
+
+		m_fade_now = fade_clock( );
+		screen.m_fade.settle( 1.0f, m_fade_now );
+		if( screen.m_fading )
+			end_fade( screen );
 	}
 
 	void UiBackend::hide_screen( screen_t& screen ) {
@@ -725,21 +759,24 @@ namespace p2sr {
 		++m_fading;
 	}
 
+	// the filter goes, and a closed screen is hidden.
+	void UiBackend::end_fade( screen_t& screen ) {
+		screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
+		if( !screen.m_open ) {
+			screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
+			screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
+		}
+		screen.m_fading = false;
+		--m_fading;
+	}
+
 	// once a frame while a screen fades: the time its opacity is read at,
-	// and at the end the filter goes, or the closed screen is hidden.
+	// and the fades that are done end.
 	void UiBackend::update_fades( ) {
 		m_fade_now = fade_clock( );
 		for( screen_t& screen : m_screens ) {
-			if( !screen.m_fading || !screen.m_fade.done( m_fade_now ) )
-				continue;
-
-			screen.m_document->RemoveProperty( Rml::PropertyId::Filter );
-			if( !screen.m_open ) {
-				screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
-				screen.m_document->RemoveProperty( Rml::PropertyId::PointerEvents );
-			}
-			screen.m_fading = false;
-			--m_fading;
+			if( screen.m_fading && screen.m_fade.done( m_fade_now ) )
+				end_fade( screen );
 		}
 
 		// the last screen has faded out: the blurred game frame (#246) goes
@@ -931,6 +968,16 @@ namespace p2sr {
 			clickable_elements( screen->m_document, clickable );
 			std::size_t   reached{ };
 			Rml::Vector2f target{ -1.0f, -1.0f };
+
+			// "wheel <action> <notches>" turns the mouse wheel over that
+			// element instead of clicking it: a list scrolls (#314).
+			std::string action_wanted = click;
+			float       notches{ };
+			if( click.rfind( "wheel ", 0 ) == 0 ) {
+				const std::size_t last = click.find_last_of( ' ' );
+				action_wanted          = click.substr( 6, last > 6 ? last - 6 : 0 );
+				notches                = static_cast< float >( std::atof( click.c_str( ) + last + 1 ) );
+			}
 			for( Rml::Element* element : clickable ) {
 				const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) + element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
 				Rml::Element*       hit    = m_context->GetElementAtPoint( centre );
@@ -940,13 +987,18 @@ namespace p2sr {
 				reached += inside ? 1 : 0;
 				const Rml::String action = element->GetAttribute< Rml::String >( "data-event-click", "" );
 				report += "[p2sr] ui probe   " + action + ( inside ? ": reached" : ": blocked by " + name( hit ? hit->GetOwnerDocument( ) : nullptr ) + " " + ( hit ? hit->GetAddress( ) : "" ) ) + "\n";
-				if( target.x < 0.0f && !click.empty( ) && action == click )
+				if( target.x < 0.0f && !action_wanted.empty( ) && action == action_wanted )
 					target = centre;
 			}
 			report += "[p2sr] ui probe   " + std::to_string( reached ) + " of " + std::to_string( clickable.size( ) ) + " clickable elements reached\n";
+			report += probe_text_fields( screen->m_document, click );
 
 			// the first element with that action, clicked where the mouse would.
-			if( target.x >= 0.0f ) {
+			if( target.x >= 0.0f && notches != 0.0f ) {
+				report += "[p2sr] ui probe   turned the wheel over " + action_wanted + "\n";
+				m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
+				m_context->ProcessMouseWheel( notches, 0 );
+			} else if( target.x >= 0.0f ) {
 				report += "[p2sr] ui probe   clicked " + click + "\n";
 				m_context->ProcessMouseMove( static_cast< int >( target.x ), static_cast< int >( target.y ), 0 );
 				m_context->ProcessMouseButtonDown( 0, 0 );
@@ -1187,6 +1239,7 @@ namespace p2sr {
 				if( !screen.m_document ) {
 					screen.m_document = m_context->LoadDocument( screen.m_path );
 					screen.m_style    = adopt( screen.m_document );
+					watch_commit_fields( screen.m_document );
 				}
 				if( screen.m_document && !screen.m_open ) {
 					show_screen( screen );
@@ -1377,10 +1430,14 @@ namespace p2sr {
 			break;
 		}
 		case kind_t::add_font:
-			Rml::LoadFontFace( command.m_text );
+			// m_value 1: a fallback face, for the characters no other face has.
+			Rml::LoadFontFace( command.m_text, command.m_value != 0 );
 			break;
 		case kind_t::probe:
 			probe( command.m_name, command.m_text );
+			break;
+		case kind_t::release_image:
+			Rml::ReleaseTexture( command.m_text );
 			break;
 		}
 	}

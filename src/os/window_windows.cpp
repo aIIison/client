@@ -1,5 +1,7 @@
 #include "window.h"
 
+#include "app_icon.h"
+
 #include <Windows.h>
 #include <windowsx.h>
 
@@ -197,6 +199,62 @@ namespace p2sr::os {
 			g_previous = nullptr;
 		}
 		g_window = nullptr;
+	}
+
+	bool set_window_icon( void* window ) noexcept {
+		if( !window || !IsWindow( static_cast< HWND >( window ) ) )
+			return false;
+
+		// made once from the embedded pixels; the window keeps using it for
+		// the process's life, so it is never destroyed.
+		static const HICON icon = [] {
+			BITMAPV5HEADER header{ };
+			header.bV5Size        = sizeof( header );
+			header.bV5Width       = app_icon_size;
+			header.bV5Height      = -app_icon_size;  // top-down rows
+			header.bV5Planes      = 1;
+			header.bV5BitCount    = 32;
+			header.bV5Compression = BI_BITFIELDS;
+			header.bV5RedMask     = 0x00ff0000;
+			header.bV5GreenMask   = 0x0000ff00;
+			header.bV5BlueMask    = 0x000000ff;
+			header.bV5AlphaMask   = 0xff000000;
+
+			void*     pixels{ };
+			const HDC screen = GetDC( nullptr );
+			HBITMAP   colour = CreateDIBSection( screen, reinterpret_cast< const BITMAPINFO* >( &header ), DIB_RGB_COLORS, &pixels, nullptr, 0 );
+			ReleaseDC( nullptr, screen );
+			HBITMAP mask = CreateBitmap( app_icon_size, app_icon_size, 1, 1, nullptr );
+			if( !colour || !pixels || !mask ) {
+				if( colour )
+					DeleteObject( colour );
+				if( mask )
+					DeleteObject( mask );
+				return HICON{ };
+			}
+
+			// RGBA to BGRA.
+			auto* out = static_cast< std::uint8_t* >( pixels );
+			for( int i = 0; i < app_icon_size * app_icon_size; ++i ) {
+				out[ i * 4 + 0 ] = app_icon_rgba[ i * 4 + 2 ];
+				out[ i * 4 + 1 ] = app_icon_rgba[ i * 4 + 1 ];
+				out[ i * 4 + 2 ] = app_icon_rgba[ i * 4 + 0 ];
+				out[ i * 4 + 3 ] = app_icon_rgba[ i * 4 + 3 ];
+			}
+
+			ICONINFO    info{ TRUE, 0, 0, mask, colour };
+			const HICON made = CreateIconIndirect( &info );
+			DeleteObject( colour );
+			DeleteObject( mask );
+			return made;
+		}( );
+		if( !icon )
+			return false;
+
+		SendMessageW( static_cast< HWND >( window ), WM_SETICON, ICON_BIG, reinterpret_cast< LPARAM >( icon ) );
+		SendMessageW( static_cast< HWND >( window ), WM_SETICON, ICON_SMALL, reinterpret_cast< LPARAM >( icon ) );
+
+		return true;
 	}
 
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {

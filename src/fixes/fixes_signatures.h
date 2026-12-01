@@ -218,6 +218,19 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_fov_write_ref{ };
 		std::ptrdiff_t fov_write_call{ };
 		const char*    fov_write_skip{ };
+
+		// hold_viewmodel_fov (#248, docs/re/fov.md): the same update's write
+		// of the viewmodel FOV (50 outside split screen) into
+		// cl_viewmodelfov, found the same way in the same copies and the same
+		// fov_search_length: the construction named "cl_viewmodelfov" and the
+		// SetValue( float ) through its ref.
+		const char*    viewmodel_fov_cvar_ref{ };
+		std::ptrdiff_t xref_viewmodel_fov_cvar_name{ };
+		std::ptrdiff_t xref_viewmodel_fov_cvar_ref{ };
+		const char*    viewmodel_fov_write{ };
+		std::ptrdiff_t xref_viewmodel_fov_write_ref{ };
+		std::ptrdiff_t viewmodel_fov_write_call{ };
+		const char*    viewmodel_fov_write_skip{ };
 	};
 
 	// CClientShadow entry size. compile-time because the shadow cache stores
