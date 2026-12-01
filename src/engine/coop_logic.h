@@ -151,4 +151,59 @@ namespace p2sr {
 		bool           m_hello_sent{ };
 	};
 
+	// a coop guest's own buttons (#428): the server's user commands aren't
+	// in its process, so the bridge wraps the client's '+' and '-' button
+	// commands ("+jump", "-jump", ...) and keeps their state here, per
+	// splitscreen slot, the way the public SDK's kbutton_t does: up to two
+	// keys hold a button, a press typed at the console (no key) counts as
+	// one key, and a release typed at the console lets go of every key.
+	inline constexpr std::size_t client_button_count{ 9 };
+	inline constexpr std::size_t client_button_slots{ 2 };
+
+	// a command's name without its '+' or '-', and its button_* bit.
+	struct client_button_t {
+		const char*   m_name;
+		std::uint32_t m_bit;
+	};
+	inline constexpr client_button_t client_buttons[ client_button_count ]{
+	    { "attack", button_attack },
+	    { "jump", button_jump },
+	    { "duck", button_duck },
+	    { "forward", button_forward },
+	    { "back", button_back },
+	    { "use", button_use },
+	    { "moveleft", button_move_left },
+	    { "moveright", button_move_right },
+	    { "attack2", button_attack2 },
+	};
+
+	// "+jump" or "-jump": the button's index in client_buttons and whether
+	// it goes down. false for any other name.
+	bool parse_button_command( const char* name, std::size_t& index, bool& down ) noexcept;
+
+	class ClientButtons {
+	public:
+		// one button command for a slot. key: the command's first argument,
+		// the key code; null or empty when typed at the console.
+		void command( std::size_t slot, std::size_t index, bool down, const char* key ) noexcept;
+
+		// the button_* bits held now.
+		std::uint32_t held( std::size_t slot ) const noexcept;
+
+		// every bit pressed since the last call, the ones held now included,
+		// so a press and release within one frame (a scroll-wheel jump) is
+		// still seen; starts the record over.
+		std::uint32_t take_seen( std::size_t slot ) noexcept;
+
+	private:
+		// a key code holding the button, or typed_key; 0 is free.
+		static constexpr std::int32_t typed_key{ -1 };
+		std::int32_t                  m_keys[ client_button_slots ][ client_button_count ][ 2 ]{ };
+		std::uint32_t                 m_seen[ client_button_slots ]{ };
+	};
+
+	// analog movement from held buttons, -1, 0 or 1: what a keyboard sends.
+	// a guest has no user command to read the real value from.
+	float button_move( std::uint32_t buttons, std::uint32_t positive, std::uint32_t negative ) noexcept;
+
 }

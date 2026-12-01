@@ -294,6 +294,16 @@ namespace p2sr {
 			g_client.m_hud.format_splits( line, sizeof( line ) );
 			console_print( "[p2sr] hud splits: %s\n", line[ 0 ] ? line : "none" );
 		} );
+		// p2sr_hud_values: the HUD's timer, speed and lit keys in a line,
+		// for the game tests (tests/game/coop_guest_hud.cfg, #428).
+		client.m_engine.add_command( "p2sr_hud_values", "Print what the HUD shows: shown, time, delta, comparison, speed and the lit keys.", []( const sdk::CCommand& ) {
+			const hud::Hud& hud = g_client.m_hud;
+			char            keys[ hud::Hud::key_count + 1 ]{ };
+			for( std::size_t index = 0; index < hud::Hud::key_count; ++index )
+				keys[ index ] = hud.key( index ) ? "FLBRJDPS"[ index ] : '-';
+			console_print( "[p2sr] hud values: shown %d, time %s, delta %s, %s, speed %d, keys %s\n", hud.visible( ) ? 1 : 0, hud.time_text( ), hud.delta_text( )[ 0 ] ? hud.delta_text( ) : "none",
+			               hud.comparison_text( )[ 0 ] ? hud.comparison_text( ) : "no comparison", hud.speed( ), keys );
+		} );
 		// p2sr_menu: what the main menu's Continue card and Recent PBs show,
 		// for the game tests (tests/game/menu_board_pb.cfg).
 		client.m_engine.add_command( "p2sr_menu", "Print the main menu's Continue card and recent PBs.", []( const sdk::CCommand& ) {

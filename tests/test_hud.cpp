@@ -3,6 +3,7 @@
 #include "config.h"
 #include "config_file.h"
 #include "coop/coop_link.h"
+#include "coop_logic.h"
 #include "events.h"
 #include "files.h"
 #include "fullgame/fullgame.h"
@@ -1084,6 +1085,121 @@ namespace p2sr::tests {
 			return loaded && started && hit && restarted && moved && bare;
 		}
 
+		// a coop guest's HUD (#428): no server in the process, so the state
+		// has no server players; the bridge fills the local player from the
+		// client's entity and its button commands (ClientButtons), and the
+		// guest's own events (cm_timer_start from its statistics, the stop
+		// from ScoreboardTempUpdate) drive the timer. a zone split, the PB
+		// comparison, speed and inputs all have to show.
+		bool test_guest_hud( ) {
+			TempFolder        folder{ "hud_guest" };
+			Events            events;
+			Store             store;
+			Ui                ui;
+			timer::Timer      timer;
+			triggers::Matcher matcher;
+			hud::Hud          hud;
+			ClientButtons     buttons;
+			if( !store.open( folder.path( ) ) )
+				return false;
+			attempt_t pb{ };
+			std::snprintf( pb.m_map, sizeof( pb.m_map ), "mp_coop_doors" );
+			std::snprintf( pb.m_category, sizeof( pb.m_category ), "cm" );
+			pb.m_result = attempt_result_t::finished;
+			pb.m_ticks  = 565;
+			const split_t own[]{ { "Entry", 118 }, { "Exit", 565 } };
+			store.record_attempt( pb, own, 2 );
+			store.close( );
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			triggers::trigger_set_t set;
+			set.m_name           = "Doors";
+			set.m_maps           = { "mp_coop_doors" };
+			set.m_default_action = triggers::action_t::split;
+			triggers::rule_t begin;
+			begin.m_name   = "Begin";
+			begin.m_kind   = triggers::rule_kind_t::load;
+			begin.m_action = triggers::action_t::start;
+			set.m_rules.push_back( begin );
+			triggers::rule_t entry;
+			entry.m_name = "Entry";
+			entry.m_kind = triggers::rule_kind_t::zone;
+			entry.m_zone = { { 100.0f, 0.0f, 0.0f }, { 20.0f, 20.0f, 20.0f }, 0.0f };
+			set.m_rules.push_back( entry );
+
+			hud::hud_sources_t sources{ };
+			sources.m_ui       = &ui;
+			sources.m_events   = &events;
+			sources.m_timer    = &timer;
+			sources.m_store    = &store;
+			sources.m_triggers = &matcher;
+			if( !timer.install( { &events, &store, nullptr } ) || !matcher.install( events, triggers::timer_listener( timer ) ) || !matcher.set( set, true, "cm" ) ||
+			    !hud.install( sources ) )
+				return false;
+
+			game_state_t state{ };
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_challenge_mode    = true;
+			state.m_coop_role         = coop_role_t::guest;
+			state.m_server_visible    = false;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			std::uint64_t number{ };
+			std::size_t   jump{ }, forward{ };
+			bool          down{ };
+			parse_button_command( "+jump", jump, down );
+			parse_button_command( "+forward", forward, down );
+			const auto frame = [ & ]( std::int32_t tick ) {
+				// what EngineBridge::client_players hands over each frame.
+				state.m_tick                  = tick;
+				state.m_player.m_known        = true;
+				state.m_player.m_buttons      = buttons.held( 0 );
+				state.m_player.m_buttons_seen = buttons.take_seen( 0 );
+				events.dispatch( frame_event_t{ ++number, 1.0f / 60.0f, &state } );
+			};
+
+			events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
+			frame( 1000 );
+			const bool shown = hud.visible( ) && std::strcmp( hud.comparison_text( ), "vs PB 9.41" ) == 0;
+
+			// running at 300 forward and 400 sideways, W held, a scroll-wheel
+			// jump between two frames: the guest's own button commands.
+			state.m_player.m_velocity = { 300.0f, 400.0f, 0.0f };
+			buttons.command( 0, forward, true, "87" );
+			buttons.command( 0, jump, true, "112" );
+			buttons.command( 0, jump, false, "112" );
+			events.dispatch( cm_timer_start_event_t{ 1000 } );
+			frame( 1001 );
+			const bool moving = hud.speed( ) == 500 && hud.key( 0 ) && hud.key( hud::Hud::key_jump ) && timer.state( ) == timer::timer_state_t::running;
+
+			// the networked position reaches the Entry zone at 1.92.
+			frame( 1114 );
+			const bool before         = std::strcmp( hud.time_text( ), "1.90" ) == 0 && timer.split_count( ) == 0;
+			state.m_player.m_position = { 100.0f, 0.0f, 5.0f };
+			frame( 1115 );
+			const bool split = timer.split_count( ) == 1 && hud.split_count( ) >= 1 && std::strcmp( hud.splits( )[ 0 ].m_name, "Entry" ) == 0 &&
+			                   std::strcmp( hud.splits( )[ 0 ].m_delta, "-0.05" ) == 0 && hud.splits( )[ 0 ].m_ahead && std::strcmp( hud.delta_text( ), "-0.05" ) == 0;
+
+			// ScoreboardTempUpdate's finish: the bridge's cm_timer_stop.
+			buttons.command( 0, forward, false, "87" );
+			events.dispatch( cm_timer_stop_event_t{ 1540, 540, true } );
+			// past the inputs element's shortest press (100 ms).
+			for( std::int32_t tick = 1541; tick < 1551; ++tick )
+				frame( tick );
+			const bool finished = timer.state( ) == timer::timer_state_t::finished && std::strcmp( hud.time_text( ), "9.00" ) == 0 && std::strcmp( hud.delta_text( ), "-0.41" ) == 0 &&
+			                      !hud.key( 0 );
+
+			if( !( shown && moving && before && split && finished ) )
+				std::printf( "  shown=%d moving=%d before=%d split=%d finished=%d time=%s delta=%s comparison=%s speed=%d\n", shown, moving, before, split, finished, hud.time_text( ),
+				             hud.delta_text( ), hud.comparison_text( ), hud.speed( ) );
+
+			hud.remove( );
+			timer.remove( );
+			store.close( );
+			return shown && moving && before && split && finished;
+		}
+
 		constexpr test_t tests[]{
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
@@ -1105,6 +1221,7 @@ namespace p2sr::tests {
 		    { "partner_delta", test_partner_delta },
 		    { "partner_delta_hidden", test_partner_delta_hidden },
 		    { "route_splits", test_route_splits },
+		    { "guest_hud", test_guest_hud },
 		};
 	}
 
