@@ -140,9 +140,9 @@
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			gap: 10dp;
-			height: 44dp;
-			padding: 0dp 6dp 0dp 16dp;
+			gap: 8dp;
+			height: 46dp;
+			padding: 0dp 8dp 0dp 16dp;
 			box-sizing: border-box;
 			border-radius: 12dp;
 			border: 1dp #FFFFFF1F;
@@ -227,13 +227,13 @@
 			<span class="mono body-s text-3" data-if="has_selection">{{ selected_detail }}</span>
 			<div class="switch" data-if="has_selection" data-event-click="toggle_visible()"><div class="toggle" data-class-on="selected_visible"><div class="toggle-knob"/></div><span>Visible</span></div>
 			<span class="hint" data-if="has_selection"><span class="kbd">←↑↓→</span>Nudge</span>
-			<div class="button small" data-if="has_selection" data-event-click="reset()">Reset</div>
+			<div class="button small compact" data-if="has_selection" data-event-click="reset()">Reset</div>
 			<div class="bar-gap"/>
 			<div class="switch" data-event-click="show_hidden()"><div class="toggle" data-class-on="show_hidden"><div class="toggle-knob"/></div><span>Show hidden</span></div>
-			<div class="button small" data-event-click="reset_all()">Reset all</div>
-			<div class="button small" data-event-click="toggle_bar()"><span class="kbd">H</span> Hide</div>
-			<div class="button small" data-event-click="cancel()">Cancel</div>
-			<div class="button small primary" data-event-click="done()">Done</div>
+			<div class="button small compact" data-event-click="reset_all()">Reset all</div>
+			<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
+			<div class="button small compact" data-event-click="cancel()">Cancel</div>
+			<div class="button small compact primary" data-event-click="done()">Done</div>
 		</div></div>
 	</div>
 	<div class="hint-track"><div class="bar-hint hint" data-class-on="bar_hidden" data-class-bottom="bar_bottom"><span class="kbd">H</span>Show the bar</div></div>
