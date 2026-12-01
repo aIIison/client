@@ -640,11 +640,11 @@ namespace p2sr::tests {
 		}
 
 		// a demo whose player walks 10 units along x per tick from the
-		// origin, eye 64 units over the feet, for 30 ticks.
+		// origin (the feet), on the floor, for 30 ticks.
 		std::string walking_demo( const char* map ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
 			for( std::int32_t tick = 0; tick < 30; ++tick )
-				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 64.0f }, 0 );
+				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
 			add_frame( bytes, 7, 30 );
 			return std::string( bytes.begin( ), bytes.end( ) );
 		}
