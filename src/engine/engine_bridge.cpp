@@ -503,6 +503,26 @@ namespace p2sr {
 		return true;
 	}
 
+	// a demo runs its recording's "+moveleft" and "-moveleft" again as it
+	// plays, so one left between the two holds the button (#334): "-name"
+	// for every '+' command lets go of them all. The command list is walked
+	// once, at the first demo that stops.
+	void EngineBridge::release_held_buttons( ) {
+		if( !m_held_buttons.ready( ) ) {
+			visit_console_commands(
+			    []( void* context, const char* name, const char*, int ) {
+				    static_cast< HeldButtons* >( context )->add_name( name );
+			    },
+			    &m_held_buttons );
+			m_held_buttons.finish( );
+		}
+
+		std::size_t released{ };
+		for( const std::string& line : m_held_buttons.releases( ) )
+			released += run_command( line.c_str( ) ) ? 1 : 0;
+		console_print( "[p2sr] demo playback stopped: let go of %u buttons\n", static_cast< unsigned >( released ) );
+	}
+
 	bool EngineBridge::add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback ) {
 		return !m_hooks_removed && m_commands.add( name, help, callback );
 	}
@@ -788,6 +808,11 @@ namespace p2sr {
 		state.m_challenge_mode = connected && challenge_mode( );
 		state.m_demo_recording = m_engine_client->IsRecordingDemo( );
 		state.m_demo_playback  = m_engine_client->IsPlayingDemo( );
+		// however the demo stopped (stopdemo, its end, disconnect), no '+'
+		// command it ran stays down.
+		if( m_playing_demo && !state.m_demo_playback )
+			release_held_buttons( );
+		m_playing_demo = state.m_demo_playback;
 		state.m_server_visible = m_server_active;
 		state.m_coop_role      = role;
 		state.m_splitscreen    = connected && m_engine_client->IsSplitScreenActive( );

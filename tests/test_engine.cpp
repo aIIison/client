@@ -14,6 +14,7 @@
 #include "detour.h"
 #include "engine_signatures.h"
 #include "functor.h"
+#include "held_buttons.h"
 #include "mod_console.h"
 #include "world_draw.h"
 #include "world_view.h"
@@ -894,6 +895,24 @@ namespace p2sr::tests {
 			       batch_buttons( commands, 2, 4, 0, true ) == 0 && batch_buttons( commands, 0, 4, 0, false ) == 0 && batch_buttons( nullptr, 2, 4, 0, false ) == 0;
 		}
 
+		// the release lines after a demo (#334): "-name" for each '+' command
+		// with a '-' twin, once and sorted; variables, a '+' alone, a '+'
+		// without its '-' and names added after finish() give nothing.
+		bool test_held_buttons( ) {
+			HeldButtons buttons;
+			const char* const names[]{ "-moveleft", "+moveleft", "sv_cheats", "+jump", "+", "-forward", "+forward", "+leaderboard", "-jump", "+jump", "-only_release", nullptr };
+			for( const char* name : names )
+				buttons.add_name( name );
+			if( buttons.ready( ) )
+				return false;
+
+			buttons.finish( );
+			buttons.add_name( "+late" );
+			buttons.add_name( "-late" );
+			const std::vector< std::string > expected{ "-forward", "-jump", "-moveleft" };
+			return buttons.ready( ) && buttons.releases( ) == expected;
+		}
+
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "functor_abi", test_functor_abi },
@@ -920,6 +939,7 @@ namespace p2sr::tests {
 		    { "world_draw", test_world_draw },
 		    { "batch_buttons", test_batch_buttons },
 		    { "video_mode_from_config", test_video_mode_from_config },
+		    { "held_buttons", test_held_buttons },
 		};
 	}
 
