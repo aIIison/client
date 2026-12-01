@@ -888,12 +888,16 @@ namespace p2sr::tests {
 		// the switchable feature rows as settings rows (#263): saved values
 		// reach the client, a player's edit applies, a console change follows
 		// without applying twice, and a row that can't be used is locked with
-		// its reason; a practice tool only in practice mode.
+		// its reason and no reset; a practice tool only in practice mode.
+		// each switch sits with its feature's settings, one switch turns
+		// every performance row off and on (#289), and a wide rate steps in
+		// large steps or takes a typed value.
 		bool test_feature_settings( ) {
 			struct client_t {
-				feature_values_t values{ default_features( ) };
-				run_mode_t       mode{ run_mode_t::run };
-				int              applied{ };
+				feature_values_t           values{ default_features( ) };
+				run_mode_t                 mode{ run_mode_t::run };
+				int                        applied{ };
+				settings::FeatureSettings* rows{ };
 			} client;
 
 			settings::FeatureSettings::sources_t sources{ };
@@ -912,10 +916,23 @@ namespace p2sr::tests {
 			sources.m_mode = []( void* context ) {
 				return static_cast< client_t* >( context )->mode;
 			};
+			// what Fixes::set_performance does through the client: every
+			// performance row to 0, or back to its default.
+			sources.m_set_performance = []( void* context, bool on ) {
+				auto& self = *static_cast< client_t* >( context );
+				for( std::size_t index = 0; index < feature_count; ++index ) {
+					if( feature_table[ index ].m_group != feature_group_t::performance )
+						continue;
+
+					self.values[ index ] = on ? feature_table[ index ].m_default : 0;
+					self.rows->set( static_cast< feature_t >( index ), self.values[ index ] );
+				}
+			};
 
 			Config                    config;
 			settings::FeatureSettings rows;
-			bool                      ok = rows.install( config, sources );
+			client.rows = &rows;
+			bool ok     = rows.install( config, sources );
 
 			// a setting per row a player switches; none that would switch off
 			// the way into the menus. every saved value went to the client.
@@ -929,6 +946,10 @@ namespace p2sr::tests {
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race a replay of your best run." ) == 0;
+
+			// each switch with the settings it belongs to.
+			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
+			     std::strcmp( config.info( config.find( "feature_trigger_editor" ) )->m_section, "Triggers" ) == 0 && std::strcmp( config.info( config.find( "feature_hold_fov" ) )->m_section, "Fixes" ) == 0;
 
 			// the player's edit, through the settings list.
 			settings::SettingsModel model( config );
@@ -958,6 +979,26 @@ namespace p2sr::tests {
 			model.set_query( "Skip unseen shadow depth maps" );
 			const settings::row_t* cull = settings_row( model, "Skip unseen shadow depth maps" );
 			ok                          = ok && cull && !cull->m_locked && std::strncmp( cull->m_note, "Not approved for runs", 21 ) == 0;
+
+			// a locked row can't be reset either.
+			ok = ok && !model.reset( config.find( "feature_hold_fov" ) );
+
+			// the switch for all performance rows: off switches every one
+			// off, and it follows the rows (one row on is on again).
+			const setting_id_t all     = config.find( settings::FeatureSettings::performance_setting );
+			const auto         rate_at = static_cast< std::size_t >( feature_t::partner_view_fps );
+			model.set_query( "All performance fixes" );
+			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
+			ok                             = ok && all != invalid_setting && all_row && !all_row->m_locked && config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
+			     client.values[ rate_at ] == 0 && config.integer( rate ) == 0 && !config.toggle( config.find( "feature_shadow_cull" ) );
+			ok = ok && rows.set( feature_t::shadow_cull, 1 ) && config.toggle( all ) && rows.set( feature_t::shadow_cull, 0 ) && !config.toggle( all ) && model.toggle( all ) && config.toggle( all ) &&
+			     client.values[ rate_at ] == 120 && config.integer( rate ) == 120;
+
+			// a rate up to 1000 steps by 50 on a grid and takes a typed value.
+			model.set_query( "Partner view rate" );
+			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
+			ok                              = ok && rate_row && rate_row->m_step == 50.0f && model.step( rate, 1 ) && config.integer( rate ) == 150 && model.set_value( rate, "144" ) &&
+			     config.integer( rate ) == 144 && model.step( rate, -1 ) && config.integer( rate ) == 100 && client.values[ rate_at ] == 100;
 
 			rows.remove( );
 			return ok;

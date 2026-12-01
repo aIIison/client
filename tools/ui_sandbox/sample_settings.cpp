@@ -30,9 +30,7 @@ namespace p2sr::sandbox {
 		    number( "timer_precision", "Timer", "Decimal places", "How many digits the timer shows after the point.", setting_type_t::integer, 3.0, 0.0, 3.0 ),
 		    { "timer_comparison", "client", "Timer", "Compare against", "What the timer's splits are measured against.", setting_type_t::choice, 0.0, 0.0, 0.0, "pb", false,
 		      comparisons, sizeof( comparisons ) / sizeof( comparisons[ 0 ] ) },
-		    toggle( "cm_auto_restart", "client", "Challenge mode", "Auto-restart when behind", "Resets the run once you fall behind your best pace.", false, true ),
-		    number( "cm_restart_margin", "Challenge mode", "Restart margin", "How far behind, in seconds, before the run resets.", setting_type_t::decimal, 0.5, 0.0, 5.0 ),
-		    toggle( "demo_record", "client", "Demos", "Record demos", "Saves a demo of every attempt and keeps your bests.", true, false ),
+		    number( "cm_restart_margin", "Challenge mode", "Auto-restart margin", "With auto-restart on, restart once you are this many seconds behind your PB.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
 		    { "demo_folder_name", "client", "Demos", "Folder name", "The folder inside your user data where demos go.", setting_type_t::text, 0.0, 0.0, 0.0, "demos", false },
 		    number( "hud_scale", "HUD", "HUD scale", "Makes every HUD element larger or smaller.", setting_type_t::decimal, 1.0, 0.5, 2.0 ),
 		    key( "bind_restart", "client", "Restart", "Restarts the current chamber.", 29.0 ),
@@ -58,6 +56,7 @@ namespace p2sr::sandbox {
 		sources.m_mode = []( void* ) {
 			return run_mode_t::run;
 		};
+		sources.m_set_performance = []( void*, bool ) {};
 		rows.install( config, sources );
 	}
 }

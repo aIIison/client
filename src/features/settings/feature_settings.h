@@ -28,7 +28,16 @@ namespace p2sr::settings {
 			// nothing says.
 			const char* ( *m_reason )( void* context, feature_t which );
 			run_mode_t ( *m_mode )( void* context );
+
+			// every performance row off, or back on, at once
+			// (p2sr_performance); each row then comes back through set( ).
+			// null: no switch for all of them.
+			void ( *m_set_performance )( void* context, bool on );
 		};
+
+		// the switch for every performance row at once: on while any of
+		// them is on.
+		static constexpr const char* performance_setting = "performance_fixes";
 
 		FeatureSettings( ) = default;
 		~FeatureSettings( );
@@ -42,8 +51,9 @@ namespace p2sr::settings {
 		void remove( );
 
 		// a row changed elsewhere (p2sr_feature, p2sr_performance): the
-		// setting follows and is saved, without applying it again. false for
-		// a row without a setting.
+		// setting follows and is saved, without applying it again, and so
+		// does the switch for all performance rows. false for a row without
+		// a setting.
 		bool set( feature_t which, int value );
 
 		// the settings model's row state (SettingsModel::set_row_state): the
@@ -57,10 +67,13 @@ namespace p2sr::settings {
 	private:
 		static void on_change( void* context, setting_id_t setting );
 		feature_t   feature_of( setting_id_t setting ) const noexcept;
+		int         value( std::size_t index ) const noexcept;
+		bool        follow_performance( );  // the switch for all of them follows the rows; true when it changed
 
 		Config*                                   m_config{ };
 		sources_t                                 m_sources{ };
 		std::array< setting_id_t, feature_count > m_ids{ };
+		setting_id_t                              m_performance{ invalid_setting };
 		bool                                      m_installed{ };
 		bool                                      m_writing{ };  // set( ) is writing; the listener stays out
 	};
