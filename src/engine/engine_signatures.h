@@ -52,6 +52,7 @@ namespace p2sr::game {
 		// the demo recorder's vtable slots.
 		std::size_t demo_recorder_get_recording_tick_slot{ };
 		std::size_t demo_recorder_start_recording_slot{ };
+		std::size_t demo_recorder_set_signon_state_slot{ };
 		std::size_t demo_recorder_is_recording_slot{ };
 		std::size_t demo_recorder_stop_recording_slot{ };
 
@@ -154,6 +155,17 @@ namespace p2sr::game {
 		std::ptrdiff_t file_system_base_offset{ };
 		std::size_t    base_file_system_size_slot{ };
 		std::size_t    base_file_system_file_exists_slot{ };
+
+		// modpacks (#230, docs/re/modpacks.md): VFileSystem017's AddVPKFile
+		// and RemoveVPKFile, which keep the VPK list every relative open
+		// searches before any folder, and the wait for its async reads that
+		// it runs itself before a search path changes; VMaterialSystem080's
+		// ReloadFilesInList, which reloads the materials and textures whose
+		// file a list names. 0: not known on this OS, and modpacks stay off.
+		std::size_t file_system_add_vpk_file_slot{ };
+		std::size_t file_system_remove_vpk_file_slot{ };
+		std::size_t file_system_async_finish_all_slot{ };
+		std::size_t material_system_reload_files_slot{ };
 	};
 
 	// Portal 2's values for the running OS.

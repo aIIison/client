@@ -32,6 +32,7 @@ namespace p2sr::game {
 			signatures.xref_client_state_disconnect_demo_recorder = 93;
 			signatures.demo_recorder_get_recording_tick_slot      = 1;
 			signatures.demo_recorder_start_recording_slot         = 2;
+			signatures.demo_recorder_set_signon_state_slot        = 3;
 			signatures.demo_recorder_is_recording_slot            = 4;
 			signatures.demo_recorder_stop_recording_slot          = 7;
 
@@ -87,6 +88,7 @@ namespace p2sr::game {
 
 			// the savestate redirect's file system slots aren't checked on
 			// Linux yet, so they stay unknown and savestates stay off (#351).
+			// the same goes for the modpack slots: modpacks stay off (#414).
 			return signatures;
 		}
 

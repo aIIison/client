@@ -57,6 +57,19 @@ namespace p2sr {
 		// console, on every OS and game, with or without the performance fixes.
 		require( m_events.add_listener< frame_event_t >( &connect_console, this ), "p2sr_feature is missing: no room for its frame listener" );
 
+		// modpacks mount through the bridge's file system once the engine is
+		// up; whether this OS has the slots for it is known at the first
+		// frame (connect_console). the page refreshes when a scan comes back.
+		modpacks::modpacks_sources_t modpacks{ };
+		modpacks.m_config          = &m_config;
+		modpacks.m_events          = &m_events;
+		modpacks.m_user_data       = m_user_data.c_str( );
+		modpacks.m_mounts          = member_callback< &Client::m_engine, &EngineBridge::asset_mounts >;
+		modpacks.m_context         = this;
+		modpacks.m_changed         = member_callback< &Client::m_modpacks_page, &modpacks::ModpacksPage::refresh >;
+		modpacks.m_changed_context = this;
+		require( feature_t::modpacks, m_modpacks.install( modpacks ), "modpacks unavailable: the config refused their setting or no events" );
+
 		// the performance fixes install on the game thread at the first frame
 		// (Fixes::start), so every performance row stays unavailable until
 		// fixes_installed( ) fills them in from what actually installed.

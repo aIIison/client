@@ -31,6 +31,7 @@ namespace p2sr::game {
 			signatures.xref_client_state_disconnect_demo_recorder = 87;
 			signatures.demo_recorder_get_recording_tick_slot      = 1;
 			signatures.demo_recorder_start_recording_slot         = 2;
+			signatures.demo_recorder_set_signon_state_slot        = 3;
 			signatures.demo_recorder_is_recording_slot            = 4;
 			signatures.demo_recorder_stop_recording_slot          = 7;
 
@@ -89,6 +90,12 @@ namespace p2sr::game {
 			signatures.file_system_base_offset           = 4;
 			signatures.base_file_system_size_slot        = 6;
 			signatures.base_file_system_file_exists_slot = 10;
+
+			// docs/re/modpacks.md.
+			signatures.file_system_add_vpk_file_slot     = 110;
+			signatures.file_system_remove_vpk_file_slot  = 111;
+			signatures.file_system_async_finish_all_slot = 44;
+			signatures.material_system_reload_files_slot = 131;
 			return signatures;
 		}
 

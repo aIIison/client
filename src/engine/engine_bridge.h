@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "asset_mounts.h"
 #include "bridge_logic.h"
 #include "console_capture.h"
 #include "console_commands.h"
@@ -104,6 +105,16 @@ namespace p2sr {
 		void set_savestates_enabled( bool enabled ) noexcept {
 			m_save_redirect.set_savestates_enabled( enabled );
 		}
+
+		// modpacks (#230, docs/re/modpacks.md): the file system's VPK list
+		// and the material system's reloads, reached once the engine is up
+		// (from the first frame event on). null when the file system or the
+		// material system wasn't found, or before the engine is up; the
+		// slots' absence on an OS is asset_mounts_supported. game thread only.
+		AssetMounts* asset_mounts( );
+
+		// the modpack slots are known on this OS.
+		bool asset_mounts_supported( ) const noexcept;
 
 		// stops the current recording, whoever started it; nothing when none runs.
 		void stop_recording( );
@@ -301,6 +312,9 @@ namespace p2sr {
 		// whether the engine's demo recorder is recording right now.
 		bool demo_recording( void* recorder ) const noexcept;
 
+		// the game tick the running recording's first tick is.
+		std::int32_t recording_first_tick( void* recorder ) const noexcept;
+
 		// the frame stage Source calls first in every frame (cdll_int.h).
 		static constexpr int frame_start{ 0 };
 
@@ -309,6 +323,7 @@ namespace p2sr {
 		using game_frame_fn_t            = void( P2SR_THISCALL* )( void* self, bool simulating );
 		using start_recording_fn_t       = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
 		using stop_recording_fn_t        = void( P2SR_THISCALL* )( void* self );
+		using set_signon_state_fn_t      = void( P2SR_THISCALL* )( void* self, int state );
 		using accept_input_fn_t          = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
 		using accept_input_pointer_fn_t  = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller, const sdk::variant_t* value, int output );
 		using portal_placement_fn_t      = void( P2SR_THISCALL* )( void* self );
@@ -330,6 +345,7 @@ namespace p2sr {
 		static std::atomic< game_frame_fn_t >            m_original_game_frame;
 		static std::atomic< start_recording_fn_t >       m_original_start_recording;
 		static std::atomic< stop_recording_fn_t >        m_original_stop_recording;
+		static std::atomic< set_signon_state_fn_t >      m_original_set_signon_state;
 		static std::atomic< accept_input_fn_t >          m_original_accept_input;
 		static std::atomic< accept_input_pointer_fn_t >  m_original_accept_input_pointer;
 		static std::atomic< portal_placement_fn_t >      m_original_portal_placement;
@@ -344,6 +360,7 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK GameFrame( void* self P2SR_EDX, bool simulating );
 		static int P2SR_THISCALL_HOOK  StartRecording( void* self P2SR_EDX, const char* name, bool continuously );
 		static void P2SR_THISCALL_HOOK StopRecording( void* self P2SR_EDX );
+		static void P2SR_THISCALL_HOOK SetSignonState( void* self P2SR_EDX, int state );
 		static bool P2SR_THISCALL_HOOK AcceptInput( void* self P2SR_EDX, const char* input, void* activator, void* caller, sdk::variant_t value, int output );
 		// the same, for a game that passes variant_t by a hidden pointer (GCC).
 		static bool P2SR_THISCALL_HOOK AcceptInputPointer( void* self P2SR_EDX, const char* input, void* activator, void* caller, const sdk::variant_t* value,
@@ -488,6 +505,7 @@ namespace p2sr {
 		char                     m_savestate_folder[ 260 ]{ };  // the search paths redirect_saves added
 		char                     m_run_save_folder[ 260 ]{ };
 		SaveRedirect             m_save_redirect;
+		AssetMounts              m_asset_mounts;  // the modpacks' VPKs, out before the file system goes
 		std::ptrdiff_t           m_seconds_offset{ };
 		std::ptrdiff_t           m_sad_horn_offset{ };
 
@@ -498,6 +516,7 @@ namespace p2sr {
 		VmtHook m_game_frame;
 		VmtHook m_start_recording;
 		VmtHook m_stop_recording;
+		VmtHook m_set_signon_state;
 		VmtHook m_end_touch;
 		Detour  m_accept_input;
 		Detour  m_portal_placement;
@@ -523,6 +542,7 @@ namespace p2sr {
 		bool                                  m_flags_touched[ 2 ]{ };
 		std::uint32_t                         m_buttons_seen[ 2 ]{ };  // every command's buttons since the last snapshot, per player
 		char                                  m_demo_name[ 260 ]{ };
+		bool                                  m_demo_waiting{ };  // recording, but its first tick isn't recorded yet
 		bool                                  m_playing_demo{ };  // last frame's IsPlayingDemo
 		HeldButtons                           m_held_buttons;     // the '-' lines, found when a demo first stops
 		int                                   m_debug_events{ };

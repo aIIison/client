@@ -1,0 +1,132 @@
+#pragma once
+
+#include "config.h"
+#include "events.h"
+#include "modpack_scan.h"
+
+#include <atomic>
+#include <cstdint>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace p2sr {
+	class AssetMounts;
+}
+
+// modpacks (#230, docs/re/modpacks.md): folders in <user data>/modpacks/ with
+// loose files in the game's layout or VPKs, mounted while the game runs in
+// the player's order, first wins, over the game's own files and its DLC.
+// a modpack's loose materials are built into a VPK in the client's cache
+// (the engine reads every VPK before any folder), its own VPKs are mounted
+// where they are; nothing is written into the game folder or the modpack.
+// a change reloads only the materials and textures whose file changed.
+//
+// the folders are read and the VPKs built on a worker; the game thread
+// mounts between frames, never while a load runs. a modpack's own VPK may
+// hold sounds the game streams, so taking one out waits until no map is
+// loaded. all calls on the game thread; it listens to frames only while a
+// scan runs or a change waits, and costs nothing otherwise.
+namespace p2sr::modpacks {
+	struct modpacks_sources_t {
+		Config*     m_config;  // the order and switches ("modpacks.order")
+		Events*     m_events;
+		const char* m_user_data;
+		// the engine's mounts: null until the engine is up, and on an OS
+		// without the slots for them.
+		AssetMounts* ( *m_mounts )( void* context );
+		void* m_context;
+		// the list or the state changed: the page shows it again. may be null.
+		void ( *m_changed )( void* context );
+		void* m_changed_context;
+	};
+
+	class Modpacks {
+	public:
+		using print_fn_t = void ( * )( void* context, const char* line );
+
+		static constexpr const char* order_setting = "modpacks.order";
+		// more changed files than this reload everything at once.
+		static constexpr std::size_t max_live_files{ 4096 };
+
+		Modpacks( ) = default;
+		~Modpacks( );
+		Modpacks( const Modpacks& )            = delete;
+		Modpacks& operator=( const Modpacks& ) = delete;
+
+		bool install( const modpacks_sources_t& sources );
+		// waits for the worker. the engine bridge takes the VPKs out of the
+		// game when it goes (it goes first).
+		void remove( );
+
+		// the feature row is active (on, and in Practice mode): mounts the
+		// enabled modpacks, or takes them all out.
+		void set_enabled( bool active );
+
+		bool enabled( ) const noexcept {
+			return m_enabled;
+		}
+
+		// reads the folders again; while on, mounts what changed and reloads
+		// it (the Reload button). false while off: the list is read again only.
+		bool reload( );
+
+		// switch one modpack, or move it up (places < 0) or down the order;
+		// saved, and applied while on. false for a name that isn't listed.
+		bool set_pack_enabled( const std::string& name, bool on );
+		bool move_pack( const std::string& name, int places );
+
+		const std::vector< pack_info_t >& packs( ) const noexcept {
+			return m_packs;
+		}
+
+		// a scan runs or a change waits to be applied.
+		bool busy( ) const noexcept {
+			return m_scanning || m_plan_pending;
+		}
+
+		// what happened last, for the page: "Reloaded 3 files." and so on.
+		const std::string& state_text( ) const noexcept {
+			return m_state;
+		}
+
+		std::string folder( ) const;
+
+		// p2sr_modpacks: the state, every modpack and what is mounted.
+		void print( print_fn_t print, void* context ) const;
+
+	private:
+		static void on_frame( void* context, const frame_event_t& event );
+
+		void start_scan( );
+		void finish_scan( );
+		// false while it has to wait: a load runs, the engine isn't up, or
+		// a modpack's own VPK would come out of a loaded map.
+		bool try_apply( const game_state_t& state );
+		void apply( AssetMounts& mounts );
+		void save_order( );
+		void listen( );
+		void changed( );
+
+		modpacks_sources_t          m_sources{ };
+		setting_id_t                m_order_setting{ invalid_setting };
+		std::vector< pack_order_t > m_order;
+		std::vector< pack_info_t >  m_packs;
+		std::vector< mount_t >      m_mounted;  // what the engine has, first wins
+		std::vector< mount_t >      m_plan;     // what it should have
+		std::uint32_t               m_generation{ };
+		std::string                 m_state;
+		bool                        m_installed{ };
+		bool                        m_enabled{ };
+		bool                        m_listening{ };
+		bool                        m_plan_pending{ };
+		bool                        m_rescan{ };  // asked again while a scan ran
+
+		// the worker: one scan at a time, its result taken on the game thread.
+		std::thread      m_worker;
+		std::atomic_bool m_scan_done{ };
+		bool             m_scanning{ };
+		scan_job_t       m_job;
+		scan_result_t    m_result;
+	};
+}

@@ -36,6 +36,9 @@ namespace p2sr {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
 		client.install_save_redirect( );
+		// the modpacks' file system and material system slots (#230).
+		if( client.feature_available( feature_t::modpacks ) && !client.m_engine.asset_mounts_supported( ) )
+			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS yet (#414)" );
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
@@ -154,6 +157,28 @@ namespace p2sr {
 		} );
 		client.m_engine.add_command( "p2sr_segment", "Practice: loop a segment: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop.", []( const sdk::CCommand& command ) {
 			g_client.m_practice_tools.segment( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
+		} );
+		// the modpacks' commands (#230), for development and game tests
+		// (tests/game/modpacks.cfg); the Modpacks page in Settings does the same.
+		client.m_engine.add_command( "p2sr_modpacks", "List the modpacks, their state and what is mounted.", []( const sdk::CCommand& ) {
+			g_client.m_modpacks.print( &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_modpacks_reload", "Read the modpack folders again and reload what changed.", []( const sdk::CCommand& ) {
+			console_print( g_client.m_modpacks.reload( ) ? "[p2sr] modpacks: reloading\n" : "[p2sr] modpacks: off; the list is read again only\n" );
+		} );
+		client.m_engine.add_command( "p2sr_modpacks_enable", "Switch a modpack on or off: p2sr_modpacks_enable <name> <0|1>.", []( const sdk::CCommand& command ) {
+			const bool on = std::strcmp( command.Arg( 2 ), "0" ) != 0;
+			if( g_client.m_modpacks.set_pack_enabled( command.Arg( 1 ), on ) )
+				console_print( "[p2sr] modpacks: %s %s\n", command.Arg( 1 ), on ? "on" : "off" );
+			else
+				console_print( "[p2sr] modpacks: no modpack %s in the list yet (p2sr_modpacks lists them)\n", command.Arg( 1 ) );
+		} );
+		client.m_engine.add_command( "p2sr_modpacks_move", "Move a modpack up (negative) or down the load order: p2sr_modpacks_move <name> <places>.", []( const sdk::CCommand& command ) {
+			std::int32_t places{ };
+			if( parse_whole( command.Arg( 2 ), places ) && g_client.m_modpacks.move_pack( command.Arg( 1 ), places ) )
+				console_print( "[p2sr] modpacks: moved %s\n", command.Arg( 1 ) );
+			else
+				console_print( "[p2sr] modpacks: no modpack %s in the list, or no number of places\n", command.Arg( 1 ) );
 		} );
 		// p2sr_restart: the restart key's command, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
