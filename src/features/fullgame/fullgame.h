@@ -401,6 +401,14 @@ namespace p2sr::fullgame {
 		// unless a followed run is going.
 		bool follow_level( std::int32_t ticks, std::int32_t tick, const char* map );
 
+		// the host's count at its coop_level_resume, where its level counts
+		// from by the rules (#444): as follow_level, and the guest's level
+		// counts from tick on even before its own resume came. A followed
+		// coop level holds its time from its start until one of the two
+		// (follow_holds), so the guest's live time never runs ahead of the
+		// host's.
+		bool follow_resume( std::int32_t ticks, std::int32_t tick, const char* map );
+
 		// the host's split: its name and the run's time at it. false unless
 		// a followed run is going.
 		bool follow_split( const char* name, std::int32_t ticks );
@@ -468,6 +476,12 @@ namespace p2sr::fullgame {
 		// a followed run's time at tick in the level it counts in.
 		std::int32_t followed_ticks( std::int32_t tick ) const noexcept;
 
+		// a followed coop level counts from its resume, as the host's does by
+		// the rules; follow_count counts a followed level from ticks at tick,
+		// or holds it at ticks until its resume.
+		bool follow_holds( ) const noexcept;
+		void follow_count( std::int32_t ticks, std::int32_t tick );
+
 		std::atomic_bool m_enabled{ true };
 
 		fullgame_sources_t    m_sources{ };
@@ -492,7 +506,8 @@ namespace p2sr::fullgame {
 		bool         m_guest{ };  // a coop guest: its own rules don't run (the host's run comes over the coop link)
 		bool         m_practice_mode{ };
 		bool         m_in_level{ };      // the level counts: between level_start and level_end, or a coop level's resume and transition (coop_rules)
-		bool         m_resumed{ };       // this level's coop_level_resume came
+		bool         m_resumed{ };       // this level's coop_level_resume came (on a followed run: or the host's, follow_resume)
+		std::int32_t m_resume_tick{ };   // its tick, while m_resumed
 		bool         m_transitioned{ };  // this level's coop_level_transition came
 		std::int32_t m_level_base{ };    // the tick this level's counting starts from: its start, the start rule's, or its demo's first
 		bool         m_load_tail{ };     // the frame after a level start still spans the load
@@ -517,7 +532,8 @@ namespace p2sr::fullgame {
 
 		// a followed run (follow_start): the host's latest count, for the
 		// level on m_follow_map, and the count this level runs on: the
-		// host's once it came, else the guest's own from its level start.
+		// host's once it came, else the guest's own from its level start (a
+		// coop level's from its resume, follow_count).
 		bool         m_following{ };
 		bool         m_follow_set{ };
 		std::int32_t m_follow_ticks{ };
