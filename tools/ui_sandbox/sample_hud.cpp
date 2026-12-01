@@ -166,9 +166,14 @@ namespace p2sr::sandbox {
 		if( m_edit && m_frame == 5 )
 			m_editor.open( );
 
+		if( m_edit_state == "nobar" && m_frame == 6 )
+			m_editor.toggle_bar( );
+
 		// once the editor has sizes: the speed element taken by its middle
-		// and held 200 px up, 5 px right of the centre line, which it snaps to.
-		if( m_edit_state != "drag" || m_editor.dragging( ) || m_frame < 20 )
+		// and held 200 px up, 5 px right of the centre line, which it snaps
+		// to; or, for top, dropped at the top edge on the centre line.
+		const bool drag = m_edit_state == "drag";
+		if( ( !drag && m_edit_state != "top" ) || m_editor.selected( ) >= 0 || m_frame < 20 )
 			return;
 		for( std::size_t index = 0; index < m_editor.item_count( ); ++index ) {
 			const hud::editor_item_t& item = m_editor.items( )[ index ];
@@ -178,7 +183,13 @@ namespace p2sr::sandbox {
 			const float x = item.m_left + item.m_width * 0.5f;
 			const float y = item.m_top + item.m_height * 0.5f;
 			m_editor.press( x, y );
-			m_editor.move( m_editor.screen_width( ) * 0.5f + 5.0f, y - 200.0f, false );
+			if( drag ) {
+				m_editor.move( m_editor.screen_width( ) * 0.5f + 5.0f, y - 200.0f, false );
+				continue;
+			}
+
+			m_editor.move( m_editor.screen_width( ) * 0.5f, item.m_height * 0.5f, true );
+			m_editor.release( m_editor.screen_width( ) * 0.5f, item.m_height * 0.5f, true );
 		}
 	}
 

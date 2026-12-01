@@ -16,7 +16,12 @@
 // dragged into place over the game or the menu. Elements snap to the
 // screen's edges, centre lines and safe margin and to each other, with
 // guides for what they line up with (Alt drags freely); arrow keys nudge
-// the selected one (Shift for ten pixels). Each drop saves the element's
+// the selected one (Shift for ten pixels). The info bar keeps out of the
+// way (#315): it fades out and lets clicks through while an element is
+// dragged, moves to the bottom edge when the element it is about reaches
+// into its strip at the top, and H hides and shows it. The document
+// animates all of it with RCSS transitions (#331), so nothing here runs
+// per frame for it. Each drop saves the element's
 // anchor and offset (hud_layout.h) in its settings; Done saves the config,
 // Cancel puts back the layout from when the editor opened. While it is
 // closed nothing of it runs: it listens to frames only while open.
@@ -35,6 +40,16 @@ namespace p2sr::hud {
 		bool         m_selected;  // the arrows move it
 		bool         m_measured;  // the UI has laid it out, so it has a size
 	};
+
+	// the strip the editor's info bar takes at the top or bottom edge, as a
+	// share of the screen height: 64 pixels at the UI's 900-pixel design
+	// height (ui_dp_ratio), the bar's height and its gap from the edge.
+	inline constexpr float editor_bar_share{ 64.0f / 900.0f };
+
+	// where the info bar goes: the bottom edge when the element (the
+	// selected or dragged one; an empty box for none) reaches into the
+	// bar's strip at the top, else the top.
+	bool editor_bar_bottom( const box_t& element, float screen_height ) noexcept;
 
 	// one guide line while dragging: vertical at x = position, else horizontal at y.
 	struct editor_guide_t {
@@ -108,6 +123,9 @@ namespace p2sr::hud {
 		void reset_selected( );
 		void reset_all( );
 
+		// H: hides the info bar, or brings it back. a hint in a corner says how.
+		void toggle_bar( );
+
 		// the elements' sizes again from the UI, and the screen's; the frame
 		// listener calls it while the editor is open.
 		void refresh( );
@@ -134,6 +152,19 @@ namespace p2sr::hud {
 
 		bool dragging( ) const noexcept {
 			return m_dragging;
+		}
+
+		bool bar_hidden( ) const noexcept {
+			return m_bar_hidden;
+		}
+
+		bool bar_bottom( ) const noexcept {
+			return m_bar_bottom;
+		}
+
+		// faded out and letting clicks through: while dragging or hidden.
+		bool bar_passive( ) const noexcept {
+			return m_bar_passive;
 		}
 
 		// the screen in pixels as last measured; 0 before the first measure.
@@ -197,7 +228,9 @@ namespace p2sr::hud {
 		bool                                     m_show_hidden{ true };
 		bool                                     m_has_selection{ };
 		bool                                     m_selected_visible{ };
-		bool                                     m_toolbar_bottom{ };
+		bool                                     m_bar_bottom{ };
+		bool                                     m_bar_hidden{ };
+		bool                                     m_bar_passive{ };
 		char                                     m_selected_label[ 48 ]{ };
 		char                                     m_selected_detail[ 64 ]{ };
 	};

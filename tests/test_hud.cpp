@@ -548,6 +548,60 @@ namespace p2sr::tests {
 			return listed && aligned && reset && moved && cancelled && all;
 		}
 
+		// the info bar moves to the bottom when the element reaches into its
+		// strip at the top (64 px of 900, scaling with the screen); no element,
+		// or one below the strip, leaves it at the top.
+		bool test_editor_bar_rule( ) {
+			const bool top    = hud::editor_bar_bottom( { 640.0f, 0.0f, 240.0f, 100.0f }, 900.0f ) && hud::editor_bar_bottom( { 0.0f, 60.0f, 50.0f, 50.0f }, 900.0f );
+			const bool below  = !hud::editor_bar_bottom( { 640.0f, 68.0f, 240.0f, 100.0f }, 900.0f ) && !hud::editor_bar_bottom( { 640.0f, 700.0f, 240.0f, 100.0f }, 900.0f );
+			const bool none   = !hud::editor_bar_bottom( { }, 900.0f );
+			const bool scaled = hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 1800.0f ) && !hud::editor_bar_bottom( { 0.0f, 100.0f, 50.0f, 50.0f }, 900.0f );
+
+			return top && below && none && scaled;
+		}
+
+		// the info bar is passive (faded out by the document, letting clicks
+		// through) while an element is dragged, sits at the bottom while the
+		// selected element is at the top, and H hides and shows it.
+		bool test_editor_bar( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudEditor& editor = rig.m_editor;
+			const bool      opened = !editor.bar_hidden( ) && !editor.bar_bottom( ) && !editor.bar_passive( );
+
+			// dragging the chip mid-screen: out of the way, still at the top.
+			const std::size_t chip  = rig.find( "hud_value_chip" );
+			const hud::box_t  start = rig.box( chip );
+			editor.press( start.m_x + 120.0f, start.m_y + 50.0f );
+			editor.move( 800.0f, 400.0f, true );
+			const bool dragged = editor.bar_passive( ) && !editor.bar_bottom( );
+
+			// up to the top edge: the bar goes to the bottom, and stays there
+			// after the drop while the chip is selected; back once it isn't.
+			editor.move( 800.0f, 50.0f, true );
+			const bool moved = editor.bar_bottom( );
+			editor.release( 800.0f, 50.0f, true );
+			const bool dropped = near( rig.box( chip ).m_y, 0.0f ) && editor.bar_bottom( ) && !editor.bar_passive( );
+			editor.press( 800.0f, 450.0f );
+			const bool top = !editor.bar_bottom( ) && !editor.bar_passive( );
+
+			// H hides it and lets clicks through; H again brings it back.
+			const std::int32_t h = ui_key::a + ( 'h' - 'a' );
+			editor.key( h, false );
+			const bool hidden = editor.bar_hidden( ) && editor.bar_passive( ) && editor.showing( );
+			editor.key( h, false );
+			const bool shown = !editor.bar_hidden( ) && !editor.bar_passive( );
+
+			// it opens shown again after being hidden.
+			editor.key( h, false );
+			editor.done( );
+			const bool reopened = rig.open( ) && !editor.bar_hidden( ) && !editor.bar_passive( );
+
+			return opened && dragged && moved && dropped && top && hidden && shown && reopened;
+		}
+
 		// a coop host on the client running a chamber with its own PB (9.41,
 		// Entry 1.96, Button 5.01), its link to a guest whose PB setting says
 		// 10.00 with Entry 1.83 and Button 5.33, and the HUD showing both.
@@ -706,6 +760,8 @@ namespace p2sr::tests {
 		    { "editor_closed_cost", test_editor_closed_cost },
 		    { "editor_drag", test_editor_drag },
 		    { "editor_reset_cancel", test_editor_reset_cancel },
+		    { "editor_bar_rule", test_editor_bar_rule },
+		    { "editor_bar", test_editor_bar },
 		    { "partner_delta", test_partner_delta },
 		    { "partner_delta_hidden", test_partner_delta_hidden },
 		};

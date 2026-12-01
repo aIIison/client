@@ -23,6 +23,14 @@ are on, the client keeps `cl_fov` and `cl_viewmodelfov` in its own config (`game
 and `game_options.viewmodel_fov`, not shown in Settings) and sets them again when the game has
 started. The game's `config.cfg` is never written. `scripts/game_test.ps1 -DataFolder` lets two
 test runs share one user data folder, for checks across a restart.
+### 2026-12-01 · maintainer · The HUD editor's info bar keeps out of the way
+**Decision:** the HUD layout editor's info bar must never stop an element from being placed,
+or seen, in the part of the screen it covers.
+**Means:** [#315](https://github.com/aIIison/client/issues/315): the bar is one compact line.
+It fades out and lets clicks through while an element is dragged, moves to the bottom edge
+when the selected or dragged element reaches into its strip at the top, and H (shown on the
+bar) hides and shows it, with a small hint in a corner while it is hidden. The fade, the move
+between edges and the hint all tween with RCSS transitions in the screen fade's 0.12 s (#331).
 
 ### 2026-12-01 · maintainer · The portal gun field of view holds through loads, with no switch
 **Decision:** the client keeps the portal gun field of view the player sets, as it does the
