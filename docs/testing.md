@@ -24,13 +24,16 @@ they never start beside it or touch it.
 
 Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86` on
 Linux), `-Game <Portal 2 folder>` (default: found in Steam's libraries), `-TimeoutSeconds <n>`,
-and `-KeepData`, which keeps the run's user data folder (the client's logs, and on Windows the
-game's `console.log`) and prints where it is.
+`-KeepData`, which keeps the run's user data folder (the client's logs, and on Windows the
+game's `console.log`) and prints where it is, and `-DataFolder <folder>`, which uses and keeps
+that folder instead of a new one. Two runs given the same folder check what lasts across a game
+restart (`tests/game/fov_restart_set.cfg`, then `fov_restart_check.cfg`). Give it a folder of the
+test's own, never the player's user data folder.
 
 ## What the run does
 
-1. Makes a user data folder for this run only, in the temp folder, and passes it with
-   `-p2sr_data`. The player's own settings, history and logs are never read or written.
+1. Makes a user data folder for this run only, in the temp folder (or uses `-DataFolder`), and
+   passes it with `-p2sr_data`. The player's own settings, history and logs are never read or written.
 2. Starts the game through the boot binary with `-p2sr_test <script>`.
    - **Windows:** the game runs as a second copy beside any game the player has open, in its own
      profile under `%TEMP%\p2sr-test`. Its window is never shown or activated, it can't make

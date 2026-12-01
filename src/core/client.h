@@ -42,6 +42,7 @@
 #include "triggers/triggers.h"
 #include "ui.h"
 #include "game_options/game_options_screen.h"
+#include "game_options/remembered_fov.h"
 #include "leaderboard.h"
 #include "boards/boards.h"
 #include "boards/demo_watch.h"
@@ -181,6 +182,11 @@ namespace p2sr {
 		// client.cpp: a level started: the map start_map loaded gets its
 		// challenge mode switch.
 		void level_started( const char* map );
+		// client.cpp: keeps the live cl_fov and cl_viewmodelfov in the
+		// client's config, and sets them again once the fixes installed (#249).
+		void remember_fovs( );
+		void remember_fov( game_options::RememberedFov& fov, feature_t hold );
+		void restore_fovs( );
 
 		// client.cpp: start an official map, in challenge mode or not: the
 		// menu's Continue, the CM browser, a fullgame New game and chapter,
@@ -263,6 +269,9 @@ namespace p2sr {
 		// the game's own options (video, audio, controls) as Settings pages;
 		// values, binds and the video mode come from the engine bridge.
 		game_options::GameOptionsScreen m_game_options;
+		// cl_fov and cl_viewmodelfov across game restarts (#249).
+		game_options::RememberedFov m_remembered_fov;
+		game_options::RememberedFov m_remembered_viewmodel_fov;
 
 		// run and practice mode: the run badge, p2sr_mode and the game's
 		// settings the badge reads.
