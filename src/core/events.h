@@ -32,6 +32,8 @@ namespace p2sr {
 		timer_reset,
 		timer_finish,
 		client_shutdown,
+		coop_level_resume,
+		coop_level_transition,
 		count
 	};
 
@@ -57,6 +59,8 @@ namespace p2sr {
 	    "timer_reset",
 	    "timer_finish",
 	    "client_shutdown",
+	    "coop_level_resume",
+	    "coop_level_transition",
 	};
 	static_assert( sizeof( event_names ) / sizeof( event_names[ 0 ] ) == event_count, "every event needs a name" );
 
@@ -241,6 +245,27 @@ namespace p2sr {
 	// API doesn't mirror it.
 	struct client_shutdown_event_t {
 		static constexpr event_t type{ event_t::client_shutdown };
+	};
+
+	// coop level timing (#392): in a coop session out of challenge mode, the
+	// first time in a level that ss_force_primary_fullscreen goes to 0 after
+	// stop_transition_videos_fadeout ran. where the rules start timing a coop
+	// level.
+	struct coop_level_resume_event_t {
+		static constexpr event_t type{ event_t::coop_level_resume };
+
+		const char*  m_map;
+		std::int32_t m_tick;
+	};
+
+	// in a coop session out of challenge mode, playvideo_end_level_transition
+	// ran: the end-of-level transition video starts. where the rules stop
+	// timing a coop level.
+	struct coop_level_transition_event_t {
+		static constexpr event_t type{ event_t::coop_level_transition };
+
+		const char*  m_map;
+		std::int32_t m_tick;
 	};
 
 	// typed listeners: plain function pointers plus a void* context, kept in

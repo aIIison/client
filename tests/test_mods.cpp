@@ -34,8 +34,9 @@ namespace p2sr::tests {
 
 		// the C mirrors use the client's own numbering, so the loader (#23)
 		// converts by casting. a change to either side breaks the build here.
-		// client_shutdown, the last event, is internal and not mirrored (#234).
-		static_assert( P2SR_EVENT_COUNT == static_cast< int >( event_t::client_shutdown ) && event_count == P2SR_EVENT_COUNT + 1 );
+		// client_shutdown (#234) and the coop level timing events after it
+		// (#392) are internal and not mirrored.
+		static_assert( P2SR_EVENT_COUNT == static_cast< int >( event_t::client_shutdown ) && event_count == P2SR_EVENT_COUNT + 3 );
 		static_assert( P2SR_EVENT_MAP_LOADED == static_cast< int >( event_t::map_loaded ) );
 		static_assert( P2SR_EVENT_LEVEL_START == static_cast< int >( event_t::level_start ) );
 		static_assert( P2SR_EVENT_LEVEL_END == static_cast< int >( event_t::level_end ) );
