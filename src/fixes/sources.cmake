@@ -4,6 +4,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/fixes.cpp
   src/fixes/flashlight_buckets.cpp
   src/fixes/frame_limiter.cpp
+  src/fixes/hide_coop_score.cpp
+  src/fixes/hide_sar_chat.cpp
   src/fixes/hold_fov.cpp
   src/fixes/load_progress.cpp
   src/fixes/load_screen_delays.cpp

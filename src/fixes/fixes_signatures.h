@@ -231,6 +231,24 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_viewmodel_fov_write_ref{ };
 		std::ptrdiff_t viewmodel_fov_write_call{ };
 		const char*    viewmodel_fov_write_skip{ };
+
+		// hide_coop_score (#335, docs/re/coop_hud.md): the coop score
+		// panel's draw test, CHudMultiplayerBasicInfo::ShouldDraw. it is in
+		// exactly one vtable slot (its CHudElement base's), which the fix
+		// replaces.
+		const char* coop_score_should_draw{ };
+
+		// hide_sar_chat (#335, docs/re/coop_hud.md): CHudChat's handler of
+		// the SayText2 user message, a player's chat line. it is in exactly
+		// one vtable slot (CHudChat's), which the fix replaces. the
+		// handler's bf_read keeps its reading state in four fields: the
+		// buffered word (its unread bits at the bottom), how many bits of it
+		// are left, the next word to load, and the end of the words.
+		const char*    chat_say_text2{ };
+		std::ptrdiff_t bit_read_word{ };
+		std::ptrdiff_t bit_read_available{ };
+		std::ptrdiff_t bit_read_next{ };
+		std::ptrdiff_t bit_read_end{ };
 	};
 
 	// CClientShadow entry size. compile-time because the shadow cache stores

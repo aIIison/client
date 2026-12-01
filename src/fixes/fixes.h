@@ -7,6 +7,8 @@
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_metrics.h"
+#include "hide_coop_score.h"
+#include "hide_sar_chat.h"
 #include "hold_fov.h"
 #include "load_progress.h"
 #include "load_screen_delays.h"
@@ -43,11 +45,13 @@ namespace p2sr {
 	}
 
 	// a row Fixes owns and Fixes::apply reads: every performance row, and
-	// hold_fov (#210) and hold_viewmodel_fov (#248), fixes that aren't about
-	// performance, so p2sr_performance leaves them alone.
+	// hold_fov (#210), hold_viewmodel_fov (#248), hide_coop_score and
+	// hide_sar_chat (#335), fixes that aren't about performance, so
+	// p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
-		       index == static_cast< std::size_t >( feature_t::hold_viewmodel_fov );
+		       index == static_cast< std::size_t >( feature_t::hold_viewmodel_fov ) || index == static_cast< std::size_t >( feature_t::hide_coop_score ) ||
+		       index == static_cast< std::size_t >( feature_t::hide_sar_chat );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -186,6 +190,10 @@ namespace p2sr {
 		// the game's cl_fov and cl_viewmodelfov resets on every load (#210, #248).
 		HoldFov m_hold_fov;
 		HoldFov m_hold_viewmodel_fov;
+
+		// the coop score panel and SAR's chat sync lines (#335).
+		HideCoopScore m_hide_coop_score;
+		HideSarChat   m_hide_sar_chat;
 
 		// every load's phases, for p2sr_loads and the load benchmark.
 		LoadTrace           m_load_trace;

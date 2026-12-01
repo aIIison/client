@@ -10,6 +10,7 @@
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_target.h"
+#include "hide_sar_chat.h"
 #include "hold_fov.h"
 #include "load_progress.h"
 #include "load_screen_delays.h"
@@ -937,6 +938,99 @@ namespace p2sr::tests {
 			       fixes_row( index ) && !performance_row( index );
 		}
 
+		// #335: SAR's sync lines and its hello are hidden; every other chat
+		// line is kept, also one with SAR's bytes later in the text.
+		bool test_sar_chat_filter( ) {
+			for( const char* hidden : { "&^!$", "&^!%abc", "&^?$\x01\x02", "&^?%0123", "&^@$Yes hello I also have \x07SourceAutoRecord\x07 thank you",
+			                            "Hello! I have \x07SourceAutoRecord\x07, a plugin mainly used for speedrunning.",
+			                            "Hello! I have SourceAutoRecord, a plugin mainly used for speedrunning.\n" } ) {
+				if( !sar_chat_line( hidden ) )
+					return false;
+			}
+			for( const char* kept : { "", "gg", "&^", "&^!", "&^!x", " &^!$", "nice &^!$ there", "lol &^@$", "Hello! I have SourceAutoRecord",
+			                          "Hello! I have SourceAutoRecord, a plugin mainly used for speedrunning. me too",
+			                          "hello! i have sourceautorecord, a plugin mainly used for speedrunning." } ) {
+				if( sar_chat_line( kept ) )
+					return false;
+			}
+
+			return !sar_chat_line( nullptr );
+		}
+
+		// a SayText2 message as the game packs it: the bytes in little-endian
+		// words, read lowest bit first, from any bit of a word.
+		bool test_say_text2_text( ) {
+			const char   text[]{ "&^!$sync" };
+			std::uint8_t bytes[ 64 ]{ };
+			std::size_t  size{ };
+			const auto   put = [ & ]( const char* value, std::size_t length ) {
+                std::memcpy( bytes + size, value, length );
+                size += length;
+			};
+			put( "\x02\x01", 2 );                           // sender 2, a chat line
+			put( "\x01Portal2_Coloured_Chat_Format", 30 );  // the format, with its zero
+			put( "partner", 8 );                            // the name
+			put( text, sizeof( text ) );                    // the text
+			put( "\0\0", 2 );                               // two empty parameters
+			std::uint32_t words[ sizeof( bytes ) / 4 ]{ };
+			std::memcpy( words, bytes, sizeof( bytes ) );
+			const std::size_t word_count = ( size + 3 ) / 4;
+
+			// from the start, with the first word loaded as the game loads it.
+			char         out[ 32 ]{ };
+			bit_reader_t reader{ words[ 0 ], 32, words + 1, words + word_count };
+			if( !say_text2_text( reader, out, sizeof( out ) ) || std::strcmp( out, text ) != 0 || !sar_chat_line( out ) )
+				return false;
+
+			// the same message 3 bits into a word: the reads cross words.
+			std::uint32_t shifted[ sizeof( words ) / 4 + 1 ]{ };
+			for( std::size_t index = 0; index < word_count; ++index ) {
+				shifted[ index ] |= words[ index ] << 3;
+				shifted[ index + 1 ] |= words[ index ] >> 29;
+			}
+			bit_reader_t late{ shifted[ 0 ] >> 3, 29, shifted + 1, shifted + word_count + 1 };
+			if( !say_text2_text( late, out, sizeof( out ) ) || std::strcmp( out, text ) != 0 )
+				return false;
+
+			// cut to fit, still a prefix.
+			char cut[ 6 ]{ };
+			if( !say_text2_text( reader, cut, sizeof( cut ) ) || std::strcmp( cut, "&^!$s" ) != 0 )
+				return false;
+
+			// a message that ends inside the text can't be read, so it is shown.
+			bit_reader_t ended{ words[ 0 ], 32, words + 1, words + 11 };
+			return !say_text2_text( ended, out, sizeof( out ) );
+		}
+
+		// #335: the Windows signatures against client.dll build 23973718
+		// (docs/re/coop_hud.md); none on Linux yet (#347). Both rows are on by
+		// default, allowed in runs and served by Fixes.
+		bool test_coop_hud( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			// CHudMultiplayerBasicInfo::ShouldDraw, 0x103b2d00.
+			static constexpr std::uint8_t should_draw[]{ 0x8b, 0x0d, 0xcc, 0x9c, 0x9a, 0x10, 0x85, 0xc9, 0x74, 0x28, 0x8b, 0x01, 0x8b, 0x90, 0x84, 0x00, 0x00, 0x00,
+			                                             0xff, 0xd2, 0x84, 0xc0, 0x74, 0x1a, 0x8b, 0x0d, 0x88, 0xaf, 0xa0, 0x10, 0x8b, 0x01, 0x8b, 0x90, 0x0c, 0x01,
+			                                             0x00, 0x00, 0xff, 0xd2, 0x84, 0xc0, 0x75, 0x06, 0xb8, 0x01, 0x00, 0x00, 0x00, 0xc3, 0x33, 0xc0, 0xc3 };
+			// CHudChat::MsgFunc_SayText2, 0x10138000.
+			static constexpr std::uint8_t say_text2[]{ 0x55, 0x8b, 0xec, 0x81, 0xec, 0x04, 0x0f, 0x00, 0x00, 0x53, 0x56, 0x8b, 0x75,
+			                                           0x08, 0x89, 0x4d, 0xfc, 0x8b, 0x4e, 0x14, 0x57, 0x83, 0xf9, 0x08, 0x7c, 0x60 };
+			const bool                    on_windows = matches_recorded( game.coop_score_should_draw, should_draw, sizeof( should_draw ) ) &&
+			                        matches_recorded( game.chat_say_text2, say_text2, sizeof( say_text2 ) ) && game.bit_read_word == 0x10 &&
+			                        game.bit_read_available == 0x14 && game.bit_read_next == 0x18 && game.bit_read_end == 0x1c;
+			const bool on_linux = !game.coop_score_should_draw && !game.chat_say_text2;
+			if( on_windows == on_linux )
+				return false;
+
+			for( const feature_t which : { feature_t::hide_coop_score, feature_t::hide_sar_chat } ) {
+				const auto& row = feature_info( which );
+				if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
+				    !fixes_row( static_cast< std::size_t >( which ) ) )
+					return false;
+			}
+
+			return true;
+		}
+
 		// a marked load, an unmarked one (an elevator), the CM timer landing
 		// after level_start, and the ring keeping only the newest records.
 		bool test_load_trace( ) {
@@ -1027,6 +1121,9 @@ namespace p2sr::tests {
 		    { "fixes_performance_rows", test_performance_rows },
 		    { "fixes_hold_fov", test_hold_fov },
 		    { "fixes_hold_viewmodel_fov", test_hold_viewmodel_fov },
+		    { "fixes_sar_chat_filter", test_sar_chat_filter },
+		    { "fixes_say_text2_text", test_say_text2_text },
+		    { "fixes_coop_hud", test_coop_hud },
 		};
 	}
 
