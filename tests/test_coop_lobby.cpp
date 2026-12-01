@@ -1,4 +1,5 @@
 #include "cm/cm_screen.h"
+#include "coop_lobby/avatar_cache.h"
 #include "coop_lobby/coop_lobby_screen.h"
 #include "events.h"
 #include "game_state.h"
@@ -10,6 +11,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "ui_images.h"
 
 #include <cstdio>
 #include <cstring>
@@ -305,6 +307,15 @@ namespace p2sr::tests {
 					out[ 1 ] = { 8, "P-body", false };
 					return std::size_t{ 2 };
 				};
+				// Atlas has a picture; P-body's is still on its way.
+				out.m_avatar = []( void*, std::uint64_t id, lobby_avatar_t& out ) {
+					if( id != 7 )
+						return avatar_status_t::pending;
+
+					out.m_width  = 1;
+					out.m_height = 1;
+					return avatar_status_t::ready;
+				};
 				out.m_invites = []( void*, lobby_invite_t* out, std::size_t capacity ) {
 					if( capacity < 1 )
 						return std::size_t{ 0 };
@@ -330,10 +341,14 @@ namespace p2sr::tests {
 			if( !screen.install( { &ui, &events, &game, log.actions( ) } ) )
 				return false;
 
-			const bool opened = screen.open( "mp_coop_fling_1" ) && screen.showing( ) && ui.showing( coop_lobby::CoopLobbyScreen::screen_id ) &&
+			const std::size_t images = ui_image_count( );
+			const bool        opened = screen.open( "mp_coop_fling_1" ) && screen.showing( ) && ui.showing( coop_lobby::CoopLobbyScreen::screen_id ) &&
 			                    log.m_log == "host:mp_coop_fling_1 " && screen.course( ) == 1 && screen.selected( ) >= 0 &&
 			                    std::strcmp( cm_maps[ screen.selected( ) ].m_file, "mp_coop_fling_1" ) == 0 && screen.friend_count( ) == 2 && screen.invite_count( ) == 1 &&
 			                    events.listener_count( event_t::frame ) == 1;
+
+			// the rows show Atlas's picture and P-body's placeholder.
+			const bool pictures = std::strncmp( screen.friend_avatar( 0 ), "?p2sr/image/", 12 ) == 0 && screen.friend_avatar( 1 )[ 0 ] == '\0' && ui_image_count( ) == images + 1;
 
 			// a single player map is no coop chamber.
 			const bool single = !screen.open( "sp_a1_intro2" ) && log.m_log == "host:mp_coop_fling_1 ";
@@ -371,7 +386,7 @@ namespace p2sr::tests {
 			game.m_map[ 0 ]   = '\0';
 			screen.open( );
 			screen.key( ui_key::escape );
-			const bool left = !screen.showing( ) && log.m_log.find( "leave " ) != std::string::npos;
+			const bool left = !screen.showing( ) && log.m_log.find( "leave " ) != std::string::npos && screen.friend_avatar( 0 )[ 0 ] == '\0' && ui_image_count( ) == images;
 
 			// off, or not connected to the game: it doesn't open.
 			screen.set_enabled( false );
@@ -381,7 +396,7 @@ namespace p2sr::tests {
 			const bool unconnected = !screen.open( "mp_coop_doors" );
 
 			screen.remove( );
-			return opened && single && next && course && waited && started && invited && overlay && accepted && mode && loaded && left && off && unconnected;
+			return opened && pictures && single && next && course && waited && started && invited && overlay && accepted && mode && loaded && left && off && unconnected;
 		}
 
 		// a guest follows the host's chamber and can't pick or start; a
@@ -473,6 +488,107 @@ namespace p2sr::tests {
 			return played && practiced && refused && single;
 		}
 
+		// a pretend Steam behind the avatar cache, and a pretend image store.
+		struct avatar_log_t {
+			std::int32_t               m_asks[ 4 ]{ };    // per friend id 1..3
+			std::int32_t               m_ready_after{ };  // friend 2's picture arrives on this ask
+			std::vector< std::string > m_images;          // the names kept now
+			std::int32_t               m_removed{ };
+
+			static avatar_log_t& of( void* context ) {
+				return *static_cast< avatar_log_t* >( context );
+			}
+
+			// friend 1 has a picture at once, 2 after a few asks, 3 never.
+			static avatar_status_t load( void* context, std::uint64_t id, lobby_avatar_t& out ) {
+				avatar_log_t& log = of( context );
+				if( id < 1 || id > 3 )
+					return avatar_status_t::none;
+
+				const std::int32_t ask = ++log.m_asks[ id ];
+				if( id == 3 || ( id == 2 && ask < log.m_ready_after ) )
+					return id == 3 ? avatar_status_t::none : avatar_status_t::pending;
+
+				out.m_width  = 2;
+				out.m_height = 2;
+				return avatar_status_t::ready;
+			}
+
+			coop_lobby::AvatarCache::images_t images( ) {
+				coop_lobby::AvatarCache::images_t out{ };
+				out.m_context = this;
+				out.m_add     = []( void* context, const char* name, std::int32_t width, std::int32_t, const std::uint8_t* ) {
+                    of( context ).m_images.emplace_back( name );
+                    return width == 2;
+				};
+				out.m_remove = []( void* context, const char* name ) {
+					avatar_log_t& log = of( context );
+					for( auto at = log.m_images.begin( ); at != log.m_images.end( ); ++at ) {
+						if( *at == name ) {
+							log.m_images.erase( at );
+							++log.m_removed;
+							return;
+						}
+					}
+				};
+				return out;
+			}
+		};
+
+		// Steam is asked once per friend; a picture still on its way shows the
+		// placeholder and is asked for again only every retry_seconds; one
+		// that never comes stops being asked for; a friend who leaves the
+		// list and closing the lobby free their images.
+		bool test_avatar_cache( ) {
+			using coop_lobby::AvatarCache;
+			avatar_log_t log;
+			log.m_ready_after = 3;
+			AvatarCache cache;
+			cache.set_source( &avatar_log_t::load, &log );
+			cache.set_images( log.images( ) );
+
+			const lobby_friend_t friends[]{ { 1, "Atlas", true }, { 2, "P-body", false }, { 3, "Chell", false } };
+			const bool           first = cache.request( friends, 3 ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && cache.ready( ) == 1 && cache.pending( ) == 1 &&
+			                   log.m_images.size( ) == 1 && std::strncmp( cache.source( 1 ), "?p2sr/image/", 12 ) == 0 && cache.source( 2 )[ 0 ] == '\0' && cache.source( 3 )[ 0 ] == '\0';
+
+			// the list built again (Refresh): nobody is asked again.
+			const bool again = !cache.request( friends, 3 ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 1 && log.m_asks[ 3 ] == 1 && log.m_images.size( ) == 1;
+
+			// frames: P-body's picture is asked for every retry_seconds only.
+			bool waited = true;
+			for( int frame = 0; frame < 20; ++frame )
+				waited = !cache.tick( AvatarCache::retry_seconds / 25.0f ) && waited;
+			waited             = waited && log.m_asks[ 2 ] == 1;
+			const bool retried = !cache.tick( AvatarCache::retry_seconds ) && log.m_asks[ 2 ] == 2 && cache.tick( AvatarCache::retry_seconds ) && log.m_asks[ 2 ] == 3 &&
+			                     cache.pending( ) == 0 && cache.ready( ) == 2 && log.m_images.size( ) == 2 && std::strncmp( cache.source( 2 ), "?p2sr/image/", 12 ) == 0 &&
+			                     std::strcmp( cache.source( 1 ), cache.source( 2 ) ) != 0;
+			const bool quiet = !cache.tick( AvatarCache::retry_seconds * 4.0f ) && log.m_asks[ 1 ] == 1 && log.m_asks[ 2 ] == 3 && log.m_asks[ 3 ] == 1;
+
+			// Atlas leaves the list: his image goes, P-body's stays.
+			const lobby_friend_t rest[]{ { 2, "P-body", false }, { 3, "Chell", false } };
+			const bool           left = !cache.request( rest, 2 ) && log.m_images.size( ) == 1 && log.m_removed == 1 && cache.source( 1 )[ 0 ] == '\0' && cache.ready( ) == 1;
+
+			// the lobby closes: every image goes.
+			cache.release( );
+			const bool released = log.m_images.empty( ) && log.m_removed == 2 && cache.ready( ) == 0 && cache.source( 2 )[ 0 ] == '\0';
+
+			// a picture that never arrives stops being asked for.
+			log                = { };
+			log.m_ready_after  = 1000;
+			const bool   asked = !cache.request( rest, 1 ) && log.m_asks[ 2 ] == 1;
+			std::int32_t ticks = 0;
+			for( ; ticks < 100 && cache.pending( ) > 0; ++ticks )
+				cache.tick( AvatarCache::retry_seconds );
+			const bool gave_up = cache.pending( ) == 0 && log.m_asks[ 2 ] == AvatarCache::max_tries && cache.source( 2 )[ 0 ] == '\0';
+
+			// no Steam: placeholders, nothing kept.
+			AvatarCache plain;
+			plain.set_images( log.images( ) );
+			const bool none = !plain.request( friends, 3 ) && plain.pending( ) == 0 && plain.ready( ) == 0 && log.m_images.empty( );
+
+			return first && again && waited && retried && quiet && left && released && asked && gave_up && none;
+		}
+
 		const test_t tests[]{
 		    { "key values build", &test_key_values_build },
 		    { "key values read", &test_key_values_read },
@@ -482,6 +598,7 @@ namespace p2sr::tests {
 		    { "coop lobby screen hosts", &test_screen_host },
 		    { "coop lobby screen as a guest", &test_screen_guest },
 		    { "cm browser opens the coop lobby", &test_cm_opens_lobby },
+		    { "coop lobby avatar cache", &test_avatar_cache },
 		};
 	}
 

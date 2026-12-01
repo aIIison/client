@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · The coop invite list gets room and profile pictures
+**Decision:** the coop lobby's list of friends to invite has to read cleanly: every row keeps its
+own height with space around it, shows the friend's Steam profile picture, and has an Invite
+button at full size.
+**Means:** [#314](https://github.com/aIIison/client/issues/314): the rows no longer shrink to fit
+the card (the list scrolls instead), long names end in an ellipsis, and the status sits under the
+name. Pictures come from Steam through `frontend/match_lobby`, are asked for once per friend
+off the per-frame path, show a neutral square until they arrive and are freed when the lobby
+closes; `ui/ui_images.h` turns them into textures. Names in scripts the theme's fonts lack use a
+font the OS already has; no font file is added.
+
 ### 2026-12-01 · maintainer · The client's console is a top bar with selectable text
 **Decision:** the client's console drops down as a bar across the top of the screen, with the
 game still visible beneath it, instead of covering the whole screen. Text in both its output

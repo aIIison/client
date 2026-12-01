@@ -2,6 +2,7 @@
 
 #include "os.h"
 #include "ui_image.h"
+#include "ui_images.h"
 #include "ui_shaders.h"
 
 #include <RmlUi/Core/Core.h>
@@ -452,6 +453,13 @@ namespace p2sr {
 			return backdrop_handle( );
 		}
 
+		// a picture made at run time (ui_images.h).
+		image_t image;
+		if( find_ui_image( source.c_str( ), image ) ) {
+			texture_dimensions = { image.m_width, image.m_height };
+			return GenerateTexture( { image.m_pixels.data( ), image.m_pixels.size( ) }, texture_dimensions );
+		}
+
 		Rml::FileInterface*   files = Rml::GetFileInterface( );
 		const Rml::FileHandle file  = files ? files->Open( source ) : 0;
 		if( !file )
@@ -461,7 +469,6 @@ namespace p2sr {
 		const std::size_t           read = bytes.empty( ) ? 0 : files->Read( bytes.data( ), bytes.size( ), file );
 		files->Close( file );
 
-		image_t image;
 		if( read != bytes.size( ) || !decode_image( bytes.data( ), bytes.size( ), image ) ) {
 			Rml::Log::Message( Rml::Log::LT_WARNING, "can't load image %s: only TGA (uncompressed or RLE) and baseline JPEG files are supported", source.c_str( ) );
 			return 0;

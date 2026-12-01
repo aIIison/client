@@ -938,6 +938,9 @@ namespace p2sr {
 				actions.m_invites = []( void* context, lobby_invite_t* out, std::size_t capacity ) {
 					return static_cast< Client* >( context )->m_match_lobby.invites( out, capacity );
 				};
+				actions.m_avatar = []( void* context, std::uint64_t id, lobby_avatar_t& out ) {
+					return static_cast< Client* >( context )->m_match_lobby.avatar( id, out );
+				};
 				actions.m_set_mode = []( void* context, run_mode_t mode ) {
 					static_cast< Client* >( context )->set_mode( mode );
 				};

@@ -2,18 +2,20 @@
 
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace p2sr::sandbox {
 	namespace {
 		// at 60 fps: the friend joins after two seconds, is ready a second
 		// and a half later, and a closed lobby opens again after a second.
-		constexpr int        join_frames   = 120;
-		constexpr int        ready_frames  = 210;
-		constexpr int        reopen_frames = 60;
+		constexpr int join_frames   = 120;
+		constexpr int ready_frames  = 210;
+		constexpr int reopen_frames = 60;
 		// enough friends to scroll, one name too long for its row, and
 		// names in scripts the theme's font may not have.
-		constexpr int        friend_count  = 20;
+		constexpr std::size_t friend_count = 20;
+
 		const lobby_friend_t friends[ friend_count ]{
 		    { 76561190000000001ull, "Atlas", true },
 		    { 76561190000000002ull, "P-body", true },
@@ -32,11 +34,36 @@ namespace p2sr::sandbox {
 		    { 76561190000000015ull, "Announcer", false },
 		    { 76561190000000016ull, "\xd0\x9c\xd0\xb8\xd1\x88\xd0\xb0", false },
 		    { 76561190000000017ull, "\xe3\x83\x9d\xe3\x83\xbc\xe3\x82\xbf\xe3\x83\xab", false },
-		    { 76561190000000018ull, "Gr\xc3\xbc\xc3\x9f" "e", false },
+		    { 76561190000000018ull, "Gr\xc3\xbc\xc3\x9f\x65", false },
 		    { 76561190000000019ull, "Weighted Cube", false },
 		    { 76561190000000020ull, "Companion Cube", false },
 		};
 		const lobby_invite_t invite{ 76561190000000003ull, 109775241234567890ull, "Wheatley" };
+
+		// a made-up picture: a figure on a colour of its own, as Steam's
+		// default avatars look.
+		void draw_avatar( std::uint64_t id, lobby_avatar_t& out ) {
+			constexpr std::int32_t side  = 32;
+			const std::uint32_t    seed  = static_cast< std::uint32_t >( id * 2654435761u );
+			const int              red   = 60 + static_cast< int >( seed % 140 );
+			const int              green = 60 + static_cast< int >( ( seed >> 8 ) % 140 );
+			const int              blue  = 60 + static_cast< int >( ( seed >> 16 ) % 140 );
+			out.m_width                  = side;
+			out.m_height                 = side;
+			for( std::int32_t y = 0; y < side; ++y ) {
+				for( std::int32_t x = 0; x < side; ++x ) {
+					const std::int32_t head   = ( x - 16 ) * ( x - 16 ) + ( y - 12 ) * ( y - 12 );
+					const std::int32_t body   = ( x - 16 ) * ( x - 16 ) + ( y - 34 ) * ( y - 34 );
+					const bool         figure = head < 36 || body < 144;
+					std::uint8_t*      pixel  = out.m_rgba + ( y * side + x ) * 4;
+					const int          shade  = figure ? 70 : -( y / 2 );
+					pixel[ 0 ]                = static_cast< std::uint8_t >( std::clamp( red + shade, 0, 255 ) );
+					pixel[ 1 ]                = static_cast< std::uint8_t >( std::clamp( green + shade, 0, 255 ) );
+					pixel[ 2 ]                = static_cast< std::uint8_t >( std::clamp( blue + shade, 0, 255 ) );
+					pixel[ 3 ]                = 255;
+				}
+			}
+		}
 	}
 
 	SampleCoopLobby::SampleCoopLobby( Ui& ui )
@@ -113,6 +140,21 @@ namespace p2sr::sandbox {
 				out[ count ] = friends[ count ];
 			return count;
 		};
+		// most pictures are there at once; every fourth friend's arrives a
+		// few asks later, and Caroline has none.
+		actions.m_avatar = []( void* context, std::uint64_t id, lobby_avatar_t& out ) {
+			auto&       sample = *static_cast< SampleCoopLobby* >( context );
+			std::size_t row    = 0;
+			while( row < friend_count && friends[ row ].m_id != id )
+				++row;
+			if( row == friend_count || id == 76561190000000005ull )
+				return avatar_status_t::none;
+			if( row % 4 == 3 && ++sample.m_avatar_asks[ row ] < 4 )
+				return avatar_status_t::pending;
+
+			draw_avatar( id, out );
+			return avatar_status_t::ready;
+		};
 		actions.m_invites = []( void* context, lobby_invite_t* out, std::size_t capacity ) {
 			if( !static_cast< SampleCoopLobby* >( context )->m_invited || capacity == 0 )
 				return std::size_t{ 0 };
@@ -136,7 +178,8 @@ namespace p2sr::sandbox {
 	}
 
 	void SampleCoopLobby::frame( ) {
-		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
+		// the frame time at 60 fps, so the pictures still on their way are asked for again.
+		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 		if( m_lobby.m_role == lobby_role_t::host ) {
 			++m_frames;
 			if( m_frames == join_frames ) {
