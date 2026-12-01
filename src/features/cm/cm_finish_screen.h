@@ -113,8 +113,8 @@ namespace p2sr::cm {
 		ui_model_t m_model{ invalid_model };
 		bool       m_open{ };
 		bool       m_installed{ };
-		bool       m_holding{ };      // m_pause started the pause, and it isn't over
-		bool       m_pause_seen{ };   // m_paused said yes since
+		bool       m_holding{ };     // m_pause started the pause, and it isn't over
+		bool       m_pause_seen{ };  // m_paused said yes since
 
 		// Next chamber or Back: waiting for the menu, then a frame more so
 		// the browser opens above it (as boards::DemoWatch does).

@@ -122,6 +122,7 @@ namespace p2sr::tests {
 
 			bool start( const char* name ) override {
 				m_name = name;
+				m_names.push_back( name );
 				++m_starts;
 				return true;
 			}
@@ -134,10 +135,11 @@ namespace p2sr::tests {
 				return ( m_folder / ( std::string( name ) + ".dem" ) ).u8string( );
 			}
 
-			fs::path    m_folder;
-			std::string m_name;
-			int         m_starts{ };
-			int         m_stops{ };
+			fs::path                   m_folder;
+			std::string                m_name;
+			std::vector< std::string > m_names;  // every recording's name, in order
+			int                        m_starts{ };
+			int                        m_stops{ };
 		};
 
 		std::int64_t g_clock{ 1700000000 };
@@ -166,12 +168,12 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			const bool started = demos.recording( ) && recorder.m_starts == 1 && demos.finished_demo( ).empty( );
 			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
-			const fs::path       first   = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
+			const fs::path first = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
 			demos.flush( );
 			const std::string    watched = demos.finished_demo( );
 			const bool           at_stop = !demos.recording( ) && recorder.m_stops == 1 && fs::u8path( watched ) == first && fs::exists( first );
 			demos::demo_header_t header{ };
-			ok = ok && started && at_stop && !fs::exists( root / "game" / "p2sr_sp_a1_intro2.dem" ) && demos::read_header( first.u8string( ), header ) && header.m_ticks == 565;
+			ok = ok && started && at_stop && !fs::exists( root / "game" / "p2sr_sp_a1_intro2_1.dem" ) && demos::read_header( first.u8string( ), header ) && header.m_ticks == 565;
 			events.dispatch( level_end_event_t{ "sp_a1_intro2", 700 } );
 			demos.flush( );
 			ok = ok && recorder.m_stops == 1 && fs::exists( first ) && demos.finished_demo( ).empty( );
@@ -242,13 +244,18 @@ namespace p2sr::tests {
 			ok = ok && demos.recording( ) && recorder.m_stops == 0 && demos.finished_demo( ).empty( );
 			events.dispatch( restart_event_t{ "sp_a1_intro2", 310 } );
 
-			// the next attempt finishes: its file, under its own start time.
+			// the next attempt starts at once, while the worker may still be
+			// moving the reset's file: it records under a name of its own, so
+			// neither file is lost. it finishes: its file, under its own start
+			// time.
 			++g_finish_clock;
 			events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
 			events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
 			demos.flush( );
 			const fs::path finished = root / "demos" / "sp_a1_intro2_20231114-221321_9-41.dem";
-			ok                      = ok && !demos.recording( ) && recorder.m_stops == 2 && fs::u8path( demos.finished_demo( ) ) == finished && fs::exists( finished );
+			const bool     names    = recorder.m_names.size( ) == 2 && recorder.m_names[ 0 ] != recorder.m_names[ 1 ];
+			ok                      = ok && names && !demos.recording( ) && recorder.m_stops == 2 && fs::u8path( demos.finished_demo( ) ) == finished && fs::exists( finished ) &&
+			     fs::exists( root / "demos" / "sp_a1_intro2_20231114-221320_reset.dem" );
 
 			// Restart on the panel: a new attempt, nothing to watch until it finishes.
 			events.dispatch( restart_event_t{ "sp_a1_intro2", 700 } );
@@ -258,6 +265,8 @@ namespace p2sr::tests {
 			ok = ok && demos.recording( ) && demos.finished_demo( ).empty( );
 
 			demos.remove( );
+			if( !ok )
+				std::printf( "  stops=%d starts=%d finished=%s\n", recorder.m_stops, recorder.m_starts, demos.finished_demo( ).c_str( ) );
 			return ok;
 		}
 

@@ -1298,7 +1298,8 @@ namespace p2sr {
 
 		cm::finish_view_t view{ };
 		cm::build_finish( input, view );
-		const bool can_watch = feature_active( feature_t::auto_demos ) && m_demos.recording( );
+		// the attempt's demo was filed at the game's finish, just before this (#350).
+		const bool can_watch = !m_demos.finished_demo( ).empty( );
 		console_print( "[p2sr] run finished: %s %s, %s; %s\n", view.m_name, view.m_time, view.m_status, view.m_boards );
 		m_cm_finish.open( view, can_watch );
 	}

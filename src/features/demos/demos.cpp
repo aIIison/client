@@ -279,9 +279,12 @@ namespace p2sr::demos {
 		if( !demos->m_enabled || demos->m_recording || demos->m_other_recording || !demos->m_sources.m_recorder || !event.m_map || !event.m_map[ 0 ] )
 			return;
 
-		demos->m_map            = event.m_map;
+		demos->m_map        = event.m_map;
 		demos->m_started_at = demos->m_sources.m_unix_time( );
-		demos->m_name       = "p2sr_" + demos->m_map;
+		// a name of its own for each attempt: the worker may still be moving
+		// the last attempt's file when this one starts, and a recording
+		// under the same name would write over it (#350).
+		demos->m_name = "p2sr_" + demos->m_map + "_" + std::to_string( ++demos->m_take );
 
 		// the PB before this attempt decides whether it becomes one.
 		demos->m_previous_pb = no_time;

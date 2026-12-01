@@ -156,6 +156,7 @@ namespace p2sr::demos {
 		bool            m_recording{ };
 		bool            m_other_recording{ };  // another tool (SAR) records already
 		std::string     m_name;                // what the recorder records under
+		std::uint32_t   m_take{ };             // attempts recorded, for m_name
 		std::string     m_map;
 		std::int64_t    m_started_at{ };
 		std::string     m_finished;  // finished_demo( )
