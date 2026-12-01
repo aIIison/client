@@ -1678,8 +1678,8 @@ namespace p2sr {
 				console.select_input( std::strtoul( command.Arg( 2 ), nullptr, 10 ), std::strtoul( command.Arg( 3 ), nullptr, 10 ) );
 			// select_all, copy, cut, paste: Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V.
 			// what copy and cut put on the clipboard is printed, and paste
-			// pastes text; the clipboard gets back what it held before, so a
-			// test run leaves the player's clipboard as it was.
+			// pastes text; the clipboard gets back the text it held before, so
+			// a test run doesn't leave its own text on the player's clipboard.
 			else if( std::strcmp( action, "select_all" ) == 0 )
 				console.key( ui_key::a, true, false );
 			else if( std::strcmp( action, "copy" ) == 0 || std::strcmp( action, "cut" ) == 0 || std::strcmp( action, "paste" ) == 0 ) {
@@ -1699,8 +1699,9 @@ namespace p2sr {
 						character = character == '\n' ? '|' : character;
 					console_print( "[p2sr] console clipboard: %s\n", clipboard.c_str( ) );
 				}
-				if( had_text )
-					os::copy_text( kept.c_str( ) );
+				// a clipboard without text before (empty, or a picture it
+				// can't hold on to) is left empty rather than with the test's text.
+				os::copy_text( had_text ? kept.c_str( ) : "" );
 			}
 			// the state as of the next frame's work, which runs a submitted line.
 			console.frame( );
