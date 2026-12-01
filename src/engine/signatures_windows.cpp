@@ -31,6 +31,7 @@ namespace p2sr::game {
 			signatures.xref_client_state_disconnect_demo_recorder = 87;
 			signatures.demo_recorder_get_recording_tick_slot      = 1;
 			signatures.demo_recorder_start_recording_slot         = 2;
+			signatures.demo_recorder_set_signon_state_slot        = 3;
 			signatures.demo_recorder_is_recording_slot            = 4;
 			signatures.demo_recorder_stop_recording_slot          = 7;
 

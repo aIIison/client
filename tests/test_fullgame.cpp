@@ -704,8 +704,60 @@ namespace p2sr::tests {
 			return own && followed && counting && still;
 		}
 
+		// a recording that begins with a level holds its ticks from its first
+		// recorded tick, a few ticks after the level start, and the rules time
+		// a run by its demos (#412). the ticks are a hidden game run's: the
+		// demos of sp_a1_intro1 and sp_a1_intro2 count from ticks 102 and 104,
+		// their levels start at 98 and 94, and they hold 472 and 388 ticks.
+		bool test_fullgame_demo_ticks( ) {
+			rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+
+			// the first map's demo begins before the start rule: the run
+			// counts from the rule, as the demo's share of the run does.
+			rig.load( "sp_a1_intro1", 98 );
+			rig.frame( 121 );
+			rig.m_events.dispatch( demo_start_event_t{ "intro1", 102 } );
+			rig.input( "camera_intro", "TeleportToView", "", 184 );
+			rig.level_end( 574 );
+			const bool first = rig.m_timer.ticks( ) == ( 472 - ( 184 - 102 ) );
+
+			// the second map's demo has its first tick at 104, 10 ticks after
+			// its level start, and it arrives at tick 129. the live time holds
+			// still until the level's count catches up.
+			rig.load( "sp_a1_intro2", 94 );
+			rig.frame( 128 );
+			const std::int32_t before = rig.m_timer.ticks( );
+			rig.m_events.dispatch( demo_start_event_t{ "intro2", 104 } );
+			rig.frame( 129 );
+			const bool held = before == 390 + 34 && rig.m_timer.ticks( ) == before;
+			rig.frame( 140 );
+			const bool counting = rig.m_timer.ticks( ) == 390 + 36;
+			rig.level_end( 492 );
+			const bool second = rig.m_timer.ticks( ) == 390 + 388;
+
+			// the split at the map change and the finish in the last level
+			// count from their demos too.
+			rig.load( "sp_a4_finale4", 90 );
+			const bool split = split_is( rig.m_timer, 1, "Portal Carousel", 778 );
+			rig.m_events.dispatch( demo_start_event_t{ "finale4", 100 } );
+			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 400 );
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 778 + 300;
+
+			// a demo that starts between levels changes nothing.
+			rig.m_events.dispatch( demo_start_event_t{ "menu", 500 } );
+			const bool idle = rig.m_timer.ticks( ) == 1078;
+
+			if( !( first && held && counting && second && split && finished && idle ) )
+				std::printf( "  first=%d held=%d counting=%d second=%d split=%d finished=%d idle=%d (%d ticks)\n", first, held, counting, second, split, finished, idle,
+				             static_cast< int >( rig.m_timer.ticks( ) ) );
+			return first && held && counting && second && split && finished && idle;
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame names", test_fullgame_names },
+		    { "fullgame demo ticks", test_fullgame_demo_ticks },
 		    { "fullgame categories", test_fullgame_categories },
 		    { "fullgame table", test_fullgame_table },
 		    { "fullgame starts", test_fullgame_starts },
