@@ -5,7 +5,6 @@
 #include "portal2_context.h"
 
 #include <atomic>
-#include <cstdint>
 
 namespace p2sr {
 
@@ -34,11 +33,6 @@ namespace p2sr {
 			return m_should_draw.installed( );
 		}
 
-		// how many times the draw test was answered with no.
-		std::uint64_t hidden_count( ) const noexcept {
-			return m_hidden.load( std::memory_order_relaxed );
-		}
-
 	private:
 		using should_draw_fn_t = bool( P2SR_THISCALL* )( void* );
 
@@ -46,9 +40,9 @@ namespace p2sr {
 
 		static HideCoopScore* m_instance;
 
-		VmtHook                      m_should_draw;
-		std::atomic_bool             m_enabled{ };
-		std::atomic< std::uint64_t > m_hidden{ };
+		VmtHook          m_should_draw;
+		std::atomic_bool m_enabled{ };
+		std::atomic_bool m_reported{ };  // the first hidden draw was logged
 	};
 
 }

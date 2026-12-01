@@ -437,13 +437,6 @@ namespace p2sr {
 			std::snprintf( out, size, "%llu ring frames, %llu drains", static_cast< unsigned long long >( m_queued_frames.ring_frames( ) ),
 			               static_cast< unsigned long long >( m_queued_frames.drained_count( ) ) );
 			break;
-		case feature_t::hide_coop_score:
-			std::snprintf( out, size, "%llu draws hidden", static_cast< unsigned long long >( m_hide_coop_score.hidden_count( ) ) );
-			break;
-		case feature_t::hide_sar_chat:
-			std::snprintf( out, size, "%llu SAR lines hidden, %llu chat lines shown", static_cast< unsigned long long >( m_hide_sar_chat.hidden_count( ) ),
-			               static_cast< unsigned long long >( m_hide_sar_chat.shown_count( ) ) );
-			break;
 		default:
 			break;
 		}

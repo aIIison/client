@@ -1,5 +1,6 @@
 #include "hide_coop_score.h"
 
+#include "console.h"
 #include "fixes_signatures.h"
 
 namespace p2sr {
@@ -21,6 +22,7 @@ namespace p2sr {
 		if( !slot )
 			return false;
 
+		m_reported.store( false, std::memory_order_relaxed );
 		m_instance = this;
 		if( !m_should_draw.install( slot, reinterpret_cast< void* >( &ShouldDraw ) ) ) {
 			m_instance = nullptr;
@@ -42,7 +44,12 @@ namespace p2sr {
 			return false;
 
 		if( hide->m_enabled.load( std::memory_order_relaxed ) ) {
-			hide->m_hidden.fetch_add( 1, std::memory_order_relaxed );
+			// one line for the game's whole session, the first time the
+			// panel asks; the game tests read it.
+			if( !hide->m_reported.load( std::memory_order_relaxed ) ) {
+				hide->m_reported.store( true, std::memory_order_relaxed );
+				console_print( "[p2sr] hide_coop_score: the coop score panel asked to draw and was kept hidden\n" );
+			}
 			return false;
 		}
 

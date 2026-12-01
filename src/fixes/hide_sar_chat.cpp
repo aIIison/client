@@ -1,6 +1,7 @@
 #include "hide_sar_chat.h"
 
 #include "address.h"
+#include "console.h"
 #include "fixes_signatures.h"
 
 #include <cstring>
@@ -143,10 +144,12 @@ namespace p2sr {
 
 		if( hide->m_enabled.load( std::memory_order_relaxed ) && message ) {
 			if( hide->hides( message ) ) {
-				hide->m_hidden.fetch_add( 1, std::memory_order_relaxed );
+				// one line for the game's whole session, so the console stays
+				// free of SAR's traffic; the game tests read it.
+				if( hide->m_hidden.fetch_add( 1, std::memory_order_relaxed ) == 0 )
+					console_print( "[p2sr] hide_sar_chat: a SourceAutoRecord sync line came in and was kept out of the chat; later ones are hidden without a line\n" );
 				return;
 			}
-			hide->m_shown.fetch_add( 1, std::memory_order_relaxed );
 		}
 
 		original( self, message );

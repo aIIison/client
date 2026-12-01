@@ -63,15 +63,6 @@ namespace p2sr {
 			return m_say_text2.installed( );
 		}
 
-		// lines dropped and lines passed on while the row was on.
-		std::uint64_t hidden_count( ) const noexcept {
-			return m_hidden.load( std::memory_order_relaxed );
-		}
-
-		std::uint64_t shown_count( ) const noexcept {
-			return m_shown.load( std::memory_order_relaxed );
-		}
-
 	private:
 		// the longest text compared: SAR's lines are far shorter, and a
 		// prefix needs only the first four bytes.
@@ -91,8 +82,7 @@ namespace p2sr {
 		std::ptrdiff_t               m_next{ };
 		std::ptrdiff_t               m_end{ };
 		std::atomic_bool             m_enabled{ };
-		std::atomic< std::uint64_t > m_hidden{ };
-		std::atomic< std::uint64_t > m_shown{ };
+		std::atomic< std::uint64_t > m_hidden{ };  // lines dropped; the first is logged
 	};
 
 }
