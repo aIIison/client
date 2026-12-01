@@ -233,4 +233,76 @@ namespace p2sr {
 		return true;
 	}
 
+	bool parse_button_command( const char* name, std::size_t& index, bool& down ) noexcept {
+		if( !name || ( name[ 0 ] != '+' && name[ 0 ] != '-' ) )
+			return false;
+
+		for( std::size_t button = 0; button < client_button_count; ++button ) {
+			if( std::strcmp( name + 1, client_buttons[ button ].m_name ) == 0 ) {
+				index = button;
+				down  = name[ 0 ] == '+';
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	void ClientButtons::command( std::size_t slot, std::size_t index, bool down, const char* key ) noexcept {
+		if( slot >= client_button_slots || index >= client_button_count )
+			return;
+
+		std::int32_t* keys = m_keys[ slot ][ index ];
+		std::int32_t  code{ };
+		for( const char* digit = key; digit && *digit >= '0' && *digit <= '9' && code < 100000; ++digit )
+			code = code * 10 + ( *digit - '0' );
+		if( code == 0 )
+			code = typed_key;
+
+		if( !down ) {
+			// typed at the console: let go of the button whichever keys hold it.
+			if( code == typed_key )
+				keys[ 0 ] = keys[ 1 ] = 0;
+			else if( keys[ 0 ] == code )
+				keys[ 0 ] = 0;
+			else if( keys[ 1 ] == code )
+				keys[ 1 ] = 0;
+			return;
+		}
+
+		m_seen[ slot ] |= client_buttons[ index ].m_bit;
+		if( keys[ 0 ] == code || keys[ 1 ] == code )
+			return;
+		if( !keys[ 0 ] )
+			keys[ 0 ] = code;
+		else if( !keys[ 1 ] )
+			keys[ 1 ] = code;
+	}
+
+	std::uint32_t ClientButtons::held( std::size_t slot ) const noexcept {
+		if( slot >= client_button_slots )
+			return 0;
+
+		std::uint32_t bits{ };
+		for( std::size_t index = 0; index < client_button_count; ++index ) {
+			if( m_keys[ slot ][ index ][ 0 ] || m_keys[ slot ][ index ][ 1 ] )
+				bits |= client_buttons[ index ].m_bit;
+		}
+
+		return bits;
+	}
+
+	std::uint32_t ClientButtons::take_seen( std::size_t slot ) noexcept {
+		if( slot >= client_button_slots )
+			return 0;
+
+		const std::uint32_t seen = m_seen[ slot ] | held( slot );
+		m_seen[ slot ]           = 0;
+		return seen;
+	}
+
+	float button_move( std::uint32_t buttons, std::uint32_t positive, std::uint32_t negative ) noexcept {
+		return ( ( buttons & positive ) ? 1.0f : 0.0f ) - ( ( buttons & negative ) ? 1.0f : 0.0f );
+	}
+
 }

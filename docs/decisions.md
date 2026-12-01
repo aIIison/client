@@ -14,7 +14,6 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
-<<<<<<< HEAD
 ### 2026-12-01 · maintainer · Practice shows the map's triggers too
 **Decision:** in Practice mode the trigger view is to show every trigger a run depends on: our
 split zones and also the map's own trigger entities that entity-input rules hang on, drawn from
@@ -25,7 +24,21 @@ server's entities at level start (`engine/map_entities.h`, `docs/re/map_triggers
 trigger view draws the tied ones in the accent blue with the rule's name, and *Settings →
 Triggers → Show every map trigger* adds the others in grey. `docs/triggers.md` and the World
 overlay colours in `docs/style.md` say so. Linux draws zones only until #442.
-=======
+
+### 2026-12-01 · maintainer · The HUD works for the coop guest
+**Decision:** playing coop as orange, the player who doesn't host, the HUD was dead. Every HUD
+element has to work for the guest as it does for the host: the timer, splits, speed, inputs and
+comparisons. Whatever the guest's game lacks because the server runs on the host has to come
+from the guest's own client or from the coop link.
+**Means:** [#428](https://github.com/aIIison/client/issues/428): the engine bridge filled
+`game_state_t`'s players only from the server's player entities, so a guest's own player was
+always unknown (speed 0, no inputs, no zone or jump splits). On a guest it now reads them from
+the client: the local player's networked position, velocity and flags, its view angles, and its
+buttons from the client's own `+`/`-` button commands; the partner's networked position too
+(docs/re/coop.md, "A guest's own player"). The guest's timer events were already its own
+(#103), and comparisons are local. Splitscreen keeps the server's players; the one HUD there
+follows the first player, and a HUD per screen half is a separate question.
+
 ### 2026-12-01 · maintainer · Every gameplay key is a game bind on one Binds page
 **Decision:** Each gameplay action, the client's included, is a console command, and its key is
 the game's own bind of that command. One Binds page sets, clears and reads those binds; no
@@ -60,7 +73,6 @@ shutdown, set again on the first frame); load_uncap's 0 during a load is never k
 defaults to on (the maintainer's own issue stands in for the contract issue a default change
 needs), so a run that loads it is `pending_approval` until verifiers approve the build; the
 Linux side still waits on #389. The audit of every option is in the PR.
->>>>>>> origin/main
 
 ### 2026-12-01 · maintainer · Board runs read demo positions as the feet
 **Decision:** the run path and the split replay made from a board run's demo took the demo's
