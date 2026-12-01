@@ -168,17 +168,22 @@ namespace p2sr::game {
 			signatures.bit_read_next      = 0x18;
 			signatures.bit_read_end       = 0x1C;
 
-			// ugc_download_guard (#193): the handler's frame setup, its
-			// checks of the I/O failure flag and the result code, and the
+			// ugc_download_guard (#382): the workshop manager's update, whole:
+			// the test of its byte at +0x144, the file request manager's
+			// update (+0x110) and the tail jump to the query queue's (+0x70).
+			// the first 10 bytes (push esi; mov esi, ecx; cmp byte [esi +
+			// 0x144], 0) move to the trampoline, and the jnz after them keeps
+			// the flags the cmp set.
+			signatures.ugc_workshop_update          = "56 8B F1 80 BE 44 01 00 00 00 75 0B 8D 8E 10 01 00 00 E8 ? ? ? ? 8D 4E 70 5E E9";
+			signatures.ugc_workshop_update_prologue = 10;
+
+			// ugc_download_guard (#193, the fallback): the finished handler's frame setup,
+			// its checks of the I/O failure flag and the result code, and the
 			// GetUGCDetails call through ISteamRemoteStorage (slot 0x68).
 			// the first 9 bytes (push ebp; mov ebp, esp; sub esp, 0x220)
-			// move to the trampoline. the call result is laid out with
-			// Steam's 8-byte packing on Windows.
+			// move to the trampoline.
 			signatures.ugc_download_finished          = "55 8B EC 81 EC 20 02 00 00 80 7D 0C 00 56 57 8B 7D 08 8B F1 0F 85 ? ? ? ? 83 3F 01 0F 85 ? ? ? ? A1 ? ? ? ? 53 33 DB C7 45 0C FF FF FF FF 89 5D EC 89 5D F0 3B C3 74 08 8B 48 28 89 4D FC EB 05 89 5D FC 8B CB 8B 01 8B 40 68";
 			signatures.ugc_download_finished_prologue = 9;
-			signatures.ugc_download_result            = 0x00;
-			signatures.ugc_download_size              = 0x14;
-			signatures.ugc_download_name              = 0x18;
 			return signatures;
 		}
 
