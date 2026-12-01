@@ -261,8 +261,8 @@ namespace p2sr {
 		                               },
 		                               this };
 
-		// the run saves' folder; the screen keeps its own copy.
-		const std::string run_saves  = m_user_data + "/saves";
+		// the bundled run saves (#398); the screen keeps its own copy.
+		const std::string run_saves  = run_saves_folder( );
 		fullgame_sources.m_run_saves = run_saves.c_str( );
 		require( m_fullgame_menu.install( fullgame_sources ), "the Fullgame screen couldn't start: the UI refused its document or data" );
 

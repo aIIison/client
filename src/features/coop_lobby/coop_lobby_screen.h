@@ -18,7 +18,7 @@
 // pick a course and chamber, and start it in challenge mode or practice,
 // all without the stock lobby. A coop chamber's Play or Practice in the
 // challenge mode browser opens it on that chamber; the Fullgame screen's
-// New game and Chapter select on a coop category open it for a campaign
+// Play and Practice on a coop category open it for a campaign
 // run (#390), which hosts the campaign (coop) on the run's first map and
 // shows the run instead of the chambers; a friend's session joined from
 // the Steam overlay opens it too. What it does to the game goes

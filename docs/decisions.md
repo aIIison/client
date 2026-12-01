@@ -30,6 +30,21 @@ origin is the player's origin (the feet), not the eye, standing or ducked, as a 
 showed (the demo's height equals the player's origin height on the floor, and does not change
 when ducking). The ghost took it for an eye and subtracted 64. Board-demo ghost samples now keep
 the position as read; local samples were already right (they record the origin). The same
+mistaken offset is still in `boards/board_runs.cpp` (the run path and split replay) and the
+`demos` doc comments; that is [#430](https://github.com/aIIison/client/issues/430)'s follow-up
+outside this scope.
+### 2026-12-01 · maintainer · Find why the frame rate halves while playing
+**Decision:** with `fps_max 999` the maintainer sees the frame rate drop to about half while the
+game takes input (playing) and come straight back when it is paused or the console is open. The
+cause is to be found by switching features one at a time, fixed where it lives, and named.
+The maintainer then marked the issue critical, to be fixed ahead of other work.
+**Means:** [#427](https://github.com/aIIison/client/issues/427). A hidden test game never has
+input focus, so it couldn't be reproduced there; the maintainer has exact steps on the issue to
+narrow it down further. The first fix takes away the client's share of the in-game path: while
+no client screen is open, the pointer moves a captured cursor sends every frame are no longer
+queued for the UI (which hit-tested the HUD with each one); the UI keeps only the last
+position and applies it once when a screen opens (`ui/ui_backend`).
+
 mistake in the board run path and split replay was fixed in [#435](https://github.com/aIIison/client/issues/435).
 ### 2026-12-01 · maintainer · Modpacks load in runs too
 **Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
@@ -42,6 +57,22 @@ maintainer asked for directly, outside a `contract` issue); `run_mode::counting_
 leaves that status out of what stops an attempt counting. The Modpacks page's "In runs" row and
 `docs/re/modpacks.md` ("Run mode") say so. The badge's reason still reads "Performance fixes: not
 verified", the text every `pending_approval` row shares.
+### 2026-12-01 · maintainer · The approved run saves ship with the client
+**Decision:** the Vault and Container Ride saves are the ones published in speedrun.com's Portal 2
+resources. They are cleared for use and the client ships them by default. Custom saves are not
+offered: the player neither imports their own nor makes one, and there is no download button in
+the client. The files are fetched when the client is packaged or installed, checked against
+pinned hashes, and never committed. This replaces an earlier, unmerged plan in which the client
+would neither ship nor download the community's saves.
+**Means:** [#398](https://github.com/aIIison/client/issues/398): `scripts/lib/run_saves.ps1`
+(called by `package.ps1`, so the release workflow too, and by `install.ps1`) downloads both from
+this repository's `run-saves` prerelease, which holds the speedrun.com downloads unchanged since
+speedrun.com refuses scripts. It checks each SHA-256, takes the `.sav` out of each zip and puts
+them in the client folder as `saves/p2sr_vault.sav` and `saves/p2sr_containerride.sav`. The save
+redirect (#393) loads run saves from there instead of `<user data>/saves`. The Fullgame screen's
+save starts are on whenever the files are there; a build without them greys the start out and
+says it is missing. THIRD_PARTY_NOTICES.md credits the authors (Mlugg, Canteven) and names the
+sources.
 
 ### 2026-12-01 · maintainer · Coop level timing approved; run mode follows the speedrun rules
 **Decision:** two calls. First, the contract change for coop level timing (#392) is approved:
@@ -54,6 +85,12 @@ apply them; anything past that stays practice only.
 `coop_level_resume` and `coop_level_transition` to `core/events.h` and the event table in
 `docs/contracts.md`, fired by the engine bridge ([docs/re/coop.md](re/coop.md), "Coop level
 timing"). The rules call shapes the variable and Solo Co-op work in #401 and #402.
+### 2026-12-01 · maintainer · The README progress really updates hourly
+**Decision:** the progress section should refresh about once an hour; it was set to an hourly
+schedule, but GitHub skipped most of those runs.
+**Means:** `.github/workflows/progress.yml` asks every 20 minutes and after merges and closed
+issues, and only regenerates when the last progress commit is at least 55 minutes old, so main
+still gets at most one progress commit an hour.
 
 ### 2026-12-01 · maintainer · Modpacks start now, practice only
 **Decision:** work on hot-reloadable modpacks (#230) starts now instead of waiting for wave 4.

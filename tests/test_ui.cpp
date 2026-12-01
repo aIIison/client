@@ -878,6 +878,34 @@ namespace p2sr::tests {
 			       !capture_input( text, capture ) && !capture_input( unknown, capture ) && !capture_input( still, capture );
 		}
 
+		// #427: with no screen open, the moves a captured cursor's re-centring
+		// sends every frame are parked, never queued; the screen that opens
+		// gets the last one, once. Keys and clicks stay the game's.
+		bool test_parked_pointer( ) {
+			using kind_t = os::input_kind_t;
+			ParkedPointer pointer;
+			std::int32_t  x{ };
+			std::int32_t  y{ };
+			if( pointer.take( x, y ) )
+				return false;
+
+			for( std::int32_t frame = 0; frame < 1000; ++frame ) {
+				if( route_input( kind_t::mouse_move, false ) != input_route_t::park )
+					return false;
+				pointer.park( frame % 2 ? 640 : 652 + frame, frame % 2 ? 360 : 355 );
+			}
+			const bool last = pointer.take( x, y ) && x == 640 && y == 360 && !pointer.take( x, y );
+
+			pointer.park( -20, 70000 );
+			const bool clamped = pointer.take( x, y ) && x == -20 && y == 32767;
+			pointer.park( 5, 5 );
+			pointer.clear( );
+
+			return last && clamped && !pointer.take( x, y ) && route_input( kind_t::mouse_down, false ) == input_route_t::game &&
+			       route_input( kind_t::key_down, false ) == input_route_t::game && route_input( kind_t::focus_lost, false ) == input_route_t::queue &&
+			       route_input( kind_t::mouse_move, true ) == input_route_t::queue && route_input( kind_t::mouse_down, true ) == input_route_t::queue;
+		}
+
 		// a config like a real one: two client sections, a mod registered
 		// before the second client section, every type.
 		void add_settings_fixture( Config& config ) {
@@ -1799,6 +1827,7 @@ namespace p2sr::tests {
 		    { "hud cost", test_hud_cost },
 		    { "settings keys", test_settings_keys },
 		    { "settings capture keys", test_capture_keys },
+		    { "parked pointer", test_parked_pointer },
 		    { "settings sections", test_settings_sections },
 		    { "settings rows", test_settings_rows },
 		    { "settings search", test_settings_search },
