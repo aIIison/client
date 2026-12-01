@@ -1182,8 +1182,6 @@ namespace p2sr {
 		// with a screen open the shortcut waits for the frame, after any key capture.
 		if( !wanted && deliver_shortcut( event ) )
 			return true;
-		if( !wanted && m_key_listener && ( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::key_up ) )
-			return m_key_listener( m_key_listener_context, rml_key( event.m_key ), event.m_kind == os::input_kind_t::key_down );
 		switch( route_input( event.m_kind, wanted ) ) {
 		case input_route_t::game:
 			return false;

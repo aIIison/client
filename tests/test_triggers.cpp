@@ -1190,7 +1190,6 @@ namespace p2sr::tests {
 
 		// what the trigger tools are given in the tests.
 		struct tools_fixture_t {
-			Config       m_config;
 			Events       m_events;
 			WorldDraw    m_draw;
 			game_state_t m_state{ };
@@ -1202,7 +1201,6 @@ namespace p2sr::tests {
 			tools_sources_t sources( const char* user_data ) {
 				tools_sources_t out{ };
 				out.m_events    = &m_events;
-				out.m_config    = &m_config;
 				out.m_state     = &m_state;
 				out.m_user_data = user_data;
 				out.m_draw      = &m_draw;

@@ -31,20 +31,8 @@ namespace p2sr::restart {
 		if( m_installed || !sources.m_events || !sources.m_config || !sources.m_timer || !sources.m_state || !sources.m_run )
 			return false;
 
-		m_sources      = sources;
-		Config& config = *sources.m_config;
-		m_key_setting  = config.find( restart_key_setting );
-		if( m_key_setting == invalid_setting ) {
-			setting_info_t key{ };
-			key.m_name        = restart_key_setting;
-			key.m_owner       = "client";
-			key.m_section     = "Challenge mode";
-			key.m_label       = "Restart";
-			key.m_description = "Restart the challenge mode chamber the way the game's own Restart does.";
-			key.m_type        = setting_type_t::key;
-			key.m_default     = default_restart_key;
-			m_key_setting     = config.add( key );
-		}
+		m_sources        = sources;
+		Config& config   = *sources.m_config;
 		m_margin_setting = config.find( margin_setting );
 		if( m_margin_setting == invalid_setting ) {
 			setting_info_t margin{ };
@@ -61,9 +49,8 @@ namespace p2sr::restart {
 		}
 
 		Events&    events = *sources.m_events;
-		const bool ok     = m_key_setting != invalid_setting && m_margin_setting != invalid_setting && events.add_listener< cm_timer_start_event_t >( &on_start, this ) &&
-		                events.add_listener< frame_event_t >( &on_frame, this ) && ( !sources.m_hotkeys || sources.m_hotkeys->bind( m_key_setting, &on_key, this ) );
-		m_installed = true;
+		const bool ok     = m_margin_setting != invalid_setting && events.add_listener< cm_timer_start_event_t >( &on_start, this ) && events.add_listener< frame_event_t >( &on_frame, this );
+		m_installed       = true;
 		if( !ok )
 			remove( );
 		return ok;
@@ -73,8 +60,6 @@ namespace p2sr::restart {
 		if( !m_installed )
 			return;
 		m_sources.m_events->remove_listeners( this );
-		if( m_sources.m_hotkeys )
-			m_sources.m_hotkeys->unbind( this );
 		m_installed = false;
 		m_armed     = false;
 	}
@@ -102,10 +87,6 @@ namespace p2sr::restart {
 		m_said  = nullptr;
 		m_armed = false;
 		return m_sources.m_run( m_sources.m_run_context, state.m_coop_role == coop_role_t::host ? "mp_restart_level" : "restart_level" );
-	}
-
-	void Restart::on_key( void* context ) {
-		static_cast< Restart* >( context )->request( );
 	}
 
 	// an attempt starts: the comparison is read once, here.

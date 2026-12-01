@@ -914,7 +914,7 @@ namespace p2sr::tests {
 			config.add( { "timer_digits", "client", "Timer", "Decimal places", "Digits after the point.", setting_type_t::integer, 3.0, 0.0, 3.0, nullptr } );
 			config.add( { "hud_scale", "client", "HUD", "HUD scale", "Scales the HUD.", setting_type_t::decimal, 1.0, 0.5, 2.0, nullptr } );
 			config.add( { "demo_name", "client", "", "Demo name", "Names demos.", setting_type_t::text, 0.0, 0.0, 0.0, "run" } );
-			config.add( { "bind_restart", "client", "Binds", "Restart", "Restarts.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr } );
+			config.add( { "zeta_restart", "zeta", "Binds", "Restart", "Restarts.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr } );
 			config.add( { "alpha_reset", "alpha", "Binds", "Reset alpha", "Another mod.", setting_type_t::key, 29.0, 0.0, 0.0, nullptr } );
 		}
 
@@ -958,21 +958,27 @@ namespace p2sr::tests {
 			Config config;
 			add_settings_fixture( config );
 			config.add( { "fullgame_splits", "client", "Fullgame", "Split per chapter", "Splits per chapter.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			// the client's keys are game binds on the Binds page (#424): a
+			// client key setting, like the old ones kept to move them there,
+			// is never listed.
+			config.add( { "restart_key", "client", "Challenge mode", "Restart", "An old key.", setting_type_t::key, 28.0, 0.0, 0.0, nullptr } );
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const bool listed = sections_outline( model ) == "0:Timer|1:Fullgame|2:HUD|3:General|4:Binds|5:alpha|6:zeta|";
+			const bool listed = sections_outline( model ) == "0:Timer|1:Fullgame|2:HUD|3:General|4:alpha|5:zeta|";
 			const bool first  = model.selected( ) == 0 && settings_outline( model ) == "0:Timer|2:Show the timer|2:Decimal places|";
 			const bool hud    = model.select( 2 ) && model.selected( ) == 2 && settings_outline( model ) == "0:HUD|2:HUD scale|";
-			const bool mod    = model.select( 5 ) && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|";
-			const bool out    = !model.select( 7 ) && model.selected( ) == 5;
+			const bool mod    = model.select( 4 ) && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|";
+			const bool out    = !model.select( 6 ) && model.selected( ) == 4;
 
 			// a new section keeps the selection on its section, by name.
 			config.add( { "timer_extra", "client", "Challenge mode", "Margin", "A margin.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			model.rebuild( );
-			const bool kept = model.selected( ) == 6 && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|" && model.sections( )[ 1 ].m_label == std::string( "Challenge mode" );
+			const bool kept = model.selected( ) == 5 && settings_outline( model ) == "0:alpha|1:Binds|2:Reset alpha|" && model.sections( )[ 1 ].m_label == std::string( "Challenge mode" );
+			model.select( 1 );
+			const bool no_key = settings_outline( model ) == "0:Challenge mode|2:Margin|" && !settings_row( model, "Restart" );
 
-			return listed && first && hud && mod && out && kept;
+			return listed && first && hud && mod && out && kept && no_key;
 		}
 
 		// values as text, ranges and a key conflict.
@@ -992,10 +998,10 @@ namespace p2sr::tests {
 			model.select( 2 );
 			const settings::row_t* name    = settings_row( model, "Demo name" );
 			const bool             general = name && std::strcmp( name->m_value, "run" ) == 0;
-			model.select( 3 );
+			model.select( 4 );
 			const settings::row_t* restart = settings_row( model, "Restart" );
 			const bool             binds   = restart && std::strcmp( restart->m_value, "S" ) == 0 && restart->m_conflict && std::strcmp( restart->m_note, "Also bound to Reset alpha" ) == 0;
-			model.select( 4 );
+			model.select( 3 );
 			const settings::row_t* reset = settings_row( model, "Reset alpha" );
 
 			return timer && hud && general && binds && reset && reset->m_conflict;
@@ -1147,7 +1153,8 @@ namespace p2sr::tests {
 			model.set_query( "SCALES" );
 			const bool description = settings_outline( model ) == "0:Client|1:HUD|2:HUD scale|" && model.selected( ) == -1;
 			model.set_query( "zeta" );
-			const bool owner = settings_outline( model ) == "0:zeta|1:Display|2:Show zeta|";
+			const std::string zeta  = settings_outline( model );
+			const bool        owner = zeta.rfind( "0:zeta|", 0 ) == 0 && zeta.find( "1:Display|2:Show zeta|" ) != std::string::npos && zeta.find( "1:Binds|2:Restart|" ) != std::string::npos;
 			model.set_query( "s" );
 			const bool every = settings_outline( model ).rfind( "0:Client|1:Timer|2:Show the timer|", 0 ) == 0 && *model.row_count( ) == 16;
 			model.set_query( "nothing like this" );
@@ -1347,7 +1354,7 @@ namespace p2sr::tests {
 			const setting_id_t digits  = config.find( "timer_digits" );
 			const setting_id_t scale   = config.find( "hud_scale" );
 			const setting_id_t name    = config.find( "demo_name" );
-			const setting_id_t restart = config.find( "bind_restart" );
+			const setting_id_t restart = config.find( "zeta_restart" );
 
 			const bool values = model.toggle( visible ) && !config.toggle( visible ) && model.set_value( digits, "2" ) && config.integer( digits ) == 2 &&
 			                    model.set_value( digits, "1.4" ) && config.integer( digits ) == 1 && model.set_value( digits, "9" ) && config.integer( digits ) == 3 &&
@@ -1438,8 +1445,8 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const bool listed  = sections_outline( model ) == "0:Timer|1:HUD|2:General|3:Binds|4:alpha|5:Zeta Tools|";
-			const bool heading = model.select( 5 ) && settings_outline( model ) == "0:Zeta Tools|1:Display|2:Show zeta|";
+			const bool listed  = sections_outline( model ) == "0:Timer|1:HUD|2:General|3:alpha|4:Zeta Tools|";
+			const bool heading = model.select( 4 ) && settings_outline( model ).rfind( "0:Zeta Tools|1:Display|2:Show zeta|", 0 ) == 0;
 			model.set_query( "zeta" );
 			const bool searched = settings_outline( model ).rfind( "0:Zeta Tools|", 0 ) == 0;
 

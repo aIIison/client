@@ -181,16 +181,17 @@ namespace p2sr {
 			else
 				console_print( "[p2sr] modpacks: no modpack %s in the list, or no number of places\n", command.Arg( 1 ) );
 		} );
-		// p2sr_restart: the restart key's command, answered by the restart feature.
+		// p2sr_restart: what the Restart bind runs, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
 			g_client.m_restart.request( );
 		} );
-		// p2sr_hotkey: a gameplay key's action as its press runs it, by its
-		// setting, for game tests (tests/game/practice_keys.cfg).
-		client.m_engine.add_command( "p2sr_hotkey", "Run a gameplay key's action as if its key went down: p2sr_hotkey <key setting>.", []( const sdk::CCommand& command ) {
-			if( !g_client.m_hotkeys.press( g_client.m_config.find( command.Arg( 1 ) ) ) )
-				console_print( "[p2sr] p2sr_hotkey: %s isn't a bound key setting, or keys can't act now\n", command.Arg( 1 ) );
-		} );
+		// p2sr_practice: the practice actions the Binds page binds to keys
+		// (#424), each with its slot from Settings and a toast.
+		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits.",
+		                             []( const sdk::CCommand& command ) {
+			                             if( !g_client.m_practice_tools.action( command.Arg( 1 ) ) )
+				                             console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );
+		                             } );
 		// p2sr_compare: what the timer's splits compare against
 		// (timer_compare); run <row> picks that row of the loaded chamber's
 		// Board tab, as its Compare button does (#304).

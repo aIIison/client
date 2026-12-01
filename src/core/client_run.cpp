@@ -7,7 +7,6 @@
 #include "game_maps.h"
 #include "shell.h"
 #include "text.h"
-#include "ui_backend.h"
 #include "version.h"
 
 #include <cstdio>
@@ -58,24 +57,13 @@ namespace p2sr {
 		// which p2sr_status and the panel already say.
 		if( LeaderboardGuard::supported( ) )
 			m_leaderboard_guard.install( guard_sources );
-		// gameplay hotkeys act only in a map with the console closed; the UI
-		// hands over the keys no open screen took.
-		require( m_hotkeys.install(
-		             m_config,
-		             []( void* context ) {
-			             const Client& client = *static_cast< const Client* >( context );
-			             return client.m_game_state.m_map[ 0 ] && !client.m_game_state.m_loading && !client.m_engine.console_visible( );
-		             },
-		             this ),
-		         "gameplay hotkeys unavailable: no room for their settings listener" );
-		UiBackend::instance( ).set_key_listener( &hotkeys::Hotkeys::on_ui_key, &m_hotkeys );
-		// the restart key and command always work; the row switches auto-restart.
+		// p2sr_restart always works (a game bind runs it, #424); the row
+		// switches auto-restart.
 		// it listens after the timer, so the timer has loaded the PB at a start.
 		const restart::restart_sources_t restart_sources{
 		    &m_events,
 		    &m_config,
 		    &m_timer,
-		    &m_hotkeys,
 		    &m_game_state,
 		    member_callback< &Client::run_command >,
 		    this,
@@ -89,7 +77,6 @@ namespace p2sr {
 		practice::practice_sources_t tool_sources{ };
 		tool_sources.m_events    = &m_events;
 		tool_sources.m_config    = &m_config;
-		tool_sources.m_hotkeys   = &m_hotkeys;
 		tool_sources.m_state     = &m_game_state;
 		tool_sources.m_user_data = m_user_data.c_str( );
 		// savestates (#208): the game's own save and load, which the engine
@@ -253,7 +240,7 @@ namespace p2sr {
 	}
 
 	// the trigger editor and the trigger view: zones drawn in the world
-	// through the bridge, keys through the hotkeys, and a save that the
+	// through the bridge, p2sr_trigger from the game's binds, and a save that the
 	// matcher reads at once (map_loaded again), so the next attempt uses
 	// it. the Triggers page joins Settings and works in both modes.
 	void Client::install_trigger_tools( ) {
@@ -264,8 +251,7 @@ namespace p2sr {
 		};
 		triggers::tools_sources_t trigger_sources{ };
 		trigger_sources.m_events    = &m_events;
-		trigger_sources.m_config    = &m_config;
-		trigger_sources.m_hotkeys   = &m_hotkeys;
+		trigger_sources.m_binding   = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
 		trigger_sources.m_ui        = m_render.installed( ) ? &m_ui : nullptr;
 		trigger_sources.m_state     = &m_game_state;
 		trigger_sources.m_user_data = m_user_data.c_str( );
@@ -410,9 +396,6 @@ namespace p2sr {
 
 	// once per map load, never during the level: the set is read from disk here.
 	void Client::map_loaded( const char* map ) {
-		// a key let go during the load never reached us; without this the
-		// next press of a hotkey would count as a repeat and do nothing.
-		m_hotkeys.release_all( );
 		const bool coop = m_game_state.m_coop_role != coop_role_t::none;
 		if( m_triggers.load_map( m_user_data.c_str( ), feature_active( feature_t::triggers ) ? map : nullptr, coop, timer::cm_category ) )
 			return;

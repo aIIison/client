@@ -3,23 +3,21 @@
 #include "config.h"
 #include "events.h"
 #include "game_state.h"
-#include "hotkeys/hotkeys.h"
 #include "timer/timer.h"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 
-// restart (task 3.3): the restart key and p2sr_restart restart the challenge
-// mode chamber the way the game's own Restart does (restart_level, or
-// mp_restart_level for a coop host; docs/re/restart.md), so the attempt ends
-// as a normal reset. Auto-restart (row auto_restart) does the same once the
-// attempt falls further behind PB pace than a margin.
+// restart (task 3.3): p2sr_restart, which the Restart bind on the Binds
+// page runs (#424), restarts the challenge mode chamber the way the game's
+// own Restart does (restart_level, or mp_restart_level for a coop host;
+// docs/re/restart.md), so the attempt ends as a normal reset. Auto-restart
+// (row auto_restart) does the same once the attempt falls further behind PB
+// pace than a margin.
 namespace p2sr::restart {
-	inline constexpr const char*  restart_key_setting{ "restart_key" };
-	inline constexpr const char*  margin_setting{ "auto_restart_margin" };
-	inline constexpr std::int32_t default_restart_key{ 28 };  // the engine's code for R
-	inline constexpr float        default_margin_seconds{ 0.5f };
+	inline constexpr const char* margin_setting{ "auto_restart_margin" };
+	inline constexpr float       default_margin_seconds{ 0.5f };
 
 	// ---- the decision -----------------------------------------------------------
 
@@ -44,7 +42,6 @@ namespace p2sr::restart {
 		Events*             m_events;
 		Config*             m_config;
 		const timer::Timer* m_timer;
-		hotkeys::Hotkeys*   m_hotkeys;  // null: no key
 		const game_state_t* m_state;
 		run_fn_t            m_run;
 		void*               m_run_context;
@@ -59,8 +56,7 @@ namespace p2sr::restart {
 		Restart( const Restart& )            = delete;
 		Restart& operator=( const Restart& ) = delete;
 
-		// adds restart_key and auto_restart_margin, binds the key and listens
-		// to the events. false when any of that failed.
+		// adds auto_restart_margin and listens to the events. false when any of that failed.
 		bool install( const restart_sources_t& sources );
 		void remove( );
 
@@ -69,7 +65,7 @@ namespace p2sr::restart {
 			m_auto.store( enabled, std::memory_order_relaxed );
 		}
 
-		// the key and p2sr_restart: restart the chamber now. false, with one
+		// p2sr_restart: restart the chamber now. false, with one
 		// line saying why, outside challenge mode or on a coop guest.
 		bool request( );
 
@@ -80,13 +76,11 @@ namespace p2sr::restart {
 	private:
 		static void on_start( void* context, const cm_timer_start_event_t& event );
 		static void on_frame( void* context, const frame_event_t& event );
-		static void on_key( void* context );
 
 		void say_once( const char* why );
 		void arm( );
 
 		restart_sources_t m_sources{ };
-		setting_id_t      m_key_setting{ invalid_setting };
 		setting_id_t      m_margin_setting{ invalid_setting };
 		bool              m_installed{ };
 		std::atomic_bool  m_auto{ };

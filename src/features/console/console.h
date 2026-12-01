@@ -27,9 +27,9 @@
 // command and variable names with each variable's value and help, and
 // selects with Shift and the arrows, a drag or Ctrl+A for Ctrl+C and Ctrl+X;
 // Ctrl+V, Shift+Insert or a right click pastes into it.
-// The console key (whatever toggleconsole or showconsole is
-// bound to, ` by default) and the console's own key setting open and close
-// it, over the menus and in a map alike; the game keeps running behind it.
+// The console key (whatever toggleconsole or showconsole is bound to, ` by
+// default; the Binds page sets it) opens and closes it, over the menus and
+// in a map alike; the game keeps running behind it.
 //
 // Threads: the UI's events (keys, text, clicks) arrive on the thread that
 // draws the UI and only change the console's own state under its lock; the
@@ -41,7 +41,7 @@ namespace p2sr::console {
 	struct console_sources_t {
 		Ui*     m_ui;
 		Events* m_events;
-		Config* m_config;  // the console key setting; null: no own key
+		Config* m_config;  // the height setting; null: the default height
 
 		// the captured output; null while there's none (the console doesn't open then).
 		ConsoleLog* ( *m_log )( void* context );
@@ -69,10 +69,9 @@ namespace p2sr::console {
 
 	class Console {
 	public:
-		static constexpr const char* screen_id   = "console";
-		static constexpr const char* model_name  = "console";
-		static constexpr const char* document    = "screens/console/console.rml";
-		static constexpr const char* key_setting = "console_key";
+		static constexpr const char* screen_id  = "console";
+		static constexpr const char* model_name = "console";
+		static constexpr const char* document   = "screens/console/console.rml";
 		// how far down the screen the bar reaches, in percent of its height.
 		static constexpr const char*  height_setting = "console_height";
 		static constexpr std::int32_t default_height{ 40 };
@@ -106,8 +105,8 @@ namespace p2sr::console {
 			return m_open;
 		}
 
-		// UiBackend's shortcut listener: the console key and the console's
-		// own key toggle it from anywhere. true keeps the key from the game
+		// UiBackend's shortcut listener: the console key toggles it from
+		// anywhere. true keeps the key from the game
 		// and from the screen under it.
 		static bool on_shortcut( void* context, std::int32_t ui_key, bool down );
 
@@ -202,7 +201,6 @@ namespace p2sr::console {
 
 		console_sources_t m_sources{ };
 		ui_model_t        m_model{ invalid_model };
-		setting_id_t      m_key_setting{ invalid_setting };
 		setting_id_t      m_height_setting{ invalid_setting };
 		bool              m_installed{ };
 		bool              m_open{ };
