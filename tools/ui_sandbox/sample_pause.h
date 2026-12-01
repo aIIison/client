@@ -3,13 +3,15 @@
 #include "events.h"
 #include "game_state.h"
 #include "pause/pause_screen.h"
+#include "store.h"
 #include "ui.h"
 
 #include <string>
 
 // ui_sandbox --pause: the pause menu over a challenge mode chamber (Portal
 // Carousel). Every entry says what the game would do; Resume and Exit to
-// menu open the menu again after a moment, so it stays on screen.
+// menu open the menu again after a moment, so it stays on screen. Select
+// chamber lists the single player chambers and says which would load.
 namespace p2sr::sandbox {
 	class SamplePause {
 	public:
@@ -30,6 +32,7 @@ namespace p2sr::sandbox {
 		Ui&                m_ui;
 		Events             m_events;
 		game_state_t       m_state{ };
+		Store              m_store;  // never opened: the chamber list shows no PBs
 		pause::PauseScreen m_screen;
 		run_mode_t         m_mode{ run_mode_t::run };
 		std::string        m_badge;

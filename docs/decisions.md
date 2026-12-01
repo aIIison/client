@@ -37,6 +37,19 @@ no client screen is open, the pointer moves a captured cursor sends every frame 
 queued for the UI (which hit-tested the HUD with each one); the UI keeps only the last
 position and applies it once when a screen opens (`ui/ui_backend`).
 
+### 2026-12-01 · maintainer · Changing chamber from the pause menu keeps the session
+**Decision:** the pause menu gets a way to pick another chamber that moves the player there
+inside the session they are already in. Coop partners can then switch chambers together without
+a new invite: only the host chooses, the guest sees that the choice is the host's, and both end
+up in the new chamber. In single player the chamber loads in whatever mode the player is in.
+**Means:** [#425](https://github.com/aIIison/client/issues/425): the pause menu's "Select
+chamber" entry swaps its entries for a chamber list built with the CM browser's rows
+(`cm::build_rows`), limited to the session's kind of chamber (coop courses in coop, single
+player chapters otherwise). Loading resumes the game and goes through `Client::start_map` in
+the current mode: in coop that is the host's `changelevel`, which keeps the partner and starts
+no match session. For a guest and during demo playback the entry is greyed out with the reason
+as its subtitle. `tests/game/pause_select_chamber.cfg` checks it in splitscreen coop.
+
 ### 2026-12-01 · maintainer · Modpacks load in runs too
 **Decision:** modpacks are no longer limited to Practice mode: they load in Run mode as well.
 Verifiers haven't approved them, so they get the run status the other allowed-but-unapproved
