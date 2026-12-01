@@ -560,57 +560,46 @@ namespace p2sr::tests {
 			return top && below && none && scaled;
 		}
 
-		// the info bar fades out and lets clicks through while an element is
-		// dragged, sits at the bottom while the selected element is at the top,
-		// and H hides and shows it.
+		// the info bar is passive (faded out by the document, letting clicks
+		// through) while an element is dragged, sits at the bottom while the
+		// selected element is at the top, and H hides and shows it.
 		bool test_editor_bar( ) {
 			editor_rig_t rig;
 			if( !rig.start( ) || !rig.open( ) )
 				return false;
 
 			hud::HudEditor& editor = rig.m_editor;
-			const auto      settle = [ & ]( ) {
-                for( int frame = 0; frame < 20; ++frame )
-                    rig.frame( );
-			};
-			const bool opened = !editor.bar_hidden( ) && !editor.bar_bottom( ) && !editor.bar_passive( ) && near( editor.bar_opacity( ), 1.0f );
+			const bool      opened = !editor.bar_hidden( ) && !editor.bar_bottom( ) && !editor.bar_passive( );
 
-			// dragging the chip: partway through the fade it is part gone, then gone.
+			// dragging the chip mid-screen: out of the way, still at the top.
 			const std::size_t chip  = rig.find( "hud_value_chip" );
 			const hud::box_t  start = rig.box( chip );
 			editor.press( start.m_x + 120.0f, start.m_y + 50.0f );
 			editor.move( 800.0f, 400.0f, true );
-			rig.frame( );
-			rig.frame( );
-			const bool fading = editor.bar_passive( ) && editor.bar_opacity( ) > 0.0f && editor.bar_opacity( ) < 1.0f;
-			settle( );
-			const bool faded = editor.bar_passive( ) && near( editor.bar_opacity( ), 0.0f ) && !editor.bar_bottom( );
+			const bool dragged = editor.bar_passive( ) && !editor.bar_bottom( );
 
 			// up to the top edge: the bar goes to the bottom, and stays there
 			// after the drop while the chip is selected; back once it isn't.
 			editor.move( 800.0f, 50.0f, true );
 			const bool moved = editor.bar_bottom( );
 			editor.release( 800.0f, 50.0f, true );
-			settle( );
-			const bool dropped = near( rig.box( chip ).m_y, 0.0f ) && editor.bar_bottom( ) && !editor.bar_passive( ) && near( editor.bar_opacity( ), 1.0f );
+			const bool dropped = near( rig.box( chip ).m_y, 0.0f ) && editor.bar_bottom( ) && !editor.bar_passive( );
 			editor.press( 800.0f, 450.0f );
-			const bool top = !editor.bar_bottom( );
+			const bool top = !editor.bar_bottom( ) && !editor.bar_passive( );
 
 			// H hides it and lets clicks through; H again brings it back.
 			const std::int32_t h = ui_key::a + ( 'h' - 'a' );
 			editor.key( h, false );
-			settle( );
-			const bool hidden = editor.bar_hidden( ) && editor.bar_passive( ) && near( editor.bar_opacity( ), 0.0f ) && editor.showing( );
+			const bool hidden = editor.bar_hidden( ) && editor.bar_passive( ) && editor.showing( );
 			editor.key( h, false );
-			settle( );
-			const bool shown = !editor.bar_hidden( ) && !editor.bar_passive( ) && near( editor.bar_opacity( ), 1.0f );
+			const bool shown = !editor.bar_hidden( ) && !editor.bar_passive( );
 
 			// it opens shown again after being hidden.
 			editor.key( h, false );
 			editor.done( );
-			const bool reopened = rig.open( ) && !editor.bar_hidden( ) && near( editor.bar_opacity( ), 1.0f );
+			const bool reopened = rig.open( ) && !editor.bar_hidden( ) && !editor.bar_passive( );
 
-			return opened && fading && faded && moved && dropped && top && hidden && shown && reopened;
+			return opened && dragged && moved && dropped && top && hidden && shown && reopened;
 		}
 
 		// a coop host on the client running a chamber with its own PB (9.41,

@@ -4,7 +4,6 @@
 #include "events.h"
 #include "hud.h"
 #include "hud_layout.h"
-#include "screen_fade.h"
 #include "ui.h"
 
 #include <array>
@@ -20,7 +19,9 @@
 // the selected one (Shift for ten pixels). The info bar keeps out of the
 // way (#315): it fades out and lets clicks through while an element is
 // dragged, moves to the bottom edge when the element it is about reaches
-// into its strip at the top, and H hides and shows it. Each drop saves the element's
+// into its strip at the top, and H hides and shows it. The document
+// animates all of it with RCSS transitions (#331), so nothing here runs
+// per frame for it. Each drop saves the element's
 // anchor and offset (hud_layout.h) in its settings; Done saves the config,
 // Cancel puts back the layout from when the editor opened. While it is
 // closed nothing of it runs: it listens to frames only while open.
@@ -161,11 +162,7 @@ namespace p2sr::hud {
 			return m_bar_bottom;
 		}
 
-		// the bar's opacity now, and whether it lets clicks through.
-		float bar_opacity( ) const noexcept {
-			return m_bar_opacity;
-		}
-
+		// faded out and letting clicks through: while dragging or hidden.
 		bool bar_passive( ) const noexcept {
 			return m_bar_passive;
 		}
@@ -194,7 +191,6 @@ namespace p2sr::hud {
 		void  close( bool saved );
 		void  publish( );
 		void  describe( );
-		void  fade_bar( );
 		void  show_element( std::size_t index );
 		void  commit( std::size_t index, const box_t& box );
 		box_t item_box( std::size_t index ) const noexcept;
@@ -224,10 +220,6 @@ namespace p2sr::hud {
 		float        m_grab_y{ };
 		layout_t     m_live{ };
 
-		// the info bar's fade, timed by the frames' clock while open.
-		screen_fade_t m_bar_fade{ };
-		double        m_clock{ };
-
 		// bound values.
 		std::array< editor_item_t, max_items >   m_items{ };
 		std::size_t                              m_item_count{ };
@@ -239,7 +231,6 @@ namespace p2sr::hud {
 		bool                                     m_bar_bottom{ };
 		bool                                     m_bar_hidden{ };
 		bool                                     m_bar_passive{ };
-		float                                    m_bar_opacity{ 1.0f };
 		char                                     m_selected_label[ 48 ]{ };
 		char                                     m_selected_detail[ 64 ]{ };
 	};
