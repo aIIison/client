@@ -154,6 +154,24 @@ namespace p2sr {
 		}
 	}
 
+	// whether text starts with the first length characters of prefix, ignoring case.
+	inline bool starts_without_case( const char* text, const char* prefix, std::size_t length ) noexcept {
+		if( !text || !prefix )
+			return false;
+
+		for( std::size_t at = 0; at < length; ++at ) {
+			if( !text[ at ] || lowercase( text[ at ] ) != lowercase( prefix[ at ] ) )
+				return false;
+		}
+
+		return true;
+	}
+
+	// whether text starts with prefix, ignoring case; any text starts with an empty prefix.
+	inline bool starts_without_case( const char* text, const char* prefix ) noexcept {
+		return prefix && starts_without_case( text, prefix, std::strlen( prefix ) );
+	}
+
 	inline bool ends_with( const std::string& text, const char* suffix ) noexcept {
 		const std::size_t length = suffix ? std::strlen( suffix ) : 0;
 
