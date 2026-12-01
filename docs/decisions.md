@@ -26,6 +26,63 @@ Modpacks page switches each modpack); `docs/re/modpacks.md` holds the RE. Modpac
 as VPKs at the head of the file system's VPK list, never as search paths, so the game's own DLC
 mounting stays exactly as it is (see "Lean mounts are dropped" below).
 
+### 2026-12-01 · maintainer · Fullgame and coop fullgame get the same care as challenge mode
+**Decision:** fullgame runs, single player and coop, are to be as well supported as challenge
+mode. A coop fullgame run must be startable from the client; chapter and course runs are timed
+in single player and in coop; the Vault save start and the other setups runners commonly use are
+supported. The work follows research into how runs are actually done (speedrun.com's categories,
+rules.portal2.sr's timing, srconfigs), not guesses.
+**Means:** tracked in [#390](https://github.com/aIIison/client/issues/390) to
+[#402](https://github.com/aIIison/client/issues/402), with the research summary on #402. #390
+comes first: on the Fullgame screen, New game and Chapter select on a coop category open the
+coop lobby for a campaign run instead of failing. The lobby hosts the game's campaign session
+(`coop`, not `coop_challenge`) on the run's first map (the Calibration Course for New game) and
+shows "Campaign run: <category>" in place of the chamber list; Start loads that map for both
+players out of challenge mode, so the fullgame timer's coop start rule fires. A host who already
+plays with a partner starts at once, its online session switched to the campaign first.
+
+### 2026-12-01 · maintainer · Workshop maps don't download while the client runs
+**Decision:** for now the game fetches no workshop map at all while the client runs. Dropping
+only the downloads too big for memory (the entry on #193 below) still let Steam download every
+subscribed map and the game read the small ones; the stock game's background sync is stopped
+where it starts its downloads instead, with dropping every finished download as the fallback
+when that place isn't found. This replaces #193's size check.
+**Means:** [#382](https://github.com/aIIison/client/issues/382): the `ugc_download_guard` row
+(same id, on by default, `allowed`, no Settings switch, like the other fixes that only correct
+the game) holds the game's workshop manager, whose per-frame update runs every details query
+and every download the sync queues: the queues are never worked, so Steam is asked for nothing.
+When that update isn't found it falls back to handing the game every finished download as
+failed, so nothing downloaded is read. `p2sr_status` names the active mode, and the row's help
+says workshop maps are paused while the client runs. docs/re/steam_ugc.md has the sync and the signatures; Linux follows in
+[#364](https://github.com/aIIison/client/issues/364).
+
+### 2026-12-01 · maintainer · Release packages come from a version tag, as a draft
+**Decision:** testers install from packages built by CI rather than building the client. A
+version tag is the one source of the version; the release is created as a draft that a
+maintainer checks and publishes. To keep CI minutes down the release workflow runs only on `v*`
+tags and by hand, and a hand run is a dry run that publishes nothing. The installer only copies
+the client into its own folder and shows the launch option; it never touches Steam or the game.
+**Means:** [#384](https://github.com/aIIison/client/issues/384): `.github/workflows/release.yml`
+builds, tests and packages Windows and Linux and drafts the release with `SHA256SUMS.txt`;
+`build.yml` no longer runs on tags or packages. CMake takes the version from `P2SR_VERSION`
+(`0.0.0-dev` otherwise) and writes `version.txt`; `package.ps1` names the packages after it and
+adds `install.ps1` and `Install.cmd`; *Settings > About* shows the version and the client folder.
+docs/releasing.md says how a release is cut; the README's install section describes the packages.
+
+### 2026-12-01 · maintainer · p2boost's DXVK is an option loaded from the client folder
+**Decision:** p2boost's tested DXVK build becomes a setting that is off by default and not yet
+approved for runs. It is loaded at start from the client's own folder before the game would load
+its DXVK, never by replacing or writing the game's file. The binary is pinned, fetched by a script
+with its license notice and never committed; if it can't be used the game keeps its own DXVK and
+the status says why. Benchmarks aren't repeated: p2boost's numbers are for the same file.
+**Means:** [#383](https://github.com/aIIison/client/issues/383): row `newer_dxvk`
+(`pending_approval`, group `client` so `p2sr_performance`, which can't unload it, leaves it alone)
+and *Settings → Client → Performance → Newer DXVK*. The core loads `<client>/dxvk/dxvk_d3d9.dll`
+right after reading the config, inside `p2sr.exe`'s start and before `launcher.dll`; the row then
+says whether this run has it (what the run badge reads) and the setting what the next start
+loads. `scripts/lib/dxvk.ps1` fetches DXVK 3.0.2 for `install.ps1` and `package.ps1`
+(THIRD_PARTY_NOTICES.md); docs/performance.md and docs/re/renderer.md describe it. Linux port: #389.
+
 ### 2026-12-01 · maintainer · The client's wiring is split by area, and binds members in one line
 **Decision:** following the entry on focused files below, `core/client.cpp` no longer holds
 every feature's wiring, and the context lambdas that only cast the context back to call a

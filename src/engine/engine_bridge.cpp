@@ -34,6 +34,8 @@ namespace p2sr {
 		constexpr const char* demo_path_id{ "P2SR_DEMOS" };
 		// and of the folder savestates are kept in (#208).
 		constexpr const char* savestate_path_id{ "P2SR_SAVESTATES" };
+		// and of the folder run saves are kept in (#393).
+		constexpr const char* run_save_path_id{ "P2SR_SAVES" };
 
 		// Portal 2's default cl_forwardspeed and cl_sidespeed, used when the
 		// cvars can't be read.
@@ -468,29 +470,40 @@ namespace p2sr {
 		return m_signatures && m_signatures->file_system_module && AssetMounts::supported( *m_signatures );
 	}
 
-	bool EngineBridge::savestates_supported( ) const noexcept {
+	bool EngineBridge::save_redirect_supported( ) const noexcept {
 		return m_signatures && m_signatures->file_system_module && m_signatures->file_system_open_ex_slot;
 	}
 
-	bool EngineBridge::redirect_savestates( const char* folder ) {
+	bool EngineBridge::redirect_saves( const char* savestates, const char* run_saves ) {
 		if( m_save_redirect.installed( ) )
 			return true;
-		if( !folder || !folder[ 0 ] || std::strlen( folder ) >= sizeof( m_savestate_folder ) || !file_system( ) ) {
-			add_problem( "engine bridge: the file system wasn't found; savestates are off" );
+		if( !savestates || !savestates[ 0 ] || std::strlen( savestates ) >= sizeof( m_savestate_folder ) || !run_saves || !run_saves[ 0 ] ||
+		    std::strlen( run_saves ) >= sizeof( m_run_save_folder ) || !file_system( ) ) {
+			add_problem( "engine bridge: the file system wasn't found; savestates and run saves are off" );
 			return false;
 		}
 
 		// the file system writes only under a search path (docs/re/engine_events.md).
-		m_file_system->AddSearchPath( folder, savestate_path_id, true );
-		copy_text( m_savestate_folder, folder );
-		if( !m_save_redirect.install( m_file_system, *m_signatures, folder ) ) {
-			m_file_system->RemoveSearchPath( m_savestate_folder, savestate_path_id );
-			m_savestate_folder[ 0 ] = '\0';
-			add_problem( "engine bridge: the file system's open, size, exists, rename, remove or write couldn't be hooked; savestates are off" );
+		m_file_system->AddSearchPath( savestates, savestate_path_id, true );
+		m_file_system->AddSearchPath( run_saves, run_save_path_id, true );
+		copy_text( m_savestate_folder, savestates );
+		copy_text( m_run_save_folder, run_saves );
+		if( !m_save_redirect.install( m_file_system, *m_signatures, savestates, run_saves ) ) {
+			remove_save_search_paths( );
+			add_problem( "engine bridge: the file system's open, size, exists, rename, remove or write couldn't be hooked; savestates and run saves are off" );
 			return false;
 		}
 
 		return true;
+	}
+
+	void EngineBridge::remove_save_search_paths( ) {
+		if( m_file_system && m_savestate_folder[ 0 ] )
+			m_file_system->RemoveSearchPath( m_savestate_folder, savestate_path_id );
+		if( m_file_system && m_run_save_folder[ 0 ] )
+			m_file_system->RemoveSearchPath( m_run_save_folder, run_save_path_id );
+		m_savestate_folder[ 0 ] = '\0';
+		m_run_save_folder[ 0 ]  = '\0';
 	}
 
 	bool EngineBridge::demo_recording( void* recorder ) const noexcept {
@@ -714,9 +727,7 @@ namespace p2sr {
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
 		m_demo_folder[ 0 ] = '\0';
 		m_save_redirect.remove( );
-		if( m_file_system && m_savestate_folder[ 0 ] )
-			m_file_system->RemoveSearchPath( m_savestate_folder, savestate_path_id );
-		m_savestate_folder[ 0 ] = '\0';
+		remove_save_search_paths( );
 		m_asset_mounts.remove( );
 		m_file_system = nullptr;
 		m_level_shutdown.remove( );

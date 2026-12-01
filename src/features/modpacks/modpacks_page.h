@@ -82,8 +82,8 @@ namespace p2sr::modpacks {
 
 		page_sources_t m_sources{ };
 		ui_model_t     m_model{ invalid_model };
-		// max_rows of each, made once by install: the Client lives on the
-		// stack in tests, so its pages keep big tables on the heap.
+		// max_rows of each, made once by install, on the heap: the Client
+		// that holds the page is half a megabyte already.
 		std::vector< page_row_t >  m_rows;
 		std::vector< std::string > m_names;  // the modpack each row shows
 		std::size_t                m_count{ };

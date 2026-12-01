@@ -1,7 +1,9 @@
 #include "boot_launch.h"
+#include "bundled_dxvk.h"
 #include "callback.h"
 #include "client.h"
 #include "clock.h"
+#include "config_file.h"
 #include "events.h"
 #include "feature_table.h"
 #include "frame_metrics.h"
@@ -29,13 +31,26 @@
 
 namespace p2sr::tests {
 	namespace {
-		// the version string comes from CMake and is never empty.
+		// the version comes from the release tag through CMake: three numbers,
+		// then an optional suffix ("1.2.3", "1.2.3-rc.1", "0.0.0-dev"), and the
+		// User-Agent carries the same one.
 		bool test_version( ) {
 			const char* value = version( );
-			if( !value || !value[ 0 ] )
+			if( !value )
 				return false;
 
-			return std::strchr( value, '.' ) != nullptr;
+			const char* cursor = value;
+			for( int part = 0; part < 3; ++part ) {
+				if( part > 0 && *cursor++ != '.' )
+					return false;
+				if( *cursor < '0' || *cursor > '9' )
+					return false;
+				while( *cursor >= '0' && *cursor <= '9' )
+					++cursor;
+			}
+			const bool shaped = *cursor == '\0' || ( cursor[ 0 ] == '-' && cursor[ 1 ] != '\0' );
+
+			return shaped && std::strcmp( user_agent( ), ( std::string{ "P2SR-Client/" } + value ).c_str( ) ) == 0;
 		}
 
 		// every row has a unique name, help text, and a default within range.
@@ -280,6 +295,41 @@ namespace p2sr::tests {
 			client.feature_command( 3, "cm_timer", "1", nullptr, nullptr );
 			return client.feature( feature_t::cm_timer ) == 0 &&
 			       refused.find( "usage: p2sr_feature cm_timer <0..1>" ) != std::string::npos && refused.find( "frame_limiter is unavailable" ) != std::string::npos;
+		}
+
+		// newer_dxvk (#383): its saved setting loads the bundled DXVK at start.
+		// next to the tests there is none, so the game's own would run: the
+		// row stays off and switchable, p2sr_status says why, and the badge
+		// stays legal. switching it later only changes the next start.
+		bool test_client_newer_dxvk( ) {
+			const TempFolder temp{ "client_dxvk" };
+			write_file( temp.file( config_file_name ), "version = 2\nfeature_newer_dxvk = 1\n" );
+
+			std::string problem;
+			if( boot::load_bundled_dxvk( temp.path( ), problem ) || problem.find( boot::bundled_dxvk_file ) == std::string::npos )
+				return false;
+
+			Client client;
+			if( !client.startup( { temp.path( ), false, false } ) || !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
+				return false;
+			if( client.feature( feature_t::newer_dxvk ) != 0 || !client.feature_available( feature_t::newer_dxvk ) || client.run_status( ) != run_status_t::allowed )
+				return false;
+
+			std::string status;
+			client.print_status( &collect_line, &status );
+			if( status.find( "newer_dxvk: dxvk/dxvk_d3d9.dll is missing from the client folder" ) == std::string::npos ||
+			    status.find( "the game's own DXVK runs" ) == std::string::npos )
+				return false;
+
+			// the setting follows, the row doesn't.
+			const setting_id_t setting = client.config( ).find( "feature_newer_dxvk" );
+			if( !client.set_feature( feature_t::newer_dxvk, 0 ) || client.config( ).toggle( setting ) || client.feature( feature_t::newer_dxvk ) != 0 )
+				return false;
+			if( !client.config( ).set_toggle( setting, true ) || client.feature( feature_t::newer_dxvk ) != 0 || client.run_status( ) != run_status_t::allowed || !client.config( ).save( ) )
+				return false;
+
+			client.shutdown( );
+			return read_text( temp.file( config_file_name ) ).find( "feature_newer_dxvk = 1" ) != std::string::npos;
 		}
 
 		// the client wires the challenge mode run: the timer follows the
@@ -848,6 +898,7 @@ namespace p2sr::tests {
 		    { "event_dispatch", test_event_dispatch },
 		    { "client_lifecycle", test_client_lifecycle },
 		    { "client_feature_command", test_client_feature_command },
+		    { "client_newer_dxvk", test_client_newer_dxvk },
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },

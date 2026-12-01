@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "console.h"
 #include "ui_backend.h"
+#include "version.h"
 
 namespace p2sr {
 
@@ -114,6 +115,13 @@ namespace p2sr {
 			};
 			require( m_modpacks_page.install( modpacks ), "the Modpacks page couldn't start: the UI refused its document or data" );
 		}
+	}
+
+	void Client::install_about_page( ) {
+		if( !feature_available( feature_t::settings_screen ) )
+			return;
+
+		require( m_about_page.install( m_ui, m_settings, version( ), core_folder( ).c_str( ) ), "the About page couldn't start: the UI refused its document or data" );
 	}
 
 	// the pause menu: Esc in a level opens it instead of the game's own,

@@ -57,6 +57,7 @@ namespace p2sr::settings {
 		    { feature_t::load_screen_delays, "Performance", "Skip loading screen delays" },
 		    { feature_t::load_progress_fps, "Performance", "Loading screen repaint rate" },
 		    { feature_t::load_uncap, "Performance", "Uncapped frame rate during loads" },
+		    { feature_t::newer_dxvk, "Performance", "Newer DXVK" },
 		};
 
 		const row_label_t* row_of( feature_t which ) noexcept {

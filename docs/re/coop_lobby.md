@@ -38,9 +38,12 @@ without a partner, and leaves.
 ## How the lobby uses the game
 
 - **Host:** `IMatchFramework::CreateSession` with the client's own tree
-  `system { network LIVE access private } game { mode coop_challenge map <map> } options { action create }`.
-  The game makes a `CMatchSessionOnlineHost` and a private Steam lobby.
-- **Change the chamber:** `IMatchSession::UpdateSessionSettings` with `update { game { map <map> } }`.
+  `system { network LIVE access private } game { mode <mode> map <map> } options { action create }`,
+  `<mode>` being `coop_challenge` for a challenge mode chamber and `coop` for a campaign run
+  (#390, [the campaign session](#the-campaign-session-coop)). The game makes a
+  `CMatchSessionOnlineHost` and a private Steam lobby.
+- **Change the chamber or the mode:** `IMatchSession::UpdateSessionSettings` with
+  `update { game { mode <mode> map <map> } }`.
 - **Invite:** Steam's flat API: `ISteamMatchmaking::InviteUserToLobby( lobby, friend )`, the lobby
   id being the session's `xuidReserve`; or the overlay's invite dialog
   (`ISteamFriends::ActivateGameOverlayInviteDialog`).
@@ -162,6 +165,44 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 - **Confidence:** observed.
 - **Status:** verified (Windows, static).
 - **Risks:** an unknown state is ignored.
+
+### The campaign session (coop)
+
+- **Module:** `matchmaking.dll` (Windows, the same file as above, copied again for #390 to
+  `research/rea/bin390/`; SHA-256 unchanged)
+- **Function:** the title's settings update (`0x10002ec0`) reads `game/map` and `game/mode`.
+  For `coop` and `coop_challenge` it only fills in a map when the session's map is `default`, the
+  session is the current one and `game/state` is `lobby`: `mp_coop_lobby_3` for `coop_challenge`
+  or when the session's `game/mp_coop_start` flag is set, `mp_coop_start` otherwise (for `sp` it
+  fills in `sp_a1_intro1`). Every other map is left as it is. The strings it compares with are
+  `coop` at `0x1003fe60` and `coop_challenge` at `0x1003fdcc` (bytes read). So a session created
+  with `mode coop map mp_coop_start` keeps the Calibration Course, and the host's `Start`
+  (`0x100144f0`: `update { system { lock starting } }`, then the game's start for both
+  machines) loads it for both players as a campaign map, not a challenge mode chamber. A level
+  load sets `sv_bonus_challenge` from the session's mode, which is why the client also switches a
+  hosted `coop_challenge` session to `coop` before it changes level to a campaign run's first map
+  (`client_menu.cpp`), and `Client::start_map` still sets `sv_bonus_challenge 0` once the level
+  started.
+- **Used by:** `MatchLobby::host( map, lobby_mode_t::campaign )` and `MatchLobby::session_text`
+  (`src/frontend/match_lobby.*`); the coop lobby's campaign run, opened from the Fullgame screen
+  (`src/features/coop_lobby/`, `src/features/fullgame_screen/`).
+- **Signature (Windows / Linux):** n/a (a session setting, no new slot or byte signature; the
+  slots are the ones above).
+- **Matches:** n/a.
+- **How found:** the string `mp_coop_start` in `matchmaking.dll` to `0x10002ec0`, decompiled;
+  the two mode strings read with `read_bytes`; `Start`'s body (`0x100144f0`) decompiled.
+- **Evidence:** `research/rea/coop_fullgame_start.evidence.json`: `0x10002ec0`
+  `ev_23034c374ee2`, the mode strings `ev_8c3d228fb1ad`, `Start` `ev_f569c24ceb48`, strings
+  `ev_47da9fd2a579`.
+- **Confidence:** observed (the map rule); the `sv_bonus_challenge` part is the existing
+  observation of #140 and #168 in `Client::start_map`.
+- **Status:** verified (Windows, static). In game, `tests/game/coop_fullgame_start.cfg` checks the
+  host side: the lobby hosts `mode coop` on `mp_coop_start`, and a splitscreen run started from
+  the Fullgame screen loads it out of challenge mode with the fullgame timer running. Start with a
+  real online partner needs a second Steam account (asked of the human on #390).
+- **Risks:** a game update that rewrote named maps in the title code would load another map; the
+  fullgame timer's start rule (on `mp_coop_start`) would then not fire, and the run shows as not
+  started rather than wrong.
 
 ### Command::Portal2::ClientReadyToStart and ui_lobby_noautostart
 

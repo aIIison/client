@@ -30,9 +30,11 @@ namespace p2sr {
 		// Steam's EFriendFlags k_EFriendFlagImmediate: real friends only.
 		constexpr int friend_flag_immediate{ 0x04 };
 
-		// what the game's own "play online" asks for coop challenge mode,
-		// private, so only invited friends join (docs/re/coop_lobby.md).
-		constexpr const char* coop_mode{ "coop_challenge" };
+		// game/mode of each kind of session, as the game's own "play online"
+		// asks for them (docs/re/coop_lobby.md).
+		const char* mode_text( lobby_mode_t mode ) noexcept {
+			return mode == lobby_mode_t::campaign ? "coop" : "coop_challenge";
+		}
 
 		// game/mode of a coop session: coop, coop_challenge, coop_community.
 		bool coop_mode_text( const char* mode ) noexcept {
@@ -413,21 +415,35 @@ namespace p2sr {
 		return true;
 	}
 
-	bool MatchLobby::host( const char* map ) {
-		if( !usable( ) || !plain_map( map ) || m_state.m_role == lobby_role_t::guest )
+	bool MatchLobby::session_text( const char* map, lobby_mode_t mode, bool update, char* out, std::size_t size ) {
+		if( !out || size == 0 || !plain_map( map ) )
 			return false;
 
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		char                               text[ 192 ];
+		// an update is merged into the session's settings and sent to the
+		// guest; a new session is what the game's own "play online" creates,
+		// private, so only invited friends join. the title keeps a named map
+		// as it is: it only fills in "default".
+		const int written = update ? std::snprintf( out, size, "update { game { mode %s map %s } }", mode_text( mode ), map )
+		                           : std::snprintf( out, size, "system { network LIVE access private } game { mode %s map %s } options { action create }", mode_text( mode ), map );
+		return written > 0 && static_cast< std::size_t >( written ) < size;
+	}
+
+	bool MatchLobby::host( const char* map, lobby_mode_t mode ) {
+		if( !usable( ) || m_state.m_role == lobby_role_t::guest )
+			return false;
+
+		const game::frontend_signatures_t& names   = game::portal2_frontend_signatures( );
 		void*                              current = session( );
-		if( m_state.m_role == lobby_role_t::host && current ) {
-			// the session merges the update and sends it to the guest.
-			std::snprintf( text, sizeof( text ), "update { game { map %s } }", map );
+		const bool                         update  = m_state.m_role == lobby_role_t::host && current;
+		char                               text[ 192 ];
+		if( !session_text( map, mode, update, text, sizeof( text ) ) )
+			return false;
+
+		if( update ) {
 			if( !call_with( current, names.match_session_update_slot, "settings", text ) )
 				return false;
 		} else {
-			// what the game's own "play online" creates; the framework copies it.
-			std::snprintf( text, sizeof( text ), "system { network LIVE access private } game { mode %s map %s } options { action create }", coop_mode, map );
+			// the framework copies the settings.
 			hold_auto_start( m_enabled.load( std::memory_order_relaxed ) );
 			m_partner_ready = false;
 			m_failed        = false;
@@ -590,9 +606,9 @@ namespace p2sr {
 		char                         line[ 256 ];
 		const char*                  link = m_subscription ? "connected" : m_gave_up ? "unavailable"
 		                                                                             : "waiting";
-		std::snprintf( line, sizeof( line ), "coop lobby: %s, steam %s, holding auto start %s; session %s, %s, map %s, steam lobby %s, partner %s%s", link, m_friends ? "yes" : "no",
+		std::snprintf( line, sizeof( line ), "coop lobby: %s, steam %s, holding auto start %s; session %s, %s, mode %s, map %s, steam lobby %s, partner %s%s", link, m_friends ? "yes" : "no",
 		               m_holding ? "yes" : "no", roles[ static_cast< std::size_t >( m_state.m_role ) ], phases[ static_cast< std::size_t >( m_state.m_phase ) ],
-		               m_state.m_map[ 0 ] ? m_state.m_map : "none", m_state.m_lobby ? "yes" : "no", m_state.m_partner ? m_state.m_partner_name : "none",
+		               m_state.m_mode[ 0 ] ? m_state.m_mode : "none", m_state.m_map[ 0 ] ? m_state.m_map : "none", m_state.m_lobby ? "yes" : "no", m_state.m_partner ? m_state.m_partner_name : "none",
 		               m_state.m_partner_ready ? " (ready)" : "" );
 		print( context, line );
 	}

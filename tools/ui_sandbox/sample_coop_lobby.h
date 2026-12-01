@@ -9,10 +9,12 @@
 #include <array>
 #include <string>
 
-// ui_sandbox --coop-lobby [host|guest]: the coop lobby over a made-up Steam
-// session. host (the default) creates the lobby on Doors: a friend joins
-// after a moment and gets ready, then Start says what the game would do.
-// guest shows a friend's lobby joined from the Steam overlay. A friend's
+// ui_sandbox --coop-lobby [host|guest|campaign]: the coop lobby over a
+// made-up Steam session. host (the default) creates the lobby on Doors: a
+// friend joins after a moment and gets ready, then Start says what the game
+// would do. campaign does the same for a coop fullgame run, as the Fullgame
+// screen's New game opens it. guest shows a friend's lobby joined from the
+// Steam overlay. A friend's
 // invite waits in the card either way; Leave starts over.
 namespace p2sr::sandbox {
 	class SampleCoopLobby {
@@ -30,7 +32,7 @@ namespace p2sr::sandbox {
 
 	private:
 		static void say( void* context, const char* text );
-		void        host( const char* map );
+		void        host( const char* map, lobby_mode_t mode );
 
 		Ui&                         m_ui;
 		Events                      m_events;

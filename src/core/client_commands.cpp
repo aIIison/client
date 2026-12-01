@@ -35,7 +35,7 @@ namespace p2sr {
 	void Client::connect_console( void* context, const frame_event_t& ) {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
-		client.install_savestates( );
+		client.install_save_redirect( );
 		// the modpacks' file system and material system slots (#230).
 		if( client.feature_available( feature_t::modpacks ) && !client.m_engine.asset_mounts_supported( ) )
 			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS yet (#414)" );

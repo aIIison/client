@@ -1,10 +1,17 @@
+# Packs a build into the release packages (docs/releasing.md): the client
+# folder for this OS (a .zip on Windows, a .tar.gz on Linux, which keeps the
+# boot binary executable) and the mod SDK, each with a .sha256 file, named
+# after the version the build was made with (version.txt next to the
+# binaries; CMakeLists.txt, P2SR_VERSION). Works in Windows PowerShell 5.1
+# and PowerShell 7.
 param(
     [ValidateSet('Release','Debug')][string]$Configuration = 'Release',
     [string]$BuildDirectory = '',
-    [string]$Output = ''
+    [string]$OutputDirectory = ''
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'lib/dxvk.ps1')
 
 $platform = if ($IsLinux) { 'linux-x86' } else { 'win32' }
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
@@ -14,46 +21,78 @@ if (-not $BuildDirectory) {
     $preset = if ($IsLinux) { 'linux-x86' } else { 'vs2022-x86' }
     $BuildDirectory = Join-Path $repo "build/$preset/$Configuration"
 }
-foreach ($name in $boot, $core) {
+foreach ($name in $boot, $core, 'version.txt') {
     if (-not (Test-Path -LiteralPath (Join-Path $BuildDirectory $name))) {
         throw "$name was not found in $BuildDirectory; run scripts/build.ps1 first."
     }
 }
-if (-not $Output) { $Output = Join-Path $repo "out/p2sr-client-$platform.zip" }
+$version = (Get-Content -LiteralPath (Join-Path $BuildDirectory 'version.txt') -TotalCount 1).Trim()
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repo 'out' }
+New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
+$OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
 
-# the zip is the whole client folder; it is extracted anywhere outside the
-# game install, never into it.
+# a file's checksum next to it, in sha256sum's format, so `sha256sum -c` checks it.
+function Write-Checksum([string]$Path) {
+    $hash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $(Split-Path -Leaf $Path)" | Set-Content -LiteralPath "$Path.sha256" -Encoding ascii
+}
+
+# the package is the whole client folder; it is extracted (or installed with
+# install.ps1) anywhere outside the game install, never into it.
 $stage = Join-Path $repo '.tools/package-stage'
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
-New-Item -ItemType Directory -Force (Split-Path $Output) | Out-Null
 
-Copy-Item -LiteralPath (Join-Path $BuildDirectory $boot) -Destination $stage -Force
-Copy-Item -LiteralPath (Join-Path $BuildDirectory $core) -Destination $stage -Force
+foreach ($name in $boot, $core, 'version.txt') {
+    Copy-Item -LiteralPath (Join-Path $BuildDirectory $name) -Destination $stage -Force
+}
 # the UI, the base trigger sets and the first-party mods (#174) sit next to the core.
 foreach ($folder in 'ui', 'triggers', 'mods') {
     $source = Join-Path $BuildDirectory $folder
     if (-not (Test-Path -LiteralPath $source)) { throw "$folder was not found in $BuildDirectory; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force
 }
+# the newer DXVK the Newer DXVK setting loads (#383), with its license.
+Copy-BundledDxvk -Repository $repo -ClientFolder $stage
 Copy-Item -LiteralPath (Join-Path $repo 'README.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt') -Force
 # the client's icon, for a desktop entry or shortcut (the .exe carries its own).
 Copy-Item -LiteralPath (Join-Path $repo 'res/p2sr.png') -Destination $stage -Force
+# the installer: install.ps1 copies the extracted folder into the client's
+# own folder and shows the launch option. On Windows, Install.cmd runs it with
+# a double-click.
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.ps1') -Destination $stage -Force
+if (-not $IsLinux) {
+    $cmd = @(
+        '@echo off',
+        'rem Installs P2SR Client into %LOCALAPPDATA%\Programs\P2SR Client and copies the Steam launch option.',
+        'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" -CopyLaunchOption',
+        'pause'
+    )
+    Set-Content -LiteralPath (Join-Path $stage 'Install.cmd') -Value $cmd -Encoding ascii
+}
 
-$stageItems = Get-ChildItem -LiteralPath $stage -Force | Select-Object -ExpandProperty FullName
-Remove-Item -LiteralPath $Output -Force -ErrorAction SilentlyContinue
-Compress-Archive -LiteralPath $stageItems -DestinationPath $Output -Force
-$hash = (Get-FileHash -LiteralPath $Output -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $(Split-Path -Leaf $Output)" | Set-Content -LiteralPath "$Output.sha256" -Encoding ascii
-Write-Host "Packaged $Output"
-Write-Host "Layout: $boot, $core, ui/, triggers/, mods/, p2sr.png, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"
+if ($IsLinux) {
+    $output = Join-Path $OutputDirectory "p2sr-client-$version-$platform.tar.gz"
+    Remove-Item -LiteralPath $output -Force -ErrorAction SilentlyContinue
+    & chmod +x (Join-Path $stage $boot)
+    & tar -czf $output -C $stage .
+    if ($LASTEXITCODE -ne 0) { throw "tar couldn't write $output" }
+} else {
+    $output = Join-Path $OutputDirectory "p2sr-client-$version-$platform.zip"
+    Remove-Item -LiteralPath $output -Force -ErrorAction SilentlyContinue
+    $stageItems = Get-ChildItem -LiteralPath $stage -Force | Select-Object -ExpandProperty FullName
+    Compress-Archive -LiteralPath $stageItems -DestinationPath $output -Force
+}
+Write-Checksum $output
+Write-Host "Packaged $output"
+Write-Host "Contents: $((Get-ChildItem -LiteralPath $stage -Force | Select-Object -ExpandProperty Name) -join ', ')"
 
 # the mod SDK: sdk/, the MIT-licensed example mods and the mod docs, in the
 # repository's layout so the examples' CMake finds sdk/ and the docs' links work.
 # The same files on every OS, so either build's zip will do.
-$sdkOutput = Join-Path (Split-Path $Output) 'p2sr-sdk.zip'
+$sdkOutput = Join-Path $OutputDirectory "p2sr-sdk-$version.zip"
 $sdkStage = Join-Path $repo '.tools/package-sdk'
 if (Test-Path -LiteralPath $sdkStage) { Remove-Item -LiteralPath $sdkStage -Recurse -Force }
 foreach ($item in 'sdk', 'examples/mods/hud_theme', 'examples/mods/hud_value', 'docs/modding.md', 'docs/licensing-mods.md') {
@@ -64,7 +103,5 @@ foreach ($item in 'sdk', 'examples/mods/hud_theme', 'examples/mods/hud_value', '
 $sdkItems = Get-ChildItem -LiteralPath $sdkStage -Force | Select-Object -ExpandProperty FullName
 Remove-Item -LiteralPath $sdkOutput -Force -ErrorAction SilentlyContinue
 Compress-Archive -LiteralPath $sdkItems -DestinationPath $sdkOutput -Force
-$sdkHash = (Get-FileHash -LiteralPath $sdkOutput -Algorithm SHA256).Hash.ToLowerInvariant()
-"$sdkHash  $(Split-Path -Leaf $sdkOutput)" | Set-Content -LiteralPath "$sdkOutput.sha256" -Encoding ascii
+Write-Checksum $sdkOutput
 Write-Host "Packaged $sdkOutput"
-Write-Host "Layout: sdk/, examples/mods/hud_theme/, examples/mods/hud_value/, docs/modding.md, docs/licensing-mods.md"

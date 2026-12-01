@@ -24,8 +24,8 @@ they never start beside it or touch it.
 
 Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86` on
 Linux), `-Game <Portal 2 folder>` (default: found in Steam's libraries), `-TimeoutSeconds <n>`,
-`-KeepData`, which keeps the run's user data folder (the client's logs, and on Windows the
-game's `console.log`) and prints where it is, and `-DataFolder <folder>`, which uses and keeps
+`-KeepData`, which keeps the run's user data folder (the client's logs, DXVK's
+`portal2_d3d9.log`, and on Windows the game's `console.log`) and prints where it is, and `-DataFolder <folder>`, which uses and keeps
 that folder instead of a new one. Two runs given the same folder check what lasts across a game
 restart (`tests/game/fov_restart_set.cfg`, then `fov_restart_check.cfg`). Give it a folder of the
 test's own, never the player's user data folder.
@@ -35,6 +35,10 @@ run's folder (`scripts/install.ps1`) and started without `-p2sr_data`, so the cl
 default user data folder. The game alone gets `APPDATA` (`XDG_DATA_HOME` on Linux) pointing at the
 run's folder, so that default is `<run folder>/P2SR Client` (`p2sr-client` on Linux), laid out like
 the player's own. `tests/game/history.ps1` uses it to check the run history across a restart (#354).
+`tests/game/newer_dxvk.ps1` uses it to check which `dxvk_d3d9.dll` the game loads with *Newer DXVK*
+on and off, and that nothing in the game's `bin/` changes (#383).
+With `-Build` set to an extracted release package (docs/releasing.md), it installs and boots the
+package the way a tester would.
 
 ## What the run does
 

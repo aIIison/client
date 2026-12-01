@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 // what the coop lobby knows of the game's match session and of Steam, as
 // plain data (frontend/match_lobby.h fills it; the coop lobby screen shows
@@ -23,6 +24,13 @@ namespace p2sr {
 		failed,   // creating or joining failed; m_error says why
 	};
 
+	// what a coop session plays (game/mode): a challenge mode chamber, or
+	// the campaign the coop fullgame categories run, out of challenge mode.
+	enum class lobby_mode_t : std::uint8_t {
+		challenge,  // coop_challenge
+		campaign,   // coop
+	};
+
 	struct lobby_state_t {
 		lobby_role_t  m_role;
 		lobby_phase_t m_phase;
@@ -32,9 +40,14 @@ namespace p2sr {
 		bool          m_partner_ready;  // the host has the guest's ClientReadyToStart
 		char          m_partner_name[ 64 ];
 		char          m_map[ 64 ];   // game/map
-		char          m_mode[ 32 ];  // game/mode: coop_challenge
+		char          m_mode[ 32 ];  // game/mode: coop_challenge, coop
 		char          m_error[ 96 ];
 	};
+
+	// a session that plays the campaign (game/mode coop).
+	inline bool campaign_session( const lobby_state_t& state ) noexcept {
+		return std::strcmp( state.m_mode, "coop" ) == 0;
+	}
 
 	// a Steam friend who could be invited: online, playing Portal 2 or not.
 	struct lobby_friend_t {

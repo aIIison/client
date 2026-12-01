@@ -15,6 +15,7 @@
 #include "mods_screen.h"
 #include "pause/pause_screen.h"
 #include "practice_screen/practice_screen.h"
+#include "settings/about_page.h"
 #include "settings/settings_screen.h"
 #include "triggers/trigger_tools.h"
 #include "triggers/triggers_page.h"
@@ -22,8 +23,6 @@
 #include <algorithm>
 
 namespace p2sr::mods {
-	static_assert( game_options::page_count == 3, "list every game options screen id below" );
-
 	static_assert( game_options::page_count == 3, "list every game options screen id below" );
 
 	const std::vector< std::string >& client_ids( ) {
@@ -44,6 +43,7 @@ namespace p2sr::mods {
 		    triggers::TriggersPage::model_name,
 		    triggers::TriggerTools::model_name,
 		    ModsScreen::model_name,
+		    settings::AboutPage::model_name,
 		    modpacks::ModpacksPage::model_name,
 		    "cm",
 		    "menu",
@@ -63,6 +63,7 @@ namespace p2sr::mods {
 		    triggers::TriggersPage::screen_id,
 		    triggers::TriggerTools::screen_id,
 		    ModsScreen::screen_id,
+		    settings::AboutPage::screen_id,
 		    modpacks::ModpacksPage::screen_id,
 		    game_options::GameOptionsScreen::screen_ids[ 0 ],
 		    game_options::GameOptionsScreen::screen_ids[ 1 ],

@@ -75,7 +75,10 @@ namespace p2sr {
 		settings::FeatureSettings::sources_t feature_sources{ };
 		feature_sources.m_context = this;
 		feature_sources.m_apply   = []( void* context, feature_t which, int value ) {
-            auto& client                                             = *static_cast< Client* >( context );
+            auto& client = *static_cast< Client* >( context );
+            // newer_dxvk's row is what this run loaded; its setting waits for the next start.
+            if( which == feature_t::newer_dxvk && client.m_started )
+                return;
             client.m_features[ static_cast< std::size_t >( which ) ] = value;
             // a performance row set by hand ends what switching them all off remembered.
             if( performance_row( static_cast< std::size_t >( which ) ) )
@@ -96,6 +99,8 @@ namespace p2sr {
 		};
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+		// the bundled DXVK reads its saved row, and loads before the engine.
+		install_bundled_dxvk( );
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
 		// one session per client start: the menu's "This session" and the
 		// chambers' session attempts and best count from here.
@@ -128,6 +133,7 @@ namespace p2sr {
 		// run mode reads the mods and sends its badge to the screens above.
 		install_run_mode( );
 		install_trigger_tools( );
+		install_about_page( );
 	}
 
 	// a mod that fails is listed in p2sr_status and on the Mods page and
@@ -223,6 +229,8 @@ namespace p2sr {
 		// Settings, so they go before the hotkeys, the settings and the UI.
 		m_triggers_page.remove( );
 		m_trigger_tools.remove( );
+		// About sits in Settings' navigation like the pages above.
+		m_about_page.remove( );
 
 		// mods next: they hold HUD elements in the HUD's registry, settings
 		// listeners and store writes, so they unload before any feature or
@@ -348,6 +356,11 @@ namespace p2sr {
 
 		if( value && !m_available[ index ] )
 			return false;
+
+		// newer_dxvk loads at start only: its setting changes, its row stays
+		// what this run has.
+		if( which == feature_t::newer_dxvk )
+			return m_feature_settings.set( which, value );
 
 		m_features[ index ] = value;
 		apply_enabled_state( );
