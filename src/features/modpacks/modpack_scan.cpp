@@ -219,7 +219,9 @@ namespace p2sr::modpacks {
 
 		result.m_order = merge_order( job.m_order, find_packs( job.m_packs_folder ) );
 		for( const pack_order_t& pack : result.m_order ) {
-			pack_info_t        info{ pack.m_name, pack.m_enabled };
+			pack_info_t info;
+			info.m_name               = pack.m_name;
+			info.m_enabled            = pack.m_enabled;
 			const fs::path     folder = packs / fs::u8path( pack.m_name );
 			const pack_files_t files  = list_pack( folder, info );
 			if( !pack.m_enabled || job.m_list_only ) {
