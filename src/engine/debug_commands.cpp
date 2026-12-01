@@ -80,6 +80,14 @@ namespace p2sr {
 			std::snprintf( out, size, "player=%d tick=%d", event.m_player, event.m_tick );
 		}
 
+		void describe( const coop_level_resume_event_t& event, char* out, std::size_t size ) {
+			std::snprintf( out, size, "map=%s tick=%d", event.m_map, event.m_tick );
+		}
+
+		void describe( const coop_level_transition_event_t& event, char* out, std::size_t size ) {
+			std::snprintf( out, size, "map=%s tick=%d", event.m_map, event.m_tick );
+		}
+
 		template < typename event_payload_t >
 		void debug_listener( void*, const event_payload_t& event ) {
 			char line[ 512 ];
@@ -231,6 +239,8 @@ namespace p2sr {
 		m_events->add_listener< entity_input_event_t >( &debug_listener< entity_input_event_t >, context );
 		m_events->add_listener< portal_placed_event_t >( &debug_listener< portal_placed_event_t >, context );
 		m_events->add_listener< cm_flags_event_t >( &debug_listener< cm_flags_event_t >, context );
+		m_events->add_listener< coop_level_resume_event_t >( &debug_listener< coop_level_resume_event_t >, context );
+		m_events->add_listener< coop_level_transition_event_t >( &debug_listener< coop_level_transition_event_t >, context );
 		if( level == 2 )
 			m_events->add_listener< frame_event_t >( &debug_listener< frame_event_t >, context );
 	}
