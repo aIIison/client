@@ -152,21 +152,19 @@ namespace p2sr::tests {
 			const bool        video = model.toggle( vsync ) && game.m_log == "mat_vsync 1;mat_savechanges;" && row_of( model, "Vertical sync" )->m_on;
 			game.m_log.clear( );
 			const bool audio = model.step( model.find( "volume" ), 1 ) && game.m_log == "volume 0.4;" && value_is( model, "Master volume", "40%" ) &&
-			                   model.set_value( model.find( "volume" ), "75%" ) && value_is( model, "Master volume", "75%" ) && !model.set_value( model.find( "volume" ), "120" ) &&
-			                   !model.set_value( model.find( "volume" ), "loud" );
+			                   model.set_value( model.find( "volume" ), "75%" ) && value_is( model, "Master volume", "75%" ) && !model.set_value( model.find( "volume" ), "loud" ) &&
+			                   value_is( model, "Master volume", "75%" );
 			game.m_log.clear( );
 			const bool fps    = model.set_value( model.find( "fps_max" ), "144" ) && game.m_log == "fps_max 144;" && model.step( model.find( "fps_max" ), -1 ) && value_is( model, "FPS cap", "140" );
 			const bool invert = model.toggle( model.find( "m_pitch" ) ) && row_of( model, "Invert mouse" )->m_on && game.m_variables[ "m_pitch" ] < 0.0f;
 			// a choice off the list goes to the first one; then it steps on.
 			const bool choice = model.step( model.find( "mat_forceaniso" ), 1 ) && value_is( model, "Anisotropic filtering", "Off" ) && model.step( model.find( "mat_forceaniso" ), -1 ) &&
 			                    value_is( model, "Anisotropic filtering", "16x" ) && model.step( model.find( "gpu_level" ), 1 ) && value_is( model, "Shader detail", "Low" );
-			// the field of view (#210) is a plain cvar: no mat_savechanges, and
-			// held to 45..140.
+			// the field of view (#210) is a plain cvar: no mat_savechanges.
 			game.m_log.clear( );
 			const std::size_t fov_index = model.find( "cl_fov" );
 			const bool        fov       = value_is( model, "Field of view", "90" ) && model.step( fov_index, 1 ) && game.m_log == "cl_fov 95;" &&
-			                 value_is( model, "Field of view", "95" ) && !model.set_value( fov_index, "150" ) && !model.set_value( fov_index, "40" ) &&
-			                 model.set_value( fov_index, "120" ) && game.m_variables[ "cl_fov" ] == 120.0f;
+			                 value_is( model, "Field of view", "95" ) && model.set_value( fov_index, "120" ) && game.m_variables[ "cl_fov" ] == 120.0f;
 			const bool matches = model.mismatches( ) == 0;
 
 			// a change made elsewhere shows as a difference until the page reads again.
@@ -176,6 +174,121 @@ namespace p2sr::tests {
 			const bool again = model.mismatches( ) == 0 && value_is( model, "Mouse sensitivity", "1.50" );
 
 			return shown && missing && video && audio && fps && invert && choice && fov && matches && differs && again;
+		}
+
+		// #327: a typed number past an end of its range is moved to that end
+		// when the field commits, as the client's own settings do, instead
+		// of being refused; text that isn't a number still changes nothing.
+		bool test_typed_clamped( ) {
+			fake_game_t      game = sample_game( );
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			const std::size_t volume      = model.find( "volume" );
+			const std::size_t fov         = model.find( "cl_fov" );
+			const std::size_t sensitivity = model.find( "sensitivity" );
+			game.m_log.clear( );
+			const bool high   = model.set_value( volume, "120" ) && game.m_log == "volume 1;" && value_is( model, "Master volume", "100%" ) && game.m_variables[ "volume" ] == 1.0f;
+			const bool low    = model.set_value( volume, "-5%" ) && value_is( model, "Master volume", "0%" );
+			const bool view   = model.set_value( fov, "150" ) && value_is( model, "Field of view", "140" ) && model.set_value( fov, "40" ) && value_is( model, "Field of view", "45" );
+			const bool mouse  = model.set_value( sensitivity, "25" ) && value_is( model, "Mouse sensitivity", "20.00" );
+			const bool inside = model.set_value( fov, "100" ) && value_is( model, "Field of view", "100" );
+			game.m_log.clear( );
+			const bool words = !model.set_value( fov, "wide" ) && game.m_log.empty( ) && value_is( model, "Field of view", "100" );
+
+			if( !( high && low && view && mouse && inside && words ) )
+				std::printf( "\n  high=%d low=%d view=%d mouse=%d inside=%d words=%d\n", high, low, view, mouse, inside, words );
+			return high && low && view && mouse && inside && words && model.mismatches( ) == 0;
+		}
+
+		// #327: every Video, Audio and Controls row belongs to a sub-section
+		// of its page, under that sub-section's heading, and the navigation
+		// lists each page's sub-sections in order.
+		bool test_sections( ) {
+			fake_game_t game = sample_game( );
+			// every option the table has, so none is left out.
+			game.m_variables[ "gpu_mem_level" ]   = 1.0f;
+			game.m_variables[ "cl_viewmodelfov" ] = 60.0f;
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+
+			const option_section_t* sections = model.sections( );
+			const std::size_t       count    = *model.section_count( );
+			const auto              listed   = [ & ]( page_t page, std::int32_t index ) -> const char* {
+                for( std::size_t entry = 0; entry < count; ++entry ) {
+                    if( sections[ entry ].m_page == static_cast< std::int32_t >( page ) && sections[ entry ].m_index == index )
+                        return sections[ entry ].m_label;
+                }
+                return nullptr;
+			};
+			const auto names = [ & ]( page_t page ) {
+				std::string text;
+				for( std::int32_t index = 0; listed( page, index ); ++index )
+					text += std::string( index > 0 ? ", " : "" ) + listed( page, index );
+				return text;
+			};
+			const bool navigation = names( page_t::video ) == "Display, Quality, Field of view" && names( page_t::audio ) == "Volume, Voice" &&
+			                        names( page_t::controls ) == "Mouse, Movement, Portal gun, Interaction, Coop, Game" && count == 11;
+
+			// each option's row once, in a listed sub-section, after its heading.
+			bool        every   = true;
+			std::size_t options = 0;
+			const char* heading = nullptr;
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				const option_row_t& row   = model.rows( )[ index ];
+				const char*         label = listed( static_cast< page_t >( row.m_page ), row.m_section );
+				if( row.m_heading ) {
+					heading = label && std::strcmp( label, row.m_label ) == 0 ? label : nullptr;
+					continue;
+				}
+
+				++options;
+				if( !label || label != heading ) {
+					std::printf( "\n  %s isn't under its sub-section's heading\n", row.m_label );
+					every = false;
+				}
+			}
+			every = every && options == GameOptionsModel::option_count( );
+
+			const bool found = model.find_section( page_t::controls, "Portal gun" ) == 2 && model.find_section( page_t::video, "Voice" ) == -1;
+			const bool row   = row_of( model, "Fire orange portal" )->m_section == 2 && row_of( model, "Zoom" )->m_section == 3 && row_of( model, "Voice volume" )->m_section == 1;
+
+			if( !( navigation && every && found && row ) )
+				std::printf( "\n  navigation=%d every=%d found=%d row=%d (%s | %s | %s)\n", navigation, every, found, row, names( page_t::video ).c_str( ), names( page_t::audio ).c_str( ),
+				             names( page_t::controls ).c_str( ) );
+			return navigation && every && found && row;
+		}
+
+		// #327: a search lists only the matching options, each under its
+		// sub-section's heading, and leaves the navigation as it was; an
+		// empty one lists everything again.
+		bool test_search( ) {
+			fake_game_t      game = sample_game( );
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+			const std::size_t all      = *model.row_count( );
+			const std::size_t sections = *model.section_count( );
+
+			model.set_query( "MUSIC" );
+			const bool volume = model.matching_rows( page_t::audio ) == 1 && model.matching_rows( page_t::video ) == 0 && *model.section_count( ) == sections && row_of( model, "Music volume" ) &&
+			                    !row_of( model, "Master volume" ) && std::strcmp( model.query( ), "MUSIC" ) == 0;
+
+			// by sub-section and by variable too: Controls' Portal gun lists
+			// both of its keys, Video the row named after it.
+			model.set_query( "portal gun" );
+			const bool section = model.matching_rows( page_t::controls ) == 2 && model.matching_rows( page_t::video ) == 0 && row_of( model, "Fire blue portal" );
+			model.set_query( "fps_max" );
+			const bool variable = model.matching_rows( page_t::video ) == 1 && row_of( model, "FPS cap" ) && model.rows( )[ 0 ].m_heading &&
+			                      std::strcmp( model.rows( )[ 0 ].m_label, "Display" ) == 0;
+
+			model.set_query( "nothing like this" );
+			const bool none = *model.row_count( ) == 0;
+			model.set_query( "" );
+			const bool back = *model.row_count( ) == all;
+
+			if( !( volume && section && variable && none && back ) )
+				std::printf( "\n  volume=%d section=%d variable=%d none=%d back=%d\n", volume, section, variable, none, back );
+			return volume && section && variable && none && back;
 		}
 
 		// the display mode isn't known until it is picked; then the size and
@@ -586,6 +699,9 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "game options bind parts", test_bind_parts },
 		    { "game options values", test_values },
+		    { "game options typed numbers clamped", test_typed_clamped },
+		    { "game options sections", test_sections },
+		    { "game options search", test_search },
 		    { "game options video mode", test_video_mode },
 		    { "game options bindings", test_bindings },
 		    { "game options capture events", test_capture_events },

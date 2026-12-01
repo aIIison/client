@@ -40,6 +40,17 @@ final time, the delta to the PB (a new PB highlighted), golds and sum of best, t
 when known, and "Not saved" with the reason for an illegal attempt, with Restart, Next chamber,
 Back to chamber list and Watch demo on buttons and keys. Game tests assert that no upload ran
 and that the player's own store is unchanged.
+### 2026-12-01 · maintainer · Every Settings category has sub-sections in the side list
+**Decision:** not only the Client category but every Settings category (Video, Audio, Controls,
+Mods, Triggers) is split into sub-sections that the side list shows under it, with the same look
+and behaviour as Client's.
+**Means:** [#327](https://github.com/aIIison/client/issues/327): each page lists its sub-sections
+under its own entry while it shows and shows one at a time, as Client does. Video, Audio and
+Controls group their rows (Display, Quality, Field of view; Volume, Voice; Mouse, Movement,
+Portal gun, Interaction, Coop, Game) and get Client's search; Mods lists each mod by its manifest
+name; Triggers splits the player's sets from the base sets. A typed number past an end of a
+Video, Audio or Controls range is clamped when the field commits instead of refused, as on Client.
+
 ### 2026-12-01 · maintainer · Leaving a demo never leaves a button held
 **Decision:** however a demo is left (Stop, Esc, the playback controls, the demo's own end or a
 disconnect), no movement or other `+` command it ran may stay on afterwards.

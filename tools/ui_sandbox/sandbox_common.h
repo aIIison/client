@@ -58,8 +58,9 @@ namespace p2sr::sandbox {
 		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
 		bool         m_hud_long{ };  // --hud long: the run turns long and the recording chip appears mid-run
 		bool         m_settings{ };
-		std::string  m_settings_section;   // --settings [section]: that section of the list, e.g. Performance
-		std::int32_t m_switch_page{ -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
+		std::string  m_settings_section;          // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
+		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
+		std::int32_t m_switch_page{ -2 };         // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
 
 		// --probe <screen> <action>: the UI probe on a screen a few frames
 		// apart, one per option, each report printed (UiBackend::request_probe).
@@ -144,6 +145,10 @@ namespace p2sr::sandbox {
 
 		// --dropdown: opens the first choice row's dropdown on the screen showing.
 		void open_dropdown( );
+
+		// --settings <name> [n]: a page with its nth sub-section, or a section
+		// of the list; false when there is none by that name.
+		bool show_settings( const std::string& name, std::int32_t subsection );
 
 		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
 		// a frame count and a list.
