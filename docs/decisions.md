@@ -14,7 +14,7 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
-### 2026-12-01 · maintainer · Ghosts stand on the floor
+### 2026-12-01 Â· maintainer Â· Ghosts stand on the floor
 **Decision:** ghosts were drawn about 64 units into the ground and have to stand on the floor,
 for ghosts from the player's own runs and from board demos alike, crouched or not.
 **Means:** [#430](https://github.com/aIIison/client/issues/430): a Portal 2 demo's recorded view
