@@ -24,6 +24,13 @@ output across lines, Ctrl+A selects all of it, and Ctrl+C, the Copy button or a 
 Copy puts the selection on the clipboard. The input line selects with Shift and the arrows, a
 drag or Ctrl+A, and copies, cuts and pastes.
 
+### 2026-12-01 · maintainer · The client's icon
+**Decision:** the maintainer supplied the client's icon: a stick figure stepping out of a blue
+portal beside a white R.
+**Means:** `res/p2sr.png` and `res/p2sr.ico` hold it. `p2sr.exe` carries it, the game window
+gets it at runtime on both OSes (`os::set_window_icon`, from `os/app_icon.h`), and the package
+ships the PNG. No game file changes.
+
 ### 2026-12-01 · maintainer · Settings switch categories in place, number fields take typing, placement stays in the HUD editor
 **Decision:** moving between the Settings categories is a change inside one screen, so it plays
 no screen fade and never shows what is behind Settings. Typing into a number setting has to
