@@ -86,7 +86,7 @@
 			<div class="modpacks-notice">{{ notice }}</div>
 
 			<div class="settings-list swap" data-class-hidden="subsection != 0">
-				<div class="empty-state swap" data-class-hidden="modpacks.size != 0">No modpacks yet. To add one, put its folder in {{ folder }}: loose files in the game's layout (materials/...) or VPKs.</div>
+				<div class="empty-state swap" data-class-hidden="modpacks.size != 0">No modpacks yet. To add one, put its folder in {{ folder }}: loose files in the game's layout (materials/..., models/...) or VPKs.</div>
 				<div data-for="pack : modpacks">
 					<div class="setting appear">
 						<span class="modpack-place">{{ pack.index + 1 }}</span>
@@ -108,7 +108,7 @@
 				<div class="setting">
 					<div class="setting-text">
 						<span class="setting-label">Where they go</span>
-						<span class="setting-description">Each modpack is a folder in {{ folder }}, with loose files in the game's layout (materials/...) or VPKs. The game folder is never changed.</span>
+						<span class="setting-description">Each modpack is a folder in {{ folder }}, with loose files in the game's layout (materials/..., models/...) or VPKs. The game folder is never changed.</span>
 					</div>
 				</div>
 				<div class="setting">
@@ -120,13 +120,13 @@
 				<div class="setting">
 					<div class="setting-text">
 						<span class="setting-label">What Reload does</span>
-						<span class="setting-description">Reload reads the folders again and reloads the materials and textures that changed, in the running map. Models and sounds in a modpack's VPK are used when the game loads them again.</span>
+						<span class="setting-description">Reload reads the folders again and reloads, in the running map, the materials and textures that changed, and every model when a model changed. A model's collision (.phy) changes once the game loads the model fresh: after a map without it, or a restart. Sounds change when the game loads them again.</span>
 					</div>
 				</div>
 				<div class="setting">
 					<div class="setting-text">
-						<span class="setting-label">Practice only</span>
-						<span class="setting-description">Modpacks change what the game shows, so they load in Practice mode only. A modpack's own VPK comes out when you leave the map.</span>
+						<span class="setting-label">In runs</span>
+						<span class="setting-description">Modpacks load in Run mode too. Verifiers haven't approved them yet, so the run badge says not verified while one is on, and your times still count. A modpack's own VPK comes out when you leave the map.</span>
 					</div>
 				</div>
 			</div>

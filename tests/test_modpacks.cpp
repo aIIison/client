@@ -72,8 +72,27 @@ namespace p2sr::tests {
 			                   !valid_pack_name( "a:b" ) && !valid_pack_name( std::string( 49, 'a' ) );
 			const bool paths = normalize_path( "./Materials\\Foo//Bar.VTF" ) == "materials/foo/bar.vtf" && normalize_path( "/materials/x.vmt" ) == "materials/x.vmt" &&
 			                   normalize_path( nullptr ).empty( );
-			const bool live = reloads_live( "materials/a.vtf" ) && reloads_live( "materials/a/b.vmt" ) && !reloads_live( "models/a.mdl" ) && !reloads_live( "materials/a.txt" );
-			return names && paths && live;
+			return names && paths;
+		}
+
+		// which loose files go into the built VPK, and how a changed one
+		// reaches the game: materials and textures in place, a model's
+		// files through the model reload, its collision and the rest later.
+		bool test_classify( ) {
+			const bool kinds = reload_kind( "materials/a.vtf" ) == reload_t::material && reload_kind( "materials/a/b.vmt" ) == reload_t::material &&
+			                   reload_kind( "materials/a.txt" ) == reload_t::later && reload_kind( "models/a/b.mdl" ) == reload_t::model &&
+			                   reload_kind( "models/a.dx90.vtx" ) == reload_t::model && reload_kind( "models/a.vvd" ) == reload_t::model && reload_kind( "models/a.ani" ) == reload_t::model &&
+			                   reload_kind( "models/a.phy" ) == reload_t::collision && reload_kind( "models/a.txt" ) == reload_t::later && reload_kind( "sound/a.wav" ) == reload_t::later &&
+			                   reload_kind( "a.mdl" ) == reload_t::later && reload_kind( "materials/a.mdl" ) == reload_t::later;
+			const bool packed = packed_loose( "materials/a.txt" ) && packed_loose( "models/a.phy" ) && packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
+			                    !model_file( "materials/a.vtf" ) && !packed_loose( "models/readme.txt" ) && !packed_loose( "sound/a.wav" ) && !packed_loose( "maps/a.bsp" ) &&
+			                    !packed_loose( "modelsx/a.mdl" );
+
+			const changes_t sorted = sort_changes( { "models/a.mdl", "materials/b.vtf", "models/a.phy", "materials/a.vmt", "sound/a.wav", "models/a.vvd" } );
+			const bool      split  = sorted.m_materials == std::vector< std::string >{ "materials/a.vmt", "materials/b.vtf" } && sorted.m_models == 2 && sorted.m_collision == 1 &&
+			                   sorted.m_later == 1;
+			const changes_t none = sort_changes( { } );
+			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 && none.m_collision == 0 && none.m_later == 0;
 		}
 
 		// the saved order keeps what parses, once; the folders found decide
@@ -109,14 +128,16 @@ namespace p2sr::tests {
 			return paths && tails;
 		}
 
-		// a modpack's loose materials are built into a VPK in the cache, which
-		// is used again while they are unchanged and rebuilt when one changes;
+		// a modpack's loose materials and models are built into a VPK in the
+		// cache, which is used again while they are unchanged and rebuilt when
+		// one changes; its other loose files are only counted;
 		// a modpack's own VPK mounts where it is; the cache keeps only what
 		// is mounted.
 		bool test_scan( ) {
 			const TempFolder folder{ "modpacks" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/X/Y.vmt", "\"LightmappedGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1000, 'z' ) ) && write_in( folder, "modpacks/alpha/models/m.mdl", "model" ) &&
+			          write_in( folder, "modpacks/alpha/Models/M.phy", "collision" ) && write_in( folder, "modpacks/alpha/sound/s.wav", "sound" ) &&
 			          write_in( folder, "modpacks/alpha/readme.txt", "hello" ) && write_in( folder, "modpacks/.hidden/materials/a.vmt", "x" );
 
 			// beta's own VPK, built the same way, from a folder outside modpacks.
@@ -133,20 +154,22 @@ namespace p2sr::tests {
 			const scan_result_t first = scan( job );
 
 			ok = ok && first.m_error.empty( ) && format_order( first.m_order ) == "alpha:1,beta:0" && first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_materials == 2 &&
-			     first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 && first.m_mounts.size( ) == 1 && first.m_mounts[ 0 ].m_built && first.m_generation == 1;
+			     first.m_packs[ 0 ].m_models == 2 && first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 && first.m_mounts.size( ) == 1 && first.m_mounts[ 0 ].m_built &&
+			     first.m_generation == 1;
 			if( !ok )
 				return false;
 
-			// the built VPK holds both files at their game paths, CRCs right.
+			// the built VPK holds the materials and the models at their game
+			// paths, CRCs right.
 			const mount_t&            built = first.m_mounts[ 0 ];
 			std::string               directory;
 			std::string               archive;
 			std::vector< vpk_file_t > files;
-			ok = read_file( built.m_base + "_dir.vpk", directory ) && read_file( built.m_base + "_000.vpk", archive ) && read_vpk_directory( directory, files ) && files.size( ) == 2 &&
-			     archive.size( ) == 1000 + std::strlen( "\"LightmappedGeneric\" {}" );
+			ok = read_file( built.m_base + "_dir.vpk", directory ) && read_file( built.m_base + "_000.vpk", archive ) && read_vpk_directory( directory, files ) && files.size( ) == 4 &&
+			     archive.size( ) == 1000 + std::strlen( "\"LightmappedGeneric\" {}" ) + std::strlen( "model" ) + std::strlen( "collision" );
 			for( const vpk_file_t& file : files )
-				ok = ok && ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" ) && file.m_offset + file.m_size <= archive.size( ) &&
-				     crc32( archive.data( ) + file.m_offset, file.m_size ) == file.m_crc;
+				ok = ok && ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" || file.m_path == "models/m.mdl" || file.m_path == "models/m.phy" ) &&
+				     file.m_offset + file.m_size <= archive.size( ) && crc32( archive.data( ) + file.m_offset, file.m_size ) == file.m_crc;
 
 			// unchanged: the same VPK.
 			job.m_mounted              = first.m_mounts;
@@ -198,6 +221,7 @@ namespace p2sr::tests {
 		    { "modpacks crc32", &test_crc },
 		    { "modpacks vpk directory", &test_vpk_directory },
 		    { "modpacks names and paths", &test_names_and_paths },
+		    { "modpacks file kinds", &test_classify },
 		    { "modpacks order", &test_order },
 		    { "modpacks changed paths", &test_changes },
 		    { "modpacks scan and build", &test_scan },

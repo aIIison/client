@@ -45,6 +45,9 @@ namespace p2sr::tests {
 			static_assert( sdk::ICvar::register_command_slot == 9 );
 			static_assert( sdk::ICvar::unregister_command_slot == 10 );
 			static_assert( sdk::ICvar::find_command_slot == 13 );
+			static_assert( sdk::ICvar::install_global_change_callback_slot == 19 );
+			static_assert( sdk::ICvar::remove_global_change_callback_slot == 20 );
+			static_assert( sizeof( con_command_base_t ) == sdk::ICvar::iconvar_offset );  // con_var_t's second VMT comes right after it
 			static_assert( sizeof( utl_list_node_t< int > ) == 8 );
 
 			const auto& portal2 = game::portal2( );
@@ -397,6 +400,39 @@ namespace p2sr::tests {
 			coop.frame( coop_role_t::guest, false, true, 72.0f );
 			coop.frame( coop_role_t::guest, false, true, 82.0f );
 			return coop.partner( ) == coop_partner_t::stock && std::strcmp( coop_partner_name( coop_partner_t::stock ), "stock" ) == 0;
+		}
+
+		// the level resumes at the first fullscreen 0 after the fadeout, once
+		// per level, and its transition is the first transition video; out of
+		// a coop session or in challenge mode nothing is reported.
+		bool test_coop_level_tracker( ) {
+			CoopLevelTracker level;
+			if( level.fullscreen( 0, true ) )
+				return false;
+			level.fadeout( );
+			if( level.fullscreen( 1, true ) || !level.fullscreen( 0, true ) || level.fullscreen( 0, true ) )
+				return false;
+			level.fadeout( );
+			if( level.fullscreen( 0, true ) )
+				return false;
+			if( !level.transition( true ) || level.transition( true ) )
+				return false;
+
+			// the next level starts over: no fadeout yet, no resume.
+			level.level_end( );
+			if( level.fullscreen( 0, true ) )
+				return false;
+			level.fadeout( );
+			if( !level.fullscreen( 0, true ) || !level.transition( true ) )
+				return false;
+
+			// challenge mode and single player: nothing, and nothing is used up.
+			level.level_end( );
+			level.fadeout( );
+			if( level.fullscreen( 0, false ) || level.transition( false ) )
+				return false;
+
+			return level.fullscreen( 0, true ) && level.transition( true );
 		}
 
 		bool test_map_names( ) {
@@ -773,6 +809,22 @@ namespace p2sr::tests {
 
 		// projecting and casting back agree; the centre looks straight ahead;
 		// behind the camera there is no screen point.
+		// a game command that isn't there (the coop level timing's, on a build
+		// without them) leaves the wrap out and changes nothing, so its event
+		// stays off.
+		bool test_command_wrap_missing( ) {
+			void* table[ 14 ]{ };
+			table[ 13 ] = reinterpret_cast< void* >( &fake_cvar_t::Find );
+			fake_cvar_t::registered.clear( );
+			fake_cvar_t cvar{ table };
+
+			CommandWrap wrap;
+			const auto  callback = []( const sdk::CCommand& ) {
+            };
+			return !wrap.install( reinterpret_cast< sdk::ICvar* >( &cvar ), coop_transition_video_command, callback ) && !wrap.installed( ) &&
+			       !wrap.install( nullptr, coop_transition_fadeout_command, callback );
+		}
+
 		bool test_world_view( ) {
 			const view_matrix_t view = test_view( );
 			float               x = 0, y = 0;
@@ -1221,6 +1273,7 @@ namespace p2sr::tests {
 		    { "coop_text", test_coop_text },
 		    { "coop_partner_host", test_coop_partner_host },
 		    { "coop_partner_guest", test_coop_partner_guest },
+		    { "coop_level_tracker", test_coop_level_tracker },
 		    { "map_names", test_map_names },
 		    { "variant_text", test_variant_text },
 		    { "cm_timer", test_cm_timer },
@@ -1231,6 +1284,7 @@ namespace p2sr::tests {
 		    { "detour", test_detour },
 		    { "player_info_and_demos", test_player_info_and_demos },
 		    { "mod_console", test_mod_console },
+		    { "command_wrap_missing", test_command_wrap_missing },
 		    { "world_view", test_world_view },
 		    { "world_depth", test_world_depth },
 		    { "overlay_shapes", test_overlay_shapes },
