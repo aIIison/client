@@ -17,7 +17,13 @@ param(
     # use this user data folder instead of a new one, and keep it: two runs
     # that share it check what lasts across a game restart. a folder of the
     # test's own, never the player's.
-    [string]$DataFolder = ''
+    [string]$DataFolder = '',
+    # run the way a player does: the build installed into a folder of its own
+    # (scripts/install.ps1) and started without -p2sr_data, so the client
+    # picks its default user data folder. APPDATA (XDG_DATA_HOME on Linux)
+    # points the game alone at this run's folder, which then holds the client
+    # in client/ and its user data in "P2SR Client/" (p2sr-client/ on Linux).
+    [switch]$Installed
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,7 +38,8 @@ $scriptPath = (Resolve-Path -LiteralPath $Script).Path
 if (-not $Build) {
     $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }
 }
-$boot = Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })
+$bootName = if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }
+$boot = Join-Path $Build $bootName
 if (-not (Test-Path -LiteralPath $boot)) { Write-Error "no boot binary at $boot; run scripts/build.ps1 first."; exit 2 }
 if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.'; exit 2 } }
 
@@ -40,16 +47,32 @@ if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 no
 # the player's own data folder is never touched.
 if ($DataFolder) {
     $KeepData = $true
-    $data = $DataFolder
+    $runFolder = $DataFolder
 } else {
-    $data = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-data-" + [guid]::NewGuid().ToString('N'))
+    $runFolder = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-data-" + [guid]::NewGuid().ToString('N'))
+}
+New-Item -ItemType Directory -Force -Path $runFolder | Out-Null
+$runFolder = (Resolve-Path -LiteralPath $runFolder).Path
+$gameEnvironment = @{}
+if ($Installed) {
+    $client = Join-Path $runFolder 'client'
+    & (Join-Path $PSScriptRoot 'install.ps1') -Destination $client -BuildDirectory $Build | Out-Null
+    $boot = Join-Path $client $bootName
+    if ($onWindows) {
+        $gameEnvironment.APPDATA = $runFolder
+        $data = Join-Path $runFolder 'P2SR Client'
+    } else {
+        $gameEnvironment.XDG_DATA_HOME = $runFolder
+        $data = Join-Path $runFolder 'p2sr-client'
+    }
+} else {
+    $data = $runFolder
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
-$data = (Resolve-Path -LiteralPath $data).Path
 $log = Join-Path $data 'logs/test.log'
 # a reused folder holds the last run's result; this run writes its own.
 Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
-$gameArgs = @('-p2sr_data', $data, '-p2sr_test', $scriptPath)
+$gameArgs = if ($Installed) { @('-p2sr_test', $scriptPath) } else { @('-p2sr_data', $data, '-p2sr_test', $scriptPath) }
 # a profile folder of its own, so two runs on one machine never delete each other's.
 $job = 'game-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 
@@ -57,7 +80,7 @@ $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Environment $gameEnvironment
     } catch {
         Write-Error $_.Exception.Message
         exit 2
@@ -83,7 +106,7 @@ try {
     }
     if ($started) { Stop-BackgroundGame $started }
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host "  $_" } }
-    if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($KeepData) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $runFolder -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 if ($result -match '\[p2sr\] test PASS') { Write-Host 'PASS'; exit 0 }

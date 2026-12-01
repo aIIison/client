@@ -2093,6 +2093,8 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   timer: %s%s%s, %s, %u splits", timer_states[ static_cast< std::size_t >( m_timer.state( ) ) ], m_timer.map( )[ 0 ] ? " on " : "",
 		               m_timer.map( ), time, static_cast< unsigned >( m_timer.split_count( ) ) );
 		print( context, line );
+		timer::format_history( m_store, m_timer.map( ), line, sizeof( line ), m_timer.interval_per_tick( ) );
+		print( context, line );
 		const char* why{ };
 		const bool  counts = cm::may_upload( upload_check( ), why );
 		std::snprintf( line, sizeof( line ), "[p2sr]   leaderboard guard: %s; this attempt: %s; %u kept from the boards, %u let through",
