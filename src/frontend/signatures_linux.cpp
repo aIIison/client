@@ -20,8 +20,8 @@ namespace p2sr::game {
 
 			// IInputStackSystem derives from IAppSystem, which has no virtual
 			// destructor, so it keeps the Windows slots, as the material
-			// system's interface does. not yet checked against inputsystem.so
-			// (#179).
+			// system's interface does; read from inputsystem.so's vtable (#179,
+			// docs/re/frontend.md).
 			signatures.input_stack_interface               = "InputStackSystemVersion001";
 			signatures.input_stack_push_slot               = 8;
 			signatures.input_stack_enable_slot             = 10;
