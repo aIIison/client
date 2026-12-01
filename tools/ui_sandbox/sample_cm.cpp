@@ -136,6 +136,10 @@ namespace p2sr::sandbox {
 		// the mockup selects Portal Carousel: it is the chamber Continue offers.
 		const setting_id_t chamber = m_config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "", false } );
 		m_config.set_text( chamber, "sp_a1_intro2" );
+		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
+		timer_sources.m_config = &m_config;
+		if( !m_timer.install( timer_sources ) )
+			return false;
 		m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ]   = 1;
 		m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
 

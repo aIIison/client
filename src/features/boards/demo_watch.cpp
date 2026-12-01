@@ -23,6 +23,7 @@ namespace p2sr::boards {
 		if( m_sources.m_events && m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) ) {
 			m_waiting     = true;
 			m_played      = false;
+			m_at_menu     = false;
 			m_idle_frames = 0;
 		}
 
@@ -36,20 +37,29 @@ namespace p2sr::boards {
 	}
 
 	// back once the demo played and the game is at its menu; a demo that
-	// never starts, or a game that goes elsewhere, ends the wait.
+	// never starts, or a game that goes elsewhere, ends the wait. the
+	// screen comes back a frame after the game reached its menu: the main
+	// menu opens on that first frame, and a screen opened before it would
+	// end up under it, hidden but still open, so its menu entry did
+	// nothing (#277).
 	void DemoWatch::on_frame( void* context, const frame_event_t& event ) {
 		auto*               watch = static_cast< DemoWatch* >( context );
 		const game_state_t& state = *event.m_state;
 		if( state.m_demo_playback ) {
 			watch->m_played      = true;
 			watch->m_idle_frames = 0;
+			watch->m_at_menu     = false;
 			return;
 		}
-		if( state.m_loading )
+		if( state.m_loading ) {
+			watch->m_at_menu = false;
 			return;
+		}
 
-		const bool at_menu = state.m_map[ 0 ] == '\0';
-		if( ( at_menu && watch->m_played ) || ++watch->m_idle_frames > start_frames ) {
+		const bool at_menu     = state.m_map[ 0 ] == '\0';
+		const bool menu_before = watch->m_at_menu;
+		watch->m_at_menu       = at_menu;
+		if( ( at_menu && menu_before && watch->m_played ) || ++watch->m_idle_frames > start_frames ) {
 			watch->cancel( );
 			if( at_menu && watch->m_sources.m_back )
 				watch->m_sources.m_back( watch->m_sources.m_context );

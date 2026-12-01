@@ -15,6 +15,8 @@
 #include "sample_pause.h"
 #include "sample_loading.h"
 #include "sample_coop_lobby.h"
+#include "settings/feature_settings.h"
+#include "sample_console.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -34,8 +36,9 @@ namespace p2sr::sandbox {
 	struct options_t {
 		std::string m_document;
 		std::string m_screenshot;
-		std::string m_game;   // Linux: the Portal 2 folder DXVK-native and SDL2 come from
-		std::string m_badge;  // --badge: the run badge --hud and --menu show
+		std::string m_game;     // Linux: the Portal 2 folder DXVK-native and SDL2 come from
+		std::string m_badge;    // --badge: the run badge --hud and --menu show
+		std::string m_compare;  // --compare pb|best|wr: what --hud's splits compare against
 
 		// --hud-element: documents shown as HUD elements over whatever else
 		// runs, at any path (a mod's, say). --stylesheet: added to every
@@ -51,7 +54,9 @@ namespace p2sr::sandbox {
 		bool         m_hidden{ };
 		bool         m_hud{ };
 		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
+		bool         m_hud_long{ };  // --hud long: the run turns long and the recording chip appears mid-run
 		bool         m_settings{ };
+		std::string  m_settings_section;  // --settings [section]: that section of the list, e.g. Performance
 		bool         m_menu{ };
 		bool         m_mods{ };
 		bool         m_fullgame{ };
@@ -70,6 +75,8 @@ namespace p2sr::sandbox {
 		bool         m_loading{ };
 		bool         m_coop_lobby{ };
 		std::string  m_coop_lobby_screen;  // --coop-lobby [host|guest]
+		bool         m_console{ };
+		std::string  m_console_state;  // --console [output|complete|search]
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -139,8 +146,9 @@ namespace p2sr::sandbox {
 		std::uint64_t m_hud_frames{ };
 
 		// --settings: the settings screen over a fake config instead of a document.
-		Config                   m_config;
-		settings::SettingsScreen m_settings;
+		Config                    m_config;
+		settings::FeatureSettings m_feature_settings;  // the feature rows, over made-up feature states
+		settings::SettingsScreen  m_settings;
 
 		// --menu: the main menu over a sample store; F1 opens the settings screen.
 		SampleMenu m_menu;
@@ -168,6 +176,8 @@ namespace p2sr::sandbox {
 		SampleLoading m_loading;
 		// --coop-lobby: the coop lobby over a made-up Steam session.
 		SampleCoopLobby m_coop_lobby;
+		// --console: the client's console over made-up game output.
+		SampleConsole m_console;
 
 		std::chrono::steady_clock::time_point m_start;
 		double                                m_last_frame{ };  // seconds since m_start

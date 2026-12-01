@@ -196,7 +196,7 @@ namespace p2sr {
 			if( lowercase( character ) != extension[ index ] )
 				return false;
 		}
-		const int written = std::snprintf( out, size, "playdemo \"%.*s\"", static_cast< int >( length - 4 ), path );
+		const int written = std::snprintf( out, size, "playdemo \"%s\"", path );
 		return written > 0 && static_cast< std::size_t >( written ) < size;
 	}
 

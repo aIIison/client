@@ -275,6 +275,10 @@ namespace p2sr {
 		} else {
 			add_problem( "engine bridge: the console couldn't be reached; p2sr_status and p2sr_debug_events are missing" );
 		}
+		// the console's output for the client's own console (#276); without
+		// it that console stays off and the stock one stays.
+		if( !m_console_capture.install( m_interfaces.cvar( ) ) )
+			add_problem( "engine bridge: the console's output can't be captured; the client's console is off and the game's own stays" );
 
 		if( m_engine_client && m_interfaces.base_client( ) ) {
 			m_hooked[ static_cast< std::size_t >( event_t::frame ) ] = true;
@@ -504,6 +508,16 @@ namespace p2sr {
 		return m_hooks_removed ? nullptr : m_commands.find_variable( name );
 	}
 
+	const char* EngineBridge::console_variable( const char* name ) const {
+		sdk::ICvar* cvar = m_hooks_removed ? nullptr : m_interfaces.cvar( );
+		if( !cvar || !name || !name[ 0 ] )
+			return nullptr;
+
+		// FindVar answers null for a command, whose fields aren't a value.
+		const auto* variable = static_cast< const con_var_t* >( cvar->FindVar( name ) );
+		return variable ? variable->value_text( ) : nullptr;
+	}
+
 	bool EngineBridge::server_plugins_loaded( ) const {
 		struct search_t {
 			std::uintptr_t m_core;
@@ -626,6 +640,7 @@ namespace p2sr {
 		m_frame_stage_notify.remove( );
 
 		set_debug_events( 0 );
+		m_console_capture.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );
 		m_engine_client   = nullptr;
