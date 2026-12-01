@@ -70,9 +70,12 @@ Test-Check 'no save or load errors' ($failures.Count -eq 0) ($failures -join ' |
 # the run started on the power-up with the Vault save's time: the status
 # right after the timer's start shows it running at 18980 ticks, give or
 # take the ticks between the input and the status line.
-$status = $lines | ForEach-Object { [regex]::Match($_, 'fullgame: .*start Vault save, running, \S+ \((\d+) ticks\)') } | Where-Object Success | Select-Object -Last 1
-$ticks = if ($status) { [int]$status.Groups[1].Value } else { -1 }
+$statuses = @($lines | Where-Object { $_ -match 'fullgame: .*start Vault save' })
+$idle = $statuses.Count -ge 2 -and $statuses[-2] -match ', idle, '
+$status = [regex]::Match($(if ($statuses.Count) { $statuses[-1] } else { '' }), ', running, \S+ \((\d+) ticks\)')
+$ticks = if ($status.Success) { [int]$status.Groups[1].Value } else { -1 }
 Write-Host "the run's time at the status line: $ticks ticks"
+Test-Check 'no run before the power-up' $idle ($statuses -join ' | ')
 Test-Check 'the run started at 18980 ticks on the power-up' ($ticks -ge 18980 -and $ticks -le 18990) "$ticks ticks"
 
 if ($failed) { exit 1 }
