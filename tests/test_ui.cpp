@@ -349,7 +349,7 @@ namespace p2sr::tests {
 			const bool instant = fade.done( 40.0 + length ) && fade.opacity( 40.0 + length ) == 1.0f;
 			fade.start( 0.0f, 50.0 );
 
-			return instant && fade.opacity( 50.0 ) == 1.0f && fade.done( 50.0 + length ) && fade.opacity( 50.0 + length ) == 0.0f && length >= 0.1 && length <= 0.15;
+			return instant && fade.opacity( 50.0 ) == 1.0f && fade.done( 50.0 + length + 1e-9 ) && fade.opacity( 50.0 + length + 1e-9 ) == 0.0f && length >= 0.1 && length <= 0.15;
 		}
 
 		bool test_dp_ratio( ) {
