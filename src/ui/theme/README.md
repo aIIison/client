@@ -126,13 +126,18 @@ These differ from browsers and bite anyone porting CSS:
 - **`@font-face` paths are relative to the UI folder**, the parent of `theme/`, not to the
   stylesheet, so `theme.rcss` names `theme/fonts/...`. Everything else in RCSS and RML (links,
   images, templates) is relative to the file that names it.
+- **`opacity` is inherited, not multiplied.** A child that sets its own opacity ignores its
+  parent's, so a whole document can't be faded through `opacity`. Screens fade (#260) through
+  the render interface's `p2sr_fade` filter instead, which draws the document into a layer.
+  Don't put a `filter` on a screen's `body`: the fade sets it while the screen opens or closes.
 - **Images are TGA or baseline JPEG.** The render interface decodes them itself
   (`ui/ui_image.h`): TGA for icons, baseline JPEG (no progressive scans) for the chamber pictures.
 
 ## Performance
 
-Nothing here animates or transitions except the chamber backdrop's crossfade and the main
-menu's slow drift (an opacity transition and a transform animation, neither needs layout), so
+Nothing here animates or transitions except the chamber backdrop's crossfade, the main
+menu's slow drift (an opacity transition and a transform animation, neither needs layout) and
+the 0.12 s fade of a screen opening or closing (a layer composited with a changing opacity), so
 static content is laid out once and only changes when its data does. The backdrop's blur is
 baked into its pictures for the same reason. The HUD panels are translucent but have no backdrop blur: a blur would cost a
 full-screen pass every frame. The ground grid is a decorator, built into geometry once.

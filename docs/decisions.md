@@ -14,6 +14,35 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Savestates redirect by file name; lean mounts wait
+**Decision:** savestates stay out of the game folder through a hook on the game's file opens
+that moves only the client's own savestate files to its user data folder. Skipping extra
+mounted folders at startup gains too little on most installs to build now.
+**Means:** [#208](https://github.com/aIIison/client/issues/208): hook the file system's open,
+size, exists, rename and remove for savestate names only, practice_only. Every other file is
+left alone; a save's level-state files still go to the game's SAVE folder, as for any save.
+[#16](https://github.com/aIIison/client/issues/16)'s `lean_mounts` moves to
+[#230](https://github.com/aIIison/client/issues/230).
+
+### 2026-12-01 · maintainer · Linux PRs merge on a Windows build
+**Decision:** while there is no CI, Linux work is merged once the local Windows build, tests and
+format check pass, even though nobody has run it on Linux. The maintainer also left the choice
+between the two screen-fade PRs to the agent.
+**Means:** PortalRex's open Linux PRs are merged (compile-checked for Linux where a local
+container build works). Linux behaviour is checked later, when someone can run it. The fades are
+[#281](https://github.com/aIIison/client/pull/281): the whole screen fades as one layer, so its
+backdrops fade with its panels; [#268](https://github.com/aIIison/client/pull/268) is closed.
+
+### 2026-12-01 · maintainer · Splits compare against other players' runs, not your older ones
+**Decision:** for your own runs, comparing against your PB and best segments is enough. The
+comparison the maintainer wants beyond that is against another player's run from a chamber's
+board.
+**Means:** contract [#254](https://github.com/aIIison/client/issues/254) (reading any past
+attempt's splits) is closed without a change.
+[#304](https://github.com/aIIison/client/issues/304) adds *Compare against this run* to each board
+row, with that player's splits replayed from their demo through the split triggers, building on
+the WR demo replay in [#299](https://github.com/aIIison/client/pull/299).
+
 ### 2026-12-01 · maintainer · The client's console pastes, and lets go of held keys
 **Decision:** following up on the client's own console, text can be pasted into its input line,
 and keys held in a map when it opens must not stay held, matching what the game's own console
