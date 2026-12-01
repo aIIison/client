@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Spend as little time as possible; test just enough
+**Decision:** everything should take the least time it can. Testing stays necessary, but only
+as much as it takes to show a change works; long series of runs and benchmarks for something
+already known are waste. Uncapping fps_max during loads is known to make loads faster and
+needs no benchmark.
+**Means:** AGENTS.md: a new "Keep it lean" rule under Testing in the game (unit tests plus
+one hidden game run per acceptance check, one rerun only after a known flaky crash), and
+`performance` PRs take one short bench session, or none for a fix the maintainer vouches for.
+
 ### 2026-12-01 · maintainer · Board run and WR comparisons work on every chamber
 **Decision:** comparing against a board run or the WR gives live feedback on every challenge
 mode chamber, not only those whose split rules are all zones. The boards already publish each
