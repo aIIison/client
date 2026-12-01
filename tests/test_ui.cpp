@@ -256,7 +256,9 @@ namespace p2sr::tests {
 		}
 
 		bool test_colour( ) {
-			return to_d3d_colour( 0x11, 0x22, 0x33, 0x44 ) == 0x44112233u && to_d3d_colour( 255, 0, 0, 255 ) == 0xFFFF0000u;
+			// the world drawing's straight alpha is premultiplied for the blend.
+			return to_d3d_colour( 0x11, 0x22, 0x33, 0x44 ) == 0x44112233u && to_d3d_colour( 255, 0, 0, 255 ) == 0xFFFF0000u && line_colour( 0x80FF4020u ) == 0x80802010u &&
+			       line_colour( 0xFF5B9DFFu ) == 0xFF5B9DFFu && line_colour( 0x005B9DFFu ) == 0u;
 		}
 
 		bool test_keys( ) {
@@ -1030,7 +1032,7 @@ namespace p2sr::tests {
 			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 13;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
-			     std::strcmp( config.info( ghost )->m_description, "Race a replay of your best run." ) == 0;
+			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
 
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 && std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&

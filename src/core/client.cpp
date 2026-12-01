@@ -13,6 +13,7 @@
 #include "screen_input.h"
 #include "shell.h"
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -457,13 +458,25 @@ namespace p2sr {
 		const bool timer_ready = feature_available( feature_t::cm_timer );
 		require( feature_t::triggers, timer_ready && m_triggers.install( m_events, triggers::timer_listener( m_timer ) ),
 		         timer_ready ? "triggers couldn't start: no room for their event listeners" : "triggers unavailable: they split the CM timer, which couldn't start" );
-		// the PB ghost listens after the timer, so the timer has judged the
+		// the ghost listens after the timer, so the timer has judged the
 		// attempt when the ghost sees it end. it draws into the world while an
-		// attempt races it: the player's board run's demo when that run is
-		// the PB (#360; the boards install later, before any frame).
+		// attempt races it: the run the splits compare against, from the
+		// boards' demo of it unless it is the local PB (#360, #371; the boards
+		// install later, before any frame).
 		ghost::ghost_sources_t ghost_sources{ &m_events, &m_timer, m_user_data.c_str( ), m_screen_lines ? &m_engine.world_draw( ) : nullptr };
-		ghost_sources.m_board_demo = []( void* context, const char* map, char* path, std::size_t size ) {
-			return static_cast< Client* >( context )->m_boards.own_demo( map, path, size );
+		ghost_sources.m_run_demo = []( void* context, const char* map, timer::comparison_t comparison, char* path, std::size_t size ) {
+			switch( static_cast< Client* >( context )->m_boards.run_demo( map, comparison, path, size ) ) {
+			case boards::run_status_t::ready:
+				return ghost::demo_state_t::ready;
+			case boards::run_status_t::downloading:
+				return ghost::demo_state_t::downloading;
+			case boards::run_status_t::no_demo:
+				return ghost::demo_state_t::no_demo;
+			case boards::run_status_t::unknown:
+				return ghost::demo_state_t::unknown;
+			default:
+				return ghost::demo_state_t::failed;
+			}
 		};
 		ghost_sources.m_board_revision = []( void* context ) {
 			return static_cast< Client* >( context )->m_boards.runs_revision( );
@@ -1760,6 +1773,20 @@ namespace p2sr {
 				const char*  map = g_client.m_timer.map( );
 				const bool   ok  = parse_whole( command.Arg( 1 ), row ) && g_client.m_boards.be_row( map, row );
 				console_print( ok ? "[p2sr] test you: %s on the board of %s\n" : "[p2sr] test you: no row %s on the board of %s yet\n", command.Arg( 1 ), map[ 0 ] ? map : "no map" );
+			} );
+		// p2sr_test_capture <name>: the next frame as the player sees it, the
+		// client's drawing included, into <user data>/logs/<name>.bmp, so a
+		// game test can show a look without a screenshot of anyone's screen
+		// (tests/game/ghost_wr.cfg, #371). letters, digits, - and _ only.
+		if( client.m_test_mode )
+			client.m_engine.add_command( "p2sr_test_capture", "Save the next frame to logs/<name>.bmp (test mode only): p2sr_test_capture <name>.", []( const sdk::CCommand& command ) {
+				const char* name = command.Arg( 1 );
+				bool        ok   = name[ 0 ] != '\0' && std::strlen( name ) < 64;
+				for( const char* at = name; ok && *at; ++at )
+					ok = std::isalnum( static_cast< unsigned char >( *at ) ) || *at == '-' || *at == '_';
+				if( ok )
+					UiBackend::instance( ).request_capture( ( g_client.m_user_data + "/logs/" + name + ".bmp" ).c_str( ), 0 );
+				console_print( ok ? "[p2sr] test capture: logs/%s.bmp\n" : "[p2sr] test capture: %s isn't a name of letters, digits, - and _\n", name );
 			} );
 		// p2sr_cm_play <map>: the browser's Play for one chamber, for the
 		// game tests (tests/game/cm_browser.cfg).

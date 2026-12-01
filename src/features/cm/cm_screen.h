@@ -124,7 +124,7 @@ namespace p2sr::cm {
 		void set_badge( const char* text, bool legal );
 
 		// keyboard: Up/Down the chamber, Left/Right the chapter, Enter plays,
-		// G toggles the PB ghost, B switches between the chamber's runs and
+		// G toggles the ghost, B switches between the chamber's runs and
 		// its board, Escape stops a download or goes back to the menu. While
 		// the search has focus only Up/Down, Enter and Escape act. key is
 		// RmlUi's key identifier.

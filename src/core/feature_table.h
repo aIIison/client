@@ -120,7 +120,7 @@ namespace p2sr {
 	    { "triggers", 1, 1, "split chambers with mtriggers (custom split triggers)", run_status_t::allowed, feature_group_t::client },
 	    { "auto_demos", 1, 1, "record every attempt to a demo and keep PB demos forever", run_status_t::allowed, feature_group_t::client },
 	    { "hud", 1, 1, "draw the in-run HUD: timer, splits, speed, inputs and status", run_status_t::allowed, feature_group_t::client },
-	    { "pb_ghost", 0, 1, "race a replay of your best run", run_status_t::allowed, feature_group_t::client },
+	    { "pb_ghost", 0, 1, "race the run your splits compare against", run_status_t::allowed, feature_group_t::client },
 	    { "auto_restart", 0, 1, "restart the chamber once you fall behind PB pace", run_status_t::allowed, feature_group_t::client },
 	    { "coop_link", 1, 1, "share the timer and splits with a coop partner who also uses the client", run_status_t::allowed, feature_group_t::client },
 	    { "leaderboards", 1, 1, "show the challenge mode boards and download runs to watch", run_status_t::allowed, feature_group_t::client },

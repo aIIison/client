@@ -15,15 +15,30 @@ namespace p2sr {
 	}
 
 	bool world_to_screen( const view_matrix_t& matrix, const vector_t& point, float width, float height, float& x, float& y ) noexcept {
+		float depth;
+		return world_to_screen( matrix, point, width, height, x, y, depth );
+	}
+
+	bool world_to_screen( const view_matrix_t& matrix, const vector_t& point, float width, float height, float& x, float& y, float& depth ) noexcept {
 		float clip[ 4 ];
 		transform( matrix, point.m_x, point.m_y, point.m_z, 1.0f, clip );
 		if( clip[ 3 ] < 0.001f )
 			return false;
 
 		// normalized device coordinates, -1..1, y up; the screen's y goes down.
-		x = ( 0.5f + 0.5f * clip[ 0 ] / clip[ 3 ] ) * width;
-		y = ( 0.5f - 0.5f * clip[ 1 ] / clip[ 3 ] ) * height;
+		x     = ( 0.5f + 0.5f * clip[ 0 ] / clip[ 3 ] ) * width;
+		y     = ( 0.5f - 0.5f * clip[ 1 ] / clip[ 3 ] ) * height;
+		depth = clip[ 3 ];
 		return true;
+	}
+
+	float pixel_scale( const view_matrix_t& matrix, float width, float height ) noexcept {
+		// the first two rows are the camera's right and up, scaled by the
+		// projection; their lengths are the focal scales across and up.
+		const auto length = [ & ]( int row ) {
+			return std::sqrt( matrix.m[ row ][ 0 ] * matrix.m[ row ][ 0 ] + matrix.m[ row ][ 1 ] * matrix.m[ row ][ 1 ] + matrix.m[ row ][ 2 ] * matrix.m[ row ][ 2 ] );
+		};
+		return 0.25f * ( length( 0 ) * width + length( 1 ) * height );
 	}
 
 	bool segment_to_screen( const view_matrix_t& matrix, const vector_t& from, const vector_t& to, float width, float height, float& x0, float& y0, float& x1, float& y1 ) noexcept {

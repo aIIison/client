@@ -17,7 +17,7 @@ namespace p2sr::cm {
 		};
 
 		constexpr toggle_info_t toggles[]{
-		    { feature_t::pb_ghost, "PB ghost" },
+		    { feature_t::pb_ghost, "Ghost" },
 		    { feature_t::auto_restart, "Auto-restart" },
 		    { feature_t::auto_demos, "Record demo" },
 		};
