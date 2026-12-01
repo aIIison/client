@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · No benchmark for uncapped loads
+**Decision:** the maintainer knows from experience that loads are faster with `fps_max` lifted,
+so the `load_uncap` fix needs no load-time benchmark. Its restore logic is covered by unit tests
+and one hidden game test instead.
+**Means:** [#355](https://github.com/aIIison/client/issues/355) ships without before and after
+numbers; performance.md says so. Benchmark runs for it were stopped.
 ### 2026-12-01 · maintainer · Loads run uncapped
 **Decision:** like SourceAutoRecord, the client lifts the frame cap while a level loads and puts
 the player's own cap back once the load is over, however it ends. It is on by default, as one of
