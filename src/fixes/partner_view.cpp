@@ -40,18 +40,6 @@ namespace p2sr {
 			RECT             m_rect;
 			std::atomic_int* m_pending;
 		};
-
-		// the queued context returns &m_CallQueueExternal (lea eax,[ecx+disp32];
-		// ret) and the immediate context returns null (xor eax,eax; ret).
-		bool call_queue_getter_shape( const Module& module, Address function ) noexcept {
-			if( !module.contains( function, 7 ) )
-				return false;
-
-			const auto* bytes     = function.as< const std::uint8_t* >( );
-			const bool  queued    = bytes[ 0 ] == 0x8d && bytes[ 1 ] == 0x81 && bytes[ 6 ] == 0xc3;
-			const bool  immediate = bytes[ 0 ] == 0x33 && bytes[ 1 ] == 0xc0 && bytes[ 2 ] == 0xc3;
-			return queued || immediate;
-		}
 	}
 
 	PartnerView::~PartnerView( ) {
@@ -86,7 +74,7 @@ namespace p2sr {
 		m_material_system = interfaces.material_system( );
 		if( m_material_system && device && display ) {
 			if( const sdk::RenderContextRef context{ m_material_system } )
-				m_reuse_supported = call_queue_getter_shape( modules.m_material_system, context->GetCallQueueAddress( ) );
+				m_reuse_supported = context->CallQueueKnown( modules.m_material_system );
 		}
 		if( m_reuse_supported ) {
 			m_device  = device;

@@ -1,0 +1,99 @@
+# World overlay: where the scene's depth is intact
+
+Task #408. The world overlay (`engine/world_draw.h`) is drawn against the scene's depth so
+that a wall can hide part of it. This note says where in the frame that depth still holds the
+world. Format: [README](README.md).
+
+## Binaries
+
+| OS | File | SHA-256 | Notes |
+|---|---|---|---|
+| Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | image base `0x10000000` |
+| Linux | `portal2/bin/linux32/client.so` | n/a | not analysed: no Linux binaries on the machine that did this; port issue #446 |
+
+Evidence bundle: `research/rea/client_dll_world_overlay_408.evidence.json`. REA's session was
+restarted during the work, so the bundle holds the records re-run at the end (the call site's
+bytes, DrawViewModels and RenderView); the other Evidence IDs below are from the first session.
+
+---
+
+## Windows
+
+### The order of a 3D view
+
+`CViewRender::RenderView` (names are ours; `0x101f2640`, RVA `0x1f2640`) is slot 6 of the
+view renderer's vtable at `0x10790cbc` (slot 5, `0x101d6d40`, is the frame's `Render`). For a
+view that isn't skipped it does, in order:
+
+1. the skybox and the world and entities (`FUN_101edfb0`, or a virtual draw when a portal
+   view is set), with the scene begun and ended around them;
+2. a virtual call through `this+0x90`, then the screen-space effects (`FUN_101e8230`);
+3. **DrawViewModels** (`FUN_101f2090`), called directly at `0x101f2a90`;
+4. post-processing and the screen overlays (`FUN_101e8060`, `FUN_100b3770`, `FUN_101e82f0`,
+   `FUN_101e8f90`), then the render target is put back;
+5. the letterbox bars when `FUN_101cc3f0` says so (`return 1 < DAT_109372d8`), each drawn with
+   a clear;
+6. the 2D view (pushed through the render interface's `+0xa4`), the HUD (`VGui_DrawHud`), and
+   the view popped (`+0xa8`).
+
+DrawViewModels pushes a 3D view of its own. When `FUN_10278b40` is false it narrows the depth
+range to 0 to 0.1 (the render context's `+0x2c`) and draws the view model in front of
+everything; when it is true (the player holds something or a handle is set) it **clears the
+depth** (`+0x30` with depth only). So the depth holds the world reliably only up to the call
+to DrawViewModels, and that call is where the overlay is drawn.
+
+- **Confidence:** observed (the calls and their order); that the depth stencil bound at the
+  call is the scene's is inferred from the order and was seen in the game (below).
+- **Status:** verified in game on Windows: `p2sr_status` reports the frames drawn against the
+  depth, and the captures of `tests/game/world_overlay.cfg` show zones behind walls dimmed and
+  dashed while the parts in view stay whole.
+
+### view_models_call
+
+- **Module:** `client.dll` (Windows), `client.so` (Linux)
+- **Function:** the call from RenderView to DrawViewModels: `DrawViewModels( view, draw )` is
+  a `__thiscall` on the view renderer with the view setup and a bool (whether the view model
+  is drawn, bit 0 of RenderView's flags). The call is at `0x101f2a90` (RVA `0x1f2a90`); its
+  target is `0x101f2090` (RVA `0x1f2090`).
+- **Used by:** `src/engine/scene_depth.cpp: SceneDepth::install`, which patches the call to
+  run the overlay's projection and queue its draw first, then calls the original (#408).
+- **Signature (Windows):**
+  `8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE E8 ? ? ? ? 8B CE E8 ? ? ? ? E8`
+  with `xref_view_models_call = 31`: the `E8` of the call to DrawViewModels. Before it: the
+  virtual call through `+0x90`, the call to the screen-space effects, and the bool built from
+  the flags; after it, the call to post-processing.
+- **Signature (Linux):** none yet, port issue #446. Without it the overlay is drawn whole over
+  the picture, as before.
+- **Matches:** exactly one in the analysed `client.dll` (file offset `0x1f1e71`, VA
+  `0x101f2a71`), counted with a byte scan of the copy and the hit opened in REA.
+- **How found:** the string `VGui_DrawHud` (search_strings) leads to its one user, RenderView;
+  its address is slot 6 of the vtable that also holds `Render`. Its pseudocode and assembly
+  give the order above; DrawViewModels was identified by its `C_BaseViewModel` RTTI check and
+  the depth range and clear it does.
+- **Evidence:** search_strings `ev_1edf68922c3b`; xrefs `ev_651d31b06a99`, `ev_dc632f242e10`;
+  vtable bytes `ev_04a54bf14a04`; RenderView pseudocode `ev_22ce412ce3fc`; DrawViewModels
+  pseudocode `ev_bee79b59a59f`; `FUN_10278b40` `ev_ff4e7c8982ba`; `FUN_101cc3f0`
+  `ev_00421470fb85`; the screen-space effects `ev_19923771204b`; bytes at the call
+  `ev_7af7bb7d1d54` and `ev_142fbd9b543b`; bytes at DrawViewModels `ev_41ce2524a597`; bytes
+  near the letterbox call `ev_ef3b2ae1bc50` and at `0x101cc3f0` `ev_b95bd1b29387`.
+- **Confidence:** observed.
+- **Status:** verified in game (Windows).
+- **Risks:** a game update that moves the call or changes the bytes around it: the scan finds
+  nothing, or the call's target is outside the client, and the overlay is drawn whole, with
+  the reason in `p2sr_status`. The patch checks the call's five bytes before writing.
+
+### What the overlay relies on at that call (runtime facts)
+
+- The material system's call queue (`IMatRenderContext::GetCallQueue`, the getter
+  `fixes/partner_view.cpp` uses, shape checked by `CallQueueKnown`) orders the draw on the
+  render thread after the world and before the view model; with `mat_queue_mode 0` there is
+  no queue and the draw runs at the call. Seen in game: drawn frames counted, none whole.
+- The view renderer's `WorldToScreenMatrix` at the call is the view's own: the overlay
+  projected there lines up with the world in the captures.
+- The depth stencil bound at the call is the back buffer's size and holds the scene with
+  0 at the near plane and 1 at the far one: zones in view pass `LESSEQUAL`, the parts behind
+  walls fail it. The UI checks the size and that the viewport covers it (one full-screen view)
+  and otherwise draws the overlay whole.
+- **Status:** verified in game on Windows at 1280x720 with the test run's default video
+  settings (whether their depth was multisampled wasn't checked). Split screen falls back to
+  the whole overlay by the code's checks; it wasn't run in game.

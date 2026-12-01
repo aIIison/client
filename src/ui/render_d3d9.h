@@ -75,6 +75,20 @@ namespace p2sr {
 		// the vertices go through a buffer made once.
 		void draw_shapes( const shape_vertex_t* vertices, std::size_t triangles, Rml::TextureHandle texture );
 
+		// the world overlay against the scene's depth (#408), outside a
+		// frame, on the thread that renders, where the 3D view ended: the
+		// triangles go into a picture of their own, tested against the depth
+		// stencil bound now. What the depth hides is drawn dimmed with
+		// dashed edges (overlay::hidden_fill and the rest), the rest as
+		// draw_shapes draws it. The game's state and targets are put back.
+		// false, with nothing drawn, when the bound depth isn't the back
+		// buffer's size or the viewport doesn't cover it (split screen).
+		bool draw_scene_shapes( const shape_vertex_t* vertices, std::size_t triangles );
+
+		// between begin_frame and end_frame: the last draw_scene_shapes'
+		// picture over the back buffer. nothing when it drew no triangles.
+		void composite_scene( );
+
 		// before IDirect3DDevice9::Reset: drop default-pool objects.
 		void device_lost( ) noexcept;
 
@@ -158,6 +172,19 @@ namespace p2sr {
 		void             release_layers( ) noexcept;
 		// the UI's shaders, made once per device; false if the device refuses.
 		bool create_shaders( );
+		// the states every UI draw starts from: the UI's shaders, blending
+		// premultiplied colour, no depth, culling, stencil, fog or clip planes.
+		void set_ui_state( );
+		// the world overlay's triangles as they are, in as many draws as
+		// m_vertices takes.
+		void draw_triangles( const shape_vertex_t* vertices, std::size_t triangles );
+		// texture over the whole back buffer, one texel per pixel, modulated
+		// by colour, with the blending set now.
+		void draw_texture_quad( IDirect3DTexture9* texture, D3DCOLOR colour );
+		// the world overlay's own picture for a width x height back buffer
+		// whose depth has samples; false if it can't be made.
+		bool scene_target( UINT width, UINT height, D3DMULTISAMPLE_TYPE samples, DWORD quality );
+		void release_scene( ) noexcept;
 		// the world overlay's vertices in the device's format, into
 		// m_vertices (made on first use): how many triangles fit.
 		std::size_t world_vertices( const shape_vertex_t* vertices, std::size_t triangles );
@@ -186,6 +213,7 @@ namespace p2sr {
 		com_ptr< IDirect3DVertexShader9 > m_vertex_shader;
 		com_ptr< IDirect3DPixelShader9 >  m_textured_shader;
 		com_ptr< IDirect3DPixelShader9 >  m_colour_shader;
+		com_ptr< IDirect3DPixelShader9 >  m_hidden_shader;
 		D3DMATRIX                         m_projection{ };   // this frame's, without a transform
 		D3DMATRIX                         m_transformed{ };  // what the vertex shader has now
 		RECT                              m_scissor{ };
@@ -215,5 +243,17 @@ namespace p2sr {
 		std::int32_t                 m_backdrop_width{ };
 		std::int32_t                 m_backdrop_height{ };
 		bool                         m_backdrop_ready{ };
+
+		// the world overlay drawn against the scene's depth: a texture the
+		// size of the back buffer and, when the depth is multisampled, a
+		// target with its samples, resolved into the texture.
+		com_ptr< IDirect3DTexture9 > m_scene_texture;
+		com_ptr< IDirect3DSurface9 > m_scene_level;         // the texture's surface
+		com_ptr< IDirect3DSurface9 > m_scene_multisampled;  // or null
+		UINT                         m_scene_width{ };
+		UINT                         m_scene_height{ };
+		D3DMULTISAMPLE_TYPE          m_scene_samples{ };
+		DWORD                        m_scene_quality{ };
+		bool                         m_scene_shown{ };  // the texture holds triangles to composite
 	};
 }

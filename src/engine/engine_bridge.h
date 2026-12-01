@@ -18,6 +18,7 @@
 #include "hook.h"
 #include "portal2_context.h"
 #include "save_redirect.h"
+#include "scene_depth.h"
 
 #include <atomic>
 #include <chrono>
@@ -205,6 +206,12 @@ namespace p2sr {
 		void set_screen_lines( ScreenLines* lines ) noexcept {
 			m_screen_lines = lines;
 		}
+		// the UI's drawer for the world overlay against the scene's depth
+		// (#408, scene_depth.h), called on the render thread. set it before
+		// install( ); without it the overlay is drawn whole.
+		void set_scene_draw( SceneDepth::draw_fn_t draw, void* context ) noexcept {
+			m_scene_depth.set_draw( draw, context );
+		}
 
 		// the mod API's console (mods/mod_loader.h): mod commands and cvars,
 		// registered once the bridge reached the console. it lives as long as
@@ -386,6 +393,8 @@ namespace p2sr {
 		static void P2SR_CDECL DebugProjectCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugDrawCommand( const sdk::CCommand& command );
 		void                   debug_draw_frame( ) noexcept;
+		// scene_depth.h's projection: this frame's shapes for the first 3D view.
+		static screen_frame_t* SceneFrame( void* context );
 		void                   add_debug_commands( );
 		static void P2SR_CDECL DebugEventsCommand( const sdk::CCommand& command );
 		static void P2SR_CDECL DebugBindsCommand( const sdk::CCommand& command );
@@ -516,6 +525,10 @@ namespace p2sr {
 		WorldDraw                m_world_draw;
 		bool                     m_debug_draw{ };    // p2sr_debug_draw
 		ScreenLines*             m_screen_lines{ };  // after m_commands: it removes its commands first
+		SceneDepth               m_scene_depth;
+		std::uint64_t            m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
+		std::uint32_t            m_scene_views{ };                   // SceneDepth::views( ) at the last frame
+		std::uint32_t            m_scene_quiet{ };                   // frames since a view reached it, up to 2
 		sdk::IVEngineClient*     m_engine_client{ };
 		sdk::IMaterialSystem*    m_material_system{ };
 		sdk::server_globals_t*   m_server_globals{ };

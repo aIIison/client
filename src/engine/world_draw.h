@@ -16,9 +16,11 @@ namespace p2sr {
 	// capsules and ribbons, projected with the engine's world-to-screen
 	// matrix every frame, and labels the UI draws as pills in its own font.
 	// Line weights and handles keep their size in pixels at any distance.
-	// The UI draws all of it over the game's picture; what a wall hides isn't
-	// told apart yet, as the game's depth is gone by then (#408). A shape
-	// passing nearer than the camera's near plane is cut there.
+	// Where the 3D view ends the shapes are drawn against the scene's depth,
+	// and what a wall hides is dimmed with dashed edges (#408,
+	// engine/scene_depth.h); without that point they are drawn whole over
+	// the game's picture. A shape passing nearer than the camera's near
+	// plane is cut there.
 	// Shapes stay until their layer is cleared, and nothing pops: a layer
 	// fades in and out in 0.12 s, a keyed shape (see below) fades on its own
 	// and tweens to a new colour. Game thread only.
@@ -84,11 +86,11 @@ namespace p2sr {
 		// the shapes drawn and not cleared.
 		std::size_t count( ) const noexcept;
 
-		// once a frame: the shapes as screen triangles and labels, then
-		// published. with nothing drawn and nothing to clear it is one
-		// branch. now is a clock in seconds (the tests set it).
-		void frame( ScreenLines* lines, const view_matrix_t& view, float width, float height ) noexcept;
-		void frame( ScreenLines* lines, const view_matrix_t& view, float width, float height, double now ) noexcept;
+		// once a frame, while busy( ): the shapes as screen triangles and
+		// labels into out, each corner with its depth in the scene. now is a
+		// clock in seconds (the tests set it).
+		void frame( screen_frame_t& out, const view_matrix_t& view, float width, float height ) noexcept;
+		void frame( screen_frame_t& out, const view_matrix_t& view, float width, float height, double now ) noexcept;
 
 		// whether frame( ) has work: shapes to draw or fading, or a frame
 		// still showing.
@@ -150,11 +152,13 @@ namespace p2sr {
 
 	// ---- capsules on the screen -------------------------------------------------
 
-	// a circle on the screen: centre and radius in pixels.
+	// a circle on the screen: centre and radius in pixels, and the depth
+	// buffer's value at the front of its ball.
 	struct screen_circle_t {
 		float m_x;
 		float m_y;
 		float m_radius;
+		float m_depth;
 	};
 
 	// one point of a capsule's outline: where it is, the way it faces
@@ -183,6 +187,12 @@ namespace p2sr {
 	// or more, and a pixel's feather to nothing outside. nothing when fewer
 	// than capsule_triangles are left.
 	void add_capsule_triangles( overlay::triangle_sink_t& sink, const screen_circle_t& a, const screen_circle_t& b, std::uint32_t fill, std::uint32_t rim ) noexcept;
+
+	// the depth buffer's value (0 to 1) a point depth in front of the
+	// camera is drawn at: a little nearer than it is, about a unit and more
+	// far away, so a shape lying on a surface (a zone's floor) isn't hidden
+	// by it. never nearer than near.
+	float scene_depth( const depth_map_t& map, float depth, float near ) noexcept;
 
 	// a label's key when it was drawn without one: its text.
 	std::uint32_t text_key( const char* text ) noexcept;

@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · What a wall hides is drawn dimmed and dashed
+**Decision:** the in-world overlay (zones, ghost, practice markers, debug drawing) has to tell
+apart what is in view from what lies behind walls, and has to look as finished as the menus.
+The hidden part is drawn dimmed with dashed edges; the depth must come from the existing
+`-vulkan` (DXVK) D3D9 path, with no new renderer path, and the overlay keeps its old
+always-on-top look, with the reason in `p2sr_status`, wherever the depth can't be used.
+**Means:** [#408](https://github.com/aIIison/client/issues/408): the overlay is drawn against
+the scene's depth just before the view model (docs/re/world_overlay.md, `engine/scene_depth.h`);
+docs/style.md, World overlay, gives the look. Linux follows in #446.
 ### 2026-12-01 · maintainer · Coop runs reset progress from the lobby, the game's own way
 **Decision:** a coop campaign run's lobby gets a Reset progress step, so the full progress reset
 the rules ask for before every online coop run needs no console. It runs the game's own commands,

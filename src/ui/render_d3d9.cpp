@@ -1,6 +1,7 @@
 #include "render_d3d9.h"
 
 #include "os.h"
+#include "overlay_shapes.h"
 #include "ui_image.h"
 #include "ui_images.h"
 #include "ui_shaders.h"
@@ -94,6 +95,10 @@ namespace p2sr {
 		m_vertex_shader.abandon( );
 		m_textured_shader.abandon( );
 		m_colour_shader.abandon( );
+		m_hidden_shader.abandon( );
+		m_scene_texture.abandon( );
+		m_scene_level.abandon( );
+		m_scene_multisampled.abandon( );
 		m_backdrop[ 0 ].abandon( );
 		m_backdrop[ 1 ].abandon( );
 		m_backdrop_resolve.abandon( );
@@ -128,8 +133,19 @@ namespace p2sr {
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
 		m_colour_shader.reset( );
+		m_hidden_shader.reset( );
 		release_backdrop( );
+		release_scene( );
 		m_in_frame = false;
+	}
+
+	void D3d9RenderInterface::release_scene( ) noexcept {
+		m_scene_multisampled.reset( );
+		m_scene_level.reset( );
+		m_scene_texture.reset( );
+		m_scene_width  = 0;
+		m_scene_height = 0;
+		m_scene_shown  = false;
 	}
 
 	void D3d9RenderInterface::release_backdrop( ) noexcept {
@@ -251,12 +267,14 @@ namespace p2sr {
 		};
 		if( SUCCEEDED( m_device->CreateVertexShader( tokens( ui_vertex_shader ), m_vertex_shader.put( ) ) ) &&
 		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_textured_shader ), m_textured_shader.put( ) ) ) &&
-		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_colour_shader ), m_colour_shader.put( ) ) ) )
+		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_colour_shader ), m_colour_shader.put( ) ) ) &&
+		    SUCCEEDED( m_device->CreatePixelShader( tokens( ui_hidden_shader ), m_hidden_shader.put( ) ) ) )
 			return true;
 
 		m_vertex_shader.reset( );
 		m_textured_shader.reset( );
 		m_colour_shader.reset( );
+		m_hidden_shader.reset( );
 
 		return false;
 	}
@@ -286,6 +304,21 @@ namespace p2sr {
 		const D3DVIEWPORT9 viewport{ 0, 0, static_cast< DWORD >( width ), static_cast< DWORD >( height ), 0.0f, 1.0f };
 		m_device->SetViewport( &viewport );
 
+		set_ui_state( );
+
+		// the vertex shader takes the projection in c0-c3 (rows) and each
+		// draw's translation in c4.
+		m_projection  = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
+		m_transformed = m_projection;
+		m_device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
+
+		m_device->BeginScene( );
+		m_in_frame = true;
+
+		return true;
+	}
+
+	void D3d9RenderInterface::set_ui_state( ) {
 		IDirect3DDevice9* device = m_device;
 		device->SetVertexShader( m_vertex_shader.get( ) );
 		device->SetPixelShader( m_textured_shader.get( ) );
@@ -299,6 +332,11 @@ namespace p2sr {
 		device->SetRenderState( D3DRS_FILLMODE, D3DFILL_SOLID );
 		device->SetRenderState( D3DRS_SHADEMODE, D3DSHADE_GOURAUD );
 		device->SetRenderState( D3DRS_CLIPPING, TRUE );
+		device->SetRenderState( D3DRS_CLIPPLANEENABLE, 0 );
+		device->SetRenderState( D3DRS_DEPTHBIAS, 0 );
+		device->SetRenderState( D3DRS_SLOPESCALEDEPTHBIAS, 0 );
+		device->SetRenderState( D3DRS_MULTISAMPLEANTIALIAS, TRUE );
+		device->SetRenderState( D3DRS_MULTISAMPLEMASK, 0xFFFFFFFF );
 		device->SetRenderState( D3DRS_COLORWRITEENABLE, 0xF );
 		device->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
 		device->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
@@ -317,18 +355,6 @@ namespace p2sr {
 		device->SetSamplerState( 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP );
 		device->SetSamplerState( 0, D3DSAMP_SRGBTEXTURE, FALSE );
 		m_textured = true;
-		EnableScissorRegion( false );
-
-		// the vertex shader takes the projection in c0-c3 (rows) and each
-		// draw's translation in c4.
-		m_projection  = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
-		m_transformed = m_projection;
-		device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
-
-		device->BeginScene( );
-		m_in_frame = true;
-
-		return true;
 	}
 
 	void D3d9RenderInterface::end_frame( ) {
@@ -388,7 +414,7 @@ namespace p2sr {
 		triangles = triangles < ScreenLines::triangle_capacity ? triangles : ScreenLines::triangle_capacity;
 		for( std::size_t index = 0; index < triangles * 3; ++index ) {
 			const shape_vertex_t& vertex = vertices[ index ];
-			m_vertices[ index ]          = { vertex.m_x, vertex.m_y, 0.0f, line_colour( vertex.m_colour ), vertex.m_u, vertex.m_v };
+			m_vertices[ index ]          = { vertex.m_x, vertex.m_y, vertex.m_z, line_colour( vertex.m_colour ), vertex.m_u, vertex.m_v };
 		}
 
 		return triangles;
@@ -403,7 +429,10 @@ namespace p2sr {
 		m_device->SetTexture( 0, reinterpret_cast< IDirect3DTexture9* >( texture ) );
 		m_device->SetPixelShader( texture ? m_textured_shader.get( ) : m_colour_shader.get( ) );
 		m_textured = texture != 0;
-		// as many draws as the buffer takes.
+		draw_triangles( vertices, triangles );
+	}
+
+	void D3d9RenderInterface::draw_triangles( const shape_vertex_t* vertices, std::size_t triangles ) {
 		for( std::size_t done = 0; done < triangles; ) {
 			const std::size_t count = world_vertices( vertices + done * 3, triangles - done );
 			if( count == 0 )
@@ -411,6 +440,119 @@ namespace p2sr {
 			m_device->DrawPrimitiveUP( D3DPT_TRIANGLELIST, static_cast< UINT >( count ), m_vertices.get( ), sizeof( ui_vertex_t ) );
 			done += count;
 		}
+	}
+
+	bool D3d9RenderInterface::scene_target( UINT width, UINT height, D3DMULTISAMPLE_TYPE samples, DWORD quality ) {
+		if( m_scene_texture && width == m_scene_width && height == m_scene_height && samples == m_scene_samples && quality == m_scene_quality )
+			return true;
+
+		// a render target drawn with a depth stencil must have its samples.
+		release_scene( );
+		if( FAILED( m_device->CreateTexture( width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, m_scene_texture.put( ), nullptr ) ) ||
+		    FAILED( m_scene_texture->GetSurfaceLevel( 0, m_scene_level.put( ) ) ) ||
+		    ( samples != D3DMULTISAMPLE_NONE &&
+		      FAILED( m_device->CreateRenderTarget( width, height, D3DFMT_A8R8G8B8, samples, quality, FALSE, m_scene_multisampled.put( ), nullptr ) ) ) ) {
+			release_scene( );
+			return false;
+		}
+		m_scene_width   = width;
+		m_scene_height  = height;
+		m_scene_samples = samples;
+		m_scene_quality = quality;
+
+		return true;
+	}
+
+	bool D3d9RenderInterface::draw_scene_shapes( const shape_vertex_t* vertices, std::size_t triangles ) {
+		if( !m_device || m_in_frame || !create_shaders( ) )
+			return false;
+		if( !vertices || triangles == 0 ) {
+			m_scene_shown = false;
+			return true;
+		}
+
+		// the depth bound now is the scene's only when it covers the screen
+		// and the view does: one full-screen 3D view.
+		com_ptr< IDirect3DSurface9 > depth;
+		com_ptr< IDirect3DSurface9 > back_buffer;
+		D3DSURFACE_DESC              depth_description{ };
+		D3DSURFACE_DESC              back_description{ };
+		D3DVIEWPORT9                 viewport{ };
+		if( FAILED( m_device->GetDepthStencilSurface( depth.put( ) ) ) || !depth || FAILED( depth->GetDesc( &depth_description ) ) ||
+		    FAILED( m_device->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, back_buffer.put( ) ) ) || FAILED( back_buffer->GetDesc( &back_description ) ) ||
+		    FAILED( m_device->GetViewport( &viewport ) ) )
+			return false;
+		const UINT width  = back_description.Width;
+		const UINT height = back_description.Height;
+		if( depth_description.Width != width || depth_description.Height != height || viewport.X != 0 || viewport.Y != 0 || viewport.Width != width ||
+		    viewport.Height != height || !scene_target( width, height, depth_description.MultiSampleType, depth_description.MultiSampleQuality ) )
+			return false;
+
+		if( !m_state_block && FAILED( m_device->CreateStateBlock( D3DSBT_ALL, m_state_block.put( ) ) ) )
+			return false;
+		if( FAILED( m_state_block->Capture( ) ) )
+			return false;
+		com_ptr< IDirect3DSurface9 > saved_target;
+		m_device->GetRenderTarget( 0, saved_target.put( ) );
+
+		IDirect3DSurface9* target = m_scene_multisampled ? m_scene_multisampled.get( ) : m_scene_level.get( );
+		m_device->SetRenderTarget( 0, target );
+		set_ui_state( );
+		m_device->SetTexture( 0, nullptr );
+		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, 0, 0.0f, 0 );
+
+		const D3DMATRIX projection = ui_projection( static_cast< float >( width ), static_cast< float >( height ) );
+		const float     offset[ 4 ]{ };
+		m_device->SetVertexShaderConstantF( 0, &projection._11, 4 );
+		m_device->SetVertexShaderConstantF( 4, offset, 1 );
+		// the dash in dp, as the world drawing's weights (world_draw.cpp).
+		const float dp = static_cast< float >( height ) / 900.0f;
+		const float look[ 4 ]{ overlay::dash_period * dp, overlay::dash_length * dp, overlay::hidden_fill, overlay::hidden_edge };
+		m_device->SetPixelShaderConstantF( 0, look, 1 );
+
+		// what the scene hides first, then what it doesn't: each pixel is
+		// one or the other.
+		m_device->SetRenderState( D3DRS_ZENABLE, D3DZB_TRUE );
+		m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_GREATER );
+		m_device->SetPixelShader( m_hidden_shader.get( ) );
+		draw_triangles( vertices, triangles );
+		m_device->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
+		m_device->SetPixelShader( m_colour_shader.get( ) );
+		draw_triangles( vertices, triangles );
+
+		if( m_scene_multisampled )
+			m_device->StretchRect( m_scene_multisampled.get( ), nullptr, m_scene_level.get( ), nullptr, D3DTEXF_NONE );
+
+		// the target first: setting it resets the viewport and scissor rect,
+		// which the state block puts back.
+		m_device->SetRenderTarget( 0, saved_target.get( ) );
+		m_state_block->Apply( );
+		m_scene_shown = true;
+
+		return true;
+	}
+
+	void D3d9RenderInterface::composite_scene( ) {
+		if( !m_in_frame || !m_scene_shown || !m_scene_texture || m_scene_width != static_cast< UINT >( m_width ) || m_scene_height != static_cast< UINT >( m_height ) )
+			return;
+
+		draw_texture_quad( m_scene_texture.get( ), to_d3d_colour( 255, 255, 255, 255 ) );
+	}
+
+	void D3d9RenderInterface::draw_texture_quad( IDirect3DTexture9* texture, D3DCOLOR colour ) {
+		const float       right  = static_cast< float >( m_width );
+		const float       bottom = static_cast< float >( m_height );
+		const ui_vertex_t quad[ 4 ]{ { 0.0f, 0.0f, 0.0f, colour, 0.0f, 0.0f }, { right, 0.0f, 0.0f, colour, 1.0f, 0.0f }, { 0.0f, bottom, 0.0f, colour, 0.0f, 1.0f }, { right, bottom, 0.0f, colour, 1.0f, 1.0f } };
+		const float       offset[ 4 ]{ };
+
+		m_device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
+		m_device->SetVertexShaderConstantF( 4, offset, 1 );
+		m_device->SetTexture( 0, texture );
+		m_device->SetPixelShader( m_textured_shader.get( ) );
+		m_textured = true;
+		m_device->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, quad, sizeof( ui_vertex_t ) );
+		m_device->SetTexture( 0, nullptr );
+		m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
 	}
 
 	void D3d9RenderInterface::RenderGeometry( Rml::CompiledGeometryHandle handle, Rml::Vector2f translation, Rml::TextureHandle texture ) {
@@ -596,25 +738,12 @@ namespace p2sr {
 		set_target( destination );
 		if( opacity > 0.0f ) {
 			// the layer's texels land on the target's pixels one to one.
-			const auto        alpha  = static_cast< std::uint8_t >( std::lround( opacity * 255.0f ) );
-			const D3DCOLOR    colour = to_d3d_colour( alpha, alpha, alpha, alpha );
-			const float       right  = static_cast< float >( m_width );
-			const float       bottom = static_cast< float >( m_height );
-			const ui_vertex_t quad[ 4 ]{ { 0.0f, 0.0f, 0.0f, colour, 0.0f, 0.0f }, { right, 0.0f, 0.0f, colour, 1.0f, 0.0f }, { 0.0f, bottom, 0.0f, colour, 0.0f, 1.0f }, { right, bottom, 0.0f, colour, 1.0f, 1.0f } };
-			const float       offset[ 4 ]{ };
-
-			m_device->SetVertexShaderConstantF( 0, &m_projection._11, 4 );
-			m_device->SetVertexShaderConstantF( 4, offset, 1 );
-			m_device->SetTexture( 0, m_layers[ source - 1 ].m_texture.get( ) );
-			m_device->SetPixelShader( m_textured_shader.get( ) );
-			m_textured = true;
+			const auto alpha = static_cast< std::uint8_t >( std::lround( opacity * 255.0f ) );
 			if( blend_mode == Rml::BlendMode::Replace )
 				m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
-			m_device->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, quad, sizeof( ui_vertex_t ) );
+			draw_texture_quad( m_layers[ source - 1 ].m_texture.get( ), to_d3d_colour( alpha, alpha, alpha, alpha ) );
 			if( blend_mode == Rml::BlendMode::Replace )
 				m_device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
-			m_device->SetTexture( 0, nullptr );
-			m_device->SetVertexShaderConstantF( 0, &m_transformed._11, 4 );
 		}
 		// RmlUi keeps drawing to the top layer until it pops it.
 		set_target( top_layer( ) );

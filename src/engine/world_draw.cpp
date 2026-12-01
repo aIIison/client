@@ -96,6 +96,13 @@ namespace p2sr {
 		}
 	}
 
+	float scene_depth( const depth_map_t& map, float depth, float near ) noexcept {
+		// the buffer keeps a + b / w (world_view.h).
+		const float nearer = std::fmax( depth - ( 1.0f + depth * 0.002f ), near > 0.0f ? near : 1.0f );
+		const float value  = map.m_a + map.m_b / nearer;
+		return value < 0.0f ? 0.0f : ( value > 1.0f ? 1.0f : value );
+	}
+
 	std::uint32_t text_key( const char* text ) noexcept {
 		// FNV-1a; never 0, which means no key.
 		std::uint32_t hash = 2166136261u;
@@ -325,12 +332,13 @@ namespace p2sr {
 		const std::uint32_t middle = scale_alpha( fill, 0.25f );
 
 		const auto ring = [ & ]( std::size_t point, std::size_t level ) -> shape_vertex_t {
-			const outline_point_t& at = outline[ point % outline_points ];
-			return { at.m_x + at.m_nx * offsets[ level ], at.m_y + at.m_ny * offsets[ level ], colours[ level ], 0.0f, 0.0f };
+			const outline_point_t& at     = outline[ point % outline_points ];
+			const screen_circle_t& circle = at.m_on_b ? b : a;
+			return { at.m_x + at.m_nx * offsets[ level ], at.m_y + at.m_ny * offsets[ level ], circle.m_depth, colours[ level ], 0.0f, 0.0f };
 		};
 		const auto centre = [ & ]( std::size_t point ) -> shape_vertex_t {
 			const screen_circle_t& circle = outline[ point % outline_points ].m_on_b ? b : a;
-			return { circle.m_x, circle.m_y, middle, 0.0f, 0.0f };
+			return { circle.m_x, circle.m_y, circle.m_depth, middle, 0.0f, 0.0f };
 		};
 
 		for( std::size_t point = 0; point < outline_points; ++point ) {
@@ -346,13 +354,14 @@ namespace p2sr {
 		}
 	}
 
-	void WorldDraw::frame( ScreenLines* lines, const view_matrix_t& view, float width, float height ) noexcept {
-		if( lines && busy( ) )
-			frame( lines, view, width, height, clock_seconds( ) );
+	void WorldDraw::frame( screen_frame_t& out, const view_matrix_t& view, float width, float height ) noexcept {
+		frame( out, view, width, height, clock_seconds( ) );
 	}
 
-	void WorldDraw::frame( ScreenLines* lines, const view_matrix_t& view, float width, float height, double now ) noexcept {
-		if( !lines || !busy( ) )
+	void WorldDraw::frame( screen_frame_t& out, const view_matrix_t& view, float width, float height, double now ) noexcept {
+		out.m_triangles   = 0;
+		out.m_label_count = 0;
+		if( !busy( ) )
 			return;
 
 		// the fades move with the clock; after a pause (or the first frame)
@@ -363,23 +372,29 @@ namespace p2sr {
 		m_last_frame = now;
 		advance( static_cast< float >( elapsed ) / overlay::fade_seconds );
 
-		overlay::triangle_sink_t sink{ lines->write_triangles( ), 0, ScreenLines::triangle_capacity };
-		screen_label_t*          labels      = lines->write_labels( );
+		overlay::triangle_sink_t sink{ out.m_vertices.data( ), 0, screen_frame_t::triangle_capacity };
+		screen_label_t*          labels      = out.m_labels.data( );
 		std::size_t              label_count = 0;
 
-		const float dp    = height > 0.0f ? height / 900.0f : 1.0f;
-		const float scale = pixel_scale( view, width, height );
-		const float near  = std::fmax( near_depth( depth_mapping( view ) ), 1.0f );
-		vector_t    camera{ };
-		const bool  has_camera = camera_position( view, camera );
-		const float weight     = std::fmax( edge_weight * dp, 1.25f );
-		const auto  vertex     = [ & ]( const screen_point_t& point, std::uint32_t colour ) -> shape_vertex_t {
-            return { point.m_x, point.m_y, colour, 0.0f, 0.0f };
+		const float       dp    = height > 0.0f ? height / 900.0f : 1.0f;
+		const float       scale = pixel_scale( view, width, height );
+		const depth_map_t map   = depth_mapping( view );
+		const float       near  = std::fmax( near_depth( map ), 1.0f );
+		vector_t          camera{ };
+		const bool        has_camera = camera_position( view, camera );
+		const float       weight     = std::fmax( edge_weight * dp, 1.25f );
+		const auto        depth      = [ & ]( float w ) {
+            return scene_depth( map, w, near );
+		};
+		const auto vertex = [ & ]( const screen_point_t& point, std::uint32_t colour ) -> shape_vertex_t {
+			return { point.m_x, point.m_y, depth( point.m_w ), colour, 0.0f, 0.0f };
 		};
 		const auto line = [ & ]( const vector_t& from, const vector_t& to, float line_weight, std::uint32_t colour ) {
 			screen_point_t a{ }, b{ };
-			if( segment_to_screen( view, from, to, width, height, near, a, b ) )
-				overlay::add_line( sink, a.m_x, a.m_y, b.m_x, b.m_y, line_weight, colour );
+			if( !segment_to_screen( view, from, to, width, height, near, a, b ) )
+				return;
+			const overlay::line_depth_t ends{ depth( a.m_w ), depth( b.m_w ) };
+			overlay::add_line( sink, a.m_x, a.m_y, b.m_x, b.m_y, line_weight, colour, &ends );
 		};
 		// a world ball on the screen; false when it isn't wholly in front.
 		const auto circle = [ & ]( const vector_t& centre, float radius, screen_circle_t& on_screen ) {
@@ -387,6 +402,7 @@ namespace p2sr {
 			if( !world_to_screen( view, centre, width, height, on_screen.m_x, on_screen.m_y, w ) || w < radius || w < near )
 				return false;
 			on_screen.m_radius = radius * scale / w;
+			on_screen.m_depth  = depth( w - radius );
 			return true;
 		};
 
@@ -450,7 +466,7 @@ namespace p2sr {
 					break;
 				overlay::edge_point_t outline[ dot_points ];
 				overlay::circle_outline( at.m_x, at.m_y, std::fmax( shape.m_size_a * dp, 2.5f ), outline, dot_points );
-				overlay::add_shape( sink, outline, dot_points, scale_alpha( colour, alpha ), scale_alpha( colour_b, alpha ), std::fmax( 1.5f * dp, 1.0f ) );
+				overlay::add_shape( sink, outline, dot_points, scale_alpha( colour, alpha ), scale_alpha( colour_b, alpha ), std::fmax( 1.5f * dp, 1.0f ), depth( at.m_w ) );
 				break;
 			}
 			case shape_kind_t::capsule: {
@@ -474,12 +490,12 @@ namespace p2sr {
 				const float          nx = -dy / length, ny = dx / length;
 				const std::uint32_t  start = scale_alpha( colour, alpha ), end = scale_alpha( colour_b, alpha );
 				const shape_vertex_t corners[ 6 ]{
-				    { from.m_x + nx * from_half, from.m_y + ny * from_half, start & 0x00FFFFFFu, 0.0f, 0.0f },
-				    { from.m_x, from.m_y, start, 0.0f, 0.0f },
-				    { from.m_x - nx * from_half, from.m_y - ny * from_half, start & 0x00FFFFFFu, 0.0f, 0.0f },
-				    { to.m_x + nx * to_half, to.m_y + ny * to_half, end & 0x00FFFFFFu, 0.0f, 0.0f },
-				    { to.m_x, to.m_y, end, 0.0f, 0.0f },
-				    { to.m_x - nx * to_half, to.m_y - ny * to_half, end & 0x00FFFFFFu, 0.0f, 0.0f },
+				    { from.m_x + nx * from_half, from.m_y + ny * from_half, from.m_depth, start & 0x00FFFFFFu, 0.0f, 0.0f },
+				    { from.m_x, from.m_y, from.m_depth, start, 0.0f, 0.0f },
+				    { from.m_x - nx * from_half, from.m_y - ny * from_half, from.m_depth, start & 0x00FFFFFFu, 0.0f, 0.0f },
+				    { to.m_x + nx * to_half, to.m_y + ny * to_half, to.m_depth, end & 0x00FFFFFFu, 0.0f, 0.0f },
+				    { to.m_x, to.m_y, to.m_depth, end, 0.0f, 0.0f },
+				    { to.m_x - nx * to_half, to.m_y - ny * to_half, to.m_depth, end & 0x00FFFFFFu, 0.0f, 0.0f },
 				};
 				static constexpr std::uint8_t order[ 4 ][ 3 ]{ { 0, 1, 4 }, { 0, 4, 3 }, { 1, 2, 5 }, { 1, 5, 4 } };
 				for( const auto& triangle : order )
@@ -488,7 +504,8 @@ namespace p2sr {
 			}
 			}
 		}
-		lines->publish( sink.m_count, label_count );
-		m_showing = sink.m_count != 0 || label_count != 0;
+		out.m_triangles   = sink.m_count;
+		out.m_label_count = label_count;
+		m_showing         = sink.m_count != 0 || label_count != 0;
 	}
 }
