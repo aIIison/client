@@ -442,12 +442,11 @@ namespace p2sr {
 		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::segment_loops } )
 			m_available[ static_cast< std::size_t >( row ) ] = practice_ready;
 		require( practice_ready, "practice tools unavailable: their key settings or listeners couldn't be added" );
-		// the redirect itself goes in at the first frame; until then nothing
-		// can be saved anyway.
-		require( feature_t::savestates, practice_ready && savestate_folder && m_engine.savestates_supported( ),
-		         !practice_ready     ? "savestates unavailable: the practice tools couldn't start"
-		         : !savestate_folder ? "savestates unavailable: <user data>/savestates couldn't be made"
-		                             : "savestates unavailable: the file system's slots for them aren't known on this OS yet (#351)" );
+		// the redirect itself goes in at the first frame (install_savestates),
+		// which takes the row away again on an OS without its slots; until
+		// then nothing can be saved anyway.
+		require( feature_t::savestates, practice_ready && savestate_folder,
+		         !practice_ready ? "savestates unavailable: the practice tools couldn't start" : "savestates unavailable: <user data>/savestates couldn't be made" );
 
 		// split triggers split that timer. a map's set is read when the map
 		// loads: the user's file, else the base set (docs/triggers.md).
@@ -1685,8 +1684,12 @@ namespace p2sr {
 		if( !feature_available( feature_t::savestates ) )
 			return;
 
-		// the bridge lists what it couldn't find among its own problems.
-		if( !m_engine.redirect_savestates( m_savestate_folder.c_str( ) ) ) {
+		// a failed redirect: the bridge lists what it couldn't find among its
+		// own problems.
+		if( !m_engine.savestates_supported( ) ) {
+			m_available[ static_cast< std::size_t >( feature_t::savestates ) ] = false;
+			m_errors.emplace_back( "savestates unavailable: the file system's slots for them aren't known on this OS yet (#351)" );
+		} else if( !m_engine.redirect_savestates( m_savestate_folder.c_str( ) ) ) {
 			m_available[ static_cast< std::size_t >( feature_t::savestates ) ] = false;
 			m_errors.emplace_back( "savestates unavailable: the game's saves couldn't be kept out of its folder (see the engine bridge above)" );
 		}

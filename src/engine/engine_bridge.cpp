@@ -450,10 +450,6 @@ namespace p2sr {
 	bool EngineBridge::redirect_savestates( const char* folder ) {
 		if( m_save_redirect.installed( ) )
 			return true;
-		if( !savestates_supported( ) ) {
-			add_problem( "engine bridge: the file system's slots for savestates aren't known on this OS (#351); savestates are off" );
-			return false;
-		}
 		if( !folder || !folder[ 0 ] || std::strlen( folder ) >= sizeof( m_savestate_folder ) || !file_system( ) ) {
 			add_problem( "engine bridge: the file system wasn't found; savestates are off" );
 			return false;
