@@ -24,28 +24,22 @@ namespace p2sr::menu {
 		bool         m_has_continue;
 		char         m_continue_map[ max_store_map ];  // map file to load
 		char         m_continue_name[ 64 ];            // "Portal Carousel"
-		char         m_continue_detail[ 96 ];          // "Challenge Mode · Chapter 1 · last attempt 2 min ago"
-		char         m_pb[ 16 ];                       // "9.42", "-" without one
-		char         m_world_record[ 16 ];             // "-" while the boards don't know it
-		char         m_gap[ 16 ];                      // "+0.59", "-" without both times
+		char         m_continue_detail[ 96 ];          // "Challenge mode · Chapter 1 · last attempt 2 min ago"
+		char         m_pb[ 16 ];                       // "9.42", "—" without one
+		char         m_world_record[ 16 ];             // "—" while the boards don't know it
+		char         m_gap[ 16 ];                      // "+0.59", "—" without both times
 		bool         m_gap_behind;                     // the gap is positive
 		std::int32_t m_attempts;
 
 		// This session.
 		std::int32_t m_session_attempts;
 		std::int32_t m_session_pbs;
-		char         m_play_time[ 16 ];  // "1h 12m"
+		char         m_play_time[ 16 ];  // "1 h 12 min"
 
 		// Recent PBs, newest first.
 		std::array< recent_pb_t, max_recent > m_recent;
 		std::size_t                           m_recent_count;
 	};
-
-	// "just now", "2 min ago", "3 h ago", "yesterday", "5 days ago".
-	void format_ago( std::int64_t seconds, char* buffer, std::size_t size ) noexcept;
-
-	// "45s", "12m", "1h 12m".
-	void format_play_time( std::int64_t seconds, char* buffer, std::size_t size ) noexcept;
 
 	// fills the view from the store. last_map is the chamber Continue offers
 	// (empty for none); now is the current unix time, for "2 min ago".

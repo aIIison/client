@@ -68,8 +68,8 @@ namespace p2sr::coop_lobby {
 
 	struct chamber_row_t {
 		char         m_name[ 48 ];
-		std::int32_t m_number;  // 1-based, within the course
-		std::int32_t m_index;   // into cm_maps
+		char         m_number[ 4 ];  // "01", within the course
+		std::int32_t m_index;        // into cm_maps
 	};
 
 	struct friend_row_t {

@@ -2,6 +2,7 @@
 
 #include "cm_maps.h"
 #include "demos_screen/demos_screen.h"
+#include "display_format.h"
 #include "screen_input.h"
 #include "text.h"
 #include "ui_fonts.h"
@@ -18,7 +19,7 @@ namespace p2sr::coop_lobby {
 
 		const ui_field_t chamber_fields[]{
 		    { "name", ui_value_t::text, offsetof( chamber_row_t, m_name ), sizeof( chamber_row_t::m_name ) },
-		    { "number", ui_value_t::integer, offsetof( chamber_row_t, m_number ), 0 },
+		    { "number", ui_value_t::text, offsetof( chamber_row_t, m_number ), sizeof( chamber_row_t::m_number ) },
 		    { "index", ui_value_t::integer, offsetof( chamber_row_t, m_index ), 0 },
 		};
 
@@ -376,15 +377,15 @@ namespace p2sr::coop_lobby {
 
 		copy_text( m_course_name, chapter->m_name );
 
-		std::int32_t number = 0;
+		std::size_t number = 0;
 		for( std::size_t index = 0; index < cm_map_count && m_chamber_count < chamber_capacity; ++index ) {
 			const cm_map_t& map = cm_maps[ index ];
 			if( map.m_mode != cm_mode_t::coop || map.m_chapter != chapter->m_number )
 				continue;
 			chamber_row_t& row = m_chambers[ m_chamber_count++ ];
 			copy_text( row.m_name, map.m_name );
-			row.m_number = ++number;
-			row.m_index  = static_cast< std::int32_t >( index );
+			display::format_chamber_number( ++number, row.m_number, sizeof( row.m_number ) );
+			row.m_index = static_cast< std::int32_t >( index );
 		}
 	}
 

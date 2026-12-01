@@ -159,6 +159,7 @@ scrollbarvertical sliderbar {
 	min-height: 32dp;
 	border-radius: 3dp;
 	background-color: #FFFFFF1F;
+	transition: background-color 0.12s quadratic-out;
 }
 
 scrollbarhorizontal sliderbar {
@@ -166,6 +167,7 @@ scrollbarhorizontal sliderbar {
 	min-width: 32dp;
 	border-radius: 3dp;
 	background-color: #FFFFFF1F;
+	transition: background-color 0.12s quadratic-out;
 }
 
 scrollbarvertical sliderbar:hover,

@@ -48,15 +48,6 @@
 			flex-shrink: 0;
 		}
 
-		.number-value {
-			width: 64dp;
-			padding: 8dp 4dp;
-			text-align: center;
-			font-family: "JetBrains Mono";
-			font-size: 13dp;
-			color: #C9CDD3;
-		}
-
 		.reset {
 			opacity: 0.7;
 		}
@@ -84,14 +75,14 @@
 			<div class="settings-bar">
 				<input type="text" class="text-field search" placeholder="Search settings" data-attr-value="query" data-event-change="search(ev.value)"/>
 				<div class="button small" data-event-click="close()">Close</div>
-				<div id="key-capture" class="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
+				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>
 					<div class="button small" data-event-click="cancel()">Cancel</div>
 				</div>
 			</div>
 
 			<div class="settings-list">
-				<div class="settings-empty" data-if="rows.size == 0">No settings match your search.</div>
+				<div class="empty-state swap" data-class-hidden="rows.size != 0">No settings match your search.</div>
 				<div data-for="row : rows">
 					<div class="owner-heading" data-if="row.kind == 0 &amp;&amp; !(hud_layout &amp;&amp; row.label == 'HUD')">{{ row.label }}</div>
 					<div class="row spread owner-heading" data-if="row.kind == 0 &amp;&amp; hud_layout &amp;&amp; row.label == 'HUD'">
@@ -112,7 +103,7 @@
 						<div class="setting-controls">
 							<div class="toggle" data-if="row.type == 0" data-class-on="row.on" data-class-disabled="row.locked" data-event-click="toggle(row.id)"><div class="toggle-knob"/></div>
 							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &lt;= row.minimum" data-event-click="step(row.id, -1)">-</div>
-							<input type="text" class="text-field number-value" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)"/>
+							<input type="text" class="text-field number" data-if="row.type == 1 || row.type == 2" data-attr-value="row.value" data-event-commit="set(row.id, ev.value)"/>
 							<div class="button small" data-if="row.type == 1 || row.type == 2" data-class-disabled="row.locked || row.number &gt;= row.maximum" data-event-click="step(row.id, 1)">+</div>
 							<input type="text" class="text-field" data-if="row.type == 3" data-attr-value="row.value" data-event-change="set(row.id, ev.value)"/>
 							<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>

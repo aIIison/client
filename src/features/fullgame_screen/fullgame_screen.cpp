@@ -1,7 +1,7 @@
 #include "fullgame_screen.h"
 
 #include "game_maps.h"
-#include "menu/menu_model.h"
+#include "display_format.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -88,20 +88,20 @@ namespace p2sr::fullgame {
 			view.m_category = row.m_index;
 			copy_text( view.m_name, category.m_name );
 			view.m_has_pb = stats.m_pb_ticks != no_time;
-			cm::format_or_none( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
+			display::format_time( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 			view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
 			std::array< split_t, max_store_splits > golds{ };
 			const std::size_t                       gold_count  = store.gold_splits( category.m_first_map, key, golds.data( ), golds.size( ) );
 			const std::int32_t                      sum_of_best = timer::sum_of_best( golds.data( ), gold_count );
 			view.m_has_sum_of_best                              = sum_of_best != no_time;
-			cm::format_or_none( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
+			display::format_time( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
 		}
 
 		// Continue: the newest save, and how old it is.
 		view.m_has_continue = save.m_found;
 		if( save.m_found ) {
 			char ago[ 32 ]{ };
-			menu::format_ago( save.m_age_seconds, ago, sizeof( ago ) );
+			display::format_ago( save.m_age_seconds, ago, sizeof( ago ) );
 			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s \xC2\xB7 %s", save.m_name, ago );
 		} else {
 			copy_text( view.m_continue, "No save yet" );

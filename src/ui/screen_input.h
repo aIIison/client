@@ -70,6 +70,9 @@ namespace p2sr::ui_key {
 //   <div id="key-capture" data-if="capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 namespace p2sr::ui_capture {
 	inline constexpr const char* element_id{ "key-capture" };
+	// a capture element with this class (the theme's .reveal.hidden) is
+	// fading out and captures nothing more.
+	inline constexpr const char* hidden_class{ "hidden" };
 	inline constexpr const char* event{ "keycapture" };
 }
 

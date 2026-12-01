@@ -31,11 +31,6 @@
 			color: #B4B9C1;
 		}
 
-		.mods-empty {
-			padding: 24dp 4dp;
-			font-size: 15dp;
-			color: #9BA1AB;
-		}
 
 		.mod {
 			display: flex;
@@ -121,9 +116,9 @@
 			<div class="mods-notice">{{ notice }}</div>
 
 			<div class="settings-list">
-				<div class="mods-empty" data-if="mods.size == 0">No mods yet. To add one, put its folder in {{ folder }}.</div>
+				<div class="empty-state swap" data-class-hidden="mods.size != 0">No mods yet. To add one, put its folder in {{ folder }}.</div>
 				<div data-for="mod : mods">
-					<div class="mod" data-if="mod.index == subsection">
+					<div class="mod swap" data-class-hidden="mod.index != subsection">
 						<div class="mod-text">
 							<div class="mod-title">
 								<span class="setting-label">{{ mod.name }}</span><span class="mod-version" data-if="mod.version != ''">{{ mod.version }}</span>

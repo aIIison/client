@@ -1,6 +1,6 @@
 #include "cm_model.h"
 
-#include "demos_screen/demos_screen.h"
+#include "display_format.h"
 #include "text.h"
 #include "timer/timer.h"
 
@@ -59,19 +59,6 @@ namespace p2sr::cm {
 
 	}
 
-	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind ) noexcept {
-		std::int64_t gap{ };
-		behind = false;
-		if( ticks == no_time || reference == no_time || !timer::delta_centiseconds( ticks, reference, gap ) ) {
-			copy_text( buffer, size, none_text );
-			return false;
-		}
-
-		timer::format_delta_centiseconds( gap, buffer, size );
-		behind = gap > 0;
-		return true;
-	}
-
 	void format_eyebrow( std::int32_t index, char* buffer, std::size_t size ) noexcept {
 		if( index < 0 || static_cast< std::size_t >( index ) >= cm_map_count ) {
 			copy_text( buffer, size, "" );
@@ -81,13 +68,6 @@ namespace p2sr::cm {
 		const cm_map_t& map = cm_maps[ index ];
 		std::snprintf( buffer, size, "Chamber %02u \xC2\xB7 %s %u", static_cast< unsigned >( chamber_number( static_cast< std::size_t >( index ) ) ), chapter_kind( map.m_mode ),
 		               static_cast< unsigned >( map.m_chapter ) );
-	}
-
-	void format_or_none( std::int32_t ticks, char* buffer, std::size_t size ) noexcept {
-		if( ticks == no_time )
-			copy_text( buffer, size, none_text );
-		else
-			timer::format_time( ticks, buffer, size );
 	}
 
 	bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept {
@@ -137,7 +117,7 @@ namespace p2sr::cm {
 			chamber_row_t& row = rows[ count++ ];
 			row                = { };
 			row.m_index        = static_cast< std::int32_t >( index );
-			std::snprintf( row.m_number, sizeof( row.m_number ), "%02u", static_cast< unsigned >( chamber_number( index ) ) );
+			display::format_chamber_number( chamber_number( index ), row.m_number, sizeof( row.m_number ) );
 			copy_text( row.m_name, map.m_name );
 
 			chamber_stats_t     stats{ };
@@ -146,9 +126,9 @@ namespace p2sr::cm {
 			chamber_pb( store, map.m_file, stats, pb );
 			row.m_has_pb   = pb != no_time;
 			row.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
-			format_or_none( pb, row.m_pb, sizeof( row.m_pb ) );
-			format_or_none( entry.m_world_record_ticks, row.m_world_record, sizeof( row.m_world_record ) );
-			row.m_has_gap = format_gap( pb, entry.m_world_record_ticks, row.m_gap, sizeof( row.m_gap ), row.m_gap_behind );
+			display::format_time( pb, row.m_pb, sizeof( row.m_pb ) );
+			display::format_time( entry.m_world_record_ticks, row.m_world_record, sizeof( row.m_world_record ) );
+			row.m_has_gap = display::format_gap( pb, entry.m_world_record_ticks, row.m_gap, sizeof( row.m_gap ), row.m_gap_behind );
 		}
 
 		return count;
@@ -225,8 +205,8 @@ namespace p2sr::cm {
 	void build_summary( const Store& store, std::size_t chapter, summary_t& summary ) {
 		summary = { };
 		if( chapter >= chapter_count ) {
-			copy_text( summary.m_sum, none_text );
-			copy_text( summary.m_completed, none_text );
+			copy_text( summary.m_sum, display::missing_text );
+			copy_text( summary.m_completed, display::missing_text );
 			return;
 		}
 
@@ -247,8 +227,8 @@ namespace p2sr::cm {
 		}
 
 		// a sum with a chamber missing would look like a time it isn't.
-		format_or_none( chambers > 0 && with_pb == chambers ? static_cast< std::int32_t >( sum ) : no_time, summary.m_sum, sizeof( summary.m_sum ) );
-		std::snprintf( summary.m_completed, sizeof( summary.m_completed ), "%u / %u", static_cast< unsigned >( with_pb ), static_cast< unsigned >( chambers ) );
+		display::format_time( chambers > 0 && with_pb == chambers ? static_cast< std::int32_t >( sum ) : no_time, summary.m_sum, sizeof( summary.m_sum ) );
+		display::format_count( with_pb, chambers, summary.m_completed, sizeof( summary.m_completed ) );
 	}
 
 	void build_detail( const Store& store, const attempts::SessionStats* session, bool practice, std::int32_t index, const board_source_t& board, detail_t& detail ) {
@@ -268,13 +248,10 @@ namespace p2sr::cm {
 		const board_entry_t entry = lookup( board, map.m_file );
 		detail.m_pb_source        = chamber_pb( store, map.m_file, stats, pb );
 		detail.m_has_pb           = pb != no_time;
-		format_or_none( pb, detail.m_pb, sizeof( detail.m_pb ) );
-		format_or_none( entry.m_world_record_ticks, detail.m_world_record, sizeof( detail.m_world_record ) );
-		detail.m_has_gap = format_gap( pb, entry.m_world_record_ticks, detail.m_gap, sizeof( detail.m_gap ), detail.m_gap_behind );
-		if( entry.m_rank > 0 )
-			std::snprintf( detail.m_rank, sizeof( detail.m_rank ), "#%d", static_cast< int >( entry.m_rank ) );
-		else
-			copy_text( detail.m_rank, none_text );
+		display::format_time( pb, detail.m_pb, sizeof( detail.m_pb ) );
+		display::format_time( entry.m_world_record_ticks, detail.m_world_record, sizeof( detail.m_world_record ) );
+		detail.m_has_gap = display::format_gap( pb, entry.m_world_record_ticks, detail.m_gap, sizeof( detail.m_gap ), detail.m_gap_behind );
+		display::format_rank( entry.m_rank, detail.m_rank, sizeof( detail.m_rank ) );
 		switch( detail.m_pb_source ) {
 		case pb_source_t::local:
 			copy_text( detail.m_pb_note, "Set with the client" );
@@ -299,7 +276,7 @@ namespace p2sr::cm {
 		for( std::size_t row = 0; row < detail.m_history_count; ++row ) {
 			history_row_t& out = detail.m_history[ row ];
 			timer::format_time( merged[ row ].m_ticks, out.m_time, sizeof( out.m_time ) );
-			demos::format_date( merged[ row ].m_set_at, out.m_date, sizeof( out.m_date ) );
+			display::format_date( merged[ row ].m_set_at, out.m_date, sizeof( out.m_date ) );
 			copy_text( out.m_source, source_text( merged[ row ] ) );
 		}
 
@@ -316,7 +293,7 @@ namespace p2sr::cm {
 			detail.m_bar_count = graph.m_count;
 
 			char median[ 16 ]{ };
-			format_or_none( graph.m_median_ticks, median, sizeof( median ) );
+			display::format_time( graph.m_median_ticks, median, sizeof( median ) );
 			std::snprintf( detail.m_median, sizeof( detail.m_median ), shows_pb ? "Median %s \xC2\xB7 highlighted bar is your PB" : "Median %s", median );
 		} else {
 			copy_text( detail.m_median, "Play the chamber to build history" );
@@ -332,7 +309,7 @@ namespace p2sr::cm {
 		char finished[ 32 ]{ };
 		char best[ 16 ]{ };
 		hud::format_finished( chamber->m_counts, finished, sizeof( finished ) );
-		format_or_none( chamber->m_best_ticks, best, sizeof( best ) );
+		display::format_time( chamber->m_best_ticks, best, sizeof( best ) );
 		std::snprintf( detail.m_session, sizeof( detail.m_session ), "This session %s \xC2\xB7 best %s", finished, best );
 
 		std::array< split_t, max_store_splits > splits{ };

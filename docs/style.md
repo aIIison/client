@@ -250,6 +250,48 @@ The public mod API is the one place we write C, not C++, because mods may use an
 - Every function and struct field has a `//` comment saying what it does, who owns memory,
   and which thread may call it. This header is the documentation mod authors read first.
 
+## UI
+Every screen shows the same kind of value the same way, and nothing pops. The components and
+tokens are in `src/ui/theme/README.md`.
+
+**Formats.** C++ formats values through `features/display_format.h` (`p2sr::display`), never
+with its own `snprintf`. Feature models fill their bound strings with it; the RML only shows them.
+- Times: `display::format_time` (`9.41`, `1:02.37`), and gaps `display::format_gap` (`+0.58`,
+  `-0.12`), coloured with `.behind` and `.ahead`.
+- A missing value is an em dash (`display::missing_text`), coloured with `.empty`. Never `-`,
+  `None`, `N/A` or an empty cell.
+- Chamber numbers have two digits: `01`. Ranks have a hash: `#12`. Counts of a whole have
+  spaced slashes: `7 / 12`.
+- Numbers and units have a space between them: `45 s`, `12 min`, `1 h 12 min`, `2.4 MB`.
+- Dates are `2026-11-30 14:05` (UTC). Recent times are relative: `just now`, `2 min ago`,
+  `3 h ago`, `yesterday`, `5 days ago`.
+
+**Text.** Titles, labels, buttons and settings are sentence case: "Challenge mode", "Personal
+best", "Gap to WR". Uppercase only comes from `.eyebrow` and the table heads. Spell a label out
+when it has room ("World record", not "WR"); keep short forms for table heads and the HUD. An
+empty state is one or two short sentences ending in a period, in `.empty-state`: "No demos yet.
+They are recorded while you play and show up here."
+
+**Components.** Use the theme's classes instead of a screen-local copy: `.text-field` (with
+`.number` for a short number) for every input, `.empty-state` for empty lists, `.button`,
+`.dropdown`, `.toggle`, `.segment`. Focus and open states use the shared focus ring `#5B9DFF`.
+A screen's own `<style>` only places things (width, margin, gap), it doesn't restyle a component.
+Sizes come from the theme's type scale (11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56 and
+its classes): screen titles are 26dp/600, section headings 22dp/600.
+
+**Motion.** Anything that appears, disappears, moves or changes colour fades or tweens.
+- Durations are 0.12 s (hover, focus, select, show and hide) and 0.2 s (toasts, larger panels),
+  always `quadratic-out`. Screens fade in and out the same 0.12 s.
+- Never show or hide with `data-if`, it can't transition. Bind `data-class-hidden="!shown"` on an
+  element with `.reveal` (overlays: fades in and out) or `.swap` (in-flow content: fades in, goes at
+  once so the layout doesn't hold a gap). `.appear` fades an element in when it is created.
+- Interactive components carry their own transitions in `components.rcss`; a screen that adds a
+  hover or selected state to its own element adds a 0.12 s `quadratic-out` transition with it.
+- HUD readouts (timer, splits, inputs, speed) change instantly: they are measurements.
+- Transitions run only while something changes. Never animate forever, and never animate
+  `width`, `height` or anything else that moves other elements (the toggle knob's `left` is fine:
+  it is absolutely placed).
+
 ## Performance
 - Know what runs per frame. On the frame path: no heap allocation, no locks the game thread can
   wait on, no disk, no string formatting unless the output is visible.

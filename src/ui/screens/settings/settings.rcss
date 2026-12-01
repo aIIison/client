@@ -24,10 +24,11 @@ body {
 	min-width: 0dp;
 }
 
+/* a screen's title: title-m, as on every other screen. */
 .settings-title {
 	flex-shrink: 0;
-	font-size: 32dp;
-	font-weight: 700;
+	font-size: 26dp;
+	font-weight: 600;
 	color: #FFFFFF;
 	margin-bottom: 16dp;
 }
@@ -46,6 +47,7 @@ body {
 	white-space: nowrap;
 	overflow: hidden;
 	tab-index: auto;
+	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 .nav-page {
@@ -53,7 +55,7 @@ body {
 	padding: 10dp 16dp;
 	border-radius: 10dp;
 	border: 1dp transparent;
-	font-size: 17dp;
+	font-size: 16dp;
 	font-weight: 600;
 	color: #C9CDD3;
 }
@@ -121,21 +123,14 @@ body {
 	padding-right: 12dp;
 }
 
-/* the bar's search field, on every page that searches its settings. */
-.text-field {
+/* a row's text field (the theme's .text-field), and the bar's search
+   field on every page that searches its settings. */
+.setting .text-field {
 	width: 240dp;
-	height: 36dp;
-	padding: 8dp 12dp;
-	box-sizing: border-box;
-	border-radius: 8dp;
-	border: 1dp #FFFFFF1F;
-	background-color: #15171B;
-	color: #ECEDEF;
-	font-size: 14dp;
 }
 
-.text-field:focus {
-	border-color: #5B9DFF;
+.setting .text-field.number {
+	width: 72dp;
 }
 
 .search {
@@ -146,8 +141,8 @@ body {
 /* the sub-section shown, over its rows; while searching, each sub-section
    with a match under a smaller heading. */
 .owner-heading {
-	font-size: 20dp;
-	font-weight: 700;
+	font-size: 22dp;
+	font-weight: 600;
 	color: #FFFFFF;
 	margin: 24dp 0dp 4dp 0dp;
 }
@@ -156,10 +151,9 @@ body {
 	margin: 16dp 0dp 4dp 4dp;
 }
 
-.settings-empty {
-	margin: 24dp 4dp;
-	font-size: 14dp;
-	color: #868C96;
+/* a page's empty list (the theme's .empty-state) under the bar. */
+.settings-list .empty-state {
+	padding: 24dp 4dp;
 }
 
 /* key binding, on every page that binds keys: a key row's button, and the

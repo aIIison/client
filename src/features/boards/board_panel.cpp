@@ -1,6 +1,6 @@
 #include "board_panel.h"
 
-#include "menu/menu_model.h"
+#include "display_format.h"
 #include "text.h"
 #include "ticks.h"
 #include "timer/timer.h"
@@ -173,7 +173,7 @@ namespace p2sr::boards {
 
 	void format_note( board_status_t status, leaderboard::source_t source, bool have_entries, std::int64_t age, char* buffer, std::size_t size ) noexcept {
 		char ago[ 32 ];
-		menu::format_ago( age, ago, sizeof( ago ) );
+		display::format_ago( age, ago, sizeof( ago ) );
 		switch( status ) {
 		case board_status_t::ok:
 			copy_text( buffer, size, source == leaderboard::source_t::old_boards ? "From board.portal2.sr" : "" );

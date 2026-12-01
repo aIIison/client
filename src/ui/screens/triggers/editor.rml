@@ -63,6 +63,7 @@
 			border-radius: 8dp;
 			font-size: 14dp;
 			color: #ECEDEF;
+			transition: background-color 0.12s quadratic-out;
 		}
 
 		.rule:hover {
@@ -91,18 +92,6 @@
 
 		.text-field {
 			flex: 1 1 auto;
-			height: 34dp;
-			padding: 8dp 12dp;
-			box-sizing: border-box;
-			border-radius: 8dp;
-			border: 1dp #FFFFFF1F;
-			background-color: #15171B;
-			color: #ECEDEF;
-			font-size: 14dp;
-		}
-
-		.text-field:focus {
-			border-color: #5B9DFF;
 		}
 
 		.controls {
@@ -124,6 +113,7 @@
 			flex-direction: column;
 			padding: 6dp 10dp;
 			border-radius: 8dp;
+			transition: background-color 0.12s quadratic-out;
 		}
 
 		.input:hover {
@@ -172,7 +162,7 @@
 				<div class="button small" data-class-disabled="!has_selection" data-event-click="remove()">Remove</div>
 			</div>
 
-			<div class="column" data-if="has_selection">
+			<div class="column swap" data-class-hidden="!has_selection">
 				<div class="section">SELECTED · {{ selected_kind }}</div>
 				<div class="controls">
 					<input type="text" class="text-field" data-attr-value="selected_name" data-event-change="rename(ev.value)"/>
@@ -184,7 +174,7 @@
 						<div class="segment" data-class-selected="selected_action == 4" data-event-click="action(4)">Stop</div>
 					</div>
 				</div>
-				<div class="controls" data-if="selected_zone">
+				<div class="controls swap" data-class-hidden="!selected_zone">
 					<div class="button small" data-event-click="rotate(-1)">Turn left</div>
 					<div class="button small" data-event-click="rotate(1)">Turn right</div>
 					<span class="caption text-3">Drag a face's handle in the world to resize, the centre to move.</span>

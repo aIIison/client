@@ -88,6 +88,9 @@ namespace p2sr::sandbox {
 		std::string                                          m_console_state;  // --console [output|complete|search|select|drag]
 		bool                                                 m_cm_finish{ };
 		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest]
+		std::string                                          m_mid;              // --mid dropdown|toast|hover: what changes just before --screenshot
+		std::int32_t                                         m_mid_x{ };         // --mid hover X Y: where the mouse moves, in pixels
+		std::int32_t                                         m_mid_y{ };
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -151,6 +154,9 @@ namespace p2sr::sandbox {
 		// of the list; false when there is none by that name.
 		bool show_settings( const std::string& name, std::int32_t subsection );
 
+		// --mid: opens the dropdown, adds a toast or moves the mouse, once.
+		void start_mid( );
+
 		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
 		// a frame count and a list.
 		Ui                m_ui;
@@ -159,6 +165,9 @@ namespace p2sr::sandbox {
 		std::int32_t      m_frames{ };
 		row_t             m_rows[ 3 ]{ { "Portal Gun", 1, true }, { "Smooth Jazz", 2, false }, { "Cube Momentum", 3, true } };
 		const std::size_t m_row_count{ 3 };
+
+		// --mid: when its change was made, for the picture's report.
+		double m_mid_at{ -1.0 };
 
 		// --hud: the in-run HUD over a sample run instead of a document.
 		Config        m_hud_config;

@@ -195,7 +195,7 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_start_event_t{ 200 } );
 			events.dispatch( cm_timer_stop_event_t{ 800, 600, true } );
 			cm::build_detail( store.m_store, &session, false, 1, { nullptr, nullptr, nullptr }, detail );
-			const bool played = text_is( detail.m_session, "This session 1/2 \xC2\xB7 50% \xC2\xB7 best 10.00" ) && text_is( detail.m_rank, dash ) &&
+			const bool played = text_is( detail.m_session, "This session 1 / 2 \xC2\xB7 50% \xC2\xB7 best 10.00" ) && text_is( detail.m_rank, dash ) &&
 			                    text_is( detail.m_gap, dash ) && !detail.m_has_gap;
 
 			// a chamber never played, and no chamber.
