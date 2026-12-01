@@ -2,36 +2,43 @@
 
 #include "console.h"
 #include "fixes_signatures.h"
-#include "os.h"
 
-#include <cstring>
-#include <limits>
+#include <cstdio>
 
 namespace p2sr {
 
-	namespace {
-		// Steamworks' EResult for a successful call.
-		constexpr std::int32_t steam_result_ok{ 1 };
+	UgcDownloadGuard*                              UgcDownloadGuard::m_instance{ };
+	std::atomic< UgcDownloadGuard::update_fn_t >   UgcDownloadGuard::m_update_original{ };
+	std::atomic< UgcDownloadGuard::finished_fn_t > UgcDownloadGuard::m_finished_original{ };
+
+	ugc_guard_mode_t ugc_guard_mode( bool update_hooked, bool finished_hooked ) noexcept {
+		if( update_hooked )
+			return ugc_guard_mode_t::paused;
+		if( finished_hooked )
+			return ugc_guard_mode_t::dropped;
+
+		return ugc_guard_mode_t::off;
 	}
 
-	UgcDownloadGuard*                                UgcDownloadGuard::m_instance{ };
-	std::atomic< UgcDownloadGuard::downloaded_fn_t > UgcDownloadGuard::m_original{ };
+	bool ugc_drop_finished( ugc_guard_mode_t mode, bool enabled, bool io_failure ) noexcept {
+		return mode == ugc_guard_mode_t::dropped && enabled && !io_failure;
+	}
 
-	bool ugc_download_fits( std::uint64_t size ) noexcept {
-		const std::uint64_t block = size + ugc_download_headroom;
-		if( block > ( std::numeric_limits< std::size_t >::max )( ) )
-			return false;
+	void ugc_guard_status( ugc_guard_mode_t mode, std::uint32_t dropped, char* out, std::size_t size ) noexcept {
+		if( !out || !size )
+			return;
 
-		void* held[ ugc_download_blocks ]{ };
-		bool  fits = true;
-		for( std::size_t index = 0; index < ugc_download_blocks && fits; ++index ) {
-			held[ index ] = os::allocate_pages( static_cast< std::size_t >( block ), os::protection_t::none );
-			fits          = held[ index ] != nullptr;
+		switch( mode ) {
+		case ugc_guard_mode_t::paused:
+			std::snprintf( out, size, "workshop sync paused, nothing downloads" );
+			break;
+		case ugc_guard_mode_t::dropped:
+			std::snprintf( out, size, "fallback, %u finished downloads dropped unread", dropped );
+			break;
+		default:
+			out[ 0 ] = '\0';
+			break;
 		}
-		for( void* pages : held )
-			os::free_pages( pages, static_cast< std::size_t >( block ) );
-
-		return fits;
 	}
 
 	UgcDownloadGuard::~UgcDownloadGuard( ) {
@@ -40,55 +47,67 @@ namespace p2sr {
 
 	bool UgcDownloadGuard::install( const portal2_modules_t& modules ) {
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || installed( ) || !modules.m_client || !game || !game->ugc_download_finished )
+		if( m_instance || installed( ) || !modules.m_client || !game )
 			return false;
 
-		const Address handler = modules.m_client.find( game->ugc_download_finished );
-		if( !handler )
-			return false;
-
-		m_result_offset = game->ugc_download_result;
-		m_size_offset   = game->ugc_download_size;
-		m_name_offset   = game->ugc_download_name;
 		m_dropped.store( 0, std::memory_order_relaxed );
-		m_instance = this;
-		if( !m_downloaded.install( handler.as< void* >( ), game->ugc_download_finished_prologue, reinterpret_cast< void* >( &Downloaded ) ) ) {
-			m_instance = nullptr;
-			return false;
+		m_paused_logged = false;
+		m_instance      = this;
+
+		const Address update = game->ugc_workshop_update ? modules.m_client.find( game->ugc_workshop_update ) : Address{ };
+		if( update && m_update.install( update.as< void* >( ), game->ugc_workshop_update_prologue, reinterpret_cast< void* >( &Update ) ) ) {
+			m_update_original.store( reinterpret_cast< update_fn_t >( m_update.trampoline( ) ), std::memory_order_release );
+			return true;
 		}
-		m_original.store( reinterpret_cast< downloaded_fn_t >( m_downloaded.trampoline( ) ), std::memory_order_release );
-		return true;
+
+		// fail closed: without the update, Steam still fetches each file, but
+		// the game never reads one.
+		const Address finished = game->ugc_download_finished ? modules.m_client.find( game->ugc_download_finished ) : Address{ };
+		if( finished && m_finished.install( finished.as< void* >( ), game->ugc_download_finished_prologue, reinterpret_cast< void* >( &Finished ) ) ) {
+			m_finished_original.store( reinterpret_cast< finished_fn_t >( m_finished.trampoline( ) ), std::memory_order_release );
+			return true;
+		}
+
+		m_instance = nullptr;
+		return false;
 	}
 
 	void UgcDownloadGuard::remove( ) {
-		if( m_downloaded.remove( ) )
-			m_original.store( nullptr, std::memory_order_release );
+		if( m_update.remove( ) )
+			m_update_original.store( nullptr, std::memory_order_release );
+		if( m_finished.remove( ) )
+			m_finished_original.store( nullptr, std::memory_order_release );
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK UgcDownloadGuard::Downloaded( void* request P2SR_EDX, const void* result, bool io_failure ) {
-		const downloaded_fn_t original = m_original.load( std::memory_order_acquire );
+	void P2SR_THISCALL_HOOK UgcDownloadGuard::Update( void* manager P2SR_EDX ) {
+		// held: the queued requests wait, and Steam is asked for nothing.
+		UgcDownloadGuard* guard = m_instance;
+		if( guard && guard->m_enabled.load( std::memory_order_relaxed ) ) {
+			if( !guard->m_paused_logged ) {
+				console_print( "[p2sr] ugc_download_guard: the game's workshop sync is paused; workshop maps don't download while the client runs\n" );
+				guard->m_paused_logged = true;
+			}
+			return;
+		}
+
+		if( const update_fn_t original = m_update_original.load( std::memory_order_acquire ) )
+			original( manager );
+	}
+
+	void P2SR_THISCALL_HOOK UgcDownloadGuard::Finished( void* request P2SR_EDX, const void* result, bool io_failure ) {
+		const finished_fn_t original = m_finished_original.load( std::memory_order_acquire );
 		if( !original )
 			return;
 
-		// the handler itself turns away a failed call or a size of 0 or less;
-		// only a download it would read is checked.
+		// the handler's own failure path: it logs its download error, drops
+		// the request and reads nothing.
 		UgcDownloadGuard* guard = m_instance;
-		if( guard && result && !io_failure && guard->m_enabled.load( std::memory_order_relaxed ) ) {
-			const auto*  bytes = static_cast< const std::uint8_t* >( result );
-			std::int32_t code{ };
-			std::int32_t size{ };
-			std::memcpy( &code, bytes + guard->m_result_offset, sizeof( code ) );
-			std::memcpy( &size, bytes + guard->m_size_offset, sizeof( size ) );
-			if( code == steam_result_ok && size > 0 && !ugc_download_fits( static_cast< std::uint64_t >( size ) ) ) {
-				guard->m_dropped.fetch_add( 1, std::memory_order_relaxed );
-				char name[ 64 ]{ };
-				std::memcpy( name, bytes + guard->m_name_offset, sizeof( name ) - 1 );
-				console_print( "[p2sr] ugc_download_guard: a %d-byte workshop download (%s) doesn't fit in the game's memory now; handed to the game as failed instead of stopping the game\n",
-				               size, name );
-				io_failure = true;
-			}
+		if( guard && ugc_drop_finished( guard->mode( ), guard->m_enabled.load( std::memory_order_relaxed ), io_failure ) ) {
+			guard->m_dropped.fetch_add( 1, std::memory_order_relaxed );
+			console_print( "[p2sr] ugc_download_guard: dropped a finished workshop download unread; workshop maps are paused while the client runs\n" );
+			io_failure = true;
 		}
 
 		original( request, result, io_failure );

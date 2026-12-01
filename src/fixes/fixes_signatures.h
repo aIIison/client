@@ -250,17 +250,16 @@ namespace p2sr::game {
 		std::ptrdiff_t bit_read_next{ };
 		std::ptrdiff_t bit_read_end{ };
 
-		// ugc_download_guard (#193, docs/re/steam_ugc.md): the stock game's
-		// handler of a finished UGC download (its UGC file request's Steam
-		// call result), detoured at its prologue, and three fields of the
-		// call result it is given (Steamworks' public
-		// RemoteStorageDownloadUGCResult_t): the result code, the file's
-		// size in bytes and its file name.
-		const char*    ugc_download_finished{ };
-		std::size_t    ugc_download_finished_prologue{ };
-		std::ptrdiff_t ugc_download_result{ };
-		std::ptrdiff_t ugc_download_size{ };
-		std::ptrdiff_t ugc_download_name{ };
+		// ugc_download_guard (#193, #382, docs/re/steam_ugc.md): the stock
+		// game's workshop sync, detoured at a prologue. the workshop
+		// manager's per-frame update, which runs its file request manager
+		// (every download) and its query queue (every details query); and a
+		// file request's handler of a finished download, the fallback when
+		// the update isn't found.
+		const char* ugc_workshop_update{ };
+		std::size_t ugc_workshop_update_prologue{ };
+		const char* ugc_download_finished{ };
+		std::size_t ugc_download_finished_prologue{ };
 	};
 
 	// CClientShadow entry size. compile-time because the shadow cache stores
