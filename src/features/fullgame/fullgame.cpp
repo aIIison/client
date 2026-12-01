@@ -180,12 +180,12 @@ namespace p2sr::fullgame {
 			};
 			offer_categories( false );
 			m_category_setting     = setting( { category_setting, "client", "Fullgame", "Category", "The category runs are timed and kept under.", setting_type_t::choice, 0.0,
-			                                    0.0, 0.0, default_category, false, category_choices.data( ), category_choices.size( ) } );
+			                                    0.0, 0.0, default_category, category_choices.data( ), category_choices.size( ) } );
 			m_chapters_setting     = setting( { chapter_splits_setting, "client", "Fullgame", "Split per chapter", "Splits once per chapter instead of on every map change.",
-			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			m_experimental_setting = setting( { experimental_setting, "client", "Fullgame", "Experimental categories",
 			                                    "Adds Single Player SLA to the categories. Menuing is timed there, and the client's own menu makes those times differ from the stock game's.",
-			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+			                                    setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			m_listening            = config->add_listener( &on_setting, this );
 		}
 		read_settings( );

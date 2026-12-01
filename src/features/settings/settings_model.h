@@ -21,11 +21,10 @@ namespace p2sr::settings {
 
 	// one row as RML binds it (plain fields, fixed buffers).
 	struct row_t {
-		std::int32_t m_id;    // the setting id; -1 for headings
-		std::int32_t m_kind;  // row_kind_t
-		std::int32_t m_type;  // setting_type_t, settings only
-		bool         m_on;    // a toggle's value
-		bool         m_per_profile;
+		std::int32_t m_id;         // the setting id; -1 for headings
+		std::int32_t m_kind;       // row_kind_t
+		std::int32_t m_type;       // setting_type_t, settings only
+		bool         m_on;         // a toggle's value
 		bool         m_capturing;  // a key row waiting for a key
 		bool         m_conflict;   // a key row sharing its key with another
 		bool         m_locked;     // its row state locks it (set_row_state): shown greyed, edits refused
@@ -115,8 +114,6 @@ namespace p2sr::settings {
 
 		// unbind a key setting.
 		bool clear_key( setting_id_t setting );
-
-		void set_profile( config_profile_t profile );
 
 		const row_t* rows( ) const noexcept {
 			return m_rows.data( );

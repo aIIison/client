@@ -11,7 +11,7 @@ namespace p2sr::sandbox {
 
 	bool SamplePractice::start( const std::string& badge ) {
 		// the screen opens where the last practice map was: Fizzler Intro.
-		const setting_id_t last = m_config.add( { practice::PracticeScreen::last_map_setting, "client", "Practice", "Last practice map", "", setting_type_t::text, 0.0, 0.0, 0.0, "", false } );
+		const setting_id_t last = m_config.add( { practice::PracticeScreen::last_map_setting, "client", "Practice", "Last practice map", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 		m_config.set_text( last, "sp_a2_fizzler_intro" );
 
 		practice::PracticeScreen::sources_t sources{ };

@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-01 · maintainer · Settings are the same in every game mode
+**Decision:** global settings don't change with the game mode, so setting profiles (challenge
+mode, fullgame, practice) are removed, along with the Settings screen's profile selector. What
+does differ by mode is the HUD, and that is handled by per-mode HUD layouts that are picked
+automatically ([#336](https://github.com/aIIison/client/issues/336)).
+**Means:** [#337](https://github.com/aIIison/client/issues/337), an approved contract change:
+`core/config.h` loses `config_profile_t`, `Config::profile( )` / `set_profile( )` and
+`setting_info_t::m_per_profile`, and every setting keeps one value. The config file goes to
+version 2 without sections; a version 1 file still loads, taking each setting's challenge mode
+value and ignoring the other profiles. The mod API keeps `p2sr_setting_info_t::m_per_profile`
+for its layout but ignores it (docs/modding.md). docs/contracts.md and docs/plan.md match.
+
 ### 2026-12-01 · maintainer · The loading screen doesn't wait for the game thread
 **Decision:** the client's loading screen should keep drawing on its own while the game thread is
 busy loading, so the stock loading screen is never visible, not even briefly on a restart, and

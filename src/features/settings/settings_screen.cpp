@@ -15,7 +15,6 @@ namespace p2sr::settings {
 		    { "kind", ui_value_t::integer, offsetof( row_t, m_kind ), 0 },
 		    { "type", ui_value_t::integer, offsetof( row_t, m_type ), 0 },
 		    { "on", ui_value_t::toggle, offsetof( row_t, m_on ), 0 },
-		    { "per_profile", ui_value_t::toggle, offsetof( row_t, m_per_profile ), 0 },
 		    { "capturing", ui_value_t::toggle, offsetof( row_t, m_capturing ), 0 },
 		    { "conflict", ui_value_t::toggle, offsetof( row_t, m_conflict ), 0 },
 		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
@@ -64,7 +63,6 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::publish( ) {
-		m_profile   = static_cast< std::int32_t >( m_config.profile( ) );
 		m_section   = m_model.selected( );
 		m_capturing = m_model.capturing( );
 		copy_text( m_query, m_model.query( ) );
@@ -73,7 +71,6 @@ namespace p2sr::settings {
 		m_ui.dirty( m_handle, "sections" );
 		m_ui.dirty( m_handle, "section" );
 		m_ui.dirty( m_handle, "query" );
-		m_ui.dirty( m_handle, "profile" );
 		m_ui.dirty( m_handle, "capturing" );
 		publish_navigation( );
 	}
@@ -194,7 +191,7 @@ namespace p2sr::settings {
 		             m_ui.bind_list( m_handle, "sections", section_fields, sizeof( section_fields ) / sizeof( section_fields[ 0 ] ), m_model.sections( ), sizeof( section_t ),
 		                             m_model.section_count( ) ) &&
 		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
-		             m_ui.bind_integer( m_handle, "profile", &m_profile ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
+		             m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
 		             m_ui.bind_toggle( m_handle, "hud_layout", &m_has_hud_layout ) &&
 		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown );
 
@@ -272,14 +269,6 @@ namespace p2sr::settings {
 				screen->publish( );
 			} else {
 				screen->close( );
-			}
-		} );
-		event( "profile", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t profile{ };
-			if( argument_number( arguments, count, profile ) && profile >= 0 && profile < static_cast< std::int32_t >( config_profile_count ) ) {
-				screen->m_model.set_profile( static_cast< config_profile_t >( profile ) );
-				screen->publish( );
 			}
 		} );
 		event( "close", []( void* context, const char* const*, std::size_t ) {

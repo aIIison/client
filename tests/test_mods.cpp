@@ -357,7 +357,8 @@ namespace p2sr::tests {
 			}
 
 			// every API call during init answered as the header says, and
-			// registrations carry the mod id.
+			// registrations carry the mod id. jumps sets m_per_profile, which
+			// is ignored: it registers as one value like any setting.
 			const setting_id_t jumps = config.find( "test_mod_jumps" );
 			const bool         init  = stored( store, "init_failures" ) == "0" && console.m_commands.count( "test_mod_count" ) == 1 && console.m_cvars[ "test_mod_speed" ] == "7" &&
 			                  jumps != invalid_setting && config.integer( jumps ) == 5 && std::strcmp( config.info( jumps )->m_owner, "test_mod" ) == 0 && stored( store, "hello" ) == "world" &&
@@ -548,7 +549,7 @@ namespace p2sr::tests {
 			loader.stop( );
 
 			// the settings list leaves out the mod switches: one section, one setting.
-			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr, false } );
+			config.add( { "timer_visible", "client", "Timer", "Show the timer", "Shows the timer.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 			settings::SettingsModel list( config );
 			list.rebuild( );
 			bool hidden = *list.section_count( ) == 1 && *list.row_count( ) == 2;

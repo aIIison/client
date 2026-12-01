@@ -452,7 +452,7 @@ typedef struct p2sr_setting_info_t {
 	double              m_minimum;       // integer and decimal only
 	double              m_maximum;       // integer and decimal only
 	const char*         m_default_text;  // text default; null means empty
-	p2sr_bool_t         m_per_profile;   // one value per profile (challenge mode, fullgame, practice)
+	p2sr_bool_t         m_per_profile;   // ignored: kept for the struct's layout; every setting has one value
 } p2sr_setting_info_t;
 
 // a full-window screen: an RML document the player opens from the Mods

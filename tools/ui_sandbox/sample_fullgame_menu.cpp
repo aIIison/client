@@ -91,8 +91,8 @@ namespace p2sr::sandbox {
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 
 		// the fullgame timer's settings, as the client has them.
-		m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category, false } );
-		m_config.add( { fullgame::experimental_setting, "client", "Fullgame", "Experimental categories", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr, false } );
+		m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0, 0.0, 0.0, fullgame::default_category } );
+		m_config.add( { fullgame::experimental_setting, "client", "Fullgame", "Experimental categories", "", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 
 		fullgame::FullgameScreen::sources_t sources{ };
 		sources.m_ui      = &m_ui;
