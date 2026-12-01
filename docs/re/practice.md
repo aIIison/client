@@ -51,7 +51,30 @@ unavailable and there's no player-only fallback.
   That affects every other file the game writes in that window, and saves can be written on a
   thread (`save_async`). Neither can be made safe from the evidence here.
 - **Result.** The `savestates` row stays unavailable in `p2sr_status` (fail closed).
-  Follow-up: the issue linked from the PR.
+  Follow-up: #208.
+- **Tried in the game (#208, Windows, a hidden test copy).** A temporary debug command put a
+  folder at the head of `DEFAULT_WRITE_PATH` (`IFileSystem::AddSearchPath`, slot 10, add type
+  0), ran `save p2sr_ss1` through `IVEngineClient::ExecuteClientCmd` with `save_async 0`, and
+  took the folder off again (`RemoveSearchPath`, slot 11) right after the call returned:
+  - the command returned before anything was saved: the engine writes the save later in the
+    frame, so the `.sav` landed in the game's own write path. A plain `load p2sr_ss1` afterwards
+    found it there (`Loading game from SAVE\<steamid>\p2sr_ss1.sav`) and restored the saved
+    position;
+  - the only file in the redirected folder afterwards was the game's `console.log`, written
+    during that short window.
+  So a write-path redirect around the command is unsafe twice over: it would have to stay in
+  place until the deferred save ran, and anything else the game writes in that time goes there
+  too. That rules out the search-path approach.
+- **What could work instead.** Redirect by file, not by path: a hook on the file system's open
+  (and its size, exists, rename and remove calls, which the save and load use on the same
+  names) that rewrites only `//DEFAULT_WRITE_PATH/SAVE/<steamid>/p2sr_savestate_*` to the same
+  name under `<user data>/savestates/`, and passes every other name through untouched. The
+  level state files a save packs (`<map>.hl1` to `.hl3`) would still be written in the game's
+  `SAVE` folder as every save writes them; only the savestate `.sav` and its screenshot would
+  live in the user data. That needs the `IBaseFileSystem` slots on both OSes, a check of every
+  name the save and load paths open, and an in-game run that lists the game folder before and
+  after. It is a design change for the maintainer to confirm first (a process-wide hook on file
+  opens), so #208 stays open.
 - **Evidence (REA, Ghidra 12.1.2):** the string `ev_bb8a4db47a63`, and the save directory
   function's pseudocode `ev_9fa4b186027b`.
 - **Confidence:** observed on Windows. Not checked on Linux.
