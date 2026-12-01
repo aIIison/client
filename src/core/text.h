@@ -4,6 +4,7 @@
 #include <clocale>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -231,6 +232,43 @@ namespace p2sr {
 			return false;
 
 		value = parsed;
+		return true;
+	}
+
+	// a whole number, optionally negative, in a 32 bit range. a fraction
+	// is allowed and dropped ("3.000000", which RmlUi hands over for
+	// integers). false, leaving value as it was, for anything else: empty
+	// text, spaces, signs other than '-', trailing text or an overflow.
+	inline bool parse_whole( const char* text, std::int32_t& value ) noexcept {
+		if( !text )
+			return false;
+
+		const bool negative = *text == '-';
+		if( negative )
+			++text;
+		if( *text < '0' || *text > '9' )
+			return false;
+
+		std::int64_t parsed{ };
+		for( ; *text >= '0' && *text <= '9'; ++text ) {
+			parsed = parsed * 10 + ( *text - '0' );
+			if( parsed > 2147483648 )
+				return false;
+		}
+
+		if( *text == '.' ) {
+			for( ++text; *text >= '0' && *text <= '9'; ++text ) {
+			}
+		}
+		if( *text != '\0' )
+			return false;
+
+		if( negative )
+			parsed = -parsed;
+		if( parsed > 2147483647 )
+			return false;
+
+		value = static_cast< std::int32_t >( parsed );
 		return true;
 	}
 

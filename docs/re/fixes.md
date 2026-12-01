@@ -1392,6 +1392,48 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
+### materials_force_single_threaded
+
+- **Module:** `bin/materialsystem.dll` (SHA-256 above); Linux: none yet.
+- **Function:** CMaterialSystem::ForceSingleThreaded (RVA `0xd360`, not a vtable entry), named by its
+  `Error( "Can't force single thread from within thread!\n" )` and `Warning( "Forcing queued mode off!\n" )`
+  strings. It waits for `m_pActiveAsyncJob` (+0x2bbc) only while the job's status (+0xc) is 1, 2 or 4,
+  sets the TLS render context to the hardware context (+0x22f4), runs `EndQueue( true )` and then
+  `Shutdown` on the two embedded queued contexts (+0x2534, stride 0x2b8) only, and sets the thread mode
+  (+0x2aa8) to 0 and `m_bForceSingleThreaded` (+0x2bb4). The frame-queue ring detours it to drain first
+  (#201).
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` / `QueuedFrames::ForceSingleThreaded` (#201).
+- **Signature (Windows):** `57 8B F9 FF 15 ? ? ? ? 84 C0 75 0E 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 8B 07 8B 50 38 8B CF FF D2 85 C0 0F 84 ? ? ? ? 8B 8F BC 2B 00 00`;
+  `materials_force_single_threaded_prologue` = 9: `push edi; mov edi, ecx; call [ThreadInMainThread]`,
+  three whole instructions with no relative operand, so the detour can move them.
+- **Signature (Linux):** none yet, task 3.9 (the ring itself is Windows-only so far).
+- **Matches:** exactly one in the module (counted over the whole mapped image of the hash above; the
+  prefix without the `8B 8F BC 2B 00 00` tail is unique too). `Module::find` enforces it at runtime.
+- **Callers:** direct calls only, from CMaterialSystem vtable slots 19 (the per-frame config update
+  EndFrame calls, through slot 20's config override when a change needs it), 20, 30, 79, 80 and 135
+  (the function with the "Allow Threading" / "Disallow Threading" strings). A test build that printed
+  the return address showed `save` and `load` reaching it from slot 135, between frames, with the ring
+  active; after a load the config update (slot 19) reached it with the ring active too.
+- **How found:** crash dumps of #201 (worker thread, `CallQueued` loop at RVA `0x23ee0` calling
+  CMemberFunctor0's run at `0x13e90`, which jumps through the vcall thunk at `0xcfc0` on an object with a
+  null or garbage vtable) all replayed the ring's private (heap) context. The member pointer `0xcfc0` is
+  queued only by `CCallQueueExternal` (vtable `0x1009ac5c`, the context's `GetCallQueue` queue) and by a
+  call on the hardware context. Following who replays or shuts down the engine's queued contexts outside
+  EndFrame (callers of EndQueue `0x25080` and Shutdown `0x235f0`) led here.
+- **Evidence:** REA (Ghidra 12.1.2) on the hash above: pseudocode of `0x1000d360`
+  `ev_2152b8c576bc44ac3c1d48af0e35a85dc3486ddcf083ce2d027967a41ed239b0`, of EndFrame `0x10012a70`
+  `ev_4954f070ccc648a745b6829aab98033ad67dd0175e9a59437f9e59cd6512c077` (it reads the thread mode only
+  after the slot-19 hook, so a mode switch there skips the flip), of the config override `0x100113a0`
+  `ev_7453f6d7d02f2378a21c43d395ad25a7fc9b364fe2e42be98fae5738c3344c07`, of BeginQueue `0x100236a0`
+  `ev_8f65d72f873ee19331e4d313d84fec184614732078d4bd5f11a9cd06ecb6a725` (it copies state and never clears
+  the call queue); xrefs to the thunk `0x1000cfc0` `ev_064b8df68c8e20cf32afce00aeb739077f1a056eb09618390bebaf14e22f7f27`.
+  Runtime: an instrumented build logged every drain the force caused (16 in 4 runs of the #201 repro): the
+  one run that crashed was the only one where the private context was recording when it ran.
+- **Confidence:** `observed` (static analysis of the shipped binary, and the in-game runs above).
+- **Status:** `verified` in the client (REA and the #201 game runs).
+- **Risks:** a game update moves it; the ring then fails closed (it doesn't install without the detour)
+  and is listed in `p2sr_status`.
+
 ### thread_module
 
 - **Module:** `kernel32.dll` (Windows); Linux: none yet.

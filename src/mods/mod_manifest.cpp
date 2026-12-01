@@ -6,6 +6,10 @@
 #include <cstring>
 
 namespace p2sr::mods {
+	const char* current_platform( ) noexcept {
+		return P2SR_MOD_PLATFORM;
+	}
+
 	namespace {
 		// whole numbers without leading zeros, separated by dots.
 		bool numbers( const std::string& text, std::size_t count, std::size_t& consumed ) {

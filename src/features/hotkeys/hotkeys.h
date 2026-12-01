@@ -50,6 +50,12 @@ namespace p2sr::hotkeys {
 		// UiBackend's key listener: RmlUi's key identifier to the engine's code.
 		static bool on_ui_key( void* context, std::int32_t ui_key, bool down );
 
+		// forgets which keys are down, for when their releases can't arrive
+		// (a map load): the next press runs its action again.
+		void release_all( ) noexcept {
+			m_held = { };
+		}
+
 	private:
 		struct binding_t {
 			setting_id_t m_setting{ invalid_setting };

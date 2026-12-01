@@ -30,8 +30,8 @@ New-Item -ItemType Directory -Force (Split-Path $Output) | Out-Null
 
 Copy-Item -LiteralPath (Join-Path $BuildDirectory $boot) -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $BuildDirectory $core) -Destination $stage -Force
-# the UI and the base trigger sets sit next to the core.
-foreach ($folder in 'ui', 'triggers') {
+# the UI, the base trigger sets and the first-party mods (#174) sit next to the core.
+foreach ($folder in 'ui', 'triggers', 'mods') {
     $source = Join-Path $BuildDirectory $folder
     if (-not (Test-Path -LiteralPath $source)) { throw "$folder was not found in $BuildDirectory; run scripts/build.ps1 first." }
     Copy-Item -LiteralPath $source -Destination (Join-Path $stage $folder) -Recurse -Force
@@ -46,7 +46,7 @@ Compress-Archive -LiteralPath $stageItems -DestinationPath $Output -Force
 $hash = (Get-FileHash -LiteralPath $Output -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $(Split-Path -Leaf $Output)" | Set-Content -LiteralPath "$Output.sha256" -Encoding ascii
 Write-Host "Packaged $Output"
-Write-Host "Layout: $boot, $core, ui/, triggers/, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"
+Write-Host "Layout: $boot, $core, ui/, triggers/, mods/, README.md, LICENSE.txt, THIRD_PARTY_NOTICES.md"
 
 # the mod SDK: sdk/, the MIT-licensed example mods and the mod docs, in the
 # repository's layout so the examples' CMake finds sdk/ and the docs' links work.

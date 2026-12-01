@@ -3,6 +3,8 @@
 #include "events.h"
 #include "game_state.h"
 #include "store.h"
+#include "ticks.h"
+#include "world_draw.h"
 
 #include <atomic>
 #include <condition_variable>
@@ -21,7 +23,8 @@ namespace p2sr::timer {
 // the PB ghost (task 3.4): the local player's position and angles are
 // recorded every tick of a challenge mode attempt; the PB attempt's recording
 // becomes that chamber's ghost and replays during later attempts, in step
-// with the attempt's tick, through a draw callback. Files live in
+// with the attempt's tick, as a player-sized box with a line along its view
+// in WorldDraw's ghost layer. Files live in
 // <user data>/ghosts/ and are read and written on a worker; recording and
 // replay run on the game thread and never allocate.
 namespace p2sr::ghost {
@@ -50,7 +53,7 @@ namespace p2sr::ghost {
 		ghost_source_t m_source{ ghost_source_t::attempt };
 		char           m_map[ max_store_map ]{ };
 		char           m_category[ max_store_category ]{ };
-		float          m_interval_per_tick{ 1.0f / 60.0f };
+		float          m_interval_per_tick{ default_interval_per_tick };
 		std::int32_t   m_ticks{ };  // the attempt's final time
 	};
 
@@ -87,16 +90,16 @@ namespace p2sr::ghost {
 
 	// ---- the feature --------------------------------------------------------------
 
-	// draws the ghost: a shape at a position, facing angles. #91 (3.0)
-	// provides it; until then the client passes null and nothing is drawn.
-	using draw_fn_t = void ( * )( void* context, const vector_t& position, const vector_t& angles );
+	// the ghost's shapes at a position (the player's origin, at the feet),
+	// facing angles: a box the size of the standing player and a line from
+	// its eyes along the view. into the ghost layer only.
+	void draw_ghost( WorldDraw& draw, const vector_t& position, const vector_t& angles ) noexcept;
 
 	struct ghost_sources_t {
 		Events*             m_events;
 		const timer::Timer* m_timer;  // whether a finished attempt became a PB
 		const char*         m_user_data;
-		draw_fn_t           m_draw;  // null: nothing is drawn yet
-		void*               m_draw_context;
+		WorldDraw*          m_draw;  // null: recorded and replayed, never drawn (no UI)
 	};
 
 	class Ghost {
@@ -162,6 +165,7 @@ namespace p2sr::ghost {
 		void post( job_t&& job );
 		void take_loaded( );
 		void frame( const game_state_t& state );
+		void hide( ) noexcept;
 
 		std::atomic_bool m_enabled{ };
 		ghost_sources_t  m_sources{ };
@@ -175,7 +179,7 @@ namespace p2sr::ghost {
 		bool                    m_practice_mode{ };  // the mode right now is practice
 		std::int32_t            m_start_tick{ };
 		char                    m_map[ max_store_map ]{ };
-		float                   m_interval{ 1.0f / 60.0f };
+		float                   m_interval{ default_interval_per_tick };
 
 		// the chamber's ghost, replayed while an attempt runs; reserved at install.
 		std::vector< sample_t > m_ghost;
@@ -183,6 +187,7 @@ namespace p2sr::ghost {
 		bool                    m_ghost_ready{ };
 		std::size_t             m_cursor{ };
 		std::uint32_t           m_drawn{ };
+		bool                    m_shown{ };           // the ghost layer holds our shapes
 		char                    m_problem[ 160 ]{ };  // the last load or write failure
 
 		// the file worker: one job at a time, in order.

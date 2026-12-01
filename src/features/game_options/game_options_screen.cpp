@@ -198,8 +198,6 @@ namespace p2sr::game_options {
 			return;
 
 		m_capturing = m_model.capturing( );
-		for( std::size_t page = 0; page < page_count; ++page )
-			m_settings->set_page_subtitle( page_ids[ page ], m_model.summary( static_cast< page_t >( page ) ) );
 		m_ui->dirty_all( m_handle );
 	}
 

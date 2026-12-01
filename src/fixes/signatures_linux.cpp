@@ -49,11 +49,13 @@ namespace p2sr::game {
 			signatures.current_view_id_store  = "0F B6 05 ? ? ? ? C3 8D B4 26 00 00 00 00 90 A1 ? ? ? ? C3";
 			signatures.xref_current_view_id   = 17;
 
-			// not ported (docs/re/fixes.md, "Linux"): shadow_cache and shadow_cull (#213), flashlight_flush (#214,
-			// inlined into its three callers), shadow_depth_reuse and
+			// not ported (docs/re/fixes.md, "Linux"): shadow_cache and
+			// shadow_cull (#213), flashlight_flush (#214, inlined into its
+			// three callers), shadow_depth_reuse and
 			// shadow_depth_fps (#215), frame_queue_depth (#216). partner_view_fps
 			// and vgui_screen_fps are unavailable on every OS for now;
-			// xinput_throttle doesn't apply (no XInput).
+			// xinput_throttle doesn't apply (no XInput); hold_fov's fov_* fields:
+			// #232.
 			return signatures;
 		}
 

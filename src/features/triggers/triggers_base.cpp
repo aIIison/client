@@ -1,3 +1,4 @@
+#include "config.h"
 #include "files.h"
 #include "json.h"
 #include "triggers.h"
@@ -11,6 +12,9 @@ namespace p2sr::triggers {
 		namespace fs = std::filesystem;
 
 		constexpr const char* set_extension{ ".triggers.json" };
+
+		// the base sets' online update; on by default.
+		constexpr const char* update_setting{ "triggers_base_updates" };
 
 		// the map a shipped file is for: its name without set_extension; empty for other files.
 		std::string map_of( const fs::path& path ) {
@@ -138,6 +142,15 @@ namespace p2sr::triggers {
 		}
 
 		return true;
+	}
+
+	bool base_updates_enabled( Config& config ) {
+		setting_id_t updates = config.find( update_setting );
+		if( updates == invalid_setting )
+			updates = config.add( { update_setting, "client", "Triggers", "Update the community trigger sets",
+			                        "Once a day, download newer split triggers from p2sr/portal2-mtriggers; your own sets in triggers/user are never changed.",
+			                        setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr, false } );
+		return updates == invalid_setting || config.toggle( updates );
 	}
 
 	bool install_base( const char* shipped, const char* user_data, base_install_t& result ) {

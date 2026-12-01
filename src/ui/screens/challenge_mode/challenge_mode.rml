@@ -2,6 +2,8 @@
 <head>
 	<title>Challenge Mode</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<!--
 		The challenge mode browser (task 3.1, docs/mockups/challengemode.png),
 		bound to the 'cm' data model from features/cm. chapter is the selected
@@ -12,7 +14,9 @@
 		with Watch (the run's demo) and Video (its page in the browser).
 		The PB is the better of the player's board time and their local PB;
 		pb_note says which. history_tab shows pb_history, the board's and
-		the local PBs merged (#166).
+		the local PBs merged (#166). The selected chamber's picture sits
+		behind it all (backdrop, #228). compare_rows is the one choice row,
+		the timer's Compare against setting, with the theme's dropdown (#250).
 	-->
 	<style>
 		body {
@@ -99,6 +103,24 @@
 			flex-shrink: 0;
 			gap: 22dp;
 			margin-bottom: 20dp;
+		}
+
+		/* everything between the title and the buttons scrolls when it doesn't
+		   fit, so the buttons always stay inside the card. */
+		.detail-body {
+			display: flex;
+			flex-direction: column;
+			gap: 22dp;
+			flex: 1 1 auto;
+			min-height: 0dp;
+			overflow-y: auto;
+			/* the scrollbar sits in the card's right padding, clear of the content. */
+			margin-right: -18dp;
+			padding-right: 18dp;
+		}
+
+		.detail .actions {
+			flex-shrink: 0;
 		}
 
 		.detail-name {
@@ -192,6 +214,15 @@
 			color: #868C96;
 		}
 
+		/* the Compare against dropdown, narrower than in Settings to fit the panel. */
+		.compare-choice {
+			flex-shrink: 0;
+		}
+
+		.compare-choice .dropdown {
+			width: 168dp;
+		}
+
 		.panel-tabs {
 			align-self: flex-start;
 		}
@@ -207,9 +238,7 @@
 			display: flex;
 			flex-direction: column;
 			gap: 2dp;
-			flex: 1 1 auto;
-			min-height: 0dp;
-			overflow-y: auto;
+			flex-shrink: 0;
 			padding-top: 14dp;
 			border-top: 1dp #FFFFFF12;
 		}
@@ -317,6 +346,11 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="cm" data-event-keydown="key(ev.key_identifier)">
+	<div class="backdrop">
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+	</div>
 	<div class="row spread header">
 		<div class="row" style="gap: 20dp;">
 			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
@@ -367,7 +401,7 @@
 
 		<div class="card detail" data-if="selected &gt;= 0">
 			<div class="row spread" style="align-items: flex-start;">
-				<div class="column" style="gap: 4dp;">
+				<div class="column" style="gap: 4dp; flex: 1 1 0dp; min-width: 0dp;">
 					<span class="eyebrow">{{ eyebrow }}</span>
 					<span class="detail-name">{{ name }}</span>
 				</div>
@@ -378,82 +412,89 @@
 				</div>
 			</div>
 
-			<div class="row spread" style="align-items: flex-end; gap: 16dp;">
-				<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="!has_pb">{{ pb }}</div><div class="caption text-5" data-if="pb_note != ''">{{ pb_note }}</div></div>
-				<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
-					<div class="stat small"><div class="stat-label">WR</div><div class="stat-value">{{ world_record }}</div></div>
-					<div class="stat small"><div class="stat-label">Gap</div><div class="stat-value" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap">{{ gap }}</div></div>
-					<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">{{ rank }}</div></div>
-				</div>
-			</div>
-
-			<div class="board" data-if="board_tab">
-				<div class="row spread" style="align-items: baseline;">
-					<span class="session-line">Your place: {{ board_rank }}</span>
-					<span class="caption text-5">{{ board_note }}</span>
-				</div>
-				<div data-for="entry : board_rows">
-					<div class="board-gap" data-if="entry.gap_before">···</div>
-					<div class="board-row" data-class-you="entry.you">
-						<span class="mono board-rank">{{ entry.rank }}</span>
-						<span class="board-name">{{ entry.name }}</span>
-						<span class="mono board-time">{{ entry.time }}</span>
-						<div class="board-link"><div class="button small" data-if="entry.can_watch" data-event-click="watch_run(entry.row)">Watch</div></div>
-						<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
+			<div class="detail-body">
+				<div class="row spread" style="align-items: flex-end; gap: 16dp;">
+					<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="!has_pb">{{ pb }}</div><div class="caption text-5" data-if="pb_note != ''">{{ pb_note }}</div></div>
+					<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
+						<div class="stat small"><div class="stat-label">WR</div><div class="stat-value">{{ world_record }}</div></div>
+						<div class="stat small"><div class="stat-label">Gap</div><div class="stat-value" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap">{{ gap }}</div></div>
+						<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">{{ rank }}</div></div>
 					</div>
 				</div>
-				<div class="download" data-if="downloading">
-					<span class="board-line">{{ download }}</span>
-					<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
-					<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
+
+				<div class="board" data-if="board_tab">
+					<div class="row spread" style="align-items: baseline;">
+						<span class="session-line">Your place: {{ board_rank }}</span>
+						<span class="caption text-5">{{ board_note }}</span>
+					</div>
+					<div data-for="entry : board_rows">
+						<div class="board-gap" data-if="entry.gap_before">···</div>
+						<div class="board-row" data-class-you="entry.you">
+							<span class="mono board-rank">{{ entry.rank }}</span>
+							<span class="board-name">{{ entry.name }}</span>
+							<span class="mono board-time">{{ entry.time }}</span>
+							<div class="board-link"><div class="button small" data-if="entry.can_watch" data-event-click="watch_run(entry.row)">Watch</div></div>
+							<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
+						</div>
+					</div>
+					<div class="download" data-if="downloading">
+						<span class="board-line">{{ download }}</span>
+						<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
+						<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
+					</div>
+					<span class="board-line" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
 				</div>
-				<span class="board-line" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
+
+				<div class="history" data-if="!board_tab &amp;&amp; !history_tab">
+					<div class="row spread" style="align-items: baseline;">
+						<span class="session-line">Last 16 finished attempts</span>
+						<span class="caption text-5">{{ median }}</span>
+					</div>
+					<div class="bars" data-if="bars.size &gt; 0">
+						<div class="bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height + 'dp'"><span/></div>
+					</div>
+					<div class="no-history" data-if="bars.size == 0">No finished attempts yet</div>
+					<span class="session-line">{{ session }}</span>
+					<div class="reset-list" data-if="resets.size &gt; 0">
+						<span data-for="reset : resets"><span class="text-4">{{ reset.name }}</span><span class="mono reset-count">{{ reset.count }}</span></span>
+					</div>
+				</div>
+
+				<div class="pb-history" data-if="history_tab">
+					<div class="row spread" style="align-items: baseline;">
+						<span class="session-line">Your PBs, newest first</span>
+						<span class="caption text-5">From the boards and this client</span>
+					</div>
+					<div class="pb-row" data-for="entry : pb_history">
+						<span class="mono pb-time">{{ entry.time }}</span>
+						<span class="pb-date">{{ entry.date }}</span>
+						<span class="pb-source">{{ entry.source }}</span>
+					</div>
+					<div class="no-history" data-if="pb_history.size == 0">No PB yet</div>
+				</div>
+
+				<div class="column" style="gap: 4dp;" data-if="!board_tab">
+					<div class="setting" data-class-disabled="!ghost_available" data-event-click="toggle(0)">
+						<div class="setting-text"><span class="setting-label">PB ghost</span><span class="setting-description">Race a replay of your best run</span></div>
+						<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div>
+					</div>
+					<div class="setting" data-class-disabled="!auto_restart_available" data-event-click="toggle(1)">
+						<div class="setting-text"><span class="setting-label">Auto-restart when behind</span><span class="setting-description">Restarts once you fall behind PB pace</span></div>
+						<div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div>
+					</div>
+					<div class="setting" data-class-disabled="!record_demo_available" data-event-click="toggle(2)">
+						<div class="setting-text"><span class="setting-label">Record demo</span><span class="setting-description">Saves every attempt, keeps PBs forever</span></div>
+						<div class="toggle" data-class-on="record_demo"><div class="toggle-knob"/></div>
+					</div>
+					<div class="setting compare-row" data-for="row : compare_rows">
+						<div class="setting-text"><span class="setting-label">Compare against</span><span class="setting-description">What your splits are measured against</span></div>
+						<div class="compare-choice"><template src="p2sr-dropdown"/></div>
+					</div>
+				</div>
+
+				<span class="session-line partner-line" data-if="needs_partner">A partner is needed: Play opens the coop lobby to invite one</span>
 			</div>
 
-			<div class="history" data-if="!board_tab &amp;&amp; !history_tab">
-				<div class="row spread" style="align-items: baseline;">
-					<span class="session-line">Last 16 finished attempts</span>
-					<span class="caption text-5">{{ median }}</span>
-				</div>
-				<div class="bars" data-if="bars.size &gt; 0">
-					<div class="bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height + 'dp'"><span/></div>
-				</div>
-				<div class="no-history" data-if="bars.size == 0">No finished attempts yet</div>
-				<span class="session-line">{{ session }}</span>
-				<div class="reset-list" data-if="resets.size &gt; 0">
-					<span data-for="reset : resets"><span class="text-4">{{ reset.name }}</span><span class="mono reset-count">{{ reset.count }}</span></span>
-				</div>
-			</div>
-
-			<div class="pb-history" data-if="history_tab">
-				<div class="row spread" style="align-items: baseline;">
-					<span class="session-line">Your PBs, newest first</span>
-					<span class="caption text-5">From the boards and this client</span>
-				</div>
-				<div class="pb-row" data-for="entry : pb_history">
-					<span class="mono pb-time">{{ entry.time }}</span>
-					<span class="pb-date">{{ entry.date }}</span>
-					<span class="pb-source">{{ entry.source }}</span>
-				</div>
-				<div class="no-history" data-if="pb_history.size == 0">No PB yet</div>
-			</div>
-
-			<div class="column" style="gap: 4dp;" data-if="!board_tab">
-				<div class="setting" data-class-disabled="!ghost_available" data-event-click="toggle(0)">
-					<div class="setting-text"><span class="setting-label">PB ghost</span><span class="setting-description">Race a replay of your best run</span></div>
-					<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div>
-				</div>
-				<div class="setting" data-class-disabled="!auto_restart_available" data-event-click="toggle(1)">
-					<div class="setting-text"><span class="setting-label">Auto-restart when behind</span><span class="setting-description">Restarts once you fall behind PB pace</span></div>
-					<div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div>
-				</div>
-				<div class="setting" data-class-disabled="!record_demo_available" data-event-click="toggle(2)">
-					<div class="setting-text"><span class="setting-label">Record demo</span><span class="setting-description">Saves every attempt, keeps PBs forever</span></div>
-					<div class="toggle" data-class-on="record_demo"><div class="toggle-knob"/></div>
-				</div>
-			</div>
-
-			<span class="session-line partner-line" data-if="needs_partner">A partner is needed: coop lobby coming soon</span>
 			<div class="row actions">
 				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
 				<div class="button" data-event-click="practice()">Practice</div>

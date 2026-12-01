@@ -1,15 +1,18 @@
 #include "attempts/attempts.h"
+#include "chamber_backdrop.h"
 #include "cm/cm_model.h"
 #include "cm/cm_screen.h"
 #include "config.h"
 #include "events.h"
 #include "menu/menu_screen.h"
+#include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "timer/timer.h"
 #include "ui.h"
+#include "ui_image.h"
 
 #include <chrono>
 #include <cstdio>
@@ -81,14 +84,6 @@ namespace p2sr::tests {
 			records[ 0 ] = { 800, 1760000000, true, false };
 			records[ 1 ] = { 900, 1730000000, true, false };
 			return 2;
-		}
-
-		bool text_is( const char* text, const char* expected ) {
-			if( std::strcmp( text, expected ) == 0 )
-				return true;
-
-			std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
-			return false;
 		}
 
 		// rows per chapter in game order, PB, attempts and gap; the sum only
@@ -170,7 +165,7 @@ namespace p2sr::tests {
 			timer::Timer           timer;
 			attempts::SessionStats session;
 			game_state_t           state{ };
-			state.m_interval_per_tick = timer::default_interval_per_tick;
+			state.m_interval_per_tick = default_interval_per_tick;
 			if( !session.install( { &events, &timer } ) || !timer.install( { &events, nullptr, nullptr } ) )
 				return false;
 
@@ -439,13 +434,138 @@ namespace p2sr::tests {
 			return maps && host && refused;
 		}
 
+		// every chamber's picture is shipped, decodes, and is named by its
+		// board id; anything else has none (#228).
+		bool test_chamber_pictures( ) {
+			char picture[ 48 ];
+			if( !chamber_picture( "sp_a1_intro3", picture, sizeof( picture ) ) || !text_is( picture, "/p2sr/theme/chambers/47458.jpg" ) )
+				return false;
+			if( chamber_picture( "sp_a2_bts6", picture, sizeof( picture ) ) || picture[ 0 ] || chamber_picture( "", picture, sizeof( picture ) ) ||
+			    chamber_picture( nullptr, picture, sizeof( picture ) ) || chamber_picture( "sp_a1_intro3", picture, 12 ) || picture[ 0 ] )
+				return false;
+
+			for( const cm_map_t& map : cm_maps ) {
+				if( !chamber_picture( map.m_file, picture, sizeof( picture ) ) )
+					return false;
+
+				// "/p2sr/theme/" is the theme folder, src/ui/theme here.
+				const std::string bytes = read_text( fixture_path( ( std::string{ "../src/ui/theme/" } + ( picture + std::strlen( "/p2sr/theme/" ) ) ).c_str( ) ) );
+				image_t           image;
+				if( !decode_jpeg( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), image ) || image.m_width != 512 || image.m_height != 133 ) {
+					std::printf( "  %s: %s doesn't decode to 512x133\n", map.m_file, picture );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		// a change shows at once, changes right after it wait until they
+		// settle; the slideshow leads with the given chamber, never repeats
+		// within a round and drifts only while it cycles.
+		bool test_chamber_backdrop( ) {
+			ChamberBackdrop backdrop;
+			const bool      first = backdrop.select( "sp_a1_intro3" ) && backdrop.front( ) == 1 && text_is( backdrop.decorator( 1 ), "image( /p2sr/theme/chambers/47458.jpg cover center center )" ) &&
+			                   text_is( backdrop.decorator( 0 ), "none" ) && backdrop.motion( 1 ) == 0;
+			const bool quick = !backdrop.select( "sp_a1_intro4" ) && !backdrop.select( "sp_a1_intro5" ) && text_is( backdrop.map( ), "sp_a1_intro3" ) && !backdrop.tick( 0.1f ) &&
+			                   !backdrop.select( "sp_a1_intro5" );
+			const bool settled = backdrop.tick( 0.1f ) && text_is( backdrop.map( ), "sp_a1_intro5" ) && backdrop.front( ) == 0 && !backdrop.tick( 1.0f ) && !backdrop.select( "sp_a1_intro5" );
+			// show( ) doesn't wait; a map without a picture shows the plain background.
+			const bool plain = backdrop.select( "sp_a1_intro6" ) && backdrop.show( "sp_a2_bts6" ) && text_is( backdrop.decorator( backdrop.front( ) ), "none" ) && !backdrop.show( "sp_a2_bts6" );
+
+			const bool started = backdrop.start_slideshow( "mp_coop_doors", 7u, true ) && text_is( backdrop.map( ), "mp_coop_doors" ) && backdrop.cycling( ) &&
+			                     backdrop.motion( backdrop.front( ) ) == 1;
+			std::string seen   = std::string{ backdrop.map( ) } + ";";
+			bool        unique = true;
+			bool        drifts = true;
+			for( std::size_t slide = 1; slide < cm_map_count; ++slide ) {
+				const std::int32_t layer  = backdrop.front( ) == 0 ? 1 : 0;
+				const std::int32_t before = backdrop.motion( layer );
+				if( !backdrop.tick( ChamberBackdrop::slide_seconds ) )
+					return false;
+
+				const std::string map = std::string{ backdrop.map( ) } + ";";
+				unique                = unique && seen.find( ";" + map ) == std::string::npos && seen.find( map ) != 0;
+				drifts                = drifts && backdrop.front( ) == layer && backdrop.motion( layer ) != before && backdrop.motion( layer ) != 0;
+				seen += map;
+			}
+
+			// stopped, nothing moves; without cycling a random still picture.
+			const bool stopped = backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 && !backdrop.tick( 60.0f );
+			const bool still   = backdrop.start_slideshow( "sp_a2_bts6", 7u, false ) && find_cm_map( backdrop.map( ) ) && !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
+			                   !backdrop.tick( 60.0f );
+
+			return first && quick && settled && plain && started && unique && drifts && stopped && still;
+		}
+
+		// the panel's Compare against dropdown is the timer's setting (#250):
+		// hidden without it, and a pick or a step changes the timer's comparison.
+		bool test_cm_compare( ) {
+			cm_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui                      ui;
+			Config                  config;
+			Events                  events;
+			cm_actions_log_t        log;
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_config  = &config;
+			sources.m_events  = &events;
+			sources.m_actions = log.actions( );
+			if( !screen.install( sources ) || !screen.open( ) )
+				return false;
+			const bool hidden = screen.comparison_text( )[ 0 ] == '\0' && !screen.choose_comparison( 0 ) && !screen.dropdown( ).open( 0 );
+			screen.close( );
+
+			timer::Timer           timer;
+			timer::timer_sources_t timer_sources{ &events, &store.m_store, nullptr };
+			timer_sources.m_config = &config;
+			if( !timer.install( timer_sources ) || !screen.open( ) )
+				return false;
+
+			const setting_id_t setting = config.find( timer::compare_setting );
+			const auto         owner   = static_cast< std::int32_t >( setting );
+			const bool         shown   = std::strcmp( screen.comparison_text( ), "Personal best" ) == 0;
+
+			// the list holds the three entries with the current one marked; a pick applies.
+			const bool listed = screen.dropdown( ).open( owner ) && screen.dropdown( ).count( ) == timer::comparison_count &&
+			                    std::strcmp( screen.dropdown( ).label( 1 ), "Best segments" ) == 0 && screen.dropdown( ).highlighted( ) == 0;
+			screen.dropdown( ).pick( 2 );
+			const bool picked = std::strcmp( screen.comparison_text( ), "World record" ) == 0 && std::strcmp( config.text( setting ), "wr" ) == 0 &&
+			                    timer.comparison( ) == timer::comparison_t::world_record && !screen.dropdown( ).showing( );
+
+			// Right on the closed row wraps to the first entry; Left goes back.
+			screen.dropdown( ).key( owner, ui_key::right );
+			const bool stepped = timer.comparison( ) == timer::comparison_t::personal_best && std::strcmp( screen.comparison_text( ), "Personal best" ) == 0;
+			screen.dropdown( ).key( owner, ui_key::left );
+			const bool back = timer.comparison( ) == timer::comparison_t::world_record && !screen.choose_comparison( 3 );
+
+			// a change elsewhere (Settings, p2sr_compare) shows when the browser opens again.
+			screen.close( );
+			timer.set_comparison( timer::comparison_t::best_segments );
+			const bool reopened = screen.open( ) && std::strcmp( screen.comparison_text( ), "Best segments" ) == 0;
+			screen.close( );
+			timer.remove( );
+			if( !( hidden && shown && listed && picked && stepped && back && reopened ) )
+				std::printf( "  hidden=%d shown=%d listed=%d picked=%d stepped=%d back=%d reopened=%d\n", hidden, shown, listed, picked, stepped, back, reopened );
+
+			return hidden && shown && listed && picked && stepped && back && reopened;
+		}
+
 		constexpr test_t tests[]{
+		    { "chamber pictures", test_chamber_pictures },
+		    { "chamber backdrop", test_chamber_backdrop },
 		    { "cm rows", test_cm_rows },
 		    { "cm chapters", test_cm_chapters },
 		    { "cm detail", test_cm_detail },
 		    { "cm coop start", test_cm_coop_start },
 		    { "cm board pbs", test_cm_board_pbs },
 		    { "cm screen", test_cm_screen },
+		    { "cm compare", test_cm_compare },
 		};
 	}
 

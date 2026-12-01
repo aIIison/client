@@ -81,15 +81,15 @@ function Get-ChildProcessId([int]$ProcessId) {
     }
 }
 
-# one game at a time: another Portal 2 is either the user's (never run beside
-# it or touch it) or another agent's test, which ends on its own. Waits for it
-# to go away, then gives up with an error so the caller skips its run.
+# one game at a time: another Portal 2 (or our boot binary running it) is either
+# the user's (never run beside it or touch it) or another agent's test, which
+# ends on its own. Waits for it to go away, then gives up with an error so the
+# caller skips its run.
 function Wait-NoOtherGame([int]$TimeoutSeconds = 900) {
-    $names = @('portal2', 'portal2_linux')
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $told = $false
     while ($true) {
-        $other = @(Get-Process -Name $names -ErrorAction SilentlyContinue)
+        $other = Get-RunningGame
         if (-not $other) { return }
         if ((Get-Date) -ge $deadline) {
             throw "another Portal 2 is running (pid $($other[0].Id)); not starting a second one. Run again once it has closed."
@@ -102,6 +102,37 @@ function Wait-NoOtherGame([int]$TimeoutSeconds = 900) {
     }
 }
 
+# the game needs a running, signed-in Steam, and Steam goes down now and then
+# while games start and stop. Starts it minimised when it isn't running and
+# waits until it is signed in; never stops or restarts a running Steam.
+function Wait-SteamReady([int]$TimeoutSeconds = 180) {
+    $running = { [bool](Get-Process -Name 'steam' -ErrorAction SilentlyContinue) }
+    $signedIn = {
+        if (-not $onWindows) { return $true }
+        $active = Get-ItemProperty 'HKCU:\Software\Valve\Steam\ActiveProcess' -ErrorAction SilentlyContinue
+        return [bool]($active -and $active.ActiveUser)
+    }
+    if ((& $running) -and (& $signedIn)) { return }
+    if (-not (& $running)) {
+        Write-Host 'Steam is not running; starting it minimised'
+        if ($onWindows) {
+            $exe = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamExe
+            if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { $exe = 'C:\Program Files (x86)\Steam\steam.exe' }
+            Start-Process -FilePath $exe -ArgumentList '-silent'
+        } else {
+            Start-Process -FilePath 'steam' -ArgumentList '-silent'
+        }
+    }
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while (-not ((& $running) -and (& $signedIn))) {
+        if ((Get-Date) -ge $deadline) { throw "Steam isn't running and signed in after $TimeoutSeconds s; sign in to Steam and run again." }
+        Start-Sleep -Seconds 2
+    }
+    # a Steam that just started keeps loading for a while after sign-in; a game
+    # started too early asks it to start the game again.
+    Start-Sleep -Seconds 10
+}
+
 # starts the game in <GameRoot> without it ever reaching the user's screen.
 # -Boot is our boot binary, or empty for the stock game. Returns an object
 # for the functions below; its Id is the process to measure (on Linux, found
@@ -112,11 +143,21 @@ function Start-BackgroundGame {
         [string]$Boot = '',
         [string[]]$ArgumentList = @(),
         [string]$Job = 'bench',
+        # how long to wait for another game to close before giving up.
+        [int]$WaitSeconds = 900,
         # Windows: run on a desktop of its own instead of the user's, where the
         # game is the active window and doesn't throttle itself (benchmarks).
         [switch]$OwnDesktop
     )
-    Wait-NoOtherGame
+    Wait-NoOtherGame $WaitSeconds
+    Wait-SteamReady
+    # the game's sockets (its server, client and HLTV ports) bind to the ip
+    # ConVar's address, or to every address without one (engine
+    # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
+    # would come too late). Bound to loopback only, a test copy never asks
+    # Windows Firewall for access; otherwise every build folder's p2sr.exe is
+    # a new program and prompts the player.
+    $ArgumentList = @($ArgumentList) + @('-ip', '127.0.0.1')
     # what Steam sets for the game; without it the stock game outside Steam
     # asks Steam to start it again. The child inherits it.
     $env:SteamAppId = '620'
@@ -187,22 +228,4 @@ function Get-ForegroundProcessId {
         return [P2srForeground]::ProcessId()
     }
     return 0
-}
-
-# waits until no Portal 2 is running, so a run never shares the machine with
-# another agent's or the user's game. Returns false on timeout.
-function Wait-NoRunningGame([int]$TimeoutSeconds, [int]$PollSeconds = 15) {
-    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-    $said = $false
-    while ((Get-RunningGame).Count) {
-        if ((Get-Date) -ge $deadline) {
-            return $false
-        }
-        if (-not $said) {
-            Write-Host 'Portal 2 is already running; waiting for it to close.'
-            $said = $true
-        }
-        [Threading.Thread]::Sleep($PollSeconds * 1000)
-    }
-    return $true
 }

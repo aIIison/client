@@ -44,8 +44,9 @@ namespace p2sr::hud {
 
 	class HudEditor {
 	public:
-		static constexpr const char* screen_id = "hud_editor";
-		static constexpr const char* document  = "screens/hud_editor/hud_editor.rml";
+		static constexpr const char* screen_id  = "hud_editor";
+		static constexpr const char* model_name = "hud_editor";
+		static constexpr const char* document   = "screens/hud_editor/hud_editor.rml";
 
 		static constexpr std::size_t max_items{ 32 };
 

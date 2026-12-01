@@ -97,30 +97,6 @@ namespace p2sr::leaderboard {
 
 			return true;
 		}
-
-		void read_standing( const json::value_t& item, standing_t& standing ) {
-			const json::value_t* points = json::member( item, "points" );
-			if( !points )
-				return;
-
-			standing.m_points      = static_cast< float >( json::number( *points, "points" ) );
-			standing.m_score       = static_cast< std::int32_t >( json::integer( *points, "score" ) );
-			standing.m_runs        = static_cast< std::int32_t >( json::integer( *points, "num_scores" ) );
-			standing.m_place       = static_cast< std::int32_t >( json::integer( item, "place" ) );
-			standing.m_score_place = static_cast< std::int32_t >( json::integer( item, "score_place" ) );
-		}
-	}
-
-	std::string chapters_url( const char* base ) {
-		return joined( base, "/api/v1/chapters" );
-	}
-
-	std::string chapter_maps_url( const char* base, std::int32_t chapter ) {
-		return chapter > 0 ? joined( base, "/api/v1/chapter/" + std::to_string( chapter ) + "/maps" ) : std::string{ };
-	}
-
-	std::string maps_url( const char* base ) {
-		return joined( base, "/api/v1/maps" );
 	}
 
 	std::string sp_board_url( const char* base, const char* map ) {
@@ -129,10 +105,6 @@ namespace p2sr::leaderboard {
 
 	std::string coop_board_url( const char* base, const char* map ) {
 		return digits_only( map ) ? joined( base, std::string{ "/api/v1/map/coop/" } + map ) : std::string{ };
-	}
-
-	std::string profile_url( const char* base, const char* profile ) {
-		return digits_only( profile ) ? joined( base, std::string{ "/api/v1/profile/" } + profile ) : std::string{ };
 	}
 
 	std::string demo_url( const char* base, std::int64_t demo_id ) {
@@ -179,21 +151,6 @@ namespace p2sr::leaderboard {
 		return true;
 	}
 
-	bool parse_chapter_maps( const char* body, std::size_t size, std::vector< std::string >& out ) {
-		out.clear( );
-		json::value_t root;
-		if( !parse_body( body, size, root, json::type_t::array ) )
-			return false;
-
-		for( const json::value_t& item : root.m_items ) {
-			std::string id = item.m_type == json::type_t::string ? item.m_text : ( item.m_type == json::type_t::number && item.m_integral ? std::to_string( item.m_integer ) : std::string{ } );
-			if( digits_only( id.c_str( ) ) )
-				out.push_back( std::move( id ) );
-		}
-
-		return true;
-	}
-
 	bool parse_maps( const char* body, std::size_t size, std::vector< map_t >& out ) {
 		out.clear( );
 		json::value_t root;
@@ -225,47 +182,6 @@ namespace p2sr::leaderboard {
 
 	bool parse_coop_board( const char* body, std::size_t size, std::vector< board_entry_t >& out ) {
 		return parse_board( body, size, true, out );
-	}
-
-	bool parse_profile( const char* body, std::size_t size, profile_t& out ) {
-		out = { };
-		json::value_t root;
-		if( !parse_body( body, size, root, json::type_t::object ) )
-			return false;
-
-		// points holds one entry per board: -1 single player, -2 coop,
-		// -3 overall (the sum of the other two).
-		if( const json::value_t* points = json::member( root, "points" ); points && points->m_type == json::type_t::array ) {
-			for( const json::value_t& item : points->m_items ) {
-				const std::int64_t id = json::integer( item, "id" );
-				if( id == -1 )
-					read_standing( item, out.m_single_player );
-				else if( id == -2 )
-					read_standing( item, out.m_coop );
-				else if( id == -3 )
-					read_standing( item, out.m_overall );
-
-				const json::value_t* inner = json::member( item, "points" );
-				if( inner && !out.m_name[ 0 ] )
-					copy_text( out.m_name, sizeof( out.m_name ), json::text( *inner, "user_name" ) );
-			}
-		}
-
-		if( const json::value_t* ranks = json::member( root, "ranks" ); ranks && ranks->m_type == json::type_t::object ) {
-			out.m_ranks.reserve( ranks->m_keys.size( ) );
-			for( std::size_t index = 0; index < ranks->m_keys.size( ); ++index ) {
-				const json::value_t& rank = ranks->m_items[ index ];
-				if( !digits_only( ranks->m_keys[ index ].c_str( ) ) || rank.m_type != json::type_t::number )
-					continue;
-
-				map_rank_t entry{ };
-				copy_text( entry.m_map, sizeof( entry.m_map ), ranks->m_keys[ index ] );
-				entry.m_rank = static_cast< std::int32_t >( rank.m_integer );
-				out.m_ranks.push_back( entry );
-			}
-		}
-
-		return true;
 	}
 
 	bool parse_scores( const char* body, std::size_t size, std::vector< score_t >& out ) {

@@ -16,8 +16,8 @@
 #include <string>
 #include <vector>
 
-// the mod loader (plan section 4): finds <user data>/mods/*/mod.json, checks
-// it, loads native libraries for this OS, gives them the p2sr_api_t table
+// the mod loader (plan section 4): finds mods/*/mod.json in the client's own
+// folder (first-party mods, #174) and in <user data>, checks it, loads native libraries for this OS, gives them the p2sr_api_t table
 // built on the client's own contracts, keeps practice-only mods off in Run
 // mode, and honours safe mode. A mod that fails to load is listed with the
 // reason and changes nothing else.
@@ -73,6 +73,10 @@ namespace p2sr::mods {
 		// what timer_ticks reads; null when that timer couldn't start (it reads 0).
 		const timer::Timer*    m_cm_timer;
 		const fullgame::Timer* m_fullgame_timer;
+
+		// the client's own folder: first-party mods ship in its mods/ folder
+		// and load before the user's. null loads only the user's.
+		const char* m_client_folder;
 	};
 
 	// one mod folder as the Mods screen lists it.
@@ -92,6 +96,7 @@ namespace p2sr::mods {
 		bool         m_practice_only;              // off in Run mode
 		bool         m_enabled;                    // the switch now: what the next start does
 		bool         m_enabled_at_start;           // the switch when this start read it
+		bool         m_first_party;                // ships in the client's folder: never deleted from the Mods screen
 
 		std::string m_status_text;  // the loaded mod's own line (set_status); empty when none
 	};
@@ -134,7 +139,8 @@ namespace p2sr::mods {
 		// one entry per mod folder, sorted by folder name.
 		std::vector< mod_status_t > status( ) const;
 
-		// any native mod is loaded: the run badge says "Unverified mods loaded".
+		// any native mod but a first-party one is loaded: the run badge says
+		// "Unverified mods loaded".
 		bool unverified_loaded( ) const noexcept;
 
 		// started with -p2sr_safe: every mod stayed off.
@@ -159,7 +165,7 @@ namespace p2sr::mods {
 		friend struct api_access_t;
 
 		std::unique_ptr< instance_t >& add_instance( );
-		void                           load( const std::string& folder_name );
+		void                           load( const std::string& root, const std::string& folder_name, bool first_party );
 		void                           unload( instance_t& instance );
 		void                           update_frame_listener( );
 		bool                           allowed( const instance_t& instance ) const noexcept;
@@ -172,7 +178,8 @@ namespace p2sr::mods {
 
 		mod_services_t                               m_services{ };
 		std::vector< std::unique_ptr< instance_t > > m_mods;
-		std::vector< mod_status_t >                  m_failed;  // folders that never became instances
+		std::vector< mod_status_t >                  m_failed;       // folders that never became instances
+		std::vector< std::string >                   m_first_party;  // the folder names in <client>/mods
 		run_mode_t                                   m_mode{ run_mode_t::run };
 		p2sr_game_state_t                            m_state{ };
 		bool                                         m_listening_frame{ };

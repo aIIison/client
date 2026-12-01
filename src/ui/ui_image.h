@@ -21,6 +21,15 @@ namespace p2sr {
 	// a truncated file; out is then empty.
 	bool decode_tga( const std::uint8_t* data, std::size_t size, image_t& out );
 
+	// decode a baseline JPEG (ui_jpeg.cpp), what scripts/chamber_images.py
+	// writes: Huffman coded, 8-bit, greyscale or YCbCr with chroma sampled
+	// 1x or 2x, one scan with every component, restart markers allowed.
+	// false for progressive, arithmetic or broken files; out is then empty.
+	bool decode_jpeg( const std::uint8_t* data, std::size_t size, image_t& out );
+
+	// a JPEG or TGA file, told apart by its first bytes.
+	bool decode_image( const std::uint8_t* data, std::size_t size, image_t& out );
+
 	// premultiply straight-alpha RGBA in place.
 	void premultiply_alpha( std::uint8_t* rgba, std::size_t pixels ) noexcept;
 }

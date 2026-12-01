@@ -1,0 +1,177 @@
+#include "events.h"
+#include "game_state.h"
+#include "load_hooks.h"
+#include "loading/loading_screen.h"
+#include "tests.h"
+#include "ui.h"
+
+#include <cstdio>
+#include <cstring>
+
+namespace p2sr::tests {
+	namespace {
+		bool text_is( const char* text, const char* expected ) {
+			if( std::strcmp( text, expected ) == 0 )
+				return true;
+
+			std::printf( "  got \"%s\", expected \"%s\"\n", text, expected );
+			return false;
+		}
+
+		// the engine names a load by its map, with or without a folder and
+		// the extension.
+		bool test_level_map( ) {
+			char       file[ 48 ];
+			const bool plain  = loading::level_map( "sp_a1_intro4", file, sizeof( file ) ) && text_is( file, "sp_a1_intro4" );
+			const bool path   = loading::level_map( "maps/sp_a2_bts6.bsp", file, sizeof( file ) ) && text_is( file, "sp_a2_bts6" );
+			const bool back   = loading::level_map( "maps\\mp_coop_lobby_3", file, sizeof( file ) ) && text_is( file, "mp_coop_lobby_3" );
+			const bool none   = !loading::level_map( nullptr, file, sizeof( file ) ) && file[ 0 ] == '\0';
+			const bool empty  = !loading::level_map( "", file, sizeof( file ) ) && file[ 0 ] == '\0';
+			const bool folder = !loading::level_map( "maps/", file, sizeof( file ) ) && file[ 0 ] == '\0';
+
+			return plain && path && back && none && empty && folder;
+		}
+
+		// official maps by name and chapter, a transition map in the chapter
+		// it is played in, the coop hub in none, anything else by its file.
+		bool test_describe_map( ) {
+			loading::map_text_t text{ };
+			loading::describe_map( "sp_a1_intro4", text );
+			const bool chamber = text_is( text.m_name, "Smooth Jazz" ) && text_is( text.m_where, "Chapter 1 \xC2\xB7 The Courtesy Call" );
+			loading::describe_map( "sp_a3_00", text );
+			const bool transition = text_is( text.m_name, "Long Fall" ) && text_is( text.m_where, "Chapter 6 \xC2\xB7 The Fall" );
+			loading::describe_map( "mp_coop_paint_come_along", text );
+			const bool coop = text_is( text.m_where, "Course 5 \xC2\xB7 Mobility Gels" );
+			loading::describe_map( "mp_coop_lobby_3", text );
+			const bool hub = text_is( text.m_name, "Hub" ) && text.m_where[ 0 ] == '\0';
+			loading::describe_map( "workshop_bridge", text );
+			const bool other = text_is( text.m_name, "workshop_bridge" ) && text.m_where[ 0 ] == '\0';
+			loading::describe_map( "", text );
+			const bool unnamed = text_is( text.m_name, "Loading" );
+
+			return chamber && transition && coop && hub && other && unnamed;
+		}
+
+		// the engine's stage tables; the bar never goes back.
+		bool test_stage_percent( ) {
+			const bool local    = loading::stage_percent( 9, true, 0 ) == 20 && loading::stage_percent( 19, true, 63 ) == 80 && loading::stage_percent( 26, true, 95 ) == 100;
+			const bool unlisted = loading::stage_percent( 1, true, 12 ) == 12 && loading::stage_percent( 27, true, 50 ) == 50 && loading::stage_percent( -1, false, 5 ) == 5;
+			// a guest connects (stage 3) after the stages numbered above it.
+			const bool remote  = loading::stage_percent( 17, false, 12 ) == 15 && loading::stage_percent( 3, false, 15 ) == 20 && loading::stage_percent( 3, true, 20 ) == 20;
+			const bool forward = loading::stage_percent( 2, true, 50 ) == 50;
+
+			return local && unlisted && remote && forward;
+		}
+
+		// the first frame that isn't loading ends a finished load; an
+		// unfinished one ends after a while of frames that aren't loading.
+		bool test_load_over( ) {
+			float      idle     = 0.0f;
+			const bool loading  = !loading::load_over( true, true, 0.016f, idle ) && idle == 0.0f;
+			const bool finished = loading::load_over( true, false, 0.016f, idle );
+			idle                = 0.0f;
+			const bool waits    = !loading::load_over( false, false, 1.0f, idle ) && !loading::load_over( false, true, 0.5f, idle ) && idle == 0.0f;
+			const bool gives_up = !loading::load_over( false, false, 1.5f, idle ) && loading::load_over( false, false, 0.6f, idle );
+
+			return loading && finished && waits && gives_up;
+		}
+
+		void count_close( void* context ) {
+			++*static_cast< int* >( context );
+		}
+
+		// a load opens it with the map, moves the bar, and the first frame
+		// after the finish closes it; no frame listener outside a load and
+		// its settle frames, and off keeps the stock loading screen.
+		bool test_loading_screen( ) {
+			Ui     ui;
+			Events events;
+			int    closed = 0;
+
+			loading::LoadingScreen screen;
+			if( !screen.install( { &ui, &events, &count_close, &closed } ) || events.listener_count( event_t::frame ) != 0 )
+				return false;
+
+			screen.set_badge( "Run \xC2\xB7 legal", true );
+			const bool opened = screen.begin( "sp_a1_intro4", true ) && ui.showing( loading::LoadingScreen::screen_id ) && events.listener_count( event_t::frame ) == 1 &&
+			                    text_is( screen.name( ), "Smooth Jazz" ) && text_is( screen.file( ), "sp_a1_intro4" ) && screen.percent( ) == 0;
+			screen.progress( 9 );
+			screen.progress( 2 );
+			const bool moved = screen.percent( ) == 20;
+
+			// frames while loading keep it; the finish fills the bar.
+			game_state_t state{ };
+			state.m_loading = true;
+			events.dispatch( frame_event_t{ 1, 5.0f, &state } );
+			screen.finish( );
+			const bool kept = screen.showing( ) && screen.percent( ) == 100 && closed == 0;
+			events.dispatch( frame_event_t{ 2, 0.016f, &state } );
+			state.m_loading = false;
+			events.dispatch( frame_event_t{ 3, 0.016f, &state } );
+			const bool closing = !screen.showing( ) && screen.covering( ) && !ui.showing( loading::LoadingScreen::screen_id ) && closed == 1;
+			// it covers a few more frames, until the UI has applied the close.
+			for( std::uint32_t frame = 0; frame < loading::LoadingScreen::settle_frames; ++frame )
+				events.dispatch( frame_event_t{ 10 + frame, 0.016f, &state } );
+			const bool done = !screen.covering( ) && events.listener_count( event_t::frame ) == 0;
+
+			// a remote load starts again from 0; a map that isn't official
+			// shows its file.
+			const bool again = screen.begin( "maps/workshop_bridge.bsp", false ) && text_is( screen.name( ), "workshop_bridge" ) && screen.percent( ) == 0;
+			screen.progress( 3 );
+			const bool remote = screen.percent( ) == 20;
+			events.dispatch( frame_event_t{ 4, 3.0f, &state } );
+			const bool abandoned = !screen.showing( ) && closed == 2;
+
+			// a load right after keeps the one listener.
+			const bool settling = screen.begin( "sp_a1_intro5", true ) && screen.covering( ) && events.listener_count( event_t::frame ) == 1;
+			state.m_loading     = true;
+			for( std::uint32_t frame = 0; frame <= loading::LoadingScreen::settle_frames; ++frame )
+				events.dispatch( frame_event_t{ 20 + frame, 0.016f, &state } );
+			const bool stays = screen.showing( ) && events.listener_count( event_t::frame ) == 1;
+			screen.remove( );
+			if( !screen.install( { &ui, &events, &count_close, &closed } ) )
+				return false;
+
+			screen.set_enabled( false );
+			const bool off = !screen.begin( "sp_a1_intro4", true ) && !screen.showing( ) && !screen.covering( ) && events.listener_count( event_t::frame ) == 0;
+			screen.remove( );
+
+			return opened && moved && kept && closing && done && again && remote && abandoned && settling && stays && off;
+		}
+
+		void listener_started( void*, const char*, bool ) {
+		}
+
+		// four listeners fit, one without a function doesn't count, and
+		// removing one keeps the others.
+		bool test_load_hooks_listeners( ) {
+			LoadHooks       hooks;
+			int             contexts[ 5 ]{ };
+			load_listener_t listener{ &listener_started, nullptr, nullptr, nullptr };
+			bool            added = true;
+			for( int& context : contexts ) {
+				listener.m_context = &context;
+				added              = added && ( hooks.add_listener( listener ) == ( &context != &contexts[ 4 ] ) );
+			}
+			const bool empty = !hooks.add_listener( { nullptr, nullptr, nullptr, &contexts[ 0 ] } );
+			hooks.remove_listener( &contexts[ 1 ] );
+			listener.m_context = &contexts[ 4 ];
+			const bool room    = hooks.add_listener( listener ) && !hooks.add_listener( listener );
+
+			return added && empty && room && !hooks.hooked( ) && !hooks.loading( );
+		}
+
+		const test_t tests[]{
+		    { "level_map", &test_level_map },
+		    { "describe_map", &test_describe_map },
+		    { "stage_percent", &test_stage_percent },
+		    { "load_over", &test_load_over },
+		    { "loading_screen", &test_loading_screen },
+		    { "load_hooks_listeners", &test_load_hooks_listeners },
+		};
+	}
+
+	test_table_t loading_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

@@ -1,8 +1,6 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
-#include "portal2_context.h"
+#include "load_hooks.h"
 
 #include <atomic>
 #include <cstdint>
@@ -20,13 +18,16 @@ namespace p2sr {
 	// screen, and presents it, whenever the load reaches a new stage, and
 	// within one stage once 50 ms have passed (docs/re/loads.md). each repaint is a
 	// whole frame through the renderer while the load waits for it. this caps
-	// the repaints at the row's rate; the updates in between return at once,
-	// and the next one that repaints shows the newest progress.
+	// the repaints at the row's rate as the load hooks' progress filter
+	// (frontend/load_hooks.h, which own the method's slot): the updates in
+	// between return at once, and the next one that repaints shows the
+	// newest progress.
 	class LoadProgress {
 	public:
 		~LoadProgress( );
 
-		bool install( const portal2_modules_t& modules );
+		// false without the load hooks.
+		bool install( LoadHooks* hooks );
 		void remove( );
 
 		// repaints per second while loading; 0 is the stock rate.
@@ -35,7 +36,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_update.installed( );
+			return m_hooks != nullptr;
 		}
 
 		std::uint64_t painted_count( ) const noexcept {
@@ -47,13 +48,9 @@ namespace p2sr {
 		}
 
 	private:
-		using update_fn_t = void( P2SR_THISCALL* )( void*, int );
+		static bool due( void* context, std::int32_t stage );
 
-		static void P2SR_THISCALL_HOOK UpdateProgressBar( void* self P2SR_EDX, int progress );
-
-		static LoadProgress* m_instance;
-
-		VmtHook                      m_update;
+		LoadHooks*                   m_hooks{ };
 		std::atomic_int              m_max_fps{ };
 		double                       m_last_ms{ -1.0 };
 		std::atomic< std::uint64_t > m_painted{ };

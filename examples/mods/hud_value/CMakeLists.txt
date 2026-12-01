@@ -11,6 +11,9 @@ p2sr_add_mod(hud_value
   MANIFEST mod.json
   SOURCES hud_value.c
   FILES top_speed.rml LICENSE
+  # the client's build lays the examples out apart from its own mods/ folder;
+  # built on their own, they go to the helper's default.
+  OUTPUT ${P2SR_EXAMPLE_MODS_OUTPUT}
 )
 # sqrtf comes from libm on Linux.
 if(NOT WIN32)
