@@ -2,6 +2,7 @@
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 #include "timer/timer.h"
 
 #include <cmath>
@@ -563,17 +564,18 @@ namespace p2sr::tests {
 				split_t      m_run_splits[ 2 ];
 			};
 			board_runs_t board{ 800, 850, { { "a", 280 }, { "b", 610 } } };
-			const auto   board_run = []( void* context, const char*, timer::comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity ) -> std::size_t {
+			const auto   board_run = []( void* context, const char*, timer::comparison_t comparison, timer::board_run_t& run ) {
                 const auto* runs = static_cast< board_runs_t* >( context );
                 if( comparison == timer::comparison_t::world_record ) {
-                    ticks = runs->m_world_record;
-                    return 0;
+                    run.m_ticks = runs->m_world_record;
+                    copy_text( run.m_label, "Kendal (WR)" );
+                    return true;
                 }
-                ticks                   = runs->m_run;
-                const std::size_t count = capacity < 2 ? capacity : 2;
-                for( std::size_t index = 0; index < count; ++index )
-                    splits[ index ] = runs->m_run_splits[ index ];
-                return count;
+                run.m_ticks       = runs->m_run;
+                run.m_split_count = run.m_split_capacity < 2 ? run.m_split_capacity : 2;
+                for( std::size_t index = 0; index < run.m_split_count; ++index )
+                    run.m_splits[ index ] = runs->m_run_splits[ index ];
+                return true;
 			};
 			timer::timer_sources_t sources{ &events, &store, nullptr };
 			sources.m_config    = &config;
@@ -613,7 +615,8 @@ namespace p2sr::tests {
 			// switched mid-attempt: the WR now, with no split times.
 			const bool world = config.set_text( setting, "wr" ) && timer.comparison( ) == timer::comparison_t::world_record && timer.compare_ticks( ) == 800 &&
 			                   timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 0 ].m_ticks == no_time && timer.pb_split_count( ) == 2;
-			const bool status = timer::format_comparison( timer, line, sizeof( line ) ) > 0 && std::strcmp( line, "[p2sr] compare: wr on sp_a1_intro3, 2 splits, final 13.33; this attempt 0 splits" ) == 0;
+			const bool status = timer::format_comparison( timer, line, sizeof( line ) ) > 0 && std::strcmp( line, "[p2sr] compare: wr (Kendal (WR)) on sp_a1_intro3, 2 splits, final 13.33, path 0 points, pace -; this attempt 0 splits" ) == 0 &&
+			                    std::strcmp( timer.compare_label( ), "Kendal (WR)" ) == 0;
 			if( !status )
 				std::printf( "  status: %s\n", line );
 
@@ -638,6 +641,113 @@ namespace p2sr::tests {
 			return added && picked && refused && best && world && status && run && listed && kept && removed;
 		}
 
+		// a route out along x to 300 and back, a point every second tick,
+		// 10 units apart: point i is at tick 2i.
+		std::vector< timer::path_point_t > out_and_back( ) {
+			std::vector< timer::path_point_t > path;
+			for( std::int32_t index = 0; index <= 60; ++index )
+				path.push_back( { index * 2, { static_cast< float >( index <= 30 ? index * 10 : ( 60 - index ) * 10 ), 0.0f, 0.0f } } );
+			return path;
+		}
+
+		// where on a run's path the player is: the nearest point at first,
+		// then the pass the player is on where the route crosses itself;
+		// nothing when far from it.
+		bool test_match_path( ) {
+			const auto        path  = out_and_back( );
+			const std::size_t count = path.size( );
+			const bool        first = timer::match_path( path.data( ), count, { 98.0f, 5.0f, 0.0f }, count ) == 10;
+			const bool        on    = timer::match_path( path.data( ), count, { 131.0f, 0.0f, 0.0f }, 10 ) == 13;
+			const bool        back  = timer::match_path( path.data( ), count, { 100.0f, 0.0f, 0.0f }, 48 ) == 50 && timer::match_path( path.data( ), count, { 100.0f, 0.0f, 0.0f }, 9 ) == 10;
+			const bool        far   = timer::match_path( path.data( ), count, { 100.0f, 500.0f, 0.0f }, 10 ) == count && timer::match_path( nullptr, 0, { }, 0 ) == 0;
+
+			// a hint the player left behind: the whole path is searched again.
+			const bool lost = timer::match_path( path.data( ), count, { 290.0f, 0.0f, 0.0f }, 0 ) == 29;
+
+			return first && on && back && far && lost;
+		}
+
+		// against a board run with a path and no splits, the timer's pace
+		// says how far behind or ahead of the run the player is where they
+		// are; a new attempt starts it again; the HUD's label names the run.
+		bool test_timer_pace( ) {
+			Events events;
+			struct path_run_t {
+				std::vector< timer::path_point_t > m_path;
+				std::uint32_t                      m_revision;
+			};
+			path_run_t             board{ out_and_back( ), 1 };
+			timer::timer_sources_t sources{ &events, nullptr, nullptr };
+			sources.m_board_run = []( void* context, const char*, timer::comparison_t, timer::board_run_t& run ) {
+				const auto* board = static_cast< path_run_t* >( context );
+				run.m_ticks       = 120;
+				copy_text( run.m_label, "Rex (#2)" );
+				if( board->m_revision < 2 )
+					return true;
+				run.m_path_count = board->m_path.size( ) < run.m_path_capacity ? board->m_path.size( ) : run.m_path_capacity;
+				for( std::size_t index = 0; index < run.m_path_count; ++index )
+					run.m_path[ index ] = board->m_path[ index ];
+				return true;
+			};
+			sources.m_board_revision = []( void* context ) {
+				return static_cast< path_run_t* >( context )->m_revision;
+			};
+			sources.m_context = &board;
+			timer::Timer timer;
+			if( !timer.install( sources ) )
+				return false;
+
+			timer.set_comparison( timer::comparison_t::board_run );
+			events.dispatch( map_loaded_event_t{ "sp_a2_ricochet" } );
+			events.dispatch( cm_timer_start_event_t{ 1000 } );
+			game_state_t state{ };
+			state.m_player.m_known = true;
+			const auto frame       = [ & ]( std::int32_t tick, float x ) {
+                state.m_tick                  = tick;
+                state.m_player.m_position.m_x = x;
+                events.dispatch( frame_event_t{ static_cast< std::uint32_t >( tick ), 0.0f, &state } );
+			};
+
+			// no path yet: no pace, but the run is named.
+			frame( 1010, 50.0f );
+			const bool none = timer.pace( ) == no_time && timer.compare_path_count( ) == 0 && text_is( timer.compare_label( ), "Rex (#2)" ) && timer.compare_ticks( ) == 120;
+
+			// the path arrives: the timer asks again by itself.
+			board.m_revision = 2;
+			frame( 1020, 50.0f );
+			const bool loaded = timer.compare_path_count( ) == 61;
+
+			// at x 100, the run was there at tick 20: 40 ticks in, 20 behind.
+			frame( 1040, 100.0f );
+			const bool behind = timer.pace( ) == 20;
+			// standing still there falls further behind.
+			frame( 1046, 100.0f );
+			const bool still = timer.pace( ) == 26;
+			// on the way back at x 200 (the run: tick 80) at 70 ticks in: 10 ahead.
+			frame( 1050, 300.0f );
+			frame( 1070, 200.0f );
+			const bool ahead = timer.pace( ) == -10;
+			// off the route: the pace holds.
+			state.m_player.m_position.m_y = 900.0f;
+			frame( 1080, 200.0f );
+			const bool held               = timer.pace( ) == -10;
+			state.m_player.m_position.m_y = 0.0f;
+
+			// a new attempt starts from the run's first point again.
+			events.dispatch( cm_timer_start_event_t{ 2000 } );
+			const bool again = timer.pace( ) == no_time;
+			frame( 2010, 100.0f );
+			const bool restarted = timer.pace( ) == -10;
+
+			char line[ 200 ];
+			timer::format_comparison( timer, line, sizeof( line ) );
+			const bool listed = std::strstr( line, "run (Rex (#2))" ) && std::strstr( line, "path 61 points, pace -0.16" );
+			if( !listed )
+				std::printf( "  %s\n", line );
+			timer.remove( );
+			return none && loaded && behind && still && ahead && held && again && restarted && listed;
+		}
+
 		constexpr test_t tests[]{
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },
@@ -652,6 +762,8 @@ namespace p2sr::tests {
 		    { "timer map change", test_timer_map_change },
 		    { "timer build comparison", test_build_comparison },
 		    { "timer comparison setting", test_timer_comparison_setting },
+		    { "timer match path", test_match_path },
+		    { "timer pace", test_timer_pace },
 		};
 	}
 

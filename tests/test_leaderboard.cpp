@@ -7,6 +7,7 @@
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
+#include "ticks.h"
 
 #include <chrono>
 #include <cstdio>
@@ -191,6 +192,36 @@ namespace p2sr::tests {
 
 			return changes[ 0 ].m_id == 366394 && changes[ 0 ].m_score == 1475 && std::strcmp( changes[ 0 ].m_map, "47756" ) == 0 &&
 			       std::strcmp( changes[ 0 ].m_timestamp, "2026-10-24T14:48:15" ) == 0 && changes.back( ).m_score == 2180 && fifteen_25 == 1 && coop_read && skipped;
+		}
+
+		// a run's segments (#356): the Ricochet WR as the boards sent it, a
+		// segment that lists several splits, a run without any ("null"),
+		// and answers that aren't segments.
+		bool test_parse_segments( ) {
+			const bool url = leaderboard::segments_url( "https://preview.portal2.sr/", 264232 ) == "https://preview.portal2.sr/api/v1/changelog/264232/segments" &&
+			                 leaderboard::segments_url( "https://preview.portal2.sr", 0 ).empty( );
+
+			const std::string                     body = fixture( "segments_264232.json" );
+			std::vector< leaderboard::segment_t > segments;
+			const bool                            read = leaderboard::parse_segments( body.data( ), body.size( ), segments ) && segments.size( ) == 5 && std::strcmp( segments[ 0 ].m_name, "Ricochet - Door Trigger" ) == 0 &&
+			                  segments[ 0 ].m_ticks == 372 && std::strcmp( segments[ 4 ].m_name, "Ricochet - Flags" ) == 0 && segments[ 4 ].m_ticks == 71;
+			std::int32_t total{ };
+			for( const leaderboard::segment_t& segment : segments )
+				total += segment.m_ticks;
+
+			const char                            grouped[]{ R"([{"name":"A - One","ticks":30,"splits":[{"name":"A - One","ticks":10},{"name":"A - Two","ticks":20}]},{"name":"A - Flags","ticks":5,"splits":[]}])" };
+			std::vector< leaderboard::segment_t > split_up;
+			const bool                            inner = leaderboard::parse_segments( grouped, sizeof( grouped ) - 1, split_up ) && split_up.size( ) == 3 && std::strcmp( split_up[ 1 ].m_name, "A - Two" ) == 0 &&
+			                   split_up[ 1 ].m_ticks == 20 && split_up[ 2 ].m_ticks == 5;
+
+			std::vector< leaderboard::segment_t > none{ { "x", 1 } };
+			const bool                            empty = leaderboard::parse_segments( "null", 4, none ) && none.empty( );
+			const char                            broken[]{ R"([{"name":"A - One","ticks":30},{"name":"A - Two"}])" };
+			const bool                            refused = !leaderboard::parse_segments( broken, sizeof( broken ) - 1, none ) && none.empty( ) && !leaderboard::parse_segments( "{}", 2, none ) &&
+			                     !leaderboard::parse_segments( "[", 1, none );
+
+			// the segments add up to the run's time: 979 ticks is the board's 16.31.
+			return url && read && total == 979 && ticks_to_centiseconds( total, default_interval_per_tick ) == 1631 && inner && empty && refused;
 		}
 
 		// board timestamps are UTC; anything else is 0.
@@ -568,6 +599,7 @@ namespace p2sr::tests {
 		    { "board coop", test_parse_coop_board },
 		    { "board scores", test_parse_scores },
 		    { "board changelog", test_parse_changelog },
+		    { "board run segments", test_parse_segments },
 		    { "board timestamps", test_timestamps },
 		    { "board old chamber", test_parse_old_chamber },
 		    { "board bad bodies", test_parse_bad_bodies },

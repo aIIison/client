@@ -74,7 +74,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   for one OS with a linked port issue labelled for the other.
 - **Performance.** Nothing on the per-frame path allocates, locks, touches disk or formats
   strings that aren't shown. Disabled features cost nothing. PRs labelled `performance` include
-  before/after `scripts/bench.ps1` numbers.
+  before/after `scripts/bench.ps1` numbers: one short bench session, and none for a fix the
+  maintainer already vouches for.
 - **Vulkan only.** Render code targets the `-vulkan` renderer (DXVK) on both OSes. Don't add
   native D3D9 or OpenGL renderer paths.
 - **No leaked Valve source.** Never copy from, paraphrase or consult leaked Source engine code
@@ -117,6 +118,9 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 ## Testing in the game
 The person running you is usually using the same computer. In-game testing must never get in
 their way.
+- **Keep it lean.** Test just enough to show the change works: unit tests, plus one hidden game
+  run per acceptance check. Rerun once only when a known flaky crash (#193) killed the run. No
+  repeated run series, long benchmarks or investigations beyond the issue.
 - Start the game through `scripts/game_test.ps1`: windowed, small, started without focus
   (`-windowed -noborder -w 640 -h 360 -novid`), never brought to the front. On Linux, run it under a headless or nested compositor (e.g. `gamescope --backend headless`).
 - Never take the mouse or keyboard: no computer-use, input injection, focus stealing or cursor
