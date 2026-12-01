@@ -32,6 +32,14 @@ back to their defaults. `Ui::set_hud_element_visible` now fades an element in an
 signature change), and the fullgame timer element no longer hides itself in challenge mode.
 `ui_sandbox --hud cm|fullgame|practice` shows each layout; `p2sr_hud_layout` and `p2sr_pause mode`
 serve `tests/game/hud_layouts.cfg`.
+### 2026-12-01 · maintainer · Lean mounts are dropped
+**Decision:** the client won't skip the game's extra content mounts at startup. The gain isn't
+worth it, and DLC and other mounted content should keep working whatever happens with
+hot-reloadable modpacks later.
+**Means:** the `lean_mounts` row is removed from `core/feature_table.h` (it had no code behind it),
+and the plan no longer lists it. [#16](https://github.com/aIIison/client/issues/16) drops mount
+trimming from its scope, and [#230](https://github.com/aIIison/client/issues/230) doesn't take it
+over. This replaces the lean mounts part of "Savestates redirect by file name; lean mounts wait".
 
 ### 2026-12-01 · maintainer · The coop score panel and SAR's chat sync lines are hidden
 **Decision:** the game's coop score panel never shows, in coop maps or coop demos, and the

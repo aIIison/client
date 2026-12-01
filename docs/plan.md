@@ -194,7 +194,7 @@ src/
                game_options/  ghost/  hotkeys/  hud/  loading/  menu/  pause/  practice_screen/  restart/
                run_mode/  settings/  timer/  triggers/   (the engine side of coop lives in engine/coop_*)
   fixes/       performance fixes (ported from p2boost)
-  frontend/    front-end trims: no intro, no background map, stock menu hidden, lean mounts
+  frontend/    front-end trims: no intro, no background map, stock menu hidden
   mods/        mod loader, manifest parsing, the C API implementation, mod manager backend
   leaderboard/ board client: JSON models, request queue, cache, demo downloads
 sdk/           the public mod SDK: p2sr_mod.h (C API), docs, CMake helper for mod authors
@@ -473,7 +473,7 @@ landed, `memory/` and `engine/` build on both OSes.
 | 2.3 | **Demos**: auto record, naming, PB flagging, demo index in store | 1.3, 1.4 |
 | 2.4 | **HUD system**: HUD layer, element registry, timer/speed/inputs/status elements | 1.2, 1.5, 2.2 for timer element |
 | 2.5 | **Settings screen**: searchable settings with descriptions, bind editor | 1.4, 1.5 |
-| 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no workshop/puzzlemaker UI, lean mounts | 1.1, 1.6 |
+| 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no workshop/puzzlemaker UI | 1.1, 1.6 |
 | 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status, `p2sr_performance` switch | 0.6, 1.3 |
 | 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |
 | 2.9 | **Mod loader**: discover and validate mods, load native libraries, implement the v1 API over the internal contracts, safe mode, Mods screen backend | 1.7, 1.3, 1.4, 1.2 |
