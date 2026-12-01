@@ -336,17 +336,13 @@ namespace p2sr {
 
 		// the challenge mode timer follows the bridge's cm_timer events and
 		// records each attempt with its splits in the store. its splits
-		// compare against what timer_compare picks; the WR comes from what
-		// the boards (installed later) know when an attempt starts.
+		// compare against what timer_compare picks; a board run (the WR or
+		// the run chosen on the Board tab, #304) comes from what the boards
+		// (installed later) know when an attempt starts.
 		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
-		timer_sources.m_config       = &m_config;
-		timer_sources.m_world_record = []( void* context, const char* map, std::int32_t& ticks ) {
-			cm::board_entry_t entry{ no_time, 0 };
-			if( !static_cast< Client* >( context )->m_boards.lookup( map, entry ) )
-				return false;
-
-			ticks = entry.m_world_record_ticks;
-			return true;
+		timer_sources.m_config    = &m_config;
+		timer_sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity ) {
+			return static_cast< Client* >( context )->m_boards.board_run( map, comparison, ticks, splits, capacity );
 		};
 		// an attempt counts only while run mode's badge is legal (#326);
 		// without run mode nothing vouches for it.
@@ -557,6 +553,7 @@ namespace p2sr {
                                      },
 		                                 this };
 		boards_sources.m_store       = &m_store;
+		boards_sources.m_user_data   = m_user_data.c_str( );
 		require( feature_t::leaderboards, m_leaderboard.install( m_config, m_store, m_user_data.c_str( ) ) && m_boards.install( boards_sources ),
 		         "leaderboards unavailable: the board worker couldn't start or no room for its frame listener" );
 		// "you" on the boards is the Steam ID the game runs as, known once a map loads.
@@ -704,7 +701,17 @@ namespace p2sr {
 				return static_cast< Client* >( context )->m_boards.lookup( map, entry );
 			};
 			cm_actions.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
-				static_cast< Client* >( context )->m_boards.panel( map, panel );
+				Client& client = *static_cast< Client* >( context );
+				client.m_boards.panel( map, panel, client.m_timer.comparison( ) );
+			};
+			// a board run becomes what the timer's splits compare against.
+			cm_actions.m_compare_run = []( void* context, const char* map, std::int32_t row ) {
+				Client& client = *static_cast< Client* >( context );
+				if( !client.m_boards.compare( map, row ) )
+					return false;
+
+				client.m_timer.set_comparison( timer::comparison_t::board_run );
+				return true;
 			};
 			cm_actions.m_watch_run = []( void* context, const char* map, std::int32_t row ) {
 				return static_cast< Client* >( context )->m_boards.watch( map, row );
@@ -722,8 +729,10 @@ namespace p2sr {
 				return static_cast< Client* >( context )->m_boards.history( map, records, capacity );
 			};
 			// without the boards the browser keeps its own panel only.
-			if( !feature_available( feature_t::leaderboards ) )
+			if( !feature_available( feature_t::leaderboards ) ) {
 				cm_actions.m_board_panel = nullptr;
+				cm_actions.m_compare_run = nullptr;
+			}
 
 			cm::CmScreen::sources_t cm_sources{ };
 			cm_sources.m_ui       = &m_ui;
@@ -1765,15 +1774,29 @@ namespace p2sr {
 			if( !g_client.m_hotkeys.press( g_client.m_config.find( command.Arg( 1 ) ) ) )
 				console_print( "[p2sr] p2sr_hotkey: %s isn't a bound key setting, or keys can't act now\n", command.Arg( 1 ) );
 		} );
-		// p2sr_compare: what the timer's splits compare against (timer_compare).
-		client.m_engine.add_command( "p2sr_compare", "Show or pick what the timer's splits compare against: p2sr_compare [pb|best|wr].", []( const sdk::CCommand& command ) {
-			char line[ 160 ];
+		// p2sr_compare: what the timer's splits compare against
+		// (timer_compare); run <row> picks that row of the loaded chamber's
+		// Board tab, as its Compare button does (#304).
+		client.m_engine.add_command( "p2sr_compare", "Show or pick what the timer's splits compare against: p2sr_compare [pb|best|wr|run [board row]].", []( const sdk::CCommand& command ) {
+			char        line[ 1024 ];
+			const char* map = g_client.m_timer.map( );
+			if( command.ArgC( ) > 2 && std::strcmp( command.Arg( 1 ), "run" ) == 0 ) {
+				std::int32_t row{ };
+				if( !parse_whole( command.Arg( 2 ), row ) || !g_client.m_boards.compare( map, row ) ) {
+					console_print( "[p2sr] compare: no row %s on the board of %s yet (a board not loaded yet is asked for now)\n", command.Arg( 2 ), map[ 0 ] ? map : "no map" );
+					return;
+				}
+			}
 			if( command.ArgC( ) > 1 && !timer::compare_command( g_client.m_timer, command.Arg( 1 ), line, sizeof( line ) ) ) {
 				console_print( "%s\n", line );
 				return;
 			}
 			timer::format_comparison( g_client.m_timer, line, sizeof( line ) );
 			console_print( "%s\n", line );
+			if( timer::format_attempt_splits( g_client.m_timer, line, sizeof( line ) ) > 0 )
+				console_print( "%s\n", line );
+			if( g_client.m_boards.board_run_status( map, g_client.m_timer.comparison( ), line, sizeof( line ) ) )
+				console_print( "[p2sr] compare: board run %s\n", line );
 		} );
 		// p2sr_trigger: the trigger editor from the console, and the game test (tests/game/trigger_editor.cfg).
 		client.m_engine.add_command( "p2sr_trigger", "Edit this map's split triggers: p2sr_trigger edit|zone [name]|inputs|pick <n>|rename <name>|action <a>|rotate <deg>|list|save|done|view 0|1.",

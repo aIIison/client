@@ -1,11 +1,13 @@
 #pragma once
 
 #include "board_panel.h"
+#include "board_runs.h"
 #include "cm/cm_model.h"
 #include "cm_maps.h"
 #include "config.h"
 #include "events.h"
 #include "leaderboard.h"
+#include "timer/timer.h"
 
 #include <array>
 #include <atomic>
@@ -38,6 +40,9 @@ namespace p2sr::boards {
 		boards_actions_t m_actions;
 		std::int64_t ( *m_clock )( );  // null: the system clock
 		Store* m_store;                // null: the player's board PBs stay out of the store's chamber PBs
+		// holds the trigger sets board runs are replayed with (#304); null:
+		// board runs compare by their final time only.
+		const char* m_user_data;
 	};
 
 	class Boards {
@@ -89,8 +94,27 @@ namespace p2sr::boards {
 		// is known, else the chamber's board from the cache (once).
 		bool peek( const char* map, cm::board_entry_t& entry );
 
-		// the board panel of a chamber; asks like lookup.
-		void panel( const char* map, board_panel_t& panel );
+		// the board panel of a chamber; asks like lookup. while comparison
+		// is the WR or a chosen board run, the panel says which run the
+		// timer compares against and how far its splits got.
+		void panel( const char* map, board_panel_t& panel, timer::comparison_t comparison = timer::comparison_t::personal_best );
+
+		// Compare against this run on a panel row (#304): the row's run
+		// becomes the chamber's chosen run, and its splits are worked out
+		// from its demo (downloaded, then read and replayed on a worker)
+		// unless they are known. false for a bad row.
+		bool compare( const char* map, std::int32_t row );
+
+		// the board run a comparison measures against on a map: the WR for
+		// world_record (the board's first entry), the chosen run for
+		// board_run. ticks is its time, no_time when unknown. copies its
+		// splits once they are worked out and returns their count; until
+		// then 0, and the first ask starts working them out. never waits.
+		std::size_t board_run( const char* map, timer::comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity );
+
+		// the status of a board run's splits, for p2sr_compare: false when
+		// no run is compared against on that map.
+		bool board_run_status( const char* map, timer::comparison_t comparison, char* line, std::size_t size );
 
 		// Watch on a panel row: downloads the run's demo into the demo
 		// cache, then plays it. false for a row without a demo, or while
@@ -146,6 +170,15 @@ namespace p2sr::boards {
 			std::int64_t m_pb_set_at{ };
 		};
 
+		// the run chosen on a chamber's Board tab: its key and its row as
+		// the panel showed it.
+		struct chosen_run_t {
+			run_key_t    m_key;
+			board_row_t  m_row;
+			std::int32_t m_ticks;
+			bool         m_set;
+		};
+
 		map_board_t* find_board( const char* map ) noexcept;
 		void         ask( std::size_t index, bool cache_only );
 		void         ask_scores( );
@@ -158,6 +191,13 @@ namespace p2sr::boards {
 		void         finish_download( const board_result_t& result );
 		std::int64_t now( ) const;
 		bool         fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
+		// board_runs.cpp: which run a comparison measures against, and
+		// working out its splits.
+		bool                compared_run( std::size_t index, timer::comparison_t comparison, run_key_t& key, board_row_t& row, std::int32_t& ticks );
+		const cached_run_t* known_run( const run_key_t& key );
+		void                fetch_run( const run_key_t& key );
+		void                finish_run_download( board_result_t& result );
+		void                compare_panel( std::size_t index, timer::comparison_t comparison, board_panel_t& panel );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -183,5 +223,14 @@ namespace p2sr::boards {
 		char               m_download_title[ 160 ]{ };
 		std::int32_t       m_download_percent{ };
 		char               m_download_note[ 96 ]{ };
+
+		// board runs to compare against (#304): the run chosen per chamber,
+		// their splits, the one run demo downloading (beside Watch's) and
+		// the worker that reads them.
+		std::array< chosen_run_t, cm_map_count > m_chosen{ };
+		RunCache                                 m_runs;
+		board_request_id_t                       m_run_download{ invalid_board_request };
+		run_key_t                                m_run_download_key{ };
+		RunReader                                m_reader;
 	};
 }

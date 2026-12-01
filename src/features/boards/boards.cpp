@@ -63,6 +63,10 @@ namespace p2sr::boards {
 				copy_text( m_profile, config->text( m_steam_id_setting ) );
 		}
 
+		// board runs' demos are read on a worker that starts with the first.
+		if( m_sources.m_user_data && !m_reader.start( m_sources.m_user_data ) )
+			m_sources.m_user_data = nullptr;
+
 		// answers are picked up once per frame, and only while some are out.
 		if( Events* events = m_sources.m_events ) {
 			if( !events->add_listener< frame_event_t >( &on_frame, this ) )
@@ -83,7 +87,12 @@ namespace p2sr::boards {
 				source->cancel( board.m_changes_request );
 			}
 			source->cancel( m_scores_request );
+			source->cancel( m_run_download );
 		}
+		m_reader.stop( );
+		m_runs.clear( );
+		m_chosen       = { };
+		m_run_download = invalid_board_request;
 		for( map_board_t& board : m_boards )
 			board = { };
 		m_scores_request = invalid_board_request;
@@ -100,8 +109,15 @@ namespace p2sr::boards {
 			return;
 
 		m_enabled = enabled;
-		if( !enabled )
+		if( !enabled ) {
 			cancel_download( );
+			// a board run's demo too; it is asked for again when wanted.
+			if( m_run_download != invalid_board_request && m_sources.m_leaderboard ) {
+				m_sources.m_leaderboard->cancel( m_run_download );
+				m_runs.forget( m_run_download_key );
+				m_run_download = invalid_board_request;
+			}
+		}
 		push_pbs( );
 		++m_revision;
 	}
@@ -273,7 +289,7 @@ namespace p2sr::boards {
 		return fill_entry( *board, entry );
 	}
 
-	void Boards::panel( const char* map, board_panel_t& panel ) {
+	void Boards::panel( const char* map, board_panel_t& panel, timer::comparison_t comparison ) {
 		panel              = { };
 		map_board_t* board = m_enabled ? find_board( map ) : nullptr;
 		if( !board ) {
@@ -298,6 +314,7 @@ namespace p2sr::boards {
 			panel.m_loading = true;
 			copy_text( panel.m_note, "Loading the board" );
 			copy_text( panel.m_rank, "" );
+			compare_panel( index, comparison, panel );
 			return;
 		}
 
@@ -309,6 +326,7 @@ namespace p2sr::boards {
 		format_note( board->m_status, board->m_source, count > 0, now( ) - board->m_fetched_at, panel.m_note, sizeof( panel.m_note ) );
 		if( count == 0 && board->m_status == board_status_t::ok )
 			copy_text( panel.m_note, "No runs on this board yet" );
+		compare_panel( index, comparison, panel );
 	}
 
 	bool Boards::watch( const char* map, std::int32_t row ) {
@@ -447,14 +465,20 @@ namespace p2sr::boards {
 
 	void Boards::poll( ) {
 		Leaderboard* source = m_sources.m_leaderboard;
-		if( !source || ( m_pending == 0 && !downloading( ) ) )
+		if( !source || ( m_pending == 0 && !downloading( ) && m_run_download == invalid_board_request && m_reader.pending( ) == 0 ) )
 			return;
+
+		// a board run's splits the worker worked out.
+		while( m_reader.take( m_runs ) )
+			++m_revision;
 
 		board_result_t result;
 		while( source->take_result( result ) ) {
 			if( result.m_request == board_request_t::demo ) {
 				if( result.m_id == m_download )
 					finish_download( result );
+				else if( result.m_id == m_run_download )
+					finish_run_download( result );
 				continue;
 			}
 			if( result.m_request == board_request_t::scores ) {

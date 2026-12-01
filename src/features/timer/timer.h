@@ -80,7 +80,8 @@ namespace p2sr::timer {
 	enum class comparison_t : std::uint8_t {
 		personal_best,  // the PB run's splits and final time ("pb", the default)
 		best_segments,  // the golds added up split by split; the final is the sum of best ("best")
-		world_record,   // the board's WR time; the boards have no splits ("wr")
+		world_record,   // the WR on the chamber's board: its time, and its splits worked out from its demo ("wr")
+		board_run,      // a run chosen on the chamber's Board tab, the same way ("run")
 		count
 	};
 
@@ -89,26 +90,27 @@ namespace p2sr::timer {
 	// the setting's entries, in comparison_t order.
 	const setting_choice_t* comparison_choices( ) noexcept;
 
-	// "pb", "best", "wr"; null for a bad value.
+	// "pb", "best", "wr", "run"; null for a bad value.
 	const char* comparison_id( comparison_t comparison ) noexcept;
 
-	// what the HUD's splits panel calls it: "PB", "Best segments", "WR".
+	// what the HUD's splits panel calls it: "PB", "Best segments", "WR",
+	// "Board run".
 	const char* comparison_short_label( comparison_t comparison ) noexcept;
 
 	// the comparison with this id; false for anything else.
 	bool comparison_named( const char* id, comparison_t& comparison ) noexcept;
 
 	// what a comparison is built from: the PB's splits and time, the golds
-	// (best segments in route order), the board's WR time and the splits of
-	// the board run compared against, worked out from its demo (#256), when
-	// known.
+	// (best segments in route order), and the board run compared against
+	// (the WR or a chosen run): its time and its splits worked out from its
+	// demo (#256, #304), when known.
 	struct comparison_source_t {
 		const split_t* m_pb_splits;
 		std::size_t    m_pb_split_count;
 		std::int32_t   m_pb_ticks;
 		const split_t* m_golds;
 		std::size_t    m_gold_count;
-		std::int32_t   m_world_record_ticks;
+		std::int32_t   m_board_run_ticks;
 		const split_t* m_board_run_splits;
 		std::size_t    m_board_run_split_count;
 	};
@@ -117,23 +119,26 @@ namespace p2sr::timer {
 	// measured against. personal_best copies the PB. best_segments adds the
 	// golds up, so each split is the fastest it could be with every segment
 	// so far at its gold, and the final is the sum of best. world_record
-	// copies the board run's splits when they are known; without them it names the
-	// route's splits (the PB's, else the golds') without times, so they show
-	// "-". Its final is the WR. returns the split count;
-	// final_ticks is no_time when unknown.
+	// and board_run copy the board run's splits when they are known;
+	// without them they name the route's splits (the PB's, else the
+	// golds') without times, so they show "-". Their final is the run's
+	// time. returns the split count; final_ticks is no_time when unknown.
 	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits, std::size_t capacity, std::int32_t& final_ticks ) noexcept;
 
 	class Timer;
 
 	// p2sr_compare <id>: picks the comparison. false, with why in line, for
-	// an unknown id; "run" (another run's splits) waits for the store to
-	// read one attempt's splits (#254).
+	// an unknown id.
 	bool compare_command( Timer& timer, const char* id, char* line, std::size_t size );
 
 	// p2sr_compare without arguments: the comparison, its splits and final
 	// time, and the splits shown now, with the map: "[p2sr] compare: pb on
 	// sp_a1_intro3, 3 splits, final 9.41; this attempt 0 splits".
 	std::size_t format_comparison( const Timer& timer, char* line, std::size_t size );
+
+	// the attempt's splits against the comparison's, for p2sr_compare:
+	// "[p2sr] compare: Door 1.23 (+0.10), Exit 4.56 (-)"; 0 without splits.
+	std::size_t format_attempt_splits( const Timer& timer, char* line, std::size_t size );
 
 	// ---- the live timer -------------------------------------------------------
 
@@ -165,20 +170,19 @@ namespace p2sr::timer {
 		// set_comparison( ) picks another.
 		Config* m_config{ };
 
-		// the board's WR time of a map, from what the boards already know;
-		// false when unknown. null: the WR comparison has no final time.
-		bool ( *m_world_record )( void* context, const char* map, std::int32_t& ticks ){ };
-
 		// what keeps the setup from counting right now, as run mode's reason
 		// bits (features/run_mode); 0 when it is legal. asked at the start,
 		// every frame of the attempt and at its end, so a setting changed
 		// for a moment still marks the attempt. null: every attempt counts
 		// (the tests' rigs; the client always connects run mode).
 		std::uint32_t ( *m_not_legal )( void* context ){ };
-		// the splits (cumulative) of the board run compared against (the
-		// WR), worked out from its demo (#256); 0 when unknown. asking never
-		// waits. null: board runs have no split times.
-		std::size_t ( *m_board_run_splits )( void* context, const char* map, split_t* splits, std::size_t capacity ){ };
+		// the board run a comparison measures against on a map, from what
+		// the boards know now: the WR for world_record, the run chosen on
+		// the Board tab for board_run. ticks is its time (no_time when
+		// unknown) and splits its splits (cumulative), worked out from its
+		// demo (#256, #304); returns the split count, 0 while they aren't
+		// known. asking never waits. null: board runs are unknown.
+		std::size_t ( *m_board_run )( void* context, const char* map, comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity ){ };
 		void* m_context{ };
 	};
 

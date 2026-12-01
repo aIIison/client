@@ -11,12 +11,14 @@
 #include "events.h"
 #include "leaderboard.h"
 #include "store.h"
+#include "test_demo_files.h"
 #include "test_support.h"
 #include "ticks.h"
 #include "tests.h"
 #include "text.h"
 #include "screen_input.h"
 #include "timer/timer.h"
+#include "triggers/triggers.h"
 #include "ui.h"
 
 #include <array>
@@ -192,6 +194,7 @@ namespace p2sr::tests {
 			int         m_requests{ };
 			std::string m_last_url;
 			std::string m_urls;  // every URL asked for, one per line
+			std::string m_demo;  // what a demo download sends; empty: a few bytes that are no demo
 		};
 
 		os::http_response_t boards_transport( void* context, const os::http_request_t& request ) {
@@ -213,7 +216,7 @@ namespace p2sr::tests {
 			else if( url.find( "/map/coop/" ) != std::string::npos )
 				body = fixture( "map_coop_47825.json" );
 			else if( url.find( "/demos/" ) != std::string::npos )
-				body = std::string( "HL2DEMO\0demo body", 17 );
+				body = network->m_demo.empty( ) ? std::string( "HL2DEMO\0demo body", 17 ) : network->m_demo;
 			else if( url.find( "/profile/scores/" ) != std::string::npos )
 				body = fixture( "profile_scores.json" );
 			else if( url.find( "/changelog?" ) != std::string::npos && url.find( "chamber=47756" ) != std::string::npos )
@@ -303,6 +306,7 @@ namespace p2sr::tests {
 				sources.m_config      = &m_config;
 				sources.m_clock       = &board_clock_plain;
 				sources.m_store       = &m_store;
+				sources.m_user_data   = m_folder.path( );
 				sources.m_actions     = { []( void* context, const char* path, const char* title ) {
                                          auto* log     = static_cast< boards_log_t* >( context );
                                          log->m_played = path;
@@ -541,6 +545,161 @@ namespace p2sr::tests {
 			return started && played && video && no_demo;
 		}
 
+		// --- comparing against a board run (#304) ---
+
+		// a run kept per map and run; the least recently used goes first.
+		bool test_run_cache( ) {
+			boards::RunCache        cache;
+			const boards::run_key_t first{ 3, 500, leaderboard::source_t::new_boards };
+			const boards::run_key_t other_map{ 4, 500, leaderboard::source_t::new_boards };
+			boards::cached_run_t&   run = cache.take( first );
+			run.m_status                = boards::run_status_t::ready;
+			run.m_count                 = 1;
+			const bool kept             = cache.find( first ) && cache.find( first )->m_status == boards::run_status_t::ready && !cache.find( other_map ) &&
+			                  cache.take( first ).m_count == 1;
+
+			// eight more runs push the oldest out; the one just used stays.
+			for( std::int64_t demo = 1; demo < static_cast< std::int64_t >( boards::RunCache::capacity ); ++demo )
+				cache.take( { 5, demo, leaderboard::source_t::new_boards } );
+			cache.take( first );
+			cache.take( { 6, 1, leaderboard::source_t::new_boards } );
+			const bool evicted = cache.find( first ) && !cache.find( { 5, 1, leaderboard::source_t::new_boards } );
+			cache.forget( first );
+			const bool forgot = !cache.find( first );
+
+			char note[ 96 ];
+			boards::format_run_status( boards::run_status_t::ready, 3, note, sizeof( note ) );
+			const bool ready = text_is( note, "3 splits from the run's demo" );
+			boards::format_run_status( boards::run_status_t::not_replayable, 0, note, sizeof( note ) );
+			const bool fallback = std::strncmp( note, "Final time only: ", 17 ) == 0;
+
+			return kept && evicted && forgot && ready && fallback;
+		}
+
+		// a demo whose player walks 10 units along x per tick from the
+		// origin, eye 64 units over the feet, for 30 ticks.
+		std::string walking_demo( const char* map ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
+			for( std::int32_t tick = 0; tick < 30; ++tick )
+				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 64.0f }, 0 );
+			add_frame( bytes, 7, 30 );
+			return std::string( bytes.begin( ), bytes.end( ) );
+		}
+
+		// the player's own split set for a map: a load start, then zones at x 100 and 200.
+		bool write_walk_set( const char* user_data, const char* map ) {
+			const std::string text = std::string{ R"({ "version": 1, "name": "Walk", "maps": [ ")" } + map +
+			                         R"(" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
+			                         R"( { "name": "Door", "kind": "zone", "center": [ 100, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 },)"
+			                         R"( { "name": "Exit", "kind": "zone", "center": [ 200, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 } ] })";
+			const std::string path = triggers::user_path( user_data, map );
+			std::error_code   error;
+			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
+			return write_file( path, text );
+		}
+
+		// Compare against this run: the run's demo downloads, is read and
+		// replayed on the worker, and the splits come back for the timer; the
+		// panel says whose and marks the row. the WR is a run of its own.
+		// a run without a demo, or a chamber without split triggers, gives
+		// its final time only and says why.
+		bool test_boards_compare( ) {
+			boards_rig_t rig;
+			if( !rig.start( ) || !write_walk_set( rig.m_folder.path( ), "sp_a1_intro3" ) )
+				return false;
+
+			rig.m_network.m_demo = walking_demo( "sp_a1_intro3" );
+			rig.m_boards.set_board( "sp_a1_intro3", long_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+
+			// row 2 is the third place, runner 3, with a demo; row 0 is the WR.
+			split_t      splits[ 8 ]{ };
+			std::int32_t ticks{ };
+			const bool   chosen  = rig.m_boards.compare( "sp_a1_intro3", 2 ) && !rig.m_boards.compare( "sp_a1_intro3", 99 );
+			const bool   pending = rig.m_boards.board_run( "sp_a1_intro3", timer::comparison_t::board_run, ticks, splits, 8 ) == 0 &&
+			                     ticks == ticks_from_centiseconds( 2002, default_interval_per_tick );
+			const bool replayed = wait_until( rig.m_boards, [ & ] {
+				return rig.m_boards.board_run( "sp_a1_intro3", timer::comparison_t::board_run, ticks, splits, 8 ) == 2;
+			} );
+			const bool times    = replayed && text_is( splits[ 0 ].m_name, "Door" ) && splits[ 0 ].m_ticks == 10 && text_is( splits[ 1 ].m_name, "Exit" ) && splits[ 1 ].m_ticks == 20;
+
+			boards::board_panel_t panel{ };
+			rig.m_boards.panel( "sp_a1_intro3", panel, timer::comparison_t::board_run );
+			const bool shown = panel.m_comparing && std::strstr( panel.m_compare, "runner 3" ) && text_is( panel.m_compare_note, "2 splits from the run's demo" ) &&
+			                   panel.m_rows[ 2 ].m_compared && !panel.m_rows[ 0 ].m_compared && !panel.m_rows[ 1 ].m_compared;
+
+			// kept per map and run: the same run again is known at once; the
+			// WR is another run, worked out by itself; another map's run of
+			// the same demo id is not this one.
+			const bool cached = rig.m_boards.compare( "sp_a1_intro3", 2 ) && rig.m_boards.board_run( "sp_a1_intro3", timer::comparison_t::board_run, ticks, splits, 8 ) == 2;
+			const bool world  = rig.m_boards.board_run( "sp_a1_intro3", timer::comparison_t::world_record, ticks, splits, 8 ) == 0 && ticks == ticks_from_centiseconds( 2000, default_interval_per_tick ) &&
+			                   wait_until( rig.m_boards, [ & ] {
+				                   return rig.m_boards.board_run( "sp_a1_intro3", timer::comparison_t::world_record, ticks, splits, 8 ) == 2;
+			                   } );
+
+			// a run without a demo: its final time only, and why.
+			rig.m_boards.set_board( "sp_a1_intro4", long_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+			const bool no_demo = rig.m_boards.compare( "sp_a1_intro4", 1 ) && rig.m_boards.board_run( "sp_a1_intro4", timer::comparison_t::board_run, ticks, splits, 8 ) == 0 &&
+			                     ticks == ticks_from_centiseconds( 2001, default_interval_per_tick );
+			rig.m_boards.panel( "sp_a1_intro4", panel, timer::comparison_t::board_run );
+			const bool no_demo_note = text_is( panel.m_compare_note, "Final time only: the board has no demo of this run" ) && panel.m_rows[ 1 ].m_compared;
+
+			// a chamber without split triggers: the demo downloads, then the
+			// replay fails closed.
+			const bool chosen_other = rig.m_boards.compare( "sp_a1_intro4", 0 );
+			const bool no_triggers  = wait_until( rig.m_boards, [ & ] {
+                boards::board_panel_t latest{ };
+                rig.m_boards.panel( "sp_a1_intro4", latest, timer::comparison_t::board_run );
+                return std::strcmp( latest.m_compare_note, "Final time only: this chamber has no split triggers" ) == 0;
+            } );
+			const bool none         = rig.m_boards.board_run( "sp_a1_intro4", timer::comparison_t::board_run, ticks, splits, 8 ) == 0 && ticks == ticks_from_centiseconds( 2000, default_interval_per_tick );
+
+			// comparing against your PB: the panel only says what Compare does.
+			rig.m_boards.panel( "sp_a1_intro3", panel, timer::comparison_t::personal_best );
+			const bool quiet = !panel.m_comparing && !panel.m_rows[ 2 ].m_compared && std::strstr( panel.m_compare, "Compare against this run" );
+
+			if( !( chosen && pending && times && shown && cached && world && no_demo && no_demo_note && chosen_other && no_triggers && none && quiet ) )
+				std::printf( "  chosen=%d pending=%d times=%d shown=%d cached=%d world=%d no_demo=%d note=%d other=%d no_triggers=%d none=%d quiet=%d\n", chosen, pending, times, shown, cached, world,
+				             no_demo, no_demo_note, chosen_other, no_triggers, none, quiet );
+			return chosen && pending && times && shown && cached && world && no_demo && no_demo_note && chosen_other && no_triggers && none && quiet;
+		}
+
+		// the timer, wired to the boards as the client does: choosing a run
+		// makes the next attempt compare against its replayed splits.
+		bool test_boards_compare_timer( ) {
+			boards_rig_t rig;
+			if( !rig.start( ) || !write_walk_set( rig.m_folder.path( ), "sp_a1_intro3" ) )
+				return false;
+
+			rig.m_network.m_demo = walking_demo( "sp_a1_intro3" );
+			rig.m_boards.set_board( "sp_a1_intro3", long_board( 20 ), board_status_t::ok, leaderboard::source_t::new_boards, g_board_now );
+
+			Events                 events;
+			timer::timer_sources_t sources{ &events, &rig.m_store, nullptr };
+			sources.m_config    = &rig.m_config;
+			sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison, std::int32_t& ticks, split_t* splits, std::size_t capacity ) {
+				return static_cast< boards::Boards* >( context )->board_run( map, comparison, ticks, splits, capacity );
+			};
+			sources.m_context = &rig.m_boards;
+			timer::Timer timer;
+			if( !timer.install( sources ) )
+				return false;
+
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+			rig.m_boards.compare( "sp_a1_intro3", 2 );
+			timer.set_comparison( timer::comparison_t::board_run );
+			std::int32_t ticks{ };
+			split_t      splits[ 2 ]{ };
+			const bool   ready = wait_until( rig.m_boards, [ & ] {
+                return rig.m_boards.board_run( "sp_a1_intro3", timer::comparison_t::board_run, ticks, splits, 2 ) == 2;
+            } );
+
+			events.dispatch( cm_timer_start_event_t{ 0 } );
+			const bool compared = ready && timer.comparison( ) == timer::comparison_t::board_run && timer.compare_split_count( ) == 2 && timer.compare_splits( )[ 1 ].m_ticks == 20 &&
+			                      timer.compare_ticks( ) == ticks_from_centiseconds( 2002, default_interval_per_tick );
+			timer.remove( );
+			return compared;
+		}
+
 		// --- the watch flow, the controls and the browser's board tab ---
 
 		struct watch_log_t {
@@ -761,6 +920,10 @@ namespace p2sr::tests {
 				static_cast< log_t* >( context )->m_log += std::string( "video:" ) + map + ":" + std::to_string( row ) + ";";
 				return true;
 			};
+			actions.m_compare_run = []( void* context, const char* map, std::int32_t row ) {
+				static_cast< log_t* >( context )->m_log += std::string( "compare:" ) + map + ":" + std::to_string( row ) + ";";
+				return row >= 0;
+			};
 			actions.m_board_revision = []( void* context ) {
 				return static_cast< log_t* >( context )->m_boards->revision( );
 			};
@@ -781,7 +944,8 @@ namespace p2sr::tests {
 			const boards::board_panel_t& panel = screen.board_panel( );
 			const bool                   shown = screen.board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "#142 of 300" ) == 0;
 
-			const bool actions_ran = screen.watch_run( 12 ) && screen.watch_video( 3 ) && log.m_log == "watch:sp_a1_intro1:12;video:sp_a1_intro1:3;";
+			const bool actions_ran = screen.watch_run( 12 ) && screen.watch_video( 3 ) && screen.compare_run( 2 ) && !screen.compare_run( -1 ) &&
+			                         log.m_log == "watch:sp_a1_intro1:12;video:sp_a1_intro1:3;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;";
 
 			// a newer answer is picked up at the next frame.
 			auto quicker         = long_board( 300 );
@@ -818,6 +982,9 @@ namespace p2sr::tests {
 		    { "boards offline and cache", test_boards_offline },
 		    { "boards player pbs", test_boards_player_pbs },
 		    { "boards watch", test_boards_watch },
+		    { "boards run cache", test_run_cache },
+		    { "boards compare against a run", test_boards_compare },
+		    { "boards compare feeds the timer", test_boards_compare_timer },
 		    { "boards demo watch", test_demo_watch },
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },

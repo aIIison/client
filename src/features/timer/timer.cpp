@@ -142,8 +142,9 @@ namespace p2sr::timer {
 		    { "pb", "Personal best" },
 		    { "best", "Best segments" },
 		    { "wr", "World record" },
+		    { "run", "Board run" },
 		};
-		constexpr const char* short_labels[]{ "PB", "Best segments", "WR" };
+		constexpr const char* short_labels[]{ "PB", "Best segments", "WR", "Board run" };
 		static_assert( sizeof( comparisons ) / sizeof( comparisons[ 0 ] ) == comparison_count && sizeof( short_labels ) / sizeof( short_labels[ 0 ] ) == comparison_count,
 		               "one entry per comparison" );
 	}
@@ -205,8 +206,9 @@ namespace p2sr::timer {
 			break;
 		}
 
-		case comparison_t::world_record: {
-			final_ticks = source.m_world_record_ticks;
+		case comparison_t::world_record:
+		case comparison_t::board_run: {
+			final_ticks = source.m_board_run_ticks;
 			if( source.m_board_run_splits && source.m_board_run_split_count > 0 ) {
 				count = std::min( source.m_board_run_split_count, capacity );
 				std::copy_n( source.m_board_run_splits, count, splits );
@@ -238,11 +240,35 @@ namespace p2sr::timer {
 			return true;
 		}
 
-		if( id && std::strcmp( id, "run" ) == 0 )
-			std::snprintf( line, size, "[p2sr] compare: another run's splits need the store to read one attempt (#254); use pb, best or wr" );
-		else
-			std::snprintf( line, size, "[p2sr] compare: unknown comparison '%s'; use pb, best or wr", id ? id : "" );
+		std::snprintf( line, size, "[p2sr] compare: unknown comparison '%s'; use pb, best, wr or run", id ? id : "" );
 		return false;
+	}
+
+	std::size_t format_attempt_splits( const Timer& timer, char* line, std::size_t size ) {
+		if( !line || size == 0 )
+			return 0;
+
+		line[ 0 ]        = '\0';
+		std::size_t used = 0;
+		for( std::size_t index = 0; index < timer.split_count( ); ++index ) {
+			const split_t& split   = timer.splits( )[ index ].m_split;
+			const split_t* compare = find_split( timer.compare_splits( ), timer.compare_split_count( ), split.m_name );
+			char           time[ 16 ];
+			char           delta[ 16 ];
+			std::int64_t   centiseconds{ };
+			format_time( split.m_ticks, time, sizeof( time ), timer.interval_per_tick( ) );
+			if( compare && delta_centiseconds( split.m_ticks, compare->m_ticks, centiseconds, timer.interval_per_tick( ) ) )
+				format_delta_centiseconds( centiseconds, delta, sizeof( delta ) );
+			else
+				copy_text( delta, "-" );
+
+			const int written = std::snprintf( line + used, size - used, "%s%s %s (%s)", index == 0 ? "[p2sr] compare: " : ", ", split.m_name, time, delta );
+			if( written < 0 || static_cast< std::size_t >( written ) >= size - used )
+				break;
+			used += static_cast< std::size_t >( written );
+		}
+
+		return used;
 	}
 
 	std::size_t format_comparison( const Timer& timer, char* line, std::size_t size ) {
@@ -295,7 +321,7 @@ namespace p2sr::timer {
 				                     "client",
 				                     "Timer",
 				                     "Compare against",
-				                     "What the timer's splits and final time are measured against: your PB, your best segments added up, or the world record (final time only).",
+				                     "What the timer's splits and final time are measured against: your PB, your best segments added up, the world record, or a run you chose on a chamber's board.",
 				                     setting_type_t::choice,
 				                     0.0,
 				                     0.0,
@@ -380,16 +406,13 @@ namespace p2sr::timer {
 		if( m_sources.m_config && m_compare_setting != invalid_setting && !comparison_named( m_sources.m_config->text( m_compare_setting ), chosen ) )
 			chosen = comparison_t::personal_best;
 
-		// the boards' WR as they know it now; asking never waits.
-		std::int32_t world_record = no_time;
-		if( chosen == comparison_t::world_record && m_sources.m_world_record && m_map[ 0 ] && !m_sources.m_world_record( m_sources.m_context, m_map, world_record ) )
-			world_record = no_time;
+		// the board run as the boards know it now; asking never waits.
+		std::int32_t board_run_ticks = no_time;
+		std::size_t  board_run_splits{ };
+		if( ( chosen == comparison_t::world_record || chosen == comparison_t::board_run ) && m_sources.m_board_run && m_map[ 0 ] )
+			board_run_splits = std::min( m_sources.m_board_run( m_sources.m_context, m_map, chosen, board_run_ticks, m_board_run_splits.data( ), m_board_run_splits.size( ) ), m_board_run_splits.size( ) );
 
-		std::size_t board_run_splits{ };
-		if( chosen == comparison_t::world_record && m_sources.m_board_run_splits && m_map[ 0 ] )
-			board_run_splits = std::min( m_sources.m_board_run_splits( m_sources.m_context, m_map, m_board_run_splits.data( ), m_board_run_splits.size( ) ), m_board_run_splits.size( ) );
-
-		const comparison_source_t source{ m_pb_splits.data( ), m_pb_split_count, m_pb_ticks, m_golds.data( ), m_gold_count, world_record, m_board_run_splits.data( ), board_run_splits };
+		const comparison_source_t source{ m_pb_splits.data( ), m_pb_split_count, m_pb_ticks, m_golds.data( ), m_gold_count, board_run_ticks, m_board_run_splits.data( ), board_run_splits };
 		m_comparison          = chosen;
 		m_compare_split_count = build_comparison( chosen, source, m_compare_splits.data( ), m_compare_splits.size( ), m_compare_ticks );
 		++m_revision;
