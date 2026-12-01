@@ -8,7 +8,7 @@ Task #145. Feeds `player_state_t::m_buttons_seen` (`engine/game_state.h`), which
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | image base `0x10000000`; the same build as [engine_events.md](engine_events.md) |
-| Linux | `portal2/bin/linux32/server.so` | n/a | not available on the analysis machine; port issue #152 |
+| Linux | `portal2/bin/linux32/server.so` | `cf5326a75931256500afc870af767c5a4bf2fc9e41ced337171e1e13cd96b6f0` | image base `0x0`; opened in IDA 9 (idalib), #152 |
 
 The copy in `research/rea/bin/` was opened in REA (Ghidra 12.1.2). Evidence bundle:
 `research/rea/input_hud_server_dll.evidence.json`.
@@ -51,8 +51,11 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
   The command context field offsets (`0xc4c`, `0xc40`) and the call are wildcards.
   `player_process_usercmds_prologue = 6`: `push ebp / mov ebp, esp / sub esp, 0x10`. These are
   three whole instructions with no relative operand.
-- **Signature (Linux):** none yet, port issue #152. `player_process_usercmds` is null there,
-  so the bridge lists the problem in `p2sr_status` and keeps to one command per tick.
+- **Signature (Linux):** `55 57 56 53 83 EC 38 8B 44 24 60 8B 74 24 4C 89 44 24 14 88 44 24 1B 56 E8 ? ? ? ? 8B 6C 24 5C 83 C4 10 89 C3 8B 7C 24 44 83 ED 01 78 ? 90 83 EC 04 83 ED 01 57 83 C7 60`
+  (#152), at `0x93a080` in `server.so`. GCC cdecl with `this` as the first stack argument,
+  which `P2SR_THISCALL_HOOK` covers. The call and the short `js` distance are wildcards.
+  `player_process_usercmds_prologue = 7`: `push ebp / push edi / push esi / push ebx /
+  sub esp, 0x38`, five whole instructions with no relative operand. 1 match in `server.so`.
 - **Matches:** 1 in `server.dll` (a byte scan of the copy; the hit is the function opened in
   REA). The function's address appears 5 times in `server.dll`'s data: the player classes
   share it, so it is detoured, not hooked per vtable.
@@ -78,6 +81,19 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
 - **`CUserCmd` stride:** `sdk::user_command_size = 0x60` (`src/engine/interfaces/server.h`),
   from both functions' `0x60` steps. `buttons` is at `+0x24`, as in `m_LastCmd`
   ([engine_events.md](engine_events.md)).
+- **How found (Linux, #152):** IDA 9 (idalib) on `server.so`; REA's Ghidra provider reads only
+  PE files on this host.
+  1. The same string (`0xd8bc5c`) has one reference, in `0x803ee0`
+     (`CServerGameClients::ProcessUsercmds`). It builds the same 64-entry array with a `0x60`
+     stride and calls the player's `[vtable + 0x714]` (slot 453: GCC's two destructors put
+     it one slot after Windows' 452) with the array, `count`, `total`, `dropped` and `paused`.
+  2. `CPortal_Player`'s vtable: the type name `14CPortal_Player` (`0xde23d4`) belongs to the
+     typeinfo at `0xde23e8`; the primary vtable has that typeinfo at `0xde3b0c` and starts at
+     `0xde3b10`. Slot 453 (`0xde4224`) holds `0x93a080`.
+  3. `0x93a080` steps through the commands by `0x60`, stores `count`, `total`, `dropped` and
+     `paused` at `+0x14 .. +0x20` of the command context, and clears `+0x24` (buttons) in the
+     copies when `paused` is set, as on Windows. So the stride, the `buttons` offset and
+     `batch_buttons` are the same on both OSes.
 - **Thread:** inferred to be the game thread. The engine processes client packets in the
   server's frame, and the snapshot is read on the same thread. The hook takes no lock.
 - **Evidence:** `search_strings` `ev_9e3551ea9cbd`, `xrefs` `ev_200c54825592`,

@@ -12,7 +12,8 @@
 // data, so the unit tests drive all of it.
 namespace p2sr::console {
 
-	// the input line: UTF-8 text and a caret between whole characters.
+	// the input line: UTF-8 text and a caret between whole characters, with
+	// a selection from an anchor to the caret (none while they meet).
 	class LineEditor {
 	public:
 		// bytes, the terminator included; the stock console takes no more.
@@ -23,19 +24,43 @@ namespace p2sr::console {
 		// replaces the text (cut at a whole character), the caret at its end.
 		void set( const char* text ) noexcept;
 
-		// puts text in at the caret, as much of it as fits in whole
-		// characters; control characters are dropped. false when nothing went in.
+		// puts text in at the caret, in place of the selection, as much of it
+		// as fits in whole characters; control characters are dropped. false
+		// when nothing went in.
 		bool insert( const char* text ) noexcept;
 
-		// remove the character before or after the caret.
+		// remove the selection, or else the character before or after the caret.
 		bool backspace( ) noexcept;
 		bool erase( ) noexcept;
 
-		// caret moves; false when it was already there.
-		bool left( ) noexcept;
-		bool right( ) noexcept;
-		bool home( ) noexcept;
-		bool end( ) noexcept;
+		// caret moves; false when it was already there. extend grows the
+		// selection (Shift); otherwise a selection collapses, Left and Home
+		// towards its start, Right and End towards its end.
+		bool left( bool extend = false ) noexcept;
+		bool right( bool extend = false ) noexcept;
+		bool home( bool extend = false ) noexcept;
+		bool end( bool extend = false ) noexcept;
+
+		// the caret to a byte offset (a click), moved back to a whole
+		// character's start; extend keeps the anchor where it was (a drag).
+		void place( std::size_t offset, bool extend ) noexcept;
+		void select_all( ) noexcept;
+
+		// the selection's text, and removing it (Cut). false when none.
+		std::string selection( ) const;
+		bool        erase_selection( ) noexcept;
+
+		bool selected( ) const noexcept {
+			return m_anchor != m_caret;
+		}
+
+		std::size_t selection_start( ) const noexcept {
+			return m_anchor < m_caret ? m_anchor : m_caret;
+		}
+
+		std::size_t selection_end( ) const noexcept {
+			return m_anchor < m_caret ? m_caret : m_anchor;
+		}
 
 		const char* text( ) const noexcept {
 			return m_text;
@@ -50,10 +75,29 @@ namespace p2sr::console {
 		}
 
 	private:
+		// one whole character's move, the anchor left alone.
+		bool step_left( ) noexcept;
+		bool step_right( ) noexcept;
+		// after a move: the anchor follows the caret unless extending.
+		bool moved( bool moved, bool extend ) noexcept;
+
 		char        m_text[ capacity ]{ };
 		std::size_t m_length{ };
 		std::size_t m_caret{ };
+		std::size_t m_anchor{ };
 	};
+
+	// a line editor as the screen shows it: the text before the selection
+	// (or the caret), the selection and the rest, the caret at the
+	// selection's start or end.
+	struct field_view_t {
+		char m_before[ LineEditor::capacity ];
+		char m_marked[ LineEditor::capacity ];
+		char m_after[ LineEditor::capacity ];
+		bool m_caret_first;  // the caret before the marked part, not after
+	};
+
+	void view_field( const LineEditor& editor, field_view_t& view ) noexcept;
 
 	// clipboard text as one line for the input line: a single line keeps its
 	// spacing (tabs become spaces); several lines, each trimmed and blank ones
@@ -140,15 +184,73 @@ namespace p2sr::console {
 		std::vector< command_entry_t > m_entries;
 	};
 
-	// one shown line of the log, as the screen binds it.
-	struct row_t {
-		// a slot's text with each tab as up to four spaces.
-		static constexpr std::size_t text_capacity{ console_line_t::text_capacity * 2 };
+	// a slot's text with each tab as up to four spaces.
+	inline constexpr std::size_t shown_capacity{ console_line_t::text_capacity * 2 };
 
-		char         m_text[ text_capacity ];
-		char         m_color[ 8 ];  // "#RRGGBB"
-		std::int32_t m_kind;        // console_kind_t
+	// a line's text as the console shows it (tabs to the next multiple of
+	// four columns) into out; its length.
+	std::size_t shown_text( const console_line_t& line, char* out, std::size_t capacity ) noexcept;
+
+	// a place in the output: a line by its sequence and a byte offset into
+	// its shown text.
+	struct log_point_t {
+		std::uint64_t m_line;
+		std::size_t   m_offset;
 	};
+
+	// what is selected in the output: everything between where a drag
+	// started and where it is now, across lines, or the whole output
+	// (Ctrl+A). lines are named by sequence, so the selection stays on its
+	// lines while new ones arrive or the view scrolls.
+	class OutputSelection {
+	public:
+		void clear( ) noexcept {
+			m_active = false;
+			m_all    = false;
+		}
+
+		// a press: nothing selected yet, from here.
+		void start( log_point_t at ) noexcept;
+		// a drag or a Shift press: up to here.
+		void extend( log_point_t at ) noexcept;
+		void select_all( ) noexcept;
+
+		bool empty( ) const noexcept;
+
+		// the part of a line selected, as byte offsets into its shown text of
+		// length; false when the line is outside the selection. a line within
+		// it may have nothing selected (from == to), e.g. a blank one.
+		bool range( std::uint64_t line, std::size_t length, std::size_t& from, std::size_t& to ) const noexcept;
+
+	private:
+		log_point_t m_anchor{ };
+		log_point_t m_focus{ };
+		bool        m_active{ };
+		bool        m_all{ };
+	};
+
+	// the selected text of the lines that match filter (empty or null: every
+	// line), oldest first. each line ends in '\n' but the last; a long
+	// print's continuation follows the slot before it without one.
+	// the number of lines it takes goes into lines.
+	std::string selection_text( const ConsoleLog& log, const char* filter, const OutputSelection& selection, std::size_t& lines );
+
+	// one shown line of the log, as the screen binds it: its whole text, and
+	// the same split around the selected part.
+	struct row_t {
+		static constexpr std::size_t text_capacity{ shown_capacity };
+
+		char          m_text[ text_capacity ];
+		char          m_before[ text_capacity ];
+		char          m_marked[ text_capacity ];
+		char          m_after[ text_capacity ];
+		char          m_color[ 8 ];  // "#RRGGBB"
+		std::int32_t  m_kind;        // console_kind_t
+		std::uint64_t m_line;        // the line's sequence
+	};
+
+	// splits each row's text around what selection holds of it.
+	void mark_rows( row_t* rows, std::size_t count, const OutputSelection& selection ) noexcept;
 
 	// the colour a line shows in: its own for coloured prints, the theme's
 	// text and dimmed developer colours otherwise.
@@ -177,7 +279,8 @@ namespace p2sr::console {
 	// fills rows, the newest first (the screen stacks them from the
 	// bottom), with the capacity lines that end m_scroll matching lines up
 	// from the newest. only those lines are formatted; the others are only
-	// matched.
+	// matched, and without a filter the walk stops once the rows are full.
+	// rows come unmarked: their whole text in m_before.
 	view_result_t build_view( const ConsoleLog& log, const view_request_t& request, row_t* rows, std::size_t capacity );
 
 }

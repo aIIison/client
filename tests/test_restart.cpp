@@ -84,8 +84,15 @@ namespace p2sr::tests {
 			if( !keys.key( 29, true ) || actions.m_runs != 3 )
 				return false;
 			keys.key( 29, false );
+			// press (p2sr_hotkey) runs it by its setting, through the gate.
+			if( !keys.press( id ) || actions.m_runs != 4 || keys.press( invalid_setting ) )
+				return false;
+			actions.m_gate = false;
+			if( keys.press( id ) || actions.m_runs != 4 )
+				return false;
+			actions.m_gate = true;
 			keys.unbind( &actions );
-			return !keys.key( 29, true ) && actions.m_runs == 3;
+			return !keys.key( 29, true ) && !keys.press( id ) && actions.m_runs == 4;
 		}
 
 		// the client's parts restart needs, with commands collected instead of run.

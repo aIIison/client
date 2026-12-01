@@ -57,7 +57,7 @@ namespace p2sr::sandbox {
 			} else if( argument == "--console" ) {
 				options.m_console       = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "output" || state == "complete" || state == "search" )
+				if( state == "output" || state == "complete" || state == "search" || state == "select" || state == "drag" )
 					options.m_console_state = arguments[ ++index ];
 			} else if( argument == "--pause" )
 				options.m_pause = true;
@@ -88,7 +88,12 @@ namespace p2sr::sandbox {
 				options.m_stylesheet = arguments[ ++index ];
 			else if( argument == "--unstyle" )
 				options.m_unstyle = true;
-			else if( argument == "--wait" && index + 1 < count )
+			else if( argument == "--switch" && index + 1 < count )
+				options.m_switch_page = std::atoi( arguments[ ++index ] );
+			else if( argument == "--probe" && index + 2 < count ) {
+				options.m_probes.emplace_back( arguments[ index + 1 ], arguments[ index + 2 ] );
+				index += 2;
+			} else if( argument == "--wait" && index + 1 < count )
 				options.m_wait = static_cast< float >( std::atof( arguments[ ++index ] ) );
 			else if( argument == "--width" && index + 1 < count )
 				options.m_width = std::atoi( arguments[ ++index ] );
@@ -252,6 +257,19 @@ namespace p2sr::sandbox {
 		}
 	}
 
+	void Sandbox::paint_game_frame( std::int32_t width, std::int32_t height ) {
+		// coloured bands and a bright panel, like a test chamber's lit walls.
+		constexpr D3DCOLOR     colours[]{ D3DCOLOR_XRGB( 196, 120, 40 ), D3DCOLOR_XRGB( 60, 130, 200 ), D3DCOLOR_XRGB( 230, 230, 225 ), D3DCOLOR_XRGB( 40, 160, 90 ),
+		                                  D3DCOLOR_XRGB( 30, 32, 36 ) };
+		constexpr std::int32_t bands = 10;
+		for( std::int32_t band = 0; band < bands; ++band ) {
+			const D3DRECT rect{ band * width / bands, 0, ( band + 1 ) * width / bands, height };
+			m_device->Clear( 1, &rect, D3DCLEAR_TARGET, colours[ band % 5 ], 1.0f, 0 );
+		}
+		const D3DRECT panel{ width / 2, height / 4, width * 3 / 4, height * 3 / 4 };
+		m_device->Clear( 1, &panel, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 250, 250, 250 ), 1.0f, 0 );
+	}
+
 	bool Sandbox::frame( const D3DPRESENT_PARAMETERS& parameters ) {
 		const double seconds = std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
 		++m_frames;
@@ -264,8 +282,23 @@ namespace p2sr::sandbox {
 		if( m_options.m_dropdown && m_frames == 5 )
 			open_dropdown( );
 
+		// --probe: one probe every few frames once the screen shows, and
+		// the report of the one before.
+		if( m_frames % 5 == 0 && m_frames >= 10 ) {
+			print_probe( );
+			if( m_probed < m_options.m_probes.size( ) ) {
+				UiBackend::instance( ).request_probe( m_options.m_probes[ m_probed ].first.c_str( ), m_options.m_probes[ m_probed ].second.c_str( ) );
+				++m_probed;
+			}
+		}
+
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
-		// --hud: the HUD's frame (its update and the UI's draw) is timed.
+		// --pause and --console: a stand-in for the game's frame, with hard
+		// edges, so the blurred backdrop behind the pause menu (#246) and the
+		// game below the console's bar (#311) can be seen.
+		if( m_options.m_pause || m_options.m_console )
+			paint_game_frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+		// --hud and --pause: the frame (the update and the UI's draw) is timed.
 		const auto drawn_from = std::chrono::steady_clock::now( );
 		if( m_options.m_hud )
 			m_hud.tick( );
@@ -285,7 +318,7 @@ namespace p2sr::sandbox {
 			m_menu.frame( static_cast< float >( seconds - m_last_frame ) );
 		m_last_frame = seconds;
 		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
-		if( m_options.m_hud && m_frames > 5 ) {
+		if( ( m_options.m_hud || m_options.m_pause ) && m_frames > 5 ) {
 			m_hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
 			++m_hud_frames;
 		}
@@ -293,7 +326,14 @@ namespace p2sr::sandbox {
 		// fonts and images load on the first frames; half a second (the
 		// default --wait) covers them even on a software Vulkan driver.
 		bool running = true;
-		if( !m_options.m_screenshot.empty( ) && seconds > m_options.m_wait && m_frames >= 10 ) {
+		// --switch: the page opens two frames before the picture, well
+		// inside a fade, so a fade would show in it.
+		const bool ready = !m_options.m_screenshot.empty( ) && seconds > m_options.m_wait && m_frames >= 10;
+		if( ready && m_options.m_switch_page > -2 && m_switch_frame == 0 ) {
+			m_settings.show( m_options.m_switch_page );
+			m_switch_frame = m_frames;
+		}
+		if( ready && ( m_switch_frame == 0 || m_frames >= m_switch_frame + 2 ) ) {
 			std::printf( save_back_buffer( m_device, m_options.m_screenshot.c_str( ) ) ? "saved %s\n" : "couldn't save %s\n", m_options.m_screenshot.c_str( ) );
 			running = false;
 		}
@@ -302,11 +342,21 @@ namespace p2sr::sandbox {
 		return running;
 	}
 
+	void Sandbox::print_probe( ) {
+		std::string report;
+		if( UiBackend::instance( ).probe_report( report ) )
+			std::printf( "%s", report.c_str( ) );
+	}
+
 	void Sandbox::stop( ) {
 		UiBackend& backend = UiBackend::instance( );
 		if( m_options.m_hud && m_hud_frames > 0 )
 			std::printf( "hud frame: %.1f us average over %llu frames (HUD update and UI draw)\n", m_hud_us / static_cast< double >( m_hud_frames ),
 			             static_cast< unsigned long long >( m_hud_frames ) );
+		if( m_options.m_pause && m_hud_frames > 0 )
+			std::printf( "pause frame: %.1f us average over %llu frames (UI update and draw); backdrop capture: %u us, once\n",
+			             m_hud_us / static_cast< double >( m_hud_frames ), static_cast< unsigned long long >( m_hud_frames ), backend.backdrop_us( ) );
+		print_probe( );
 		std::printf( "ui warnings: %u\n", backend.warnings( ) );
 		backend.detach( );
 	}

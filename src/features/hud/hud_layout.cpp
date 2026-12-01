@@ -135,6 +135,23 @@ namespace p2sr::hud {
 		return anchors;
 	}
 
+	bool placement_setting( const char* name ) noexcept {
+		constexpr const char* prefix = "hud_";
+		constexpr std::size_t prefix_length{ 4 };
+		constexpr const char* suffixes[]{ "_anchor", "_x", "_y" };
+		if( !name || std::strncmp( name, prefix, prefix_length ) != 0 )
+			return false;
+
+		const std::size_t length = std::strlen( name );
+		for( const char* suffix : suffixes ) {
+			const std::size_t suffix_length = std::strlen( suffix );
+			if( length > prefix_length + suffix_length && std::strcmp( name + length - suffix_length, suffix ) == 0 )
+				return true;
+		}
+
+		return false;
+	}
+
 	bool anchor_named( const char* name, anchor_t& anchor ) noexcept {
 		if( !name )
 			return false;

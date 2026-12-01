@@ -11,7 +11,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | build 23973718, image base `0x10000000` |
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | read only to find who calls the client |
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | read only to rule out a server-side reset |
-| Linux | `portal2/bin/linux32/client.so` | | not analysed; port issue #232 |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9` (first 16) | image base `0x0`; read with IDA 9 (idalib), #232: REA's Ghidra provider reads only PE files on this host |
 
 ---
 
@@ -76,7 +76,11 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Used by:** `src/fixes/hold_fov.cpp: HoldFov::install` (#210).
 - **Signature (Windows):** `55 8B EC 83 EC 2C 53 56 57 33 FF 8D 45 D4 50 89 7D D4 89 7D D8 89 7D DC 89 7D E0 89 7D E4 E8 ? ? ? ? 8B 0D ? ? ? ? 89 3D`.
   The wildcards are the call to `0x101cc840` and two global operands.
-- **Signature (Linux):** none yet, port issue #232.
+- **Signature (Linux):** `55 89 E5 57 56 8D 75 D4 53 83 EC 58 C7 45 D4 00 00 00 00 56 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 C7 45 E4 00 00 00 00 E8 ? ? ? ? A1`
+  (#232), the function `0xd7f840` from its first byte; 1 match in `client.so`. GCC doesn't
+  inline the update: the one string reference (`Setting cl_fov to %f and cl_viewmodelfov to
+  %f\n`, `0x1426634`, used at `0xd7fa6e`) sits in this function, which has 9 callers (the add
+  and remove paths among them). So Linux has one copy and `fov_layout_remove` is null there.
 - **Matches:** 1 in `client.dll`.
 - **How found:** xref of `Setting cl_fov to %f` → containing function `0x101cd330`; prologue
   bytes read at `0x101cd330`.
@@ -94,7 +98,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Used by:** `HoldFov::install` (#210).
 - **Signature (Windows):** `55 8B EC 8B 4D 08 83 EC 2C 57 33 FF 33 C0 8B FF 39 0C 85 ? ? ? ? 74 0B 40 83 F8 02 75 F1`.
   The wildcard is the slot table's address.
-- **Signature (Linux):** none yet, port issue #232.
+- **Signature (Linux):** none: the update is one function there (`fov_layout_add` above).
 - **Matches:** 1 in `client.dll`.
 - **How found:** the second xref of the `cl_fov` ConVarRef (`0x109f5374`) → containing function
   `0x101cd9d0`; prologue bytes read there.
@@ -116,7 +120,13 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   `xref_fov_cvar_name = 17` (the `push` operand), `xref_fov_cvar_ref = 22` (the `mov ecx`
   operand). `fov_search_length = 0x400`: both sites lie within `0x400` bytes of their copy's
   start (`0x1ec` and `0x204` in).
-- **Signature (Linux):** none yet, port issue #232.
+- **Signature (Linux):** `83 EC 08 68 ? ? ? ? 68 ? ? ? ? E8`, `xref_fov_cvar_name = 4`,
+  `xref_fov_cvar_ref = 9`: GCC moves each lazy construction out of line after the function's
+  end, `push "<name>"`, `push <ref>`, `call ConVarRef::Init` (`0xdc36c0`). Within the first
+  `0x400` bytes of `0xd7f840` it matches three times: `fov_desired` (`0xd7fbf0`), `cl_fov`
+  (`0xd7fc20`, ref `0x198fc20`) and `cl_viewmodelfov` (`0xd7fc50`). `fov_write_call` takes the
+  one match whose name operand points to `cl_fov\0` and refuses none or more than one. The
+  shape is generic: it matches more than 20 times across the module, so the range and the name are what pick it.
 - **Matches:** the pattern is the generic lazy-ConVarRef shape: 22 in the module, exactly 1 in
   each copy's first `0x400` bytes, which is the only range it is searched in. The code takes the
   match only when it is the only one in the range.
@@ -139,10 +149,20 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   `fov_cvar_ref` constructs; `fov_write_call = 24` is the `call eax` (`FF D0`), the last two bytes
   of the signature.
 - **Signature (Windows):** `8B 0D ? ? ? ? 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 FF D0`.
-- **Signature (Linux):** none yet, port issue #232.
+- **Signature (Linux):** `A1 ? ? ? ? 83 C4 18 8B 10 FF 75 BC 50 FF 52 04`, at `0xd7fa7a`:
+  `mov eax, [ref]` (`xref_fov_write_ref = 1`, the same `0x198fc20` the construction pushes),
+  `add esp, 0x18` (the developer message's arguments), `mov edx, [eax]`, `push [ebp-0x44]` (the
+  config's FOV), `push eax`, `call [edx+4]` (`fov_write_call = 14`, `FF 52 04`). GCC puts the
+  `SetValue( float )` overload at `+4`. 1 match in `client.so`; the `cl_viewmodelfov` write
+  after it differs (`pop ecx; pop ebx` before it, `[ebp-0x40]`).
 - **Matches:** 2 in the module (the two copies are byte for byte the same here), exactly 1 in
   each copy's first `0x400` bytes.
-- **The patch:** `FF D0` (`call eax`) becomes `58 90` (`pop eax; nop`). The callee is a
+- **The patch (Linux, `fov_write_skip = "90 90 90"`):** `FF 52 04` becomes three `nop`s. The
+  callee is cdecl and the caller cleans up: right after the call it pops both arguments itself
+  (`pop ecx; pop ebx` at `0xd7fa90`), and `eax`, `ecx`, `edx` and `ebx` are all loaded again
+  before they are read. So skipping the call leaves the stack and every live register as the
+  call would.
+- **The patch (Windows, `fov_write_skip = "58 90"`):** `FF D0` (`call eax`) becomes `58 90` (`pop eax; nop`). The callee is a
   `thiscall` that pops its 4-byte float argument; the `movss [esp], xmm0` reuses the slot left
   by the `add esp, 0x14`, so `pop eax` leaves the stack as the call would. `eax`, `ecx` and
   `edx` are caller-saved and the next instructions load them again before use, so nothing reads
@@ -167,4 +187,4 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   keeps the live `cl_fov` in its own config (`game_options.fov`, a setting the Settings screen
   doesn't list) at every level start and at shutdown, and runs `cl_fov <value>` on its first
   frame (`src/features/game_options/remembered_fov.h`). No signature is involved.
-- **Linux:** `client.so` not analysed; #232.
+

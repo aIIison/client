@@ -1,5 +1,6 @@
 #include "settings_model.h"
 
+#include "hud/hud_layout.h"
 #include "settings_keys.h"
 #include "text.h"
 
@@ -64,6 +65,18 @@ namespace p2sr::settings {
 			return rank;
 		}
 
+		// a decimal setting's value in its range, as the float the config
+		// stores: one that rounds past an end (a maximum of 0.1) steps back in.
+		float decimal_in_range( double value, const setting_info_t& info ) noexcept {
+			float decimal = static_cast< float >( std::clamp( value, info.m_minimum, info.m_maximum ) + 0.0 );  // + 0.0: a typed -0 is 0
+			if( decimal > info.m_maximum )
+				decimal = std::nextafter( decimal, static_cast< float >( info.m_minimum ) );
+			if( decimal < info.m_minimum )
+				decimal = std::nextafter( decimal, static_cast< float >( info.m_maximum ) );
+
+			return decimal;
+		}
+
 		// numbers without trailing zeros: 0.5, 2, 1.25.
 		template < std::size_t size >
 		void format_number( char ( &target )[ size ], double value, bool whole ) noexcept {
@@ -86,7 +99,17 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::listed( const setting_info_t& info ) noexcept {
-		return info.m_name && !std::strchr( info.m_name, '.' );
+		return info.m_name && !std::strchr( info.m_name, '.' ) && !hud::placement_setting( info.m_name );
+	}
+
+	// a mod's name from its manifest: the label of its switch on the Mods
+	// page, "mods.<id>" (ModLoader's add_switch); its id until it has one.
+	const char* SettingsModel::owner_label( const std::string& owner ) const {
+		if( owner == client_owner )
+			return "Client";
+
+		const setting_info_t* info = m_config.info( m_config.find( ( "mods." + owner ).c_str( ) ) );
+		return info && info->m_label && info->m_label[ 0 ] ? info->m_label : owner.c_str( );
 	}
 
 	bool SettingsModel::matches( const setting_info_t& info ) const noexcept {
@@ -243,7 +266,7 @@ namespace p2sr::settings {
 		};
 		for( const std::string& owner : owners ) {
 			if( owner != client_owner ) {
-				add( owner, { }, owner );
+				add( owner, { }, owner_label( owner ) );
 				continue;
 			}
 
@@ -276,7 +299,7 @@ namespace p2sr::settings {
 				if( sections.empty( ) )
 					continue;
 
-				add_heading( row_kind_t::owner, owner == client_owner ? "Client" : owner.c_str( ) );
+				add_heading( row_kind_t::owner, owner_label( owner ) );
 				for( const std::string& section : sections ) {
 					add_heading( row_kind_t::section, section.c_str( ) );
 					add_settings( owner, section );
@@ -285,7 +308,7 @@ namespace p2sr::settings {
 			return;
 		}
 
-		// the selected section under its name; a mod under its id, with its
+		// the selected section under its name; a mod under its name, with its
 		// sections as headings.
 		if( m_section_count == 0 )
 			return;
@@ -297,7 +320,7 @@ namespace p2sr::settings {
 			return;
 		}
 
-		add_heading( row_kind_t::owner, key.m_owner.c_str( ) );
+		add_heading( row_kind_t::owner, owner_label( key.m_owner ) );
 		for( const std::string& section : sections_of( key.m_owner, false ) ) {
 			add_heading( row_kind_t::section, section.c_str( ) );
 			add_settings( key.m_owner, section );
@@ -347,18 +370,17 @@ namespace p2sr::settings {
 		if( info->m_type != setting_type_t::integer && info->m_type != setting_type_t::decimal )
 			return false;
 
-		// numbers arrive as text from the slider ("3", "0.25").
+		// numbers arrive as typed once the edit ends ("3", "-0.5", "0."):
+		// kept in range, and a whole number rounded. text that isn't a
+		// number ("", "-") changes nothing, and the field shows the value again.
 		double number{ };
 		if( !parse_decimal( text, number ) )
 			return false;
 
-		if( info->m_type == setting_type_t::integer ) {
-			if( std::fabs( number - std::round( number ) ) > 1e-6 )
-				return false;
-			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( number ) ) ) );
-		}
+		if( info->m_type == setting_type_t::integer )
+			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( std::clamp( number, info->m_minimum, info->m_maximum ) ) ) ) );
 
-		return changed( m_config.set_decimal( setting, static_cast< float >( number ) ) );
+		return changed( m_config.set_decimal( setting, decimal_in_range( number, *info ) ) );
 	}
 
 	std::size_t SettingsModel::choice_count( setting_id_t setting ) const noexcept {
@@ -413,7 +435,7 @@ namespace p2sr::settings {
 		if( whole )
 			return changed( m_config.set_integer( setting, static_cast< std::int32_t >( std::lround( next ) ) ) );
 
-		return changed( m_config.set_decimal( setting, static_cast< float >( next ) ) );
+		return changed( m_config.set_decimal( setting, decimal_in_range( next, *info ) ) );
 	}
 
 	bool SettingsModel::reset( setting_id_t setting ) {

@@ -90,6 +90,19 @@ namespace p2sr::hotkeys {
 		return true;
 	}
 
+	bool Hotkeys::press( setting_id_t key_setting ) {
+		for( std::size_t index = 0; index < m_count; ++index ) {
+			const binding_t& binding = m_bindings[ index ];
+			if( binding.m_setting != key_setting )
+				continue;
+			if( m_gate && !m_gate( m_gate_context ) )
+				return false;
+			binding.m_action( binding.m_context );
+			return true;
+		}
+		return false;
+	}
+
 	bool Hotkeys::on_ui_key( void* context, std::int32_t ui_key, bool down ) {
 		return static_cast< Hotkeys* >( context )->key( settings::key_from_ui( ui_key ), down );
 	}

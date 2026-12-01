@@ -28,6 +28,8 @@ Evidence ids below are the first 12 hex digits of REA's `ev_...` ids.
 
 Linux: REA on this Windows host can't open 32-bit ELF files (see [loader.md](loader.md)). Every
 Linux claim below is **unverified on Linux, needs a Linux REA host**, unless it says otherwise.
+The client's own coop code ([below](#the-clients-coop-code-103)) was checked on the Linux
+binaries in IDA (#165).
 The facts here are about the game's own netcode and data tables, which are built from the same
 code on both OSes, so they are expected to hold there too; offsets are not.
 
@@ -465,11 +467,11 @@ capstone disassembly of the copied files (same hashes as the table above). That 
 `research/rea/coop_guest_script.txt`; those facts say "(script)". Worth re-checking in REA once
 it can load `client.dll` alone.
 
-Linux: no Linux binaries were available on this machine. Every Linux claim here is
-**unverified: needs the Linux binaries**, tracked in #165. The interfaces without a destructor
-keep their Windows slots (as engine_events.md found for every such interface so far), so the
-code uses them on both OSes; the model lookup, which sits after a destructor, is left off on
-Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
+Linux (#165): every fact below was checked on `engine.so` (`3bdd4bf75ed7e03e`, first 16),
+`client.so` (`9dd3792c3a12eeb9`) and `server.so` (`cf5326a759312565`) in IDA 9 (idalib); REA's
+Ghidra provider reads only PE files on this host. Each note has a **Linux** line. Everything is
+the same as on Windows except the model lookup's slot, which sits after a destructor pair: 3 on
+Linux, 2 on Windows.
 
 ### The detection setting: `setinfo p2sr_coop 1`
 
@@ -493,8 +495,12 @@ Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
 - **How found:** the string "Adds a new user info value" to its `ConCommand` registration, then
   the handler pointer in it.
 - **Evidence:** REA `procedure_assembly` `ev_799e0ba70e09` (the handler).
+- **Linux:** `engine.so`'s handler `0x3bcac0` (the one user of "Custom user info value") takes
+  exactly two arguments ("Syntax: setinfo <key> <value>"), allocates a `0x58`-byte `ConVar` with
+  flags `0x200` for an unknown name, sets the value and, when the signon state is above 1,
+  sends a `NET_SetConVar`. The same refusals for a command or a non-userinfo cvar.
 - **Confidence:** observed (static). That a P2SR host then reads `1` is inferred from the
-  `GetUserSetting` note above. **Status:** verified (static, Windows); Linux unverified (#165).
+  `GetUserSetting` note above. **Status:** verified (static, Windows and Linux).
 - **Risks:** if the command fails (a name clash with a mod's cvar), the host never sees the
   setting and takes the guest for stock: nothing is sent, nothing breaks.
 
@@ -518,7 +524,12 @@ Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
   `p2sr_coop_pb`, #104). The line always goes through `"%s"`. The calls are made only
   by a host whose guest's setting parsed as a protocol number (rule 4).
 - **Signature (Windows):** none; interface slots (`sdk::IVEngineServer`). No destructor in the
-  interface, so the slots are the same with GCC (Linux unverified, #165).
+  interface, so the slots are the same with GCC.
+- **Linux:** the factory `0x584f00` returns the object whose vtable is `0x7bc81c`. Slot 39
+  (`0x588690`) is the varargs `ClientCommand`: formats into a 1 KiB buffer, refuses an empty
+  line ("ClientCommand, 0 length string supplied."), checks the client number and sends a
+  `NET_StringCmd` on the client's channel. Slot 55 (`0x587460`) is `GetClientConVarValue`:
+  1-based, `1..max clients`, the client's `GetUserSetting` (its vtable `+0x54`).
 - **Matches:** n/a. **How found:** the interface string, its registration, the factory's object
   and its vtable.
 - **Evidence:** REA `search_strings` `ev_51f8c143cd93`, `xrefs` `ev_fe397c952f1a`,
@@ -549,7 +560,14 @@ Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
   `ScoreboardTempUpdate` 61st (`0x102b5205`, name `0x107c6a6c`), in the same order as the
   server's `RegisterUserMessages` (`0x10375550`, 61st entry `0x10375990`, size 8). The type
   number is the registration index, so both sides agree on 60.
-- **Signature (Linux):** the same slot and type number expected (same code); unverified, #165.
+- **Signature (Linux):** the same slot and type number. `engine.so`'s handler `0x527ab0` builds
+  the "UserMessage(read)" `bf_read` and calls `g_ClientDLL` vtable `+0x90` with the type at
+  `msg + 0x10`; its setup (`0x5c6170`) stores the data pointer at `+0x20` and the byte count at
+  `+0x0c`. `client.so`: `VClient016`'s vtable is `0x1219830` (stored by the object's
+  constructor `0x93b8f0`); slot 36 (`0x937f90`) forwards to the dispatcher. The client's
+  registrations (`0x891a30`, 63 entries) and the server's (`server.so`, around `0x5814c1`, the
+  same 63 names in the same order, found by a byte scan for the `push` of each name) both have
+  `ScoreboardTempUpdate` 61st, size 8: type 60 on both sides.
 - **Matches:** n/a.
 - **How found:** the "UserMessage(read)" string to the engine handler, its call through
   `g_ClientDLL`, then `VClient016`'s vtable `0x10768d74` in `client.dll`; the registration
@@ -584,8 +602,14 @@ Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
   (props at `+4` and `+0xc`), `m_StatsThisLevel` as a data table prop at `0x10277b3e`, the
   portal fields at their `RecvProp` calls (`m_hFiredByPlayer` at `0x10285f01`).
 - **Evidence:** script listing.
-- **Confidence:** observed (static, script). **Status:** verified (static, Windows); Linux
-  unverified (#165); the values on a real guest unverified.
+- **Linux:** slot 8 (`0x937280`) returns the class list head `0x1904b90`. `CBaseAnimating`'s
+  `ClientClass` (`0x193eb94`, set up at `0x6dcb13`) stores the network name at `+0x08`, the table
+  at `+0x0c` and the previous head at `+0x10`. `DT_BaseAnimating` (`0x979c80`) builds its props
+  `0x3c` bytes apart, and the table constructor `0x910f80` stores props `+0x00`, count `+0x04`,
+  name `+0x0c`; the int prop constructor `0x9110d0` stores the name `+0x00`, the type `+0x04` and
+  the offset `+0x2c`, and clears the nested table at `+0x28`. The same layouts as on Windows.
+- **Confidence:** observed (static, script; Linux in IDA). **Status:** verified (static, Windows
+  and Linux); the values on a real guest unverified.
 - **Risks:** the static asserts in `interfaces/client.h` pin the layout; a game update that
   renames a field turns the event off rather than reading a wrong offset.
 
@@ -604,8 +628,14 @@ Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
 - **Used by:** the guest's `cm_timer_start` (its own player entity), `portal_placed` (a scan of
   `CProp_Portal` networkables, only on frames where the portal count went up) and `cm_flags`
   (the end node search, twice a second until it is found).
-- **Signature (Windows / Linux):** none; interface slots, no destructor (same on both,
-  unverified on Linux, #165).
+- **Signature (Windows / Linux):** none; interface slots, no destructor (same on both).
+- **Linux:** `VClientEntityList003` returns `0x192abb4`, `0x20014` into the object `0x190aba0`,
+  whose constructor (`0x94ab60`) stores the `IClientEntityList` vtable `0x1219c94` there. Slot 0
+  (`0x94a2a0`) reads `index * 8 + 0x28`; slot 2 (`0x94b990`) splits a handle into the low 16
+  bits (index) and the high 16 (serial); slot 3 (`0x94a2d0`) returns the entry's client entity;
+  slot 6 (`0x94a290`) reads `+0x24`. `C_BaseAnimating`'s networkable vtable (offset `-8`,
+  `0x121fa30`, typeinfo name `15C_BaseAnimating`) has `GetClientClass` at slot 2 (`0x977360`,
+  `mov eax, 0x193eb94; ret`).
 - **How found:** the interface string `VClientEntityList003` to its object, then the RTTI.
 - **Evidence:** script listing.
 - **Confidence:** observed (static, script). **Status:** verified (static, Windows).
@@ -627,9 +657,11 @@ Linux until #165 checks it, and `cm_flags` on a guest says so in `p2sr_status`.
   `ServerClass` `0x107b9834` named `CBaseAnimating`), so the guest finds it by class and model
   index, then reads its `m_nSkin` ([coop flags](#the-coop-cm-flags-challenge_mode_end_node)).
 - **Signature (Windows):** `model_info_get_model_index_slot = 2`.
-- **Signature (Linux):** none yet: GCC adds a second destructor slot, so it is likely 3, but it
-  wasn't checked; `0` (unavailable) until #165. `cm_flags` is off on a Linux guest and
-  `p2sr_status` says why.
+- **Signature (Linux):** `model_info_get_model_index_slot = 3` (#165). `engine.so` registers
+  `VModelInfoClient004` at `0x261436` with the object whose vtable is `0x7a46a4`: slots 0 and 1
+  are the destructor pair, 2 `GetModel`, 3 `GetModelIndex( name )` (`0x4bfb70`, → `0x38ff50`:
+  the client state's model precache table at `+0x4ef8`, its `FindStringIndex` at vtable `+0x34`,
+  and `0xffff` → `-1`), 4 `GetModelName` (`0x4bf340`, `"?"` for a null model).
 - **Matches:** n/a.
 - **How found:** the interface string to its factory and object, then the vtable; slot 2's
   call into the precache table.
@@ -693,4 +725,3 @@ visible.
 | Silent detection end to end (no console line on either side) | needs two machines | the steps under "The detection channel" |
 | The guest's events and the scoreboard finish (#103): start tick, `portal_placed`, `cm_flags`, final time | no two-machine session; Steam wasn't running for the splitscreen test either | the human check in #103; `tests/game/coop_splitscreen.cfg` and `p2sr_debug_coop` for splitscreen |
 | `sv_bonus_challenge` reaches a guest | inferred from its `FCVAR_REPLICATED` flag | `p2sr_status` on a guest in a coop CM map shows challenge mode on |
-| Every Linux claim | no Linux REA host | redo each section on the Linux binaries (`server.so`, `engine.so`, `client.so`) |

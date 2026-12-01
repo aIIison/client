@@ -1,5 +1,7 @@
 #include "sample_settings.h"
 
+#include "hud/hud_layout.h"
+
 namespace p2sr::sandbox {
 	namespace {
 		setting_info_t toggle( const char* name, const char* owner, const char* section, const char* label, const char* description, bool on, bool per_profile ) {
@@ -32,10 +34,20 @@ namespace p2sr::sandbox {
 		      comparisons, sizeof( comparisons ) / sizeof( comparisons[ 0 ] ) },
 		    number( "cm_restart_margin", "Challenge mode", "Auto-restart margin", "With auto-restart on, restart once you are this many seconds behind your PB.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
 		    { "demo_folder_name", "client", "Demos", "Folder name", "The folder inside your user data where demos go.", setting_type_t::text, 0.0, 0.0, 0.0, "demos", false },
-		    number( "hud_scale", "HUD", "HUD scale", "Makes every HUD element larger or smaller.", setting_type_t::decimal, 1.0, 0.5, 2.0 ),
+		    // a HUD element's settings as HudRegistry adds them: only the switch
+		    // is listed, its placement belongs to the HUD layout editor.
+		    toggle( "hud_timer_visible", "client", "HUD", "Timer", "Shows this element over gameplay.", true, false ),
+		    { "hud_timer_anchor", "client", "HUD", "Timer anchor", "Placed in the HUD layout editor.", setting_type_t::choice, 0.0, 0.0, 0.0, "top_left", false,
+		      hud::anchor_choices( ), hud::anchor_count },
+		    number( "hud_timer_x", "HUD", "Timer position (across)", "Placed in the HUD layout editor.", setting_type_t::decimal, 0.02, -1.0, 1.0 ),
+		    number( "hud_timer_y", "HUD", "Timer position (down)", "Placed in the HUD layout editor.", setting_type_t::decimal, 0.04, -1.0, 1.0 ),
+		    number( "hud_inputs_hold", "HUD", "Inputs: shortest press shown", "A HUD option that isn't placement, so it's listed.", setting_type_t::integer, 2.0, 0.0, 10.0 ),
 		    key( "bind_restart", "client", "Restart", "Restarts the current chamber.", 29.0 ),
 		    key( "bind_practice", "client", "Practice menu", "Opens the practice tools.", 26.0 ),
 		    key( "bind_settings", "client", "Settings", "Opens this screen from anywhere.", 92.0 ),
+		    // a mod's switch on the Mods page (ModLoader's add_switch), whose
+		    // label is the manifest's name: the mod's section shows it.
+		    toggle( "mods.jumpstats", "client", "Mods", "Jump Stats", "Loads this mod when the client starts.", true, false ),
 		    toggle( "jumpstats_enabled", "jumpstats", "Display", "Show jump stats", "A pretend mod's setting: speed and distance per jump.", true, false ),
 		    key( "jumpstats_reset", "jumpstats", "Reset stats", "A pretend mod's bind, on the same key as Restart.", 29.0 ),
 		};
@@ -48,10 +60,10 @@ namespace p2sr::sandbox {
 		settings::FeatureSettings::sources_t sources{ };
 		sources.m_apply     = []( void*, feature_t, int ) {};
 		sources.m_available = []( void*, feature_t which ) {
-			return which != feature_t::hold_fov && which != feature_t::shadow_depth_reuse;
+			return which != feature_t::auto_demos && which != feature_t::shadow_depth_reuse;
 		};
 		sources.m_reason = []( void*, feature_t which ) {
-			return which == feature_t::hold_fov ? "the client's cl_fov reset wasn't found on this build" : "optional shadow-depth reuse unavailable";
+			return which == feature_t::auto_demos ? "the demo recorder's hook wasn't found on this build" : "optional shadow-depth reuse unavailable";
 		};
 		sources.m_mode = []( void* ) {
 			return run_mode_t::run;
