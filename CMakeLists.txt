@@ -1,5 +1,22 @@
 cmake_minimum_required(VERSION 3.24)
-project(p2sr_client VERSION 0.1.0 LANGUAGES C CXX)
+project(p2sr_client LANGUAGES C CXX)
+
+# the client's version has one source, the release tag: the release workflow
+# builds tag v1.2.3 with P2SR_VERSION=1.2.3 (as -D or in the environment). Any
+# other build is 0.0.0-dev. It is compiled in (core/version.h) and written
+# next to the binaries as version.txt, which scripts/package.ps1 names the
+# packages after.
+if(NOT P2SR_VERSION)
+  if(DEFINED ENV{P2SR_VERSION} AND NOT "$ENV{P2SR_VERSION}" STREQUAL "")
+    set(P2SR_VERSION "$ENV{P2SR_VERSION}")
+  else()
+    set(P2SR_VERSION "0.0.0-dev")
+  endif()
+endif()
+if(NOT P2SR_VERSION MATCHES "^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.]+)?$")
+  message(FATAL_ERROR "P2SR_VERSION '${P2SR_VERSION}' isn't a version like 1.2.3 or 1.2.3-rc.1")
+endif()
+message(STATUS "P2SR Client version ${P2SR_VERSION}")
 
 if(NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
   message(FATAL_ERROR "P2SR Client targets Portal 2 on Windows and Linux")
@@ -62,7 +79,7 @@ endforeach()
 # one place for the flags every first-party target uses.
 function(p2sr_configure_target target)
   target_include_directories(${target} PRIVATE ${P2SR_INCLUDE_DIRECTORIES})
-  target_compile_definitions(${target} PRIVATE P2SR_VERSION="${PROJECT_VERSION}")
+  target_compile_definitions(${target} PRIVATE P2SR_VERSION="${P2SR_VERSION}")
   if(MSVC)
     target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601)
     target_compile_options(${target} PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8 /external:W0)
@@ -88,6 +105,9 @@ target_link_libraries(p2sr_core_lib PRIVATE sqlite3)
 # the UI (task 1.2): RmlUi, and DXVK-native's <d3d9.h> on Linux. public, so
 # ui_sandbox and the tests include the UI headers the same way.
 target_link_libraries(p2sr_core_lib PUBLIC rmlui dxvk_native_headers)
+# the world overlay's labels (#388) rasterise the theme's font with the
+# FreeType RmlUi uses.
+target_link_libraries(p2sr_core_lib PRIVATE freetype)
 target_include_directories(p2sr_core_lib PUBLIC ${P2SR_INCLUDE_DIRECTORIES})
 if(MSVC)
   target_compile_options(p2sr_core_lib PRIVATE /guard:cf)
@@ -140,6 +160,7 @@ add_custom_command(TARGET p2sr_core POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/src/features/triggers/base" "$<TARGET_FILE_DIR:p2sr_core>/triggers/base"
   VERBATIM
 )
+file(GENERATE OUTPUT "$<TARGET_FILE_DIR:p2sr_core>/version.txt" CONTENT "${P2SR_VERSION}\n")
 
 # converts a portal2-mtriggers checkout into those sets (scripts/triggers_base.ps1).
 add_executable(triggers_import tools/triggers_import/main.cpp)

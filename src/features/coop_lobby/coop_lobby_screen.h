@@ -17,8 +17,11 @@
 // accept a friend's invite, see the partner and both players' readiness,
 // pick a course and chamber, and start it in challenge mode or practice,
 // all without the stock lobby. A coop chamber's Play or Practice in the
-// challenge mode browser opens it on that chamber; a friend's session
-// joined from the Steam overlay opens it too. What it does to the game goes
+// challenge mode browser opens it on that chamber; the Fullgame screen's
+// New game and Chapter select on a coop category open it for a campaign
+// run (#390), which hosts the campaign (coop) on the run's first map and
+// shows the run instead of the chambers; a friend's session joined from
+// the Steam overlay opens it too. What it does to the game goes
 // through coop_lobby_actions_t, which the client provides from
 // frontend/match_lobby.h. Everything on the game thread.
 namespace p2sr::coop_lobby {
@@ -28,8 +31,8 @@ namespace p2sr::coop_lobby {
 		// the lobby as the game's session has it; null while the lobby
 		// isn't connected to the game (the screen then doesn't open).
 		const lobby_state_t* ( *m_state )( void* context );
-		bool ( *m_host )( void* context, const char* map );  // create the session on map, or change its map
-		bool ( *m_start )( void* context );                  // the host starts the map for both
+		bool ( *m_host )( void* context, const char* map, lobby_mode_t mode );  // create the session on map, or change its map and mode
+		bool ( *m_start )( void* context );                                     // the host starts the map for both
 		bool ( *m_leave )( void* context );
 		bool ( *m_join )( void* context, std::uint64_t lobby );
 		bool ( *m_invite_overlay )( void* context );  // the Steam overlay's invite dialog
@@ -53,12 +56,15 @@ namespace p2sr::coop_lobby {
 		bool         m_partner_ready;
 		bool         m_you_ready;
 		bool         m_in_session;
+		bool         m_campaign;    // a campaign run, not a chamber: the chamber list makes way
 		bool         m_can_pick;    // the chamber list acts: hosting, or no session yet
 		bool         m_can_start;   // the host, in the lobby, with a ready partner
 		bool         m_can_invite;  // the host, with a Steam lobby to invite to
 	};
 
-	void build_view( const lobby_state_t& state, lobby_view_t& view );
+	// campaign: the run this game hosts or is about to host is a campaign
+	// run; a guest follows the session's own mode.
+	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view );
 
 	// the coop courses' pills and a course's chambers.
 	struct course_row_t {
@@ -116,12 +122,15 @@ namespace p2sr::coop_lobby {
 			m_enabled.store( enabled, std::memory_order_relaxed );
 		}
 
-		// opens the lobby. with a coop chamber it is the one to play: the
-		// session is created on it, or its map changes when this game hosts
-		// already. false when the lobby isn't connected to the game, or the
-		// session couldn't be created; the browser then says a partner is
-		// needed instead.
-		bool open( const char* map = nullptr );
+		// opens the lobby. with an official coop map it is the one to play:
+		// the session is created on it, or its map changes when this game
+		// hosts already. a challenge mode chamber is played in challenge
+		// mode unless campaign is given; campaign (the fullgame category's
+		// name) and every map without challenge mode (the calibration
+		// course, the hubs) start a campaign run. false for any other map,
+		// when the lobby isn't connected to the game, or the session
+		// couldn't be created; the caller then says why.
+		bool open( const char* map = nullptr, const char* campaign = nullptr );
 		void close( );
 		bool showing( ) const noexcept {
 			return m_open;
@@ -159,6 +168,11 @@ namespace p2sr::coop_lobby {
 
 		std::size_t chamber_count( ) const noexcept {
 			return m_chamber_count;
+		}
+
+		// what shows instead of the chambers in a campaign run.
+		const char* campaign_label( ) const noexcept {
+			return m_campaign_label;
 		}
 
 		std::size_t friend_count( ) const noexcept {
@@ -199,6 +213,12 @@ namespace p2sr::coop_lobby {
 		bool         m_last_partner{ };
 		std::size_t  m_last_invites{ };
 
+		// the campaign run this game hosts or is about to: its map, and the
+		// fullgame category's name when one opened it.
+		bool m_campaign{ };
+		char m_campaign_map[ 64 ]{ };
+		char m_campaign_name[ 64 ]{ };
+
 		// bound values.
 		lobby_view_t                                  m_view{ };
 		std::int32_t                                  m_course{ };
@@ -206,6 +226,7 @@ namespace p2sr::coop_lobby {
 		std::int32_t                                  m_selected{ -1 };
 		std::int32_t                                  m_mode{ };
 		bool                                          m_steam{ };
+		char                                          m_campaign_label[ 112 ]{ };  // "Campaign run: <category>"
 		std::array< course_row_t, course_capacity >   m_courses{ };
 		std::size_t                                   m_course_count{ };
 		std::array< chamber_row_t, chamber_capacity > m_chambers{ };

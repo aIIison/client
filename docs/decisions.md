@@ -25,6 +25,61 @@ bridge now fires `demo_start` when the recording counts its first tick (the reco
 the later of its start and its demo's first tick. The live time holds still for those few ticks
 instead of stepping back. `tests/game/fullgame_demos.ps1` checks the match in the game.
 
+### 2026-12-01 · maintainer · What the client draws in the world must match the menus
+**Decision:** the in-world drawing (trigger zones and their labels, the ghost, practice markers,
+debug drawing) still looked unpolished next to the menus, and has to reach the same quality:
+labels in the UI's own font, smooth edges with a steady pixel weight, soft fills under crisp
+outlines, theme colours, labels that never overlap, fades instead of pops, and the selected thing
+highlighted like UI focus.
+**Means:** [#388](https://github.com/aIIison/client/issues/388): `engine/world_draw` builds
+anti-aliased triangles (`core/overlay_shapes.h`) and labels; the UI draws the labels as pills in
+Inter (`ui/world_labels.h`). docs/style.md has a "World overlay" part under UI. Showing what a
+wall hides needs the scene's depth, which is gone by the time the UI draws; that is
+[#408](https://github.com/aIIison/client/issues/408).
+
+### 2026-12-01 · maintainer · Fullgame and coop fullgame get the same care as challenge mode
+**Decision:** fullgame runs, single player and coop, are to be as well supported as challenge
+mode. A coop fullgame run must be startable from the client; chapter and course runs are timed
+in single player and in coop; the Vault save start and the other setups runners commonly use are
+supported. The work follows research into how runs are actually done (speedrun.com's categories,
+rules.portal2.sr's timing, srconfigs), not guesses.
+**Means:** tracked in [#390](https://github.com/aIIison/client/issues/390) to
+[#402](https://github.com/aIIison/client/issues/402), with the research summary on #402. #390
+comes first: on the Fullgame screen, New game and Chapter select on a coop category open the
+coop lobby for a campaign run instead of failing. The lobby hosts the game's campaign session
+(`coop`, not `coop_challenge`) on the run's first map (the Calibration Course for New game) and
+shows "Campaign run: <category>" in place of the chamber list; Start loads that map for both
+players out of challenge mode, so the fullgame timer's coop start rule fires. A host who already
+plays with a partner starts at once, its online session switched to the campaign first.
+
+### 2026-12-01 · maintainer · Workshop maps don't download while the client runs
+**Decision:** for now the game fetches no workshop map at all while the client runs. Dropping
+only the downloads too big for memory (the entry on #193 below) still let Steam download every
+subscribed map and the game read the small ones; the stock game's background sync is stopped
+where it starts its downloads instead, with dropping every finished download as the fallback
+when that place isn't found. This replaces #193's size check.
+**Means:** [#382](https://github.com/aIIison/client/issues/382): the `ugc_download_guard` row
+(same id, on by default, `allowed`, no Settings switch, like the other fixes that only correct
+the game) holds the game's workshop manager, whose per-frame update runs every details query
+and every download the sync queues: the queues are never worked, so Steam is asked for nothing.
+When that update isn't found it falls back to handing the game every finished download as
+failed, so nothing downloaded is read. `p2sr_status` names the active mode, and the row's help
+says workshop maps are paused while the client runs. docs/re/steam_ugc.md has the sync and the signatures; Linux follows in
+[#364](https://github.com/aIIison/client/issues/364).
+
+### 2026-12-01 · maintainer · Release packages come from a version tag, as a draft
+**Decision:** testers install from packages built by CI rather than building the client. A
+version tag is the one source of the version; the release is created as a draft that a
+maintainer checks and publishes. To keep CI minutes down the release workflow runs only on `v*`
+tags and by hand, and a hand run is a dry run that publishes nothing. The installer only copies
+the client into its own folder and shows the launch option; it never touches Steam or the game.
+**Means:** [#384](https://github.com/aIIison/client/issues/384): `.github/workflows/release.yml`
+builds, tests and packages Windows and Linux and drafts the release with `SHA256SUMS.txt`;
+`build.yml` no longer runs on tags or packages. CMake takes the version from `P2SR_VERSION`
+(`0.0.0-dev` otherwise) and writes `version.txt`; `package.ps1` names the packages after it and
+adds `install.ps1` and `Install.cmd`; *Settings > About* shows the version and the client folder.
+docs/releasing.md says how a release is cut; the README's install section describes the packages.
+
 ### 2026-12-01 · maintainer · p2boost's DXVK is an option loaded from the client folder
 **Decision:** p2boost's tested DXVK build becomes a setting that is off by default and not yet
 approved for runs. It is loaded at start from the client's own folder before the game would load

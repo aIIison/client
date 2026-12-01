@@ -31,13 +31,26 @@
 
 namespace p2sr::tests {
 	namespace {
-		// the version string comes from CMake and is never empty.
+		// the version comes from the release tag through CMake: three numbers,
+		// then an optional suffix ("1.2.3", "1.2.3-rc.1", "0.0.0-dev"), and the
+		// User-Agent carries the same one.
 		bool test_version( ) {
 			const char* value = version( );
-			if( !value || !value[ 0 ] )
+			if( !value )
 				return false;
 
-			return std::strchr( value, '.' ) != nullptr;
+			const char* cursor = value;
+			for( int part = 0; part < 3; ++part ) {
+				if( part > 0 && *cursor++ != '.' )
+					return false;
+				if( *cursor < '0' || *cursor > '9' )
+					return false;
+				while( *cursor >= '0' && *cursor <= '9' )
+					++cursor;
+			}
+			const bool shaped = *cursor == '\0' || ( cursor[ 0 ] == '-' && cursor[ 1 ] != '\0' );
+
+			return shaped && std::strcmp( user_agent( ), ( std::string{ "P2SR-Client/" } + value ).c_str( ) ) == 0;
 		}
 
 		// every row has a unique name, help text, and a default within range.
@@ -189,18 +202,19 @@ namespace p2sr::tests {
 			const fs::path   root = fs::u8path( temp.file( "client" ) );
 
 			{
-				Client            fresh;
+				// on the heap: two clients don't fit the test's stack together.
+				const auto        fresh  = std::make_unique< Client >( );
 				const std::string folder = ( root / "data" ).u8string( );
 				skip_trigger_update( folder );
-				const bool ok = fresh.startup( { folder.c_str( ), false, false } ) && fresh.errors( ).empty( ) && fs::is_directory( root / "data" );
+				const bool ok = fresh->startup( { folder.c_str( ), false, false } ) && fresh->errors( ).empty( ) && fs::is_directory( root / "data" );
 				// a started client has a store session; cached_response waits
 				// for the queued session write to land.
 				std::string     body;
 				std::int64_t    fetched_at{ };
 				session_stats_t session{ };
-				fresh.store( ).cached_response( "flush", body, fetched_at );
-				const bool in_session = fresh.store( ).session( session ) && session.m_started_at > 0 && session.m_attempts == 0;
-				fresh.shutdown( );
+				fresh->store( ).cached_response( "flush", body, fetched_at );
+				const bool in_session = fresh->store( ).session( session ) && session.m_started_at > 0 && session.m_attempts == 0;
+				fresh->shutdown( );
 				if( !in_session )
 					return false;
 				if( !ok )

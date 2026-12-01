@@ -133,6 +133,7 @@ namespace p2sr {
 		// run mode reads the mods and sends its badge to the screens above.
 		install_run_mode( );
 		install_trigger_tools( );
+		install_about_page( );
 	}
 
 	// a mod that fails is listed in p2sr_status and on the Mods page and
@@ -228,6 +229,8 @@ namespace p2sr {
 		// Settings, so they go before the hotkeys, the settings and the UI.
 		m_triggers_page.remove( );
 		m_trigger_tools.remove( );
+		// About sits in Settings' navigation like the pages above.
+		m_about_page.remove( );
 
 		// mods next: they hold HUD elements in the HUD's registry, settings
 		// listeners and store writes, so they unload before any feature or

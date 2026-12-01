@@ -275,20 +275,20 @@ namespace p2sr::tests {
 			auto                lines = std::make_unique< ScreenLines >( );
 			draw_ghost( *draw, { 0, 0, 0 }, { 0, 90, 0 }, trail, 3, 1.0f );
 			const std::size_t shapes = draw->count( );
-			draw->frame( lines.get( ), view, 1280, 720 );
-			std::size_t line_count = 0, triangles = 0;
-			lines->read( line_count );
-			const shape_vertex_t* vertices = lines->triangles( triangles );
+			// it fades in over the first frames.
+			draw->frame( lines.get( ), view, 1280, 720, 0.0 );
+			draw->frame( lines.get( ), view, 1280, 720, 0.2 );
+			std::size_t           triangles = 0;
+			const shape_vertex_t* vertices  = lines->read( triangles );
 			// two capsules (the body with the two triangles where its outline
 			// goes from one end's circle to the other's, the head a ball) and
 			// four ribbons (three of trail, the beam).
-			const bool drawn = shapes == 6 && line_count == 0 && triangles == 2 * outline_points * 7 + 2 + 4 * 4;
+			const bool drawn = shapes == 6 && triangles == 2 * outline_points * 7 + 2 + 4 * 4;
 
 			draw->clear( draw_layer_t::ghost );
 			draw_ghost( *draw, { 0, 0, 0 }, { 0, 0, 0 }, nullptr, 0, 0.5f );
-			draw->frame( lines.get( ), view, 1280, 720 );
-			lines->read( line_count );
-			vertices = lines->triangles( triangles );
+			draw->frame( lines.get( ), view, 1280, 720, 0.21 );
+			vertices = lines->read( triangles );
 			// half as solid: the rim's alpha halves.
 			std::uint32_t most = 0;
 			for( std::size_t index = 0; index < triangles * 3; ++index )

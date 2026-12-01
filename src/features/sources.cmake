@@ -17,6 +17,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/restart/restart.cpp
   src/features/practice/practice.cpp
   src/features/practice/practice_logic.cpp
+  src/features/settings/about_page.cpp
   src/features/settings/feature_settings.cpp
   src/features/settings/settings_keys.cpp
   src/features/settings/settings_model.cpp

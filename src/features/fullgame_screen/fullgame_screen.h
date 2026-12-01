@@ -15,12 +15,16 @@
 #include <cstdint>
 #include <string>
 
-// the Fullgame screen the main menu opens: the category with its PB and sum
-// of best, New game, Continue (the game's newest save) and Chapter select,
-// which starts a chapter in practice mode, never as a timed run. What it
-// does to the game goes through fullgame_actions_t, which the client
-// provides. Built when it opens; while it is closed no frame reaches it.
-// Everything on the game thread.
+// the Fullgame screen the main menu opens: speedrun.com's categories in
+// three groups (Full game, Chapters, Courses), the selected one's PB, sum
+// of best and attempts, single player's start choice (a new game or one of
+// the client's run saves), Play, Practice and Continue (the game's newest
+// save). Play starts a timed run of the category in the current mode;
+// Practice switches to practice mode first. A coop category needs a
+// partner, so it goes to the coop lobby for a campaign run instead of
+// starting the map. What it does to the game goes through
+// fullgame_actions_t, which the client provides. Built when it opens; while
+// it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::fullgame {
 	// the game's newest save.
 	struct save_t {
@@ -34,6 +38,25 @@ namespace p2sr::fullgame {
 	// it runs when the screen opens, never per frame.
 	save_t newest_save( const char* folder );
 
+	// speedrun.com's groups of the categories.
+	enum class group_t : std::int32_t {
+		full_game,  // a run from a campaign's start to its end
+		chapters,   // single player chapters
+		courses,    // coop courses, online and Solo Co-op
+	};
+
+	inline constexpr std::size_t group_count{ 3 };
+
+	// the group a category belongs to: a full game run starts where its
+	// campaign starts (single player's start choice, coop's calibration
+	// course) and ends where the campaign ends (single player's moon shot);
+	// the rest are single player chapters or coop courses.
+	group_t category_group( const category_t& category ) noexcept;
+
+	// what Play and Practice say on a Solo Co-op category until splitscreen
+	// runs can start (#401).
+	inline constexpr const char* solo_unavailable_text{ "Solo Co-op runs can't start from the client yet." };
+
 	// one category as the list shows it.
 	struct category_row_t {
 		std::int32_t m_index;  // into categories
@@ -41,35 +64,63 @@ namespace p2sr::fullgame {
 		char         m_pb[ 24 ];  // "PB 1:23:45.67", "No PB yet"
 	};
 
-	struct menu_view_t {
-		std::array< category_row_t, category_count > m_categories;
-		std::size_t                                  m_category_count;
-		std::int32_t                                 m_category;  // into categories
-		char                                         m_name[ 64 ];
-		bool                                         m_has_pb;
-		char                                         m_pb[ 16 ];  // "—" without one
-		bool                                         m_has_sum_of_best;
-		char                                         m_sum_of_best[ 16 ];  // "—" without a gold for every split
-		std::int32_t                                 m_attempts;
-		bool                                         m_has_continue;
-		char                                         m_continue[ 96 ];  // "autosave · 5 min ago", or why it's off
+	// one of single player's start choices as the screen shows it.
+	struct start_row_t {
+		std::int32_t m_index;  // into start_choices
+		char         m_name[ 32 ];
+		bool         m_available;  // a new game always; a save once the client has it
 	};
 
-	// the view from the store: the categories offered (experimental ones only
-	// with experimental), the current one's PB, sum of best and attempts, and
-	// the save Continue loads.
-	void build_menu_view( const Store& store, const category_t& current, bool experimental, const save_t& save, menu_view_t& view );
+	// which start choices the client can start from, in start_choices'
+	// order: a new game always, a save when its file is there.
+	using saves_found_t = std::array< bool, start_choice_count >;
 
-	// the first map of a chapter (into cm::chapter_count's order), as the
-	// game plays it; null for an unknown chapter.
-	const char* chapter_first_map( std::size_t chapter ) noexcept;
+	// the run saves (#393) in run_saves, the client's folder for them; a
+	// folder that is null, empty or missing has none. It reads the folder,
+	// so it runs when the screen opens, never per frame.
+	saves_found_t find_run_saves( const char* run_saves );
+
+	struct menu_view_t {
+		std::int32_t                                  m_group;       // the selected category's group_t
+		std::array< category_row_t, category_count >  m_categories;  // the group's
+		std::size_t                                   m_category_count;
+		std::int32_t                                  m_category;  // into categories
+		char                                          m_name[ 64 ];
+		bool                                          m_has_pb;
+		char                                          m_pb[ 16 ];  // "—" without one
+		bool                                          m_has_sum_of_best;
+		char                                          m_sum_of_best[ 16 ];  // "—" without a gold for every split
+		std::int32_t                                  m_attempts;
+		bool                                          m_start_choice;  // the category starts as the start choice says, which then shows
+		std::array< start_row_t, start_choice_count > m_starts;
+		std::size_t                                   m_start_count;
+		std::int32_t                                  m_start;  // the chosen start, into start_choices
+		bool                                          m_has_start_note;
+		char                                          m_start_note[ 640 ];  // where to put the saves the client doesn't have
+		bool                                          m_playable;           // Play and Practice can start it
+		char                                          m_unavailable[ 96 ];  // why not, when not
+		bool                                          m_has_continue;
+		char                                          m_continue[ 96 ];  // "autosave · 5 min ago", or why it's off
+	};
+
+	// the view from the store: the current category's group and that
+	// group's categories (experimental ones only with experimental), the
+	// current one's PB, sum of best and attempts, the start choice with the
+	// saves the client has (found; run_saves is their folder, which the
+	// note names), and the save Continue loads.
+	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const char* run_saves,
+	                      const save_t& save, menu_view_t& view );
 
 	// what the screen asks of the client. any may be null.
 	struct fullgame_actions_t {
 		// start an official map, after switching to practice mode when practice is set.
 		bool ( *m_start )( void* context, const char* map, bool practice );
-		// load a save by name.
-		bool ( *m_load )( void* context, const char* save );
+		// load a save by name, after switching to practice mode when practice is set.
+		bool ( *m_load )( void* context, const char* save, bool practice );
+		// a coop category's map, played as a campaign run: at once when this
+		// game hosts its partner already, else through the coop lobby
+		// (#390). category is its name for the lobby; practice as for m_start.
+		bool ( *m_coop_lobby )( void* context, const char* map, const char* category, bool practice );
 		void* m_context;
 	};
 
@@ -81,10 +132,11 @@ namespace p2sr::fullgame {
 
 		struct sources_t {
 			Ui*                m_ui;
-			Store*             m_store;   // may be null: no PB or sum of best
-			Config*            m_config;  // the category (the fullgame timer's setting); may be null: the default one
-			Events*            m_events;  // may be null: it never closes by itself
-			const char*        m_saves;   // the game's save folder; null or empty: no Continue
+			Store*             m_store;      // may be null: no PB or sum of best
+			Config*            m_config;     // the category and start (the fullgame timer's settings); may be null: the defaults
+			Events*            m_events;     // may be null: it never closes by itself
+			const char*        m_saves;      // the game's save folder; null or empty: no Continue
+			const char*        m_run_saves;  // the client's run save folder (#393); null or empty: no save starts
 			fullgame_actions_t m_actions;
 		};
 
@@ -109,49 +161,52 @@ namespace p2sr::fullgame {
 
 		void set_badge( const char* text, bool legal );
 
-		// keyboard: Up/Down the category, Left/Right the chapter, Enter New
-		// game, C Continue, P the chapter in practice, Escape back to the menu.
+		// keyboard: Left/Right the group, Up/Down the category, Enter Play,
+		// P Practice, C Continue, Escape back to the menu.
 		void key( std::int32_t key );
 
+		// a group picks its first offered category.
+		void select_group( std::int32_t group );
 		void select_category( std::int32_t index );
-		void select_chapter( std::int32_t chapter );
-		bool new_game( );
+		// a start choice the client can start from; else it says why not.
+		bool select_start( std::int32_t index );
+
+		// the selected category from its start (a map, a run save or the
+		// coop lobby): Play as a timed run in the current mode, Practice in
+		// practice mode.
+		bool play( );
+		bool practice( );
 		bool resume( );
-		bool play_chapter( std::int32_t chapter );
 
 		const menu_view_t& view( ) const noexcept {
 			return m_view;
 		}
 
-		std::int32_t chapter( ) const noexcept {
-			return m_chapter;
-		}
-
 	private:
-		const category_t& current( ) const noexcept;
-		bool              experimental( ) const noexcept;
-		void              refresh( );
-		void              publish( );
-		void              notice( const char* text );
-		void              show_chapter( );
+		const category_t&     current( ) const noexcept;
+		const start_choice_t& start( ) const noexcept;
+		bool                  experimental( ) const noexcept;
+		void                  refresh( );
+		void                  publish( );
+		void                  notice( const char* text );
+		bool                  launch( bool practice );
 
 		static void on_frame( void* context, const frame_event_t& event );
 
 		std::atomic_bool m_enabled{ true };
 
-		sources_t   m_sources{ };
-		std::string m_saves;
-		ui_model_t  m_model{ invalid_model };
-		bool        m_open{ };
-		bool        m_installed{ };
-		save_t      m_save{ };
+		sources_t     m_sources{ };
+		std::string   m_saves;
+		std::string   m_run_saves;
+		ui_model_t    m_model{ invalid_model };
+		bool          m_open{ };
+		bool          m_installed{ };
+		save_t        m_save{ };
+		saves_found_t m_found{ };
 
 		// bound values.
-		menu_view_t                                        m_view{ };
-		std::array< cm::chapter_tab_t, cm::chapter_count > m_tabs{ };  // the category's mode: single player chapters or coop courses
-		std::size_t                                        m_tab_count{ };
-		std::int32_t                                       m_chapter{ };  // into cm_chapters
-		screen_badge_t                                     m_badge;
-		ChamberBackdrop                                    m_backdrop;  // the selected chapter's picture
+		menu_view_t     m_view{ };
+		screen_badge_t  m_badge;
+		ChamberBackdrop m_backdrop;  // the picture of the selected category's chapter
 	};
 }
