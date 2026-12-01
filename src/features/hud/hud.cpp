@@ -14,15 +14,34 @@ namespace p2sr::hud {
 	namespace {
 		constexpr const char* dash = "\xE2\x80\x94";  // —
 
-		// the client's elements: documents in ui/screens/hud, default places
-		// from the mockup at 1600x900.
-		const hud_element_t built_in[]{
-		    { "timer", "screens/hud/timer.rml", "Timer", 0.025f, 0.044f, true },
-		    { "status", "screens/hud/status.rml", "Status chips", 0.805f, 0.044f, true },
-		    { "inputs", "screens/hud/inputs.rml", "Inputs", 0.025f, 0.778f, true },
-		    { "speed", "screens/hud/speed.rml", "Speed", 0.4f, 0.823f, true },
-		    { "attempt", "screens/hud/attempt.rml", "Attempt", 0.825f, 0.7f, true },
+		// one of the client's elements, and the top-left corner it had by
+		// default before elements were anchored (#261): a config still holding
+		// that corner moves to the new default.
+		struct built_in_t {
+			hud_element_t m_element;
+			float         m_old_x;
+			float         m_old_y;
 		};
+
+		// the client's elements: documents in ui/screens/hud, each anchored to
+		// the corner or edge it sits at in the mockup, 2.5% of the width and
+		// 40 of 900 pixels (safe_margin_share) in from the screen's edges. A
+		// value that grows pushes the element away from its anchor, never off
+		// the screen.
+		constexpr float  margin_x{ 0.025f };
+		constexpr float  margin_y{ 0.044f };
+		const built_in_t built_in[]{
+		    { { "timer", "screens/hud/timer.rml", "Timer", margin_x, margin_y, true, anchor_t::top_left }, 0.025f, 0.044f },
+		    { { "status", "screens/hud/status.rml", "Status chips", -margin_x, margin_y, true, anchor_t::top_right }, 0.805f, 0.044f },
+		    { { "inputs", "screens/hud/inputs.rml", "Inputs", margin_x, -margin_y, true, anchor_t::bottom_left }, 0.025f, 0.778f },
+		    { { "speed", "screens/hud/speed.rml", "Speed", 0.0f, -margin_y, true, anchor_t::bottom }, 0.4f, 0.823f },
+		    { { "attempt", "screens/hud/attempt.rml", "Attempt", -margin_x, -margin_y, true, anchor_t::bottom_right }, 0.825f, 0.7f },
+		};
+
+		// a saved layout still at the element's old top-left default.
+		bool old_default( const layout_t& layout, const built_in_t& element ) noexcept {
+			return layout.m_anchor != element.m_element.m_anchor && std::fabs( layout.m_x - element.m_old_x ) < 1e-4f && std::fabs( layout.m_y - element.m_old_y ) < 1e-4f;
+		}
 
 		// the inputs element's keys: their names in the "hud" model and the
 		// game's buttons they show.
@@ -107,7 +126,7 @@ namespace p2sr::hud {
 			};
 			entry.m_visible = setting( "_visible", "", "Shows this element over gameplay.", setting_type_t::toggle, element.m_visible ? 1.0 : 0.0, 0.0, 0.0, nullptr );
 			entry.m_anchor  = setting( "_anchor", " anchor", "The corner, edge or centre of the screen its position is measured from, so it stays in place at any resolution.", setting_type_t::choice, 0.0, 0.0,
-			                           0.0, anchor_name( anchor_t::top_left ) );
+			                           0.0, anchor_name( element.m_anchor ) );
 			entry.m_x       = setting( "_x", " position (across)", "How far its anchor point sits from the screen's, as a share of the screen width.", setting_type_t::decimal, element.m_x, -1.0, 1.0, nullptr );
 			entry.m_y       = setting( "_y", " position (down)", "How far its anchor point sits from the screen's, as a share of the screen height.", setting_type_t::decimal, element.m_y, -1.0, 1.0, nullptr );
 		}
@@ -357,8 +376,16 @@ namespace p2sr::hud {
 		}
 
 		m_registry.install( ui, sources.m_config );
-		for( const hud_element_t& element : built_in )
-			bound = m_registry.add( element ) && bound;
+		for( const built_in_t& element : built_in ) {
+			if( !m_registry.add( element.m_element ) ) {
+				bound = false;
+				continue;
+			}
+
+			const std::size_t index = m_registry.count( ) - 1;
+			if( old_default( m_registry.layout( index ), element ) )
+				m_registry.reset( index );
+		}
 
 		// the inputs element's shortest press; the config may have it from an earlier install.
 		m_clock = 0.0;

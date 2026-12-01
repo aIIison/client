@@ -51,6 +51,7 @@ namespace p2sr::sandbox {
 		bool         m_hidden{ };
 		bool         m_hud{ };
 		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
+		bool         m_hud_long{ };  // --hud long: the run turns long and the recording chip appears mid-run
 		bool         m_settings{ };
 		bool         m_menu{ };
 		bool         m_mods{ };

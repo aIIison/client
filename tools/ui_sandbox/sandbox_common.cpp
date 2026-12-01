@@ -18,11 +18,12 @@ namespace p2sr::sandbox {
 			if( argument == "--hidden" )
 				options.m_hidden = true;
 			else if( argument == "--hud" ) {
-				options.m_hud = true;
-				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "coop" ) {
-					options.m_hud_coop = true;
+				options.m_hud             = true;
+				const std::string variant = index + 1 < count ? arguments[ index + 1 ] : "";
+				options.m_hud_coop        = variant == "coop";
+				options.m_hud_long        = variant == "long";
+				if( options.m_hud_coop || options.m_hud_long )
 					++index;
-				}
 			} else if( argument == "--settings" )
 				options.m_settings = true;
 			else if( argument == "--menu" )
@@ -140,7 +141,7 @@ namespace p2sr::sandbox {
 		m_ui.bind_list( m_model, "rows", row_fields, 3, m_rows, sizeof( row_t ), &m_row_count );
 
 		if( m_options.m_hud ) {
-			if( !m_hud.start( m_options.m_badge, m_options.m_hud_coop ) )
+			if( !m_hud.start( m_options.m_badge, m_options.m_hud_coop, m_options.m_hud_long ) )
 				std::printf( "the HUD couldn't start\n" );
 			else if( m_options.m_hud_editor && !m_hud.edit( m_options.m_hud_editor_state ) )
 				std::printf( "the HUD layout editor couldn't start\n" );
