@@ -63,11 +63,12 @@ namespace p2sr::game {
 			signatures.player_process_usercmds          = "55 57 56 53 83 EC 38 8B 44 24 60 8B 74 24 4C 89 44 24 14 88 44 24 1B 56 E8 ? ? ? ? 8B 6C 24 5C 83 C4 10 89 C3 8B 7C 24 44 83 ED 01 78 ? 90 83 EC 04 83 ED 01 57 83 C7 60";
 			signatures.player_process_usercmds_prologue = 7;
 
-			// docs/re/coop.md: the message order is the game's shared code,
-			// so it is the same as on Windows (unverified on Linux, #165).
-			// GetModelIndex's slot isn't checked on Linux yet: the guest's
-			// cm_flags stays off there until #165.
-			signatures.scoreboard_message_type = 60;
+			// docs/re/coop.md (#165): client.so and server.so register the same
+			// 63 user messages in the same order, ScoreboardTempUpdate 61st.
+			// VModelInfoClient004's GetModelIndex is one slot later than on
+			// Windows, after GCC's destructor pair.
+			signatures.scoreboard_message_type         = 60;
+			signatures.model_info_get_model_index_slot = 3;
 
 			signatures.entity_class_name      = 0x68;
 			signatures.entity_flags           = 0xd4;
