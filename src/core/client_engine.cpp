@@ -57,6 +57,19 @@ namespace p2sr {
 		// console, on every OS and game, with or without the performance fixes.
 		require( m_events.add_listener< frame_event_t >( &connect_console, this ), "p2sr_feature is missing: no room for its frame listener" );
 
+		// modpacks mount through the bridge's file system once the engine is
+		// up; whether this OS has the slots for it is known at the first
+		// frame (connect_console). the page refreshes when a scan comes back.
+		modpacks::modpacks_sources_t modpacks{ };
+		modpacks.m_config          = &m_config;
+		modpacks.m_events          = &m_events;
+		modpacks.m_user_data       = m_user_data.c_str( );
+		modpacks.m_mounts          = member_callback< &Client::m_engine, &EngineBridge::asset_mounts >;
+		modpacks.m_context         = this;
+		modpacks.m_changed         = member_callback< &Client::m_modpacks_page, &modpacks::ModpacksPage::refresh >;
+		modpacks.m_changed_context = this;
+		require( feature_t::modpacks, m_modpacks.install( modpacks ), "modpacks unavailable: the config refused their setting or no events" );
+
 		// the performance fixes install on the game thread at the first frame
 		// (Fixes::start), so every performance row stays unavailable until
 		// fixes_installed( ) fills them in from what actually installed.
@@ -167,22 +180,17 @@ namespace p2sr {
 			         "menu cursor couldn't start" );
 	}
 
-	// the run saves (#393) live in <user data>/saves whatever the mode and
-	// the savestates row, so the redirect goes in for them alone too.
+	// the run saves (#393) are the approved ones bundled in the client
+	// folder (#398), whatever the mode and the savestates row, so the
+	// redirect goes in for them alone too. A build without them still gets
+	// the redirect; the Fullgame screen says they are missing.
 	void Client::install_save_redirect( ) {
-		std::error_code             error;
-		const std::filesystem::path run_saves = std::filesystem::u8path( m_user_data ) / "saves";
-		std::filesystem::create_directories( run_saves, error );
-		const bool folder = std::filesystem::is_directory( run_saves, error );
-
 		// a failed redirect: the bridge lists what it couldn't find among its
 		// own problems.
 		const char* problem = nullptr;
-		if( !folder )
-			problem = "<user data>/saves couldn't be made";
-		else if( !m_engine.save_redirect_supported( ) )
+		if( !m_engine.save_redirect_supported( ) )
 			problem = "the file system's slots for them aren't known on this OS yet (#351)";
-		else if( !m_engine.redirect_saves( m_savestate_folder.c_str( ), run_saves.u8string( ).c_str( ) ) )
+		else if( !m_engine.redirect_saves( m_savestate_folder.c_str( ), run_saves_folder( ).c_str( ) ) )
 			problem = "the game's saves couldn't be kept out of its folder (see the engine bridge above)";
 		require( !problem, ( std::string{ "run saves (Vault, Container Ride) unavailable: " } + ( problem ? problem : "" ) ).c_str( ) );
 		if( !feature_available( feature_t::savestates ) )

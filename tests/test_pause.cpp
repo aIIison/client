@@ -67,6 +67,7 @@ namespace p2sr::tests {
 			Events             m_events;
 			game_state_t       m_state{ };
 			log_t              m_log{ };
+			Store              m_store;  // never opened: rows without PBs
 			pause::PauseScreen m_screen;
 
 			bool start( ) {
@@ -96,7 +97,10 @@ namespace p2sr::tests {
 				actions.m_paused = []( void* context ) {
 					return static_cast< const log_t* >( context )->m_paused;
 				};
-				return m_screen.install( { &m_ui, &m_events, &m_state, actions } );
+				actions.m_load_chamber = []( void* context, const char* map ) {
+					return log_action( context, ( std::string( "load " ) + map ).c_str( ) );
+				};
+				return m_screen.install( { &m_ui, &m_events, &m_state, actions, &m_store } );
 			}
 
 			void frame( ) {
@@ -184,12 +188,12 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool restarted = !screen.showing( ) && rig.m_log.m_log == "restart;";
 
-			// a fullgame map: no Restart.
+			// a fullgame map: no Restart, so Down goes to Select chamber.
 			copy_text( rig.m_state.m_map, "sp_a2_bts6" );
 			rig.m_state.m_challenge_mode = false;
 			screen.open( );
 			screen.key( ui_key::down );
-			const bool skipped = screen.focus( ) == pause::entry_t::settings;
+			const bool skipped = screen.focus( ) == pause::entry_t::select_chamber;
 			screen.key( ui_key::up );
 			const bool back = screen.focus( ) == pause::entry_t::resume;
 			screen.activate( pause::entry_t::restart );
@@ -216,6 +220,113 @@ namespace p2sr::tests {
 
 			screen.remove( );
 			return restart_focus && restarted && skipped && back && refused && settings && asked && switched && bottom && quit && exited;
+		}
+
+		// Select chamber per session (#425): single player loads a single
+		// player chamber in the current mode, a coop host a coop chamber for
+		// both players in the same session, a coop guest and a demo nothing.
+		bool test_chamber_select( ) {
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a1_intro2" );
+			pause::pause_view_t view{ };
+			pause::build_view( state, view );
+			bool ok                = view.m_select == pause::chamber_select_t::single_player && view.m_can_select && text_is( view.m_select_note, "Another chamber, outside challenge mode" );
+			state.m_challenge_mode = true;
+			pause::build_view( state, view );
+			ok = ok && view.m_can_select && text_is( view.m_select_note, "Another chamber, still in challenge mode" );
+			ok = ok && pause::chamber_fits( view.m_select, "sp_a2_laser_intro" ) && !pause::chamber_fits( view.m_select, "mp_coop_doors" ) && !pause::chamber_fits( view.m_select, "sp_a2_bts6" ) &&
+			     !pause::chamber_fits( view.m_select, nullptr );
+
+			copy_text( state.m_map, "mp_coop_doors" );
+			state.m_coop_role = coop_role_t::host;
+			pause::build_view( state, view );
+			ok = ok && view.m_select == pause::chamber_select_t::coop_host && view.m_can_select && text_is( view.m_select_note, "You both move there, no new invite" );
+			ok = ok && pause::chamber_fits( view.m_select, "mp_coop_race_2" ) && !pause::chamber_fits( view.m_select, "sp_a1_intro2" ) && !pause::chamber_fits( view.m_select, "mp_coop_lobby_3" );
+
+			state.m_coop_role = coop_role_t::guest;
+			pause::build_view( state, view );
+			ok = ok && view.m_select == pause::chamber_select_t::coop_guest && !view.m_can_select && text_is( view.m_select_note, "The host picks the chamber" ) &&
+			     !pause::chamber_fits( view.m_select, "mp_coop_race_2" );
+
+			state.m_coop_role     = coop_role_t::none;
+			state.m_demo_playback = true;
+			pause::build_view( state, view );
+			ok = ok && view.m_select == pause::chamber_select_t::demo && !view.m_can_select && !pause::chamber_fits( view.m_select, "sp_a1_intro2" );
+
+			// at the menu there is no session to load into.
+			state = { };
+			pause::build_view( state, view );
+			return ok && !view.m_can_select;
+		}
+
+		// single player: the list opens on the chamber the player is in,
+		// with only the single player chapters; the arrows pick, Escape goes
+		// back to the entries, Enter closes the menu and loads the chamber.
+		bool test_screen_select_single_player( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			screen.open( );
+			screen.key( ui_key::down );
+			screen.key( ui_key::down );
+			const bool focused = screen.focus( ) == pause::entry_t::select_chamber;
+			screen.key( ui_key::enter );
+			const bool listed = screen.picking( ) && screen.chapter_tab_count( ) == 9 && screen.chapter( ) == 0 && screen.picked( ) == cm::map_index( "sp_a1_intro2" ) &&
+			                    screen.chamber_count( ) > 2;
+
+			screen.key( ui_key::down );
+			const bool stepped = screen.picked( ) == cm::map_index( "sp_a1_intro3" );
+			// a coop course isn't the session's, a chamber of another chapter isn't listed.
+			const bool refused = !screen.show_chapter( static_cast< std::int32_t >( cm::chapter_of( "mp_coop_doors" ) ) ) && !screen.pick_chamber( cm::map_index( "sp_a2_laser_intro" ) ) &&
+			                     screen.chapter( ) == 0;
+
+			screen.key( ui_key::escape );
+			const bool back = screen.showing( ) && !screen.picking( ) && screen.focus( ) == pause::entry_t::select_chamber && rig.m_log.m_log.empty( );
+
+			screen.activate( pause::entry_t::select_chamber );
+			screen.key( ui_key::right );
+			const bool chapter = screen.chapter( ) == 1 && screen.picked( ) == cm::map_index( "sp_a2_laser_intro" );
+			screen.key( ui_key::enter );
+			const bool loaded = !screen.showing( ) && !screen.picking( ) && rig.m_log.m_log == "load sp_a2_laser_intro;";
+
+			screen.remove( );
+			return focused && listed && stepped && refused && back && chapter && loaded;
+		}
+
+		// coop: the host's list holds the coop courses only, and the pick
+		// loads through the client (its changelevel); a guest's entry is
+		// off and says the host picks, and nothing loads.
+		bool test_screen_select_coop( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			copy_text( rig.m_state.m_map, "mp_coop_doors" );
+			rig.m_state.m_challenge_mode = false;
+			rig.m_state.m_coop_role      = coop_role_t::host;
+			screen.open( );
+			screen.activate( pause::entry_t::select_chamber );
+			const bool host = screen.picking( ) && screen.chapter_tab_count( ) == 6 && screen.chapter( ) == static_cast< std::int32_t >( cm::chapter_of( "mp_coop_doors" ) ) &&
+			                  screen.picked( ) == cm::map_index( "mp_coop_doors" ) && !screen.show_chapter( 0 );
+			const bool picked = screen.pick_chamber( cm::map_index( "mp_coop_race_2" ) );
+			screen.load_chamber( );
+			const bool loaded = !screen.showing( ) && rig.m_log.m_log == "load mp_coop_race_2;";
+
+			rig.m_log.m_log.clear( );
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			screen.open( );
+			screen.activate( pause::entry_t::select_chamber );
+			// Down skips Restart and Select chamber, which can't act.
+			screen.key( ui_key::down );
+			const bool guest = screen.showing( ) && !screen.picking( ) && !screen.view( ).m_can_select && screen.focus( ) == pause::entry_t::settings;
+			screen.load_chamber( );
+			const bool nothing = rig.m_log.m_log.empty( );
+
+			screen.remove( );
+			return host && picked && loaded && guest && nothing;
 		}
 
 		// the takeover waits for the client module (never loaded in a test)
@@ -247,6 +358,9 @@ namespace p2sr::tests {
 		    { "pause screen opens and resumes", &test_screen_open },
 		    { "pause screen closes with the game", &test_screen_closes },
 		    { "pause screen entries", &test_screen_entries },
+		    { "pause select chamber per session", &test_chamber_select },
+		    { "pause select chamber in single player", &test_screen_select_single_player },
+		    { "pause select chamber in coop", &test_screen_select_coop },
 		    { "pause takeover waits for the client", &test_takeover },
 		};
 	}

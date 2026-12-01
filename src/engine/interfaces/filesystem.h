@@ -25,4 +25,33 @@ namespace p2sr::sdk {
 		}
 	};
 
+	// IFileList as the material system's ReloadFilesInList asks it:
+	// IsFileInList (slot 0) for every material's "materials/<name>.vmt" and
+	// every texture's "materials/<name>.vtf", then nothing else; Release
+	// (slot 1) is never called by it (docs/re/modpacks.md). the caller owns
+	// it, so Release does nothing. no virtual destructor, which would add a
+	// slot; final, so nothing deletes it through a base.
+	class FileList final {
+	public:
+		using contains_fn_t = bool ( * )( void* context, const char* name );
+
+		FileList( contains_fn_t contains, void* context ) noexcept
+		    : m_contains{ contains }, m_context{ context } {
+		}
+
+		FileList( const FileList& )            = delete;
+		FileList& operator=( const FileList& ) = delete;
+
+		virtual bool IsFileInList( const char* name ) {
+			return name && m_contains( m_context, name );
+		}
+
+		virtual void Release( ) {
+		}
+
+	private:
+		contains_fn_t m_contains;
+		void*         m_context;
+	};
+
 }

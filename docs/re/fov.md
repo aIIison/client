@@ -246,5 +246,5 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   `config.cfg`. While `hold_fov` (or `hold_viewmodel_fov`) is on, the client keeps the live value
   in its own config (`game_options.fov` and `game_options.viewmodel_fov`, settings the Settings
   screen doesn't list) at every level start and at shutdown, and sets it again on its first frame
-  (`src/features/game_options/remembered_fov.h`). No signature is involved.
+  (`src/features/game_options/remembered_cvar.h`). No signature is involved.
 

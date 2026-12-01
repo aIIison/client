@@ -708,8 +708,8 @@ namespace p2sr::tests {
 			actions.m_browser = []( void* context ) {
 				return finish_action( context, "browser" );
 			};
-			actions.m_watch = []( void* context, const char* map ) {
-				return finish_action( context, ( std::string( "watch " ) + map ).c_str( ) );
+			actions.m_watch = []( void* context, const char* title ) {
+				return finish_action( context, ( std::string( "watch " ) + title ).c_str( ) );
 			};
 			if( !screen.install( { &ui, &events, actions } ) || events.listener_count( event_t::frame ) != 0 )
 				return false;
@@ -755,13 +755,22 @@ namespace p2sr::tests {
 			const bool next = leaves && at_menu && log.m_log == "leave;next sp_a1_intro4;" && events.listener_count( event_t::frame ) == 0;
 			copy_text( state.m_map, "sp_a1_intro3" );
 
-			// R restarts; W watches this attempt's demo when it was recorded.
+			// R restarts; W watches this attempt's demo when it was recorded:
+			// it leaves the map, and the demo plays from the menu, where the
+			// game doesn't stop it at once (#426).
 			screen.open( view, true );
 			screen.key( ui_key::r );
 			screen.open( view, true );
 			screen.key( ui_key::left );
 			screen.activate( cm::finish_action_t::watch );
-			const bool keys = log.m_log == "leave;next sp_a1_intro4;restart;watch sp_a1_intro3;";
+			const bool watch_leaves = !screen.showing( ) && log.m_log == "leave;next sp_a1_intro4;restart;leave;";
+			frame( );
+			state.m_map[ 0 ] = '\0';
+			frame( );
+			frame( );
+			const bool keys = watch_leaves && log.m_log == "leave;next sp_a1_intro4;restart;leave;watch Portal Gun \xC2\xB7 this run \xC2\xB7 9.41;" &&
+			                  events.listener_count( event_t::frame ) == 0;
+			copy_text( state.m_map, "sp_a1_intro3" );
 
 			// the map loading closes it.
 			screen.open( view, true );
@@ -856,7 +865,7 @@ namespace p2sr::tests {
 			screen.open( view, true );
 			const bool held = screen.showing( ) && screen.holding( ) && log.m_log == "pause;";
 
-			// Restart and Watch unpause first, and so does Esc; Next leaves
+			// Restart unpauses first, and so does Esc; Watch and Next leave
 			// the map, whose pause ends with it, as the stock scoreboard's does.
 			screen.key( ui_key::r );
 			const bool restart = !screen.holding( ) && log.m_log == "pause;resume;restart;";
@@ -867,7 +876,7 @@ namespace p2sr::tests {
 			screen.key( ui_key::n );
 			screen.open( view, true );
 			screen.key( ui_key::escape );
-			const bool actions_resume = log.m_log == "pause;resume;watch;pause;leave;pause;resume;" && !screen.holding( );
+			const bool actions_resume = log.m_log == "pause;leave;pause;leave;pause;resume;" && !screen.holding( );
 			log.m_log.clear( );
 			frame( );
 			copy_text( state.m_map, "sp_a1_intro3" );

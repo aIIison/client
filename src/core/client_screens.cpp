@@ -79,6 +79,7 @@ namespace p2sr {
 			return true;
 		};
 		options.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
+		options.m_changed = member_callback< &Client::option_changed >;
 		options.m_context = this;
 		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
 
@@ -94,6 +95,24 @@ namespace p2sr {
 		mods_sources.m_context   = &m_mods;
 		mods_sources.m_status    = member_callback< &mods::ModLoader::status >;
 		require( m_mods_screen.install( mods_sources ), "the Mods page couldn't start: the UI refused its document or data" );
+
+		// the Modpacks page, after Mods; it says why modpacks are off.
+		if( feature_available( feature_t::modpacks ) ) {
+			modpacks::page_sources_t modpacks{ };
+			modpacks.m_ui         = &m_ui;
+			modpacks.m_settings   = &m_settings;
+			modpacks.m_modpacks   = &m_modpacks;
+			modpacks.m_context    = this;
+			modpacks.m_off_reason = []( void* context ) -> const char* {
+				const auto& client = *static_cast< const Client* >( context );
+				if( client.feature_active( feature_t::modpacks ) )
+					return nullptr;
+				if( !client.feature_available( feature_t::modpacks ) )
+					return "Modpacks aren't available: the client's status lists why.";
+				return "Modpacks are switched off for this client.";
+			};
+			require( m_modpacks_page.install( modpacks ), "the Modpacks page couldn't start: the UI refused its document or data" );
+		}
 	}
 
 	void Client::install_about_page( ) {
@@ -106,7 +125,8 @@ namespace p2sr {
 	// the pause menu: Esc in a level opens it instead of the game's own,
 	// after the game paused the stock way (frontend/pause_takeover.h).
 	// Resume is the engine's gameui_hide, the stock unpause; Restart
-	// resumes, then takes the restart key's path; Exit to menu leaves the
+	// resumes, then takes the restart key's path; Select chamber resumes,
+	// then loads the picked chamber in this session; Exit to menu leaves the
 	// map, so the main menu shows. on an OS without the takeover's
 	// signature the row just stays unavailable and the stock menu stays.
 	void Client::install_pause( ) {
@@ -130,7 +150,14 @@ namespace p2sr {
 			actions.m_set_mode   = member_callback< &Client::set_mode >;
 			actions.m_paused     = member_callback< &Client::m_pause_takeover, &PauseTakeover::game_ui_visible >;
 			actions.m_hud_layout = member_callback< &Client::open_hud_editor >;
-			if( !client.m_pause.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions } ) )
+			// Select chamber (#425) stays in the session and the mode: in
+			// coop start_map's changelevel takes the partner along, so no
+			// new session starts and no one is invited again.
+			actions.m_load_chamber = []( void* context, const char* map ) {
+				auto& client = *static_cast< Client* >( context );
+				return client.resume_game( ) && client.start_map( map, client.m_game_state.m_challenge_mode );
+			};
+			if( !client.m_pause.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions, &client.m_store } ) )
 				return false;
 
 			PauseTakeover::sources_t takeover{ };

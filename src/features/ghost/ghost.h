@@ -76,7 +76,8 @@ namespace p2sr::ghost {
 	std::string ghost_path( const char* user_data, const char* map, const char* category );
 
 	// a board run's demo as ghost samples (#360): ticks from its first
-	// position, feet a standing eye height under its eye, and since a demo's
+	// position (a demo's view origin is the player's origin, the feet, whether
+	// standing or ducked), and since a demo's
 	// positions carry no view, facing the way the player moves (held while
 	// standing still). samples is replaced; at most max_samples. returns the
 	// sample count.

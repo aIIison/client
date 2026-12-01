@@ -36,6 +36,9 @@ namespace p2sr {
 		auto& client = *static_cast< Client* >( context );
 		client.m_events.remove_listener< frame_event_t >( &connect_console, context );
 		client.install_save_redirect( );
+		// the modpacks' file system and material system slots (#230).
+		if( client.feature_available( feature_t::modpacks ) && !client.m_engine.asset_mounts_supported( ) )
+			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS yet (#414)" );
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
@@ -79,10 +82,10 @@ namespace p2sr {
 			console_print( g_client.m_cm.play_map( map ) ? "[p2sr] cm browser: playing %s\n" : "[p2sr] cm browser: %s couldn't start\n", map );
 		} );
 		// p2sr_fullgame_new and p2sr_practice_start <map>: the Fullgame
-		// screen's New game and the Practice screen's Start, for the game
-		// tests (tests/game/fullgame_menu.cfg).
-		client.m_engine.add_command( "p2sr_fullgame_new", "Start a new game through the Fullgame screen.", []( const sdk::CCommand& ) {
-			console_print( g_client.m_fullgame_menu.new_game( ) ? "[p2sr] fullgame screen: new game\n" : "[p2sr] fullgame screen: the new game couldn't start\n" );
+		// screen's Play and the Practice screen's Start, for the game tests
+		// (tests/game/fullgame_menu.cfg, fullgame_categories.cfg).
+		client.m_engine.add_command( "p2sr_fullgame_new", "Play the selected category through the Fullgame screen.", []( const sdk::CCommand& ) {
+			console_print( g_client.m_fullgame_menu.play( ) ? "[p2sr] fullgame screen: playing\n" : "[p2sr] fullgame screen: the run couldn't start\n" );
 		} );
 		client.m_engine.add_command( "p2sr_practice_start", "Start a map in practice through the Practice screen: p2sr_practice_start <map>.", []( const sdk::CCommand& command ) {
 			const char* map = command.Arg( 1 );
@@ -96,8 +99,16 @@ namespace p2sr {
 		} );
 		// p2sr_playback <control> [value] and p2sr_cm_watch_latest: the
 		// playback controls and the CM browser's watch flow, for the game
-		// test (tests/game/watch.cfg).
-		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|stop.", []( const sdk::CCommand& command ) {
+		// tests (tests/game/demo_menu.cfg, cm_finish_watch.cfg); "state"
+		// prints what the controls show, with the game's tick.
+		client.m_engine.add_command( "p2sr_playback", "Use the demo playback controls: p2sr_playback pause|seek <ticks>|seek_to <tick>|step|restart|speed <0-4>|stop|state.", []( const sdk::CCommand& command ) {
+			const boards::PlaybackControls& playback = g_client.m_playback;
+			if( std::strcmp( command.Arg( 1 ), "state" ) == 0 ) {
+				console_print( "[p2sr] playback: %s, position %d of %d ticks, seek bar %s; game tick %d, demo %s, loading %s\n", playback.showing( ) ? "showing" : "hidden",
+				               static_cast< int >( playback.position( ) ), static_cast< int >( playback.length( ) ), playback.has_length( ) ? "shown" : "hidden",
+				               static_cast< int >( g_client.m_game_state.m_tick ), g_client.m_game_state.m_demo_playback ? "plays" : "stopped", g_client.m_game_state.m_loading ? "yes" : "no" );
+				return;
+			}
 			const bool done = g_client.m_playback.command( command.Arg( 1 ), command.Arg( 2 ) );
 			console_print( done ? "[p2sr] playback: %s %s\n" : "[p2sr] playback: %s %s didn't run\n", command.Arg( 1 ), command.Arg( 2 ) );
 		} );
@@ -147,6 +158,28 @@ namespace p2sr {
 		} );
 		client.m_engine.add_command( "p2sr_segment", "Practice: loop a segment: p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop.", []( const sdk::CCommand& command ) {
 			g_client.m_practice_tools.segment( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
+		} );
+		// the modpacks' commands (#230), for development and game tests
+		// (tests/game/modpacks.cfg); the Modpacks page in Settings does the same.
+		client.m_engine.add_command( "p2sr_modpacks", "List the modpacks, their state and what is mounted.", []( const sdk::CCommand& ) {
+			g_client.m_modpacks.print( &console_print_line, nullptr );
+		} );
+		client.m_engine.add_command( "p2sr_modpacks_reload", "Read the modpack folders again and reload what changed.", []( const sdk::CCommand& ) {
+			console_print( g_client.m_modpacks.reload( ) ? "[p2sr] modpacks: reloading\n" : "[p2sr] modpacks: off; the list is read again only\n" );
+		} );
+		client.m_engine.add_command( "p2sr_modpacks_enable", "Switch a modpack on or off: p2sr_modpacks_enable <name> <0|1>.", []( const sdk::CCommand& command ) {
+			const bool on = std::strcmp( command.Arg( 2 ), "0" ) != 0;
+			if( g_client.m_modpacks.set_pack_enabled( command.Arg( 1 ), on ) )
+				console_print( "[p2sr] modpacks: %s %s\n", command.Arg( 1 ), on ? "on" : "off" );
+			else
+				console_print( "[p2sr] modpacks: no modpack %s in the list yet (p2sr_modpacks lists them)\n", command.Arg( 1 ) );
+		} );
+		client.m_engine.add_command( "p2sr_modpacks_move", "Move a modpack up (negative) or down the load order: p2sr_modpacks_move <name> <places>.", []( const sdk::CCommand& command ) {
+			std::int32_t places{ };
+			if( parse_whole( command.Arg( 2 ), places ) && g_client.m_modpacks.move_pack( command.Arg( 1 ), places ) )
+				console_print( "[p2sr] modpacks: moved %s\n", command.Arg( 1 ) );
+			else
+				console_print( "[p2sr] modpacks: no modpack %s in the list, or no number of places\n", command.Arg( 1 ) );
 		} );
 		// p2sr_restart: the restart key's command, answered by the restart feature.
 		client.m_engine.add_command( "p2sr_restart", "Restart the challenge mode chamber the way the game's own Restart does.", []( const sdk::CCommand& ) {
@@ -263,14 +296,27 @@ namespace p2sr {
 		} );
 		// p2sr_pause [entry]: whether the pause menu is open and the game
 		// paused; with an entry (resume, restart, settings, exit, quit, hud_layout) the
-		// open menu's entry is chosen first, and mode flips its Run/Practice
-		// switch as Tab does, for the game tests (tests/game/pause.cfg,
-		// hud_layouts.cfg). gameui_activate opens the menu the way Esc does.
-		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit|hud_layout|mode].", []( const sdk::CCommand& command ) {
-			const char* const names[]{ "resume", "restart", "settings", "exit", "quit", "hud_layout" };
-			const char*       name = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
-			if( std::strcmp( name, "mode" ) == 0 && g_client.m_pause.showing( ) )
-				g_client.m_pause.key( ui_key::tab );
+		// open menu's entry is chosen first, mode flips its Run/Practice
+		// switch as Tab does, and chamber <map> takes Select chamber, picks
+		// the map in its list and loads it, as a click on each would, for
+		// the game tests (tests/game/pause.cfg, hud_layouts.cfg,
+		// pause_select_chamber.cfg). gameui_activate opens the menu the way Esc does.
+		client.m_engine.add_command( "p2sr_pause", "Show the pause menu's state, or choose an entry of the open one: p2sr_pause [resume|restart|settings|exit|quit|hud_layout|mode|chamber <map>].", []( const sdk::CCommand& command ) {
+			const char* const   names[]{ "resume", "restart", "settings", "exit", "quit", "hud_layout" };
+			const char*         name   = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
+			pause::PauseScreen& screen = g_client.m_pause;
+			if( std::strcmp( name, "mode" ) == 0 && screen.showing( ) )
+				screen.key( ui_key::tab );
+			if( std::strcmp( name, "chamber" ) == 0 && command.ArgC( ) > 2 && screen.showing( ) ) {
+				const char* map = command.Arg( 2 );
+				screen.activate( pause::entry_t::select_chamber );
+				const bool listed = screen.show_chapter( static_cast< std::int32_t >( cm::chapter_of( map ) ) ) && screen.pick_chamber( cm::map_index( map ) );
+				console_print( "[p2sr] pause menu: select chamber %s, list %s, %u chambers\n", map, listed ? "picked it" : "doesn't hold it", static_cast< unsigned >( screen.chamber_count( ) ) );
+				if( listed )
+					screen.load_chamber( );
+				else
+					screen.key( ui_key::escape );
+			}
 			for( std::size_t entry = 0; name[ 0 ] && entry < sizeof( names ) / sizeof( names[ 0 ] ); ++entry ) {
 				if( std::strcmp( name, names[ entry ] ) == 0 && g_client.m_pause.showing( ) )
 					g_client.m_pause.activate( static_cast< pause::entry_t >( entry ) );

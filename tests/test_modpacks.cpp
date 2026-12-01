@@ -1,0 +1,235 @@
+#include "tests.h"
+#include "test_support.h"
+
+#include "files.h"
+#include "interfaces/filesystem.h"
+#include "modpacks/modpack_files.h"
+#include "modpacks/modpack_scan.h"
+#include "modpacks/vpk.h"
+#include "vmt.h"
+
+#include <cstring>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace p2sr::tests {
+	namespace {
+		using namespace modpacks;
+		namespace fs = std::filesystem;
+
+		bool write_in( const TempFolder& folder, const char* name, const std::string& text ) {
+			std::error_code error;
+			fs::create_directories( fs::u8path( folder.file( name ) ).parent_path( ), error );
+			return write_file( folder.file( name ), text );
+		}
+
+		mount_t make_mount( const char* pack, const char* base, std::int64_t stamp, std::vector< file_state_t > files ) {
+			mount_t mount;
+			mount.m_pack  = pack;
+			mount.m_base  = base;
+			mount.m_stamp = stamp;
+			mount.m_built = true;
+			mount.m_files = std::move( files );
+			return mount;
+		}
+
+		// the zlib CRC-32 VPK entries carry; "123456789" is its check value.
+		bool test_crc( ) {
+			const char* text = "123456789";
+			const auto  half = crc32( text, 4 );
+			return crc32( text, 9 ) == 0xCBF43926u && crc32( text + 4, 5, half ) == 0xCBF43926u && crc32( text, 0 ) == 0;
+		}
+
+		// a written directory reads back with every path, CRC, size and
+		// offset; anything cut short or not a VPK is refused.
+		bool test_vpk_directory( ) {
+			const std::vector< vpk_file_t > files{
+			    { "materials/a/b.vtf", 0x11111111u, 300, 0 },
+			    { "materials/a/c.vmt", 0x22222222u, 40, 300 },
+			    { "materials/d.vtf", 0x33333333u, 5, 340 },
+			    { "readme", 0x44444444u, 1, 345 },
+			};
+			const std::string bytes = write_vpk_directory( files );
+
+			std::vector< vpk_file_t > read;
+			bool                      ok = read_vpk_directory( bytes, read ) && read.size( ) == files.size( );
+			for( const vpk_file_t& file : files ) {
+				bool found = false;
+				for( const vpk_file_t& other : read )
+					found = found || ( other.m_path == file.m_path && other.m_crc == file.m_crc && other.m_size == file.m_size && other.m_offset == file.m_offset );
+				ok = ok && found;
+			}
+
+			std::vector< vpk_file_t > ignored;
+			const bool                refused = !read_vpk_directory( bytes.substr( 0, bytes.size( ) - 3 ), ignored ) && !read_vpk_directory( "not a vpk at all", ignored ) &&
+			                     write_vpk_directory( { { "", 0, 0, 0 } } ).empty( ) && write_vpk_directory( { { "materials/", 0, 0, 0 } } ).empty( );
+			return ok && refused;
+		}
+
+		bool test_names_and_paths( ) {
+			const bool names = valid_pack_name( "HD Textures_2.1-final" ) && !valid_pack_name( "" ) && !valid_pack_name( ".hidden" ) && !valid_pack_name( "a/b" ) &&
+			                   !valid_pack_name( "a:b" ) && !valid_pack_name( std::string( 49, 'a' ) );
+			const bool paths = normalize_path( "./Materials\\Foo//Bar.VTF" ) == "materials/foo/bar.vtf" && normalize_path( "/materials/x.vmt" ) == "materials/x.vmt" &&
+			                   normalize_path( nullptr ).empty( );
+			return names && paths;
+		}
+
+		// which loose files go into the built VPK, and how a changed one
+		// reaches the game: materials and textures in place, a model's
+		// files through the model reload, its collision and the rest later.
+		bool test_classify( ) {
+			const bool kinds = reload_kind( "materials/a.vtf" ) == reload_t::material && reload_kind( "materials/a/b.vmt" ) == reload_t::material &&
+			                   reload_kind( "materials/a.txt" ) == reload_t::later && reload_kind( "models/a/b.mdl" ) == reload_t::model &&
+			                   reload_kind( "models/a.dx90.vtx" ) == reload_t::model && reload_kind( "models/a.vvd" ) == reload_t::model && reload_kind( "models/a.ani" ) == reload_t::model &&
+			                   reload_kind( "models/a.phy" ) == reload_t::collision && reload_kind( "models/a.txt" ) == reload_t::later && reload_kind( "sound/a.wav" ) == reload_t::later &&
+			                   reload_kind( "a.mdl" ) == reload_t::later && reload_kind( "materials/a.mdl" ) == reload_t::later;
+			const bool packed = packed_loose( "materials/a.txt" ) && packed_loose( "models/a.phy" ) && packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
+			                    !model_file( "materials/a.vtf" ) && !packed_loose( "models/readme.txt" ) && !packed_loose( "sound/a.wav" ) && !packed_loose( "maps/a.bsp" ) &&
+			                    !packed_loose( "modelsx/a.mdl" );
+
+			const changes_t sorted = sort_changes( { "models/a.mdl", "materials/b.vtf", "models/a.phy", "materials/a.vmt", "sound/a.wav", "models/a.vvd" } );
+			const bool      split  = sorted.m_materials == std::vector< std::string >{ "materials/a.vmt", "materials/b.vtf" } && sorted.m_models == 2 && sorted.m_collision == 1 &&
+			                   sorted.m_later == 1;
+			const changes_t none = sort_changes( { } );
+			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 && none.m_collision == 0 && none.m_later == 0;
+		}
+
+		// the saved order keeps what parses, once; the folders found decide
+		// which are listed, new ones last and off.
+		bool test_order( ) {
+			const std::vector< pack_order_t > order  = parse_order( "b:1,a:0,bad/name:1,b:0,c:x,,d:1" );
+			const bool                        parsed = order.size( ) == 3 && order[ 0 ].m_name == "b" && order[ 0 ].m_enabled && order[ 1 ].m_name == "a" && !order[ 1 ].m_enabled && order[ 2 ].m_name == "d" &&
+			                    format_order( order ) == "b:1,a:0,d:1" && parse_order( nullptr ).empty( );
+
+			const std::vector< pack_order_t > merged = merge_order( order, { "a", "c", "d" } );
+			const bool                        kept   = merged.size( ) == 3 && merged[ 0 ].m_name == "a" && merged[ 1 ].m_name == "d" && merged[ 1 ].m_enabled && merged[ 2 ].m_name == "c" && !merged[ 2 ].m_enabled;
+			return parsed && kept;
+		}
+
+		// only the paths the game would now read from elsewhere, or whose
+		// file changed, reload; the mounts at the end that stay are kept.
+		bool test_changes( ) {
+			const mount_t first  = make_mount( "one", "cache/one_1", 1, { { "materials/a.vtf", 10, 1 }, { "materials/b.vmt", 5, 1 } } );
+			const mount_t second = make_mount( "two", "cache/two_2", 2, { { "materials/a.vtf", 20, 7 }, { "materials/c.vtf", 3, 1 } } );
+			const mount_t edited = make_mount( "one", "cache/one_3", 3, { { "materials/a.vtf", 10, 1 }, { "materials/b.vmt", 6, 2 } } );
+
+			// one switched on in front of two: a.vtf comes from one now, b.vmt is new.
+			const auto on = changed_paths( { second }, { first, second } );
+			// one's b.vmt edited: only it.
+			const auto edit = changed_paths( { first, second }, { edited, second } );
+			// everything out.
+			const auto off = changed_paths( { first, second }, { } );
+
+			const bool paths = on == std::vector< std::string >{ "materials/a.vtf", "materials/b.vmt" } && edit == std::vector< std::string >{ "materials/b.vmt" } &&
+			                   off == std::vector< std::string >{ "materials/a.vtf", "materials/b.vmt", "materials/c.vtf" } && changed_paths( { first }, { first } ).empty( );
+			const bool tails = kept_tail( { second }, { first, second } ) == 1 && kept_tail( { first, second }, { second, first } ) == 0 &&
+			                   kept_tail( { first, second }, { edited, second } ) == 1 && kept_tail( { }, { first } ) == 0 && same_mount( first, first ) && !same_mount( first, edited );
+			return paths && tails;
+		}
+
+		// a modpack's loose materials and models are built into a VPK in the
+		// cache, which is used again while they are unchanged and rebuilt when
+		// one changes; its other loose files are only counted;
+		// a modpack's own VPK mounts where it is; the cache keeps only what
+		// is mounted.
+		bool test_scan( ) {
+			const TempFolder folder{ "modpacks" };
+			bool             ok = write_in( folder, "modpacks/alpha/materials/X/Y.vmt", "\"LightmappedGeneric\" {}" ) &&
+			          write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1000, 'z' ) ) && write_in( folder, "modpacks/alpha/models/m.mdl", "model" ) &&
+			          write_in( folder, "modpacks/alpha/Models/M.phy", "collision" ) && write_in( folder, "modpacks/alpha/sound/s.wav", "sound" ) &&
+			          write_in( folder, "modpacks/alpha/readme.txt", "hello" ) && write_in( folder, "modpacks/.hidden/materials/a.vmt", "x" );
+
+			// beta's own VPK, built the same way, from a folder outside modpacks.
+			std::string     error;
+			std::error_code made;
+			fs::create_directories( fs::u8path( folder.file( "modpacks/beta" ) ), made );
+			ok = ok && write_in( folder, "source/materials/beta.vtf", "beta" ) &&
+			     build_vpk( folder.file( "source" ), { { "materials/beta.vtf", { "materials/beta.vtf", 4, 0 } } }, folder.file( "modpacks/beta/pak01" ), error );
+
+			scan_job_t job;
+			job.m_packs_folder        = folder.file( "modpacks" );
+			job.m_cache_folder        = folder.file( "cache" );
+			job.m_order               = parse_order( "alpha:1" );
+			const scan_result_t first = scan( job );
+
+			ok = ok && first.m_error.empty( ) && format_order( first.m_order ) == "alpha:1,beta:0" && first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_materials == 2 &&
+			     first.m_packs[ 0 ].m_models == 2 && first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 && first.m_mounts.size( ) == 1 && first.m_mounts[ 0 ].m_built &&
+			     first.m_generation == 1;
+			if( !ok )
+				return false;
+
+			// the built VPK holds the materials and the models at their game
+			// paths, CRCs right.
+			const mount_t&            built = first.m_mounts[ 0 ];
+			std::string               directory;
+			std::string               archive;
+			std::vector< vpk_file_t > files;
+			ok = read_file( built.m_base + "_dir.vpk", directory ) && read_file( built.m_base + "_000.vpk", archive ) && read_vpk_directory( directory, files ) && files.size( ) == 4 &&
+			     archive.size( ) == 1000 + std::strlen( "\"LightmappedGeneric\" {}" ) + std::strlen( "model" ) + std::strlen( "collision" );
+			for( const vpk_file_t& file : files )
+				ok = ok && ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" || file.m_path == "models/m.mdl" || file.m_path == "models/m.phy" ) &&
+				     file.m_offset + file.m_size <= archive.size( ) && crc32( archive.data( ) + file.m_offset, file.m_size ) == file.m_crc;
+
+			// unchanged: the same VPK.
+			job.m_mounted              = first.m_mounts;
+			job.m_generation           = first.m_generation;
+			const scan_result_t second = scan( job );
+			ok                         = ok && second.m_mounts.size( ) == 1 && same_mount( second.m_mounts[ 0 ], built ) && second.m_generation == 1;
+
+			// one texture changed: a new VPK, and only that path differs.
+			ok                        = ok && write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1200, 'w' ) );
+			const scan_result_t third = scan( job );
+			ok                        = ok && third.m_mounts.size( ) == 1 && !same_mount( third.m_mounts[ 0 ], built ) && third.m_generation == 2 &&
+			     changed_paths( first.m_mounts, third.m_mounts ) == std::vector< std::string >{ "materials/x/z.vtf" };
+
+			// beta on, in front: its own VPK, where it is; the first build's
+			// VPK, mounted no more, leaves the cache.
+			job.m_mounted              = third.m_mounts;
+			job.m_generation           = third.m_generation;
+			job.m_order                = parse_order( "beta:1,alpha:1" );
+			const scan_result_t fourth = scan( job );
+			ok                         = ok && fourth.m_mounts.size( ) == 2 && !fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_base == fs::u8path( folder.file( "modpacks/beta/pak01" ) ).generic_u8string( ) &&
+			     fourth.m_mounts[ 0 ].m_files.size( ) == 1 && fourth.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/beta.vtf" && same_mount( fourth.m_mounts[ 1 ], third.m_mounts[ 0 ] );
+			std::error_code exists_error;
+			ok = ok && !fs::exists( fs::u8path( built.m_base + "_dir.vpk" ), exists_error ) && fs::exists( fs::u8path( third.m_mounts[ 0 ].m_base + "_000.vpk" ), exists_error );
+
+			// a list-only read builds and mounts nothing.
+			job.m_list_only            = true;
+			const scan_result_t listed = scan( job );
+			return ok && listed.m_mounts.empty( ) && listed.m_packs.size( ) == 2 && listed.m_packs[ 0 ].m_vpks == 1;
+		}
+
+		// the IFileList the material system's ReloadFilesInList calls through
+		// its vtable: IsFileInList is slot 0.
+		bool test_file_list( ) {
+			struct asked_t {
+				std::string m_name;
+			} asked;
+			sdk::FileList list{ []( void* context, const char* name ) {
+				                   static_cast< asked_t* >( context )->m_name = name;
+				                   return std::strcmp( name, "materials/a.vtf" ) == 0;
+			                   },
+			                    &asked };
+			const bool    yes = call_virtual< bool, const char* >( &list, 0, "materials/a.vtf" );
+			const bool    no  = call_virtual< bool, const char* >( &list, 0, "materials/b.vtf" );
+			call_virtual< void >( &list, 1 );
+			return yes && !no && asked.m_name == "materials/b.vtf";
+		}
+
+		const test_t tests[]{
+		    { "modpacks crc32", &test_crc },
+		    { "modpacks vpk directory", &test_vpk_directory },
+		    { "modpacks names and paths", &test_names_and_paths },
+		    { "modpacks file kinds", &test_classify },
+		    { "modpacks order", &test_order },
+		    { "modpacks changed paths", &test_changes },
+		    { "modpacks scan and build", &test_scan },
+		    { "modpacks file list", &test_file_list },
+		};
+	}
+
+	test_table_t modpacks_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

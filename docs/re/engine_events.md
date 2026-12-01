@@ -170,6 +170,46 @@ minute each. "Verified in game" below means the run printed the event or state d
   `IsRecording` was seen indirectly, because `demo_start` checks it before firing.
 - **Risks:** a miss disables only `demo_start` and `demo_stop` and shows in `p2sr_status`.
 
+### Recorder slot 3 `SetSignonState` and a recording's first tick (#412)
+
+- **Module:** `engine.dll`.
+- **Function:** the recorder's `SetSignonState( int state )`, slot 3 of the same vtable,
+  between `StartRecording` (2) and `IsRecording` (4) in the public SDK's `IDemoRecorder`
+  order.
+- **Used by:** `EngineBridge::SetSignonState` (`demo_recorder_set_signon_state_slot`). A
+  recording started in a level records nothing at first: it asks the server for a full update
+  and starts counting when that arrives. `demo_start` fires then, on state 6
+  (`SIGNONSTATE_FULL`), with the tick the demo counts from (`recording_first_tick`). The
+  fullgame timer counts a level from that tick, so a run's time is its demos' time.
+- **The first tick:** `GetRecordingTick` (1) is the client's tick (client `gpGlobals->tickcount`)
+  less the tick the recording started counting from, which is the tick of the full update, a
+  few ticks after the request (the server answers on its next update). So that tick is the
+  client's tick less `GetRecordingTick`, at any time after the state change.
+- **Signature (Windows):** n/a, a vtable slot.
+- **Signature (Linux):** the same slot by the same interface order; `DemoRecord` uses slots 2
+  and 4 there like on Windows (see [Linux](#linux)). Unverified: needs a Linux game run (the
+  `demo_start` line must come with the engine's `Recording to` line, not at the `record`).
+- **Matches:** n/a.
+- **How found:** the slot order of the public SDK's `IDemoRecorder` (slots 1, 2, 4 and 7 are
+  already confirmed above). The rest was seen in the game, no REA session needed: a hidden
+  run of `tests/game/fullgame_demos.cfg` logged the server tick, the client tick and
+  `GetRecordingTick` at every server frame. After `StartRecording` at the level start (tick
+  98), `GetRecordingTick` kept counting from the last recording's start until the engine
+  printed `Recording to ...` and `Receiving uncompressed update from server` at server tick
+  121; there it read 0 with the client tick at 102, and from then on it was always the client
+  tick less 102. The second map: requested at 94, counting from 104. At the level's end the
+  client tick equals the server tick, so a demo holds exactly the ticks from that first tick
+  to `level_end`'s tick: 466 and 380 ticks, ending at 568 and 484.
+- **Evidence:** in the game (Windows): with the hook in, `demo_start ... tick=102` comes right
+  after the engine's `Recording to` line and before `Receiving uncompressed update`, so slot 3
+  is called with state 6 at that moment. Demo headers 466 and 380 ticks; `102 + 466 = 568` and
+  `104 + 380 = 484` are the `level_end` ticks.
+- **Confidence:** observed (in the game). **Status:** verified in game (Windows).
+- **Risks:** if slot 3 weren't `SetSignonState`, `demo_start` would fire only when the recording
+  stops (the bridge fires a start it never saw there), and the timer would count each level
+  from its start again, a few ticks longer than its demo. A failed hook disables `demo_start`
+  and `demo_stop` together, as before.
+
 ### Recording a demo to a path: `IBaseClientDLL` slots 50 and 51, recorder slot 2
 
 - **Module:** `engine.dll` (the `record` command), `client.dll` (the two client slots).

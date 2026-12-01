@@ -1,0 +1,192 @@
+#include "modpack_files.h"
+
+#include "text.h"
+
+#include <algorithm>
+#include <unordered_map>
+
+namespace p2sr::modpacks {
+	namespace {
+		// which mount the game reads a path from, and that file's state.
+		struct winner_t {
+			const mount_t*      m_mount;
+			const file_state_t* m_file;
+		};
+
+		std::unordered_map< std::string, winner_t > winners( const std::vector< mount_t >& mounts ) {
+			std::unordered_map< std::string, winner_t > found;
+			for( const mount_t& mount : mounts )
+				for( const file_state_t& file : mount.m_files )
+					found.emplace( file.m_path, winner_t{ &mount, &file } );
+			return found;
+		}
+
+		bool same_winner( const winner_t& left, const winner_t& right ) noexcept {
+			return left.m_mount->m_pack == right.m_mount->m_pack && left.m_file->m_size == right.m_file->m_size && left.m_file->m_stamp == right.m_file->m_stamp;
+		}
+	}
+
+	bool same_mount( const mount_t& left, const mount_t& right ) noexcept {
+		return left.m_base == right.m_base && left.m_stamp == right.m_stamp;
+	}
+
+	std::size_t kept_tail( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) noexcept {
+		std::size_t kept{ };
+		while( kept < before.size( ) && kept < after.size( ) && same_mount( before[ before.size( ) - 1 - kept ], after[ after.size( ) - 1 - kept ] ) )
+			++kept;
+
+		return kept;
+	}
+
+	std::vector< std::string > changed_paths( const std::vector< mount_t >& before, const std::vector< mount_t >& after ) {
+		const auto old_winners = winners( before );
+		const auto new_winners = winners( after );
+
+		std::vector< std::string > changed;
+		for( const auto& [ path, winner ] : old_winners ) {
+			const auto now = new_winners.find( path );
+			if( now == new_winners.end( ) || !same_winner( winner, now->second ) )
+				changed.push_back( path );
+		}
+		for( const auto& [ path, winner ] : new_winners )
+			if( old_winners.find( path ) == old_winners.end( ) )
+				changed.push_back( path );
+
+		std::sort( changed.begin( ), changed.end( ) );
+		return changed;
+	}
+
+	namespace {
+		bool in_folder( const std::string& path, const char* folder ) noexcept {
+			return path.compare( 0, std::char_traits< char >::length( folder ), folder ) == 0;
+		}
+	}
+
+	reload_t reload_kind( const std::string& path ) noexcept {
+		if( in_folder( path, "materials/" ) && ( ends_with( path, ".vmt" ) || ends_with( path, ".vtf" ) ) )
+			return reload_t::material;
+		if( !model_file( path ) )
+			return reload_t::later;
+
+		return ends_with( path, ".phy" ) ? reload_t::collision : reload_t::model;
+	}
+
+	changes_t sort_changes( const std::vector< std::string >& paths ) {
+		changes_t changes;
+		for( const std::string& path : paths ) {
+			switch( reload_kind( path ) ) {
+			case reload_t::material:
+				changes.m_materials.push_back( path );
+				break;
+			case reload_t::model:
+				++changes.m_models;
+				break;
+			case reload_t::collision:
+				++changes.m_collision;
+				break;
+			case reload_t::later:
+				++changes.m_later;
+				break;
+			}
+		}
+		std::sort( changes.m_materials.begin( ), changes.m_materials.end( ) );
+
+		return changes;
+	}
+
+	bool model_file( const std::string& path ) noexcept {
+		return in_folder( path, "models/" ) &&
+		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) || ends_with( path, ".ani" ) || ends_with( path, ".phy" ) );
+	}
+
+	bool packed_loose( const std::string& path ) noexcept {
+		return in_folder( path, "materials/" ) || model_file( path );
+	}
+
+	std::string normalize_path( const char* path ) {
+		std::string out;
+		if( !path )
+			return out;
+
+		for( const char* at = path; *at; ++at ) {
+			const char letter = *at == '\\' ? '/' : lowercase( *at );
+			// one slash between parts, none in front.
+			if( letter == '/' && ( out.empty( ) || out.back( ) == '/' ) )
+				continue;
+			out.push_back( letter );
+		}
+		while( out.compare( 0, 2, "./" ) == 0 )
+			out.erase( 0, 2 );
+
+		return out;
+	}
+
+	bool valid_pack_name( const std::string& name ) noexcept {
+		if( name.empty( ) || name.size( ) > 48 || name.front( ) == '.' )
+			return false;
+
+		for( const char letter : name ) {
+			const bool plain = ( letter >= 'a' && letter <= 'z' ) || ( letter >= 'A' && letter <= 'Z' ) || ( letter >= '0' && letter <= '9' );
+			if( !plain && letter != ' ' && letter != '_' && letter != '-' && letter != '.' )
+				return false;
+		}
+
+		return true;
+	}
+
+	std::vector< pack_order_t > parse_order( const char* text ) {
+		std::vector< pack_order_t > order;
+		if( !text )
+			return order;
+
+		std::string entry;
+		for( const char* at = text;; ++at ) {
+			if( *at != ',' && *at != '\0' ) {
+				entry.push_back( *at );
+				continue;
+			}
+
+			const std::size_t colon = entry.rfind( ':' );
+			if( colon != std::string::npos && colon + 2 == entry.size( ) && ( entry.back( ) == '0' || entry.back( ) == '1' ) ) {
+				pack_order_t pack{ entry.substr( 0, colon ), entry.back( ) == '1' };
+				const bool   seen = std::any_of( order.begin( ), order.end( ), [ &pack ]( const pack_order_t& other ) {
+                    return other.m_name == pack.m_name;
+                } );
+				if( valid_pack_name( pack.m_name ) && !seen )
+					order.push_back( std::move( pack ) );
+			}
+			entry.clear( );
+			if( *at == '\0' )
+				break;
+		}
+
+		return order;
+	}
+
+	std::string format_order( const std::vector< pack_order_t >& order ) {
+		std::string text;
+		for( const pack_order_t& pack : order ) {
+			if( !text.empty( ) )
+				text += ',';
+			text += pack.m_name + ( pack.m_enabled ? ":1" : ":0" );
+		}
+
+		return text;
+	}
+
+	std::vector< pack_order_t > merge_order( const std::vector< pack_order_t >& saved, const std::vector< std::string >& found ) {
+		std::vector< pack_order_t > merged;
+		for( const pack_order_t& pack : saved )
+			if( std::find( found.begin( ), found.end( ), pack.m_name ) != found.end( ) )
+				merged.push_back( pack );
+		for( const std::string& name : found ) {
+			const bool known = std::any_of( merged.begin( ), merged.end( ), [ &name ]( const pack_order_t& pack ) {
+				return pack.m_name == name;
+			} );
+			if( !known )
+				merged.push_back( { name, false } );
+		}
+
+		return merged;
+	}
+}

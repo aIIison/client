@@ -65,11 +65,12 @@ namespace p2sr {
 		// settings and history come first: features read their settings and
 		// write attempts while they install.
 		require( m_config.load( m_user_data.c_str( ) ), "config file unreadable; using defaults" );
-		// cl_fov and cl_viewmodelfov aren't archived by the game; the client
-		// keeps them (#249).
-		require( m_remembered_fov.install( m_config, game_options::remembered_fov ), "the field of view won't be kept across restarts: its setting couldn't be added" );
-		require( m_remembered_viewmodel_fov.install( m_config, game_options::remembered_viewmodel_fov ),
-		         "the portal gun field of view won't be kept across restarts: its setting couldn't be added" );
+		// cl_fov, cl_viewmodelfov and fps_max aren't archived by the game; the
+		// client keeps them (#249, #424).
+		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
+			const game_options::remembered_cvar_t& option = *game_options::kept_options[ index ].m_option;
+			require( m_remembered[ index ].install( m_config, option ), ( std::string{ option.m_cvar } + " won't be kept across restarts: its setting couldn't be added" ).c_str( ) );
+		}
 		// the feature rows' saved values, before anything reads them; the
 		// settings screen shows each row with why it can't be used.
 		settings::FeatureSettings::sources_t feature_sources{ };
@@ -209,10 +210,10 @@ namespace p2sr {
 		// (ModuleWatch, #369), so the order here only follows what the
 		// features need of each other.
 
-		// the FOVs the player ends the session with, before the engine goes.
-		remember_fovs( );
-		m_remembered_fov.remove( );
-		m_remembered_viewmodel_fov.remove( );
+		// the options the player ends the session with, before the engine goes.
+		remember_options( );
+		for( game_options::RememberedCvar& option : m_remembered )
+			option.remove( );
 
 		// the engine bridge goes first: no game event reaches a feature
 		// that is being removed. features go next, in the reverse of their
@@ -237,6 +238,10 @@ namespace p2sr {
 		// service they use. their page goes with them.
 		m_mods_screen.remove( );
 		m_mods.stop( );
+		// the modpacks' page asks them; their worker stops. the bridge, gone
+		// above, took their VPKs out while the file system was loaded.
+		m_modpacks_page.remove( );
+		m_modpacks.remove( );
 		// the game options pages sit in Settings' navigation like the Mods page.
 		m_game_options.remove( );
 
@@ -409,6 +414,8 @@ namespace p2sr {
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
 		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );
+		m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
+		m_modpacks_page.refresh( );
 		// the matcher has no switch: off, it holds no set (the next map load
 		// reads one again), and the settings screen just closes.
 		if( !feature_active( feature_t::triggers ) )
@@ -417,6 +424,8 @@ namespace p2sr {
 			m_settings.close( );
 		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( mods::ModsScreen::screen_id ) )
 			m_mods_screen.close( );
+		if( !feature_active( feature_t::settings_screen ) && m_ui.showing( modpacks::ModpacksPage::screen_id ) )
+			m_modpacks_page.close( );
 		if( !feature_active( feature_t::settings_screen ) && m_game_options.showing( ) )
 			m_game_options.close( );
 
@@ -448,10 +457,10 @@ namespace p2sr {
 			m_errors.emplace_back( m_fixes.problem( index ) );
 
 		apply_enabled_state( );
-		// the FOVs of the last session come back (#249), now that hold_fov
-		// and hold_viewmodel_fov are known to be active. this is the first
-		// frame, once: the game's own startup config has run.
-		restore_fovs( );
+		// the options of the last session come back (#249, #424), now that
+		// hold_fov and hold_viewmodel_fov are known to be active. this is the
+		// first frame, once: the game's own startup config has run.
+		restore_options( );
 	}
 
 	// p2sr_performance (Fixes): every performance row at once, so the fixes

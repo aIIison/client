@@ -54,3 +54,51 @@ Issue #334: after watching a demo and leaving it, the player sometimes kept stra
   The release runs only for the active split-screen slot, as any `-` typed at the console does.
   If the command list isn't reachable, nothing is released and the line
   `[p2sr] demo playback stopped: let go of 0 buttons` says so; nothing else changes.
+
+### Seeking back
+
+Issue #426: after a rewind in the demo viewer the seek bar went away and the position started
+from 0.
+
+- **Module:** `engine.dll` / `engine.so` (the demo player); no function located.
+- **Behaviour:** `demo_gototick` to an earlier tick (relative or absolute, `demo_gototick 0`
+  included) makes the game stop the demo (`Demo playback finished`), play the same file again
+  (`Playing demo from ...`), load its map, and skip to the tick. While it loads,
+  `IsPlayingDemo` turns false and the client's loading state is on; then playback resumes. The
+  client globals' `tick_count` during playback is the demo's own tick: it reads 959 at a
+  position of 862, then 684 right after a 300-tick seek back (about 25 ticks played in
+  between), and 101 after a seek to the start.
+- **Used by:** `src/features/boards/playback.cpp`: for `seek_reload_frames` frames after a seek
+  (loading frames not counted), playback stopping and the map loading keep the controls up with
+  the same demo, its length and the base tick; the position comes from the tick as before.
+- **Signature (Windows / Linux):** none; nothing scanned.
+- **How found:** hidden game runs (`tests/game/cm_finish_watch.cfg`) printing
+  `p2sr_playback state` (shown, position, length, game tick, playback and loading) around
+  `p2sr_playback seek -300` and `p2sr_playback restart`, read from the run's `console.log`.
+- **Confidence:** observed in game on Windows. Not traced statically.
+- **Status:** Linux `unverified: needs the Linux binaries`; the same game test checks it.
+- **Risks:** a demo that really ends within the window after a seek (a seek past its end) keeps
+  the controls up for at most `seek_reload_frames` more frames.
+
+### Playing a demo over a challenge mode map
+
+Issue #426: Watch demo on the run-finished panel played nothing.
+
+- **Module:** `engine.dll` / `matchmaking` (the game session); no function located.
+- **Behaviour:** `playdemo` run while a challenge mode chamber is loaded (paused behind the
+  panel) prints `Playing demo from ...` and, in the same moment, `Demo playback finished`; the
+  chamber's offline session is destroyed before it and `Dropped <player> from server (Server
+  shutting down)` follows it. So the demo is stopped by the chamber's server shutting down after
+  playback started. The same `playdemo` from the menu (no map, no session) plays. That the
+  session's close is what shuts the server down after `playdemo` is inferred from the order of
+  the log lines, not traced.
+- **Used by:** `src/features/cm/cm_finish_screen.cpp`: Watch demo leaves the map first
+  (`leave_map`, as Next chamber and Back do) and plays the demo a frame after the game is at its
+  menu; `src/features/demos/demos.cpp` keeps the finished demo through the level's end for it.
+- **Signature (Windows / Linux):** none; nothing scanned.
+- **How found:** hidden game run of `tests/game/cm_finish_watch.cfg` before the fix: the
+  finished demo's `playdemo` line followed at once by `Demo playback finished`, and
+  `demo_playback` 0 a second later. After the fix the same run loads the demo's map and plays.
+- **Confidence:** observed in game on Windows.
+- **Status:** Linux `unverified: needs the Linux binaries`.
+- **Risks:** none known; leaving the map is the stock buttons' own way out of a chamber.

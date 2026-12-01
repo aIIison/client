@@ -704,8 +704,222 @@ namespace p2sr::tests {
 			return own && followed && counting && still;
 		}
 
+		// a recording that begins with a level holds its ticks from its first
+		// recorded tick, a few ticks after the level start, and the rules time
+		// a run by its demos (#412). the ticks are a hidden game run's: the
+		// demos of sp_a1_intro1 and sp_a1_intro2 count from ticks 102 and 104,
+		// their levels start at 98 and 94, and they hold 472 and 388 ticks.
+		bool test_fullgame_demo_ticks( ) {
+			rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+
+			// the first map's demo begins before the start rule: the run
+			// counts from the rule, as the demo's share of the run does.
+			rig.load( "sp_a1_intro1", 98 );
+			rig.frame( 121 );
+			rig.m_events.dispatch( demo_start_event_t{ "intro1", 102 } );
+			rig.input( "camera_intro", "TeleportToView", "", 184 );
+			rig.level_end( 574 );
+			const bool first = rig.m_timer.ticks( ) == ( 472 - ( 184 - 102 ) );
+
+			// the second map's demo has its first tick at 104, 10 ticks after
+			// its level start, and it arrives at tick 129. the live time holds
+			// still until the level's count catches up.
+			rig.load( "sp_a1_intro2", 94 );
+			rig.frame( 128 );
+			const std::int32_t before = rig.m_timer.ticks( );
+			rig.m_events.dispatch( demo_start_event_t{ "intro2", 104 } );
+			rig.frame( 129 );
+			const bool held = before == 390 + 34 && rig.m_timer.ticks( ) == before;
+			rig.frame( 140 );
+			const bool counting = rig.m_timer.ticks( ) == 390 + 36;
+			rig.level_end( 492 );
+			const bool second = rig.m_timer.ticks( ) == 390 + 388;
+
+			// the split at the map change and the finish in the last level
+			// count from their demos too.
+			rig.load( "sp_a4_finale4", 90 );
+			const bool split = split_is( rig.m_timer, 1, "Portal Carousel", 778 );
+			rig.m_events.dispatch( demo_start_event_t{ "finale4", 100 } );
+			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 400 );
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 778 + 300;
+
+			// a demo that starts between levels changes nothing.
+			rig.m_events.dispatch( demo_start_event_t{ "menu", 500 } );
+			const bool idle = rig.m_timer.ticks( ) == 1078;
+
+			if( !( first && held && counting && second && split && finished && idle ) )
+				std::printf( "  first=%d held=%d counting=%d second=%d split=%d finished=%d idle=%d (%d ticks)\n", first, held, counting, second, split, finished, idle,
+				             static_cast< int >( rig.m_timer.ticks( ) ) );
+			return first && held && counting && second && split && finished && idle;
+		}
+
+		// the coop level timing events (#395), as the engine bridge fires them.
+		void coop_events( rig_t& rig, bool available ) {
+			rig.m_events.set_available( event_t::coop_level_resume, available );
+			rig.m_events.set_available( event_t::coop_level_transition, available );
+		}
+
+		void resume( rig_t& rig, std::int32_t tick ) {
+			rig.frame( tick );
+			rig.m_events.dispatch( coop_level_resume_event_t{ rig.m_state.m_map, tick } );
+		}
+
+		void transition( rig_t& rig, std::int32_t tick ) {
+			rig.frame( tick );
+			rig.m_events.dispatch( coop_level_transition_event_t{ rig.m_state.m_map, tick } );
+		}
+
+		void collect_status( void* context, const char* line ) {
+			*static_cast< std::string* >( context ) += line;
+			*static_cast< std::string* >( context ) += '\n';
+		}
+
+		// a coop run timed by the rules (#396): each level counts from its
+		// resume to its transition, or to its level end without one, and the
+		// start and end inputs still count from their own ticks.
+		bool test_fullgame_coop_rules( ) {
+			rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+			coop_events( rig, true );
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_timer.set_category( "coop_amc", false );
+
+			// the calibration course: the start input after the resume counts from its tick.
+			rig.load( "mp_coop_start", 100 );
+			resume( rig, 130 );
+			rig.input( "teleport_start", "Enable", "", 150 );
+			rig.frame( 210 );
+			const bool started = rig.m_timer.coop_rules( ) && rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 60;
+
+			// the end video holds the time, through the level's end and the load.
+			transition( rig, 250 );
+			rig.frame( 300 );
+			const bool held = rig.m_timer.ticks( ) == 100;
+			rig.level_end( 400 );
+			rig.m_state.m_loading = true;
+			rig.frame( 7, 4.0f );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "mp_coop_doors" );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			const bool split = split_is( rig.m_timer, 0, "Calibration Course", 100 );
+
+			// the next level resumes before its level start here: it counts from the resume.
+			rig.m_state.m_loading = false;
+			resume( rig, 40 );
+			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 45 } );
+			rig.frame( 100 );
+			const bool resumed = rig.m_timer.ticks( ) == 160;
+
+			// a restart: the level ends without its transition and stops counting there.
+			rig.level_end( 120 );
+			const bool restart = rig.m_timer.ticks( ) == 180;
+			rig.load( "mp_coop_doors", 10 );
+			rig.frame( 15 );
+			const bool waiting = rig.m_timer.ticks( ) == 180;
+			resume( rig, 20 );
+			transition( rig, 60 );
+			rig.level_end( 90 );
+
+			// the last level: before its resume nothing counts; the outro ends the run on its tick.
+			rig.load( "mp_coop_paint_longjump_intro", 50 );
+			rig.frame( 80 );
+			const bool loaded = rig.m_timer.ticks( ) == 220 && split_is( rig.m_timer, 1, "Doors", 220 );
+			resume( rig, 90 );
+			rig.input( "vault-movie_outro", "PlayMovieForAllPlayers", "", 190 );
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 320 && split_is( rig.m_timer, 2, "Vault Entrance", 320 );
+
+			std::string status;
+			rig.m_timer.print_status( &collect_status, &status );
+			const bool exact = status.find( "aren't exact" ) == std::string::npos;
+
+			if( !( started && held && split && resumed && restart && waiting && loaded && finished && exact ) )
+				std::printf( "  started=%d held=%d split=%d resumed=%d restart=%d waiting=%d loaded=%d finished=%d exact=%d (%d ticks)\n", started, held, split, resumed, restart,
+				             waiting, loaded, finished, exact, static_cast< int >( rig.m_timer.ticks( ) ) );
+			return started && held && split && resumed && restart && waiting && loaded && finished && exact;
+		}
+
+		// a course's load rule starts the run at its first map's resume, not
+		// at its level start (#396).
+		bool test_fullgame_coop_course_start( ) {
+			rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+			coop_events( rig, true );
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_timer.set_category( "coop_c1", false );
+
+			// another map's resume starts nothing.
+			rig.load( "mp_coop_lobby_3", 0 );
+			resume( rig, 10 );
+			rig.level_end( 20 );
+			const bool elsewhere = rig.m_timer.state( ) == timer::timer_state_t::idle;
+
+			rig.load( "mp_coop_doors", 100 );
+			rig.frame( 120 );
+			const bool idle = rig.m_timer.state( ) == timer::timer_state_t::idle;
+			resume( rig, 130 );
+			rig.frame( 190 );
+			const bool started = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 60;
+
+			if( !( elsewhere && idle && started ) )
+				std::printf( "  elsewhere=%d idle=%d started=%d (%d ticks)\n", elsewhere, idle, started, static_cast< int >( rig.m_timer.ticks( ) ) );
+			return elsewhere && idle && started;
+		}
+
+		// without the coop level timing events, a coop level counts from its
+		// start to its end as before, and p2sr_status says the times aren't
+		// the rules' (#396). A followed run holds its time from the guest's
+		// own transition until the host's split.
+		bool test_fullgame_coop_fallback( ) {
+			rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_timer.set_category( "coop_c1", false );
+
+			rig.load( "mp_coop_doors", 100 );
+			resume( rig, 130 );
+			rig.frame( 160 );
+			const bool started = !rig.m_timer.coop_rules( ) && rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 60;
+			transition( rig, 200 );
+			rig.level_end( 300 );
+			const bool counted = rig.m_timer.ticks( ) == 200;
+
+			std::string status;
+			rig.m_timer.print_status( &collect_status, &status );
+			const bool said = status.find( "coop times aren't exact to the rules" ) != std::string::npos;
+
+			// a guest following the host: the host's count, held at the transition.
+			rig_t guest;
+			if( !guest.install( nullptr ) )
+				return false;
+			coop_events( guest, true );
+			guest.m_state.m_coop_role = coop_role_t::guest;
+			guest.load( "mp_coop_doors", 100 );
+			const bool followed = guest.m_timer.follow_start( "coop_c1", 100 ) && guest.m_timer.follow_level( 0, 110, "mp_coop_doors" );
+			resume( guest, 110 );
+			transition( guest, 200 );
+			guest.frame( 260 );
+			const bool held = guest.m_timer.ticks( ) == 90;
+			guest.m_timer.follow_level( 0, 110, "mp_coop_doors" );
+			guest.frame( 270 );
+			const bool still = guest.m_timer.ticks( ) == 90;
+			guest.level_end( 300 );
+			const bool split = guest.m_timer.follow_split( "Doors", 95 ) && guest.m_timer.ticks( ) == 95;
+
+			if( !( started && counted && said && followed && held && still && split ) )
+				std::printf( "  started=%d counted=%d said=%d followed=%d held=%d still=%d split=%d\n", started, counted, said, followed, held, still, split );
+			return started && counted && said && followed && held && still && split;
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame names", test_fullgame_names },
+		    { "fullgame coop rules", test_fullgame_coop_rules },
+		    { "fullgame coop course start", test_fullgame_coop_course_start },
+		    { "fullgame coop fallback", test_fullgame_coop_fallback },
+		    { "fullgame demo ticks", test_fullgame_demo_ticks },
 		    { "fullgame categories", test_fullgame_categories },
 		    { "fullgame table", test_fullgame_table },
 		    { "fullgame starts", test_fullgame_starts },

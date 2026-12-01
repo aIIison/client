@@ -99,7 +99,7 @@ The run saves (#393) use the same hooks. A single player run may start from the 
 the Container Ride save; the client keeps them as `p2sr_vault` and `p2sr_containerride`
 (`vault_save_name`, `container_ride_save_name` in `save_redirect.h`). A file in the game's save
 folder named exactly one of those, then an extension or nothing (`p2sr_vault.sav`,
-`p2sr_vault.tga`), becomes `<user data>/saves/<file>`. The game's own `vault.sav` and any
+`p2sr_vault.tga`), becomes `<client folder>/saves/<file>`, where the packages and `install.ps1` bundle the approved saves (#398). The game's own `vault.sav` and any
 other name keep theirs. Savestate names follow the `savestates` row (`practice_only`); the run
 saves don't, since they only move where a file lives, so they are redirected in run mode too.
 The redirect is installed at the first frame whatever the row says.
@@ -232,7 +232,7 @@ names, sizes and times) was the same before and after.
 The file system writes only under one of its search paths' roots
 ([engine_events.md](engine_events.md), the `0x10003950` check). So `redirect_saves` first
 adds `<user data>/savestates` at the tail with the path ID `P2SR_SAVESTATES`, and
-`<user data>/saves` with `P2SR_SAVES` (`VFileSystem017` slot 10, the same call the demo
+`<client folder>/saves` with `P2SR_SAVES` (`VFileSystem017` slot 10, the same call the demo
 recorder uses). It takes the paths out again,
 with slot 11, when the hooks come out. At the tail every game folder is searched first, so the
 folder can't shadow a game file.

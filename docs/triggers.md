@@ -259,7 +259,7 @@ work run on `boards::RunReader`'s worker, and the timer reloads the comparison w
 `Boards::runs_revision()` moves, so a run that arrives mid-attempt is used at once. Any board
 entry's run is read the same way (`Boards::fill_run`).
 
-`demos::read_positions` reads where the recording player's eye was on each packet frame
+`demos::read_positions` reads where the recording player's origin (feet) was on each packet frame
 (each frame's first command info holds the view origin, 4 bytes in), and
 `triggers::replay_splits` runs the map's set over those positions: the level starts on the
 first tick and zone rules are matched tick by tick as in the game. Split times count from
@@ -268,9 +268,8 @@ the set's load start rule.
 Only load and zone rules can be judged from positions. A set that starts or splits on
 anything else (entity inputs, portals, jumps, crouch flying, flags, the level end) gives no
 splits at all rather than a wrong subset. Flags and end rules that only stop the run are
-skipped, since the final time comes from the boards. A demo stores the eye, not the feet, so
-the caller takes the standing eye height (64 units) off before replaying; a crouched player's
-eye is lower, which can move a split by the ticks spent crouched at a zone's edge.
+skipped, since the final time comes from the boards. A demo's view origin is the player's
+feet, the same point the triggers match, so the positions replay as they are.
 
 The boards download the run's demo through the Board tab's Watch path, and a worker
 (`boards::RunReader`) reads and replays it with the map's set (your own file, else the base

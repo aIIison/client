@@ -118,6 +118,85 @@ namespace p2sr {
 			add_problem( "coop guest: the client's end node fields weren't found; cm_flags is off as a guest" );
 		else if( !m_model_info || !m_signatures->model_info_get_model_index_slot )
 			add_problem( "coop guest: the model lookup isn't available on this OS yet (#165); cm_flags is off as a guest" );
+
+		install_coop_level_timing( );
+	}
+
+	// coop level timing (#395, docs/re/coop.md "Coop level timing"): the
+	// transition commands go through CommandWrap, the variable through the
+	// console's global change callback. all three are client.dll's, and a
+	// guest runs them as the host does, so both events need no server.
+	void EngineBridge::install_coop_level_timing( ) {
+		sdk::ICvar* cvar     = m_interfaces.cvar( );
+		const bool  video    = m_transition_video.install( cvar, coop_transition_video_command, &TransitionVideoCommand );
+		const bool  fadeout  = m_transition_fadeout.install( cvar, coop_transition_fadeout_command, &TransitionFadeoutCommand );
+		m_primary_fullscreen = cvar ? static_cast< const con_var_t* >( cvar->FindVar( coop_primary_fullscreen_variable ) ) : nullptr;
+		if( fadeout && m_primary_fullscreen ) {
+			cvar->InstallGlobalChangeCallback( &ConVarChanged );
+			m_change_callback = true;
+		} else {
+			m_transition_fadeout.remove( );
+		}
+
+		m_hooked[ static_cast< std::size_t >( event_t::coop_level_transition ) ] = video;
+		m_hooked[ static_cast< std::size_t >( event_t::coop_level_resume ) ]     = m_change_callback;
+		if( !video )
+			add_problem( "coop: the game's playvideo_end_level_transition wasn't found; coop_level_transition is off" );
+		if( !m_change_callback )
+			add_problem( "coop: the game's stop_transition_videos_fadeout or ss_force_primary_fullscreen wasn't found; coop_level_resume is off" );
+	}
+
+	void EngineBridge::remove_coop_level_timing( ) {
+		if( m_change_callback && m_interfaces.cvar( ) )
+			m_interfaces.cvar( )->RemoveGlobalChangeCallback( &ConVarChanged );
+		m_change_callback = false;
+		m_transition_video.remove( );
+		m_transition_fadeout.remove( );
+		m_primary_fullscreen = nullptr;
+		m_coop_level.level_end( );
+	}
+
+	// the rules time coop levels this way only in a coop session out of
+	// challenge mode; splitscreen is a coop session too.
+	bool EngineBridge::coop_level_timed( ) const noexcept {
+		return m_role != coop_role_t::none && !challenge_mode( );
+	}
+
+	// playvideo_end_level_transition <video> <time>: the server sends it to
+	// every player as the level ends; the transition is the first one.
+	void P2SR_CDECL EngineBridge::TransitionVideoCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+
+		if( !bridge->m_hooks_removed && bridge->m_coop_level.transition( bridge->coop_level_timed( ) ) )
+			bridge->m_events->dispatch( coop_level_transition_event_t{ bridge->m_level.map( ), bridge->current_tick( ) } );
+		bridge->m_transition_video.call_original( command );
+	}
+
+	// stop_transition_videos_fadeout <time>: the server sends it to each
+	// player once the level's start fade begins.
+	void P2SR_CDECL EngineBridge::TransitionFadeoutCommand( const sdk::CCommand& command ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge )
+			return;
+
+		if( !bridge->m_hooks_removed )
+			bridge->m_coop_level.fadeout( );
+		bridge->m_transition_fadeout.call_original( command );
+	}
+
+	// every ConVar set anywhere reaches this, changed or not: one compare
+	// for all but ss_force_primary_fullscreen, which the local player sets
+	// to 0 once the transition fade is over.
+	void P2SR_CDECL EngineBridge::ConVarChanged( void* variable, const char*, float ) {
+		EngineBridge* bridge = m_instance;
+		if( !bridge || bridge->m_hooks_removed || !bridge->m_primary_fullscreen ||
+		    variable != reinterpret_cast< const std::uint8_t* >( bridge->m_primary_fullscreen ) + sdk::ICvar::iconvar_offset )
+			return;
+
+		if( bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->value_integer( ), bridge->coop_level_timed( ) ) )
+			bridge->m_events->dispatch( coop_level_resume_event_t{ bridge->m_level.map( ), bridge->current_tick( ) } );
 	}
 
 	void EngineBridge::reset_guest( ) noexcept {

@@ -16,9 +16,14 @@
 // game ticks, so loads and pauses add nothing (load removal). Attempts go to
 // the store as category "fullgame:<id>" under the run's first map, so PBs,
 // golds and splits are kept per category. Demos come from the automatic demo
-// recorder, which already records every map. No UI; FullgameHud shows it and
-// the LiveSplit bridge (3.8) reads it. Everything runs on the game thread and
-// nothing allocates per frame.
+// recorder, which already records every map, and the rules time a run by
+// them: a level counts from its demo's first tick when that comes after the
+// level's start (on_demo_start), so the run's time is its demos'. A coop
+// level counts as rules.portal2.sr times it instead: from coop_level_resume
+// (the load fade is over) to coop_level_transition (the end video starts),
+// or to level_end for a level left without one (coop_rules). No UI;
+// FullgameHud shows it and the LiveSplit bridge (3.8) reads it. Everything
+// runs on the game thread and nothing allocates per frame.
 namespace p2sr::fullgame {
 	// what a start or end rule watches (docs/triggers.md's rule kinds of the
 	// same names).
@@ -418,8 +423,19 @@ namespace p2sr::fullgame {
 		void on_map_loaded( const char* map );
 		void on_level_start( std::int32_t tick );
 		void on_level_end( std::int32_t tick );
+		void on_demo_start( std::int32_t tick );
+		void on_coop_resume( std::int32_t tick );
+		void on_coop_transition( std::int32_t tick );
 		void on_frame( const game_state_t& state, float frame_time );
 		void on_mode( run_mode_t mode );
+
+		// the run's coop levels count from their resume to their transition
+		// (the rules' times); false for a single player category, in
+		// challenge mode, on a coop guest (its run is the host's: follow_*,
+		// which holds the time from its own transition) and while
+		// the game can't fire both events, where a level counts from its
+		// start to its end.
+		bool coop_rules( ) const noexcept;
 
 		// p2sr_status's fullgame line.
 		using print_fn_t = void ( * )( void* context, const char* line );
@@ -446,6 +462,8 @@ namespace p2sr::fullgame {
 		void         end( attempt_result_t result, std::int32_t ticks );
 		std::int32_t elapsed( std::int32_t tick ) const noexcept;
 		std::int32_t extra_ticks( ) const noexcept;
+		bool         coop_events( ) const noexcept;
+		bool         start_at_resume( ) const noexcept;
 
 		// a followed run's time at tick in the level it counts in.
 		std::int32_t followed_ticks( std::int32_t tick ) const noexcept;
@@ -473,9 +491,11 @@ namespace p2sr::fullgame {
 		bool         m_coop{ };
 		bool         m_guest{ };  // a coop guest: its own rules don't run (the host's run comes over the coop link)
 		bool         m_practice_mode{ };
-		bool         m_in_level{ };    // between level_start and level_end
-		std::int32_t m_level_base{ };  // the tick this level's counting starts from
-		bool         m_load_tail{ };   // the frame after a level start still spans the load
+		bool         m_in_level{ };      // the level counts: between level_start and level_end, or a coop level's resume and transition (coop_rules)
+		bool         m_resumed{ };       // this level's coop_level_resume came
+		bool         m_transitioned{ };  // this level's coop_level_transition came
+		std::int32_t m_level_base{ };    // the tick this level's counting starts from: its start, the start rule's, or its demo's first
+		bool         m_load_tail{ };     // the frame after a level start still spans the load
 
 		// the run.
 		timer::timer_state_t m_state{ timer::timer_state_t::idle };

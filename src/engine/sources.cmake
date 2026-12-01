@@ -3,6 +3,7 @@
 # everything OS-specific goes through os/; the per-OS facts are in the
 # signature files.
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/engine/asset_mounts.cpp
   src/engine/bridge_logic.cpp
   src/engine/console.cpp
   src/engine/console_capture.cpp
@@ -16,6 +17,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/held_buttons.cpp
   src/engine/key_values.cpp
   src/engine/mod_console.cpp
+  src/engine/model_reload.cpp
   src/engine/world_draw.cpp
   src/engine/world_view.cpp
   src/engine/portal2_context.cpp

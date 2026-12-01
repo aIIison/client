@@ -4,11 +4,13 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<!--
-		The Fullgame screen (task 3.2), bound to the 'fullgame_menu' data model
-		from features/fullgame_screen. category is the selected category's
-		index (categories[].index); chapter is the selected chapter pill
-		(chapters[].index, into the challenge mode chapter list). The selected
-		chapter's picture sits behind it all (backdrop, #243).
+		The Fullgame screen (task 3.2, #397), bound to the 'fullgame_menu' data
+		model from features/fullgame_screen. group is the selected category's
+		group (0 Full game, 1 Chapters, 2 Courses) and categories that group's
+		list; category is the selected category's index (categories[].index);
+		start is the chosen start (starts[].index), shown for single player's
+		full game and chapter 1. The picture of the selected category's chapter
+		sits behind it all (backdrop, #243).
 	-->
 	<style>
 		body {
@@ -29,11 +31,17 @@
 			min-height: 0dp;
 		}
 
-		.categories {
+		.picker {
 			width: 460dp;
 			flex-shrink: 0;
+			gap: 16dp;
+			min-height: 0dp;
+		}
+
+		.categories {
 			gap: 8dp;
 			overflow-y: auto;
+			min-height: 0dp;
 		}
 
 		.side {
@@ -45,6 +53,14 @@
 			align-items: flex-end;
 		}
 
+		.starts {
+			gap: 10dp;
+		}
+
+		.starts .segmented {
+			align-self: flex-start;
+		}
+
 		.actions {
 			gap: 10dp;
 		}
@@ -53,14 +69,9 @@
 			flex: 1 1 0dp;
 		}
 
-		.continue-line {
+		.note {
 			font-size: 13dp;
 			color: #868C96;
-		}
-
-		.chapters {
-			flex-wrap: wrap;
-			gap: 8dp;
 		}
 
 		.footer {
@@ -82,19 +93,25 @@
 			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
 			<div class="column" style="gap: 2dp;">
 				<span class="title-m">Fullgame</span>
-				<span class="body-s text-4">Timed runs from the first map to the last</span>
+				<span class="body-s text-4">Timed full game, chapter and course runs</span>
 			</div>
 		</div>
 		<div class="tag large"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
 	</div>
 
 	<div class="row grow main">
-		<div class="column categories">
-			<span class="eyebrow">Category</span>
-			<div class="menu-item" data-for="row : categories" data-class-selected="row.index == category" data-event-click="category(row.index)">
-				<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
-				<div class="menu-text"><div class="menu-title">{{ row.name }}</div><div class="menu-subtitle">{{ row.pb }}</div></div>
-				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
+		<div class="column picker">
+			<div class="segmented">
+				<div class="segment" data-class-selected="group == 0" data-event-click="group(0)">Full game</div>
+				<div class="segment" data-class-selected="group == 1" data-event-click="group(1)">Chapters</div>
+				<div class="segment" data-class-selected="group == 2" data-event-click="group(2)">Courses</div>
+			</div>
+			<div class="column grow categories">
+				<div class="menu-item" data-for="row : categories" data-class-selected="row.index == category" data-event-click="category(row.index)" data-event-dblclick="play()">
+					<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
+					<div class="menu-text"><div class="menu-title">{{ row.name }}</div><div class="menu-subtitle">{{ row.pb }}</div></div>
+					<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
+				</div>
 			</div>
 		</div>
 
@@ -109,35 +126,40 @@
 					<div class="stat small"><div class="stat-label">Sum of best</div><div class="stat-value" data-class-empty="!has_sum_of_best">{{ sum_of_best }}</div></div>
 					<div class="stat small"><div class="stat-label">Attempts</div><div class="stat-value">{{ attempts }}</div></div>
 				</div>
-				<div class="row actions">
-					<div class="button primary" data-event-click="new_game()"><img src="../../theme/icons/play.tga"/>New game<span class="kbd on-accent">Enter</span></div>
-					<div class="button" data-class-disabled="!has_continue" data-event-click="resume()">Continue<span class="kbd">C</span></div>
+				<div class="column starts swap" data-class-hidden="!start_choice">
+					<span class="eyebrow">Start</span>
+					<div class="segmented">
+						<div class="segment" data-for="choice : starts" data-class-selected="choice.index == start" data-class-disabled="!choice.available" data-event-click="start(choice.index)">{{ choice.name }}</div>
+					</div>
+					<span class="note swap" data-class-hidden="!has_start_note">{{ start_note }}</span>
 				</div>
-				<span class="continue-line">{{ continue }}</span>
+				<div class="row actions">
+					<div class="button primary" data-class-disabled="!playable" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
+					<div class="button" data-class-disabled="!playable" data-event-click="practice()">Practice<span class="kbd">P</span></div>
+				</div>
+				<span class="note swap" data-class-hidden="playable">{{ unavailable }}</span>
 			</div>
 
 			<div class="card">
 				<div class="card-head">
-					<span class="eyebrow">Chapter select</span>
-					<span class="body-s text-4">Starts the chapter in practice mode, never as a timed run</span>
-				</div>
-				<div class="chapters">
-					<div class="chapter" data-for="tab : chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)" data-event-dblclick="play_chapter(tab.index)">{{ tab.label }}</div>
+					<span class="eyebrow">Continue</span>
+					<span class="body-s text-4">Loads the game's newest save in the current mode</span>
 				</div>
 				<div class="row actions">
-					<div class="button" data-event-click="play_chapter(chapter)">Play chapter in practice<span class="kbd">P</span></div>
+					<div class="button" data-class-disabled="!has_continue" data-event-click="resume()">Continue<span class="kbd">C</span></div>
 				</div>
+				<span class="note">{{ continue }}</span>
 			</div>
 		</div>
 	</div>
 
 	<div class="row footer">
 		<div class="hints" style="gap: 22dp;">
+			<span class="hint"><span class="kbd">←→</span>Group</span>
 			<span class="hint"><span class="kbd">↑↓</span>Category</span>
-			<span class="hint"><span class="kbd">←→</span>Chapter</span>
-			<span class="hint"><span class="kbd">Enter</span>New game</span>
+			<span class="hint"><span class="kbd">Enter</span>Play</span>
+			<span class="hint"><span class="kbd">P</span>Practice</span>
 			<span class="hint"><span class="kbd">C</span>Continue</span>
-			<span class="hint"><span class="kbd">P</span>Chapter in practice</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>

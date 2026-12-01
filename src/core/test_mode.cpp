@@ -157,6 +157,8 @@ namespace p2sr {
 		events.add_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this );
 		events.add_listener< portal_placed_event_t >( &on_event< portal_placed_event_t >, this );
 		events.add_listener< cm_flags_event_t >( &on_event< cm_flags_event_t >, this );
+		events.add_listener< coop_level_resume_event_t >( &on_event< coop_level_resume_event_t >, this );
+		events.add_listener< coop_level_transition_event_t >( &on_event< coop_level_transition_event_t >, this );
 
 		m_next     = 0;
 		m_started  = std::chrono::steady_clock::now( );
