@@ -5,8 +5,10 @@
 namespace p2sr::sdk {
 
 	// Source's CFunctor ABI as the material system's call queue and its frame
-	// jobs use it: AddRef (slot 0), Release (slot 1), a slot neither calls
-	// (2), then operator() (slot 3). The queue AddRefs a functor it takes and
+	// jobs use it: AddRef (slot 0), Release (slot 1), then operator(), which
+	// is slot 3 on Windows (after one destructor) and slot 4 on Linux (after
+	// GCC's two; docs/re/world_overlay.md). Both run Run, and the slots before
+	// them are never called. The queue AddRefs a functor it takes and
 	// Releases the caller's reference before returning; the last Release
 	// calls derived_t::Released( ), which deletes it unless derived_t has its
 	// own (a functor kept and queued again, engine/scene_depth.h). derived_t
@@ -34,7 +36,13 @@ namespace p2sr::sdk {
 		virtual void Unused( ) {
 		}
 
+		// operator() on Windows (slot 3).
 		virtual void Run( ) = 0;
+
+		// operator() on Linux (slot 4).
+		virtual void RunAfterDestructors( ) {
+			Run( );
+		}
 
 		// the last reference went.
 		void Released( ) {

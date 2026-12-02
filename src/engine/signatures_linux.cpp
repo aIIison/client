@@ -90,6 +90,14 @@ namespace p2sr::game {
 			// too (docs/re/console.md, #287).
 			signatures.cvar_command_list = 0x30;
 
+			// docs/re/world_overlay.md (#446): the virtual call at +0x94 (with
+			// its inlined default), the screen-space effects, then the
+			// DrawViewModels call at 68 (this, the view and flags & 1 on the
+			// stack), then the post-processing.
+			signatures.view_models_call      = "8B 45 08 83 C4 10 8B 00 8B 80 94 00 00 00 3D ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 EC 08 53 FF 75 08 E8 ? ? ? ? 8B 45 "
+			                                   "18 83 C4 0C 83 E0 01 50 53 FF 75 08 E8 ? ? ? ? 59 FF 75 08 E8";
+			signatures.xref_view_models_call = 68;
+
 			// the savestate redirect's file system slots aren't checked on
 			// Linux yet, so they stay unknown and savestates stay off (#351).
 
@@ -102,8 +110,8 @@ namespace p2sr::game {
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.material_system_reload_files_slot = 131;
 			signatures.model_reload_command              = "r_flushlod";
-			// the DrawViewModels call isn't found on Linux yet, so the world
-			// overlay is drawn whole over the picture there (#446).
+			// the sound reload's signatures aren't found on Linux yet: a played
+			// sound keeps its old version until a restart there (#471).
 			// the map triggers' entity fields aren't checked on Linux yet: the
 			// trigger view draws split zones only (#442).
 			return signatures;

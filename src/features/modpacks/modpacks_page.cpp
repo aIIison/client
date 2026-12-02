@@ -77,7 +77,8 @@ namespace p2sr::modpacks {
 
 		bool bound = ui.bind_list( m_model, "modpacks", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( page_row_t ), &m_count ) &&
 		             ui.bind_text( m_model, "status", m_status, sizeof( m_status ) ) && ui.bind_text( m_model, "notice", m_notice, sizeof( m_notice ) ) &&
-		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) && ui.bind_toggle( m_model, "busy", &m_busy );
+		             ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) && ui.bind_toggle( m_model, "busy", &m_busy ) &&
+		             ui.bind_toggle( m_model, "watch", &m_watch );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -96,6 +97,9 @@ namespace p2sr::modpacks {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
 				static_cast< ModpacksPage* >( context )->move( index, 1 );
+		} );
+		event( "watch", []( void* context, const char* const*, std::size_t ) {
+			static_cast< ModpacksPage* >( context )->toggle_watch( );
 		} );
 		event( "reload", []( void* context, const char* const*, std::size_t ) {
 			auto& page = *static_cast< ModpacksPage* >( context );
@@ -168,7 +172,8 @@ namespace p2sr::modpacks {
 			copy_text( m_notice, modpacks.state_text( ) );
 		else
 			copy_text( m_notice, "The first modpack in the list wins where two hold the same file. Reload applies what changed without a restart." );
-		m_busy = modpacks.busy( );
+		m_busy  = modpacks.busy( );
+		m_watch = modpacks.watch_enabled( );
 
 		m_sources.m_ui->dirty_all( m_model );
 	}
@@ -180,6 +185,11 @@ namespace p2sr::modpacks {
 		const bool done = m_sources.m_modpacks->set_pack_enabled( m_names[ index ], !m_rows[ index ].m_enabled );
 		refresh( );
 		return done;
+	}
+
+	void ModpacksPage::toggle_watch( ) {
+		m_sources.m_modpacks->set_watch_enabled( !m_sources.m_modpacks->watch_enabled( ) );
+		refresh( );
 	}
 
 	bool ModpacksPage::move( std::size_t index, int places ) {

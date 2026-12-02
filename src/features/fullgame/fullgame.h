@@ -231,8 +231,24 @@ namespace p2sr::fullgame {
 	// the client's saves come with #393.
 	inline constexpr const char* default_start{ "new_game" };
 
+	// the setups a single player chapter run starts with (#402), as
+	// srconfigs gives them: betsrighter (the player takes no damage, the
+	// state a full game run carries out of sp_a1_wakeup) for chapters 2 to
+	// 9, and chapter 9's crouch fly (the funnel fly carried over from
+	// Repulsion Polarity). speedrun.com keeps each as a board variable.
+	struct chapter_setup_t {
+		bool m_betsrighter;
+		bool m_fly;
+
+		bool any( ) const noexcept {
+			return m_betsrighter || m_fly;
+		}
+	};
+
 	// the settings the timer adds.
 	inline constexpr const char* category_setting{ "fullgame_category" };
+	inline constexpr const char* betsrighter_setting{ "fullgame_chapter_betsrighter" };
+	inline constexpr const char* fly_setting{ "fullgame_chapter_fly" };
 	inline constexpr const char* chapter_splits_setting{ "fullgame_chapter_splits" };
 	inline constexpr const char* experimental_setting{ "fullgame_experimental" };
 	inline constexpr const char* start_setting{ "fullgame_start" };
@@ -263,8 +279,14 @@ namespace p2sr::fullgame {
 	// how a run of the category begins with this start choice.
 	start_plan_t start_plan( const category_t& category, const start_choice_t& choice ) noexcept;
 
-	// the store key: "fullgame:<id>".
-	void store_category( const category_t& category, char* out, std::size_t size ) noexcept;
+	// the store key: "fullgame:<id>", then "_bets" and "_fly" for a chapter
+	// run's setups, so each board variable keeps its own PBs (#402).
+	void store_category( const category_t& category, char* out, std::size_t size, const chapter_setup_t& setup = { } ) noexcept;
+
+	// what a run of the category starts with: betsrighter for single player
+	// chapters 2 to 9, the fly for chapter 9, each when its setting is on;
+	// nothing for a full game, chapter 1 or coop.
+	chapter_setup_t chapter_setup( const category_t& category, bool betsrighter, bool fly ) noexcept;
 
 	// the chapter a map belongs to (single player chapters 1 to 9, coop
 	// courses 1 to 6); 0 for a map outside every chapter (coop's calibration
@@ -295,6 +317,11 @@ namespace p2sr::fullgame {
 		// wall clock for the attempt's start timestamp only, never for times;
 		// null uses the system clock.
 		std::int64_t ( *m_unix_time )( );
+
+		// gives the local player the chapter's setups on the server (#402);
+		// null gives nothing. false, with why, when it couldn't.
+		bool ( *m_give_setup )( void* context, const chapter_setup_t& setup, const char*& why ){ };
+		void* m_give_context{ };
 	};
 
 	class Timer {
@@ -346,8 +373,20 @@ namespace p2sr::fullgame {
 		// keeps going. false for an unknown id, which keeps the current one.
 		bool set_start_choice( const char* id );
 
+		// the Restart key's (#400): a run going ends as a reset. false when
+		// none was, or it follows a coop host, whose reset it is.
+		bool reset_run( );
+
 		const start_choice_t& start_choice( ) const noexcept {
 			return *m_start_choice;
+		}
+
+		// the setups the chosen category starts with, from the settings;
+		// the run going keeps the ones it started with (run_setup).
+		chapter_setup_t setup( ) const noexcept;
+
+		const chapter_setup_t& run_setup( ) const noexcept {
+			return m_run_setup;
 		}
 
 		timer::timer_state_t state( ) const noexcept {
@@ -432,12 +471,16 @@ namespace p2sr::fullgame {
 		// for tests and tools: what the events do.
 		void on_map_loaded( const char* map );
 		void on_level_start( std::int32_t tick );
+		void on_player_spawn( std::int32_t player );
 		void on_level_end( std::int32_t tick );
 		void on_demo_start( std::int32_t tick );
 		void on_coop_resume( std::int32_t tick );
 		void on_coop_transition( std::int32_t tick );
 		void on_frame( const game_state_t& state, float frame_time );
 		void on_mode( run_mode_t mode );
+
+		// the chapter's setups for the run starting on its first map (#402).
+		void give_setup( );
 
 		// the run's coop levels count from their resume to their transition
 		// (the rules' times); false for a single player category, in
@@ -494,7 +537,13 @@ namespace p2sr::fullgame {
 		setting_id_t          m_chapters_setting{ invalid_setting };
 		setting_id_t          m_experimental_setting{ invalid_setting };
 		setting_id_t          m_start_setting{ invalid_setting };
-		bool                  m_listening{ };
+		setting_id_t          m_betsrighter_setting{ invalid_setting };
+		setting_id_t          m_fly_setting{ invalid_setting };
+		// the chapter setups (#402): the run's, and a first map load that
+		// waits for its level to start to give them.
+		chapter_setup_t m_run_setup{ };
+		bool            m_setup_pending{ };
+		bool            m_listening{ };
 
 		rule_matcher_t m_start_matcher;
 		rule_matcher_t m_end_matcher;

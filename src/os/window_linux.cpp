@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstring>
 
 // on Linux the game's window is an SDL2 window (launcher.so creates it; see
 // docs/re/loader.md). Its events are routed through an SDL event filter,
@@ -26,6 +27,8 @@ namespace p2sr::os {
 			                                  std::uint32_t a );
 			void ( *m_set_window_icon )( void* window, void* surface );
 			void ( *m_free_surface )( void* surface );
+			// optional: only post_letter_key (game tests) needs it.
+			int ( *m_push_event )( void* event );
 		};
 
 		sdl_t             g_sdl{ };
@@ -54,6 +57,7 @@ namespace p2sr::os {
 			sdl.m_create_surface_from = reinterpret_cast< decltype( sdl.m_create_surface_from ) >( dlsym( library, "SDL_CreateRGBSurfaceFrom" ) );
 			sdl.m_set_window_icon     = reinterpret_cast< decltype( sdl.m_set_window_icon ) >( dlsym( library, "SDL_SetWindowIcon" ) );
 			sdl.m_free_surface        = reinterpret_cast< decltype( sdl.m_free_surface ) >( dlsym( library, "SDL_FreeSurface" ) );
+			sdl.m_push_event          = reinterpret_cast< decltype( sdl.m_push_event ) >( dlsym( library, "SDL_PushEvent" ) );
 
 			// the game keeps SDL loaded for its whole life, so the reference
 			// NOLOAD took is simply never released.
@@ -145,8 +149,30 @@ namespace p2sr::os {
 		return true;
 	}
 
-	bool post_letter_key( void*, char ) noexcept {
-		return false;
+	bool post_letter_key( void* window, char letter ) noexcept {
+		if( !window || letter < 'a' || letter > 'z' || !load_sdl( ) || !g_sdl.m_push_event )
+			return false;
+
+		// an SDL_KeyboardEvent in SDL2's stable layout, the one
+		// decode_sdl_event reads: type at 0 (SDL_KEYDOWN 0x300, SDL_KEYUP
+		// 0x301), the window id at 8, state at 12 (pressed 1, released 0),
+		// keysym.scancode at 16 (SDL_SCANCODE_A is 4), keysym.sym at 20 (a
+		// letter's keycode is its lowercase character), no modifiers.
+		// SDL_PushEvent stamps the time and runs the event filters, as for
+		// a key from the keyboard; it returns 1 when the event was queued.
+		const std::uint32_t window_id = g_sdl.m_get_window_id( window );
+		const auto          push      = [ & ]( std::uint32_t type, std::uint8_t state ) {
+            alignas( 8 ) std::uint8_t event[ 56 ]{ };
+            const std::int32_t        scancode = 4 + ( letter - 'a' );
+            const std::int32_t        keycode  = letter;
+            std::memcpy( event, &type, sizeof( type ) );
+            std::memcpy( event + 8, &window_id, sizeof( window_id ) );
+            event[ 12 ] = state;
+            std::memcpy( event + 16, &scancode, sizeof( scancode ) );
+            std::memcpy( event + 20, &keycode, sizeof( keycode ) );
+            return g_sdl.m_push_event( event ) == 1;
+		};
+		return window_id != 0 && push( 0x300, 1 ) && push( 0x301, 0 );
 	}
 
 	bool window_client_size( void* window, std::int32_t& width, std::int32_t& height ) noexcept {

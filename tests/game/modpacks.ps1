@@ -8,15 +8,20 @@
 # out of the game's own pak01, which is only read), a loose sound mounts in the
 # running map at its length, a longer one written over it waits for leaving the
 # map, and the engine keeps the played one's old length (#416, read from
-# `soundlist`: a played sound changes only after a restart), both material files
+# `soundlist`: the played beep reads its new length once the change applies, #459), both material files
 # again when it goes off; and that nothing was written into the game folder. Shows
 # where the step captures are (logs/modpacks_*.bmp). Exit code 0 when every
 # check holds.
 #
-#   pwsh tests/game/modpacks.ps1
+# -Watch (#417) runs the same steps with "Apply changes on their own" on and
+# every p2sr_modpacks_reload left out of the cfg: each change reloads by
+# itself once the files were written.
+#
+#   pwsh tests/game/modpacks.ps1 [-Watch]
 param(
     [string]$Build = '',
-    [string]$Game = ''
+    [string]$Game = '',
+    [switch]$Watch
 )
 
 $ErrorActionPreference = 'Stop'
@@ -167,9 +172,18 @@ $models = Join-Path $data 'modpacks/p2sr_test/models/p2sr_test'
 New-Item -ItemType Directory -Force -Path $models | Out-Null
 Write-SwapModel 'props/lab_desk01/lab_desk01'
 
+$script = Join-Path $PSScriptRoot 'modpacks.cfg'
+if ($Watch) {
+    # the watch on before anything is written, and no Reload anywhere.
+    $script = Join-Path $data 'modpacks_watch.cfg'
+    $text = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'modpacks.cfg') | Where-Object { $_.Trim() -ne 'p2sr_modpacks_reload' }) -join "`n"
+    $text = $text -replace '(?m)^p2sr_feature modpacks$', "p2sr_feature modpacks`np2sr_modpacks_watch 1"
+    Set-Content -LiteralPath $script -Encoding ascii -Value $text
+}
+
 $before = Get-GameFiles
 $started = Get-Date
-$arguments = @{ Script = (Join-Path $PSScriptRoot 'modpacks.cfg'); DataFolder = $data; TimeoutSeconds = 600 }
+$arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 600 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
 $run = Start-Job -ScriptBlock { param($script, $arguments) & $script @arguments 6>&1 | ForEach-Object { "$_" } } -ArgumentList (Join-Path $repo 'scripts/game_test.ps1'), $arguments
@@ -259,10 +273,17 @@ function Get-BeepLength([string]$step) {
     }
     return 0
 }
+# p2sr_modpacks' lines after a step's marker. the game's own lines (a disconnect's,
+# say) may come between, so they start at the first "modpacks:" line after it.
 function Get-StepState([string]$step) {
     $at = [array]::IndexOf($lines, "[modpacks] $step")
     if ($at -lt 0) { return '' }
-    return ($lines[($at + 1)..([Math]::Min($at + 4, $lines.Count - 1))] -join ' | ')
+    $from = $at + 1
+    for ($index = $at + 1; $index -lt [Math]::Min($at + 40, $lines.Count); ++$index) {
+        if ($lines[$index] -like '[[]modpacks]*') { break }
+        if ($lines[$index] -like 'modpacks: *') { $from = $index; break }
+    }
+    return ($lines[$from..([Math]::Min($from + 3, $lines.Count - 1))] -join ' | ')
 }
 $checks = [ordered]@{
     'a material was found under the crosshair' = $material -and $material -ne 'unknown'
@@ -273,17 +294,17 @@ $checks = [ordered]@{
     'sound: the loose sound mounted in the running map' = $sounded -and (Get-StepState 'sound on') -match '1 sound file changes the first time'
 
     'sound: replacing it waits for leaving the map' = $resounded -and (Get-StepState 'sound waiting') -match 'Applies when you leave the map'
-    'sound: applied once the map is left' = (Get-StepState 'sound applied') -match '1 sound file changes the first time'
+    'sound: applied once the map is left, the played one reloaded' = (Get-StepState 'sound applied') -match 'Reloaded 1 played sound file'
     'off: nothing mounted, both files reloaded' = (Get-StepState 'off') -match '0 mounted' -and (Get-StepState 'off') -match 'Reloaded 2 material and texture files'
     'the game test passed' = $passed
 }
 
 # the first play read the modpack's beep (2 bytes a sample); the played one
-# keeps its length after the change (docs/re/modpacks.md "Sounds").
+# reads its new length once the change applied (#459, docs/re/modpacks.md "Sounds").
 $firstBeep = Get-BeepLength 'first'
 $secondBeep = Get-BeepLength 'second'
 Write-Host "soundlist: the beep was $firstBeep, then $secondBeep"
-$checks['sound: the first play reads the modpack''s beep, a played one keeps it'] = $firstBeep -eq 2 * $shortBeep -and $secondBeep -eq $firstBeep
+$checks['sound: the first play reads the modpack''s beep, the played one its new length after the change (#459)'] = $firstBeep -eq 2 * $shortBeep -and $secondBeep -eq 2 * $longBeep
 
 # the prop shows the chamber sign now: most of what the prop covers changed
 # (the edited capture is the same scene before the prop came in).

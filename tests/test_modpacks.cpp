@@ -5,7 +5,9 @@
 #include "interfaces/filesystem.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
+#include "modpacks/modpack_watch.h"
 #include "modpacks/vpk.h"
+#include "sound_reload.h"
 #include "vmt.h"
 
 #include <cstring>
@@ -35,6 +37,17 @@ namespace p2sr::tests {
 		}
 
 		// the zlib CRC-32 VPK entries carry; "123456789" is its check value.
+		// #459: a sound's name in the engine's table, with the characters
+		// that pick how it mixes in front, as a file in the game's layout;
+		// and what the header cache rebuilds it as.
+		bool test_sound_names( ) {
+			const bool paths = sound_file_path( "player/Jump1.wav" ) == "sound/player/jump1.wav" && sound_file_path( "*#)music\\A.MP3" ) == "sound/music/a.mp3" &&
+			                   sound_file_path( "^}$!?@(><ambient/x.wav" ) == "sound/ambient/x.wav" && sound_file_path( "*#" ).empty( ) && sound_file_path( "" ).empty( ) &&
+			                   sound_file_path( nullptr ).empty( );
+			const bool types = sound_source_type( "sound/a.wav" ) == 1 && sound_source_type( "sound/a.mp3" ) == 2 && sound_source_type( "sound/a.ogg" ) == 0;
+			return paths && types;
+		}
+
 		bool test_crc( ) {
 			const char* text = "123456789";
 			const auto  half = crc32( text, 4 );
@@ -262,7 +275,25 @@ namespace p2sr::tests {
 			return yes && !no && asked.m_name == "materials/b.vtf";
 		}
 
+		// #417: a burst of changes reloads once, half a second after the last;
+		// nothing before reset counts, and a quiet watch never reloads.
+		bool test_watch_debounce( ) {
+			using std::chrono::milliseconds;
+			const watch_clock_t::time_point start{ };
+			WatchDebounce                   debounce;
+			debounce.reset( 7 );
+			if( debounce.active( 7 ) || debounce.update( 7, start + milliseconds{ 5000 } ) )
+				return false;
+
+			// three saves 200 ms apart, then the quiet.
+			const bool burst = !debounce.update( 8, start ) && !debounce.update( 9, start + milliseconds{ 200 } ) && !debounce.update( 11, start + milliseconds{ 400 } );
+			const bool early = !debounce.update( 11, start + milliseconds{ 899 } );
+			const bool once  = debounce.update( 11, start + milliseconds{ 900 } ) && !debounce.update( 11, start + milliseconds{ 2000 } );
+			return burst && early && once && !debounce.active( 11 ) && debounce.active( 12 );
+		}
+
 		const test_t tests[]{
+		    { "modpacks sound names", &test_sound_names },
 		    { "modpacks crc32", &test_crc },
 		    { "modpacks vpk directory", &test_vpk_directory },
 		    { "modpacks names and paths", &test_names_and_paths },
@@ -272,6 +303,7 @@ namespace p2sr::tests {
 		    { "modpacks changed paths", &test_changes },
 		    { "modpacks scan and build", &test_scan },
 		    { "modpacks file list", &test_file_list },
+		    { "modpacks watch debounce", &test_watch_debounce },
 		};
 	}
 

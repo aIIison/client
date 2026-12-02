@@ -17,6 +17,8 @@ session, which isn't possible on the analysis machine, and every claim that need
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | same file as in engine_events.md |
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | same file; "Portal 2 build 23973718" |
 | Windows | `bin/vstdlib.dll` | `4558d3644633d896b9cf31127bf6f3a5d66e985fdc90b966e86c24d89c2bad94` | same file as in console.md; used by [Coop level timing](#coop-level-timing-395) |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` | used by [Coop level timing](#coop-level-timing-395) (#423) |
+| Linux | `bin/linux32/libvstdlib.so` | `e75a31ddabdd225d21ef2f69ad1a79ac7bf470263a85c5162162462e1a247ccb` | used by [Coop level timing](#coop-level-timing-395) (#423) |
 
 All were copied to `research/rea/bin/` and only the copies were opened.
 
@@ -868,8 +870,12 @@ agents (results for their targets came back on this session), so a few `client.d
 `server.dll` facts were read with a capstone disassembly of the copied files; those say
 "(script)".
 
-Linux: no Linux binaries on this host. Every Linux line is **unverified: needs the Linux
-binaries**, port issue linked in the PR (#395).
+Linux (#423): read with IDA (idalib) on `client.so` and `libvstdlib.so` copied out of a native
+Linux install under WSL (the copies in [console.md](console.md)'s and the frontend notes'
+tables), neither with names for these functions. Then `tests/game/coop_level_timing.cfg` ran on
+a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed: one
+`event coop_level_resume map=mp_coop_doors tick=184` after the load, and one
+`event coop_level_transition map=mp_coop_doors tick=194` for the transition video command.
 
 ### `playvideo_end_level_transition` (client command): `coop_level_transition`
 
@@ -890,8 +896,9 @@ binaries**, port issue linked in the PR (#395).
 - **Confidence:** observed. **Status:** verified in game on Windows:
   `tests/game/coop_level_timing.cfg` runs the command on `mp_coop_doors` in splitscreen and the
   log shows `event coop_level_transition map=mp_coop_doors tick=206`.
-- **Linux:** unverified: needs the Linux binaries (the command is looked up by name, so only its
-  presence matters).
+- **Linux:** `client.so` registers it in the static initializer `0x6f8a10` (name `0x142b148`,
+  callback `0xd89950`, flags `0x10000000`), next to the other `playvideo*` commands. Verified in
+  game (above).
 - **Risks:** a rename turns the event off; `p2sr_status` says "coop: the game's
   playvideo_end_level_transition wasn't found; coop_level_transition is off".
 
@@ -908,7 +915,8 @@ binaries**, port issue linked in the PR (#395).
   tracker (`CoopLevelTracker::fadeout`) and calls the game's callback.
 - **Evidence:** `ev_b2dd3bc0` (xref), `ev_484ce74e` (registration bytes).
 - **Confidence:** observed. **Status:** verified in game on Windows (the resume below needs it).
-- **Linux:** unverified: needs the Linux binaries.
+- **Linux:** registered in the same initializer `0x6f8a10` (name `0x142b308`, callback
+  `0xd87090`, flags `0x10000000`). Verified in game (the resume fired).
 
 ### `ss_force_primary_fullscreen` (client cvar): `coop_level_resume`
 
@@ -937,7 +945,13 @@ binaries**, port issue linked in the PR (#395).
 - **Confidence:** observed. **Status:** verified in game on Windows: the log shows both
   splitscreen players' `player_spawn` at tick 197 and then
   `event coop_level_resume map=mp_coop_doors tick=199`, once.
-- **Linux:** unverified: needs the Linux binaries.
+- **Linux:** the ConVar `0x198fec0`, registered at `0x6f8498` (name `0x142650b`, flags 0, own
+  change callback `0xd7fca0`) through the constructor `0xdc4290`, which sets the vtable
+  `0x143156c` and, at `+24`, the `IConVar` one `0x14315dc`: the same `iconvar_offset`. The string
+  setter (vtable slot 19, `0xdc3420`) doesn't return early on an unchanged value and always calls
+  slot 24 (`0xdc22d0`, the change step). That calls the variable's own callbacks with `this + 24`
+  and then `g_pCVar` `+84` (slot 21) with the ConVar, the old string and the old float, every
+  time. Verified in game (the resume above).
 - **Risks:** missing cvar or fadeout command: the resume stays off and `p2sr_status` says
   "coop: the game's stop_transition_videos_fadeout or ss_force_primary_fullscreen wasn't
   found; coop_level_resume is off".
@@ -957,8 +971,14 @@ binaries**, port issue linked in the PR (#395).
   (vtable bytes).
 - **Confidence:** observed. **Status:** verified in game on Windows (the resume fires, and the
   game quits cleanly after `remove_hooks`).
-- **Linux:** unverified: needs the Linux binaries; `libvstdlib.so`'s slots 22 and 23 match
-  Windows (console.md, #287), so 19 and 20 are expected to as well.
+- **Linux:** the same slots (#423). `CCvar`'s vtable `_ZTV5CCvar` (`0x45768`, entries from
+  `0x45770`):
+  - slot 19 (`0x13130`) appends the callback to the vector at `this+4` (count at `this+16`);
+  - slot 20 (`0x11b00`) finds it there and removes it;
+  - slot 21 (`0x11950`) calls each one with the variable `+ 24` (0 for a null variable), the
+    old string and the old float.
+
+  Verified in game (the resume above).
 - **Risks:** a reordered `ICvar`; all other cvar slots would move with it.
 
 ### What a guest sees, the first level, and restarts

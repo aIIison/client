@@ -1376,6 +1376,38 @@ namespace p2sr::tests {
 			std::memcpy( base + offset, &value, sizeof( value ) );
 		}
 
+		// #402: a field found by name in a data map or its base maps, only
+		// with the type asked for; GCC's layout (typedescription_t 0x40).
+		bool test_field_offset( ) {
+			constexpr std::size_t field_size{ 0x40 };
+			const entity_layout_t layout{ 0, 0, 0, 0, 0, 0, field_size, 0x20 };
+
+			alignas( 4 ) std::uint8_t root_fields[ 2 * field_size ]{ };
+			put( root_fields, data_map::field_name, "m_takedamage" );
+			put( root_fields, data_map::field_type, data_map::field_character );
+			put( root_fields, data_map::field_offset, std::int32_t{ 0x23e } );
+			put( root_fields + field_size, data_map::field_name, "m_flGravity" );
+			put( root_fields + field_size, data_map::field_type, data_map::field_float );
+			put( root_fields + field_size, data_map::field_offset, std::int32_t{ 0x318 } );
+			alignas( 4 ) std::uint8_t root[ 16 ]{ };
+			put( root, data_map::fields, static_cast< const void* >( root_fields ) );
+			put( root, data_map::field_count, std::int32_t{ 2 } );
+
+			alignas( 4 ) std::uint8_t own_fields[ field_size ]{ };
+			put( own_fields, data_map::field_name, "m_iHealth" );
+			put( own_fields, data_map::field_type, std::int32_t{ 5 } );
+			alignas( 4 ) std::uint8_t own[ 16 ]{ };
+			put( own, data_map::fields, static_cast< const void* >( own_fields ) );
+			put( own, data_map::field_count, std::int32_t{ 1 } );
+			put( own, data_map::base_map, static_cast< const void* >( root ) );
+
+			const bool            found   = field_offset( layout, own, "m_takedamage", data_map::field_character ) == 0x23e && field_offset( layout, own, "m_flGravity", data_map::field_float ) == 0x318;
+			const bool            typed   = field_offset( layout, own, "m_flGravity", data_map::field_character ) == -1;
+			const bool            missing = field_offset( layout, own, "m_nope", data_map::field_float ) == -1 && field_offset( layout, nullptr, "m_flGravity", data_map::field_float ) == -1;
+			const entity_layout_t unknown{ };
+			return found && typed && missing && field_offset( unknown, own, "m_flGravity", data_map::field_float ) == -1;
+		}
+
 		// #429: an entity's names, box and outputs, read through its data
 		// maps as the server lays them out (32-bit, typedescription_t 0x3c).
 		bool test_map_entities( ) {
@@ -1491,6 +1523,7 @@ namespace p2sr::tests {
 		    { "world_draw", test_world_draw },
 		    { "world_draw shapes", test_world_draw_shapes },
 		    { "map_entities", test_map_entities },
+		    { "field_offset", test_field_offset },
 		    { "batch_buttons", test_batch_buttons },
 		    { "video_mode_from_config", test_video_mode_from_config },
 		    { "held_buttons", test_held_buttons },

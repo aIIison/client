@@ -379,20 +379,27 @@ How the engine keeps a sound, from the copy above (REA, Ghidra; addresses at ima
 - **`soundlist`** (callback `0x10019990`) walks the same table and prints each loaded sound's
   sample size and length with its name, `"(%2db) %6i : %s"`: the in-game check reads it.
 
-### Dropping a played sound: tried, not shipped
+### Dropping a played sound (#459)
 
 So a sound the engine has played keeps its old version: its `CSfxTable` keeps the source (the
 old header), a cached source's data comes back from the file with the old offsets, and the
 header cache doesn't check the file's size again. Neither `snd_async_flush` nor `playflush`
 changes that, and the map load's purge drops only the sounds the new map doesn't use. Measured
-in game (below): a modpack's beep played at 2205 samples, written over with 8820 and applied
-in the menu, still lists at its old length in `soundlist`.
+in game: a modpack's beep played at 2205 samples, written over with 8820 and applied in the
+menu, still lists at its old length in `soundlist` without the client's drop.
 
-#416 tried what the purge does, per changed sound, from the client: walk the sound table, under
-the mixer's mutex skip any sound an active channel plays, and for the rest call the source's
-`CacheUnload` (slot 17), delete it (slot 0 with 1) and null the pointer, then
-`audiosourcecache`'s `RebuildCacheEntry` (slot 6, type 1 for `.wav`, 2 for `.mp3`). It found
-everything it needed, all unique in `engine.dll`:
+The client does what the purge does, per changed sound (`src/engine/sound_reload.cpp`,
+`SoundReload`):
+1. it walks the sound table;
+2. under the mixer's mutex, it skips any sound an active channel plays, and for each other one
+   that has a source it calls the source's `CacheUnload` (slot 17), deletes it (slot 0 with 1)
+   and nulls the pointer;
+3. it flushes the async wave data cache, as the purge's last step does (below);
+4. for each sound it dropped, it calls `audiosourcecache`'s `RebuildCacheEntry` (slot 6, type 1
+   for `.wav`, 2 for `.mp3`), so the header is read again from the file the file system finds
+   now.
+
+Everything is unique in `engine.dll`:
 
 - `S_StopAllSounds`: `55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 85 C9
   0F 84 ? ? ? ? 8B 01 8B 50 04 FF D2 84 C0 0F 84 ? ? ? ? 68 ? ? ? ? 6A 01 C7 05 ? ? ? ? 40 00 00
@@ -400,17 +407,46 @@ everything it needed, all unique in `engine.dll`:
   68 ? ? ? ? 51 E8 ? ? ? ? 83 C4 0C 80 4D FC 1F 57 33 FF 39 BD 78 FE FF FF 7E 63 53 56 0F BF B4
   7D 7C FE FF FF 69 F6 4C 01 00 00 81 C6 ? ? ? ? 8B 4E 08`: the mutex at `+0x0a`, the active
   count at `+0x49`, the active list at `+0x64`, the channel array at `+0x92`.
-- The purge: `55 8B EC 81 EC 08 01 00 00 8B 0D ? ? ? ? 8B 01 8B 50 50 57 FF D2 C1 E8 03 24 01 B9
-  ? ? ? ? 88 45 FF E8`: the sound table at `+0x1d`.
+- The purge (`0x10017c40`): `55 8B EC 81 EC 08 01 00 00 8B 0D ? ? ? ? 8B 01 8B 50 50 57 FF D2
+  C1 E8 03 24 01 B9 ? ? ? ? 88 45 FF E8`: the sound table at `+0x1d`.
+- The purge's tail (`sound_wave_cache_flush`, at `0x10017d6a`, one match):
+  `5E 8B 0D ? ? ? ? 8B 01 8B 50 48 6A 01 FF D2 5F 8B E5 5D C3`. It is `mov ecx, [0x1043185c]`,
+  the pointer to the `CAsyncWavDataCache` (object `0x104e0198`, constructor `0x1003beb0`), then
+  its slot 18 with 1. The pointer's address is at `+0x03`. Slot 18 (`0x1003ca20`) runs, once the
+  cache is up (`+0x88`), the same flush of every unlocked entry as `snd_async_flush`'s callback
+  (`0x1003cbd0`: `0x1003c790`, then `0x1003b840( 0 )`).
 - The sound system's start: `68 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83 C4
   0C C1 EA 02 52 FF D0 C3`: the `audiosourcecache` pointer at `+0x0c`.
 
-In the one hidden run that applied it (in the menu, the frame after `disconnect` left
-`sp_a1_intro4`), every step ran and returned, and the game exited a moment later, with no dump.
-A run without the step survived the same sequence. What crashed (the delete, the rebuild into
-the map's `maps/soundcache` cache during the level's shutdown, or another holder of the source)
-wasn't found, so the client doesn't touch the sound system: none of these signatures is in the
-code. Follow-up: #459, which has the leads; the attempt is in #453's first commit.
+**What crashed in #416's attempt, and why the new path is safe.** Hidden runs of
+`tests/game/modpacks.ps1` with `cdb` attached before the `disconnect` (Windows, 2026-12-01):
+
+- **#416's code as it was**, the drop run right in `Modpacks::apply`: the game died at the
+  `disconnect` in `server.dll`'s level shutdown (`0x1016fad0` → a deleting destructor
+  `0x1032e7b0` → `g_pMemAlloc->Free`). The fault was inside tier0's allocator: the heap was
+  already corrupt. The only sound call made before it was `RebuildCacheEntry` inside the running
+  map, for the beep's entry before it had ever played. `RebuildCacheEntry` (`0x10044400`) works
+  on the map's own cache when a map is loaded (`+0x48`), else the master cache (`+0x44`). Its
+  lookup (`0x10043770`) adds the entry when it is missing. `0x10043df0` then resets the stamp to
+  `-2` and marks the cache dirty (bit `8` of `+0x54`), so the map's cache, torn down at that
+  shutdown, had a new entry.
+- **The same code with the drop switched off** (a local-only switch): the run passed, and the
+  beep kept its old length.
+- **The drop only once no map is loaded**, without the wave cache flush: the `disconnect` went
+  through and the beep read its new length. The game then died at the next model flush
+  (`datacache`, `IMDLCache::Flush( 0x7ffffffb )` → `g_pMemAlloc->Free`), again in the allocator.
+  The engine's purge ends with the wave data cache's flush after deleting sources; without it,
+  that cache keeps entries of the deleted sources.
+- **Both fixes** (this code): the run passed every check, and the game also loaded
+  `sp_a1_intro3`, played the beep there and left it again (the cfg's extra step).
+
+So the client:
+- never calls the sound system while a map is loaded or loading;
+- queues the changed sounds and drops them after `Modpacks::sound_drop_frames` (30) frames in a
+  row with no map, never in the frame one was left;
+- rebuilds the header only of sounds it dropped (a sound never loaded has nothing stale, and its
+  first play reads the file);
+- flushes the wave data cache as the purge does.
 
 - **Evidence:** string searches `ev_81312a826f34`, `ev_c8d7ccc356b7`, `ev_93d53e2721ff`,
   `ev_0cd1e274e0c6`; xrefs `playflush` `ev_7b0a0a4b5199`, `snd_async_flush` `ev_e6f015d8bdfb`,
@@ -431,9 +467,11 @@ its data again from the file whenever the wave data cache dropped it. So a VPK t
 sound can come out only when no sound of it can play: when no map is loaded. A change that would
 take such a VPK out of a loaded map waits ("Applies when you leave the map"); a change that only
 adds VPKs at the head applies in the running map. Either way a changed sound reaches the game
-the first time it plays; one already played keeps its old version until a restart, and the page
-and `p2sr_modpacks` say so ("N sound files change the first time the game plays the sound; one
-already played keeps its old version until a restart.").
+the first time it plays. One already played is dropped once no map has been loaded for a moment
+(#459, above), and the page and `p2sr_modpacks` say so ("N sound files change the first time the
+game plays the sound; one already played reloads once no map is loaded.", then "Reloaded N
+played sound files: the next play reads the new one."). Where the sound reload isn't found (Linux
+until its port), one already played keeps its old version until a restart, and the text says so.
 
 ## Crash safety while a map runs
 
