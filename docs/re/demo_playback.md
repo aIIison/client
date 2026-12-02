@@ -150,3 +150,84 @@ Issue #426: Watch demo on the run-finished panel played nothing.
 - **Confidence:** observed in game on Windows.
 - **Status:** Linux `unverified: needs the Linux binaries`.
 - **Risks:** none known; leaving the map is the stock buttons' own way out of a chamber.
+
+### Starting a demo aligned
+
+Issue #545: single-player demos played back laggy. Single-player Portal 2 runs `sv_alternateticks`:
+two ticks per rendered frame. A demo that starts playing on the other tick of a pair than its
+recording did shows each frame between two recorded ones, so the motion alternates short and
+long steps. The fix works like SourceAutoRecord's `sar_demo_remove_broken` (studied, not copied):
+a couple of ticks in, the demo goes back to tick 1; once that skip is done and the playback tick
+has the parity of the demo's first packet tick, `sv_alternateticks` is 0 for one tick and then
+goes back to its earlier value. The demo's own console commands are held while this runs.
+
+- **Module:** `engine.dll` (SHA-256 `49ac3268…f6df`); `engine.so` not done yet (#553).
+- **Functions:**
+  - the `demoplayer` pointer global (`0x10500cc0`, which points at the static CDemoPlayer
+    `0x10500530`, vtable `0x10356c4c`). It is read inside `CClientState::Disconnect`
+    (`0x101e6a80`, the existing `client_state_disconnect` signature): `8B 0D <demoplayer>` at
+    +74, followed by `call [eax+0x40]` (StopPlayback, slot 16).
+  - `CDemoPlayer::IsSkipping`, slot 9 (`0x1007cbe0`): `cmp byte [ecx+0x598], 0` (skip active),
+    then `cmp [ecx+0x5a4], -1` (skip-to tick). Slot 3 (`0x1007cdb0`) is the playback tick,
+    `host_tickcount - [ecx+0x53c]`; slot 2 returns the start tick `[ecx+0x53c]`.
+  - `IVEngineClient::GetDemoPlaybackTick`, slot 82 (`0x1007aac0`, entry `0x10355540`), a thunk
+    to player slot 3. Its neighbours: slot 81 GetDemoRecordingTick, 83
+    GetDemoPlaybackStartTick, 84 GetDemoPlaybackTimeScale, 85 GetDemoPlaybackTotalTicks, 86
+    IsPaused.
+  - the `dem_consolecmd` case of `CDemoPlayer::ReadPacket` (`0x10080dec`–`0x10080e0d`): it
+    pushes `0x4fe` and `"cl_demo.cpp"` (`0x10356078`), then `lea ecx, [edi+4]` and calls
+    `CDemoFile::ReadConsoleCommand` (`0x100ca050`) at `0x10080e08`. That function reads the
+    command into a static 1 KiB buffer (`0x10511c38`) and returns it. The case then prints
+    `"%d dem_consolecmd [%s]\n"` under demo_debug and passes the text to `Cbuf_AddText`.
+- **Used by:**
+  - `src/engine/demo_player.cpp`: the player pointer, IsSkipping, the playback tick, and a
+    call-site patch on that call. It returns an empty command while the fix holds the demo's
+    commands.
+  - `src/features/demos/demo_start.cpp` (the fix's steps) and `engine_demo_player.cpp` (its
+    engine side).
+- **Signature (Windows):**
+  - `xref_client_state_disconnect_demo_player = 74`, checked for `8B 0D`/`A1`, and the pointer
+    must land in the engine image with the CDemoPlayer RTTI locator.
+  - `demo_player_is_skipping_slot = 9`.
+  - `demo_console_command = 68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D`,
+    which matches once (`0x10080df3`), with `xref_demo_console_command = 21` (the E8). A shorter
+    pattern also matched `0x1008119a`, a different read (`0x100c9b10`, a 96000-byte buffer), so the
+    longer pattern is kept.
+- **Signature (Linux):** none yet. The Linux `client_state_disconnect` signature has the player
+  load at +80 (`A1`, before `FF 52 44`, slot 17), and IsSkipping is likely slot 10. This is
+  unverified until #553.
+- **How found:** REA on the Windows `engine.dll`:
+  - xrefs of the `demoplayer` global from `CClientState::Disconnect` and its initializer;
+  - the constructor and the vtable, read slot by slot;
+  - the CEngineClient thunks for slots 78–86;
+  - the `"cl_demo.cpp"` and `dem_consolecmd` strings, which lead to the case's bytes;
+  - `ReadConsoleCommand`'s pseudocode.
+
+  Evidence IDs: `ev_155143d570e6` (Disconnect bytes), `ev_5538bd2651de` (xrefs of the global),
+  `ev_87d79e8b2969`, `ev_f693cb59d480`, `ev_010a84be788a`, `ev_6b363b36ba1e` (initializer,
+  object, constructor, vtable), `ev_dfe68fcd262f` (the player's vtable), `ev_90266de63e2b`
+  (IsSkipping), `ev_09ef0697b25f` (slots 2 and 3), `ev_040e7b562b80`, `ev_9e6f8159863f`,
+  `ev_219135f7fdb4` (IVEngineClient slots), `ev_a110d51e582d`, `ev_239fc4da43ff`,
+  `ev_73bbbdca6844`, `ev_335c51140aeb` (the console command case), and `ev_51f194cfe256` (the
+  other site). The shared REA server's session was reset before its bundle could be exported,
+  so the IDs are recorded here only.
+- **Behaviour in game (Windows):** see the hidden run of the Bridge Intro WR board demo under
+  `host_framerate 0.01666667` with `p2sr_test_capture`, 300 frames each way.
+  - First with the stock `playdemo`: the change between frames alternates (17, 28, 17, 28, …),
+    with 120 short and 123 long frames out of 300.
+  - Then through the Demos screen: `aligning the start of sp_a2_bridge_intro (first packet tick
+    24)`, then `started aligned at tick 25`, and the frames are even, with 11 short and 6 long
+    frames (the demo's own scene changes).
+  - Exact repeats (YDIF < 0.05): 0 before and 4 after. The 4 fall on a still moment of the demo
+    that measured 0.1 before.
+  - `sv_alternateticks` reads 1 before and after.
+  - The skip back shows as a second `Playing demo from …` (a reload, as in "Seeking back").
+- **Confidence:** static (REA) for the functions, observed in game for the effect.
+- **Status:** Windows done; Linux #553.
+- **Risks:**
+  - A demo paused (`demo_pause`) before its third tick is skipped back after `start_still_frames`
+    frames by `demo_resume; demo_gototick 1`, so it plays on from tick 1.
+  - A paused demo left on the first packet's parity finishes unaligned (`sv_alternateticks`
+    goes back at once).
+  - A seek during the fix releases `sv_alternateticks` and checks the parity again once playback
+    is back.
