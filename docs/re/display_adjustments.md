@@ -129,7 +129,8 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
 - **Matches:** one registration each.
 - **How found:** a byte scan of `client.dll` for a `push` of each name's address, reading the
   pushes before it. **Not opened in REA** (client.dll's analysis wasn't run for this note);
-  the game run below shows the effect: the row set it to 0.5 without `sv_cheats`.
+  the game run below shows the effect: the row set it to 0.5 without `sv_cheats`, and the
+  value's help line no longer lists `cheat`.
 - **Evidence:** the game run below.
 - **Confidence:** observed (byte scan, game run). **Status:** verified in game (Windows).
 - **Risks:** none for a game update beyond the name; if the cvar is missing the display
@@ -139,5 +140,15 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
 
 ## Seen in the game
 
-See the PR for #497 for the runs (`tests/game/display_windowed.cfg`,
-`display_borderless.cfg`, `display_fullscreen.cfg`).
+Windows, the hidden test copy (`scripts/game_test.ps1`), 2026-12-02, one run per mode. Counts
+are the `display:` line of `p2sr_status`:
+
+| Script | Mode read | Neutral (60 frames apart) | Brightness 1.8 | Other |
+|---|---|---|---|---|
+| `tests/game/display_windowed.cfg` | windowed | 0, 0 gamma passes | 61 | Render scale 50 % in `sp_a1_intro4`: `mat_viewportscale` 0.5 without `sv_cheats`, 47 viewport passes |
+| `tests/game/display_borderless.cfg` | windowed | 0, 0 | 61 | |
+| `tests/game/display_fullscreen.cfg` | exclusive fullscreen | 0, 0 | 0 | Intensity 1.5: 62 gamma passes |
+
+The commit patch installed in every run (no `p2sr_status` issue for it). The test copy can't
+change the screen's mode, but `mat_setvideomode ... 0 0` still resets the device to a fullscreen
+swap chain, and the client read it from that Reset.
