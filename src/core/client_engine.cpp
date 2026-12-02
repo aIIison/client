@@ -112,6 +112,14 @@ namespace p2sr {
 		    },
 		    m_frame_metrics.get( ),
 		    &m_load_hooks,
+		    // the display adjustments reached the fixes after they installed
+		    // (attach_display): partner_view_fps follows.
+		    []( Client& client, const char* problem ) {
+			    client.m_available[ static_cast< std::size_t >( feature_t::partner_view_fps ) ] = client.m_fixes.available( feature_t::partner_view_fps );
+			    if( problem )
+				    client.m_errors.emplace_back( problem );
+			    client.apply_enabled_state( );
+		    },
 		};
 		require( m_fixes.start( m_events, fixes_host ), "performance fixes couldn't start" );
 		// automatic demos record through the bridge; the files stay in the
@@ -239,6 +247,7 @@ namespace p2sr {
 			client.m_events.remove_listener< frame_event_t >( &attach_display, context );
 			client.m_errors.emplace_back( "display adjustments unavailable: the console or mat_monitorgamma and mat_viewportscale weren't found; Brightness, Render scale and Intensity do "
 			                              "nothing under Vulkan" );
+			client.m_fixes.attach_display( nullptr );
 			return;
 		}
 
@@ -253,10 +262,14 @@ namespace p2sr {
 		modules.refresh( );
 		if( state != render_state_t::drawing || !client.m_display.attach( client.m_render.device( ), modules ) ) {
 			client.m_errors.emplace_back( "display adjustments unavailable: the D3D9 device's SetViewport couldn't be hooked; Brightness in a window, Render scale and Intensity do nothing" );
+			client.m_fixes.attach_display( nullptr );
 			return;
 		}
 
 		client.m_render.set_display( &client.m_display );
+		// the performance fixes get its hooks, as p2boost's Plugin hands them
+		// over (#511).
+		client.m_fixes.attach_display( &client.m_display );
 		if( !client.m_display.viewport_commit_installed( ) )
 			client.m_errors.emplace_back( game::portal2_platform_signatures( ).viewport_commit_skip
 			                                  ? "display adjustments: shaderapivk's zero-size viewport skip didn't match; with Render scale below 100% a hidden split-screen view may show"
@@ -265,6 +278,7 @@ namespace p2sr {
 
 	void Client::remove_display( void* context, const client_shutdown_event_t& ) {
 		auto& client = *static_cast< Client* >( context );
+		client.m_fixes.release_display( );
 		client.m_render.set_display( nullptr );
 		client.m_display.remove( );
 	}

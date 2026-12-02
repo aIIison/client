@@ -82,6 +82,7 @@ namespace p2sr {
 	}
 
 	void ShadowDepthReuse::remove( ) {
+		detach_display( );
 		m_update_depth.remove( );
 		m_enabled.store( false, std::memory_order_relaxed );
 		m_globals   = nullptr;
@@ -91,6 +92,22 @@ namespace p2sr {
 
 		if( m_instance == this )
 			m_instance = nullptr;
+	}
+
+	void ShadowDepthReuse::attach_display( DisplayHooks& display ) noexcept {
+		if( !m_display && display.add_reset_listener( &ResetListener, this ) )
+			m_display = &display;
+	}
+
+	void ShadowDepthReuse::detach_display( ) noexcept {
+		if( m_display )
+			m_display->remove_reset_listener( this );
+		m_display = nullptr;
+	}
+
+	// runs inside the device Reset hook; the next depth render drops the maps.
+	void ShadowDepthReuse::ResetListener( void* context ) {
+		static_cast< ShadowDepthReuse* >( context )->invalidate( );
 	}
 
 	void ShadowDepthReuse::begin_view( const void* view ) noexcept {
