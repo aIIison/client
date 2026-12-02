@@ -10,7 +10,8 @@
 // the game, through ~/.local/share/Steam/ubuntu12_32/steam-runtime/run.sh,
 // which supplies 32-bit SDL2 and the Vulkan loader.
 // --hidden never maps the window; --screenshot saves the back buffer after
-// half a second, or --wait seconds, and exits.
+// half a second, or --wait seconds, and exits. --record and --timeline make
+// a recording as on Windows (main_windows.cpp).
 
 #include "os.h"
 #include "sandbox_common.h"

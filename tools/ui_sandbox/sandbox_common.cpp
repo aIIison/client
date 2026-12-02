@@ -7,10 +7,21 @@
 #include "version.h"
 #include "window.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <system_error>
 
 namespace p2sr::sandbox {
+	namespace {
+		// --record: the time of the frame being made, the UI's clock too.
+		double g_record_seconds{ };
+
+		double record_clock( ) noexcept {
+			return g_record_seconds;
+		}
+	}
 
 	options_t parse( int count, char** arguments ) {
 		options_t options;
@@ -95,7 +106,17 @@ namespace p2sr::sandbox {
 					options.m_mid_x = std::atoi( arguments[ ++index ] );
 					options.m_mid_y = std::atoi( arguments[ ++index ] );
 				}
-			} else if( argument == "--screenshot" && index + 1 < count )
+			} else if( argument == "--record" && index + 1 < count )
+				options.m_record = arguments[ ++index ];
+			else if( argument == "--timeline" && index + 1 < count )
+				options.m_timeline = arguments[ ++index ];
+			else if( argument == "--frames" && index + 1 < count )
+				options.m_record_frames = std::atoi( arguments[ ++index ] );
+			else if( argument == "--fps" && index + 1 < count )
+				options.m_record_fps = std::max( 1, std::atoi( arguments[ ++index ] ) );
+			else if( argument == "--warmup" && index + 1 < count )
+				options.m_warmup = std::max( 0, std::atoi( arguments[ ++index ] ) );
+			else if( argument == "--screenshot" && index + 1 < count )
 				options.m_screenshot = arguments[ ++index ];
 			else if( argument == "--game" && index + 1 < count )
 				options.m_game = arguments[ ++index ];
@@ -158,6 +179,19 @@ namespace p2sr::sandbox {
 		const std::string executable = os::executable_path( );
 		const std::string folder     = folder_of( executable );
 		const std::string ui         = ( folder.empty( ) ? std::string{ "." } : folder ) + "/ui";
+
+		// --record: the UI's clock moves with the frames from the start.
+		if( !m_options.m_record.empty( ) ) {
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( m_options.m_record ), error );
+			set_ui_clock( &record_clock );
+		}
+		std::string wrong;
+		if( !m_options.m_timeline.empty( ) && !m_timeline.load( m_options.m_timeline, wrong ) ) {
+			std::printf( "--timeline: %s\n", wrong.c_str( ) );
+			return false;
+		}
+		m_cursor_shown = m_timeline.moves_pointer( );
 
 		UiBackend& backend = UiBackend::instance( );
 		UiBackend::set_log_sink( []( const char* line ) {
@@ -255,9 +289,8 @@ namespace p2sr::sandbox {
 		} else {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );
-		}
-		if( !m_options.m_hud && !m_options.m_fullgame && !m_options.m_cm && !m_options.m_fullgame_menu && !m_options.m_practice && !m_options.m_demos && !m_options.m_triggers && !m_options.m_pause && !m_options.m_loading && !m_options.m_coop_lobby && !m_options.m_console && !m_options.m_cm_finish )
 			m_ui.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
+		}
 		for( std::size_t index = 0; !m_options.m_hud && index < m_options.m_hud_elements.size( ); ++index ) {
 			const std::string id = "sandbox_element_" + std::to_string( index );
 			m_ui.add_hud_element( id.c_str( ), m_options.m_hud_elements[ index ].c_str( ) );
@@ -339,7 +372,9 @@ namespace p2sr::sandbox {
 		// the sandbox's game thread is this loop: the screens' events raised
 		// by the last frame run first, as the client runs them (#504).
 		UiBackend::instance( ).run_events( );
-		const double seconds = std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
+		const bool   recording = !m_options.m_record.empty( );
+		const double seconds   = recording ? static_cast< double >( m_frames ) / m_options.m_record_fps : std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
+		g_record_seconds       = seconds;
 		++m_frames;
 		std::snprintf( m_time, sizeof( m_time ), "%.2f", seconds );
 		m_ui.dirty( m_model, "time" );
@@ -374,9 +409,9 @@ namespace p2sr::sandbox {
 		if( m_options.m_fullgame )
 			m_fullgame.tick( );
 		if( m_options.m_loading )
-			m_loading.tick( );
+			m_loading.tick( seconds );
 		if( m_options.m_triggers )
-			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
 		if( m_options.m_pause )
 			m_pause.frame( );
 		if( m_options.m_cm_finish )
@@ -388,6 +423,8 @@ namespace p2sr::sandbox {
 		if( m_options.m_menu )
 			m_menu.frame( static_cast< float >( seconds - m_last_frame ) );
 		m_last_frame = seconds;
+		if( recording )
+			record_input( );
 		UiBackend::instance( ).frame( static_cast< std::int32_t >( parameters.BackBufferWidth ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
 		if( ( m_options.m_hud || m_options.m_pause ) && m_frames > 5 ) {
 			m_hud_us += std::chrono::duration< double, std::micro >( std::chrono::steady_clock::now( ) - drawn_from ).count( );
@@ -396,7 +433,7 @@ namespace p2sr::sandbox {
 
 		// fonts and images load on the first frames; half a second (the
 		// default --wait) covers them even on a software Vulkan driver.
-		bool running = true;
+		bool running = !recording || record_frame( parameters );
 		// --mid: the change a few frames before the picture, so the picture
 		// catches its transition (0.12 s) on the way.
 		constexpr double mid_lead{ 0.05 };
@@ -420,6 +457,50 @@ namespace p2sr::sandbox {
 		m_device->Present( nullptr, nullptr, nullptr, nullptr );
 
 		return running;
+	}
+
+	void Sandbox::record_input( ) {
+		const std::int32_t index = m_frames - 1 - m_options.m_warmup;
+		if( index < 0 )
+			return;
+
+		const auto probe = []( void*, const std::string& screen, const std::string& action ) {
+			UiBackend::instance( ).request_probe( screen.c_str( ), action.c_str( ) );
+		};
+		m_timeline.step( index, &resolve_target, probe, this, m_timeline_events );
+		for( const os::input_event_t& event : m_timeline_events )
+			UiBackend::instance( ).push_input( event );
+	}
+
+	bool Sandbox::record_frame( const D3DPRESENT_PARAMETERS& parameters ) {
+		const std::int32_t index = m_frames - 1 - m_options.m_warmup;
+		if( index < 0 )
+			return true;
+
+		if( m_cursor_shown && m_timeline.pointer_x( ) >= 0.0f )
+			m_cursor.draw( m_device, m_timeline.pointer_x( ), m_timeline.pointer_y( ), m_timeline.pointer_down( ), static_cast< std::int32_t >( parameters.BackBufferHeight ) );
+		char name[ 16 ];
+		std::snprintf( name, sizeof( name ), "/%05d.bmp", static_cast< int >( index ) );
+		if( !save_back_buffer( m_device, ( m_options.m_record + name ).c_str( ) ) ) {
+			std::printf( "couldn't save %s%s\n", m_options.m_record.c_str( ), name );
+			return false;
+		}
+		if( index + 1 < m_options.m_record_frames )
+			return true;
+
+		std::printf( "recorded %d frames at %d fps into %s\n", static_cast< int >( m_options.m_record_frames ), static_cast< int >( m_options.m_record_fps ), m_options.m_record.c_str( ) );
+		return false;
+	}
+
+	bool Sandbox::resolve_target( void* context, const std::string& screen, const std::string& name, float& x, float& y ) {
+		auto& sandbox = *static_cast< Sandbox* >( context );
+		if( screen == "hud" )
+			return sandbox.m_hud.element_centre( name, x, y );
+
+		// `action#n`: the nth element with that action, from 1 (a list's rows share theirs).
+		const std::size_t mark = name.rfind( '#' );
+		const int         nth  = mark != std::string::npos ? std::atoi( name.c_str( ) + mark + 1 ) : 1;
+		return nth >= 1 && UiBackend::instance( ).clickable_centre( screen.c_str( ), name.substr( 0, mark ).c_str( ), static_cast< std::size_t >( nth - 1 ), x, y );
 	}
 
 	void Sandbox::print_probe( ) {

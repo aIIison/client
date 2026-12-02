@@ -1697,6 +1697,23 @@ namespace p2sr::tests {
 		// the shared formatters every screen writes its values with
 		// (docs/style.md, UI): chamber numbers, times, gaps, ranks, counts,
 		// dates, relative times, durations and sizes.
+		// ui_sandbox --record's fixed clock is the one the UI reads (fades,
+		// toasts, RmlUi's animations); null goes back to the steady clock.
+		double g_fixed_seconds{ };
+
+		bool test_ui_clock( ) {
+			set_ui_clock( []( ) noexcept {
+				return g_fixed_seconds;
+			} );
+			g_fixed_seconds = 12.5;
+			bool ok         = ui_clock( ) == 12.5;
+			g_fixed_seconds = 12.5 + 1.0 / 60.0;
+			ok              = ok && ui_clock( ) == 12.5 + 1.0 / 60.0;
+			set_ui_clock( nullptr );
+			const double first = ui_clock( );
+			return ok && first != g_fixed_seconds && ui_clock( ) >= first;
+		}
+
 		bool test_display_formats( ) {
 			char       text[ 32 ]{ };
 			const auto is = [ & ]( const char* expected ) {
@@ -2127,6 +2144,7 @@ namespace p2sr::tests {
 		    { "ui event arguments", test_ui_event_arguments },
 		    { "ui lists", test_ui_lists },
 		    { "ui file paths", test_ui_file_paths },
+		    { "ui clock", test_ui_clock },
 		    { "hud speed", test_hud_speed },
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },

@@ -141,7 +141,7 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	void SampleTriggers::tick( std::int32_t width, std::int32_t height ) {
+	void SampleTriggers::tick( std::int32_t width, std::int32_t height, double seconds ) {
 		if( !m_draw || !m_lines )
 			return;
 
@@ -151,7 +151,7 @@ namespace p2sr::sandbox {
 		screen_frame_t* frame = m_lines->begin( );
 		if( !frame )
 			return;
-		m_draw->frame( *frame, camera( m_width, m_height ), m_width, m_height );
+		m_draw->frame( *frame, camera( m_width, m_height ), m_width, m_height, seconds );
 		m_lines->publish( frame );
 	}
 }
