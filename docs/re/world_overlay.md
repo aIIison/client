@@ -96,7 +96,10 @@ to DrawViewModels, and that call is where the overlay is drawn.
   `ev_7af7bb7d1d54` and `ev_142fbd9b543b`; bytes at DrawViewModels `ev_41ce2524a597`; bytes
   near the letterbox call `ev_ef3b2ae1bc50` and at `0x101cc3f0` `ev_b95bd1b29387`.
 - **Confidence:** observed.
-- **Status:** verified in game (Windows).
+- **Status:** verified in game on Windows, and on Linux (#446, 2026-12-01: a hidden copy under
+  WSL, a virtual X display, `-ip 127.0.0.1`, the first part of `tests/game/world_overlay.cfg`).
+  `p2sr_status` showed `world overlay  against the scene's depth (110 frames drawn so, 0 whole)`,
+  and `overlay_hidden` shows the zones behind the wall dimmed and dashed.
 - **Risks:** a game update that moves the call or changes the bytes around it: the scan finds
   nothing, or the call's target is outside the client, and the overlay is drawn whole, with
   the reason in `p2sr_status`. The patch checks the call's five bytes before writing.
