@@ -37,7 +37,7 @@ groups below.
 | **Portal gun** | **Fire blue portal**, **Fire orange portal** |
 | **Interaction** | **Use**, **Zoom** |
 | **Run** | **Restart**: restarts the challenge mode chamber the way the game's own Restart does (R by default) |
-| **Practice** | **Save bookmark**, **Load bookmark**, **Save savestate**, **Load savestate**, **Noclip**, **Timescale**, **Restart segment**, **Loop between bookmarks**, **Loop between splits**. Practice mode only, see [Practice mode](practice.md) |
+| **Practice** | **Save bookmark**, **Load bookmark**, **Save savestate**, **Load savestate**, **Noclip**, **Timescale**, **Restart segment**, **Loop between bookmarks**, **Loop between splits**, **Set slot serial**. Practice mode only, see [Practice mode](practice.md) |
 | **Triggers** | **Trigger editor** (F7 by default) and **Drop a split zone** (F8 by default). Practice mode only |
 | **Coop** | **Ping**, **Gestures**, **Remote view** (your partner's view), **Voice chat**, **Chat**, **Team chat** |
 | **Game** | **Quick save**, **Quick load**, **Pause**, **Screenshot**, **Console** (opens and closes the console, the client's own while its console is on) |

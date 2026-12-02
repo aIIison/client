@@ -279,7 +279,7 @@ namespace p2sr {
 		if( !client.m_display.viewport_commit_installed( ) )
 			client.m_errors.emplace_back( game::portal2_platform_signatures( ).viewport_commit_skip
 			                                  ? "display adjustments: shaderapivk's zero-size viewport skip didn't match; with Render scale below 100% a hidden split-screen view may show"
-			                                  : "display adjustments: shaderapivk's zero-size viewport skip isn't ported to this OS yet (#510); with Render scale below 100% a hidden split-screen view may show" );
+			                                  : "display adjustments: shaderapivk's zero-size viewport skip isn't ported to this OS yet; with Render scale below 100% a hidden split-screen view may show" );
 	}
 
 	void Client::remove_display( void* context, const client_shutdown_event_t& ) {

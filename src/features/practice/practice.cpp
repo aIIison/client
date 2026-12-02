@@ -78,7 +78,14 @@ namespace p2sr::practice {
 		zone.m_default_text  = next_zone_choice;
 		zone.m_choices       = m_zones.end_choices( );
 		m_loop_end_setting   = find_or_add( zone );
-		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting, m_loop_end_setting };
+		// #547: custom EHM's slot (one of the server's 8192) and serial (15
+		// bits; 16384 is the one that misreads a handle).
+		m_ehm_slot_setting   = find_or_add( { ehm_slot_setting, "client", "Practice", "EHM entity slot", "The entity slot, 0 to 8191, whose serial Set slot serial changes.",
+		                                      setting_type_t::integer, 0.0, 0.0, 8191.0, nullptr } );
+		m_ehm_serial_setting = find_or_add( { ehm_serial_setting, "client", "Practice", "EHM serial",
+		                                      "The serial, 0 to 32767, Set slot serial gives the slot the next time its entity is removed. 16384 is the one that causes EHM.",
+		                                      setting_type_t::integer, 16384.0, 0.0, 32767.0, nullptr } );
+		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting, m_loop_start_setting, m_loop_end_setting, m_ehm_slot_setting, m_ehm_serial_setting };
 		for( const setting_id_t setting : settings )
 			ok = ok && setting != invalid_setting;
 		m_installed = true;
@@ -101,6 +108,7 @@ namespace p2sr::practice {
 		    { "restart_segment", &restart_segment_action },
 		    { "loop_bookmarks", &loop_bookmarks_action },
 		    { "loop_splits", &loop_splits_action },
+		    { "slot_serial", &slot_serial_action },
 		};
 		for( const named_action_t& entry : actions ) {
 			if( !name || std::strcmp( name, entry.m_name ) != 0 )
@@ -535,5 +543,27 @@ namespace p2sr::practice {
 		const Config& config = *practice.m_sources.m_config;
 		const char*   arguments[ 4 ]{ "p2sr_segment", "splits", config.text( practice.m_loop_start_setting ), config.text( practice.m_loop_end_setting ) };
 		practice.segment( 4, arguments, &action_say, context );
+	}
+
+	// #547: custom EHM. the fixes own the server's entity removal; the key
+	// asks them through their command, which prints what it did, and the
+	// player sees a toast.
+	void Practice::slot_serial_action( void* context ) {
+		auto& practice = *static_cast< Practice* >( context );
+		if( !practice.allowed( feature_t::custom_ehm, "custom EHM", &action_say, context ) )
+			return;
+
+		const Config&      config = *practice.m_sources.m_config;
+		const std::int32_t slot   = config.integer( practice.m_ehm_slot_setting );
+		const std::int32_t serial = config.integer( practice.m_ehm_serial_setting );
+		char               command[ 48 ], line[ 96 ];
+		std::snprintf( command, sizeof( command ), "p2sr_slot_serial %d %d", static_cast< int >( slot ), static_cast< int >( serial ) );
+		if( !practice.m_sources.m_run( practice.m_sources.m_context, command ) ) {
+			action_say( context, "[p2sr] custom EHM: the console command couldn't run" );
+			return;
+		}
+		std::snprintf( line, sizeof( line ), "Entity slot %d gets serial %d when its entity is removed", static_cast< int >( slot ), static_cast< int >( serial ) );
+		if( practice.m_sources.m_toast )
+			practice.m_sources.m_toast( practice.m_sources.m_context, line );
 	}
 }

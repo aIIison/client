@@ -216,6 +216,40 @@ namespace p2sr::game {
 			signatures.xref_server_entity_list    = 24;
 			signatures.player_active_weapon       = 0x85c;
 			signatures.weapon_set_view_model_slot = 255;
+
+			// send_heavy_entities (#547, docs/re/server_fixes.md): IsInPVS's
+			// frame setup, its first look at the PVS info's second area
+			// (+0x1a) and its compare against the transmit info's area count
+			// (+0x2010). the first 5 bytes (push ebp; mov ebp, esp; push ecx;
+			// push ebx) move to the trampoline. the property keeps its edict
+			// at +0xc, as the transmit check reads it.
+			signatures.network_property_in_pvs          = "55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D";
+			signatures.network_property_in_pvs_prologue = 5;
+			signatures.network_property_edict           = 0xC;
+
+			// prevent_ehm and custom_ehm (#547): OnRemoveEntity up to its
+			// counter updates (a call through the entity's vtable at +0x14, a
+			// test of +0x1c in what it returns, and the counts at +0x3001c and
+			// +0x30018 that go down by one). RemoveEntityAtSlot
+			// reads the CEntInfo at list + 4 + slot * 24, passes ( serial <<
+			// 16 ) | slot as the handle, then stores ( serial + 1 ) & 0x7fff
+			// at +4.
+			signatures.entity_list_on_remove = "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? 01 86";
+			signatures.entity_list_infos     = 4;
+			signatures.entity_info_size      = 0x18;
+			signatures.entity_info_serial    = 4;
+
+			// keep_steam_logon (#547): CSteam3Server's deny helper's frame
+			// setup up to its "Steam deny %s" warning; the first 6 bytes (push
+			// ebp; mov ebp, esp; sub esp, 8) move to the trampoline. and the
+			// constructor's store of CSteam3Client's ClientGameServerDeny_t
+			// callback vtable (operand at +2), up to its registration as
+			// callback 113 (0x71); Run( param ) is the vtable's slot 1.
+			signatures.steam_server_deny             = "55 8B EC 83 EC 08 53 56 57 8B F1 E8 ? ? ? ? 8B 7D 10 83 F8 02 0F 94 C3 84 DB 74 ? 57 68";
+			signatures.steam_server_deny_prologue    = 6;
+			signatures.steam_client_deny_callback    = "C7 00 ? ? ? ? 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A 71";
+			signatures.xref_steam_client_deny_vtable = 2;
+			signatures.steam_callback_run_slot       = 1;
 			return signatures;
 		}
 
