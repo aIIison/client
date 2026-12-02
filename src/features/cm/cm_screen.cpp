@@ -46,8 +46,8 @@ namespace p2sr::cm {
 		m_single_player_count = 0;
 		for( const cm_chapter_t& chapter : cm_chapters )
 			m_single_player_count += chapter.m_mode == cm_mode_t::single_player ? 1 : 0;
-		m_coop_count  = chapter_count - m_single_player_count;
-		m_can_watch = m_sources.m_actions.m_watch != nullptr;
+		m_coop_count = chapter_count - m_single_player_count;
+		m_can_watch  = m_sources.m_actions.m_watch != nullptr;
 
 		// the mode picks which session the panel shows; the frame listener
 		// is added only while the browser is open.
@@ -389,7 +389,7 @@ namespace p2sr::cm {
 	}
 
 	void CmScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {
-		auto* screen            = static_cast< CmScreen* >( context );
+		auto* screen = static_cast< CmScreen* >( context );
 		screen->m_panel.set_practice( event.m_mode == run_mode_t::practice );
 		if( screen->m_open ) {
 			screen->build_detail( );

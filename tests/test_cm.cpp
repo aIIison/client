@@ -1,5 +1,6 @@
 #include "attempts/attempts.h"
 #include "chamber_backdrop.h"
+#include "cm/chamber_panel.h"
 #include "cm/cm_finish_screen.h"
 #include "cm/cm_model.h"
 #include "cm/cm_screen.h"
@@ -914,7 +915,52 @@ namespace p2sr::tests {
 			return paused && held && restart && actions_resume && ended && hidden && none;
 		}
 
+		// the chamber panel both the CM browser and the pause menu show
+		// (#491): it binds into the screen's model, shows the chamber it is
+		// given, reads the toggles, and takes G, B and Escape only when they
+		// are its own.
+		bool test_chamber_panel( ) {
+			cm_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui               ui;
+			cm_actions_log_t log;
+			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
+			const ui_model_t model                                              = ui.create_model( "panel_test" );
+
+			cm::ChamberPanel            panel;
+			cm::ChamberPanel::sources_t sources{ };
+			sources.m_store    = &store.m_store;
+			sources.m_actions  = log.actions( );
+			const bool refused = !panel.bind( sources, model );
+			sources.m_ui       = &ui;
+			if( !panel.bind( sources, model ) )
+				return false;
+
+			const bool empty = panel.selected( ) < 0 && panel.detail( ).m_name[ 0 ] == '\0';
+			panel.select( cm::map_index( "sp_a1_intro2" ) );
+			panel.read_settings( );
+			const bool shown = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) && std::strcmp( panel.detail( ).m_name, "Portal Carousel" ) == 0 &&
+			                   panel.toggle_value( cm::toggle_t::record_demo ) && !panel.toggle_value( cm::toggle_t::pb_ghost );
+
+			// no board action: B keeps the runs; no download: Escape isn't the panel's.
+			const bool keys = panel.key( ui_key::b ) && !panel.board_shown( ) && !panel.key( ui_key::escape ) && !panel.key( ui_key::enter ) && panel.key( ui_key::g ) &&
+			                  panel.toggle_value( cm::toggle_t::pb_ghost ) && log.m_log == "set:pb_ghost=1 ";
+			panel.show_history( true );
+			const bool history = panel.history_shown( );
+
+			panel.select( static_cast< std::int32_t >( cm_map_count ) );
+			const bool unknown = panel.selected( ) < 0;
+			panel.unbind( );
+			const bool unbound = panel.selected( ) < 0 && !panel.history_shown( ) && panel.detail( ).m_name[ 0 ] == '\0';
+
+			ui.destroy_model( model );
+			return refused && empty && shown && keys && history && unknown && unbound;
+		}
+
 		constexpr test_t tests[]{
+		    { "chamber panel", test_chamber_panel },
 		    { "cm finish gate", test_cm_finish_gate },
 		    { "cm finish view", test_cm_finish_view },
 		    { "cm finish screen", test_cm_finish_screen },

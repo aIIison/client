@@ -9,14 +9,6 @@
 	margin-bottom: 20dp;
 }
 
-.chamber-panel {
-	display: flex;
-	flex-direction: column;
-	gap: 22dp;
-	flex: 1 1 auto;
-	min-height: 0dp;
-}
-
 /* everything between the title and the buttons scrolls when it doesn't
    fit, so the buttons always stay inside the card. */
 .detail-body {
@@ -31,7 +23,7 @@
 	padding-right: 18dp;
 }
 
-/* the panel grows, so the buttons sit at the card's foot. */
+/* the body grows, so the buttons sit at the card's foot. */
 .detail .actions {
 	flex-shrink: 0;
 	gap: 10dp;

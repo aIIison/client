@@ -2,11 +2,11 @@
 	Template for the chamber panel (p2sr-chamber-panel, #491): the challenge
 	mode browser's sidebar, which the pause menu's Select chamber shows too.
 	Inject it with an inline template element whose src is p2sr-chamber-panel
-	at the top of a card with the detail class, followed by the screen's own
-	row of buttons with the actions class, in a document that links this
-	file and the theme's dropdown.rml as templates and chamber_panel.rcss as
-	a style sheet, and binds a ChamberPanel (features/cm/chamber_panel.h)
-	into its model. board_tab switches it to the chamber's board (task 3.11):
+	at the top of a card with the detail class: it adds the card's title row
+	and its scrolling body. The screen's own row of buttons with the actions
+	class follows it. The document links this file and the theme's
+	dropdown.rml as templates and chamber_panel.rcss as a style sheet, and
+	binds a ChamberPanel (features/cm/chamber_panel.h) into its model. board_tab switches it to the chamber's board (task 3.11):
 	board_rows are its top places and the ones around the player's, each
 	with Watch (the run's demo) and Video (its page in the browser). The PB
 	is the better of the player's board time and their local PB; pb_note
@@ -22,102 +22,100 @@
 <head>
 </head>
 <body>
-	<div class="chamber-panel">
-		<div class="row spread" style="align-items: flex-start;">
-			<div class="column" style="gap: 4dp; flex: 1 1 0dp; min-width: 0dp;">
-				<span class="eyebrow">{{ eyebrow }}</span>
-				<span class="detail-name">{{ name }}</span>
-			</div>
-			<div class="segmented panel-tabs">
-				<div class="segment" data-class-selected="!board_tab &amp;&amp; !history_tab" data-event-click="board_tab(0)">Your runs</div>
-				<div class="segment" data-class-selected="history_tab" data-event-click="history_tab(1)">PB history</div>
-				<div class="segment" data-if="has_board" data-class-selected="board_tab" data-event-click="board_tab(1)">Board</div>
+	<div class="row spread" style="align-items: flex-start;">
+		<div class="column" style="gap: 4dp; flex: 1 1 0dp; min-width: 0dp;">
+			<span class="eyebrow">{{ eyebrow }}</span>
+			<span class="detail-name">{{ name }}</span>
+		</div>
+		<div class="segmented panel-tabs">
+			<div class="segment" data-class-selected="!board_tab &amp;&amp; !history_tab" data-event-click="board_tab(0)">Your runs</div>
+			<div class="segment" data-class-selected="history_tab" data-event-click="history_tab(1)">PB history</div>
+			<div class="segment" data-if="has_board" data-class-selected="board_tab" data-event-click="board_tab(1)">Board</div>
+		</div>
+	</div>
+
+	<div class="detail-body">
+		<div class="row spread" style="align-items: flex-end; gap: 16dp;">
+			<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="!has_pb">{{ pb }}</div><div class="caption text-5" data-if="pb_note != ''">{{ pb_note }}</div></div>
+			<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
+				<div class="stat small"><div class="stat-label">World record</div><div class="stat-value">{{ world_record }}</div></div>
+				<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap">{{ gap }}</div></div>
+				<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">{{ rank }}</div></div>
 			</div>
 		</div>
 
-		<div class="detail-body">
-			<div class="row spread" style="align-items: flex-end; gap: 16dp;">
-				<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="!has_pb">{{ pb }}</div><div class="caption text-5" data-if="pb_note != ''">{{ pb_note }}</div></div>
-				<div class="row" style="gap: 24dp; padding-bottom: 4dp;">
-					<div class="stat small"><div class="stat-label">World record</div><div class="stat-value">{{ world_record }}</div></div>
-					<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap">{{ gap }}</div></div>
-					<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">{{ rank }}</div></div>
+		<div class="board swap" data-class-hidden="!board_tab">
+			<div class="row spread" style="align-items: baseline;">
+				<span class="session-line">Your place: {{ board_rank }}</span>
+				<span class="caption text-5">{{ board_note }}</span>
+			</div>
+			<div class="compare-run" data-if="can_compare" data-class-comparing="comparing">
+				<span class="board-line">{{ compare_line }}</span>
+				<span class="caption text-5">{{ compare_note }}</span>
+			</div>
+			<div data-for="entry : board_rows">
+				<div class="board-gap" data-if="entry.gap_before">···</div>
+				<div class="board-row" data-class-you="entry.you" data-class-compared="entry.compared">
+					<span class="mono board-rank">{{ entry.rank }}</span>
+					<span class="board-name">{{ entry.name }}</span>
+					<span class="mono board-time">{{ entry.time }}</span>
+					<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
+					<div class="board-link"><div class="button small" data-if="entry.can_watch" data-event-click="watch_run(entry.row)">Watch</div></div>
+					<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
 				</div>
 			</div>
-
-			<div class="board swap" data-class-hidden="!board_tab">
-				<div class="row spread" style="align-items: baseline;">
-					<span class="session-line">Your place: {{ board_rank }}</span>
-					<span class="caption text-5">{{ board_note }}</span>
-				</div>
-				<div class="compare-run" data-if="can_compare" data-class-comparing="comparing">
-					<span class="board-line">{{ compare_line }}</span>
-					<span class="caption text-5">{{ compare_note }}</span>
-				</div>
-				<div data-for="entry : board_rows">
-					<div class="board-gap" data-if="entry.gap_before">···</div>
-					<div class="board-row" data-class-you="entry.you" data-class-compared="entry.compared">
-						<span class="mono board-rank">{{ entry.rank }}</span>
-						<span class="board-name">{{ entry.name }}</span>
-						<span class="mono board-time">{{ entry.time }}</span>
-						<div class="board-compare" data-if="can_compare"><div class="button small compare" data-class-on="entry.compared" data-event-click="compare_run(entry.row)">Compare</div></div>
-						<div class="board-link"><div class="button small" data-if="entry.can_watch" data-event-click="watch_run(entry.row)">Watch</div></div>
-						<div class="board-link"><div class="button small" data-if="entry.has_video" data-event-click="watch_video(entry.row)">Video</div></div>
-					</div>
-				</div>
-				<div class="download swap" data-class-hidden="!downloading">
-					<span class="board-line">{{ download }}</span>
-					<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
-					<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
-				</div>
-				<span class="board-line" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
+			<div class="download swap" data-class-hidden="!downloading">
+				<span class="board-line">{{ download }}</span>
+				<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
+				<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">Esc</span></div>
 			</div>
+			<span class="board-line" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
+		</div>
 
-			<div class="history swap" data-class-hidden="board_tab || history_tab">
-				<div class="row spread" style="align-items: baseline;">
-					<span class="session-line">Last 16 finished attempts</span>
-					<span class="caption text-5">{{ median }}</span>
-				</div>
-				<div class="bars" data-if="bars.size &gt; 0">
-					<div class="bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height + 'dp'"><span/></div>
-				</div>
-				<div class="no-history swap" data-class-hidden="bars.size != 0">No finished attempts yet.</div>
-				<span class="session-line">{{ session }}</span>
-				<div class="reset-list" data-if="resets.size &gt; 0">
-					<span data-for="reset : resets"><span class="text-4">{{ reset.name }}</span><span class="mono reset-count">{{ reset.count }}</span></span>
-				</div>
+		<div class="history swap" data-class-hidden="board_tab || history_tab">
+			<div class="row spread" style="align-items: baseline;">
+				<span class="session-line">Last 16 finished attempts</span>
+				<span class="caption text-5">{{ median }}</span>
 			</div>
-
-			<div class="pb-history swap" data-class-hidden="!history_tab">
-				<div class="row spread" style="align-items: baseline;">
-					<span class="session-line">Your PBs, newest first</span>
-					<span class="caption text-5">From the boards and this client</span>
-				</div>
-				<div class="pb-row" data-for="entry : pb_history">
-					<span class="mono pb-time">{{ entry.time }}</span>
-					<span class="pb-date">{{ entry.date }}</span>
-					<span class="pb-source">{{ entry.source }}</span>
-				</div>
-				<div class="no-history swap" data-class-hidden="pb_history.size != 0">No PB yet.</div>
+			<div class="bars" data-if="bars.size &gt; 0">
+				<div class="bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height + 'dp'"><span/></div>
 			</div>
+			<div class="no-history swap" data-class-hidden="bars.size != 0">No finished attempts yet.</div>
+			<span class="session-line">{{ session }}</span>
+			<div class="reset-list" data-if="resets.size &gt; 0">
+				<span data-for="reset : resets"><span class="text-4">{{ reset.name }}</span><span class="mono reset-count">{{ reset.count }}</span></span>
+			</div>
+		</div>
 
-			<div class="column" style="gap: 4dp;" data-if="!board_tab">
-				<div class="setting" data-class-disabled="!ghost_available" data-event-click="toggle(0)">
-					<div class="setting-text"><span class="setting-label">Ghost</span><span class="setting-description">Race the run your splits compare against</span></div>
-					<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div>
-				</div>
-				<div class="setting" data-class-disabled="!auto_restart_available" data-event-click="toggle(1)">
-					<div class="setting-text"><span class="setting-label">Auto-restart when behind</span><span class="setting-description">Restarts once you fall behind PB pace</span></div>
-					<div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div>
-				</div>
-				<div class="setting" data-class-disabled="!record_demo_available" data-event-click="toggle(2)">
-					<div class="setting-text"><span class="setting-label">Record demo</span><span class="setting-description">Saves every attempt, keeps PBs forever</span></div>
-					<div class="toggle" data-class-on="record_demo"><div class="toggle-knob"/></div>
-				</div>
-				<div class="setting compare-row" data-for="row : compare_rows">
-					<div class="setting-text"><span class="setting-label">Compare against</span><span class="setting-description">What your splits are measured against</span></div>
-					<div class="compare-choice"><template src="p2sr-dropdown"/></div>
-				</div>
+		<div class="pb-history swap" data-class-hidden="!history_tab">
+			<div class="row spread" style="align-items: baseline;">
+				<span class="session-line">Your PBs, newest first</span>
+				<span class="caption text-5">From the boards and this client</span>
+			</div>
+			<div class="pb-row" data-for="entry : pb_history">
+				<span class="mono pb-time">{{ entry.time }}</span>
+				<span class="pb-date">{{ entry.date }}</span>
+				<span class="pb-source">{{ entry.source }}</span>
+			</div>
+			<div class="no-history swap" data-class-hidden="pb_history.size != 0">No PB yet.</div>
+		</div>
+
+		<div class="column" style="gap: 4dp;" data-if="!board_tab">
+			<div class="setting" data-class-disabled="!ghost_available" data-event-click="toggle(0)">
+				<div class="setting-text"><span class="setting-label">Ghost</span><span class="setting-description">Race the run your splits compare against</span></div>
+				<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div>
+			</div>
+			<div class="setting" data-class-disabled="!auto_restart_available" data-event-click="toggle(1)">
+				<div class="setting-text"><span class="setting-label">Auto-restart when behind</span><span class="setting-description">Restarts once you fall behind PB pace</span></div>
+				<div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div>
+			</div>
+			<div class="setting" data-class-disabled="!record_demo_available" data-event-click="toggle(2)">
+				<div class="setting-text"><span class="setting-label">Record demo</span><span class="setting-description">Saves every attempt, keeps PBs forever</span></div>
+				<div class="toggle" data-class-on="record_demo"><div class="toggle-knob"/></div>
+			</div>
+			<div class="setting compare-row" data-for="row : compare_rows">
+				<div class="setting-text"><span class="setting-label">Compare against</span><span class="setting-description">What your splits are measured against</span></div>
+				<div class="compare-choice"><template src="p2sr-dropdown"/></div>
 			</div>
 		</div>
 	</div>
