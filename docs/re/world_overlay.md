@@ -113,6 +113,21 @@ to DrawViewModels, and that call is where the overlay is drawn.
   0 at the near plane and 1 at the far one: zones in view pass `LESSEQUAL`, the parts behind
   walls fail it. The UI checks the size and that the viewport covers it (one full-screen view)
   and otherwise draws the overlay whole.
+- **Linux (#446):** read in `materialsystem.so` (`b3926e4624570bac…`, the copy in [renderer.md](renderer.md)'s
+  table, IDA):
+  - `GetCallQueue` is the same slot (142) in `_ZTV23CMatQueuedRenderContext` (`0x11f3e0`): `0x65d50`,
+    `mov eax, [esp+4]; add eax, 0x29c; ret`. Its constructor stores the
+    `CCallQueueExternal` vtable (`0x119794`) at `+0x29c`.
+  - `_ZTV17CMatRenderContext` and `_ZTV21CMatNullRenderContext` hold `0x63da0` there:
+    `xor eax, eax; ret`, encoded `31 C0 C3` (MSVC's is `33 C0 C3`). `CallQueueKnown` accepts
+    both encodings of each getter.
+  - `QueueFunctor` is slot 0 of the external queue (`0x4dc90`). It wraps the functor, AddRefs
+    it (slot 0) and Releases the caller's reference (slot 1, a tail jump), as on Windows. The
+    wrapper's `operator()` (`0x4d870`) calls the functor through a member function pointer
+    stored as `0x11`: a virtual call at vtable offset `0x10`, slot 4. A Linux `CFunctor`'s
+    vtable (`_ZTV15CMemberFunctor0…`, `0x11f914`) has AddRef, Release, two destructors and
+    then `operator()`. So `engine/functor.h` puts `RunAfterDestructors` in slot 4; it
+    forwards to `Run`, which stays in slot 3 for Windows.
 - **Status:** verified in game on Windows at 1280x720 with the test run's default video
   settings (whether their depth was multisampled wasn't checked). Split screen falls back to
   the whole overlay by the code's checks; it wasn't run in game.
