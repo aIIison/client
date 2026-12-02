@@ -255,6 +255,9 @@ namespace p2sr::game {
 			//
 			// send_heavy_entities, keep_steam_logon, prevent_ehm and custom_ehm
 			// (#547) wait for #556.
+			//
+			// frametime_uncap (#579) waits for #581: engine.so's
+			// Host_AccumulateTime clamp isn't checked yet.
 			return signatures;
 		}
 

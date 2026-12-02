@@ -349,7 +349,23 @@ namespace p2sr::game {
 		const char*    steam_client_deny_callback{ };
 		std::ptrdiff_t xref_steam_client_deny_vtable{ };
 		std::size_t    steam_callback_run_slot{ };
+
+		// frametime_uncap (#579, docs/re/frametime.md): the engine's
+		// Host_AccumulateTime, where it keeps the unclamped frame time and
+		// then holds the frame time between 1 ms and 100 ms. the floor's load
+		// is frametime_floor_load bytes into the match, and its operand (the
+		// address of the double 0.001) is at xref_frametime_floor.
+		// frametime_floor_skip goes over that load: a short jump past the
+		// floor to the frame time's store, so the clamp keeps its ceiling
+		// only. null on Linux until #581.
+		const char*    frametime_floor{ };
+		std::size_t    frametime_floor_load{ };
+		std::ptrdiff_t xref_frametime_floor{ };
+		const char*    frametime_floor_skip{ };
 	};
+
+	// the frame time floor Host_AccumulateTime clamps to: 1 ms, 1000 fps.
+	inline constexpr double frametime_floor_seconds{ 0.001 };
 
 	// ShadowReceiver_t SHADOW_RECEIVER_STUDIO_MODEL (the public SDK's
 	// clientshadowmgr.cpp): the receiver type of every studio model, the

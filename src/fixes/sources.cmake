@@ -5,6 +5,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/fixes.cpp
   src/fixes/flashlight_buckets.cpp
   src/fixes/frame_limiter.cpp
+  src/fixes/frametime_uncap.cpp
   src/fixes/heavy_entities.cpp
   src/fixes/hide_coop_score.cpp
   src/fixes/hide_sar_chat.cpp
@@ -20,6 +21,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/projected_shadow_cache.cpp
   src/fixes/queued_frames.cpp
   src/fixes/shadow_depth_reuse.cpp
+  src/fixes/signature_patch.cpp
   src/fixes/steam_logon.cpp
   src/fixes/stock_cm_timer.cpp
   src/fixes/ugc_download_guard.cpp
