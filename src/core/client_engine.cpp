@@ -12,7 +12,7 @@ namespace p2sr {
 
 	namespace {
 		// the engine bridge serves p2sr_status from the console.
-		void print_client_status( void* client, EngineBridge::print_fn_t print, void* context ) {
+		void print_client_status( void* client, print_fn_t print, void* context ) {
 			static_cast< const Client* >( client )->print_status( print, context );
 		}
 	}

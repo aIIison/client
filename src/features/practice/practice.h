@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "config.h"
 #include "events.h"
 #include "feature_table.h"
@@ -31,8 +32,6 @@ namespace p2sr::practice {
 	// #309: a loop between two of the map's split zones, picked in Settings.
 	inline constexpr const char* split_loop_start_setting{ "split_loop_start" };
 	inline constexpr const char* split_loop_end_setting{ "split_loop_end" };
-
-	using print_fn_t = void ( * )( void* context, const char* line );
 
 	struct practice_sources_t {
 		Events*             m_events;

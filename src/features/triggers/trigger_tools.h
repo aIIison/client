@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "config.h"
 #include "events.h"
 #include "feature_table.h"
@@ -94,8 +95,6 @@ namespace p2sr::triggers {
 		static constexpr const char* screen_id  = "trigger_editor";
 		static constexpr const char* model_name = "trigger_editor";
 		static constexpr const char* document   = "screens/triggers/editor.rml";
-
-		using print_fn_t = void ( * )( void* context, const char* line );
 
 		TriggerTools( ) = default;
 		~TriggerTools( );

@@ -1,7 +1,9 @@
 #pragma once
 
+#include "callback.h"
 #include "config.h"
 #include "events.h"
+#include "save_redirect.h"
 #include "store.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -219,8 +221,8 @@ namespace p2sr::fullgame {
 
 	inline constexpr start_choice_t start_choices[]{
 	    { "new_game", "New game", sp_start, 0, nullptr },
-	    { "container_ride", "Container Ride save", container_ride_start, 16868, "p2sr_containerride" },
-	    { "vault", "Vault save", vault_start, 18980, "p2sr_vault" },
+	    { "container_ride", "Container Ride save", container_ride_start, 16868, container_ride_save_name },
+	    { "vault", "Vault save", vault_start, 18980, vault_save_name },
 	};
 
 	inline constexpr std::size_t start_choice_count{ sizeof( start_choices ) / sizeof( start_choices[ 0 ] ) };
@@ -446,7 +448,6 @@ namespace p2sr::fullgame {
 		bool coop_rules( ) const noexcept;
 
 		// p2sr_status's fullgame line.
-		using print_fn_t = void ( * )( void* context, const char* line );
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
