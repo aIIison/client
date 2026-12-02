@@ -40,6 +40,10 @@ namespace p2sr {
 // watches, a frame listener compares the watcher's count with the last one
 // seen: one atomic load and a comparison per frame, and the clock is read
 // only after a change.
+//
+// a change applied in a map, by any of these, loads the level again once,
+// so what the game reads only at a map's load shows too (#503,
+// level_reload.h); nothing reloads in the menu.
 namespace p2sr::modpacks {
 	struct modpacks_sources_t {
 		Config*     m_config;  // the order and switches ("modpacks.order")
@@ -52,6 +56,12 @@ namespace p2sr::modpacks {
 		// the list or the state changed: the page shows it again. may be null.
 		void ( *m_changed )( void* context );
 		void* m_changed_context;
+		// a change applied in a map loads the level again, so every change
+		// shows (#503, level_reload.h): a challenge mode chamber through the
+		// Restart key (m_restart), the rest through its console line
+		// (m_run). both take m_context; null reloads nothing.
+		bool ( *m_restart )( void* context );
+		run_command_fn_t m_run;
 	};
 
 	class Modpacks {
@@ -137,7 +147,10 @@ namespace p2sr::modpacks {
 		// false while it has to wait: a load runs, the engine isn't up, or
 		// apply_wait says so.
 		bool try_apply( const game_state_t& state );
-		void apply( AssetMounts& mounts );
+		// true when it changed anything.
+		bool apply( AssetMounts& mounts );
+		// once per apply that changed something, in a map only (#503).
+		void reload_level( const game_state_t& state );
 		// drops the pending changed sounds once no map has been loaded for
 		// sound_drop_frames frames (docs/re/modpacks.md "Sounds"). true when
 		// it ran.

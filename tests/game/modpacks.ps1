@@ -18,6 +18,10 @@
 # every p2sr_modpacks_reload left out of the cfg: each change reloads by
 # itself once the files were written.
 #
+# each change applied in the map restarts the level once, and none in the
+# menu (#503): counted from the map loads p2sr_debug_events prints between
+# the steps' markers.
+#
 #   pwsh tests/game/modpacks.ps1 [-Watch]
 param(
     [string]$Build = '',
@@ -292,7 +296,31 @@ function Get-StepState([string]$step) {
     }
     return ($lines[$from..([Math]::Min($from + 3, $lines.Count - 1))] -join ' | ')
 }
+# the level loads between two markers (#503): p2sr_debug_events' map_loaded lines.
+function Get-LoadCount([string]$from, [string]$to) {
+    $start = [array]::IndexOf($lines, "[modpacks] $from")
+    $end = [array]::IndexOf($lines, "[modpacks] $to")
+    if ($start -lt 0 -or $end -le $start) { return -1 }
+    return @($lines[$start..$end] | Where-Object { $_ -match '^\[p2sr\] event map_loaded ' }).Count
+}
+$restarts = [ordered]@{
+    'on' = Get-LoadCount 'crosshair end' 'on'
+    'edited' = Get-LoadCount 'edit' 'edited'
+    'edited again' = Get-LoadCount 'edit again' 'edited again'
+    'model swapped' = Get-LoadCount 'model swap' 'model swapped'
+    'unloaded' = Get-LoadCount 'unload' 'unloaded'
+    'loaded again' = Get-LoadCount 'unloaded' 'loaded again'
+    'sound on' = Get-LoadCount 'sound' 'sound on'
+    'between the steps' = Get-LoadCount 'crosshair end' 'sound waiting'
+    'sound waiting, then the menu' = Get-LoadCount 'sound edit' 'sound applied'
+}
+Write-Host ('level loads: ' + (($restarts.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ', '))
+
 $checks = [ordered]@{
+    'each change applied in the map restarted the level once (#503)' = $restarts['on'] -eq 1 -and $restarts['edited'] -eq 1 -and $restarts['edited again'] -eq 1 -and $restarts['model swapped'] -eq 1 -and
+        $restarts['unloaded'] -eq 1 -and $restarts['loaded again'] -eq 1 -and $restarts['sound on'] -eq 1 -and $restarts['between the steps'] -eq 8
+    'a change that waits for leaving the map, and the menu, restart nothing (#503)' = $restarts['sound waiting, then the menu'] -eq 0
+    'edited: the page says the level restarted (#503)' = (Get-StepState 'edited') -match 'Restarted the level so every change shows\.'
     'a material was found under the crosshair' = $material -and $material -ne 'unknown'
     'on: the modpack is mounted and its 2 files reloaded' = (Get-StepState 'on') -match '1 mounted' -and (Get-StepState 'on') -match 'Reloaded 2 material and texture files'
     'edited twice in the map loaded with the modpack: only the repainted texture reloaded each time (#519)' = $edited -and $editedAgain -and

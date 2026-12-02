@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · A modpack change applied in a map restarts the level
+**Decision:** some modpack changes only fully show once the map loads again, so whenever a change
+applies while a map is loaded (Reload, the folder watch, switching a modpack on or off), the client
+restarts the level itself, once per change. A challenge mode chamber restarts through the Restart
+key's path, so a run's attempt ends as a reset; other maps use the restart the game itself offers.
+Nothing restarts in the menu.
+**Means:** [#503](https://github.com/aIIison/client/issues/503): `modpacks/level_reload.h` picks
+the restart per mode (the Restart key in a chamber, `restart_level` in single player,
+`mp_restart_level` for a coop host, none for a coop guest), the Modpacks page's "What Reload does"
+and the guide's modpacks section say so, and `tests/game/modpacks.ps1` checks the restart.
+
 ### 2026-12-02 · maintainer · The UI styles any HUD element (contract #512 approved)
 **Decision:** the maintainer approved adding `set_hud_element_style` to `ui/ui.h`, appended next to
 the anchor call. The UI scales an element about its anchor point, multiplies its opacity into the
