@@ -65,7 +65,7 @@ Select an element and the **options panel** opens beside it, on the side of the 
 the element. Every change shows at once and is saved with the layout you are editing, so an
 element can look different in each layout. **Cancel** puts the options back too.
 
-Every element of the client has these:
+Every element has these, the fullgame timer and mods' elements included:
 
 | Option | What it does |
 |---|---|
@@ -82,6 +82,3 @@ And each one has its own:
 | **Inputs** | **Movement keys** (W, A, S, D), **Jump**, **Duck**, **Mouse buttons** |
 | **Speed** | **Meter**, **Horizontal speed**, **Vertical speed**, **Meter full at** (the speed that fills the meter, 500 u/s by default) |
 | **Attempt** | **Attempt number**, **Session best**, **Finished**, **Resets**, **Reset segments** |
-
-The fullgame timer and mods' elements have no options yet: they get size, opacity and background in
-a later update.

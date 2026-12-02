@@ -108,9 +108,9 @@ namespace p2sr::hud {
 	// how the editor shows a value: "120%", "500 u/s", a choice's label, "On" or "Off".
 	void format_value( const option_t& option, std::int32_t value, char* buffer, std::size_t size ) noexcept;
 
-	// the common options as the client's documents bind them: the size as a
-	// scale (1 the element's own), the opacity from 0 to 1, and whether the
-	// panel shows.
+	// the common options as HudRegistry hands them to the UI for every
+	// element (Ui::set_hud_element_style, #512): the size as a scale (1 the
+	// element's own), the opacity from 0 to 1, and whether the panel shows.
 	float scale_of( const option_values_t& values ) noexcept;
 	float opacity_of( const option_values_t& values ) noexcept;
 	bool  panel_of( const option_values_t& values ) noexcept;

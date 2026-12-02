@@ -320,11 +320,8 @@ namespace p2sr::hud {
 			float width{ }, height{ }, screen_width{ }, screen_height{ };
 			if( m_measure ? m_measure( m_measure_context, element->m_id.c_str( ), width, height, screen_width, screen_height )
 			              : measure_ui( m_sources.m_ui, element->m_id.c_str( ), width, height, screen_width, screen_height ) ) {
-				// the UI measures the element at its own size; its size option
-				// scales it about its anchor, which layout_box keeps in place.
-				const float scale = elements.styled( index ) ? scale_of( elements.values( index ) ) : 1.0f;
-				width *= scale;
-				height *= scale;
+				// the UI measures the element as drawn, scaled by its size
+				// option about its anchor, which layout_box keeps in place.
 				m_screen_width       = screen_width;
 				m_screen_height      = screen_height;
 				const bool     live  = m_dragging && item.m_selected;
@@ -387,7 +384,7 @@ namespace p2sr::hud {
 	void HudEditor::describe_options( ) {
 		const HudRegistry& elements = registry( );
 		const auto         index    = static_cast< std::size_t >( m_selected );
-		const bool         any      = m_has_selection && elements.styled( index );
+		const bool         any      = m_has_selection;
 		m_options_shown             = any && !m_dragging && !m_bar_hidden;
 		if( !any ) {
 			m_option_count = 0;
@@ -422,7 +419,7 @@ namespace p2sr::hud {
 
 	void HudEditor::step_option( std::size_t option, std::int32_t direction ) {
 		const auto      index = static_cast< std::size_t >( m_selected );
-		const option_t* info  = m_selected >= 0 && registry( ).styled( index ) ? registry( ).options( index ).at( option ) : nullptr;
+		const option_t* info  = m_selected >= 0 ? registry( ).options( index ).at( option ) : nullptr;
 		if( !info || m_dragging )
 			return;
 

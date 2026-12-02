@@ -117,8 +117,21 @@ namespace p2sr {
 		// place when the element's content or the screen changes size.
 		bool set_hud_element_anchor( const char* id, float x, float y );
 
-		// the element's content size and the screen's, in pixels, as of the
-		// last frame drawn while a screen was open (the editor is one). false
+		// the HUD editor's common options (#500, #512) for any element, the
+		// client's, the fullgame timer's or a mod's: scale (1 the document's
+		// own size, 0.25 to 4) about the element's anchor point, so the
+		// anchored point stays put; opacity (0 to 1) of everything it draws,
+		// on top of its show and hide fade; and panel false strips the
+		// background and border of its .hud-panel (and .tag.hud) and gives its
+		// text a shadow instead. changes tween in 0.12 s like every HUD
+		// change; an unchanged style costs nothing per frame. hud_element_size
+		// reports the scaled size. false for an id this Ui didn't add or a
+		// value out of range.
+		bool set_hud_element_style( const char* id, float scale, float opacity, bool panel );
+
+		// the element's content size (scaled by set_hud_element_style) and the
+		// screen's, in pixels, as of the last frame drawn while a screen was
+		// open (the editor is one). false
 		// for an unknown id, or before such a frame laid the element out.
 		bool hud_element_size( const char* id, float& width, float& height, float& screen_width, float& screen_height ) const;
 

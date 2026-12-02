@@ -178,6 +178,8 @@ namespace p2sr::sandbox {
 		if( m_options.m_hud ) {
 			if( !m_hud.start( m_options.m_badge, m_options.m_hud_coop, m_options.m_hud_long, m_options.m_compare, m_options.m_hud_layout ) )
 				std::printf( "the HUD couldn't start\n" );
+			else if( !m_hud.add_elements( m_options.m_hud_elements ) )
+				std::printf( "a --hud-element couldn't join the HUD\n" );
 			else if( !m_hud.set_options( m_options.m_hud_options ) )
 				std::printf( "a --hud-option names no element, option or value\n" );
 			else if( m_options.m_hud_editor && !m_hud.edit( m_options.m_hud_editor_state ) )
@@ -245,7 +247,7 @@ namespace p2sr::sandbox {
 		}
 		if( !m_options.m_hud && !m_options.m_fullgame && !m_options.m_cm && !m_options.m_fullgame_menu && !m_options.m_practice && !m_options.m_demos && !m_options.m_triggers && !m_options.m_pause && !m_options.m_loading && !m_options.m_coop_lobby && !m_options.m_console && !m_options.m_cm_finish )
 			m_ui.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
-		for( std::size_t index = 0; index < m_options.m_hud_elements.size( ); ++index ) {
+		for( std::size_t index = 0; !m_options.m_hud && index < m_options.m_hud_elements.size( ); ++index ) {
 			const std::string id = "sandbox_element_" + std::to_string( index );
 			m_ui.add_hud_element( id.c_str( ), m_options.m_hud_elements[ index ].c_str( ) );
 			m_ui.set_hud_element_position( id.c_str( ), 0.4f, 0.25f + 0.25f * static_cast< float >( index ) );

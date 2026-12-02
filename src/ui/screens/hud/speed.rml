@@ -24,7 +24,7 @@
 	</style>
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel hud-element" data-for="view : speed_view" data-class-bare="!view.panel" data-style-transform="'scale(' + view.scale + ')'" data-style-transform-origin="view.origin" data-style-opacity="view.opacity">
+	<div id="hud-content" class="hud-panel" data-for="view : speed_view">
 		<div class="row" style="align-items: baseline; gap: 8dp;"><span class="mono strong speed-value">{{ speed }}</span><span class="body-s text-4">u/s</span></div>
 		<div class="meter swap" style="width: 100%;" data-class-hidden="!view.meter"><div class="meter-fill" data-style-width="fill + '%'"/></div>
 		<div class="row caption text-3 swap" style="gap: 18dp;" data-class-hidden="!view.horizontal &amp;&amp; !view.vertical"><span class="swap" data-class-hidden="!view.horizontal">Horizontal <span class="mono text">{{ horizontal }}</span></span><span class="swap" data-class-hidden="!view.vertical">Vertical <span class="mono text">{{ vertical }}</span></span></div>
