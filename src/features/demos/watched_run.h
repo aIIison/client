@@ -1,0 +1,88 @@
+#pragma once
+
+#include "store.h"
+#include "timer/timer.h"
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <thread>
+
+// a challenge mode demo the client plays shows its run on the CM timer, and
+// so on the HUD, the way a live attempt does (#530): the time, the splits as
+// they are reached and the comparison with its deltas. Its run comes from the
+// demo file: the final time from the demo index for one of the player's own
+// demos (else the demo's length), and the splits replayed from where the
+// player was on each tick through the chamber's split triggers, as a board
+// run's are (boards::replay_demo, #256). The file is read on a thread of its
+// own; the timer follows the game's tick while the demo plays. Nothing about
+// a watched demo is ever stored.
+namespace p2sr::demos {
+	// a demo's file as the demo index names it: relative to folder (the
+	// demos folder); "" for a demo outside it.
+	std::string index_name( const char* path, const char* folder );
+
+	// a challenge mode run's demo: of a chamber's map, and not one of a
+	// fullgame or chapter run's demos, which sit in their run's folder
+	// (index_name with a '/').
+	bool challenge_mode_demo( const char* map, const std::string& index_name ) noexcept;
+
+	// the watched run's times, before its splits are read: final_ticks is
+	// the run's time from the demo index (no_time when unknown), and the
+	// demo holds demo_ticks. a demo starts recording a few ticks after the
+	// challenge mode timer, so the run's time at its first tick is the
+	// difference; without the index the demo's end is the finish. a reset
+	// demo has no final time.
+	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept;
+
+	struct watched_run_sources_t {
+		timer::Timer* m_timer;
+		const Store*  m_store;      // may be null: the run's time is the demo's length
+		std::string   m_folder;     // <user data>/demos
+		std::string   m_user_data;  // the trigger sets the splits are replayed with
+	};
+
+	class WatchedRun {
+	public:
+		WatchedRun( ) = default;
+		~WatchedRun( );
+		WatchedRun( const WatchedRun& )            = delete;
+		WatchedRun& operator=( const WatchedRun& ) = delete;
+
+		// false without a timer. it listens to no event: the timer asks it
+		// for the splits on its own frames (timer::watched_poll_fn_t).
+		bool install( const watched_run_sources_t& sources );
+		void remove( );
+
+		// the demo at path is about to play: the timer watches it when it is
+		// a challenge mode run's demo, and its splits follow once read.
+		// false for any other demo, or one whose header can't be read; a
+		// watch still running then ends.
+		bool watch( const char* path );
+
+		// waits until the splits are read (tests); the timer takes them at
+		// its next frame.
+		void flush( );
+
+	private:
+		// the worker: the demo's splits, in the run's time.
+		void read( );
+
+		// the timer's poll: the run once the read is done.
+		static bool poll( void* context, timer::watched_run_t& run );
+
+		watched_run_sources_t m_sources{ };
+
+		// the read: its input set before the thread starts, its output read
+		// once m_done is set.
+		std::thread                             m_thread;
+		std::atomic_bool                        m_done{ };
+		bool                                    m_reading{ };
+		std::string                             m_path;
+		std::string                             m_map;
+		timer::watched_run_t                    m_run{ };
+		std::array< split_t, max_store_splits > m_splits{ };
+	};
+}

@@ -143,22 +143,32 @@ namespace p2sr {
 		m_steps.insert( m_steps.begin( ), mouse );
 
 		m_events = &events;
-		events.add_listener< frame_event_t >( &on_frame, this );
-		events.add_listener< map_loaded_event_t >( &on_event< map_loaded_event_t >, this );
-		events.add_listener< level_start_event_t >( &on_event< level_start_event_t >, this );
-		events.add_listener< level_end_event_t >( &on_event< level_end_event_t >, this );
-		events.add_listener< cm_timer_start_event_t >( &on_event< cm_timer_start_event_t >, this );
-		events.add_listener< cm_timer_stop_event_t >( &on_event< cm_timer_stop_event_t >, this );
-		events.add_listener< player_spawn_event_t >( &on_event< player_spawn_event_t >, this );
-		events.add_listener< restart_event_t >( &on_event< restart_event_t >, this );
-		events.add_listener< demo_start_event_t >( &on_event< demo_start_event_t >, this );
-		events.add_listener< demo_stop_event_t >( &on_event< demo_stop_event_t >, this );
-		events.add_listener< mode_changed_event_t >( &on_event< mode_changed_event_t >, this );
-		events.add_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this );
-		events.add_listener< portal_placed_event_t >( &on_event< portal_placed_event_t >, this );
-		events.add_listener< cm_flags_event_t >( &on_event< cm_flags_event_t >, this );
-		events.add_listener< coop_level_resume_event_t >( &on_event< coop_level_resume_event_t >, this );
-		events.add_listener< coop_level_transition_event_t >( &on_event< coop_level_transition_event_t >, this );
+		// the script runs from these; a full listener table would leave it
+		// waiting forever, so a listener that can't be added fails the test.
+		bool listening = true;
+		listening      = events.add_listener< frame_event_t >( &on_frame, this ) && listening;
+		listening      = events.add_listener< map_loaded_event_t >( &on_event< map_loaded_event_t >, this ) && listening;
+		listening      = events.add_listener< level_start_event_t >( &on_event< level_start_event_t >, this ) && listening;
+		listening      = events.add_listener< level_end_event_t >( &on_event< level_end_event_t >, this ) && listening;
+		listening      = events.add_listener< cm_timer_start_event_t >( &on_event< cm_timer_start_event_t >, this ) && listening;
+		listening      = events.add_listener< cm_timer_stop_event_t >( &on_event< cm_timer_stop_event_t >, this ) && listening;
+		listening      = events.add_listener< player_spawn_event_t >( &on_event< player_spawn_event_t >, this ) && listening;
+		listening      = events.add_listener< restart_event_t >( &on_event< restart_event_t >, this ) && listening;
+		listening      = events.add_listener< demo_start_event_t >( &on_event< demo_start_event_t >, this ) && listening;
+		listening      = events.add_listener< demo_stop_event_t >( &on_event< demo_stop_event_t >, this ) && listening;
+		listening      = events.add_listener< mode_changed_event_t >( &on_event< mode_changed_event_t >, this ) && listening;
+		listening      = events.add_listener< entity_input_event_t >( &on_event< entity_input_event_t >, this ) && listening;
+		listening      = events.add_listener< portal_placed_event_t >( &on_event< portal_placed_event_t >, this ) && listening;
+		listening      = events.add_listener< cm_flags_event_t >( &on_event< cm_flags_event_t >, this ) && listening;
+		listening      = events.add_listener< coop_level_resume_event_t >( &on_event< coop_level_resume_event_t >, this ) && listening;
+		listening      = events.add_listener< coop_level_transition_event_t >( &on_event< coop_level_transition_event_t >, this ) && listening;
+		if( !listening ) {
+			events.remove_listeners( this );
+			m_events = nullptr;
+			if( m_log )
+				m_log( "[p2sr] test FAIL: no room for the test's event listeners" );
+			return false;
+		}
 
 		m_next     = 0;
 		m_started  = std::chrono::steady_clock::now( );

@@ -186,6 +186,38 @@ namespace p2sr::timer {
 	// open, as then nothing is saved. not for the per-frame path.
 	std::size_t format_history( const Store& store, const char* map, char* line, std::size_t size, float interval_per_tick = default_interval_per_tick );
 
+	// ---- a watched demo's run (#530) ------------------------------------------
+
+	// a challenge mode demo that plays back shows its run on the timer as a
+	// live attempt does. its times count from the demo's own ticks: the run's
+	// time at the demo's first tick (a demo starts recording a few ticks after
+	// the challenge mode timer), its final time and its splits, worked out
+	// from the demo file (features/demos, watched_run.h).
+	struct watched_run_t {
+		std::int32_t   m_offset;       // the run's time at the demo's first tick
+		std::int32_t   m_ticks;        // its final time; no_time when the demo doesn't finish the run
+		const split_t* m_splits;       // cumulative, in the run's time, in route order; may be null
+		std::size_t    m_split_count;  // 0 while they aren't read yet
+	};
+
+	// frames without playback (loading ones not counted) before a watch ends:
+	// before the demo's first frame shows (as the Demos screen's wait,
+	// boards::DemoWatch::start_frames), and once it showed. a seek back stops
+	// the demo and loads its map again (docs/re/demo_playback.md, "Seeking
+	// back"), which the gap covers, as the playback controls'
+	// seek_reload_frames do.
+	inline constexpr std::int32_t watch_start_frames{ 300 };
+	inline constexpr std::int32_t watch_gap_frames{ 60 };
+
+	// how many of the splits (cumulative, in order) the run has reached at
+	// ticks: those at or before it.
+	std::size_t splits_reached( const split_t* splits, std::size_t count, std::int32_t ticks ) noexcept;
+
+	// asked on each frame of a watch, on the game thread, until it answers
+	// true with the run's times and splits (set_watched_run's input), so the
+	// demo's reader needs no frame listener of its own.
+	using watched_poll_fn_t = bool ( * )( void* context, watched_run_t& run );
+
 	// ---- the live timer -------------------------------------------------------
 
 	enum class timer_state_t : std::uint8_t {
@@ -414,9 +446,10 @@ namespace p2sr::timer {
 		// the running (or last) attempt counts: legal from start to finish
 		// and never in practice mode. one that doesn't is never stored, so
 		// it can't be a PB, a gold or a finished attempt, and never goes to
-		// the boards (frontend/leaderboard_guard).
+		// the boards (frontend/leaderboard_guard). a watched demo's run
+		// (watch( )) is never the player's.
 		bool counts( ) const noexcept {
-			return !m_practice && m_not_legal == 0;
+			return !m_practice && m_not_legal == 0 && !m_watching;
 		}
 
 		// the last attempt that ended counts and went to an open store.
@@ -426,6 +459,31 @@ namespace p2sr::timer {
 
 		float interval_per_tick( ) const noexcept {
 			return m_interval;
+		}
+
+		// a challenge mode demo of map is about to play (#530): from its first
+		// frame of playback until it ends, the timer shows its run the way it
+		// shows a live attempt (state, ticks, splits against the chamber's PB,
+		// golds and comparison). the run follows the game's tick, which is the
+		// demo's own, so seeking, rewinding, the speed and pausing keep it
+		// right, and a rewind takes the splits again up to the new tick.
+		// nothing of it is ever stored or sent as a timer event, and the
+		// engine's timer events and the split triggers leave it alone. a live
+		// attempt still running ends first. false while the timer is off.
+		// poll, when given, brings the splits once they are read.
+		bool watch( const char* map, watched_poll_fn_t poll = nullptr, void* poll_context = nullptr );
+
+		// the watched run's times and splits, once its demo is read; false
+		// when nothing is watched.
+		bool set_watched_run( const watched_run_t& run );
+
+		// back to live play: the watched run goes. the watch also ends by
+		// itself once playback stays off (watch_gap_frames) and when a live
+		// attempt starts.
+		void stop_watching( );
+
+		bool watching( ) const noexcept {
+			return m_watching;
 		}
 
 	private:
@@ -463,6 +521,18 @@ namespace p2sr::timer {
 
 		// one split at the run's time ticks, compared to the PB and golds.
 		bool add_split( const char* name, std::int32_t ticks );
+
+		// m_splits[ m_split_count ] from a name and the run's time, against
+		// the PB and golds; the caller counts it.
+		void measure_split( const char* name, std::int32_t ticks );
+
+		// a watched demo's frame: the run at the game's tick, or the watch's
+		// end once playback stays off.
+		void follow_watch( const game_state_t& state );
+
+		// the watched run at the run's time ticks: state, time and the
+		// splits reached, taken again from the first after a rewind.
+		void show_watched( std::int32_t ticks );
 
 		// adds what keeps the setup from counting right now to the attempt's.
 		void check_legal( );
@@ -526,5 +596,19 @@ namespace p2sr::timer {
 
 		std::array< live_split_t, max_store_splits > m_splits{ };
 		std::size_t                                  m_split_count{ };
+
+		// the watched demo's run (watch( )): the game's tick at its first
+		// frame of playback, the frames since playback was last seen, and the
+		// run's times and splits.
+		bool                                    m_watching{ };
+		bool                                    m_watch_seen{ };  // its playback showed
+		std::int32_t                            m_watch_base{ };
+		std::int32_t                            m_watch_idle{ };
+		std::int32_t                            m_watch_offset{ };
+		std::int32_t                            m_watch_ticks{ no_time };
+		std::array< split_t, max_store_splits > m_watch_splits{ };
+		std::size_t                             m_watch_split_count{ };
+		watched_poll_fn_t                       m_watch_poll{ };
+		void*                                   m_watch_poll_context{ };
 	};
 }

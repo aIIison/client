@@ -1,16 +1,21 @@
 #pragma once
 
 #include "demos/demos.h"
+#include "files.h"
 #include "game_state.h"
+#include "triggers/triggers.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <string>
+#include <system_error>
 #include <vector>
 
 // Portal 2 demo files built byte by byte, for the areas whose tests read
-// demos: the demos' header and positions (test_demos), and board runs
-// replayed from a downloaded demo (test_boards).
+// demos: the demos' header and positions and a watched demo's run
+// (test_demos), and board runs replayed from a downloaded demo (test_boards).
 namespace p2sr::tests {
 	// a demo file's first bytes, as the game writes them.
 	inline std::vector< std::uint8_t > demo_bytes( const char* map, std::int32_t ticks ) {
@@ -53,5 +58,27 @@ namespace p2sr::tests {
 		add_int( bytes, 2 );
 		add_int( bytes, body_size );
 		bytes.insert( bytes.end( ), static_cast< std::size_t >( body_size ), 0xAB );
+	}
+
+	// a demo whose player walks 10 units along x per tick from the
+	// origin (the feet), on the floor, for 30 ticks.
+	inline std::string walking_demo( const char* map ) {
+		std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
+		for( std::int32_t tick = 0; tick < 30; ++tick )
+			add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+		add_frame( bytes, 7, 30 );
+		return std::string( bytes.begin( ), bytes.end( ) );
+	}
+
+	// the player's own split set for a map: a load start, then zones at x 100 and 200.
+	inline bool write_walk_set( const char* user_data, const char* map ) {
+		const std::string text = std::string{ R"({ "version": 1, "name": "Walk", "maps": [ ")" } + map +
+		                         R"(" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
+		                         R"( { "name": "Door", "kind": "zone", "center": [ 100, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 },)"
+		                         R"( { "name": "Exit", "kind": "zone", "center": [ 200, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 } ] })";
+		const std::string path = triggers::user_path( user_data, map );
+		std::error_code   error;
+		std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
+		return write_file( path, text );
 	}
 }

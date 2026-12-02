@@ -8,6 +8,7 @@
 #include "console_takeover.h"
 #include "demos/demos.h"
 #include "demos/engine_demo_recorder.h"
+#include "demos/watched_run.h"
 #include "demos_screen/demos_screen.h"
 #include "engine_bridge.h"
 #include "events.h"
@@ -356,7 +357,8 @@ namespace p2sr {
 		std::string              m_ui_folder;
 		std::string              m_saves_folder;  // the game's save folder, which the Fullgame screen reads
 		timer::Timer             m_timer;
-		restart::Restart         m_restart;  // p2sr_restart and auto-restart
+		demos::WatchedRun        m_watched_run;  // a challenge mode demo the client plays shows its run on the timer
+		restart::Restart         m_restart;      // p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;
 		triggers::BaseInstaller  m_base_triggers;  // the shipped sets into user data
 		ghost::Ghost             m_ghost;          // the ghost of the compared run; reads the timer

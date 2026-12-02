@@ -1015,6 +1015,46 @@ namespace p2sr::tests {
 			return none && stock.m_hud.split_count( ) == 3 && stock.m_hud.pushes( ) == alone.m_hud.pushes( );
 		}
 
+		// a watched challenge mode demo (#530) shows the challenge mode HUD
+		// even though playback doesn't report challenge mode: the time, the
+		// splits as the demo reaches them against the PB, and the finish;
+		// a seek back takes the splits back.
+		bool test_watched_demo( ) {
+			partner_rig_t rig;
+			if( !rig.start( false ) )
+				return false;
+
+			rig.m_state.m_challenge_mode = false;
+			rig.m_state.m_coop_role      = coop_role_t::none;
+			rig.m_state.m_demo_playback  = true;
+			const split_t splits[]{ { "Entry", 110 }, { "Button", 300 }, { "Exit", 560 } };
+			const bool    armed = rig.m_timer.watch( "mp_coop_doors" ) && rig.m_timer.set_watched_run( { 0, 560, splits, 3 } );
+			rig.frame( 2000 );
+			char       line[ 128 ];
+			const bool layout = rig.m_hud.layout( ) == hud::layout_id_t::challenge_mode && std::strcmp( rig.m_hud.time_text( ), "0.00" ) == 0;
+
+			rig.frame( 2110 );
+			rig.m_hud.format_splits( line, sizeof( line ) );
+			const bool entry = std::strcmp( rig.m_hud.time_text( ), "1.83" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "-0.13" ) == 0 &&
+			                   std::strcmp( line, "Entry x, Button -*, Exit -" ) == 0 && std::strcmp( rig.m_hud.splits( )[ 0 ].m_delta, "-0.13" ) == 0;
+
+			rig.frame( 2600 );
+			rig.m_hud.format_splits( line, sizeof( line ) );
+			const bool finished = std::strcmp( rig.m_hud.time_text( ), "9.33" ) == 0 && std::strcmp( rig.m_hud.delta_text( ), "-0.08" ) == 0 &&
+			                      std::strcmp( rig.m_hud.comparison_text( ), "vs PB 9.41" ) == 0 && std::strcmp( line, "Entry x, Button x, Exit x" ) == 0;
+
+			// a seek back loads the map again; its level start keeps the run.
+			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 2050 } );
+			rig.frame( 2050 );
+			rig.m_hud.format_splits( line, sizeof( line ) );
+			const bool rewound = std::strcmp( rig.m_hud.time_text( ), "0.83" ) == 0 && std::strcmp( line, "Entry -*, Button -, Exit -" ) == 0;
+			if( !( armed && layout && entry && finished && rewound ) )
+				std::printf( "  armed=%d layout=%d entry=%d finished=%d rewound=%d time=%s delta=%s comparison=%s splits=%s\n", armed, layout, entry, finished, rewound, rig.m_hud.time_text( ),
+				             rig.m_hud.delta_text( ), rig.m_hud.comparison_text( ), line );
+
+			return armed && layout && entry && finished && rewound;
+		}
+
 		// a chamber's split triggers on the HUD (#313), with no PB: the timer,
 		// the matcher holding the loaded map's set, and the HUD.
 		struct route_rig_t {
@@ -2019,6 +2059,7 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
+		    { "watched_demo", test_watched_demo },
 		    { "readout_format", test_readout_format },
 		    { "readout_options", test_readout_options },
 		    { "readout_cost", test_readout_cost },

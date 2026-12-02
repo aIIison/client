@@ -1,0 +1,165 @@
+#include "watched_run.h"
+
+#include "boards/board_runs.h"
+#include "cm_maps.h"
+#include "console.h"
+#include "demos.h"
+#include "text.h"
+
+#include <algorithm>
+#include <cstring>
+#include <exception>
+#include <system_error>
+#include <vector>
+
+namespace p2sr::demos {
+	std::string index_name( const char* path, const char* folder ) {
+		const std::size_t length = folder ? std::strlen( folder ) : 0;
+		if( !path || length == 0 || !starts_without_case( path, folder, length ) || ( path[ length ] != '/' && path[ length ] != '\\' ) )
+			return { };
+
+		std::string name{ path + length + 1 };
+		std::replace( name.begin( ), name.end( ), '\\', '/' );
+
+		return name;
+	}
+
+	bool challenge_mode_demo( const char* map, const std::string& index_name ) noexcept {
+		return map && find_cm_map( map ) && index_name.find( '/' ) == std::string::npos;
+	}
+
+	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept {
+		timer::watched_run_t run{ 0, no_time, nullptr, 0 };
+		if( reset )
+			return run;
+
+		if( final_ticks != no_time && final_ticks > 0 ) {
+			run.m_ticks  = final_ticks;
+			run.m_offset = demo_ticks > 0 ? final_ticks - demo_ticks : 0;
+		} else if( demo_ticks > 0 ) {
+			run.m_ticks = demo_ticks;
+		}
+
+		return run;
+	}
+
+	WatchedRun::~WatchedRun( ) {
+		remove( );
+	}
+
+	bool WatchedRun::install( const watched_run_sources_t& sources ) {
+		remove( );
+		if( !sources.m_timer )
+			return false;
+
+		m_sources = sources;
+		return true;
+	}
+
+	void WatchedRun::remove( ) {
+		if( m_thread.joinable( ) )
+			m_thread.join( );
+		m_reading = false;
+		// the timer mustn't ask a reader that is gone.
+		if( m_sources.m_timer )
+			m_sources.m_timer->stop_watching( );
+		m_sources = { };
+	}
+
+	bool WatchedRun::watch( const char* path ) {
+		if( !m_sources.m_timer || !path )
+			return false;
+
+		// a read still running was the last demo's.
+		if( m_thread.joinable( ) )
+			m_thread.join( );
+		m_reading = false;
+
+		demo_header_t     header{ };
+		const std::string name = index_name( path, m_sources.m_folder.c_str( ) );
+		// another demo plays: whatever was watched ends.
+		if( !read_header( path, header ) || !challenge_mode_demo( header.m_map, name ) ) {
+			m_sources.m_timer->stop_watching( );
+			return false;
+		}
+
+		// one of the player's own demos: its attempt's time, from the index.
+		std::int32_t final_ticks = no_time;
+		const bool   reset       = !name.empty( ) && reset_demo( name.c_str( ) );
+		if( !name.empty( ) && !reset && m_sources.m_store ) {
+			std::vector< demo_t > found( 64 );
+			std::size_t           count = m_sources.m_store->demos( header.m_map, found.data( ), found.size( ) );
+			while( count == found.size( ) ) {
+				found.resize( found.size( ) * 2 );
+				count = m_sources.m_store->demos( header.m_map, found.data( ), found.size( ) );
+			}
+			for( std::size_t index = 0; index < count && final_ticks == no_time; ++index ) {
+				if( name == found[ index ].m_file && found[ index ].m_ticks > 0 )
+					final_ticks = found[ index ].m_ticks;
+			}
+		}
+
+		// the time runs from the first frame; the splits follow once read.
+		m_run = run_times( final_ticks, header.m_ticks, reset );
+		if( !m_sources.m_timer->watch( header.m_map, &poll, this ) )
+			return false;
+		m_sources.m_timer->set_watched_run( m_run );
+
+		m_path = path;
+		m_map  = header.m_map;
+		m_done.store( false, std::memory_order_relaxed );
+		try {
+			m_thread  = std::thread( &WatchedRun::read, this );
+			m_reading = true;
+		} catch( const std::system_error& ) {
+			// no thread: the run shows without its splits.
+			m_run.m_splits      = nullptr;
+			m_run.m_split_count = 0;
+			m_done.store( true, std::memory_order_release );
+			m_reading = true;
+		}
+
+		return true;
+	}
+
+	void WatchedRun::read( ) {
+		std::size_t count = 0;
+		try {
+			std::vector< timer::path_point_t > path;
+			if( boards::replay_demo( m_path.c_str( ), m_sources.m_user_data.c_str( ), m_map.c_str( ), m_splits.data( ), m_splits.size( ), count, path ) != boards::run_status_t::ready )
+				count = 0;
+		} catch( const std::exception& ) {
+			count = 0;
+		}
+
+		// the replay counts from the demo's first tick.
+		for( std::size_t index = 0; index < count; ++index )
+			m_splits[ index ].m_ticks += m_run.m_offset;
+		m_run.m_splits      = m_splits.data( );
+		m_run.m_split_count = count;
+		m_done.store( true, std::memory_order_release );
+	}
+
+	bool WatchedRun::poll( void* context, timer::watched_run_t& run ) {
+		auto* watched = static_cast< WatchedRun* >( context );
+		if( !watched->m_reading || !watched->m_done.load( std::memory_order_acquire ) )
+			return false;
+
+		if( watched->m_thread.joinable( ) )
+			watched->m_thread.join( );
+		watched->m_reading = false;
+		run                = watched->m_run;
+
+		char final_time[ 16 ];
+		timer::format_time( run.m_ticks, final_time, sizeof( final_time ), watched->m_sources.m_timer->interval_per_tick( ) );
+		console_print( "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start\n", watched->m_map.c_str( ),
+		               static_cast< unsigned >( run.m_split_count ), final_time, static_cast< int >( run.m_offset ) );
+
+		return true;
+	}
+
+	void WatchedRun::flush( ) {
+		if( m_thread.joinable( ) )
+			m_thread.join( );
+	}
+}

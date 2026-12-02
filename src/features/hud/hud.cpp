@@ -1061,7 +1061,7 @@ namespace p2sr::hud {
 		const auto          timer_state    = static_cast< std::int32_t >( timer.state( ) );
 		const std::int32_t  partner_pb     = m_sources.m_link ? m_sources.m_link->partner_pb_ticks( ) : no_time;
 		const std::uint32_t route_revision = m_sources.m_triggers ? m_sources.m_triggers->revision( ) : 0;
-		if( timer.state( ) == timer::timer_state_t::running )
+		if( timer.state( ) == timer::timer_state_t::running || timer.watching( ) )
 			m_hits_stale = false;
 		if( timer.split_count( ) != m_last_split_count || timer_state != m_last_timer_state || partner_pb != m_last_partner_pb || timer.revision( ) != m_last_timer_revision ||
 		    route_revision != m_last_route_revision ) {
@@ -1215,8 +1215,11 @@ namespace p2sr::hud {
 		m_clock += frame_time > 0.0f ? frame_time : 0.0f;
 		if( m_registry.switching( ) )
 			m_registry.tick( m_clock );
-		if( state.m_challenge_mode != m_challenge_mode ) {
-			m_challenge_mode = state.m_challenge_mode;
+		// a watched challenge mode demo (#530) shows the challenge mode HUD
+		// as the live run did.
+		const bool challenge_mode = state.m_challenge_mode || ( m_sources.m_timer && m_sources.m_timer->watching( ) );
+		if( challenge_mode != m_challenge_mode ) {
+			m_challenge_mode = challenge_mode;
 			push( "challenge_mode" );
 			pick_layout( );
 		}
@@ -1313,8 +1316,9 @@ namespace p2sr::hud {
 		const cm_map_t* chamber = event.m_map ? find_cm_map( event.m_map ) : nullptr;
 		copy_text( hud->m_chamber, chamber ? chamber->m_name : event.m_map );
 		// a restart or a new map: none of this level's splits is reached
-		// until an attempt runs, and the splits are worked out again.
-		if( hud->m_sources.m_timer && hud->m_sources.m_timer->state( ) != timer::timer_state_t::running ) {
+		// until an attempt runs, and the splits are worked out again. a
+		// watched demo's map loading again (a seek back) keeps its run.
+		if( hud->m_sources.m_timer && hud->m_sources.m_timer->state( ) != timer::timer_state_t::running && !hud->m_sources.m_timer->watching( ) ) {
 			hud->m_hits_stale       = true;
 			hud->m_last_split_count = static_cast< std::size_t >( -1 );
 		}

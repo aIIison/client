@@ -39,6 +39,20 @@ If a file is gone, **Delete** only removes it from the list.
 Watching a demo never changes your runs: the bar says "Watching a demo · nothing here changes your
 runs".
 
+## The timer while you watch
+
+A challenge mode demo shows the challenge mode HUD the way the run looked live: the timer counts
+the run's time, each split appears when the demo reaches it, and the comparison you picked (*Compare
+against*, see [Timer and ghost](timer-and-ghost.md)) stays on screen with its deltas. The timer
+follows the demo itself, so it stays right when you pause, change the speed or jump forward or
+back. Going back clears the splits the demo hasn't reached yet.
+
+- For your own demos the final time is the attempt's time. For a board run it is the demo's
+  length.
+- Splits come from the chamber's split triggers. A chamber whose splits need more than zones (a
+  button, a portal) shows the time and the final comparison, without splits.
+- A watched run is never saved: it doesn't count as an attempt, a PB or a gold.
+
 ## The playback bar
 
 While a demo plays, a bar at the bottom shows its title, the elapsed time and the length, with a

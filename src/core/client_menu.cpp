@@ -308,10 +308,15 @@ namespace p2sr {
 		require( m_demos_screen.install( demos_sources ), "the Demos screen couldn't start: the UI refused its document or data" );
 	}
 
-	// the controls learn the demo's title and length before it plays.
+	// the controls learn the demo's title and length before it plays, and
+	// the timer a challenge mode demo's run (#530).
 	bool Client::play_demo( const char* path, const char* title ) {
 		m_playback.set_demo( path, title );
-		return m_engine.play_demo( path );
+		const bool played = m_engine.play_demo( path );
+		if( played )
+			m_watched_run.watch( path );
+
+		return played;
 	}
 
 }

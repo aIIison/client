@@ -643,28 +643,6 @@ namespace p2sr::tests {
 			return kept && evicted && forgot && ready && fallback;
 		}
 
-		// a demo whose player walks 10 units along x per tick from the
-		// origin (the feet), on the floor, for 30 ticks.
-		std::string walking_demo( const char* map ) {
-			std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
-			for( std::int32_t tick = 0; tick < 30; ++tick )
-				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
-			add_frame( bytes, 7, 30 );
-			return std::string( bytes.begin( ), bytes.end( ) );
-		}
-
-		// the player's own split set for a map: a load start, then zones at x 100 and 200.
-		bool write_walk_set( const char* user_data, const char* map ) {
-			const std::string text = std::string{ R"({ "version": 1, "name": "Walk", "maps": [ ")" } + map +
-			                         R"(" ], "rules": [ { "name": "Start", "kind": "load", "action": "force_start" },)"
-			                         R"( { "name": "Door", "kind": "zone", "center": [ 100, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 },)"
-			                         R"( { "name": "Exit", "kind": "zone", "center": [ 200, 0, 0 ], "size": [ 20, 200, 64 ], "angle": 0 } ] })";
-			const std::string path = triggers::user_path( user_data, map );
-			std::error_code   error;
-			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
-			return write_file( path, text );
-		}
-
 		// Compare against this run: the run's demo downloads, is read and
 		// replayed on the worker, and the splits come back for the timer; the
 		// panel says whose and marks the row. the WR is a run of its own.
