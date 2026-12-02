@@ -54,7 +54,7 @@ namespace p2sr {
 		guard_sources.m_failed = []( void* context, const char* why ) {
 			static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "leaderboard guard: " } + why );
 		};
-		// on an OS without its signature (Linux until #342) it stays off,
+		// on an OS without its signature it stays off,
 		// which p2sr_status and the panel already say.
 		if( LeaderboardGuard::supported( ) )
 			m_leaderboard_guard.install( guard_sources );
