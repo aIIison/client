@@ -114,14 +114,19 @@ namespace p2sr {
 			const char* file = command.Arg( 1 );
 			console_print( g_client.m_demos_screen.play_file( file ) ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n", file );
 		} );
-		// p2sr_demo_verify <file>: a demo's verification stamps (#583), for
+		// p2sr_demo_verify [file]: a demo's verification stamps (#583), for
 		// development and the game tests; players see the summary on the
-		// Demos screen. a path that isn't absolute is in the demos folder.
-		client.m_engine.add_command( "p2sr_demo_verify", "Check a demo's checksum and print its verification data: p2sr_demo_verify <file>.", []( const sdk::CCommand& command ) {
+		// Demos screen. a path that isn't absolute is in the demos folder;
+		// without one, the newest recorded demo.
+		client.m_engine.add_command( "p2sr_demo_verify", "Check a demo's checksum and print its verification data: p2sr_demo_verify [file], the newest demo without one.", []( const sdk::CCommand& command ) {
 			const char* file = command.Arg( 1 );
+			demo_t      newest{ };
 			if( !file[ 0 ] ) {
-				console_print( "[p2sr] usage: p2sr_demo_verify <file>\n" );
-				return;
+				if( g_client.m_store.demos( nullptr, &newest, 1 ) != 1 ) {
+					console_print( "[p2sr] demo verify: no recorded demo\n" );
+					return;
+				}
+				file = newest.m_file;
 			}
 
 			const std::filesystem::path given = std::filesystem::u8path( file );

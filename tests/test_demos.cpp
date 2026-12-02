@@ -1073,7 +1073,7 @@ namespace p2sr::tests {
 			const bool left = !demos::run_file( "C:/P2/portal2/pak01_000.vpk" ) && !demos::run_file( "C:/P2/portal2_dlc1/pak01_000.vpk" ) &&
 			                  !demos::run_file( "C:/P2/portal2/maps/sp_a1_intro1.bsp" ) && !demos::run_file( "C:/P2/portal2/cfg/config.cfg" );
 
-			// found under the game folder's portal2* folders, with '/'.
+			// found under the game folder's portal2* folders, relative to it, with '/'.
 			const TempFolder folder{ "run_files" };
 			std::error_code  error;
 			fs::create_directories( fs::u8path( folder.file( "portal2/scripts/vscripts" ) ), error );
@@ -1081,9 +1081,7 @@ namespace p2sr::tests {
 			const bool written = write_file( folder.file( "portal2/scripts/vscripts/a.nut" ), "x" ) && write_file( folder.file( "portal2/pak01_dir.vpk" ), "x" ) &&
 			                     write_file( folder.file( "bin/b.nut" ), "x" ) && write_file( folder.file( "portal2/readme.txt" ), "x" );
 			const std::vector< std::string > files = demos::run_files( folder.path( ) );
-			std::string                      root  = folder.path( );
-			std::replace( root.begin( ), root.end( ), '\\', '/' );
-			const bool found = written && files.size( ) == 2 && files[ 0 ] == root + "/portal2/pak01_dir.vpk" && files[ 1 ] == root + "/portal2/scripts/vscripts/a.nut";
+			const bool                       found = written && files.size( ) == 2 && files[ 0 ] == "portal2/pak01_dir.vpk" && files[ 1 ] == "portal2/scripts/vscripts/a.nut";
 
 			if( !( picked && left && found ) )
 				std::printf( "  picked=%d left=%d found=%d (%u)\n", picked, left, found, static_cast< unsigned >( files.size( ) ) );

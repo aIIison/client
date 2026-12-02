@@ -287,8 +287,11 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **How found:** REA on the copy of `engine.dll`: the string search for "RecordDemoCustomData",
   its one xref, the containing procedure and its assembly (the `IsRecording` call, the table
   search and the `call [edx+0x38]` with three pushes).
-- **Confidence:** observed (static). **Status:** see "In the game" for the run that recorded
-  and read back a stamped demo.
+- **Evidence:** in the game (hidden run of `tests/game/demo_stamps.ps1`, Windows): a CM attempt
+  on `sp_a1_intro3` recorded the start stamps, two `cl_showpos` changes at ticks 18 and 24 and
+  the finish at tick 31, all read back by `p2sr_demo_verify` with a matching checksum. The game's
+  own player then played the demo to its end.
+- **Confidence:** observed (static and in the game). **Status:** verified in game (Windows).
 
 ## Windows: the server
 

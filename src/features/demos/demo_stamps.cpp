@@ -60,9 +60,11 @@ namespace p2sr::demos {
 			     entry.increment( error ) ) {
 				if( !entry->is_regular_file( error ) )
 					continue;
-				std::string path = entry->path( ).u8string( );
+				// relative to the game folder: a demo never carries where
+				// the player installed the game.
+				std::string path = entry->path( ).lexically_relative( root ).u8string( );
 				std::replace( path.begin( ), path.end( ), '\\', '/' );
-				if( run_file( path ) )
+				if( run_file( "/" + path ) )
 					files.push_back( std::move( path ) );
 			}
 			error.clear( );
@@ -164,7 +166,7 @@ namespace p2sr::demos {
 				if( m_stop )
 					return;
 				std::uint32_t sum{ };
-				if( file_crc32( path, sum ) )
+				if( file_crc32( ( fs::u8path( root ) / fs::u8path( path ) ).u8string( ), sum ) )
 					m_files.push_back( { std::move( path ), sum } );
 			}
 		}

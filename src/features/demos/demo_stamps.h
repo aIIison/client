@@ -76,7 +76,7 @@ namespace p2sr::demos {
 	// the game files a run's checksums cover, as SourceAutoRecord picks them
 	// (scripts, talker files, the DLC folders' VPKs past the two Valve
 	// shipped) plus the base game's and its DLCs' own VPK directories, which
-	// hold every stock map's CRC: absolute paths with '/', found under the
+	// hold every stock map's CRC: paths relative to it with '/', found under the
 	// game folder's portal2* and update folders. Reads the disk: a worker's.
 	std::vector< std::string > run_files( const std::string& game_root );
 
