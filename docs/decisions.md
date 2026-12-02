@@ -30,6 +30,15 @@ changes how the picture is drawn. `mat_viewportupscale` is no longer read. The I
 starts at 0.2, not 0, so the screen can't be made fully black. docs/re/display_adjustments.md;
 the Linux viewport patch is #510, handing the hooks to the fixes is #511.
 
+### 2026-12-02 · maintainer · Switching a modpack off never crashes the game
+**Decision:** taking a loaded modpack out (its switch on the Modpacks page) must leave the game
+running, in a map and in the menu, with the stock files back. Where it can't be done safely at
+that moment, it waits until it can.
+**Means:** [#488](https://github.com/aIIison/client/issues/488): the page's clicks run on the
+game thread (`modpacks/page_requests.h`), a change never applies while a load runs
+(`apply_wait`), and `tests/game/modpacks.cfg` switches the modpack off in a running map.
+`docs/re/modpacks.md`, "Switching a modpack off", says what was found.
+
 ### 2026-12-02 · maintainer · The stock cheated-run popup never shows
 **Decision:** the game's own dialog for a challenge mode run finished with cheats on must not
 appear; the client's run-finished panel already tells the player that cheats were on.

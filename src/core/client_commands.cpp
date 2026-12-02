@@ -194,6 +194,12 @@ namespace p2sr {
 			else
 				console_print( "[p2sr] modpacks: no modpack %s in the list, or no number of places\n", command.Arg( 1 ) );
 		} );
+		// the Modpacks page over whatever shows, for the game test that clicks
+		// its switch through p2sr_ui_probe (#488).
+		client.m_engine.add_command( "p2sr_modpacks_page", "Open the Modpacks page.", []( const sdk::CCommand& ) {
+			if( !g_client.m_ui.open( modpacks::ModpacksPage::screen_id ) )
+				console_print( "[p2sr] modpacks: the Modpacks page isn't there\n" );
+		} );
 		// p2sr_switch_robot: what the Switch robot bind runs (#401).
 		client.m_engine.add_command( coop::switch_command, "Solo Co-op: hand the controls to the other robot of a splitscreen coop game.", []( const sdk::CCommand& ) {
 			g_client.m_robot_switch.request( );

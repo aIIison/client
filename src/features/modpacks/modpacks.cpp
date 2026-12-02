@@ -309,9 +309,6 @@ namespace p2sr::modpacks {
 	}
 
 	bool Modpacks::try_apply( const game_state_t& state ) {
-		if( state.m_loading )
-			return false;
-
 		AssetMounts* mounts = m_sources.m_mounts( m_sources.m_context );
 		if( !mounts )
 			return false;
@@ -324,9 +321,12 @@ namespace p2sr::modpacks {
 		// model cache reads them when it needs them, the old header with new
 		// vertices.
 		const char* waiting{ };
-		switch( apply_wait( m_mounted, m_plan, m_changes, state.m_map[ 0 ] != '\0', mounts->models_reload( ) ) ) {
+		switch( apply_wait( m_mounted, m_plan, m_changes, state.m_loading, state.m_map[ 0 ] != '\0', mounts->models_reload( ) ) ) {
 		case wait_t::none:
 			break;
+		case wait_t::loading:
+			// says nothing: the change applies once the load is done.
+			return false;
 		case wait_t::streaming:
 			waiting = "Applies when you leave the map: a modpack's own VPK or its sounds can't come out while a map is loaded.";
 			break;
