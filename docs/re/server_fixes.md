@@ -212,3 +212,10 @@ rows as unavailable; `sp_a1_intro3` (single player) sends no heavy entity withou
 16383` each log their custom serial at the restart's removal; then with `prevent_ehm` on, the
 next restart logs slot 1 skipping 16384; then splitscreen coop on `mp_coop_doors` (this game
 hosts, so blue is local) logs a heavy entity sent without a PVS test.
+
+Linux (#556): the same script, one hidden run under Xvfb, passes with the same results: all four
+rows install, slot 0 and slot 1 log their custom serials (16384 and 16383) at the restart's
+removal, prevent_ehm logs slot 1 going to 16385, and the coop part logs a heavy entity sent
+without a PVS test. That also shows the handle arrives right through GCC's hidden pointer: each
+custom serial landed on the slot it was asked for. keep_steam_logon installs; as on Windows,
+seeing it take effect needs a real Steam failure.
