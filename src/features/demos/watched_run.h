@@ -59,8 +59,8 @@ namespace p2sr::demos {
 
 		// the demo at path is about to play: the timer watches it when it is
 		// a challenge mode run's demo, and its splits follow once read.
-		// false for any other demo, or one whose header can't be read; the
-		// timer then stays as it is.
+		// false for any other demo, or one whose header can't be read; a
+		// watch still running then ends.
 		bool watch( const char* path );
 
 		// waits until the splits are read and handed to the timer (tests).

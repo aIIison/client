@@ -81,8 +81,11 @@ namespace p2sr::demos {
 
 		demo_header_t     header{ };
 		const std::string name = index_name( path, m_sources.m_folder.c_str( ) );
-		if( !read_header( path, header ) || !challenge_mode_demo( header.m_map, name ) )
+		// another demo plays: whatever was watched ends.
+		if( !read_header( path, header ) || !challenge_mode_demo( header.m_map, name ) ) {
+			m_sources.m_timer->stop_watching( );
 			return false;
+		}
 
 		// one of the player's own demos: its attempt's time, from the index.
 		std::int32_t final_ticks = no_time;
@@ -146,7 +149,7 @@ namespace p2sr::demos {
 
 		char final_time[ 16 ];
 		timer::format_time( m_run.m_ticks, final_time, sizeof( final_time ), m_sources.m_timer->interval_per_tick( ) );
-		console_print( "[p2sr] demo: %s shows its run: %u splits, final %s, from %d ticks before the demo\n", m_map.c_str( ), static_cast< unsigned >( m_run.m_split_count ),
+		console_print( "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start\n", m_map.c_str( ), static_cast< unsigned >( m_run.m_split_count ),
 		               final_time, static_cast< int >( m_run.m_offset ) );
 	}
 
