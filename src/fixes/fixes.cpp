@@ -142,13 +142,9 @@ namespace p2sr {
 		require( m_hold_fov.install( m_modules, held_cvar_t::fov ), "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game puts it back to 90 on every load" );
 		require( m_hold_viewmodel_fov.install( m_modules, held_cvar_t::viewmodel_fov ),
 		         "hold_viewmodel_fov: the client's cl_viewmodelfov reset wasn't found on this build; cl_viewmodelfov still works, but the game puts it back to 50 on every load" );
-		// the coop HUD's two hooks (#335); no Linux signatures yet (#347).
-		const game::fixes_signatures_t& coop = game::portal2_fixes_signatures( );
-		require( m_hide_coop_score.install( m_modules ),
-		         coop.coop_score_should_draw ? "hide_coop_score: the coop score panel's draw test wasn't found on this build; the panel shows in coop"
-		                                     : "hide_coop_score: not ported to this OS yet (#347); the coop score panel shows in coop" );
-		require( m_hide_sar_chat.install( m_modules ), coop.chat_say_text2 ? "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat"
-		                                                                   : "hide_sar_chat: not ported to this OS yet (#347); SAR's sync lines show in chat" );
+		// the coop HUD's two hooks (#335, Linux #347).
+		require( m_hide_coop_score.install( m_modules ), "hide_coop_score: the coop score panel's draw test wasn't found on this build; the panel shows in coop" );
+		require( m_hide_sar_chat.install( m_modules ), "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat" );
 		// workshop maps don't download (#193, #382); no Linux signatures yet
 		// (#364). p2sr_status names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
