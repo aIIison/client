@@ -219,6 +219,9 @@ namespace p2sr::game {
 			// no_weapon_sway, no_viewmodel_shadow and fix_viewmodel (#546)
 			// aren't found in client.so and server.so yet (#552); they stay
 			// unavailable.
+			//
+			// send_heavy_entities, keep_steam_logon, prevent_ehm and custom_ehm
+			// (#547) wait for #556.
 			return signatures;
 		}
 
