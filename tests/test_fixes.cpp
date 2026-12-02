@@ -1426,15 +1426,13 @@ namespace p2sr::tests {
 		}
 
 		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
-		// in inputsystem.dll (docs/re/fixes.md; Linux has none yet, #565); the
+		// in inputsystem.dll and inputsystem.so (docs/re/fixes.md, #565); the
 		// wait it passes on; and the row: off by default, allowed in runs, a fix
 		// outside the performance group, and the Fixes section's "Don't sleep
 		// when unfocused" in the settings.
 		bool test_no_focus_sleep( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			if( ( game.input_system_interface == nullptr ) != ( game.sleep_until_input_slot == 0 ) )
-				return false;
-			if( game.input_system_interface && ( std::strcmp( game.input_system_interface, "InputSystemVersion001" ) != 0 || game.sleep_until_input_slot != 33 ) )
+			if( !game.input_system_interface || std::strcmp( game.input_system_interface, "InputSystemVersion001" ) != 0 || game.sleep_until_input_slot != 33 )
 				return false;
 
 			if( no_focus_sleep_time( false, 5 ) != 5 || no_focus_sleep_time( false, 0 ) != 0 || no_focus_sleep_time( false, -1 ) != -1 || no_focus_sleep_time( true, 5 ) != 0 ||

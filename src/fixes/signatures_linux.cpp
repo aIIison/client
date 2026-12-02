@@ -238,6 +238,12 @@ namespace p2sr::game {
 			signatures.xref_split_view_local_mask     = 19;
 			signatures.xref_split_view_remote_players = 28;
 
+			// no_focus_sleep (#563, #565): InputSystemVersion001's slot 33, as
+			// on Windows; it hands the wait to the launcher's SDL manager,
+			// which waits for SDL events that long.
+			signatures.input_system_interface = "InputSystemVersion001";
+			signatures.sleep_until_input_slot = 33;
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache. vgui_screen_fps
 			// is unavailable on every OS for now; xinput_throttle doesn't apply
@@ -249,9 +255,6 @@ namespace p2sr::game {
 			//
 			// send_heavy_entities, keep_steam_logon, prevent_ehm and custom_ehm
 			// (#547) wait for #556.
-			//
-			// no_focus_sleep (#563) has no SleepUntilInput slot here yet
-			// (#565); it stays unavailable.
 			return signatures;
 		}
 

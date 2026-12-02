@@ -79,7 +79,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `frame_queue_depth` | runs (#216) | GCC's layout (`gcc_layout`) and the ELF TLS slot; see "frame_queue_depth on Linux (#216)" |
 | `partner_view_fps` | runs (#541) | `split_view_player`, its two operands and `view_render_slots` / `view_render_slot_stride` below; the display hooks it needs are handed over on every OS (#511) |
 | `vgui_screen_fps` | unavailable on every OS | needs an in-memory atlas material (same reason on Windows) |
-| `no_focus_sleep` (not a performance row, #563) | not ported, #565 | `sleep_until_input_slot` below: inputsystem.so's slot isn't recorded yet |
+| `no_focus_sleep` (not a performance row, #563) | runs (#565) | `sleep_until_input_slot` below: slot 33, as on Windows |
 
 The rows not ported say so in `p2sr_status` with their issue: "not ported to this OS yet (#n)".
 
@@ -588,16 +588,16 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### input_system_interface, sleep_until_input_slot
 
-- **Module:** `bin/inputsystem.dll` (hash above); Linux: none yet, #565 (`bin/linux32/inputsystem.so` wasn't on this machine).
+- **Module:** `bin/inputsystem.dll` (hash above); Linux: `bin/linux32/inputsystem.so` (SHA-256 `68637105028c5444�`), with `bin/linux32/launcher.so` for the wait it hands on.
 - **Function:** `CInputSystem::SleepUntilInput( int max_sleep_ms )`, `0x10001310`: slot 33 of the input system's vtable `0x10018394`, the object `InputSystemVersion001` names.
 - **Used by:** `src/fixes/no_focus_sleep.cpp: NoFocusSleep::install` (#563), which replaces the slot and passes a wait of 0 while the row is on.
 - **Signature (Windows):** no byte signature: the interface `InputSystemVersion001` through inputsystem's `CreateInterface`, then vtable slot `sleep_until_input_slot` = 33. Install checks that the slot and its target are inside inputsystem.dll.
-- **Signature (Linux):** none yet, #565; the row says "not ported to this OS yet (#565)".
+- **Signature (Linux):** the same: `InputSystemVersion001`, slot 33 (#565). The vtable is `0x37638` (the constructor `0x11110` stores it first; the factory `0x104a0` is `mov eax, 0x517a0; ret`, the object `0xdae0` registers under `InputSystemVersion001`). Entry 33 is `0x104f0`: `mov eax, [esp+4]; mov eax, [eax+0x98c]; mov edx, [eax]; mov [esp+4], eax; jmp [edx+0x68]`, a tail call that swaps `this` for the launcher's SDL manager and leaves the wait where it is. `+0x98c` is set in slot 0 (`Connect`, `0x10b30`) from the factory's `SDLMgrInterface001`. In `launcher.so`, `CSDLMgr`'s vtable (`0x49a24`, after its typeinfo `0x49a10`, name `7CSDLMgr`) has `0x37180` at entry 26 (`0x49a8c`): `mov dword [esp+4], 0; jmp SDL_WaitEventTimeout`, so the wait is `SDL_WaitEventTimeout( nullptr, max_sleep_ms )`: still one int in milliseconds, cdecl with `this` first as every GCC member call. Entries 28 to 32 (`0x11ed0` clears the button state, `0x10970`/`0x10990` map codes to names, `0x109a0`/`0x109c0` names to codes) are ResetInputState through StringToAnalogCode, the order Windows has before slot 33.
 - **Matches:** n/a (a slot, not a scan).
 - **How found:** REA (Ghidra 12.1.2) on the hashed binary. The string `InputSystemVersion001` (`0x1001829c`) has one registration, `0x10016de0`: `push name; push 0x10001300; mov ecx, 0x1002557c; call` (the interface list). The factory `0x10001300` is `mov eax, 0x10021708; ret`, the global object. Its static initializer `0x10016dc0` calls the constructor `0x100036a0`, whose first store is the vtable: `mov dword [esi], 0x10018394`. Entry 33 (`0x10018418`) is `0x10001310`.
 - **Evidence:** REA `ev_75b5bd8e…` (string), `ev_5089a1a2…` (its references), `ev_f2f674c8…` (registration bytes), `ev_06bea92b…` (factory bytes), `ev_668d54c0…` (constructor), `ev_8bab30ce…` (vtable entries 32 to 35), `ev_d75e3092…` (the function), `ev_fda82455…` (its import). The function clamps a negative wait to `INFINITE` and calls `MsgWaitForMultipleObjects( 1, this + 0x3dc8, FALSE, wait, QS_ALLINPUT (0x4bf) )`, then `ret 4`: a thiscall with one int, the wait in milliseconds. SourceAutoRecord's offset table also names slot 33 (read for reference only).
 - **Confidence:** `observed` (static), and confirmed in game: `tests/game/no_focus_sleep.cfg` in a hidden, unfocused game on Windows went from 600 frames in 31.0 s (19 fps) with the row off to 600 frames in 2.0 s (299 fps, the frame cap) with it on.
-- **Status:** `verified on Windows`.
+- **Status:** `verified on Windows`; Linux: `observed` (static, IDA 9 on the install's binaries) and the hook confirmed in game. `CEngine::Frame` (`engine.so` `0x578eb0`, the one function with the VPROF name `CEngine::Frame`) starts with `if( !game->IsActiveApp( ) && ... ) g_pInputSystem->SleepUntilInput( 50 )`, through `[vtable + 0x84]` (slot 33). In a hidden Linux copy (WSL, Xvfb) whose X focus a helper kept on the root window, the hooked slot was called about 10,700 times in 34 s, each with a wait of 50, passed on while the row was off and 0 once it was on; the row lists `active`, not unavailable. The frame rate there didn't change (600 frames in 85.8 s off, 86.2 s on): `SDL_WaitEventTimeout` returned almost at once in that software-rendered copy, so it never slept long. A Linux machine with a GPU and a real window manager is still owed for the frame-rate half.
 - **Risks:** a game update that reorders the input system's virtuals moves the slot; the range checks keep a slot outside inputsystem.dll from being replaced, but a different function inside it would be. A changed interface version fails closed and is listed in `p2sr_status`.
 
 ### world_occluder_count
