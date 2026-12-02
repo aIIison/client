@@ -198,7 +198,13 @@ namespace p2sr {
 		// the fullgame timer is the autosplitter row: its category's rules
 		// start and end a run across maps, and it splits on map changes.
 		// load_removal is how it counts the time between maps.
-		require( feature_t::autosplitter, m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ), "autosplitter couldn't start: no room for its event listeners" );
+		// a chapter run's setups (#402) go to the server's player through the bridge.
+		fullgame::fullgame_sources_t fullgame_sources{ &m_events, &m_store, &m_config, nullptr };
+		fullgame_sources.m_give_setup = []( void* context, const fullgame::chapter_setup_t& setup, const char*& why ) {
+			return static_cast< Client* >( context )->m_engine.give_chapter_setup( setup.m_betsrighter, setup.m_fly, why );
+		};
+		fullgame_sources.m_give_context = this;
+		require( feature_t::autosplitter, m_fullgame.install( fullgame_sources ), "autosplitter couldn't start: no room for its event listeners" );
 		require( feature_t::load_removal, feature_available( feature_t::autosplitter ), "load_removal unavailable: the fullgame timer couldn't start" );
 	}
 
