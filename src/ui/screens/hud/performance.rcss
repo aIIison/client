@@ -1,0 +1,46 @@
+/* the performance overlay (#502), on top of the readouts' rows
+   (readout.rcss): narrow when it shows the frame rate alone, its values
+   wide enough for four digits so the panel holds still as they change, and
+   under them the graphs (ui/graph_element.h): each a header with its name
+   and its top, over a line in its colour on a faint baseline. */
+#hud-content.performance {
+	min-width: 0dp;
+}
+
+.performance .readout-value {
+	min-width: 40dp;
+}
+
+.perf-unit {
+	font-size: 12dp;
+}
+
+.perf-graphs {
+	display: flex;
+	flex-direction: column;
+	width: 240dp;
+	gap: 10dp;
+}
+
+.perf-graph {
+	display: flex;
+	flex-direction: column;
+	gap: 4dp;
+}
+
+.perf-graph-head {
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+	align-items: baseline;
+}
+
+.perf-scale {
+	font-size: 12dp;
+}
+
+graph {
+	display: block;
+	height: 44dp;
+	border-bottom: 1dp #FFFFFF1F;
+}

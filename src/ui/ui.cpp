@@ -208,6 +208,7 @@ namespace p2sr {
 		event.m_name       = name;
 		event.m_event      = callback;
 		event.m_pointer    = context;
+		event.m_generation = UiBackend::instance( ).model_generation( model );
 		UiBackend::instance( ).queue( std::move( event ) );
 
 		return true;

@@ -9,6 +9,7 @@
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_hud.h"
 #include "game_state.h"
+#include "graph_element.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
@@ -636,7 +637,7 @@ namespace p2sr::tests {
 			const bool          opened = rig.open( ) && rig.m_editor.showing( ) && rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( ) && rig.m_hud.split_count( ) == 3;
 			const std::uint32_t before = rig.m_measured.m_calls;
 			rig.frame( );
-			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == 9;
+			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == hud::Hud::element_count + 1;
 
 			rig.m_editor.done( );
 			const std::uint32_t after = rig.m_measured.m_calls;
@@ -1845,12 +1846,229 @@ namespace p2sr::tests {
 			return none && opened && previews && changed;
 		}
 
+		// the performance overlay's numbers (#502): the frame rate and frame
+		// time over the newest half second, the 1% low (the slowest 1% of
+		// frames, one at least) and the slowest and fastest frames over five
+		// seconds; nothing known without a frame; the ring keeps the newest.
+		bool test_perf_stats( ) {
+			hud::frame_ring_t frames;
+			const bool        empty = !hud::frame_stats( frames ).m_known;
+
+			// 4 ms frames: 250 FPS, 4.00 ms, every number the same.
+			for( int frame = 0; frame < 500; ++frame )
+				frames.push( 0.004f );
+			const hud::frame_stats_t steady = hud::frame_stats( frames );
+			const bool               even   = steady.m_known && near( steady.m_fps, 250.0f, 0.1f ) && near( steady.m_frame_ms, 4.0f, 0.001f ) && near( steady.m_low_fps, 250.0f, 0.1f ) &&
+			                  near( steady.m_min_fps, 250.0f, 0.1f ) && near( steady.m_max_fps, 250.0f, 0.1f );
+
+			// 990 frames of 4 ms and 10 of 20 ms (4.16 s, all in the window):
+			// the 1% low is the ten slow ones' rate, 50; min 50, max 250.
+			frames.clear( );
+			for( int frame = 0; frame < 1000; ++frame )
+				frames.push( frame % 100 == 50 ? 0.02f : 0.004f );
+			const hud::frame_stats_t hitches = hud::frame_stats( frames );
+			const bool               low     = near( hitches.m_low_fps, 50.0f, 0.01f ) && near( hitches.m_min_fps, 50.0f, 0.01f ) && near( hitches.m_max_fps, 250.0f, 0.1f );
+
+			// 150 frames: the 1% low is the slowest frame alone. a frame 6 s
+			// ago falls out of the 5 s window, and one 0.4 s ago is in the
+			// half second's average while one 0.6 s ago isn't.
+			frames.clear( );
+			frames.push( 0.5f );
+			for( int frame = 0; frame < 149; ++frame )
+				frames.push( 0.04f );
+			const hud::frame_stats_t window  = hud::frame_stats( frames );
+			const bool               windows = near( window.m_low_fps, 25.0f, 0.01f ) && near( window.m_min_fps, 25.0f, 0.01f ) && near( window.m_fps, 25.0f, 0.01f );
+			frames.clear( );
+			frames.push( 0.1f );
+			for( int frame = 0; frame < 10; ++frame )
+				frames.push( 0.04f );
+			const hud::frame_stats_t average = hud::frame_stats( frames );
+			const bool               half    = near( average.m_fps, 11.0f / 0.5f, 0.01f ) && near( average.m_frame_ms, 500.0f / 11.0f, 0.01f ) && near( average.m_min_fps, 10.0f, 0.01f );
+			frames.clear( );
+			for( int frame = 0; frame < 15; ++frame )
+				frames.push( 0.04f );
+			const bool crossing = near( hud::frame_stats( frames ).m_fps, 25.0f, 0.01f );
+
+			// the ring: the newest max_frames, the oldest dropped.
+			frames.clear( );
+			for( std::size_t frame = 0; frame < hud::max_frames + 10; ++frame )
+				frames.push( static_cast< float >( frame ) );
+			const bool ring = frames.count( ) == hud::max_frames && frames.newest( 0 ) == static_cast< float >( hud::max_frames + 9 ) &&
+			                  frames.newest( hud::max_frames - 1 ) == 10.0f;
+
+			if( !( empty && even && low && windows && half && crossing && ring ) )
+				std::printf( "empty=%d even=%d low=%d (%g %g %g) windows=%d half=%d (%g %g) crossing=%d ring=%d\n", empty, even, low, static_cast< double >( hitches.m_low_fps ),
+				             static_cast< double >( hitches.m_min_fps ), static_cast< double >( hitches.m_max_fps ), windows, half, static_cast< double >( average.m_fps ),
+				             static_cast< double >( average.m_frame_ms ), crossing, ring );
+			return empty && even && low && windows && half && crossing && ring;
+		}
+
+		// the graphs (#502): frames into columns of 1/30 s, a long frame
+		// filling each column it covers; a column's points as a fraction of
+		// the graph's top, the columns not there yet empty.
+		bool test_perf_graph( ) {
+			const bool points = graph_point( 0.0f ) == graph_lowest && graph_point( -1.0f ) == graph_lowest && graph_point( std::nanf( "" ) ) == graph_lowest &&
+			                    graph_point( 2.0f ) == static_cast< char >( graph_lowest + graph_levels - 1 ) && near( graph_fraction( graph_point( 0.5f ) ), 0.5f ) &&
+			                    near( graph_fraction( graph_point( 1.0f ) ), 1.0f, 0.0001f ) && graph_fraction( graph_no_point ) < 0.0f;
+
+			// a second at 60 FPS: 30 columns of two frames each.
+			hud::GraphColumns columns;
+			bool              completed = false;
+			for( int frame = 0; frame < 60; ++frame )
+				completed = columns.add( 1.0f / 60.0f ) || completed;
+			const bool second = completed && columns.columns( ).count( ) == 30 && near( columns.columns( ).newest( 0 ).m_slowest, 1.0f / 60.0f, 0.0001f );
+
+			// a 100 ms frame: three more columns, each with that frame.
+			columns.add( 0.1f );
+			const bool hitch = columns.columns( ).count( ) == 33 && near( columns.columns( ).newest( 0 ).m_slowest, 0.1f ) && near( columns.columns( ).newest( 2 ).m_slowest, 0.1f ) &&
+			                   near( columns.columns( ).newest( 3 ).m_slowest, 1.0f / 60.0f, 0.0001f );
+
+			// a 5 s graph (150 columns): 117 empty, then the 30 at 16.7 ms of
+			// a 20 ms top and the three at the top; the FPS graph at 120.
+			char frame_time[ hud::max_graph_columns + 1 ];
+			char fps[ hud::max_graph_columns + 1 ];
+			hud::graph_points( columns.columns( ), 150, hud::graph_kind_t::frame_time, 20.0f, frame_time, sizeof( frame_time ) );
+			hud::graph_points( columns.columns( ), 150, hud::graph_kind_t::fps, 120.0f, fps, sizeof( fps ) );
+			const bool drawn = std::strlen( frame_time ) == 150 && frame_time[ 116 ] == graph_no_point && near( graph_fraction( frame_time[ 117 ] ), 1000.0f / 60.0f / 20.0f ) &&
+			                   frame_time[ 149 ] == graph_point( 1.0f ) && near( graph_fraction( fps[ 117 ] ), 0.5f ) && near( graph_fraction( fps[ 149 ] ), 10.0f / 120.0f );
+
+			// a buffer too small for the length holds what fits.
+			char small[ 8 ];
+			hud::graph_points( columns.columns( ), 150, hud::graph_kind_t::frame_time, 20.0f, small, sizeof( small ) );
+			const bool capped = std::strlen( small ) == 7;
+
+			if( !( points && second && hitch && drawn && capped ) )
+				std::printf( "points=%d second=%d (%u) hitch=%d drawn=%d capped=%d\n", points, second, static_cast< unsigned >( columns.columns( ).count( ) ), hitch, drawn, capped );
+			return points && second && hitch && drawn && capped;
+		}
+
+		// the overlay is off in every layout by default, the frame rate its
+		// only part on, its graphs 5 s long with tops of 20 ms and 300 FPS.
+		bool test_perf_options( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			const std::size_t index    = rig.find( "performance" );
+			if( index >= registry.count( ) )
+				return false;
+
+			bool hidden = true;
+			for( std::size_t layout = 0; layout < hud::layout_count; ++layout )
+				hidden = hidden && !registry.placement( index, static_cast< hud::layout_id_t >( layout ) ).m_visible;
+
+			const hud::option_table_t  table  = registry.options( index );
+			const hud::option_values_t values = registry.values( index );
+			const auto                 value  = [ & ]( const char* id ) {
+                const std::size_t option = table.find( id );
+                return option < table.count( ) ? values[ option ] : -1;
+			};
+			const bool defaults = table.count( ) == hud::common_option_count + hud::max_element_options && value( "fps" ) == 1 && value( "frame_time" ) == 0 && value( "low" ) == 0 &&
+			                      value( "min_max" ) == 0 && value( "frame_graph" ) == 0 && value( "fps_graph" ) == 0 && value( "graph_length" ) == 5 && value( "graph_ms" ) == 20 &&
+			                      value( "graph_fps" ) == 300 && value( "title" ) == 0 && value( "labels" ) == 1 && value( "layout" ) == 0;
+
+			// the length takes 2 to 10 s; a change is saved with the layout.
+			const std::size_t length = table.find( "graph_length" );
+			const bool        saved  = registry.set_value( index, length, 10 ) && !registry.set_value( index, length, 11 ) && !registry.set_value( index, length, 1 ) &&
+			                   std::strstr( rig.m_config.text( rig.m_config.find( "hud.cm.performance" ) ), "graph_length=10" ) != nullptr;
+
+			if( !( hidden && defaults && saved ) )
+				std::printf( "hidden=%d defaults=%d saved=%d\n", hidden, defaults, saved );
+			return hidden && defaults && saved;
+		}
+
+		// off, the overlay costs nothing: no frame is recorded or formatted.
+		// on, the numbers are formatted four times a second at most and only
+		// when they read differently, a graph only while it shows, at most
+		// once per column; off again, nothing more.
+		bool test_perf_cost( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry&       registry    = rig.m_hud.registry( );
+			const hud::Performance& performance = rig.m_hud.performance( );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.settle( );
+			const auto frames = [ & ]( int count, float seconds ) {
+				for( int frame = 0; frame < count; ++frame )
+					rig.m_events.dispatch( frame_event_t{ 0, seconds, &rig.m_state } );
+			};
+
+			// off: a second of frames formats and pushes nothing.
+			std::uint64_t       pushes  = rig.m_hud.pushes( );
+			const std::uint64_t formats = performance.formats( );
+			frames( 100, 0.01f );
+			const bool off = rig.m_hud.pushes( ) == pushes && performance.formats( ) == formats;
+
+			// on: a second at 100 FPS formats the frame rate once on, then at
+			// each refresh it reads differently (once here: "100" from then).
+			const std::size_t index = rig.find( "performance" );
+			const bool        shown = registry.set_visible( index, true );
+			pushes                  = rig.m_hud.pushes( );
+			frames( 100, 0.01f );
+			const std::uint64_t first  = performance.formats( ) - formats;
+			const bool          on     = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 && first >= 1 && first <= 3 && rig.m_hud.pushes( ) - pushes == first;
+			const std::uint64_t steady = performance.formats( );
+			frames( 100, 0.01f );
+			const bool still = performance.formats( ) == steady && performance.text( hud::perf_value_t::frame_time )[ 0 ] == '\0';
+
+			// the frame time turned on: formatted at once, "10.00".
+			const hud::option_table_t table = registry.options( index );
+			const bool                part  = registry.set_value( index, table.find( "frame_time" ), 1 ) && std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0;
+
+			// the frame time graph: points at most once per column, 30 a second.
+			pushes           = rig.m_hud.pushes( );
+			const bool graph = registry.set_value( index, table.find( "frame_graph" ), 1 ) && std::strlen( performance.text( hud::perf_value_t::frame_graph ) ) == 150;
+			frames( 50, 0.02f );
+			const std::uint64_t graphed = rig.m_hud.pushes( ) - pushes;
+			const bool          drawn   = graph && graphed >= 25 && graphed <= 1 + 30 + 4 * 3 && performance.text( hud::perf_value_t::frame_graph )[ 149 ] == graph_point( 1.0f );
+
+			// off again: nothing.
+			const bool          hide   = registry.set_visible( index, false );
+			const std::uint64_t before = performance.formats( );
+			pushes                     = rig.m_hud.pushes( );
+			frames( 100, 0.005f );
+			const bool quiet = hide && rig.m_hud.pushes( ) == pushes && performance.formats( ) == before;
+
+			if( !( off && on && still && part && drawn && quiet ) )
+				std::printf( "off=%d on=%d (%s, %u formats) still=%d part=%d drawn=%d (%u pushes) quiet=%d\n", off, on, performance.text( hud::perf_value_t::fps ), static_cast< unsigned >( first ),
+				             still, part, drawn, static_cast< unsigned >( graphed ), quiet );
+			return off && on && still && part && drawn && quiet;
+		}
+
+		// the editor's preview works the overlay out, hidden or not, with
+		// every part, so each shows as soon as the player turns it on.
+		bool test_perf_preview( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			const bool opened = rig.open( );
+			for( int frame = 0; frame < 40; ++frame )
+				rig.m_events.dispatch( frame_event_t{ 0, 0.01f, &rig.m_state } );
+			const hud::Performance& performance = rig.m_hud.performance( );
+			const bool              parts       = std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 && std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0 &&
+			                   std::strcmp( performance.text( hud::perf_value_t::low ), "100" ) == 0 && std::strcmp( performance.text( hud::perf_value_t::max ), "100" ) == 0 &&
+			                   std::strlen( performance.text( hud::perf_value_t::fps_graph ) ) == 150;
+
+			if( !( opened && parts ) )
+				std::printf( "opened=%d parts=%d (%s %s)\n", opened, parts, performance.text( hud::perf_value_t::fps ), performance.text( hud::perf_value_t::frame_time ) );
+			return opened && parts;
+		}
+
 		constexpr test_t tests[]{
 		    { "watched_demo", test_watched_demo },
 		    { "readout_format", test_readout_format },
 		    { "readout_options", test_readout_options },
 		    { "readout_cost", test_readout_cost },
 		    { "readout_preview", test_readout_preview },
+		    { "perf_stats", test_perf_stats },
+		    { "perf_graph", test_perf_graph },
+		    { "perf_options", test_perf_options },
+		    { "perf_cost", test_perf_cost },
+		    { "perf_preview", test_perf_preview },
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
 		    { "held_keys", test_held_keys },
