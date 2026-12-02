@@ -261,8 +261,9 @@ namespace p2sr::tests {
 				return false;
 			// the boards install without asking anything (#102), and their
 			// row is allowed in run mode. modpacks, on by default, await
-			// approval (#415): off, so only the boards' row counts here.
-			if( !client.set_feature( feature_t::modpacks, 0 ) || !client.feature_active( feature_t::leaderboards ) || client.run_status( ) != run_status_t::allowed )
+			// approval (#415) but count only while one is mounted (#464):
+			// none is, so the run status stays allowed with their row on.
+			if( !client.feature_active( feature_t::modpacks ) || !client.feature_active( feature_t::leaderboards ) || client.run_status( ) != run_status_t::allowed )
 				return false;
 
 			counter_t modes;
@@ -329,8 +330,8 @@ namespace p2sr::tests {
 			Client client;
 			if( !client.startup( { temp.path( ), false, false } ) || !settings::FeatureSettings::listed( feature_t::newer_dxvk ) )
 				return false;
-			// modpacks (on by default, awaiting approval) off: only newer_dxvk counts here.
-			if( !client.set_feature( feature_t::modpacks, 0 ) || client.feature( feature_t::newer_dxvk ) != 0 || !client.feature_available( feature_t::newer_dxvk ) ||
+			// modpacks count only while one is mounted (#464): only newer_dxvk counts here.
+			if( client.feature( feature_t::newer_dxvk ) != 0 || !client.feature_available( feature_t::newer_dxvk ) ||
 			    client.run_status( ) != run_status_t::allowed )
 				return false;
 

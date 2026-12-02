@@ -380,7 +380,7 @@ namespace p2sr {
 	}
 
 	run_status_t Client::run_status( ) const noexcept {
-		return strictest_run_status( m_features, m_available, m_mode );
+		return run_mode::setup_run_status( m_mode, m_features, m_available, m_modpacks.mounted( ) );
 	}
 
 	// each feature member follows its row: one line per feature,

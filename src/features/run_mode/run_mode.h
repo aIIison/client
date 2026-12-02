@@ -39,6 +39,7 @@ namespace p2sr::run_mode {
 		plugins,
 		mods,
 		fixes,
+		modpacks,  // a modpack is mounted (#464)
 		count
 	};
 
@@ -66,16 +67,25 @@ namespace p2sr::run_mode {
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept;
 
 	// the reasons that keep an attempt from being saved or submitted. the
-	// performance fixes awaiting approval only show on the badge: they are
-	// part of the client, whose approval is a separate matter.
+	// performance fixes and the modpacks awaiting approval only show on the
+	// badge: they are part of the client, whose approval is a separate
+	// matter (#415).
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( 1u << static_cast< std::uint32_t >( reason_t::fixes ) );
+		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) | ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) );
 	}
 
 	// the badge for this mode, these feature values and installs, whether a
-	// native mod is loaded, and the game's settings. a pending_approval
-	// feature that is active makes it "Performance fixes: not verified".
-	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool unverified_mods, const game_setup_t& game ) noexcept;
+	// native mod is loaded, whether a modpack is mounted, and the game's
+	// settings. an active pending_approval feature makes it "Performance
+	// fixes: not verified", except the modpacks row: modpacks count only
+	// while one is mounted, with their own reason (#464).
+	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool unverified_mods, bool modpacks_mounted, const game_setup_t& game ) noexcept;
+
+	// the strictest run status of this setup, what Client::run_status( )
+	// gives: the feature table's, with the modpacks row counted only while a
+	// modpack is mounted, mounted ones counting even while the row waits to
+	// take them out.
+	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool modpacks_mounted ) noexcept;
 
 	// one sentence per reason, for p2sr_status and p2sr_mode.
 	const char* reason_text( reason_t reason ) noexcept;
@@ -134,6 +144,10 @@ namespace p2sr::run_mode {
 		// the server plugins loaded right now; map loads look again.
 		void set_plugins( bool loaded );
 
+		// whether a modpack is mounted right now; the client hands it in
+		// whenever the modpacks change.
+		void set_modpacks_mounted( bool mounted );
+
 		const badge_t& badge( ) const noexcept {
 			return m_badge;
 		}
@@ -165,6 +179,7 @@ namespace p2sr::run_mode {
 		feature_flags_t  m_available{ };
 		bool ( *m_unverified_mods )( void* context ){ };
 		void*        m_mods_context{ };
+		bool         m_modpacks{ };
 		game_setup_t m_game{ };
 		badge_t      m_badge{ };  // no text yet: the first update always hands one out
 

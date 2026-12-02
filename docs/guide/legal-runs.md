@@ -24,9 +24,10 @@ The badge sits at the top right of the menus and in the HUD's **Status chips**. 
 |---|---|
 | **Run · legal** | Nothing the client knows about is in the way |
 | **Run · fixes not verified** | Something the client does that verifiers haven't approved yet is on (see below) |
+| **Run · modpacks not verified** | A modpack is loaded; verifiers haven't approved modpacks yet |
 | **Run · unverified mods** | A native mod is loaded |
 | **Run · unverified plugins** | A server plugin such as SourceAutoRecord runs in the game |
-| **Run · unverified** | More than one of those, or the client can't read the game's `sv_cheats` or timescale and so can't vouch for the run |
+| **Run · unverified** | More than one of the reasons above, or the client can't read the game's `sv_cheats` or timescale and so can't vouch for the run |
 | **Run · not legal** | `sv_cheats` is on or the game's timescale isn't 1 |
 | **Practice** | You are in Practice mode |
 
@@ -38,8 +39,8 @@ The **run-finished panel** says "Saved" or "Not saved", with the reason. A run t
 is also held back from the game's own leaderboard upload, and the panel says "Not submitted to the
 boards".
 
-"Fixes not verified" does not stop an attempt counting. It only tells verifiers and you that part
-of the client is waiting for approval.
+"Fixes not verified" and "modpacks not verified" don't stop an attempt counting. They only tell
+verifiers and you that part of the client is waiting for approval.
 
 ## What is what
 
@@ -62,9 +63,13 @@ workshop downloads are paused while the client runs. None of these change gamepl
   verified.
 - **Newer DXVK** (same section): renders through a newer build of the game's graphics layer.
 - **Modpacks**: files mounted over the game's (see [Mods and modpacks](mods.md#modpacks)). Verifiers
-  haven't approved them, so the badge says not verified while they are on, and times still count.
+  haven't approved them, so while at least one modpack is loaded the badge says "modpacks not
+  verified" (or "unverified" next to another reason), and times still count. With none loaded,
+  modpacks don't touch the badge.
 
-On a stock setup these are on, so the badge normally reads **Run · fixes not verified**.
+On a stock setup the performance fixes and Newer DXVK are on, so the badge normally reads **Run ·
+fixes not verified**. To see **Run · legal**, turn off **All performance fixes** and **Newer DXVK**
+(it applies from the next start) and load no modpack.
 
 ### Practice only: off in Run mode
 

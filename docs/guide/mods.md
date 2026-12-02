@@ -56,8 +56,9 @@ On Linux, or for LiveSplit One, switch on **Use LiveSplit One** in the mod's set
 - A modpack that has a problem shows its error under its name. The page's notice says why modpacks
   are off, or what the last change did.
 
-Modpacks load in Run mode too. Verifiers haven't approved them yet, so the run badge says not
-verified while they are on, and your times still count.
+Modpacks load in Run mode too. Verifiers haven't approved them yet, so while at least one is
+loaded the run badge says "modpacks not verified", and your times still count. With none loaded
+the badge is unaffected.
 
 ## Safe mode
 

@@ -434,9 +434,11 @@ already played keeps its old version until a restart.").
 
 Modpacks change what the game shows, which can change what a runner sees (a see-through wall
 texture). #230 kept them to Practice mode; on 2026-12-01 the maintainer allowed them in runs (see
-the decisions log). The `modpacks` row is `pending_approval`: active in both modes, the run badge
-says not verified while it is on, and `run_mode::counting_reasons` leaves that reason out, so
-attempts still count, as with the performance fixes. Whether verifiers accept them, or only
+the decisions log). The `modpacks` row is `pending_approval` and active in both modes. The badge
+follows what is mounted, not the row (#464): while `Modpacks::mounted( )` is true it carries its
+own reason, "Modpack loaded: not verified" ("Run · modpacks not verified" alone), and with nothing
+mounted modpacks leave it alone. `run_mode::counting_reasons` leaves that reason out, so attempts
+still count, as with the performance fixes. Whether verifiers accept them, or only
 purely cosmetic content, is still their question.
 
 ## The VPK format
