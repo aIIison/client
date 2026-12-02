@@ -306,6 +306,7 @@ function Get-LoadCount([string]$from, [string]$to) {
 $restarts = [ordered]@{
     'on' = Get-LoadCount 'crosshair end' 'on'
     'edited' = Get-LoadCount 'edit' 'edited'
+    'edited again' = Get-LoadCount 'edit again' 'edited again'
     'model swapped' = Get-LoadCount 'model swap' 'model swapped'
     'unloaded' = Get-LoadCount 'unload' 'unloaded'
     'loaded again' = Get-LoadCount 'unloaded' 'loaded again'
@@ -316,8 +317,8 @@ $restarts = [ordered]@{
 Write-Host ('level loads: ' + (($restarts.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ', '))
 
 $checks = [ordered]@{
-    'each change applied in the map restarted the level once (#503)' = $restarts['on'] -eq 1 -and $restarts['edited'] -eq 1 -and $restarts['model swapped'] -eq 1 -and
-        $restarts['unloaded'] -eq 1 -and $restarts['loaded again'] -eq 1 -and $restarts['sound on'] -eq 1 -and $restarts['between the steps'] -eq 6
+    'each change applied in the map restarted the level once (#503)' = $restarts['on'] -eq 1 -and $restarts['edited'] -eq 1 -and $restarts['edited again'] -eq 1 -and $restarts['model swapped'] -eq 1 -and
+        $restarts['unloaded'] -eq 1 -and $restarts['loaded again'] -eq 1 -and $restarts['sound on'] -eq 1 -and $restarts['between the steps'] -eq 8
     'a change that waits for leaving the map, and the menu, restart nothing (#503)' = $restarts['sound waiting, then the menu'] -eq 0
     'edited: the page says the level restarted (#503)' = (Get-StepState 'edited') -match 'Restarted the level so every change shows\.'
     'a material was found under the crosshair' = $material -and $material -ne 'unknown'
