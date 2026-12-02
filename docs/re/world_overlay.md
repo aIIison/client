@@ -9,7 +9,7 @@ world. Format: [README](README.md).
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | image base `0x10000000` |
-| Linux | `portal2/bin/linux32/client.so` | n/a | not analysed: no Linux binaries on the machine that did this; port issue #446 |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c…` (full hash in [coop.md](coop.md)) | #446: IDA (idalib) on a copy out of a native Linux install under WSL; no names for these functions |
 
 Evidence bundle: `research/rea/client_dll_world_overlay_408.evidence.json`. REA's session was
 restarted during the work, so the bundle holds the records re-run at the end (the call site's
@@ -62,8 +62,27 @@ to DrawViewModels, and that call is where the overlay is drawn.
   with `xref_view_models_call = 31`: the `E8` of the call to DrawViewModels. Before it: the
   virtual call through `+0x90`, the call to the screen-space effects, and the bool built from
   the flags; after it, the call to post-processing.
-- **Signature (Linux):** none yet, port issue #446. Without it the overlay is drawn whole over
-  the picture, as before.
+- **Signature (Linux):** `client.so` (#446):
+  `8B 45 08 83 C4 10 8B 00 8B 80 94 00 00 00 3D ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 EC 08 53 FF 75 08 E8 ? ? ? ? 8B 45 18 83 C4 0C 83 E0 01 50 53 FF 75 08 E8 ? ? ? ? 59 FF 75 08 E8`
+  with `xref_view_models_call = 68`. One match, at `0xda6948`; the call is at `0xda698c` and its
+  target is `0xda2090`.
+  - RenderView is `0xda6230`, slot 6 of `CViewRender`'s vtable (docs/re/fixes.md,
+    `vmt_render_view`). It opens the `CViewRender::RenderView` VProf scope and, further on,
+    `VGui_DrawHud`.
+  - The order is the same as on Windows:
+    1. the virtual call at `this+0x94` (one slot later, from GCC's two destructors). GCC inlined
+       its default body, guarded by `cmp eax, 0xd98ab0`;
+    2. the screen-space effects, `0xda17a0( this, view )`;
+    3. DrawViewModels, `0xda2090( this, view, flags & 1 )`, all three on the stack. The flags
+       are RenderView's fifth argument (`[ebp+0x18]`);
+    4. the post-processing, `0xda18d0( this )`, and the screen overlays.
+  - `0xda2090` is DrawViewModels:
+    - it opens the `CViewRender::DrawViewModel` VProf scope;
+    - it keeps only renderables that cast to `C_BaseViewModel` (`__dynamic_cast` from
+      `IClientRenderable`);
+    - it either sets the render context's depth range to 0 to 0.1 (`+0x2c`) or clears the depth
+      (`+0x30`), as on Windows.
+  - The hook (`P2SR_THISCALL_HOOK`) takes `this` first on the stack, which is how GCC passes it.
 - **Matches:** exactly one in the analysed `client.dll` (file offset `0x1f1e71`, VA
   `0x101f2a71`), counted with a byte scan of the copy and the hit opened in REA.
 - **How found:** the string `VGui_DrawHud` (search_strings) leads to its one user, RenderView;
@@ -77,7 +96,10 @@ to DrawViewModels, and that call is where the overlay is drawn.
   `ev_7af7bb7d1d54` and `ev_142fbd9b543b`; bytes at DrawViewModels `ev_41ce2524a597`; bytes
   near the letterbox call `ev_ef3b2ae1bc50` and at `0x101cc3f0` `ev_b95bd1b29387`.
 - **Confidence:** observed.
-- **Status:** verified in game (Windows).
+- **Status:** verified in game on Windows, and on Linux (#446, 2026-12-01: a hidden copy under
+  WSL, a virtual X display, `-ip 127.0.0.1`, the first part of `tests/game/world_overlay.cfg`).
+  `p2sr_status` showed `world overlay  against the scene's depth (110 frames drawn so, 0 whole)`,
+  and `overlay_hidden` shows the zones behind the wall dimmed and dashed.
 - **Risks:** a game update that moves the call or changes the bytes around it: the scan finds
   nothing, or the call's target is outside the client, and the overlay is drawn whole, with
   the reason in `p2sr_status`. The patch checks the call's five bytes before writing.
@@ -94,6 +116,21 @@ to DrawViewModels, and that call is where the overlay is drawn.
   0 at the near plane and 1 at the far one: zones in view pass `LESSEQUAL`, the parts behind
   walls fail it. The UI checks the size and that the viewport covers it (one full-screen view)
   and otherwise draws the overlay whole.
+- **Linux (#446):** read in `materialsystem.so` (`b3926e4624570bac…`, the copy in [renderer.md](renderer.md)'s
+  table, IDA):
+  - `GetCallQueue` is the same slot (142) in `_ZTV23CMatQueuedRenderContext` (`0x11f3e0`): `0x65d50`,
+    `mov eax, [esp+4]; add eax, 0x29c; ret`. Its constructor stores the
+    `CCallQueueExternal` vtable (`0x119794`) at `+0x29c`.
+  - `_ZTV17CMatRenderContext` and `_ZTV21CMatNullRenderContext` hold `0x63da0` there:
+    `xor eax, eax; ret`, encoded `31 C0 C3` (MSVC's is `33 C0 C3`). `CallQueueKnown` accepts
+    both encodings of each getter.
+  - `QueueFunctor` is slot 0 of the external queue (`0x4dc90`). It wraps the functor, AddRefs
+    it (slot 0) and Releases the caller's reference (slot 1, a tail jump), as on Windows. The
+    wrapper's `operator()` (`0x4d870`) calls the functor through a member function pointer
+    stored as `0x11`: a virtual call at vtable offset `0x10`, slot 4. A Linux `CFunctor`'s
+    vtable (`_ZTV15CMemberFunctor0…`, `0x11f914`) has AddRef, Release, two destructors and
+    then `operator()`. So `engine/functor.h` puts `RunAfterDestructors` in slot 4; it
+    forwards to `Run`, which stays in slot 3 for Windows.
 - **Status:** verified in game on Windows at 1280x720 with the test run's default video
   settings (whether their depth was multisampled wasn't checked). Split screen falls back to
   the whole overlay by the code's checks; it wasn't run in game.

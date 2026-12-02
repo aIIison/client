@@ -1,10 +1,13 @@
 #include "config.h"
+#include "coop_lobby/progress_reset.h"
+#include "fullgame/fullgame.h"
 #include "restart/restart.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "timer/timer.h"
 
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -123,9 +126,158 @@ namespace p2sr::tests {
 			return rig.m_restart.auto_restarts( ) == 1 && rig.m_commands.size( ) == 3;
 		}
 
+		// #400: what the key does where. a chamber restarts as before; out
+		// of challenge mode each start kind of the fullgame category starts
+		// again; a coop guest does nothing; a coop category needs the host;
+		// Solo Co-op not yet; without a fullgame timer only chambers restart.
+		bool test_reset_plans( ) {
+			const auto* full    = fullgame::find_category( "sp", false );
+			const auto* chapter = fullgame::find_category( "sp_ch2", false );
+			const auto* amc     = fullgame::find_category( "coop_amc", false );
+			const auto* solo    = fullgame::find_category( "solo", true );
+			const auto* fresh   = fullgame::find_start_choice( "new_game" );
+			const auto* vault   = fullgame::find_start_choice( "vault" );
+			const auto* ride    = fullgame::find_start_choice( "container_ride" );
+			if( !full || !chapter || !amc || !solo || !fresh || !vault || !ride )
+				return false;
+
+			const auto is = []( const reset_plan_t& plan, reset_kind_t kind, const char* target ) {
+				return plan.m_kind == kind && ( target ? plan.m_target && std::string{ plan.m_target } == target : !plan.m_target );
+			};
+			game_state_t chamber{ };
+			copy_text( chamber.m_map, "sp_a1_intro3" );
+			chamber.m_challenge_mode = true;
+			bool ok                  = is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "restart_level" ) && is( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::chamber, "restart_level" );
+			chamber.m_coop_role      = coop_role_t::host;
+			ok                       = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::chamber, "mp_restart_level" );
+			chamber.m_coop_role      = coop_role_t::guest;
+			ok                       = ok && is( plan_reset( chamber, full, fresh ), reset_kind_t::unavailable, nullptr );
+
+			game_state_t level{ };
+			copy_text( level.m_map, "sp_a2_laser_stairs" );
+			ok = ok && is( plan_reset( level, nullptr, nullptr ), reset_kind_t::unavailable, nullptr );
+			ok = ok && is( plan_reset( level, full, fresh ), reset_kind_t::start_map, fullgame::start_plan( *full, *fresh ).m_map );
+			ok = ok && is( plan_reset( level, full, vault ), reset_kind_t::load_save, "p2sr_vault" );
+			ok = ok && is( plan_reset( level, full, ride ), reset_kind_t::load_save, "p2sr_containerride" );
+			// a chapter starts on its first map, whatever the start choice.
+			ok = ok && is( plan_reset( level, chapter, vault ), reset_kind_t::start_map, "sp_a2_laser_intro" );
+			// in the menu too: the category starts.
+			const game_state_t menu{ };
+			ok = ok && is( plan_reset( menu, chapter, fresh ), reset_kind_t::start_map, "sp_a2_laser_intro" );
+
+			// coop: the host restarts both, a guest is told, alone it can't.
+			game_state_t coop{ };
+			copy_text( coop.m_map, "mp_coop_doors" );
+			ok                       = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::unavailable, nullptr );
+			coop.m_coop_role         = coop_role_t::host;
+			ok                       = ok && is( plan_reset( coop, amc, fresh ), reset_kind_t::coop_map, fullgame::start_plan( *amc, *fresh ).m_map );
+			ok                       = ok && is( plan_reset( coop, solo, fresh ), reset_kind_t::unavailable, nullptr );
+			coop.m_coop_role         = coop_role_t::guest;
+			const reset_plan_t guest = plan_reset( coop, amc, fresh );
+			return ok && is( guest, reset_kind_t::unavailable, nullptr ) && guest.m_why && std::strstr( guest.m_why, "host" );
+		}
+
+		// the parts the fullgame reset needs, with what it does collected.
+		struct reset_rig_t {
+			Events                     m_events;
+			Store                      m_store;
+			Config                     m_config;
+			timer::Timer               m_timer;
+			fullgame::Timer            m_fullgame;
+			Restart                    m_restart;
+			game_state_t               m_state{ };
+			std::vector< std::string > m_commands;
+			std::vector< std::string > m_started;
+			std::vector< std::string > m_loaded;
+			bool                       m_save_there{ true };
+			std::uint32_t              m_resets{ };
+
+			bool install( const char* folder ) {
+				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				restart_sources_t sources{ &m_events,
+				                           &m_config,
+				                           &m_timer,
+				                           &m_state,
+				                           []( void* context, const char* command ) {
+					                           static_cast< reset_rig_t* >( context )->m_commands.emplace_back( command );
+					                           return true;
+				                           },
+				                           this,
+				                           nullptr,
+				                           nullptr };
+				sources.m_fullgame = &m_fullgame;
+				sources.m_reset    = { []( void* context, const char* save ) {
+                                       auto& rig = *static_cast< reset_rig_t* >( context );
+                                       if( !rig.m_save_there )
+                                           return false;
+                                       rig.m_loaded.emplace_back( save );
+                                       return true;
+                                   },
+				                       []( void* context, const char* map ) {
+                                        static_cast< reset_rig_t* >( context )->m_started.emplace_back( map );
+                                        return true;
+                                    },
+				                       this };
+				return m_store.open( folder ) && m_config.load( folder ) && m_timer.install( { &m_events, &m_store, nullptr } ) &&
+				       m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } ) && m_restart.install( sources ) &&
+				       m_events.add_listener< timer_reset_event_t >(
+				           []( void* context, const timer_reset_event_t& event ) {
+					           if( event.m_timer == timer_kind_t::fullgame )
+						           ++static_cast< reset_rig_t* >( context )->m_resets;
+				           },
+				           this );
+			}
+		};
+
+		// #400: the key out of challenge mode ends the fullgame run as a
+		// reset and starts the category again; a coop host resets progress
+		// first; a missing run save starts nothing; a guest does nothing.
+		bool test_fullgame_reset( ) {
+			const TempFolder folder{ "restart_fullgame" };
+			reset_rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			// a chapter 2 run going: the key ends it and starts its first map.
+			copy_text( rig.m_state.m_map, "sp_a2_laser_stairs" );
+			if( !rig.m_fullgame.set_category( "sp_ch2", false ) )
+				return false;
+			rig.m_fullgame.set_enabled( true );
+			rig.m_fullgame.start( 100 );
+			if( rig.m_fullgame.state( ) != timer::timer_state_t::running || !rig.m_restart.request( ) )
+				return false;
+			const bool chapter = rig.m_fullgame.state( ) == timer::timer_state_t::idle && rig.m_resets == 1 && rig.m_started == std::vector< std::string >{ "sp_a2_laser_intro" } &&
+			                     rig.m_commands.empty( );
+
+			// the full game from the Vault save: it loads again; without the
+			// save nothing starts.
+			rig.m_fullgame.set_category( "sp", false );
+			rig.m_fullgame.set_start_choice( "vault" );
+			const bool vault   = rig.m_restart.request( ) && rig.m_loaded == std::vector< std::string >{ "p2sr_vault" };
+			rig.m_save_there   = false;
+			const bool missing = !rig.m_restart.request( ) && rig.m_loaded.size( ) == 1;
+
+			// a coop host: progress resets for both, then the course starts.
+			copy_text( rig.m_state.m_map, "mp_coop_doors" );
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_fullgame.set_category( "coop_c1", false );
+			std::vector< std::string > reset_commands;
+			for( const char* command : coop_lobby::reset_progress_commands )
+				reset_commands.emplace_back( command );
+			const bool host = rig.m_restart.request( ) && rig.m_commands == reset_commands && rig.m_started.back( ) == "mp_coop_doors";
+
+			// a guest does nothing.
+			rig.m_state.m_coop_role  = coop_role_t::guest;
+			const std::size_t before = rig.m_started.size( );
+			const bool        guest  = !rig.m_restart.request( ) && rig.m_started.size( ) == before && rig.m_commands.size( ) == reset_commands.size( );
+			return chapter && vault && missing && host && guest;
+		}
+
 		constexpr test_t tests[]{
 		    { "restart behind pace", test_behind_pace },
 		    { "restart requests", test_restart },
+		    { "restart reset plans", test_reset_plans },
+		    { "restart fullgame reset", test_fullgame_reset },
 		};
 	}
 

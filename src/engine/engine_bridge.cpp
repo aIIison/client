@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <limits>
 
 namespace p2sr {
 	EngineBridge* EngineBridge::m_instance{ };
@@ -888,6 +889,38 @@ namespace p2sr {
 			read_map_entity( layout, entity, map, outputs, entities );
 		}
 
+		return true;
+	}
+
+	bool EngineBridge::give_chapter_setup( bool betsrighter, bool fly, const char*& why ) {
+		const game::engine_signatures_t* names = m_signatures;
+		if( !names || names->base_entity_get_data_desc_map_slot == 0 || names->type_description_size == 0 ) {
+			why = "the server's entity fields aren't known on this build";
+			return false;
+		}
+		void* player = m_server_active ? player_entity( 0 ) : nullptr;
+		if( !player ) {
+			why = "no player on this game's server";
+			return false;
+		}
+
+		const entity_layout_t layout{ names->entity_class_name, names->entity_target_name, names->entity_abs_origin, names->entity_abs_angles,
+		                              names->entity_collision_mins, names->entity_collision_maxs, names->type_description_size, names->type_description_map };
+		const void*           map     = call_virtual< const void* >( player, names->base_entity_get_data_desc_map_slot );
+		const std::ptrdiff_t  damage  = betsrighter ? field_offset( layout, map, "m_takedamage", data_map::field_character ) : 0;
+		const std::ptrdiff_t  gravity = fly ? field_offset( layout, map, "m_flGravity", data_map::field_float ) : 0;
+		if( damage < 0 || gravity < 0 ) {
+			why = "the player's m_takedamage or m_flGravity wasn't found";
+			return false;
+		}
+
+		auto* entity = static_cast< std::uint8_t* >( player );
+		if( betsrighter )
+			entity[ damage ] = 0;
+		if( fly ) {
+			const float smallest = std::numeric_limits< float >::min( );
+			std::memcpy( entity + gravity, &smallest, sizeof( smallest ) );
+		}
 		return true;
 	}
 

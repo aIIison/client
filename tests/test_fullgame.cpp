@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -914,7 +915,90 @@ namespace p2sr::tests {
 			return started && counted && said && followed && held && still && split;
 		}
 
+		// #402: which chapters get which setups, and the store key of each
+		// variant.
+		bool test_chapter_setups( ) {
+			const auto find = []( const char* id ) {
+				return fullgame::find_category( id, true );
+			};
+			const auto is = []( const fullgame::chapter_setup_t& setup, bool bets, bool fly ) {
+				return setup.m_betsrighter == bets && setup.m_fly == fly;
+			};
+			bool chapters = true;
+			for( const char* id : { "sp_ch2", "sp_ch3", "sp_ch4", "sp_ch5", "sp_ch6", "sp_ch7", "sp_ch8", "sp_sla_ch2" } )
+				chapters = chapters && find( id ) && is( fullgame::chapter_setup( *find( id ), true, true ), true, false );
+			const bool nine = is( fullgame::chapter_setup( *find( "sp_ch9" ), true, true ), true, true ) && is( fullgame::chapter_setup( *find( "sp_ch9" ), false, true ), false, true );
+			const bool none = is( fullgame::chapter_setup( *find( "sp" ), true, true ), false, false ) && is( fullgame::chapter_setup( *find( "sp_ch1" ), true, true ), false, false ) &&
+			                  is( fullgame::chapter_setup( *find( "coop_c1" ), true, true ), false, false ) && is( fullgame::chapter_setup( *find( "sp_ch3" ), false, false ), false, false );
+			char plain[ max_store_category ]{ };
+			char bets[ max_store_category ]{ };
+			char both[ max_store_category ]{ };
+			fullgame::store_category( *find( "sp_ch3" ), plain, sizeof( plain ) );
+			fullgame::store_category( *find( "sp_ch3" ), bets, sizeof( bets ), { true, false } );
+			fullgame::store_category( *find( "sp_ch9" ), both, sizeof( both ), { true, true } );
+			const bool keys = std::strcmp( plain, "fullgame:sp_ch3" ) == 0 && std::strcmp( bets, "fullgame:sp_ch3_bets" ) == 0 && std::strcmp( both, "fullgame:sp_ch9_bets_fly" ) == 0;
+			return chapters && nine && none && keys;
+		}
+
+		// #402: the setups go to the player when the chapter's first map's
+		// level starts with no run going, once per load, never mid-run and
+		// never in a full game run; the run is stored under its variant.
+		bool test_chapter_setup_timer( ) {
+			const TempFolder folder{ "fullgame_setups" };
+			Config           config;
+			struct given_t {
+				std::vector< fullgame::chapter_setup_t > m_setups;
+			} given;
+			rig_t rig;
+			if( !config.load( folder.path( ) ) || !rig.m_store.open( folder.path( ) ) )
+				return false;
+			fullgame::fullgame_sources_t sources{ &rig.m_events, &rig.m_store, &config, &rig_t::fixed_clock };
+			sources.m_give_setup = []( void* context, const fullgame::chapter_setup_t& setup, const char*& ) {
+				static_cast< given_t* >( context )->m_setups.push_back( setup );
+				return true;
+			};
+			sources.m_give_context          = &given;
+			rig.m_state.m_interval_per_tick = 1.0f / 60.0f;
+			if( !rig.m_timer.install( sources ) || !config.set_text( config.find( fullgame::category_setting ), "sp_ch3" ) )
+				return false;
+			rig.m_timer.set_enabled( true );
+
+			// the chapter's first map: given once, when the player spawns there
+			// (a tick after the level starts, which sets its damage afresh).
+			rig.load( "sp_a2_sphere_peek", 100 );
+			const bool waits = given.m_setups.empty( );
+			rig.m_events.dispatch( player_spawn_event_t{ 0, 101 } );
+			rig.m_events.dispatch( player_spawn_event_t{ 0, 102 } );
+			const bool first = waits && given.m_setups.size( ) == 1 && given.m_setups[ 0 ].m_betsrighter && !given.m_setups[ 0 ].m_fly;
+			rig.m_timer.start( 100 );
+			// a death in a running run reloads the map: nothing more.
+			rig.load( "sp_a2_sphere_peek", 400 );
+			rig.m_events.dispatch( player_spawn_event_t{ 0, 401 } );
+			rig.load( "sp_a2_ricochet", 900 );
+			const bool once = given.m_setups.size( ) == 1 && rig.m_timer.run_setup( ).m_betsrighter;
+
+			// the stored attempt carries the variant.
+			rig.m_timer.reset_run( );
+			chamber_stats_t stats{ };
+			const bool      stored = rig.flush( folder.path( ) ) && rig.m_store.chamber( "sp_a2_sphere_peek", "fullgame:sp_ch3_bets", stats ) && stats.m_attempts == 1;
+
+			// switched off: nothing is given, and the next run is the plain one.
+			config.set_toggle( config.find( fullgame::betsrighter_setting ), false );
+			rig.load( "sp_a2_sphere_peek", 1200 );
+			rig.m_events.dispatch( player_spawn_event_t{ 0, 1201 } );
+			const bool off = given.m_setups.size( ) == 1 && !rig.m_timer.setup( ).any( );
+
+			// a full game run never gets them.
+			config.set_toggle( config.find( fullgame::betsrighter_setting ), true );
+			config.set_text( config.find( fullgame::category_setting ), "sp" );
+			rig.load( "sp_a1_intro1", 1500 );
+			rig.m_events.dispatch( player_spawn_event_t{ 0, 1501 } );
+			return first && once && stored && off && given.m_setups.size( ) == 1;
+		}
+
 		constexpr test_t tests[]{
+		    { "fullgame chapter setups", test_chapter_setups },
+		    { "fullgame chapter setup timer", test_chapter_setup_timer },
 		    { "fullgame names", test_fullgame_names },
 		    { "fullgame coop rules", test_fullgame_coop_rules },
 		    { "fullgame coop course start", test_fullgame_coop_course_start },

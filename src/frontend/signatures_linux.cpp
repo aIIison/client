@@ -73,6 +73,12 @@ namespace p2sr::game {
 			signatures.steam_callback_run_result_slot = 1;
 			signatures.steam_callback_size_slot       = 2;
 
+			// the leaderboard guard (#342, docs/re/frontend.md): the function
+			// that logs "PlayerLocal::UpdateLeaderboardData for %s ...", in
+			// PlayerLocal's vtable slot 8 as on Windows.
+			signatures.player_local_update_leaderboard =
+			    "55 89 E5 57 56 53 83 EC 1C 8B 4D 08 8B 5D 0C 8B 01 89 4D DC 8B 40 08 3D ? ? ? ? 0F 85 ? ? ? ? 8D 41 14 83 EC 08 50 68 ? ? ? ? E8 ? ? ? ? 89 1C 24 E8";
+
 			// the console's takeover (#287, docs/re/console.md): one slot later
 			// than on Windows in both interfaces, after GCC's destructor pair.
 			signatures.engine_vgui_show_console_slot = 17;
