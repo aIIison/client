@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model_reload.h"
+#include "sound_reload.h"
 
 #include <cstddef>
 #include <string>
@@ -41,7 +42,10 @@ namespace p2sr {
 		// false, with nothing changed, when an interface is missing or a slot
 		// is unknown on this OS. the model reload is optional: without the
 		// console or its command, models_reload( ) is false.
-		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar, const game::engine_signatures_t& signatures );
+		// the sound reload is optional too: without the sound globals,
+		// sounds_reload( ) is false.
+		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar, const Module& engine,
+		              const game::engine_signatures_t& signatures );
 
 		// unmounts every VPK it mounted, while the file system is still
 		// loaded (the bridge's remove_hooks); safe to call twice. it isn't
@@ -94,6 +98,17 @@ namespace p2sr {
 		// "Models"). after settle( ), in the same frame; false without it.
 		bool reload_models( );
 
+		// changed sounds the engine had loaded are read again when they next
+		// play: the sound reload was found on this OS (#459).
+		bool sounds_reload( ) const noexcept {
+			return m_sounds.installed( );
+		}
+
+		// every loaded sound whose file contains( "sound/<path>" ) is true
+		// for, but those a channel plays (docs/re/modpacks.md "Sounds").
+		// only when no map is loaded, never in the frame a map was left.
+		SoundReload::result_t reload_sounds( contains_fn_t contains, void* context );
+
 	private:
 		sdk::IFileSystem*          m_file_system{ };
 		sdk::IMaterialSystem*      m_material_system{ };
@@ -102,6 +117,7 @@ namespace p2sr {
 		std::size_t                m_finish_reads_slot{ };
 		std::size_t                m_reload_files_slot{ };
 		ModelReload                m_models;
+		SoundReload                m_sounds;
 		std::vector< std::string > m_mounted;  // what remove( ) takes out
 	};
 

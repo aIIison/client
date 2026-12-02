@@ -89,9 +89,15 @@ namespace p2sr::modpacks {
 			return m_packs;
 		}
 
-		// a scan runs or a change waits to be applied.
+		// frames in a row with no map loaded before a played sound that
+		// changed is dropped (#459): never in the frame a map was left, when
+		// the level's shutdown may still hold it.
+		static constexpr std::uint32_t sound_drop_frames{ 30 };
+
+		// a scan runs, a change waits to be applied, or changed sounds wait
+		// to be dropped.
 		bool busy( ) const noexcept {
-			return m_scanning || m_plan_pending;
+			return m_scanning || m_plan_pending || !m_sounds_pending.empty( );
 		}
 
 		// what happened last, for the page: "Reloaded 3 files." and so on.
@@ -113,6 +119,10 @@ namespace p2sr::modpacks {
 		// apply_wait says so.
 		bool try_apply( const game_state_t& state );
 		void apply( AssetMounts& mounts );
+		// drops the pending changed sounds once no map has been loaded for
+		// sound_drop_frames frames (docs/re/modpacks.md "Sounds"). true when
+		// it ran.
+		bool try_drop_sounds( const game_state_t& state );
 		// what the engine should have next, and what that changes.
 		void set_plan( std::vector< mount_t > plan );
 		void save_order( );
@@ -123,9 +133,11 @@ namespace p2sr::modpacks {
 		setting_id_t                m_order_setting{ invalid_setting };
 		std::vector< pack_order_t > m_order;
 		std::vector< pack_info_t >  m_packs;
-		std::vector< mount_t >      m_mounted;  // what the engine has, first wins
-		std::vector< mount_t >      m_plan;     // what it should have
-		changes_t                   m_changes;  // what the plan changes
+		std::vector< mount_t >      m_mounted;         // what the engine has, first wins
+		std::vector< mount_t >      m_plan;            // what it should have
+		changes_t                   m_changes;         // what the plan changes
+		std::vector< std::string >  m_sounds_pending;  // changed sounds to drop, sorted
+		std::uint32_t               m_menu_frames{ };  // frames in a row with no map loaded
 		std::uint32_t               m_generation{ };
 		std::string                 m_state;
 		bool                        m_installed{ };

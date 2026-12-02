@@ -32,7 +32,7 @@ namespace p2sr::modpacks {
 
 		// what a change did, for the page and p2sr_modpacks: what reloaded in
 		// the running map, and when the rest changes.
-		std::string change_text( const changes_t& changes, bool models_live, bool mounted ) {
+		std::string change_text( const changes_t& changes, bool models_live, bool sounds_live, bool mounted ) {
 			std::string       text;
 			const std::size_t materials = changes.m_materials.size( );
 			if( materials > Modpacks::max_live_files )
@@ -44,11 +44,15 @@ namespace p2sr::modpacks {
 				                 changes.m_models );
 			if( changes.m_collision > 0 )
 				append_sentence( text, "%zu collision file%s (.phy) change%s once the game loads the model fresh: after a map without it, or a restart.", changes.m_collision );
-			// the engine keeps a sound it has played, header and data, for the
-			// rest of the session (docs/re/modpacks.md "Sounds").
-			if( !changes.m_sounds.empty( ) )
-				append_sentence( text, "%zu sound file%s change%s the first time the game plays the sound; one already played keeps its old version until a restart.",
-				                 changes.m_sounds.size( ) );
+			// the engine keeps a sound it has played, header and data; the
+			// client drops a changed one once no map is loaded (#459,
+			// docs/re/modpacks.md "Sounds"), where the sound reload was found.
+			const std::size_t sound_files = changes.m_sounds.size( );
+			if( sound_files > 0 )
+				append_sentence( text,
+				                 sounds_live ? "%zu sound file%s change%s the first time the game plays the sound; one already played reloads once no map is loaded."
+				                             : "%zu sound file%s change%s the first time the game plays the sound; one already played keeps its old version until a restart.",
+				                 sound_files );
 			if( changes.m_later > 0 )
 				append_sentence( text, "%zu other file%s change%s when the game loads it again.", changes.m_later );
 			if( text.empty( ) )
@@ -97,7 +101,8 @@ namespace p2sr::modpacks {
 		// is still loaded (remove_hooks); at process exit it may not be.
 		m_mounted.clear( );
 		m_plan.clear( );
-		m_changes      = { };
+		m_changes = { };
+		m_sounds_pending.clear( );
 		m_plan_pending = false;
 		m_installed    = false;
 	}
@@ -203,6 +208,8 @@ namespace p2sr::modpacks {
 		if( modpacks.m_scanning && modpacks.m_scan_done.load( std::memory_order_acquire ) )
 			modpacks.finish_scan( );
 		if( modpacks.m_plan_pending && !modpacks.m_scanning && modpacks.try_apply( *event.m_state ) )
+			modpacks.changed( );
+		if( !modpacks.m_sounds_pending.empty( ) && modpacks.try_drop_sounds( *event.m_state ) )
 			modpacks.changed( );
 
 		if( !modpacks.busy( ) ) {
@@ -339,11 +346,42 @@ namespace p2sr::modpacks {
 			if( m_changes.m_models > 0 )
 				models_live = mounts.reload_models( );
 		}
+		// every loaded sound whose file changed is dropped later, once no map
+		// is loaded (try_drop_sounds): never inside a running map or in the
+		// frame one was left.
+		const bool sounds_live = !m_changes.m_sounds.empty( ) && mounts.sounds_reload( );
+		if( sounds_live ) {
+			m_sounds_pending.insert( m_sounds_pending.end( ), m_changes.m_sounds.begin( ), m_changes.m_sounds.end( ) );
+			std::sort( m_sounds_pending.begin( ), m_sounds_pending.end( ) );
+			m_sounds_pending.erase( std::unique( m_sounds_pending.begin( ), m_sounds_pending.end( ) ), m_sounds_pending.end( ) );
+			m_menu_frames = 0;
+		}
 		m_mounted      = std::move( m_plan );
 		m_plan         = { };
 		m_plan_pending = false;
-		m_state        = change_text( m_changes, models_live, !m_mounted.empty( ) );
+		m_state        = change_text( m_changes, models_live, sounds_live, !m_mounted.empty( ) );
 		m_changes      = { };
+	}
+
+	bool Modpacks::try_drop_sounds( const game_state_t& state ) {
+		if( state.m_map[ 0 ] || state.m_loading ) {
+			m_menu_frames = 0;
+			return false;
+		}
+		if( ++m_menu_frames < sound_drop_frames )
+			return false;
+
+		AssetMounts* mounts = m_sources.m_mounts( m_sources.m_context );
+		if( !mounts )
+			return false;
+
+		const SoundReload::result_t done = mounts->reload_sounds( &changed_file, &m_sounds_pending );
+		m_sounds_pending.clear( );
+		if( done.m_reloaded > 0 )
+			append_sentence( m_state, "Reloaded %zu played sound file%s: the next play reads the new one.", done.m_reloaded );
+		if( done.m_playing > 0 )
+			append_sentence( m_state, "%zu sound%s playing right now keep%s the old one until a restart.", done.m_playing );
+		return true;
 	}
 
 	void Modpacks::set_plan( std::vector< mount_t > plan ) {
