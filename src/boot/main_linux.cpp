@@ -14,19 +14,16 @@
 #include <string>
 #include <vector>
 
-// the Linux boot step. Steam runs `<client>/p2sr %command%`: we put the core
-// in LD_PRELOAD, add the default switches after the game's start script and
-// exec the command unchanged otherwise. The dynamic loader then initialises
+// the Linux boot step. The desktop entry runs `<client>/p2sr` (Steam's
+// %command% after it works too): we find the game's start script, put the core
+// in LD_PRELOAD, add the default switches after the start script and exec the
+// command unchanged otherwise. The dynamic loader then initialises
 // the core inside portal2_linux before the game's own code runs (see
 // docs/re/loader.md); the core takes itself back out of LD_PRELOAD there, so
 // processes the game starts don't inherit it.
 namespace p2sr::boot {
 	namespace {
 		constexpr const char* core_name = "p2sr_core.so";
-
-		// what %command% runs for Portal 2: the start script, or the game
-		// binary when someone starts it directly.
-		constexpr const char* game_programs[]{ "portal2.sh", "portal2_linux" };
 
 		bool file_exists( const std::string& path ) {
 			return access( path.c_str( ), F_OK ) == 0;
@@ -60,23 +57,6 @@ namespace p2sr::boot {
 			}
 
 			return { };
-		}
-
-		// the switches in default_switches that the game's arguments (those
-		// after game_index) lack, put right after the game so the user's own
-		// arguments keep the last word.
-		void add_default_switches( std::vector< std::string >& command, std::size_t game_index ) {
-			std::vector< std::string > missing;
-			for( const char* name : default_switches ) {
-				// compared without case, as tier0 compares switches.
-				bool present = false;
-				for( std::size_t index = game_index + 1; index < command.size( ) && !present; ++index )
-					present = equal_without_case( command[ index ], name );
-				if( !present )
-					missing.emplace_back( name );
-			}
-
-			command.insert( command.begin( ) + static_cast< std::ptrdiff_t >( game_index + 1 ), missing.begin( ), missing.end( ) );
 		}
 
 		// LD_PRELOAD with the core in front; the variable accepts ':' or
@@ -120,31 +100,21 @@ namespace p2sr::boot {
 			if( !file_exists( core_path ) )
 				return fail( std::string( core_name ) + " is missing from " + client_folder + ". Reinstall P2SR Client; p2sr and " + core_name + " belong in the same folder." );
 
-			// without %command%, the start script from Steam's libraries.
-			if( command.empty( ) ) {
+			// without %command% (the desktop entry, or a non-Steam game in
+			// Steam), the start script from Steam's libraries goes in front of
+			// the switches.
+			std::size_t game_index = linux_game_index( command );
+			if( game_index == command.size( ) ) {
 				const std::string game = find_game_in_steam( );
 				if( game.empty( ) )
-					return fail( "Portal 2 wasn't found. Start P2SR Client from Steam: set Portal 2's launch option (Properties, General, Launch Options) to\n    \"" + self + "\" %command%" );
-				command.push_back( game + "/portal2.sh" );
+					return fail( "Portal 2 wasn't found. Install Portal 2 in Steam, then start P2SR Client again." );
+				command.insert( command.begin( ), game + "/portal2.sh" );
+				game_index = 0;
 				write_log( "[p2sr] game from Steam's libraries: %s", game.c_str( ) );
 
 				// as on Windows: steam_api needs the app id when Steam didn't start the game.
 				os::set_environment_default( "SteamAppId", game_app_id );
 				os::set_environment_default( "SteamGameId", game_app_id );
-			}
-
-			// %command% may start with Steam's runtime or other tools; the
-			// switches go after the game itself.
-			std::size_t game_index = command.size( );
-			for( std::size_t index = 0; index < command.size( ) && game_index == command.size( ); ++index ) {
-				for( const char* program : game_programs ) {
-					if( base_name( command[ index ] ) == program )
-						game_index = index;
-				}
-			}
-			if( game_index == command.size( ) ) {
-				write_log( "[p2sr] no portal2.sh in the command; the default switches go at the end" );
-				game_index = command.size( ) - 1;
 			}
 			add_default_switches( command, game_index );
 

@@ -143,13 +143,17 @@ jobs:
           rm *.sha256
           sha256sum -c SHA256SUMS.txt
           cat > ../notes.md <<EOF
-          P2SR Client $version, a Portal 2 speedrun client for Windows and Linux. Nothing in the Portal 2 folder is changed: the client runs from its own folder and Steam starts the game through it.
+          P2SR Client $version, a Portal 2 speedrun client for Windows and Linux. Nothing in the Portal 2 folder or in Portal 2's Steam settings is changed: the client runs from its own folder and starts the game itself from its own shortcut.
 
-          **Windows:** extract \`p2sr-client-$version-win32.zip\` anywhere and double-click \`Install.cmd\`. It installs into \`%LOCALAPPDATA%\Programs\P2SR Client\`, shows the Steam launch option and copies it to the clipboard: paste it into Portal 2 > Properties > General > Launch options.
+          **Windows:** extract \`p2sr-client-$version-win32.zip\` anywhere and double-click \`Install.cmd\`. It installs into \`%LOCALAPPDATA%\Programs\P2SR Client\` and adds a P2SR Client shortcut to the desktop and the Start menu; start the game with it.
 
-          **Linux:** extract \`p2sr-client-$version-linux-x86.tar.gz\` into \`~/.local/share/p2sr-client\` and set the launch option \`"/home/<you>/.local/share/p2sr-client/p2sr" %command% -vulkan\` (the full path to \`p2sr\` in that folder).
+          **Linux:** extract \`p2sr-client-$version-linux-x86.tar.gz\` anywhere and run \`install.sh\` from it. It installs into \`~/.local/share/p2sr-client\` and adds P2SR Client to the applications menu.
 
-          **Uninstall:** clear the launch option and delete the client's folder. Your settings and runs stay in the user data folder.
+          **In Steam (optional):** add the client to your library with Games > Add a Non-Steam Game to My Library and pick \`p2sr.exe\` (\`p2sr\` on Linux) in the client's folder.
+
+          **Safe mode:** P2SR Client (safe mode), next to the client in the Start menu or applications menu, starts the game with every mod off.
+
+          **Uninstall:** Uninstall P2SR Client in the Start menu (on Linux, \`sh ~/.local/share/p2sr-client/install.sh --uninstall\`). Your settings and runs stay in the user data folder.
 
           **Mods:** \`p2sr-sdk-$version.zip\` holds the mod SDK, the example mods and their docs.
 

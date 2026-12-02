@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/status-in%20development-ff8a1f" alt="Status: in development">
   <img src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-0d1117" alt="Windows and Linux">
-  <img src="https://img.shields.io/badge/renderer-Vulkan%20(--vulkan)-ff8a1f" alt="Vulkan renderer">
+  <img src="https://img.shields.io/badge/renderer-Vulkan-ff8a1f" alt="Vulkan renderer">
   <img src="https://img.shields.io/badge/game-Portal%202-2ea8ff" alt="Portal 2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-6e7681" alt="GPL-3.0"></a>
 </p>
@@ -106,19 +106,21 @@ The client isn't a launcher or a plugin. It starts the game itself (`p2sr.exe` o
 
 You need Portal 2 on Steam. Download the package for your OS from the
 [Releases](https://github.com/aIIison/client/releases) page; `SHA256SUMS.txt` there checks the
-downloads. Nothing in the Portal 2 folder is changed: the client runs from its own folder and Steam
-starts the game through it.
+downloads. Nothing in the Portal 2 folder or in Portal 2's Steam settings is changed: the client
+runs from its own folder and starts the game itself from its own shortcut.
 
 **Windows:** extract `p2sr-client-<version>-win32.zip` anywhere and double-click `Install.cmd`. It
-copies the client into `%LOCALAPPDATA%\Programs\P2SR Client`, shows the Steam launch option and
-puts it on the clipboard: paste it into Portal 2's *Properties > General > Launch options*. Run it
-again from a newer package to update.
+copies the client into `%LOCALAPPDATA%\Programs\P2SR Client` and adds a **P2SR Client** shortcut
+to the desktop and the Start menu. Run it again from a newer package to update.
 
-**Linux:** extract `p2sr-client-<version>-linux-x86.tar.gz` into `~/.local/share/p2sr-client` and
-set Portal 2's launch option to `"/home/<you>/.local/share/p2sr-client/p2sr" %command% -vulkan`.
+**Linux:** extract `p2sr-client-<version>-linux-x86.tar.gz` anywhere and run `install.sh` from it.
+It copies the client into `~/.local/share/p2sr-client` and adds **P2SR Client** to the
+applications menu.
 
-To uninstall, clear the launch option and delete the client's folder. *Settings > About* shows the
-version you run and where it is installed.
+You can also add the client to your Steam library as a non-Steam game; the
+[install guide](docs/guide/install.md#add-it-to-your-steam-library-optional) has the steps. To
+uninstall, use **Uninstall P2SR Client** in the Start menu (on Linux, `install.sh --uninstall`).
+*Settings > About* shows the version you run and where it is installed.
 
 ### Building it yourself
 
@@ -131,7 +133,7 @@ pwsh scripts/install.ps1
 ```
 
 `build.ps1` builds the client and runs the tests. `install.ps1` copies the client into its own
-folder and prints the Steam launch option that starts Portal 2 through it. `package.ps1` makes the
+folder and adds the shortcuts that start Portal 2 through it. `package.ps1` makes the
 release packages; [docs/releasing.md](docs/releasing.md) says how a release is cut.
 
 ## How it's built

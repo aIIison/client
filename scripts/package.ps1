@@ -62,15 +62,19 @@ Copy-Item -LiteralPath (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $stage 'LICENSE.txt') -Force
 # the client's icon, for a desktop entry or shortcut (the .exe carries its own).
 Copy-Item -LiteralPath (Join-Path $repo 'res/p2sr.png') -Destination $stage -Force
-# the installer: install.ps1 copies the extracted folder into the client's
-# own folder and shows the launch option. On Windows, Install.cmd runs it with
-# a double-click.
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.ps1') -Destination $stage -Force
-if (-not $IsLinux) {
+# the installer copies the extracted folder into the client's own folder and
+# adds the shortcuts that start it: install.sh (the applications menu
+# entries) on Linux, install.ps1 (desktop and Start menu) on Windows, where
+# Install.cmd runs it with a double-click.
+if ($IsLinux) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.sh') -Destination $stage -Force
+    & chmod +x (Join-Path $stage 'install.sh')
+} else {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.ps1') -Destination $stage -Force
     $cmd = @(
         '@echo off',
-        'rem Installs P2SR Client into %LOCALAPPDATA%\Programs\P2SR Client and copies the Steam launch option.',
-        'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" -CopyLaunchOption',
+        'rem Installs P2SR Client into %LOCALAPPDATA%\Programs\P2SR Client and adds its desktop and Start menu shortcuts.',
+        'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"',
         'pause'
     )
     Set-Content -LiteralPath (Join-Path $stage 'Install.cmd') -Value $cmd -Encoding ascii

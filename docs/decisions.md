@@ -14,6 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The client starts from its own shortcut, not Portal 2's launch option
+**Decision:** installing the client leaves Portal 2's Steam entry as it is. The installer adds a
+shortcut that starts the client directly (desktop and Start menu on Windows, an applications menu
+entry on Linux), and the guides explain how players can add the client to Steam as a non-Steam
+game if they want it there. Players are never asked to add `-vulkan`: the client already picks the
+Vulkan renderer when it starts the game. Safe mode gets its own shortcut instead of a launch
+option switch, and uninstalling removes the shortcuts with the client.
+**Means:** [#494](https://github.com/aIIison/client/issues/494): `scripts/install.ps1` writes the
+Windows shortcuts (P2SR Client, P2SR Client (safe mode), Uninstall P2SR Client) and
+`Uninstall.cmd`; the new `scripts/install.sh` installs the Linux package and writes
+`p2sr-client.desktop` and `p2sr-client-safe.desktop`. The Linux boot step now finds the game
+through Steam when its arguments are only switches, as Windows already did, and unit tests check
+that both direct starts add `-vulkan`. README, CONTRIBUTING, `docs/plan.md`, `docs/releasing.md`,
+the player guide and the release notes no longer mention a launch option.
+
 ### 2026-12-02 · maintainer · The pause menu restarts the whole run in fullgame and chapter runs
 **Decision:** out of challenge mode, in a fullgame or chapter run, the pause menu offers Restart run
 in place of Restart chamber, and it starts the entire run again.

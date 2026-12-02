@@ -38,9 +38,9 @@ Please also say your version (*Settings > About*), your operating system and whe
 ## Common problems
 
 **The game starts with its own menu, not the client's.**
-The launch option is missing or wrong. Open Portal 2's *Properties* in Steam and check that
-*Launch options* has the line the installer printed, with `%command% -vulkan` after the path. The
-path must point at `p2sr.exe` (`p2sr` on Linux) in the client's folder. See [Install](install.md).
+Portal 2 was started from its own Steam entry, which starts the game without the client. Start it
+with the **P2SR Client** shortcut instead (or the client's own entry, if you added it to Steam). If
+the shortcut is gone, run the installer again. See [Install](install.md).
 
 **A message box titled "P2SR Client" says the game can't start.**
 It names the reason and ends with the path of the log. Send that log.
@@ -60,8 +60,8 @@ modpack shows as "modpacks not verified" instead. See [What counts as a legal ru
 It takes effect at the next start, and is Windows only for now.
 
 **A mod or modpack seems to break the game.**
-Add `-p2sr_safe` to the launch option to start with every mod off, then switch it off on the Mods
-page. See [Mods and modpacks](mods.md#safe-mode). For a modpack, switch it off on the Modpacks page
+Start the game with **P2SR Client (safe mode)** (Start menu, or the applications menu on Linux) to
+have every mod off, then switch the mod off on the Mods page. See [Mods and modpacks](mods.md#safe-mode). For a modpack, switch it off on the Modpacks page
 and press **Reload**.
 
 **The leaderboards show nothing.**
