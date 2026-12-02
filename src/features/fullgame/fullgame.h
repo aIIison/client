@@ -346,6 +346,10 @@ namespace p2sr::fullgame {
 		// keeps going. false for an unknown id, which keeps the current one.
 		bool set_start_choice( const char* id );
 
+		// the Restart key's (#400): a run going ends as a reset. false when
+		// none was, or it follows a coop host, whose reset it is.
+		bool reset_run( );
+
 		const start_choice_t& start_choice( ) const noexcept {
 			return *m_start_choice;
 		}
