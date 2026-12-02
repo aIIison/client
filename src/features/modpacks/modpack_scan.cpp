@@ -64,6 +64,18 @@ namespace p2sr::modpacks {
 			             files.end( ) );
 		}
 
+		// a modpack may never change collision (docs/decisions.md): a .phy
+		// anywhere in it, loose or in a VPK, refuses the whole pack. keeps the
+		// first in path order, so the page names the same file every scan.
+		bool phy_file( const std::string& path ) noexcept {
+			return ends_with( path, ".phy" );
+		}
+
+		void refuse_phy( pack_info_t& info, const std::string& path ) {
+			if( info.m_refused_file.empty( ) || path < info.m_refused_file )
+				info.m_refused_file = path;
+		}
+
 		pack_files_t list_pack( const fs::path& folder, pack_info_t& info ) {
 			pack_files_t    files;
 			std::error_code error;
@@ -74,6 +86,8 @@ namespace p2sr::modpacks {
 				const std::string relative = it->path( ).lexically_relative( folder ).generic_u8string( );
 				const std::string path     = normalize_path( relative.c_str( ) );
 				const bool        at_root  = path.find( '/' ) == std::string::npos;
+				if( phy_file( path ) )
+					refuse_phy( info, path );
 				if( at_root ) {
 					// the modpack's own VPKs; its archives come with them, and
 					// anything else at the top (a readme) isn't game content.
@@ -273,7 +287,25 @@ namespace p2sr::modpacks {
 			info.m_enabled            = pack.m_enabled;
 			const fs::path     folder = packs / fs::u8path( pack.m_name );
 			const pack_files_t files  = list_pack( folder, info );
-			if( !pack.m_enabled || job.m_list_only ) {
+
+			// its own VPKs, read for a pack that is off too: the page shows
+			// a refusal before the pack is switched on.
+			std::string            ignored;
+			const bool             mounting = pack.m_enabled && !job.m_list_only;
+			std::vector< mount_t > vpks;
+			for( const fs::path& directory : files.m_vpks ) {
+				mount_t mount;
+				if( !read_pack_vpk( pack.m_name, directory, mount, mounting ? info.m_error : ignored ) )
+					continue;
+
+				for( const file_state_t& file : mount.m_files )
+					if( phy_file( file.m_path ) )
+						refuse_phy( info, file.m_path );
+				vpks.push_back( std::move( mount ) );
+			}
+			if( !info.m_refused_file.empty( ) )
+				info.m_refusal = std::string{ refusal_reason } + ": " + info.m_refused_file;
+			if( !mounting || !info.m_refusal.empty( ) ) {
 				result.m_packs.push_back( std::move( info ) );
 				continue;
 			}
@@ -285,11 +317,7 @@ namespace p2sr::modpacks {
 			mount_loose( job, folder, cache, files.m_loose, false, info, result );
 			mount_loose( job, folder, cache, files.m_sounds, true, info, result );
 
-			for( const fs::path& directory : files.m_vpks ) {
-				mount_t mount;
-				if( !read_pack_vpk( pack.m_name, directory, mount, info.m_error ) )
-					continue;
-
+			for( mount_t& mount : vpks ) {
 				for( const file_state_t& file : mount.m_files )
 					info.m_bytes += file.m_size;
 				result.m_mounts.push_back( std::move( mount ) );

@@ -32,7 +32,13 @@ namespace p2sr::modpacks {
 		std::size_t   m_unused{ };     // other loose files: not loaded
 		std::uint64_t m_bytes{ };      // what the client mounts of it
 		std::string   m_error;         // why it isn't mounted, or part of it
+		// the pack holds a .phy: it is never mounted, in any mode, and the
+		// page says why and which file.
+		std::string m_refused_file;  // the first .phy, in path order
+		std::string m_refusal;       // the reason with that file; empty when mountable
 	};
+
+	inline constexpr const char* refusal_reason{ "contains collision files (.phy), which modpacks can't change" };
 
 	// what a scan asks for.
 	struct scan_job_t {

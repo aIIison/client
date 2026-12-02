@@ -106,24 +106,24 @@ namespace p2sr::tests {
 		// which loose files go into the built VPKs, and how a changed one
 		// reaches the game: materials and textures in place, a model's
 		// files through the model reload, sounds when first played, a
-		// model's collision and the rest later.
+		// the rest later.
 		bool test_classify( ) {
 			const bool kinds = reload_kind( "materials/a.vtf" ) == reload_t::material && reload_kind( "materials/a/b.vmt" ) == reload_t::material &&
 			                   reload_kind( "materials/a.txt" ) == reload_t::later && reload_kind( "models/a/b.mdl" ) == reload_t::model &&
 			                   reload_kind( "models/a.dx90.vtx" ) == reload_t::model && reload_kind( "models/a.vvd" ) == reload_t::model && reload_kind( "models/a.ani" ) == reload_t::model &&
-			                   reload_kind( "models/a.phy" ) == reload_t::collision && reload_kind( "models/a.txt" ) == reload_t::later && reload_kind( "sound/a.wav" ) == reload_t::sound &&
+			                   reload_kind( "models/a.phy" ) == reload_t::later && reload_kind( "models/a.txt" ) == reload_t::later && reload_kind( "sound/a.wav" ) == reload_t::sound &&
 			                   reload_kind( "sound/music/b.mp3" ) == reload_t::sound && reload_kind( "sound/a.txt" ) == reload_t::later && reload_kind( "a.wav" ) == reload_t::later &&
 			                   reload_kind( "a.mdl" ) == reload_t::later && reload_kind( "materials/a.mdl" ) == reload_t::later;
-			const bool packed = packed_loose( "materials/a.txt" ) && packed_loose( "models/a.phy" ) && packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
+			const bool packed = packed_loose( "materials/a.txt" ) && !model_file( "models/a.phy" ) && packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
 			                    !model_file( "materials/a.vtf" ) && !packed_loose( "models/readme.txt" ) && !packed_loose( "sound/a.wav" ) && !packed_loose( "maps/a.bsp" ) &&
 			                    !packed_loose( "modelsx/a.mdl" ) && sound_file( "sound/a/b.wav" ) && sound_file( "sound/b.mp3" ) && !sound_file( "sound/a.txt" ) &&
 			                    !sound_file( "soundx/a.wav" ) && !sound_file( "materials/a.wav" );
 
 			const changes_t sorted = sort_changes( { "models/a.mdl", "materials/b.vtf", "models/a.phy", "materials/a.vmt", "sound/b.wav", "sound/a.mp3", "models/a.vvd", "scripts/x.txt" } );
-			const bool      split  = sorted.m_materials == std::vector< std::string >{ "materials/a.vmt", "materials/b.vtf" } && sorted.m_models == 2 && sorted.m_collision == 1 &&
-			                   sorted.m_sounds == std::vector< std::string >{ "sound/a.mp3", "sound/b.wav" } && sorted.m_later == 1;
+			const bool      split  = sorted.m_materials == std::vector< std::string >{ "materials/a.vmt", "materials/b.vtf" } && sorted.m_models == 2 &&
+			                   sorted.m_sounds == std::vector< std::string >{ "sound/a.mp3", "sound/b.wav" } && sorted.m_later == 2;
 			const changes_t none = sort_changes( { } );
-			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 && none.m_collision == 0 && none.m_sounds.empty( ) && none.m_later == 0;
+			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 && none.m_sounds.empty( ) && none.m_later == 0;
 		}
 
 		// when a change of mounts may happen in a loaded map: nothing that
@@ -229,7 +229,7 @@ namespace p2sr::tests {
 			const TempFolder folder{ "modpacks" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/X/Y.vmt", "\"LightmappedGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1000, 'z' ) ) && write_in( folder, "modpacks/alpha/models/m.mdl", "model" ) &&
-			          write_in( folder, "modpacks/alpha/Models/M.phy", "collision" ) && write_in( folder, "modpacks/alpha/sound/s.wav", "sound" ) &&
+			          write_in( folder, "modpacks/alpha/sound/s.wav", "sound" ) &&
 			          write_in( folder, "modpacks/alpha/readme.txt", "hello" ) && write_in( folder, "modpacks/.hidden/materials/a.vmt", "x" );
 
 			// beta's own VPK, built the same way, from a folder outside modpacks.
@@ -248,7 +248,7 @@ namespace p2sr::tests {
 			const scan_result_t first = scan( job );
 
 			ok = ok && first.m_error.empty( ) && format_order( first.m_order ) == "alpha:1,beta:0" && first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_materials == 2 &&
-			     first.m_packs[ 0 ].m_models == 2 && first.m_packs[ 0 ].m_sounds == 1 && first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 &&
+			     first.m_packs[ 0 ].m_models == 1 && first.m_packs[ 0 ].m_sounds == 1 && first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 &&
 			     first.m_mounts.size( ) == 2 && first.m_mounts[ 0 ].m_built && !first.m_mounts[ 0 ].m_streams && first.m_mounts[ 1 ].m_built && first.m_mounts[ 1 ].m_streams &&
 			     first.m_mounts[ 1 ].m_files.size( ) == 1 && first.m_mounts[ 1 ].m_files[ 0 ].m_path == "sound/s.wav" && first.m_generation == 2;
 			if( !ok )
@@ -260,10 +260,10 @@ namespace p2sr::tests {
 			std::string               directory;
 			std::string               archive;
 			std::vector< vpk_file_t > files;
-			ok = read_file( built.m_base + "_dir.vpk", directory ) && read_file( built.m_base + "_000.vpk", archive ) && read_vpk_directory( directory, files ) && files.size( ) == 4 &&
-			     archive.size( ) == 1000 + std::strlen( "\"LightmappedGeneric\" {}" ) + std::strlen( "model" ) + std::strlen( "collision" );
+			ok = read_file( built.m_base + "_dir.vpk", directory ) && read_file( built.m_base + "_000.vpk", archive ) && read_vpk_directory( directory, files ) && files.size( ) == 3 &&
+			     archive.size( ) == 1000 + std::strlen( "\"LightmappedGeneric\" {}" ) + std::strlen( "model" );
 			for( const vpk_file_t& file : files )
-				ok = ok && ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" || file.m_path == "models/m.mdl" || file.m_path == "models/m.phy" ) &&
+				ok = ok && ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" || file.m_path == "models/m.mdl" ) &&
 				     file.m_offset + file.m_size <= archive.size( ) && crc32( archive.data( ) + file.m_offset, file.m_size ) == file.m_crc;
 
 			// unchanged: the same VPK.
@@ -297,6 +297,56 @@ namespace p2sr::tests {
 			job.m_list_only            = true;
 			const scan_result_t listed = scan( job );
 			return ok && listed.m_mounts.empty( ) && listed.m_packs.size( ) == 2 && listed.m_packs[ 0 ].m_vpks == 1;
+		}
+
+		// a modpack may never change collision: a .phy anywhere in it, loose
+		// or in a VPK, refuses the whole pack, in any mode, and a pack that
+		// gains one while mounted comes out at the next scan.
+		bool test_phy_refusal( ) {
+			const TempFolder folder{ "modpacks_phy" };
+			std::string      error;
+			std::error_code  made;
+			fs::create_directories( fs::u8path( folder.file( "modpacks/packed" ) ), made );
+			bool ok = write_in( folder, "modpacks/loose/materials/a.vmt", "x" ) && write_in( folder, "modpacks/loose/Models/Deep/B.PHY", "x" ) &&
+			          write_in( folder, "modpacks/loose/models/b.mdl", "x" ) && write_in( folder, "modpacks/clean/materials/a.vmt", "x" ) &&
+			          write_in( folder, "modpacks/stray/readme.phy", "x" ) && write_in( folder, "source/models/c.phy", "x" ) && write_in( folder, "source/models/c.mdl", "x" ) &&
+			          build_vpk( folder.file( "source" ), { { "models/c.mdl", { "models/c.mdl", 1, 0 } }, { "models/c.phy", { "models/c.phy", 1, 0 } } },
+			                     folder.file( "modpacks/packed/pak01" ), error );
+
+			scan_job_t job;
+			job.m_packs_folder = folder.file( "modpacks" );
+			job.m_cache_folder = folder.file( "cache" );
+			job.m_order        = parse_order( "clean:1,loose:1,packed:1,stray:1" );
+			const auto find    = []( const scan_result_t& result, const char* name ) -> const pack_info_t& {
+                return *std::find_if( result.m_packs.begin( ), result.m_packs.end( ), [ name ]( const pack_info_t& pack ) { return pack.m_name == name; } );
+			};
+			const std::string reason = refusal_reason;
+
+			// run and practice mount the same: only the clean pack mounts.
+			const scan_result_t first = scan( job );
+			ok                        = ok && first.m_packs.size( ) == 4 && find( first, "clean" ).m_refusal.empty( ) && find( first, "loose" ).m_refusal == reason + ": models/deep/b.phy" &&
+			     find( first, "packed" ).m_refusal == reason + ": models/c.phy" && find( first, "stray" ).m_refusal == reason + ": readme.phy" &&
+			     find( first, "loose" ).m_bytes == 0 && find( first, "packed" ).m_bytes == 0 && first.m_mounts.size( ) == 1 && first.m_mounts[ 0 ].m_pack == "clean";
+
+			// one that is off is refused on the page too, and turning it on
+			// mounts nothing.
+			job.m_order             = parse_order( "clean:1,loose:0,packed:0" );
+			const scan_result_t off = scan( job );
+			ok                      = ok && find( off, "loose" ).m_refusal == find( first, "loose" ).m_refusal && find( off, "packed" ).m_refusal == find( first, "packed" ).m_refusal &&
+			     off.m_mounts.size( ) == 1;
+
+			// a mounted pack that gains a .phy is left out of the next scan: the
+			// apply takes everything it had mounted out.
+			job.m_mounted              = first.m_mounts;
+			ok                         = ok && write_in( folder, "modpacks/clean/models/new.phy", "x" );
+			job.m_order                = parse_order( "clean:1" );
+			const scan_result_t gained = scan( job );
+			ok                         = ok && find( gained, "clean" ).m_refusal == reason + ": models/new.phy" && gained.m_mounts.empty( ) && kept_tail( first.m_mounts, gained.m_mounts ) == 0;
+
+			// a list-only read finds a refusal too.
+			job.m_list_only            = true;
+			const scan_result_t listed = scan( job );
+			return ok && find( listed, "clean" ).m_refusal == find( gained, "clean" ).m_refusal && listed.m_mounts.empty( );
 		}
 
 		// the IFileList the material system's ReloadFilesInList calls through
@@ -595,6 +645,7 @@ namespace p2sr::tests {
 		    { "modpacks order", &test_order },
 		    { "modpacks changed paths", &test_changes },
 		    { "modpacks scan and build", &test_scan },
+		    { "modpacks refuse collision files", &test_phy_refusal },
 		    { "modpacks file list", &test_file_list },
 		    { "modpacks texture reload rule", &test_texture_reload_rule },
 		    { "modpacks watch debounce", &test_watch_debounce },
