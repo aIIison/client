@@ -384,6 +384,14 @@ namespace p2sr::timer {
 		return static_cast< std::size_t >( written );
 	}
 
+	std::size_t splits_reached( const split_t* splits, std::size_t count, std::int32_t ticks ) noexcept {
+		std::size_t reached = 0;
+		while( splits && reached < count && splits[ reached ].m_ticks <= ticks )
+			++reached;
+
+		return reached;
+	}
+
 	// ---- Timer ------------------------------------------------------------------
 
 	Timer::~Timer( ) {
@@ -466,7 +474,7 @@ namespace p2sr::timer {
 		// comparison no longer apply. a restart reloads the same map and
 		// keeps them until the next attempt starts.
 		if( std::strncmp( timer->m_map, map, sizeof( timer->m_map ) ) != 0 ) {
-			if( timer->m_state == timer_state_t::running )
+			if( timer->m_state == timer_state_t::running && !timer->m_watching )
 				timer->end_running( );
 			copy_text( timer->m_map, map );
 			timer->clear( );
@@ -607,7 +615,7 @@ namespace p2sr::timer {
 
 		// an attempt that touched practice mode is never a PB.
 		timer->m_practice_mode = event.m_mode == run_mode_t::practice;
-		if( timer->m_state == timer_state_t::running )
+		if( timer->m_state == timer_state_t::running && !timer->m_watching )
 			timer->m_practice = timer->m_practice || timer->m_practice_mode;
 	}
 
@@ -624,6 +632,11 @@ namespace p2sr::timer {
 		if( timer->m_sources.m_board_revision && timer->m_sources.m_board_revision( timer->m_sources.m_context ) != timer->m_board_revision ) {
 			timer->pick_pb( );
 			timer->load_comparison( );
+		}
+
+		if( timer->m_watching ) {
+			timer->follow_watch( state );
+			return;
 		}
 
 		if( timer->m_state != timer_state_t::running ) {
@@ -658,6 +671,9 @@ namespace p2sr::timer {
 	void Timer::on_start( void* context, const cm_timer_start_event_t& event ) {
 		auto* timer = static_cast< Timer* >( context );
 
+		// the engine's timer runs: the game is played, not a demo.
+		timer->stop_watching( );
+
 		// a start while running means the game restarted without a stop. a
 		// coop guest's own start of an attempt that already follows the
 		// host's is the same start, seen a snapshot later.
@@ -672,7 +688,7 @@ namespace p2sr::timer {
 
 	void Timer::on_stop( void* context, const cm_timer_stop_event_t& event ) {
 		auto* timer = static_cast< Timer* >( context );
-		if( timer->m_state != timer_state_t::running )
+		if( timer->m_state != timer_state_t::running || timer->m_watching )
 			return;
 
 		// a coop guest's own finish of the host's attempt waits for the
@@ -693,13 +709,13 @@ namespace p2sr::timer {
 
 	void Timer::on_restart( void* context, const restart_event_t& ) {
 		auto* timer = static_cast< Timer* >( context );
-		if( timer->m_state == timer_state_t::running )
+		if( timer->m_state == timer_state_t::running && !timer->m_watching )
 			timer->end_running( );
 	}
 
 	void Timer::on_level_end( void* context, const level_end_event_t& ) {
 		auto* timer = static_cast< Timer* >( context );
-		if( timer->m_state == timer_state_t::running )
+		if( timer->m_state == timer_state_t::running && !timer->m_watching )
 			timer->end_running( );
 	}
 
@@ -781,13 +797,16 @@ namespace p2sr::timer {
 	}
 
 	bool Timer::split( const char* name, std::int32_t tick ) {
-		if( m_state != timer_state_t::running || m_following )
+		if( m_state != timer_state_t::running || m_following || m_watching )
 			return false;
 
 		return add_split( name, tick - m_start_tick );
 	}
 
 	bool Timer::follow_start( std::int32_t tick ) {
+		if( m_watching )
+			return false;
+
 		// the guest's own start came first: the host's tick is the start, and
 		// the host's splits, all of them, replace any taken locally.
 		if( m_state == timer_state_t::running && !m_following ) {
@@ -824,6 +843,18 @@ namespace p2sr::timer {
 		if( !name || !name[ 0 ] || m_split_count >= m_splits.size( ) )
 			return false;
 
+		measure_split( name, ticks );
+		const live_split_t& live = m_splits[ m_split_count++ ];
+
+		// the CM timer's splits all come from split triggers.
+		if( m_sources.m_events )
+			m_sources.m_events->dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, live.m_split.m_name, static_cast< std::int32_t >( m_split_count - 1 ),
+			                                                   live.m_split.m_ticks, live.m_segment, true } );
+
+		return true;
+	}
+
+	void Timer::measure_split( const char* name, std::int32_t ticks ) {
 		live_split_t& live = m_splits[ m_split_count ];
 		live               = { };
 		copy_text( live.m_split.m_name, name );
@@ -836,14 +867,102 @@ namespace p2sr::timer {
 		live.m_pb_delta     = pb ? delta( live.m_split.m_ticks, pb->m_ticks ) : no_time;
 		live.m_gold         = gold ? gold->m_ticks : no_time;
 		live.m_new_gold     = is_gold( live.m_segment, live.m_gold );
-		++m_split_count;
+	}
 
-		// the CM timer's splits all come from split triggers.
-		if( m_sources.m_events )
-			m_sources.m_events->dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, live.m_split.m_name, static_cast< std::int32_t >( m_split_count - 1 ),
-			                                                   live.m_split.m_ticks, live.m_segment, true } );
+	// ---- a watched demo's run -------------------------------------------------
+
+	bool Timer::watch( const char* map ) {
+		if( !map || !map[ 0 ] || !m_enabled.load( std::memory_order_relaxed ) )
+			return false;
+
+		// a live attempt still running ends as the level's end would end it.
+		if( m_state == timer_state_t::running && !m_watching )
+			end_running( );
+
+		m_watching          = true;
+		m_watch_seen        = false;
+		m_watch_base        = 0;
+		m_watch_idle        = 0;
+		m_watch_offset      = 0;
+		m_watch_ticks       = no_time;
+		m_watch_split_count = 0;
+		m_saved             = false;
+
+		// the chamber's PB, golds and comparison as they are now: the demo
+		// may be of the attempt that just set them.
+		copy_text( m_map, map );
+		clear( );
+		load_pb( );
+		pick_pb( );
+		load_comparison( );
 
 		return true;
+	}
+
+	bool Timer::set_watched_run( const watched_run_t& run ) {
+		if( !m_watching )
+			return false;
+
+		m_watch_offset      = run.m_offset;
+		m_watch_ticks       = run.m_ticks;
+		m_watch_split_count = run.m_splits ? std::min( run.m_split_count, m_watch_splits.size( ) ) : 0;
+		std::copy_n( run.m_splits, m_watch_split_count, m_watch_splits.data( ) );
+
+		// the splits are taken again at the next frame.
+		m_split_count = 0;
+		++m_revision;
+
+		return true;
+	}
+
+	void Timer::stop_watching( ) {
+		if( !m_watching )
+			return;
+
+		m_watching          = false;
+		m_watch_split_count = 0;
+		m_state             = timer_state_t::idle;
+		m_ticks             = 0;
+		m_split_count       = 0;
+		++m_revision;
+	}
+
+	void Timer::follow_watch( const game_state_t& state ) {
+		// a seek back stops playback and loads the map again; only a longer
+		// stop (the demo's end, or a demo that never started) ends the watch.
+		if( !state.m_demo_playback || state.m_loading ) {
+			if( !state.m_loading && ++m_watch_idle > ( m_watch_seen ? watch_gap_frames : watch_start_frames ) )
+				stop_watching( );
+			return;
+		}
+
+		// the game's tick during playback is the demo's own: counted from
+		// the first frame shown, it holds through a seek back.
+		m_watch_idle = 0;
+		if( !m_watch_seen ) {
+			m_watch_seen = true;
+			m_watch_base = state.m_tick;
+		}
+		const std::int32_t position = state.m_tick - m_watch_base;
+		show_watched( ( position > 0 ? position : 0 ) + m_watch_offset );
+	}
+
+	void Timer::show_watched( std::int32_t ticks ) {
+		const bool         finished = m_watch_ticks != no_time && ticks >= m_watch_ticks;
+		const std::int32_t shown    = finished ? m_watch_ticks : ( ticks > 0 ? ticks : 0 );
+
+		// the splits change only when one is reached, or a rewind went back
+		// past one: then they are taken again from the first.
+		const std::size_t reached = splits_reached( m_watch_splits.data( ), m_watch_split_count, shown );
+		if( reached < m_split_count )
+			m_split_count = 0;
+		while( m_split_count < reached ) {
+			measure_split( m_watch_splits[ m_split_count ].m_name, m_watch_splits[ m_split_count ].m_ticks );
+			++m_split_count;
+		}
+
+		m_state = finished ? timer_state_t::finished : timer_state_t::running;
+		m_ticks = shown;
 	}
 
 	std::int32_t Timer::chamber_sum_of_best( ) const noexcept {

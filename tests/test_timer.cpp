@@ -828,6 +828,111 @@ namespace p2sr::tests {
 			return none && loaded && behind && still && ahead && held && again && restarted && listed;
 		}
 
+		// a watched challenge mode demo (#530): the run follows the demo's own
+		// ticks forward, through a seek back (which stops playback and loads
+		// the map again), at 2x and paused, against the chamber's PB, and
+		// none of it is stored or sent as a timer event.
+		bool test_timer_watch( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+
+			// the PB: a at 300, b at 600, finished at 900.
+			rig.start( 100 );
+			rig.m_timer.split( "a", 400 );
+			rig.m_timer.split( "b", 700 );
+			rig.stop( 1000, 900, true );
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			timer_events_t seen;
+			seen.listen( rig.m_events );
+
+			// the demo plays from the menu: its map loads, then playback. the
+			// run was 5 ticks in at the demo's first tick and finished at 850.
+			const split_t splits[]{ { "a", 290 }, { "b", 590 } };
+			const bool    armed = rig.m_timer.watch( "sp_a1_intro3" ) && rig.m_timer.watching( ) && rig.m_timer.state( ) == timer::timer_state_t::idle &&
+			                   rig.m_timer.set_watched_run( { 5, 850, splits, 2 } ) && rig.m_timer.pb_ticks( ) == 900 && !rig.m_timer.counts( );
+			rig.m_state.m_challenge_mode = false;
+			rig.m_state.m_loading        = true;
+			rig.frame( 0 );
+			rig.load( "sp_a1_intro3" );
+			rig.m_state.m_loading       = false;
+			rig.m_state.m_demo_playback = true;
+			rig.frame( 5000 );
+			const bool first = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 5 && rig.m_timer.split_count( ) == 0;
+
+			// forward: a is reached at the demo's tick, 10 ticks ahead of the PB.
+			rig.frame( 5284 );
+			const bool before_a = rig.m_timer.ticks( ) == 289 && rig.m_timer.split_count( ) == 0;
+			rig.frame( 5285 );
+			const bool at_a = rig.m_timer.ticks( ) == 290 && rig.m_timer.split_count( ) == 1 && rig.m_timer.splits( )[ 0 ].m_pb_delta == -10 &&
+			                  std::strcmp( rig.m_timer.splits( )[ 0 ].m_split.m_name, "a" ) == 0 && !rig.m_timer.split( "live", 5290 );
+			rig.frame( 5400 );
+
+			// a seek back: playback stops, the map loads again, and the demo
+			// resumes at an earlier tick of its own.
+			rig.m_state.m_demo_playback = false;
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro3", 5400 } );
+			for( std::int32_t frame = 0; frame < 20; ++frame )
+				rig.frame( 5400 );
+			rig.m_state.m_loading = true;
+			rig.frame( 5400 );
+			rig.load( "sp_a1_intro3" );
+			rig.m_state.m_loading       = false;
+			rig.m_state.m_demo_playback = true;
+			rig.frame( 5100 );
+			const bool rewound = rig.m_timer.watching( ) && rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 105 && rig.m_timer.split_count( ) == 0;
+
+			// 2x: two ticks a frame; both splits come at their own times.
+			std::int32_t tick = 5100;
+			while( tick < 5590 ) {
+				tick += 2;
+				rig.frame( tick );
+			}
+			const bool doubled = rig.m_timer.ticks( ) == 595 && rig.m_timer.split_count( ) == 2 && rig.m_timer.splits( )[ 0 ].m_split.m_ticks == 290 &&
+			                     rig.m_timer.splits( )[ 1 ].m_split.m_ticks == 590 && rig.m_timer.splits( )[ 1 ].m_segment == 300 && rig.m_timer.splits( )[ 1 ].m_pb_delta == -10;
+
+			// paused: the tick holds and so does the run.
+			rig.frame( tick );
+			rig.frame( tick );
+			const bool paused = rig.m_timer.ticks( ) == 595 && rig.m_timer.split_count( ) == 2;
+
+			// the finish holds the final time; a seek back from it runs again.
+			rig.frame( 6000 );
+			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished && rig.m_timer.ticks( ) == 850 && rig.m_timer.split_count( ) == 2;
+			rig.frame( 5200 );
+			const bool again = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 205 && rig.m_timer.split_count( ) == 0;
+
+			// the demo ends: the game is at its menu, and the watch ends.
+			rig.m_state.m_demo_playback = false;
+			rig.m_state.m_map[ 0 ]      = '\0';
+			for( std::int32_t frame = 0; frame <= timer::watch_gap_frames; ++frame )
+				rig.frame( 5200 );
+			const bool ended = !rig.m_timer.watching( ) && rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.split_count( ) == 0;
+
+			// nothing was stored or announced: still the one attempt and its PB.
+			chamber_stats_t stats{ };
+			const bool      stored = rig.flush( folder.path( ) ) && rig.m_store.chamber( "sp_a1_intro3", timer::cm_category, stats ) && stats.m_attempts == 1 && stats.m_pb_ticks == 900;
+			const bool      quiet  = seen.m_seen.empty( );
+
+			// a live attempt ends a watch at once.
+			rig.m_timer.watch( "sp_a1_intro3" );
+			rig.m_state.m_demo_playback = true;
+			rig.frame( 9000 );
+			rig.m_state.m_demo_playback = false;
+			rig.start( 9100 );
+			const bool live = !rig.m_timer.watching( ) && rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 0;
+
+			if( !( armed && first && before_a && at_a && rewound && doubled && paused && finished && again && ended && stored && quiet && live ) )
+				std::printf( "  armed=%d first=%d before_a=%d at_a=%d rewound=%d doubled=%d paused=%d finished=%d again=%d ended=%d stored=%d quiet=%d live=%d ticks=%d events=%s\n", armed,
+				             first, before_a, at_a, rewound, doubled, paused, finished, again, ended, stored, quiet, live, rig.m_timer.ticks( ), seen.m_seen.c_str( ) );
+
+			return armed && first && before_a && at_a && rewound && doubled && paused && finished && again && ended && stored && quiet && live;
+		}
+
 		constexpr test_t tests[]{
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },
@@ -845,6 +950,7 @@ namespace p2sr::tests {
 		    { "timer comparison setting", test_timer_comparison_setting },
 		    { "timer match path", test_match_path },
 		    { "timer pace", test_timer_pace },
+		    { "timer watch", test_timer_watch },
 		};
 	}
 

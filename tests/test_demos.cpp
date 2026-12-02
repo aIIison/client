@@ -1,6 +1,7 @@
 #include "boards/board_runs.h"
 #include "demos/demo_positions.h"
 #include "demos/demos.h"
+#include "demos/watched_run.h"
 #include "config.h"
 #include "events.h"
 #include "store.h"
@@ -468,6 +469,84 @@ namespace p2sr::tests {
 			return ok && config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;
 		}
 
+		// a watched demo's run (#530): which demos are challenge mode runs,
+		// the run's times from the index and the demo's length, and the
+		// splits replayed from the file, handed to the timer, which follows
+		// the demo's ticks. nothing is written to the store.
+		bool test_watched_run( ) {
+			const bool names = demos::index_name( "/data/demos/sp_a1_intro3_x.dem", "/data/demos" ) == "sp_a1_intro3_x.dem" &&
+			                   demos::index_name( "C:\\data\\demos\\fullgame\\any\\01_sp_a1_intro3.dem", "C:\\data\\demos" ) == "fullgame/any/01_sp_a1_intro3.dem" &&
+			                   demos::index_name( "/data/cache/run.dem", "/data/demos" ).empty( ) && demos::index_name( "/data/demosx/run.dem", "/data/demos" ).empty( );
+			const bool kinds = demos::challenge_mode_demo( "sp_a1_intro3", "sp_a1_intro3_x.dem" ) && demos::challenge_mode_demo( "sp_a1_intro3", "" ) &&
+			                   !demos::challenge_mode_demo( "sp_a1_intro3", "fullgame/any/01_sp_a1_intro3.dem" ) && !demos::challenge_mode_demo( "sp_a5_credits", "" ) &&
+			                   !demos::challenge_mode_demo( nullptr, "" );
+			const timer::watched_run_t own   = demos::run_times( 900, 880, false );
+			const timer::watched_run_t board = demos::run_times( no_time, 880, false );
+			const timer::watched_run_t reset = demos::run_times( 900, 880, true );
+			const bool                 times = own.m_offset == 20 && own.m_ticks == 900 && board.m_offset == 0 && board.m_ticks == 880 && reset.m_offset == 0 && reset.m_ticks == no_time;
+
+			// one of the player's own demos: 30 ticks of walking through the
+			// Door and Exit zones, from an attempt indexed at 40 ticks.
+			const TempFolder  folder{ "demos_watched" };
+			const std::string user_data = folder.path( );
+			const std::string demos     = user_data + "/demos";
+			const std::string file      = "sp_a1_intro3_20261202-120000_0-66.dem";
+			std::error_code   error;
+			fs::create_directories( fs::u8path( demos ), error );
+			Store store;
+			if( !write_file( demos + "/" + file, walking_demo( "sp_a1_intro3" ) ) || !write_file( demos + "/credits.dem", walking_demo( "sp_a5_credits" ) ) ||
+			    !write_walk_set( user_data.c_str( ), "sp_a1_intro3" ) || !store.open( user_data.c_str( ) ) )
+				return false;
+			demo_t indexed{ };
+			copy_text( indexed.m_file, file );
+			copy_text( indexed.m_map, "sp_a1_intro3" );
+			indexed.m_ticks = 40;
+			store.record_demo( indexed );
+			store.close( );
+			if( !store.open( user_data.c_str( ) ) )
+				return false;
+
+			Events            events;
+			timer::Timer      timer;
+			demos::WatchedRun watched;
+			if( !timer.install( { &events, &store, nullptr } ) || !watched.install( { &events, &timer, &store, demos, user_data } ) )
+				return false;
+
+			const bool other = !watched.watch( ( demos + "/credits.dem" ).c_str( ) ) && !timer.watching( ) && !watched.watch( ( demos + "/missing.dem" ).c_str( ) );
+			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) && std::strcmp( timer.map( ), "sp_a1_intro3" ) == 0;
+			watched.flush( );
+
+			// playback: the demo's first tick is the run's tenth.
+			game_state_t  state{ };
+			std::uint64_t frame = 0;
+			const auto    play  = [ & ]( std::int32_t tick ) {
+                state.m_tick = tick;
+                events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
+			};
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			state.m_demo_playback     = true;
+			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro3" );
+			play( 500 );
+			const bool started = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 10 && timer.split_count( ) == 0;
+			play( 515 );
+			const bool door = timer.split_count( ) == 1 && std::strcmp( timer.splits( )[ 0 ].m_split.m_name, "Door" ) == 0 && timer.splits( )[ 0 ].m_split.m_ticks == 20;
+			play( 540 );
+			const bool done = timer.state( ) == timer::timer_state_t::finished && timer.ticks( ) == 40 && timer.split_count( ) == 2 &&
+			                  std::strcmp( timer.splits( )[ 1 ].m_split.m_name, "Exit" ) == 0 && timer.splits( )[ 1 ].m_split.m_ticks == 30;
+
+			// nothing was stored.
+			watched.remove( );
+			timer.remove( );
+			store.close( );
+			chamber_stats_t stats{ };
+			const bool      untouched = store.open( user_data.c_str( ) ) && !store.chamber( "sp_a1_intro3", "cm", stats );
+			if( !( names && kinds && times && other && armed && started && door && done && untouched ) )
+				std::printf( "  names=%d kinds=%d times=%d other=%d armed=%d started=%d door=%d done=%d untouched=%d ticks=%d splits=%u\n", names, kinds, times, other, armed, started, door, done,
+				             untouched, timer.ticks( ), static_cast< unsigned >( timer.split_count( ) ) );
+
+			return names && kinds && times && other && armed && started && door && done && untouched;
+		}
+
 		constexpr test_t tests[]{
 		    { "demos header", test_header },
 		    { "demos names", test_names },
@@ -480,6 +559,7 @@ namespace p2sr::tests {
 		    { "demos run recording", test_run_recording },
 		    { "demos chapter run", test_chapter_run },
 		    { "demos keep setting", test_keep_setting },
+		    { "demos watched run", test_watched_run },
 		};
 	}
 
