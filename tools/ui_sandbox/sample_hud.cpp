@@ -195,6 +195,9 @@ namespace p2sr::sandbox {
 		++m_frame;
 		const float wobble          = static_cast< float >( std::sin( static_cast< double >( m_frame ) * 0.05 ) ) * 10.0f;
 		m_state.m_player.m_velocity = { 290.0f + wobble, 87.0f, 96.0f };
+		// in Portal Carousel's first room, looking a little down and left (the readouts, #501).
+		m_state.m_player.m_position = { -1243.52f + wobble * 0.1f, 418.06f, -127.97f };
+		m_state.m_player.m_angles   = { 12.48f, -97.31f + wobble * 0.05f, 0.0f };
 		m_state.m_player.m_buttons  = button_forward | button_move_right | button_attack;
 
 		// a scroll-wheel jump every one and a half seconds: one command,
@@ -264,6 +267,18 @@ namespace p2sr::sandbox {
 			std::size_t index = 0;
 			while( index < registry.count( ) && registry.element( index )->m_id != words[ word ] )
 				++index;
+
+			// "visible 1" shows it in every layout (an element off by
+			// default, the readouts, #501), "visible 0" hides it.
+			if( words[ word + 1 ] == "visible" && index < registry.count( ) ) {
+				for( std::size_t layout = 0; layout < hud::layout_count; ++layout ) {
+					hud::placement_t placement = registry.placement( index, static_cast< hud::layout_id_t >( layout ) );
+					placement.m_visible        = words[ word + 2 ] == "1";
+					registry.set_placement( index, static_cast< hud::layout_id_t >( layout ), placement );
+				}
+				m_select = words[ word ];
+				continue;
+			}
 
 			// read as the layout's setting would read it; a value the option
 			// doesn't take leaves it at its default.

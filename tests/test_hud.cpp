@@ -24,6 +24,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <limits>
 #include <string>
 
 namespace p2sr::tests {
@@ -635,7 +636,7 @@ namespace p2sr::tests {
 			const bool          opened = rig.open( ) && rig.m_editor.showing( ) && rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( ) && rig.m_hud.split_count( ) == 3;
 			const std::uint32_t before = rig.m_measured.m_calls;
 			rig.frame( );
-			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == 6;
+			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == 9;
 
 			rig.m_editor.done( );
 			const std::uint32_t after = rig.m_measured.m_calls;
@@ -1654,7 +1655,161 @@ namespace p2sr::tests {
 			return grabbed && direct && dropped;
 		}
 
+		// the readouts' numbers (#501): rounded to the decimal places, a dot
+		// whatever the locale, never "-0", an em dash for nothing to show.
+		bool test_readout_format( ) {
+			const auto shown = []( float value, std::size_t decimals, const char* expected ) {
+				char text[ 24 ];
+				hud::format_readout( hud::readout_steps( value, decimals ), decimals, text, sizeof( text ) );
+				if( std::strcmp( text, expected ) == 0 )
+					return true;
+				std::printf( "  %g at %u: \"%s\", wanted \"%s\"\n", static_cast< double >( value ), static_cast< unsigned >( decimals ), text, expected );
+				return false;
+			};
+
+			const bool numbers = shown( 1024.5f, 2, "1024.50" ) && shown( -1243.518f, 2, "-1243.52" ) && shown( 12.5f, 0, "13" ) && shown( -97.31f, 1, "-97.3" ) &&
+			                     shown( 0.1234f, 3, "0.123" ) && shown( 3.0f, 9, "3.000" );
+			const bool zero    = shown( -0.004f, 2, "0.00" ) && shown( -0.4f, 0, "0" ) && shown( -0.006f, 2, "-0.01" ) && shown( 0.0f, 0, "0" );
+			const bool missing = shown( std::nanf( "" ), 2, "\xE2\x80\x94" ) && hud::readout_steps( std::numeric_limits< float >::infinity( ), 1 ) == hud::no_reading;
+
+			// an axis formats only when it reads differently at its decimals.
+			hud::readout_axis_t axis{ };
+			const bool          first = hud::read_axis( axis, 1.234f, true, 2, false ) && std::strcmp( axis.m_text, "1.23" ) == 0;
+			const bool          same  = !hud::read_axis( axis, 1.2349f, true, 2, false ) && hud::read_axis( axis, 1.2349f, true, 2, true );
+			const bool          moved = hud::read_axis( axis, 1.236f, true, 2, false ) && std::strcmp( axis.m_text, "1.24" ) == 0;
+			const bool          gone  = hud::read_axis( axis, 1.236f, false, 2, false ) && std::strcmp( axis.m_text, "\xE2\x80\x94" ) == 0;
+
+			if( !( numbers && zero && missing && first && same && moved && gone ) )
+				std::printf( "numbers=%d zero=%d missing=%d first=%d same=%d moved=%d gone=%d\n", numbers, zero, missing, first, same, moved, gone );
+			return numbers && zero && missing && first && same && moved && gone;
+		}
+
+		// position, angles and velocity are off in every layout by default,
+		// each with its axes, decimal places (2), title, labels and layout;
+		// the angles' roll starts off.
+		bool test_readout_options( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			bool              ok       = true;
+			const char*       ids[]{ "position", "angles", "velocity" };
+			const char*       axes[][ 3 ]{ { "x", "y", "z" }, { "pitch", "yaw", "roll" }, { "x", "y", "z" } };
+			for( std::size_t readout = 0; readout < 3; ++readout ) {
+				const std::size_t index = rig.find( ids[ readout ] );
+				if( index >= registry.count( ) )
+					return false;
+
+				for( std::size_t layout = 0; layout < hud::layout_count; ++layout )
+					ok = ok && !registry.placement( index, static_cast< hud::layout_id_t >( layout ) ).m_visible;
+
+				const hud::option_table_t  table  = registry.options( index );
+				const hud::option_values_t values = registry.values( index );
+				for( std::size_t axis = 0; axis < 3; ++axis ) {
+					const std::size_t option = table.find( axes[ readout ][ axis ] );
+					ok                       = ok && option == hud::common_option_count + axis && values[ option ] == ( readout == 1 && axis == 2 ? 0 : 1 );
+				}
+				ok = ok && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 && values[ table.find( "labels" ) ] == 1 &&
+				     values[ table.find( "layout" ) ] == 0 && table.count( ) == hud::common_option_count + 7;
+			}
+
+			// a decimals choice is saved by its id.
+			const std::size_t position = rig.find( "position" );
+			const std::size_t decimals = registry.options( position ).find( "decimals" );
+			const bool        saved    = registry.set_value( position, decimals, 0 ) && !registry.set_value( position, decimals, 4 ) &&
+			                   std::strstr( rig.m_config.text( rig.m_config.find( "hud.cm.position" ) ), "decimals=0" ) != nullptr;
+
+			if( !( ok && saved ) )
+				std::printf( "ok=%d saved=%d\n", ok, saved );
+			return ok && saved;
+		}
+
+		// a readout formats nothing while its element or the axis is hidden,
+		// and only an axis whose value reads differently at its decimal
+		// places while it shows; new decimal places format it again.
+		bool test_readout_cost( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::Hud&         hud      = rig.m_hud;
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_state.m_player.m_known    = true;
+			rig.m_state.m_player.m_position = { 100.0f, -200.5f, 64.03125f };
+			rig.settle( );
+
+			// hidden: the position moves, nothing is formatted or pushed.
+			std::uint64_t before                = hud.pushes( );
+			rig.m_state.m_player.m_position.m_x = 150.0f;
+			rig.m_state.m_player.m_angles       = { 10.0f, 20.0f, 0.0f };
+			rig.frame( );
+			const bool hidden = hud.pushes( ) == before && hud.readout_text( 0, 0 )[ 0 ] == '\0' && hud.readout_text( 1, 1 )[ 0 ] == '\0';
+
+			// shown: each axis formatted once.
+			const std::size_t position = rig.find( "position" );
+			const bool        shown    = registry.set_visible( position, true );
+			rig.frame( );
+			const bool formatted = shown && std::strcmp( hud.readout_text( 0, 0 ), "150.00" ) == 0 && std::strcmp( hud.readout_text( 0, 1 ), "-200.50" ) == 0 &&
+			                       std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && hud.readout_text( 1, 0 )[ 0 ] == '\0';
+
+			// a move under a hundredth formats nothing; a move past one, that axis only.
+			before                              = hud.pushes( );
+			rig.m_state.m_player.m_position.m_x = 150.004f;
+			rig.frame( );
+			const bool still                    = hud.pushes( ) == before;
+			rig.m_state.m_player.m_position.m_y = -200.52f;
+			rig.frame( );
+			const bool one = hud.pushes( ) == before + 1 && std::strcmp( hud.readout_text( 0, 1 ), "-200.52" ) == 0;
+
+			// an axis switched off formats nothing; whole units read the rest again.
+			const hud::option_table_t table     = registry.options( position );
+			const bool                off       = registry.set_value( position, table.find( "z" ), 0 ) && registry.set_value( position, table.find( "decimals" ), 0 );
+			before                              = hud.pushes( );
+			rig.m_state.m_player.m_position.m_z = 900.0f;
+			rig.frame( );
+			const bool whole = off && std::strcmp( hud.readout_text( 0, 0 ), "150" ) == 0 && std::strcmp( hud.readout_text( 0, 1 ), "-201" ) == 0 &&
+			                   std::strcmp( hud.readout_text( 0, 2 ), "64.03" ) == 0 && hud.pushes( ) == before + 2;
+			before = hud.pushes( );
+			rig.frame( );
+			const bool quiet = hud.pushes( ) == before;
+
+			if( !( hidden && formatted && still && one && whole && quiet ) )
+				std::printf( "hidden=%d formatted=%d (%s %s %s) still=%d one=%d whole=%d quiet=%d\n", hidden, formatted, hud.readout_text( 0, 0 ), hud.readout_text( 0, 1 ),
+				             hud.readout_text( 0, 2 ), still, one, whole, quiet );
+			return hidden && formatted && still && one && whole && quiet;
+		}
+
+		// the editor's preview shows every readout, hidden ones too, and an
+		// option changed there shows at once.
+		bool test_readout_preview( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_state.m_player.m_known    = true;
+			rig.m_state.m_player.m_velocity = { 290.25f, -87.0f, 0.0f };
+			rig.frame( );
+			const bool none = rig.m_hud.readout_text( 2, 0 )[ 0 ] == '\0';
+
+			const bool        opened   = rig.open( );
+			const bool        previews = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.25" ) == 0 && std::strcmp( rig.m_hud.readout_text( 2, 1 ), "-87.00" ) == 0;
+			const std::size_t velocity = rig.find( "velocity" );
+			const bool        changed  = rig.m_hud.registry( ).set_value( velocity, rig.m_hud.registry( ).options( velocity ).find( "decimals" ), 1 ) &&
+			                     std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.3" ) == 0;
+
+			if( !( none && opened && previews && changed ) )
+				std::printf( "none=%d opened=%d previews=%d (%s) changed=%d\n", none, opened, previews, rig.m_hud.readout_text( 2, 0 ), changed );
+			return none && opened && previews && changed;
+		}
+
 		constexpr test_t tests[]{
+		    { "readout_format", test_readout_format },
+		    { "readout_options", test_readout_options },
+		    { "readout_cost", test_readout_cost },
+		    { "readout_preview", test_readout_preview },
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
 		    { "held_keys", test_held_keys },

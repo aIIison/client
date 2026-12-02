@@ -1,0 +1,21 @@
+<rml>
+<head>
+	<title>Position</title>
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<link type="text/rcss" href="hud_element.rcss"/>
+	<link type="text/rcss" href="readout.rcss"/>
+	<!-- the player's position in world units. its options (#500) pick the
+	     axes, the decimal places, the title, the axis labels and the layout. -->
+</head>
+<body data-model="hud">
+	<div id="hud-content" class="hud-panel" data-for="view : position_view" data-class-line="view.layout == 1">
+		<span class="hud-title swap" data-class-hidden="!view.title">Position</span>
+		<div class="readout-axes">
+			<div class="readout-axis swap" data-class-hidden="!view.x"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">X</span><span class="readout-value mono strong">{{ position_x }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.y"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Y</span><span class="readout-value mono strong">{{ position_y }}</span></div>
+			<div class="readout-axis swap" data-class-hidden="!view.z"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Z</span><span class="readout-value mono strong">{{ position_z }}</span></div>
+		</div>
+	</div>
+</body>
+</rml>

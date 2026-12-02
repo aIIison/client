@@ -637,7 +637,7 @@ namespace p2sr::tests {
 
 		bool test_hud_updates( ) {
 			hud_rig_t rig;
-			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != 5 )
+			if( !rig.start( ) || rig.m_hud.registry( ).count( ) != hud::Hud::element_count )
 				return false;
 
 			// the menu: hidden, nothing pushed.
