@@ -656,16 +656,18 @@ Any of those can race the game thread's frame, which runs `Modpacks::on_frame` a
 change; how it ends depends on timing, which fits a crash the scripted runs (which switch from
 the console, on the game thread) never hit.
 
-The client now queues each click of the page (`modpacks/page_requests.h`: a mutex the clicks
-take, an atomic flag the frame reads) and runs it in the page's frame listener, on the game
-thread, at the next frame. One atomic load a frame while no click waits. Every other step of a
-switch already ran on the game thread, between frames, after `settle( )`, and never while a load
-runs (`apply_wait` returns `wait_t::loading`; the change stays queued and applies after the
-load, with nothing said meanwhile).
+#488 first queued the page's clicks in a hand-off of its own, run by a frame listener of the
+page. [#504](https://github.com/aIIison/client/issues/504) replaced it for every screen: the UI
+backend queues each bound event where RmlUi raises it (`UiBackend::raise_event`, a fixed
+lock-free ring) and the client runs the queue first thing in every frame, on the game thread
+(`UiBackend::run_events`), so the page's clicks call `toggle`, `move` and the rest directly
+again, one frame after the click. Every other step of a switch already ran on the game thread,
+between frames, after `settle( )`, and never while a load runs (`apply_wait` returns
+`wait_t::loading`; the change stays queued and applies after the load, with nothing said
+meanwhile).
 
 Not checked in game: the crash itself was not reproduced (the maintainer's own modpack was not
-used), so that the thread is what crashed is inferred, not observed. The same holds for every
-other screen whose events reach game state: that is [#504](https://github.com/aIIison/client/issues/504).
+used), so that the thread is what crashed is inferred, not observed.
 
 ## Run mode
 

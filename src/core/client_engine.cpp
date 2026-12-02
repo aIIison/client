@@ -40,6 +40,16 @@ namespace p2sr {
 		const std::string ui_log = ( std::filesystem::u8path( m_user_data ) / "logs" / "ui.log" ).u8string( );
 		m_ui_folder              = core_folder( ) + "/ui";
 		require( m_render.install( m_ui_folder.c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
+		// the screens' events (clicks, keys, typing) are raised where the UI
+		// takes input, on the thread that presents, and run here on the game
+		// thread (#504): first of every frame, so the frame's other listeners
+		// already see what they did.
+		require( m_events.add_listener< frame_event_t >(
+		             []( void*, const frame_event_t& ) {
+			             UiBackend::instance( ).run_events( );
+		             },
+		             this ),
+		         "the screens don't answer: no room for the UI's frame listener" );
 		// the display adjustments (#497) join the render hook once it draws.
 		// the first frame comes before the fixes' (restore_options runs
 		// r_intensity, which this registers).

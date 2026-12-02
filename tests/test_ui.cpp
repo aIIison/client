@@ -22,6 +22,7 @@
 #include "settings/settings_screen.h"
 #include "commit_field.h"
 #include "dropdown.h"
+#include "os.h"
 #include "screen_fade.h"
 #include "screen_input.h"
 #include "store.h"
@@ -39,6 +40,7 @@
 #include <cstdio>
 #include <system_error>
 #include <string>
+#include <thread>
 #include <filesystem>
 #include <chrono>
 #include <cstddef>
@@ -488,6 +490,128 @@ namespace p2sr::tests {
 			const bool removed = !ui.set_hud_element_style( "timer", 1.0f, 1.0f, true );
 
 			return hud && styled && removed;
+		}
+
+		// what a bound event's callback was handed, and on which thread.
+		struct event_log_t {
+			std::uint32_t              m_threads[ 8 ]{ };
+			std::vector< std::string > m_calls;  // "name:first,second"
+			std::size_t                m_count{ };
+		};
+
+		void log_event( void* context, const char* const* arguments, std::size_t count ) {
+			auto&       seen = *static_cast< event_log_t* >( context );
+			std::string call = count > 0 ? arguments[ 0 ] : "";
+			for( std::size_t index = 1; index < count; ++index )
+				call += ( index == 1 ? ":" : "," ) + std::string( arguments[ index ] );
+			if( seen.m_count < 8 )
+				seen.m_threads[ seen.m_count ] = os::current_thread_id( );
+			++seen.m_count;
+			seen.m_calls.push_back( call );
+		}
+
+		// #504: a screen's events are raised where RmlUi takes input (the
+		// thread that presents) and run on the thread that drains them (the
+		// game thread), oldest first, with their arguments copied.
+		bool test_ui_events_cross_thread( ) {
+			Ui               ui;
+			UiBackend&       backend = UiBackend::instance( );
+			const ui_model_t model   = ui.create_model( "test_events" );
+			event_log_t      seen;
+			if( model == invalid_model || backend.run_events( ) != 0 )
+				return false;
+
+			const ui_event_binding_t binding{ &log_event, &seen, model, backend.model_generation( model ) };
+			bool                     raised{ };
+			std::thread              presenting{ [ & ] {
+                const char* toggle[]{ "toggle", "3.000000" };
+                const char* move[]{ "move", "2", "-1" };
+                const char* close[]{ "close" };
+                raised = backend.raise_event( binding, toggle, 2, false ) && backend.raise_event( binding, move, 3, false ) && backend.raise_event( binding, close, 1, false );
+            } };
+			presenting.join( );
+
+			// nothing runs until the game thread drains, then all of it, once.
+			const bool          waited = seen.m_count == 0;
+			const std::uint32_t game   = os::current_thread_id( );
+			const bool          ran    = backend.run_events( ) == 3 && backend.run_events( ) == 0;
+			ui.destroy_model( model );
+
+			return raised && waited && ran && seen.m_calls == std::vector< std::string >{ "toggle:3.000000", "move:2,-1", "close" } && seen.m_threads[ 0 ] == game &&
+			       seen.m_threads[ 1 ] == game && seen.m_threads[ 2 ] == game;
+		}
+
+		// a destroyed model's events still queued never run: its owner may
+		// have freed their context. a new model in its slot gets its own.
+		bool test_ui_events_destroyed_model( ) {
+			Ui               ui;
+			UiBackend&       backend = UiBackend::instance( );
+			const ui_model_t model   = ui.create_model( "test_events" );
+			event_log_t      seen;
+			const char*      arguments[]{ "click" };
+			if( model == invalid_model || !backend.raise_event( { &log_event, &seen, model, backend.model_generation( model ) }, arguments, 1, true ) )
+				return false;
+
+			ui.destroy_model( model );
+			const bool       dropped = backend.run_events( ) == 0 && seen.m_count == 0;
+			const ui_model_t again   = ui.create_model( "test_events" );
+			const bool       fresh   = again != invalid_model && backend.raise_event( { &log_event, &seen, again, backend.model_generation( again ) }, arguments, 1, false ) &&
+			                   backend.run_events( ) == 1 && seen.m_count == 1;
+			ui.destroy_model( again );
+
+			return dropped && fresh;
+		}
+
+		// the queue is fixed: past its capacity an event is refused (and
+		// counted), never allocated; once drained it takes events again.
+		bool test_ui_events_capacity( ) {
+			Ui                  ui;
+			UiBackend&          backend = UiBackend::instance( );
+			const ui_model_t    model   = ui.create_model( "test_events" );
+			event_log_t         seen;
+			const std::uint32_t warnings = backend.warnings( );
+			if( model == invalid_model )
+				return false;
+
+			const ui_event_binding_t binding{ &log_event, &seen, model, backend.model_generation( model ) };
+			bool                     filled = true;
+			for( std::size_t index = 0; index < UiBackend::event_capacity; ++index ) {
+				const std::string number = std::to_string( index );
+				const char*       arguments[]{ number.c_str( ) };
+				filled = filled && backend.raise_event( binding, arguments, 1, false );
+			}
+			const char* extra[]{ "extra" };
+			const bool  refused = !backend.raise_event( binding, extra, 1, false ) && backend.warnings( ) == warnings + 1;
+			const bool  drained = backend.run_events( ) == UiBackend::event_capacity && seen.m_calls.front( ) == "0" &&
+			                     seen.m_calls.back( ) == std::to_string( UiBackend::event_capacity - 1 );
+			const bool again = backend.raise_event( binding, extra, 1, false ) && backend.run_events( ) == 1 && seen.m_calls.back( ) == "extra";
+			ui.destroy_model( model );
+
+			return filled && refused && drained && again;
+		}
+
+		// arguments are copied in whole up to what an event holds: more are
+		// dropped, and text past its room is cut at a whole UTF-8 character.
+		bool test_ui_event_arguments( ) {
+			ui_event_t  event{ };
+			const char* none[]{ nullptr, "" };
+			const char* out[ ui_event_t::max_arguments ]{ };
+			event.set_arguments( none, 2 );
+			if( event.arguments( out ) != 2 || std::strcmp( out[ 0 ], "" ) != 0 || std::strcmp( out[ 1 ], "" ) != 0 )
+				return false;
+
+			const char* many[]{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+			event.set_arguments( many, 10 );
+			if( event.arguments( out ) != ui_event_t::max_arguments || std::strcmp( out[ 7 ], "7" ) != 0 )
+				return false;
+
+			// a value that fills the text up to one "é" over its end, then one more argument.
+			std::string long_text( ui_event_t::text_capacity - 2, 'a' );
+			long_text += "\xC3\xA9";
+			const char* full[]{ long_text.c_str( ), "after" };
+			event.set_arguments( full, 2 );
+
+			return event.arguments( out ) == 2 && std::strlen( out[ 0 ] ) == ui_event_t::text_capacity - 2 && std::strcmp( out[ 1 ], "" ) == 0;
 		}
 
 		// what RmlUi's file names open: the UI folder, absolute paths and the
@@ -1974,6 +2098,10 @@ namespace p2sr::tests {
 		    { "ui dp ratio", test_dp_ratio },
 		    { "ui screen fade", test_screen_fade },
 		    { "ui without device", test_ui_without_device },
+		    { "ui events cross threads in order", test_ui_events_cross_thread },
+		    { "ui events of a destroyed model", test_ui_events_destroyed_model },
+		    { "ui events capacity", test_ui_events_capacity },
+		    { "ui event arguments", test_ui_event_arguments },
 		    { "ui lists", test_ui_lists },
 		    { "ui file paths", test_ui_file_paths },
 		    { "hud speed", test_hud_speed },
