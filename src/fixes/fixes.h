@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "console_commands.h"
+#include "display_handover.h"
 #include "events.h"
 #include "feature_table.h"
 #include "flashlight_buckets.h"
@@ -67,6 +68,7 @@ namespace p2sr {
 
 		using installed_fn_t       = void ( * )( Client& client );
 		using set_performance_fn_t = void ( * )( Client& client, const feature_values_t& values );
+		using display_handed_fn_t  = void ( * )( Client& client, const char* problem );
 
 		// what the client lends the fixes; every call is on the game thread.
 		struct host_t {
@@ -75,6 +77,7 @@ namespace p2sr {
 			set_performance_fn_t m_set_performance;  // every performance row to values at once (p2sr_performance)
 			FrameMetrics*        m_metrics;          // the client's frame trace (p2sr_trace); the shadow cache adds its work. may be null
 			LoadHooks*           m_load_hooks;       // the engine's load calls (frontend/load_hooks.h); load_progress_fps filters their progress. may be null
+			display_handed_fn_t  m_display_handed;   // after a hand-over later than install_game_thread, to read available( ) again; problem says why partner_view_fps stays off, or null
 		};
 
 		~Fixes( );
@@ -101,6 +104,17 @@ namespace p2sr {
 		// switch every fix to its row: values holds each active row's value
 		// and 0 for every inactive one (Client::apply_enabled_state).
 		void apply( const feature_values_t& values ) noexcept;
+
+		// the display adjustments' hooks (platform/display_hooks.h), which
+		// partner_view_fps's picture reuse and the depth reuse's Reset drop
+		// need: display once they attached to the device, null when they
+		// never will. they reach the fixes when both are in (DisplayHandover);
+		// a hand-over after install_game_thread tells the host.
+		void attach_display( DisplayHooks* display );
+
+		// the display adjustments come out before the fixes at quit: the
+		// fixes give their hooks back first, as p2boost's Plugin::Unload does.
+		void release_display( );
 
 		// caches whose contents a new map can leave stale.
 		void invalidate_render_caches( ) noexcept;
@@ -147,14 +161,15 @@ namespace p2sr {
 		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
 
 		// fixes.cpp
-		void install_game_thread( );
-		void install_fixes( );
-		void remove_hooks( );
-		void require( bool installed, const char* problem ) noexcept;
-		void enforce_render_threading( ) noexcept;
-		void restore_render_threading( ) noexcept;
-		void performance_command( const sdk::CCommand& command );
-		void loads_command( const sdk::CCommand& command );
+		void        install_game_thread( );
+		void        install_fixes( );
+		const char* hand_over_display( );
+		void        remove_hooks( );
+		void        require( bool installed, const char* problem ) noexcept;
+		void        enforce_render_threading( ) noexcept;
+		void        restore_render_threading( ) noexcept;
+		void        performance_command( const sdk::CCommand& command );
+		void        loads_command( const sdk::CCommand& command );
 
 		Events* m_events{ };
 		host_t  m_host{ };
@@ -169,6 +184,7 @@ namespace p2sr {
 		Portal2Interfaces      m_interfaces;
 		ConsoleCommandRegistry m_commands;
 		IDirect3DDevice9*      m_device{ };
+		DisplayHandover        m_display;
 
 		FrameLimiter         m_frame_limiter;
 		ProjectedShadowCache m_shadow_cache;

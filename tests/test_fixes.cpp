@@ -5,6 +5,7 @@
 #include "client_view.h"
 #include "config.h"
 #include "detour.h"
+#include "display_handover.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "fixes_signatures.h"
@@ -24,6 +25,7 @@
 #include "qpc.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
+#include "shadow_depth_reuse.h"
 #include "stock_cm_timer.h"
 #include "ugc_download_guard.h"
 #include "xinput_throttle.h"
@@ -634,6 +636,102 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a DisplayHooks that keeps its Reset listeners as DisplayAdjustments
+		// does (two slots, one per context) and runs them at reset( ).
+		class test_display_t final : public DisplayHooks {
+		public:
+			bool add_reset_listener( reset_listener_fn_t listener, void* context ) noexcept override {
+				for( listener_t& slot : m_listeners ) {
+					if( slot.m_listener )
+						continue;
+					slot = { listener, context };
+					return true;
+				}
+				return false;
+			}
+
+			void remove_reset_listener( void* context ) noexcept override {
+				for( listener_t& slot : m_listeners )
+					if( slot.m_context == context )
+						slot = { };
+			}
+
+			void finish_scaled_view( IDirect3DDevice9*, const RECT& ) override {
+			}
+
+			void reset( ) const {
+				for( const listener_t& slot : m_listeners )
+					if( slot.m_listener )
+						slot.m_listener( slot.m_context );
+			}
+
+			std::size_t listeners( ) const noexcept {
+				return static_cast< std::size_t >(
+				    std::count_if( m_listeners.begin( ), m_listeners.end( ), []( const listener_t& slot ) { return slot.m_listener != nullptr; } ) );
+			}
+
+		private:
+			struct listener_t {
+				reset_listener_fn_t m_listener{ };
+				void*               m_context{ };
+			};
+			std::array< listener_t, 2 > m_listeners{ };
+		};
+
+		// the display adjustments reach the fixes whichever of the two comes
+		// second, once (#511): usually the fixes install on the first frame
+		// and the hooks attach frames later, the hooks can come first, and
+		// they may never attach.
+		bool test_display_handover( ) {
+			test_display_t display;
+
+			// fixes first, hooks later: handed over when the hooks attach.
+			DisplayHandover later;
+			if( later.fixes_installed( ) || later.display( ) || !later.display_known( &display ) || later.display( ) != &display )
+				return false;
+			// only the first attach counts, and nothing is handed over twice.
+			if( later.display_known( nullptr ) || later.fixes_installed( ) || later.display( ) != &display )
+				return false;
+
+			// hooks first: they wait for the fixes.
+			DisplayHandover earlier;
+			if( earlier.display_known( &display ) || earlier.display( ) || !earlier.fixes_installed( ) || earlier.display( ) != &display )
+				return false;
+
+			// hooks never: the fixes learn it once and get nothing.
+			DisplayHandover never;
+			if( never.fixes_installed( ) || !never.display_known( nullptr ) || never.display( ) || never.display_known( &display ) || never.display( ) )
+				return false;
+
+			// fixes that never install (an unrecognized game) get nothing.
+			DisplayHandover no_fixes;
+			if( no_fixes.display_known( &display ) || no_fixes.display( ) )
+				return false;
+
+			// at quit the hooks go back; nothing is handed over after that.
+			later.reset( );
+			return !later.display( ) && !later.display_known( &display ) && !later.display( );
+		}
+
+		// a device Reset drops the depth reuse's recorded maps (#511): its one
+		// listener on the display hooks invalidates them, and remove( ) takes
+		// it back.
+		bool test_shadow_depth_reuse_reset( ) {
+			test_display_t   display;
+			ShadowDepthReuse reuse;
+			reuse.attach_display( display );
+			reuse.attach_display( display );
+			if( display.listeners( ) != 1 || reuse.invalidated( ) )
+				return false;
+
+			display.reset( );
+			if( !reuse.invalidated( ) )
+				return false;
+
+			reuse.remove( );
+			return display.listeners( ) == 0;
+		}
+
 		// the fixes report nothing available before they installed, the way a
 		// Linux build (or a failed engine bridge) leaves them.
 		bool test_fixes_unavailable_before_install( ) {
@@ -642,6 +740,14 @@ namespace p2sr::tests {
 				if( fixes.available( static_cast< feature_t >( index ) ) )
 					return false;
 			}
+
+			// display hooks that attach before the fixes install wait: nothing
+			// registers on them, and giving them back is safe.
+			test_display_t display;
+			fixes.attach_display( &display );
+			fixes.release_display( );
+			if( display.listeners( ) != 0 || fixes.available( feature_t::partner_view_fps ) )
+				return false;
 
 			// applying any state to fixes that never installed is a safe no-op.
 			fixes.apply( default_features( ) );
@@ -1297,6 +1403,8 @@ namespace p2sr::tests {
 		    { "fixes_vgui_shadow_skip_signatures", test_vgui_shadow_skip_signatures },
 		    { "fixes_signatures", test_fix_signatures },
 		    { "fixes_unavailable_before_install", test_fixes_unavailable_before_install },
+		    { "fixes_display_handover", test_display_handover },
+		    { "fixes_shadow_depth_reuse_reset", test_shadow_depth_reuse_reset },
 		    { "fixes_performance_rows", test_performance_rows },
 		    { "fixes_hold_fov", test_hold_fov },
 		    { "fixes_hold_viewmodel_fov", test_hold_viewmodel_fov },

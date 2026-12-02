@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "display_hooks.h"
 #include "hook.h"
 #include "math_types.h"
 #include "portal2_context.h"
@@ -79,6 +80,17 @@ namespace p2sr {
 			m_invalidate.store( true, std::memory_order_release );
 		}
 
+		// an invalidate( ) the next depth render hasn't seen yet.
+		bool invalidated( ) const noexcept {
+			return m_invalidate.load( std::memory_order_acquire );
+		}
+
+		// a device Reset leaves every depth texture's contents undefined, so
+		// the display hooks' Reset invalidates (p2boost's Plugin registers
+		// the same listener). detach_display( ) and remove( ) take it back.
+		void attach_display( DisplayHooks& display ) noexcept;
+		void detach_display( ) noexcept;
+
 		// the view-setup fields ComputeShadowDepthTextures writes for a light.
 		static constexpr std::size_t key_size{ 0x80 };
 		using key_t = std::array< std::uint8_t, key_size >;
@@ -112,12 +124,14 @@ namespace p2sr {
 		using update_depth_fn_t = bool( P2SR_THISCALL* )( void*, void*, void*, const void* );
 
 		static bool P2SR_THISCALL_HOOK UpdateShadowDepthTexture( void* self P2SR_EDX, void* color, void* depth, const void* view );
+		static void                    ResetListener( void* context );
 
 		static ShadowDepthReuse* m_instance;
 
 		VmtHook                      m_update_depth;
 		void* const*                 m_globals{ };
 		sdk::IMaterialSystem*        m_materials{ };
+		DisplayHooks*                m_display{ };
 		const void*                  m_viewer{ };
 		vec3_t                       m_viewer_eye{ };
 		std::array< entry_t, 32 >    m_entries{ };

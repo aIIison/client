@@ -200,10 +200,10 @@ namespace p2sr::game {
 			    "18 51 FF B3 ? ? ? ? FF B3 ? ? ? ? 56 FF 50 68";
 			signatures.ugc_download_finished_prologue = 10;
 
-			// not ported (docs/re/fixes.md, "Linux"): frame_queue_depth (#216).
-			// shadow_depth_reuse and shadow_depth_fps install only with
-			// shadow_cache. partner_view_fps and vgui_screen_fps are
-			// unavailable on every OS for now; xinput_throttle doesn't apply
+			// not ported (docs/re/fixes.md, "Linux"): frame_queue_depth (#216)
+			// and partner_view_fps (#541). shadow_depth_reuse and
+			// shadow_depth_fps install only with shadow_cache. vgui_screen_fps
+			// is unavailable on every OS for now; xinput_throttle doesn't apply
 			// (no XInput).
 			return signatures;
 		}

@@ -9,9 +9,8 @@ namespace p2sr {
 	// about to drop every default-pool resource, and the scaled-view finish
 	// that expands a mat_viewportscale picture into its unscaled rect.
 	// DisplayAdjustments (display_adjustments.h, #497) implements it, as
-	// p2boost's does. the fixes still take a null DisplayHooks until #511 hands
-	// it over, and leave out exactly what needs it (partner_view_fps's picture
-	// reuse, the depth reuse's reset invalidation).
+	// p2boost's does, and the client hands it to the fixes once it attached
+	// (Fixes::attach_display, #511).
 	class DisplayHooks {
 	public:
 		using reset_listener_fn_t = void ( * )( void* context );
