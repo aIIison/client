@@ -4,6 +4,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -17,6 +18,23 @@ namespace p2sr::hud {
 		bool same( const editor_item_t& a, const editor_item_t& b ) noexcept {
 			return a.m_index == b.m_index && std::strcmp( a.m_label, b.m_label ) == 0 && a.m_left == b.m_left && a.m_top == b.m_top && a.m_width == b.m_width && a.m_height == b.m_height &&
 			       a.m_visible == b.m_visible && a.m_shown == b.m_shown && a.m_selected == b.m_selected && a.m_measured == b.m_measured;
+		}
+
+		// a frame's width or height after the UI's measure: a new measure
+		// tweens from the size shown, or only puts the end right when the
+		// frame goes within half a pixel of it already (resize( ) started it
+		// with the element's scale). the same measure again changes nothing,
+		// so the old one, until the UI measures the new size, never undoes
+		// what resize( ) started.
+		void follow( screen_fade_t& size, float& seen, float measured, double now ) noexcept {
+			if( measured == seen )
+				return;
+
+			seen = measured;
+			if( std::fabs( measured - size.m_to ) > 0.5f )
+				size.tween( measured, now );
+			else
+				size.m_to = measured;
 		}
 
 		// a modifier flag from the event's arguments ("1" or "0").
@@ -304,9 +322,20 @@ namespace p2sr::hud {
 		return { item.m_left, item.m_top, item.m_width, item.m_height };
 	}
 
+	// where the element goes: at the size it tweens to, not the one shown.
+	box_t HudEditor::target_box( std::size_t index ) const noexcept {
+		const box_t shown = item_box( index );
+		if( shown.m_width <= 0.0f )
+			return shown;
+
+		const layout_t place = m_dragging && static_cast< std::int32_t >( index ) == m_selected ? m_live : registry( ).layout( index );
+		return layout_box( place, m_sizes[ index ].m_width.m_to, m_sizes[ index ].m_height.m_to, m_screen_width, m_screen_height );
+	}
+
 	void HudEditor::refresh( ) {
 		const HudRegistry& elements = registry( );
 		const std::size_t  count    = std::min( elements.count( ), max_items );
+		const double       now      = m_sources.m_hud->clock( );
 		bool               changed  = count != m_item_count;
 		for( std::size_t index = 0; index < count; ++index ) {
 			const hud_element_t* element = elements.element( index );
@@ -321,17 +350,29 @@ namespace p2sr::hud {
 			if( m_measure ? m_measure( m_measure_context, element->m_id.c_str( ), width, height, screen_width, screen_height )
 			              : measure_ui( m_sources.m_ui, element->m_id.c_str( ), width, height, screen_width, screen_height ) ) {
 				// the UI measures the element as drawn, scaled by its size
-				// option about its anchor, which layout_box keeps in place.
+				// option about its anchor, which layout_box keeps in place;
+				// so a size between two is the drawn box while the scale
+				// tweens. the dragged element and one measured for the
+				// first time take their size at once.
 				m_screen_width       = screen_width;
 				m_screen_height      = screen_height;
 				const bool     live  = m_dragging && item.m_selected;
 				const layout_t place = live ? m_live : elements.layout( index );
-				const box_t    box   = layout_box( place, width, height, screen_width, screen_height );
-				item.m_left          = box.m_x;
-				item.m_top           = box.m_y;
-				item.m_width         = box.m_width;
-				item.m_height        = box.m_height;
-				item.m_measured      = true;
+				frame_size_t&  size  = m_sizes[ index ];
+				if( live || index >= m_item_count || !m_items[ index ].m_measured ) {
+					size.m_width.settle( width, now );
+					size.m_height.settle( height, now );
+					size.m_measured_width  = width;
+					size.m_measured_height = height;
+				}
+				follow( size.m_width, size.m_measured_width, width, now );
+				follow( size.m_height, size.m_measured_height, height, now );
+				const box_t box = layout_box( place, size.m_width.opacity( now ), size.m_height.opacity( now ), screen_width, screen_height );
+				item.m_left     = box.m_x;
+				item.m_top      = box.m_y;
+				item.m_width    = box.m_width;
+				item.m_height   = box.m_height;
+				item.m_measured = true;
 			}
 			if( !same( item, m_items[ index ] ) ) {
 				m_items[ index ] = item;
@@ -423,16 +464,24 @@ namespace p2sr::hud {
 		if( !info || m_dragging )
 			return;
 
+		const float scale = scale_of( registry( ).values( index ) );
 		registry( ).set_value( index, option, step_value( *info, registry( ).values( index )[ option ], direction ) );
+		resize( index, scale );
 		refresh( );
 		describe( );
 		publish( );
 	}
 
 	void HudEditor::pick_option( std::size_t option, std::int32_t choice ) {
-		if( m_selected < 0 || m_dragging || !registry( ).set_value( static_cast< std::size_t >( m_selected ), option, choice ) )
+		const auto index = static_cast< std::size_t >( m_selected );
+		if( m_selected < 0 || m_dragging )
 			return;
 
+		const float scale = scale_of( registry( ).values( index ) );
+		if( !registry( ).set_value( index, option, choice ) )
+			return;
+
+		resize( index, scale );
 		refresh( );
 		describe( );
 		publish( );
@@ -469,6 +518,8 @@ namespace p2sr::hud {
 		m_grab_x         = x - box.m_x;
 		m_grab_y         = y - box.m_y;
 		m_live           = registry( ).layout( static_cast< std::size_t >( hit ) );
+		// a size still tweening ends: the dragged frame follows the pointer directly.
+		refresh( );
 	}
 
 	void HudEditor::move( float x, float y, bool free ) {
@@ -521,6 +572,33 @@ namespace p2sr::hud {
 		publish( );
 	}
 
+	// a size option changed from scale_before. the frame tweens to the size
+	// the element grows or shrinks to from now, with the element's scale,
+	// not once the UI has measured it a few frames later. the element moves
+	// back on the screen if the new size would leave it, its anchor kept:
+	// before the UI draws the new size, so the scale tweens there and never
+	// through a place off the screen.
+	void HudEditor::resize( std::size_t index, float scale_before ) {
+		const float scale = scale_of( registry( ).values( index ) );
+		if( scale == scale_before || item_box( index ).m_width <= 0.0f || scale_before <= 0.0f )
+			return;
+
+		const double  now  = m_sources.m_hud->clock( );
+		const float   grow = scale / scale_before;
+		frame_size_t& size = m_sizes[ index ];
+		size.m_width.tween( size.m_width.m_to * grow, now );
+		size.m_height.tween( size.m_height.m_to * grow, now );
+
+		const layout_t place  = registry( ).layout( index );
+		const box_t    box    = layout_box( place, size.m_width.m_to, size.m_height.m_to, m_screen_width, m_screen_height );
+		const box_t    inside = clamp_box( box, m_screen_width, m_screen_height );
+		if( inside.m_x == box.m_x && inside.m_y == box.m_y )
+			return;
+
+		registry( ).set_layout( index, box_layout( inside, place.m_anchor, m_screen_width, m_screen_height ) );
+		show_element( index );
+	}
+
 	void HudEditor::key( std::int32_t key, bool shift ) {
 		if( ui_key::character( key ) == 'h' ) {
 			toggle_bar( );
@@ -565,7 +643,7 @@ namespace p2sr::hud {
 			return;
 		}
 
-		const box_t box = item_box( static_cast< std::size_t >( m_selected ) );
+		const box_t box = target_box( static_cast< std::size_t >( m_selected ) );
 		if( m_selected < 0 || m_dragging || box.m_width <= 0.0f )
 			return;
 

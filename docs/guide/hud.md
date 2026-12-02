@@ -38,7 +38,8 @@ layout** button.
 
 Every element shows a frame with its name. **Drag** an element to move it; it snaps to the screen's
 edges, the centre lines, a safe margin and to other elements, with guides showing what it lines up
-with.
+with. Elements always stay on the screen: one dropped past an edge, or made bigger next to one, moves
+back inside.
 
 The bar (at the top; it moves to the bottom when an element sits in its way) has:
 
