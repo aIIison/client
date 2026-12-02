@@ -18,6 +18,7 @@ reload live, and what keeps a running map safe.
 | Windows | `bin/filesystem_stdio.dll` | `96150e5d9e605a651a0e1ebc0068fb5f8bb761d6fbe74d57a989ae849621ef5e` | `VFileSystem017`: search paths, the VPK list, the read queue; image base `0x10000000` |
 | Windows | `bin/materialsystem.dll` | `b8f69f58a3c9b2021343d9e961fbbbdccf571f2c7fd59301e58dbea90953c449` | `VMaterialSystem080`: material and texture reloads; image base `0x10000000` |
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | the model reload (`r_flushlod`, `CModelLoader`), the map load's model purge; how the sound system keeps a sound (#416); image base `0x10000000` |
+| Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | #519: the sampler bind that faulted on a deleted texture, the command buffer executor; image base `0x10000000` |
 | Windows | `bin/datacache.dll` | `83b003117f814dc8d5c0b931be966c72c0eb18b3ae6b4445511cbacc3a6a3fc6` | `MDLCache004`: the model cache's flush flags; image base `0x10000000` |
 | Windows | `portal2/pak01_dir.vpk`, `portal2_dlc1/pak01_dir.vpk`, `portal2_dlc2/pak01_dir.vpk` | not pinned | read for their header only: VPK version 1 |
 | Linux | `bin/linux32/filesystem_stdio.so` | `44a6ccc76805199cc2b17db3050df42e2b98888b38fa8f05e70364f861144dcd` | #414: `VFileSystem017`, `CFileSystem_Stdio` vtable at `0x99288` (slot 0 at `0x99290`); no method symbols |
@@ -193,11 +194,109 @@ client falls back to when more than 4096 files changed.
 There is no engine command that reloads one texture; `mat_reloadtextures` reloads all of them.
 `ReloadFilesInList` is the only per-file path found.
 
+### A texture's handles (#519)
+
+The crash: with a modpack mounted, the map loaded again (so the wall's material and texture came
+from the modpack at the load), then the modpack's texture repainted. The live reload ran, and the
+next draw died on the main thread in `shaderapivk+0x199c3`, reading address 0. Two dumps from the
+#503 run (Windows, 2026-12-02) and one hidden run of `tests/game/modpacks.ps1 -Watch` on `main`'s
+code (the step below) all died the same way, within a second of the repaint.
+
+**The faulting code** (`shaderapivk.dll`, `90dfb4c5…`, image base `0x10000000`, read with REA; the
+dumps' module has the same timestamp, `0x6a4466fc`). `0x10019880` sets one sampler's texture:
+`this` is the shader API, the arguments the sampler, the state flags and a `Texture_t*` (`esi`). Its
+`+8` byte is the texture's number of copies: with 1 the D3D texture is `+0xc` itself, else `+0xc` is
+an array indexed by the byte at `+9`. The fault is `mov eax, [edx + ecx*4]` at `0x100199c3` with
+`edx = [esi + 0xc] = 0` and `ecx = 0`: a `Texture_t` with no copies and no array, which is what a
+deleted texture's entry looks like. The stack, read from the dumps (a plain minidump reader; the
+texture itself isn't in their memory), goes from `stdshader_dx9.dll` into the shader API's command
+buffer executor `0x100151e0`, then through its command 2 (a subroutine call into another command
+buffer, `vtable + 0xc0`) and its command 10 (`vtable + 0x1e8`, a sampler and a texture handle taken
+from the buffer, return address `0x10015547`) to `0x10019880`. In the Alien Swarm SDK's public
+`commandbuffer.h`, commands 2 and 10 are `CBCMD_JSR` and `CBCMD_BIND_SHADERAPI_TEXTURE_HANDLE`: the
+shader bound a texture handle it had written into a command buffer earlier.
+
+**Where the old handle lives.** The SDK's stock shaders build a material's "semi-static" command
+buffer once and keep it in the material's context data (`CBasePerMaterialContextData`, public
+`IShader.h`), with every texture's shader API handle written in. They build it again only when the
+context's `m_bMaterialVarsChanged` (`+8`) is set. `materialsystem.dll`'s shader system sets it in
+its draw (`0x1003b4d4`: `cmp [ctx + 4], edx; je; mov byte [ctx + 8], 1; mov [ctx + 4], edx`) when the
+change number the material passes differs from the one the context saw. `CMaterial`'s draw (slot 70,
+`0x10003ea0`) passes `[this + 0x78]` (xored with a number made from config values in
+`BeginFrame`, `0x1000e8c0`).
+
+**When a texture's handles change.** `ReloadFilesInList` downloads a listed texture again through
+`CTexture` slot 13 (`0x1002f910`) and slot 32 (`0x10033d40`), which loads it in `0x10033010`. That
+reads the file's header and compares the texture's size, depth, mip count, frame count and flags
+before and after. When any differs, or the texture has no shader API textures yet (bit `0x2` of
+`+0x18` clear), it releases them (slot 57, `0x10030e70`: the shader API's `DeleteTexture` for each
+handle) and creates new ones (slot 56, `0x10030cf0`: `CreateTextures` into the same array at `+0x40`),
+with new handles. Otherwise it writes the new bits into the handles it has (`0x100300a0`). The
+material system then tells no material: `ReloadFilesInList` reloads only the materials whose own
+files are listed (slots 96 and 97), and `ReloadTextures` (slot 79, `0x1000d920`: texture manager
+slots 11 and 12) doesn't either. So every material that doesn't reload but uses the texture keeps the
+deleted handle in its command buffer, and its next draw binds it.
+
+Why the handles were made again here, though the repainted 4x4 texture keeps its size and format,
+wasn't observed: none of these runs read the texture's fields. Inferred: the map load left the
+texture without its shader API textures, or with other values in the compared fields, so the reload
+took the release and create path. A modpack can also change a texture's size, which takes that path
+anyway.
+
+**What the client does.** After `ReloadFilesInList` reloaded any texture, and after the full reload's
+`ReloadTextures`, it marks every material changed. Then each material's shaders build their command
+buffers again at its next draw, with the handles as they are now. This happens in the same
+single-threaded frame, before anything draws (`AssetMounts::reload_files`, `reload_all`):
+
+- `VMaterialSystem080` slots 84 `FirstMaterial` (`0x10010fd0`: the dictionary at `this + 0x1d0`),
+  85 `NextMaterial` (`0x10010fe0`), 86 `InvalidMaterial` (`0x1000f020`, `0xffff`) and 87
+  `GetMaterial` (`0x10018100`: the dictionary entry's material at `+8`): the walk
+  `ReloadFilesInList` itself does, in the public `IMaterialSystem`'s order.
+- `IMaterialInternal` slot 87 `ReportVarChanged` (`CMaterial` vtable `0x10099c6c`, RTTI
+  `.?AVCMaterial@@`: `0x10005520`, `inc dword [ecx + 0x78]; ret 4`; it doesn't read the var). Slot
+  88 (`0x10005530`) returns the same field (`GetChangeID`). `CMaterialSubRect` (vtable `0x1009a36c`)
+  forwards its slot 87 to its inner material's slot 87. Slots 96 and 97 are
+  `DecideShouldReloadFromWhitelist` and `ReloadFromWhitelistIfMarked`, the public
+  `imaterialinternal.h`'s last slots but one, which ties the numbering down.
+
+One call per material, once per change; nothing per frame. The materials draw a little slower once
+while their buffers are built again.
+
+- **Used by:** `src/engine/asset_mounts.cpp` (`AssetMounts::mark_materials`, `ReloadGate`).
+- **Signature (Windows):** n/a, interface slots: `material_system_first_material_slot = 84`,
+  `material_system_next_material_slot = 85`, `material_system_invalid_material_slot = 86`,
+  `material_system_get_material_slot = 87`, `material_report_var_changed_slot = 87`
+  (`src/engine/signatures_windows.cpp`).
+- **Signature (Linux):** not read yet, [#527](https://github.com/aIIison/client/issues/527). With
+  them 0 the client fails closed: `ReloadGate` answers no for a `.vtf` the material system asks
+  about, so a loaded texture that changed stays as it is (the Modpacks page says it changes after a
+  restart). `reload_all` reloads only the materials. A material's own files still reload; the new
+  material builds its buffers from scratch.
+- **How found:** the faulting instruction and the dumps' stack (above); `CTexture`'s vtable
+  (`0x1009f45c`, from the texture manager's walk in the note above) slots 13, 32, 56 and 57;
+  `ReloadTextures`' body; the material dictionary's walk in `ReloadFilesInList`, matched to the
+  `IMaterialSystem` slots that use the same two walk functions; the field `+0x78` from
+  `CMaterial`'s draw to the shader system's compare.
+- **Evidence:** the faulting function `ev_1ea0958f9d27` (containing procedure),
+  `ev_bc2549563ece` (pseudocode), `ev_875ecac45b8c` (assembly); the command buffer executor
+  `ev_5f42002252ee`. In `materialsystem.dll`: `ReloadFilesInList` and the texture walk
+  `ev_9bc4ca318fb7`, `CTexture` vtable bytes `ev_cc70440a5bfe`, slot 13 `ev_25ae4c0849f5`, slot 32
+  `ev_7bdbbb90c9fe` and `ev_399c70b8b0f3`, the load and its compare `ev_b78dbae05d8e`, create and
+  release `ev_8a94351551fa`, the header read `ev_72bdf9cb644f`, `ReloadTextures`' texture manager
+  slots `ev_170bd4e90a51`, `CMaterial` slot 96's xref (the vtable) `ev_5ada8e8c4207`, the change
+  number's other user `ev_f52b443f5b2f` and `BeginFrame` `ev_5419d0bdf25b`. The slots 84 to 87, the
+  materials' slots 87 and 88, `CMaterial`'s draw and the shader system's draw were read with a
+  plain disassembler over the same copy. REA's open file was checked on every result (another agent
+  shares the server).
+- **Confidence:** observed (the fault, the stale handle's command, the release and create path,
+  the slots, the change compare); inferred (why this texture's handles were made again).
+- **Status:** verified in game on Windows, see [Checked in game](#checked-in-game).
+
 ## Live, at the next load, or not at all
 
 | Content | Live | How |
 |---|---|---|
-| Materials (`.vmt`) and textures (`.vtf`) | yes | `ReloadFilesInList`, above: only the changed ones |
+| Materials (`.vmt`) and textures (`.vtf`) | yes | `ReloadFilesInList`, above: only the changed ones, then every material marked changed after a texture ([A texture's handles](#a-textures-handles-519)). Linux: a loaded texture not yet (#527) |
 | Models (`.mdl`, `.vvd`, `.vtx`, `.ani`) | yes | the engine's reload of every loaded model, [Models](#models-415) |
 | Collision (`.phy`) | no | never flushed by that reload; read when the model loads fresh, after a map without it or a restart |
 | Sounds (`.wav`, `.mp3`) | the first play only | a sound the game hasn't played yet reads the winner's file when it first plays; one it has played keeps its header and data until a restart, [Sounds](#sounds-416). A change that takes out a VPK a sound may stream from waits until no map is loaded |

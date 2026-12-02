@@ -70,7 +70,7 @@ namespace p2sr {
 			m_report_var_changed_slot = signatures.material_report_var_changed_slot;
 		}
 		m_material_system = material_system;
-		m_file_system       = file_system;
+		m_file_system     = file_system;
 		m_models.install( cvar, signatures );
 		m_sounds.install( engine, signatures );
 		return true;

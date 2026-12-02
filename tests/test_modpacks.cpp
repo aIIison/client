@@ -389,11 +389,11 @@ namespace p2sr::tests {
 			auto*            file_system = reinterpret_cast< sdk::IFileSystem* >( &material_system );
 
 			game::engine_signatures_t signatures{ };
-			signatures.file_system_add_vpk_file_slot     = 110;
-			signatures.file_system_remove_vpk_file_slot  = 111;
-			signatures.file_system_async_finish_all_slot = 44;
-			signatures.material_system_reload_files_slot = 131;
-			game::engine_signatures_t marking            = signatures;
+			signatures.file_system_add_vpk_file_slot      = 110;
+			signatures.file_system_remove_vpk_file_slot   = 111;
+			signatures.file_system_async_finish_all_slot  = 44;
+			signatures.material_system_reload_files_slot  = 131;
+			game::engine_signatures_t marking             = signatures;
 			marking.material_system_first_material_slot   = 84;
 			marking.material_system_next_material_slot    = 85;
 			marking.material_system_invalid_material_slot = 86;

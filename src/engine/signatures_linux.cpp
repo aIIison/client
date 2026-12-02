@@ -131,7 +131,7 @@ namespace p2sr::game {
 			signatures.material_system_reload_files_slot = 131;
 			signatures.model_reload_command              = "r_flushlod";
 			// the material walk and ReportVarChanged (#519) aren't read on
-			// Linux yet: a loaded texture that changed stays as it is there.
+			// Linux yet (#527): a loaded texture that changed stays as it is.
 
 			// the sound reload (#471, docs/re/modpacks.md "Sounds"): engine.so
 			// keeps Windows' layouts (the channels, the sound table, the
