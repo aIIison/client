@@ -1,0 +1,55 @@
+# Practice mode
+
+Practice mode turns on the tools that help you learn a chamber and that a run may not use. Nothing
+you do in it counts as a PB, is saved as a run or goes to the boards. See [What counts as a legal
+run](legal-runs.md).
+
+## Starting practice
+
+- Switch **Run** / **Practice** on the main menu or the pause menu (**Tab**), or
+- press **Practice** in the [chamber browser](challenge-mode.md), or **Practice** (P) on the
+  [Fullgame screen](fullgame.md), or
+- open **Practice** on the main menu. It lists every map under the same chapter pills as
+  challenge mode (with **Coop** pills for the courses), a table with **#**, **Map** and **File**,
+  and **Start in practice** (Enter). It reopens on the map you started last.
+
+## The tools
+
+Each tool is a key. Set the keys on the [Binds page](binds.md) under **Practice**. The tools
+switch on and off in *Settings > Client > Practice* and work only in Practice mode.
+
+| Tool | Binds row | What it does |
+|---|---|---|
+| Bookmarks | **Save bookmark**, **Load bookmark** | Saves your position, and takes you back to it. The **Bookmark slot** setting (1 to 9) picks which of nine |
+| Savestates | **Save savestate**, **Load savestate** | Saves the game, and loads it on the map it was saved on. The **Savestate slot** setting (1 to 9) picks which |
+| Noclip | **Noclip** | Fly through walls, or stop |
+| Timescale | **Timescale** | Switches between normal speed and the **Practice timescale** setting (0.5 by default, from 0.1 to 10) |
+| Segment loops | **Restart segment**, **Loop between bookmarks**, **Loop between splits** | Go back to the start of the looping segment; loop from bookmark 1 to bookmark 2; or loop between two split zones |
+
+**Loop between splits** uses the two split zones named in *Settings > Client > Practice*:
+**Loop start split** (**First split zone** by default) and **Loop end split** (**Next split zone**
+by default). The lists show the current map's splits. The key starts the loop, or ends one that is
+running.
+
+## Trigger view and trigger editor
+
+Split triggers are the zones that time your splits. In Practice mode you can see and edit them.
+
+**Trigger view** (*Settings > Client > Triggers > Show triggers*) draws the zones in the world.
+The ones your splits are tied to are drawn in the accent blue with their name, and the part of a
+zone that lies behind a wall is dimmed with dashed edges. **Show every map trigger** also draws
+every other trigger of the map in grey. (Linux draws zones only, for now.)
+
+**Trigger editor** opens with the **Trigger editor** key (Binds > Triggers, F7 by default). The
+game shows through the left side; the panel on the right has:
+
+- **SPLITS, IN ORDER**: the rules, with **Zone where I stand**, **Up**, **Down** and **Remove**.
+  The **Drop a split zone** key (F8 by default) also drops a zone where you stand.
+- **SELECTED**: the chosen rule's kind (**Start**, **Split** or **Stop**) and **Turn left** and
+  **Turn right**. Drag a face's handle in the world to resize a zone, or its centre to move it.
+- **INPUTS THAT JUST FIRED**: play the map and the entity inputs that fire show here; click one
+  to split on it.
+- **Save and test**, **Hide** (the zones stay drawn) and **Stop editing**. An **Unsaved** tag
+  shows while you have changes.
+
+Your own sets for a map are listed in *Settings > Triggers*, see [Settings](settings.md#triggers-page).

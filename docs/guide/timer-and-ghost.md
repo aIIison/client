@@ -1,0 +1,59 @@
+# Timer, splits, comparisons and the ghost
+
+## The timer
+
+In challenge mode the timer counts the game's own ticks, not wall-clock time, so a lag spike or a
+slow load never changes your time. It starts and stops on its own. The switch is *Settings >
+Client > Timer > Challenge mode timer*.
+
+The **Timer** HUD element ([The HUD](hud.md)) shows the chamber's name with a **CM** tag, the
+running time, your gap to the comparison (for example "vs PB 9.20"), and the chamber's splits.
+
+In a fullgame run the **Fullgame timer** element shows the category, the time and the last split
+against your PB. How a fullgame run is started and ended is in [Fullgame](fullgame.md).
+
+## Splits
+
+A split is a named point inside a chamber, like "Entry" or "Button". The client takes them from
+the community's split triggers for that map (and from your own, if you made some, see
+[Practice mode](practice.md#trigger-view-and-trigger-editor)). While you play, each split shows
+its time and how far ahead or behind the comparison you are at that point. The base sets update
+once a day unless you turn that off (*Settings > Client > Triggers > Update the community trigger
+sets*). The switch for splitting at all is *Split triggers* in the same section.
+
+The **Attempt** HUD element counts the attempt, your session best, your finished attempts and
+the segments your resets happened in.
+
+## Comparisons
+
+*Compare against* decides what your splits and your final time are measured against. Set it in
+the chamber browser or in *Settings > Client > Timer > Compare against*:
+
+| Choice | What it is |
+|---|---|
+| **Personal best** | Your best run of the chamber |
+| **Best segments** | Your best time for each split, added up |
+| **World record** | The board's best run |
+| **Board run** | A run you picked on the chamber's **Board** tab with **Compare** |
+
+The comparison's name is shown on the timer ("vs PB", "WR" and so on). With **Board run**, the
+Board tab says which run it is and how far its splits got. The golds on the run-finished panel are
+splits where you beat your best segment.
+
+In coop, the timer also shows your **Partner**'s delta.
+
+## The ghost
+
+The ghost races the run your splits compare against. It is drawn in the world as a soft player
+figure with a short trail. With **Personal best** it is your own best run; with **World record** or
+**Board run** it is that run, built from its demo.
+
+- Switch it with **Ghost** in the chamber browser (or press **G** there), or *Settings > Client >
+  Challenge mode > Ghost*. It starts off.
+- A ghost is saved from your PB attempt. A very long attempt keeps its first 30 minutes.
+- The ghost never changes your run. It is a drawing only.
+
+## Auto-restart
+
+*Settings > Client > Challenge mode > Restart behind PB pace* restarts the chamber once you fall
+behind your PB's pace by the **Auto-restart margin** (0.5 seconds by default). It starts off.
