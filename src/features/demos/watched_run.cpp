@@ -66,7 +66,7 @@ namespace p2sr::demos {
 		m_sources = { };
 	}
 
-	bool WatchedRun::watch( const char* path ) {
+	bool WatchedRun::watch( const char* path, std::int32_t start_tick ) {
 		if( !m_sources.m_timer || !path )
 			return false;
 
@@ -99,8 +99,11 @@ namespace p2sr::demos {
 			}
 		}
 
-		// the time runs from the first frame; the splits follow once read.
-		m_run = run_times( final_ticks, header.m_ticks, reset );
+		// the time runs from the first frame the timer follows, start_tick
+		// into the demo; the splits follow once read.
+		m_shift = start_tick > 0 ? start_tick : 0;
+		m_run   = run_times( final_ticks, header.m_ticks, reset );
+		m_run.m_offset += m_shift;
 		if( !m_sources.m_timer->watch( header.m_map, &poll, this ) )
 			return false;
 		m_sources.m_timer->set_watched_run( m_run );
@@ -132,9 +135,9 @@ namespace p2sr::demos {
 			count = 0;
 		}
 
-		// the replay counts from the demo's first tick.
+		// the replay counts from the demo's first tick, the run's time from m_offset - m_shift.
 		for( std::size_t index = 0; index < count; ++index )
-			m_splits[ index ].m_ticks += m_run.m_offset;
+			m_splits[ index ].m_ticks += m_run.m_offset - m_shift;
 		m_run.m_splits      = m_splits.data( );
 		m_run.m_split_count = count;
 		m_done.store( true, std::memory_order_release );

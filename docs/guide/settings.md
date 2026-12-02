@@ -169,6 +169,8 @@ Sections **Display**, **Quality** and **Field of view**. These are the game's ow
 | **Effect detail** | **Low**, **Medium** or **High** |
 | **Model and texture detail** | **Low**, **Medium** or **High** |
 | **Motion blur** | Blurs the view while it turns fast |
+| **Portal visibility optimization** | Draws through portals only what their visibility sets say can be seen. Off by default. The client keeps it through every load |
+| **Screenshots with saves** | Takes a screenshot with every save. Off by default, which makes saving faster. The client keeps it through every load |
 | **Field of view** | How wide the view is, 45 to 140 degrees. The client keeps it through every load |
 | **Portal gun field of view** | How wide the portal gun is drawn, 40 to 90 degrees. The client keeps it through every load |
 

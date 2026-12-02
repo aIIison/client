@@ -39,6 +39,13 @@ If a file is gone, **Delete** only removes it from the list.
 Watching a demo never changes your runs: the bar says "Watching a demo · nothing here changes your
 runs".
 
+Single-player demos play smoothly. The game runs single player in steps of two ticks, and a demo
+that starts on the wrong tick of a step looks choppy, so the client lines it up first: right after
+the demo loads it jumps back to the start once and takes one step a tick at a time. This takes a
+moment, and the playback bar and the timer appear once it's done. Coop demos play as they are.
+Nothing is needed from you: it happens for every demo you watch through the client, and the game's
+own settings are back as they were afterwards.
+
 ## The timer while you watch
 
 A challenge mode demo shows the challenge mode HUD the way the run looked live: the timer counts

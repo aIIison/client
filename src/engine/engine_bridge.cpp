@@ -301,6 +301,10 @@ namespace p2sr {
 			m_hooked[ static_cast< std::size_t >( event_t::frame ) ] = true;
 			install_client( );
 			install_demo_recorder( );
+			// the demo start fix's view of the demo player (#545).
+			const char* problem{ };
+			if( !m_demo_player.install( m_modules, *m_signatures, m_engine_client, problem ) && problem )
+				add_problem( problem );
 		}
 		install_server( );
 		install_coop( );
@@ -778,6 +782,7 @@ namespace p2sr {
 		m_set_signon_state.remove( );
 		m_stop_recording.remove( );
 		m_start_recording.remove( );
+		m_demo_player.remove( );
 		if( m_file_system && m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
 		m_demo_folder[ 0 ] = '\0';

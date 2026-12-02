@@ -109,6 +109,8 @@ namespace p2sr::tests {
 			    { "cpu_level", 2.0f },
 			    { "mat_motion_blur_enabled", 1.0f },
 			    { "cl_fov", 90.0f },
+			    { "r_portal_use_pvs_optimization", 1.0f },
+			    { "save_screenshot", 1.0f },
 			    { "volume", 0.35f },
 			    { "snd_musicvolume", 0.0f },
 			    { "voice_scale", 1.0f },
@@ -727,6 +729,51 @@ namespace p2sr::tests {
 			       fps.install( config, remembered_fps_max ) && fps.remembered( ) == 144.0f;
 		}
 
+		// #549: the portal visibility and save screenshot rows are Video toggles
+		// the client owns: off with nothing saved (the game's own 1 is not kept),
+		// the "set it off" command is always there, and only a row changes them.
+		bool test_owned_options( ) {
+			TempFolder folder{ "owned_options" };
+			char       line[ 64 ]{ };
+			{
+				Config config;
+				if( !config.load( folder.path( ) ) )
+					return false;
+				RememberedCvar pvs;
+				RememberedCvar shot;
+				const bool     fresh = pvs.install( config, remembered_portal_pvs ) && shot.install( config, remembered_save_screenshot ) && pvs.owned( ) && shot.owned( ) && pvs.remembered( ) == 0.0f &&
+				                   shot.remembered( ) == 0.0f && pvs.restore_command( line, sizeof( line ) ) && std::strcmp( line, "r_portal_use_pvs_optimization 0" ) == 0 &&
+				                   shot.restore_command( line, sizeof( line ) ) && std::strcmp( line, "save_screenshot 0" ) == 0;
+				const bool kept = !pvs.remember( 2.0f ) && pvs.remember( 1.0f ) && pvs.restore_command( line, sizeof( line ) ) && std::strcmp( line, "r_portal_use_pvs_optimization 1" ) == 0 &&
+				                  shot.remember( 1.0f ) && shot.remember( 0.0f ) && shot.restore_command( line, sizeof( line ) ) && std::strcmp( line, "save_screenshot 0" ) == 0;
+				if( !fresh || !kept )
+					return false;
+			}
+
+			Config         config;
+			RememberedCvar pvs;
+			RememberedCvar shot;
+			const bool     restart = config.load( folder.path( ) ) && pvs.install( config, remembered_portal_pvs ) && shot.install( config, remembered_save_screenshot ) && pvs.remembered( ) == 1.0f &&
+			                     shot.remembered( ) == 0.0f;
+
+			// both rows are Video toggles that send the cvar, whatever the game held.
+			fake_game_t      game = sample_game( );
+			GameOptionsModel model( game.sources( ) );
+			model.refresh( );
+			const bool rows = row_of( model, "Portal visibility optimization" ) && row_of( model, "Screenshots with saves" ) && row_of( model, "Portal visibility optimization" )->m_on &&
+			                  model.toggle( model.find( "r_portal_use_pvs_optimization" ) ) && game.m_variables[ "r_portal_use_pvs_optimization" ] == 0.0f &&
+			                  model.toggle( model.find( "save_screenshot" ) ) && game.m_variables[ "save_screenshot" ] == 0.0f;
+
+			int held = 0;
+			for( const kept_option_t& option : kept_options ) {
+				if( ( option.m_option == &remembered_portal_pvs || option.m_option == &remembered_save_screenshot ) && option.m_hold == feature_t::count )
+					++held;
+			}
+			if( !( restart && rows && held == 2 ) )
+				std::printf( "  restart=%d rows=%d held=%d\n", restart, rows, held );
+			return restart && rows && held == 2;
+		}
+
 		// #424: every key a player binds is a game bind on the Binds page,
 		// the client's actions too, and no other page has one.
 		bool test_binds_page( ) {
@@ -822,6 +869,7 @@ namespace p2sr::tests {
 		    { "game options dropdown", test_screen_dropdown },
 		    { "game options screen", test_screen },
 		    { "game options remembered fov and fps cap", test_remembered_options },
+		    { "game options owned portal visibility and save screenshot", test_owned_options },
 		};
 	}
 

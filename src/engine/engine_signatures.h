@@ -59,6 +59,18 @@ namespace p2sr::game {
 		std::size_t demo_recorder_is_recording_slot{ };
 		std::size_t demo_recorder_stop_recording_slot{ };
 
+		// the demo player (#545, docs/re/demo_playback.md, "Starting a demo
+		// aligned"): CClientState::Disconnect stops it too, so the operand at
+		// xref_client_state_disconnect_demo_player is the address of its
+		// pointer; IsSkipping is a slot of its own. demo_console_command is
+		// its packet reader's dem_consolecmd case: the call of
+		// CDemoFile::ReadConsoleCommand is at xref_demo_console_command. 0 or
+		// null: not known on this OS, and demos start as they are.
+		std::ptrdiff_t xref_client_state_disconnect_demo_player{ };
+		std::size_t    demo_player_is_skipping_slot{ };
+		const char*    demo_console_command{ };
+		std::ptrdiff_t xref_demo_console_command{ };
+
 		// the client's HudUpdate, which reads the client's global variables;
 		// the operand at xref_client_hud_update_globals is the address of
 		// the pointer to them.
