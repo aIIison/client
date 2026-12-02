@@ -144,9 +144,9 @@ Sections **Display**, **Quality** and **Field of view**. These are the game's ow
 |---|---|
 | **Resolution** | The game's size in pixels |
 | **Display mode** | **Fullscreen**, **Windowed** or **Windowed, no border** |
-| **Render scale** | Draws the 3D view at 25% to 100% of the resolution and stretches it to fill the screen: lower is faster and blurrier. The client keeps it across restarts |
+| **Render scale** | Draws the 3D view at 25% to 100% of the resolution and stretches it to fill the screen: lower is faster and blurrier. Verifiers haven't approved it yet, so below 100% the run badge says "fixes not verified". The client keeps it across restarts |
 | **Brightness** | The display gamma, 1.6 to 2.6: lower is brighter. Works in every display mode |
-| **Intensity** | Multiplies every colour on the screen, 0.2 to 2.0: 1.0 leaves the picture as it is. The client keeps it across restarts |
+| **Intensity** | Multiplies every colour on the screen, 0.2 to 2.0: 1.0 leaves the picture as it is. Verifiers haven't approved it yet, so at any other value the run badge says "fixes not verified". The client keeps it across restarts |
 | **FPS cap** | The highest frame rate the game draws at, 30 to 999. The client keeps it across restarts |
 | **Vertical sync** | Waits for the display before each frame: no tearing, more input delay |
 | **Anti-aliasing** | **Off**, **2x MSAA**, **4x MSAA** or **8x MSAA** |

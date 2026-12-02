@@ -62,6 +62,8 @@ workshop downloads are paused while the client runs. None of these change gamepl
   performance fixes** switch turns them all off at once; do that before a run that has to be
   verified.
 - **Newer DXVK** (same section): renders through a newer build of the game's graphics layer.
+- **Render scale** below 100% and **Intensity** other than 1.0 (*Settings > Video*). At 100% and
+  1.0 they don't touch the badge. **Brightness** is the game's own setting and never does.
 - **Modpacks**: files mounted over the game's (see [Mods and modpacks](mods.md#modpacks)). Verifiers
   haven't approved them, so while at least one modpack is loaded the badge says "modpacks not
   verified" (or "unverified" next to another reason), and times still count. With none loaded,
@@ -69,7 +71,8 @@ workshop downloads are paused while the client runs. None of these change gamepl
 
 On a stock setup the performance fixes and Newer DXVK are on, so the badge normally reads **Run ·
 fixes not verified**. To see **Run · legal**, turn off **All performance fixes** and **Newer DXVK**
-(it applies from the next start) and load no modpack.
+(it applies from the next start), keep Render scale at 100% and Intensity at 1.0, and load no
+modpack.
 
 ### Practice only: off in Run mode
 
