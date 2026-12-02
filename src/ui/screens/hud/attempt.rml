@@ -31,7 +31,7 @@
 	</style>
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel hud-element" data-for="view : attempt_view" data-class-bare="!view.panel" data-style-transform="'scale(' + view.scale + ')'" data-style-transform-origin="view.origin" data-style-opacity="view.opacity">
+	<div id="hud-content" class="hud-panel" data-for="view : attempt_view">
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!view.number"><span class="text-3">Attempt</span><span class="mono strong">{{ attempt }}</span></div>
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!view.session_best"><span class="text-3">Session best</span><span class="mono strong">{{ session_best }}</span></div>
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!view.finished"><span class="text-3">Finished</span><span class="mono strong">{{ finished }}</span></div>

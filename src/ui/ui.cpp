@@ -11,9 +11,11 @@
 namespace p2sr {
 	// Ui is the game thread's handle on the one UiBackend: it queues work for
 	// the presenting thread and keeps what the game thread needs to answer at
-	// once (which screens it opened, whether the HUD is on).
+	// once (which screens it opened and HUD elements it added, whether the
+	// HUD is on).
 	struct Ui::impl_t {
 		std::vector< std::string > m_open;
+		std::vector< std::string > m_hud;
 		std::vector< ui_model_t >  m_models;
 		bool                       m_hud_visible{ true };
 	};
@@ -237,6 +239,9 @@ namespace p2sr {
 		add.m_name       = id;
 		add.m_text       = document;
 		UiBackend::instance( ).queue( std::move( add ) );
+		auto& hud = m_impl->m_hud;
+		if( std::find( hud.begin( ), hud.end( ), id ) == hud.end( ) )
+			hud.emplace_back( id );
 
 		return true;
 	}
@@ -245,6 +250,8 @@ namespace p2sr {
 		if( !valid_name( id ) )
 			return;
 
+		auto& hud = m_impl->m_hud;
+		hud.erase( std::remove( hud.begin( ), hud.end( ), id ), hud.end( ) );
 		ui_command_t remove = command( ui_command_t::kind_t::remove_hud );
 		remove.m_name       = id;
 		UiBackend::instance( ).queue( std::move( remove ) );
@@ -316,6 +323,22 @@ namespace p2sr {
 		anchor.m_x          = x;
 		anchor.m_y          = y;
 		UiBackend::instance( ).queue( std::move( anchor ) );
+
+		return true;
+	}
+
+	bool Ui::set_hud_element_style( const char* id, float scale, float opacity, bool panel ) {
+		// written so a NaN fails every test.
+		const auto& hud = m_impl->m_hud;
+		if( !valid_name( id ) || std::find( hud.begin( ), hud.end( ), id ) == hud.end( ) || !( scale >= 0.25f && scale <= 4.0f ) || !( opacity >= 0.0f && opacity <= 1.0f ) )
+			return false;
+
+		ui_command_t style = command( ui_command_t::kind_t::hud_style );
+		style.m_name       = id;
+		style.m_x          = scale;
+		style.m_y          = opacity;
+		style.m_value      = panel ? 1 : 0;
+		UiBackend::instance( ).queue( std::move( style ) );
 
 		return true;
 	}

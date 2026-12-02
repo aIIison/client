@@ -14,6 +14,19 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The UI styles any HUD element (contract #512 approved)
+**Decision:** the maintainer approved adding `set_hud_element_style` to `ui/ui.h`, appended next to
+the anchor call. The UI scales an element about its anchor point, multiplies its opacity into the
+element's own show and hide fade, and switches its panel off through a class on the document's
+body that the theme reads; every change tweens in 0.12 s. The HUD registry applies the size,
+opacity and background options through it for every element, the fullgame timer's and mods'
+included, and the client's documents stop binding those three themselves. The mod API stays as it is.
+**Means:** [#512](https://github.com/aIIison/client/issues/512): `Ui::set_hud_element_style`
+(docs/contracts.md), `UiBackend::style_hud`, the `.hud-bare` rules in `theme/components.rcss`;
+`HudRegistry::style` calls it, `hud_element_size` reports the scaled size so the editor's frames no
+longer scale it themselves, and `screens/hud/*.rml` keep only their own options. The player
+guide's HUD page no longer says the fullgame timer and mods' elements lack the options.
+
 ### 2026-12-02 · maintainer · Every HUD element is customizable in the HUD editor
 **Decision:** the HUD editor sets more than where an element sits and whether it shows. Every
 element has a size, an opacity and a background switch, and each element declares a short list of

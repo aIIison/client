@@ -26,6 +26,15 @@ namespace p2sr {
 			m_length = screen_fade_seconds * std::fabs( static_cast< double >( m_to - m_from ) );
 		}
 
+		// towards target from now over the whole fade time, however far it
+		// goes, as a CSS transition does: a HUD element's style (#512).
+		void tween( float target, double now ) noexcept {
+			m_from   = opacity( now );
+			m_to     = target;
+			m_start  = now;
+			m_length = screen_fade_seconds;
+		}
+
 		// at target from now on, without a fade.
 		void settle( float target, double now ) noexcept {
 			m_from   = target;

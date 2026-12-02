@@ -809,8 +809,13 @@ namespace p2sr {
 				end_fade( screen );
 		}
 		for( hud_t& element : m_hud ) {
-			if( element.m_fading && element.m_fade.done( m_fade_now ) )
+			if( !element.m_fading )
+				continue;
+
+			if( element.m_fade.done( m_fade_now ) && element.m_scale.done( m_fade_now ) && element.m_opacity.done( m_fade_now ) )
 				end_fade( element );
+			else if( !element.m_scale.done( m_fade_now ) )
+				scale_hud( element );
 		}
 
 		// the last screen has faded out: the blurred game frame (#246) goes
@@ -828,7 +833,7 @@ namespace p2sr {
 		}
 		for( const hud_t& element : m_hud ) {
 			if( element.m_document == document )
-				return element.m_fade.opacity( m_fade_now );
+				return element.m_fade.opacity( m_fade_now ) * element.m_opacity.opacity( m_fade_now );
 		}
 
 		return 1.0f;
@@ -856,27 +861,111 @@ namespace p2sr {
 		}
 
 		element.m_fade.start( visible ? 1.0f : 0.0f, m_fade_now );
+		start_fade( element, true );
+	}
+
+	// set_hud_element_style (#512): the panel switches by a class on the
+	// body, whose change the theme's .hud-panel rule fades; the scale and the
+	// opacity tween here, from where they are, and change at once when
+	// nothing shows (the HUD hidden, or the element hidden and not fading).
+	// the same style again changes nothing.
+	void UiBackend::style_hud( hud_t& element, float scale, float opacity, bool panel ) {
+		if( panel != element.m_panel ) {
+			element.m_panel = panel;
+			element.m_document->SetClass( "hud-bare", !panel );
+		}
+		if( scale == element.m_scale.m_to && opacity == element.m_opacity.m_to )
+			return;
+
+		// hud_size( ) reports the scaled size.
+		m_sizes_stale = m_sizes_stale || scale != element.m_scale.m_to;
+		m_fade_now    = fade_clock( );
+		if( !m_hud_visible.load( std::memory_order_relaxed ) || ( !element.m_visible && !element.m_fading ) ) {
+			element.m_scale.settle( scale, m_fade_now );
+			element.m_opacity.settle( opacity, m_fade_now );
+			if( element.m_fading )
+				end_fade( element );
+			scale_hud( element );
+			filter_hud( element, opacity < 1.0f );
+			return;
+		}
+
+		// the filter only while the opacity moves or stays below 1.
+		const bool filter = opacity != element.m_opacity.m_to || opacity < 1.0f;
+		if( scale != element.m_scale.m_to )
+			element.m_scale.tween( scale, m_fade_now );
+		if( opacity != element.m_opacity.m_to )
+			element.m_opacity.tween( opacity, m_fade_now );
+		start_fade( element, filter );
+	}
+
+	// counted in m_hud_fading until the fade and the style's tweens are done.
+	void UiBackend::start_fade( hud_t& element, bool filter ) {
+		if( filter )
+			filter_hud( element, true );
 		if( element.m_fading )
 			return;
 
-		element.m_document->SetProperty( Rml::PropertyId::Filter, fade_property( ) );
 		element.m_fading = true;
 		++m_hud_fading;
 	}
 
-	// the filter goes, and a hidden element is hidden.
+	// the fade and the tweens settle where they were going: the transform
+	// stays only for a scale other than 1, the filter for an opacity below
+	// 1, and a hidden element is hidden.
 	void UiBackend::end_fade( hud_t& element ) {
-		element.m_document->RemoveProperty( Rml::PropertyId::Filter );
+		element.m_fade.settle( element.m_fade.m_to, m_fade_now );
+		element.m_scale.settle( element.m_scale.m_to, m_fade_now );
+		element.m_opacity.settle( element.m_opacity.m_to, m_fade_now );
+		scale_hud( element );
+		filter_hud( element, element.m_opacity.m_to < 1.0f );
 		if( !element.m_visible )
 			element.m_document->Hide( );
 		element.m_fading = false;
 		--m_hud_fading;
 	}
 
+	void UiBackend::filter_hud( hud_t& element, bool filter ) const {
+		if( filter == element.m_filtered )
+			return;
+
+		element.m_filtered = filter;
+		if( filter )
+			element.m_document->SetProperty( Rml::PropertyId::Filter, fade_property( ) );
+		else
+			element.m_document->RemoveProperty( Rml::PropertyId::Filter );
+	}
+
+	// the scale of the moment about the element's anchor point, which sits
+	// at the anchor's share of its measured content from the document's
+	// corner (top-left elements need no measuring). Layout ignores the
+	// transform, so the content is measured and placed at its own size and
+	// the anchor point stays where it was put. at 1 the transform goes.
+	void UiBackend::scale_hud( hud_t& element ) const {
+		const float scale = element.m_scale.opacity( m_fade_now );
+		if( scale == 1.0f ) {
+			if( element.m_scaled ) {
+				element.m_document->RemoveProperty( Rml::PropertyId::Transform );
+				element.m_document->RemoveProperty( Rml::PropertyId::TransformOriginX );
+				element.m_document->RemoveProperty( Rml::PropertyId::TransformOriginY );
+				element.m_scaled = false;
+			}
+			return;
+		}
+
+		element.m_document->SetProperty( Rml::PropertyId::TransformOriginX, Rml::Property( element.m_anchor_x * element.m_width, Rml::Unit::PX ) );
+		element.m_document->SetProperty( Rml::PropertyId::TransformOriginY, Rml::Property( element.m_anchor_y * element.m_height, Rml::Unit::PX ) );
+		element.m_document->SetProperty( Rml::PropertyId::Transform, Rml::Transform::MakeProperty( { Rml::Transforms::Scale2D( scale ) } ) );
+		element.m_scaled = true;
+	}
+
 	void UiBackend::place_hud( hud_t& element ) const {
 		element.m_document->SetProperty( "position", "absolute" );
 		element.m_placed_width  = m_width;
 		element.m_placed_height = m_height;
+		// a scaled element's anchor point moved with the anchor or the size.
+		if( element.m_scaled )
+			scale_hud( element );
 		// top-left anchored, as every element was before anchors: shares of
 		// the screen, which RmlUi keeps right through any resize itself.
 		if( element.m_anchor_x == 0.0f && element.m_anchor_y == 0.0f ) {
@@ -940,7 +1029,7 @@ namespace p2sr {
 			if( lock.owns_lock( ) ) {
 				m_sizes.clear( );
 				for( const hud_t& element : m_hud )
-					m_sizes.push_back( { element.m_id, element.m_width, element.m_height } );
+					m_sizes.push_back( { element.m_id, element.m_width * element.m_scale.m_to, element.m_height * element.m_scale.m_to } );
 				m_size_width  = m_width;
 				m_size_height = m_height;
 				m_sizes_stale = false;
@@ -1459,7 +1548,10 @@ namespace p2sr {
 			hud_t element{ command.m_name, resolve( command.m_text ), nullptr, true, 0.0f, 0.0f, nullptr };
 			element.m_document = m_context->LoadDocument( element.m_path );
 			element.m_style    = adopt( element.m_document );
-			element.m_fade.settle( 1.0f, fade_clock( ) );
+			const double now   = fade_clock( );
+			element.m_fade.settle( 1.0f, now );
+			element.m_scale.settle( 1.0f, now );
+			element.m_opacity.settle( 1.0f, now );
 			if( element.m_document )
 				element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
 			m_hud.push_back( std::move( element ) );
@@ -1503,6 +1595,12 @@ namespace p2sr {
 				element.m_anchor_x = command.m_x;
 				element.m_anchor_y = command.m_y;
 				place_hud( element );
+			}
+			break;
+		case kind_t::hud_style:
+			for( hud_t& element : m_hud ) {
+				if( element.m_id == command.m_name && element.m_document )
+					style_hud( element, command.m_x, command.m_y, command.m_value != 0 );
 			}
 			break;
 		case kind_t::add_stylesheet: {

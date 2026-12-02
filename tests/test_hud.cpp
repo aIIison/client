@@ -1305,7 +1305,7 @@ namespace p2sr::tests {
 
 		// each layout keeps its own options in its setting, read back by a
 		// later install; Reset puts the defaults back; a mod's element (no
-		// m_apply) shows none and takes none.
+		// m_apply) takes the common options, and no others (#512).
 		bool test_option_layouts( ) {
 			using hud::layout_id_t;
 			Config config;
@@ -1317,7 +1317,7 @@ namespace p2sr::tests {
 				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
 				element.m_options      = sample_options;
 				element.m_option_count = 4;
-				element.m_apply        = []( void*, const char*, const hud::option_values_t&, hud::anchor_t ) {
+				element.m_apply        = []( void*, const char*, const hud::option_values_t& ) {
                 };
 				const bool        added = registry.add( element ) && registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
 				const std::size_t count = registry.options( 0 ).find( "count" );
@@ -1326,7 +1326,8 @@ namespace p2sr::tests {
 				        std::strcmp( config.text( config.find( "hud.practice.chip" ) ), "1 top_left 0.1 0.1 opacity=60 count=8" ) == 0 &&
 				        registry.values( 0, layout_id_t::challenge_mode ) == hud::default_values( registry.options( 0 ) ) &&
 				        std::strcmp( config.text( config.find( "hud.cm.chip" ) ), "1 top_left 0.1 0.1" ) == 0;
-				refused = !registry.styled( 1 ) && !registry.set_value( 1, hud::option_size, 120 ) && registry.options( 1 ).count( ) == hud::common_option_count;
+				refused = registry.set_value( 1, hud::option_size, 120 ) && registry.applied( 1 )[ hud::option_size ] == 120 && !registry.set_value( 1, hud::common_option_count, 1 ) &&
+				          registry.options( 1 ).count( ) == hud::common_option_count;
 			}
 			{
 				hud::HudRegistry registry;
@@ -1334,7 +1335,7 @@ namespace p2sr::tests {
 				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
 				element.m_options      = sample_options;
 				element.m_option_count = 4;
-				element.m_apply        = []( void*, const char*, const hud::option_values_t&, hud::anchor_t ) {
+				element.m_apply        = []( void*, const char*, const hud::option_values_t& ) {
                 };
 				registry.add( element );
 				const hud::option_values_t practice = registry.values( 0, layout_id_t::practice );
@@ -1350,19 +1351,22 @@ namespace p2sr::tests {
 			return saved && back && reset && refused;
 		}
 
-		// an option change reaches only its element: the timer's size and
-		// splits change the timer's view and nothing else's, the same value
-		// again pushes nothing, and frames after it push no more than before.
+		// an option change reaches only its element: the timer's size goes to
+		// the UI for the timer and its splits to the timer's view, nothing
+		// reaches another element (a mod's included), the same value again
+		// pushes nothing, and frames after it push no more than before.
 		bool test_option_isolation( ) {
 			editor_rig_t rig;
 			if( !rig.start( ) )
 				return false;
 
-			hud::HudRegistry&     registry = rig.m_hud.registry( );
-			const std::size_t     timer    = rig.find( "timer" );
-			const hud::hud_view_t speed    = *rig.m_hud.view( "speed" );
-			const hud::hud_view_t status   = *rig.m_hud.view( "status" );
-			const std::size_t     splits   = registry.options( timer ).find( "splits" );
+			hud::HudRegistry&          registry = rig.m_hud.registry( );
+			const std::size_t          timer    = rig.find( "timer" );
+			const std::size_t          chip     = rig.find( "hud_value_chip" );
+			const hud::option_values_t speed    = *rig.m_hud.view( "speed" );
+			const hud::option_values_t status   = *rig.m_hud.view( "status" );
+			const hud::option_values_t styles[]{ registry.applied( rig.find( "speed" ) ), registry.applied( rig.find( "status" ) ), registry.applied( chip ) };
+			const std::size_t          splits = registry.options( timer ).find( "splits" );
 
 			// frames with nothing changing push nothing, before and after.
 			rig.frame( );
@@ -1370,12 +1374,12 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool quiet = rig.m_hud.pushes( ) == idle;
 
-			const std::uint64_t    before     = rig.m_hud.pushes( );
-			const bool             changed    = registry.set_value( timer, hud::option_size, 130 ) && registry.set_value( timer, splits, 2 );
-			const std::uint64_t    pushed     = rig.m_hud.pushes( ) - before;
-			const hud::hud_view_t& view       = *rig.m_hud.view( "timer" );
-			const bool             timer_view = near( view.m_scale, 1.3f ) && view.m_values[ splits ] == 2 && std::strcmp( view.m_origin, "0% 0%" ) == 0;
-			const bool             others     = std::memcmp( &speed, rig.m_hud.view( "speed" ), sizeof( speed ) ) == 0 && std::memcmp( &status, rig.m_hud.view( "status" ), sizeof( status ) ) == 0;
+			const std::uint64_t before     = rig.m_hud.pushes( );
+			const bool          changed    = registry.set_value( timer, hud::option_size, 130 ) && registry.set_value( timer, splits, 2 );
+			const std::uint64_t pushed     = rig.m_hud.pushes( ) - before;
+			const bool          timer_view = registry.applied( timer )[ hud::option_size ] == 130 && ( *rig.m_hud.view( "timer" ) )[ splits ] == 2;
+			const bool          others     = speed == *rig.m_hud.view( "speed" ) && status == *rig.m_hud.view( "status" ) && styles[ 0 ] == registry.applied( rig.find( "speed" ) ) &&
+			                    styles[ 1 ] == registry.applied( rig.find( "status" ) ) && styles[ 2 ] == registry.applied( chip );
 
 			const std::uint64_t again = rig.m_hud.pushes( );
 			registry.set_value( timer, hud::option_size, 130 );
@@ -1386,18 +1390,68 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool still = rig.m_hud.pushes( ) == later;
 
-			// the status chips are anchored top right: they grow from there.
-			const bool origin = std::strcmp( rig.m_hud.view( "status" )->m_origin, "100% 0%" ) == 0 && std::strcmp( rig.m_hud.view( "speed" )->m_origin, "50% 100%" ) == 0;
+			if( !( quiet && changed && pushed > 0 && timer_view && others && same && still ) )
+				std::printf( "quiet=%d changed=%d pushed=%u view=%d others=%d same=%d still=%d\n", quiet, changed, static_cast< unsigned >( pushed ), timer_view, others, same, still );
+			return quiet && changed && pushed > 0 && timer_view && others && same && still;
+		}
 
-			if( !( quiet && changed && pushed > 0 && timer_view && others && same && still && origin ) )
-				std::printf( "quiet=%d changed=%d pushed=%u view=%d others=%d same=%d still=%d origin=%d\n", quiet, changed, static_cast< unsigned >( pushed ), timer_view, others, same,
-				             still, origin );
-			return quiet && changed && pushed > 0 && timer_view && others && same && still && origin;
+		// the common options reach every element through the UI (#512): the
+		// fullgame timer's element, whose document belongs to another feature,
+		// and a mod's take their size, opacity and background in the layout
+		// shown, each only its own, and the UI knows both ids.
+		bool test_option_any_element( ) {
+			Events             events;
+			Config             config;
+			Ui                 ui;
+			hud::Hud           hud;
+			fullgame::Timer    timer;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_config = &config;
+			sources.m_events = &events;
+			fullgame::FullgameHud fullgame_hud;
+			if( !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) || !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+				return false;
+
+			hud::HudRegistry& registry = hud.registry( );
+			const bool        added    = registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
+			const auto        find     = [ & ]( const char* id ) {
+                std::size_t index = 0;
+                while( index < registry.count( ) && registry.element( index )->m_id != id )
+                    ++index;
+                return index;
+			};
+			const std::size_t          fullgame     = find( fullgame::FullgameHud::element_id );
+			const std::size_t          chip         = find( "mod_chip" );
+			const hud::option_values_t timer_before = registry.applied( find( "timer" ) );
+			const hud::option_values_t defaults     = hud::default_values( { } );
+			const bool                 start        = added && fullgame < registry.count( ) && chip < registry.count( ) && registry.applied( fullgame ) == defaults && registry.applied( chip ) == defaults;
+
+			const bool set = registry.set_value( fullgame, hud::option_size, 150 ) && registry.set_value( fullgame, hud::option_background, 0 ) &&
+			                 registry.set_value( chip, hud::option_opacity, 40 ) && registry.set_value( chip, hud::option_size, 80 );
+			const hud::option_values_t full_shown     = registry.applied( fullgame );
+			const hud::option_values_t chip_shown     = registry.applied( chip );
+			const bool                 fullgame_style = hud::scale_of( full_shown ) == 1.5f && hud::opacity_of( full_shown ) == 1.0f && !hud::panel_of( full_shown );
+			const bool                 chip_style     = near( hud::scale_of( chip_shown ), 0.8f ) && near( hud::opacity_of( chip_shown ), 0.4f ) && hud::panel_of( chip_shown );
+			const bool                 alone          = registry.applied( find( "timer" ) ) == timer_before;
+
+			// what the registry hands the UI, the UI takes for these ids.
+			const bool taken = ui.set_hud_element_style( fullgame::FullgameHud::element_id, hud::scale_of( full_shown ), hud::opacity_of( full_shown ), false ) &&
+			                   ui.set_hud_element_style( "mod_chip", hud::scale_of( chip_shown ), hud::opacity_of( chip_shown ), true );
+
+			fullgame_hud.remove( );
+			timer.remove( );
+			hud.remove( );
+
+			if( !( start && set && fullgame_style && chip_style && alone && taken ) )
+				std::printf( "start=%d set=%d fullgame=%d chip=%d alone=%d taken=%d\n", start, set, fullgame_style, chip_style, alone, taken );
+			return start && set && fullgame_style && chip_style && alone && taken;
 		}
 
 		// the editor's options panel: it lists the selected element's options
-		// (none for a mod's), steps and picks them, sizes the element's frame
-		// by its size, and Cancel puts every layout's options back.
+		// (the common ones alone for a mod's), steps and picks them, and
+		// Cancel puts every layout's options back. the frame is the size the
+		// UI measures, which it scales itself (#512).
 		bool test_editor_options( ) {
 			editor_rig_t rig;
 			if( !rig.start( ) || !rig.open( ) )
@@ -1406,7 +1460,7 @@ namespace p2sr::tests {
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			const std::size_t timer    = rig.find( "timer" );
 			rig.m_editor.select( static_cast< std::int32_t >( rig.find( "hud_value_chip" ) ) );
-			const bool mod = !rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == 0;
+			const bool mod = rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == hud::common_option_count;
 
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
 			const hud::option_table_t table  = registry.options( timer );
@@ -1420,7 +1474,7 @@ namespace p2sr::tests {
 			const std::size_t decimals = table.find( "decimals" );
 			rig.m_editor.pick_option( decimals, 0 );
 			rig.m_editor.step_option( table.find( "pace" ), 1 );
-			const bool stepped = registry.values( timer )[ hud::option_size ] == 120 && near( rig.box( timer ).m_width, width * 1.2f ) &&
+			const bool stepped = registry.values( timer )[ hud::option_size ] == 120 && near( rig.box( timer ).m_width, width ) &&
 			                     registry.values( timer )[ decimals ] == 0 && registry.values( timer )[ table.find( "pace" ) ] == 0 &&
 			                     std::strcmp( rig.m_editor.options( )[ hud::option_size ].m_value, "120%" ) == 0;
 
@@ -1459,6 +1513,7 @@ namespace p2sr::tests {
 		    { "option_values", test_option_values },
 		    { "option_layouts", test_option_layouts },
 		    { "option_isolation", test_option_isolation },
+		    { "option_any_element", test_option_any_element },
 		    { "editor_options", test_editor_options },
 		};
 	}

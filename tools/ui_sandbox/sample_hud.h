@@ -53,6 +53,12 @@ namespace p2sr::sandbox {
 		// last --hud-option set, so the options panel shows (#500).
 		bool edit( const std::string& state );
 
+		// --hud-element with --hud: each document joins the HUD as a mod's
+		// element does (sandbox_element_<n>, placed by its top-left corner,
+		// no options of its own), so --hud-option and the editor reach it.
+		// false for a document the UI refused.
+		bool add_elements( const std::vector< std::string >& documents );
+
 		// --hud-option: element, option and value, three words each, set in
 		// every layout (#500).
 		// false for an element, option or value the HUD doesn't have.

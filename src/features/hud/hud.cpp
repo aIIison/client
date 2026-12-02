@@ -270,20 +270,25 @@ namespace p2sr::hud {
 		m_ui->set_hud_element_anchor( id, x, y );
 		m_ui->set_hud_element_position( id, std::clamp( x + layout.m_x, 0.0f, 1.0f ), std::clamp( y + layout.m_y, 0.0f, 1.0f ) );
 		m_ui->set_hud_element_visible( id, visible );
-		style( m_elements[ index ], layout.m_anchor );
+		style( m_elements[ index ] );
 	}
 
 	// the element's options in the layout shown, handed over only when they
-	// or the anchor its size grows from changed.
-	void HudRegistry::style( entry_t& entry, anchor_t anchor ) {
+	// changed: the common ones to the UI, which styles any element's document
+	// (#512), and all of them to the element's own m_apply.
+	void HudRegistry::style( entry_t& entry ) {
 		const option_values_t& values = entry.m_values[ static_cast< std::size_t >( m_layout ) ];
-		if( !entry.m_element.m_apply || ( entry.m_styled && entry.m_applied == values && entry.m_applied_anchor == anchor ) )
+		if( entry.m_styled && entry.m_applied == values )
 			return;
 
-		entry.m_styled         = true;
-		entry.m_applied        = values;
-		entry.m_applied_anchor = anchor;
-		entry.m_element.m_apply( entry.m_element.m_apply_context, entry.m_element.m_id.c_str( ), values, anchor );
+		const bool common = !entry.m_styled || !std::equal( values.begin( ), values.begin( ) + common_option_count, entry.m_applied.begin( ) );
+		entry.m_styled    = true;
+		entry.m_applied   = values;
+		const char* id    = entry.m_element.m_id.c_str( );
+		if( common )
+			m_ui->set_hud_element_style( id, scale_of( values ), opacity_of( values ), panel_of( values ) );
+		if( entry.m_element.m_apply )
+			entry.m_element.m_apply( entry.m_element.m_apply_context, id, values );
 	}
 
 	void HudRegistry::apply( entry_t& entry ) {
@@ -317,7 +322,7 @@ namespace p2sr::hud {
 			const bool         before       = shown( entry, from );
 			const bool         after        = shown( entry, layout );
 			const bool         moved        = !same_placement( { before_place.m_layout, true }, { after_place.m_layout, true } ) ||
-			                   ( entry.m_element.m_apply && entry.m_values[ static_cast< std::size_t >( from ) ] != entry.m_values[ static_cast< std::size_t >( layout ) ] );
+			                   entry.m_values[ static_cast< std::size_t >( from ) ] != entry.m_values[ static_cast< std::size_t >( layout ) ];
 			if( before && ( !after || moved ) )
 				m_ui->set_hud_element_visible( entry.m_element.m_id.c_str( ), false );
 			waiting = waiting || ( after && ( !before || moved ) );
@@ -390,8 +395,8 @@ namespace p2sr::hud {
 		return index < m_elements.size( ) ? table( m_elements[ index ] ) : option_table_t{ };
 	}
 
-	bool HudRegistry::styled( std::size_t index ) const noexcept {
-		return index < m_elements.size( ) && m_elements[ index ].m_element.m_apply;
+	option_values_t HudRegistry::applied( std::size_t index ) const noexcept {
+		return index < m_elements.size( ) ? m_elements[ index ].m_applied : default_values( { } );
 	}
 
 	option_values_t HudRegistry::values( std::size_t index ) const noexcept {
@@ -406,7 +411,7 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::set_values( std::size_t index, layout_id_t layout, const option_values_t& values ) {
-		if( !styled( index ) || static_cast< std::size_t >( layout ) >= layout_count )
+		if( index >= m_elements.size( ) || static_cast< std::size_t >( layout ) >= layout_count )
 			return false;
 
 		entry_t&             entry = m_elements[ index ];
@@ -420,7 +425,7 @@ namespace p2sr::hud {
 	}
 
 	bool HudRegistry::set_value( std::size_t index, std::size_t option, std::int32_t value ) {
-		if( !styled( index ) || option >= table( m_elements[ index ] ).count( ) )
+		if( index >= m_elements.size( ) || option >= table( m_elements[ index ] ).count( ) )
 			return false;
 
 		option_values_t changed = values( index );
@@ -623,27 +628,19 @@ namespace p2sr::hud {
 			bound     = bound && ui.bind_toggle( m_model, key_names[ index ], key );
 		}
 
-		// each element's options, bound before the registry hands them over:
-		// one row, <id>_view, with the common options and the element's own
-		// by their ids, so a document reads them as view.scale, view.splits.
+		// each element's own options, bound before the registry hands them
+		// over: one row, <id>_view, with them by their ids, so a document
+		// reads them as view.splits. the common ones (size, opacity,
+		// background) are the registry's to apply through the UI (#512).
 		for( std::size_t element = 0; element < element_count; ++element ) {
 			const hud_element_t& info = built_in[ element ].m_element;
-			hud_view_t&          view = m_views[ element ];
-			view                      = { };
-			view.m_values             = default_values( { info.m_options, info.m_option_count } );
+			m_views[ element ]        = default_values( { info.m_options, info.m_option_count } );
 			m_view_names[ element ]   = info.m_id + "_view";
 
-			std::array< ui_field_t, 4 + max_element_options > fields{ {
-			    { "scale", ui_value_t::decimal, offsetof( hud_view_t, m_scale ), 0 },
-			    { "opacity", ui_value_t::decimal, offsetof( hud_view_t, m_opacity ), 0 },
-			    { "panel", ui_value_t::toggle, offsetof( hud_view_t, m_panel ), 0 },
-			    { "origin", ui_value_t::text, offsetof( hud_view_t, m_origin ), sizeof( hud_view_t::m_origin ) },
-			} };
-			for( std::size_t option = 0; option < info.m_option_count; ++option ) {
-				const std::size_t offset = offsetof( hud_view_t, m_values ) + ( common_option_count + option ) * sizeof( std::int32_t );
-				fields[ 4 + option ]     = { info.m_options[ option ].m_id, ui_value_t::integer, offset, 0 };
-			}
-			bound = bound && ui.bind_list( m_model, m_view_names[ element ].c_str( ), fields.data( ), 4 + info.m_option_count, &view, sizeof( hud_view_t ), &m_view_rows );
+			std::array< ui_field_t, max_element_options > fields{ };
+			for( std::size_t option = 0; option < info.m_option_count; ++option )
+				fields[ option ] = { info.m_options[ option ].m_id, ui_value_t::integer, ( common_option_count + option ) * sizeof( std::int32_t ), 0 };
+			bound = bound && ui.bind_list( m_model, m_view_names[ element ].c_str( ), fields.data( ), info.m_option_count, &m_views[ element ], sizeof( option_values_t ), &m_view_rows );
 		}
 
 		m_registry.install( ui, sources.m_config );
@@ -815,7 +812,7 @@ namespace p2sr::hud {
 	}
 
 	std::size_t Hud::decimals( ) const noexcept {
-		return static_cast< std::size_t >( m_views[ timer_element ].m_values[ timer_decimals ] ) + 1;
+		return static_cast< std::size_t >( m_views[ timer_element ][ timer_decimals ] ) + 1;
 	}
 
 	void Hud::trim_into( char* shown, std::size_t size, const char* full ) const noexcept {
@@ -835,7 +832,7 @@ namespace p2sr::hud {
 				++focus;
 		}
 
-		const std::size_t shown = std::min( m_row_count, static_cast< std::size_t >( m_views[ timer_element ].m_values[ timer_splits ] ) );
+		const std::size_t shown = std::min( m_row_count, static_cast< std::size_t >( m_views[ timer_element ][ timer_splits ] ) );
 		const std::size_t first = split_window( m_row_count, focus, shown );
 		const std::size_t keep  = decimals( );
 		for( std::size_t index = 0; index < shown; ++index ) {
@@ -859,7 +856,7 @@ namespace p2sr::hud {
 		push( "partner_delta" );
 	}
 
-	const hud_view_t* Hud::view( const char* id ) const noexcept {
+	const option_values_t* Hud::view( const char* id ) const noexcept {
 		for( std::size_t element = 0; id && element < element_count; ++element ) {
 			if( built_in[ element ].m_element.m_id == id )
 				return &m_views[ element ];
@@ -868,25 +865,20 @@ namespace p2sr::hud {
 		return nullptr;
 	}
 
-	void Hud::on_options( void* context, const char* id, const option_values_t& values, anchor_t anchor ) {
-		auto*             hud     = static_cast< Hud* >( context );
-		const hud_view_t* found   = hud->view( id );
-		const std::size_t element = found ? static_cast< std::size_t >( found - hud->m_views.data( ) ) : element_count;
+	void Hud::on_options( void* context, const char* id, const option_values_t& values ) {
+		auto*                  hud     = static_cast< Hud* >( context );
+		const option_values_t* found   = hud->view( id );
+		const std::size_t      element = found ? static_cast< std::size_t >( found - hud->m_views.data( ) ) : element_count;
 		if( element == element_count || hud->m_model == invalid_model )
 			return;
 
-		// the common options, then the element's own; pushed only when one changed.
-		hud_view_t&      view = hud->m_views[ element ];
-		const hud_view_t before{ view };
-		view.m_scale   = scale_of( values );
-		view.m_opacity = opacity_of( values );
-		view.m_panel   = panel_of( values );
-		std::snprintf( view.m_origin, sizeof( view.m_origin ), "%d%% %d%%", static_cast< int >( anchor_x( anchor ) * 100.0f ), static_cast< int >( anchor_y( anchor ) * 100.0f ) );
-		const std::size_t own = built_in[ element ].m_element.m_option_count;
+		// the element's own options; pushed only when one changed.
+		option_values_t&      view = hud->m_views[ element ];
+		const option_values_t before{ view };
+		const std::size_t     own = built_in[ element ].m_element.m_option_count;
 		for( std::size_t option = common_option_count; option < common_option_count + own; ++option )
-			view.m_values[ option ] = values[ option ];
-		if( before.m_scale == view.m_scale && before.m_opacity == view.m_opacity && before.m_panel == view.m_panel && std::strcmp( before.m_origin, view.m_origin ) == 0 &&
-		    before.m_values == view.m_values )
+			view[ option ] = values[ option ];
+		if( before == view )
 			return;
 
 		hud->push( hud->m_view_names[ element ].c_str( ) );
@@ -894,12 +886,12 @@ namespace p2sr::hud {
 		// what the HUD itself works out from them: the timer's decimals and
 		// splits shown (the next frame works the comparison out again), the
 		// speed meter's fill.
-		if( element == timer_element && ( before.m_values[ timer_splits ] != view.m_values[ timer_splits ] || before.m_values[ timer_decimals ] != view.m_values[ timer_decimals ] ) ) {
+		if( element == timer_element && ( before[ timer_splits ] != view[ timer_splits ] || before[ timer_decimals ] != view[ timer_decimals ] ) ) {
 			hud->show_timer( );
 			hud->m_last_split_count = static_cast< std::size_t >( -1 );
 		}
-		if( element == speed_element && before.m_values[ speed_meter_full ] != view.m_values[ speed_meter_full ] ) {
-			hud->m_fill = meter_fill( hud->m_speed, static_cast< float >( view.m_values[ speed_meter_full ] ) );
+		if( element == speed_element && before[ speed_meter_full ] != view[ speed_meter_full ] ) {
+			hud->m_fill = meter_fill( hud->m_speed, static_cast< float >( view[ speed_meter_full ] ) );
 			hud->push( "fill" );
 		}
 	}
@@ -1107,7 +1099,7 @@ namespace p2sr::hud {
 
 		// speed
 		std::int32_t total{ }, horizontal{ }, vertical{ }, fill{ };
-		speed_values( state.m_player.m_velocity, total, horizontal, vertical, fill, static_cast< float >( m_views[ speed_element ].m_values[ speed_meter_full ] ) );
+		speed_values( state.m_player.m_velocity, total, horizontal, vertical, fill, static_cast< float >( m_views[ speed_element ][ speed_meter_full ] ) );
 		if( total != m_speed || m_first ) {
 			m_speed = total;
 			push( "speed" );

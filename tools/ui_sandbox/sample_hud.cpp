@@ -248,6 +248,16 @@ namespace p2sr::sandbox {
 		}
 	}
 
+	bool SampleHud::add_elements( const std::vector< std::string >& documents ) {
+		for( std::size_t index = 0; index < documents.size( ); ++index ) {
+			const std::string id = "sandbox_element_" + std::to_string( index );
+			if( !m_hud.registry( ).add( { id, documents[ index ], "Sandbox element " + std::to_string( index + 1 ), 0.4f, 0.25f + 0.25f * static_cast< float >( index ), true } ) )
+				return false;
+		}
+
+		return true;
+	}
+
 	bool SampleHud::set_options( const std::vector< std::string >& words ) {
 		hud::HudRegistry& registry = m_hud.registry( );
 		for( std::size_t word = 0; word + 2 < words.size( ); word += 3 ) {
@@ -261,7 +271,7 @@ namespace p2sr::sandbox {
 			const std::size_t          option = table.find( words[ word + 1 ].c_str( ) );
 			const std::string          text   = words[ word + 1 ] + "=" + words[ word + 2 ];
 			const hud::option_values_t parsed = hud::parse_options( table, text.c_str( ) );
-			if( option == table.count( ) || !registry.styled( index ) )
+			if( index == registry.count( ) || option == table.count( ) )
 				return false;
 
 			// in every layout: the run picks its own a few frames in.
