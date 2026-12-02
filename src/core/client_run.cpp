@@ -64,7 +64,7 @@ namespace p2sr {
 		// out of challenge mode it resets the fullgame run (#400) and starts
 		// the category as the Fullgame screen's Play does, in the mode the
 		// player is in: a run save from the client folder's saves/ (#398),
-		// or the first map (start_map, which keeps a coop partner).
+		// loaded out of challenge mode (#490), or the first map (start_map, which keeps a coop partner).
 		const restart::restart_sources_t restart_sources{
 		    &m_events,
 		    &m_config,
@@ -80,8 +80,7 @@ namespace p2sr {
 			     if( !std::filesystem::is_regular_file( std::filesystem::u8path( run_saves_folder( ) ) / ( std::string{ save } + ".sav" ), error ) )
 				     return false;
 			     char command[ 96 ];
-			     std::snprintf( command, sizeof( command ), "load %s", save );
-			     return static_cast< Client* >( context )->run_command( command );
+			     return fullgame::load_line( save, command, sizeof( command ) ) && static_cast< Client* >( context )->run_command( command );
 		     },
 		      []( void* context, const char* map ) {
 			      return static_cast< Client* >( context )->start_map( map, false );
