@@ -214,7 +214,7 @@ goes back to its earlier value. The demo's own console commands are held while t
     `xref_demo_console_command = 23`: one match, `0x39c18c`, in `CDemoPlayer::ReadPacket`
     (`0x39bdf0`, the only function that references `"%d dem_consolecmd [%s]\n"`, `0x750471`).
     It pushes `0x4fe` and the path `/data/src/engine/./cl_demo.cpp` (`0x750a00`), then the
-    CDemoFile (`[ebp-0x16c]`, `this + 4`) and calls `CDemoFile::ReadConsoleCommand` (`0x416ea0`)
+    CDemoFile (`[ebp-0x16c]`) and calls `CDemoFile::ReadConsoleCommand` (`0x416ea0`)
     at `0x39c1a3`; that reads the command into a static 1 KiB buffer (`0xaad840`) and returns
     it. `mov edi, eax` keeps it, and `A1` loads demo_debug, whose value sends the code out to the
     print (`0x39c4d0`).
