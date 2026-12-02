@@ -474,7 +474,7 @@ namespace p2sr {
 		// the options of the last session come back (#249, #424), now that
 		// hold_fov and hold_viewmodel_fov are known to be active. this is the
 		// first frame, once: the game's own startup config has run.
-		restore_options( );
+		restore_options( false );
 	}
 
 	// p2sr_performance (Fixes): every performance row at once, so the fixes

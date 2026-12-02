@@ -264,9 +264,10 @@ namespace p2sr {
 		void level_started( const char* map );
 		// client_run.cpp: keeps the live values of the options the game
 		// doesn't (game_options::kept_options) in the client's config, and
-		// sets them again once the fixes installed (#249, #424).
+		// sets them again once the fixes installed (#249, #424), and the ones
+		// the client owns at every level start too (#549).
 		void remember_options( );
-		void restore_options( );
+		void restore_options( bool owned_only );
 		// a Video page row set variable: kept at once, not only at the next
 		// level start (load_uncap's 0 can still hold fps_max then).
 		void option_changed( const char* variable, float value );
