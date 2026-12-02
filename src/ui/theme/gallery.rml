@@ -447,6 +447,16 @@
 				<div class="row" style="align-items: baseline; gap: 6dp;"><span class="text-3" style="font-size: 13dp;">Pitch</span><span class="mono strong" style="font-size: 16dp;">12.48</span></div>
 				<div class="row" style="align-items: baseline; gap: 6dp;"><span class="text-3" style="font-size: 13dp;">Yaw</span><span class="mono strong" style="font-size: 16dp;">-97.31</span></div>
 			</div>
+
+			<!-- the performance overlay (screens/hud/performance.rcss): numbers, and a graph (ui/graph_element.h). -->
+			<div class="hud-panel" style="left: 420dp; top: 124dp; padding: 14dp 18dp; gap: 8dp;">
+				<div class="row spread" style="align-items: baseline; gap: 12dp;"><span class="text-3" style="font-size: 13dp;">FPS</span><span class="mono strong" style="font-size: 16dp;">288</span></div>
+				<div class="row spread" style="align-items: baseline; gap: 12dp;"><span class="text-3" style="font-size: 13dp;">1% low</span><span class="mono strong" style="font-size: 16dp;">212</span></div>
+				<div class="column" style="width: 240dp; gap: 4dp;">
+					<div class="row spread" style="align-items: baseline;"><span class="text-3" style="font-size: 13dp;">Frame time</span><span class="text-4" style="font-size: 12dp;">20 ms</span></div>
+					<graph class="accent" style="display: block; height: 44dp; border-bottom: 1dp #FFFFFF1F;" values="47658965641120.131267579745510A[A03325866884453/020/24348867963440/11/N4436976873241.02004"/>
+				</div>
+			</div>
 		</div>
 	</div>
 
