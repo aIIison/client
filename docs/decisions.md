@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The client says when a newer release is out
+**Decision:** the update check runs on the network worker the client already has, with the
+client's existing HTTP code, at most once a day, and sends nothing about the player beyond a
+generic `P2SR-Client/<version>` User-Agent. It only tells (a quiet toast and a line with a link
+in Settings > About); it never downloads or installs. While the repository is private the
+releases address answers 404: that stays quiet (no toast, no repeated errors) and the About line
+says the releases couldn't be reached. The address is one constant so it can move to a public
+endpoint later. Development builds never nag, and players can switch the check off in Settings.
+**Means:** [#385](https://github.com/aIIison/client/issues/385): `features/update_check/`; the
+leaderboard's worker runs other features' network tasks (`Leaderboard::run_task`);
+docs/releasing.md, "How players hear about a release", describes it.
+
 ### 2026-12-01 · maintainer · What a wall hides is drawn dimmed and dashed
 **Decision:** the in-world overlay (zones, ghost, practice markers, debug drawing) has to tell
 apart what is in view from what lies behind walls, and has to look as finished as the menus.

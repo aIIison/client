@@ -42,6 +42,7 @@
 #include "ghost/ghost.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
+#include "update_check/update_check.h"
 #include "ui.h"
 #include "game_options/game_options_screen.h"
 #include "game_options/remembered_cvar.h"
@@ -286,7 +287,8 @@ namespace p2sr {
 		void install_pause( );
 		void install_coop_lobby( );
 		void install_console( );
-		// Settings > About, after every other page.
+		// Settings > About, after every other page, and the update check that
+		// fills its line (#385).
 		void install_about_page( );
 
 		// client_screens.cpp: what the menus ask of the game: resume it with
@@ -375,6 +377,10 @@ namespace p2sr {
 		// the fullgame run (the autosplitter and load_removal rows) and its HUD element.
 		fullgame::Timer       m_fullgame;
 		fullgame::FullgameHud m_fullgame_hud;
+
+		// the update check (#385) runs on the leaderboard's worker, so it is
+		// declared first: the worker stops before it goes.
+		update_check::UpdateCheck m_update_check;
 
 		// the boards (the leaderboards row): the leaderboard client and its
 		// worker, what the CM browser and the menu show from it, the CM
