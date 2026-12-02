@@ -1200,6 +1200,238 @@ namespace p2sr::tests {
 			return shown && moving && before && split && finished;
 		}
 
+		// a small table like an element declares one (#500), and its choices.
+		constexpr setting_choice_t sample_choices[]{ { "short", "Short" }, { "long", "Long" } };
+		constexpr hud::option_t    sample_options[]{
+            { "rows", "Rows", hud::option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr },
+            { "count", "Count", hud::option_type_t::number, 4, 0, 8, 2, nullptr, 0, nullptr },
+            { "style", "Style", hud::option_type_t::choice, 0, 0, 0, 0, sample_choices, 2, nullptr },
+            { "speed", "Speed", hud::option_type_t::number, 500, 100, 1000, 100, nullptr, 0, "u/s" },
+        };
+
+		// the table: its checks, defaults (the common options first), steps
+		// within their ranges and how the editor shows each value.
+		bool test_option_table( ) {
+			using hud::option_t;
+			using hud::option_type_t;
+			const hud::option_table_t table{ sample_options, 4 };
+			const option_t            same_id[]{ sample_options[ 0 ], sample_options[ 0 ] };
+			const option_t            common_id[]{ { "size", "Size", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr } };
+			const option_t            bad_default[]{ { "count", "Count", option_type_t::number, 3, 0, 8, 2, nullptr, 0, nullptr } };
+			const option_t            no_choices[]{ { "style", "Style", option_type_t::choice, 0, 0, 0, 0, nullptr, 0, nullptr } };
+			const option_t            bad_id[]{ { "Rows", "Rows", option_type_t::toggle, 1, 0, 1, 0, nullptr, 0, nullptr } };
+			const bool                checks = hud::valid_options( sample_options, 4 ) && hud::valid_options( nullptr, 0 ) && !hud::valid_options( same_id, 2 ) &&
+			                    !hud::valid_options( common_id, 1 ) && !hud::valid_options( bad_default, 1 ) && !hud::valid_options( no_choices, 1 ) &&
+			                    !hud::valid_options( bad_id, 1 ) && !hud::valid_options( sample_options, hud::max_element_options + 1 );
+
+			const hud::option_values_t values   = hud::default_values( table );
+			const bool                 defaults = table.count( ) == 7 && values[ hud::option_size ] == 100 && values[ hud::option_opacity ] == 100 &&
+			                      values[ hud::option_background ] == 1 && values[ 3 ] == 1 && values[ 4 ] == 4 && values[ 5 ] == 0 && values[ 6 ] == 500 &&
+			                      table.find( "count" ) == 4 && table.find( "size" ) == hud::option_size && table.find( "none" ) == table.count( ) && !table.at( 7 );
+
+			const option_t& count = sample_options[ 1 ];
+			const option_t& style = sample_options[ 2 ];
+			const bool      steps = hud::step_value( count, 4, 1 ) == 6 && hud::step_value( count, 8, 1 ) == 8 && hud::step_value( count, 0, -1 ) == 0 &&
+			                   hud::step_value( style, 0, 1 ) == 1 && hud::step_value( style, 1, 1 ) == 1 && hud::step_value( sample_options[ 0 ], 1, 1 ) == 0 &&
+			                   hud::valid_value( count, 6 ) && !hud::valid_value( count, 5 ) && !hud::valid_value( count, 10 ) && !hud::valid_value( style, 2 );
+
+			char percent[ 24 ], speed[ 24 ], choice[ 24 ], toggle[ 24 ];
+			hud::format_value( *table.at( hud::option_size ), 120, percent, sizeof( percent ) );
+			hud::format_value( sample_options[ 3 ], 500, speed, sizeof( speed ) );
+			hud::format_value( style, 1, choice, sizeof( choice ) );
+			hud::format_value( sample_options[ 0 ], 0, toggle, sizeof( toggle ) );
+			const bool shown = std::strcmp( percent, "120%" ) == 0 && std::strcmp( speed, "500 u/s" ) == 0 && std::strcmp( choice, "Long" ) == 0 && std::strcmp( toggle, "Off" ) == 0;
+
+			const bool common = hud::scale_of( values ) == 1.0f && hud::opacity_of( values ) == 1.0f && hud::panel_of( values );
+
+			if( !( checks && defaults && steps && shown && common ) )
+				std::printf( "checks=%d defaults=%d steps=%d shown=%d (%s %s %s %s) common=%d\n", checks, defaults, steps, shown, percent, speed, choice, toggle, common );
+			return checks && defaults && steps && shown && common;
+		}
+
+		// a layout's setting: the placement, then only the options that
+		// aren't at their defaults, a choice by its id. an older setting
+		// (four words) reads as every default; a word for an unknown option
+		// or with a value the option doesn't take is skipped.
+		bool test_option_setting( ) {
+			const hud::option_table_t table{ sample_options, 4 };
+			hud::option_values_t      values = hud::default_values( table );
+			values[ hud::option_size ]       = 120;
+			values[ table.find( "style" ) ]  = 1;
+			values[ table.find( "rows" ) ]   = 0;
+			const hud::placement_t placement{ { hud::anchor_t::top_right, -0.025f, 0.044f }, true };
+			const std::string      text  = hud::format_setting( placement, table, values );
+			const bool             saved = text == "1 top_right -0.025 0.044 size=120 rows=0 style=long" &&
+			                   hud::format_setting( placement, table, hud::default_values( table ) ) == "1 top_right -0.025 0.044";
+
+			hud::placement_t     read_place{ };
+			hud::option_values_t read = hud::default_values( table );
+			const bool           back = hud::parse_setting( text.c_str( ), table, read_place, read ) && read == values && hud::same_placement( read_place, placement );
+
+			hud::option_values_t old  = values;
+			const bool           four = hud::parse_setting( "0 center 0.1 -0.2", table, read_place, old ) && old == hud::default_values( table ) && !read_place.m_visible;
+
+			hud::option_values_t skipped = hud::default_values( table );
+			const bool           loose   = hud::parse_setting( "1 top_left 0 0 size=125 count=3 nothing=1 style=wide opacity=50 rows=x speed=900", table, read_place, skipped ) &&
+			                   skipped[ hud::option_size ] == 100 && skipped[ table.find( "count" ) ] == 4 && skipped[ table.find( "style" ) ] == 0 &&
+			                   skipped[ hud::option_opacity ] == 50 && skipped[ table.find( "rows" ) ] == 1 && skipped[ table.find( "speed" ) ] == 900;
+
+			hud::option_values_t untouched = values;
+			const bool           refused   = !hud::parse_setting( "1 nowhere 0 0 size=50", table, read_place, untouched ) && untouched == values;
+
+			if( !( saved && back && four && loose && refused ) )
+				std::printf( "saved=%d (%s) back=%d four=%d loose=%d refused=%d\n", saved, text.c_str( ), back, four, loose, refused );
+			return saved && back && four && loose && refused;
+		}
+
+		// what the HUD works out from its options: the decimal places cut a
+		// formatted time or delta, the splits shown keep the next one and the
+		// one after it in view, and the meter fills at the option's speed.
+		bool test_option_values( ) {
+			char time[ 16 ] = "1:02.37", delta[ 16 ] = "-0.04", plain[ 16 ] = "12", none[ 16 ] = "9.4";
+			hud::trim_decimals( time, 1 );
+			hud::trim_decimals( delta, 1 );
+			hud::trim_decimals( plain, 1 );
+			hud::trim_decimals( none, 2 );
+			const bool trimmed = std::strcmp( time, "1:02.3" ) == 0 && std::strcmp( delta, "-0.0" ) == 0 && std::strcmp( plain, "12" ) == 0 && std::strcmp( none, "9.4" ) == 0;
+
+			const bool window = hud::split_window( 3, 1, 5 ) == 0 && hud::split_window( 10, 0, 3 ) == 0 && hud::split_window( 10, 5, 3 ) == 4 && hud::split_window( 10, 9, 3 ) == 7 &&
+			                    hud::split_window( 10, 10, 3 ) == 7 && hud::split_window( 10, 10, 0 ) == 10;
+
+			const bool fill = hud::meter_fill( 250.0, 500.0f ) == 50 && hud::meter_fill( 250.0, 1000.0f ) == 25 && hud::meter_fill( 900.0, 500.0f ) == 100;
+
+			return trimmed && window && fill;
+		}
+
+		// each layout keeps its own options in its setting, read back by a
+		// later install; Reset puts the defaults back; a mod's element (no
+		// m_apply) shows none and takes none.
+		bool test_option_layouts( ) {
+			using hud::layout_id_t;
+			Config config;
+			Ui     ui;
+			bool   saved{ }, back{ }, reset{ }, refused{ };
+			{
+				hud::HudRegistry registry;
+				registry.install( ui, &config );
+				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
+				element.m_options      = sample_options;
+				element.m_option_count = 4;
+				element.m_apply        = []( void*, const char*, const hud::option_values_t&, hud::anchor_t ) {
+                };
+				const bool        added = registry.add( element ) && registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
+				const std::size_t count = registry.options( 0 ).find( "count" );
+				registry.select( layout_id_t::practice, 0.0, false );
+				saved = added && registry.set_value( 0, count, 8 ) && registry.set_value( 0, hud::option_opacity, 60 ) && !registry.set_value( 0, count, 7 ) &&
+				        std::strcmp( config.text( config.find( "hud.practice.chip" ) ), "1 top_left 0.1 0.1 opacity=60 count=8" ) == 0 &&
+				        registry.values( 0, layout_id_t::challenge_mode ) == hud::default_values( registry.options( 0 ) ) &&
+				        std::strcmp( config.text( config.find( "hud.cm.chip" ) ), "1 top_left 0.1 0.1" ) == 0;
+				refused = !registry.styled( 1 ) && !registry.set_value( 1, hud::option_size, 120 ) && registry.options( 1 ).count( ) == hud::common_option_count;
+			}
+			{
+				hud::HudRegistry registry;
+				registry.install( ui, &config );
+				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
+				element.m_options      = sample_options;
+				element.m_option_count = 4;
+				element.m_apply        = []( void*, const char*, const hud::option_values_t&, hud::anchor_t ) {
+                };
+				registry.add( element );
+				const hud::option_values_t practice = registry.values( 0, layout_id_t::practice );
+				back                                = practice[ registry.options( 0 ).find( "count" ) ] == 8 && practice[ hud::option_opacity ] == 60;
+
+				registry.select( layout_id_t::practice, 0.0, false );
+				registry.reset( 0 );
+				reset = registry.values( 0 ) == hud::default_values( registry.options( 0 ) );
+			}
+
+			if( !( saved && back && reset && refused ) )
+				std::printf( "saved=%d (%s) back=%d reset=%d refused=%d\n", saved, config.text( config.find( "hud.practice.chip" ) ), back, reset, refused );
+			return saved && back && reset && refused;
+		}
+
+		// an option change reaches only its element: the timer's size and
+		// splits change the timer's view and nothing else's, the same value
+		// again pushes nothing, and frames after it push no more than before.
+		bool test_option_isolation( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry&     registry = rig.m_hud.registry( );
+			const std::size_t     timer    = rig.find( "timer" );
+			const hud::hud_view_t speed    = *rig.m_hud.view( "speed" );
+			const hud::hud_view_t status   = *rig.m_hud.view( "status" );
+			const std::size_t     splits   = registry.options( timer ).find( "splits" );
+
+			// frames with nothing changing push nothing, before and after.
+			rig.frame( );
+			const std::uint64_t idle = rig.m_hud.pushes( );
+			rig.frame( );
+			const bool quiet = rig.m_hud.pushes( ) == idle;
+
+			const std::uint64_t    before     = rig.m_hud.pushes( );
+			const bool             changed    = registry.set_value( timer, hud::option_size, 130 ) && registry.set_value( timer, splits, 2 );
+			const std::uint64_t    pushed     = rig.m_hud.pushes( ) - before;
+			const hud::hud_view_t& view       = *rig.m_hud.view( "timer" );
+			const bool             timer_view = near( view.m_scale, 1.3f ) && view.m_values[ splits ] == 2 && std::strcmp( view.m_origin, "0% 0%" ) == 0;
+			const bool             others     = std::memcmp( &speed, rig.m_hud.view( "speed" ), sizeof( speed ) ) == 0 && std::memcmp( &status, rig.m_hud.view( "status" ), sizeof( status ) ) == 0;
+
+			const std::uint64_t again = rig.m_hud.pushes( );
+			registry.set_value( timer, hud::option_size, 130 );
+			const bool same = rig.m_hud.pushes( ) == again;
+
+			rig.frame( );
+			const std::uint64_t later = rig.m_hud.pushes( );
+			rig.frame( );
+			const bool still = rig.m_hud.pushes( ) == later;
+
+			// the status chips are anchored top right: they grow from there.
+			const bool origin = std::strcmp( rig.m_hud.view( "status" )->m_origin, "100% 0%" ) == 0 && std::strcmp( rig.m_hud.view( "speed" )->m_origin, "50% 100%" ) == 0;
+
+			if( !( quiet && changed && pushed > 0 && timer_view && others && same && still && origin ) )
+				std::printf( "quiet=%d changed=%d pushed=%u view=%d others=%d same=%d still=%d origin=%d\n", quiet, changed, static_cast< unsigned >( pushed ), timer_view, others, same,
+				             still, origin );
+			return quiet && changed && pushed > 0 && timer_view && others && same && still && origin;
+		}
+
+		// the editor's options panel: it lists the selected element's options
+		// (none for a mod's), steps and picks them, sizes the element's frame
+		// by its size, and Cancel puts every layout's options back.
+		bool test_editor_options( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			const std::size_t timer    = rig.find( "timer" );
+			rig.m_editor.select( static_cast< std::int32_t >( rig.find( "hud_value_chip" ) ) );
+			const bool mod = !rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == 0;
+
+			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
+			const hud::option_table_t table  = registry.options( timer );
+			const bool                listed = rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == table.count( ) &&
+			                    std::strcmp( rig.m_editor.options( )[ 0 ].m_heading, "Look" ) == 0 && std::strcmp( rig.m_editor.options( )[ 0 ].m_value, "100%" ) == 0 &&
+			                    std::strcmp( rig.m_editor.options( )[ hud::common_option_count ].m_heading, "Content" ) == 0;
+
+			const float width = rig.box( timer ).m_width;
+			rig.m_editor.step_option( hud::option_size, 1 );
+			rig.m_editor.step_option( hud::option_size, 1 );
+			const std::size_t decimals = table.find( "decimals" );
+			rig.m_editor.pick_option( decimals, 0 );
+			rig.m_editor.step_option( table.find( "pace" ), 1 );
+			const bool stepped = registry.values( timer )[ hud::option_size ] == 120 && near( rig.box( timer ).m_width, width * 1.2f ) &&
+			                     registry.values( timer )[ decimals ] == 0 && registry.values( timer )[ table.find( "pace" ) ] == 0 &&
+			                     std::strcmp( rig.m_editor.options( )[ hud::option_size ].m_value, "120%" ) == 0;
+
+			rig.m_editor.cancel( );
+			const bool cancelled = registry.values( timer ) == hud::default_values( table );
+
+			if( !( mod && listed && stepped && cancelled ) )
+				std::printf( "mod=%d listed=%d stepped=%d cancelled=%d\n", mod, listed, stepped, cancelled );
+			return mod && listed && stepped && cancelled;
+		}
+
 		constexpr test_t tests[]{
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
@@ -1222,6 +1454,12 @@ namespace p2sr::tests {
 		    { "partner_delta_hidden", test_partner_delta_hidden },
 		    { "route_splits", test_route_splits },
 		    { "guest_hud", test_guest_hud },
+		    { "option_table", test_option_table },
+		    { "option_setting", test_option_setting },
+		    { "option_values", test_option_values },
+		    { "option_layouts", test_option_layouts },
+		    { "option_isolation", test_option_isolation },
+		    { "editor_options", test_editor_options },
 		};
 	}
 

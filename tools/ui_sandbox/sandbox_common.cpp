@@ -71,7 +71,7 @@ namespace p2sr::sandbox {
 				options.m_hud           = true;
 				options.m_hud_editor    = true;
 				const std::string state = index + 1 < count ? arguments[ index + 1 ] : "";
-				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" )
+				if( state == "drag" || state == "top" || state == "hidden" || state == "nobar" || state == "options" )
 					options.m_hud_editor_state = arguments[ ++index ];
 			} else if( argument == "--dropdown" )
 				options.m_dropdown = true;
@@ -99,7 +99,11 @@ namespace p2sr::sandbox {
 				options.m_badge = arguments[ ++index ];
 			else if( argument == "--compare" && index + 1 < count )
 				options.m_compare = arguments[ ++index ];
-			else if( argument == "--hud-element" && index + 1 < count )
+			else if( argument == "--hud-option" && index + 3 < count ) {
+				for( int word = 1; word <= 3; ++word )
+					options.m_hud_options.push_back( arguments[ index + word ] );
+				index += 3;
+			} else if( argument == "--hud-element" && index + 1 < count )
 				options.m_hud_elements.push_back( arguments[ ++index ] );
 			else if( argument == "--stylesheet" && index + 1 < count )
 				options.m_stylesheet = arguments[ ++index ];
@@ -174,6 +178,8 @@ namespace p2sr::sandbox {
 		if( m_options.m_hud ) {
 			if( !m_hud.start( m_options.m_badge, m_options.m_hud_coop, m_options.m_hud_long, m_options.m_compare, m_options.m_hud_layout ) )
 				std::printf( "the HUD couldn't start\n" );
+			else if( !m_hud.set_options( m_options.m_hud_options ) )
+				std::printf( "a --hud-option names no element, option or value\n" );
 			else if( m_options.m_hud_editor && !m_hud.edit( m_options.m_hud_editor_state ) )
 				std::printf( "the HUD layout editor couldn't start\n" );
 		} else if( m_options.m_fullgame ) {

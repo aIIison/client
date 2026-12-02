@@ -41,6 +41,10 @@ namespace p2sr::hud {
 		return element.m_height > 0.0f && element.m_y < editor_bar_share * screen_height;
 	}
 
+	bool editor_options_left( const box_t& element, float screen_width ) noexcept {
+		return element.m_width > 0.0f && element.m_x + element.m_width * 0.5f > screen_width * 0.5f;
+	}
+
 	HudEditor::~HudEditor( ) {
 		remove( );
 	}
@@ -68,12 +72,30 @@ namespace p2sr::hud {
 		    { "selected", ui_value_t::toggle, offsetof( editor_item_t, m_selected ), 0 },
 		    { "measured", ui_value_t::toggle, offsetof( editor_item_t, m_measured ), 0 },
 		};
+		const ui_field_t option_fields[]{
+		    { "index", ui_value_t::integer, offsetof( editor_option_t, m_index ), 0 },
+		    { "heading", ui_value_t::text, offsetof( editor_option_t, m_heading ), sizeof( editor_option_t::m_heading ) },
+		    { "label", ui_value_t::text, offsetof( editor_option_t, m_label ), sizeof( editor_option_t::m_label ) },
+		    { "type", ui_value_t::integer, offsetof( editor_option_t, m_type ), 0 },
+		    { "on", ui_value_t::toggle, offsetof( editor_option_t, m_on ), 0 },
+		    { "value", ui_value_t::text, offsetof( editor_option_t, m_value ), sizeof( editor_option_t::m_value ) },
+		    { "lowest", ui_value_t::toggle, offsetof( editor_option_t, m_lowest ), 0 },
+		    { "highest", ui_value_t::toggle, offsetof( editor_option_t, m_highest ), 0 },
+		    { "choice", ui_value_t::integer, offsetof( editor_option_t, m_choice ), 0 },
+		    { "choice_count", ui_value_t::integer, offsetof( editor_option_t, m_choice_count ), 0 },
+		    { "choice_0", ui_value_t::text, offsetof( editor_option_t, m_choice_0 ), sizeof( editor_option_t::m_choice_0 ) },
+		    { "choice_1", ui_value_t::text, offsetof( editor_option_t, m_choice_1 ), sizeof( editor_option_t::m_choice_1 ) },
+		    { "choice_2", ui_value_t::text, offsetof( editor_option_t, m_choice_2 ), sizeof( editor_option_t::m_choice_2 ) },
+		    { "choice_3", ui_value_t::text, offsetof( editor_option_t, m_choice_3 ), sizeof( editor_option_t::m_choice_3 ) },
+		};
 		const ui_field_t guide_fields[]{
 		    { "vertical", ui_value_t::toggle, offsetof( editor_guide_t, m_vertical ), 0 },
 		    { "position", ui_value_t::decimal, offsetof( editor_guide_t, m_position ), 0 },
 		};
 		bool bound = ui.bind_list( m_model, "items", item_fields, sizeof( item_fields ) / sizeof( item_fields[ 0 ] ), m_items.data( ), sizeof( editor_item_t ), &m_item_count ) &&
 		             ui.bind_list( m_model, "guides", guide_fields, sizeof( guide_fields ) / sizeof( guide_fields[ 0 ] ), m_guides.data( ), sizeof( editor_guide_t ), &m_guide_count ) &&
+		             ui.bind_list( m_model, "options", option_fields, sizeof( option_fields ) / sizeof( option_fields[ 0 ] ), m_options.data( ), sizeof( editor_option_t ), &m_option_count ) &&
+		             ui.bind_toggle( m_model, "options_shown", &m_options_shown ) && ui.bind_toggle( m_model, "options_left", &m_options_left ) &&
 		             ui.bind_toggle( m_model, "show_hidden", &m_show_hidden ) && ui.bind_toggle( m_model, "has_selection", &m_has_selection ) &&
 		             ui.bind_toggle( m_model, "selected_visible", &m_selected_visible ) && ui.bind_toggle( m_model, "bar_bottom", &m_bar_bottom ) &&
 		             ui.bind_toggle( m_model, "bar_hidden", &m_bar_hidden ) && ui.bind_toggle( m_model, "bar_passive", &m_bar_passive ) &&
@@ -116,6 +138,17 @@ namespace p2sr::hud {
 		} );
 		event( "reset_all", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->reset_all( );
+		} );
+		// option_step(index, direction) and option_pick(index, choice).
+		event( "option_step", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t option{ }, direction{ };
+			if( argument_number( arguments, count, option ) && argument_number( arguments, count, direction, 1 ) && option >= 0 )
+				static_cast< HudEditor* >( context )->step_option( static_cast< std::size_t >( option ), direction );
+		} );
+		event( "option_pick", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t option{ }, choice{ };
+			if( argument_number( arguments, count, option ) && argument_number( arguments, count, choice, 1 ) && option >= 0 )
+				static_cast< HudEditor* >( context )->pick_option( static_cast< std::size_t >( option ), choice );
 		} );
 		event( "pick_layout", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t layout{ };
@@ -161,9 +194,11 @@ namespace p2sr::hud {
 		HudRegistry& elements = registry( );
 		m_saved.clear( );
 		for( std::size_t index = 0; index < elements.count( ); ++index ) {
-			saved_t saved{ elements.element( index )->m_id, {} };
-			for( std::size_t layout = 0; layout < layout_count; ++layout )
+			saved_t saved{ elements.element( index )->m_id, { }, {} };
+			for( std::size_t layout = 0; layout < layout_count; ++layout ) {
 				saved.m_places[ layout ] = elements.placement( index, static_cast< layout_id_t >( layout ) );
+				saved.m_values[ layout ] = elements.values( index, static_cast< layout_id_t >( layout ) );
+			}
 			m_saved.push_back( saved );
 		}
 
@@ -221,8 +256,10 @@ namespace p2sr::hud {
 				if( elements.element( index )->m_id != saved.m_id )
 					continue;
 
-				for( std::size_t layout = 0; layout < layout_count; ++layout )
+				for( std::size_t layout = 0; layout < layout_count; ++layout ) {
 					elements.set_placement( index, static_cast< layout_id_t >( layout ), saved.m_places[ layout ] );
+					elements.set_values( index, static_cast< layout_id_t >( layout ), saved.m_values[ layout ] );
+				}
 			}
 		}
 		if( m_sources.m_config )
@@ -283,6 +320,11 @@ namespace p2sr::hud {
 			float width{ }, height{ }, screen_width{ }, screen_height{ };
 			if( m_measure ? m_measure( m_measure_context, element->m_id.c_str( ), width, height, screen_width, screen_height )
 			              : measure_ui( m_sources.m_ui, element->m_id.c_str( ), width, height, screen_width, screen_height ) ) {
+				// the UI measures the element at its own size; its size option
+				// scales it about its anchor, which layout_box keeps in place.
+				const float scale = elements.styled( index ) ? scale_of( elements.values( index ) ) : 1.0f;
+				width *= scale;
+				height *= scale;
 				m_screen_width       = screen_width;
 				m_screen_height      = screen_height;
 				const bool     live  = m_dragging && item.m_selected;
@@ -323,6 +365,7 @@ namespace p2sr::hud {
 			m_selected_visible     = false;
 			m_bar_bottom           = false;
 			m_bar_passive          = m_bar_hidden;
+			describe_options( );
 			return;
 		}
 
@@ -335,8 +378,67 @@ namespace p2sr::hud {
 		               place.m_y * m_screen_height );
 		m_selected_visible = item.m_visible;
 
-		m_bar_bottom  = editor_bar_bottom( item_box( index ), m_screen_height );
-		m_bar_passive = m_dragging || m_bar_hidden;
+		m_bar_bottom   = editor_bar_bottom( item_box( index ), m_screen_height );
+		m_bar_passive  = m_dragging || m_bar_hidden;
+		m_options_left = editor_options_left( item_box( index ), m_screen_width );
+		describe_options( );
+	}
+
+	void HudEditor::describe_options( ) {
+		const HudRegistry& elements = registry( );
+		const auto         index    = static_cast< std::size_t >( m_selected );
+		const bool         any      = m_has_selection && elements.styled( index );
+		m_options_shown             = any && !m_dragging && !m_bar_hidden;
+		if( !any ) {
+			m_option_count = 0;
+			return;
+		}
+
+		const option_table_t  table  = elements.options( index );
+		const option_values_t values = elements.values( index );
+		m_option_count               = std::min( table.count( ), m_options.size( ) );
+		for( std::size_t option = 0; option < m_option_count; ++option ) {
+			const option_t&    info  = *table.at( option );
+			const std::int32_t value = values[ option ];
+			editor_option_t&   row   = m_options[ option ];
+			row                      = { };
+			row.m_index              = static_cast< std::int32_t >( option );
+			copy_text( row.m_heading, option == 0 ? "Look" : option == common_option_count ? "Content"
+			                                                                               : "" );
+			copy_text( row.m_label, info.m_label );
+			row.m_type = static_cast< std::int32_t >( info.m_type );
+			row.m_on   = value != 0;
+			format_value( info, value, row.m_value, sizeof( row.m_value ) );
+			row.m_lowest       = info.m_type == option_type_t::number && step_value( info, value, -1 ) == value;
+			row.m_highest      = info.m_type == option_type_t::number && step_value( info, value, 1 ) == value;
+			row.m_choice       = value;
+			row.m_choice_count = static_cast< std::int32_t >( info.m_type == option_type_t::choice ? info.m_choice_count : 0 );
+			char* const choices[]{ row.m_choice_0, row.m_choice_1, row.m_choice_2, row.m_choice_3 };
+			static_assert( sizeof( choices ) / sizeof( choices[ 0 ] ) == max_option_choices, "one label per choice" );
+			for( std::size_t choice = 0; choice < static_cast< std::size_t >( row.m_choice_count ); ++choice )
+				copy_text( choices[ choice ], sizeof( row.m_choice_0 ), info.m_choices[ choice ].m_label );
+		}
+	}
+
+	void HudEditor::step_option( std::size_t option, std::int32_t direction ) {
+		const auto      index = static_cast< std::size_t >( m_selected );
+		const option_t* info  = m_selected >= 0 && registry( ).styled( index ) ? registry( ).options( index ).at( option ) : nullptr;
+		if( !info || m_dragging )
+			return;
+
+		registry( ).set_value( index, option, step_value( *info, registry( ).values( index )[ option ], direction ) );
+		refresh( );
+		describe( );
+		publish( );
+	}
+
+	void HudEditor::pick_option( std::size_t option, std::int32_t choice ) {
+		if( m_selected < 0 || m_dragging || !registry( ).set_value( static_cast< std::size_t >( m_selected ), option, choice ) )
+			return;
+
+		refresh( );
+		describe( );
+		publish( );
 	}
 
 	void HudEditor::toggle_bar( ) {
