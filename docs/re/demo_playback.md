@@ -267,6 +267,16 @@ goes back to its earlier value. The demo's own console commands are held while t
     goes back at once).
   - A seek during the fix releases `sv_alternateticks` and checks the parity again once playback
     is back.
+  - At a few frames a second the held tick may never show (#568), and the demo then starts
+    unaligned after `start_hold_frames` (30) held frames. Seen in a hidden Linux copy that played
+    back at about 7 fps. With plain `playdemo` and no fix running, the playback tick moved by an
+    even number every frame (mostly 12, sometimes 4, 6 or 18), before and after `sv_alternateticks 0`
+    was set by hand. Before #568 the fix held the cvar until the demo ended and logged `stopped
+    before its start was aligned`; now it puts `sv_alternateticks` back, logs `started unaligned at
+    tick N: the held tick didn't show in 30 frames`, and the demo counts as started (timer, HUD,
+    controls). In 3 Linux runs with #553's values: two `started aligned at tick 19`, one `started
+    unaligned at tick 188`, all with `sv_alternateticks` back at 1. At a normal frame rate the
+    parity flips on the frame after the hold, as the Windows run above shows.
 
 ### Blocking a demo's commands
 
