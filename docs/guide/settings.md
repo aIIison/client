@@ -195,7 +195,7 @@ Sections **Display**, **Quality** and **Field of view**. These are the game's ow
 | **Portal gun field of view** | How wide the portal gun is drawn, 40 to 90 degrees. The client keeps it through every load |
 
 ## Audio
-Sections **Volume** and **Voice**.
+Sections **Volume**, **Voice** and **Menus**.
 
 | Row | What it does |
 |---|---|
@@ -203,6 +203,22 @@ Sections **Volume** and **Voice**.
 | **Music volume** | The soundtrack, on top of the master volume |
 | **Mute in the background** | No sound while the game window isn't focused |
 | **Voice volume** | Your coop partner's voice chat |
+| **Menu sounds** | The client's menus play the game's own UI sounds. On by default |
+| **Menu sound volume** | How loud the menu sounds are, on top of the master volume (80% by default) |
+
+The menu sounds are Portal 2's own, played by the game's sound system, so the master volume and
+**Mute in the background** apply to them and they never end up in a demo. Every screen uses the
+same ones:
+
+| When | Sound |
+|---|---|
+| The pointer reaches something you can click (at most one every 0.08 s) | `ui/menu_focus.wav` |
+| A click that picks, confirms or opens | `ui/menu_accept.wav` |
+| Back, Close, Cancel or Leave | `ui/menu_back.wav` |
+| A switch turned on, or off | `ui/ui_menu_flip_single_01.wav`, `ui/ui_menu_flip_single_02.wav` |
+| A number's **-** or **+**, a step through values | `ui/move.wav` |
+| A screen opened or closed with a key (F1, Esc) | `ui/ui_coop_hud_activate_01.wav`, `ui/ui_coop_hud_deactivate_01.wav` |
+| A message that something worked, or failed | `ui/beepclear.wav`, `ui/menu_invalid.wav` |
 
 ## Controls
 Section **Mouse**.

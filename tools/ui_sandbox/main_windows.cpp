@@ -32,6 +32,7 @@
 #include <d3d9.h>
 
 #include <cstdio>
+#include <memory>
 
 namespace {
 
@@ -58,7 +59,9 @@ namespace {
 int main( int count, char** arguments ) {
 	using namespace p2sr;
 	const sandbox::options_t options = sandbox::parse( count, arguments );
-	sandbox::Sandbox         sandbox( options );
+	// about a megabyte of sample screens and models: on the heap, not the
+	// main thread's stack.
+	const auto sandbox = std::make_unique< sandbox::Sandbox >( options );
 
 	WNDCLASSW window_class{ };
 	window_class.lpfnWndProc   = window_procedure;
@@ -100,7 +103,7 @@ int main( int count, char** arguments ) {
 		return 1;
 	}
 
-	if( !sandbox.start( device, window ) )
+	if( !sandbox->start( device, window ) )
 		return 1;
 
 	if( !options.m_hidden )
@@ -117,14 +120,14 @@ int main( int count, char** arguments ) {
 			g_resized = false;
 			RECT client{ };
 			GetClientRect( window, &client );
-			sandbox.resize( parameters, client.right, client.bottom );
+			sandbox->resize( parameters, client.right, client.bottom );
 		}
 
-		if( !sandbox.frame( parameters ) )
+		if( !sandbox->frame( parameters ) )
 			g_quit = true;
 	}
 
-	sandbox.stop( );
+	sandbox->stop( );
 	device->Release( );
 	direct3d->Release( );
 	DestroyWindow( window );

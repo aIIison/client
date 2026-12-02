@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · The client's menus get sounds
+**Decision:** the client's screens should no longer be silent. Pointing at, clicking, switching and
+stepping things, going back, and screens coming and going make sounds, taken from Portal 2's own
+stock UI sounds and played through the game's sound system at runtime, so nothing is added to the
+game folder. Every screen sounds the same because the shared components make the sounds, hovers
+are limited so a fast sweep doesn't rattle, and players can switch the sounds off and set their
+volume in Settings > Audio (on by default).
+**Means:** #584 adds `src/ui/ui_sounds.*` (a listener on the UI's RmlUi context, so every
+clickable element sounds by its click action), `sdk::IEngineSound` and
+`EngineBridge::play_ui_sound` in `src/engine/`, and `src/features/settings/menu_sounds.*` with the
+**Menu sounds** and **Menu sound volume** rows on the Audio page. The picks per action are listed
+in `docs/guide/settings.md` for the maintainer to adjust; `docs/re/menu_sounds.md` has the
+engine notes. Linux confirms the sound slot in #591.
+
 ### 2026-12-02 · maintainer · No frame time floor above 1000 fps, always on
 **Decision:** the client removes the engine's 1 ms minimum frame time, the clamp that makes game
 time and physics run faster than real time above 1000 fps, as SourceAutoRecord's frame time
