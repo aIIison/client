@@ -23,6 +23,20 @@ steam_api's flat exports `SteamAPI_SteamUser_v021` and `SteamAPI_ISteamUser_GetS
 shipped `steam_api.dll` has no plain `SteamUser` export; the flat getter also sidesteps the
 compilers' different `CSteamID` return conventions). `docs/re/steam_user.md` has the evidence.
 
+### 2026-12-02 · maintainer · Every HUD element is customizable in the HUD editor
+**Decision:** the HUD editor sets more than where an element sits and whether it shows. Every
+element has a size, an opacity and a background switch, and each element declares a short list of
+its own options (switches, choices and numbers) that the editor shows for the selected element. The
+options are saved with each layout. The coming position, angles, velocity and performance elements
+use the same mechanism, and the public mod API stays as it is for now.
+**Means:** [#500](https://github.com/aIIison/client/issues/500): `features/hud/hud_options.h` holds
+the option table and the setting format (a layout's setting keeps its placement and then only the
+options that differ from their defaults); the timer, status chips, inputs, speed and attempt
+elements declare their options; the editor's options panel edits them. A mod's element (and the
+fullgame timer) get the common options once the UI can style a document it doesn't own, proposed
+as contract [#512](https://github.com/aIIison/client/issues/512). The player guide's HUD page lists
+the options.
+
 ### 2026-12-02 · maintainer (review of #513) · Render scale and Intensity aren't approved for runs
 **Decision:** verifiers haven't approved Render scale or Intensity, and Render scale only works
 because the client lifts `mat_viewportscale`'s cheat flag. Render scale below 100% and Intensity

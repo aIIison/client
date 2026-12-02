@@ -145,6 +145,10 @@ namespace p2sr {
 		// the coop HUD's two hooks (#335, Linux #347).
 		require( m_hide_coop_score.install( m_modules ), "hide_coop_score: the coop score panel's draw test wasn't found on this build; the panel shows in coop" );
 		require( m_hide_sar_chat.install( m_modules ), "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat" );
+		// the challenge mode timer panel's draw test (#492, Linux #514).
+		require( m_stock_cm_timer.install( m_modules ), game::portal2_fixes_signatures( ).cm_stats_should_draw
+		                                                    ? "stock_cm_timer: the challenge mode timer panel's draw test wasn't found on this build; the panel shows as the game has it"
+		                                                    : "stock_cm_timer: not ported to this OS yet (#514); the game's challenge mode timer panel shows as the game has it" );
 		// workshop maps don't download (#193, #382, Linux #364). p2sr_status
 		// names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
@@ -221,6 +225,7 @@ namespace p2sr {
 		m_hold_viewmodel_fov.remove( );
 		m_hide_coop_score.remove( );
 		m_hide_sar_chat.remove( );
+		m_stock_cm_timer.remove( );
 		m_ugc_download_guard.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		m_partner_view.remove( );
@@ -282,6 +287,8 @@ namespace p2sr {
 			return m_hide_coop_score.installed( );
 		case feature_t::hide_sar_chat:
 			return m_hide_sar_chat.installed( );
+		case feature_t::stock_cm_timer:
+			return m_stock_cm_timer.installed( );
 		case feature_t::ugc_download_guard:
 			return m_ugc_download_guard.installed( );
 		default:
@@ -322,6 +329,7 @@ namespace p2sr {
 		m_hold_viewmodel_fov.set_enabled( on( feature_t::hold_viewmodel_fov ) );
 		m_hide_coop_score.set_enabled( on( feature_t::hide_coop_score ) );
 		m_hide_sar_chat.set_enabled( on( feature_t::hide_sar_chat ) );
+		m_stock_cm_timer.set_enabled( on( feature_t::stock_cm_timer ) );
 		m_ugc_download_guard.set_enabled( on( feature_t::ugc_download_guard ) );
 	}
 

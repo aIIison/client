@@ -13,7 +13,7 @@ is *Settings > Client > HUD > HUD*.
 | **Status chips** | The run badge ("Run · legal" and so on) and a "Recording demo" chip while a demo records |
 | **Inputs** | The keys and buttons you hold: W, A, S, D, Space, Duck, M1 and M2 |
 | **Speed** | Your speed in u/s, with a meter, and the horizontal and vertical parts |
-| **Attempt** | The attempt number, session best, finished attempts, resets by segment, and a reminder of the restart key (challenge mode only) |
+| **Attempt** | The attempt number, session best, finished attempts, and resets by segment (challenge mode only) |
 | **Fullgame timer** | In a fullgame run: the category, the time and the last split against your PB |
 
 [Mods](mods.md) can add elements of their own; they show up in the editor too.
@@ -27,7 +27,7 @@ In coop the HUD works for both players, host and guest.
 ## One layout per mode
 
 There are three layouts: **Challenge mode**, **Fullgame** and **Practice**. The client uses the one
-that fits what you are playing, and you can place the elements differently in each.
+that fits what you are playing, and you can place and set up the elements differently in each.
 
 ## The HUD editor
 
@@ -48,7 +48,7 @@ The bar (at the top; it moves to the bottom when an element sits in its way) has
 | The selected element's name and position | Shows where it is |
 | **Visible** | Shows or hides the selected element |
 | Arrow keys (**Nudge**) | Move the selected element one pixel, ten with Shift |
-| **Reset** | Puts the selected element back to its default place |
+| **Reset** | Puts the selected element back to its default place and options |
 | **Show hidden** | Draws the hidden elements, dimmed, so you can bring them back |
 | **Reset layout** | Puts every element of this layout back |
 | **H** (**Hide**) | Hides the bar so you can see the layout. **H** again shows it |
@@ -56,3 +56,32 @@ The bar (at the top; it moves to the bottom when an element sits in its way) has
 | **Done** | Saves and closes |
 
 Hold **Alt** while dragging to move freely without snapping. **Tab** selects the next element.
+
+## Element options
+
+![The options panel for the timer](../images/guide-hud-options.png)
+
+Select an element and the **options panel** opens beside it, on the side of the screen away from
+the element. Every change shows at once and is saved with the layout you are editing, so an
+element can look different in each layout. **Cancel** puts the options back too.
+
+Every element of the client has these:
+
+| Option | What it does |
+|---|---|
+| **Size** | Makes the element smaller or larger (50% to 200%). It grows from the corner or edge it is attached to |
+| **Opacity** | Makes the whole element see-through (20% to 100%) |
+| **Background** | Turns the dark panel behind the element on or off. Without it the text gets a soft shadow |
+
+And each one has its own:
+
+| Element | Options |
+|---|---|
+| **Timer** | **Chamber name**, **Pace** (your gap to the comparison), **Comparison** (the "vs PB 9.42" line), **Splits shown** (0 to 16; the next split always stays in view), **Decimal places** (1 or 2) |
+| **Status chips** | **Run status**, **Recording demo** |
+| **Inputs** | **Movement keys** (W, A, S, D), **Jump**, **Duck**, **Mouse buttons** |
+| **Speed** | **Meter**, **Horizontal speed**, **Vertical speed**, **Meter full at** (the speed that fills the meter, 500 u/s by default) |
+| **Attempt** | **Attempt number**, **Session best**, **Finished**, **Resets**, **Reset segments** |
+
+The fullgame timer and mods' elements have no options yet: they get size, opacity and background in
+a later update.

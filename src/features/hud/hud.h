@@ -5,6 +5,7 @@
 #include "events.h"
 #include "game_state.h"
 #include "hud_layout.h"
+#include "hud_options.h"
 #include "store.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -18,8 +19,8 @@
 #include <vector>
 
 // the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
-// visibility and position live in the config, one layout per mode picked
-// automatically (#336), and the client's own
+// visibility, position and options (#500) live in the config, one layout
+// per mode picked automatically (#336), and the client's own
 // elements (timer with splits, speed, inputs, attempt, status chips) fed
 // from the game state, the timer and the session's attempt stats.
 // Everything on the game thread; the frame path allocates nothing and
@@ -29,6 +30,11 @@ namespace p2sr::coop {
 }
 
 namespace p2sr::hud {
+	// shows an element's options: its values in the layout shown (common
+	// options first, hud_options.h) and the anchor it is placed by, which
+	// the size grows from. the id is the element's.
+	using options_fn_t = void ( * )( void* context, const char* id, const option_values_t& values, anchor_t anchor );
+
 	// one element: an RML document drawn over gameplay. Its values come from
 	// whatever data models it binds (the client's "hud" model, or a mod's own).
 	struct hud_element_t {
@@ -48,6 +54,18 @@ namespace p2sr::hud {
 		// the layouts it is wrong for (layout_bit): hidden there by default,
 		// and when a single layout is moved into the layouts. none for a mod's.
 		std::uint32_t m_hidden_in{ };
+
+		// its own options (valid_options), listed under the common ones in
+		// the editor's options panel; none for a mod's.
+		const option_t* m_options{ };
+		std::size_t     m_option_count{ };
+
+		// called whenever its values in the layout shown or its anchor
+		// changed, and once when it is added. null for an element whose
+		// document doesn't bind them (a mod's: the UI can't style a document
+		// it doesn't own yet, #512); the editor shows it no options.
+		options_fn_t m_apply{ };
+		void*        m_apply_context{ };
 	};
 
 	// an element's default place: its default anchor and offset.
@@ -128,7 +146,22 @@ namespace p2sr::hud {
 		placement_t placement( std::size_t index, layout_id_t layout ) const noexcept;
 		bool        set_placement( std::size_t index, layout_id_t layout, const placement_t& placement );
 
-		// the element's place and visibility in the selected layout back to its defaults.
+		// the element's options (#500): its table, whether it shows them
+		// (m_apply), and its values in the selected layout or any. an index
+		// past count( ) has no options.
+		option_table_t  options( std::size_t index ) const noexcept;
+		bool            styled( std::size_t index ) const noexcept;
+		option_values_t values( std::size_t index ) const noexcept;
+		option_values_t values( std::size_t index, layout_id_t layout ) const noexcept;
+
+		// one option in the selected layout, saved like a placement and
+		// shown; or every value in any layout, for the editor's Cancel.
+		// false for a bad index, an element that shows no options or a value
+		// the option doesn't take.
+		bool set_value( std::size_t index, std::size_t option, std::int32_t value );
+		bool set_values( std::size_t index, layout_id_t layout, const option_values_t& values );
+
+		// the element's place, visibility and options in the selected layout back to its defaults.
 		void reset( std::size_t index );
 
 		// shown without saving, while the editor drags an element or shows a
@@ -149,16 +182,28 @@ namespace p2sr::hud {
 			hud_element_t m_element;
 			setting_id_t  m_settings[ layout_count ]{ invalid_setting, invalid_setting, invalid_setting };
 
-			// each layout's placement: the settings' values, read when they
-			// change, or without a config what was set.
-			placement_t m_places[ layout_count ]{ };
-			bool        m_held{ };
+			// each layout's placement and options: the settings' values, read
+			// when they change, or without a config what was set.
+			placement_t     m_places[ layout_count ]{ };
+			option_values_t m_values[ layout_count ]{ };
+			bool            m_held{ };
+
+			// what m_apply was last called with, so only a change calls it.
+			option_values_t m_applied{ };
+			anchor_t        m_applied_anchor{ };
+			bool            m_styled{ };
 		};
 
-		void        apply( const entry_t& entry );
+		option_table_t table( const entry_t& entry ) const noexcept {
+			return { entry.m_element.m_options, entry.m_element.m_option_count };
+		}
+
+		void        apply( entry_t& entry );
+		void        style( entry_t& entry, anchor_t anchor );
 		bool        shown( const entry_t& entry, layout_id_t layout ) const noexcept;
 		void        migrate( entry_t& entry, const layout_t* old_default );
-		bool        save( entry_t& entry, layout_id_t layout, const placement_t& placement );
+		bool        save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
+		void        read( entry_t& entry, std::size_t layout );
 		static void on_setting( void* context, setting_id_t setting );
 
 		Ui*                    m_ui{ };
@@ -191,9 +236,32 @@ namespace p2sr::hud {
 	};
 
 	// the speed the element shows: horizontal and vertical in units per
-	// second, rounded, and the meter's fill in percent of meter_speed.
+	// second, rounded, and the meter's fill in percent of full (the speed
+	// element's "Meter full at", meter_speed by default).
 	inline constexpr float meter_speed{ 500.0f };
-	void                   speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical, std::int32_t& fill ) noexcept;
+	void                   speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical, std::int32_t& fill, float full = meter_speed ) noexcept;
+	std::int32_t           meter_fill( double speed, float full ) noexcept;
+
+	// a time or delta as the timer formats it ("1:02.37", "-0.04") cut to
+	// decimals places ("1:02.3", "-0.0"); text without a '.' stays as it is.
+	void trim_decimals( char* text, std::size_t decimals ) noexcept;
+
+	// the first of shown rows out of count, so the focus row (the next split
+	// to reach; count once all are reached) and the one after it stay in
+	// view; 0 when every row fits.
+	std::size_t split_window( std::size_t count, std::size_t focus, std::size_t shown ) noexcept;
+
+	// one of the client's elements' options as its document binds them
+	// (Hud): a list of this one row, <id>_view, with the common ones as
+	// scale (1 its own size), opacity (0 to 1), panel and origin (the
+	// anchor point the size grows from, "100% 0%"), and its own by their ids.
+	struct hud_view_t {
+		option_values_t m_values{ };
+		float           m_scale{ 1.0f };
+		float           m_opacity{ 1.0f };
+		bool            m_panel{ true };
+		char            m_origin[ 16 ]{ "0% 0%" };
+	};
 
 	// one row of the attempt element's resets: a segment, named by the split
 	// it heads for, and the session's resets in it.
@@ -373,10 +441,29 @@ namespace p2sr::hud {
 			return m_pushes;
 		}
 
+		// one of the client's elements' options as its document shows them;
+		// null for another id.
+		const hud_view_t* view( const char* id ) const noexcept;
+
+		// the client's elements, in the order they are added.
+		static constexpr std::size_t element_count{ 5 };
+
 	private:
 		void push( const char* name );
 		void update_timer( );
 		void update_splits( );
+
+		// the timer's texts and split rows as shown, from the full ones, with
+		// its decimal places (decimals( )) and splits shown: show_splits the
+		// rows, show_timer everything after an option changed.
+		std::size_t decimals( ) const noexcept;
+		void        trim_into( char* shown, std::size_t size, const char* full ) const noexcept;
+		void        show_splits( );
+		void        show_timer( );
+
+		// an element's options from the registry: pushes the bound values
+		// that changed, and works out again what they change.
+		static void on_options( void* context, const char* id, const option_values_t& values, anchor_t anchor );
 
 		// the attempt element: the attempt number from the store and this
 		// session's numbers in the current mode. on level start, a mode
@@ -404,13 +491,21 @@ namespace p2sr::hud {
 		bool          m_preview_chamber{ };  // the chamber name is the preview's sample
 		std::uint64_t m_pushes{ };
 
-		// timer
+		// the client's elements' options, and the names their values are bound by.
+		std::array< hud_view_t, element_count >  m_views{ };
+		std::array< std::string, element_count > m_view_names{ };  // <id>_view, a list of one row
+		std::size_t                              m_view_rows{ 1 };
+
+		// timer: the texts as the timer formats them (_full), and as shown.
 		char          m_chamber[ 64 ]{ };
 		bool          m_challenge_mode{ };
+		char          m_time_full[ 16 ]{ "0.00" };
 		char          m_time[ 16 ]{ "0.00" };
+		char          m_delta_full[ 16 ]{ };
 		char          m_delta[ 16 ]{ };
 		bool          m_delta_ahead{ };
 		bool          m_delta_behind{ };
+		char          m_partner_delta_full[ 16 ]{ };
 		char          m_partner_delta[ 16 ]{ };
 		bool          m_partner{ };
 		bool          m_partner_ahead{ };
@@ -427,6 +522,9 @@ namespace p2sr::hud {
 		// aren't marked as reached until the next one starts.
 		bool m_hits_stale{ };
 
+		// every row as worked out (m_rows), and those shown (m_splits).
+		std::array< split_row_t, max_splits > m_rows{ };
+		std::size_t                           m_row_count{ };
 		std::array< split_row_t, max_splits > m_splits{ };
 		std::size_t                           m_split_count{ };
 
