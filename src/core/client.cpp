@@ -230,7 +230,10 @@ namespace p2sr {
 		// go before the settings and the UI.
 		m_triggers_page.remove( );
 		m_trigger_tools.remove( );
-		// About sits in Settings' navigation like the pages above.
+		// About sits in Settings' navigation like the pages above. the update
+		// check's frame listener goes with it; its task on the leaderboard's
+		// worker ends when the worker stops below.
+		m_update_check.remove( );
 		m_about_page.remove( );
 
 		// mods next: they hold HUD elements in the HUD's registry, settings

@@ -172,6 +172,11 @@ namespace p2sr {
 		else
 			std::snprintf( line, sizeof( line ), "[p2sr]   triggers update: %s", update.m_checked ? "up to date" : "checked within the last day" );
 		print( context, line );
+		// whether a newer release is out (#385); a release that can't be read is only noted.
+		const update_check::check_result_t& release = m_update_check.result( );
+		std::snprintf( line, sizeof( line ), "[p2sr]   update check: %s%s%s%s", m_update_check.enabled( ) && !m_update_check.done( ) ? "checking" : update_check::UpdateCheck::about_line( release, m_update_check.enabled( ) ).c_str( ),
+		               release.m_problem.empty( ) ? "" : " (", release.m_problem.c_str( ), release.m_problem.empty( ) ? "" : ")" );
+		print( context, line );
 
 		m_mods.print_status( print, context );
 

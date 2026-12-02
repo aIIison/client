@@ -7,7 +7,9 @@
 		Settings > About (#384), through the 'about' data model
 		(features/settings/about_page): the client's version, which comes from
 		the release tag ("Version 1.2.3", or 0.0.0-dev for a build that isn't
-		a release), the folder the client runs from, and its licenses. The
+		a release), whether a newer release is out with a button to its page
+		(#385, features/update_check), the folder the client runs from, and
+		its licenses. The
 		navigation is Settings' own (SettingsScreen::bind_navigation), bound
 		into this model.
 	-->
@@ -22,6 +24,18 @@
 			gap: 4dp;
 			padding: 16dp 4dp;
 			border-bottom: 1dp #FFFFFF0F;
+		}
+
+		.about-update {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 12dp;
+			margin-top: 4dp;
+		}
+
+		.about-update-line {
+			flex: 1 1 auto;
 		}
 
 		.about-value {
@@ -52,6 +66,10 @@
 				<div class="about-row">
 					<div class="setting-label">P2SR Client</div>
 					<div class="about-value">{{ version }}</div>
+					<div class="about-update swap" data-class-hidden="!has_update">
+						<div class="setting-description about-update-line">{{ update }}</div>
+						<div class="button small swap" data-class-hidden="!has_page" data-event-click="open_release()">Open release page</div>
+					</div>
 				</div>
 				<div class="about-row">
 					<div class="setting-label">Client folder</div>

@@ -1,6 +1,7 @@
 #include "client.h"
 
 #include "callback.h"
+#include "clock.h"
 #include "console.h"
 #include "ui_backend.h"
 #include "version.h"
@@ -116,10 +117,23 @@ namespace p2sr {
 	}
 
 	void Client::install_about_page( ) {
-		if( !feature_available( feature_t::settings_screen ) )
-			return;
+		if( feature_available( feature_t::settings_screen ) )
+			require( m_about_page.install( m_ui, m_settings, version( ), core_folder( ).c_str( ) ), "the About page couldn't start: the UI refused its document or data" );
 
-		require( m_about_page.install( m_ui, m_settings, version( ), core_folder( ).c_str( ) ), "the About page couldn't start: the UI refused its document or data" );
+		// once a day on the leaderboard's worker; the toast and the About line
+		// come back on a frame. a development build never asks.
+		update_check::UpdateCheck::sources_t update{ };
+		update.m_leaderboard = &m_leaderboard;
+		update.m_events      = &m_events;
+		update.m_config      = &m_config;
+		update.m_ui          = &m_ui;
+		update.m_about       = &m_about_page;
+		update.m_user_data   = m_user_data.c_str( );
+		update.m_version     = version( );
+		update.m_test_mode   = m_test_mode;
+		update.m_now         = unix_time( );
+		update.m_log         = &console_print_line;
+		require( m_update_check.install( update ), "the update check couldn't start: the board worker isn't running or its setting couldn't be added" );
 	}
 
 	// the pause menu: Esc in a level opens it instead of the game's own,

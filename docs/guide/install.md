@@ -24,7 +24,9 @@ You need Portal 2 on Steam.
 5. Start Portal 2 from Steam.
 
 To update, run `Install.cmd` again from a newer package. Your settings, history and demos are in
-a separate folder and are not touched.
+a separate folder and are not touched. The client tells you when a newer release is out: a short
+message, and a line with a link to the release in *Settings > About*. It never downloads or
+installs anything itself.
 
 ## From a release package (Linux)
 

@@ -124,6 +124,14 @@ namespace p2sr {
 		// is the changelog id.
 		board_request_id_t request_demo( std::int64_t demo_id, leaderboard::source_t source );
 
+		// work of another feature that goes online (the update check, #385)
+		// runs on this worker too, between board requests, so the client has
+		// one network thread. task gets context and a flag that is set when
+		// the worker stops; it should give up soon after. it hands back no
+		// result: the task publishes its own. false when not installed.
+		using task_fn_t = void ( * )( void* context, const std::atomic_bool& cancel );
+		bool run_task( task_fn_t task, void* context );
+
 		// drop a queued request or stop the running one; it finishes as
 		// cancelled.
 		void cancel( board_request_id_t request );
@@ -156,6 +164,8 @@ namespace p2sr {
 			std::uint64_t         m_demo_cache_limit;
 			leaderboard::source_t m_source;
 			bool                  m_cache_only;
+			task_fn_t             m_task;  // run_task: runs instead of a board request
+			void*                 m_task_context;
 		};
 
 		// a validator from an earlier answer, for conditional requests.

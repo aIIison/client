@@ -4,7 +4,7 @@
 #include "ui.h"
 
 // Settings > About: the client's version (core/version.h, from the release
-// tag), the folder it runs from and its licenses. The "about" data model and
+// tag) and whether a newer one is out (update_check/), the folder it runs from and its licenses. The "about" data model and
 // screen (screens/settings/about.rml), a page in Settings' navigation after
 // the others. All calls on the game thread, never per frame.
 namespace p2sr::settings {
@@ -34,6 +34,18 @@ namespace p2sr::settings {
 			return m_folder;
 		}
 
+		// the update check's line (#385), and the release page its button
+		// opens in the browser; an empty page hides the button. copied.
+		void set_update( const char* line, const char* page );
+
+		const char* update( ) const noexcept {
+			return m_update;
+		}
+
+		const char* release_page( ) const noexcept {
+			return m_page;
+		}
+
 	private:
 		void close( );
 
@@ -42,5 +54,9 @@ namespace p2sr::settings {
 		ui_model_t      m_model{ invalid_model };
 		char            m_version[ 48 ]{ };
 		char            m_folder[ 260 ]{ };
+		char            m_update[ 128 ]{ };
+		char            m_page[ 256 ]{ };
+		bool            m_has_page{ };
+		bool            m_has_update{ };
 	};
 }

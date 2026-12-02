@@ -35,6 +35,21 @@ to the game folder or to Steam, and refuses a destination inside the Portal 2 in
 
 `scripts/package.ps1` makes the packages from a build into `out/`; nothing it makes is committed.
 
+## How players hear about a release
+
+The client checks for a newer release itself (#385, `features/update_check/`). At most once a day,
+on the leaderboard's network worker, it reads `update_check::releases_url` (GitHub's
+`releases/latest` for this repository), sending only the `P2SR-Client/<version>` User-Agent, and
+compares the release's `tag_name` with its own version by semver precedence. A newer one shows
+one quiet toast per version and a line in *Settings > About* with a button that opens the
+release's `html_url` in the browser. It never downloads or installs anything. The answer is kept
+in `<user data>/update_check.json`, so the line still shows offline. A request that fails
+(offline, or the 404 GitHub answers while the repository is private) counts as the day's check,
+shows no toast, and the About line says the releases couldn't be reached. `releases/latest`
+skips pre-releases, so only published releases are announced. A development build (`0.0.0-dev`)
+never asks, and *Settings > Client > Updates > Check for updates* turns the check off. When releases move
+to a public endpoint, change `releases_url`; the answer needs `tag_name` and `html_url`.
+
 ## Cutting a release
 
 1. Make sure `main` has what should ship and its CI passed.

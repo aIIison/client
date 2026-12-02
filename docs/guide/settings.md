@@ -102,6 +102,11 @@ These work in Practice mode only. See [Practice mode](practice.md).
 |---|---|
 | **Console height** | How far down the screen the client's console reaches, in percent (20 to 90, 40 by default) |
 
+### Updates
+| Row | What it does |
+|---|---|
+| **Check for updates** | Once a day, asks whether a newer P2SR Client is out and says so in a short message and under **About**. Nothing is downloaded or installed. Takes effect at the next start |
+
 ### Performance
 Fixes the client applies to make the game run faster on the Vulkan renderer. They are not yet
 approved for runs, so while any is on the run badge says "fixes not verified". The top row,
@@ -194,7 +199,9 @@ sets** and **Base sets**, each listing maps with their state.
 Make a set in game with the [trigger editor](practice.md#trigger-view-and-trigger-editor).
 
 ## About
-Shows **P2SR Client**'s version, the **Client folder** it runs from ("Nothing in the Portal 2 folder
+Shows **P2SR Client**'s version and, when a newer release is out, "Version 0.x.y is out." with an
+**Open release page** button that opens it in your browser. Without a connection it shows the
+last answer it had. It also shows the **Client folder** it runs from ("Nothing in the Portal 2 folder
 is changed"), and the **License** (GPL-3.0, with a permission that lets mods use any license).
 `LICENSE.txt` and `THIRD_PARTY_NOTICES.md` in the client folder list the code it includes.
 

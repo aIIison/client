@@ -1,6 +1,7 @@
 #include "about_page.h"
 
 #include "screen_input.h"
+#include "shell.h"
 #include "text.h"
 
 #include <cstdio>
@@ -22,15 +23,25 @@ namespace p2sr::settings {
 		if( m_model == invalid_model )
 			return false;
 
-		bool bound = ui.bind_text( m_model, "version", m_version, sizeof( m_version ) ) && ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) );
-		bound      = bound && ui.bind_event(
-                             m_model, "key",
-                             []( void* context, const char* const* arguments, std::size_t count ) {
-                                 std::int32_t key{ };
-                                 if( argument_number( arguments, count, key ) && key == ui_key::escape )
-                                     static_cast< AboutPage* >( context )->close( );
-                             },
-                             this );
+		bool bound = ui.bind_text( m_model, "version", m_version, sizeof( m_version ) ) && ui.bind_text( m_model, "folder", m_folder, sizeof( m_folder ) ) &&
+		             ui.bind_text( m_model, "update", m_update, sizeof( m_update ) ) && ui.bind_toggle( m_model, "has_update", &m_has_update ) &&
+		             ui.bind_toggle( m_model, "has_page", &m_has_page );
+		bound = bound && ui.bind_event(
+		                     m_model, "open_release",
+		                     []( void* context, const char* const*, std::size_t ) {
+			                     const auto* page = static_cast< AboutPage* >( context );
+			                     if( page->m_has_page )
+				                     os::open_url( page->m_page );
+		                     },
+		                     this );
+		bound = bound && ui.bind_event(
+		                     m_model, "key",
+		                     []( void* context, const char* const* arguments, std::size_t count ) {
+			                     std::int32_t key{ };
+			                     if( argument_number( arguments, count, key ) && key == ui_key::escape )
+				                     static_cast< AboutPage* >( context )->close( );
+		                     },
+		                     this );
 		bound = bound && ui.bind_event(
 		                     m_model, "close", []( void* context, const char* const*, std::size_t ) { static_cast< AboutPage* >( context )->close( ); }, this );
 
@@ -47,6 +58,15 @@ namespace p2sr::settings {
 			m_ui->destroy_model( m_model );
 		}
 		m_model = invalid_model;
+	}
+
+	void AboutPage::set_update( const char* line, const char* page ) {
+		copy_text( m_update, line ? line : "" );
+		copy_text( m_page, page ? page : "" );
+		m_has_update = m_update[ 0 ] != '\0';
+		m_has_page   = m_page[ 0 ] != '\0';
+		if( m_model != invalid_model )
+			m_ui->dirty_all( m_model );
 	}
 
 	void AboutPage::close( ) {

@@ -284,6 +284,25 @@ namespace p2sr {
 		return job.m_id;
 	}
 
+	bool Leaderboard::run_task( task_fn_t task, void* context ) {
+		if( !m_installed || !task )
+			return false;
+
+		job_t job{ };
+		job.m_task         = task;
+		job.m_task_context = context;
+		{
+			const std::lock_guard lock{ m_mutex };
+			job.m_id = m_next_id++;
+			if( m_next_id == invalid_board_request )
+				m_next_id = 1;
+			m_jobs.push_back( std::move( job ) );
+		}
+		m_wake.notify_one( );
+
+		return true;
+	}
+
 	void Leaderboard::cancel( board_request_id_t request ) {
 		if( request == invalid_board_request )
 			return;
@@ -342,6 +361,15 @@ namespace p2sr {
 				m_jobs.pop_front( );
 				m_cancel_current.store( false, std::memory_order_relaxed );
 				m_current.store( job.m_id, std::memory_order_relaxed );
+			}
+
+			if( job.m_task ) {
+				job.m_task( job.m_task_context, m_cancel_current );
+				const std::lock_guard lock{ m_mutex };
+				m_current.store( invalid_board_request, std::memory_order_relaxed );
+				if( m_stop )
+					return;
+				continue;
 			}
 
 			board_result_t result = process( job );
