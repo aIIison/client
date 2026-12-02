@@ -75,7 +75,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `frame_limiter` | runs (#212) | `frame_complete` and its fields below: the clear is 7 bytes and CEngine is in `ebx` |
 | `shadow_cache` | runs (#213) | the CClientShadowMgr values below; its vtable has GCC's destructor pair (slots 25 and 18), ClientShadow_t the Windows layout |
 | `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
-| `shadow_depth_reuse`, `shadow_depth_fps` | values found (#215); installs with `shadow_cache` (#213) | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
+| `shadow_depth_reuse`, `shadow_depth_fps` | installs (#215), with `shadow_cache` (#213); not yet seen rendering a depth map | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
 | `frame_queue_depth` | runs (#216) | GCC's layout (`gcc_layout`) and the ELF TLS slot; see "frame_queue_depth on Linux (#216)" |
 | `partner_view_fps` | runs (#541) | `split_view_player`, its two operands and `view_render_slots` / `view_render_slot_stride` below; the display hooks it needs are handed over on every OS (#511) |
 | `no_focus_sleep` (not a performance row, #563) | runs (#565) | `sleep_until_input_slot` below: slot 33, as on Windows |
@@ -92,6 +92,16 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 (`ss_map`, `partner_view_fps 5`): the row is `active`, and its counters went from 1 rendered,
 0 reused to 91 rendered, 112 reused, then 191 rendered, 214 reused: the partner's view is drawn
 for fewer than half the frames, and the rest reuse the last drawn one.
+
+`shadow_depth_reuse` and `shadow_depth_fps` (#215), one hidden WSL run of `sp_a1_wakeup` with
+`shadow_cache`, both rows on and `r_flashlightdepthtexture 1` (set before and after the load,
+with `sv_cheats 1`): all three rows are `active` and `shadow_cache` counted 562 hits in about
+ten seconds, but both depth rows stayed at `0 rendered, 0 reused`. No depth map was drawn at
+all, so the hooks' effect isn't shown: the one projected light the log names there
+(`breaker_elevator_spotlight_2`) starts forced off, and the copy renders in software (Xvfb, no
+GPU). What's left is a run on a Linux machine with a GPU, in a part of a map with a shadowed
+projected light: `p2sr_status` should then show a non-zero `rendered` count for
+`shadow_depth_reuse`, and `reused` going up in split-screen coop.
 
 ## Notes
 
