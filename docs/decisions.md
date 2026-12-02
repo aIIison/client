@@ -14,6 +14,21 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · A challenge mode demo shows the CM timer like a live run
+**Decision:** watching a challenge mode demo should show the challenge mode HUD as it looked
+during the run: the time, the splits as the demo reaches them, and the chosen comparison with its
+deltas. It follows the demo's own ticks, so pausing, the speed, seeking and rewinding keep it
+right; a rewind takes the splits back to the new point. Nothing from a watched demo is ever saved
+as an attempt, a PB or a gold.
+**Means:** [#530](https://github.com/aIIison/client/issues/530): `features/demos/watched_run.*`
+reads a played demo's run (the final time from the demo index for the player's own demos, else
+the demo's length; the splits replayed through the chamber's split triggers like a board run's)
+on its own thread. The timer gets `watch`, `set_watched_run` and `stop_watching`: a watched run
+follows the game's tick during playback, never stores, never sends timer events and never counts.
+During a watched demo the HUD uses its challenge mode layout. `Client::play_demo` starts the
+watch, since the engine has no getter for the played file. The guide's demos page says what the
+player sees.
+
 ### 2026-12-02 · maintainer · The HUD gets SAR's basic readouts, each one fully customizable
 **Decision:** the HUD offers the plain readouts runners know from SourceAutoRecord (the player's
 position, view angles and velocity) as client elements of their own, and the player can tune every
