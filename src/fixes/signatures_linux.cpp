@@ -162,6 +162,24 @@ namespace p2sr::game {
 			signatures.viewmodel_fov_write_call     = 13;
 			signatures.viewmodel_fov_write_skip     = "90 90 90";
 
+			// hide_coop_score (#347, docs/re/coop_hud.md): the copy of the
+			// panel's ShouldDraw in its CHudElement vtable (slot 12), whole,
+			// and the alignment and first bytes after it. GCC also emits the
+			// same body for the panel's own vtable right before it; only the
+			// next function's start (push ebx; sub esp, 0x20) tells them apart.
+			signatures.coop_score_should_draw =
+			    "A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 "
+			    "10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20";
+
+			// hide_sar_chat (#347): MsgFunc_SayText2's prologue, up to its
+			// loads of the bf_read's next word and end (ebx is the bf_read,
+			// the second stack argument). the bf_read fields are Windows'.
+			signatures.chat_say_text2     = "55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F ? ? ? ? 8B 73 1C 8B 4B 18";
+			signatures.bit_read_word      = 0x10;
+			signatures.bit_read_available = 0x14;
+			signatures.bit_read_next      = 0x18;
+			signatures.bit_read_end       = 0x1C;
+
 			// ugc_download_guard (#364, docs/re/steam_ugc.md): the workshop
 			// manager's update, the same function as on Windows (the query queue
 			// sits at +0x74 there). the first 8 bytes (push ebx; sub esp, 8;
@@ -179,8 +197,6 @@ namespace p2sr::game {
 			    "18 51 FF B3 ? ? ? ? FF B3 ? ? ? ? 56 FF 50 68";
 			signatures.ugc_download_finished_prologue = 10;
 
-			// not ported (docs/re/coop_hud.md): hide_coop_score and
-			// hide_sar_chat (#347); no client.so was at hand for #335.
 			// not ported (docs/re/fixes.md, "Linux"): frame_queue_depth (#216).
 			// shadow_depth_reuse and shadow_depth_fps install only with
 			// shadow_cache. partner_view_fps and vgui_screen_fps are

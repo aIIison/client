@@ -5,14 +5,17 @@ Issue #335: the `hide_coop_score` and `hide_sar_chat` rows (`src/fixes/hide_coop
 (Ghidra provider) on a copy of the shipped `client.dll`; byte counts and vtable walks were done
 with a script (pefile and capstone) on the same copy and every hit was opened in REA. The
 evidence bundle is `research/rea/coop_hud-335.json` (40 records). SAR was only used to learn
-that such a panel and such chat lines exist; nothing here comes from its code.
+that such a panel and such chat lines exist; nothing here comes from its code. The Linux lines
+(#347) were read with IDA (idalib) on a `client.so` copied out of a native Linux install under
+WSL; the module has no names for these functions, so each was found through its class's RTTI or
+a string, as on Windows.
 
 ## Binaries
 
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | build 23973718, image base `0x10000000`; same file as in fov.md |
-| Linux | `portal2/bin/linux32/client.so` | n/a | not on the analysis machine; both rows are unavailable on Linux until #347 |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c…` (full hash in [coop.md](coop.md)) | #347; the same copy as coop.md and steam_ugc.md |
 
 ---
 
@@ -27,8 +30,25 @@ that such a panel and such chat lines exist; nothing here comes from its code.
   the function's one vtable slot (`Module::unique_slot`) and answers no while the row is on.
 - **Signature (Windows):** `8B 0D ? ? ? ? 85 C9 74 28 8B 01 8B 90 84 00 00 00 FF D2 84 C0 74 1A 8B 0D ? ? ? ? 8B 01 8B 90 0C 01 00 00 FF D2 84 C0 75 06 B8 01 00 00 00 C3 33 C0 C3`,
   the whole function; the wildcards are the two globals.
-- **Signature (Linux):** none yet, port issue #347. Expect slot 12 of the same vtable (GCC puts
-  two destructors in it).
+- **Signature (Linux):** `client.so` `0xd29eb0` (#347):
+  `A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20`
+  (one match).
+  - The body does the same as on Windows. The two interface slots are one later, `+0x88` and
+    `+0x110`, because GCC's vtables carry two destructors.
+  - It is slot 12 of the panel's `CHudElement` vtable. The typeinfo name
+    `24CHudMultiplayerBasicInfo` (`0x13e13b0`) belongs to the typeinfo `0x13e13cc`, which two
+    vtables point at: the panel's own (offset to top 0, entries from `0x13e1c7c`) and the
+    `CHudElement` one (offset to top −388, so `+0x184`, entries from `0x13e2044`). Slot 11 of the
+    latter is `0xa0f0c0`, the base GetName that the HUD's element search (`0xb194c0`) tests for.
+  - GCC emits the override twice. It overrides a function of a non-primary base, so the panel's
+    own vtable gets a new last entry for it (`0x13e2038`, holding `0xd29e60`), and the
+    `CHudElement` slot gets a this-adjusting copy. The function never reads `this`, so the copy
+    has the same bytes. The HUD calls ShouldDraw through `CHudElement` pointers, so the hook
+    goes on `0xd29eb0`.
+  - The body alone matches twice (`0xd29e60` and `0xd29eb0`, which follow each other). The
+    signature ends with the padding and the first bytes of the next function
+    (`push ebx; sub esp, 0x20` at `0xd29f00`): the first copy is followed by the second
+    one's `mov eax, …` instead. Each address is stored once in the module.
 - **Matches:** 1 in `client.dll` (script byte count). The function's address is stored once in
   the module, at `0x108179e0`.
 - **How found:**
@@ -48,7 +68,7 @@ that such a panel and such chat lines exist; nothing here comes from its code.
   ShouldDraw (from the base vtable's neighbours and the SDK order), confirmed in game below.
 - **Status:** `verified in game` on Windows: `tests/game/coop_hud.cfg` in `mp_coop_doors`
   (splitscreen) logs `hide_coop_score: the coop score panel asked to draw and was kept hidden`
-  while the map loads.
+  while the map loads. Linux: see "Linux test" below.
 - **Risks:** a game update that changes the function's bytes or adds a second reference to it:
   then the signature or `unique_slot` fails, the row stays unavailable and `p2sr_status` says the
   panel shows in coop.
@@ -66,7 +86,19 @@ that such a panel and such chat lines exist; nothing here comes from its code.
   `bf_read`'s state and skips the original for SAR's lines.
 - **Signature (Windows):** `55 8B EC 81 EC 04 0F 00 00 53 56 8B 75 08 89 4D FC 8B 4E 14 57 83 F9 08 7C 60`,
   from the first byte to the first test of the bits left (esi holds the `bf_read`).
-- **Signature (Linux):** none yet, port issue #347.
+- **Signature (Linux):** `client.so` `0xb294f0` (#347):
+  `55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F ? ? ? ? 8B 73 1C 8B 4B 18`.
+  - It covers the prologue, up to the loads of the `bf_read`'s next word and end. `ebx` holds
+    the `bf_read`, the second stack argument after `this`.
+  - One match. The address is stored once, at `0x12bd4a8`: slot 35 of `CHudChat`'s primary
+    vtable (typeinfo `0x12bc6f0`, offset to top 0, entries from `0x12bd41c`).
+  - Found the same way as on Windows. `SayText2` (`0x1204ffe`) is registered in `0xb28c50` with
+    the static callback `0xb28bd0`. That callback finds the element named `CHudChat` (through
+    `0xb194c0`) and calls its `+0x8c`.
+  - The body reads the same message as on Windows: two inlined byte reads, the format string,
+    the sender's name and the text (the third string), then two more strings. The line goes to
+    the chat HUD's print method (`+0x64`), and to the console with `Msg` when the chat flag is
+    set.
 - **Matches:** 1 in `client.dll` (script byte count). The address is stored once, at `0x107751cc`:
   slot 28 of `CHudChat`'s vtable `0x1077515c` (`ev_20bc5aaf5e6e`); slot 27 (`0x10138320`) is the
   `SayText` handler.
@@ -79,7 +111,7 @@ that such a panel and such chat lines exist; nothing here comes from its code.
 - **Confidence:** `observed`.
 - **Status:** `verified in game` on Windows: in `tests/game/coop_hud.cfg`, `say "&^!$..."` is
   logged as hidden and not printed, `say "p2sr normal chat line"` is printed as chat, and with
-  the row off a SAR line is printed again.
+  the row off a SAR line is printed again. Linux: see "Linux test" below.
 - **Risks:** as above; a failed match leaves SAR's lines in chat, and `p2sr_status` says so. A
   message the fix can't read is shown, as the game would show it.
 
@@ -96,13 +128,27 @@ that such a panel and such chat lines exist; nothing here comes from its code.
   and reads with `read_byte` (lowest bit first, a word at a time). The game's `bf_read` is never
   written.
 - **Signature (Windows):** offsets `0x10`, `0x14`, `0x18`, `0x1c`.
-- **Signature (Linux):** none yet (#347); every field is 4 bytes, so the same offsets are
-  expected (`unverified: needs the Linux binaries`).
+- **Signature (Linux):** the same offsets (#347), read in the handler at `0xb294f0`:
+  - its inlined byte reads take the word at `+0x10` and the bits left at `+0x14`;
+  - a word is loaded from `+0x18` while it isn't past `+0x1c`;
+  - past the end, the reader sets the byte at `+0x4`.
 - **How found:** the handler's pseudocode `ev_e5a2e9e1eaea` (the two inlined byte reads) and the
   start of `ReadString` at `0x10634870` (script disassembly, the same accesses).
 - **Confidence:** `observed`.
 - **Status:** `verified in game` on Windows (the test above reads the text correctly).
 - **Risks:** a changed layout reads garbage: then no SAR prefix matches and every line is shown.
+
+## Linux test
+
+2026-12-01 (#347), a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound):
+`tests/game/coop_hud.cfg` with shorter waits, because the hidden copy runs at a few frames per
+second and the test mode stops at 300 s. The test passed:
+- `p2sr_status` shows both rows `active`;
+- `hide_coop_score: the coop score panel asked to draw and was kept hidden` was logged in
+  `mp_coop_doors`;
+- the SAR sync line was logged as hidden and never printed as chat;
+- the normal line was printed twice (once per splitscreen player's chat HUD);
+- with `hide_sar_chat 0`, the SAR line was printed again.
 
 ## What SAR sends
 
