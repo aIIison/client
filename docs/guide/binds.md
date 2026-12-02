@@ -1,0 +1,56 @@
+# Binds
+
+![The Binds page](../images/guide-binds.png)
+
+*Settings > Binds* is the one page for every gameplay key, the client's actions included.
+
+## How the keys are saved
+
+Each key you set here is the **game's own bind** for that action. The game keeps it in its own
+configuration, like a key you set in the stock options, and the client writes nothing of its own
+for it. That means the keys work the same with or without the client's screens, and a key you set
+here also shows up if you look at the game's binds some other way.
+
+Keys used inside the client's own screens (arrows, Enter, Esc, a screen's shortcut letters) are
+fixed and are not on this page.
+
+## Changing a key
+
+Each action lists the keys it has. An action can have several.
+
+- **Add key**: click it, then press a key, a mouse button or the mouse wheel. The button says
+  **Press a key** while it waits, and Esc cancels.
+- The small **x** on a key removes just that key.
+- **Clear** removes all of the action's keys. A row with none says **Not bound**.
+- A row shows more than four keys as "+N".
+- If a key is already used by another action, a note under the row says which ("W also does
+  Remote view").
+
+The search box at the top finds an action by name. The sections on the left jump between the
+groups below.
+
+## The actions
+
+| Section | Actions |
+|---|---|
+| **Movement** | **Move forward**, **Move back**, **Move left**, **Move right**, **Jump**, **Duck** |
+| **Portal gun** | **Fire blue portal**, **Fire orange portal** |
+| **Interaction** | **Use**, **Zoom** |
+| **Run** | **Restart**: restarts the challenge mode chamber the way the game's own Restart does (R by default) |
+| **Practice** | **Save bookmark**, **Load bookmark**, **Save savestate**, **Load savestate**, **Noclip**, **Timescale**, **Restart segment**, **Loop between bookmarks**, **Loop between splits**. Practice mode only, see [Practice mode](practice.md) |
+| **Triggers** | **Trigger editor** (F7 by default) and **Drop a split zone** (F8 by default). Practice mode only |
+| **Coop** | **Ping**, **Gestures**, **Remote view** (your partner's view), **Voice chat**, **Chat**, **Team chat** |
+| **Game** | **Quick save**, **Quick load**, **Pause**, **Screenshot**, **Console** (opens and closes the console, the client's own while its console is on) |
+
+Practice keys that are not bound do nothing. They are unbound until you pick them.
+
+## If you used an older build
+
+Keys that earlier builds kept in the client's own settings (the restart key, the practice keys and
+the trigger editor keys) are moved to the matching game bind once, the first time a level starts,
+and the old setting is cleared. The key then works as it did before.
+
+## The other pages next to it
+
+*Settings > Controls* has only the mouse: **Mouse sensitivity**, **Invert mouse** and **Raw
+input**. See [Settings](settings.md).

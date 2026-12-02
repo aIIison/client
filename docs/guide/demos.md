@@ -1,0 +1,57 @@
+# Demos and the demo viewer
+
+A demo is a recording of a run that the game can play back. With **Auto demos** on (*Settings >
+Client > Demos*, on by default) the client records every attempt for you and keeps your personal
+bests forever. Other demos are kept up to **Demos to keep** (100 by default; 0 keeps them all). A
+full game or chapter run's demos count as one. Demos are in `demos` inside your data folder (see
+[Install](install.md#where-things-are)).
+
+## The Demos screen
+
+Open **Demos** from the main menu.
+
+- The table lists **Map**, **Category**, **Time**, **Date** and **Size**. Personal bests carry a
+  **PB** tag, a reset attempt shows "Reset" for its time, and a demo whose file is gone shows
+  "Missing".
+- **All demos** / **PBs only** (key **P**) filters the list. The arrows beside **Map** pick one
+  map or "All maps" (left and right arrows).
+- The card on the right names the demo, its file, **Time**, **Recorded (UTC)** and **Size**.
+
+Buttons:
+
+| Button | What it does |
+|---|---|
+| **Play** (Enter) | Watches the demo in the game. This screen comes back when it ends |
+| **Open folder** (O) | Opens the demos folder |
+| **Delete** (Del) | Asks "Delete this demo? The file is removed for good." and has **Delete** and **Cancel**. A PB demo asks again, "This is a personal best demo. Delete it anyway?", with **Delete PB demo** |
+
+If a file is gone, **Delete** only removes it from the list.
+
+## Watching other demos
+
+- **Watch demo** (W) on the [run-finished panel](challenge-mode.md#when-you-finish) plays the
+  demo of the run you just finished.
+- **Watch PB demo** in the chamber browser plays your best run.
+- **Watch** on a row of a chamber's **Board** tab downloads and plays that player's run. Downloaded
+  demos use up to **Demo cache size (MB)** of disk (*Settings > Client > Leaderboards*), the least
+  recently watched going first.
+
+Watching a demo never changes your runs: the bar says "Watching a demo · nothing here changes your
+runs".
+
+## The playback bar
+
+While a demo plays, a bar at the bottom shows its title, the elapsed time and the length, with a
+seek bar you can click. The buttons:
+
+| Button | Key | What it does |
+|---|---|---|
+| **Start** | R | Back to the beginning |
+| **-5 s** | Left arrow | Back five seconds |
+| **Play** / **Pause** | Space | Plays or pauses |
+| **+5 s** | Right arrow | Forward five seconds |
+| **Frame** | F | One frame forward |
+| **Slower** / **Faster** | Down / Up arrow | Changes the speed, shown between them |
+| **Stop** | Esc | Ends the demo |
+
+Going back keeps the bar up and shows where the demo now is.

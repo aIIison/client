@@ -1,0 +1,203 @@
+# Settings
+
+Open **Settings** from the main menu, or from the pause menu (F1 works on both). **Esc** goes back
+and the **Close** button leaves.
+
+## How the screen works
+
+The left side lists the pages, in this order: **Client**, **Video**, **Audio**, **Controls**,
+**Binds**, **Mods**, **Modpacks**, **Triggers** and **About**. **Client** has the sections below
+it. Pick one to show it.
+
+- **Search settings** at the top finds rows across every section by label, description or section
+  name. Rows are grouped under their section's heading; "No settings match your search." means
+  nothing matched.
+- A switch toggles with a click. A number has **-** and **+** buttons and can also be typed:
+  press Enter or leave the field to apply it. A choice opens a dropdown.
+- **Reset** on a row puts that setting back to its default.
+- A grey row is locked. Its note says why: "Practice mode only: switch with Run / Practice in the
+  pause menu", or "Unavailable: ..." with the reason the feature couldn't start in this game
+  session. A row marked "Not approved for runs yet: while it's on, the run badge says so" works,
+  but the run badge will say so while it is on ([What counts as a legal run](legal-runs.md)).
+- Changes are saved at once.
+
+## Client
+
+### Timer
+| Row | What it does |
+|---|---|
+| **Challenge mode timer** | Times challenge mode runs from the game's ticks, with splits and comparisons |
+| **Compare against** | What the splits and final time are measured against: **Personal best**, **Best segments**, **World record** or **Board run** ([details](timer-and-ghost.md#comparisons)) |
+
+### Challenge mode
+| Row | What it does |
+|---|---|
+| **Restart behind PB pace** | Restarts the chamber once you fall behind PB pace. Off by default |
+| **Auto-restart margin** | How many seconds behind your PB you must be for that restart (0 to 60, 0.5 by default) |
+| **Ghost** | Races the run your splits compare against. Off by default |
+| **Coop link** | Shares the timer and splits with a coop partner who also uses the client |
+
+### Fullgame
+| Row | What it does |
+|---|---|
+| **Fullgame autosplitter** | Splits fullgame runs automatically on map changes |
+| **Load removal** | Pauses the fullgame timer while the game loads |
+| **Category** | The category runs are timed and kept under ([Fullgame](fullgame.md)) |
+| **Split per chapter** | Splits once per chapter instead of on every map change |
+| **Experimental categories** | Adds Single Player SLA and its chapters to the categories. Menuing is timed there, and the client's own menu makes those times differ from the stock game's |
+| **Single player start** | How Single Player and chapter 1 runs start: **New game**, **Container Ride save** or **Vault save** |
+
+### Practice
+These work in Practice mode only. See [Practice mode](practice.md).
+
+| Row | What it does |
+|---|---|
+| **Savestates** | Save and load the player's position and state |
+| **Bookmarks** | Bookmark positions and teleport back to them |
+| **Noclip** | Fly through walls |
+| **Timescale** | Slow the game down or speed it up |
+| **Segment loops** | Replay one segment of a chamber in a loop |
+| **Bookmark slot** | The bookmark, 1 to 9, that **Save bookmark** and **Load bookmark** use |
+| **Savestate slot** | The savestate, 1 to 9, that **Save savestate** and **Load savestate** use |
+| **Practice timescale** | The game's speed while the **Timescale** bind is on (0.1 to 10, 0.5 by default) |
+| **Loop start split** | The split zone **Loop between splits** starts in |
+| **Loop end split** | The split zone that ends a pass of **Loop between splits** |
+
+### Triggers
+| Row | What it does |
+|---|---|
+| **Split triggers** | Splits chambers with the community's custom split triggers |
+| **Show triggers** | Draws triggers and split zones in the world. Practice mode only |
+| **Trigger editor** | Makes and edits split triggers in the game. Practice mode only |
+| **Update the community trigger sets** | Once a day, downloads newer split triggers from p2sr/portal2-mtriggers. Your own sets are never changed |
+| **Show every map trigger** | **Show triggers** also draws the map's other triggers, in grey |
+
+### HUD
+| Row | What it does |
+|---|---|
+| **HUD** | Draws the in-run HUD: timer, splits, speed, inputs and status |
+| **Inputs: shortest press shown** | The least time, in milliseconds (0 to 1000, 100 by default), a press stays lit on the Inputs element |
+| **Edit layout** (button) | Opens the [HUD editor](hud.md) |
+
+### Demos
+| Row | What it does |
+|---|---|
+| **Auto demos** | Records every attempt to a demo and keeps PB demos forever |
+| **Demos to keep** | How many demos that aren't personal bests are kept (100 by default). A full game or chapter run's demos count as one. 0 keeps them all |
+
+### Leaderboards
+| Row | What it does |
+|---|---|
+| **Leaderboards** | Shows the challenge mode boards and downloads runs to watch |
+| **Use the old boards when offline** | When the boards can't be reached, reads single player times and demos from board.portal2.sr instead |
+| **Demo cache size (MB)** | How much disk downloaded board demos may use (32 to 65536, 1024 by default). The least recently watched go first |
+
+### Menu
+| Row | What it does |
+|---|---|
+| **Cycle chamber pictures** | The main menu's background drifts through the chamber pictures. Off keeps one still picture |
+
+### Console
+| Row | What it does |
+|---|---|
+| **Console height** | How far down the screen the client's console reaches, in percent (20 to 90, 40 by default) |
+
+### Performance
+Fixes the client applies to make the game run faster on the Vulkan renderer. They are not yet
+approved for runs, so while any is on the run badge says "fixes not verified". The top row,
+**All performance fixes**, switches every fix below off or back on at once: turn it off before a
+run that has to be verified.
+
+| Row | What it does |
+|---|---|
+| **All performance fixes** | Switches all the rows below |
+| **Steadier frame limiter** | Carries the frame cap's overshoot into the next frame instead of dropping it |
+| **Shadow receiver cache** | Skips rebuilding unchanged projected-light shadow receivers |
+| **Keep multicore rendering** | Keeps the game's multicore rendering on |
+| **Faster flashlight flush** | Flushes flashlight surfaces faster |
+| **Fewer controller probes** | Checks empty controller slots once a second, not every frame |
+| **Skip empty occlusion pass** | Skips the occlusion pass on maps without occluders |
+| **No shadows from in-world screens** | Keeps in-world screens out of shadow maps |
+| **Reuse shadow depth maps** | Reuses depth maps another view drew this frame |
+| **Skip unseen shadow depth maps** | Skips depth maps whose light misses the view |
+| **Partner view rate** | How many times a second the coop partner's view renders (120 by default, 0 is every frame) |
+| **Shadow depth refresh rate** | Reuses shadow depth maps across frames, refreshed this often (120 by default, 0 is off) |
+| **In-world screen rate** | Opt-in: in-world screens (lobby boards, signs) repaint at most this often (off by default); glowing or translucent screen art looks different |
+| **Render queue depth** | How many frames the render thread may run behind the game (1 is the engine's own) |
+| **Skip loading screen delays** | Skips the loading screen's fade-in and minimum time on map changes and restarts |
+| **Loading screen repaint rate** | How often the loading screen repaints during a load (4 a second by default; 0 is the stock rate) |
+| **Uncapped frame rate during loads** | Lifts the frame cap while a level loads and puts your value back afterwards |
+| **Newer DXVK** | Renders through DXVK 3.0.2, the tested build that comes with the client, instead of the game's older one. Takes effect at the next start. The game's own file stays as it is. Windows only for now |
+
+A fix whose place in the game the client couldn't find stays off, and its row says "Unavailable"
+and why.
+
+## Video
+Sections **Display**, **Quality** and **Field of view**. These are the game's own options.
+
+| Row | What it does |
+|---|---|
+| **Resolution** | The game's size in pixels |
+| **Display mode** | **Fullscreen**, **Windowed** or **Windowed, no border** |
+| **Brightness** | The display gamma: lower is darker |
+| **FPS cap** | The highest frame rate the game draws at, 30 to 999. The client keeps it across restarts |
+| **Vertical sync** | Waits for the display before each frame: no tearing, more input delay |
+| **Anti-aliasing** | **Off**, **2x MSAA**, **4x MSAA** or **8x MSAA** |
+| **Anisotropic filtering** | **Off**, **2x**, **4x**, **8x** or **16x** |
+| **Shader detail** | **Low**, **Medium**, **High** or **Very high** |
+| **Effect detail** | **Low**, **Medium** or **High** |
+| **Model and texture detail** | **Low**, **Medium** or **High** |
+| **Motion blur** | Blurs the view while it turns fast |
+| **Field of view** | How wide the view is, 45 to 140 degrees. The client keeps it through every load |
+| **Portal gun field of view** | How wide the portal gun is drawn, 40 to 90 degrees. The client keeps it through every load |
+
+## Audio
+Sections **Volume** and **Voice**.
+
+| Row | What it does |
+|---|---|
+| **Master volume** | Every sound the game makes |
+| **Music volume** | The soundtrack, on top of the master volume |
+| **Mute in the background** | No sound while the game window isn't focused |
+| **Voice volume** | Your coop partner's voice chat |
+
+## Controls
+Section **Mouse**.
+
+| Row | What it does |
+|---|---|
+| **Mouse sensitivity** | How far the view turns for each count of the mouse (0.01 to 20) |
+| **Invert mouse** | Moving the mouse forward looks down |
+| **Raw input** | Reads the mouse directly, without the system's acceleration |
+
+## Binds
+Every gameplay key. Described on its own page: [Binds](binds.md).
+
+## Mods
+The mods page: [Mods and modpacks](mods.md).
+
+## Modpacks
+The modpacks page: [Mods and modpacks](mods.md#modpacks).
+
+## Triggers page
+The **Triggers** page is the list of split trigger sets, not rows. It has two sections, **Your
+sets** and **Base sets**, each listing maps with their state.
+
+- **Your sets** are the sets you made or changed in the trigger editor. Each one replaces its
+  map's base set, and always wins over it.
+- **Base sets** are the community's sets from portal2-mtriggers, for every map you haven't made
+  your own set for.
+- The set in use now is tagged **Loaded now**.
+- **Export for SAR** writes your set in SourceAutoRecord's command syntax. **Revert to base**
+  deletes only your own file for that map.
+
+Make a set in game with the [trigger editor](practice.md#trigger-view-and-trigger-editor).
+
+## About
+Shows **P2SR Client**'s version, the **Client folder** it runs from ("Nothing in the Portal 2 folder
+is changed"), and the **License** (GPL-3.0, with a permission that lets mods use any license).
+`LICENSE.txt` and `THIRD_PARTY_NOTICES.md` in the client folder list the code it includes.
+
+## Other sections you may see
+A mod can add its own section of settings, shown under its name. Rows the client only uses to
+remember things for itself (your last chamber, your last practice map) are not listed.

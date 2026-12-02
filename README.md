@@ -20,6 +20,7 @@
 <p align="center">
   <a href="#features">Features</a> ·
   <a href="#installing">Install</a> ·
+  <a href="docs/guide/README.md">Player guide</a> ·
   <a href="docs/modding.md">Writing mods</a> ·
   <a href="docs/plan.md">Plan</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -59,6 +60,9 @@
 <!-- progress:end -->
 
 ## Features
+
+New to the client? The [player guide](docs/guide/README.md) covers install, every screen and
+setting, Run and Practice mode, coop, mods and troubleshooting.
 
 ### Its own front end, from the first frame
 The client isn't a launcher or a plugin. It starts the game itself (`p2sr.exe` on Windows,
