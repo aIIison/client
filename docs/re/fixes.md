@@ -88,6 +88,11 @@ stopped on this machine): after `p2sr_performance 1` and `map sp_a1_intro3`, `mu
 other rows list the reasons above. A Windows run of the same map showed `occlusion_skip` skipping
 and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shadow depth view.
 
+`partner_view_fps` (#541), one hidden WSL run in split-screen `mp_coop_doors`
+(`ss_map`, `partner_view_fps 5`): the row is `active`, and its counters went from 1 rendered,
+0 reused to 91 rendered, 112 reused, then 191 rendered, 214 reused: the partner's view is drawn
+for fewer than half the frames, and the rest reuse the last drawn one.
+
 ## Notes
 
 ### frame_complete
