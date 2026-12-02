@@ -40,8 +40,16 @@ namespace p2sr::game {
 			signatures.demo_recorder_set_signon_state_slot        = 3;
 			signatures.demo_recorder_is_recording_slot            = 4;
 			signatures.demo_recorder_stop_recording_slot          = 7;
-			// the demo player for the demo start alignment (#545) isn't
-			// found on Linux yet (#553): demos start as they are there.
+
+			// docs/re/demo_playback.md, "Starting a demo aligned" (#545,
+			// #553): the player's pointer is the `A1` load before StopPlayback
+			// (`FF 52 44`, slot 17); IsSkipping is one slot later than on
+			// Windows (GCC's destructor pair); the console command read is
+			// cdecl, with the CDemoFile pushed.
+			signatures.xref_client_state_disconnect_demo_player = 80;
+			signatures.demo_player_is_skipping_slot             = 10;
+			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1";
+			signatures.xref_demo_console_command                = 23;
 
 			signatures.client_hud_update              = "55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10";
 			signatures.xref_client_hud_update_globals = 10;

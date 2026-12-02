@@ -161,7 +161,7 @@ a couple of ticks in, the demo goes back to tick 1; once that skip is done and t
 has the parity of the demo's first packet tick, `sv_alternateticks` is 0 for one tick and then
 goes back to its earlier value. The demo's own console commands are held while this runs.
 
-- **Module:** `engine.dll` (SHA-256 `49ac3268…f6df`); `engine.so` not done yet (#553).
+- **Module:** `engine.dll` (SHA-256 `49ac3268…f6df`); `engine.so` (SHA-256 `3bdd4bf7…a199`, #553).
 - **Functions:**
   - the `demoplayer` pointer global (`0x10500cc0`, which points at the static CDemoPlayer
     `0x10500530`, vtable `0x10356c4c`). It is read inside `CClientState::Disconnect`
@@ -193,9 +193,31 @@ goes back to its earlier value. The demo's own console commands are held while t
     which matches once (`0x10080df3`), with `xref_demo_console_command = 21` (the E8). A shorter
     pattern also matched `0x1008119a`, a different read (`0x100c9b10`, a 96000-byte buffer), so the
     longer pattern is kept.
-- **Signature (Linux):** none yet. The Linux `client_state_disconnect` signature has the player
-  load at +80 (`A1`, before `FF 52 44`, slot 17), and IsSkipping is likely slot 10. This is
-  unverified until #553.
+- **Signature (Linux, #553):** read in `engine.so` with IDA 9 (headless), each pattern also
+  counted with a byte scan of the whole file.
+  - `xref_client_state_disconnect_demo_player = 80`: in the Linux `client_state_disconnect`
+    (one match, `0x528800`), `A1 <0xa8b5e8>` at +79, then `mov edx, [eax]; mov [esp], eax;
+    call [edx+0x44]` (StopPlayback, slot 17: Windows' 16 plus GCC's destructor pair). The
+    global `0xa8b5e8` is the `demoplayer` pointer: the `CEngineClient` thunks `0x38a4a0` to
+    `0x38a550` load it and jump through the player's vtable.
+  - `demo_player_is_skipping_slot = 10`: `CDemoPlayer`'s vtable (typeinfo name `11CDemoPlayer`,
+    `0x751244`; offset to top 0, entries from `0x7512cc`) holds two destructors at 0 and 1, so
+    every Windows slot is one later. Slot 10 (`0x395950`) is IsSkipping: `movzx eax, byte
+    [edx+0x594]` (skip active), then `cmp dword [edx+0x5a0], -1` (skip-to tick), cdecl with
+    `this` on the stack. Slot 3 (`0x3959d0`) returns the start tick `[eax+0x53c]` and slot 4
+    (`0x3959e0`) the playback tick, `host_tickcount - [edx+0x53c]`.
+  - `IVEngineClient::GetDemoPlaybackTick` stays slot 82: `CEngineClient`'s vtable
+    (`13CEngineClient`, entries from `0x74e464`) holds the thunk `0x38a520` (`jmp [edx+0x10]`,
+    player slot 4) at `0x74e5ac`, slot 82, and the start tick's thunk `0x38a530` (slot 3) at
+    slot 83. IVEngineClient has no virtual destructor, so the slots match Windows'.
+  - `demo_console_command = 68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1`,
+    `xref_demo_console_command = 23`: one match, `0x39c18c`, in `CDemoPlayer::ReadPacket`
+    (`0x39bdf0`, the only function that references `"%d dem_consolecmd [%s]\n"`, `0x750471`).
+    It pushes `0x4fe` and the path `/data/src/engine/./cl_demo.cpp` (`0x750a00`), then the
+    CDemoFile (`[ebp-0x16c]`, `this + 4`) and calls `CDemoFile::ReadConsoleCommand` (`0x416ea0`)
+    at `0x39c1a3`; that reads the command into a static 1 KiB buffer (`0xaad840`) and returns
+    it. `mov edi, eax` keeps it, and `A1` loads demo_debug, whose value sends the code out to the
+    print (`0x39c4d0`).
 - **How found:** REA on the Windows `engine.dll`:
   - xrefs of the `demoplayer` global from `CClientState::Disconnect` and its initializer;
   - the constructor and the vtable, read slot by slot;
@@ -223,7 +245,7 @@ goes back to its earlier value. The demo's own console commands are held while t
   - `sv_alternateticks` reads 1 before and after.
   - The skip back shows as a second `Playing demo from …` (a reload, as in "Seeking back").
 - **Confidence:** static (REA) for the functions, observed in game for the effect.
-- **Status:** Windows done; Linux #553.
+- **Status:** Windows done; Linux: signatures read (#553), in game see the #553 PR.
 - **Risks:**
   - A demo paused (`demo_pause`) before its third tick is skipped back after `start_still_frames`
     frames by `demo_resume; demo_gototick 1`, so it plays on from tick 1.
