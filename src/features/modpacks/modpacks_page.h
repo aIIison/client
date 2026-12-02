@@ -1,8 +1,6 @@
 #pragma once
 
-#include "events.h"
 #include "modpacks.h"
-#include "page_requests.h"
 #include "settings/settings_screen.h"
 #include "ui.h"
 
@@ -15,10 +13,8 @@
 // first wins, with its switch, Up and Down, and Reload, which reads the
 // folders again and reloads what changed in the running game. The
 // "modpacks" data model and screen (screens/modpacks/modpacks.rml). All
-// calls on the game thread, when the page is used or a scan comes back. a
-// click arrives on the thread that presents: it is queued (page_requests.h)
-// and run at the game thread's next frame, which costs one atomic load a
-// frame while nothing waits.
+// calls on the game thread, when the page is used or a scan comes back;
+// never per frame.
 namespace p2sr::modpacks {
 	// one modpack as RML binds it (plain fields, fixed buffers).
 	struct page_row_t {
@@ -36,7 +32,6 @@ namespace p2sr::modpacks {
 
 	struct page_sources_t {
 		Ui*                       m_ui;
-		Events*                   m_events;    // the frame that runs the clicks
 		settings::SettingsScreen* m_settings;  // the page joins its navigation; may be null
 		Modpacks*                 m_modpacks;
 		// why the modpacks are off ("switched off for this client"), or null while
@@ -67,16 +62,10 @@ namespace p2sr::modpacks {
 		// show the modpacks' list and state again.
 		void refresh( );
 
-		// what a click asks for, on the game thread.
 		bool toggle( std::size_t index );
 		bool move( std::size_t index, int places );
 		// the "Apply changes on their own" switch (#417).
 		void toggle_watch( );
-
-		// a click, from any thread: run at the game thread's next frame.
-		void request( const page_request_t& request ) {
-			m_requests.push( request );
-		}
 
 		void close( );
 
@@ -89,8 +78,6 @@ namespace p2sr::modpacks {
 		}
 
 	private:
-		static void on_frame( void* context, const frame_event_t& event );
-
 		page_sources_t m_sources{ };
 		ui_model_t     m_model{ invalid_model };
 		// max_rows of each, made once by install, on the heap: the Client
@@ -103,7 +90,5 @@ namespace p2sr::modpacks {
 		char                       m_folder[ 260 ]{ };
 		bool                       m_busy{ };
 		bool                       m_watch{ };  // "Apply changes on their own" (#417)
-		PageRequests               m_requests;
-		bool                       m_listening{ };
 	};
 }

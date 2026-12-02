@@ -8,6 +8,7 @@
 #include "feature_table.h"
 #include "frame_metrics.h"
 #include "settings/settings_model.h"
+#include "spsc_ring.h"
 #include "test_mode.h"
 #include "test_support.h"
 #include "tests.h"
@@ -977,7 +978,60 @@ namespace p2sr::tests {
 			return total( &outer ) == 5 && !empty( &outer );
 		}
 
+		// the hand-over ring: full at its capacity, in order, and correct while
+		// one thread fills it and another empties it at the same time.
+		bool test_spsc_ring( ) {
+			SpscRing< int, 4 > ring;
+			if( !ring.empty( ) || ring.front( ) )
+				return false;
+
+			bool filled = true;
+			for( int value = 0; value < 4; ++value )
+				filled = filled && ring.push( value );
+			if( !filled || ring.push( 4 ) || ring.empty( ) || *ring.front( ) != 0 )
+				return false;
+
+			ring.pop( );
+			if( !ring.push( 4 ) )
+				return false;
+
+			for( int value = 1; value <= 4; ++value ) {
+				if( !ring.front( ) || *ring.front( ) != value )
+					return false;
+				ring.pop( );
+			}
+			if( !ring.empty( ) )
+				return false;
+
+			// a value at a time across threads: every one arrives, in order.
+			constexpr int      count = 20000;
+			SpscRing< int, 8 > shared;
+			std::thread        producer{ [ &shared ] {
+                for( int value = 0; value < count; ) {
+                    if( shared.push( value ) )
+                        ++value;
+                    else
+                        std::this_thread::yield( );
+                }
+            } };
+			int                expected = 0;
+			bool               ordered  = true;
+			while( expected < count ) {
+				if( const int* value = shared.front( ) ) {
+					ordered = ordered && *value == expected;
+					shared.pop( );
+					++expected;
+				} else {
+					std::this_thread::yield( );
+				}
+			}
+			producer.join( );
+
+			return ordered && shared.empty( );
+		}
+
 		constexpr test_t tests[]{
+		    { "spsc ring", test_spsc_ring },
 		    { "files", test_files },
 		    { "frame_metrics", test_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },

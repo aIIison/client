@@ -4,7 +4,9 @@
 #include "screen_fade.h"
 #include "screen_lines.h"
 #include "render_d3d9.h"
+#include "spsc_ring.h"
 #include "ui.h"
+#include "ui_event.h"
 #include "window.h"
 #include "world_labels.h"
 
@@ -146,9 +148,10 @@ namespace p2sr {
 		void*         m_pointer{ };
 		std::size_t   m_capacity{ };
 		ui_event_fn_t m_event{ };
-		std::int32_t  m_value{ };  // toast kind, visibility, add_font's fallback, a HUD style's panel
-		float         m_x{ };      // a position or anchor; a HUD style's scale
-		float         m_y{ };      // a position or anchor; a HUD style's opacity
+		std::uint32_t m_generation{ };  // bind_event: the model's (ui_event_binding_t)
+		std::int32_t  m_value{ };       // toast kind, visibility, add_font's fallback, a HUD style's panel
+		float         m_x{ };           // a position or anchor; a HUD style's scale
+		float         m_y{ };           // a position or anchor; a HUD style's opacity
 
 		// bind_list: the row layout, the row size and the live row count.
 		std::vector< field_t > m_fields;
@@ -159,12 +162,16 @@ namespace p2sr {
 	// the one RmlUi host in the process. Ui (any instance) queues work here;
 	// the platform's present hook, or ui_sandbox, drives it from the thread
 	// that presents. nothing here blocks that thread: commands are taken with
-	// try_lock and input arrives through a lock-free ring.
+	// try_lock, input arrives through a lock-free ring, and the screens'
+	// bound events leave through another one for the game thread (#504).
 	class UiBackend {
 	public:
 		static constexpr std::size_t max_models{ 64 };
 		static constexpr std::size_t max_variables{ 64 };
 		static constexpr std::size_t input_capacity{ 256 };
+		// bound events waiting for the game thread; past this many, new
+		// ones are dropped and counted in warnings( ).
+		static constexpr std::size_t event_capacity{ 128 };
 
 		// commands wait here until a device is attached (and forever in
 		// tests); past this many, new ones are dropped and counted.
@@ -216,6 +223,29 @@ namespace p2sr {
 		// allocation).
 		void mark_dirty( ui_model_t model, const char* name ) noexcept;
 		void mark_all_dirty( ui_model_t model ) noexcept;
+
+		// --- bound events (#504) ---
+		// RmlUi raises a screen's events where it handles input, on the
+		// thread that presents; Ui promises them on the game thread. so
+		// raising one only queues it with its arguments copied, and the game
+		// thread runs the queue once a frame, oldest first: one frame later.
+
+		// the game thread: the generation a bind_event records for model.
+		// destroying the model moves it on.
+		std::uint32_t model_generation( ui_model_t model ) const noexcept;
+
+		// the thread that presents (or whichever runs frame( )): queue an
+		// event. holds: it came from a form control that keeps its own value
+		// (a text field), so the model's values aren't pushed to the
+		// documents until it ran; a value the handler hasn't caught up on
+		// yet would overwrite what was typed since. false, dropping it and
+		// counting a warning, when the queue is full.
+		bool raise_event( const ui_event_binding_t& binding, const char* const* arguments, std::size_t count, bool holds ) noexcept;
+
+		// the game thread, once a frame (ui_sandbox: its loop): run every
+		// event raised since, oldest first; how many ran. two atomic loads
+		// while none waits.
+		std::size_t run_events( );
 
 		void set_hud_visible( bool visible ) noexcept {
 			m_hud_visible.store( visible, std::memory_order_relaxed );
@@ -319,6 +349,8 @@ namespace p2sr {
 
 		struct model_t {
 			std::atomic_bool                        m_used{ };
+			std::atomic< std::uint32_t >            m_generation{ };  // moved on by destroy_model, game thread
+			std::atomic< std::uint32_t >            m_held{ };        // holding events raised, not yet run
 			std::atomic_bool                        m_all_dirty{ };
 			std::atomic< std::size_t >              m_variable_count{ };
 			std::array< variable_t, max_variables > m_variables;
@@ -450,10 +482,9 @@ namespace p2sr {
 
 		ScreenLines* m_screen_lines{ };
 
-		std::array< os::input_event_t, input_capacity > m_input{ };
-		std::atomic< std::size_t >                      m_input_head{ };
-		std::atomic< std::size_t >                      m_input_tail{ };
-		ParkedPointer                                   m_parked_pointer;
+		SpscRing< os::input_event_t, input_capacity > m_input;  // the window thread to the frame
+		ParkedPointer                                 m_parked_pointer;
+		SpscRing< ui_event_t, event_capacity >        m_events;  // the frame to the game thread
 
 		std::array< model_t, max_models > m_models;
 

@@ -14,7 +14,6 @@
 #include "modpacks/modpack_scan.h"
 #include "modpacks/modpack_watch.h"
 #include "modpacks/modpacks.h"
-#include "modpacks/page_requests.h"
 #include "modpacks/vpk.h"
 #include "module.h"
 #include "sound_reload.h"
@@ -164,27 +163,6 @@ namespace p2sr::tests {
 			                     apply_wait( { own, materials }, { }, some, true, true, true ) == wait_t::loading &&
 			                     apply_wait( { materials }, { }, some, false, false, true ) == wait_t::none;
 			return edit && sound && added && behind && models && loading;
-		}
-
-		// #488: the Modpacks page's clicks arrive on the thread that
-		// presents. switching a modpack off from there only queues the
-		// request; the game thread takes it at its next frame, in the order
-		// the clicks came, and nothing is left for the frame after.
-		bool test_page_requests( ) {
-			PageRequests requests;
-			const bool   idle = !requests.pending( ) && requests.take( ).empty( );
-
-			std::thread presenting{ [ &requests ] {
-				requests.push( { page_action_t::toggle, 0, 0 } );
-				requests.push( { page_action_t::move, 2, -1 } );
-			} };
-			presenting.join( );
-
-			const bool                          queued   = requests.pending( );
-			const std::vector< page_request_t > taken    = requests.take( );
-			const bool                          in_order = taken.size( ) == 2 && taken[ 0 ].m_action == page_action_t::toggle && taken[ 0 ].m_index == 0 && taken[ 1 ].m_action == page_action_t::move &&
-			                      taken[ 1 ].m_index == 2 && taken[ 1 ].m_places == -1;
-			return idle && queued && in_order && !requests.pending( ) && requests.take( ).empty( );
 		}
 
 		// the saved order keeps what parses, once; the folders found decide
@@ -641,7 +619,6 @@ namespace p2sr::tests {
 		    { "modpacks names and paths", &test_names_and_paths },
 		    { "modpacks file kinds", &test_classify },
 		    { "modpacks apply rule", &test_apply_wait },
-		    { "modpacks page requests", &test_page_requests },
 		    { "modpacks order", &test_order },
 		    { "modpacks changed paths", &test_changes },
 		    { "modpacks scan and build", &test_scan },
