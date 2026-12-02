@@ -580,6 +580,7 @@ namespace p2sr::tests {
 			    !signature_holds( game.occluded_renderables, 0 ) || !signature_holds( game.vgui_screen_draw_model, 0 ) ||
 			    !signature_holds( game.current_view_id_store, game.xref_current_view_id ) || !signature_holds( game.view_render, 0 ) ||
 			    !signature_holds( game.globals_frame, game.xref_globals_pointer ) ||
+			    !signature_holds( game.split_view_player, game.xref_split_view_local_mask ) ||
 			    !signature_holds( game.split_view_player, game.xref_split_view_remote_players ) ||
 			    !signature_holds( game.surface_draw_panel_in_3d, 0 ) || !signature_holds( game.surface_start_drawing_3d, 0 ) ||
 			    !signature_holds( game.surface_paint_traverse, 0 ) || !signature_holds( game.surface_start_drawing, 0 ) ||
