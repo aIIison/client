@@ -183,6 +183,10 @@ namespace p2sr {
 			else
 				console_print( "[p2sr] modpacks: no modpack %s in the list yet (p2sr_modpacks lists them)\n", command.Arg( 1 ) );
 		} );
+		client.m_engine.add_command( "p2sr_modpacks_watch", "Apply changes on their own: p2sr_modpacks_watch <0|1> (#417).", []( const sdk::CCommand& command ) {
+			g_client.m_modpacks.set_watch_enabled( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
+			console_print( "[p2sr] modpacks: apply changes on their own %s\n", g_client.m_modpacks.watch_enabled( ) ? "on" : "off" );
+		} );
 		client.m_engine.add_command( "p2sr_modpacks_move", "Move a modpack up (negative) or down the load order: p2sr_modpacks_move <name> <places>.", []( const sdk::CCommand& command ) {
 			std::int32_t places{ };
 			if( parse_whole( command.Arg( 2 ), places ) && g_client.m_modpacks.move_pack( command.Arg( 1 ), places ) )
