@@ -12,6 +12,8 @@ namespace p2sr {
 	DemoPlayer*                                  DemoPlayer::m_instance{ };
 	std::atomic< DemoPlayer::read_command_fn_t > DemoPlayer::m_original{ };
 	std::atomic_bool                             DemoPlayer::m_blocked{ };
+	DemoPlayer::command_filter_fn_t              DemoPlayer::m_filter{ };
+	void*                                        DemoPlayer::m_filter_context{ };
 
 	DemoPlayer::~DemoPlayer( ) {
 		remove( );
@@ -23,7 +25,7 @@ namespace p2sr {
 			return false;
 		if( !engine_client || !signatures.client_state_disconnect || !signatures.xref_client_state_disconnect_demo_player || !signatures.demo_player_is_skipping_slot ||
 		    !signatures.demo_console_command ) {
-			problem = "demo start: the demo player isn't known on this OS; single-player demos start as they are, not aligned to their tick pairs";
+			problem = "demo start: the demo player isn't known on this OS; single-player demos start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
 			return false;
 		}
 
@@ -36,7 +38,7 @@ namespace p2sr {
 		void*         player     = loads ? operand.to< Address >( ).to< void* >( ) : nullptr;
 		void**        methods    = vmt_of( player );
 		if( !methods || !modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
-			problem = "demo start: the demo player wasn't found; single-player demos start as they are, not aligned to their tick pairs";
+			problem = "demo start: the demo player wasn't found; single-player demos start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
 			return false;
 		}
 
@@ -44,7 +46,7 @@ namespace p2sr {
 		const Address call   = site ? site.add( signatures.xref_demo_console_command ) : Address{ };
 		const Address target = call ? call.call_target( ) : Address{ };
 		if( !site || !modules.m_engine.contains( target ) ) {
-			problem = "demo start: the demo player's console command read wasn't found; single-player demos start as they are, not aligned to their tick pairs";
+			problem = "demo start: the demo player's console command read wasn't found; single-player demos start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
 			return false;
 		}
 
@@ -55,7 +57,7 @@ namespace p2sr {
 		m_instance = this;
 		if( !m_read_command.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &ReadConsoleCommand ) ) ) {
 			m_instance = nullptr;
-			problem    = "demo start: the demo player's console command read couldn't be patched; single-player demos start as they are, not aligned to their tick pairs";
+			problem    = "demo start: the demo player's console command read couldn't be patched; single-player demos start as they are, not aligned to their tick pairs, and demo commands aren't blocked";
 			return false;
 		}
 
@@ -87,7 +89,11 @@ namespace p2sr {
 	const char* P2SR_THISCALL_HOOK DemoPlayer::ReadConsoleCommand( void* self P2SR_EDX ) {
 		// the command is read either way, so the demo goes on past it.
 		const char* command = m_original.load( std::memory_order_acquire )( self );
-		return m_blocked.load( std::memory_order_relaxed ) && m_instance ? "" : command;
+		if( !m_instance || !command )
+			return command;
+		if( m_blocked.load( std::memory_order_relaxed ) )
+			return "";
+		return m_filter ? m_filter( m_filter_context, command ) : command;
 	}
 
 }

@@ -6,6 +6,7 @@
 #include "config.h"
 #include "console/console.h"
 #include "console_takeover.h"
+#include "demos/demo_commands.h"
 #include "demos/demos.h"
 #include "demos/demo_start.h"
 #include "demos/engine_demo_player.h"
@@ -371,7 +372,8 @@ namespace p2sr {
 		// pairs (#545); the watched run and the playback controls wait for it.
 		demos::EngineStartFix    m_demo_start_engine;
 		demos::DemoStart         m_demo_start;
-		restart::Restart         m_restart;  // p2sr_restart and auto-restart
+		demos::CommandBlock      m_demo_commands;  // what a playing demo's commands may change (#548)
+		restart::Restart         m_restart;        // p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;
 		triggers::BaseInstaller  m_base_triggers;  // the shipped sets into user data
 		ghost::Ghost             m_ghost;          // the ghost of the compared run; reads the timer
