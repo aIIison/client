@@ -1014,7 +1014,10 @@ namespace p2sr {
 			const bool          resized = size.x != element.m_width || size.y != element.m_height;
 			element.m_width             = size.x;
 			element.m_height            = size.y;
-			m_sizes_stale               = m_sizes_stale || ( publish && resized );
+			// an anchored element that changed size while no screen was open
+			// is published once one opens: otherwise the editor would read the
+			// size from its last session (#522).
+			m_sizes_stale = m_sizes_stale || resized;
 			if( anchored && ( resized || element.m_placed_width != m_width || element.m_placed_height != m_height ) ) {
 				place_hud( element );
 				moved = true;
@@ -1023,8 +1026,9 @@ namespace p2sr {
 		if( publish && ( m_size_width != m_width || m_size_height != m_height ) )
 			m_sizes_stale = true;
 
-		// the game thread may be reading; try again next frame.
-		if( m_sizes_stale ) {
+		// only on a frame with a screen open, so play never publishes; the
+		// game thread may be reading, then it tries again next frame.
+		if( publish && m_sizes_stale ) {
 			const std::unique_lock lock{ m_size_mutex, std::try_to_lock };
 			if( lock.owns_lock( ) ) {
 				m_sizes.clear( );
