@@ -303,6 +303,14 @@ namespace p2sr::fullgame {
 		return true;
 	}
 
+	bool Timer::reset_run( ) {
+		if( m_state != timer::timer_state_t::running || m_following )
+			return false;
+
+		end( attempt_result_t::reset, m_ticks );
+		return true;
+	}
+
 	bool Timer::set_category( const char* id, bool experimental ) {
 		const category_t* category = find_category( id, experimental );
 		if( !category )

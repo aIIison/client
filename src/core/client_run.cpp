@@ -61,6 +61,10 @@ namespace p2sr {
 		// p2sr_restart always works (a game bind runs it, #424); the row
 		// switches auto-restart.
 		// it listens after the timer, so the timer has loaded the PB at a start.
+		// out of challenge mode it resets the fullgame run (#400) and starts
+		// the category as the Fullgame screen's Play does, in the mode the
+		// player is in: a run save from the client folder's saves/ (#398),
+		// or the first map (start_map, which keeps a coop partner).
 		const restart::restart_sources_t restart_sources{
 		    &m_events,
 		    &m_config,
@@ -70,6 +74,19 @@ namespace p2sr {
 		    this,
 		    &console_print_line,
 		    nullptr,
+		    &m_fullgame,
+		    { []( void* context, const char* save ) {
+			     std::error_code error;
+			     if( !std::filesystem::is_regular_file( std::filesystem::u8path( run_saves_folder( ) ) / ( std::string{ save } + ".sav" ), error ) )
+				     return false;
+			     char command[ 96 ];
+			     std::snprintf( command, sizeof( command ), "load %s", save );
+			     return static_cast< Client* >( context )->run_command( command );
+		     },
+		      []( void* context, const char* map ) {
+			      return static_cast< Client* >( context )->start_map( map, false );
+		      },
+		      this },
 		};
 		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
