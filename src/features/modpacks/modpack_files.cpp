@@ -67,10 +67,8 @@ namespace p2sr::modpacks {
 			return reload_t::material;
 		if( sound_file( path ) )
 			return reload_t::sound;
-		if( !model_file( path ) )
-			return reload_t::later;
 
-		return ends_with( path, ".phy" ) ? reload_t::collision : reload_t::model;
+		return model_file( path ) ? reload_t::model : reload_t::later;
 	}
 
 	changes_t sort_changes( const std::vector< std::string >& paths ) {
@@ -82,9 +80,6 @@ namespace p2sr::modpacks {
 				break;
 			case reload_t::model:
 				++changes.m_models;
-				break;
-			case reload_t::collision:
-				++changes.m_collision;
 				break;
 			case reload_t::sound:
 				changes.m_sounds.push_back( path );
@@ -121,7 +116,7 @@ namespace p2sr::modpacks {
 
 	bool model_file( const std::string& path ) noexcept {
 		return in_folder( path, "models/" ) &&
-		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) || ends_with( path, ".ani" ) || ends_with( path, ".phy" ) );
+		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) || ends_with( path, ".ani" ) );
 	}
 
 	bool sound_file( const std::string& path ) noexcept {

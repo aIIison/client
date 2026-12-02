@@ -56,11 +56,10 @@ namespace p2sr::modpacks {
 	// how a file whose winner changed reaches the running game
 	// (docs/re/modpacks.md, "Live, at the next load, or not at all").
 	enum class reload_t {
-		material,   // a .vmt or .vtf under materials/: the material system reloads it in place
-		model,      // a .mdl, .vvd, .vtx or .ani under models/: the engine reloads every loaded model
-		collision,  // a .phy under models/: read again only when the game loads that model fresh
-		sound,      // a .wav or .mp3 under sound/: read when the game first plays it; one played keeps its copy
-		later,      // anything else: when the game loads it next
+		material,  // a .vmt or .vtf under materials/: the material system reloads it in place
+		model,     // a .mdl, .vvd, .vtx or .ani under models/: the engine reloads every loaded model
+		sound,     // a .wav or .mp3 under sound/: read when the game first plays it; one played keeps its copy
+		later,     // anything else: when the game loads it next
 	};
 
 	reload_t reload_kind( const std::string& path ) noexcept;
@@ -69,7 +68,6 @@ namespace p2sr::modpacks {
 	struct changes_t {
 		std::vector< std::string > m_materials;  // reload_t::material, sorted: what ReloadFilesInList asks for
 		std::size_t                m_models{ };
-		std::size_t                m_collision{ };
 		std::vector< std::string > m_sounds;  // reload_t::sound, sorted
 		std::size_t                m_later{ };
 	};
@@ -93,7 +91,8 @@ namespace p2sr::modpacks {
 	                   bool models_reload ) noexcept;
 
 	// a model's file under models/: .mdl, .vvd, .vtx (any LOD's or
-	// renderer's, e.g. .dx90.vtx), .ani or .phy.
+	// renderer's, e.g. .dx90.vtx) or .ani. never a .phy: a modpack holding
+	// one is refused (modpack_scan.h).
 	bool model_file( const std::string& path ) noexcept;
 
 	// a sound's file under sound/: .wav or .mp3.

@@ -49,9 +49,12 @@ On Linux, or for LiveSplit One, switch on **Use LiveSplit One** in the mod's set
 - **Load order**: the first modpack in the list wins where two hold the same file, and every
   modpack wins over the game's own files and its DLC.
 - **Reload** reads the folders again and reloads what changed in the running game: the materials
-  and textures that changed, and every model when a model changed. A model's collision changes
-  once the game loads the model fresh (after a map without it, or a restart). Sounds change when
-  the game loads them again.
+  and textures that changed, and every model when a model changed. Sounds change when the game
+  loads them again.
+- **No collision changes.** A modpack that contains a collision file (`.phy`), anywhere in it,
+  loose or inside a VPK, is refused: it is never loaded, whether you play a run or practice.
+  Its row names the file it found. Take the `.phy` out of the modpack (or out of its VPK) and
+  Reload. A modpack that gains one while it is on comes out at the next reload.
 - **The level restarts by itself.** When a change applies while you are in a map (Reload, a change
   the folder watch applies, or switching a modpack on or off), the level loads again once, so what
   the game reads only when a map loads shows too. A challenge mode chamber restarts the way the

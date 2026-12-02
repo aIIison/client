@@ -53,7 +53,8 @@ namespace p2sr::modpacks {
 		append_count( detail, pack.m_vpks, "VPK", "VPKs" );
 		append_count( detail, pack.m_unused, "other file not loaded", "other files not loaded" );
 		copy_text( row.m_detail, detail.empty( ) ? "Empty: nothing in the game's layout" : detail.c_str( ) );
-		copy_text( row.m_error, pack.m_error );
+		// a refused pack is never mounted: that is the reason to show.
+		copy_text( row.m_error, pack.m_refusal.empty( ) ? pack.m_error : pack.m_refusal );
 	}
 
 	ModpacksPage::~ModpacksPage( ) {
