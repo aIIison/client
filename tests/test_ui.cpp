@@ -2060,22 +2060,44 @@ namespace p2sr::tests {
 			return unchanged.Width == 640 && unchanged.Height == 720 && unchanged.X == 0 && unchanged.Y == 0;
 		}
 
+		// one OS's recorded CommitSetViewports bytes against the running
+		// OS's signature: true when it matches at the start and the patch
+		// NOPs exactly the two je at width and height.
+		bool viewport_commit_matches( const std::uint8_t* code, std::size_t size, std::size_t width, std::size_t height ) {
+			const char*   text  = game::portal2_platform_signatures( ).viewport_commit_skip;
+			const Address match = pattern::find( Address( code ), size, pattern::parse( text ) );
+			if( !match || match.as< const std::uint8_t* >( ) != code )
+				return false;
+
+			std::vector< std::uint8_t > expected;
+			std::vector< std::uint8_t > patched;
+			if( !viewport_commit_patch( code, text, expected, patched ) || expected.size( ) != height + 2 || std::memcmp( expected.data( ), code, expected.size( ) ) != 0 )
+				return false;
+			for( std::size_t i = 0; i < patched.size( ); ++i ) {
+				const bool branch = i == width || i == width + 1 || i == height || i == height + 1;
+				if( patched[ i ] != ( branch ? 0x90 : code[ i ] ) )
+					return false;
+			}
+			return code[ width ] == 0x74 && code[ height ] == 0x74;
+		}
+
 		bool test_viewport_commit_signature( ) {
-			// null where it isn't ported (Linux, docs/re/display_adjustments.md).
-			const char* text = game::portal2_platform_signatures( ).viewport_commit_skip;
-			if( !text )
-				return true;
+			// shaderapivk.dll at 0x100127b7: cmp [esi+8],0; je; cmp [esi+0xc],0; je;
+			// then the device's SetViewport (slot 47).
+			constexpr std::uint8_t windows_commit[]{ 0x83, 0x7e, 0x08, 0x00, 0x74, 0x33, 0x83, 0x7e, 0x0c, 0x00, 0x74, 0x2d, 0xa1,
+			                                         0xd8, 0xa5, 0x0d, 0x10, 0x8b, 0x08, 0x8b, 0x91, 0xbc, 0x00, 0x00, 0x00 };
+			// shaderapivk.so at 0x37ba7 (#510): mov edx,[ebx+8]; test edx,edx; je;
+			// mov eax,[ebx+0xc]; test eax,eax; je; then the same call.
+			constexpr std::uint8_t linux_commit[]{ 0x8b, 0x53, 0x08, 0x85, 0xd2, 0x74, 0x3e, 0x8b, 0x43, 0x0c, 0x85, 0xc0, 0x74, 0x37, 0xa1, 0xf8, 0xaf, 0x11, 0x00, 0x83, 0xec, 0x08, 0x8b, 0x10, 0x53, 0x50, 0xff, 0x92, 0xbc, 0x00, 0x00, 0x00 };
+			const bool             on_windows = viewport_commit_matches( windows_commit, sizeof( windows_commit ), 4, 10 );
+			const bool             on_linux   = viewport_commit_matches( linux_commit, sizeof( linux_commit ), 5, 12 );
 
-			// the exact CommitSetViewports prologue in shaderapivk.dll at
-			// 0x100127b7. two conditional branches guard the D3D9 SetViewport
-			// dispatch and swallow zero-size viewports.
-			constexpr std::uint8_t commit_bytes[]{ 0x83, 0x7e, 0x08, 0x00, 0x74, 0x33, 0x83, 0x7e, 0x0c, 0x00, 0x74, 0x2d, 0xa1,
-			                                       0xd8, 0xa5, 0x0d, 0x10, 0x8b, 0x08, 0x8b, 0x91, 0xbc, 0x00, 0x00, 0x00 };
-			const auto             signature = pattern::parse( text );
-			const Address          match     = pattern::find( Address( commit_bytes ), sizeof( commit_bytes ), signature );
-
-			// the signature's two branches land exactly on the JZ bytes the patch NOPs.
-			return match && match.as< const std::uint8_t* >( ) == commit_bytes && commit_bytes[ 4 ] == 0x74 && commit_bytes[ 10 ] == 0x74;
+			// a signature with one branch, or three, gives no patch.
+			std::vector< std::uint8_t > expected;
+			std::vector< std::uint8_t > patched;
+			const bool                  refused = !viewport_commit_patch( windows_commit, "83 7E 08 00 74 ?? 83 7E 0C 00", expected, patched ) &&
+			                     !viewport_commit_patch( windows_commit, "74 ?? 74 ?? 74 ??", expected, patched ) && !viewport_commit_patch( windows_commit, nullptr, expected, patched );
+			return on_windows != on_linux && refused;
 		}
 
 		constexpr test_t tests[]{

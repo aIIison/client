@@ -11,6 +11,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <vector>
 
 namespace p2sr {
 	// r_intensity bounds, matching Quake Live's 0.0..2.0 range with 1.0 neutral.
@@ -55,6 +56,16 @@ namespace p2sr {
 	// clamp a degenerate 0-size viewport to one pixel so D3D9 does not silently
 	// keep the previous (possibly fullscreen) viewport for a hidden split-slot.
 	D3DVIEWPORT9 clamp_degenerate_viewport( const D3DVIEWPORT9& viewport ) noexcept;
+
+	// the bytes the CommitSetViewports patch rewrites at a match of
+	// signature: every `74 ??` in the signature is one of the two zero-size
+	// branches (je short), and expected runs from the match to the end of the
+	// second, as code has it; patched has both branches NOP'd. false unless
+	// the signature has exactly two.
+	bool viewport_commit_patch( const std::uint8_t*          code,
+	                            const char*                  signature,
+	                            std::vector< std::uint8_t >& expected,
+	                            std::vector< std::uint8_t >& patched );
 
 	// p2boost's DisplayAdjustments: restores two display controls that Portal
 	// 2's DXVK path does not finish. viewport scaling (mat_viewportscale) is
