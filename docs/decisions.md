@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The showcase video lives in its own private repo
+**Decision:** the client gets a showcase video: real gameplay mixed with motion graphics, cut to
+a song the maintainer picked. Its project files never go into this repo, but they are versioned:
+they live in the private repo `aIIison/client-showcase`, with the edit as code (Remotion), media in
+Git LFS and every finished cut tagged. Gameplay is rendered from demos in a hidden game, as for
+tests; the client's screens come from `ui_sandbox`.
+**Means:** nothing in this repo changes for it. Footage tools that need the client stay in the
+showcase repo unless a dev-only capture helper is worth adding here through its own PR.
+
 ### 2026-12-02 · maintainer · Swapping the coop host is a real, legal host swap
 **Decision:** two coop players on the client can swap who hosts, but only as a real swap: the
 result must be the same as if the other player had started from the stock main menu and invited
