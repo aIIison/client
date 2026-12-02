@@ -14,9 +14,10 @@ namespace p2sr {
 
 	// the userinfo setting every P2SR client sets: a P2SR host reads it from
 	// its guest, a stock host stores it and never reads it. its value is the
-	// coop protocol.
+	// coop protocol: 1 the first, 2 adds the host swap (#431). any number
+	// from 1 up is a P2SR client, so an older partner still links.
 	inline constexpr const char*  coop_setting{ "p2sr_coop" };
-	inline constexpr std::int32_t coop_protocol{ 1 };
+	inline constexpr std::int32_t coop_protocol{ 2 };
 
 	// the guest's commands a P2SR host sends, and only to a guest whose
 	// setting it read: the hello once the host knows, then the sync lines.

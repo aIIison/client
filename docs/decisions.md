@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · Swapping the coop host is a real, legal host swap
+**Decision:** two coop players on the client can swap who hosts, but only as a real swap: the
+result must be the same as if the other player had started from the stock main menu and invited
+the first. The new host really runs the listen server, owns the session and plays Atlas. Swapping
+robots or teams, or making the game merely look as if the other player hosts, is not wanted,
+because who hosts matters for runs. Both players have to agree, and the run that was going ends.
+**Means:** [#431](https://github.com/aIIison/client/issues/431): `coop::HostSwap` drives only the
+game's own leave, create, invite and join steps; the pause menu offers Swap host only when both
+players run a client with coop protocol 2. docs/re/coop.md (Coop host swap) and docs/guide/coop.md
+describe it.
+
 ### 2026-12-02 · maintainer · Each event takes up to 64 listeners (contract #539 approved)
 **Decision:** the frame event had filled its 32 listener slots, so one more listener silently
 left another out (the game test runner, in #530's first version). The maintainer approved

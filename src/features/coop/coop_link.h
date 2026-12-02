@@ -200,6 +200,23 @@ namespace p2sr::coop {
 			m_reset_context  = context;
 		}
 
+		// the host swap (#431, host_swap.h) rides on the link. the host's
+		// half: a line "swap_host <message>" to its P2SR guest. the guest's:
+		// its swap_setting, which the host reads ("" when unknown or not
+		// linked). post works for either side while linked; the host posts
+		// too, so the engine reads the guest's value of that name.
+		bool        send_swap( const char* message );
+		bool        post_swap( const char* value );
+		const char* partner_swap( ) const;
+
+		// the guest's half: gets the words of a host's swap line after its
+		// kind. null stops; while none listens, the line is refused.
+		using swap_fn_t = bool ( * )( void* context, std::int32_t count, const char* const* arguments );
+		void set_swap_listener( swap_fn_t listener, void* context ) noexcept {
+			m_swap_listener = listener;
+			m_swap_context  = context;
+		}
+
 		// the partner's PB for the chamber running, and its time at the
 		// shared attempt's split index; no_time when unknown. the partner's
 		// delta at a split is the attempt's time there minus that.
@@ -268,6 +285,8 @@ namespace p2sr::coop {
 		link_sources_t   m_sources{ };
 		reset_fn_t       m_reset_listener{ };
 		void*            m_reset_context{ };
+		swap_fn_t        m_swap_listener{ };
+		void*            m_swap_context{ };
 		coop_role_t      m_role{ coop_role_t::none };
 		std::uint32_t    m_lines{ };
 		std::uint32_t    m_dropped{ };

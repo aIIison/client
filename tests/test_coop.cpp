@@ -1,4 +1,5 @@
 #include "coop/coop_link.h"
+#include "coop/host_swap.h"
 #include "coop/robot_switch.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
@@ -982,6 +983,470 @@ namespace p2sr::tests {
 			return refusals && first && second && switched && not_solo && practice && alone && coop_load && sp_load;
 		}
 
+		// ---- the host swap (#431) ---------------------------------------------------
+
+		// the messages: both separators round trip; anything else is refused.
+		bool test_swap_messages( ) {
+			char                 text[ 64 ];
+			coop::swap_message_t message{ 7, coop::swap_asker_t::guest, coop::swap_step_t::accept, 76561198000000001ull };
+			const bool           line_ok = coop::format_swap_message( message, ' ', text, sizeof( text ) ) && text_is( text, "7 g accept 76561198000000001" );
+
+			const char*          words[]{ "7", "g", "accept", "76561198000000001" };
+			coop::swap_message_t parsed{ };
+			const bool           parsed_line = coop::parse_swap_line( 4, words, parsed ) && parsed.m_request == 7 && parsed.m_asker == coop::swap_asker_t::guest &&
+			                         parsed.m_step == coop::swap_step_t::accept && parsed.m_steam_id == 76561198000000001ull;
+
+			message               = { 12, coop::swap_asker_t::host, coop::swap_step_t::go, 5 };
+			const bool setting_ok = coop::format_swap_message( message, '.', text, sizeof( text ) ) && text_is( text, "12.h.go.5" ) &&
+			                        coop::parse_swap_setting( text, parsed ) && parsed.m_request == 12 && parsed.m_asker == coop::swap_asker_t::host &&
+			                        parsed.m_step == coop::swap_step_t::go && parsed.m_steam_id == 5;
+
+			// no request or no Steam account: nothing to send.
+			const bool unsent = !coop::format_swap_message( { 0, coop::swap_asker_t::host, coop::swap_step_t::ask, 5 }, ' ', text, sizeof( text ) ) &&
+			                    !coop::format_swap_message( { 1, coop::swap_asker_t::host, coop::swap_step_t::ask, 0 }, ' ', text, sizeof( text ) ) &&
+			                    !coop::format_swap_message( message, ' ', text, 4 ) && text[ 0 ] == '\0';
+
+			const char* wrong_step[]{ "7", "g", "maybe", "5" };
+			const char* wrong_side[]{ "7", "x", "ask", "5" };
+			const char* zero[]{ "0", "g", "ask", "5" };
+			const char* sign[]{ "7", "g", "ask", "-5" };
+			const char* huge[]{ "4294967296", "g", "ask", "5" };
+			const bool  strict = !coop::parse_swap_line( 4, wrong_step, parsed ) && !coop::parse_swap_line( 4, wrong_side, parsed ) && !coop::parse_swap_line( 4, zero, parsed ) &&
+			                    !coop::parse_swap_line( 4, sign, parsed ) && !coop::parse_swap_line( 4, huge, parsed ) && !coop::parse_swap_line( 3, words, parsed ) &&
+			                    !coop::parse_swap_line( 4, nullptr, parsed );
+			const bool settings = !coop::parse_swap_setting( "0", parsed ) && !coop::parse_swap_setting( "", parsed ) && !coop::parse_swap_setting( nullptr, parsed ) &&
+			                      !coop::parse_swap_setting( "7.g.ask", parsed ) && !coop::parse_swap_setting( "7.g.ask.5.1", parsed ) &&
+			                      !coop::parse_swap_setting( "7.g.ask.5.", parsed ) && !coop::parse_swap_setting( "7 g ask 5", parsed );
+
+			return line_ok && parsed_line && setting_ok && unsent && strict && settings;
+		}
+
+		// two coop players on the client and the stock session flow between
+		// them: the host's lines and the guest's setting are the link, the
+		// match session and Steam's invites are the lobby. leaving a session
+		// disconnects the player; the host's server shutting down takes its
+		// guest out too.
+		struct swap_world_t;
+
+		struct swap_side_t {
+			swap_world_t*                 m_world{ };
+			swap_side_t*                  m_other{ };
+			coop::HostSwap                m_swap;
+			std::uint64_t                 m_id{ };
+			coop_role_t                   m_role{ coop_role_t::none };
+			coop_partner_t                m_partner{ coop_partner_t::p2sr };
+			std::int32_t                  m_protocol{ coop_protocol };  // what this side tells its partner
+			bool                          m_linked{ true };
+			lobby_state_t                 m_lobby{ };
+			char                          m_map[ 64 ]{ };
+			std::string                   m_setting;  // its p2sr_coop_swap
+			std::vector< std::string >    m_inbox;    // host lines not delivered yet
+			std::vector< lobby_invite_t > m_invites;
+			std::vector< std::string >    m_log;  // the session calls it made
+			std::vector< std::string >    m_notices;
+			bool                          m_host_fails{ };
+			bool                          m_frozen{ };  // its game stopped: no frames, no answers
+			bool                          m_freeze_on_leave{ };
+
+			void connect( coop_role_t role, std::uint64_t lobby, const char* map, const char* mode ) {
+				m_role            = role;
+				m_lobby           = { };
+				m_lobby.m_role    = role == coop_role_t::host ? lobby_role_t::host : lobby_role_t::guest;
+				m_lobby.m_phase   = lobby_phase_t::game;
+				m_lobby.m_lobby   = lobby;
+				m_lobby.m_partner = true;
+				copy_text( m_lobby.m_partner_name, role == coop_role_t::host ? "Guest" : "Host" );
+				copy_text( m_lobby.m_map, map );
+				copy_text( m_lobby.m_mode, mode );
+				copy_text( m_map, map );
+			}
+
+			// out of the session and at the menu.
+			void drop( ) {
+				m_role     = coop_role_t::none;
+				m_lobby    = { };
+				m_map[ 0 ] = '\0';
+				m_inbox.clear( );
+			}
+
+			bool in_game( ) const {
+				return m_role != coop_role_t::none;
+			}
+
+			void frame( float seconds ) {
+				if( m_frozen )
+					return;
+
+				// the host's lines arrive in order, a frame after they went out.
+				const std::vector< std::string > lines = std::move( m_inbox );
+				m_inbox.clear( );
+				for( const std::string& line : lines ) {
+					std::vector< std::string > words;
+					std::size_t                at = 0;
+					while( at <= line.size( ) ) {
+						const std::size_t end = line.find( ' ', at );
+						words.push_back( line.substr( at, end == std::string::npos ? std::string::npos : end - at ) );
+						if( end == std::string::npos )
+							break;
+						at = end + 1;
+					}
+					std::vector< const char* > arguments;
+					for( const std::string& word : words )
+						arguments.push_back( word.c_str( ) );
+					m_swap.receive( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ) );
+				}
+
+				const bool         together = in_game( ) && m_other->in_game( ) && m_other->m_role != m_role;
+				coop::swap_frame_t frame{ };
+				frame.m_role            = m_role;
+				frame.m_partner         = !in_game( ) ? coop_partner_t::none : together ? m_partner
+				                                                                        : coop_partner_t::unknown;
+				frame.m_protocol        = together && m_partner == coop_partner_t::p2sr ? m_other->m_protocol : 0;
+				frame.m_linked          = m_linked;
+				frame.m_partner_present = m_role == coop_role_t::host && together;
+				frame.m_at_menu         = !in_game( );
+				frame.m_map             = m_map;
+				frame.m_lobby           = &m_lobby;
+				frame.m_frame_time      = seconds;
+				m_swap.frame( frame );
+			}
+
+			bool linked_host( ) const {
+				return m_linked && m_role == coop_role_t::host && m_other->m_role == coop_role_t::guest && m_partner == coop_partner_t::p2sr;
+			}
+
+			void install( );
+		};
+
+		struct swap_world_t {
+			swap_side_t   m_host;  // hosts when the test starts
+			swap_side_t   m_guest;
+			std::uint64_t m_next_lobby{ 9000 };
+			bool          m_drop_lines{ };  // host lines are lost
+
+			swap_world_t( const char* mode = "coop_challenge", const char* map = coop_map ) {
+				m_host.m_world = m_guest.m_world = this;
+				m_host.m_other                   = &m_guest;
+				m_guest.m_other                  = &m_host;
+				m_host.m_id                      = 76561198000000001ull;
+				m_guest.m_id                     = 76561198000000002ull;
+				m_host.install( );
+				m_guest.install( );
+				const std::uint64_t lobby = m_next_lobby++;
+				m_host.connect( coop_role_t::host, lobby, map, mode );
+				m_guest.connect( coop_role_t::guest, lobby, map, mode );
+				run( 1.0f );
+			}
+
+			void run( float seconds ) {
+				for( float elapsed = 0.0f; elapsed < seconds; elapsed += 0.1f ) {
+					m_host.frame( 0.1f );
+					m_guest.frame( 0.1f );
+				}
+			}
+
+			// who hosts the session the other one is a guest in.
+			bool hosted_by( const swap_side_t& host ) const {
+				const swap_side_t& guest = *host.m_other;
+				return host.m_lobby.m_role == lobby_role_t::host && guest.m_lobby.m_role == lobby_role_t::guest && host.m_lobby.m_lobby &&
+				       guest.m_lobby.m_lobby == host.m_lobby.m_lobby && host.m_lobby.m_partner;
+			}
+
+			bool idle( ) const {
+				return m_host.m_swap.phase( ) == coop::swap_phase_t::idle && m_guest.m_swap.phase( ) == coop::swap_phase_t::idle;
+			}
+		};
+
+		bool logged( const swap_side_t& side, const char* entry ) {
+			for( const std::string& line : side.m_log ) {
+				if( line == entry )
+					return true;
+			}
+			return false;
+		}
+
+		void swap_side_t::install( ) {
+			coop::swap_actions_t actions{ };
+			actions.m_context = this;
+			actions.m_send    = []( void* context, const char* message ) {
+                auto& side = *static_cast< swap_side_t* >( context );
+                if( !side.linked_host( ) )
+                    return false;
+                if( !side.m_world->m_drop_lines )
+                    side.m_other->m_inbox.emplace_back( message );
+                return true;
+			};
+			actions.m_post = []( void* context, const char* value ) {
+				auto& side = *static_cast< swap_side_t* >( context );
+				if( !side.in_game( ) || !side.m_linked )
+					return false;
+				side.m_setting = value;
+				return true;
+			};
+			// the engine reads the guest's value only for a name the host has.
+			actions.m_read = []( void* context ) -> const char* {
+				const auto& side = *static_cast< const swap_side_t* >( context );
+				return side.linked_host( ) && !side.m_setting.empty( ) && !side.m_other->m_frozen ? side.m_other->m_setting.c_str( ) : "";
+			};
+			actions.m_steam_id = []( void* context ) {
+				return static_cast< const swap_side_t* >( context )->m_id;
+			};
+			actions.m_end_run = []( void* context ) {
+				static_cast< swap_side_t* >( context )->m_log.emplace_back( "end run" );
+			};
+			actions.m_leave = []( void* context ) {
+				auto& side = *static_cast< swap_side_t* >( context );
+				side.m_log.emplace_back( "leave" );
+				if( side.m_lobby.m_role == lobby_role_t::none )
+					return false;
+				// a host's server shuts down: its guest is out too.
+				swap_side_t& other = *side.m_other;
+				if( side.m_lobby.m_role == lobby_role_t::host && other.m_lobby.m_lobby == side.m_lobby.m_lobby )
+					other.drop( );
+				else if( side.m_lobby.m_role == lobby_role_t::guest && other.m_lobby.m_lobby == side.m_lobby.m_lobby )
+					other.m_lobby.m_partner = false;
+				side.drop( );
+				side.m_frozen = side.m_frozen || side.m_freeze_on_leave;
+				return true;
+			};
+			actions.m_host = []( void* context, const char* map, lobby_mode_t mode ) {
+				auto& side = *static_cast< swap_side_t* >( context );
+				side.m_log.push_back( std::string( "host " ) + map + ( mode == lobby_mode_t::campaign ? " campaign" : " challenge" ) );
+				if( side.m_host_fails || side.m_frozen || side.m_lobby.m_role != lobby_role_t::none )
+					return false;
+				side.m_lobby         = { };
+				side.m_lobby.m_role  = lobby_role_t::host;
+				side.m_lobby.m_phase = lobby_phase_t::lobby;
+				side.m_lobby.m_lobby = side.m_world->m_next_lobby++;
+				copy_text( side.m_lobby.m_map, map );
+				copy_text( side.m_lobby.m_mode, mode == lobby_mode_t::campaign ? "coop" : "coop_challenge" );
+				return true;
+			};
+			actions.m_invite = []( void* context, std::uint64_t friend_id ) {
+				auto& side = *static_cast< swap_side_t* >( context );
+				side.m_log.emplace_back( "invite" );
+				if( side.m_lobby.m_role != lobby_role_t::host || friend_id != side.m_other->m_id )
+					return false;
+				side.m_other->m_invites.push_back( { side.m_id, side.m_lobby.m_lobby, "Partner" } );
+				return true;
+			};
+			actions.m_join = []( void* context, std::uint64_t lobby ) {
+				auto&        side  = *static_cast< swap_side_t* >( context );
+				swap_side_t& other = *side.m_other;
+				side.m_log.emplace_back( "join" );
+				if( other.m_frozen || other.m_lobby.m_role != lobby_role_t::host || other.m_lobby.m_lobby != lobby )
+					return false;
+				side.m_lobby            = other.m_lobby;
+				side.m_lobby.m_role     = lobby_role_t::guest;
+				side.m_lobby.m_partner  = true;
+				other.m_lobby.m_partner = true;
+				return true;
+			};
+			actions.m_invites = []( void* context, lobby_invite_t* out, std::size_t capacity ) {
+				const auto& side  = *static_cast< const swap_side_t* >( context );
+				std::size_t count = 0;
+				for( ; count < capacity && count < side.m_invites.size( ); ++count )
+					out[ count ] = side.m_invites[ count ];
+				return count;
+			};
+			actions.m_notice = []( void* context, const char* text ) {
+				static_cast< swap_side_t* >( context )->m_notices.emplace_back( text );
+			};
+			actions.m_hosting = []( void* context ) {
+				static_cast< swap_side_t* >( context )->m_log.emplace_back( "lobby" );
+			};
+			m_swap.set_actions( actions );
+		}
+
+		// the host asks, the guest accepts: the guest hosts a new session on
+		// the same chamber and the former host joins it, each only through
+		// the session's own calls; the host's run ended as the swap began.
+		bool test_swap_host_asks( ) {
+			swap_world_t      world;
+			coop::swap_view_t view{ };
+			world.m_host.m_swap.view( view );
+			const bool offered = view.m_shown && view.m_can_act && text_is( view.m_title, "Swap host" ) && !world.m_host.m_swap.unavailable( )[ 0 ];
+
+			const bool asked = world.m_host.m_swap.act( ) && world.m_host.m_swap.phase( ) == coop::swap_phase_t::asking;
+			world.run( 0.5f );
+			world.m_guest.m_swap.view( view );
+			const bool prompt   = world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asked && view.m_can_decline && text_is( view.m_title, "Accept host swap" );
+			const bool accepted = world.m_guest.m_swap.act( ) && world.m_guest.m_swap.phase( ) == coop::swap_phase_t::agreed;
+			world.run( 5.0f );
+
+			const bool swapped = world.idle( ) && world.hosted_by( world.m_guest ) && std::string( world.m_guest.m_lobby.m_map ) == coop_map &&
+			                     std::string( world.m_guest.m_lobby.m_mode ) == "coop_challenge";
+			const bool stock = logged( world.m_host, "end run" ) && logged( world.m_host, "leave" ) && logged( world.m_host, "join" ) &&
+			                   logged( world.m_guest, "leave" ) && logged( world.m_guest, "host mp_coop_doors challenge" ) && logged( world.m_guest, "invite" ) &&
+			                   logged( world.m_guest, "lobby" ) && !logged( world.m_host, "host mp_coop_doors challenge" );
+			const bool ids = world.m_host.m_swap.partner_id( ) == world.m_guest.m_id && world.m_guest.m_swap.partner_id( ) == world.m_host.m_id;
+			return offered && asked && prompt && accepted && swapped && stock && ids;
+		}
+
+		// the guest asks for a campaign session, the host accepts: the new
+		// session is what the stock "play with a friend" creates ("default",
+		// so the title picks the map from the new host's progress).
+		bool test_swap_guest_asks( ) {
+			swap_world_t      world( "coop", "mp_coop_paint_conversion" );
+			coop::swap_view_t view{ };
+			world.m_guest.m_swap.view( view );
+			const bool offered = view.m_shown && view.m_can_act && !world.m_guest.m_swap.unavailable( )[ 0 ];
+			const bool asked   = world.m_guest.m_swap.ask( ) && world.m_guest.m_swap.phase( ) == coop::swap_phase_t::asking;
+			world.run( 0.5f );
+			const bool prompt = world.m_host.m_swap.phase( ) == coop::swap_phase_t::asked;
+			// a second ask while one runs is refused.
+			const bool once     = !world.m_guest.m_swap.ask( );
+			const bool accepted = world.m_host.m_swap.accept( );
+			world.run( 5.0f );
+
+			const bool swapped = world.idle( ) && world.hosted_by( world.m_guest ) && std::string( world.m_guest.m_lobby.m_map ) == "default" &&
+			                     std::string( world.m_guest.m_lobby.m_mode ) == "coop";
+			return offered && asked && prompt && once && accepted && swapped && logged( world.m_guest, "host default campaign" ) && logged( world.m_host, "end run" );
+		}
+
+		// both ask at once: that is both agreeing, and one swap runs.
+		bool test_swap_both_ask( ) {
+			swap_world_t world;
+			const bool   asked = world.m_host.m_swap.ask( ) && world.m_guest.m_swap.ask( );
+			world.run( 5.0f );
+			return asked && world.idle( ) && world.hosted_by( world.m_guest );
+		}
+
+		// either side declining, or the asker calling it off: nobody leaves.
+		bool test_swap_declines( ) {
+			swap_world_t world;
+			world.m_host.m_swap.ask( );
+			world.run( 0.5f );
+			const bool guest_declined = world.m_guest.m_swap.decline( );
+			world.run( 1.0f );
+			const bool first = guest_declined && world.idle( ) && world.hosted_by( world.m_host ) && !std::string( world.m_host.m_swap.result( ) ).empty( );
+
+			world.m_guest.m_swap.ask( );
+			world.run( 0.5f );
+			const bool host_declined = world.m_host.m_swap.phase( ) == coop::swap_phase_t::asked && world.m_host.m_swap.decline( );
+			world.run( 1.0f );
+			const bool second = host_declined && world.idle( ) && world.hosted_by( world.m_host );
+
+			world.m_host.m_swap.ask( );
+			world.run( 0.5f );
+			const bool cancelled = world.m_host.m_swap.act( ) && world.m_host.m_swap.phase( ) == coop::swap_phase_t::idle;
+			world.run( 1.0f );
+			const bool third = cancelled && world.idle( ) && world.hosted_by( world.m_host );
+
+			return first && second && third && !logged( world.m_host, "leave" ) && !logged( world.m_guest, "leave" ) && !logged( world.m_host, "end run" );
+		}
+
+		// a stock partner, an older client, splitscreen or the link off: the
+		// swap isn't offered, and an ask is refused.
+		bool test_swap_stock_partner( ) {
+			const auto refused = []( swap_world_t& world ) {
+				coop::swap_view_t view{ };
+				world.m_host.m_swap.view( view );
+				const bool hidden = !view.m_shown && world.m_host.m_swap.unavailable( )[ 0 ] && !world.m_host.m_swap.ask( );
+				world.m_guest.m_swap.view( view );
+				return hidden && !view.m_shown && !world.m_guest.m_swap.ask( ) && world.m_host.m_inbox.empty( ) && world.m_guest.m_inbox.empty( );
+			};
+
+			swap_world_t stock;
+			stock.m_host.m_partner = stock.m_guest.m_partner = coop_partner_t::stock;
+			stock.run( 0.2f );
+			const bool stock_ok = refused( stock );
+
+			swap_world_t older;
+			older.m_host.m_protocol = older.m_guest.m_protocol = 1;
+			older.run( 0.2f );
+			const bool older_ok = refused( older ) && text_is( older.m_host.m_swap.unavailable( ), "the partner's client is older and can't swap hosts" );
+
+			swap_world_t off;
+			off.m_host.m_linked = off.m_guest.m_linked = false;
+			off.run( 0.2f );
+			const bool off_ok = refused( off );
+
+			swap_world_t disabled;
+			disabled.m_host.m_swap.set_enabled( false );
+			disabled.m_guest.m_swap.set_enabled( false );
+			disabled.run( 0.2f );
+			const bool disabled_ok = refused( disabled );
+
+			// a session the lobby doesn't know (the game's own console map):
+			// nothing to swap through.
+			swap_world_t unknown;
+			unknown.m_host.m_lobby.m_role = unknown.m_guest.m_lobby.m_role = lobby_role_t::none;
+			unknown.run( 0.2f );
+			const bool unknown_ok = refused( unknown );
+
+			return stock_ok && older_ok && off_ok && disabled_ok && unknown_ok;
+		}
+
+		// no answer: the asked side declines when its time is up, the asker
+		// gives up a little later; nobody leaves. a guest that agreed and
+		// never got go gives up too.
+		bool test_swap_timeout( ) {
+			swap_world_t world;
+			world.m_host.m_swap.ask( );
+			world.run( coop::HostSwap::answer_seconds + 1.0f );
+			const bool answered = world.idle( ) && world.hosted_by( world.m_host );
+
+			// the guest's answer never reaches the host (its game froze after
+			// agreeing): the host gives up, the guest gave up first.
+			world.m_host.m_swap.ask( );
+			world.run( 0.5f );
+			world.m_guest.m_swap.accept( );
+			world.m_guest.m_frozen = true;
+			world.run( coop::HostSwap::ask_seconds + 1.0f );
+			const bool host_gave_up = world.m_host.m_swap.phase( ) == coop::swap_phase_t::idle;
+			world.m_guest.m_frozen  = false;
+			world.run( coop::HostSwap::go_seconds + 1.0f );
+
+			return answered && host_gave_up && world.idle( ) && world.hosted_by( world.m_host ) && !logged( world.m_host, "leave" ) && !logged( world.m_guest, "leave" );
+		}
+
+		// the link failing half way never leaves anyone without a host.
+		bool test_swap_link_drop( ) {
+			// before go: the link going off calls the swap off on both sides.
+			swap_world_t before;
+			before.m_host.m_swap.ask( );
+			before.run( 0.5f );
+			before.m_host.m_linked = before.m_guest.m_linked = false;
+			before.run( 0.5f );
+			const bool before_ok = before.idle( ) && before.hosted_by( before.m_host ) && !logged( before.m_guest, "leave" );
+
+			// go is lost: the guest never leaves, the host stays host.
+			swap_world_t lost;
+			lost.m_host.m_swap.ask( );
+			lost.run( 0.5f );
+			lost.m_guest.m_swap.accept( );
+			lost.m_drop_lines = true;
+			lost.run( coop::HostSwap::leave_seconds + 2.0f );
+			const bool lost_ok = lost.idle( ) && lost.hosted_by( lost.m_host ) && !logged( lost.m_host, "leave" ) && !logged( lost.m_guest, "leave" );
+
+			// the guest left but can't create the session: the former host
+			// hosts again and invites it back.
+			swap_world_t failed;
+			failed.m_guest.m_host_fails = true;
+			failed.m_host.m_swap.ask( );
+			failed.run( 0.5f );
+			failed.m_guest.m_swap.accept( );
+			failed.run( coop::HostSwap::invite_seconds + 10.0f );
+			const bool failed_ok = failed.idle( ) && failed.hosted_by( failed.m_host ) && logged( failed.m_host, "host mp_coop_doors challenge" ) && logged( failed.m_host, "invite" ) &&
+			                       logged( failed.m_guest, "join" );
+
+			// the guest's game stops as it leaves: the former host hosts again,
+			// invites it, and keeps hosting.
+			swap_world_t gone;
+			gone.m_host.m_swap.ask( );
+			gone.run( 0.5f );
+			gone.m_guest.m_freeze_on_leave = true;
+			gone.m_guest.m_swap.accept( );
+			gone.run( 1.0f );
+			const bool left = !gone.m_guest.in_game( ) && gone.m_guest.m_frozen;
+			gone.run( coop::HostSwap::invite_seconds + coop::HostSwap::join_seconds + 5.0f );
+			const bool gone_ok = left && gone.m_host.m_swap.phase( ) == coop::swap_phase_t::idle && gone.m_host.m_lobby.m_role == lobby_role_t::host &&
+			                     logged( gone.m_host, "invite" );
+
+			return before_ok && lost_ok && failed_ok && gone_ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "coop robot switch", test_robot_switch },
 		    { "coop lines", test_coop_lines },
@@ -999,6 +1464,14 @@ namespace p2sr::tests {
 		    { "coop fullgame resume", test_coop_fullgame_resume },
 		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },
 		    { "coop fullgame stock", test_coop_fullgame_stock },
+		    { "coop swap messages", test_swap_messages },
+		    { "coop swap host asks", test_swap_host_asks },
+		    { "coop swap guest asks", test_swap_guest_asks },
+		    { "coop swap both ask", test_swap_both_ask },
+		    { "coop swap declines", test_swap_declines },
+		    { "coop swap stock partner", test_swap_stock_partner },
+		    { "coop swap timeout", test_swap_timeout },
+		    { "coop swap link drop", test_swap_link_drop },
 		};
 	}
 

@@ -290,6 +290,16 @@ namespace p2sr::coop_lobby {
 		} else if( lobby->m_role == lobby_role_t::none ) {
 			// the menu's own way in: the chambers, as before any run.
 			m_campaign = false;
+		} else if( lobby->m_role == lobby_role_t::host ) {
+			// a session this game may have created without the screen (the
+			// host swap, #431): the view follows its mode and chamber.
+			if( m_campaign != campaign_session( *lobby ) ) {
+				m_campaign = !m_campaign;
+				copy_text( m_campaign_map, "" );
+				copy_text( m_campaign_name, "" );
+			}
+			if( !m_campaign && map_index( lobby->m_map ) >= 0 )
+				select_map( lobby->m_map );
 		}
 
 		refresh_friends( );

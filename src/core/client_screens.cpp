@@ -178,6 +178,11 @@ namespace p2sr {
 				auto& client = *static_cast< Client* >( context );
 				return client.resume_game( ) && client.start_map( map, client.m_game_state.m_challenge_mode );
 			};
+			// the coop host swap's entry (#431): hidden unless both players
+			// run the client and everything it needs is there.
+			actions.m_swap_view    = member_callback< &Client::m_host_swap, &coop::HostSwap::view >;
+			actions.m_swap         = member_callback< &Client::m_host_swap, &coop::HostSwap::act >;
+			actions.m_swap_decline = member_callback< &Client::m_host_swap, &coop::HostSwap::decline >;
 			// Select chamber's panel is the CM browser's, with its actions (#491).
 			pause::PauseScreen::sources_t sources{ };
 			sources.m_ui              = &client.m_ui;
@@ -254,8 +259,71 @@ namespace p2sr {
 			// found out on the game thread: the row goes off, and p2sr_status says why.
 			sources.m_failed  = &row_failed< feature_t::coop_lobby >;
 			sources.m_command = member_callback< &Client::run_command >;
-			return client.m_match_lobby.install( sources );
+			if( !client.m_match_lobby.install( sources ) )
+				return false;
+
+			client.install_host_swap( );
+			return true;
 		} );
+	}
+
+	// the coop host swap (#431, coop/host_swap.h): both players on the
+	// client agree in the pause menu, then each takes the stock path. the
+	// guest leaves its session and creates one from the menu, inviting the
+	// host; the host closes its session and accepts that invite. it talks
+	// over the coop link and acts through the match lobby: without the
+	// link it isn't offered.
+	void Client::install_host_swap( ) {
+		if( !feature_available( feature_t::coop_link ) )
+			return;
+
+		coop::swap_actions_t actions{ };
+		actions.m_context  = this;
+		actions.m_send     = member_callback< &Client::m_coop_link, &coop::Link::send_swap >;
+		actions.m_post     = member_callback< &Client::m_coop_link, &coop::Link::post_swap >;
+		actions.m_read     = member_callback< &Client::m_coop_link, &coop::Link::partner_swap >;
+		actions.m_steam_id = []( void* context ) {
+			const EngineBridge& engine = static_cast< Client* >( context )->m_engine;
+			const std::uint64_t id     = engine.steam_account_id( );
+			return id ? id : engine.local_steam_id( );
+		};
+		// a host's fullgame run ends as a reset; a CM attempt ends with its level.
+		actions.m_end_run = []( void* context ) {
+			static_cast< Client* >( context )->m_fullgame.reset_run( );
+		};
+		actions.m_leave   = member_callback< &Client::m_match_lobby, &MatchLobby::leave >;
+		actions.m_host    = member_callback< &Client::m_match_lobby, &MatchLobby::host >;
+		actions.m_invite  = member_callback< &Client::m_match_lobby, &MatchLobby::invite >;
+		actions.m_join    = member_callback< &Client::m_match_lobby, &MatchLobby::join >;
+		actions.m_invites = member_callback< &Client::m_match_lobby, &MatchLobby::invites >;
+		actions.m_notice  = []( void* context, const char* text ) {
+            static_cast< Client* >( context )->m_ui.toast( text );
+		};
+		// the new session's lobby opens, where the new host starts the map.
+		actions.m_hosting = []( void* context ) {
+			static_cast< Client* >( context )->m_coop_lobby.open( );
+		};
+		m_host_swap.set_actions( actions );
+		m_coop_link.set_swap_listener( member_callback< &Client::m_host_swap, &coop::HostSwap::receive >, this );
+		require( m_events.add_listener< frame_event_t >( &host_swap_frame, this ), "the coop host swap isn't offered: no room for its frame listener" );
+	}
+
+	// what the swap sees of the game each frame: a few fields, no allocation.
+	void Client::host_swap_frame( void* context, const frame_event_t& event ) {
+		auto&               client = *static_cast< Client* >( context );
+		const game_state_t& state  = *event.m_state;
+		const MatchLobby&   match  = client.m_match_lobby;
+		coop::swap_frame_t  frame{ };
+		frame.m_role            = state.m_coop_role;
+		frame.m_partner         = client.m_engine.coop_partner( );
+		frame.m_protocol        = client.m_engine.coop_partner_protocol( );
+		frame.m_linked          = client.feature_active( feature_t::coop_link );
+		frame.m_partner_present = state.m_coop_role == coop_role_t::host && state.m_partner.m_known;
+		frame.m_at_menu         = !state.m_map[ 0 ] && !state.m_loading;
+		frame.m_map             = state.m_map;
+		frame.m_lobby           = match.connected( ) ? &match.state( ) : nullptr;
+		frame.m_frame_time      = event.m_frame_time;
+		client.m_host_swap.frame( frame );
 	}
 
 	// the client's console (#276): the game's console output, captured

@@ -1,6 +1,7 @@
 #include "coop_link.h"
 
 #include "clock.h"
+#include "host_swap.h"
 #include "text.h"
 
 #include <cstdio>
@@ -484,8 +485,17 @@ namespace p2sr::coop {
 			return false;
 
 		follow_role( );
+		if( !linked( coop_role_t::guest ) )
+			return false;
+		// a host swap line goes to the swap as it is.
+		if( count >= 1 && arguments && arguments[ 0 ] && std::strcmp( arguments[ 0 ], swap_line_kind ) == 0 ) {
+			if( !m_swap_listener || !m_swap_listener( m_swap_context, count - 1, arguments + 1 ) )
+				return false;
+			++m_lines;
+			return true;
+		}
 		sync_line_t line{ };
-		if( !linked( coop_role_t::guest ) || !parse_sync_line( count, arguments, line ) )
+		if( !parse_sync_line( count, arguments, line ) )
 			return false;
 		// a reset belongs to no attempt: it is answered whenever it comes.
 		if( line.m_kind == sync_kind_t::reset_progress ) {
@@ -813,6 +823,39 @@ namespace p2sr::coop {
 		reset_answer( m_sources.m_session, request, answer, sizeof( answer ) );
 		const char* value = m_sources.m_partner_setting( m_sources.m_context, reset_setting );
 		return value && std::strcmp( value, answer ) == 0;
+	}
+
+	// ---- the host swap -------------------------------------------------------------
+
+	bool Link::send_swap( const char* message ) {
+		if( !m_sources.m_events || !message )
+			return false;
+
+		follow_role( );
+		char      text[ max_coop_line + 1 ];
+		const int written = std::snprintf( text, sizeof( text ), "%s %s", swap_line_kind, message );
+		if( !linked( coop_role_t::host ) || written <= 0 || static_cast< std::size_t >( written ) >= sizeof( text ) || !m_sources.m_send( m_sources.m_context, text ) )
+			return false;
+
+		++m_lines;
+		return true;
+	}
+
+	bool Link::post_swap( const char* value ) {
+		if( !m_sources.m_events || !value )
+			return false;
+
+		follow_role( );
+		const coop_role_t role = m_sources.m_role( m_sources.m_context );
+		return role != coop_role_t::none && linked( role ) && m_sources.m_set_setting( m_sources.m_context, swap_setting, value );
+	}
+
+	const char* Link::partner_swap( ) const {
+		if( !m_sources.m_events || !linked( coop_role_t::host ) )
+			return "";
+
+		const char* value = m_sources.m_partner_setting( m_sources.m_context, swap_setting );
+		return value ? value : "";
 	}
 
 	// ---- the PB --------------------------------------------------------------------

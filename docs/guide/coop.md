@@ -67,6 +67,47 @@ too, but can't confirm it, and the lobby says so. Your own progress isn't restor
 A run can still start without it. The lobby then says "Started without a progress reset: online
 coop runs need one first".
 
+## Swapping who hosts
+
+When you both use the client, either of you can hand the host role to the other without leaving
+the game's own flow. Open the [pause menu](menus.md#pause-menu) in a coop map and pick **Swap
+host**. Your partner gets a message and an **Accept host swap** entry in their pause menu, with
+**Decline host swap** under it. They have 30 seconds to answer.
+
+Once both of you agree:
+
+1. The run or attempt that was going ends as a reset. Nothing of the swap counts as run time.
+2. The player who becomes host leaves the session, creates a new one from the menu, the same
+   session the stock **Play with a friend** creates (the campaign, or challenge mode on the
+   chamber you were in), and invites the other player. Its lobby opens.
+3. The former host's game closes its session and joins the new one from that invite.
+4. The new host presses **Start**. From then on they really host: their game runs the server, they
+   own the session and play Atlas, as if they had started from the main menu and invited you.
+
+The entry only shows when it can work: both players on the client (a version with the host swap),
+an online session from the game's lobby in campaign or challenge mode, and the coop link on. It
+never shows with a stock partner or in splitscreen.
+
+If something goes wrong halfway, nobody is left without a host. A decline, no answer, or the
+connection dropping before anyone left just calls the swap off. If the new session can't be
+created, or its invite never comes, the former host hosts again and invites the other player back.
+
+### Trying it out
+
+You need two computers with two Steam accounts that are friends, both on the client.
+
+1. Host a coop chamber from the coop lobby and invite your partner. Start it.
+2. As the host, press Esc and pick **Swap host**. It turns into **Cancel host swap**.
+3. On the partner's computer, a message appears. Press Esc there: the menu has **Accept host
+   swap** and **Decline host swap**.
+4. Decline first. Both of you stay in the chamber, the host keeps hosting, and the host sees that
+   the swap was declined.
+5. Ask again and accept this time. Both games leave the chamber. The partner's game shows its coop
+   lobby, now as host, with you joining. Press **Start** on the new host's side.
+6. Check that the lobby card says **You host** on the new host's side and **You joined** on the
+   other, and that the new host plays Atlas once the chamber loads.
+7. Do the same from the guest's side (the guest asks, the host accepts), and once in a campaign
+   session from the Fullgame screen.
 ## In the HUD and the finish panel
 
 The [HUD](hud.md) works for the host and for the guest (orange). The timer shows your partner's
