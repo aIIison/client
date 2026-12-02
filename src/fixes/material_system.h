@@ -77,11 +77,14 @@ namespace p2sr::material_system {
 
 		// CMemoryStack: its size and the Init parameters copied from the
 		// engine's first render-data stack (commit size: none in GCC's
-		// build, -1). the engine's two stacks are an array; the third
-		// overlays the path buffer third_render_data_stack bytes from the
-		// first, which is only read while the first render context
-		// initialises. lock_render_data_* are the operands holding the stack
-		// index and the stacks in materials_lock_render_data.
+		// build, -1). the engine's two stacks are an array, and it finds the
+		// stack an index names at index * size, so the third has to lie
+		// right after them (third_render_data_stack). it overlays the bytes
+		// there, render_data_buffer_size of them: on MSVC the path buffer,
+		// which is only read while the first render context initialises; on
+		// GCC the out-of-memory warning count and unreferenced bytes.
+		// lock_render_data_* are the operands holding the stack index and
+		// the stacks in materials_lock_render_data.
 		std::ptrdiff_t render_data_stack_size;
 		std::ptrdiff_t stack_max_size;
 		std::ptrdiff_t stack_alignment;
@@ -263,8 +266,8 @@ namespace p2sr::material_system {
 		layout.stack_commit_size       = -1;
 		layout.lock_render_data_index  = 0x09;
 		layout.lock_render_data_stacks = 0x1c;
-		layout.third_render_data_stack = 0x60;
-		layout.render_data_buffer_size = 0x104;
+		layout.third_render_data_stack = 0x40;
+		layout.render_data_buffer_size = 0x20;
 
 		layout.vmt_materials_create_context = 118;
 
@@ -325,7 +328,7 @@ namespace p2sr::material_system {
 		if( is_gcc && ( !layout.job_fields || layout.job_field_count == 0 || layout.vmt_materials_create_context == 0 || layout.job_functor == 0 ) )
 			return false;
 		return layout.render_data_stack_size > 0 && static_cast< std::size_t >( layout.render_data_stack_size ) <= max_render_data_stack_size &&
-		       layout.third_render_data_stack >= 2 * layout.render_data_stack_size && layout.render_data_buffer_size >= layout.render_data_stack_size;
+		       layout.third_render_data_stack == 2 * layout.render_data_stack_size && layout.render_data_buffer_size >= layout.render_data_stack_size;
 	}
 
 	static_assert( complete( msvc_layout ) && complete( gcc_layout ) );

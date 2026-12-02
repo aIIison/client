@@ -1522,7 +1522,7 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 - **Evidence:** the readelf output above; IDA on `materialsystem.so` (`0x4bc02`, `0x6f460`, `0x31700`).
 - **Confidence:** `observed`.
 - **Status:** `verified` as symbols; the use is checked in the hidden Linux run (#216 PR).
-- **Risks:** a runtime whose dynamic linker isn't named `ld-linux.so.2` leaves the row off, with the reason in `p2sr_status`.
+- **Risks:** a runtime whose dynamic linker isn't named `ld-linux.so.2` leaves the row off, with the reason in `p2sr_status`. glibc's `dlsym` on the dynamic linker's own handle finds nothing, so `os::module_export` falls back to the global scope and keeps the symbol only when it lies in the named module.
 
 ### materials_layout
 
@@ -1556,13 +1556,16 @@ unless a row names another function.
 | active job, pending deletions | `0x2b8c`, `0x2b9c` | `0x2bbc`, `0x2bcc` |
 | vtable slots (frame gate 128, frame hook 19, context end-frame hook 221, call queue 225, shader threading 143, AddJob 14, AddRef 0, Release 1) | the same | the same |
 | job | `0x90` bytes, built in place; status at `+0x0c`, waited on while 1, 2 or 4; event `+0x28`; functor `+0x7c` | `0x44` bytes, `CFunctorJob`'s constructor; flags `+0x1c`; event `+0x28` |
-| render-data stacks | `0x20` bytes each at `0x188ee0`, index `0x188ec4`; the third overlays the game-folder buffer at `0x188f40` (`+0x60`, 0x104 bytes) | `0x28` bytes each, the third right after them (`+0x50`) |
+| render-data stacks | `0x20` bytes each at `0x188ee0`, index `0x188ec4`; the third right after them (`+0x40`, `0x188f20`) | `0x28` bytes each, the third right after them (`+0x50`) |
 | `CMemoryStack` | max size `+0x18`, alignment `+0x1c`; no commit size (Init ignores it) | `+0x18`, `+0x1c`, commit `+0x20` |
 
-The buffer the third stack overlays is the one Windows uses too: `0x7d5a0` (the render data's
-first-time setup) reads the game folder into it to size the stacks, only while the first context
-initialises. Between the two stacks and that buffer, `0x188f20` is the out-of-memory warning count
-and `0x188f24`-`0x188f3f` is unreferenced.
+The third stack has to lie right after the engine's two: while the ring records into it, the
+engine's index is 2, and `LockRenderData` (`0x7c7c0`) finds the stack at `0x188ee0 + index * 0x20`.
+On Windows those bytes are the game-folder buffer; on Linux they are `0x188f20`, the out-of-memory
+warning count (the stack's next pointer), and `0x188f24`-`0x188f3f`, which nothing references. The
+count only changes when an allocation has already failed, which the caller doesn't survive either
+way. A first try at the game-folder buffer (`0x188f40`, `+0x60`) crashed the hidden run in brush
+rendering (`client.so` `0xb65d30`) on the null allocation from stack 2's real slot.
 
 #### How GCC's EndFrame differs, and what the ring does instead
 
@@ -1596,4 +1599,6 @@ event constructor `+0x633` (`e8`), job vtables `+0x63c` (`00`) and `+0x643` (`04
 **Risks:** the job is built field by field as this build's `EndFrame` does. A game update that
 moves `EndFrame`'s code fails the signature or an operand check and leaves the row off, but a
 `CJob` whose fields change while that code keeps its shape would not be caught. A Linux check with a GPU
-is still owed: the hidden WSL copy renders with llvmpipe at a few frames a second.
+is still owed: the hidden WSL copy renders in software at a few frames a second. There, in queued
+mode on `sp_a1_intro3`, the ring ran 331 frames, a save drained it, depth 1 and back to 2 worked
+and the level unloaded without a crash.
