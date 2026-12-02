@@ -61,7 +61,8 @@ namespace p2sr::sandbox {
 		bool add_elements( const std::vector< std::string >& documents );
 
 		// --hud-option: element, option and value, three words each, set in
-		// every layout (#500).
+		// every layout (#500); the option "visible" (1 or 0) shows or hides
+		// the element instead.
 		// false for an element, option or value the HUD doesn't have.
 		bool set_options( const std::vector< std::string >& words );
 

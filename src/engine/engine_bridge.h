@@ -127,8 +127,8 @@ namespace p2sr {
 		// engine is up.
 		bool run_command( const char* command );
 
-		// lets go of every held '+' button ("-moveleft" with no key number,
-		// whichever keys hold it): after a demo stops, and when Solo Co-op's
+		// lets go of the player's held key buttons (held_buttons.h; "-moveleft"
+		// with no key number, whichever keys hold it): after a demo stops, and when Solo Co-op's
 		// Switch robot key hands the controls over (#401). the number of
 		// buttons let go of.
 		std::size_t release_buttons( );
@@ -611,7 +611,6 @@ namespace p2sr {
 		char                                  m_demo_name[ 260 ]{ };
 		bool                                  m_demo_waiting{ };  // recording, but its first tick isn't recorded yet
 		bool                                  m_playing_demo{ };  // last frame's IsPlayingDemo
-		HeldButtons                           m_held_buttons;     // the '-' lines, found when a demo first stops
 		int                                   m_debug_events{ };
 
 		// coop (coop_bridge.cpp).

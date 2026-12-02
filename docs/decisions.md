@@ -26,6 +26,17 @@ destroyed model's queued events are dropped, and a text field's model shows no v
 what was typed until its change has run. The Modpacks page's own hand-off from #488
 (`modpacks/page_requests.h`) is gone. `ui/ui.h` and `docs/contracts.md` are unchanged.
 
+### 2026-12-02 · maintainer · The HUD gets SAR's basic readouts, each one fully customizable
+**Decision:** the HUD offers the plain readouts runners know from SourceAutoRecord (the player's
+position, view angles and velocity) as client elements of their own, and the player can tune every
+part of each one. They start switched off, so the default HUD looks the same as before.
+**Means:** [#501](https://github.com/aIIison/client/issues/501): `position`, `angles` and
+`velocity` elements (`screens/hud/position.rml`, `angles.rml`, `velocity.rml`, sharing
+`readout.rcss`), hidden in every layout by default. Each has its axes, decimal places (0 to 3),
+a title, axis labels and a column or one-line layout as options; the numbers come from
+`features/hud/hud_readouts.h`, which formats an axis only while its element shows and only when
+the value reads differently at the shown precision. The player guide's HUD page lists them.
+
 ### 2026-12-02 · maintainer · Modpacks may never change collision
 **Decision:** a collision file (`.phy`) changes a model's physics shape and so gameplay, so no
 modpack may carry one. A modpack that holds a `.phy` anywhere in it, loose in its folder or inside

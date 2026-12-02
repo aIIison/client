@@ -628,27 +628,18 @@ namespace p2sr {
 
 	// a demo runs its recording's "+moveleft" and "-moveleft" again as it
 	// plays, so one left between the two holds the button (#334): "-name"
-	// for every '+' command lets go of them all. The command list is walked
-	// once, at the first demo that stops.
+	// for every key button lets go of them all (held_buttons.h).
 	void EngineBridge::release_held_buttons( ) {
 		console_print( "[p2sr] demo playback stopped: let go of %u buttons\n", static_cast< unsigned >( release_buttons( ) ) );
 	}
 
 	std::size_t EngineBridge::release_buttons( ) {
-		if( m_hooks_removed )
-			return 0;
-		if( !m_held_buttons.ready( ) ) {
-			visit_console_commands(
-			    []( void* context, const char* name, const char*, int flags ) {
-				    static_cast< HeldButtons* >( context )->add_name( name, flags );
-			    },
-			    &m_held_buttons );
-			m_held_buttons.finish( );
-		}
-
 		std::size_t released{ };
-		for( const std::string& line : m_held_buttons.releases( ) )
-			released += run_command( line.c_str( ) ) ? 1 : 0;
+		char        line[ 32 ];
+		for( const char* name : held_buttons ) {
+			std::snprintf( line, sizeof( line ), "-%s", name );
+			released += run_command( line ) ? 1 : 0;
+		}
 		return released;
 	}
 

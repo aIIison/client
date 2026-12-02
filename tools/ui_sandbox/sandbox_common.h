@@ -61,7 +61,8 @@ namespace p2sr::sandbox {
 		std::string  m_hud_layout;   // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
 
 		// --hud-option <element> <option> <value> (repeatable): the element's
-		// option set in the layout shown (#500), a choice by its id.
+		// option set in the layout shown (#500), a choice by its id; the
+		// option "visible" (1 or 0) shows or hides the element.
 		std::vector< std::string > m_hud_options;
 		bool                       m_settings{ };
 		std::string                m_settings_section;          // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)

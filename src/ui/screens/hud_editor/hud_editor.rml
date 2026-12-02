@@ -257,17 +257,22 @@
 			pointer-events: none;
 		}
 
+		/* the side moves by left and margin-left (the panel's width), never
+		   by the transform: a tweened translate in percent ended without its
+		   -50%, so on the left a tall panel hung from the middle off the
+		   screen's bottom. */
 		.options-row {
 			position: absolute;
 			top: 50%;
 			left: 100%;
-			transform: translate(-100%, -50%);
-			transition: left transform 0.12s quadratic-out;
+			margin-left: -300dp;
+			transform: translateY(-50%);
+			transition: left margin-left 0.12s quadratic-out;
 		}
 
 		.options-row.left {
 			left: 0%;
-			transform: translate(0%, -50%);
+			margin-left: 0dp;
 		}
 
 		.options {
