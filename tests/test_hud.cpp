@@ -514,16 +514,30 @@ namespace p2sr::tests {
 		}
 
 		// sizes as the UI would measure them on a 1600x900 screen.
+		// the speed element 320x100 and every other 240x100, scaled by the
+		// size option the registry last applied, as the UI measures them;
+		// or by m_held while it is set, as before the UI measured a new size.
 		struct measured_t {
-			std::uint32_t m_calls{ };
+			std::uint32_t           m_calls{ };
+			const hud::HudRegistry* m_registry{ };
+			float                   m_held{ };
+
+			static float scale( const hud::HudRegistry* registry, const char* id ) {
+				for( std::size_t index = 0; registry && index < registry->count( ); ++index ) {
+					if( registry->element( index )->m_id == id )
+						return hud::scale_of( registry->applied( index ) );
+				}
+				return 1.0f;
+			}
 
 			static bool measure( void* context, const char* id, float& width, float& height, float& screen_width, float& screen_height ) {
 				auto* self = static_cast< measured_t* >( context );
 				++self->m_calls;
-				screen_width  = 1600.0f;
-				screen_height = 900.0f;
-				width         = std::strcmp( id, "speed" ) == 0 ? 320.0f : 240.0f;
-				height        = 100.0f;
+				const float scaled = self->m_held > 0.0f ? self->m_held : scale( self->m_registry, id );
+				screen_width       = 1600.0f;
+				screen_height      = 900.0f;
+				width              = ( std::strcmp( id, "speed" ) == 0 ? 320.0f : 240.0f ) * scaled;
+				height             = 100.0f * scaled;
 				return true;
 			}
 		};
@@ -554,6 +568,7 @@ namespace p2sr::tests {
 
 				// a mod's element joins like the mod loader adds it, in a
 				// challenge mode map (the HUD hidden: no map), so the CM layout is in use.
+				m_measured.m_registry = &m_hud.registry( );
 				m_editor.set_measure( &measured_t::measure, &m_measured );
 				m_state.m_challenge_mode = true;
 				frame( );
@@ -587,7 +602,24 @@ namespace p2sr::tests {
 				const hud::editor_item_t& item = m_editor.items( )[ index ];
 				return { item.m_left, item.m_top, item.m_width, item.m_height };
 			}
+
+			// the box the element is drawn in once its size settled.
+			hud::box_t measured( std::size_t index ) {
+				const char* id     = m_hud.registry( ).element( index )->m_id.c_str( );
+				const float scaled = measured_t::scale( &m_hud.registry( ), id );
+				return hud::layout_box( m_hud.registry( ).layout( index ), ( std::strcmp( id, "speed" ) == 0 ? 320.0f : 240.0f ) * scaled, 100.0f * scaled, 1600.0f, 900.0f );
+			}
+
+			// enough frames for a tween (screen_fade_seconds) to end.
+			void settle( ) {
+				for( int frame = 0; frame < 10; ++frame )
+					this->frame( );
+			}
 		};
+
+		bool on_screen( const hud::box_t& box ) {
+			return box.m_x >= -0.01f && box.m_y >= -0.01f && box.m_x + box.m_width <= 1600.01f && box.m_y + box.m_height <= 900.01f;
+		}
 
 		// the editor costs nothing closed: frames never reach it; open, it
 		// measures every frame and shows sample values; closed again, nothing.
@@ -1305,7 +1337,7 @@ namespace p2sr::tests {
 
 		// each layout keeps its own options in its setting, read back by a
 		// later install; Reset puts the defaults back; a mod's element (no
-		// m_apply) shows none and takes none.
+		// m_apply) takes the common options, and no others (#512).
 		bool test_option_layouts( ) {
 			using hud::layout_id_t;
 			Config config;
@@ -1317,7 +1349,7 @@ namespace p2sr::tests {
 				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
 				element.m_options      = sample_options;
 				element.m_option_count = 4;
-				element.m_apply        = []( void*, const char*, const hud::option_values_t&, hud::anchor_t ) {
+				element.m_apply        = []( void*, const char*, const hud::option_values_t& ) {
                 };
 				const bool        added = registry.add( element ) && registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
 				const std::size_t count = registry.options( 0 ).find( "count" );
@@ -1326,7 +1358,8 @@ namespace p2sr::tests {
 				        std::strcmp( config.text( config.find( "hud.practice.chip" ) ), "1 top_left 0.1 0.1 opacity=60 count=8" ) == 0 &&
 				        registry.values( 0, layout_id_t::challenge_mode ) == hud::default_values( registry.options( 0 ) ) &&
 				        std::strcmp( config.text( config.find( "hud.cm.chip" ) ), "1 top_left 0.1 0.1" ) == 0;
-				refused = !registry.styled( 1 ) && !registry.set_value( 1, hud::option_size, 120 ) && registry.options( 1 ).count( ) == hud::common_option_count;
+				refused = registry.set_value( 1, hud::option_size, 120 ) && registry.applied( 1 )[ hud::option_size ] == 120 && !registry.set_value( 1, hud::common_option_count, 1 ) &&
+				          registry.options( 1 ).count( ) == hud::common_option_count;
 			}
 			{
 				hud::HudRegistry registry;
@@ -1334,7 +1367,7 @@ namespace p2sr::tests {
 				hud::hud_element_t element{ "chip", "x.rml", "Chip", 0.1f, 0.1f, true };
 				element.m_options      = sample_options;
 				element.m_option_count = 4;
-				element.m_apply        = []( void*, const char*, const hud::option_values_t&, hud::anchor_t ) {
+				element.m_apply        = []( void*, const char*, const hud::option_values_t& ) {
                 };
 				registry.add( element );
 				const hud::option_values_t practice = registry.values( 0, layout_id_t::practice );
@@ -1350,19 +1383,22 @@ namespace p2sr::tests {
 			return saved && back && reset && refused;
 		}
 
-		// an option change reaches only its element: the timer's size and
-		// splits change the timer's view and nothing else's, the same value
-		// again pushes nothing, and frames after it push no more than before.
+		// an option change reaches only its element: the timer's size goes to
+		// the UI for the timer and its splits to the timer's view, nothing
+		// reaches another element (a mod's included), the same value again
+		// pushes nothing, and frames after it push no more than before.
 		bool test_option_isolation( ) {
 			editor_rig_t rig;
 			if( !rig.start( ) )
 				return false;
 
-			hud::HudRegistry&     registry = rig.m_hud.registry( );
-			const std::size_t     timer    = rig.find( "timer" );
-			const hud::hud_view_t speed    = *rig.m_hud.view( "speed" );
-			const hud::hud_view_t status   = *rig.m_hud.view( "status" );
-			const std::size_t     splits   = registry.options( timer ).find( "splits" );
+			hud::HudRegistry&          registry = rig.m_hud.registry( );
+			const std::size_t          timer    = rig.find( "timer" );
+			const std::size_t          chip     = rig.find( "hud_value_chip" );
+			const hud::option_values_t speed    = *rig.m_hud.view( "speed" );
+			const hud::option_values_t status   = *rig.m_hud.view( "status" );
+			const hud::option_values_t styles[]{ registry.applied( rig.find( "speed" ) ), registry.applied( rig.find( "status" ) ), registry.applied( chip ) };
+			const std::size_t          splits = registry.options( timer ).find( "splits" );
 
 			// frames with nothing changing push nothing, before and after.
 			rig.frame( );
@@ -1370,12 +1406,12 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool quiet = rig.m_hud.pushes( ) == idle;
 
-			const std::uint64_t    before     = rig.m_hud.pushes( );
-			const bool             changed    = registry.set_value( timer, hud::option_size, 130 ) && registry.set_value( timer, splits, 2 );
-			const std::uint64_t    pushed     = rig.m_hud.pushes( ) - before;
-			const hud::hud_view_t& view       = *rig.m_hud.view( "timer" );
-			const bool             timer_view = near( view.m_scale, 1.3f ) && view.m_values[ splits ] == 2 && std::strcmp( view.m_origin, "0% 0%" ) == 0;
-			const bool             others     = std::memcmp( &speed, rig.m_hud.view( "speed" ), sizeof( speed ) ) == 0 && std::memcmp( &status, rig.m_hud.view( "status" ), sizeof( status ) ) == 0;
+			const std::uint64_t before     = rig.m_hud.pushes( );
+			const bool          changed    = registry.set_value( timer, hud::option_size, 130 ) && registry.set_value( timer, splits, 2 );
+			const std::uint64_t pushed     = rig.m_hud.pushes( ) - before;
+			const bool          timer_view = registry.applied( timer )[ hud::option_size ] == 130 && ( *rig.m_hud.view( "timer" ) )[ splits ] == 2;
+			const bool          others     = speed == *rig.m_hud.view( "speed" ) && status == *rig.m_hud.view( "status" ) && styles[ 0 ] == registry.applied( rig.find( "speed" ) ) &&
+			                    styles[ 1 ] == registry.applied( rig.find( "status" ) ) && styles[ 2 ] == registry.applied( chip );
 
 			const std::uint64_t again = rig.m_hud.pushes( );
 			registry.set_value( timer, hud::option_size, 130 );
@@ -1386,18 +1422,68 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool still = rig.m_hud.pushes( ) == later;
 
-			// the status chips are anchored top right: they grow from there.
-			const bool origin = std::strcmp( rig.m_hud.view( "status" )->m_origin, "100% 0%" ) == 0 && std::strcmp( rig.m_hud.view( "speed" )->m_origin, "50% 100%" ) == 0;
+			if( !( quiet && changed && pushed > 0 && timer_view && others && same && still ) )
+				std::printf( "quiet=%d changed=%d pushed=%u view=%d others=%d same=%d still=%d\n", quiet, changed, static_cast< unsigned >( pushed ), timer_view, others, same, still );
+			return quiet && changed && pushed > 0 && timer_view && others && same && still;
+		}
 
-			if( !( quiet && changed && pushed > 0 && timer_view && others && same && still && origin ) )
-				std::printf( "quiet=%d changed=%d pushed=%u view=%d others=%d same=%d still=%d origin=%d\n", quiet, changed, static_cast< unsigned >( pushed ), timer_view, others, same,
-				             still, origin );
-			return quiet && changed && pushed > 0 && timer_view && others && same && still && origin;
+		// the common options reach every element through the UI (#512): the
+		// fullgame timer's element, whose document belongs to another feature,
+		// and a mod's take their size, opacity and background in the layout
+		// shown, each only its own, and the UI knows both ids.
+		bool test_option_any_element( ) {
+			Events             events;
+			Config             config;
+			Ui                 ui;
+			hud::Hud           hud;
+			fullgame::Timer    timer;
+			hud::hud_sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_config = &config;
+			sources.m_events = &events;
+			fullgame::FullgameHud fullgame_hud;
+			if( !hud.install( sources ) || !timer.install( { &events, nullptr, &config, nullptr } ) || !fullgame_hud.install( ui, events, hud.registry( ), timer ) )
+				return false;
+
+			hud::HudRegistry& registry = hud.registry( );
+			const bool        added    = registry.add( { "mod_chip", "/mods/m/chip.rml", "Mod chip", 0.2f, 0.2f, true } );
+			const auto        find     = [ & ]( const char* id ) {
+                std::size_t index = 0;
+                while( index < registry.count( ) && registry.element( index )->m_id != id )
+                    ++index;
+                return index;
+			};
+			const std::size_t          fullgame     = find( fullgame::FullgameHud::element_id );
+			const std::size_t          chip         = find( "mod_chip" );
+			const hud::option_values_t timer_before = registry.applied( find( "timer" ) );
+			const hud::option_values_t defaults     = hud::default_values( { } );
+			const bool                 start        = added && fullgame < registry.count( ) && chip < registry.count( ) && registry.applied( fullgame ) == defaults && registry.applied( chip ) == defaults;
+
+			const bool set = registry.set_value( fullgame, hud::option_size, 150 ) && registry.set_value( fullgame, hud::option_background, 0 ) &&
+			                 registry.set_value( chip, hud::option_opacity, 40 ) && registry.set_value( chip, hud::option_size, 80 );
+			const hud::option_values_t full_shown     = registry.applied( fullgame );
+			const hud::option_values_t chip_shown     = registry.applied( chip );
+			const bool                 fullgame_style = hud::scale_of( full_shown ) == 1.5f && hud::opacity_of( full_shown ) == 1.0f && !hud::panel_of( full_shown );
+			const bool                 chip_style     = near( hud::scale_of( chip_shown ), 0.8f ) && near( hud::opacity_of( chip_shown ), 0.4f ) && hud::panel_of( chip_shown );
+			const bool                 alone          = registry.applied( find( "timer" ) ) == timer_before;
+
+			// what the registry hands the UI, the UI takes for these ids.
+			const bool taken = ui.set_hud_element_style( fullgame::FullgameHud::element_id, hud::scale_of( full_shown ), hud::opacity_of( full_shown ), false ) &&
+			                   ui.set_hud_element_style( "mod_chip", hud::scale_of( chip_shown ), hud::opacity_of( chip_shown ), true );
+
+			fullgame_hud.remove( );
+			timer.remove( );
+			hud.remove( );
+
+			if( !( start && set && fullgame_style && chip_style && alone && taken ) )
+				std::printf( "start=%d set=%d fullgame=%d chip=%d alone=%d taken=%d\n", start, set, fullgame_style, chip_style, alone, taken );
+			return start && set && fullgame_style && chip_style && alone && taken;
 		}
 
 		// the editor's options panel: it lists the selected element's options
-		// (none for a mod's), steps and picks them, sizes the element's frame
-		// by its size, and Cancel puts every layout's options back.
+		// (the common ones alone for a mod's), steps and picks them, and
+		// Cancel puts every layout's options back. the frame is the size the
+		// UI measures, which it scales itself (#512).
 		bool test_editor_options( ) {
 			editor_rig_t rig;
 			if( !rig.start( ) || !rig.open( ) )
@@ -1406,7 +1492,7 @@ namespace p2sr::tests {
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			const std::size_t timer    = rig.find( "timer" );
 			rig.m_editor.select( static_cast< std::int32_t >( rig.find( "hud_value_chip" ) ) );
-			const bool mod = !rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == 0;
+			const bool mod = rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == hud::common_option_count;
 
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
 			const hud::option_table_t table  = registry.options( timer );
@@ -1414,13 +1500,13 @@ namespace p2sr::tests {
 			                    std::strcmp( rig.m_editor.options( )[ 0 ].m_heading, "Look" ) == 0 && std::strcmp( rig.m_editor.options( )[ 0 ].m_value, "100%" ) == 0 &&
 			                    std::strcmp( rig.m_editor.options( )[ hud::common_option_count ].m_heading, "Content" ) == 0;
 
-			const float width = rig.box( timer ).m_width;
 			rig.m_editor.step_option( hud::option_size, 1 );
 			rig.m_editor.step_option( hud::option_size, 1 );
 			const std::size_t decimals = table.find( "decimals" );
 			rig.m_editor.pick_option( decimals, 0 );
 			rig.m_editor.step_option( table.find( "pace" ), 1 );
-			const bool stepped = registry.values( timer )[ hud::option_size ] == 120 && near( rig.box( timer ).m_width, width * 1.2f ) &&
+			rig.settle( );
+			const bool stepped = registry.values( timer )[ hud::option_size ] == 120 && near( rig.box( timer ).m_width, 288.0f ) &&
 			                     registry.values( timer )[ decimals ] == 0 && registry.values( timer )[ table.find( "pace" ) ] == 0 &&
 			                     std::strcmp( rig.m_editor.options( )[ hud::option_size ].m_value, "120%" ) == 0;
 
@@ -1430,6 +1516,142 @@ namespace p2sr::tests {
 			if( !( mod && listed && stepped && cancelled ) )
 				std::printf( "mod=%d listed=%d stepped=%d cancelled=%d\n", mod, listed, stepped, cancelled );
 			return mod && listed && stepped && cancelled;
+		}
+
+		// the editor's frame is the element's drawn box at every size and
+		// anchor (#522), the status chips included; a new size tweens from
+		// the box shown to the new one, through the boxes the element's
+		// scale draws on the way, starting with the scale, before the UI
+		// has measured the new size. the bar keeps off the selected chips.
+		bool test_editor_frames( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudRegistry&   registry = rig.m_hud.registry( );
+			const std::size_t   chip     = rig.find( "hud_value_chip" );
+			const hud::anchor_t anchors[]{ hud::anchor_t::top_left, hud::anchor_t::top_right, hud::anchor_t::center, hud::anchor_t::bottom, hud::anchor_t::bottom_right };
+			const std::int32_t  sizes[]{ 50, 100, 150, 200 };
+			bool                fits = true;
+			for( const hud::anchor_t anchor : anchors ) {
+				for( const std::int32_t size : sizes ) {
+					registry.set_layout( chip, { anchor, 0.0f, 0.0f } );
+					registry.set_value( chip, hud::option_size, size );
+					rig.settle( );
+					fits = fits && same_box( rig.box( chip ), rig.measured( chip ) );
+				}
+			}
+
+			// the status chips, top right: selected at 100% and at 150%.
+			const std::size_t status = rig.find( "status" );
+			rig.m_editor.select( static_cast< std::int32_t >( status ) );
+			rig.settle( );
+			const hud::box_t small = rig.box( status );
+			const bool       chips = same_box( small, rig.measured( status ) ) && rig.m_editor.bar_bottom( );
+			rig.m_measured.m_held  = 1.0f;
+			for( int step = 0; step < 5; ++step )
+				rig.m_editor.step_option( hud::option_size, 1 );
+			const hud::box_t start = rig.box( status );
+			rig.frame( );
+			const hud::box_t between = rig.box( status );
+			const hud::box_t end     = rig.measured( status );
+			rig.m_measured.m_held    = 0.0f;
+			rig.settle( );
+			const bool grown = same_box( start, small ) && between.m_width > small.m_width && between.m_width < end.m_width &&
+			                   near( between.m_x + between.m_width, end.m_x + end.m_width ) && near( between.m_y, end.m_y ) && same_box( rig.box( status ), end ) &&
+			                   near( end.m_width, 360.0f ) && rig.m_editor.bar_bottom( );
+
+			if( !( fits && chips && grown ) )
+				std::printf( "fits=%d chips=%d grown=%d\n", fits, chips, grown );
+			return fits && chips && grown;
+		}
+
+		// nothing ends up off the screen (#522): a drop past an edge stays
+		// on it at any size, and an element grown at the screen's edge moves
+		// back on it first, keeping its anchor, so it never grows through a
+		// place off it.
+		bool test_editor_on_screen( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+			const std::size_t chip     = rig.find( "hud_value_chip" );
+			registry.set_value( chip, hud::option_size, 150 );
+			rig.settle( );
+
+			// held by its middle (360x150) and dropped past the bottom right corner.
+			const hud::box_t held = rig.box( chip );
+			editor.press( held.m_x + 180.0f, held.m_y + 75.0f );
+			editor.move( 1700.0f, 1000.0f, true );
+			editor.release( 1700.0f, 1000.0f, true );
+			rig.settle( );
+			const hud::box_t dropped = rig.box( chip );
+			const bool       drop    = near( dropped.m_x, 1240.0f ) && near( dropped.m_y, 750.0f ) && same_box( dropped, rig.measured( chip ) );
+
+			// top-left anchored, 10 px from the right edge at 100%: grown to
+			// 200% it moves left by what it grew, anchored the same.
+			registry.set_value( chip, hud::option_size, 100 );
+			registry.set_layout( chip, { hud::anchor_t::top_left, ( 1600.0f - 250.0f ) / 1600.0f, 0.4f } );
+			rig.settle( );
+			editor.select( static_cast< std::int32_t >( chip ) );
+			bool inside = true;
+			for( int step = 0; step < 10; ++step ) {
+				editor.step_option( hud::option_size, 1 );
+				rig.frame( );
+				inside = inside && on_screen( rig.box( chip ) );
+			}
+			rig.settle( );
+			const hud::layout_t place = registry.layout( chip );
+			const hud::box_t    grown = rig.box( chip );
+			const bool          kept  = inside && place.m_anchor == hud::anchor_t::top_left && near( grown.m_x + grown.m_width, 1600.0f ) && near( grown.m_width, 480.0f ) &&
+			                  near( grown.m_y, 360.0f ) && same_box( grown, rig.measured( chip ) );
+
+			// shrunk again it stays where it was moved to.
+			editor.step_option( hud::option_size, -1 );
+			rig.settle( );
+			const bool shrunk = near( rig.box( chip ).m_x, grown.m_x ) && near( rig.box( chip ).m_width, 456.0f );
+
+			if( !( drop && kept && shrunk ) )
+				std::printf( "drop=%d kept=%d shrunk=%d\n", drop, kept, shrunk );
+			return drop && kept && shrunk;
+		}
+
+		// the dragged element's frame never tweens (#522): a size still on
+		// its way ends when the element is grabbed, and the frame is where
+		// the pointer holds it on every move.
+		bool test_editor_drag_direct( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudEditor&   editor = rig.m_editor;
+			const std::size_t chip   = rig.find( "hud_value_chip" );
+			editor.select( static_cast< std::int32_t >( chip ) );
+			for( int step = 0; step < 5; ++step )
+				editor.step_option( hud::option_size, 1 );
+			const hud::box_t tweening = rig.box( chip );
+			const hud::box_t target   = rig.measured( chip );
+
+			editor.press( tweening.m_x + 10.0f, tweening.m_y + 10.0f );
+			const bool grabbed = same_box( rig.box( chip ), target ) && !same_box( tweening, target );
+			bool       direct  = true;
+			for( int step = 1; step <= 5; ++step ) {
+				const float x = 300.0f + 37.0f * static_cast< float >( step );
+				const float y = 300.0f + 23.0f * static_cast< float >( step );
+				editor.move( x, y, true );
+				const hud::box_t moved{ x - 10.0f, y - 10.0f, target.m_width, target.m_height };
+				direct = direct && same_box( rig.box( chip ), moved );
+				rig.frame( );
+				direct = direct && same_box( rig.box( chip ), moved );
+			}
+			editor.release( 300.0f, 300.0f, true );
+			const bool dropped = same_box( rig.box( chip ), { 290.0f, 290.0f, target.m_width, target.m_height } );
+
+			if( !( grabbed && direct && dropped ) )
+				std::printf( "grabbed=%d direct=%d dropped=%d\n", grabbed, direct, dropped );
+			return grabbed && direct && dropped;
 		}
 
 		constexpr test_t tests[]{
@@ -1459,7 +1681,11 @@ namespace p2sr::tests {
 		    { "option_values", test_option_values },
 		    { "option_layouts", test_option_layouts },
 		    { "option_isolation", test_option_isolation },
+		    { "option_any_element", test_option_any_element },
 		    { "editor_options", test_editor_options },
+		    { "editor_frames", test_editor_frames },
+		    { "editor_on_screen", test_editor_on_screen },
+		    { "editor_drag_direct", test_editor_drag_direct },
 		};
 	}
 

@@ -472,8 +472,22 @@ namespace p2sr::tests {
 			ui.remove_stylesheet( "never_added" );
 			ui.remove_stylesheet( nullptr );
 
-			return ui.add_hud_element( "timer", "hud/timer.rml" ) && ui.set_hud_element_position( "timer", 0.1f, 0.2f ) && !ui.set_hud_element_position( "timer", 1.5f, 0.0f ) &&
-			       ui.set_hud_element_visible( "timer", false ) && !ui.bind_list( model, "rows", nullptr, 0, nullptr, 0, nullptr );
+			const bool hud = ui.add_hud_element( "timer", "hud/timer.rml" ) && ui.set_hud_element_position( "timer", 0.1f, 0.2f ) && !ui.set_hud_element_position( "timer", 1.5f, 0.0f ) &&
+			                 ui.set_hud_element_visible( "timer", false ) && !ui.bind_list( model, "rows", nullptr, 0, nullptr, 0, nullptr );
+
+			// the HUD's style (#512): only for an element this Ui added, with a
+			// scale from 0.25 to 4 and an opacity from 0 to 1; none once removed.
+			const float not_a_number = std::nanf( "" );
+			const bool  styled       = ui.set_hud_element_style( "timer", 1.5f, 0.5f, false ) && ui.set_hud_element_style( "timer", 0.25f, 0.0f, true ) &&
+			                    ui.set_hud_element_style( "timer", 4.0f, 1.0f, true ) && !ui.set_hud_element_style( "unknown", 1.0f, 1.0f, true ) &&
+			                    !ui.set_hud_element_style( nullptr, 1.0f, 1.0f, true ) && !ui.set_hud_element_style( "timer", 0.2f, 1.0f, true ) &&
+			                    !ui.set_hud_element_style( "timer", 4.5f, 1.0f, true ) && !ui.set_hud_element_style( "timer", 1.0f, -0.1f, true ) &&
+			                    !ui.set_hud_element_style( "timer", 1.0f, 1.1f, true ) && !ui.set_hud_element_style( "timer", not_a_number, 1.0f, true ) &&
+			                    !ui.set_hud_element_style( "timer", 1.0f, not_a_number, true );
+			ui.remove_hud_element( "timer" );
+			const bool removed = !ui.set_hud_element_style( "timer", 1.0f, 1.0f, true );
+
+			return hud && styled && removed;
 		}
 
 		// what RmlUi's file names open: the UI folder, absolute paths and the

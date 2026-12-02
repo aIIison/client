@@ -30,10 +30,10 @@ namespace p2sr::coop {
 }
 
 namespace p2sr::hud {
-	// shows an element's options: its values in the layout shown (common
-	// options first, hud_options.h) and the anchor it is placed by, which
-	// the size grows from. the id is the element's.
-	using options_fn_t = void ( * )( void* context, const char* id, const option_values_t& values, anchor_t anchor );
+	// shows an element's own options: its values in the layout shown (the
+	// common ones first, hud_options.h, which the registry applies through
+	// the UI). the id is the element's.
+	using options_fn_t = void ( * )( void* context, const char* id, const option_values_t& values );
 
 	// one element: an RML document drawn over gameplay. Its values come from
 	// whatever data models it binds (the client's "hud" model, or a mod's own).
@@ -60,10 +60,11 @@ namespace p2sr::hud {
 		const option_t* m_options{ };
 		std::size_t     m_option_count{ };
 
-		// called whenever its values in the layout shown or its anchor
-		// changed, and once when it is added. null for an element whose
-		// document doesn't bind them (a mod's: the UI can't style a document
-		// it doesn't own yet, #512); the editor shows it no options.
+		// called whenever its values in the layout shown changed, and once
+		// when it is added; null for an element without options of its own
+		// (a mod's). the common ones (size, opacity, background) need no
+		// help from it: the registry applies them to every element through
+		// Ui::set_hud_element_style (#512).
 		options_fn_t m_apply{ };
 		void*        m_apply_context{ };
 	};
@@ -146,18 +147,19 @@ namespace p2sr::hud {
 		placement_t placement( std::size_t index, layout_id_t layout ) const noexcept;
 		bool        set_placement( std::size_t index, layout_id_t layout, const placement_t& placement );
 
-		// the element's options (#500): its table, whether it shows them
-		// (m_apply), and its values in the selected layout or any. an index
-		// past count( ) has no options.
+		// the element's options (#500): its table, and its values in the
+		// selected layout or any. an index past count( ) has no options.
 		option_table_t  options( std::size_t index ) const noexcept;
-		bool            styled( std::size_t index ) const noexcept;
 		option_values_t values( std::size_t index ) const noexcept;
 		option_values_t values( std::size_t index, layout_id_t layout ) const noexcept;
 
+		// what the UI's style and the element's m_apply were last handed: the
+		// values shown, the defaults for a bad index.
+		option_values_t applied( std::size_t index ) const noexcept;
+
 		// one option in the selected layout, saved like a placement and
 		// shown; or every value in any layout, for the editor's Cancel.
-		// false for a bad index, an element that shows no options or a value
-		// the option doesn't take.
+		// false for a bad index or a value the option doesn't take.
 		bool set_value( std::size_t index, std::size_t option, std::int32_t value );
 		bool set_values( std::size_t index, layout_id_t layout, const option_values_t& values );
 
@@ -188,9 +190,9 @@ namespace p2sr::hud {
 			option_values_t m_values[ layout_count ]{ };
 			bool            m_held{ };
 
-			// what m_apply was last called with, so only a change calls it.
+			// what the UI's style and m_apply were last handed, so only a
+			// change reaches them.
 			option_values_t m_applied{ };
-			anchor_t        m_applied_anchor{ };
 			bool            m_styled{ };
 		};
 
@@ -199,7 +201,7 @@ namespace p2sr::hud {
 		}
 
 		void        apply( entry_t& entry );
-		void        style( entry_t& entry, anchor_t anchor );
+		void        style( entry_t& entry );
 		bool        shown( const entry_t& entry, layout_id_t layout ) const noexcept;
 		void        migrate( entry_t& entry, const layout_t* old_default );
 		bool        save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
@@ -250,18 +252,6 @@ namespace p2sr::hud {
 	// to reach; count once all are reached) and the one after it stay in
 	// view; 0 when every row fits.
 	std::size_t split_window( std::size_t count, std::size_t focus, std::size_t shown ) noexcept;
-
-	// one of the client's elements' options as its document binds them
-	// (Hud): a list of this one row, <id>_view, with the common ones as
-	// scale (1 its own size), opacity (0 to 1), panel and origin (the
-	// anchor point the size grows from, "100% 0%"), and its own by their ids.
-	struct hud_view_t {
-		option_values_t m_values{ };
-		float           m_scale{ 1.0f };
-		float           m_opacity{ 1.0f };
-		bool            m_panel{ true };
-		char            m_origin[ 16 ]{ "0% 0%" };
-	};
 
 	// one row of the attempt element's resets: a segment, named by the split
 	// it heads for, and the session's resets in it.
@@ -441,9 +431,10 @@ namespace p2sr::hud {
 			return m_pushes;
 		}
 
-		// one of the client's elements' options as its document shows them;
+		// one of the client's elements' options as its document shows its
+		// own (a list of this one row, <id>_view, read as view.<option id>);
 		// null for another id.
-		const hud_view_t* view( const char* id ) const noexcept;
+		const option_values_t* view( const char* id ) const noexcept;
 
 		// the client's elements, in the order they are added.
 		static constexpr std::size_t element_count{ 5 };
@@ -463,7 +454,7 @@ namespace p2sr::hud {
 
 		// an element's options from the registry: pushes the bound values
 		// that changed, and works out again what they change.
-		static void on_options( void* context, const char* id, const option_values_t& values, anchor_t anchor );
+		static void on_options( void* context, const char* id, const option_values_t& values );
 
 		// the attempt element: the attempt number from the store and this
 		// session's numbers in the current mode. on level start, a mode
@@ -492,9 +483,9 @@ namespace p2sr::hud {
 		std::uint64_t m_pushes{ };
 
 		// the client's elements' options, and the names their values are bound by.
-		std::array< hud_view_t, element_count >  m_views{ };
-		std::array< std::string, element_count > m_view_names{ };  // <id>_view, a list of one row
-		std::size_t                              m_view_rows{ 1 };
+		std::array< option_values_t, element_count > m_views{ };
+		std::array< std::string, element_count >     m_view_names{ };  // <id>_view, a list of one row
+		std::size_t                                  m_view_rows{ 1 };
 
 		// timer: the texts as the timer formats them (_full), and as shown.
 		char          m_chamber[ 64 ]{ };

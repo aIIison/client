@@ -1034,6 +1034,23 @@
 	padding: 14dp;
 }
 
+/* a HUD element without its panel (the HUD editor's Background off): the
+   UI puts .hud-bare on the element's body (Ui::set_hud_element_style), and
+   its panels and chips fade to the content alone, with a soft shadow under
+   the text so it reads over a bright wall. opacity keeps a .swap chip's
+   fade. */
+.hud-panel,
+.tag.hud {
+	transition: opacity background-color border-color 0.12s quadratic-out;
+}
+
+.hud-bare .hud-panel,
+.hud-bare .tag.hud {
+	background-color: #0C0D0F00;
+	border-color: #FFFFFF00;
+	font-effect: shadow( 0dp 1dp #000000B3 );
+}
+
 .hud-title {
 	font-size: 14dp;
 	font-weight: 500;

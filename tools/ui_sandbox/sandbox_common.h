@@ -43,7 +43,8 @@ namespace p2sr::sandbox {
 		std::string m_compare;  // --compare pb|best|wr: what --hud's splits compare against
 
 		// --hud-element: documents shown as HUD elements over whatever else
-		// runs, at any path (a mod's, say). --stylesheet: added to every
+		// runs, at any path (a mod's, say); with --hud they join the HUD as a
+		// mod's element does (#512), sandbox_element_<n>. --stylesheet: added to every
 		// document; --unstyle takes it off again after a few frames, before
 		// --screenshot, to check the documents come back.
 		std::vector< std::string > m_hud_elements;

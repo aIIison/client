@@ -25,6 +25,19 @@ the restart per mode (the Restart key in a chamber, `restart_level` in single pl
 `mp_restart_level` for a coop host, none for a coop guest), the Modpacks page's "What Reload does"
 and the guide's modpacks section say so, and `tests/game/modpacks.ps1` checks the restart.
 
+### 2026-12-02 · maintainer · The UI styles any HUD element (contract #512 approved)
+**Decision:** the maintainer approved adding `set_hud_element_style` to `ui/ui.h`, appended next to
+the anchor call. The UI scales an element about its anchor point, multiplies its opacity into the
+element's own show and hide fade, and switches its panel off through a class on the document's
+body that the theme reads; every change tweens in 0.12 s. The HUD registry applies the size,
+opacity and background options through it for every element, the fullgame timer's and mods'
+included, and the client's documents stop binding those three themselves. The mod API stays as it is.
+**Means:** [#512](https://github.com/aIIison/client/issues/512): `Ui::set_hud_element_style`
+(docs/contracts.md), `UiBackend::style_hud`, the `.hud-bare` rules in `theme/components.rcss`;
+`HudRegistry::style` calls it, `hud_element_size` reports the scaled size so the editor's frames no
+longer scale it themselves, and `screens/hud/*.rml` keep only their own options. The player
+guide's HUD page no longer says the fullgame timer and mods' elements lack the options.
+
 ### 2026-12-02 · maintainer · The desktop icon gets a background; the menu logo doesn't change
 **Decision:** the client's desktop icon must read on light desktops too, so it gets a background,
 while the logo shown in the client's own menus stays as it is.

@@ -1,36 +1,12 @@
 /* the client's HUD elements (features/hud). Each document puts its
-   content in one .hud-element at its corner, sized to the content, so the
-   HUD layer and the layout editor measure what shows (as the p2sr-hud
-   template does for other elements). That frame carries the element's
-   common options (#500) from the 'hud' model: its size as a scale about
-   its anchor point (<id>_scale, <id>_origin), its opacity and whether its
-   panel shows (<id>_panel). Every change tweens; nothing animates while
-   the options stay as they are. */
+   content at its corner, sized to the content, so the HUD layer and the
+   layout editor measure what shows (as the p2sr-hud template does for
+   other elements). The common options (#500) are applied by the UI to
+   every element alike (Ui::set_hud_element_style, #512); the documents
+   only bind their own options. */
 body {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
 	background-color: transparent;
-}
-
-.hud-element {
-	transition: transform opacity background-color border-color 0.12s quadratic-out;
-}
-
-/* without its panel: the content alone, with a soft shadow under the text
-   so it reads over a bright wall. */
-.hud-element.bare {
-	background-color: #0C0D0F00;
-	border-color: #FFFFFF00;
-	font-effect: shadow( 0dp 1dp #000000B3 );
-}
-
-/* the status chips are their own panels. */
-.hud-element.bare .tag.hud {
-	background-color: #0C0D0F00;
-	border-color: #FFFFFF00;
-}
-
-.tag.hud {
-	transition: opacity background-color border-color 0.12s quadratic-out;
 }
