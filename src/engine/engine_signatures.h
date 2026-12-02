@@ -198,7 +198,9 @@ namespace p2sr::game {
 		// table of every sound the engine knows (a CUtlMap by file name
 		// handle, CSfxTable* values). sound_cache_init is where the engine
 		// starts audiosourcecache: the operand at its xref is the pointer
-		// to it. tier0_module exports the mutex's Lock and Unlock. a
+		// to it. sound_mutex_module exports the mutex's lock and unlock (tier0's
+		// CThreadMutex::Lock and Unlock on Windows; on Linux the engine locks
+		// the pthread_mutex_t at the mutex's start itself, so libc's). a
 		// CSfxTable's name is slot sfx_get_name_slot, its CAudioSource* at
 		// sfx_source; a source's CacheUnload and deleting destructor, the
 		// cache's RebuildCacheEntry are slots too. null: not known on this
@@ -223,6 +225,7 @@ namespace p2sr::game {
 		const char*    sound_wave_cache_flush{ };
 		std::ptrdiff_t xref_sound_wave_cache_flush_cache{ };
 		std::size_t    wave_cache_flush_slot{ };
+		const char*    sound_mutex_module{ };
 		const char*    thread_mutex_lock_export{ };
 		const char*    thread_mutex_unlock_export{ };
 		std::size_t    sfx_get_name_slot{ };
