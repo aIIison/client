@@ -5,6 +5,7 @@
 #include <string>
 #include <initializer_list>
 #include <algorithm>
+#include <iterator>
 
 #include "abi.h"
 #include "bridge_logic.h"
@@ -1341,23 +1342,31 @@ namespace p2sr::tests {
 			       batch_buttons( commands, 2, 4, 0, true ) == 0 && batch_buttons( commands, 0, 4, 0, false ) == 0 && batch_buttons( nullptr, 2, 4, 0, false ) == 0;
 		}
 
-		// the release lines after a demo (#334): "-name" for each '+' command
-		// with a '-' twin, once and sorted; variables, a '+' alone, a '+'
-		// without its '-', a cheat '-' and names added after finish() give nothing.
+		// the buttons let go of after a demo (#334, #529): the player's
+		// movement and action keys, each once and named without its '-', and
+		// none of the '+'/'-' pairs that act on the game's UI as they go up
+		// (the CM leaderboard, the scoreboard, the gesture menus, the GameUI
+		// and debug panels).
 		bool test_held_buttons( ) {
-			HeldButtons       buttons;
-			const char* const names[]{ "-moveleft", "+moveleft", "sv_cheats", "+jump", "+", "-forward", "+forward", "+leaderboard", "-jump", "+jump", "-only_release", "+showbudget", nullptr };
-			for( const char* name : names )
-				buttons.add_name( name, 0 );
-			buttons.add_name( "-showbudget", cvar_flag_cheat );
-			if( buttons.ready( ) )
-				return false;
+			const auto held = []( const char* name ) {
+				return std::any_of( std::begin( held_buttons ), std::end( held_buttons ), [ name ]( const char* button ) {
+					return std::strcmp( button, name ) == 0;
+				} );
+			};
+			for( std::size_t index = 0; index < held_button_count; ++index ) {
+				const char* name = held_buttons[ index ];
+				if( !name || !name[ 0 ] || name[ 0 ] == '+' || name[ 0 ] == '-' || std::strlen( name ) + 2 > 32 )
+					return false;
+				for( std::size_t other = index + 1; other < held_button_count; ++other ) {
+					if( std::strcmp( name, held_buttons[ other ] ) == 0 )
+						return false;
+				}
+			}
 
-			buttons.finish( );
-			buttons.add_name( "+late", 0 );
-			buttons.add_name( "-late", 0 );
-			const std::vector< std::string > expected{ "-forward", "-jump", "-moveleft" };
-			return buttons.ready( ) && buttons.releases( ) == expected;
+			const char* const keys[]{ "moveleft", "moveright", "forward", "back", "jump", "duck", "use", "attack", "attack2", "speed", "walk", "zoom" };
+			const char* const ui[]{ "leaderboard", "mouse_menu", "mouse_menu_playtest", "mouse_menu_taunt", "score", "showscores", "graph", "quick_ping", "showportals",
+			                        "posedebug", "camin", "camout", "camdistance", "cammousemove", "demoui2", "showbudget", "showvprof", "vgui_drawtree", "mat_texture_list", "voicerecord" };
+			return std::all_of( std::begin( keys ), std::end( keys ), held ) && std::none_of( std::begin( ui ), std::end( ui ), held );
 		}
 
 		// #208, #393: only a savestate's or a run save's files in the game's

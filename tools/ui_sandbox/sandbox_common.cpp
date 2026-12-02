@@ -336,6 +336,9 @@ namespace p2sr::sandbox {
 	}
 
 	bool Sandbox::frame( const D3DPRESENT_PARAMETERS& parameters ) {
+		// the sandbox's game thread is this loop: the screens' events raised
+		// by the last frame run first, as the client runs them (#504).
+		UiBackend::instance( ).run_events( );
 		const double seconds = std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
 		++m_frames;
 		std::snprintf( m_time, sizeof( m_time ), "%.2f", seconds );

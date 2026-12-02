@@ -19,9 +19,8 @@ namespace p2sr::hud {
 		}
 
 		// the numbers' order in Performance::m_numbers, and their decimal places.
-		constexpr std::size_t number_count{ 5 };
+		constexpr std::size_t number_count{ perf_number_count };
 		constexpr std::size_t number_decimals[ number_count ]{ 0, 2, 0, 0, 0 };
-		static_assert( static_cast< std::size_t >( perf_value_t::max ) + 1 == number_count, "the numbers come first" );
 	}
 
 	frame_stats_t frame_stats( const frame_ring_t& frames, double average_window, double stats_window ) noexcept {

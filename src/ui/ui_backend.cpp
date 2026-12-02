@@ -376,6 +376,16 @@ namespace p2sr {
 
 			return nullptr;
 		}
+
+		// a form control keeps its own value, which its events hand over
+		// (a text field's change): raise_event's holds.
+		bool keeps_own_value( const Rml::Element* element ) {
+			if( !element )
+				return false;
+
+			const Rml::String& tag = element->GetTagName( );
+			return tag == "input" || tag == "textarea" || tag == "select";
+		}
 	}
 
 	std::string ui_file_path( const std::string& ui_folder, const std::string& path ) {
@@ -578,8 +588,7 @@ namespace p2sr {
 
 		// the fast path: nothing queued and nothing on screen.
 		const bool has_commands = m_has_commands.load( std::memory_order_acquire );
-		if( !has_commands && !visible( ) && m_input_head.load( std::memory_order_acquire ) == m_input_tail.load( std::memory_order_relaxed ) &&
-		    !( m_screen_lines && m_screen_lines->pending( ) ) )
+		if( !has_commands && !visible( ) && m_input.empty( ) && !( m_screen_lines && m_screen_lines->pending( ) ) )
 			return false;
 
 		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };
@@ -1183,6 +1192,11 @@ namespace p2sr {
 	}
 
 	void UiBackend::queue( ui_command_t command ) {
+		// the model's events still queued for the game thread are dropped
+		// from now on (run_events), whether or not the command fits.
+		if( command.m_kind == ui_command_t::kind_t::destroy_model && command.m_model != invalid_model && command.m_model <= max_models )
+			m_models[ command.m_model - 1 ].m_generation.fetch_add( 1, std::memory_order_relaxed );
+
 		{
 			const std::lock_guard lock{ m_command_mutex };
 			if( m_commands.size( ) >= max_queued_commands ) {
@@ -1260,6 +1274,53 @@ namespace p2sr {
 			m_models[ model - 1 ].m_all_dirty.store( true, std::memory_order_release );
 	}
 
+	std::uint32_t UiBackend::model_generation( ui_model_t model ) const noexcept {
+		return model != invalid_model && model <= max_models ? m_models[ model - 1 ].m_generation.load( std::memory_order_relaxed ) : 0;
+	}
+
+	bool UiBackend::raise_event( const ui_event_binding_t& binding, const char* const* arguments, std::size_t count, bool holds ) noexcept {
+		if( !binding.m_callback || binding.m_model == invalid_model || binding.m_model > max_models )
+			return false;
+
+		ui_event_t* event = m_events.reserve( );
+		if( !event ) {
+			m_warnings.fetch_add( 1, std::memory_order_relaxed );
+			return false;
+		}
+
+		event->m_binding = binding;
+		event->m_holds   = holds;
+		event->set_arguments( arguments, count );
+		// counted before the game thread can see it, so the frame that raised
+		// it already holds the model's values back.
+		if( holds )
+			m_models[ binding.m_model - 1 ].m_held.fetch_add( 1, std::memory_order_relaxed );
+		m_events.publish( );
+
+		return true;
+	}
+
+	std::size_t UiBackend::run_events( ) {
+		std::size_t ran{ };
+		while( ui_event_t* event = m_events.front( ) ) {
+			const ui_event_binding_t& binding = event->m_binding;
+			model_t&                  model   = m_models[ binding.m_model - 1 ];
+			if( model.m_generation.load( std::memory_order_relaxed ) == binding.m_generation ) {
+				const char*       arguments[ ui_event_t::max_arguments ]{ };
+				const std::size_t count = event->arguments( arguments );
+				binding.m_callback( binding.m_context, arguments, count );
+				++ran;
+			}
+			// what the callback wrote is seen by the frame that sees the
+			// hold end.
+			if( event->m_holds )
+				model.m_held.fetch_sub( 1, std::memory_order_release );
+			m_events.pop( );
+		}
+
+		return ran;
+	}
+
 	bool UiBackend::deliver_shortcut( const os::input_event_t& event ) const {
 		const key_listener_fn_t listener = m_shortcut_listener.load( std::memory_order_acquire );
 		if( !listener || ( event.m_kind != os::input_kind_t::key_down && event.m_kind != os::input_kind_t::key_up ) )
@@ -1308,14 +1369,11 @@ namespace p2sr {
 			m_parked_pointer.clear( );
 
 		// single producer (the window thread), single consumer (the frame).
-		const std::size_t head = m_input_head.load( std::memory_order_relaxed );
-		const std::size_t next = ( head + 1 ) % input_capacity;
-		if( next != m_input_tail.load( std::memory_order_acquire ) ) {
-			os::input_event_t scaled = event;
+		if( os::input_event_t* scaled = m_input.reserve( ) ) {
+			*scaled = event;
 			if( event.m_kind == os::input_kind_t::mouse_move || event.m_kind == os::input_kind_t::mouse_down || event.m_kind == os::input_kind_t::mouse_up )
-				to_back_buffer( scaled.m_x, scaled.m_y );
-			m_input[ head ] = scaled;
-			m_input_head.store( next, std::memory_order_release );
+				to_back_buffer( scaled->m_x, scaled->m_y );
+			m_input.publish( );
 		}
 
 		return wanted;
@@ -1362,16 +1420,14 @@ namespace p2sr {
 			m_context->ProcessMouseMove( x, y, 0 );
 		}
 
-		std::size_t tail = m_input_tail.load( std::memory_order_relaxed );
-		while( tail != m_input_head.load( std::memory_order_acquire ) ) {
-			const os::input_event_t& event     = m_input[ tail ];
-			const int                modifiers = static_cast< int >( event.m_modifiers );
+		while( const os::input_event_t* next = m_input.front( ) ) {
+			const os::input_event_t event     = *next;
+			const int               modifiers = static_cast< int >( event.m_modifiers );
+			m_input.pop( );
 			// a key capture takes presses before RmlUi can act on them, and
 			// the shortcuts before the screens.
-			if( deliver_capture( event ) || deliver_shortcut( event ) ) {
-				tail = ( tail + 1 ) % input_capacity;
+			if( deliver_capture( event ) || deliver_shortcut( event ) )
 				continue;
-			}
 
 			switch( event.m_kind ) {
 			case os::input_kind_t::mouse_move:
@@ -1399,14 +1455,15 @@ namespace p2sr {
 				m_context->ProcessMouseLeave( );
 				break;
 			}
-			tail = ( tail + 1 ) % input_capacity;
 		}
-		m_input_tail.store( tail, std::memory_order_release );
 	}
 
 	void UiBackend::apply_dirty( ) {
 		for( model_t& model : m_models ) {
-			if( !model.m_used.load( std::memory_order_acquire ) || !model.m_handle )
+			// a text field's change the game thread hasn't run yet: its
+			// values stay marked dirty until it has, so the field never
+			// shows a value from before what was typed since.
+			if( !model.m_used.load( std::memory_order_acquire ) || !model.m_handle || model.m_held.load( std::memory_order_acquire ) != 0 )
 				continue;
 
 			Rml::DataModelHandle handle = static_cast< Rml::DataModelConstructor* >( model.m_handle )->GetModelHandle( );
@@ -1533,17 +1590,18 @@ namespace p2sr {
 			if( !constructor )
 				break;
 
-			const ui_event_fn_t callback = command.m_event;
-			void*               context  = command.m_pointer;
-			constructor->BindEventCallback( command.m_name, [ callback, context ]( Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& arguments ) {
-				std::vector< Rml::String > texts;
-				std::vector< const char* > pointers;
-				texts.reserve( arguments.size( ) );
-				for( const Rml::Variant& argument : arguments )
-					texts.push_back( argument.Get< Rml::String >( ) );
-				for( const Rml::String& text : texts )
-					pointers.push_back( text.c_str( ) );
-				callback( context, pointers.data( ), pointers.size( ) );
+			// RmlUi calls this where it handles input; the callback runs on
+			// the game thread (raise_event).
+			const ui_event_binding_t binding{ command.m_event, command.m_pointer, command.m_model, command.m_generation };
+			constructor->BindEventCallback( command.m_name, [ this, binding ]( Rml::DataModelHandle, Rml::Event& event, const Rml::VariantList& arguments ) {
+				std::array< Rml::String, ui_event_t::max_arguments > texts;
+				const char*                                          pointers[ ui_event_t::max_arguments ]{ };
+				const std::size_t                                    count = std::min( arguments.size( ), ui_event_t::max_arguments );
+				for( std::size_t index = 0; index < count; ++index ) {
+					texts[ index ]    = arguments[ index ].Get< Rml::String >( );
+					pointers[ index ] = texts[ index ].c_str( );
+				}
+				raise_event( binding, pointers, count, keeps_own_value( event.GetTargetElement( ) ) );
 			} );
 			break;
 		}

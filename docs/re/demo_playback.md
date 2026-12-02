@@ -23,12 +23,10 @@ Issue #334: after watching a demo and leaving it, the player sometimes kept stra
   number it lets go of that key's hold only; with no argument it clears both held keys and
   marks the button released. So `-name` with no argument lets go of a button whatever holds it.
 - **Used by:** `src/engine/engine_bridge.cpp: EngineBridge::release_held_buttons`, with the
-  pairing in `src/engine/held_buttons.cpp`. When `IsPlayingDemo` turns false, the bridge runs
-  `-name` for every `+name` command that has a `-name` twin (cheat ones left out), found once by
-  walking the command list (`cvar_command_list`, [console.md](console.md)). That covers every
+  list in `src/engine/held_buttons.h`. When `IsPlayingDemo` turns false, the bridge runs
+  `-name` for each of the player's key buttons (below, "Only key buttons"). That covers every
   way a demo stops, the client's controls and the game's own commands alike.
-- **Signature (Windows):** none: no signature or offset beyond the command list's, which
-  console.md documents.
+- **Signature (Windows):** none.
 - **Signature (Linux):** none.
 - **Matches:** n/a, nothing scanned.
 - **How found:** reproduced first: a challenge mode attempt recorded with `+moveleft` run by
@@ -52,8 +50,58 @@ Issue #334: after watching a demo and leaving it, the player sometimes kept stra
   commands, so the same test under the headless compositor confirms it.
 - **Risks:** a physically held key is let go too when a demo stops; pressing it again works.
   The release runs only for the active split-screen slot, as any `-` typed at the console does.
-  If the command list isn't reachable, nothing is released and the line
-  `[p2sr] demo playback stopped: let go of 0 buttons` says so; nothing else changes.
+  A button bound in a demo that isn't on the list stays held; the list holds every key button
+  the client module has.
+
+### Only key buttons
+
+Issue #529: the game crashed right after a challenge mode demo finished playing in the Demos
+screen.
+
+- **Module:** `client.dll` (the `-` commands); `engine.dll` (the engine's own `-` commands).
+- **Function:** until #529 the release ran `-name` for all 56 `+`/`-` pairs the game registers.
+  Most `-` callbacks in `client.dll` only hand their argument to the key release routine
+  `0x10155b60` (above). Some act on the UI instead: `-leaderboard` (callback `0x103b37f0`,
+  registered at `0x107048a1`) runs `gameui_allowescape` and `gameui_hide` and then closes all of
+  the GameUI's windows (`CBaseModPanel::CloseAllWindows(0)`, `0x102fa910`: everything but
+  message boxes and the loading panel); `-score` / `-showscores` (`0x10157b70`) release their key
+  and then hide the `scores` panel; `-mouse_menu`, `-mouse_menu_playtest`, `-mouse_menu_taunt`
+  (`0x103c4dc0`, `0x103c4de0`, `0x103c4dd0`), `-quick_ping` (`0x10006ca0`), `-showportals`
+  (`0x10155c70`), `-posedebug` (`0x10193220`), `-camdistance` and `-cammousemove` don't call the
+  release routine at all, and `-demoui2`, `-showbudget*`, `-showvprof`, `-vgui_drawtree`,
+  `-mat_texture_list` and `-voicerecord` aren't in `client.dll` (engine and tool panels). So every
+  demo's end hid the GameUI and closed its windows, through the command buffer, while the game
+  was going back to its menu.
+- **Used by:** `src/engine/held_buttons.h: held_buttons`, the 31 names whose `-` callback is a
+  key release: `alt1 alt2 attack attack2 back break coop_ping duck forward grenade1 grenade2
+  jlook jump klook left lookdown lookup movedown moveleft moveright moveup reload remote_view
+  right speed strafe use walk zoom zoom_in zoom_out`. `-attack`, `-duck` and `-remote_view`
+  also reset input state of their own (the attack's per-slot value, the duck toggle, the remote
+  view's flag) and nothing else. The camera ones (`camin`, `camout`, `campitch*`, `camyaw*`),
+  `graph`, `lookspin`, `resetcamera` and `commandermousemove` are key releases too but no
+  player binds them for a run, so they stay off the list. Solo Co-op's Switch robot key (#401)
+  uses the same release.
+- **Signature (Windows / Linux):** none; names only, run as console commands.
+- **How found:** `cvarlist -` and `cvarlist +` in a hidden run list the 56 pairs. Each `-name`
+  string in `client.dll` → its static `ConCommand` registration (`push callback; push name`) →
+  the callback, checked for a call to `0x10155b60` within it (scanning the file's registrations
+  against REA's xrefs to `0x10155b60`), then the ones with more in them decompiled.
+- **Evidence:** `search_strings` ev_748fb8b87d69 (`-leaderboard` and others); `xrefs`
+  ev_6574685dc0ae (its registration), ev_ab0d48b4069c (the release routine's 79 callers);
+  `read_bytes` ev_9d1f7ce216bb (the registration's pushes); `procedure_pseudo_code`
+  ev_0a6f92107d6a (`0x103b37f0`), ev_ef92a4adede1 (`0x102fa910`), ev_0a271627d2ee
+  (`0x102df5b0`), ev_d75db7969de8 (`0x10157b70`), ev_6997c1474dbb (`0x10157a90`),
+  ev_c87fee6260dc (`0x10157330`), ev_8784e66e79e2 (`0x10157730`), ev_614e090b634d
+  (`0x10157820`).
+- **Confidence:** observed statically (Windows `client.dll`). That `-leaderboard` closing the
+  GameUI's windows at a demo's end is what crashed the maintainer's game is inferred: hidden runs
+  at about 19 fps played challenge mode demos to their end (Demos screen, Watch demo, 2x, after a
+  rewind, the stock popup on) without a crash before the fix, and no crash dump from the
+  maintainer's game shows a demo ending.
+- **Status:** Windows: `tests/game/demo_end.cfg` (to the end, stopped early, to the end at 2x)
+  passes with `let go of 31 buttons`; `tests/game/demo_held_keys.cfg` still covers #334. Linux:
+  `unverified: needs the Linux binaries`; the same names and the same tests apply.
+- **Risks:** none known beyond the list above.
 
 ### Seeking back
 

@@ -157,6 +157,9 @@ namespace p2sr::hud {
 		return 1u << static_cast< std::uint32_t >( value );
 	}
 
+	// the numbers, fps to max, come before the graphs.
+	inline constexpr std::size_t perf_number_count{ static_cast< std::size_t >( perf_value_t::max ) + 1 };
+
 	// the overlay's state: the rings and the text bound to the HUD's model.
 	// game thread only.
 	class Performance {
@@ -195,7 +198,7 @@ namespace p2sr::hud {
 		frame_ring_t                    m_frames;
 		GraphColumns                    m_columns;
 		double                          m_since_refresh{ };
-		std::array< readout_axis_t, 5 > m_numbers{ };  // fps, frame time, low, min, max
+		std::array< readout_axis_t, perf_number_count > m_numbers{ };  // fps, frame time, low, min, max
 		char                            m_frame_graph[ max_graph_columns + 1 ]{ };
 		char                            m_fps_graph[ max_graph_columns + 1 ]{ };
 		std::uint64_t                   m_formats{ };

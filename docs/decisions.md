@@ -28,6 +28,18 @@ the graphs come from a new `<graph>` element (`ui/graph_element.h`) in the theme
 geometry is built again only when its points change, at most 30 times a second while shown. The
 player guide's HUD page lists it.
 
+### 2026-12-02 · maintainer · Every screen event runs on the game thread
+**Decision:** screens' events (clicks, keys, typing) reach game state, so they belong on the game
+thread, as the UI contract already says. The fix is one shared hand-off in the UI layer for every
+screen, not a hand-off per screen: the UI backend queues each event where RmlUi raises it, and the
+game thread runs the queue once a frame. Events therefore run one frame after the input.
+**Means:** [#504](https://github.com/aIIison/client/issues/504): `UiBackend::raise_event` and
+`run_events` over a fixed lock-free ring (`core/spsc_ring.h`, which the UI's input ring now uses
+too); the client runs the queue as its first frame listener and `ui_sandbox` in its loop. A
+destroyed model's queued events are dropped, and a text field's model shows no value older than
+what was typed until its change has run. The Modpacks page's own hand-off from #488
+(`modpacks/page_requests.h`) is gone. `ui/ui.h` and `docs/contracts.md` are unchanged.
+
 ### 2026-12-02 · maintainer · The HUD gets SAR's basic readouts, each one fully customizable
 **Decision:** the HUD offers the plain readouts runners know from SourceAutoRecord (the player's
 position, view angles and velocity) as client elements of their own, and the player can tune every
