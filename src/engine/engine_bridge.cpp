@@ -630,6 +630,15 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::play_ui_sound( const char* file, float volume ) {
+		sdk::IEngineSound* sound = m_interfaces.engine_sound( );
+		if( !sound || m_hooks_removed || !file || !file[ 0 ] )
+			return false;
+
+		sound->EmitAmbientSound( file, volume );
+		return true;
+	}
+
 	// a demo runs its recording's "+moveleft" and "-moveleft" again as it
 	// plays, so one left between the two holds the button (#334): "-name"
 	// for every key button lets go of them all (held_buttons.h).

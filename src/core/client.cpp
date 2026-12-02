@@ -120,6 +120,7 @@ namespace p2sr {
 		install_run( );
 		// the HUD reads the timers; Settings lists every setting added so far.
 		install_hud( );
+		install_menu_sounds( );
 		// the boards, before the screens that ask them.
 		install_boards( );
 		install_menus( );

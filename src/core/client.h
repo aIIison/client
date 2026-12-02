@@ -39,6 +39,7 @@
 #include "screen_lines.h"
 #include "settings/feature_settings.h"
 #include "settings/about_page.h"
+#include "settings/menu_sounds.h"
 #include "settings/settings_screen.h"
 #include "store.h"
 #include "practice/practice.h"
@@ -303,6 +304,7 @@ namespace p2sr {
 		// the game options and Mods pages; the pause menu, the coop lobby and
 		// the console.
 		void install_hud( );
+		void install_menu_sounds( );
 		void install_settings_pages( );
 		void install_pause( );
 		void install_coop_lobby( );
@@ -380,6 +382,7 @@ namespace p2sr {
 		ghost::Ghost             m_ghost;          // the ghost of the compared run; reads the timer
 		hud::Hud                 m_hud;
 		settings::SettingsScreen m_settings{ m_config, m_ui };
+		settings::MenuSounds     m_menu_sounds;
 		// the switchable feature rows as settings rows (#263), saved with the config.
 		settings::FeatureSettings m_feature_settings;
 		menu::MenuScreen          m_menu;

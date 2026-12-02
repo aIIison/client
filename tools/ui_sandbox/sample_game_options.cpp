@@ -6,12 +6,16 @@
 #include <cstring>
 
 namespace p2sr::sandbox {
-	SampleGameOptions::SampleGameOptions( Ui& ui, settings::SettingsScreen& settings )
-	    : m_ui( ui ), m_settings( settings ) {
+	SampleGameOptions::SampleGameOptions( Ui& ui, settings::SettingsScreen& settings, settings::MenuSounds& menu_sounds )
+	    : m_ui( ui ), m_settings( settings ), m_menu_sounds( menu_sounds ) {
 	}
 
 	bool SampleGameOptions::variable( void* context, const char* name, float& value ) {
-		const auto& variables = static_cast< SampleGameOptions* >( context )->m_variables;
+		const auto& options = *static_cast< SampleGameOptions* >( context );
+		if( options.m_menu_sounds.value( name, value ) )
+			return true;
+
+		const auto& variables = options.m_variables;
 		const auto  found     = variables.find( name );
 		if( found == variables.end( ) )
 			return false;
@@ -28,6 +32,8 @@ namespace p2sr::sandbox {
 			return true;
 
 		const std::string name( command, space );
+		if( options.m_menu_sounds.set( name.c_str( ), space + 1 ) )
+			return true;
 		if( options.m_variables.count( name ) ) {
 			options.m_variables[ name ] = std::strtof( space + 1, nullptr );
 		} else if( name == "bind" || name == "unbind" ) {

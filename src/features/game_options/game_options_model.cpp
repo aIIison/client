@@ -101,6 +101,11 @@ namespace p2sr::game_options {
 		    { page_t::audio, option_kind_t::number, special_t::none, "Volume", "Music volume", "The soundtrack, on top of the master volume.", "snd_musicvolume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
 		    { page_t::audio, option_kind_t::toggle, special_t::none, "Volume", "Mute in the background", "No sound while the game window isn't focused.", "snd_mute_losefocus", 0, 1, 1, false, 0, false, nullptr, 0 },
 		    { page_t::audio, option_kind_t::number, special_t::none, "Voice", "Voice volume", "Your coop partner's voice chat.", "voice_scale", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
+		    // the client's menu sounds (#584): its own settings, which the
+		    // client serves under these names like the game's cvars
+		    // (settings/menu_sounds.h).
+		    { page_t::audio, option_kind_t::toggle, special_t::none, "Menus", "Menu sounds", "The client's menus play the game's own UI sounds when you point at, click and switch things.", "p2sr_menu_sounds", 0, 1, 1, false, 0, false, nullptr, 0 },
+		    { page_t::audio, option_kind_t::number, special_t::none, "Menus", "Menu sound volume", "How loud the menu sounds are, on top of the master volume.", "p2sr_menu_sounds_volume", 0.0f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
 		    // controls: the mouse. every key is on the Binds page.
 		    { page_t::controls, option_kind_t::number, special_t::none, "Mouse", "Mouse sensitivity", "How far the view turns for each count of the mouse.", "sensitivity", 0.01f, 20.0f, 0.05f, false, 2, false, nullptr, 0 },
 		    { page_t::controls, option_kind_t::toggle, special_t::invert, "Mouse", "Invert mouse", "Moving the mouse forward looks down.", "m_pitch", 0, 1, 1, false, 0, false, nullptr, 0 },

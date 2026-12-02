@@ -230,6 +230,9 @@ namespace p2sr::tests {
 			// every option the table has, so none is left out.
 			game.m_variables[ "gpu_mem_level" ]   = 1.0f;
 			game.m_variables[ "cl_viewmodelfov" ] = 60.0f;
+			// the client's own menu sound rows (#584).
+			game.m_variables[ "p2sr_menu_sounds" ]        = 1.0f;
+			game.m_variables[ "p2sr_menu_sounds_volume" ] = 0.8f;
 			GameOptionsModel model( game.sources( ) );
 			model.refresh( );
 
@@ -248,9 +251,9 @@ namespace p2sr::tests {
 					text += std::string( index > 0 ? ", " : "" ) + listed( page, index );
 				return text;
 			};
-			const bool navigation = names( page_t::video ) == "Display, Quality, Field of view" && names( page_t::audio ) == "Volume, Voice" &&
+			const bool navigation = names( page_t::video ) == "Display, Quality, Field of view" && names( page_t::audio ) == "Volume, Voice, Menus" &&
 			                        names( page_t::controls ) == "Mouse" &&
-			                        names( page_t::binds ) == "Movement, Portal gun, Interaction, Run, Practice, Triggers, Coop, Game" && count == 14;
+			                        names( page_t::binds ) == "Movement, Portal gun, Interaction, Run, Practice, Triggers, Coop, Game" && count == 15;
 
 			// each option's row once, in a listed sub-section, after its heading.
 			bool        every   = true;

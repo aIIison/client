@@ -25,6 +25,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/practice/practice_logic.cpp
   src/features/settings/about_page.cpp
   src/features/settings/feature_settings.cpp
+  src/features/settings/menu_sounds.cpp
   src/features/settings/settings_keys.cpp
   src/features/settings/settings_model.cpp
   src/features/settings/settings_screen.cpp

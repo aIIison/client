@@ -295,6 +295,9 @@ namespace p2sr {
 			value = m_display.intensity( );
 			return m_display.installed( );
 		}
+		// the menu sounds' rows are the client's settings (#584).
+		if( m_menu_sounds.value( name, value ) )
+			return true;
 
 		const con_var_t* variable = m_engine.find_variable( name );
 		if( !variable )

@@ -128,6 +128,18 @@ namespace p2sr {
 		// engine is up.
 		bool run_command( const char* command );
 
+		// plays a sound file under sound/ ("ui/menu_focus.wav") the way the
+		// stock menus do: on the local player, through the engine's sound
+		// system and its master volume, never into a demo (the menus'
+		// sounds, #584). volume 0 to 1. game thread only; false before the
+		// engine's sound interface is reached.
+		bool play_ui_sound( const char* file, float volume );
+
+		// the engine's sound interface was found.
+		bool ui_sound_available( ) const noexcept {
+			return m_interfaces.engine_sound( ) != nullptr;
+		}
+
 		// lets go of the player's held key buttons (held_buttons.h; "-moveleft"
 		// with no key number, whichever keys hold it): after a demo stops, and when Solo Co-op's
 		// Switch robot key hands the controls over (#401). the number of

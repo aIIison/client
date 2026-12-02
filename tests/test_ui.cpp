@@ -17,6 +17,7 @@
 #include "store.h"
 #include "settings/about_page.h"
 #include "settings/feature_settings.h"
+#include "settings/menu_sounds.h"
 #include "settings/settings_keys.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
@@ -32,6 +33,7 @@
 #include "ui.h"
 #include "ui_backend.h"
 #include "ui_list.h"
+#include "ui_sounds.h"
 #include "version.h"
 #include "window.h"
 
@@ -1705,6 +1707,121 @@ namespace p2sr::tests {
 			       document.find( "Fullgame" ) == std::string::npos;
 		}
 
+		// #584: each click action gets its kind of sound, and the first in
+		// precedence plays when several were asked for.
+		bool test_ui_sound_picks( ) {
+			const bool picks = click_sound( "back()", false, false ) == ui_sound_t::back && click_sound( "action('close')", false, false ) == ui_sound_t::back &&
+			                   click_sound( "cancel_reset()", false, false ) == ui_sound_t::back && click_sound( "leave()", false, false ) == ui_sound_t::back &&
+			                   click_sound( "step(row.id, 1)", false, false ) == ui_sound_t::step && click_sound( "map_step(-1)", false, false ) == ui_sound_t::step &&
+			                   click_sound( "speed(1)", false, false ) == ui_sound_t::step && click_sound( "select(3)", false, false ) == ui_sound_t::click &&
+			                   click_sound( "backup()", false, false ) == ui_sound_t::click && click_sound( nullptr, false, false ) == ui_sound_t::click &&
+			                   click_sound( "option_step(option.index, 1)", true, false ) == ui_sound_t::toggle_on &&
+			                   click_sound( "toggle(row.id)", true, true ) == ui_sound_t::toggle_off;
+			bool files = true;
+			for( std::size_t index = 0; index < ui_sound_count; ++index ) {
+				const std::string file = ui_sound_file( static_cast< ui_sound_t >( index ) );
+				files                  = files && file.rfind( "ui/", 0 ) == 0 && file.size( ) > 7 && file.compare( file.size( ) - 4, 4, ".wav" ) == 0 &&
+				        ui_sound_name( static_cast< ui_sound_t >( index ) )[ 0 ] != '\0';
+			}
+			ui_sound_t first{ };
+			const bool order = !first_sound( 0, first ) && first_sound( ( 1u << static_cast< int >( ui_sound_t::hover ) ) | ( 1u << static_cast< int >( ui_sound_t::click ) ), first ) &&
+			                   first == ui_sound_t::click;
+			return picks && files && order;
+		}
+
+		// #584: hovers are spaced out, a screen's sound needs a press just
+		// before and no other sound just before, one sound plays a frame, and
+		// off or at volume 0 nothing plays.
+		bool test_ui_sound_requests( ) {
+			struct played_t {
+				std::size_t m_count;
+				ui_sound_t  m_sound;
+				float       m_volume;
+			} played{ };
+			UiSounds sounds;
+			sounds.set_player(
+			    []( void* context, ui_sound_t sound, const char*, float volume ) {
+				    auto& record = *static_cast< played_t* >( context );
+				    ++record.m_count;
+				    record.m_sound  = sound;
+				    record.m_volume = volume;
+			    },
+			    &played );
+			const auto plays = [ & ]( ui_sound_t sound ) {
+				const std::size_t before = played.m_count;
+				sounds.play_pending( );
+				return played.m_count == before + 1 && played.m_sound == sound;
+			};
+			const auto silent = [ & ]( ) {
+				const std::size_t before = played.m_count;
+				sounds.play_pending( );
+				return played.m_count == before;
+			};
+
+			sounds.request( ui_sound_t::hover, 1.0 );
+			const bool hover = plays( ui_sound_t::hover );
+			sounds.request( ui_sound_t::hover, 1.05 );
+			const bool hover_spaced = silent( );
+			sounds.request( ui_sound_t::hover, 1.2 );
+			const bool hover_again = plays( ui_sound_t::hover );
+
+			sounds.request( ui_sound_t::open, 2.0 );
+			const bool open_unpressed = silent( );
+			sounds.note_press( 3.0 );
+			sounds.request( ui_sound_t::open, 3.1 );
+			const bool open_pressed = plays( ui_sound_t::open );
+			sounds.note_press( 4.0 );
+			sounds.request( ui_sound_t::click, 4.0 );
+			const bool click = plays( ui_sound_t::click );
+			sounds.request( ui_sound_t::close, 4.1 );
+			const bool close_after_click = silent( );
+
+			sounds.request( ui_sound_t::hover, 6.0 );
+			sounds.request( ui_sound_t::toggle_on, 6.0 );
+			const bool one_a_frame = plays( ui_sound_t::toggle_on ) && silent( );
+
+			sounds.set_volume( 2.0f );
+			sounds.request( ui_sound_t::back, 7.0 );
+			const bool clamped = plays( ui_sound_t::back ) && played.m_volume == 1.0f;
+			sounds.set_volume( 0.0f );
+			sounds.request( ui_sound_t::back, 8.0 );
+			const bool muted = silent( );
+			sounds.set_volume( 0.5f );
+			sounds.set_enabled( false );
+			sounds.request( ui_sound_t::error, 9.0 );
+			const bool off = silent( );
+			sounds.set_enabled( true );
+			sounds.request( ui_sound_t::success, 10.0 );
+			const bool on = plays( ui_sound_t::success ) && played.m_volume == 0.5f;
+
+			return hover && hover_spaced && hover_again && open_unpressed && open_pressed && click && close_after_click && one_a_frame && clamped && muted && off && on;
+		}
+
+		// #584: Settings > Audio's two rows are client settings the Settings
+		// list leaves to the Audio page, served and set by their command names.
+		bool test_menu_sound_settings( ) {
+			Config               config;
+			UiSounds             sounds;
+			settings::MenuSounds menu_sounds;
+			if( !menu_sounds.install( config, sounds ) )
+				return false;
+
+			float      value{ };
+			const bool defaults = sounds.enabled( ) && sounds.volume( ) == settings::MenuSounds::default_volume &&
+			                      menu_sounds.value( settings::MenuSounds::enabled_command, value ) && value == 1.0f;
+			const bool off = menu_sounds.set( settings::MenuSounds::enabled_command, "0" ) && !sounds.enabled( ) &&
+			                 menu_sounds.value( settings::MenuSounds::enabled_command, value ) && value == 0.0f;
+			const bool volume = menu_sounds.set( settings::MenuSounds::volume_command, "1.5" ) && sounds.volume( ) == 1.0f &&
+			                    menu_sounds.set( settings::MenuSounds::volume_command, "0.25" ) && menu_sounds.value( settings::MenuSounds::volume_command, value ) && value == 0.25f;
+			const bool            refused  = !menu_sounds.set( settings::MenuSounds::volume_command, "loud" ) && !menu_sounds.set( "volume", "1" ) && !menu_sounds.value( "volume", value );
+			const setting_info_t* info     = config.info( config.find( settings::MenuSounds::enabled_setting ) );
+			const bool            unlisted = info && !settings::SettingsModel::listed( *info );
+			menu_sounds.remove( );
+			const bool removed = !menu_sounds.value( settings::MenuSounds::enabled_command, value );
+
+			return defaults && off && volume && refused && unlisted && removed;
+		}
+
 		// #384: Settings > About shows the client's version and folder, joins
 		// the navigation once even when installed again, and its document
 		// binds both.
@@ -2272,6 +2389,9 @@ namespace p2sr::tests {
 		    { "settings no profiles", test_settings_no_profiles },
 		    { "settings subsections", test_settings_subsections },
 		    { "settings about", test_settings_about },
+		    { "ui sound picks", test_ui_sound_picks },
+		    { "ui sound requests", test_ui_sound_requests },
+		    { "settings menu sounds", test_menu_sound_settings },
 		    { "settings steps", test_settings_steps },
 		    { "display formats", test_display_formats },
 		    { "menu view", test_menu_view },

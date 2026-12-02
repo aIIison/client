@@ -8,4 +8,5 @@
 #include "interfaces/materials.h"
 #include "interfaces/server.h"
 #include "interfaces/shadow.h"
+#include "interfaces/sound.h"
 #include "interfaces/vgui.h"

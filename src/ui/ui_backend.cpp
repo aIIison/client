@@ -390,7 +390,8 @@ namespace p2sr {
 					model.m_lists.clear( );
 				return false;
 			}
-			m_rml_started    = true;
+			m_rml_started = true;
+			m_sounds.listen( m_context );
 			m_toast_document = m_context->LoadDocumentFromMemory( toast_rml, "toasts.rml" );
 			if( m_toast_document )
 				m_toast_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
@@ -665,6 +666,7 @@ namespace p2sr {
 		screen.m_document->Show( );
 		screen.m_open     = true;
 		m_backdrop_wanted = true;
+		m_sounds.request( ui_sound_t::open, ui_clock( ) );
 
 		const Rml::String group = screen.m_document->GetAttribute< Rml::String >( "screen-group", "" );
 		bool              swap{ };
@@ -695,6 +697,7 @@ namespace p2sr {
 	void UiBackend::hide_screen( screen_t& screen ) {
 		screen.m_document->Hide( );
 		screen.m_open = false;
+		m_sounds.request( ui_sound_t::close, ui_clock( ) );
 		screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
 		screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Visible ) );
 		start_fade( screen, 0.0f );
@@ -1282,6 +1285,7 @@ namespace p2sr {
 				model.m_held.fetch_sub( 1, std::memory_order_release );
 			m_events.pop( );
 		}
+		m_sounds.play_pending( );
 
 		return ran;
 	}
@@ -1316,6 +1320,9 @@ namespace p2sr {
 	}
 
 	bool UiBackend::push_input( const os::input_event_t& event ) noexcept {
+		// a screen opening or closing right after a press sounds (#584).
+		if( event.m_kind == os::input_kind_t::key_down || event.m_kind == os::input_kind_t::mouse_down )
+			m_sounds.note_press( ui_clock( ) );
 		const bool wanted = wants_input( );
 		// with a screen open the shortcut waits for the frame, after any key capture.
 		if( !wanted && deliver_shortcut( event ) )
@@ -1711,7 +1718,11 @@ namespace p2sr {
 		if( !container )
 			return;
 
-		const int     index = kind >= 0 && kind < 4 ? kind : 0;
+		const int index = kind >= 0 && kind < 4 ? kind : 0;
+		if( index == static_cast< int >( p2sr::toast_t::success ) )
+			m_sounds.request( ui_sound_t::success, ui_clock( ) );
+		else if( index == static_cast< int >( p2sr::toast_t::error ) )
+			m_sounds.request( ui_sound_t::error, ui_clock( ) );
 		Rml::Element* toast = container->AppendChild( m_toast_document->CreateElement( "div" ) );
 		toast->SetClassNames( toast_classes[ index ] );
 		Rml::Element* mark = toast->AppendChild( m_toast_document->CreateElement( "span" ) );
