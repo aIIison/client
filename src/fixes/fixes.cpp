@@ -148,7 +148,7 @@ namespace p2sr {
 		// the challenge mode timer panel's draw test (#492, Linux #514).
 		require( m_stock_cm_timer.install( m_modules ), game::portal2_fixes_signatures( ).cm_stats_should_draw
 		                                                    ? "stock_cm_timer: the challenge mode timer panel's draw test wasn't found on this build; the panel shows as the game has it"
-		                                                    : "stock_cm_timer: not ported to this OS yet (#514); the game's challenge mode timer panel shows as the game has it" );
+		                                                    : "stock_cm_timer: not ported to this OS yet; the game's challenge mode timer panel shows as the game has it" );
 		// the portal gun's three (#546, Linux #552).
 		const game::fixes_signatures_t& ported = game::portal2_fixes_signatures( );
 		require( m_viewmodel_sway.install( m_modules ), ported.view_model_lag ? "no_weapon_sway: the view model's lag function wasn't found on this build; the portal gun sways as the game has it"

@@ -1160,8 +1160,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// #492: the signature against client.dll build 23973718
-		// (docs/re/cm_hud.md; Linux has none yet, #514). The row is off by
+		// #492: the signature against client.dll build 23973718 and, #514,
+		// client.so (docs/re/cm_hud.md). The row is off by
 		// default, allowed in runs, served by Fixes and listed under Timer;
 		// switching it in the settings reaches the client, and the hooked
 		// test keeps the game's yes only while it is on.
@@ -1170,7 +1170,11 @@ namespace p2sr::tests {
 			// CHUDChallengeStats::ShouldDraw, 0x103b1b40, whole.
 			static constexpr std::uint8_t should_draw[]{ 0x56, 0x8b, 0xf1, 0xe8, 0x68, 0xfe, 0xff, 0xff, 0x84, 0xc0, 0x74, 0x08,
 			                                             0x8b, 0xce, 0x5e, 0xe9, 0x5c, 0xea, 0xd7, 0xff, 0x32, 0xc0, 0x5e, 0xc3 };
-			if( game.cm_stats_should_draw && !matches_recorded( game.cm_stats_should_draw, should_draw, sizeof( should_draw ) ) )
+			// client.so: CHUDChallengeStats::ShouldDraw at 0xd26100 and the 4
+			// bytes after it.
+			static constexpr std::uint8_t linux_should_draw[]{ 0x53, 0x83, 0xec, 0x14, 0x8b, 0x5c, 0x24, 0x1c, 0x53, 0xe8, 0x12, 0xfa, 0xff, 0xff, 0x83, 0xc4, 0x10, 0x84, 0xc0, 0x75, 0x0b, 0x83, 0xc4, 0x08, 0x31, 0xc0, 0x5b, 0xc3, 0x8d, 0x74, 0x26, 0x00, 0x89, 0x5c, 0x24, 0x10, 0x83, 0xc4, 0x08, 0x5b, 0xe9, 0xd3, 0x3e, 0xdf, 0xff, 0x66, 0x90, 0x90, 0xb8 };
+			if( matches_recorded( game.cm_stats_should_draw, should_draw, sizeof( should_draw ) ) ==
+			    matches_recorded( game.cm_stats_should_draw, linux_should_draw, sizeof( linux_should_draw ) ) )
 				return false;
 
 			const auto  index = static_cast< std::size_t >( feature_t::stock_cm_timer );
