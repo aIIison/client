@@ -80,6 +80,14 @@ namespace p2sr::fullgame {
 		return { save ? nullptr : category.m_first_map, save, category.m_session };
 	}
 
+	bool load_line( const char* save, char* out, std::size_t size ) noexcept {
+		if( !save || !save[ 0 ] || !out || size == 0 || std::strpbrk( save, ";\"\r\n" ) )
+			return false;
+
+		const int written = std::snprintf( out, size, "sv_bonus_challenge 0; load %s", save );
+		return written > 0 && static_cast< std::size_t >( written ) < size;
+	}
+
 	void store_category( const category_t& category, char* out, std::size_t size, const chapter_setup_t& setup ) noexcept {
 		if( out && size > 0 )
 			std::snprintf( out, size, "fullgame:%s%s%s", category.m_id, setup.m_betsrighter ? "_bets" : "", setup.m_fly ? "_fly" : "" );

@@ -29,6 +29,13 @@ through Steam when its arguments are only switches, as Windows already did, and 
 that both direct starts add `-vulkan`. README, CONTRIBUTING, `docs/plan.md`, `docs/releasing.md`,
 the player guide and the release notes no longer mention a launch option.
 
+### 2026-12-02 · maintainer · The pause menu restarts the whole run in fullgame and chapter runs
+**Decision:** out of challenge mode, in a fullgame or chapter run, the pause menu offers Restart run
+in place of Restart chamber, and it starts the entire run again.
+**Means:** the pause menu's Restart follows the restart key's plan (#400): "Restart run" for a
+fullgame or chapter run, "Restart chamber" in a challenge mode chamber, and where the key can't act
+the entry is off and says why.
+
 ### 2026-12-02 · maintainer · The pause menu's chamber selector gets the CM browser's sidebar
 **Decision:** Select chamber in the pause menu shows, next to its chamber list, the same panel the
 challenge mode browser shows for the highlighted chamber: its numbers, attempts, PB history,

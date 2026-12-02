@@ -86,9 +86,37 @@ namespace p2sr::pause {
 		                                                              : "Single player";
 		copy_text( view.m_detail, detail );
 		view.m_can_restart = state.m_map[ 0 ] && state.m_challenge_mode && !state.m_demo_playback && state.m_coop_role != coop_role_t::guest;
-		view.m_select      = chamber_select( state );
-		view.m_can_select  = state.m_map[ 0 ] && ( view.m_select == chamber_select_t::single_player || view.m_select == chamber_select_t::coop_host );
+		copy_text( view.m_restart_note, view.m_can_restart ? "A new attempt, like the restart key" : "Only in a challenge mode chamber" );
+		view.m_select     = chamber_select( state );
+		view.m_can_select = state.m_map[ 0 ] && ( view.m_select == chamber_select_t::single_player || view.m_select == chamber_select_t::coop_host );
 		copy_text( view.m_select_note, select_note( view.m_select, state.m_challenge_mode ) );
+	}
+
+	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view ) {
+		using restart::reset_kind_t;
+		view.m_restart_run = plan.m_kind == reset_kind_t::load_save || plan.m_kind == reset_kind_t::start_map || plan.m_kind == reset_kind_t::coop_map;
+		if( state.m_demo_playback ) {
+			view.m_can_restart = false;
+			copy_text( view.m_restart_note, "Not while a demo plays" );
+			return;
+		}
+		view.m_can_restart = plan.m_kind != reset_kind_t::unavailable;
+		if( view.m_restart_run ) {
+			copy_text( view.m_restart_note, "The whole run again from its start" );
+			return;
+		}
+		if( view.m_can_restart ) {
+			copy_text( view.m_restart_note, "A new attempt, like the restart key" );
+			return;
+		}
+		// the plan's reason is a console line: "[p2sr] restart: why".
+		constexpr const char prefix[]{ "[p2sr] restart: " };
+		const char*          why = plan.m_why ? plan.m_why : "";
+		if( std::strncmp( why, prefix, sizeof( prefix ) - 1 ) == 0 )
+			why += sizeof( prefix ) - 1;
+		copy_text( view.m_restart_note, why );
+		if( view.m_restart_note[ 0 ] >= 'a' && view.m_restart_note[ 0 ] <= 'z' )
+			view.m_restart_note[ 0 ] = static_cast< char >( view.m_restart_note[ 0 ] - 'a' + 'A' );
 	}
 
 	PauseScreen::~PauseScreen( ) {
@@ -112,6 +140,8 @@ namespace p2sr::pause {
 		bool bound = ui.bind_integer( m_model, "focus", &m_focus ) && ui.bind_integer( m_model, "mode", &m_mode ) && m_badge.bind( ui, m_model ) &&
 		             ui.bind_text( m_model, "map", m_view.m_map, sizeof( m_view.m_map ) ) &&
 		             ui.bind_text( m_model, "detail", m_view.m_detail, sizeof( m_view.m_detail ) ) && ui.bind_toggle( m_model, "can_restart", &m_view.m_can_restart ) &&
+		             ui.bind_toggle( m_model, "restart_run", &m_view.m_restart_run ) &&
+		             ui.bind_text( m_model, "restart_note", m_view.m_restart_note, sizeof( m_view.m_restart_note ) ) &&
 		             ui.bind_toggle( m_model, "can_select", &m_view.m_can_select ) && ui.bind_text( m_model, "select_note", m_view.m_select_note, sizeof( m_view.m_select_note ) ) &&
 		             ui.bind_toggle( m_model, "picking", &m_picking ) && ui.bind_integer( m_model, "chapter", &m_chapter ) && ui.bind_integer( m_model, "picked", &m_picked ) &&
 		             ui.bind_text( m_model, "chapter_title", m_chapter_title, sizeof( m_chapter_title ) ) &&
@@ -193,9 +223,11 @@ namespace p2sr::pause {
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
-		if( m_sources.m_state )
+		if( m_sources.m_state ) {
 			build_view( *m_sources.m_state, m_view );
-		else
+			if( m_sources.m_actions.m_restart_plan )
+				apply_restart_plan( *m_sources.m_state, m_sources.m_actions.m_restart_plan( m_sources.m_actions.m_context ), m_view );
+		} else
 			m_view = { };
 		// without the store or the client's load there is nothing to pick from.
 		if( m_view.m_can_select && ( !m_sources.m_store || !m_sources.m_actions.m_load_chamber ) ) {
@@ -432,12 +464,12 @@ namespace p2sr::pause {
 			break;
 		case entry_t::restart:
 			if( !m_view.m_can_restart ) {
-				notice( "Restart works in a challenge mode chamber" );
+				notice( m_view.m_restart_note );
 				break;
 			}
 			close( );
 			if( !actions.m_restart || !actions.m_restart( context ) )
-				notice( "The chamber couldn't restart" );
+				notice( m_view.m_restart_run ? "The run couldn't restart" : "The chamber couldn't restart" );
 			break;
 		case entry_t::select_chamber:
 			if( !m_view.m_can_select ) {
