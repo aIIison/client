@@ -125,7 +125,7 @@ namespace p2sr::fullgame {
 	}
 
 	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const save_t& save,
-	                      menu_view_t& view ) {
+	                      menu_view_t& view, bool bets, bool fly ) {
 		view            = { };
 		view.m_category = -1;
 		view.m_group    = static_cast< std::int32_t >( category_group( current ) );
@@ -136,7 +136,7 @@ namespace p2sr::fullgame {
 			row.m_index                = static_cast< std::int32_t >( index );
 			copy_text( row.m_name, category.m_name );
 
-			store_category( category, key, sizeof( key ) );
+			store_category( category, key, sizeof( key ), chapter_setup( category, bets, fly ) );
 			chamber_stats_t stats{ };
 			store.chamber( category.m_first_map, key, stats );
 			char pb[ 16 ]{ };
@@ -343,8 +343,15 @@ namespace p2sr::fullgame {
 
 	void FullgameScreen::refresh( ) {
 		const category_t& category = current( );
-		if( m_sources.m_store )
-			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_save, m_view );
+		if( m_sources.m_store ) {
+			// a chapter's PB is the one of the setups it starts with (#402).
+			const Config* config = m_sources.m_config;
+			const auto    on     = [ config ]( const char* name ) {
+                const setting_id_t setting = config ? config->find( name ) : invalid_setting;
+                return setting == invalid_setting || config->toggle( setting );
+			};
+			build_menu_view( *m_sources.m_store, category, experimental( ), start( ), m_found, m_save, m_view, on( betsrighter_setting ), on( fly_setting ) );
+		}
 		m_backdrop.select( category_picture_map( category ) );
 		publish( );
 	}
