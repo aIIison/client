@@ -17,6 +17,7 @@ namespace p2sr::game {
 			// 16 for the search paths, 44, 110 and 111 for the modpacks
 			// (docs/re/modpacks.md, #414).
 			signatures.file_system_module      = "filesystem_stdio.so";
+			signatures.steam_api_module        = "libsteam_api.so";
 			signatures.surface_module          = "vguimatsurface.so";
 			signatures.vgui_module             = "vgui2.so";
 			signatures.shader_api_module       = "shaderapivk.so";
@@ -130,6 +131,8 @@ namespace p2sr::game {
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.material_system_reload_files_slot = 131;
 			signatures.model_reload_command              = "r_flushlod";
+			// the material walk and ReportVarChanged (#519) aren't read on
+			// Linux yet (#527): a loaded texture that changed stays as it is.
 
 			// the sound reload (#471, docs/re/modpacks.md "Sounds"): engine.so
 			// keeps Windows' layouts (the channels, the sound table, the

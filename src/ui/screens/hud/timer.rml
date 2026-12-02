@@ -1,9 +1,17 @@
 <rml>
 <head>
 	<title>Timer</title>
-	<link type="text/template" href="../../theme/hud.rml"/>
-	<!-- the timer with pace and splits; the 'hud' data model is features/hud. -->
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<link type="text/rcss" href="hud_element.rcss"/>
+	<!-- the timer with pace and splits; the 'hud' data model is features/hud.
+	     its options (#500): chamber name, pace, comparison, the splits shown
+	     and the decimal places, which the model applies to the texts. -->
 	<style>
+		#hud-content {
+			display: flex;
+		}
+
 		/* the panel is at least the mockup's 320dp wide (280dp inside its
 		   padding) and wider for a long time: a fixed width would let the
 		   time spill over the delta instead of the panel growing away from
@@ -41,19 +49,21 @@
 		}
 	</style>
 </head>
-<body template="p2sr-hud" data-model="hud">
-	<div class="width-floor"/>
-	<div class="row spread"><span class="hud-title">{{ chamber }}</span><span class="badge" data-if="challenge_mode">CM</span></div>
-	<div class="row spread" style="align-items: baseline; gap: 16dp;"><span class="hud-time">{{ time }}</span><div class="deltas"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="hud-delta partner-delta" data-if="partner" data-class-ahead="partner_ahead" data-class-behind="partner_behind">Partner {{ partner_delta }}</span></div></div>
-	<span class="split-compare" data-if="comparison != ''">{{ comparison }}</span>
-	<div class="hud-divider" data-if="splits.size &gt; 0"/>
-	<div class="column" style="gap: 8dp;">
-		<div class="split" data-for="split : splits" data-class-current="split.current">
-			<span class="split-name">{{ split.name }}</span>
-			<span class="split-time">{{ split.time }}</span>
-			<div class="deltas">
-				<span class="split-delta" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
-				<span class="split-delta partner-delta" data-if="split.partner" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind">{{ split.partner_delta }}</span>
+<body data-model="hud">
+	<div id="hud-content" class="hud-panel hud-element" data-for="view : timer_view" data-class-bare="!view.panel" data-style-transform="'scale(' + view.scale + ')'" data-style-transform-origin="view.origin" data-style-opacity="view.opacity">
+		<div class="width-floor"/>
+		<div class="row spread swap" data-class-hidden="!view.chamber"><span class="hud-title">{{ chamber }}</span><span class="badge" data-if="challenge_mode">CM</span></div>
+		<div class="row spread" style="align-items: baseline; gap: 16dp;"><span class="hud-time">{{ time }}</span><div class="deltas swap" data-class-hidden="!view.pace"><span class="hud-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind">{{ delta }}</span><span class="hud-delta partner-delta" data-if="partner" data-class-ahead="partner_ahead" data-class-behind="partner_behind">Partner {{ partner_delta }}</span></div></div>
+		<span class="split-compare swap" data-if="comparison != ''" data-class-hidden="!view.comparison">{{ comparison }}</span>
+		<div class="hud-divider" data-if="splits.size &gt; 0"/>
+		<div class="column" style="gap: 8dp;" data-if="splits.size &gt; 0">
+			<div class="split" data-for="split : splits" data-class-current="split.current">
+				<span class="split-name">{{ split.name }}</span>
+				<span class="split-time">{{ split.time }}</span>
+				<div class="deltas">
+					<span class="split-delta" data-class-ahead="split.ahead" data-class-behind="split.behind" data-class-gold="split.gold">{{ split.delta }}</span>
+					<span class="split-delta partner-delta" data-if="split.partner" data-class-ahead="split.partner_ahead" data-class-behind="split.partner_behind">{{ split.partner_delta }}</span>
+				</div>
 			</div>
 		</div>
 	</div>

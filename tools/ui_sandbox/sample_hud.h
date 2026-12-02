@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // ui_sandbox --hud: the in-run HUD over a throwaway store holding a PB with
 // three splits, a session of a few finished and reset attempts, a running
@@ -48,8 +49,14 @@ namespace p2sr::sandbox {
 		// drops it at the top edge, selected, so the bar moves to the bottom;
 		// hidden hides the attempt element first, so it shows dimmed; nobar
 		// hides the info bar (H), leaving its hint. after start( ); it opens
-		// a few frames later.
+		// a few frames later. options selects the timer, or the element the
+		// last --hud-option set, so the options panel shows (#500).
 		bool edit( const std::string& state );
+
+		// --hud-option: element, option and value, three words each, set in
+		// every layout (#500).
+		// false for an element, option or value the HUD doesn't have.
+		bool set_options( const std::vector< std::string >& words );
 
 	private:
 		Ui&                    m_ui;
@@ -68,6 +75,7 @@ namespace p2sr::sandbox {
 		bool                   m_grow{ };
 		bool                   m_fullgame_run{ };  // --hud fullgame: the game's tick moves on
 		std::string            m_edit_state;
+		std::string            m_select{ "timer" };  // --hud-editor options: the element selected
 		game_state_t           m_state{ };
 		std::string            m_folder;
 		std::uint64_t          m_frame{ };

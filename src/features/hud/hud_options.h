@@ -1,0 +1,117 @@
+#pragma once
+
+#include "config.h"
+#include "hud_layout.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+// a HUD element's options (#500), set in the HUD layout editor and saved with
+// each layout: the common ones every element has (size, opacity, background)
+// and the element's own, which it declares as a small table of toggles,
+// choices and numbers. Every value is a whole number: a toggle 0 or 1, a
+// choice the index of its pick, a number itself. Pure functions on plain
+// data, so the tests cover them without a UI.
+namespace p2sr::hud {
+	enum class option_type_t : std::int32_t {
+		toggle,
+		choice,
+		number,
+	};
+
+	// one option an element offers. plain data with static storage: an
+	// element's table lives as long as the element.
+	struct option_t {
+		const char*             m_id;     // snake_case, saved with the layout ("splits")
+		const char*             m_label;  // sentence case, shown in the editor ("Splits shown")
+		option_type_t           m_type;
+		std::int32_t            m_default;  // toggle 0 or 1, choice index, number value
+		std::int32_t            m_minimum;  // number only
+		std::int32_t            m_maximum;  // number only
+		std::int32_t            m_step;     // number only: what - and + move it by, and the values it takes
+		const setting_choice_t* m_choices;  // choice only: ids saved, labels shown
+		std::size_t             m_choice_count;
+		const char*             m_unit;  // number only, after the value ("%", "u/s"); null for none
+	};
+
+	// an element's own options at most, and the choices one may offer (the
+	// editor shows them as one segmented control).
+	inline constexpr std::size_t max_element_options{ 12 };
+	inline constexpr std::size_t max_option_choices{ 4 };
+
+	// the common options, first in every element's values.
+	inline constexpr std::size_t option_size{ 0 };        // number, percent of the element's own size
+	inline constexpr std::size_t option_opacity{ 1 };     // number, percent
+	inline constexpr std::size_t option_background{ 2 };  // toggle, the panel behind the content
+	inline constexpr std::size_t common_option_count{ 3 };
+	inline constexpr std::size_t max_options{ common_option_count + max_element_options };
+
+	const option_t* common_options( ) noexcept;
+
+	// an element's values in one layout: the common options, then the
+	// element's own in its table's order.
+	using option_values_t = std::array< std::int32_t, max_options >;
+
+	// an element's whole table: the common options and its own.
+	struct option_table_t {
+		const option_t* m_options{ };  // the element's own; may be null for none
+		std::size_t     m_count{ };
+
+		std::size_t count( ) const noexcept {
+			return common_option_count + m_count;
+		}
+
+		// by index in the values: a common option, then the element's; null past the end.
+		const option_t* at( std::size_t index ) const noexcept;
+
+		// the index of the option with this id; count( ) for none.
+		std::size_t find( const char* id ) const noexcept;
+	};
+
+	// a table an element may declare: at most max_element_options, every id
+	// a snake_case identifier taken by no other option (the common ones
+	// included), every default valid, a choice with 1 to max_option_choices
+	// choices and a number with a step that reaches its default.
+	bool valid_options( const option_t* options, std::size_t count ) noexcept;
+
+	// whether a value is one the option takes.
+	bool valid_value( const option_t& option, std::int32_t value ) noexcept;
+
+	// every option at its default; past the table's end 0.
+	option_values_t default_values( const option_table_t& table ) noexcept;
+
+	// the value stepped by direction (-1 or +1): a number by its step within
+	// its range, a choice to the previous or next pick, a toggle switched.
+	// stays where it is at either end.
+	std::int32_t step_value( const option_t& option, std::int32_t value, std::int32_t direction ) noexcept;
+
+	// the values that differ from the defaults, as words after a layout's
+	// placement: " size=120 splits=5 decimals=1". a choice is saved by its
+	// id, so a table may reorder its choices; "" when all are defaults.
+	std::string format_options( const option_table_t& table, const option_values_t& values );
+
+	// the values in text written by format_options, the rest left at their
+	// defaults. a word for an option the table doesn't have (an older or
+	// newer client's) or with a value the option doesn't take is skipped.
+	option_values_t parse_options( const option_table_t& table, const char* text );
+
+	// one layout's setting for an element: its placement, then its options
+	// that aren't at their defaults: "1 top_right -0.025 0.044 size=120".
+	// parse_setting is false, and leaves both alone, for a placement it
+	// can't read; a setting from before the options (#500) reads as every
+	// option at its default.
+	std::string format_setting( const placement_t& placement, const option_table_t& table, const option_values_t& values );
+	bool        parse_setting( const char* text, const option_table_t& table, placement_t& placement, option_values_t& values );
+
+	// how the editor shows a value: "120%", "500 u/s", a choice's label, "On" or "Off".
+	void format_value( const option_t& option, std::int32_t value, char* buffer, std::size_t size ) noexcept;
+
+	// the common options as the client's documents bind them: the size as a
+	// scale (1 the element's own), the opacity from 0 to 1, and whether the
+	// panel shows.
+	float scale_of( const option_values_t& values ) noexcept;
+	float opacity_of( const option_values_t& values ) noexcept;
+	bool  panel_of( const option_values_t& values ) noexcept;
+}

@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <climits>
+#include <cstdint>
+#include <cstring>
 
 namespace p2sr {
 
@@ -19,6 +21,26 @@ namespace p2sr {
 		// holds filter, as mat_reloadmaterial does. no material name holds
 		// this, so it reloads none (docs/re/modpacks.md).
 		constexpr const char* no_material{ "|p2sr|" };
+
+		// a texture's name as the material system asks for it:
+		// "materials/<name>.vtf", the suffix spelled by its own format.
+		bool texture_file( const char* name ) noexcept {
+			constexpr const char  suffix[]{ ".vtf" };
+			constexpr std::size_t suffix_length{ sizeof( suffix ) - 1 };
+			const std::size_t     length = name ? std::strlen( name ) : 0;
+			return length >= suffix_length && std::memcmp( name + length - suffix_length, suffix, suffix_length ) == 0;
+		}
+	}
+
+	bool AssetMounts::ReloadGate::contains( void* gate, const char* name ) {
+		auto& self = *static_cast< ReloadGate* >( gate );
+		if( !self.m_contains || !self.m_contains( self.m_context, name ) )
+			return false;
+		if( !texture_file( name ) )
+			return true;
+
+		++( self.m_textures ? self.m_reloaded : self.m_skipped );
+		return self.m_textures;
 	}
 
 	bool AssetMounts::supported( const game::engine_signatures_t& signatures ) noexcept {
@@ -37,8 +59,18 @@ namespace p2sr {
 		m_remove_vpk_slot   = signatures.file_system_remove_vpk_file_slot;
 		m_finish_reads_slot = signatures.file_system_async_finish_all_slot;
 		m_reload_files_slot = signatures.material_system_reload_files_slot;
-		m_material_system   = material_system;
-		m_file_system       = file_system;
+		// all five or none: textures reload in place only where every
+		// material can be marked changed after them.
+		if( signatures.material_system_first_material_slot && signatures.material_system_next_material_slot && signatures.material_system_invalid_material_slot &&
+		    signatures.material_system_get_material_slot && signatures.material_report_var_changed_slot ) {
+			m_first_material_slot     = signatures.material_system_first_material_slot;
+			m_next_material_slot      = signatures.material_system_next_material_slot;
+			m_invalid_material_slot   = signatures.material_system_invalid_material_slot;
+			m_get_material_slot       = signatures.material_system_get_material_slot;
+			m_report_var_changed_slot = signatures.material_report_var_changed_slot;
+		}
+		m_material_system = material_system;
+		m_file_system     = file_system;
 		m_models.install( cvar, signatures );
 		m_sounds.install( engine, signatures );
 		return true;
@@ -53,8 +85,9 @@ namespace p2sr {
 		m_mounted.clear( );
 		m_models.remove( );
 		m_sounds.remove( );
-		m_file_system     = nullptr;
-		m_material_system = nullptr;
+		m_file_system             = nullptr;
+		m_material_system         = nullptr;
+		m_report_var_changed_slot = 0;
 	}
 
 	void AssetMounts::mount( const char* base ) {
@@ -90,12 +123,17 @@ namespace p2sr {
 		finish_reads( );
 	}
 
-	void AssetMounts::reload_files( contains_fn_t contains, void* context ) {
+	std::size_t AssetMounts::reload_files( contains_fn_t contains, void* context ) {
 		if( !m_material_system || !contains )
-			return;
+			return 0;
 
-		sdk::FileList list{ contains, context };
+		ReloadGate    gate{ contains, context, textures_reload( ) };
+		sdk::FileList list{ &ReloadGate::contains, &gate };
 		call_virtual< void, void* >( m_material_system, m_reload_files_slot, &list );
+		// after the textures, before anything draws again.
+		if( gate.reloaded( ) > 0 )
+			mark_materials( );
+		return gate.skipped( );
 	}
 
 	void AssetMounts::reload_all( ) {
@@ -103,7 +141,27 @@ namespace p2sr {
 			return;
 
 		m_material_system->ReloadMaterials( nullptr );
+		if( !textures_reload( ) )
+			return;
+
 		m_material_system->ReloadTextures( );
+		mark_materials( );
+	}
+
+	void AssetMounts::mark_materials( ) {
+		if( !m_material_system || !textures_reload( ) )
+			return;
+
+		// MaterialHandle_t is an unsigned short.
+		using handle_t         = std::uint16_t;
+		const handle_t invalid = call_virtual< handle_t >( m_material_system, m_invalid_material_slot );
+		for( handle_t handle = call_virtual< handle_t >( m_material_system, m_first_material_slot ); handle != invalid;
+		     handle          = call_virtual< handle_t, handle_t >( m_material_system, m_next_material_slot, handle ) ) {
+			void* material = call_virtual< void*, handle_t >( m_material_system, m_get_material_slot, handle );
+			// ReportVarChanged doesn't read which var: it only counts a change.
+			if( material )
+				call_virtual< void, void* >( material, m_report_var_changed_slot, nullptr );
+		}
 	}
 
 	bool AssetMounts::reload_models( ) {

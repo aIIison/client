@@ -251,7 +251,22 @@ namespace p2sr {
 		boards_sources.m_user_data   = m_user_data.c_str( );
 		require( feature_t::leaderboards, m_leaderboard.install( m_config, m_store, m_user_data.c_str( ) ) && m_boards.install( boards_sources ),
 		         "leaderboards unavailable: the board worker couldn't start or no room for its frame listener" );
-		// "you" on the boards is the Steam ID the game runs as, known once a map loads.
+		// "you" on the boards is the Steam ID the game runs as: the signed-in
+		// account from the Steam API as soon as the game initialised Steam,
+		// in the main menu (#495). the frame listener asks only until it
+		// knows, or until a map loads, where the level start's local player
+		// takes over for a game without the Steam API's answer.
+		struct steam_id_wait_t {
+			static void frame( void* client, const frame_event_t& event ) {
+				auto&               self     = *static_cast< Client* >( client );
+				const std::uint64_t steam_id = self.m_engine.steam_account_id( );
+				if( steam_id )
+					self.m_boards.set_steam_id( steam_id );
+				if( steam_id || event.m_state->m_map[ 0 ] )
+					self.m_events.remove_listener< frame_event_t >( &frame, client );
+			}
+		};
+		require( m_events.add_listener< frame_event_t >( &steam_id_wait_t::frame, this ), "the boards learn your Steam ID only once a map loads: no room for their frame listener" );
 		require( m_events.add_listener< level_start_event_t >(
 		             []( void* client, const level_start_event_t& ) {
 			             auto& self = *static_cast< Client* >( client );

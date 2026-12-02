@@ -24,6 +24,38 @@ Nothing restarts in the menu.
 the restart per mode (the Restart key in a chamber, `restart_level` in single player,
 `mp_restart_level` for a coop host, none for a coop guest), the Modpacks page's "What Reload does"
 and the guide's modpacks section say so, and `tests/game/modpacks.ps1` checks the restart.
+
+### 2026-12-02 · maintainer · The desktop icon gets a background; the menu logo doesn't change
+**Decision:** the client's desktop icon must read on light desktops too, so it gets a background,
+while the logo shown in the client's own menus stays as it is.
+**Means:** the desktop and taskbar icons (`res/p2sr.ico`, `res/p2sr.png` for the Linux menu entry,
+the game window's icon in `src/os/app_icon.h`) are the mark on a rounded dark tile, built by
+`scripts/make_icons.py` from the bare mark (`res/p2sr_mark.png`). The menus keep
+`src/ui/theme/icons/p2sr.tga`.
+
+### 2026-12-02 · maintainer · The boards know the player from the main menu on
+**Decision:** the client reads the player's Steam ID from the Steam API when the game starts,
+instead of waiting for the first map, so the boards' profile is set in the main menu. The local
+player's info stays the fallback, and a missing Steam API never crashes the game.
+**Means:** [#495](https://github.com/aIIison/client/issues/495): `src/engine/steam_user.*` calls
+steam_api's flat exports `SteamAPI_SteamUser_v021` and `SteamAPI_ISteamUser_GetSteamID` (the
+shipped `steam_api.dll` has no plain `SteamUser` export; the flat getter also sidesteps the
+compilers' different `CSteamID` return conventions). `docs/re/steam_user.md` has the evidence.
+
+### 2026-12-02 · maintainer · Every HUD element is customizable in the HUD editor
+**Decision:** the HUD editor sets more than where an element sits and whether it shows. Every
+element has a size, an opacity and a background switch, and each element declares a short list of
+its own options (switches, choices and numbers) that the editor shows for the selected element. The
+options are saved with each layout. The coming position, angles, velocity and performance elements
+use the same mechanism, and the public mod API stays as it is for now.
+**Means:** [#500](https://github.com/aIIison/client/issues/500): `features/hud/hud_options.h` holds
+the option table and the setting format (a layout's setting keeps its placement and then only the
+options that differ from their defaults); the timer, status chips, inputs, speed and attempt
+elements declare their options; the editor's options panel edits them. A mod's element (and the
+fullgame timer) get the common options once the UI can style a document it doesn't own, proposed
+as contract [#512](https://github.com/aIIison/client/issues/512). The player guide's HUD page lists
+the options.
+
 ### 2026-12-02 · maintainer (review of #513) · Render scale and Intensity aren't approved for runs
 **Decision:** verifiers haven't approved Render scale or Intensity, and Render scale only works
 because the client lifts `mat_viewportscale`'s cheat flag. Render scale below 100% and Intensity

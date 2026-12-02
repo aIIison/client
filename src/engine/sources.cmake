@@ -27,4 +27,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/scene_depth.cpp
   src/engine/signatures_windows.cpp
   src/engine/signatures_linux.cpp
+  src/engine/steam_user.cpp
 )

@@ -19,6 +19,7 @@ namespace p2sr::game {
 			signatures.vstdlib_module          = "vstdlib.dll";
 			signatures.tier0_module            = "tier0.dll";
 			signatures.file_system_module      = "filesystem_stdio.dll";
+			signatures.steam_api_module        = "steam_api.dll";
 			signatures.con_color_msg_export    = "?ConColorMsg@@YAXABVColor@@PBDZZ";
 			signatures.client_path             = "portal2/bin/client.dll";
 			signatures.dxvk_device             = "53 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE 89 1D ? ? ? ? E8 ? ? ? ? 8B 55 08";
@@ -104,6 +105,12 @@ namespace p2sr::game {
 			signatures.file_system_remove_vpk_file_slot  = 111;
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.material_system_reload_files_slot = 131;
+			// a texture's handles, docs/re/modpacks.md.
+			signatures.material_system_first_material_slot   = 84;
+			signatures.material_system_next_material_slot    = 85;
+			signatures.material_system_invalid_material_slot = 86;
+			signatures.material_system_get_material_slot     = 87;
+			signatures.material_report_var_changed_slot      = 87;
 			// the model reload, docs/re/modpacks.md "Models".
 			signatures.model_reload_command = "r_flushlod";
 			// the sound reload, docs/re/modpacks.md "Sounds".

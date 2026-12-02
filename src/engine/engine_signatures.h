@@ -24,6 +24,9 @@ namespace p2sr::game {
 		const char* vstdlib_module{ };
 		const char* tier0_module{ };
 		const char* file_system_module{ };
+		// the Steam API: the signed-in account's id through its flat exports
+		// (docs/re/steam_user.md).
+		const char* steam_api_module{ };
 
 		// tier0's colored console print has C++ linkage, so its export name is
 		// the compiler's mangling of ConColorMsg( const Color&, const char*, ... ).
@@ -178,6 +181,21 @@ namespace p2sr::game {
 		std::size_t file_system_remove_vpk_file_slot{ };
 		std::size_t file_system_async_finish_all_slot{ };
 		std::size_t material_system_reload_files_slot{ };
+
+		// a texture reloaded in place gets new shader API handles when its
+		// size or format changed, and a material's shaders keep the old ones
+		// in the command buffers they built (#519, docs/re/modpacks.md "A
+		// texture's handles"). after a texture reloads, every material is
+		// marked changed, so its shaders build them again at its next draw:
+		// VMaterialSystem080's FirstMaterial, NextMaterial, InvalidMaterial
+		// and GetMaterial walk the materials, IMaterialInternal's
+		// ReportVarChanged marks one. 0: not known on this OS, and a changed
+		// texture isn't reloaded in place.
+		std::size_t material_system_first_material_slot{ };
+		std::size_t material_system_next_material_slot{ };
+		std::size_t material_system_invalid_material_slot{ };
+		std::size_t material_system_get_material_slot{ };
+		std::size_t material_report_var_changed_slot{ };
 
 		// modpack models (#415, docs/re/modpacks.md): the engine command whose
 		// callback reloads every loaded studio model from the file system

@@ -138,6 +138,7 @@ namespace p2sr {
 		if( !m_hooks_removed && client_loaded )
 			remove_hooks( );
 
+		m_steam_user.disconnect( );
 		if( m_instance == this )
 			m_instance = nullptr;
 		set_state( bridge_state_t::off );
@@ -251,6 +252,10 @@ namespace p2sr {
 		m_engine_client = m_interfaces.engine_client( );
 		if( !m_engine_client )
 			add_problem( "engine bridge: no engine client interface; level, frame and demo events and the key bindings are off" );
+
+		// the signed-in Steam account, for the boards from the main menu on.
+		if( !m_steam_user.connect( m_signatures ? m_signatures->steam_api_module : nullptr ) )
+			add_problem( "engine bridge: the Steam API's user exports weren't found; your Steam ID is known once a map loads" );
 
 		// the video config the game options read; a plain static in the
 		// material system, so finding it once is enough.
@@ -541,13 +546,22 @@ namespace p2sr {
 	// ClientCmd_Unrestricted queues the line, so commands like map run where
 	// the console would run them, not inside the frame hook that asked.
 	std::uint64_t EngineBridge::local_steam_id( ) const noexcept {
-		if( !m_engine_client || m_hooks_removed )
+		if( m_hooks_removed )
 			return 0;
-		alignas( 8 ) std::uint8_t info[ player_info_size ]{ };
-		const int                 local = m_engine_client->GetLocalPlayer( );
-		if( local <= 0 || !m_engine_client->GetPlayerInfo( local, info ) )
-			return 0;
-		return steam_id_from_player_info( info );
+		// Steam's answer first; the local player's info, which only exists in
+		// a map, when Steam has none.
+		return m_steam_user.steam_id_or(
+		    []( const void* context ) -> std::uint64_t {
+			    sdk::IVEngineClient* engine_client = static_cast< const EngineBridge* >( context )->m_engine_client;
+			    if( !engine_client )
+				    return 0;
+			    alignas( 8 ) std::uint8_t info[ player_info_size ]{ };
+			    const int                 local = engine_client->GetLocalPlayer( );
+			    if( local <= 0 || !engine_client->GetPlayerInfo( local, info ) )
+				    return 0;
+			    return steam_id_from_player_info( info );
+		    },
+		    this );
 	}
 
 	bool EngineBridge::play_demo( const char* path ) {

@@ -216,6 +216,14 @@ namespace p2sr::sandbox {
 		if( m_edit_state == "nobar" && m_frame == 6 )
 			m_editor.toggle_bar( );
 
+		// --hud-editor options: the element selected once it has a size.
+		if( m_edit_state == "options" && m_frame == 20 ) {
+			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
+				if( m_hud.registry( ).element( index )->m_id == m_select )
+					m_editor.select( static_cast< std::int32_t >( index ) );
+			}
+		}
+
 		// once the editor has sizes: the speed element taken by its middle
 		// and held 200 px up, 5 px right of the centre line, which it snaps
 		// to; or, for top, dropped at the top edge on the centre line.
@@ -238,6 +246,35 @@ namespace p2sr::sandbox {
 			m_editor.move( m_editor.screen_width( ) * 0.5f, item.m_height * 0.5f, true );
 			m_editor.release( m_editor.screen_width( ) * 0.5f, item.m_height * 0.5f, true );
 		}
+	}
+
+	bool SampleHud::set_options( const std::vector< std::string >& words ) {
+		hud::HudRegistry& registry = m_hud.registry( );
+		for( std::size_t word = 0; word + 2 < words.size( ); word += 3 ) {
+			std::size_t index = 0;
+			while( index < registry.count( ) && registry.element( index )->m_id != words[ word ] )
+				++index;
+
+			// read as the layout's setting would read it; a value the option
+			// doesn't take leaves it at its default.
+			const hud::option_table_t  table  = registry.options( index );
+			const std::size_t          option = table.find( words[ word + 1 ].c_str( ) );
+			const std::string          text   = words[ word + 1 ] + "=" + words[ word + 2 ];
+			const hud::option_values_t parsed = hud::parse_options( table, text.c_str( ) );
+			if( option == table.count( ) || !registry.styled( index ) )
+				return false;
+
+			// in every layout: the run picks its own a few frames in.
+			for( std::size_t layout = 0; layout < hud::layout_count; ++layout ) {
+				hud::option_values_t values = registry.values( index, static_cast< hud::layout_id_t >( layout ) );
+				values[ option ]            = parsed[ option ];
+				registry.set_values( index, static_cast< hud::layout_id_t >( layout ), values );
+			}
+
+			m_select = words[ word ];
+		}
+
+		return true;
 	}
 
 	bool SampleHud::edit( const std::string& state ) {

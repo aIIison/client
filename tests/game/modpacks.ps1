@@ -3,7 +3,8 @@
 # with a user data folder of the test's own holding a modpack "p2sr_test",
 # writes the modpack's files while the game runs (see the cfg) and checks
 # what p2sr_modpacks printed at each step: the modpack's two files reload
-# when it goes on, only the edited texture on Reload, a prop of the modpack's
+# when it goes on, only the edited texture on Reload, twice in a row in the map
+# loaded again with the modpack mounted, each colour showing (#519), a prop of the modpack's
 # model turns from the lab desk into the chamber sign on Reload (#415; both copied
 # out of the game's own pak01, which is only read), a loose sound mounts in the
 # running map at its length, a longer one written over it waits for leaving the
@@ -208,6 +209,7 @@ $longBeep = 8820
 
 $material = $null
 $edited = $false
+$editedAgain = $false
 $swapped = $false
 $sounded = $false
 $resounded = $false
@@ -230,8 +232,13 @@ try {
             Set-Content -LiteralPath $vmt -Encoding ascii -Value "`"UnlitGeneric`"`n{`n`t`"`$basetexture`" `"p2sr_test/solid`"`n}"
         }
         if (-not $edited -and ($lines -contains '[modpacks] edit')) {
-            [IO.File]::WriteAllBytes($texture, (New-SolidVtf 0 255 0))
+            [IO.File]::WriteAllBytes($texture, (New-SolidVtf 0 0 255))
             $edited = $true
+            Write-Host 'texture repainted blue'
+        }
+        if (-not $editedAgain -and ($lines -contains '[modpacks] edit again')) {
+            [IO.File]::WriteAllBytes($texture, (New-SolidVtf 0 255 0))
+            $editedAgain = $true
             Write-Host 'texture repainted green'
         }
         if (-not $swapped -and ($lines -contains '[modpacks] model swap')) {
@@ -315,7 +322,9 @@ $checks = [ordered]@{
     'edited: the page says the level restarted (#503)' = (Get-StepState 'edited') -match 'Restarted the level so every change shows\.'
     'a material was found under the crosshair' = $material -and $material -ne 'unknown'
     'on: the modpack is mounted and its 2 files reloaded' = (Get-StepState 'on') -match '1 mounted' -and (Get-StepState 'on') -match 'Reloaded 2 material and texture files'
-    'edited: only the repainted texture reloaded' = $edited -and (Get-StepState 'edited') -match 'Reloaded 1 material and texture file\.'
+    'edited twice in the map loaded with the modpack: only the repainted texture reloaded each time (#519)' = $edited -and $editedAgain -and
+        (Get-StepState 'reloaded map') -match '1 mounted' -and (Get-StepState 'edited') -match 'Reloaded 1 material and texture file\.' -and
+        (Get-StepState 'edited again') -match 'Reloaded 1 material and texture file\.'
     'model: the swapped model reloaded in the running map, its collision later' = $swapped -and (Get-StepState 'model swapped') -match 'Reloaded every loaded model: 4 model files changed\.' -and
         (Get-StepState 'model swapped') -match '1 collision file \(\.phy\) changes once'
     'unloaded in the running map: nothing mounted, both files and the model reloaded, the map plays on (#488)' = (Get-StepState 'unloaded') -match '0 mounted' -and
@@ -345,26 +354,36 @@ if ((Test-Path -LiteralPath $empty) -and (Test-Path -LiteralPath $desk) -and (Te
 Write-Host ('the prop covers {0:P1} of the patch around it; {1:P1} of that differs between the desk and the sign' -f $change.Footprint, $change.Changed)
 $checks['model: the prop in view changed from the desk to the chamber sign'] = $change.Footprint -gt 0.03 -and $change.Changed -gt 0.5
 
-# switched off in the map (#488): the modpack's green wall is gone again. The
-# share of the frame's pixels that are its green, sampled every 4 pixels.
-function Get-GreenShare([string]$Path) {
+# the share of a frame's pixels that are the modpack's pure green, or its
+# pure blue, sampled every 4 pixels.
+function Get-ColourShare([string]$Path, [switch]$Blue) {
     Add-Type -AssemblyName System.Drawing
     $image = [Drawing.Bitmap]::new($Path)
     try {
-        $green = 0; $total = 0
+        $hits = 0; $total = 0
         for ($y = 0; $y -lt $image.Height; $y += 4) {
             for ($x = 0; $x -lt $image.Width; $x += 4) {
                 $pixel = $image.GetPixel($x, $y)
                 ++$total
-                if ($pixel.G -gt 180 -and $pixel.R -lt 90 -and $pixel.B -lt 90) { ++$green }
+                $strong = if ($Blue) { $pixel.B } else { $pixel.G }
+                $other = if ($Blue) { $pixel.G } else { $pixel.B }
+                if ($strong -gt 180 -and $pixel.R -lt 90 -and $other -lt 90) { ++$hits }
             }
         }
-        return $green / [Math]::Max($total, 1)
+        return $hits / [Math]::Max($total, 1)
     } finally { $image.Dispose() }
 }
+# the two edits in the map loaded with the modpack (#519): blue, then green.
+$first = Join-Path $data 'logs/modpacks_edited_first.bmp'
+$blueFirst = if (Test-Path -LiteralPath $first) { Get-ColourShare $first -Blue } else { 0 }
+$greenSecond = if (Test-Path -LiteralPath $empty) { Get-ColourShare $empty } else { 0 }
+Write-Host ('the first edit''s blue covers {0:P1} of the frame, the second''s green {1:P1}' -f $blueFirst, $greenSecond)
+$checks['edited twice: the wall shows each new colour (#519)'] = $blueFirst -gt 0.005 -and $greenSecond -gt 0.005
+
+# switched off in the map (#488): the modpack's green wall is gone again.
 $unloaded = Join-Path $data 'logs/modpacks_unloaded.bmp'
-$greenBefore = if (Test-Path -LiteralPath $empty) { Get-GreenShare $empty } else { 0 }
-$greenAfter = if (Test-Path -LiteralPath $unloaded) { Get-GreenShare $unloaded } else { 1 }
+$greenBefore = if (Test-Path -LiteralPath $empty) { Get-ColourShare $empty } else { 0 }
+$greenAfter = if (Test-Path -LiteralPath $unloaded) { Get-ColourShare $unloaded } else { 1 }
 Write-Host ('the modpack''s green covers {0:P1} of the frame before switching it off, {1:P1} after' -f $greenBefore, $greenAfter)
 $checks['unloaded: the stock wall is back in the running map (#488)'] = $greenBefore -gt 0.005 -and $greenAfter -lt 0.001
 
