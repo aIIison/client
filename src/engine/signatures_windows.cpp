@@ -104,6 +104,12 @@ namespace p2sr::game {
 			signatures.file_system_remove_vpk_file_slot  = 111;
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.material_system_reload_files_slot = 131;
+			// a texture's handles, docs/re/modpacks.md.
+			signatures.material_system_first_material_slot   = 84;
+			signatures.material_system_next_material_slot    = 85;
+			signatures.material_system_invalid_material_slot = 86;
+			signatures.material_system_get_material_slot     = 87;
+			signatures.material_report_var_changed_slot      = 87;
 			// the model reload, docs/re/modpacks.md "Models".
 			signatures.model_reload_command = "r_flushlod";
 			// the sound reload, docs/re/modpacks.md "Sounds".
