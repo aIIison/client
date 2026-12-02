@@ -261,6 +261,15 @@ values are read once per frame and only the ones marked dirty are pushed.
   default; the UI keeps that point in place when the content or the screen changes size.
   `hud_element_size( id, width, height, screen_width, screen_height )` gives the content's and
   the screen's size in pixels, measured on frames drawn while a screen is open.
+- HUD element style (#512, appended): `set_hud_element_style( id, scale, opacity, panel )` gives
+  any element, whoever owns its document, the HUD editor's common options (#500): a scale (0.25
+  to 4, 1 the document's own size) about its anchor point, which stays put; an opacity (0 to 1)
+  multiplied into its show and hide fade; and `panel` false puts `.hud-bare` on its body, which
+  strips the background and border of its `.hud-panel` and `.tag.hud` and gives the text a
+  shadow. Changes tween in 0.12 s; an unchanged style costs nothing per frame (an opacity below
+  1 keeps the element drawn through its fade layer). `hud_element_size` reports the scaled size.
+  False for an id this `Ui` didn't add or a value out of range. `HudRegistry` applies it to every
+  element; the mod API doesn't change.
 - Theming (#126): `add_stylesheet( id, path )` applies an RCSS file after the client's theme
   to every document, screens, HUD elements and toasts, current and future; adding an id again
   replaces it and `remove_stylesheet( id )` restores the documents. `add_font( path )` loads a

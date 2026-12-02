@@ -9,7 +9,7 @@
 	     each chip. -->
 </head>
 <body data-model="hud">
-	<div class="row hud-element" style="gap: 8dp;" data-for="view : status_view" data-class-bare="!view.panel" data-style-transform="'scale(' + view.scale + ')'" data-style-transform-origin="view.origin" data-style-opacity="view.opacity">
+	<div class="row" style="gap: 8dp;" data-for="view : status_view">
 		<div class="tag hud swap" data-class-hidden="!view.badge" data-class-accent="status_ok"><img src="../../theme/icons/check.tga" data-if="status_ok"/>{{ status }}</div>
 		<div class="tag hud swap" data-if="recording" data-class-hidden="!view.recording"><span class="dot recording"/>Recording demo</div>
 	</div>

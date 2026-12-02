@@ -4,6 +4,7 @@
 #include "events.h"
 #include "hud.h"
 #include "hud_layout.h"
+#include "screen_fade.h"
 #include "ui.h"
 
 #include <array>
@@ -249,7 +250,9 @@ namespace p2sr::hud {
 		void  describe_options( );
 		void  show_element( std::size_t index );
 		void  commit( std::size_t index, const box_t& box );
+		void  resize( std::size_t index, float scale_before );
 		box_t item_box( std::size_t index ) const noexcept;
+		box_t target_box( std::size_t index ) const noexcept;
 
 		static void on_frame( void* context, const frame_event_t& event );
 
@@ -275,6 +278,19 @@ namespace p2sr::hud {
 		float        m_grab_x{ };
 		float        m_grab_y{ };
 		layout_t     m_live{ };
+
+		// each frame's size as shown: a new one tweens from the shown size
+		// in the time and easing the element's scale does (screen_fade.h),
+		// so the frame stays on the element. width and height as the fade's
+		// values, and the size the UI measured last.
+		struct frame_size_t {
+			screen_fade_t m_width;
+			screen_fade_t m_height;
+			float         m_measured_width;
+			float         m_measured_height;
+		};
+
+		std::array< frame_size_t, max_items > m_sizes{ };
 
 		// bound values.
 		std::array< editor_item_t, max_items >     m_items{ };

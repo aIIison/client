@@ -125,6 +125,7 @@ namespace p2sr {
 			remove_stylesheet,
 			add_font,
 			hud_anchor,
+			hud_style,  // set_hud_element_style (#512)
 			probe,
 			release_image,  // the texture of a picture ui_images.h dropped (#314)
 		};
@@ -145,9 +146,9 @@ namespace p2sr {
 		void*         m_pointer{ };
 		std::size_t   m_capacity{ };
 		ui_event_fn_t m_event{ };
-		std::int32_t  m_value{ };  // toast kind, visibility, add_font's fallback
-		float         m_x{ };
-		float         m_y{ };
+		std::int32_t  m_value{ };  // toast kind, visibility, add_font's fallback, a HUD style's panel
+		float         m_x{ };      // a position or anchor; a HUD style's scale
+		float         m_y{ };      // a position or anchor; a HUD style's opacity
 
 		// bind_list: the row layout, the row size and the live row count.
 		std::vector< field_t > m_fields;
@@ -367,8 +368,22 @@ namespace p2sr {
 
 			// set_hud_element_visible fades it in and out (#336), as a
 			// screen fades; a hidden one stays drawn until it has faded.
+			// m_fading (counted in m_hud_fading) also covers its style's
+			// scale and opacity tweening.
 			screen_fade_t m_fade{ };
 			bool          m_fading{ };
+
+			// set_hud_element_style (#512): the scale it is drawn at about its
+			// anchor point and its opacity, tweened from the last ones and
+			// settled at 1 when added, and whether its panel shows (the body
+			// has .hud-bare without). the fade filter stays on while the
+			// opacity is below 1 (m_filtered), and the transform while the
+			// scale isn't 1 (m_scaled); otherwise neither costs anything.
+			screen_fade_t m_scale{ };
+			screen_fade_t m_opacity{ };
+			bool          m_panel{ true };
+			bool          m_filtered{ };
+			bool          m_scaled{ };
 		};
 
 		// one measured HUD element, published for hud_size( ).
@@ -414,7 +429,11 @@ namespace p2sr {
 		void        start_fade( screen_t& screen, float target );
 		void        end_fade( screen_t& screen );
 		void        show_hud( hud_t& element, bool visible );
+		void        style_hud( hud_t& element, float scale, float opacity, bool panel );
+		void        start_fade( hud_t& element, bool filter );
 		void        end_fade( hud_t& element );
+		void        filter_hud( hud_t& element, bool filter ) const;
+		void        scale_hud( hud_t& element ) const;
 		void        update_fades( );
 		float       fade_opacity( const void* document ) const noexcept;
 		void        place_hud( hud_t& element ) const;
