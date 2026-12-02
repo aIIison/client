@@ -15,6 +15,12 @@ is *Settings > Client > HUD > HUD*.
 | **Speed** | Your speed in u/s, with a meter, and the horizontal and vertical parts |
 | **Attempt** | The attempt number, session best, finished attempts, and resets by segment (challenge mode only) |
 | **Fullgame timer** | In a fullgame run: the category, the time and the last split against your PB |
+| **Position** | Where you are: X, Y and Z in world units |
+| **Angles** | Where you look: pitch and yaw (roll too, if you turn it on) in degrees |
+| **Velocity** | Your velocity along X, Y and Z in u/s; the Speed element shows its length |
+
+Position, Angles and Velocity are off at first. To add one, open the HUD editor, turn on **Show
+hidden**, select the element and turn on **Visible**.
 
 [Mods](mods.md) can add elements of their own; they show up in the editor too.
 
@@ -83,3 +89,5 @@ And each one has its own:
 | **Inputs** | **Movement keys** (W, A, S, D), **Jump**, **Duck**, **Mouse buttons** |
 | **Speed** | **Meter**, **Horizontal speed**, **Vertical speed**, **Meter full at** (the speed that fills the meter, 500 u/s by default) |
 | **Attempt** | **Attempt number**, **Session best**, **Finished**, **Resets**, **Reset segments** |
+| **Position**, **Velocity** | **X**, **Y**, **Z**, **Decimal places** (0 to 3, 2 by default), **Title**, **Axis labels**, **Layout** (**Column** or **Row**, all on one line) |
+| **Angles** | **Pitch**, **Yaw**, **Roll** (off by default), and the same **Decimal places**, **Title**, **Axis labels** and **Layout** |

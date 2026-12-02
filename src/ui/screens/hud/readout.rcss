@@ -1,10 +1,9 @@
 /* the readouts (#501): position, angles and velocity, an axis a row with
    its label and its value. The options (#500) pick the axes, the title, the
-   labels and the layout: a column (.readout) or one line (.readout.line).
-   The values are right-aligned in a fixed width, so a sign or another digit
-   never shifts the panel. */
+   labels and the layout: a column, or one line (.line). The values keep a
+   fixed width at least, so a sign or another digit doesn't shift the panel. */
 #hud-content {
-	min-width: 184dp;
+	min-width: 200dp;
 	padding: 14dp 18dp;
 	gap: 8dp;
 }
@@ -45,6 +44,14 @@
 	text-align: right;
 }
 
+/* on one line a label stays next to its value, and the axis keeps its
+   width at least, the room to spare ahead of the label. */
+.line .readout-axis {
+	justify-content: flex-end;
+	min-width: 96dp;
+	gap: 6dp;
+}
+
 .line .readout-value {
-	min-width: 76dp;
+	min-width: 0dp;
 }

@@ -77,13 +77,11 @@ namespace p2sr::hud {
 		constexpr option_t off( const char* id, const char* label ) noexcept {
 			return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr };
 		}
-		constexpr setting_choice_t readout_decimal_choices[]{ { "0", "0" }, { "1", "1" }, { "2", "2" }, { "3", "3" } };
 		constexpr setting_choice_t readout_layout_choices[]{ { "column", "Column" }, { "row", "Row" } };
-		constexpr option_t         readout_decimals{ "decimals", "Decimal places", option_type_t::choice, 2, 0, 0, 0, readout_decimal_choices, 4, nullptr };
+		constexpr option_t         readout_decimals{ "decimals", "Decimal places", option_type_t::number, 2, 0, static_cast< std::int32_t >( max_readout_decimals ), 1, nullptr, 0, nullptr };
 		constexpr option_t         readout_title{ on( "title", "Title" ) };
 		constexpr option_t         readout_labels{ on( "labels", "Axis labels" ) };
 		constexpr option_t         readout_layout{ "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr };
-		static_assert( sizeof( readout_decimal_choices ) / sizeof( readout_decimal_choices[ 0 ] ) == max_readout_decimals + 1, "a choice per decimal place" );
 
 		constexpr option_t position_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
 		constexpr option_t angles_options[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ), readout_decimals, readout_title, readout_labels, readout_layout };
@@ -125,9 +123,9 @@ namespace p2sr::hud {
 		    { { "attempt", "screens/hud/attempt.rml", "Attempt", -margin_x, -margin_y, true, anchor_t::bottom_right, chamber_only, attempt_options, size_of( attempt_options ) },
 		      { anchor_t::top_left, 0.825f, 0.7f } },
 		    // off until the player turns them on, stacked at the right edge's middle.
-		    { { "position", "screens/hud/position.rml", "Position", -margin_x, -0.13f, false, anchor_t::right, 0, position_options, size_of( position_options ) } },
+		    { { "position", "screens/hud/position.rml", "Position", -margin_x, -0.165f, false, anchor_t::right, 0, position_options, size_of( position_options ) } },
 		    { { "angles", "screens/hud/angles.rml", "Angles", -margin_x, 0.0f, false, anchor_t::right, 0, angles_options, size_of( angles_options ) } },
-		    { { "velocity", "screens/hud/velocity.rml", "Velocity", -margin_x, 0.13f, false, anchor_t::right, 0, velocity_options, size_of( velocity_options ) } },
+		    { { "velocity", "screens/hud/velocity.rml", "Velocity", -margin_x, 0.165f, false, anchor_t::right, 0, velocity_options, size_of( velocity_options ) } },
 		};
 		static_assert( sizeof( built_in ) / sizeof( built_in[ 0 ] ) == Hud::element_count, "one view per element" );
 		static_assert( first_readout + Hud::readout_count == Hud::element_count, "the readouts come last" );

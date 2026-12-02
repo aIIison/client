@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The HUD gets SAR's basic readouts, each one fully customizable
+**Decision:** the HUD offers the plain readouts runners know from SourceAutoRecord (the player's
+position, view angles and velocity) as client elements of their own, and the player can tune every
+part of each one. They start switched off, so the default HUD looks the same as before.
+**Means:** [#501](https://github.com/aIIison/client/issues/501): `position`, `angles` and
+`velocity` elements (`screens/hud/position.rml`, `angles.rml`, `velocity.rml`, sharing
+`readout.rcss`), hidden in every layout by default. Each has its axes, decimal places (0 to 3),
+a title, axis labels and a column or one-line layout as options; the numbers come from
+`features/hud/hud_readouts.h`, which formats an axis only while its element shows and only when
+the value reads differently at the shown precision. The player guide's HUD page lists them.
+
 ### 2026-12-02 · maintainer · The UI styles any HUD element (contract #512 approved)
 **Decision:** the maintainer approved adding `set_hud_element_style` to `ui/ui.h`, appended next to
 the anchor call. The UI scales an element about its anchor point, multiplies its opacity into the
