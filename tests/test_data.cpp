@@ -28,6 +28,20 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the first column of the first row of a query on the store's file,
+		// read beside the open store; -1 when it fails.
+		std::int64_t query_number( const std::string& path, const char* sql ) {
+			sqlite3*      database{ };
+			sqlite3_stmt* statement{ };
+			std::int64_t  value = -1;
+			if( sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READONLY, nullptr ) == SQLITE_OK && sqlite3_prepare_v2( database, sql, -1, &statement, nullptr ) == SQLITE_OK &&
+			    sqlite3_step( statement ) == SQLITE_ROW )
+				value = sqlite3_column_int64( statement, 0 );
+			sqlite3_finalize( statement );
+			sqlite3_close_v2( database );
+			return value;
+		}
+
 		// cached_response waits until every queued write has landed, which
 		// makes it the tests' barrier against the worker.
 		void flush( const Store& store ) {
@@ -623,6 +637,123 @@ namespace p2sr::tests {
 			return board && same && categories && slower && faster && ignored && cleared && closed && reopened;
 		}
 
+		// what the boards' import (#523) hands the store: the player's board
+		// PBs, their PB history and the golds of their board runs.
+		struct import_data_t {
+			board_pb_t   m_pbs[ 2 ];
+			pb_t         m_history[ 3 ];
+			board_gold_t m_golds[ 3 ];
+		};
+
+		import_data_t import_data( ) {
+			import_data_t data{ };
+			data.m_pbs[ 0 ] = { "sp_a2_column_blocker", 500, 3000 };
+			data.m_pbs[ 1 ] = { "sp_a1_intro1", 800, 2500 };
+			const char* const maps[]{ "sp_a2_column_blocker", "sp_a2_column_blocker", "sp_a1_intro1" };
+			const std::int32_t ticks[]{ 500, 520, 800 };
+			const std::int32_t previous[]{ 520, no_time, no_time };
+			const std::int64_t set_at[]{ 3000, 2000, 2500 };
+			for( std::size_t index = 0; index < 3; ++index ) {
+				pb_t& pb = data.m_history[ index ];
+				copy_text( pb.m_map, maps[ index ] );
+				copy_text( pb.m_category, "cm" );
+				pb.m_ticks          = ticks[ index ];
+				pb.m_previous_ticks = previous[ index ];
+				pb.m_set_at         = set_at[ index ];
+				pb.m_board          = true;
+			}
+			// a beats the local gold, b doesn't, c is new.
+			const char* const  names[]{ "a", "b", "c" };
+			const std::int32_t segments[]{ 80, 200, 50 };
+			for( std::size_t index = 0; index < 3; ++index ) {
+				copy_text( data.m_golds[ index ].m_map, "sp_a2_column_blocker" );
+				copy_text( data.m_golds[ index ].m_segment.m_name, names[ index ] );
+				data.m_golds[ index ].m_segment.m_ticks = segments[ index ];
+			}
+
+			return data;
+		}
+
+		void import( Store& store, const import_data_t& data ) {
+			store.import_board( "cm", data.m_pbs, 2, data.m_history, 3, data.m_golds, 3 );
+		}
+
+		// an import lands on disk marked as from the boards: the board PB
+		// counts like the boards' own answer, the history rows say where they
+		// came from, and a gold is taken only where it beats the local one.
+		// importing again replaces the earlier import's rows instead of adding
+		// to them; a later local run that beats an imported time wins, and
+		// everything survives a reopen.
+		bool test_store_board_import( ) {
+			TempFolder          folder{ "import" };
+			const std::string   path = folder.file( store_file_name );
+			const import_data_t data = import_data( );
+			{
+				Store store;
+				if( !store.open( folder.path( ) ) )
+					return false;
+
+				// a local run first: golds a 110, b 140, exit 310; PB 560.
+				record( store, attempt_result_t::finished, 110, 250, 560, 1000 );
+				flush( store );
+				const std::uint32_t revision = store.revision( );
+				import( store, data );
+				flush( store );
+
+				chamber_stats_t stats{ };
+				const bool      pbs = store.revision( ) != revision && store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_pb_ticks == 500 && stats.m_local_pb_ticks == 560 &&
+				                 stats.m_board_pb_ticks == 500 && stats.m_attempts == 1 && store.chamber( "sp_a1_intro1", "cm", stats ) && stats.m_pb_ticks == 800 &&
+				                 stats.m_local_pb_ticks == no_time && stats.m_attempts == 0;
+
+				// newest first by when they were set, the local PB among them.
+				pb_t       history[ 8 ]{ };
+				const bool histories = store.pb_history( "sp_a2_column_blocker", "cm", history, 8 ) == 3 && history[ 0 ].m_ticks == 500 && history[ 0 ].m_board &&
+				                       history[ 0 ].m_previous_ticks == 520 && history[ 1 ].m_ticks == 520 && history[ 1 ].m_board && history[ 2 ].m_ticks == 560 &&
+				                       !history[ 2 ].m_board && store.recent_pbs( history, 8 ) == 4 && history[ 0 ].m_ticks == 500 && history[ 1 ].m_ticks == 800;
+
+				split_t            golds[ 8 ]{ };
+				const char* const  names[]{ "a", "b", "exit", "c" };
+				const std::int32_t ticks[]{ 80, 140, 310, 50 };
+				const bool         gold = store.gold_splits( "sp_a2_column_blocker", "cm", golds, 8 ) == 4 && same_splits( golds, 4, names, ticks );
+
+				const bool sources = query_number( path, "select count( * ) from golds where source = 1" ) == 2 &&
+				                     query_number( path, "select source from golds where name = 'b'" ) == 0 &&
+				                     query_number( path, "select count( * ) from pb_history where source = 1" ) == 3 &&
+				                     query_number( path, "select count( * ) from pb_history where source = 0" ) == 1 && query_number( path, "select count( * ) from board_pbs" ) == 2;
+
+				// again: no row twice.
+				import( store, data );
+				flush( store );
+				const bool once = query_number( path, "select count( * ) from golds" ) == 4 && query_number( path, "select count( * ) from pb_history" ) == 4 &&
+				                  query_number( path, "select count( * ) from board_pbs" ) == 2 && store.pb_history( "sp_a2_column_blocker", "cm", history, 8 ) == 3;
+
+				// a local run that beats the board PB and gold a: the player's own now.
+				record( store, attempt_result_t::finished, 70, 210, 450, 4000 );
+				flush( store );
+				const bool local = store.chamber( "sp_a2_column_blocker", "cm", stats ) && stats.m_pb_ticks == 450 && stats.m_local_pb_ticks == 450 &&
+				                   store.gold_splits( "sp_a2_column_blocker", "cm", golds, 8 ) == 4 && golds[ 0 ].m_ticks == 70 &&
+				                   query_number( path, "select source from golds where name = 'a'" ) == 0 && store.pb_history( "sp_a2_column_blocker", "cm", history, 8 ) == 4 &&
+				                   history[ 0 ].m_ticks == 450 && !history[ 0 ].m_board;
+
+				// bad input is ignored.
+				store.import_board( nullptr, data.m_pbs, 2, nullptr, 0, nullptr, 0 );
+				store.import_board( "cm", nullptr, 2, nullptr, 0, nullptr, 0 );
+				flush( store );
+				const bool ignored = query_number( path, "select count( * ) from board_pbs" ) == 2;
+
+				if( !( pbs && histories && gold && sources && once && local && ignored ) )
+					return false;
+			}
+
+			Store           store;
+			chamber_stats_t stats{ };
+			pb_t            history[ 8 ]{ };
+			split_t         golds[ 8 ]{ };
+			return store.open( folder.path( ) ) && store.chamber( "sp_a1_intro1", "cm", stats ) && stats.m_board_pb_ticks == 800 && stats.m_pb_ticks == 800 &&
+			       store.pb_history( "sp_a2_column_blocker", "cm", history, 8 ) == 4 && history[ 1 ].m_board && history[ 1 ].m_ticks == 500 &&
+			       store.gold_splits( "sp_a2_column_blocker", "cm", golds, 8 ) == 4 && golds[ 3 ].m_ticks == 50;
+		}
+
 		constexpr test_t tests[]{
 		    { "store_closed", test_store_closed },
 		    { "store_history", test_store_history },
@@ -638,6 +769,7 @@ namespace p2sr::tests {
 		    { "store_mod_values", test_store_mod_values },
 		    { "store_bad_input", test_store_bad_input },
 		    { "store_board_pbs", test_store_board_pbs },
+		    { "store_board_import", test_store_board_import },
 		    { "cm_maps", test_cm_maps },
 		};
 	}

@@ -165,7 +165,9 @@ namespace p2sr {
 		// category. kept on disk, marked as from the boards. it replaces
 		// what an earlier import brought, so importing again never doubles a
 		// row; a local gold that is as good or better stays, and a later local
-		// run that beats an imported gold or PB wins as usual. the board PB
+		// run that beats an imported gold or PB wins as usual. history rows
+		// come back from pb_history( ) and recent_pbs( ) with m_board set,
+		// and gold_splits( ) holds the imported golds. the board PB
 		// counts like set_board_pbs' times in chamber( ). queued like every
 		// write, in one transaction.
 		void import_board( const char* category, const board_pb_t* pbs, std::size_t pb_count, const pb_t* history, std::size_t history_count, const board_gold_t* golds,

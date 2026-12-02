@@ -804,17 +804,18 @@ namespace p2sr {
 			return upsert.run( ) == SQLITE_OK;
 		}
 
-		// the boards' rows of a category are replaced as a whole, so an
-		// import run again leaves one copy of each; local rows stay. the
-		// cache is rebuilt from disk afterwards: an import is rare and
-		// touches every chamber.
+		// the boards' PBs and PB history of a category are replaced as a
+		// whole, so an import run again leaves one copy of each; local rows
+		// stay. golds are one row per split name anyway: an imported one
+		// takes the new import's time and keeps its place. the cache is
+		// rebuilt from disk afterwards: an import is rare and touches every
+		// chamber.
 		bool write_import( const job_t& job ) {
 			if( !job.m_import )
 				return false;
 
 			const std::string& category = job.m_owner;
-			for( const char* sql : { "delete from board_pbs where category = ?", "delete from pb_history where category = ? and source = 1",
-			                         "delete from golds where category = ? and source = 1" } ) {
+			for( const char* sql : { "delete from board_pbs where category = ?", "delete from pb_history where category = ? and source = 1" } ) {
 				Statement remove{ m_database, sql };
 				remove.bind( 1, category );
 				if( remove.run( ) != SQLITE_OK )
@@ -847,7 +848,7 @@ namespace p2sr {
 			// name goes after the chamber's other golds.
 			Statement gold{ m_database, "insert into golds ( map, category, name, position, ticks, source ) values ( ?1, ?2, ?3, "
 			                            "coalesce( ( select max( position ) + 1 from golds where map = ?1 and category = ?2 ), 0 ), ?4, 1 ) "
-			                            "on conflict ( map, category, name ) do update set ticks = excluded.ticks, source = 1 where excluded.ticks < golds.ticks" };
+			                            "on conflict ( map, category, name ) do update set ticks = excluded.ticks, source = 1 where golds.source = 1 or excluded.ticks < golds.ticks" };
 			for( const board_gold_t& board : job.m_import->m_golds ) {
 				gold.bind( 1, field( board.m_map, sizeof( board.m_map ) ) );
 				gold.bind( 2, category );

@@ -583,6 +583,8 @@ namespace p2sr::boards {
 		while( source->take_result( result ) ) {
 			if( m_import.owns( result.m_id ) ) {
 				m_import.take( result );
+				if( !m_import.running( ) )
+					finish_import( m_import.state( ) );
 				continue;
 			}
 			if( result.m_request == board_request_t::demo ) {
