@@ -793,7 +793,19 @@ namespace p2sr::tests {
 			TestMode   bad;
 			const bool unreadable = !bad.install( events, "no/such/script.cfg", &record_log, &record_command ) && g_test_log.back( ).find( "can't read" ) != std::string::npos;
 
-			return mismatch && playback_checked && timeout && explicit_fail && engine && unreadable;
+			// a full frame listener table: the test fails at once instead of
+			// waiting for frames it never sees.
+			Events full;
+			int    contexts[ Events::max_listeners ]{ };
+			for( int& context : contexts )
+				full.add_listener< frame_event_t >( []( void*, const frame_event_t& ) {
+				},
+				                                    &context );
+			TestMode   crowded;
+			const bool no_room = !crowded.install_text( full, "p2sr_wait 1\n", &record_log, &record_command ) && g_test_log.back( ) == "[p2sr] test FAIL: no room for the test's event listeners" &&
+			                     full.listener_count( event_t::frame ) == Events::max_listeners && full.listener_count( event_t::map_loaded ) == 0;
+
+			return mismatch && playback_checked && timeout && explicit_fail && engine && unreadable && no_room;
 		}
 
 		bool test_text_copy( ) {

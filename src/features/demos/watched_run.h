@@ -1,6 +1,5 @@
 #pragma once
 
-#include "events.h"
 #include "store.h"
 #include "timer/timer.h"
 
@@ -39,7 +38,6 @@ namespace p2sr::demos {
 	timer::watched_run_t run_times( std::int32_t final_ticks, std::int32_t demo_ticks, bool reset ) noexcept;
 
 	struct watched_run_sources_t {
-		Events*       m_events;
 		timer::Timer* m_timer;
 		const Store*  m_store;      // may be null: the run's time is the demo's length
 		std::string   m_folder;     // <user data>/demos
@@ -53,7 +51,8 @@ namespace p2sr::demos {
 		WatchedRun( const WatchedRun& )            = delete;
 		WatchedRun& operator=( const WatchedRun& ) = delete;
 
-		// listens to frames; false without a timer or events.
+		// false without a timer. it listens to no event: the timer asks it
+		// for the splits on its own frames (timer::watched_poll_fn_t).
 		bool install( const watched_run_sources_t& sources );
 		void remove( );
 
@@ -63,17 +62,16 @@ namespace p2sr::demos {
 		// watch still running then ends.
 		bool watch( const char* path );
 
-		// waits until the splits are read and handed to the timer (tests).
+		// waits until the splits are read (tests); the timer takes them at
+		// its next frame.
 		void flush( );
 
 	private:
 		// the worker: the demo's splits, in the run's time.
 		void read( );
 
-		// the read is done: its splits go to the timer.
-		void hand_over( );
-
-		static void on_frame( void* context, const frame_event_t& event );
+		// the timer's poll: the run once the read is done.
+		static bool poll( void* context, timer::watched_run_t& run );
 
 		watched_run_sources_t m_sources{ };
 

@@ -49,15 +49,10 @@ namespace p2sr::demos {
 
 	bool WatchedRun::install( const watched_run_sources_t& sources ) {
 		remove( );
-		if( !sources.m_events || !sources.m_timer )
+		if( !sources.m_timer )
 			return false;
 
 		m_sources = sources;
-		if( !m_sources.m_events->add_listener< frame_event_t >( &on_frame, this ) ) {
-			m_sources = { };
-			return false;
-		}
-
 		return true;
 	}
 
@@ -65,8 +60,9 @@ namespace p2sr::demos {
 		if( m_thread.joinable( ) )
 			m_thread.join( );
 		m_reading = false;
-		if( m_sources.m_events )
-			m_sources.m_events->remove_listeners( this );
+		// the timer mustn't ask a reader that is gone.
+		if( m_sources.m_timer )
+			m_sources.m_timer->stop_watching( );
 		m_sources = { };
 	}
 
@@ -105,7 +101,7 @@ namespace p2sr::demos {
 
 		// the time runs from the first frame; the splits follow once read.
 		m_run = run_times( final_ticks, header.m_ticks, reset );
-		if( !m_sources.m_timer->watch( header.m_map ) )
+		if( !m_sources.m_timer->watch( header.m_map, &poll, this ) )
 			return false;
 		m_sources.m_timer->set_watched_run( m_run );
 
@@ -117,6 +113,10 @@ namespace p2sr::demos {
 			m_reading = true;
 		} catch( const std::system_error& ) {
 			// no thread: the run shows without its splits.
+			m_run.m_splits      = nullptr;
+			m_run.m_split_count = 0;
+			m_done.store( true, std::memory_order_release );
+			m_reading = true;
 		}
 
 		return true;
@@ -140,27 +140,26 @@ namespace p2sr::demos {
 		m_done.store( true, std::memory_order_release );
 	}
 
-	void WatchedRun::hand_over( ) {
-		if( m_thread.joinable( ) )
-			m_thread.join( );
-		m_reading = false;
-		if( !m_sources.m_timer->set_watched_run( m_run ) )
-			return;
+	bool WatchedRun::poll( void* context, timer::watched_run_t& run ) {
+		auto* watched = static_cast< WatchedRun* >( context );
+		if( !watched->m_reading || !watched->m_done.load( std::memory_order_acquire ) )
+			return false;
+
+		if( watched->m_thread.joinable( ) )
+			watched->m_thread.join( );
+		watched->m_reading = false;
+		run                = watched->m_run;
 
 		char final_time[ 16 ];
-		timer::format_time( m_run.m_ticks, final_time, sizeof( final_time ), m_sources.m_timer->interval_per_tick( ) );
-		console_print( "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start\n", m_map.c_str( ), static_cast< unsigned >( m_run.m_split_count ),
-		               final_time, static_cast< int >( m_run.m_offset ) );
+		timer::format_time( run.m_ticks, final_time, sizeof( final_time ), watched->m_sources.m_timer->interval_per_tick( ) );
+		console_print( "[p2sr] demo: %s shows its run: %u splits, final %s, the run %d ticks in at the demo's start\n", watched->m_map.c_str( ),
+		               static_cast< unsigned >( run.m_split_count ), final_time, static_cast< int >( run.m_offset ) );
+
+		return true;
 	}
 
 	void WatchedRun::flush( ) {
-		if( m_reading )
-			hand_over( );
-	}
-
-	void WatchedRun::on_frame( void* context, const frame_event_t& ) {
-		auto* run = static_cast< WatchedRun* >( context );
-		if( run->m_reading && run->m_done.load( std::memory_order_acquire ) )
-			run->hand_over( );
+		if( m_thread.joinable( ) )
+			m_thread.join( );
 	}
 }

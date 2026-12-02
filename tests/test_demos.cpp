@@ -509,7 +509,7 @@ namespace p2sr::tests {
 			Events            events;
 			timer::Timer      timer;
 			demos::WatchedRun watched;
-			if( !timer.install( { &events, &store, nullptr } ) || !watched.install( { &events, &timer, &store, demos, user_data } ) )
+			if( !timer.install( { &events, &store, nullptr } ) || !watched.install( { &timer, &store, demos, user_data } ) )
 				return false;
 
 			const bool other = !watched.watch( ( demos + "/credits.dem" ).c_str( ) ) && !timer.watching( ) && !watched.watch( ( demos + "/missing.dem" ).c_str( ) );

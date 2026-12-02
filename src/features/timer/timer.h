@@ -213,6 +213,11 @@ namespace p2sr::timer {
 	// ticks: those at or before it.
 	std::size_t splits_reached( const split_t* splits, std::size_t count, std::int32_t ticks ) noexcept;
 
+	// asked on each frame of a watch, on the game thread, until it answers
+	// true with the run's times and splits (set_watched_run's input), so the
+	// demo's reader needs no frame listener of its own.
+	using watched_poll_fn_t = bool ( * )( void* context, watched_run_t& run );
+
 	// ---- the live timer -------------------------------------------------------
 
 	enum class timer_state_t : std::uint8_t {
@@ -465,7 +470,8 @@ namespace p2sr::timer {
 		// nothing of it is ever stored or sent as a timer event, and the
 		// engine's timer events and the split triggers leave it alone. a live
 		// attempt still running ends first. false while the timer is off.
-		bool watch( const char* map );
+		// poll, when given, brings the splits once they are read.
+		bool watch( const char* map, watched_poll_fn_t poll = nullptr, void* poll_context = nullptr );
 
 		// the watched run's times and splits, once its demo is read; false
 		// when nothing is watched.
@@ -602,5 +608,7 @@ namespace p2sr::timer {
 		std::int32_t                            m_watch_ticks{ no_time };
 		std::array< split_t, max_store_splits > m_watch_splits{ };
 		std::size_t                             m_watch_split_count{ };
+		watched_poll_fn_t                       m_watch_poll{ };
+		void*                                   m_watch_poll_context{ };
 	};
 }

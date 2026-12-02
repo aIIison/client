@@ -871,7 +871,7 @@ namespace p2sr::timer {
 
 	// ---- a watched demo's run -------------------------------------------------
 
-	bool Timer::watch( const char* map ) {
+	bool Timer::watch( const char* map, watched_poll_fn_t poll, void* poll_context ) {
 		if( !map || !map[ 0 ] || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
@@ -879,14 +879,16 @@ namespace p2sr::timer {
 		if( m_state == timer_state_t::running && !m_watching )
 			end_running( );
 
-		m_watching          = true;
-		m_watch_seen        = false;
-		m_watch_base        = 0;
-		m_watch_idle        = 0;
-		m_watch_offset      = 0;
-		m_watch_ticks       = no_time;
-		m_watch_split_count = 0;
-		m_saved             = false;
+		m_watching           = true;
+		m_watch_seen         = false;
+		m_watch_base         = 0;
+		m_watch_idle         = 0;
+		m_watch_offset       = 0;
+		m_watch_ticks        = no_time;
+		m_watch_split_count  = 0;
+		m_watch_poll         = poll;
+		m_watch_poll_context = poll_context;
+		m_saved              = false;
 
 		// the chamber's PB, golds and comparison as they are now: the demo
 		// may be of the attempt that just set them.
@@ -921,6 +923,7 @@ namespace p2sr::timer {
 
 		m_watching          = false;
 		m_watch_split_count = 0;
+		m_watch_poll        = nullptr;
 		m_state             = timer_state_t::idle;
 		m_ticks             = 0;
 		m_split_count       = 0;
@@ -928,6 +931,13 @@ namespace p2sr::timer {
 	}
 
 	void Timer::follow_watch( const game_state_t& state ) {
+		// the splits, once the demo's reader has them.
+		watched_run_t run{ };
+		if( m_watch_poll && m_watch_poll( m_watch_poll_context, run ) ) {
+			m_watch_poll = nullptr;
+			set_watched_run( run );
+		}
+
 		// a seek back stops playback and loads the map again; only a longer
 		// stop (the demo's end, or a demo that never started) ends the watch.
 		if( !state.m_demo_playback || state.m_loading ) {

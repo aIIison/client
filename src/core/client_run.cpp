@@ -42,7 +42,7 @@ namespace p2sr {
 		require( feature_t::cm_timer, m_timer.install( timer_sources ), "cm_timer couldn't start: no room for its event listeners" );
 		// a challenge mode demo the client plays shows its run on the timer
 		// (#530): read from the file, never stored.
-		require( m_watched_run.install( { &m_events, &m_timer, &m_store, m_demo_folder, m_user_data } ), "watched demos' runs unavailable: no room for their event listener" );
+		require( m_watched_run.install( { &m_timer, &m_store, m_demo_folder, m_user_data } ), "watched demos' runs unavailable: no timer" );
 
 		// the game's own leaderboard upload runs only for a finish that
 		// counts, and never in test mode (#326). not a row: it can't be
