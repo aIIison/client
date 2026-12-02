@@ -431,6 +431,22 @@
 				<div class="row spread" style="gap: 24dp;"><span class="text-3">Attempt</span><span class="mono strong">212</span></div>
 				<div class="row spread" style="gap: 24dp;"><span class="text-3">Session best</span><span class="mono strong">9.51</span></div>
 			</div>
+
+			<!-- the readouts (screens/hud/readout.rcss): a column, and one line. -->
+			<div class="hud-panel" style="right: 40dp; top: 120dp; min-width: 200dp; padding: 14dp 18dp; gap: 8dp;">
+				<span class="hud-title">Position</span>
+				<div class="column" style="gap: 6dp;">
+					<div class="row spread" style="align-items: baseline; gap: 12dp;"><span class="text-3" style="font-size: 13dp;">X</span><span class="mono strong" style="font-size: 16dp;">-1243.52</span></div>
+					<div class="row spread" style="align-items: baseline; gap: 12dp;"><span class="text-3" style="font-size: 13dp;">Y</span><span class="mono strong" style="font-size: 16dp;">418.06</span></div>
+					<div class="row spread" style="align-items: baseline; gap: 12dp;"><span class="text-3" style="font-size: 13dp;">Z</span><span class="mono strong" style="font-size: 16dp;">-127.97</span></div>
+				</div>
+			</div>
+
+			<div class="hud-panel row" style="left: 420dp; top: 40dp; padding: 14dp 18dp; gap: 16dp; align-items: center;">
+				<span class="hud-title">Angles</span>
+				<div class="row" style="align-items: baseline; gap: 6dp;"><span class="text-3" style="font-size: 13dp;">Pitch</span><span class="mono strong" style="font-size: 16dp;">12.48</span></div>
+				<div class="row" style="align-items: baseline; gap: 6dp;"><span class="text-3" style="font-size: 13dp;">Yaw</span><span class="mono strong" style="font-size: 16dp;">-97.31</span></div>
+			</div>
 		</div>
 	</div>
 

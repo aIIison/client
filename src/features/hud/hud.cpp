@@ -71,19 +71,45 @@ namespace p2sr::hud {
 		    on( "segments", "Reset segments" ),
 		};
 
+		// the readouts (#501): an axis each first, then how they show. off
+		// shows an axis only when the player picks it (the angles' roll,
+		// which the game keeps at 0 nearly always).
+		constexpr option_t off( const char* id, const char* label ) noexcept {
+			return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr };
+		}
+		constexpr setting_choice_t readout_layout_choices[]{ { "column", "Column" }, { "row", "Row" } };
+		constexpr option_t         readout_decimals{ "decimals", "Decimal places", option_type_t::number, 2, 0, static_cast< std::int32_t >( max_readout_decimals ), 1, nullptr, 0, nullptr };
+		constexpr option_t         readout_title{ on( "title", "Title" ) };
+		constexpr option_t         readout_labels{ on( "labels", "Axis labels" ) };
+		constexpr option_t         readout_layout{ "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr };
+
+		constexpr option_t position_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
+		constexpr option_t angles_options[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ), readout_decimals, readout_title, readout_labels, readout_layout };
+		constexpr option_t velocity_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
+
 		template < std::size_t count >
 		constexpr std::size_t size_of( const option_t ( & )[ count ] ) noexcept {
 			return count;
 		}
 
-		// in built_in's order.
+		// in built_in's order; the readouts last, in Hud::readout_count's order.
 		constexpr std::size_t timer_element{ 0 };
 		constexpr std::size_t speed_element{ 3 };
+		constexpr std::size_t first_readout{ 5 };
 
 		// the values' indexes of the options the HUD itself reads.
 		constexpr std::size_t timer_splits{ common_option_count + 3 };
 		constexpr std::size_t timer_decimals{ common_option_count + 4 };
 		constexpr std::size_t speed_meter_full{ common_option_count + 3 };
+		constexpr std::size_t readout_axis_option{ common_option_count };  // the first axis; the others follow
+		constexpr std::size_t readout_decimals_option{ common_option_count + readout_axes };
+
+		// each readout's axes in the "hud" model, x, y, z or pitch, yaw, roll.
+		constexpr const char* readout_names[ Hud::readout_count ][ readout_axes ]{
+		    { "position_x", "position_y", "position_z" },
+		    { "angles_pitch", "angles_yaw", "angles_roll" },
+		    { "velocity_x", "velocity_y", "velocity_z" },
+		};
 
 		const built_in_t built_in[]{
 		    { { "timer", "screens/hud/timer.rml", "Timer", margin_x, margin_y, true, anchor_t::top_left, chamber_only, timer_options, size_of( timer_options ) },
@@ -96,8 +122,13 @@ namespace p2sr::hud {
 		      { anchor_t::top_left, 0.4f, 0.823f } },
 		    { { "attempt", "screens/hud/attempt.rml", "Attempt", -margin_x, -margin_y, true, anchor_t::bottom_right, chamber_only, attempt_options, size_of( attempt_options ) },
 		      { anchor_t::top_left, 0.825f, 0.7f } },
+		    // off until the player turns them on, stacked at the right edge's middle.
+		    { { "position", "screens/hud/position.rml", "Position", -margin_x, -0.165f, false, anchor_t::right, 0, position_options, size_of( position_options ) } },
+		    { { "angles", "screens/hud/angles.rml", "Angles", -margin_x, 0.0f, false, anchor_t::right, 0, angles_options, size_of( angles_options ) } },
+		    { { "velocity", "screens/hud/velocity.rml", "Velocity", -margin_x, 0.165f, false, anchor_t::right, 0, velocity_options, size_of( velocity_options ) } },
 		};
 		static_assert( sizeof( built_in ) / sizeof( built_in[ 0 ] ) == Hud::element_count, "one view per element" );
+		static_assert( first_readout + Hud::readout_count == Hud::element_count, "the readouts come last" );
 
 		// the inputs element's keys: their names in the "hud" model and the
 		// game's buttons they show.
@@ -643,12 +674,26 @@ namespace p2sr::hud {
 			bound = bound && ui.bind_list( m_model, m_view_names[ element ].c_str( ), fields.data( ), info.m_option_count, &m_views[ element ], sizeof( option_values_t ), &m_view_rows );
 		}
 
+		// the readouts' axes, formatted when they first show.
+		m_readouts      = { };
+		m_reading_known = false;
+		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
+			for( std::size_t axis = 0; axis < readout_axes; ++axis ) {
+				readout_axis_t& shown = m_readouts[ readout ][ axis ];
+				bound                 = bound && ui.bind_text( m_model, readout_names[ readout ][ axis ], shown.m_text, sizeof( shown.m_text ) );
+			}
+		}
+
 		m_registry.install( ui, sources.m_config );
-		for( const built_in_t& element : built_in ) {
-			hud_element_t shown   = element.m_element;
+		m_readout_index.fill( static_cast< std::size_t >( -1 ) );
+		for( std::size_t element = 0; element < element_count; ++element ) {
+			hud_element_t shown   = built_in[ element ].m_element;
 			shown.m_apply         = &on_options;
 			shown.m_apply_context = this;
-			bound                 = m_registry.add( shown, &element.m_old ) && bound;
+			const bool added      = m_registry.add( shown, &built_in[ element ].m_old );
+			if( added && element >= first_readout )
+				m_readout_index[ element - first_readout ] = m_registry.count( ) - 1;
+			bound = added && bound;
 		}
 
 		// the mode's layout: the elements added later (the fullgame timer's,
@@ -894,6 +939,31 @@ namespace p2sr::hud {
 			hud->m_fill = meter_fill( hud->m_speed, static_cast< float >( view[ speed_meter_full ] ) );
 			hud->push( "fill" );
 		}
+
+		// a readout: its axes again at its decimal places, at the next frame
+		// it shows; at once in the editor's preview, where no frame does.
+		if( element >= first_readout ) {
+			const std::size_t readout = element - first_readout;
+			if( before[ readout_decimals_option ] != view[ readout_decimals_option ] ) {
+				for( readout_axis_t& axis : hud->m_readouts[ readout ] )
+					axis.m_steps = stale_reading;
+			}
+			if( hud->m_preview )
+				hud->show_readout( readout, true );
+		}
+	}
+
+	void Hud::show_readout( std::size_t readout, bool force ) {
+		const option_values_t& view     = m_views[ first_readout + readout ];
+		const std::size_t      decimals = static_cast< std::size_t >( view[ readout_decimals_option ] );
+		const vector_t&        value    = m_readings[ readout ];
+		const float            axes[ readout_axes ]{ value.m_x, value.m_y, value.m_z };
+		for( std::size_t axis = 0; axis < readout_axes; ++axis ) {
+			if( !force && view[ readout_axis_option + axis ] == 0 )
+				continue;
+			if( read_axis( m_readouts[ readout ][ axis ], axes[ axis ], m_reading_known, decimals, force ) )
+				push( readout_names[ readout ][ axis ] );
+		}
 	}
 
 	void Hud::format_splits( char* line, std::size_t size ) const noexcept {
@@ -1038,6 +1108,9 @@ namespace p2sr::hud {
 				m_reset_rows[ 1 ] = { "Button", 1 };
 				m_reset_row_count = 2;
 			}
+			// the readouts, hidden ones too: the editor can show them.
+			for( std::size_t readout = 0; readout < readout_count; ++readout )
+				show_readout( readout, true );
 			m_sources.m_ui->set_hud_visible( true );
 			m_sources.m_ui->dirty_all( m_model );
 			return;
@@ -1115,6 +1188,15 @@ namespace p2sr::hud {
 		if( fill != m_fill || m_first ) {
 			m_fill = fill;
 			push( "fill" );
+		}
+
+		// readouts: only those shown, and only an axis that reads differently.
+		const player_state_t& player = state.m_player;
+		m_readings                   = { player.m_position, player.m_angles, player.m_velocity };
+		m_reading_known              = player.m_known;
+		for( std::size_t readout = 0; readout < readout_count; ++readout ) {
+			if( m_registry.visible( m_readout_index[ readout ] ) )
+				show_readout( readout, false );
 		}
 
 		// inputs: every command's buttons since the last frame, each press

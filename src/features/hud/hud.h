@@ -6,6 +6,7 @@
 #include "game_state.h"
 #include "hud_layout.h"
 #include "hud_options.h"
+#include "hud_readouts.h"
 #include "store.h"
 #include "timer/timer.h"
 #include "triggers/triggers.h"
@@ -21,8 +22,9 @@
 // the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
 // visibility, position and options (#500) live in the config, one layout
 // per mode picked automatically (#336), and the client's own
-// elements (timer with splits, speed, inputs, attempt, status chips) fed
-// from the game state, the timer and the session's attempt stats.
+// elements (timer with splits, speed, inputs, attempt, status chips, and
+// the position, angles and velocity readouts) fed from the game state, the
+// timer and the session's attempt stats.
 // Everything on the game thread; the frame path allocates nothing and
 // pushes only values that changed.
 namespace p2sr::coop {
@@ -436,8 +438,18 @@ namespace p2sr::hud {
 		// null for another id.
 		const option_values_t* view( const char* id ) const noexcept;
 
-		// the client's elements, in the order they are added.
-		static constexpr std::size_t element_count{ 5 };
+		// the client's elements, in the order they are added: the readouts
+		// (position, angles, velocity) last.
+		static constexpr std::size_t element_count{ 8 };
+		static constexpr std::size_t readout_count{ 3 };
+
+		// a readout's axis as shown: x, y, z or pitch, yaw, roll of the
+		// position (0), angles (1) or velocity (2). formatted only while its
+		// element and the axis show, and only when it reads differently at
+		// the element's decimal places; "" before it first showed.
+		const char* readout_text( std::size_t readout, std::size_t axis ) const noexcept {
+			return readout < readout_count && axis < readout_axes ? m_readouts[ readout ][ axis ].m_text : "";
+		}
 
 	private:
 		void push( const char* name );
@@ -451,6 +463,11 @@ namespace p2sr::hud {
 		void        trim_into( char* shown, std::size_t size, const char* full ) const noexcept;
 		void        show_splits( );
 		void        show_timer( );
+
+		// a readout's axes from the last game state: the shown axes that read
+		// differently, or every axis with force (the editor's preview, which
+		// shows hidden elements too).
+		void show_readout( std::size_t readout, bool force );
 
 		// an element's options from the registry: pushes the bound values
 		// that changed, and works out again what they change.
@@ -541,6 +558,13 @@ namespace p2sr::hud {
 		std::size_t                           m_reset_row_count{ };
 		std::uint32_t                         m_attempts_revision{ };  // the session stats' revision last shown
 		bool                                  m_practice_mode{ };
+
+		// readouts: the player's position, angles and velocity at the last
+		// frame shown, and each element's index in the registry.
+		std::array< readout_t, readout_count >   m_readouts{ };
+		std::array< vector_t, readout_count >    m_readings{ };
+		bool                                     m_reading_known{ };
+		std::array< std::size_t, readout_count > m_readout_index{ };
 
 		// status
 		char m_status[ 32 ]{ "Run" };
