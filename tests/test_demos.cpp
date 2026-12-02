@@ -625,9 +625,17 @@ namespace p2sr::tests {
 				still = still && fix_frame( fix, true, 1 ) == action_t::none;
 			still = still && fix_frame( fix, true, 1 ) == action_t::finish;
 
-			if( !( off && held && aligned && odd && odd_ok && paused && still ) )
-				std::printf( "  off=%d held=%d aligned=%d odd=%d odd_ok=%d paused=%d still=%d\n", off, held, aligned, odd, odd_ok, paused, still );
-			return off && held && aligned && odd && odd_ok && paused && still;
+			// #568: frames that each run an even number of ticks never show
+			// the held tick: after start_hold_frames the fix lets go.
+			bool even = fix_to_check( fix, 2 ) && fix_frame( fix, true, 20 ) == action_t::hold;
+			for( std::uint32_t frame = 1; frame < demos::start_hold_frames; ++frame )
+				even = even && fix_frame( fix, true, 20 + static_cast< std::int32_t >( frame ) * 12 ) == action_t::none;
+			even = even && fix_frame( fix, true, 20 + static_cast< std::int32_t >( demos::start_hold_frames ) * 12 ) == action_t::unaligned &&
+			       fix.m_phase == demos::start_phase_t::off && fix_frame( fix, true, 1000 ) == action_t::none;
+
+			if( !( off && held && aligned && odd && odd_ok && paused && still && even ) )
+				std::printf( "  off=%d held=%d aligned=%d odd=%d odd_ok=%d paused=%d still=%d even=%d\n", off, held, aligned, odd, odd_ok, paused, still, even );
+			return off && held && aligned && odd && odd_ok && paused && still && even;
 		}
 
 		// #545: a demo stopped during the fix: held, sv_alternateticks goes
@@ -799,6 +807,21 @@ namespace p2sr::tests {
 				play( false, 0 );
 			stopped = stopped && engine.m_alternate == "2" && !engine.m_blocked && !start.starting( ) && started.m_tick == -1;
 
+			// #568: held while every frame runs an even number of ticks: let
+			// go after start_hold_frames, started unaligned at its tick.
+			started            = { };
+			engine.m_alternate = "1";
+			start.play( single.c_str( ) );
+			play( true, 9 );
+			play( false, 0, true );
+			play( true, 20 );
+			bool unaligned = engine.m_alternate == "0" && start.starting( );
+			for( std::uint32_t index = 1; index <= demos::start_hold_frames; ++index )
+				play( true, 20 + static_cast< std::int32_t >( index ) * 12 );
+			unaligned = unaligned && engine.m_alternate == "1" && !engine.m_blocked && !start.starting( ) && started.m_path == single &&
+			            started.m_tick == 20 + static_cast< std::int32_t >( demos::start_hold_frames ) * 12;
+			engine.m_alternate = "2";
+
 			// another demo while held: the first one's fix ends first.
 			start.play( single.c_str( ) );
 			play( true, 9 );
@@ -820,10 +843,10 @@ namespace p2sr::tests {
 			start.remove( );
 			const bool removed = engine.m_alternate == "1" && !engine.m_blocked;
 
-			if( !( aligned && stopped && replaced && pairless && removed ) )
-				std::printf( "  aligned=%d stopped=%d replaced=%d pairless=%d removed=%d commands=%u\n", aligned, stopped, replaced, pairless, removed,
+			if( !( aligned && stopped && unaligned && replaced && pairless && removed ) )
+				std::printf( "  aligned=%d stopped=%d unaligned=%d replaced=%d pairless=%d removed=%d commands=%u\n", aligned, stopped, unaligned, replaced, pairless, removed,
 				             static_cast< unsigned >( engine.m_commands.size( ) ) );
-			return aligned && stopped && replaced && pairless && removed;
+			return aligned && stopped && unaligned && replaced && pairless && removed;
 		}
 
 		// #548: which of a demo's commands are blocked. names match without

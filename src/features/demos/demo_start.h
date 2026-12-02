@@ -14,7 +14,8 @@
 // ticks in, the demo goes back to tick 1; once that skip is done, when the
 // playback tick has the parity of the demo's first packet tick,
 // sv_alternateticks is 0 for one tick, which shifts the pairs, and goes back
-// as soon as the parity flips. Meanwhile the demo's own console commands are
+// as soon as the parity flips, or after start_hold_frames frames without a
+// flip, when the demo starts unaligned. Meanwhile the demo's own console commands are
 // held, and nothing treats the demo as started (the timer, the CM HUD, the
 // playback controls, test captures) until the fix is done. Coop demos
 // (no tick pairs there) and a game whose sv_alternateticks is 0 are left
@@ -33,6 +34,12 @@ namespace p2sr::demos {
 	// frames on one tick (a paused demo) before the fix goes on without
 	// waiting for the tick to move.
 	inline constexpr std::uint32_t start_still_frames{ 30 };
+	// frames held without the parity flipping before the fix lets go and
+	// the demo starts unaligned. at a few frames a second every frame ran an
+	// even number of ticks (mostly 12) whatever sv_alternateticks was (#568),
+	// so the held tick never showed; at a normal rate the parity flips on
+	// the next frame.
+	inline constexpr std::uint32_t start_hold_frames{ 30 };
 	// ticks past the first packet tick before the skip back, as SAR does.
 	inline constexpr std::int32_t start_skip_after{ 2 };
 
@@ -47,11 +54,12 @@ namespace p2sr::demos {
 	// what the fix asks for after a frame.
 	enum class start_action_t : std::uint8_t {
 		none,
-		skip,     // demo_resume; demo_gototick 1
-		hold,     // sv_alternateticks 0
-		release,  // sv_alternateticks back to its value from before
-		finish,   // aligned (or as aligned as it gets): the demo counts as started
-		abandon,  // the demo stopped or never played: nothing more to do
+		skip,       // demo_resume; demo_gototick 1
+		hold,       // sv_alternateticks 0
+		release,    // sv_alternateticks back to its value from before
+		finish,     // aligned (or as aligned as it gets): the demo counts as started
+		unaligned,  // held for start_hold_frames without a flip: let go, the demo counts as started
+		abandon,    // the demo stopped or never played: nothing more to do
 	};
 
 	// what the fix sees each frame.
@@ -67,7 +75,7 @@ namespace p2sr::demos {
 		std::int32_t  m_first_tick{ };  // the demo's first packet tick
 		std::int32_t  m_last_tick{ -1 };
 		std::uint32_t m_idle{ };    // frames without playback, loading ones not counted
-		std::uint32_t m_frames{ };  // frames since the skip was asked for
+		std::uint32_t m_frames{ };  // frames since the skip was asked for, then since the hold
 		std::uint32_t m_still{ };   // frames on the same tick
 		bool          m_seen{ };    // the demo played
 	};

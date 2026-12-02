@@ -80,8 +80,9 @@ namespace p2sr::demos {
 			// on the first packet's parity the pairs are the wrong way round:
 			// one tick on its own shifts them.
 			if( odd( frame.m_tick ) == odd( fix.m_first_tick ) ) {
-				fix.m_phase = start_phase_t::aligning;
-				fix.m_still = 0;
+				fix.m_phase  = start_phase_t::aligning;
+				fix.m_still  = 0;
+				fix.m_frames = 0;
 				return start_action_t::hold;
 			}
 			fix.m_phase = start_phase_t::off;
@@ -97,6 +98,11 @@ namespace p2sr::demos {
 			if( odd( frame.m_tick ) != odd( fix.m_first_tick ) || fix.m_still >= start_still_frames ) {
 				fix.m_phase = start_phase_t::off;
 				return start_action_t::finish;
+			}
+			// frames too long for the held tick to show (#568).
+			if( ++fix.m_frames >= start_hold_frames ) {
+				fix.m_phase = start_phase_t::off;
+				return start_action_t::unaligned;
 			}
 			return start_action_t::none;
 
@@ -198,6 +204,12 @@ namespace p2sr::demos {
 		case start_action_t::finish:
 			end( );
 			console_print( "[p2sr] demo: started aligned at tick %d\n", static_cast< int >( tick ) );
+			if( m_sources.m_started )
+				m_sources.m_started( m_sources.m_context, m_path.c_str( ), tick );
+			break;
+		case start_action_t::unaligned:
+			end( );
+			console_print( "[p2sr] demo: started unaligned at tick %d: the held tick didn't show in %u frames\n", static_cast< int >( tick ), static_cast< unsigned >( start_hold_frames ) );
 			if( m_sources.m_started )
 				m_sources.m_started( m_sources.m_context, m_path.c_str( ), tick );
 			break;
