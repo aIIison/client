@@ -1522,3 +1522,53 @@ So a port needs, in `fixes/`: per-OS layout constants (a struct the signature fi
 other areas do), a Linux operand table for `EndFrame`, an `os/` TLS accessor for GCC's model and
 the tier0 event wait, then the `materials_*` signatures in `materialsystem.so`, and an in-game
 run on Linux. That is beyond a signature task; #216 stays open for it.
+
+#### The Linux `EndFrame`, read in full (2026-12-01)
+
+`CMaterialSystem::EndFrame` (`0x4bba0`, IDA's pseudocode on the same copy) was read end to end
+for the port. Each value below is observed in that body. A `material_system.h` row is named
+where one exists; otherwise the role is described.
+
+| Value | Linux | Windows (`material_system.h`) |
+|---|---|---|
+| hardware context (`this +`) | `0x22f0` (8944) | `hardware_context` `0x22f4` |
+| first queued context | `0x2530` (9520) | `queued_contexts` `0x2534` |
+| queued context size | `0x2a0` (672) | `queued_context_size` `0x2b8` |
+| current context index | `0x2a70` (dword 2716) | `current_context_index` `0x2aa4` |
+| thread mode | `0x2a74` (dword 2717) | `thread_mode` `0x2aa8` |
+| default thread mode | `0x2a78` (dword 2718, read when the cvar is below 0) | `default_thread_mode` `0x2aac` |
+| in end frame | `0x2b7f` (byte 11135) | `in_end_frame` `0x2bb3` |
+| force single threaded | `0x2b80` (byte 11136) | `force_single_threaded` `0x2bb4` |
+| threading allowed | `0x2b81` (byte 11137) | `threading_allowed` `0x2bb5` |
+| active job | `0x2b8c` (dword 2787) | `active_job` `0x2bbc` |
+| pending deletions (count) | `0x2b9c` (dword 2791), list at `0x2b90` | `pending_deletions` `0x2bcc` |
+| frame-gate slot | `+0x200` (`vtable[128]`) | `vmt_materials_can_end_frame` 128 |
+| frame hook | `+0x4c` (`vtable[19]`) | `vmt_materials_frame_hook` 19 |
+| context end-frame hook | `+0x374` (`vtable[221]`) | `vmt_context_end_frame_hook` 221 |
+| context call queue | `+0x384` (`vtable[225]`) | `vmt_context_call_queue` 225 |
+| shader API threading query | `+0x23c` (`vtable[143]`) | `vmt_shader_threading_ok` 143 |
+| thread pool add job | `+0x38` (`vtable[14]`) on the pool `sub_46d00( this )` returns | `vmt_pool_add_job` 14 |
+| thread pool yield wait | `g_pThreadPool +0x30` (`vtable[12]`, called with the job, 1, 1, -1) | (a call to the job's wait) |
+| job state | `job +0x0c`: 1 and 2 (queued, executing) and 4 are waited on | `job_flags` `0x1c` |
+| job event | `job +0x28`, a tier0 `CThreadEvent` built inline | `job_complete_event` `0x28` |
+| job size | `0x90` (`sub_316c0( 144 )`, the allocator), its functor at `+0x7c` | `job_size` `0x44` |
+| queued mode cvar | `dword_184c5c` (`mat_queue_mode`), value at `+0x30` | `cvar_value` `0x30` |
+| render context TLS | `___tls_get_addr` on the GOT-relative index at `0x4bbfb` | `TlsGetValue` / `TlsSetValue` |
+
+What the table changes for the port:
+- **No helpers to call.** In mode 2, Windows calls functions for the job's wait
+  (`op_job_wait`), its construction (`op_job_construct`) and the thread entry
+  (`op_thread_execute`). The Linux body builds the functor (`0x20` bytes, vtables `0x119c08` /
+  `0x119c24`, its target `0x42380`) and the job (`0x90` bytes, vtables `0x11974c` /
+  `0x119774`, the event's constructor `CThreadEvent::CThreadEvent( this + 40, true )`) in place.
+  It waits through the pool's `+0x30`. A Linux ring has to build both objects itself with
+  those vtables, or find a non-inlined copy elsewhere; the operand-table approach can't reach
+  them.
+- **The job's release** is inlined too: an interlocked decrement of `job +8`, then the
+  refcount base's slot 1 or 2 (`sub_4e100` / `sub_4d690` are the devirtualised defaults).
+- **Every field moved by a different amount.** The context block moved by 4 and its size
+  by `-0x18`, the job by more. Each constant needs a per-OS value, not one shift.
+
+So #216 is a rewrite of the ring's job handling for GCC, with these values as its input. It
+also needs a Linux machine with a GPU for the in-game check: the hidden software-rendered copy
+used for the other ports is too slow to show queued frames.
