@@ -31,9 +31,11 @@
 #include "text.h"
 #include "ui.h"
 #include "ui_backend.h"
+#include "ui_list.h"
 #include "version.h"
 #include "window.h"
 
+#include <RmlUi/Core.h>
 #include <RmlUi/Core/Input.h>
 
 #include <cmath>
@@ -655,6 +657,105 @@ namespace p2sr::tests {
 			ui.destroy_model( model );
 
 			return valid && rejected;
+		}
+
+		// a list that gets shorter (a search, the PBs-only filter) drops
+		// its rows' elements without RmlUi reading past the producer's rows
+		// (#570): the views on the repeated element itself update level with
+		// data-for, so they can read a dropped row first; it reads blank.
+		struct list_log_t final : Rml::SystemInterface {
+			int m_misses{ };
+
+			double GetElapsedTime( ) override {
+				return 0.0;
+			}
+
+			bool LogMessage( Rml::Log::Type, const Rml::String& message ) override {
+				if( message.find( "out of range" ) != Rml::String::npos || message.find( "Could not get value" ) != Rml::String::npos )
+					++m_misses;
+				return true;
+			}
+		};
+
+		struct list_render_t final : Rml::RenderInterface {
+			Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex >, Rml::Span< const int > ) override {
+				return 1;
+			}
+			void RenderGeometry( Rml::CompiledGeometryHandle, Rml::Vector2f, Rml::TextureHandle ) override {
+			}
+			void ReleaseGeometry( Rml::CompiledGeometryHandle ) override {
+			}
+			Rml::TextureHandle LoadTexture( Rml::Vector2i&, const Rml::String& ) override {
+				return 0;
+			}
+			Rml::TextureHandle GenerateTexture( Rml::Span< const Rml::byte >, Rml::Vector2i ) override {
+				return 1;
+			}
+			void ReleaseTexture( Rml::TextureHandle ) override {
+			}
+			void EnableScissorRegion( bool ) override {
+			}
+			void SetScissorRegion( Rml::Rectanglei ) override {
+			}
+		};
+
+		bool test_ui_list_shrinks( ) {
+			struct row_t {
+				std::int32_t m_index;
+				char         m_name[ 8 ];
+			};
+			row_t       rows[ 10 ]{ };
+			std::size_t count = 10;
+			for( std::int32_t index = 0; index < 10; ++index ) {
+				rows[ index ].m_index = index;
+				std::snprintf( rows[ index ].m_name, sizeof( rows[ index ].m_name ), "row %d", static_cast< int >( index ) );
+			}
+
+			list_log_t    log;
+			list_render_t render;
+			Rml::SetSystemInterface( &log );
+			Rml::SetRenderInterface( &render );
+			if( !Rml::Initialise( ) )
+				return false;
+
+			Rml::Context*    context = Rml::CreateContext( "list_shrinks", { 640, 360 } );
+			UiListDefinition list{ rows, sizeof( row_t ), &count };
+			list.m_row.m_members.push_back( { "index", offsetof( row_t, m_index ), std::make_unique< UiFieldDefinition >( ui_value_t::integer, 0 ) } );
+			list.m_row.m_members.push_back( { "name", offsetof( row_t, m_name ), std::make_unique< UiFieldDefinition >( ui_value_t::text, sizeof( row_t::m_name ) ) } );
+
+			bool                      shown = false, shrunk = false, quiet = false, guarded = false;
+			Rml::DataModelConstructor constructor = context ? context->CreateDataModel( "list" ) : Rml::DataModelConstructor{ };
+			if( constructor && constructor.BindCustomDataVariable( "rows", Rml::DataVariable( &list, &list ) ) ) {
+				Rml::DataModelHandle  handle   = constructor.GetModelHandle( );
+				Rml::ElementDocument* document = context->LoadDocumentFromMemory(
+				    "<rml><body data-model=\"list\"><div id=\"rows\"><p data-for=\"row : rows\" data-attr-data-index=\"row.index\" "
+				    "data-class-odd=\"row.index % 2 == 1\" data-if=\"row.index >= 0\">{{ row.name }}</p></div></body></rml>" );
+				Rml::Element* parent = document ? document->GetElementById( "rows" ) : nullptr;
+				if( parent ) {
+					document->Show( );
+					context->Update( );
+					// data-for keeps its own hidden element among the rows.
+					shown = parent->GetNumChildren( ) == 11 && log.m_misses == 0;
+
+					count = 1;
+					handle.DirtyVariable( "rows" );
+					context->Update( );
+					context->Update( );
+					shrunk = parent->GetNumChildren( ) == 2;
+					quiet  = log.m_misses == 0;
+
+					// past every row RmlUi was told about is still a mistake.
+					guarded = !list.Child( nullptr, Rml::DataAddressEntry( 5 ) ) && log.m_misses == 1;
+				}
+				if( document )
+					document->Close( );
+			}
+			Rml::RemoveContext( "list_shrinks" );
+			Rml::Shutdown( );
+
+			if( !( shown && shrunk && quiet && guarded ) )
+				std::printf( "\n  shown=%d shrunk=%d quiet=%d (%d misses) guarded=%d\n", shown, shrunk, quiet, log.m_misses, guarded );
+			return shown && shrunk && quiet && guarded;
 		}
 
 		bool test_hud_speed( ) {
@@ -2143,6 +2244,7 @@ namespace p2sr::tests {
 		    { "ui events capacity", test_ui_events_capacity },
 		    { "ui event arguments", test_ui_event_arguments },
 		    { "ui lists", test_ui_lists },
+		    { "ui list shrinks", test_ui_list_shrinks },
 		    { "ui file paths", test_ui_file_paths },
 		    { "ui clock", test_ui_clock },
 		    { "hud speed", test_hud_speed },
