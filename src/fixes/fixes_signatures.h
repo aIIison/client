@@ -308,8 +308,7 @@ namespace p2sr::game {
 
 		// send_heavy_entities (#547, docs/re/server_fixes.md): the server's
 		// CServerNetworkProperty::IsInPVS, detoured at its prologue, and the
-		// offset in that property of its edict (m_pPev). null on Linux until
-		// #556.
+		// offset in that property of its edict (m_pPev).
 		const char*    network_property_in_pvs{ };
 		std::size_t    network_property_in_pvs_prologue{ };
 		std::ptrdiff_t network_property_edict{ };
@@ -318,7 +317,7 @@ namespace p2sr::game {
 		// server's CGlobalEntityList::OnRemoveEntity, in exactly one vtable
 		// slot, which the fix replaces; the list's CEntInfo array (its offset
 		// in the list), the size of one entry and the serial number's offset
-		// in it. null on Linux until #556.
+		// in it.
 		const char*    entity_list_on_remove{ };
 		std::ptrdiff_t entity_list_infos{ };
 		std::ptrdiff_t entity_info_size{ };
@@ -329,7 +328,7 @@ namespace p2sr::game {
 		// (detoured at its prologue), and the code that sets up
 		// CSteam3Client's ClientGameServerDeny_t callback, whose vtable
 		// operand is at xref_steam_client_deny_vtable; its Run( param ) slot
-		// is steam_callback_run_slot. null on Linux until #556.
+		// is steam_callback_run_slot.
 		const char*    steam_server_deny{ };
 		std::size_t    steam_server_deny_prologue{ };
 		const char*    steam_client_deny_callback{ };
