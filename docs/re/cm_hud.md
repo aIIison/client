@@ -65,8 +65,9 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
 - **Confidence:** `observed` for the vtable, the slot and the function; `inferred` that slot 11 is
   ShouldDraw (the base vtable's neighbours, the SDK's `hudelement.h` order, and the tail call to
   the base's slot 11), confirmed in game below.
-- **Status:** `verified in game` on Windows: `tests/game/stock_cm_timer.cfg` in a challenge mode
-  attempt of `sp_a1_intro3` logs `stock_cm_timer: the challenge mode timer panel asked to draw and
+- **Status:** `verified in game` on Windows (2026-12-02, one hidden run):
+  `tests/game/stock_cm_timer.cfg` in a challenge mode attempt of `sp_a1_intro3` logs, after the
+  map loads and not before, `stock_cm_timer: the challenge mode timer panel asked to draw and
   was kept hidden` with the row off, `... the challenge mode timer panel draws` once it is switched
   on, and the hidden line again when it is switched off. Linux: #514.
 - **Risks:** a game update that changes the function's bytes or adds a second reference to it:
