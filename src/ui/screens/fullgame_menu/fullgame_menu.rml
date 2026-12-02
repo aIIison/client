@@ -134,10 +134,9 @@
 					<span class="note swap" data-class-hidden="!has_start_note">{{ start_note }}</span>
 				</div>
 				<div class="row actions">
-					<div class="button primary" data-class-disabled="!playable" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
-					<div class="button" data-class-disabled="!playable" data-event-click="practice()">Practice<span class="kbd">P</span></div>
+					<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
+					<div class="button" data-event-click="practice()">Practice<span class="kbd">P</span></div>
 				</div>
-				<span class="note swap" data-class-hidden="playable">{{ unavailable }}</span>
 			</div>
 
 			<div class="card">

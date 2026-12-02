@@ -997,6 +997,37 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
 
 ---
 
+## Solo Co-op's robot switch (#401)
+
+### `in_forceuser` (client cvar)
+
+- **Module:** `client.dll` (Windows), `client.so` (Linux)
+- **Function:** the ConVar that sends the keyboard and mouse to one splitscreen player
+  ("Force user input to this split screen player."): 0 the first (blue), 1 the second (orange).
+  srconfigs' `swapsplit` uses it the same way, after `-forward; -back; ...` so nothing stays held.
+- **Registration:**
+  - Windows: `0x106f2410` registers it: `push "Force user input..."; push 0x4002; push "0";
+    push "in_forceuser"; mov ecx, 0x109e81d0; call` (the ConVar constructor).
+  - Linux: the static initializer `0x6eb720` registers it at `0x6eba87`, with the arguments on
+    the stack: the ConVar `0x196e9e0`, the name `0x12c4ec9`, the default `"0"`, the flags
+    `0x4002` and the help text `0x12c5394`.
+  - On both, flags `0x4002` are `FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY`.
+- **Used by:**
+  - `src/engine/engine_bridge.cpp` clears `FCVAR_DEVELOPMENTONLY`, so the console reaches the
+    ConVar; `remove( )` restores it.
+  - `src/features/coop/robot_switch.cpp` runs `in_forceuser <0|1>` through the console.
+  - It stays a cheat: the console takes it only with `sv_cheats` on, so the key turns `sv_cheats`
+    on (Solo Co-op's rules allow it, the maintainer's answer on #401), and the run badge doesn't
+    count it during a Solo Co-op run (`RunMode::set_cheats_source`).
+- **Signature:** n/a (a ConVar by name).
+- **How found:** the name string's references in each module; the registration is the one in a
+  static initializer, read with IDA (idalib) on the copies in this file's table and
+  [coop_hud.md](coop_hud.md)'s.
+- **Confidence:** `observed` (the flags and default); the effect is checked in game
+  (`tests/game/solo_coop.cfg`).
+- **Risks:** an update that changes the flags. A cheat flag the client doesn't expect only makes
+  the console refuse the command, and the key says so.
+
 ## Unverified, and how to check it
 
 | Claim | Why it's unverified | Check |

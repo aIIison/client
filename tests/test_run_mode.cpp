@@ -262,6 +262,44 @@ namespace p2sr::tests {
 			return unverified && quiet && cheating && once && slowed && back && plugins && modpacks && unmount && unknown && rig.m_badges == idle && nanoseconds < 1000.0;
 		}
 
+		// #401: while the run's category allows sv_cheats (Solo Co-op), it
+		// doesn't count against the badge; asked only while sv_cheats is on.
+		bool test_cheats_allowed( ) {
+			run_rig_t rig;
+			if( !rig.install( ) )
+				return false;
+
+			con_var_t cheats    = variable( "sv_cheats", "1", 1.0f );
+			con_var_t timescale = variable( "host_timescale", "1", 1.0f );
+			cheats.m_integer    = 1;
+			struct allow_t {
+				bool          m_allowed{ true };
+				std::uint32_t m_asked{ };
+			} allow;
+			rig.m_run_mode.set_cheats_source(
+			    []( void* context ) {
+				    auto& self = *static_cast< allow_t* >( context );
+				    ++self.m_asked;
+				    return self.m_allowed;
+			    },
+			    &allow );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			rig.frames( RunMode::check_interval_frames );
+			const bool solo = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" ) && allow.m_asked > 0;
+
+			// out of the Solo Co-op run, the same sv_cheats isn't legal.
+			allow.m_allowed = false;
+			rig.frames( RunMode::check_interval_frames );
+			const bool other = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" );
+
+			// sv_cheats off: never asked.
+			cheats.m_integer = 0;
+			rig.frames( RunMode::check_interval_frames );
+			const std::uint32_t asked = allow.m_asked;
+			rig.frames( 10 * RunMode::check_interval_frames );
+			return solo && other && allow.m_asked == asked && shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+		}
+
 		// p2sr_mode switches and prints the mode and the badge; anything
 		// else prints the usage.
 		bool test_mode_command( ) {
@@ -403,6 +441,7 @@ namespace p2sr::tests {
 		    { "run_mode_modpacks_badge", &test_modpacks_badge },
 		    { "run_mode_parsing", &test_mode_parsing },
 		    { "run_mode_badge_changes", &test_badge_changes },
+		    { "run_mode_cheats_allowed", &test_cheats_allowed },
 		    { "run_mode_command", &test_mode_command },
 		    { "run_mode_hud_badge", &test_hud_badge },
 		    { "run_mode_bridge_offline", &test_bridge_offline },

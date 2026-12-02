@@ -279,6 +279,9 @@ namespace p2sr {
 			// the Video page's Portal gun field of view (#248); development-only,
 			// so the console couldn't set it.
 			m_commands.remove_flags( "cl_viewmodelfov", cvar_flag_development_only );
+			// Solo Co-op's Switch robot key (#401, docs/re/coop.md); development-only,
+			// so the console couldn't. it stays a cheat: sv_cheats still decides.
+			m_commands.remove_flags( "in_forceuser", cvar_flag_development_only );
 			m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 			m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
 		} else {
@@ -614,6 +617,12 @@ namespace p2sr {
 	// for every '+' command lets go of them all. The command list is walked
 	// once, at the first demo that stops.
 	void EngineBridge::release_held_buttons( ) {
+		console_print( "[p2sr] demo playback stopped: let go of %u buttons\n", static_cast< unsigned >( release_buttons( ) ) );
+	}
+
+	std::size_t EngineBridge::release_buttons( ) {
+		if( m_hooks_removed )
+			return 0;
 		if( !m_held_buttons.ready( ) ) {
 			visit_console_commands(
 			    []( void* context, const char* name, const char*, int flags ) {
@@ -626,7 +635,7 @@ namespace p2sr {
 		std::size_t released{ };
 		for( const std::string& line : m_held_buttons.releases( ) )
 			released += run_command( line.c_str( ) ) ? 1 : 0;
-		console_print( "[p2sr] demo playback stopped: let go of %u buttons\n", static_cast< unsigned >( released ) );
+		return released;
 	}
 
 	bool EngineBridge::add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback ) {

@@ -57,6 +57,7 @@
 #include "coop_lobby/coop_lobby_screen.h"
 #include "match_lobby.h"
 #include "coop/coop_link.h"
+#include "coop/robot_switch.h"
 #include "modpacks/modpacks.h"
 #include "modpacks/modpacks_page.h"
 
@@ -121,6 +122,13 @@ namespace p2sr {
 		// the snapshot the engine bridge refreshes every tick.
 		const game_state_t& game_state( ) const noexcept {
 			return m_game_state;
+		}
+
+		// a Solo Co-op run is going on: a splitscreen coop map out of
+		// challenge mode, with a Solo Co-op category chosen (#401).
+		bool solo_coop_run( ) const noexcept {
+			return m_game_state.m_map[ 0 ] && !m_game_state.m_challenge_mode && cm::coop_map( m_game_state.m_map ) &&
+			       m_engine.coop_partner( ) == coop_partner_t::splitscreen && m_fullgame.category( ).m_session == fullgame::session_t::splitscreen;
 		}
 
 		run_mode_t mode( ) const noexcept {
@@ -422,6 +430,8 @@ namespace p2sr {
 		MatchLobby                  m_match_lobby;
 		// the coop link: a P2SR partner shares the host's timer (#104).
 		coop::Link m_coop_link;
+		// Solo Co-op's Switch robot key (#401).
+		coop::RobotSwitch m_robot_switch;
 
 		// a `map` typed or scripted in challenge mode leaves the map first (#158).
 		MapFromChallenge m_map_from_challenge;
