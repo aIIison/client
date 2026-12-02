@@ -256,6 +256,20 @@ namespace p2sr::sandbox {
 		}
 	}
 
+	bool SampleHud::element_centre( const std::string& id, float& x, float& y ) {
+		for( std::size_t index = 0; m_edit && index < m_editor.item_count( ); ++index ) {
+			const hud::editor_item_t& item = m_editor.items( )[ index ];
+			if( m_hud.registry( ).element( index )->m_id != id || !item.m_measured )
+				continue;
+
+			x = item.m_left + item.m_width * 0.5f;
+			y = item.m_top + item.m_height * 0.5f;
+			return true;
+		}
+
+		return false;
+	}
+
 	bool SampleHud::add_elements( const std::vector< std::string >& documents ) {
 		for( std::size_t index = 0; index < documents.size( ); ++index ) {
 			const std::string id = "sandbox_element_" + std::to_string( index );

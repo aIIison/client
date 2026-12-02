@@ -101,6 +101,15 @@ namespace p2sr {
 	// for other formats.
 	bool save_back_buffer( IDirect3DDevice9* device, const char* path );
 
+	// the clock the UI's animations, fades, toasts and world labels read, in
+	// seconds: the steady clock unless set_ui_clock gave another. ui_sandbox
+	// --record sets one that moves a fixed step per frame, so a recording
+	// plays the same however long each frame takes to save. Set it before
+	// UiBackend::attach; null goes back to the steady clock.
+	using ui_clock_fn_t = double ( * )( ) noexcept;
+	void   set_ui_clock( ui_clock_fn_t clock ) noexcept;
+	double ui_clock( ) noexcept;
+
 	// the RmlUi context scaled so a 1600x900 mockup maps 1:1: dp per pixel.
 	inline float ui_dp_ratio( std::int32_t height ) noexcept {
 		return height > 0 ? static_cast< float >( height ) / 900.0f : 1.0f;
@@ -331,6 +340,15 @@ namespace p2sr {
 		// probe_report( ) hands the report over once.
 		void request_probe( const char* screen, const char* click );
 		bool probe_report( std::string& report );
+
+		// the centre, in back buffer pixels, of the open screen's nth (from
+		// 0) shown element whose click action (data-event-click) is action,
+		// or starts with it when action ends in '*' (spaces don't count):
+		// where the probe would click it, transforms included. false when
+		// the screen isn't open or has no such element.
+		// the render thread, between frames: ui_sandbox --timeline aims its
+		// pointer with it.
+		bool clickable_centre( const char* screen, const char* action, std::size_t nth, float& x, float& y );
 
 		// also send RmlUi's warnings and errors here (ui_sandbox prints them).
 		using log_fn_t = void ( * )( const char* line );

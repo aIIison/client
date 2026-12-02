@@ -32,8 +32,9 @@ namespace p2sr::sandbox {
 		// anything else the page.
 		bool start( const std::string& screen );
 
-		// once a frame: the overlay's shapes into the UI's lines.
-		void tick( std::int32_t width, std::int32_t height );
+		// once a frame: the overlay's shapes into the UI's lines, its fades
+		// moved on to seconds (the sandbox's clock).
+		void tick( std::int32_t width, std::int32_t height, double seconds );
 
 	private:
 		Ui&                            m_ui;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "cursor.h"
 #include "run_mode/run_mode.h"
 #include "sample_cm.h"
 #include "sample_demos.h"
@@ -19,6 +20,7 @@
 #include "settings/feature_settings.h"
 #include "sample_console.h"
 #include "settings/settings_screen.h"
+#include "timeline.h"
 #include "ui.h"
 
 #include <d3d9.h>
@@ -96,8 +98,18 @@ namespace p2sr::sandbox {
 		bool                                                 m_cm_finish{ };
 		std::string                                          m_cm_finish_state;  // --cm-finish [pb|slower|cheated|unguarded|guest]
 		std::string                                          m_mid;              // --mid dropdown|toast|hover: what changes just before --screenshot
-		std::int32_t                                         m_mid_x{ };         // --mid hover X Y: where the mouse moves, in pixels
-		std::int32_t                                         m_mid_y{ };
+
+		// --record <folder>: --frames pictures at --fps in one run, each
+		// frame a fixed step on from the last (the UI's clock too), saved as
+		// <folder>/00000.bmp on, after --warmup frames that aren't saved;
+		// --timeline <file> plays scripted input over them (timeline.h).
+		std::string  m_record;
+		std::string  m_timeline;
+		std::int32_t m_record_frames{ 600 };
+		std::int32_t m_record_fps{ 60 };
+		std::int32_t m_warmup{ 30 };
+		std::int32_t m_mid_x{ };  // --mid hover X Y: where the mouse moves, in pixels
+		std::int32_t m_mid_y{ };
 	};
 
 	// the command line; anything that isn't an option is the document.
@@ -164,6 +176,16 @@ namespace p2sr::sandbox {
 		// --mid: opens the dropdown, adds a toast or moves the mouse, once.
 		void start_mid( );
 
+		// --record: this frame's timeline input before the UI's frame, and
+		// after it the cursor and the picture; false after the last one.
+		void record_input( );
+		bool record_frame( const D3DPRESENT_PARAMETERS& parameters );
+
+		// --timeline's `@<screen> <name>`: `@hud <element>` is the HUD
+		// editor's element, any other screen UiBackend::clickable_centre's
+		// element by its action, `action#n` the nth with it.
+		static bool resolve_target( void* context, const std::string& screen, const std::string& name, float& x, float& y );
+
 		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
 		// a frame count and a list.
 		Ui                m_ui;
@@ -217,6 +239,12 @@ namespace p2sr::sandbox {
 		SampleConsole m_console;
 		// --cm-finish: the run-finished panel over a finished chamber.
 		SampleCmFinish m_cm_finish;
+
+		// --record and --timeline.
+		Timeline                         m_timeline;
+		Cursor                           m_cursor;
+		std::vector< os::input_event_t > m_timeline_events;
+		bool                             m_cursor_shown{ };
 
 		std::size_t  m_probed{ };        // --probe: the probes asked for so far
 		std::int32_t m_switch_frame{ };  // --switch: the frame it switched in, 0 before

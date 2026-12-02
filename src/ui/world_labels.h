@@ -7,7 +7,6 @@
 #include <RmlUi/Core/Types.h>
 
 #include <array>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -76,7 +75,7 @@ namespace p2sr {
 		std::array< glyph_t, glyph_count >                 m_glyphs{ };
 		std::array< state_t, ScreenLines::label_capacity > m_states{ };
 		std::unique_ptr< shape_vertex_t[] >                m_vertices;  // 3 per triangle, max_triangles
-		std::chrono::steady_clock::time_point              m_last{ };
+		double                                             m_last{ };   // ui_clock( ) at the last draw
 	};
 
 	// the order labels get their place in: the focused one first, then the
