@@ -73,6 +73,32 @@ namespace p2sr {
 		};
 		require( feature_t::auto_restart, m_restart.install( restart_sources ), "restart unavailable: its settings or listeners couldn't be added" );
 
+		// Solo Co-op's Switch robot key (#401): the facts it asks about are
+		// the client's, the release is the engine bridge's.
+		coop::robot_switch_sources_t robot_sources{ };
+		robot_sources.m_events      = &m_events;
+		robot_sources.m_run         = member_callback< &Client::run_command >;
+		robot_sources.m_context     = this;
+		robot_sources.m_splitscreen = []( void* context ) {
+			const auto& client = *static_cast< const Client* >( context );
+			return client.m_game_state.m_map[ 0 ] && cm::coop_map( client.m_game_state.m_map ) && client.m_engine.coop_partner( ) == coop_partner_t::splitscreen;
+		};
+		robot_sources.m_solo_category = []( void* context ) {
+			return static_cast< const Client* >( context )->m_fullgame.category( ).m_session == fullgame::session_t::splitscreen;
+		};
+		robot_sources.m_mode = []( void* context ) {
+			return static_cast< const Client* >( context )->m_mode;
+		};
+		robot_sources.m_cheats = []( void* context ) {
+			const con_var_t* cheats = static_cast< const Client* >( context )->m_engine.find_variable( "sv_cheats" );
+			return cheats && cheats->value_integer( ) != 0;
+		};
+		robot_sources.m_release = []( void* context ) {
+			static_cast< Client* >( context )->m_engine.release_buttons( );
+		};
+		robot_sources.m_print = &console_print_line;
+		require( m_robot_switch.install( robot_sources ), "the Switch robot key couldn't start: no room for its event listener" );
+
 		// the practice tools (3.6): each checks its row and run mode when used,
 		// so nothing here depends on the mode at start.
 		practice::practice_sources_t tool_sources{ };
@@ -238,6 +264,15 @@ namespace p2sr {
 		// a loaded native mod makes the badge "unverified mods" (plan section
 		// 4). mods load and unload only at start, so it's read once here.
 		m_run_mode.set_mods_source( member_callback< &mods::ModLoader::unverified_loaded >, &m_mods );
+		// a Solo Co-op run keeps sv_cheats on for the robot switch, which
+		// the rules allow for that category only (#401): in a splitscreen
+		// coop map, out of challenge mode, with a Solo Co-op category chosen.
+		m_run_mode.set_cheats_source(
+		    []( void* context ) {
+			    const auto& client = *static_cast< const Client* >( context );
+			    return client.solo_coop_run( );
+		    },
+		    this );
 	}
 
 	// the trigger editor and the trigger view: zones drawn in the world

@@ -55,7 +55,6 @@ namespace p2sr::fullgame {
 
 	// what Play and Practice say on a Solo Co-op category until splitscreen
 	// runs can start (#401).
-	inline constexpr const char* solo_unavailable_text{ "Solo Co-op runs can't start from the client yet." };
 
 	// one category as the list shows it.
 	struct category_row_t {
@@ -98,8 +97,6 @@ namespace p2sr::fullgame {
 		std::int32_t                                  m_start;  // the chosen start, into start_choices
 		bool                                          m_has_start_note;
 		char                                          m_start_note[ 640 ];  // which saves this client is missing
-		bool                                          m_playable;           // Play and Practice can start it
-		char                                          m_unavailable[ 96 ];  // why not, when not
 		bool                                          m_has_continue;
 		char                                          m_continue[ 96 ];  // "autosave · 5 min ago", or why it's off
 	};
@@ -122,6 +119,9 @@ namespace p2sr::fullgame {
 		// (#390). category is its name for the lobby; practice as for m_start.
 		bool ( *m_coop_lobby )( void* context, const char* map, const char* category, bool practice );
 		void* m_context;
+		// a Solo Co-op category's map, as a splitscreen game of its own
+		// (#401); practice as for m_start. null: Solo Co-op can't start.
+		bool ( *m_splitscreen )( void* context, const char* map, bool practice ){ };
 	};
 
 	class FullgameScreen {

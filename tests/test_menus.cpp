@@ -245,17 +245,14 @@ namespace p2sr::tests {
 			const char* note  = "The Container Ride save is missing from this client: reinstall it to add it.";
 			const bool  shown = view.m_start_choice && view.m_start_count == fullgame::start_choice_count && view.m_start == 2 && view.m_starts[ 0 ].m_available &&
 			                   !view.m_starts[ 1 ].m_available && view.m_starts[ 2 ].m_available && text_is( view.m_starts[ 1 ].m_name, "Container Ride save" ) &&
-			                   view.m_has_start_note && text_is( view.m_start_note, note ) && view.m_playable;
+			                   view.m_has_start_note && text_is( view.m_start_note, note );
 
 			fullgame::build_menu_view( store.m_store, *category( "sp_ch1" ), false, vault, found, save, view );
 			const bool chapter_one = view.m_start_choice && view.m_has_start_note;
 			fullgame::build_menu_view( store.m_store, *category( "sp_ch2" ), false, vault, found, save, view );
 			const bool chapter_two = !view.m_start_choice && !view.m_has_start_note;
 
-			fullgame::build_menu_view( store.m_store, *category( "solo_c2" ), false, vault, found, save, view );
-			const bool solo = !view.m_playable && text_is( view.m_unavailable, fullgame::solo_unavailable_text );
-
-			return shown && chapter_one && chapter_two && solo;
+			return shown && chapter_one && chapter_two;
 		}
 
 		// the run saves are found by name in the client's folder; nothing else counts.
@@ -286,6 +283,14 @@ namespace p2sr::tests {
 				auto& log = static_cast< fullgame_log_t* >( context )->m_log;
 				log += practice ? "practice load " : "load ";
 				log += save;
+				log += ';';
+				return true;
+			}
+
+			static bool splitscreen( void* context, const char* map, bool practice ) {
+				auto& log = static_cast< fullgame_log_t* >( context )->m_log;
+				log += practice ? "splitscreen practice " : "splitscreen ";
+				log += map;
 				log += ';';
 				return true;
 			}
@@ -329,7 +334,7 @@ namespace p2sr::tests {
 				sources.m_events    = &m_events;
 				sources.m_saves     = m_saves.path( );
 				sources.m_run_saves = m_run_saves.path( );
-				sources.m_actions   = { &fullgame_log_t::start, &fullgame_log_t::load, lobby ? &fullgame_log_t::lobby : nullptr, &m_log };
+				sources.m_actions   = { &fullgame_log_t::start, &fullgame_log_t::load, lobby ? &fullgame_log_t::lobby : nullptr, &m_log, &fullgame_log_t::splitscreen };
 				return m_store.fill( ) && m_screen.install( sources );
 			}
 
@@ -386,7 +391,8 @@ namespace p2sr::tests {
 		// Play on Single Player with each start: the map or the save, never
 		// switching to practice; Practice switches first; a save the client
 		// doesn't have can't be chosen and doesn't start; a chapter starts
-		// its first map as a run; Solo Co-op says it can't start yet.
+		// its first map as a run; Solo Co-op starts a splitscreen game on
+		// its map (#401).
 		bool test_fullgame_play( ) {
 			fullgame_screen_t fixture;
 			if( !fixture.install( ) )
@@ -423,9 +429,12 @@ namespace p2sr::tests {
 			const bool chapter_one = screen.play( ) && fixture.take( ) == "load p2sr_vault;";
 
 			screen.select_category( static_cast< std::int32_t >( category( "solo" ) - fullgame::categories ) );
-			const bool solo = !screen.view( ).m_playable && !screen.play( ) && !screen.practice( ) && fixture.take( ).empty( );
+			const std::string solo_map = fullgame::start_plan( *category( "solo" ), *fullgame::find_start_choice( "new_game" ) ).m_map;
+			const bool        solo     = screen.play( ) && screen.practice( ) && fixture.take( ) == "splitscreen " + solo_map + ";splitscreen practice " + solo_map + ";";
+			screen.select_category( static_cast< std::int32_t >( category( "solo_c1" ) - fullgame::categories ) );
+			const bool solo_course = screen.play( ) && fixture.take( ) == "splitscreen mp_coop_doors;";
 
-			return new_game && enter && container && refused && missing && vault && chapter && chapter_one && solo;
+			return new_game && enter && container && refused && missing && vault && chapter && chapter_one && solo && solo_course;
 		}
 
 		// every coop category (full game and course) goes to the coop lobby

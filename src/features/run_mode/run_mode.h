@@ -136,6 +136,11 @@ namespace p2sr::run_mode {
 		// null: none is.
 		void set_mods_source( bool ( *unverified )( void* context ), void* context );
 
+		// whether the run's category allows sv_cheats right now: Solo
+		// Co-op's robot switch needs it, and the rules allow it for that
+		// category only (#401). asked only while sv_cheats is on. null: never.
+		void set_cheats_source( bool ( *allowed )( void* context ), void* context );
+
 		// the game's sv_cheats and host_timescale. the first frame finds
 		// them; tests hand in their own. a null one leaves the badge
 		// unverified, since nothing can vouch for it.
@@ -178,7 +183,9 @@ namespace p2sr::run_mode {
 		feature_values_t m_values{ };
 		feature_flags_t  m_available{ };
 		bool ( *m_unverified_mods )( void* context ){ };
-		void*        m_mods_context{ };
+		void* m_mods_context{ };
+		bool ( *m_cheats_allowed )( void* context ){ };
+		void*        m_cheats_context{ };
 		bool         m_modpacks{ };
 		game_setup_t m_game{ };
 		badge_t      m_badge{ };  // no text yet: the first update always hands one out

@@ -257,6 +257,20 @@ namespace p2sr {
 		                               },
 		                               this };
 
+		// Solo Co-op (#401): a splitscreen game of its own on the category's
+		// map, out of any challenge mode session first (a map command from
+		// one ends in a fatal error, see start_map).
+		fullgame_sources.m_actions.m_splitscreen = []( void* context, const char* map, bool practice ) {
+			auto& client = *static_cast< Client* >( context );
+			if( !map || !cm::coop_map( map ) )
+				return false;
+			if( practice )
+				client.set_mode( run_mode_t::practice );
+			char command[ 96 ];
+			std::snprintf( command, sizeof( command ), "disconnect; ss_map %s", map );
+			return client.run_command( command );
+		};
+
 		// the bundled run saves (#398); the screen keeps its own copy.
 		const std::string run_saves  = run_saves_folder( );
 		fullgame_sources.m_run_saves = run_saves.c_str( );

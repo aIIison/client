@@ -184,11 +184,6 @@ namespace p2sr::fullgame {
 		}
 		view.m_has_start_note = view.m_start_choice && used > 0;
 
-		// Solo Co-op runs need splitscreen starts (#401).
-		view.m_playable = current.m_session != session_t::splitscreen;
-		if( !view.m_playable )
-			copy_text( view.m_unavailable, solo_unavailable_text );
-
 		// Continue: the newest save, and how old it is.
 		view.m_has_continue = save.m_found;
 		if( save.m_found ) {
@@ -231,8 +226,7 @@ namespace p2sr::fullgame {
 		             ui.bind_integer( m_model, "attempts", &view.m_attempts ) && ui.bind_integer( m_model, "category", &view.m_category ) &&
 		             ui.bind_integer( m_model, "group", &view.m_group ) && ui.bind_toggle( m_model, "start_choice", &view.m_start_choice ) &&
 		             ui.bind_integer( m_model, "start", &view.m_start ) && ui.bind_toggle( m_model, "has_start_note", &view.m_has_start_note ) &&
-		             text( "start_note", view.m_start_note, sizeof( view.m_start_note ) ) && ui.bind_toggle( m_model, "playable", &view.m_playable ) &&
-		             text( "unavailable", view.m_unavailable, sizeof( view.m_unavailable ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
+		             text( "start_note", view.m_start_note, sizeof( view.m_start_note ) ) && ui.bind_toggle( m_model, "has_continue", &view.m_has_continue ) &&
 		             text( "continue", view.m_continue, sizeof( view.m_continue ) ) &&
 		             list( "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ), view.m_categories.data( ), sizeof( category_row_t ),
 		                   &view.m_category_count ) &&
@@ -403,13 +397,17 @@ namespace p2sr::fullgame {
 
 	// how the category's run begins (start_plan): a coop map never starts
 	// alone (#390), the coop lobby plays it as a campaign run or says why
-	// it can't; a save loads; any other map starts.
+	// it can't; Solo Co-op starts a splitscreen game of its own (#401); a
+	// save loads; any other map starts.
 	bool FullgameScreen::launch( bool practice ) {
 		const fullgame_actions_t& actions  = m_sources.m_actions;
 		const category_t&         category = current( );
 		const start_choice_t&     choice   = start( );
 		if( category.m_session == session_t::splitscreen ) {
-			notice( solo_unavailable_text );
+			if( actions.m_splitscreen && actions.m_splitscreen( actions.m_context, start_plan( category, choice ).m_map, practice ) )
+				return true;
+
+			notice( "The splitscreen game couldn't start" );
 			return false;
 		}
 		if( category.m_start_choice && choice.m_save ) {

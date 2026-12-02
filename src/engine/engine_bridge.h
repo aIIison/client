@@ -126,6 +126,12 @@ namespace p2sr {
 		// engine is up.
 		bool run_command( const char* command );
 
+		// lets go of every held '+' button ("-moveleft" with no key number,
+		// whichever keys hold it): after a demo stops, and when Solo Co-op's
+		// Switch robot key hands the controls over (#401). the number of
+		// buttons let go of.
+		std::size_t release_buttons( );
+
 		// a console command of a feature, kept in the bridge's own registry
 		// so it goes with the bridge's commands at the game's shutdown. game
 		// thread, once the bridge reached the console (from the first frame

@@ -164,6 +164,11 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
+	void RunMode::set_cheats_source( bool ( *allowed )( void* context ), void* context ) {
+		m_cheats_allowed = allowed;
+		m_cheats_context = context;
+	}
+
 	void RunMode::set_plugins( bool loaded ) {
 		if( loaded == m_game.m_plugins )
 			return;
@@ -195,7 +200,8 @@ namespace p2sr::run_mode {
 
 	// two loads and two compares; refresh( ) only when one changed.
 	void RunMode::check_variables( ) {
-		const bool cheats    = m_cheats && m_cheats->value_integer( ) != 0;
+		// Solo Co-op's runs keep sv_cheats on, as the rules allow (#401).
+		const bool cheats    = m_cheats && m_cheats->value_integer( ) != 0 && !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
 		const bool timescale = m_timescale && m_timescale->value_float( ) != 1.0f;
 		if( cheats == m_game.m_cheats && timescale == m_game.m_timescale )
 			return;

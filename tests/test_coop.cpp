@@ -1,4 +1,5 @@
 #include "coop/coop_link.h"
+#include "coop/robot_switch.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "store.h"
@@ -906,7 +907,83 @@ namespace p2sr::tests {
 			return silent && ignored;
 		}
 
+		// #401: the Switch robot key. out of splitscreen nothing happens; in
+		// run mode only with a Solo Co-op category; it turns sv_cheats on
+		// once, lets go of held buttons before every switch and alternates
+		// in_forceuser; a coop map load starts with the first robot again,
+		// and a map that isn't coop puts sv_cheats back off.
+		bool test_robot_switch( ) {
+			struct robot_rig_t {
+				Events                     m_events;
+				coop::RobotSwitch          m_switch;
+				std::vector< std::string > m_log;  // commands, and "release"
+				bool                       m_splitscreen{ true };
+				bool                       m_solo{ true };
+				run_mode_t                 m_mode{ run_mode_t::run };
+				bool                       m_cheats{ };
+			} rig;
+
+			coop::robot_switch_sources_t sources{ };
+			sources.m_events  = &rig.m_events;
+			sources.m_context = &rig;
+			sources.m_run     = []( void* context, const char* command ) {
+                auto& self = *static_cast< robot_rig_t* >( context );
+                self.m_log.emplace_back( command );
+                if( std::strcmp( command, "sv_cheats 1" ) == 0 )
+                    self.m_cheats = true;
+                if( std::strcmp( command, "sv_cheats 0" ) == 0 )
+                    self.m_cheats = false;
+                return true;
+			};
+			sources.m_splitscreen = []( void* context ) {
+				return static_cast< robot_rig_t* >( context )->m_splitscreen;
+			};
+			sources.m_solo_category = []( void* context ) {
+				return static_cast< robot_rig_t* >( context )->m_solo;
+			};
+			sources.m_mode = []( void* context ) {
+				return static_cast< robot_rig_t* >( context )->m_mode;
+			};
+			sources.m_cheats = []( void* context ) {
+				return static_cast< robot_rig_t* >( context )->m_cheats;
+			};
+			sources.m_release = []( void* context ) {
+				static_cast< robot_rig_t* >( context )->m_log.emplace_back( "release" );
+			};
+			if( !rig.m_switch.install( sources ) )
+				return false;
+
+			const bool refusals = coop::switch_refusal( false, run_mode_t::practice, true ) && coop::switch_refusal( true, run_mode_t::run, false ) &&
+			                      !coop::switch_refusal( true, run_mode_t::practice, false ) && !coop::switch_refusal( true, run_mode_t::run, true );
+
+			// a Solo Co-op run: cheats on once, a release before each switch.
+			const bool first  = rig.m_switch.request( ) && rig.m_switch.user( ) == 1 && rig.m_switch.cheats_on( );
+			const bool second = rig.m_switch.request( ) && rig.m_switch.user( ) == 0;
+			const bool switched =
+			    rig.m_log == std::vector< std::string >{ "sv_cheats 1", "release", "in_forceuser 1", "release", "in_forceuser 0" };
+
+			// another category in run mode, or no splitscreen: nothing.
+			rig.m_log.clear( );
+			rig.m_solo          = false;
+			const bool not_solo = !rig.m_switch.request( );
+			rig.m_mode          = run_mode_t::practice;
+			const bool practice = rig.m_switch.request( ) && rig.m_switch.user( ) == 1;
+			rig.m_splitscreen   = false;
+			const bool alone    = !rig.m_switch.request( ) && rig.m_switch.user( ) == 1 &&
+			                   rig.m_log == std::vector< std::string >{ "release", "in_forceuser 1" };
+
+			// a coop map: the first robot again, cheats stay; a single player map: cheats off.
+			rig.m_log.clear( );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			const bool coop_load = rig.m_switch.user( ) == 0 && rig.m_cheats && rig.m_log == std::vector< std::string >{ "in_forceuser 0" };
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			const bool sp_load = !rig.m_cheats && !rig.m_switch.cheats_on( ) && rig.m_log.back( ) == "sv_cheats 0";
+
+			return refusals && first && second && switched && not_solo && practice && alone && coop_load && sp_load;
+		}
+
 		constexpr test_t tests[]{
+		    { "coop robot switch", test_robot_switch },
 		    { "coop lines", test_coop_lines },
 		    { "coop pb setting", test_coop_pb_setting },
 		    { "coop link run", test_coop_link_run },
