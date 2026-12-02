@@ -1,9 +1,13 @@
-# Installs P2SR Client into its own folder and shows the Steam launch option.
-# It installs from the release package it sits in (run Install.cmd, or this
-# script, from the extracted package), or from a build in the repository
-# (scripts/build.ps1). Nothing is written to the game folder or to Steam: the
-# launch option is printed for the player to paste. Running it again updates
-# the client in place; the user data folder is never touched. Works in
+# Installs P2SR Client into its own folder and adds the shortcuts that start
+# it: on Windows one on the desktop and, in the Start menu, the client, its
+# safe mode (every mod off) and its uninstaller; on Linux the applications
+# menu entries (install.sh writes them). The client finds Portal 2 through
+# Steam and starts it itself, so nothing is written to the game folder or to
+# Steam, and Portal 2's own Steam entry stays as it was. It installs from the
+# release package it sits in (run Install.cmd, or this script, from the
+# extracted package), or from a build in the repository (scripts/build.ps1).
+# Running it again updates the client in place; the user data folder is never
+# touched. -Uninstall removes the shortcuts and the client folder. Works in
 # Windows PowerShell 5.1 and PowerShell 7.
 param(
     [string]$Destination = '',
@@ -11,16 +15,52 @@ param(
     # a build folder or an extracted package; by default the package this
     # script sits in, else the repository's build.
     [string]$BuildDirectory = '',
-    # also put the launch option on the clipboard (Windows; Install.cmd does).
-    [switch]$CopyLaunchOption
+    # no shortcuts (test installs, scripts/game_test.ps1 -Installed).
+    [switch]$NoShortcuts,
+    # where the shortcuts go instead of the desktop and the Start menu's
+    # "P2SR Client" folder (on Linux, the applications folder), for tests.
+    [string]$DesktopFolder = '',
+    [string]$MenuFolder = '',
+    # remove the shortcuts and the client folder; the user data stays.
+    [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
 
 $boot = if ($IsLinux) { 'p2sr' } else { 'p2sr.exe' }
 $core = if ($IsLinux) { 'p2sr_core.so' } else { 'p2sr_core.dll' }
+$appName = 'P2SR Client'
+if (-not $IsLinux) {
+    if (-not $DesktopFolder) { $DesktopFolder = [Environment]::GetFolderPath('Desktop') }
+    if (-not $MenuFolder) { $MenuFolder = Join-Path ([Environment]::GetFolderPath('Programs')) $appName }
+}
+
+# Linux: install.sh in the client folder writes or removes the menu entries.
+function Invoke-LinuxEntries([string]$Folder, [string[]]$Arguments) {
+    $script = Join-Path $Folder 'install.sh'
+    if (-not (Test-Path -LiteralPath $script)) { throw "install.sh was not found in $Folder." }
+    $previous = $env:P2SR_APPLICATIONS
+    if ($MenuFolder) { $env:P2SR_APPLICATIONS = $MenuFolder }
+    try {
+        & sh $script @Arguments
+        if ($LASTEXITCODE -ne 0) { throw "install.sh failed with $LASTEXITCODE." }
+    } finally {
+        $env:P2SR_APPLICATIONS = $previous
+    }
+}
+
+# a Windows shortcut (.lnk) to a file in the client folder.
+function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments, [string]$Description) {
+    New-Item -ItemType Directory -Force (Split-Path -Parent $Path) | Out-Null
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
+    $shortcut.TargetPath = $Target
+    $shortcut.Arguments = $Arguments
+    $shortcut.WorkingDirectory = Split-Path -Parent $Target
+    $shortcut.Description = $Description
+    $shortcut.Save()
+}
 
 # the client lives in its own folder and never touches the Portal 2 install;
-# Steam hands the boot binary the game's path through %command%.
+# it finds the game through Steam's library files.
 if (-not $Destination) {
     $Destination = if ($IsLinux) {
         $base = if ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { Join-Path $HOME '.local/share' }
@@ -37,6 +77,37 @@ while ($folder) {
         }
     }
     $folder = Split-Path -Parent $folder
+}
+
+if ($Uninstall) {
+    $client = [IO.Path]::GetFullPath($Destination).TrimEnd('\', '/')
+    if ($IsLinux) {
+        # install.sh removes its entries and the folder.
+        if (Test-Path -LiteralPath (Join-Path $client 'install.sh')) {
+            Invoke-LinuxEntries $client @('--uninstall', $client)
+            return
+        }
+    } else {
+        Remove-Item -LiteralPath (Join-Path $DesktopFolder "$appName.lnk") -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $MenuFolder) { Remove-Item -LiteralPath $MenuFolder -Recurse -Force }
+    }
+    # only a folder that holds the client, never one it was pointed at by
+    # mistake, nor the user data folder.
+    $userData = if ($IsLinux) {
+        $base = if ($env:XDG_DATA_HOME -like '/*') { $env:XDG_DATA_HOME } else { Join-Path $HOME '.local/share' }
+        Join-Path $base 'p2sr-client'
+    } else {
+        Join-Path $env:APPDATA 'P2SR Client'
+    }
+    if ($client -eq [IO.Path]::GetFullPath($userData).TrimEnd('\', '/')) {
+        throw "$client is also the user data folder; delete the client's files there by hand."
+    }
+    if (Test-Path -LiteralPath (Join-Path $client $boot)) {
+        Set-Location -LiteralPath ([IO.Path]::GetTempPath())
+        Remove-Item -LiteralPath $client -Recurse -Force
+    }
+    Write-Host "Removed P2SR Client from $client and its shortcuts. Portal 2 and Steam weren't changed; your settings and runs stay in the user data folder."
+    return
 }
 
 $repo = Split-Path -Parent $PSScriptRoot
@@ -94,9 +165,23 @@ if ($source -ne $target) {
         }
     }
 }
+# the installer stays with the client, for updating its shortcuts and for
+# uninstalling: install.ps1 on Windows (Uninstall.cmd runs it), install.sh on Linux.
+$installer = if ($IsLinux) { 'install.sh' } else { 'install.ps1' }
+if ((Resolve-Path -LiteralPath $PSScriptRoot).Path.TrimEnd('\', '/') -ne $target) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $installer) -Destination (Join-Path $target $installer) -Force
+}
 if ($IsLinux) {
-    & chmod +x (Join-Path $target $boot)
+    & chmod +x (Join-Path $target $boot) (Join-Path $target $installer)
 } else {
+    $uninstaller = @(
+        '@echo off',
+        'rem Removes P2SR Client: its shortcuts and this folder. Settings and runs stay in the user data folder.',
+        'echo This removes P2SR Client and its shortcuts. Close this window to keep it.',
+        'pause',
+        'cd /d "%TEMP%" & powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" -Uninstall -Destination "%~dp0." & pause & exit /b'
+    )
+    Set-Content -LiteralPath (Join-Path $target 'Uninstall.cmd') -Value $uninstaller -Encoding ascii
     # files from a downloaded zip are marked as from the internet; the client's own are trusted.
     Get-ChildItem -LiteralPath $target -Recurse -File | Unblock-File
 }
@@ -104,12 +189,20 @@ if ($IsLinux) {
 $version = ''
 $versionFile = Join-Path $target 'version.txt'
 if (Test-Path -LiteralPath $versionFile) { $version = ' ' + (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim() }
-$launch = "`"$(Join-Path $target $boot)`" %command% -vulkan"
 Write-Host "Installed P2SR Client$version into $target."
-Write-Host 'Set this as the Portal 2 launch option in Steam (Portal 2 > Properties > General > Launch options):'
-Write-Host "  $launch"
-if ($CopyLaunchOption -and -not $IsLinux) {
-    Set-Clipboard -Value $launch
-    Write-Host 'It is on the clipboard: paste it there.'
+
+# the shortcuts start the client, which finds Portal 2 through Steam and adds
+# the switches it needs (-vulkan among them, src/boot/boot_launch.h).
+if ($NoShortcuts) { return }
+if ($IsLinux) {
+    Invoke-LinuxEntries $target @($target)
+    return
 }
-Write-Host 'To uninstall, clear the launch option and delete that folder; the game was not changed.'
+$client = Join-Path $target $boot
+New-Shortcut (Join-Path $DesktopFolder "$appName.lnk") $client '' 'Start Portal 2 with P2SR Client'
+New-Shortcut (Join-Path $MenuFolder "$appName.lnk") $client '' 'Start Portal 2 with P2SR Client'
+New-Shortcut (Join-Path $MenuFolder "$appName (safe mode).lnk") $client '-p2sr_safe' 'Start Portal 2 with P2SR Client and every mod off'
+New-Shortcut (Join-Path $MenuFolder "Uninstall $appName.lnk") (Join-Path $target 'Uninstall.cmd') '' 'Remove P2SR Client and its shortcuts'
+Write-Host "Start it with the $appName shortcut on your desktop or in the Start menu; $appName (safe mode) there starts it with every mod off."
+Write-Host "To have it in your Steam library too, add $client in Steam with Games > Add a Non-Steam Game to My Library."
+Write-Host "Portal 2 and Steam weren't changed. To uninstall, use Uninstall $appName in the Start menu."

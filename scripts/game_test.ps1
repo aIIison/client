@@ -56,7 +56,7 @@ $runFolder = (Resolve-Path -LiteralPath $runFolder).Path
 $gameEnvironment = @{}
 if ($Installed) {
     $client = Join-Path $runFolder 'client'
-    & (Join-Path $PSScriptRoot 'install.ps1') -Destination $client -BuildDirectory $Build | Out-Null
+    & (Join-Path $PSScriptRoot 'install.ps1') -Destination $client -BuildDirectory $Build -NoShortcuts | Out-Null
     $boot = Join-Path $client $bootName
     if ($onWindows) {
         $gameEnvironment.APPDATA = $runFolder

@@ -17,7 +17,7 @@ exception is sending a bug report, which asks you to copy the output of `p2sr_st
 
 | Page | What it covers |
 |---|---|
-| [Install and uninstall](install.md) | Getting the client, the Steam launch option, updating, removing it |
+| [Install and uninstall](install.md) | Getting the client, its shortcut, adding it to Steam, updating, removing it |
 | [The menus](menus.md) | Main menu, pause menu, loading screen, console, Run and Practice mode |
 | [Challenge mode](challenge-mode.md) | The chamber browser, the board, the run-finished panel |
 | [Timer, splits, comparisons and the ghost](timer-and-ghost.md) | What the timer measures and what it compares against |
@@ -34,8 +34,8 @@ exception is sending a bug report, which asks you to copy the output of `p2sr_st
 
 ## Five-minute start
 
-1. [Install](install.md) the client and paste the launch option into Steam.
-2. Start Portal 2 from Steam. The client's main menu appears instead of the game's.
+1. [Install](install.md) the client.
+2. Start it with the **P2SR Client** shortcut. The client's main menu appears instead of the game's.
 3. Pick **Challenge mode**, choose a chamber and press **Play**.
 4. Press the Restart key (R by default) for an instant restart. Your PB, splits and demos are
    kept for you.

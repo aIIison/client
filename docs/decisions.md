@@ -23,6 +23,34 @@ game thread (`modpacks/page_requests.h`), a change never applies while a load ru
 (`apply_wait`), and `tests/game/modpacks.cfg` switches the modpack off in a running map.
 `docs/re/modpacks.md`, "Switching a modpack off", says what was found.
 
+### 2026-12-02 · maintainer · The stock cheated-run popup never shows
+**Decision:** the game's own dialog for a challenge mode run finished with cheats on must not
+appear; the client's run-finished panel already tells the player that cheats were on.
+**Means:** [#489](https://github.com/aIIison/client/issues/489): `hide_cm_popup` also drops the
+client's `ChallengeModeCheatSession` handler (docs/re/frontend.md, "The cheated-run popup").
+
+### 2026-12-02 · maintainer · The client starts from its own shortcut, not Portal 2's launch option
+**Decision:** installing the client leaves Portal 2's Steam entry as it is. The installer adds a
+shortcut that starts the client directly (desktop and Start menu on Windows, an applications menu
+entry on Linux), and the guides explain how players can add the client to Steam as a non-Steam
+game if they want it there. Players are never asked to add `-vulkan`: the client already picks the
+Vulkan renderer when it starts the game. Safe mode gets its own shortcut instead of a launch
+option switch, and uninstalling removes the shortcuts with the client.
+**Means:** [#494](https://github.com/aIIison/client/issues/494): `scripts/install.ps1` writes the
+Windows shortcuts (P2SR Client, P2SR Client (safe mode), Uninstall P2SR Client) and
+`Uninstall.cmd`; the new `scripts/install.sh` installs the Linux package and writes
+`p2sr-client.desktop` and `p2sr-client-safe.desktop`. The Linux boot step now finds the game
+through Steam when its arguments are only switches, as Windows already did, and unit tests check
+that both direct starts add `-vulkan`. README, CONTRIBUTING, `docs/plan.md`, `docs/releasing.md`,
+the player guide and the release notes no longer mention a launch option.
+
+### 2026-12-02 · maintainer · The pause menu restarts the whole run in fullgame and chapter runs
+**Decision:** out of challenge mode, in a fullgame or chapter run, the pause menu offers Restart run
+in place of Restart chamber, and it starts the entire run again.
+**Means:** the pause menu's Restart follows the restart key's plan (#400): "Restart run" for a
+fullgame or chapter run, "Restart chamber" in a challenge mode chamber, and where the key can't act
+the entry is off and says why.
+
 ### 2026-12-02 · maintainer · The pause menu's chamber selector gets the CM browser's sidebar
 **Decision:** Select chamber in the pause menu shows, next to its chamber list, the same panel the
 challenge mode browser shows for the highlighted chamber: its numbers, attempts, PB history,

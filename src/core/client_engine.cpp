@@ -158,6 +158,11 @@ namespace p2sr {
 		popup_sources.m_context = this;
 		popup_sources.m_cvar    = member_callback< &Client::m_engine, &EngineBridge::cvar >;
 		popup_sources.m_failed  = &row_failed< feature_t::hide_cm_popup >;
+		// without the cheated-run popup's handler (#489) the row still keeps
+		// the other popups closed; p2sr_status says which one stays.
+		popup_sources.m_problem = []( void* context, const char* why ) {
+			static_cast< Client* >( context )->m_errors.emplace_back( std::string{ "hide_cm_popup: " } + why );
+		};
 		require( feature_t::hide_cm_popup, m_hide_cm_popup.install( popup_sources ), "hide_cm_popup couldn't start" );
 		// a `map` from a challenge mode session runs as `disconnect; map` (#158).
 		MapFromChallenge::sources_t map_sources{ };

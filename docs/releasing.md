@@ -23,15 +23,18 @@ crashing.
 | File | What |
 |---|---|
 | `p2sr-client-<version>-win32.zip` | `p2sr.exe`, `p2sr_core.dll`, `ui/`, `triggers/`, `mods/`, `dxvk/` (DXVK 3.0.2's `d3d9.dll` with its zlib license, #383), `saves/` (the approved Vault and Container Ride saves, #398), `version.txt`, `README.md`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.md`, `p2sr.png`, `install.ps1` and `Install.cmd` |
-| `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), without `dxvk/` (#389) and `Install.cmd`; a tarball, so `p2sr` stays executable |
+| `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), without `dxvk/` (#389), with `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr` and `install.sh` stay executable |
 | `p2sr-sdk-<version>.zip` | `sdk/`, the example mods `hud_theme` and `hud_value`, `docs/modding.md` and `docs/licensing-mods.md` |
 | `SHA256SUMS.txt` | every file's SHA-256, for `sha256sum -c SHA256SUMS.txt` |
 
 `Install.cmd` runs `install.ps1` from the extracted package: it copies the client into
 `%LOCALAPPDATA%\Programs\P2SR Client` (an update replaces the old files in place), unblocks the
-downloaded files, prints the Steam launch option and puts it on the clipboard. It writes nothing
-to the game folder or to Steam, and refuses a destination inside the Portal 2 install. The same
-`install.ps1` installs a build from the repository (`scripts/install.ps1`).
+downloaded files and adds a desktop shortcut and a Start menu folder (the client, its safe mode
+and its uninstaller, `Uninstall.cmd`, which it writes into the client folder). On Linux,
+`install.sh` copies the package into `~/.local/share/p2sr-client` and adds the applications menu
+entries. Neither writes anything to the game folder or to Steam, and both refuse a destination
+inside the Portal 2 install. The same `install.ps1` installs a build from the repository
+(`scripts/install.ps1`; on Linux it calls `install.sh` for the entries).
 
 `scripts/package.ps1` makes the packages from a build into `out/`; nothing it makes is committed.
 
