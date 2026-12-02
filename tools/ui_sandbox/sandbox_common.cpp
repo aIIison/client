@@ -289,9 +289,8 @@ namespace p2sr::sandbox {
 		} else {
 			m_ui.add_screen( "document", m_options.m_document.c_str( ) );
 			m_ui.open( "document" );
-		}
-		if( !m_options.m_hud && !m_options.m_fullgame && !m_options.m_cm && !m_options.m_fullgame_menu && !m_options.m_practice && !m_options.m_demos && !m_options.m_triggers && !m_options.m_pause && !m_options.m_loading && !m_options.m_coop_lobby && !m_options.m_console && !m_options.m_cm_finish )
 			m_ui.toast( "ui_sandbox: fake data model 'sandbox' (time, frames, rows)", toast_t::info );
+		}
 		for( std::size_t index = 0; !m_options.m_hud && index < m_options.m_hud_elements.size( ); ++index ) {
 			const std::string id = "sandbox_element_" + std::to_string( index );
 			m_ui.add_hud_element( id.c_str( ), m_options.m_hud_elements[ index ].c_str( ) );
