@@ -338,7 +338,7 @@ namespace p2sr::tests {
 
 			std::string status;
 			client.print_status( &collect_line, &status );
-			if( status.find( "newer_dxvk: dxvk/dxvk_d3d9.dll is missing from the client folder" ) == std::string::npos ||
+			if( status.find( std::string{ "newer_dxvk: " } + boot::bundled_dxvk_file + " is missing from the client folder" ) == std::string::npos ||
 			    status.find( "the game's own DXVK runs" ) == std::string::npos )
 				return false;
 
