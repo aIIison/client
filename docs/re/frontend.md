@@ -656,7 +656,14 @@ Linux (#508): `bin/linux32/client.so` `9dd3792c…`, a copy read with IDA 9 (see
     `ev_d07a44988d7f`;
   - server: references to `ChallengeModeCheatSession` `ev_6359ac8d4e90` and their function
     `ev_4755483169d3`.
-- **Confidence:** observed (static) on Windows; in game, see the PR.
+- **Confidence:** observed (static) on both OSes.
+- **Status:** verified in game on Linux (#508, 2026-12-02): a hidden Linux copy under WSL
+  (virtual X display, `-ip 127.0.0.1`, no sound) ran `tests/game/cm_cheated_popup.cfg` to
+  `PASS`. Its console shows `hide_cm_popup: kept the stock popup closed
+  (ChallengeModeCheatSession)` after the cheated finish, the run-finished panel (`run finished:
+  ... Not saved · cheats were on`), the game paused behind it (`game paused, game ui up`), and
+  Restart starting a new attempt (`cm_timer_start`). `p2sr_status` lists `hide_cm_popup 1
+  active` with no problem line.
 
 ### How the stock scoreboard pauses the game (#350)
 
