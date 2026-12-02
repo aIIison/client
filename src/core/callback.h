@@ -4,6 +4,14 @@
 
 namespace p2sr {
 
+	// prints one console line (console_print_line in the game); the shape
+	// of every p2sr_status and command output.
+	using print_fn_t = void ( * )( void* context, const char* line );
+
+	// runs one console line the way the console runs it (EngineBridge::run_command);
+	// false when it couldn't.
+	using run_command_fn_t = bool ( * )( void* context, const char* command );
+
 	namespace detail {
 		// the class a pointer to member belongs to.
 		template < typename member_t >

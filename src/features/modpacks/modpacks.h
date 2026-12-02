@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "config.h"
 #include "events.h"
 #include "modpack_scan.h"
@@ -18,15 +19,17 @@ namespace p2sr {
 // loose files in the game's layout or VPKs, mounted while the game runs in
 // the player's order, first wins, over the game's own files and its DLC.
 // a modpack's loose materials and models are built into a VPK in the
-// client's cache (the engine reads every VPK before any folder), its own
-// VPKs are mounted where they are; nothing is written into the game folder
-// or the modpack. a change reloads only the materials and textures whose
-// file changed, and every loaded model when a model's file changed (#415).
+// client's cache (the engine reads every VPK before any folder), its loose
+// sounds into another (#416), its own VPKs are mounted where they are;
+// nothing is written into the game folder or the modpack. a change reloads
+// only the materials and textures whose file changed and every loaded model
+// when a model's file changed (#415); a changed sound plays from its new
+// file the first time the game plays it (#416).
 //
 // the folders are read and the VPKs built on a worker; the game thread
-// mounts between frames, never while a load runs. a modpack's own VPK may
-// hold sounds the game streams, so taking one out waits until no map is
-// loaded. all calls on the game thread; it listens to frames only while a
+// mounts between frames, never while a load runs. a modpack's own VPK and
+// the one of its loose sounds may hold sounds the game streams, so taking
+// one out waits until no map is loaded. all calls on the game thread; it listens to frames only while a
 // scan runs or a change waits, and costs nothing otherwise.
 namespace p2sr::modpacks {
 	struct modpacks_sources_t {
@@ -44,8 +47,6 @@ namespace p2sr::modpacks {
 
 	class Modpacks {
 	public:
-		using print_fn_t = void ( * )( void* context, const char* line );
-
 		static constexpr const char* order_setting = "modpacks.order";
 		// more changed files than this reload everything at once.
 		static constexpr std::size_t max_live_files{ 4096 };
@@ -102,8 +103,7 @@ namespace p2sr::modpacks {
 		void start_scan( );
 		void finish_scan( );
 		// false while it has to wait: a load runs, the engine isn't up, or
-		// a modpack's own VPK would come out of a loaded map, or a model
-		// would change under one without the engine's model reload.
+		// apply_wait says so.
 		bool try_apply( const game_state_t& state );
 		void apply( AssetMounts& mounts );
 		// what the engine should have next, and what that changes.

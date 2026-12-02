@@ -1,0 +1,90 @@
+# What counts as a legal run
+
+> The client is **not yet approved for Portal 2 speedrun submissions**. Until verifiers approve
+> it, don't record runs you may want to submit with the client loaded. This page says what the
+> client itself checks and shows, and what is waiting for approval.
+
+The client doesn't decide what verifiers accept. It tells you, on screen, exactly what is on, and
+it keeps runs that clearly aren't legal from being saved or submitted.
+
+## Run mode and Practice mode
+
+The **Run** / **Practice** switch ([The menus](menus.md#run-mode-and-practice-mode)) is the main
+control.
+
+- In **Run** mode, everything that changes gameplay is off and locked.
+- In **Practice** mode those tools work, and no attempt is saved as a run, counts as a PB or is
+  submitted to the boards.
+
+## The run badge
+
+The badge sits at the top right of the menus and in the HUD's **Status chips**. It reads:
+
+| Badge | Meaning |
+|---|---|
+| **Run · legal** | Nothing the client knows about is in the way |
+| **Run · fixes not verified** | Something the client does that verifiers haven't approved yet is on (see below) |
+| **Run · unverified mods** | A native mod is loaded |
+| **Run · unverified plugins** | A server plugin such as SourceAutoRecord runs in the game |
+| **Run · unverified** | More than one of those, or the client can't read the game's `sv_cheats` or timescale and so can't vouch for the run |
+| **Run · not legal** | `sv_cheats` is on or the game's timescale isn't 1 |
+| **Practice** | You are in Practice mode |
+
+## Which attempts count
+
+An attempt is saved, counts as a PB and may be submitted only when the badge has none of: Practice
+mode, cheats, a changed timescale, an unknown game setup, unverified plugins or unverified mods.
+The **run-finished panel** says "Saved" or "Not saved", with the reason. A run that doesn't count
+is also held back from the game's own leaderboard upload, and the panel says "Not submitted to the
+boards".
+
+"Fixes not verified" does not stop an attempt counting. It only tells verifiers and you that part
+of the client is waiting for approval.
+
+## What is what
+
+Every feature has a status. This is the table the client works from.
+
+### Allowed in a run
+
+The timer, splits and comparisons, the fullgame timer, autosplitter and load removal, split
+triggers, auto demos, the HUD, the ghost and auto-restart, the coop link and lobby, the
+leaderboards, the client's own menus, loading screen and console, and keeping your field of view
+through loads. The game's own challenge mode popups are hidden, the game's coop score panel is
+hidden, SourceAutoRecord's sync chat lines are kept out of the chat, and the game's background
+workshop downloads are paused while the client runs. None of these change gameplay.
+
+### Not yet approved: allowed in a run, but the badge says so
+
+- Every row under *Settings > Client > Performance*: the shadow, flashlight, occlusion, frame
+  limiter, loading and render-queue fixes. They are timing-neutral but unproven. The **All
+  performance fixes** switch turns them all off at once; do that before a run that has to be
+  verified.
+- **Newer DXVK** (same section): renders through a newer build of the game's graphics layer.
+- **Modpacks**: files mounted over the game's (see [Mods and modpacks](mods.md#modpacks)). Verifiers
+  haven't approved them, so the badge says not verified while they are on, and times still count.
+
+On a stock setup these are on, so the badge normally reads **Run · fixes not verified**.
+
+### Practice only: off in Run mode
+
+Savestates, bookmarks and teleports, noclip, timescale, segment loops, the trigger view and the
+trigger editor. In Run mode their Settings rows are locked ("Practice mode only") and their keys
+do nothing.
+
+### Mods
+
+Content mods are always fine. A native mod turns the badge to "Run · unverified mods" unless
+verifiers approve it later. A mod that declares itself practice only is off in Run mode. See [Mods
+and modpacks](mods.md).
+
+## Runs follow the speedrun rules
+
+Run mode allows what the main game's speedrun rules allow, no more:
+
+- The fullgame timer counts exactly the ticks the run's demos hold, so a run's time is its demos'
+  time.
+- The only saves offered for a run are the approved Vault and Container Ride saves that come with
+  the client ([Fullgame](fullgame.md)). You can't import your own.
+- Coop runs are timed per level, and the rules ask for a full coop progress reset before an online
+  run; the lobby has a button for it ([Coop](coop.md)).

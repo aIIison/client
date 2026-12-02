@@ -65,6 +65,8 @@ namespace p2sr::modpacks {
 	reload_t reload_kind( const std::string& path ) noexcept {
 		if( in_folder( path, "materials/" ) && ( ends_with( path, ".vmt" ) || ends_with( path, ".vtf" ) ) )
 			return reload_t::material;
+		if( sound_file( path ) )
+			return reload_t::sound;
 		if( !model_file( path ) )
 			return reload_t::later;
 
@@ -84,19 +86,43 @@ namespace p2sr::modpacks {
 			case reload_t::collision:
 				++changes.m_collision;
 				break;
+			case reload_t::sound:
+				changes.m_sounds.push_back( path );
+				break;
 			case reload_t::later:
 				++changes.m_later;
 				break;
 			}
 		}
 		std::sort( changes.m_materials.begin( ), changes.m_materials.end( ) );
+		std::sort( changes.m_sounds.begin( ), changes.m_sounds.end( ) );
 
 		return changes;
+	}
+
+	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool map_loaded, bool models_reload ) noexcept {
+		if( !map_loaded )
+			return wait_t::none;
+
+		// mounts go to the head of the list, so everything in front of the
+		// ones that stay comes out, even to go back in.
+		const std::size_t kept = kept_tail( mounted, plan );
+		for( std::size_t index = 0; index + kept < mounted.size( ); ++index )
+			if( mounted[ index ].m_streams )
+				return wait_t::streaming;
+		if( changes.m_models > 0 && !models_reload )
+			return wait_t::models;
+
+		return wait_t::none;
 	}
 
 	bool model_file( const std::string& path ) noexcept {
 		return in_folder( path, "models/" ) &&
 		       ( ends_with( path, ".mdl" ) || ends_with( path, ".vvd" ) || ends_with( path, ".vtx" ) || ends_with( path, ".ani" ) || ends_with( path, ".phy" ) );
+	}
+
+	bool sound_file( const std::string& path ) noexcept {
+		return in_folder( path, "sound/" ) && ( ends_with( path, ".wav" ) || ends_with( path, ".mp3" ) );
 	}
 
 	bool packed_loose( const std::string& path ) noexcept {

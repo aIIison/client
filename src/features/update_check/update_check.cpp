@@ -28,7 +28,7 @@ namespace p2sr::update_check {
 
 		setting_id_t setting = config->find( setting_name );
 		if( setting == invalid_setting )
-			setting = config->add( { setting_name, "client", "Client", "Check for updates",
+			setting = config->add( { setting_name, "client", "Updates", "Check for updates",
 			                         "Once a day, ask whether a newer P2SR Client is out and say so. Nothing is downloaded or installed.", setting_type_t::toggle, 1.0, 0.0,
 			                         1.0, nullptr } );
 		if( setting == invalid_setting )
@@ -40,7 +40,7 @@ namespace p2sr::update_check {
 			setting_info_t test{ };
 			test.m_name         = test_url_setting;
 			test.m_owner        = "client";
-			test.m_section      = "Client";
+			test.m_section      = "Updates";
 			test.m_label        = "Releases address (tests)";
 			test.m_description  = "Where a game test's update check reads the latest release.";
 			test.m_type         = setting_type_t::text;

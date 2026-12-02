@@ -234,7 +234,7 @@ namespace p2sr::tests {
 			setting_info_t test_url{ };
 			test_url.m_name        = UpdateCheck::test_url_setting;
 			test_url.m_owner       = "client";
-			test_url.m_section     = "Client";
+			test_url.m_section     = "Updates";
 			test_url.m_label       = "Releases address";
 			test_url.m_description = "A test's stub.";
 			test_url.m_type        = setting_type_t::text;

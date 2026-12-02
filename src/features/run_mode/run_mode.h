@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "callback.h"
 #include "console_commands.h"
 #include "events.h"
 #include "feature_table.h"
@@ -93,8 +94,6 @@ namespace p2sr::run_mode {
 		// a setting changed for a moment still marks the running attempt as
 		// not counting (#326). each check is two reads of a cvar's value.
 		static constexpr std::uint32_t check_interval_frames{ 1 };
-
-		using print_fn_t = void ( * )( void* context, const char* line );
 
 		struct sources_t {
 			Events*       m_events;                                    // null: no game settings, no p2sr_mode

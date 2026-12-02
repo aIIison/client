@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../sdk/p2sr_mod.h"
+#include "callback.h"
 #include "config.h"
 #include "events.h"
 #include "feature_table.h"
@@ -153,7 +154,6 @@ namespace p2sr::mods {
 		bool value_text( const char* mod, const char* name, std::string& text ) const;
 
 		// p2sr_status's mod lines: a summary, then one line per mod folder.
-		using print_fn_t = void ( * )( void* context, const char* line );
 		void print_status( print_fn_t print, void* context ) const;
 
 		// the table every mod gets.

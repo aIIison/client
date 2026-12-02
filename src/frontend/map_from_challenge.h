@@ -1,5 +1,6 @@
 #pragma once
 
+#include "callback.h"
 #include "console_commands.h"
 #include "events.h"
 #include "game_state.h"
@@ -19,14 +20,13 @@ namespace p2sr {
 	class MapFromChallenge {
 	public:
 		using cvar_fn_t   = sdk::ICvar* (*)( void* context );
-		using run_fn_t    = bool ( * )( void* context, const char* command );
 		using failed_fn_t = void ( * )( void* context, const char* why );
 
 		struct sources_t {
 			Events*             m_events;
 			const game_state_t* m_state;
 			cvar_fn_t           m_cvar;
-			run_fn_t            m_run;
+			run_command_fn_t    m_run;
 			failed_fn_t         m_failed;  // may be null
 			void*               m_context;
 		};

@@ -26,6 +26,16 @@ endpoint later. Development builds never nag, and players can switch the check o
 leaderboard's worker runs other features' network tasks (`Leaderboard::run_task`);
 docs/releasing.md, "How players hear about a release", describes it.
 
+### 2026-12-02 · maintainer · A player guide in docs/guide
+**Decision:** testers and players get a guide written for them, not for developers: install and
+uninstall, every screen, every Settings section, Run and Practice mode, what counts as a legal run,
+coop, fullgame, mods and troubleshooting. It never tells a player to type a command except
+`p2sr_status` for a bug report. Control names come from the UI's own text, not from memory, and
+its pictures come from `ui_sandbox`, never from a player's screen.
+**Means:** [#386](https://github.com/aIIison/client/issues/386): `docs/guide/` (an index and one
+page per topic), its pictures in `docs/images/guide-*.png`, and the README links it. When a screen,
+a Settings row or a bind is renamed or added, the guide page that names it changes in the same PR.
+
 ### 2026-12-01 · maintainer · What a wall hides is drawn dimmed and dashed
 **Decision:** the in-world overlay (zones, ghost, practice markers, debug drawing) has to tell
 apart what is in view from what lies behind walls, and has to look as finished as the menus.

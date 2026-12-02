@@ -75,24 +75,62 @@ namespace p2sr::tests {
 			return names && paths;
 		}
 
-		// which loose files go into the built VPK, and how a changed one
+		// which loose files go into the built VPKs, and how a changed one
 		// reaches the game: materials and textures in place, a model's
-		// files through the model reload, its collision and the rest later.
+		// files through the model reload, sounds when first played, a
+		// model's collision and the rest later.
 		bool test_classify( ) {
 			const bool kinds = reload_kind( "materials/a.vtf" ) == reload_t::material && reload_kind( "materials/a/b.vmt" ) == reload_t::material &&
 			                   reload_kind( "materials/a.txt" ) == reload_t::later && reload_kind( "models/a/b.mdl" ) == reload_t::model &&
 			                   reload_kind( "models/a.dx90.vtx" ) == reload_t::model && reload_kind( "models/a.vvd" ) == reload_t::model && reload_kind( "models/a.ani" ) == reload_t::model &&
-			                   reload_kind( "models/a.phy" ) == reload_t::collision && reload_kind( "models/a.txt" ) == reload_t::later && reload_kind( "sound/a.wav" ) == reload_t::later &&
+			                   reload_kind( "models/a.phy" ) == reload_t::collision && reload_kind( "models/a.txt" ) == reload_t::later && reload_kind( "sound/a.wav" ) == reload_t::sound &&
+			                   reload_kind( "sound/music/b.mp3" ) == reload_t::sound && reload_kind( "sound/a.txt" ) == reload_t::later && reload_kind( "a.wav" ) == reload_t::later &&
 			                   reload_kind( "a.mdl" ) == reload_t::later && reload_kind( "materials/a.mdl" ) == reload_t::later;
 			const bool packed = packed_loose( "materials/a.txt" ) && packed_loose( "models/a.phy" ) && packed_loose( "models/x/y.sw.vtx" ) && model_file( "models/x/y.sw.vtx" ) &&
 			                    !model_file( "materials/a.vtf" ) && !packed_loose( "models/readme.txt" ) && !packed_loose( "sound/a.wav" ) && !packed_loose( "maps/a.bsp" ) &&
-			                    !packed_loose( "modelsx/a.mdl" );
+			                    !packed_loose( "modelsx/a.mdl" ) && sound_file( "sound/a/b.wav" ) && sound_file( "sound/b.mp3" ) && !sound_file( "sound/a.txt" ) &&
+			                    !sound_file( "soundx/a.wav" ) && !sound_file( "materials/a.wav" );
 
-			const changes_t sorted = sort_changes( { "models/a.mdl", "materials/b.vtf", "models/a.phy", "materials/a.vmt", "sound/a.wav", "models/a.vvd" } );
+			const changes_t sorted = sort_changes( { "models/a.mdl", "materials/b.vtf", "models/a.phy", "materials/a.vmt", "sound/b.wav", "sound/a.mp3", "models/a.vvd", "scripts/x.txt" } );
 			const bool      split  = sorted.m_materials == std::vector< std::string >{ "materials/a.vmt", "materials/b.vtf" } && sorted.m_models == 2 && sorted.m_collision == 1 &&
-			                   sorted.m_later == 1;
+			                   sorted.m_sounds == std::vector< std::string >{ "sound/a.mp3", "sound/b.wav" } && sorted.m_later == 1;
 			const changes_t none = sort_changes( { } );
-			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 && none.m_collision == 0 && none.m_later == 0;
+			return kinds && packed && split && none.m_materials.empty( ) && none.m_models == 0 && none.m_collision == 0 && none.m_sounds.empty( ) && none.m_later == 0;
+		}
+
+		// when a change of mounts may happen in a loaded map: nothing that
+		// may stream a sound comes out, mounts only added at the head are
+		// fine, and a model change needs the model reload. with no map,
+		// anything goes.
+		bool test_apply_wait( ) {
+			mount_t materials   = make_mount( "one", "cache/one_1", 1, { { "materials/a.vtf", 10, 1 } } );
+			mount_t sounds      = make_mount( "one", "cache/one_2", 2, { { "sound/a.wav", 10, 1 } } );
+			sounds.m_streams    = true;
+			mount_t own         = make_mount( "two", "two/pak01", 3, { { "sound/b.wav", 10, 1 } } );
+			own.m_built         = false;
+			own.m_streams       = true;
+			mount_t edited      = make_mount( "one", "cache/one_4", 4, { { "materials/a.vtf", 12, 2 } } );
+			mount_t new_sound   = make_mount( "one", "cache/one_5", 5, { { "sound/a.wav", 12, 2 } } );
+			new_sound.m_streams = true;
+
+			const changes_t some{ };
+			changes_t       model;
+			model.m_models = 1;
+
+			// a material edit in front of a streaming VPK that stays.
+			const bool edit = apply_wait( { materials, sounds }, { edited, sounds }, some, true, false ) == wait_t::none;
+			// the edited sounds: their VPK comes out.
+			const bool sound = apply_wait( { materials, sounds }, { materials, new_sound }, some, true, false ) == wait_t::streaming &&
+			                   apply_wait( { materials, sounds }, { materials, new_sound }, some, false, false ) == wait_t::none;
+			// a modpack's own VPK switched on in front: only added; off: out.
+			const bool added = apply_wait( { materials }, { own, materials }, some, true, false ) == wait_t::none &&
+			                   apply_wait( { own, materials }, { materials }, some, true, false ) == wait_t::streaming;
+			// a streaming VPK behind a changed one that must come out first.
+			const bool behind = apply_wait( { sounds, materials }, { sounds, edited }, some, true, false ) == wait_t::streaming;
+			// models: with the reload or without a map.
+			const bool models = apply_wait( { materials }, { edited }, model, true, false ) == wait_t::models &&
+			                    apply_wait( { materials }, { edited }, model, true, true ) == wait_t::none && apply_wait( { materials }, { edited }, model, false, false ) == wait_t::none;
+			return edit && sound && added && behind && models;
 		}
 
 		// the saved order keeps what parses, once; the folders found decide
@@ -129,10 +167,10 @@ namespace p2sr::tests {
 		}
 
 		// a modpack's loose materials and models are built into a VPK in the
-		// cache, which is used again while they are unchanged and rebuilt when
-		// one changes; its other loose files are only counted;
-		// a modpack's own VPK mounts where it is; the cache keeps only what
-		// is mounted.
+		// cache, its loose sounds into another that may stream; each is used
+		// again while its files are unchanged and rebuilt when one changes;
+		// its other loose files are only counted; a modpack's own VPK mounts
+		// where it is and may stream; the cache keeps only what is mounted.
 		bool test_scan( ) {
 			const TempFolder folder{ "modpacks" };
 			bool             ok = write_in( folder, "modpacks/alpha/materials/X/Y.vmt", "\"LightmappedGeneric\" {}" ) &&
@@ -148,14 +186,17 @@ namespace p2sr::tests {
 			     build_vpk( folder.file( "source" ), { { "materials/beta.vtf", { "materials/beta.vtf", 4, 0 } } }, folder.file( "modpacks/beta/pak01" ), error );
 
 			scan_job_t job;
-			job.m_packs_folder        = folder.file( "modpacks" );
-			job.m_cache_folder        = folder.file( "cache" );
-			job.m_order               = parse_order( "alpha:1" );
+			job.m_packs_folder = folder.file( "modpacks" );
+			job.m_cache_folder = folder.file( "cache" );
+			job.m_order        = parse_order( "alpha:1" );
+
+			ok                        = ok && write_in( folder, "modpacks/alpha/scripts/x.txt", "script" );
 			const scan_result_t first = scan( job );
 
 			ok = ok && first.m_error.empty( ) && format_order( first.m_order ) == "alpha:1,beta:0" && first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_materials == 2 &&
-			     first.m_packs[ 0 ].m_models == 2 && first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 && first.m_mounts.size( ) == 1 && first.m_mounts[ 0 ].m_built &&
-			     first.m_generation == 1;
+			     first.m_packs[ 0 ].m_models == 2 && first.m_packs[ 0 ].m_sounds == 1 && first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 &&
+			     first.m_mounts.size( ) == 2 && first.m_mounts[ 0 ].m_built && !first.m_mounts[ 0 ].m_streams && first.m_mounts[ 1 ].m_built && first.m_mounts[ 1 ].m_streams &&
+			     first.m_mounts[ 1 ].m_files.size( ) == 1 && first.m_mounts[ 1 ].m_files[ 0 ].m_path == "sound/s.wav" && first.m_generation == 2;
 			if( !ok )
 				return false;
 
@@ -175,13 +216,15 @@ namespace p2sr::tests {
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
-			ok                         = ok && second.m_mounts.size( ) == 1 && same_mount( second.m_mounts[ 0 ], built ) && second.m_generation == 1;
+			ok                         = ok && second.m_mounts.size( ) == 2 && same_mount( second.m_mounts[ 0 ], built ) && same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
+			     second.m_generation == 2;
 
-			// one texture changed: a new VPK, and only that path differs.
+			// one texture changed: a new VPK of the materials, the sounds' kept,
+			// and only that path differs.
 			ok                        = ok && write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1200, 'w' ) );
 			const scan_result_t third = scan( job );
-			ok                        = ok && third.m_mounts.size( ) == 1 && !same_mount( third.m_mounts[ 0 ], built ) && third.m_generation == 2 &&
-			     changed_paths( first.m_mounts, third.m_mounts ) == std::vector< std::string >{ "materials/x/z.vtf" };
+			ok                        = ok && third.m_mounts.size( ) == 2 && !same_mount( third.m_mounts[ 0 ], built ) && same_mount( third.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
+			     third.m_generation == 3 && changed_paths( first.m_mounts, third.m_mounts ) == std::vector< std::string >{ "materials/x/z.vtf" };
 
 			// beta on, in front: its own VPK, where it is; the first build's
 			// VPK, mounted no more, leaves the cache.
@@ -189,10 +232,12 @@ namespace p2sr::tests {
 			job.m_generation           = third.m_generation;
 			job.m_order                = parse_order( "beta:1,alpha:1" );
 			const scan_result_t fourth = scan( job );
-			ok                         = ok && fourth.m_mounts.size( ) == 2 && !fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_base == fs::u8path( folder.file( "modpacks/beta/pak01" ) ).generic_u8string( ) &&
-			     fourth.m_mounts[ 0 ].m_files.size( ) == 1 && fourth.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/beta.vtf" && same_mount( fourth.m_mounts[ 1 ], third.m_mounts[ 0 ] );
+			ok                         = ok && fourth.m_mounts.size( ) == 3 && !fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_streams &&
+			     fourth.m_mounts[ 0 ].m_base == fs::u8path( folder.file( "modpacks/beta/pak01" ) ).generic_u8string( ) && fourth.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			     fourth.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/beta.vtf" && same_mount( fourth.m_mounts[ 1 ], third.m_mounts[ 0 ] ) && same_mount( fourth.m_mounts[ 2 ], third.m_mounts[ 1 ] );
 			std::error_code exists_error;
-			ok = ok && !fs::exists( fs::u8path( built.m_base + "_dir.vpk" ), exists_error ) && fs::exists( fs::u8path( third.m_mounts[ 0 ].m_base + "_000.vpk" ), exists_error );
+			ok = ok && !fs::exists( fs::u8path( built.m_base + "_dir.vpk" ), exists_error ) && fs::exists( fs::u8path( third.m_mounts[ 0 ].m_base + "_000.vpk" ), exists_error ) &&
+			     fs::exists( fs::u8path( third.m_mounts[ 1 ].m_base + "_dir.vpk" ), exists_error );
 
 			// a list-only read builds and mounts nothing.
 			job.m_list_only            = true;
@@ -222,6 +267,7 @@ namespace p2sr::tests {
 		    { "modpacks vpk directory", &test_vpk_directory },
 		    { "modpacks names and paths", &test_names_and_paths },
 		    { "modpacks file kinds", &test_classify },
+		    { "modpacks apply rule", &test_apply_wait },
 		    { "modpacks order", &test_order },
 		    { "modpacks changed paths", &test_changes },
 		    { "modpacks scan and build", &test_scan },

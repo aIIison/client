@@ -1,0 +1,65 @@
+# Mods and modpacks
+
+Mods add things the client doesn't have: themes, HUD layouts and elements, screens, or their own
+logic. Modpacks replace game files, like materials and models. Both live in your data folder
+([where](install.md#where-things-are)), never in the Portal 2 folder.
+
+## Mods
+
+*Settings > Mods* lists every mod. To add one, put its folder in `mods` inside your data folder
+and restart the game. The page names the folder if you have none yet ("No mods yet. To add one,
+put its folder in ...").
+
+Each mod shows its name, version and author, a description, and tags:
+
+| Tag | Meaning |
+|---|---|
+| **Native** | It has its own program code and runs inside the game. It turns the run badge to "Run · unverified mods" ([What counts as a legal run](legal-runs.md)) |
+| **Content** | Only data: a theme, HUD layout, element or screen. It cannot change gameplay and is always fine in runs |
+| **Practice only** | It is switched off in Run mode and comes back in Practice mode |
+| **Built in** | Comes with the client (the **LiveSplit** mod). It can't be deleted |
+
+Each mod has a switch. Mods load once, when the game starts, so a switch applies at the next
+start, and its note says "Loads at the next start" or "Stays off from the next start". The state
+reads **loaded**, **off in Run mode**, **off** or **error**, with the reason for an error.
+
+Each mod's settings show on the Client page under the mod's name.
+
+### LiveSplit
+
+The built-in **LiveSplit** mod starts, splits and stops LiveSplit or LiveSplit One with the
+client's challenge mode and fullgame times. It only sends times and is allowed in runs.
+
+1. In LiveSplit, right-click and choose **Control > Start TCP Server** (again each time LiveSplit
+   starts), and set it to compare against **Game Time**.
+2. Start the game. The main menu shows "LiveSplit connected" once it is connected; the mod keeps
+   retrying quietly until LiveSplit is up.
+
+On Linux, or for LiveSplit One, switch on **Use LiveSplit One** in the mod's settings, open
+**Connect to Server** in LiveSplit One and enter `ws://localhost:16834`, with timing set to
+**Game Time**. The default port is 16834 for both.
+
+## Modpacks
+
+*Settings > Modpacks* lists the modpack folders in their load order. A modpack is a folder in the
+`modpacks` folder of your data folder, with loose files in the game's layout (`materials/...`,
+`models/...`) or VPK files. The page names the folder if you have none yet.
+
+- Each row has a switch to turn the modpack on or off, and **Up** and **Down** to change its place.
+- **Load order**: the first modpack in the list wins where two hold the same file, and every
+  modpack wins over the game's own files and its DLC.
+- **Reload** reads the folders again and reloads what changed in the running game: the materials
+  and textures that changed, and every model when a model changed. A model's collision changes
+  once the game loads the model fresh (after a map without it, or a restart). Sounds change when
+  the game loads them again.
+- The game folder is never changed. A modpack's own VPK comes out when you leave the map.
+- A modpack that has a problem shows its error under its name. The page's notice says why modpacks
+  are off, or what the last change did.
+
+Modpacks load in Run mode too. Verifiers haven't approved them yet, so the run badge says not
+verified while they are on, and your times still count.
+
+## Safe mode
+
+If a mod stops the game starting, add `-p2sr_safe` to the Steam launch option after `-vulkan`. The
+game then starts with every mod off (their switches stay as they are), and the Mods page says so.

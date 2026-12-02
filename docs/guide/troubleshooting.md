@@ -1,0 +1,80 @@
+# Troubleshooting
+
+## Reporting a bug
+
+A good report has what you did, what you expected, what happened, and two things from the
+client: its status and its log.
+
+### 1. Copy the status
+
+This is the one place the guide asks you to use the console.
+
+1. Open the console with the key you set for **Console** (*Settings > Binds > Game*).
+2. Type `p2sr_status` and press Enter.
+3. Select the lines it prints (or press Ctrl A) and press Ctrl C, or use the **Copy** button.
+   Paste them into your report.
+
+The output starts with the client's version, your mode, the run status and your data folder, lists
+every feature and whether it is on, and ends with an **issues** list when something couldn't start. That list is
+usually what a developer needs.
+
+### 2. Attach the log
+
+The client writes a log every time the game starts. It is in your data folder:
+
+| File | What it is |
+|---|---|
+| `logs/p2sr.log` | This run's log |
+| `logs/p2sr.previous.log` | The run before it, kept for bug reports. Attach this one if the game just crashed and you restarted it |
+| `logs/ui.log` | Messages from the client's screens |
+
+Your data folder is `%APPDATA%\P2SR Client` on Windows and `~/.local/share/p2sr-client` (or
+`$XDG_DATA_HOME/p2sr-client`) on Linux ([Install](install.md#where-things-are)). Don't edit or
+delete the logs before sending them.
+
+Please also say your version (*Settings > About*), your operating system and whether you were in
+**Run** or **Practice** mode.
+
+## Common problems
+
+**The game starts with its own menu, not the client's.**
+The launch option is missing or wrong. Open Portal 2's *Properties* in Steam and check that
+*Launch options* has the line the installer printed, with `%command% -vulkan` after the path. The
+path must point at `p2sr.exe` (`p2sr` on Linux) in the client's folder. See [Install](install.md).
+
+**A message box titled "P2SR Client" says the game can't start.**
+It names the reason and ends with the path of the log. Send that log.
+
+**A Settings row is grey and says "Unavailable".**
+That feature couldn't start in this game session. The row says why. Include `p2sr_status` in your
+report: the same reason is in its issues list.
+
+**A Settings row says "Practice mode only".**
+Switch to **Practice** with the Run / Practice switch in the pause menu or the main menu.
+
+**The badge says "Run · fixes not verified".**
+Expected on a default setup: the performance fixes, Newer DXVK and modpacks aren't approved yet.
+See [What counts as a legal run](legal-runs.md).
+
+**Newer DXVK changed nothing.**
+It takes effect at the next start, and is Windows only for now.
+
+**A mod or modpack seems to break the game.**
+Add `-p2sr_safe` to the launch option to start with every mod off, then switch it off on the Mods
+page. See [Mods and modpacks](mods.md#safe-mode). For a modpack, switch it off on the Modpacks page
+and press **Reload**.
+
+**The leaderboards show nothing.**
+The boards need an internet connection. Check *Settings > Client > Leaderboards*: **Leaderboards**
+is on, and **Use the old boards when offline** can fall back to board.portal2.sr for single
+player times.
+
+**Workshop maps don't download.**
+The client pauses the game's background workshop downloads while it runs, on purpose.
+
+## Starting fresh
+
+To return a setting to its default, use its **Reset** button in Settings. To wipe everything
+(settings, PBs, history, demos, logs, mods), close the game and delete your data folder. This
+cannot be undone, so copy it somewhere first if you may want it back. The client folder itself
+needs nothing.

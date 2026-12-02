@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "callback.h"
 #include "events.h"
 #include "key_values.h"
 #include "match_lobby_state.h"
@@ -32,15 +33,13 @@ namespace p2sr {
 		using changed_fn_t = void ( * )( void* context );
 		// it couldn't connect to the game; why, as one sentence.
 		using failed_fn_t = void ( * )( void* context, const char* why );
-		// a console line, run the way the console runs it (EngineBridge::run_command).
-		using command_fn_t = bool ( * )( void* context, const char* command );
 
 		struct sources_t {
-			Events*      m_events;
-			changed_fn_t m_changed;  // may be null
-			failed_fn_t  m_failed;   // may be null
-			command_fn_t m_command;  // may be null: the game's auto start stays
-			void*        m_context;
+			Events*          m_events;
+			changed_fn_t     m_changed;  // may be null
+			failed_fn_t      m_failed;   // may be null
+			run_command_fn_t m_command;  // may be null: the game's auto start stays
+			void*            m_context;
 		};
 
 		static constexpr std::size_t   max_invites{ 8 };
@@ -125,7 +124,6 @@ namespace p2sr {
 		static void read_session( const sdk::key_symbols_t& symbols, const sdk::key_values_t* system, const sdk::key_values_t* settings, lobby_state_t& state );
 
 		// the client's p2sr_status lines.
-		using print_fn_t = void ( * )( void* context, const char* line );
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:

@@ -47,7 +47,7 @@ in `<user data>/update_check.json`, so the line still shows offline. A request t
 (offline, or the 404 GitHub answers while the repository is private) counts as the day's check,
 shows no toast, and the About line says the releases couldn't be reached. `releases/latest`
 skips pre-releases, so only published releases are announced. A development build (`0.0.0-dev`)
-never asks, and *Settings > Client > Check for updates* turns the check off. When releases move
+never asks, and *Settings > Client > Updates > Check for updates* turns the check off. When releases move
 to a public endpoint, change `releases_url`; the answer needs `tag_name` and `html_url`.
 
 ## Cutting a release
