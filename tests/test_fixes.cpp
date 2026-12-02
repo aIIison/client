@@ -6,6 +6,7 @@
 #include "config.h"
 #include "detour.h"
 #include "display_handover.h"
+#include "engine_signatures.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "fixes_signatures.h"
@@ -28,6 +29,9 @@
 #include "shadow_depth_reuse.h"
 #include "stock_cm_timer.h"
 #include "ugc_download_guard.h"
+#include "viewmodel_restore.h"
+#include "viewmodel_shadow.h"
+#include "viewmodel_sway.h"
 #include "xinput_throttle.h"
 
 #include <algorithm>
@@ -1275,6 +1279,128 @@ namespace p2sr::tests {
 			return text[ 0 ] == '\0';
 		}
 
+		// #546: the three signatures against client.dll and server.dll build
+		// 23973718 (docs/re/viewmodel.md; Linux has none yet, #552).
+		bool test_viewmodel_signatures( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			// C_BaseViewModel::CalcViewModelLag, 0x100512d0, up to its first
+			// m_vecLastFacing read.
+			static constexpr std::uint8_t lag[]{ 0x53, 0x8b, 0xdc, 0x83, 0xec, 0x08, 0x83, 0xe4, 0xf0, 0x83, 0xc4, 0x04, 0x55, 0x8b, 0x6b, 0x04, 0x89, 0x6c, 0x24,
+			                                     0x04, 0x8b, 0xec, 0x83, 0xec, 0x1c, 0x56, 0x6a, 0x00, 0x6a, 0x00, 0x8d, 0x45, 0xf4, 0x8b, 0xf1, 0x8b, 0x4b, 0x0c,
+			                                     0x50, 0x51, 0xe8, 0x53, 0x50, 0x53, 0x00, 0x8b, 0x15, 0x7c, 0xa3, 0x92, 0x10, 0xf3, 0x0f, 0x10, 0x42, 0x10, 0x83,
+			                                     0xc4, 0x10, 0x0f, 0x2e, 0x05, 0xa0, 0x90, 0x73, 0x10, 0x9f, 0xf6, 0xc4, 0x44, 0x0f, 0x8b, 0x83, 0x01, 0x00, 0x00,
+			                                     0xf3, 0x0f, 0x10, 0x6d, 0xf8, 0xf3, 0x0f, 0x10, 0x75, 0xfc, 0xf3, 0x0f, 0x5c, 0xae, 0xbc, 0x0d, 0x00, 0x00 };
+			// CClientShadowMgr::AddShadowToReceiver, 0x100f1230.
+			static constexpr std::uint8_t receiver[]{ 0x55, 0x8b, 0xec, 0x51, 0x53, 0x56, 0x57, 0x0f, 0xb7, 0x7d,
+			                                          0x08, 0x69, 0xff, 0x14, 0x01, 0x00, 0x00, 0x03, 0x79, 0x2c };
+			// CBasePlayer::CreateViewModel, 0x101eae70 in server.dll, up to
+			// the "viewmodel" push.
+			static constexpr std::uint8_t create[]{ 0x55, 0x8b, 0xec, 0x53, 0x8b, 0x5d, 0x08, 0x57, 0x8b, 0xf9, 0x8b, 0x84, 0x9f, 0x04, 0x0e, 0x00,
+			                                        0x00, 0x83, 0xf8, 0xff, 0x74, 0x22, 0x8b, 0x15, 0xf8, 0x39, 0x73, 0x10, 0x8b, 0xc8, 0x81, 0xe1,
+			                                        0xff, 0xff, 0x00, 0x00, 0x8d, 0x0c, 0x49, 0x8d, 0x4c, 0xca, 0x04, 0xc1, 0xe8, 0x10, 0x39, 0x41,
+			                                        0x04, 0x75, 0x05, 0x83, 0x39, 0x00, 0x75, 0x7e, 0x56, 0x6a, 0x01, 0x6a, 0xff, 0x68, 0xcc };
+
+			// each one is there on Windows and missing on Linux, all together.
+			const bool any = game.view_model_lag || game.shadow_add_to_receiver || game.player_create_view_model;
+			const bool all = game.view_model_lag && game.shadow_add_to_receiver && game.player_create_view_model;
+			if( any != all )
+				return false;
+			if( !all )
+				return game.view_model_lag_return == nullptr && game.renderable_get_model_slot == 0 && game.xref_player_view_models == 0;
+
+			std::vector< std::uint8_t > original, patched;
+			if( !matches_recorded( game.view_model_lag, lag, sizeof( lag ) ) || !entry_patch( game.view_model_lag, game.view_model_lag_return, original, patched ) ||
+			    original != std::vector< std::uint8_t >{ 0x53, 0x8b, 0xdc } || patched != std::vector< std::uint8_t >{ 0xc2, 0x0c, 0x00 } )
+				return false;
+
+			// push ebp; mov ebp, esp; push ecx; push ebx; push esi; push edi.
+			if( !matches_recorded( game.shadow_add_to_receiver, receiver, sizeof( receiver ) ) || game.shadow_add_to_receiver_prologue != 7 ||
+			    game.shadow_add_to_receiver_prologue < Detour::min_prologue || game.renderable_get_model_slot != 8 )
+				return false;
+
+			const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
+			if( engine.model_info_get_model_name_slot != engine.model_info_get_model_index_slot + 1 )
+				return false;
+
+			return matches_recorded( game.player_create_view_model, create, sizeof( create ) ) && Address( create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe04;
+		}
+
+		// #546: the entry patch's edges, the shadow and restore decisions, and
+		// the rows: the two options off by default, pending approval and in
+		// the Portal gun section of the settings; the fix on, allowed and not
+		// listed. All three are served by Fixes.
+		bool test_viewmodel_options( ) {
+			std::vector< std::uint8_t > original, patched;
+			if( entry_patch( nullptr, "C3", original, patched ) || entry_patch( "55 8B", "", original, patched ) || entry_patch( "55", "C2 0C 00", original, patched ) ||
+			    entry_patch( "55 ? EC", "C2 0C 00", original, patched ) || !original.empty( ) || !patched.empty( ) ||
+			    !entry_patch( "55 8B EC", "C3", original, patched ) || original != std::vector< std::uint8_t >{ 0x55 } || patched != std::vector< std::uint8_t >{ 0xc3 } )
+				return false;
+
+			if( !skips_shadow_receiver( game::shadow_receiver_studio_model, "models/weapons/v_portalgun.mdl" ) || skips_shadow_receiver( 0, "models/weapons/v_portalgun.mdl" ) ||
+			    skips_shadow_receiver( 1, "models/weapons/v_portalgun.mdl" ) || skips_shadow_receiver( game::shadow_receiver_studio_model, "models/props/metal_box.mdl" ) ||
+			    skips_shadow_receiver( game::shadow_receiver_studio_model, "?" ) || skips_shadow_receiver( game::shadow_receiver_studio_model, nullptr ) )
+				return false;
+
+			if( !restores_view_model( true, true, 1, false ) || restores_view_model( false, true, 1, false ) || restores_view_model( true, false, 1, false ) ||
+			    restores_view_model( true, true, 2, false ) || restores_view_model( true, true, 1, true ) )
+				return false;
+
+			for( const feature_t which : { feature_t::no_weapon_sway, feature_t::no_viewmodel_shadow } ) {
+				const auto& row = feature_info( which );
+				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::pending_approval || row.m_group != feature_group_t::client ||
+				    !fixes_row( static_cast< std::size_t >( which ) ) || !settings::FeatureSettings::listed( which ) )
+					return false;
+			}
+			const auto& fix = feature_info( feature_t::fix_viewmodel );
+			if( fix.m_default != 1 || fix.m_maximum != 1 || fix.m_run_status != run_status_t::allowed || fix.m_group != feature_group_t::client ||
+			    !fixes_row( static_cast< std::size_t >( feature_t::fix_viewmodel ) ) || settings::FeatureSettings::listed( feature_t::fix_viewmodel ) )
+				return false;
+
+			// the settings rows: off at first, each switch goes to the client,
+			// and the row says it isn't approved for runs yet.
+			struct client_t {
+				int sway{ -1 };
+				int shadow{ -1 };
+			} client;
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context = &client;
+			sources.m_apply   = []( void* context, feature_t which, int value ) {
+                auto& self = *static_cast< client_t* >( context );
+                if( which == feature_t::no_weapon_sway )
+                    self.sway = value;
+                else if( which == feature_t::no_viewmodel_shadow )
+                    self.shadow = value;
+			};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+			sources.m_mode = []( void* ) {
+				return run_mode_t::run;
+			};
+
+			Config                    config;
+			settings::FeatureSettings rows;
+			bool                      ok     = rows.install( config, sources );
+			const setting_id_t        sway   = config.find( "feature_no_weapon_sway" );
+			const setting_id_t        shadow = config.find( "feature_no_viewmodel_shadow" );
+			const setting_info_t*     first  = config.info( sway );
+			const setting_info_t*     second = config.info( shadow );
+			ok                               = ok && first && second && std::strcmp( first->m_section, "Portal gun" ) == 0 && std::strcmp( first->m_label, "No weapon sway" ) == 0 &&
+			     std::strcmp( second->m_section, "Portal gun" ) == 0 && std::strcmp( second->m_label, "No shadows on the portal gun" ) == 0 && !config.toggle( sway ) &&
+			     !config.toggle( shadow ) && client.sway == 0 && client.shadow == 0 && config.find( "feature_fix_viewmodel" ) == invalid_setting;
+
+			char note[ 128 ]{ };
+			ok = ok && !settings::FeatureSettings::row_state( &rows, sway, note, sizeof( note ) ) && std::strncmp( note, "Not approved for runs yet", 25 ) == 0;
+
+			settings::SettingsModel model( config );
+			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+			ok = ok && model.toggle( sway ) && client.sway == 1 && model.toggle( shadow ) && client.shadow == 1 && model.toggle( sway ) && client.sway == 0;
+
+			rows.remove( );
+			return ok;
+		}
+
 		// a marked load, an unmarked one (an elevator), the CM timer landing
 		// after level_start, and the ring keeping only the newest records.
 		bool test_load_trace( ) {
@@ -1414,6 +1540,8 @@ namespace p2sr::tests {
 		    { "fixes_stock_cm_timer", test_stock_cm_timer },
 		    { "fixes_ugc_download_signatures", test_ugc_download_signatures },
 		    { "fixes_ugc_download_guard", test_ugc_download_guard },
+		    { "fixes_viewmodel_signatures", test_viewmodel_signatures },
+		    { "fixes_viewmodel_options", test_viewmodel_options },
 		};
 	}
 

@@ -847,15 +847,10 @@ namespace p2sr {
 	// entities in edicts 1 and 2.
 	void* EngineBridge::player_entity( std::int32_t number ) const noexcept {
 		const sdk::server_globals_t* globals = m_server_globals;
-		if( !globals || !globals->m_edicts || number < 0 || number > 1 || number + 1 > globals->m_max_clients )
+		if( !globals || number < 0 || number > 1 || number + 1 > globals->m_max_clients )
 			return nullptr;
 
-		const std::uint8_t* edict = globals->m_edicts + static_cast< std::size_t >( number + 1 ) * sdk::edict_size;
-		if( read< std::uint32_t >( edict, 0 ) & sdk::edict_free_flag )
-			return nullptr;
-
-		void* unknown = read< void* >( edict, sdk::edict_unknown_offset );
-		return unknown ? call_virtual< void* >( unknown, m_signatures->server_unknown_get_base_entity_slot ) : nullptr;
+		return sdk::edict_entity( *globals, number + 1, m_signatures->server_unknown_get_base_entity_slot );
 	}
 
 	bool EngineBridge::map_entities( map_entities_t& entities, const char*& reason ) const {
@@ -879,12 +874,7 @@ namespace p2sr {
 		const void*           outputs{ };
 		// edict 0 is the world and the players follow it: neither is a trigger.
 		for( std::int32_t index = 1 + globals->m_max_clients; index < globals->m_max_entities; ++index ) {
-			const std::uint8_t* edict = globals->m_edicts + static_cast< std::size_t >( index ) * sdk::edict_size;
-			if( read< std::uint32_t >( edict, 0 ) & sdk::edict_free_flag )
-				continue;
-
-			void* unknown = read< void* >( edict, sdk::edict_unknown_offset );
-			void* entity  = unknown ? call_virtual< void* >( unknown, names->server_unknown_get_base_entity_slot ) : nullptr;
+			void* entity = sdk::edict_entity( *globals, index, names->server_unknown_get_base_entity_slot );
 			if( !entity )
 				continue;
 

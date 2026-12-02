@@ -149,6 +149,16 @@ namespace p2sr {
 		require( m_stock_cm_timer.install( m_modules ), game::portal2_fixes_signatures( ).cm_stats_should_draw
 		                                                    ? "stock_cm_timer: the challenge mode timer panel's draw test wasn't found on this build; the panel shows as the game has it"
 		                                                    : "stock_cm_timer: not ported to this OS yet (#514); the game's challenge mode timer panel shows as the game has it" );
+		// the portal gun's three (#546, Linux #552).
+		const game::fixes_signatures_t& ported = game::portal2_fixes_signatures( );
+		require( m_viewmodel_sway.install( m_modules ), ported.view_model_lag ? "no_weapon_sway: the view model's lag function wasn't found on this build; the portal gun sways as the game has it"
+		                                                                      : "no_weapon_sway: not ported to this OS yet (#552); the portal gun sways as the game has it" );
+		require( m_viewmodel_shadow.install( m_modules, m_interfaces ), ported.shadow_add_to_receiver
+		                                                                    ? "no_viewmodel_shadow: the shadow manager's AddShadowToReceiver or the model names weren't found on this build; the portal gun takes shadows as the game has it"
+		                                                                    : "no_viewmodel_shadow: not ported to this OS yet (#552); the portal gun takes shadows as the game has it" );
+		require( m_viewmodel_restore.install( m_modules ), ported.player_create_view_model
+		                                                       ? "fix_viewmodel: the server's CreateViewModel or its globals weren't found on this build; a missing portal gun stays missing"
+		                                                       : "fix_viewmodel: not ported to this OS yet (#552); a missing portal gun stays missing" );
 		// workshop maps don't download (#193, #382, Linux #364). p2sr_status
 		// names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
@@ -262,6 +272,9 @@ namespace p2sr {
 		m_hide_coop_score.remove( );
 		m_hide_sar_chat.remove( );
 		m_stock_cm_timer.remove( );
+		m_viewmodel_sway.remove( );
+		m_viewmodel_shadow.remove( );
+		m_viewmodel_restore.remove( );
 		m_ugc_download_guard.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		release_display( );
@@ -327,6 +340,12 @@ namespace p2sr {
 			return m_stock_cm_timer.installed( );
 		case feature_t::ugc_download_guard:
 			return m_ugc_download_guard.installed( );
+		case feature_t::no_weapon_sway:
+			return m_viewmodel_sway.installed( );
+		case feature_t::no_viewmodel_shadow:
+			return m_viewmodel_shadow.installed( );
+		case feature_t::fix_viewmodel:
+			return m_viewmodel_restore.installed( );
 		default:
 			return false;
 		}
@@ -367,6 +386,14 @@ namespace p2sr {
 		m_hide_sar_chat.set_enabled( on( feature_t::hide_sar_chat ) );
 		m_stock_cm_timer.set_enabled( on( feature_t::stock_cm_timer ) );
 		m_ugc_download_guard.set_enabled( on( feature_t::ugc_download_guard ) );
+		m_viewmodel_sway.set_enabled( on( feature_t::no_weapon_sway ) );
+		m_viewmodel_restore.set_enabled( on( feature_t::fix_viewmodel ) );
+		// shadows already on the portal gun come off at the next rebuild,
+		// which the cache would skip while nothing else changed.
+		const bool shadow_was = m_viewmodel_shadow.enabled( );
+		m_viewmodel_shadow.set_enabled( on( feature_t::no_viewmodel_shadow ) );
+		if( m_viewmodel_shadow.enabled( ) != shadow_was )
+			m_shadow_cache.invalidate_all( );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
@@ -471,6 +498,16 @@ namespace p2sr {
 			break;
 		case feature_t::ugc_download_guard:
 			ugc_guard_status( m_ugc_download_guard.mode( ), m_ugc_download_guard.dropped_count( ), out, size );
+			break;
+		case feature_t::no_weapon_sway:
+			if( m_viewmodel_sway.enabled( ) )
+				std::snprintf( out, size, "the lag function returns at once" );
+			break;
+		case feature_t::no_viewmodel_shadow:
+			std::snprintf( out, size, "%u shadows kept off the portal gun%s", m_viewmodel_shadow.skipped( ), m_viewmodel_shadow.enabled( ) ? ", detoured" : "" );
+			break;
+		case feature_t::fix_viewmodel:
+			std::snprintf( out, size, "%u view models made again", m_viewmodel_restore.restored( ) );
 			break;
 		default:
 			break;
@@ -602,8 +639,11 @@ namespace p2sr {
 	// the player has control: the load is over.
 	void Fixes::on_level_start( void* context, const level_start_event_t& event ) {
 		auto* fixes = static_cast< Fixes* >( context );
-		if( fixes->m_installed && !fixes->m_hooks_removed )
-			fixes->m_load_trace.level_start( load_clock_ms( ), event.m_tick );
+		if( !fixes->m_installed || fixes->m_hooks_removed )
+			return;
+
+		fixes->m_load_trace.level_start( load_clock_ms( ), event.m_tick );
+		fixes->m_viewmodel_restore.level_start( fixes->m_state );
 	}
 
 	void Fixes::on_cm_timer_start( void* context, const cm_timer_start_event_t& event ) {

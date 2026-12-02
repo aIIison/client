@@ -106,6 +106,10 @@ namespace p2sr {
 		modpacks,
 		// the game's own challenge mode timer panel, shown on request (#492, appended row)
 		stock_cm_timer,
+		// the portal gun's sway, its shadows and its missing view model (#546, appended rows)
+		no_weapon_sway,
+		no_viewmodel_shadow,
+		fix_viewmodel,
 
 		count
 	};
@@ -173,6 +177,9 @@ namespace p2sr {
 	    { "newer_dxvk", 1, 1, "render through DXVK 3.0.2, p2boost's tested build that comes with the client, instead of the game's older DXVK, from the next start; the game's own file stays as it is", run_status_t::pending_approval, feature_group_t::client },
 	    { "modpacks", 1, 1, "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed without a restart; in runs too, not yet approved by verifiers", run_status_t::pending_approval, feature_group_t::client },
 	    { "stock_cm_timer", 0, 1, "show the game's own challenge mode timer (its Portals and Time panel) in challenge mode chambers, next to the client's", run_status_t::allowed, feature_group_t::client },
+	    { "no_weapon_sway", 0, 1, "keep the portal gun fixed in view instead of trailing behind as you turn", run_status_t::pending_approval, feature_group_t::client },
+	    { "no_viewmodel_shadow", 0, 1, "the portal gun receives no shadows: projected lights and the shadows of things in front of it no longer fall on it", run_status_t::pending_approval, feature_group_t::client },
+	    { "fix_viewmodel", 1, 1, "bring the portal gun back when a single player level starts without it, as the player's spawn would", run_status_t::allowed, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

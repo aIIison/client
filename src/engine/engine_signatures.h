@@ -121,6 +121,11 @@ namespace p2sr::game {
 		// GetModelIndex, a slot later on GCC for the destructor pair; 0:
 		// unavailable, and the guest's cm_flags stays off.
 		std::size_t model_info_get_model_index_slot{ };
+		// IVModelInfoClient::GetModelName( model ), the slot after
+		// GetModelIndex; "?" for a null model. no_viewmodel_shadow (#546,
+		// docs/re/viewmodel.md) names a shadow receiver's model with it. 0:
+		// unknown, and the row stays off.
+		std::size_t model_info_get_model_name_slot{ };
 		// ScoreboardTempUpdate's user message type: its place in the game's
 		// RegisterUserMessages, which server and client share. -1: unknown,
 		// and coop finishes aren't seen.
