@@ -24,8 +24,10 @@
 // per frame for it. It opens on the layout the mode uses, and the picker
 // on its bar edits any other (#336), marking the one in use. Each drop
 // saves the element's anchor and offset (hud_layout.h) in the edited
-// layout; Done saves the config, Cancel puts back every layout as it was
-// when the editor opened. While it is closed nothing of it runs: it
+// layout. The options panel (#500) beside the selected element sets its
+// size, opacity and background and its own options, saved in the edited
+// layout as they change. Done saves the config, Cancel puts back every
+// layout as it was when the editor opened. While it is closed nothing of it runs: it
 // listens to frames only while open. Everything on the game thread.
 namespace p2sr::hud {
 	// one element as the editor's document binds it ({{ item.label }}).
@@ -51,6 +53,28 @@ namespace p2sr::hud {
 	// selected or dragged one; an empty box for none) reaches into the
 	// bar's strip at the top, else the top.
 	bool editor_bar_bottom( const box_t& element, float screen_height ) noexcept;
+
+	// one row of the options panel: an option of the selected element.
+	struct editor_option_t {
+		std::int32_t m_index;          // in the element's values (hud_options.h)
+		char         m_heading[ 16 ];  // "Look" over the common options, "Content" over the element's; else ""
+		char         m_label[ 32 ];
+		std::int32_t m_type;         // option_type_t
+		bool         m_on;           // a toggle's value
+		char         m_value[ 24 ];  // a number as shown: "120%"
+		bool         m_lowest;       // a number at its minimum, or maximum
+		bool         m_highest;
+		std::int32_t m_choice;  // a choice's pick, and its choices' labels
+		std::int32_t m_choice_count;
+		char         m_choice_0[ 16 ];
+		char         m_choice_1[ 16 ];
+		char         m_choice_2[ 16 ];
+		char         m_choice_3[ 16 ];
+	};
+
+	// the options panel's side: the left edge when the element's middle is
+	// in the right half of the screen, so the panel never covers it.
+	bool editor_options_left( const box_t& element, float screen_width ) noexcept;
 
 	// one guide line while dragging: vertical at x = position, else horizontal at y.
 	struct editor_guide_t {
@@ -126,6 +150,26 @@ namespace p2sr::hud {
 		// every element of the edited layout back to its defaults.
 		void reset_all( );
 
+		// the options panel: an option of the selected element (its index in
+		// the element's values) stepped by direction (-1 or +1), a choice
+		// picked, or a toggle switched. nothing for an element without options.
+		void step_option( std::size_t option, std::int32_t direction );
+		void pick_option( std::size_t option, std::int32_t choice );
+
+		std::size_t option_count( ) const noexcept {
+			return m_option_count;
+		}
+
+		const editor_option_t* options( ) const noexcept {
+			return m_options.data( );
+		}
+
+		// the panel shows: an element with options is selected, nothing is
+		// dragged and the bar isn't hidden.
+		bool options_shown( ) const noexcept {
+			return m_options_shown;
+		}
+
 		// edit another layout: the HUD shows it, fading between the two.
 		void pick_layout( layout_id_t layout );
 
@@ -190,8 +234,9 @@ namespace p2sr::hud {
 	private:
 		// an element in every layout when the editor opened, for Cancel.
 		struct saved_t {
-			std::string m_id;
-			placement_t m_places[ layout_count ]{ };
+			std::string     m_id;
+			placement_t     m_places[ layout_count ]{ };
+			option_values_t m_values[ layout_count ]{ };
 		};
 
 		HudRegistry& registry( ) const noexcept {
@@ -201,6 +246,7 @@ namespace p2sr::hud {
 		void  close( bool saved );
 		void  publish( );
 		void  describe( );
+		void  describe_options( );
 		void  show_element( std::size_t index );
 		void  commit( std::size_t index, const box_t& box );
 		box_t item_box( std::size_t index ) const noexcept;
@@ -231,19 +277,23 @@ namespace p2sr::hud {
 		layout_t     m_live{ };
 
 		// bound values.
-		std::array< editor_item_t, max_items >   m_items{ };
-		std::size_t                              m_item_count{ };
-		std::array< editor_guide_t, max_guides > m_guides{ };
-		std::size_t                              m_guide_count{ };
-		bool                                     m_show_hidden{ true };
-		bool                                     m_has_selection{ };
-		bool                                     m_selected_visible{ };
-		bool                                     m_bar_bottom{ };
-		bool                                     m_bar_hidden{ };
-		bool                                     m_bar_passive{ };
-		std::int32_t                             m_layout{ };         // layout_id_t: the one edited
-		std::int32_t                             m_active_layout{ };  // layout_id_t: the one the mode uses
-		char                                     m_selected_label[ 48 ]{ };
-		char                                     m_selected_detail[ 64 ]{ };
+		std::array< editor_item_t, max_items >     m_items{ };
+		std::size_t                                m_item_count{ };
+		std::array< editor_guide_t, max_guides >   m_guides{ };
+		std::size_t                                m_guide_count{ };
+		std::array< editor_option_t, max_options > m_options{ };
+		std::size_t                                m_option_count{ };
+		bool                                       m_options_shown{ };
+		bool                                       m_options_left{ };
+		bool                                       m_show_hidden{ true };
+		bool                                       m_has_selection{ };
+		bool                                       m_selected_visible{ };
+		bool                                       m_bar_bottom{ };
+		bool                                       m_bar_hidden{ };
+		bool                                       m_bar_passive{ };
+		std::int32_t                               m_layout{ };         // layout_id_t: the one edited
+		std::int32_t                               m_active_layout{ };  // layout_id_t: the one the mode uses
+		char                                       m_selected_label[ 48 ]{ };
+		char                                       m_selected_detail[ 64 ]{ };
 	};
 }

@@ -58,10 +58,14 @@ namespace p2sr::sandbox {
 		bool         m_hud_coop{ };  // --hud coop: a linked coop partner's deltas too
 		bool         m_hud_long{ };  // --hud long: the run turns long and the recording chip appears mid-run
 		std::string  m_hud_layout;   // --hud cm|fullgame|practice: a run in that mode, so the HUD shows its layout (#336)
-		bool         m_settings{ };
-		std::string  m_settings_section;          // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
-		std::int32_t m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
-		std::int32_t m_switch_page{ -2 };         // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
+
+		// --hud-option <element> <option> <value> (repeatable): the element's
+		// option set in the layout shown (#500), a choice by its id.
+		std::vector< std::string > m_hud_options;
+		bool                       m_settings{ };
+		std::string                m_settings_section;          // --settings [section]: that section of the list (e.g. Performance), or a page (video, mods...)
+		std::int32_t               m_settings_subsection{ 1 };  // --settings <page> [n]: the page's nth sub-section
+		std::int32_t               m_switch_page{ -2 };         // --switch <page>: --settings opens that page (-1 the list) right before --screenshot (#310)
 
 		// --probe <screen> <action>: the UI probe on a screen a few frames
 		// apart, one per option, each report printed (UiBackend::request_probe).
@@ -79,7 +83,7 @@ namespace p2sr::sandbox {
 		std::string                                          m_triggers_screen;  // --triggers [page|editor]
 		bool                                                 m_pause{ };
 		bool                                                 m_hud_editor{ };
-		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar]
+		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
 		bool                                                 m_loading{ };
 		bool                                                 m_coop_lobby{ };
