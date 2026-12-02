@@ -76,14 +76,57 @@ namespace p2sr {
 		// thread opens no file, and the queued reads finish.
 		void settle( );
 
+		// what ReloadFilesInList reloads of what contains( name ) is true for
+		// (#519, docs/re/modpacks.md "A texture's handles"). a material's
+		// own files always: its shaders build their command buffers again
+		// after it reloads. a loaded texture's only when textures reload in
+		// place (mark_materials, below), since a material that doesn't reload
+		// keeps the texture's old shader API handles in its command buffers;
+		// else the texture stays as it is and counts as skipped.
+		class ReloadGate {
+		public:
+			ReloadGate( contains_fn_t contains, void* context, bool textures ) noexcept
+			    : m_contains{ contains }, m_context{ context }, m_textures{ textures } {
+			}
+
+			// the contains_fn_t the material system's list calls, with the gate as its context.
+			static bool contains( void* gate, const char* name );
+
+			// textures it let reload, and textures it kept from reloading.
+			std::size_t reloaded( ) const noexcept {
+				return m_reloaded;
+			}
+
+			std::size_t skipped( ) const noexcept {
+				return m_skipped;
+			}
+
+		private:
+			contains_fn_t m_contains;
+			void*         m_context;
+			bool          m_textures;
+			std::size_t   m_reloaded{ };
+			std::size_t   m_skipped{ };
+		};
+
+		// a changed texture reloads in place: every material can be marked
+		// changed on this OS. without it a texture the game has loaded keeps
+		// its old version until a restart.
+		bool textures_reload( ) const noexcept {
+			return m_report_var_changed_slot != 0;
+		}
+
 		// reloads every material and texture whose file contains( name ) is
 		// true for: names are "materials/<name>.vmt" and "materials/<name>.vtf"
-		// as the material system spells them (any case, either slash). after
-		// settle( ), in the same frame.
-		void reload_files( contains_fn_t contains, void* context );
+		// as the material system spells them (any case, either slash), the
+		// textures through ReloadGate. after settle( ), in the same frame.
+		// the number of loaded textures that changed and were left as they
+		// are (none where textures_reload( )).
+		std::size_t reload_files( contains_fn_t contains, void* context );
 
-		// every material and texture, as mat_reloadallmaterials and
-		// mat_reloadtextures do: the fallback when too much changed.
+		// every material, as mat_reloadallmaterials does, and every texture,
+		// as mat_reloadtextures does, where textures_reload( ): the fallback
+		// when too much changed.
 		void reload_all( );
 
 		// changed models reload in the running map: the model reload was
@@ -110,12 +153,22 @@ namespace p2sr {
 		SoundReload::result_t reload_sounds( contains_fn_t contains, void* context );
 
 	private:
+		// every material the material system holds is marked changed, so
+		// each one's shaders build their command buffers again at its next
+		// draw, with the textures' handles as they are now.
+		void mark_materials( );
+
 		sdk::IFileSystem*          m_file_system{ };
 		sdk::IMaterialSystem*      m_material_system{ };
 		std::size_t                m_add_vpk_slot{ };
 		std::size_t                m_remove_vpk_slot{ };
 		std::size_t                m_finish_reads_slot{ };
 		std::size_t                m_reload_files_slot{ };
+		std::size_t                m_first_material_slot{ };
+		std::size_t                m_next_material_slot{ };
+		std::size_t                m_invalid_material_slot{ };
+		std::size_t                m_get_material_slot{ };
+		std::size_t                m_report_var_changed_slot{ };  // 0: textures don't reload in place
 		ModelReload                m_models;
 		SoundReload                m_sounds;
 		std::vector< std::string > m_mounted;  // what remove( ) takes out
