@@ -159,6 +159,10 @@ namespace p2sr {
 		require( m_viewmodel_restore.install( m_modules ), ported.player_create_view_model
 		                                                       ? "fix_viewmodel: the server's CreateViewModel or its globals weren't found on this build; a missing portal gun stays missing"
 		                                                       : "fix_viewmodel: not ported to this OS yet (#552); a missing portal gun stays missing" );
+		// the unfocused game's input wait (#563, Linux #565).
+		require( m_no_focus_sleep.install( m_modules ), ported.sleep_until_input_slot
+		                                                    ? "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an unfocused game still slows down"
+		                                                    : "no_focus_sleep: not ported to this OS yet (#565); an unfocused game still slows down" );
 		// workshop maps don't download (#193, #382, Linux #364). p2sr_status
 		// names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
@@ -275,6 +279,7 @@ namespace p2sr {
 		m_viewmodel_sway.remove( );
 		m_viewmodel_shadow.remove( );
 		m_viewmodel_restore.remove( );
+		m_no_focus_sleep.remove( );
 		m_ugc_download_guard.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		release_display( );
@@ -346,6 +351,8 @@ namespace p2sr {
 			return m_viewmodel_shadow.installed( );
 		case feature_t::fix_viewmodel:
 			return m_viewmodel_restore.installed( );
+		case feature_t::no_focus_sleep:
+			return m_no_focus_sleep.installed( );
 		default:
 			return false;
 		}
@@ -388,6 +395,7 @@ namespace p2sr {
 		m_ugc_download_guard.set_enabled( on( feature_t::ugc_download_guard ) );
 		m_viewmodel_sway.set_enabled( on( feature_t::no_weapon_sway ) );
 		m_viewmodel_restore.set_enabled( on( feature_t::fix_viewmodel ) );
+		m_no_focus_sleep.set_enabled( on( feature_t::no_focus_sleep ) );
 		// shadows already on the portal gun come off at the next rebuild,
 		// which the cache would skip while nothing else changed.
 		const bool shadow_was = m_viewmodel_shadow.enabled( );
@@ -465,6 +473,9 @@ namespace p2sr {
 			break;
 		case feature_t::xinput_throttle:
 			std::snprintf( out, size, "%llu probes skipped", static_cast< unsigned long long >( m_xinput_throttle.skipped_count( ) ) );
+			break;
+		case feature_t::no_focus_sleep:
+			std::snprintf( out, size, "%llu waits skipped", static_cast< unsigned long long >( m_no_focus_sleep.skipped_count( ) ) );
 			break;
 		case feature_t::occlusion_skip:
 			std::snprintf( out, size, "%llu passes skipped", static_cast< unsigned long long >( m_occlusion_skip.skipped_count( ) ) );

@@ -44,6 +44,7 @@ namespace p2sr::settings {
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
 		    { feature_t::auto_demos, "Demos", "Auto demos" },
 		    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
+		    { feature_t::no_focus_sleep, "Fixes", "Don't sleep when unfocused" },
 
 		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter" },
 		    { feature_t::shadow_cache, "Performance", "Shadow receiver cache" },

@@ -209,6 +209,9 @@ namespace p2sr::game {
 			// no_weapon_sway, no_viewmodel_shadow and fix_viewmodel (#546)
 			// aren't found in client.so and server.so yet (#552); they stay
 			// unavailable.
+			//
+			// no_focus_sleep (#563) has no SleepUntilInput slot here yet
+			// (#565); it stays unavailable.
 			return signatures;
 		}
 

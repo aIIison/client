@@ -502,12 +502,12 @@ namespace p2sr::tests {
 		// the next argument unless that is missing or another switch.
 		bool test_boot_launch_options( ) {
 			boot::launch_options_t options = boot::parse_launch_options( { "portal2.exe", "-game", "portal2", "-p2sr_data", "D:/p2sr data", "-P2SR_Safe", "-p2sr_test",
-			                                                               "C:/tests/smoke.cfg", "-p2sr_ui_test", "+map", "sp_a1_intro1" } );
-			if( !options.m_safe || !options.m_ui_test || options.m_data != "D:/p2sr data" || options.m_test_script != "C:/tests/smoke.cfg" )
+			                                                               "C:/tests/smoke.cfg", "-p2sr_ui_test", "-P2SR_No_Focus_Sleep", "+map", "sp_a1_intro1" } );
+			if( !options.m_safe || !options.m_ui_test || !options.m_no_focus_sleep || options.m_data != "D:/p2sr data" || options.m_test_script != "C:/tests/smoke.cfg" )
 				return false;
 
 			options = boot::parse_launch_options( { "portal2.exe", "-p2sr_data", "-novid", "-p2sr_test", "", "-p2sr_safety" } );
-			if( !options.m_data.empty( ) || !options.m_test_script.empty( ) || options.m_safe || options.m_ui_test )
+			if( !options.m_data.empty( ) || !options.m_test_script.empty( ) || options.m_safe || options.m_ui_test || options.m_no_focus_sleep )
 				return false;
 
 			options = boot::parse_launch_options( { "portal2.exe", "-p2sr_test" } );

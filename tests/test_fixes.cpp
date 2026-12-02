@@ -19,6 +19,7 @@
 #include "load_screen_delays.h"
 #include "load_trace.h"
 #include "load_uncap.h"
+#include "no_focus_sleep.h"
 #include "material_buckets.h"
 #include "occlusion_skip.h"
 #include "pattern.h"
@@ -1404,6 +1405,66 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// #563: InputSystemVersion001's slot 33 is CInputSystem::SleepUntilInput
+		// in inputsystem.dll (docs/re/fixes.md; Linux has none yet, #565); the
+		// wait it passes on; and the row: off by default, allowed in runs, a fix
+		// outside the performance group, and the Fixes section's "Don't sleep
+		// when unfocused" in the settings.
+		bool test_no_focus_sleep( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			if( ( game.input_system_interface == nullptr ) != ( game.sleep_until_input_slot == 0 ) )
+				return false;
+			if( game.input_system_interface && ( std::strcmp( game.input_system_interface, "InputSystemVersion001" ) != 0 || game.sleep_until_input_slot != 33 ) )
+				return false;
+
+			if( no_focus_sleep_time( false, 5 ) != 5 || no_focus_sleep_time( false, 0 ) != 0 || no_focus_sleep_time( false, -1 ) != -1 || no_focus_sleep_time( true, 5 ) != 0 ||
+			    no_focus_sleep_time( true, -1 ) != 0 )
+				return false;
+
+			// nothing to hook outside the game: install refuses and changes nothing.
+			NoFocusSleep fix;
+			if( fix.install( portal2_modules_t{ } ) || fix.installed( ) || fix.skipped_count( ) != 0 )
+				return false;
+
+			const auto& row = feature_info( feature_t::no_focus_sleep );
+			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
+			    !fixes_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) || performance_row( static_cast< std::size_t >( feature_t::no_focus_sleep ) ) ||
+			    !settings::FeatureSettings::listed( feature_t::no_focus_sleep ) )
+				return false;
+
+			struct client_t {
+				int value{ -1 };
+			} client;
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context = &client;
+			sources.m_apply   = []( void* context, feature_t which, int value ) {
+                if( which == feature_t::no_focus_sleep )
+                    static_cast< client_t* >( context )->value = value;
+			};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+
+			Config                    config;
+			settings::FeatureSettings rows;
+			bool                      ok      = rows.install( config, sources );
+			const setting_id_t        setting = config.find( "feature_no_focus_sleep" );
+			const setting_info_t*     info    = config.info( setting );
+			ok                                = ok && info && std::strcmp( info->m_section, "Fixes" ) == 0 && std::strcmp( info->m_label, "Don't sleep when unfocused" ) == 0 && !config.toggle( setting ) &&
+			     client.value == 0;
+
+			// allowed in runs: no note under the row.
+			char note[ 128 ]{ };
+			ok = ok && !settings::FeatureSettings::row_state( &rows, setting, note, sizeof( note ) ) && note[ 0 ] == '\0';
+
+			// what the launch switch does (core_start.cpp): the setting, then the client.
+			ok = ok && config.set_toggle( setting, true ) && client.value == 1 && config.set_toggle( setting, false ) && client.value == 0;
+
+			rows.remove( );
+			return ok;
+		}
+
 		// a marked load, an unmarked one (an elevator), the CM timer landing
 		// after level_start, and the ring keeping only the newest records.
 		bool test_load_trace( ) {
@@ -1545,6 +1606,7 @@ namespace p2sr::tests {
 		    { "fixes_ugc_download_guard", test_ugc_download_guard },
 		    { "fixes_viewmodel_signatures", test_viewmodel_signatures },
 		    { "fixes_viewmodel_options", test_viewmodel_options },
+		    { "fixes_no_focus_sleep", test_no_focus_sleep },
 		};
 	}
 

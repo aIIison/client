@@ -15,6 +15,7 @@
 #include "load_screen_delays.h"
 #include "load_trace.h"
 #include "load_uncap.h"
+#include "no_focus_sleep.h"
 #include "occlusion_skip.h"
 #include "partner_view.h"
 #include "portal2_context.h"
@@ -53,7 +54,8 @@ namespace p2sr {
 		       index == static_cast< std::size_t >( feature_t::hold_viewmodel_fov ) || index == static_cast< std::size_t >( feature_t::hide_coop_score ) ||
 		       index == static_cast< std::size_t >( feature_t::hide_sar_chat ) || index == static_cast< std::size_t >( feature_t::ugc_download_guard ) ||
 		       index == static_cast< std::size_t >( feature_t::stock_cm_timer ) || index == static_cast< std::size_t >( feature_t::no_weapon_sway ) ||
-		       index == static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) || index == static_cast< std::size_t >( feature_t::fix_viewmodel );
+		       index == static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) || index == static_cast< std::size_t >( feature_t::fix_viewmodel ) ||
+		       index == static_cast< std::size_t >( feature_t::no_focus_sleep );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -220,6 +222,9 @@ namespace p2sr {
 		ViewmodelSway    m_viewmodel_sway;
 		ViewmodelShadow  m_viewmodel_shadow;
 		ViewmodelRestore m_viewmodel_restore;
+
+		// the input system's wait for input while the window isn't focused (#563).
+		NoFocusSleep m_no_focus_sleep;
 
 		// the game's workshop downloads too big to read into memory (#193).
 		UgcDownloadGuard m_ugc_download_guard;
