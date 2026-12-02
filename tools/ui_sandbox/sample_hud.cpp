@@ -291,6 +291,7 @@ namespace p2sr::sandbox {
 		m_edit_state = state;
 		if( !m_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ) )
 			return false;
+		m_state.m_demo_recording = true;
 		if( state == "hidden" ) {
 			for( std::size_t index = 0; index < m_hud.registry( ).count( ); ++index ) {
 				if( m_hud.registry( ).element( index )->m_id == "attempt" )

@@ -43,8 +43,9 @@ namespace p2sr::sandbox {
 		bool start( const std::string& badge, bool coop, bool grow, const std::string& compare, const std::string& layout );
 		void tick( );
 
-		// --hud-editor [drag|top|hidden|nobar]: the HUD layout editor over the
-		// sample run. drag holds the speed element mid-drag, snapped to the
+		// --hud-editor [drag|top|hidden|nobar|options]: the HUD layout editor
+		// over the sample run, a demo recording so the status element shows
+		// both its chips (#522). drag holds the speed element mid-drag, snapped to the
 		// screen's centre line with its guide, the info bar faded out; top
 		// drops it at the top edge, selected, so the bar moves to the bottom;
 		// hidden hides the attempt element first, so it shows dimmed; nobar
