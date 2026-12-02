@@ -301,7 +301,7 @@ while their buffers are built again.
   shares the server).
 - **Confidence:** observed (the fault, the stale handle's command, the release and create path,
   the slots, the change compare); inferred (why this texture's handles were made again).
-- **Status:** verified in game on Windows, see [Checked in game](#checked-in-game).
+- **Status:** verified in game on Windows and Linux (#527), see [Checked in game](#checked-in-game).
 
 ## Live, at the next load, or not at all
 
@@ -756,6 +756,13 @@ Windows 11, `tests/game/modpacks.ps1` (one hidden run of `tests/game/modpacks.cf
   says. The modpack then went off in the menu with both material files reloaded.
 - Nothing was written into the game folder but the game's own `steam_appid.txt` (see the
   decisions log, 2026-11-28).
+
+Linux (#527), one hidden run under WSL (virtual X display, `-ip 127.0.0.1`, no sound) of
+`tests/game/modpacks.cfg`'s steps for #519 with a watcher doing `modpacks.ps1 -Watch`'s writes, in
+`sp_a1_intro4`: the modpack's VMT for `metal/black_wall_metal_005a` mounted, the map loaded again
+with it, then the VTF repainted blue and green. Each Reload said "Reloaded 1 material and texture
+file.", the frame captured after each one showed the walls blue, then green, and the map played on
+to `test PASS` with no fault. Switching the modpack off reloaded both files.
 
 Not checked in game: a modpack's own VPK (unit tested), the
 fallback to a full reload, a model with more bones
