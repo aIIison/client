@@ -11,7 +11,8 @@
 namespace p2sr::pause {
 	namespace {
 		// the entries as the menu shows them, top to bottom.
-		constexpr entry_t shown[]{ entry_t::resume, entry_t::restart, entry_t::select_chamber, entry_t::settings, entry_t::hud_layout, entry_t::exit_to_menu, entry_t::quit };
+		constexpr entry_t shown[]{ entry_t::resume, entry_t::restart, entry_t::select_chamber, entry_t::swap_host, entry_t::swap_decline,
+		                           entry_t::settings, entry_t::hud_layout, entry_t::exit_to_menu, entry_t::quit };
 		static_assert( sizeof( shown ) / sizeof( shown[ 0 ] ) == static_cast< std::size_t >( entry_t::count ), "every entry is shown once" );
 
 		constexpr std::int32_t last_entry = static_cast< std::int32_t >( entry_t::count ) - 1;
@@ -145,6 +146,10 @@ namespace p2sr::pause {
 		             ui.bind_toggle( m_model, "can_select", &m_view.m_can_select ) && ui.bind_text( m_model, "select_note", m_view.m_select_note, sizeof( m_view.m_select_note ) ) &&
 		             ui.bind_toggle( m_model, "picking", &m_picking ) && ui.bind_integer( m_model, "chapter", &m_chapter ) && ui.bind_integer( m_model, "picked", &m_picked ) &&
 		             ui.bind_text( m_model, "chapter_title", m_chapter_title, sizeof( m_chapter_title ) ) &&
+		             ui.bind_toggle( m_model, "swap_shown", &m_swap.m_shown ) && ui.bind_toggle( m_model, "swap_can_act", &m_swap.m_can_act ) &&
+		             ui.bind_toggle( m_model, "swap_can_decline", &m_swap.m_can_decline ) &&
+		             ui.bind_text( m_model, "swap_title", m_swap.m_title, sizeof( m_swap.m_title ) ) &&
+		             ui.bind_text( m_model, "swap_note", m_swap.m_note, sizeof( m_swap.m_note ) ) &&
 		             ui.bind_list( m_model, "chapters", tab_fields, sizeof( tab_fields ) / sizeof( tab_fields[ 0 ] ), m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_tab_count ) &&
 		             ui.bind_list( m_model, "chambers", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( cm::chamber_row_t ), &m_row_count );
 
@@ -234,6 +239,7 @@ namespace p2sr::pause {
 			m_view.m_can_select = false;
 			copy_text( m_view.m_select_note, "Not available here" );
 		}
+		read_swap( );
 		m_focus   = static_cast< std::int32_t >( entry_t::resume );
 		m_picking = false;
 		publish( );
@@ -267,10 +273,13 @@ namespace p2sr::pause {
 			m_sources.m_ui->toast( text, toast_t::info );
 	}
 
-	// Restart and Select chamber can't be focused where they can't act.
+	// Restart, Select chamber and the swap's entries can't be focused where
+	// they can't act.
 	void PauseScreen::set_focus( std::int32_t focus ) {
 		const bool off = ( focus == static_cast< std::int32_t >( entry_t::restart ) && !m_view.m_can_restart ) ||
-		                 ( focus == static_cast< std::int32_t >( entry_t::select_chamber ) && !m_view.m_can_select );
+		                 ( focus == static_cast< std::int32_t >( entry_t::select_chamber ) && !m_view.m_can_select ) ||
+		                 ( focus == static_cast< std::int32_t >( entry_t::swap_host ) && !m_swap.m_can_act ) ||
+		                 ( focus == static_cast< std::int32_t >( entry_t::swap_decline ) && !m_swap.m_can_decline );
 		if( focus < 0 || focus > last_entry || off )
 			return;
 
@@ -498,6 +507,24 @@ namespace p2sr::pause {
 			if( !actions.m_hud_layout || !actions.m_hud_layout( context ) )
 				notice( "The HUD layout editor isn't available" );
 			break;
+		case entry_t::swap_host:
+			if( !m_swap.m_can_act ) {
+				if( m_swap.m_shown )
+					notice( m_swap.m_note );
+				break;
+			}
+			set_focus( static_cast< std::int32_t >( entry ) );
+			if( !actions.m_swap || !actions.m_swap( context ) )
+				notice( "The host swap couldn't go on" );
+			if( read_swap( ) )
+				publish( );
+			break;
+		case entry_t::swap_decline:
+			if( m_swap.m_can_decline && actions.m_swap_decline )
+				actions.m_swap_decline( context );
+			if( read_swap( ) )
+				publish( );
+			break;
 		default:
 			break;
 		}
@@ -525,8 +552,27 @@ namespace p2sr::pause {
 			return;
 		}
 
-		// the boards answering fill the picked chamber's panel.
-		if( screen->picking( ) && screen->m_panel.update( ) )
+		// the boards answering fill the picked chamber's panel; the host
+		// swap's entry follows the partner's answer.
+		const bool swap = screen->read_swap( );
+		if( ( screen->picking( ) && screen->m_panel.update( ) ) || swap )
 			screen->publish( );
+	}
+
+	bool PauseScreen::read_swap( ) {
+		const pause_actions_t& actions = m_sources.m_actions;
+		coop::swap_view_t      view{ };
+		if( actions.m_swap_view )
+			actions.m_swap_view( actions.m_context, view );
+		if( std::memcmp( &view, &m_swap, sizeof( view ) ) == 0 )
+			return false;
+
+		m_swap = view;
+		// an entry that can't act any more gives the focus back to Resume.
+		const bool host    = m_focus == static_cast< std::int32_t >( entry_t::swap_host );
+		const bool decline = m_focus == static_cast< std::int32_t >( entry_t::swap_decline );
+		if( ( host && !m_swap.m_can_act ) || ( decline && !m_swap.m_can_decline ) )
+			m_focus = static_cast< std::int32_t >( entry_t::resume );
+		return true;
 	}
 }

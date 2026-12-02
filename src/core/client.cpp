@@ -273,6 +273,11 @@ namespace p2sr {
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).set_shortcut_listener( nullptr, nullptr );
 		m_console.remove( );
+		// the host swap acts through the match lobby and the link, so it
+		// stops hearing frames and lines first.
+		m_events.remove_listener< frame_event_t >( &host_swap_frame, this );
+		m_coop_link.set_swap_listener( nullptr, nullptr );
+		m_host_swap.set_actions( { } );
 		// the match lobby tells the lobby screen of changes, so it goes first;
 		// it leaves any session to the game, which ends it at its own shutdown.
 		m_match_lobby.remove( );
@@ -416,6 +421,8 @@ namespace p2sr {
 		m_match_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		m_coop_lobby.set_enabled( feature_active( feature_t::coop_lobby ) );
 		m_coop_link.set_enabled( feature_active( feature_t::coop_link ) );
+		// the host swap talks over the link and acts through the lobby (#431).
+		m_host_swap.set_enabled( feature_active( feature_t::coop_lobby ) && feature_active( feature_t::coop_link ) );
 		m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		m_console.set_enabled( feature_active( feature_t::console ) );
 		m_engine.set_savestates_enabled( feature_active( feature_t::savestates ) );

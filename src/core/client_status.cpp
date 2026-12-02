@@ -133,6 +133,7 @@ namespace p2sr {
 		std::snprintf( line, sizeof( line ), "[p2sr]   triggers: %s", m_triggers.status( )[ 0 ] ? m_triggers.status( ) : "no map loaded" );
 		print( context, line );
 		m_coop_link.print_status( print, context );
+		m_host_swap.print_status( print, context );
 		m_fullgame.print_status( print, context );
 		char ghost[ 200 ];
 		m_ghost.status( ghost, sizeof( ghost ) );

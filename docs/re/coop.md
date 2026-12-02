@@ -854,6 +854,97 @@ afterwards: the reset is what the rules ask for, and the game keeps no copy to r
   (`tests/game/coop_progress_reset.cfg` says so). Linux: no address is used, the commands are
   the same names; unverified on Linux.
 
+### Coop host swap (#431)
+
+Can two players on the client swap who hosts so that the result is exactly a session the other
+player created from the stock main menu? Yes: the swap is only the stock leave, create, invite and
+join steps, in the order a stock player takes them, and the client adds no signature, offset, slot
+or export for it (`src/features/coop/host_swap.*`).
+
+Binaries: `client.dll` as in the table above, and `matchmaking.dll` as in #399 (SHA-256
+`3173517b0fe3055b44ba5d1ca4ecd69ebec1f073bf918d3c615bac625c7a280e`). Copies in
+`research/rea/bin431/`; only the copies were opened, in REA (Ghidra). Evidence bundles:
+`research/rea/coop_host_swap_431_client.evidence.json` and
+`research/rea/coop_host_swap_431_matchmaking.evidence.json`.
+
+**The stock "play with a friend" create** (`client.dll` `0x1030e1f0`):
+- The online branch builds the key-values text at `0x107dbf70` (referenced at `0x1030e35e`):
+  `system { network LIVE access private } game { mode coop map default } options { action create }`.
+- It sets `game/mode` to the mode it was given. For `coop_challenge` (and `coop_community`) it
+  sets `game/map` to the chosen map; otherwise the map stays `default`, which the title code
+  turns into the hub or the Calibration Course from the creating player's own progress
+  ([coop_lobby.md](coop_lobby.md)). A ConVar the code reads at `0x10a184c4` can override the
+  map; it is empty in a normal game and the client never sets it.
+- It then calls `IMatchFramework` slot 15 (`+0x3c`, `CreateSession`), the same slot
+  `MatchLobby::host` calls with the same text (`frontend/match_lobby.cpp`, `session_text`).
+- Its callers are the main menu's and the coop screens' handlers (`0x1031e63f`, `0x10352827`,
+  `0x10364da0`, `0x10371f13`, `0x10371f47`, `0x10374550`, `0x1037b889`, `0x10385c29`,
+  `0x10385e55`). Quickmatch uses `access public` and `action quickmatch` instead; the swap never
+  does.
+- **Evidence:** `ev_e332bb27e705` (the function), `ev_8b2f036244d8` (the strings),
+  `ev_50afbf64a23d` and `ev_01f48db36004` (references and callers).
+
+**The stock Exit to menu** (`client.dll` `0x1033ec90`):
+- The in-game menu's "ExitToMainMenu" (string `0x107ef6bc`, used at `0x1034083a`) asks
+  `#L4D360UI_LeaveMultiplayerConf`; its yes callback `0x1033eee0` calls `0x1033ec90`.
+- `0x1033ec90` logs "Exit Game", hides the game UI, and when framework slot 12 (`+0x30`,
+  `GetMatchSession`) has a session calls framework slot 18 (`+0x48`, `CloseSession`); with no
+  session it runs `disconnect`. Then it shows the game UI again.
+- So the stock leave is `CloseSession`, which `MatchLobby::leave` calls.
+- **Evidence:** `ev_799189fea2e2` (`0x1033ec90`), `ev_f8a748d95000` (the menu command),
+  `ev_c3b18987c897` (the callback).
+
+**What closing a session does** (`matchmaking.dll`):
+- The guest's `CMatchSessionOnlineClient` destructor (`0x1001a340`) runs `disconnect` while in
+  the game (state 3 or 4), destroys its Steam lobby and logs "Destroying
+  CMatchSessionOnlineClient". The error path `0x10019510` (from `0x10019a30`) does the same.
+- The host's `CMatchSessionOnlineHost` destructor (`0x100152e0`), in the game with
+  `server/server` "listen", fires `server_pre_shutdown` and runs `disconnect`, which shuts the
+  listen server down, then logs "Destroying CMatchSessionOnlineHost".
+- The `disconnect` string (`0x10042ce8`) is referenced only from these session paths
+  (`0x1000c293`, `0x100148b6`, `0x10015384`, `0x10015d4a`, `0x10016295`, `0x100165c0`,
+  `0x1001952a`, `0x1001a38b`).
+- **Evidence:** `ev_af6af366128a`, `ev_14138788657f`, `ev_2d869976ae45`, `ev_b1f89eb81298`.
+
+**What the new host's session carries.** `0x10003750` finds this machine's player in the
+session settings and sets its `game/mp_coop_start` from that player's own title data, so a
+session the former guest creates carries the former guest's progress, as any session it creates
+from the menu does. Nothing of the former session (its id, its settings, its server) carries
+over: the new session is created from the same text the stock menu builds. **Evidence:**
+`ev_1083d89ec97b`.
+
+**The join** is the stock invite path already in [coop_lobby.md](coop_lobby.md): the new host
+calls Steam's `InviteUserToLobby` for the former host, the former host's game gets a
+`LobbyInvite_t` (callback 503) and joins with the stock `joinsession` text (`JoinInviteSession`,
+`0x100103f0`). The invite goes only to the partner whose Steam ID came over the handshake.
+
+**What the client does** (`coop::HostSwap`):
+1. Both players run the client with coop protocol 2 (`engine/coop_logic.h`), the coop link and
+   the coop lobby are on, and the session is the game's own online session in campaign or
+   challenge mode. Otherwise the pause menu doesn't offer it.
+2. One player asks in the pause menu, the other accepts there (30 s to answer). The host's half
+   is a link line `swap_host <request> <h|g> <step> <steam id>`; the guest's is its
+   `p2sr_coop_swap` userinfo setting with the same words between dots, which the host reads four
+   times a second. The host posts its own value first, since the engine reads a guest's value
+   only for a name the host has.
+3. The host's agreement is `go`: its fullgame run ends as a reset (`fullgame::Timer::reset_run`);
+   a CM attempt ends with the level, as for any disconnect.
+4. The guest closes its session (the stock Exit to menu), creates the session the stock menu
+   creates (campaign on `default`, or challenge mode on the chamber they were in), invites the
+   former host, and its lobby opens. The new host presses Start, as after any stock create.
+5. The host, once its guest left the server, closes its own session (its listen server shuts
+   down) and joins the session the invite names.
+6. Fallbacks, so neither player ends up without a host: before `go` the swap just stops (a
+   decline, no answer, the link dropping). If the guest doesn't leave within 20 s the host calls
+   it off and keeps hosting. If the new session can't be created, the former host hosts again
+   (the same text) and invites the former guest back, which waits for that invite. If no invite
+   comes within 60 s, the former host hosts again and invites the partner.
+- **Confidence:** observed (static) for the stock paths; the client's sequence is unit-tested
+  over a fake link and session (`tests/test_coop.cpp`, "coop swap ..."). **Status:** verified
+  (static, Windows). Not run between two machines: this host has one Steam account. Linux: the
+  swap uses only framework slots 12, 15, 16 and 18, whose Linux values were verified in #219, and
+  Steam's flat API exports, so no Linux-only value is added.
+
 ## Coop level timing (#395)
 
 The two coop timing points the main game's rules use (#392): a level's time starts when the
@@ -1045,3 +1136,5 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
 | The progress reset in a game (#399): both players reset from one button, the stock campaign start then picks the Calibration Course | running it resets the account's real coop progress; needs an account that may lose it, and two machines for the partner | `tests/game/coop_progress_reset.cfg` on such an account; online, the human check on #399 |
 | Both coop level timing events fire on a real online guest (#395) | no two-machine session; the static facts say the server sends both commands to every client | online coop, P2SR on the guest, `p2sr_debug_events 1`: one `coop_level_resume` after each load and one `coop_level_transition` at each level's end |
 | ICvar slots 19 and 20 and the two commands on Linux (#395) | no Linux binaries on this host | `libvstdlib.so`'s `CCvar` vtable slots 19/20 and the command names in `client.so` |
+| A host swap between two machines (#431): the new host hosts the listen server, owns the session and is Atlas; the former host joins it; a run starts from the new lobby as from a stock one | this host has one Steam account | the hand test on #431 and in docs/guide/coop.md, with two accounts on the client |
+| The former host's game going to the menu by itself when its guest leaves (#431) | not traced; the swap closes the session itself either way | as above: watch the former host's console when the guest leaves |

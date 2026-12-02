@@ -58,6 +58,7 @@
 #include "coop_lobby/coop_lobby_screen.h"
 #include "match_lobby.h"
 #include "coop/coop_link.h"
+#include "coop/host_swap.h"
 #include "coop/robot_switch.h"
 #include "modpacks/modpacks.h"
 #include "modpacks/modpacks_page.h"
@@ -302,6 +303,12 @@ namespace p2sr {
 		void install_pause( );
 		void install_coop_lobby( );
 		void install_console( );
+
+		// the coop host swap (#431): the pause menu's entry, over the coop
+		// link and the match lobby; installed with the coop lobby.
+		void        install_host_swap( );
+		static void host_swap_frame( void* client, const frame_event_t& event );
+
 		// Settings > About, after every other page, and the update check that
 		// fills its line (#385).
 		void install_about_page( );
@@ -441,6 +448,8 @@ namespace p2sr {
 		MatchLobby                  m_match_lobby;
 		// the coop link: a P2SR partner shares the host's timer (#104).
 		coop::Link m_coop_link;
+		// two P2SR players swap who hosts (#431).
+		coop::HostSwap m_host_swap;
 		// Solo Co-op's Switch robot key (#401).
 		coop::RobotSwitch m_robot_switch;
 

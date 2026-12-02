@@ -67,6 +67,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/coop_lobby/avatar_cache.cpp
   src/features/coop_lobby/progress_reset.cpp
   src/features/coop/coop_link.cpp
+  src/features/coop/host_swap.cpp
   src/features/coop/robot_switch.cpp
   src/features/console/console.cpp
   src/features/console/console_logic.cpp

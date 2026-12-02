@@ -89,6 +89,8 @@ namespace p2sr::tests {
 			// the chamber panel's side (#491): its board's answers and the ghost row.
 			std::uint32_t m_board_revision{ };
 			int           m_ghost{ };
+			// the host swap's entry as the client would give it (#431).
+			coop::swap_view_t m_swap{ };
 		};
 
 		bool log_action( void* context, const char* name ) {
@@ -133,6 +135,15 @@ namespace p2sr::tests {
 				};
 				actions.m_load_chamber = []( void* context, const char* map ) {
 					return log_action( context, ( std::string( "load " ) + map ).c_str( ) );
+				};
+				actions.m_swap_view = []( void* context, coop::swap_view_t& view ) {
+					view = static_cast< const log_t* >( context )->m_swap;
+				};
+				actions.m_swap = []( void* context ) {
+					return log_action( context, "swap" );
+				};
+				actions.m_swap_decline = []( void* context ) {
+					return log_action( context, "decline" );
 				};
 				pause::PauseScreen::sources_t sources{ };
 				sources.m_ui              = &m_ui;
@@ -439,6 +450,47 @@ namespace p2sr::tests {
 			return closed && opened && stepped && chapter && board && ghost && quiet && rebuilt && back;
 		}
 
+		// the host swap's entries (#431): hidden and skipped while the swap
+		// isn't offered; shown after Select chamber once it is, the partner's
+		// ask adds Decline, and the entry follows the swap at each frame.
+		bool test_screen_swap( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			copy_text( rig.m_state.m_map, "mp_coop_doors" );
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			screen.open( );
+			screen.key( ui_key::down );
+			const bool hidden = screen.focus( ) == pause::entry_t::settings;
+			screen.activate( pause::entry_t::swap_host );
+			screen.activate( pause::entry_t::swap_decline );
+			const bool nothing = rig.m_log.m_log.empty( );
+
+			// the partner asks: the entry accepts, Decline shows below it.
+			rig.m_log.m_swap = { true, true, true, "Accept host swap", "You host, Ally joins you. The run ends" };
+			rig.frame( );
+			screen.key( ui_key::up );
+			screen.key( ui_key::up );
+			const bool focus_swap = screen.focus( ) == pause::entry_t::swap_host;
+			screen.key( ui_key::down );
+			const bool focus_decline = screen.focus( ) == pause::entry_t::swap_decline;
+			screen.key( ui_key::enter );
+			screen.activate( pause::entry_t::swap_host );
+			const bool acted = screen.showing( ) && rig.m_log.m_log == "decline;swap;";
+
+			// the swap moved on: the entry can't act and gives the focus back.
+			rig.m_log.m_swap = { true, false, false, "Swapping hosts", "Both of you go to a new session" };
+			rig.frame( );
+			const bool running = screen.focus( ) == pause::entry_t::resume;
+			screen.activate( pause::entry_t::swap_host );
+			const bool refused = rig.m_log.m_log == "decline;swap;";
+
+			screen.remove( );
+			return hidden && nothing && focus_swap && focus_decline && acted && running && refused;
+		}
+
 		// the takeover waits for the client module (never loaded in a test)
 		// and hooks nothing until then; without the signature it doesn't install.
 		bool test_takeover( ) {
@@ -473,6 +525,7 @@ namespace p2sr::tests {
 		    { "pause select chamber in single player", &test_screen_select_single_player },
 		    { "pause select chamber in coop", &test_screen_select_coop },
 		    { "pause select chamber panel", &test_screen_select_panel },
+		    { "pause host swap entries", &test_screen_swap },
 		    { "pause takeover waits for the client", &test_takeover },
 		};
 	}
