@@ -359,7 +359,8 @@ namespace p2sr {
 		// the centre, in back buffer pixels, of the open screen's nth (from
 		// 0) shown element whose click action (data-event-click) is action,
 		// or starts with it when action ends in '*' (spaces don't count;
-		// "change:<action>" finds a text field by its change action instead):
+		// "change:<action>" finds a text field by its change action instead,
+		// and "<action>~<text>" only an element whose content has the text):
 		// where the probe would click it, transforms included. false when
 		// the screen isn't open or has no such element.
 		// the render thread, between frames: ui_sandbox --timeline aims its

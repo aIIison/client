@@ -12,6 +12,7 @@
 #include <RmlUi/Core.h>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -1077,12 +1078,28 @@ namespace p2sr {
 		const char* attribute = change ? "data-event-change" : "data-event-click";
 		if( change )
 			wanted.erase( 0, 7 );
+		// "<action>~<text>": only elements whose content has that text (spaces
+		// and case don't count), for list rows that share their action.
+		const auto lower = []( std::string value ) {
+			std::transform( value.begin( ), value.end( ), value.begin( ), []( unsigned char letter ) {
+				return static_cast< char >( std::tolower( letter ) );
+			} );
+			return value;
+		};
+		std::string       text;
+		const std::size_t tilde = wanted.find( '~' );
+		if( tilde != std::string::npos ) {
+			text = lower( wanted.substr( tilde + 1 ) );
+			wanted.erase( tilde );
+		}
 		std::vector< Rml::Element* > clickable;
 		clickable_elements( open->m_document, clickable, attribute );
 		const bool prefix = !wanted.empty( ) && wanted.back( ) == '*';
 		for( Rml::Element* element : clickable ) {
 			const std::string found = without_spaces( element->GetAttribute< Rml::String >( attribute, "" ) );
 			if( prefix ? found.compare( 0, wanted.size( ) - 1, wanted, 0, wanted.size( ) - 1 ) != 0 : found != wanted )
+				continue;
+			if( !text.empty( ) && lower( without_spaces( element->GetInnerRML( ) ) ).find( text ) == std::string::npos )
 				continue;
 			if( nth > 0 ) {
 				--nth;

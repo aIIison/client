@@ -103,7 +103,9 @@ commands help scripts that show the client in use (the showcase's in-game footag
   through the same input path as the window's events, never the OS's, and draws an arrow
   where it is, so a capture shows it. Steps queue and run one after another on the UI's clock:
   `glide <x> <y> [ms]` (eased; back buffer pixels), `glide @<screen> <action>[#n] [ms]` (an
-  element by its click action, as `p2sr_ui_probe` finds it), `glide handle <name> <dx> <dy> [ms]`
+  element by its click action, as `p2sr_ui_probe` finds it; `<action>~<text>` only one whose
+  content has the text, `change:<action>` a text field by its change action; quote it for the
+  console), `glide handle <name> <dx> <dy> [ms]`
   (the trigger editor's handle of the selected zone: right, left, front, back, top, bottom,
   centre), `press`, `release`, `click` (`right`/`middle` too), `wait <ms>`, `key <name>
   [shift|ctrl|alt]`, `type <text>` and `hide`. Wait in the script (`p2sr_wait_seconds`) for the
