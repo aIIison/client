@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The boards know the player from the main menu on
+**Decision:** the client reads the player's Steam ID from the Steam API when the game starts,
+instead of waiting for the first map, so the boards' profile is set in the main menu. The local
+player's info stays the fallback, and a missing Steam API never crashes the game.
+**Means:** [#495](https://github.com/aIIison/client/issues/495): `src/engine/steam_user.*` calls
+steam_api's flat exports `SteamAPI_SteamUser_v021` and `SteamAPI_ISteamUser_GetSteamID` (the
+shipped `steam_api.dll` has no plain `SteamUser` export; the flat getter also sidesteps the
+compilers' different `CSteamID` return conventions). `docs/re/steam_user.md` has the evidence.
+
 ### 2026-12-02 · maintainer (review of #513) · Render scale and Intensity aren't approved for runs
 **Decision:** verifiers haven't approved Render scale or Intensity, and Render scale only works
 because the client lifts `mat_viewportscale`'s cheat flag. Render scale below 100% and Intensity
