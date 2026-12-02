@@ -14,7 +14,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/coop_logic.cpp
   src/engine/engine_bridge.cpp
   src/engine/game_profile.cpp
-  src/engine/held_buttons.cpp
   src/engine/key_values.cpp
   src/engine/map_entities.cpp
   src/engine/mod_console.cpp
