@@ -54,7 +54,9 @@ leaderboards, the client's own menus, loading screen and console, and keeping yo
 through loads. The game's own challenge mode popups are hidden, the game's coop score panel is
 hidden, the game's own challenge mode timer panel is hidden unless you turn it on, SourceAutoRecord's sync chat lines are kept out of the chat, the game's background
 workshop downloads are paused while the client runs, and a portal gun that went missing in single
-player comes back when the level starts. None of these change gameplay.
+player comes back when the level starts. **Don't sleep when unfocused** (*Settings > Client >
+Fixes*) is allowed too: it only keeps the game at full speed while its window isn't focused.
+None of these change gameplay.
 
 ### Not yet approved: allowed in a run, but the badge says so
 

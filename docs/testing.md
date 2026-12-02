@@ -56,6 +56,10 @@ package the way a tester would.
    - **Both:** the game's network sockets bind to 127.0.0.1 only (`-ip 127.0.0.1`, added by
      `Start-BackgroundGame`), so a test copy never asks Windows Firewall for access. Each build
      folder's `p2sr.exe` would otherwise be a new program and prompt the player again.
+     `Start-BackgroundGame` also adds `-p2sr_no_focus_sleep`, which turns the client's
+     *Don't sleep when unfocused* row on in that run's data folder (#563): a game that never has
+     focus would otherwise run at about 20 fps. A test that measures the stock unfocused rate
+     turns it off with `p2sr_feature no_focus_sleep 0`.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
      isn't installed, with no sound (`-nosound`, the SDL dummy audio driver). Nothing appears on
      the player's screen.

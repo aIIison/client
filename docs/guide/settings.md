@@ -121,6 +121,11 @@ your gun has gone missing, the client brings it back as the game itself would, e
 |---|---|
 | **Check for updates** | Once a day, asks whether a newer P2SR Client is out and says so in a short message and under **About**. Nothing is downloaded or installed. Takes effect at the next start |
 
+### Fixes
+| Row | What it does |
+|---|---|
+| **Don't sleep when unfocused** | Off by default. When the game window isn't the one you're using, the game normally pauses a little every frame to save power, which slows it down. With this on it keeps running at full speed in the background. Allowed in runs. Windows only for now |
+
 ### Performance
 Fixes the client applies to make the game run faster on the Vulkan renderer. They are not yet
 approved for runs, so while any is on the run badge says "fixes not verified". The top row,
