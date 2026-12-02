@@ -320,6 +320,10 @@ namespace p2sr {
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
 
+		// the display adjustments' passes run from the render hook, so they
+		// leave it first (already out when the game's client shutdown ran).
+		m_render.set_display( nullptr );
+		m_display.remove( );
 		// the render hook stops drawing and shuts RmlUi down before the
 		// store goes, and after every feature that owns a screen.
 		m_render.remove( );
@@ -380,7 +384,7 @@ namespace p2sr {
 	}
 
 	run_status_t Client::run_status( ) const noexcept {
-		return run_mode::setup_run_status( m_mode, m_features, m_available, m_modpacks.mounted( ) );
+		return run_mode::setup_run_status( m_mode, m_features, m_available, m_modpacks.mounted( ), m_display.unverified( ) );
 	}
 
 	// each feature member follows its row: one line per feature,

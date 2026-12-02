@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <iterator>
 
-// game options the game doesn't keep across restarts (#249, #424). cl_fov,
+// game options the game doesn't keep across restarts (#249, #424, #497). cl_fov,
 // cl_viewmodelfov and fps_max have no archive flag, so the game starts at its
 // defaults every launch, and the client never writes the game's config.cfg.
 // instead it keeps the player's values in its own config, in settings the
@@ -31,6 +31,11 @@ namespace p2sr::game_options {
 	// uncapped. load_uncap's 0 during a load is outside it, so it is never kept.
 	inline constexpr remembered_cvar_t remembered_fps_max{ "fps_max", "game_options.fps_max", "Remembered FPS cap", 30.0f, 999.0f };
 
+	// the display adjustments' rows (#497): mat_viewportscale has no archive
+	// flag either, and r_intensity is the client's own command.
+	inline constexpr remembered_cvar_t remembered_render_scale{ "mat_viewportscale", "game_options.render_scale", "Remembered render scale", 0.25f, 1.0f };
+	inline constexpr remembered_cvar_t remembered_intensity{ "r_intensity", "game_options.intensity", "Remembered intensity", 0.2f, 2.0f };
+
 	// the options the client keeps, each with the row that holds it through
 	// loads: without that hold the game's next load resets the cvar anyway,
 	// so nothing is kept. feature_t::count: no hold needed, always kept.
@@ -43,6 +48,8 @@ namespace p2sr::game_options {
 	    { &remembered_fov, feature_t::hold_fov },
 	    { &remembered_viewmodel_fov, feature_t::hold_viewmodel_fov },
 	    { &remembered_fps_max, feature_t::count },
+	    { &remembered_render_scale, feature_t::count },
+	    { &remembered_intensity, feature_t::count },
 	};
 	inline constexpr std::size_t kept_option_count{ std::size( kept_options ) };
 

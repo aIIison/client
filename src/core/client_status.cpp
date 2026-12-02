@@ -180,6 +180,15 @@ namespace p2sr {
 
 		m_mods.print_status( print, context );
 
+		// the display adjustments' passes (#497): the gamma pass counts every
+		// final-frame pass (Brightness in a window, or Intensity).
+		if( m_display.available( ) )
+			std::snprintf( line, sizeof( line ), "[p2sr]   display: %s, gamma passes %llu, viewport passes %llu, r_intensity %g", m_display.windowed( ) ? "windowed" : "exclusive fullscreen",
+			               static_cast< unsigned long long >( m_display.gamma_passes( ) ), static_cast< unsigned long long >( m_display.viewport_passes( ) ), m_display.intensity( ) );
+		else
+			std::snprintf( line, sizeof( line ), "[p2sr]   display: %s", m_display.installed( ) ? "waiting for the renderer" : "off" );
+		print( context, line );
+
 		m_engine.print_status( print, context );
 
 		// the render hook finds out late (after the engine loads) whether it

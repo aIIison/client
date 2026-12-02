@@ -3,8 +3,11 @@
 #include "bundled_dxvk.h"
 #include "callback.h"
 #include "console.h"
+#include "game_profile.h"
+#include "platform_signatures.h"
 #include "ui_backend.h"
 
+#include <cstring>
 #include <filesystem>
 #include <system_error>
 
@@ -37,6 +40,11 @@ namespace p2sr {
 		const std::string ui_log = ( std::filesystem::u8path( m_user_data ) / "logs" / "ui.log" ).u8string( );
 		m_ui_folder              = core_folder( ) + "/ui";
 		require( m_render.install( m_ui_folder.c_str( ), ui_log.c_str( ) ), "UI unavailable: the render hook couldn't start" );
+		// the display adjustments (#497) join the render hook once it draws.
+		// the first frame comes before the fixes' (restore_options runs
+		// r_intensity, which this registers).
+		require( m_events.add_listener< frame_event_t >( &attach_display, this ) && m_events.add_listener< client_shutdown_event_t >( &remove_display, this ),
+		         "display adjustments unavailable: no room for their listeners" );
 
 		// the engine bridge fires the game events and fills m_game_state. it
 		// waits for the engine in the background, so which of its pieces
@@ -210,7 +218,49 @@ namespace p2sr {
 			apply_enabled_state( );
 	}
 
+	void Client::attach_display( void* context, const frame_event_t& ) {
+		auto& client = *static_cast< Client* >( context );
+		if( !client.m_display.installed( ) && !client.m_display.install( client.m_engine.cvar( ) ) ) {
+			client.m_events.remove_listener< frame_event_t >( &attach_display, context );
+			client.m_errors.emplace_back( "display adjustments unavailable: the console or mat_monitorgamma and mat_viewportscale weren't found; Brightness, Render scale and Intensity do "
+			                              "nothing under Vulkan" );
+			return;
+		}
+
+		// the render hook finds the device on its own thread; until then, try
+		// again next frame.
+		const render_state_t state = client.m_render.state( );
+		if( state == render_state_t::waiting_for_modules || state == render_state_t::waiting_for_device )
+			return;
+
+		client.m_events.remove_listener< frame_event_t >( &attach_display, context );
+		portal2_modules_t modules;
+		modules.refresh( );
+		if( state != render_state_t::drawing || !client.m_display.attach( client.m_render.device( ), modules ) ) {
+			client.m_errors.emplace_back( "display adjustments unavailable: the D3D9 device's SetViewport couldn't be hooked; Brightness in a window, Render scale and Intensity do nothing" );
+			return;
+		}
+
+		client.m_render.set_display( &client.m_display );
+		if( !client.m_display.viewport_commit_installed( ) )
+			client.m_errors.emplace_back( game::portal2_platform_signatures( ).viewport_commit_skip
+			                                  ? "display adjustments: shaderapivk's zero-size viewport skip didn't match; with Render scale below 100% a hidden split-screen view may show"
+			                                  : "display adjustments: shaderapivk's zero-size viewport skip isn't ported to this OS yet (#510); with Render scale below 100% a hidden split-screen view may show" );
+	}
+
+	void Client::remove_display( void* context, const client_shutdown_event_t& ) {
+		auto& client = *static_cast< Client* >( context );
+		client.m_render.set_display( nullptr );
+		client.m_display.remove( );
+	}
+
 	bool Client::variable_value( const char* name, float& value ) const {
+		// r_intensity is the display adjustments' command, not a cvar (#497).
+		if( name && std::strcmp( name, "r_intensity" ) == 0 ) {
+			value = m_display.intensity( );
+			return m_display.installed( );
+		}
+
 		const con_var_t* variable = m_engine.find_variable( name );
 		if( !variable )
 			return false;

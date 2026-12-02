@@ -9,6 +9,9 @@ namespace p2sr::game {
 		platform_signatures_t portal2_linux( ) noexcept {
 			platform_signatures_t signatures{ };
 			signatures.other_shader_api_module = "shaderapidx9.so";
+			// viewport_commit_skip: not ported yet, the Linux binaries weren't on
+			// the host (#510, docs/re/display_adjustments.md); the display
+			// adjustments run without the zero-size viewport patch.
 			return signatures;
 		}
 	}
