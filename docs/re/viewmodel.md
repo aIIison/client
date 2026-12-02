@@ -63,6 +63,8 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Status:** `verified in game` (Windows): the hidden game test (`tests/game/viewmodel.cfg`)
   writes and removes the patch with the row (the client logs both), and the game runs on. The
   frames it captured don't show the gun (see the test file), so the look itself is not shown.
+  Linux (#552): the same hidden run under Xvfb logs the patch going in and out, and the game runs
+  on to the end of the test.
 - **Risks:** a game update moves the function: the signature misses, the row stays unavailable
   and says why. The patch is a verified `BytePatch`: if other bytes are there, nothing is written.
 
@@ -92,7 +94,8 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Confidence:** `observed` (layout, prologue), `inferred` (slot 8 from the receiver's vtable use).
 - **Status:** `verified in game` (Windows): with the row on, the hidden game test logs a refused
   shadow, which the hook only does when the receiver's model name, read through slot 8 and the
-  model info's `GetModelName`, is `models/weapons/v_portalgun.mdl`.
+  model info's `GetModelName`, is `models/weapons/v_portalgun.mdl`. Linux (#552): the same line
+  in the hidden run.
 - **Risks:** as above; a detour is only installed while the row is on, and is taken out again
   when it goes off (a hook another tool put over it stays, and so does the trampoline).
 
@@ -150,7 +153,8 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Confidence:** `observed`.
 - **Status:** `verified in game` (Windows): in the hidden game test, a save with the player's view
   model removed loads with the handle `0xffffffff`; with the fix on, the call gives it a new handle
-  and the client logs it.
+  and the client logs it. Linux (#552): the same in the hidden run, with nothing logged while the
+  fix is off.
 - **Risks:** a game update: the signature misses and the fix reports it in `p2sr_status`.
 
 ### `player_active_weapon`, `weapon_set_view_model_slot` (`fix_viewmodel`)
@@ -193,7 +197,8 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Confidence:** `observed` (the bytes), `inferred` (the names, from the public SDK's
   `CBaseCombatWeapon::SetViewModel`, which does the same steps).
 - **Status:** `verified in game` (Windows): with both, the same load gets a new view model and
-  the game runs on to the end of the test (it crashed without `SetViewModel`).
+  the game runs on to the end of the test (it crashed without `SetViewModel`). Linux (#552): the
+  same, the game runs on to the end of the test.
 - **Risks:** a wrong slot calls another virtual of the weapon; a game update would also move the
   signature, which turns the fix off first. With no weapon held, nothing is called, as after a
   spawn.
