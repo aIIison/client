@@ -1,19 +1,21 @@
 #pragma once
 
+#include "dxvk.h"
+
 #include <string>
 
-// the newer DXVK that comes with the client (newer_dxvk, #383): p2boost's
-// tested build, which scripts/lib/dxvk.ps1 fetches and puts in the client
-// folder. the game's own bin/dxvk_d3d9.dll is never replaced: this copy is
-// loaded first, and the loader gives the game the module already loaded
-// under that name (docs/re/renderer.md). the core loads it while p2sr.exe
-// starts, before launcher.dll and the engine.
+// the newer DXVK that comes with the client (newer_dxvk, #383, Linux #389):
+// p2boost's tested build, which scripts/lib/dxvk.ps1 fetches and puts in the
+// client folder (the release's d3d9.dll on Windows, its DXVK-native
+// libdxvk_d3d9.so on Linux). the game's own DXVK is never replaced: this
+// copy is loaded first, and the loader gives the game the module already
+// loaded under that name (docs/re/renderer.md). the core loads it while the
+// boot binary starts, before the launcher and the engine.
 namespace p2sr::boot {
-	// the module name shaderapivk imports DXVK by. the bundled copy keeps it.
-	inline constexpr const char* dxvk_module_name = "dxvk_d3d9.dll";
-
-	// where the bundled copy sits, relative to the client folder.
-	inline constexpr const char* bundled_dxvk_file = "dxvk/dxvk_d3d9.dll";
+	// the module name shaderapivk imports DXVK by, and where the bundled
+	// copy sits in the client folder (os/dxvk.h).
+	using os::bundled_dxvk_file;
+	using os::dxvk_module_name;
 
 	// loads the bundled DXVK from client_folder, once per process. true when
 	// it is the DXVK module the game will use; false, with why, when the

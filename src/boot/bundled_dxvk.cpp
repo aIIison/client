@@ -1,6 +1,7 @@
 #include "bundled_dxvk.h"
 
 #include "os.h"
+#include "user_data.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -25,6 +26,10 @@ namespace p2sr::boot {
 			problem = std::string{ bundled_dxvk_file } + " is missing from the client folder; reinstall the client";
 			return false;
 		}
+
+		// what the copy needs to find in the environment, before it starts.
+		if( os::dxvk_environment_name )
+			os::set_environment_default( os::dxvk_environment_name, os::dxvk_environment_value );
 
 		// never freed: the game renders through it until the process ends.
 		if( !os::load_library( path.c_str( ) ) ) {
