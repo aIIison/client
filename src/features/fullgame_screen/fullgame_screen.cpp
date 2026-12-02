@@ -428,6 +428,13 @@ namespace p2sr::fullgame {
 			}
 		}
 
+		// a run going ends as a reset, as the Restart key ends it: starting
+		// the category again on the map the run is on (a save start's
+		// sp_a1_intro1) is no map change, and the start rule only starts a
+		// run that isn't going, so the old run would carry on (#490).
+		if( m_sources.m_timer )
+			m_sources.m_timer->reset_run( );
+
 		const start_plan_t plan = start_plan( category, choice );
 		if( plan.m_save ) {
 			if( actions.m_load && actions.m_load( actions.m_context, plan.m_save, practice ) )

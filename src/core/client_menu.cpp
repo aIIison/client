@@ -212,8 +212,10 @@ namespace p2sr {
 		// starts the category's run from its start: its first map, out of
 		// challenge mode, so the fullgame timer's start rule fires, or a
 		// run save in the client folder's saves/ (#398), which the save redirect
-		// serves; Practice switches to practice mode first. Continue loads
-		// the game's newest save; the game's save folder is only read. A
+		// serves; Practice switches to practice mode first. Both end the
+		// fullgame run going as a reset (#490). Continue loads the game's
+		// newest save; the game's save folder is only read. Saves load out
+		// of challenge mode (fullgame::load_line, #490). A
 		// coop category's map is a campaign run (#390): the host of a session
 		// with its partner there starts it at once, its online session
 		// switched to the campaign first (else a coop_challenge session
@@ -226,6 +228,7 @@ namespace p2sr {
 		fullgame_sources.m_events  = &m_events;
 		m_saves_folder             = folder_of( os::executable_path( ) ) + "/portal2/SAVE";
 		fullgame_sources.m_saves   = m_saves_folder.c_str( );
+		fullgame_sources.m_timer   = &m_fullgame;
 		fullgame_sources.m_actions = { []( void* context, const char* map, bool practice ) {
 			                              auto& client = *static_cast< Client* >( context );
 			                              if( practice )
@@ -237,8 +240,7 @@ namespace p2sr {
 			                               if( practice )
 				                               client.set_mode( run_mode_t::practice );
 			                               char command[ 96 ];
-			                               std::snprintf( command, sizeof( command ), "load %s", save );
-			                               return client.run_command( command );
+			                               return fullgame::load_line( save, command, sizeof( command ) ) && client.run_command( command );
 		                               },
 		                               []( void* context, const char* map, const char* category, bool practice ) {
 			                               auto& client = *static_cast< Client* >( context );

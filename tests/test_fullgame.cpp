@@ -676,6 +676,61 @@ namespace p2sr::tests {
 			return all && chapter_6 && plans;
 		}
 
+		// a run from each run save, reset and started from the save again
+		// (#490): it starts at the save's time; the reset (the Restart key,
+		// Play) leaves the timer idle at 0, also through the old level's end,
+		// which comes with the restored save's tick; the save's start input
+		// then starts a new run at the save's time. The save loads out of
+		// challenge mode, so the game's challenge mode timing never starts.
+		bool test_fullgame_save_restarts( ) {
+			Config config;
+			rig_t  rig;
+			if( !rig.install( nullptr, &config ) || !config.set_text( config.find( fullgame::category_setting ), "sp" ) )
+				return false;
+
+			bool all = true;
+			for( const char* id : { "container_ride", "vault" } ) {
+				const fullgame::start_choice_t& choice = *fullgame::find_start_choice( id );
+				config.set_text( config.find( fullgame::start_setting ), id );
+
+				// the save's tick, as a hidden game run had it (level start 19456).
+				rig.load( "sp_a1_intro1", 19456 );
+				const bool waiting = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0;
+				fire( rig, choice.m_rule, 19500 );
+				rig.frame( 21500 );
+				const bool first = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == choice.m_ticks + 2000;
+
+				const bool reset = rig.m_timer.reset_run( ) && rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0;
+				rig.level_end( 19450 );
+				rig.load( "sp_a1_intro1", 19454 );
+				rig.frame( 19480 );
+				const bool cleared = rig.m_timer.state( ) == timer::timer_state_t::idle && rig.m_timer.ticks( ) == 0 && !rig.m_timer.reset_run( );
+
+				fire( rig, choice.m_rule, 19500 );
+				rig.frame( 19560 );
+				const bool again = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == choice.m_ticks + 60 && rig.m_timer.split_count( ) == 0 &&
+				                   std::strcmp( rig.m_timer.category( ).m_id, "sp" ) == 0;
+
+				char       line[ 64 ];
+				const bool loads = fullgame::load_line( choice.m_save, line, sizeof( line ) ) && std::strcmp( line, ( std::string( "sv_bonus_challenge 0; load " ) + choice.m_save ).c_str( ) ) == 0;
+				if( !( waiting && first && reset && cleared && again && loads ) ) {
+					std::printf( "  %s: waiting=%d first=%d reset=%d cleared=%d again=%d loads=%d ticks=%d\n", id, waiting, first, reset, cleared, again, loads, rig.m_timer.ticks( ) );
+					all = false;
+				}
+				rig.m_timer.reset_run( );
+				rig.level_end( 19600 );
+			}
+
+			// a name that could end the command, or one too long, never loads.
+			char       small[ 16 ];
+			const bool refused = !fullgame::load_line( "a; map x", small, sizeof( small ) ) && !fullgame::load_line( "a\"b", small, sizeof( small ) ) &&
+			                     !fullgame::load_line( "p2sr_vault", small, sizeof( small ) ) && !fullgame::load_line( nullptr, small, sizeof( small ) ) &&
+			                     !fullgame::load_line( "", small, sizeof( small ) );
+			if( !refused )
+				std::printf( "  refused=%d\n", refused );
+			return all && refused;
+		}
+
 		// a coop guest's own rules don't start a course run; following the
 		// host's coop_c3 run takes that category (#237).
 		bool test_fullgame_follow_course( ) {
@@ -1007,6 +1062,7 @@ namespace p2sr::tests {
 		    { "fullgame categories", test_fullgame_categories },
 		    { "fullgame table", test_fullgame_table },
 		    { "fullgame starts", test_fullgame_starts },
+		    { "fullgame save restarts", test_fullgame_save_restarts },
 		    { "fullgame follow course", test_fullgame_follow_course },
 		    { "fullgame run", test_fullgame_run },
 		    { "fullgame options", test_fullgame_options },

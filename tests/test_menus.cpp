@@ -322,6 +322,7 @@ namespace p2sr::tests {
 			fullgame_log_t           m_log;
 			setting_id_t             m_category{ invalid_setting };
 			setting_id_t             m_start{ invalid_setting };
+			fullgame::Timer*         m_screen_timer{ };  // Play's run to reset; null: none
 			fullgame::FullgameScreen m_screen;
 
 			~fullgame_screen_t( ) {
@@ -339,6 +340,7 @@ namespace p2sr::tests {
 				sources.m_saves     = m_saves.path( );
 				sources.m_run_saves = m_run_saves.path( );
 				sources.m_actions   = { &fullgame_log_t::start, &fullgame_log_t::load, lobby ? &fullgame_log_t::lobby : nullptr, &m_log, &fullgame_log_t::splitscreen };
+				sources.m_timer     = m_screen_timer;
 				return m_store.fill( ) && m_screen.install( sources );
 			}
 
@@ -441,6 +443,65 @@ namespace p2sr::tests {
 			return new_game && enter && container && refused && missing && vault && chapter && chapter_one && solo && solo_course;
 		}
 
+		// Play and Practice from each run save while a run of it goes, on the
+		// save's own map (#490): the run ends as a reset before the save
+		// loads, so the next one starts afresh at the save's time; Continue
+		// keeps it going.
+		bool test_fullgame_play_resets( ) {
+			fullgame_screen_t fixture;
+			fullgame::Timer   timer;
+			fixture.m_screen_timer = &timer;
+			if( !fixture.install( ) || !timer.install( { &fixture.m_events, nullptr, &fixture.m_config, nullptr } ) )
+				return false;
+
+			std::ofstream{ std::filesystem::u8path( fixture.m_run_saves.file( "p2sr_vault.sav" ) ) } << "save";
+			std::ofstream{ std::filesystem::u8path( fixture.m_run_saves.file( "p2sr_containerride.sav" ) ) } << "save";
+			std::ofstream{ std::filesystem::u8path( fixture.m_saves.file( "autosave.sav" ) ) } << "save";
+			fullgame::FullgameScreen& screen = fixture.m_screen;
+			screen.open( );
+
+			game_state_t state{ };
+			state.m_interval_per_tick = 1.0f / 60.0f;
+			bool all                  = true;
+			for( const char* start : { "container_ride", "vault" } ) {
+				const fullgame::start_choice_t& choice = *fullgame::find_start_choice( start );
+				fixture.m_config.set_text( fixture.m_start, start );
+
+				// the save's run goes on its map (the frames leave the screen
+				// open: a running map in them would close it).
+				fixture.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+				fixture.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+				timer.start( 100 );
+				state.m_tick = 400;
+				fixture.m_events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+				const bool running = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == choice.m_ticks + 300;
+
+				// Continue loads the game's save: the run goes on.
+				const bool kept = screen.resume( ) && fixture.take( ) == "load autosave;" && timer.state( ) == timer::timer_state_t::running;
+
+				const std::string loaded = std::string( "load " ) + choice.m_save + ";";
+				const bool        played = screen.play( ) && fixture.take( ) == loaded && timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
+
+				// the save's start input starts the next run at the save's time.
+				timer.start( 500 );
+				const bool fresh     = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == choice.m_ticks;
+				const bool practised = screen.practice( ) && fixture.take( ) == "practice " + loaded && timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
+				if( !( running && kept && played && fresh && practised ) ) {
+					std::printf( "  %s: running=%d kept=%d played=%d fresh=%d practised=%d\n", start, running, kept, played, fresh, practised );
+					all = false;
+				}
+			}
+
+			// a new game on the run's map ends it too.
+			fixture.m_config.set_text( fixture.m_start, "new_game" );
+			timer.start( 600 );
+			const bool new_game = screen.play( ) && fixture.take( ) == "start sp_a1_intro1;" && timer.state( ) == timer::timer_state_t::idle;
+
+			screen.close( );
+			timer.remove( );
+			return all && new_game;
+		}
+
 		// every coop category (full game and course) goes to the coop lobby
 		// on the run's map; without the lobby it says so and starts nothing
 		// (#390).
@@ -535,6 +596,7 @@ namespace p2sr::tests {
 		    { "fullgame run saves", test_run_saves },
 		    { "fullgame screen", test_fullgame_screen },
 		    { "fullgame screen plays and practices", test_fullgame_play },
+		    { "fullgame screen play resets the run", test_fullgame_play_resets },
 		    { "fullgame screen starts coop through the lobby", test_fullgame_coop_lobby },
 		    { "practice screen", test_practice_screen },
 		};
