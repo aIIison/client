@@ -138,7 +138,7 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 
 ### ugc_workshop_update
 
-- **Module:** `client.dll` (Windows); `client.so` (Linux) not analysed, #364.
+- **Module:** `client.dll` (Windows); `client.so` (Linux, #364).
 - **Function:** the workshop manager's per-frame update, `0x10416e60` (RVA `0x416e60`), a member
   function (`this` in `ecx`) with no arguments, a plain `ret` through its tail jump. Described
   above.
@@ -150,7 +150,20 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
   displacement is wildcarded. `ugc_workshop_update_prologue` = 10: `push esi; mov esi, ecx;
   cmp byte ptr [esi + 0x144], 0`, whole instructions with nothing position-dependent; the `jnz`
   after them stays in place and reads the flags the moved `cmp` set.
-- **Signature (Linux):** none yet, port issue #364.
+- **Signature (Linux):** `client.so` `0x8f6e70` (#364, IDA on the copy whose hash is in
+  [coop.md](coop.md)'s table, `9dd3792c…`):
+  `53 83 EC 08 8B 5C 24 10 80 BB 44 01 00 00 00 75 12 8D 83 10 01 00 00 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 C3 74 89 5C 24 10 83 C4 08 5B E9`
+  (one match).
+  - It does the same as on Windows: unless the byte at `+0x144` is set, it calls the request
+    manager's update (`0x8f15e0`) on `+0x110`, then tail-jumps to the query queue's update
+    (`0x8eb4f0`), which sits at `+0x74` here. `this` is the first stack argument (GCC).
+  - `ugc_workshop_update_prologue` = 8: `push ebx; sub esp, 8; mov ebx, [esp + 0x10]`, whole
+    instructions with nothing position-dependent.
+  - Found from the other end: the one reference of `[UGC] Beginning download of %s%c%s.` is the
+    request's start `0x8f6180`. Its one caller is the request manager's update `0x8f15e0`, which
+    is called from `0x8f6e70` and from `0x8f6eb0`. `0x8f6eb0` runs only the request manager's
+    update under the same `+0x144` test, and nothing refers to it: no call, and its address is
+    stored nowhere in the module.
 - **Matches:** one in the Windows `client.dll` (a byte scan of the copy, at file offset
   `0x416260`, `0x10416e60` in REA). Enforced at runtime by `Module::find`.
 - **How found:** the request manager's update `0x104158c0` (which calls the download start, the
@@ -170,7 +183,7 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 
 ### ugc_download_finished
 
-- **Module:** `client.dll` (Windows); `client.so` (Linux) not analysed, #364.
+- **Module:** `client.dll` (Windows); `client.so` (Linux, #364).
 - **Function:** the UGC file request's handler for a finished `UGCDownload`, `0x10416100`
   (RVA `0x416100`), a member function (`this` in `ecx`) taking the call result and the I/O
   failure flag, `ret 8`. Described in "What happened" above.
@@ -181,7 +194,13 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
   (`cmp [edi], 1`), the remote storage interface load and the `GetUGCDetails` slot. The branch
   displacements and the global are wildcarded. `ugc_download_finished_prologue` = 9: `push ebp;
   mov ebp, esp; sub esp, 0x220`, whole instructions with nothing position-dependent.
-- **Signature (Linux):** none yet, port issue #364.
+- **Signature (Linux):** `client.so` `0x8f6540` (#364), the one function that uses
+  `[UGC] Read cloud file %s%c%s (%llu) (%f)` and `[UGC] Download of file %s from cloud failed with
+  result %d (%llu)`. Its signature, `ugc_download_finished` in `src/fixes/signatures_linux.cpp`,
+  has one match: the frame setup, the I/O failure flag and result checks, the remote storage
+  interface load and the `GetUGCDetails` call through `+0x68`. The prologue is 10 bytes:
+  `push ebp; push edi; push esi; push ebx; sub esp, 0x12c`. The call result and the flag are the
+  2nd and 3rd stack arguments, after `this`.
 - **Matches:** one in the Windows `client.dll` (a byte scan of the copy, at file offset
   `0x415500`, then opened in REA as `0x10416100`). Enforced at runtime by `Module::find`.
 - **How found:** the stack's return addresses `+0x4161bc` and `+0x41620d` lie in `0x10416100`;
