@@ -131,8 +131,15 @@ namespace p2sr::game {
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.material_system_reload_files_slot = 131;
 			signatures.model_reload_command              = "r_flushlod";
-			// the material walk and ReportVarChanged (#519) aren't read on
-			// Linux yet (#527): a loaded texture that changed stays as it is.
+			// the material walk and ReportVarChanged (#519, #527): the same
+			// slots as on Windows, since neither IMaterialSystem nor IMaterial
+			// has a virtual destructor before them. InvalidMaterial returns
+			// 0xffffffff here; the walk reads the handles as 16 bits.
+			signatures.material_system_first_material_slot   = 84;
+			signatures.material_system_next_material_slot    = 85;
+			signatures.material_system_invalid_material_slot = 86;
+			signatures.material_system_get_material_slot     = 87;
+			signatures.material_report_var_changed_slot      = 87;
 
 			// the sound reload (#471, docs/re/modpacks.md "Sounds"): engine.so
 			// keeps Windows' layouts (the channels, the sound table, the

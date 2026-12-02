@@ -267,11 +267,22 @@ while their buffers are built again.
   `material_system_next_material_slot = 85`, `material_system_invalid_material_slot = 86`,
   `material_system_get_material_slot = 87`, `material_report_var_changed_slot = 87`
   (`src/engine/signatures_windows.cpp`).
-- **Signature (Linux):** not read yet, [#527](https://github.com/aIIison/client/issues/527). With
-  them 0 the client fails closed: `ReloadGate` answers no for a `.vtf` the material system asks
-  about, so a loaded texture that changed stays as it is (the Modpacks page says it changes after a
-  restart). `reload_all` reloads only the materials. A material's own files still reload; the new
-  material builds its buffers from scratch.
+- **Signature (Linux):** the same five slots (#527), read in `materialsystem.so` (`b3926e46…`)
+  with IDA 9 (headless):
+  - `CMaterialSystem`'s primary vtable (typeinfo name `15CMaterialSystem`, offset to top 0, slot 0
+    at `0x119808`) is the interface: its slot 131 is `0x473e0`, `ReloadFilesInList`, as #414
+    found. Slot 84 `FirstMaterial` (`0x4e1c0`) walks the dictionary from its head index at
+    `this + 0x1dc`; 85 `NextMaterial` (`0x4e8f0`) adds `0x1cc` to `this` and jumps into the
+    dictionary's next-index helper; 86 `InvalidMaterial` (`0x4d030`) is `mov eax, 0xffffffff;
+    ret`, which the walk's 16-bit handles read as `0xffff`; 87 `GetMaterial` (`0x4d040`) reads
+    the entry's material at `+8` of the 16-byte entry in the array at `this + 0x1d0`.
+  - `CMaterial`'s vtable (`9CMaterial`, slot 0 at `0x116e84`): slot 87 (`0x3b620`) is
+    `mov eax, [esp+4]; add dword [eax+0x6c], 1; ret`, the change counter (at `+0x6c` here,
+    `+0x78` on Windows), and slot 88 (`0x3b630`) returns it. `CMaterialSubRect`'s (`0x11720c`)
+    slots 87 and 88 (`0x41440`, `0x41460`) forward to its inner material's (`[this+4]`, `jmp
+    [edx+0x15c]` and `+0x160`). `ReloadFilesInList` calls a material's slots 96 and 97 (`call
+    [..+0x180]` at `0x47434`, `+0x184` at `0x47480`), and `CMaterialSubRect` forwards those too
+    (`0x413cd`, `0x413ed`): IMaterial has no virtual destructor, so GCC numbers them as MSVC does.
 - **How found:** the faulting instruction and the dumps' stack (above); `CTexture`'s vtable
   (`0x1009f45c`, from the texture manager's walk in the note above) slots 13, 32, 56 and 57;
   `ReloadTextures`' body; the material dictionary's walk in `ReloadFilesInList`, matched to the
@@ -296,7 +307,7 @@ while their buffers are built again.
 
 | Content | Live | How |
 |---|---|---|
-| Materials (`.vmt`) and textures (`.vtf`) | yes | `ReloadFilesInList`, above: only the changed ones, then every material marked changed after a texture ([A texture's handles](#a-textures-handles-519)). Linux: a loaded texture not yet (#527) |
+| Materials (`.vmt`) and textures (`.vtf`) | yes | `ReloadFilesInList`, above: only the changed ones, then every material marked changed after a texture ([A texture's handles](#a-textures-handles-519)) |
 | Models (`.mdl`, `.vvd`, `.vtx`, `.ani`) | yes | the engine's reload of every loaded model, [Models](#models-415) |
 | Collision (`.phy`) | refused | a modpack that holds one is never mounted (decisions log, 2026-12-02), so none reaches the game; [Collision is refused](#collision-is-refused-517) |
 | Sounds (`.wav`, `.mp3`) | the first play only | a sound the game hasn't played yet reads the winner's file when it first plays; one it has played keeps its header and data until a restart, [Sounds](#sounds-416). A change that takes out a VPK a sound may stream from waits until no map is loaded |
