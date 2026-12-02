@@ -472,7 +472,9 @@ Windows 11, `tests/game/modpacks.ps1` (one hidden run of `tests/game/modpacks.cf
   `prop_dynamic_create p2sr_test/swap` put the desk in view (a model with `prop_data`, such as
   the cube, is refused by `prop_dynamic`). The wrapper then wrote `props/testchambersign`'s files
   over it, and Reload ran `r_flushlod`'s callback in the running map: "Reloaded every loaded
-  model: 4 model files changed", the desk gone from the frame and the sign in its place, no
+  model: 4 model files changed", the desk gone from the frame and the sign in its place (the
+  test checks the patch of the frame where the prop spawns: of the pixels the prop covers
+  against the scene without it, over half differ between the desk and the sign), no
   crash and nothing new in the console. Switching the modpack off reloaded the models again;
   the engine then prints `Failed to load models/p2sr_test/swap.mdl!` once, since the prop's
   model exists nowhere any more, and the game runs on.
