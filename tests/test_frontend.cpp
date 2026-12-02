@@ -3,6 +3,7 @@
 #include "hide_cm_popup.h"
 #include "map_from_challenge.h"
 #include "menu_cursor.h"
+#include "os.h"
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
@@ -180,7 +181,7 @@ namespace p2sr::tests {
 			const auto no_cvar = []( void* ) -> sdk::ICvar* {
 				return nullptr;
 			};
-			if( !popup.install( { &events, no_cvar, failed, &why } ) || !popup.hook( engine_cvar ) || !popup.hooked( ) || !why.empty( ) )
+			if( !popup.install( { &events, no_cvar, failed, nullptr, &why } ) || !popup.hook( engine_cvar ) || !popup.hooked( ) || !why.empty( ) )
 				return false;
 
 			con_command_t& open = popup_cvar_t::open_command;
@@ -220,13 +221,63 @@ namespace p2sr::tests {
 			const auto none = []( void* ) -> sdk::ICvar* {
 				return nullptr;
 			};
-			const bool refused = popup.install( { &events, none, failed, &why } ) && !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
+			const bool refused = popup.install( { &events, none, failed, nullptr, &why } ) && !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
 			                     popup_cvar_t::open_command.m_callback == &popup_cvar_t::open;
 			why.clear( );
 			const bool no_cvar = !popup.hook( nullptr ) && !why.empty( );
 			show.m_callback    = &popup_cvar_t::show;
 			popup.remove( );
 			return refused && no_cvar;
+		}
+
+		// the cheated-run popup (#489): a stand-in for the client's
+		// ChallengeModeCheatSession handler, cdecl, counting its calls in the
+		// int its argument points to. Dropped while the row is on, let
+		// through with it off, restored by remove; a missing handler is
+		// reported and changes nothing.
+		bool test_cm_popup_cheat_session( ) {
+			// push ebp; mov ebp, esp; mov eax, [ebp+8]; inc dword [eax]; pop ebp; ret
+			const std::uint8_t code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0xff, 0x00, 0x5d, 0xc3 };
+			const std::size_t  size = os::page_size( );
+			auto*              page = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
+			if( !page )
+				return false;
+			std::memcpy( page, code, sizeof( code ) );
+			os::flush_instruction_cache( page, sizeof( code ) );
+			using handler_fn_t   = void( P2SR_CDECL* )( int* );
+			const auto handler   = reinterpret_cast< handler_fn_t >( page );
+			int        calls     = 0;
+			bool       passed    = false;
+			std::string why;
+			const auto  reported = []( void* context, const char* reason ) {
+                *static_cast< std::string* >( context ) = reason;
+			};
+			const auto no_cvar = []( void* ) -> sdk::ICvar* {
+				return nullptr;
+			};
+			{
+				Events      events;
+				HideCmPopup popup;
+				if( popup.install( { &events, no_cvar, reported, reported, &why } ) && popup.hook_cheat_session( page, 6 ) && popup.cheat_session_hooked( ) && why.empty( ) ) {
+					handler( &calls );
+					const bool dropped = calls == 0;
+					popup.set_enabled( false );
+					handler( &calls );
+					const bool off = calls == 1;
+					popup.remove( );
+					const bool restored = !popup.cheat_session_hooked( ) && std::memcmp( page, code, sizeof( code ) ) == 0;
+					handler( &calls );
+					passed = dropped && off && restored && calls == 2;
+				}
+
+				// not found: told why, nothing patched.
+				why.clear( );
+				passed = passed && popup.install( { &events, no_cvar, reported, reported, &why } ) && !popup.hook_cheat_session( nullptr, 6 ) && !why.empty( ) &&
+				         !popup.cheat_session_hooked( );
+			}
+
+			os::free_pages( page, size );
+			return passed;
 		}
 
 		// the engine's map command as ICvar finds it, with a callback that counts.
@@ -319,6 +370,7 @@ namespace p2sr::tests {
 		    { "cm popup lines", test_cm_popup_lines },
 		    { "cm popup wrap", test_cm_popup_wrap },
 		    { "cm popup fail closed", test_cm_popup_fail_closed },
+		    { "cm popup cheat session", test_cm_popup_cheat_session },
 		    { "map from challenge lines", test_map_from_challenge_lines },
 		    { "map from challenge wrap", test_map_from_challenge_wrap },
 		};
