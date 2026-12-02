@@ -38,7 +38,9 @@ the chamber browser or in *Settings > Client > Timer > Compare against*:
 
 The comparison's name is shown on the timer ("vs PB", "WR" and so on). With **Board run**, the
 Board tab says which run it is and how far its splits got. The golds on the run-finished panel are
-splits where you beat your best segment.
+splits where you beat your best segment. Your best segments start with the ones the first start
+imported from your board runs (see [Challenge mode](challenge-mode.md#your-times-from-the-boards)),
+so **Best segments** and the sum of best work before you play a chamber here.
 
 In coop, the timer also shows your **Partner**'s delta.
 

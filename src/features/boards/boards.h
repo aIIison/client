@@ -1,5 +1,6 @@
 #pragma once
 
+#include "board_import.h"
 #include "board_panel.h"
 #include "board_runs.h"
 #include "cm/cm_model.h"
@@ -8,6 +9,7 @@
 #include "events.h"
 #include "leaderboard.h"
 #include "timer/timer.h"
+#include "ui.h"
 
 #include <array>
 #include <atomic>
@@ -42,8 +44,18 @@ namespace p2sr::boards {
 		std::int64_t ( *m_clock )( );  // null: the system clock
 		Store* m_store;                // null: the player's board PBs stay out of the store's chamber PBs
 		// holds the trigger sets board runs are replayed with (#304); null:
-		// board runs compare by their final time only.
+		// board runs compare by their final time only, and an import brings
+		// no golds.
 		const char* m_user_data;
+		// the import's short messages (#523); null: it runs without them.
+		void ( *m_toast )( void* context, const char* text, toast_t kind );
+		void* m_toast_context;
+		// the least time between two of the import's requests; 0:
+		// BoardImport::request_interval_ms.
+		std::int64_t m_import_interval_ms;
+		// import the player's data the first time their Steam ID is set
+		// (#523); false: only import_again( ) does.
+		bool m_first_import;
 	};
 
 	class Boards {
@@ -52,6 +64,10 @@ namespace p2sr::boards {
 		// first screen of the next start, before any map loaded. the game
 		// fills it in, so the '.' keeps it off the Settings screen (#424).
 		static constexpr const char* steam_id_setting = "leaderboards.steam_id";
+
+		// the Steam ID whose data the first start imported (#523), so it
+		// runs once per player; hidden like the Steam ID.
+		static constexpr const char* imported_setting = "leaderboards.imported";
 
 		Boards( ) = default;
 		~Boards( );
@@ -72,8 +88,18 @@ namespace p2sr::boards {
 		// the account "you" is on the boards: the Steam ID the game runs as.
 		// 0 keeps the one remembered. as soon as it is known (here, or the
 		// remembered one at install) the player's times on every map are
-		// asked for and go to the store as their board PBs.
+		// asked for and go to the store as their board PBs. the first time a
+		// Steam ID is set here, the player's data is imported (#523).
 		void set_steam_id( std::uint64_t steam_id );
+
+		// Settings, Leaderboards: import the player's data from the boards
+		// again. while one runs, says how far it got instead. false when it
+		// can't start (boards off, no Steam ID yet, no store); a toast says why.
+		bool import_again( );
+
+		const BoardImport& board_import( ) const noexcept {
+			return m_import;
+		}
 
 		const char* profile( ) const noexcept {
 			return m_profile;
@@ -216,6 +242,13 @@ namespace p2sr::boards {
 		void         take( board_result_t& result );
 		void         take_scores( board_result_t& result );
 		void         take_changes( board_result_t& result );
+		// the import (#523): started once per player, its answers routed
+		// from poll, and its end reported.
+		void         first_import( );
+		bool         start_import( );
+		void         cancel_import( );
+		void         finish_import( import_state_t state );
+		void         toast( const char* text, toast_t kind ) const;
 		void         finish_download( const board_result_t& result );
 		std::int64_t now( ) const;
 		bool         fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
@@ -248,6 +281,8 @@ namespace p2sr::boards {
 		bool             m_installed{ };
 		bool             m_enabled{ true };
 		setting_id_t     m_steam_id_setting{ invalid_setting };
+		setting_id_t     m_imported_setting{ invalid_setting };
+		BoardImport      m_import;
 		char             m_profile[ leaderboard::max_profile ]{ };
 		std::uint32_t    m_revision{ 1 };
 		std::size_t      m_pending{ };  // board requests out

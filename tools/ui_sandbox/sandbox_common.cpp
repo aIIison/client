@@ -40,9 +40,13 @@ namespace p2sr::sandbox {
 				options.m_mods = true;
 			else if( argument == "--fullgame" )
 				options.m_fullgame = true;
-			else if( argument == "--cm" )
+			else if( argument == "--cm" ) {
 				options.m_cm = true;
-			else if( argument == "--fullgame-menu" )
+				if( index + 1 < count && std::string{ arguments[ index + 1 ] } == "imported" ) {
+					options.m_cm_imported = true;
+					++index;
+				}
+			} else if( argument == "--fullgame-menu" )
 				options.m_fullgame_menu = true;
 			else if( argument == "--practice" )
 				options.m_practice = true;
@@ -196,7 +200,7 @@ namespace p2sr::sandbox {
 			if( !m_settings.install( ) || !m_mods.start( ) )
 				std::printf( "the Mods page couldn't start\n" );
 		} else if( m_options.m_cm ) {
-			if( !m_cm.start( m_options.m_badge ) )
+			if( !m_cm.start( m_options.m_badge, m_options.m_cm_imported ) )
 				std::printf( "the challenge mode browser couldn't start\n" );
 		} else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge ) )
@@ -237,6 +241,13 @@ namespace p2sr::sandbox {
 			add_sample_feature_settings( m_config, m_feature_settings );
 			add_sample_settings( m_config );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+			// the headings' buttons the client adds (#189, #523); here they only say what they'd do.
+			m_settings.set_heading_button( "HUD", "Edit layout", []( void* context ) {
+				static_cast< Sandbox* >( context )->m_ui.toast( "The game would open the HUD layout editor now", toast_t::success );
+				return true; }, this );
+			m_settings.set_heading_button( "Leaderboards", "Import my times", []( void* context ) {
+				static_cast< Sandbox* >( context )->m_ui.toast( "Importing your times from the boards", toast_t::info );
+				return true; }, this );
 			if( !m_settings.install( ) || !m_game_options.start( "video" ) || !m_mods.start( ) || !m_triggers.start( "page" ) || !m_settings.show( -1 ) )
 				std::printf( "the settings screen couldn't start\n" );
 			else if( !m_options.m_settings_section.empty( ) && !show_settings( m_options.m_settings_section, m_options.m_settings_subsection ) )

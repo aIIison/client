@@ -84,15 +84,15 @@
 			<div class="settings-list">
 				<div class="empty-state swap" data-class-hidden="rows.size != 0">No settings match your search.</div>
 				<div data-for="row : rows">
-					<div class="owner-heading" data-if="row.kind == 0 &amp;&amp; !(hud_layout &amp;&amp; row.label == 'HUD')">{{ row.label }}</div>
-					<div class="row spread owner-heading" data-if="row.kind == 0 &amp;&amp; hud_layout &amp;&amp; row.label == 'HUD'">
+					<div class="owner-heading" data-if="row.kind == 0 &amp;&amp; row.button == ''">{{ row.label }}</div>
+					<div class="row spread owner-heading" data-if="row.kind == 0 &amp;&amp; row.button != ''">
 						<span>{{ row.label }}</span>
-						<div class="button small" data-event-click="hud_layout()">Edit layout</div>
+						<div class="button small" data-event-click="heading_button(row.label)">{{ row.button }}</div>
 					</div>
-					<div class="eyebrow section-heading" data-if="row.kind == 1 &amp;&amp; !(hud_layout &amp;&amp; row.label == 'HUD')">{{ row.label }}</div>
-					<div class="row spread section-heading" data-if="row.kind == 1 &amp;&amp; hud_layout &amp;&amp; row.label == 'HUD'">
+					<div class="eyebrow section-heading" data-if="row.kind == 1 &amp;&amp; row.button == ''">{{ row.label }}</div>
+					<div class="row spread section-heading" data-if="row.kind == 1 &amp;&amp; row.button != ''">
 						<span class="eyebrow">{{ row.label }}</span>
-						<div class="button small" data-event-click="hud_layout()">Edit layout</div>
+						<div class="button small" data-event-click="heading_button(row.label)">{{ row.button }}</div>
 					</div>
 					<div class="setting" data-if="row.kind == 2" data-class-disabled="row.locked">
 						<div class="setting-text">

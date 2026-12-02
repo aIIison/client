@@ -1,5 +1,7 @@
 #include "sample_cm.h"
 
+#include "board_maps.h"
+#include "boards/board_import.h"
 #include "clock.h"
 #include "menu/menu_screen.h"
 #include "sandbox_common.h"
@@ -99,7 +101,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleChambers::start( Events& events ) {
+	bool SampleChambers::start( Events& events, bool imported ) {
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_cm_" + std::to_string( stamp ) );
@@ -109,9 +111,10 @@ namespace p2sr::sandbox {
 			return false;
 
 		// each chamber's attempts: resets, then the mockup's 16 finished
-		// times (its own made-up spread above the PB).
+		// times (its own made-up spread above the PB). an imported player
+		// has played none here yet.
 		std::uint32_t total{ };
-		for( std::size_t index = 0; index < sizeof( chambers ) / sizeof( chambers[ 0 ] ); ++index ) {
+		for( std::size_t index = 0; !imported && index < sizeof( chambers ) / sizeof( chambers[ 0 ] ); ++index ) {
 			const sample_chamber_t& chamber  = chambers[ index ];
 			const std::int32_t      finished = chamber.m_attempts < static_cast< std::int32_t >( finished_count ) ? chamber.m_attempts : static_cast< std::int32_t >( finished_count );
 			for( std::int32_t reset = 0; reset < chamber.m_attempts - finished; ++reset )
@@ -128,9 +131,14 @@ namespace p2sr::sandbox {
 		// caught up with the last chamber.
 		const auto      deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
 		chamber_stats_t last{ };
-		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( "sp_a2_intro", timer::cm_category, last ) || last.m_attempts < 22 ) )
+		if( imported )
+			import_times( );
+		while( std::chrono::steady_clock::now( ) < deadline && ( !m_store.chamber( "sp_a2_intro", timer::cm_category, last ) || ( imported ? last.m_board_pb_ticks == no_time : last.m_attempts < 22 ) ) )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-		std::printf( "sample store: %u attempts\n", static_cast< unsigned >( total ) );
+		if( imported )
+			std::printf( "sample store: imported from the boards\n" );
+		else
+			std::printf( "sample store: %u attempts\n", static_cast< unsigned >( total ) );
 
 		timer::timer_sources_t timer_sources{ &events, &m_store, nullptr };
 		timer_sources.m_config = &m_config;
@@ -146,7 +154,7 @@ namespace p2sr::sandbox {
 		if( !m_boards.install( board_sources ) )
 			return false;
 		m_boards.set_steam_id( std::strtoull( sample_profile, nullptr, 10 ) );
-		fill_boards( );
+		fill_boards( !imported );
 
 		return true;
 	}
@@ -163,8 +171,8 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	bool SampleCm::start( const std::string& badge ) {
-		if( !m_chambers.start( m_events ) )
+	bool SampleCm::start( const std::string& badge, bool imported ) {
+		if( !m_chambers.start( m_events, imported ) )
 			return false;
 
 		// the mockup selects Portal Carousel: it is the chamber Continue offers.
@@ -219,7 +227,7 @@ namespace p2sr::sandbox {
 
 	// each chamber's board: the mockup's WR first, made-up runners a few
 	// hundredths apart, and the player at the mockup's rank with their PB.
-	void SampleChambers::fill_boards( ) {
+	void SampleChambers::fill_boards( bool own_times ) {
 		for( const sample_chamber_t& chamber : chambers ) {
 			const std::int32_t                        places  = chamber.m_rank > 0 ? chamber.m_rank + 40 : 120;
 			const double                              slowest = chamber.m_pb > 0.0 ? chamber.m_pb : chamber.m_world_record * 1.2;
@@ -257,6 +265,8 @@ namespace p2sr::sandbox {
 			const bool stale = std::strcmp( chamber.m_map, "sp_a1_wakeup" ) == 0;
 			m_boards.set_board( chamber.m_map, std::move( entries ), stale ? board_status_t::stale : board_status_t::ok, leaderboard::source_t::new_boards, unix_time( ) - ( stale ? 3 * 60 * 60 : 30 ) );
 		}
+		if( !own_times )
+			return;
 
 		std::vector< leaderboard::score_t > scores;
 		for( const sample_score_t& time : board_times ) {
@@ -277,6 +287,40 @@ namespace p2sr::sandbox {
 			changes.push_back( change );
 		}
 		m_boards.set_changes( "sp_a1_intro2", changes );
+	}
+
+	// what the boards would answer for the player: their PB on every
+	// chamber they finished (the mockup's PBs, set a few days apart) and
+	// Portal Carousel's changelog, written the way the import writes them.
+	void SampleChambers::import_times( ) {
+		std::vector< leaderboard::score_t > scores;
+		for( std::size_t index = 0; index < sizeof( chambers ) / sizeof( chambers[ 0 ] ); ++index ) {
+			const sample_chamber_t& chamber = chambers[ index ];
+			const char*             id      = boards::board_map_id( chamber.m_map );
+			if( chamber.m_pb <= 0.0 || !id )
+				continue;
+
+			leaderboard::score_t score{ };
+			copy_text( score.m_map, id );
+			std::snprintf( score.m_timestamp, sizeof( score.m_timestamp ), "2026-11-%02uT18:%02u:00", static_cast< unsigned >( 2 + index * 3 ), static_cast< unsigned >( index * 7 ) );
+			score.m_score = static_cast< std::int32_t >( std::lround( chamber.m_pb * 100.0 ) );
+			scores.push_back( score );
+		}
+
+		std::vector< leaderboard::change_t > changes;
+		for( const sample_score_t& time : carousel_changes ) {
+			leaderboard::change_t change{ };
+			copy_text( change.m_map, time.m_steam_id );
+			copy_text( change.m_timestamp, time.m_timestamp );
+			change.m_score = time.m_centiseconds;
+			changes.push_back( change );
+		}
+
+		std::vector< board_pb_t > pbs;
+		std::vector< pb_t >       history;
+		boards::import_pbs( scores, pbs );
+		boards::import_history( "sp_a1_intro2", changes, history );
+		m_store.import_board( timer::cm_category, pbs.data( ), pbs.size( ), history.data( ), history.size( ), nullptr, 0 );
 	}
 
 	std::size_t SampleChambers::history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity ) {

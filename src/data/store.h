@@ -72,6 +72,7 @@ namespace p2sr {
 		std::int32_t m_ticks;
 		std::int32_t m_previous_ticks;  // no_time for a first PB
 		std::int64_t m_set_at;
+		bool         m_board;  // imported from the player's board changelog (#523); false for a run played here
 	};
 
 	// one recorded demo, for the demo index.
@@ -89,6 +90,13 @@ namespace p2sr {
 		char         m_map[ max_store_map ];
 		std::int32_t m_ticks;
 		std::int64_t m_set_at;
+	};
+
+	// one best segment the player's board runs give a chamber (#523): the
+	// split's name and the segment's ticks, as golds keep them.
+	struct board_gold_t {
+		char    m_map[ max_store_map ];
+		split_t m_segment;
 	};
 
 	// the run history: attempts, PBs, splits, sessions, the demo index, the
@@ -150,6 +158,20 @@ namespace p2sr {
 		// (another Steam ID, the boards switched off). kept in memory only: the
 		// boards' own cache brings them back on the next start. game thread.
 		void set_board_pbs( const char* category, const board_pb_t* pbs, std::size_t count );
+
+		// the player's own data from the boards, imported once (#523): their
+		// PB per chamber, their PB history (the changelog, newest first per
+		// chamber) and the best segments of their board runs, all for one
+		// category. kept on disk, marked as from the boards. it replaces
+		// what an earlier import brought, so importing again never doubles a
+		// row; a local gold that is as good or better stays, and a later local
+		// run that beats an imported gold or PB wins as usual. history rows
+		// come back from pb_history( ) and recent_pbs( ) with m_board set,
+		// and gold_splits( ) holds the imported golds. the board PB
+		// counts like set_board_pbs' times in chamber( ). queued like every
+		// write, in one transaction.
+		void import_board( const char* category, const board_pb_t* pbs, std::size_t pb_count, const pb_t* history, std::size_t history_count, const board_gold_t* golds,
+		                   std::size_t gold_count );
 
 	private:
 		// data/store.cpp: the implementing task owns this type, so the database

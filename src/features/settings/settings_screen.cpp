@@ -26,6 +26,7 @@ namespace p2sr::settings {
 		    { "description", ui_value_t::text, offsetof( row_t, m_description ), sizeof( row_t::m_description ) },
 		    { "value", ui_value_t::text, offsetof( row_t, m_value ), sizeof( row_t::m_value ) },
 		    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
+		    { "button", ui_value_t::text, offsetof( row_t, m_button ), sizeof( row_t::m_button ) },
 		};
 
 		const ui_field_t page_fields[]{
@@ -230,7 +231,6 @@ namespace p2sr::settings {
 		                             m_model.section_count( ) ) &&
 		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
 		             m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             m_ui.bind_toggle( m_handle, "hud_layout", &m_has_hud_layout ) &&
 		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown );
 
 		// each event edits the model, then the screen shows the result.
@@ -312,10 +312,14 @@ namespace p2sr::settings {
 		event( "close", []( void* context, const char* const*, std::size_t ) {
 			static_cast< SettingsScreen* >( context )->close( );
 		} );
-		event( "hud_layout", []( void* context, const char* const*, std::size_t ) {
+		event( "heading_button", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto* screen = static_cast< SettingsScreen* >( context );
-			if( screen->m_hud_layout )
-				screen->m_hud_layout( screen->m_hud_layout_context );
+			for( const heading_action_t& action : screen->m_heading_actions ) {
+				if( count > 0 && action.m_open && std::strcmp( action.m_section, arguments[ 0 ] ) == 0 ) {
+					action.m_open( action.m_context );
+					return;
+				}
+			}
 		} );
 
 		// changes made elsewhere (a mod, a console command) show up too.
@@ -327,12 +331,28 @@ namespace p2sr::settings {
 		return bound;
 	}
 
-	void SettingsScreen::set_hud_layout( open_fn_t open, void* context ) {
-		m_hud_layout         = open;
-		m_hud_layout_context = context;
-		m_has_hud_layout     = open != nullptr;
+	bool SettingsScreen::set_heading_button( const char* section, const char* label, open_fn_t open, void* context ) {
+		if( !section || !section[ 0 ] )
+			return false;
+
+		heading_action_t* slot{ };
+		for( heading_action_t& action : m_heading_actions ) {
+			if( action.m_open && std::strcmp( action.m_section, section ) == 0 ) {
+				slot = &action;
+				break;
+			}
+			if( !action.m_open && !slot )
+				slot = &action;
+		}
+		if( !slot || !m_model.set_heading_button( section, open ? label : "" ) )
+			return false;
+
+		copy_text( slot->m_section, section );
+		slot->m_open    = open;
+		slot->m_context = context;
 		if( m_handle != invalid_model )
-			m_ui.dirty( m_handle, "hud_layout" );
+			publish( );
+		return true;
 	}
 
 	bool SettingsScreen::open( ) {
