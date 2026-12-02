@@ -57,6 +57,10 @@ namespace p2sr::game {
 			signatures.xinput_get_state_call         = "8B 47 2C 03 C0 8D 4C C7 0C 51 53 FF 15 ? ? ? ? 85 C0 0F 84";
 			signatures.xref_xinput_get_state_pointer = 13;
 
+			// no_focus_sleep (#563): InputSystemVersion001's slot 33.
+			signatures.input_system_interface = "InputSystemVersion001";
+			signatures.sleep_until_input_slot = 33;
+
 			signatures.world_occluder_count           = "A1 ? ? ? ? 8B 50 24 8B 58 2C 89 55 D8 8B 50 3C 8B 40 28 48";
 			signatures.xref_world_brush_pointer       = 1;
 			signatures.world_occluder_count_offset    = 0x28;

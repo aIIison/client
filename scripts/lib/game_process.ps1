@@ -176,6 +176,11 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     # Windows Firewall for access; otherwise every build folder's p2sr.exe is
     # a new program and prompts the player.
     $ArgumentList = @($ArgumentList) + @('-ip', '127.0.0.1')
+    # a game that never has focus would yield the CPU every frame; the
+    # client's no_focus_sleep row (#563), turned on by its launch switch, keeps
+    # it at full speed. Its data folder is the run's own, never the player's;
+    # the stock game ignores the switch.
+    $ArgumentList = @($ArgumentList) + @('-p2sr_no_focus_sleep')
     # what Steam sets for the game; without it the stock game outside Steam
     # asks Steam to start it again. The child inherits it.
     $env:SteamAppId = '620'

@@ -56,7 +56,9 @@ hidden, the game's own challenge mode timer panel is hidden unless you turn it o
 workshop downloads are paused while the client runs, a portal gun that went missing in single
 player comes back when the level starts, a coop host (blue) sends heavy props to the partner all
 the time so they don't arrive in one stalling burst, and a coop partner stays connected when Steam
-can't confirm their logon. None of these change gameplay.
+can't confirm their logon. **Don't sleep when unfocused** (*Settings > Client > Fixes*) is allowed
+too: it only keeps the game at full speed while its window isn't focused. None of these change
+gameplay.
 
 ### Not yet approved: allowed in a run, but the badge says so
 

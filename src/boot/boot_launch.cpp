@@ -260,6 +260,8 @@ namespace p2sr::boot {
 				options.m_safe = true;
 			else if( equal_without_case( argument, "-p2sr_ui_test" ) )
 				options.m_ui_test = true;
+			else if( equal_without_case( argument, "-p2sr_no_focus_sleep" ) )
+				options.m_no_focus_sleep = true;
 			else if( equal_without_case( argument, "-p2sr_data" ) && value )
 				options.m_data = arguments[ ++index ];
 			else if( equal_without_case( argument, "-p2sr_test" ) && value )

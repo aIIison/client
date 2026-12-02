@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · An option to keep running at full speed while unfocused
+**Decision:** like SourceAutoRecord's option of the same purpose, the client can stop the game
+from yielding the CPU while its window isn't focused. Players switch it in the menus, and the
+project's own background game runs use it so they aren't slowed down.
+**Means:** #563 adds the `no_focus_sleep` row ("Don't sleep when unfocused", *Settings > Client >
+Fixes*): saved, off by default, `allowed`. `scripts/lib/game_process.ps1` starts every background
+game with the new `-p2sr_no_focus_sleep` launch switch, which turns the row on in that run's own
+data folder. Linux follows in #565. `docs/guide/settings.md`, `legal-runs.md`, `docs/testing.md`
+and `docs/re/fixes.md` describe it.
+
 ### 2026-12-02 · maintainer · Demos can't change the player's setup as they play
 **Decision:** commands a demo carries are blocked during playback, the way SourceAutoRecord's demo
 blacklist works (a reference only, never copied). It is on by default with a default list aimed at
