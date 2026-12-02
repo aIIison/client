@@ -105,6 +105,9 @@ namespace p2sr::restart {
 		// line saying why, when it can't.
 		bool request( );
 
+		// what request( ) would do now; the pause menu names its entry by it.
+		reset_plan_t plan( ) const noexcept;
+
 		std::uint32_t auto_restarts( ) const noexcept {
 			return m_auto_restarts;
 		}

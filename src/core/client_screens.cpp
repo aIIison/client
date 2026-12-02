@@ -155,6 +155,9 @@ namespace p2sr {
 				auto& client = *static_cast< Client* >( context );
 				return client.resume_game( ) && client.m_restart.request( );
 			};
+			actions.m_restart_plan = []( void* context ) {
+				return static_cast< Client* >( context )->m_restart.plan( );
+			};
 			actions.m_settings = []( void* context ) {
 				auto& client = *static_cast< Client* >( context );
 				return client.feature_active( feature_t::settings_screen ) && client.m_settings.open( );
