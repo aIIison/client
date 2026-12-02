@@ -12,17 +12,21 @@
 namespace p2sr {
 
 	// whether fix_viewmodel looks at the player when a level starts: the
-	// server runs in this process with one client slot (single player), and
-	// no demo plays.
-	bool restores_view_model( bool enabled, bool server_visible, std::int32_t max_clients, bool demo_playback ) noexcept;
+	// server has one client slot (single player, whose server always runs in
+	// this process) and no demo plays. The server's own frame hasn't run yet
+	// when level_start comes, so the game state can't say it runs.
+	bool restores_view_model( bool enabled, std::int32_t max_clients, bool demo_playback ) noexcept;
 
 	// fix_viewmodel (#546): the portal gun can go missing in single player:
 	// a level starts with the player's view model gone (often after a save
 	// was loaded), and nothing in the game makes it again. Each time a single
 	// player level starts, the server's own CreateViewModel runs for the
 	// player's first view model; it makes one only when the player has none,
-	// exactly as the player's spawn does. Always on: it only brings back the
-	// stock state. Nothing runs per frame. Everything on the game thread.
+	// exactly as the player's spawn does. A new view model has no model: the
+	// held weapon's own SetViewModel gives it the weapon's, as the weapon's
+	// deploy would (the game crashes on a held weapon whose view model has
+	// none). Always on: it only brings back the stock state. Nothing runs
+	// per frame. Everything on the game thread.
 	class ViewmodelRestore {
 	public:
 		ViewmodelRestore( ) = default;
@@ -46,20 +50,20 @@ namespace p2sr {
 		// a level started: make the view model if the player has none.
 		void level_start( const game_state_t* state );
 
-		// view models made since the client started, for p2sr_feature.
-		std::uint32_t restored( ) const noexcept {
-			return m_restored;
-		}
-
 	private:
 		using create_fn_t = void( P2SR_THISCALL* )( void* player, std::int32_t index );
 
-		create_fn_t                  m_create{ };
+		create_fn_t m_create{ };
+		// the server entity behind a handle; null for a stale or no handle.
+		void* handle_entity( std::uint32_t handle ) const noexcept;
+
 		std::ptrdiff_t               m_view_models{ };  // m_hViewModel's offset in the player
+		std::ptrdiff_t               m_active_weapon{ };
+		std::size_t                  m_set_view_model_slot{ };
+		void* const*                 m_entity_list{ };  // the server's CBaseEntityList*
 		std::size_t                  m_base_entity_slot{ };
 		const sdk::server_globals_t* m_globals{ };
 		std::atomic_bool             m_enabled{ };
-		std::uint32_t                m_restored{ };
 	};
 
 }

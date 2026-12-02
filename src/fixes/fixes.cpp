@@ -499,16 +499,6 @@ namespace p2sr {
 		case feature_t::ugc_download_guard:
 			ugc_guard_status( m_ugc_download_guard.mode( ), m_ugc_download_guard.dropped_count( ), out, size );
 			break;
-		case feature_t::no_weapon_sway:
-			if( m_viewmodel_sway.enabled( ) )
-				std::snprintf( out, size, "the lag function returns at once" );
-			break;
-		case feature_t::no_viewmodel_shadow:
-			std::snprintf( out, size, "%u shadows kept off the portal gun%s", m_viewmodel_shadow.skipped( ), m_viewmodel_shadow.enabled( ) ? ", detoured" : "" );
-			break;
-		case feature_t::fix_viewmodel:
-			std::snprintf( out, size, "%u view models made again", m_viewmodel_restore.restored( ) );
-			break;
 		default:
 			break;
 		}

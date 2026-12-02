@@ -1,5 +1,6 @@
 #include "viewmodel_shadow.h"
 
+#include "console.h"
 #include "engine_signatures.h"
 #include "fixes_signatures.h"
 #include "vmt.h"
@@ -55,6 +56,7 @@ namespace p2sr {
 		if( !installed( ) || m_detour.installed( ) || !game || ( m_instance && m_instance != this ) )
 			return;
 
+		m_reported.store( false, std::memory_order_relaxed );
 		m_instance = this;
 		if( !m_detour.install( m_function.as< void* >( ), game->shadow_add_to_receiver_prologue, reinterpret_cast< void* >( &AddShadowToReceiver ) ) ) {
 			m_instance = nullptr;
@@ -77,7 +79,12 @@ namespace p2sr {
 		// through untouched.
 		ViewmodelShadow* shadow = m_instance;
 		if( shadow && type == game::shadow_receiver_studio_model && skips_shadow_receiver( type, shadow->model_name( renderable ) ) ) {
-			shadow->m_skipped.fetch_add( 1, std::memory_order_relaxed );
+			// one line each time the row goes on, at its first refusal; the
+			// game test reads it.
+			if( !shadow->m_reported.load( std::memory_order_relaxed ) ) {
+				shadow->m_reported.store( true, std::memory_order_relaxed );
+				console_print( "[p2sr] no_viewmodel_shadow: kept a shadow off the portal gun\n" );
+			}
 			return;
 		}
 

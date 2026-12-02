@@ -47,11 +47,6 @@ namespace p2sr {
 			return m_detour.installed( );
 		}
 
-		// receivers refused since the client started, for p2sr_feature.
-		std::uint32_t skipped( ) const noexcept {
-			return m_skipped.load( std::memory_order_relaxed );
-		}
-
 	private:
 		using add_fn_t = void( P2SR_THISCALL* )( void* manager, std::uint16_t handle, void* renderable, int type );
 
@@ -63,12 +58,12 @@ namespace p2sr {
 		static ViewmodelShadow*        m_instance;
 		static std::atomic< add_fn_t > m_original;
 
-		Address                      m_function;
-		void*                        m_model_info{ };
-		std::size_t                  m_get_model_slot{ };
-		std::size_t                  m_get_model_name_slot{ };
-		Detour                       m_detour;
-		std::atomic< std::uint32_t > m_skipped{ };
+		Address          m_function;
+		void*            m_model_info{ };
+		std::size_t      m_get_model_slot{ };
+		std::size_t      m_get_model_name_slot{ };
+		Detour           m_detour;
+		std::atomic_bool m_reported{ };  // the first refused shadow since the row went on was logged
 	};
 
 }

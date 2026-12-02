@@ -288,9 +288,17 @@ namespace p2sr::game {
 		// index ), which makes the player's view model in that slot unless
 		// the player already has one; the operand at
 		// xref_player_view_models is the offset of the player's view model
-		// handles. null on Linux until #552.
+		// handles, the one at xref_server_entity_list the server's entity
+		// list it looks them up in. A new view model has no model until the
+		// held weapon's CBaseCombatWeapon::SetViewModel (virtual
+		// weapon_set_view_model_slot) gives it one; the weapon's handle is
+		// m_hActiveWeapon, player_active_weapon into the player. null and 0
+		// on Linux until #552.
 		const char*    player_create_view_model{ };
 		std::ptrdiff_t xref_player_view_models{ };
+		std::ptrdiff_t xref_server_entity_list{ };
+		std::ptrdiff_t player_active_weapon{ };
+		std::size_t    weapon_set_view_model_slot{ };
 	};
 
 	// ShadowReceiver_t SHADOW_RECEIVER_STUDIO_MODEL (the public SDK's

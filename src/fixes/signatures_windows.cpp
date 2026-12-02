@@ -207,10 +207,15 @@ namespace p2sr::game {
 			signatures.renderable_get_model_slot       = 8;
 
 			// fix_viewmodel (#546): CreateViewModel up to its "viewmodel"
-			// entity creation; m_hViewModel's offset (0xe04) is the operand at 13.
-			signatures.player_create_view_model = "55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ? 8B C8 81 E1 FF FF 00 00 8D 0C 49 8D 4C CA 04 C1 E8 10 39 41 04 75 ? 83 39 00 75 ? "
-			                                      "56 6A 01 6A FF 68";
-			signatures.xref_player_view_models  = 13;
+			// entity creation; m_hViewModel's offset (0xe04) is the operand at
+			// 13, the entity list's address the one at 24. m_hActiveWeapon is
+			// 0x85c into the player, SetViewModel the weapons' slot 255.
+			signatures.player_create_view_model   = "55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ? 8B C8 81 E1 FF FF 00 00 8D 0C 49 8D 4C CA 04 C1 E8 10 39 41 04 75 ? 83 39 00 75 ? "
+			                                        "56 6A 01 6A FF 68";
+			signatures.xref_player_view_models    = 13;
+			signatures.xref_server_entity_list    = 24;
+			signatures.player_active_weapon       = 0x85c;
+			signatures.weapon_set_view_model_slot = 255;
 			return signatures;
 		}
 

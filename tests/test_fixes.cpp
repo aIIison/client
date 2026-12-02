@@ -1306,7 +1306,8 @@ namespace p2sr::tests {
 			if( any != all )
 				return false;
 			if( !all )
-				return game.view_model_lag_return == nullptr && game.renderable_get_model_slot == 0 && game.xref_player_view_models == 0;
+				return game.view_model_lag_return == nullptr && game.renderable_get_model_slot == 0 && game.xref_player_view_models == 0 && game.xref_server_entity_list == 0 &&
+				       game.player_active_weapon == 0 && game.weapon_set_view_model_slot == 0;
 
 			std::vector< std::uint8_t > original, patched;
 			if( !matches_recorded( game.view_model_lag, lag, sizeof( lag ) ) || !entry_patch( game.view_model_lag, game.view_model_lag_return, original, patched ) ||
@@ -1322,7 +1323,10 @@ namespace p2sr::tests {
 			if( engine.model_info_get_model_name_slot != engine.model_info_get_model_index_slot + 1 )
 				return false;
 
-			return matches_recorded( game.player_create_view_model, create, sizeof( create ) ) && Address( create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe04;
+			// mov eax, [edi + ebx*4 + 0xe04] at 10; mov edx, [0x107339f8] at 22.
+			return matches_recorded( game.player_create_view_model, create, sizeof( create ) ) && Address( create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe04 &&
+			       create[ game.xref_server_entity_list - 2 ] == 0x8b && create[ game.xref_server_entity_list - 1 ] == 0x15 &&
+			       Address( create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x107339f8u && game.player_active_weapon == 0x85c && game.weapon_set_view_model_slot == 255;
 		}
 
 		// #546: the entry patch's edges, the shadow and restore decisions, and
@@ -1341,8 +1345,7 @@ namespace p2sr::tests {
 			    skips_shadow_receiver( game::shadow_receiver_studio_model, "?" ) || skips_shadow_receiver( game::shadow_receiver_studio_model, nullptr ) )
 				return false;
 
-			if( !restores_view_model( true, true, 1, false ) || restores_view_model( false, true, 1, false ) || restores_view_model( true, false, 1, false ) ||
-			    restores_view_model( true, true, 2, false ) || restores_view_model( true, true, 1, true ) )
+			if( !restores_view_model( true, 1, false ) || restores_view_model( false, 1, false ) || restores_view_model( true, 2, false ) || restores_view_model( true, 1, true ) )
 				return false;
 
 			for( const feature_t which : { feature_t::no_weapon_sway, feature_t::no_viewmodel_shadow } ) {

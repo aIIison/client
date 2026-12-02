@@ -1,5 +1,6 @@
 #include "viewmodel_sway.h"
 
+#include "console.h"
 #include "fixes_signatures.h"
 #include "pattern.h"
 
@@ -56,10 +57,11 @@ namespace p2sr {
 		if( !installed( ) )
 			return;
 
-		if( !enabled )
-			m_patch.remove( );
-		else if( !m_patch.installed( ) )
-			m_patch.install( m_function.as< void* >( ), m_original, m_return );
+		// one line each time the patch goes in or out; the game test reads it.
+		if( !enabled && m_patch.installed( ) && m_patch.remove( ) )
+			console_print( "[p2sr] no_weapon_sway: the view model's lag runs again\n" );
+		else if( enabled && !m_patch.installed( ) && m_patch.install( m_function.as< void* >( ), m_original, m_return ) )
+			console_print( "[p2sr] no_weapon_sway: the view model's lag returns at once\n" );
 	}
 
 }
