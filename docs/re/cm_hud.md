@@ -4,15 +4,16 @@ Issue #492: the `stock_cm_timer` row (`src/fixes/stock_cm_timer.cpp`). Format: [
 Read with REA (Ghidra provider) on a copy of the shipped `client.dll`
 (`research/rea/bin399/client.dll`, the same file as below); the RTTI walk and the byte count were
 done with a script (pefile) on a second copy (`research/rea/bin/cm-hud-492/client.dll`) and every
-hit was opened in REA. The evidence bundle is `research/rea/cm_hud-492.json` (9 records). No
-Linux binaries were on the machine: Linux is #514.
+hit was opened in REA. The evidence bundle is `research/rea/cm_hud-492.json` (9 records). Linux
+(#514): a copy of the shipped `client.so` read with IDA 9 (headless), every match checked with a
+byte scan of the whole file.
 
 ## Binaries
 
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | build 23973718, image base `0x10000000`; same file as in coop_hud.md |
-| Linux | `portal2/bin/linux32/client.so` | n/a | not analysed, #514 |
+| Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` | as in coop_hud.md (#347) |
 
 ## The panel
 
@@ -42,8 +43,25 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
 - **Signature (Windows):** `56 8B F1 E8 ? ? ? ? 84 C0 74 08 8B CE 5E E9 ? ? ? ? 32 C0 5E C3`, the
   whole function (24 bytes); the wildcards are the call to the challenge mode test and the tail
   jump's displacement.
-- **Signature (Linux):** none yet, port issue #514. `cm_stats_should_draw` is null there, the row
-  is unavailable and `p2sr_status` says the panel shows as the game has it.
+- **Signature (Linux):** `client.so` `0xd26100` (#514):
+  `53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 84 C0 75 0B 83 C4 08 31 C0 5B C3 8D 74 26 00 89 5C 24 10 83 C4 08 5B E9 ? ? ? ? 66 90 90 B8`
+  (one match).
+  - The body does the same as on Windows, cdecl with `this` on the stack: it calls the panel's
+    challenge mode test `0xd25b20` (the game rules' slot at `+0x88`, one later than on Windows,
+    the `C_PortalGameRules` dynamic cast, the map name copy at `+0x1d0` and the cached byte at
+    `+0x250`) and, on a yes, tail-jumps to the base draw test `0xb1a000`, which many other
+    HUD elements' draw tests also end in.
+  - It is slot 12 of the panel's primary vtable. The typeinfo name `18CHUDChallengeStats`
+    (`0x13de2d0`) belongs to the typeinfo `0x13de2e8`, which two vtables point at: the panel's
+    own (offset to top 0, entries from `0x13deb2c`) and a later base's (offset to top `-0x34`,
+    entries from `0x13dec0c`). `CHudElement` is the primary base here, as on Windows: slot 11 of
+    the primary vtable is `0xa0f0c0`, the base GetName (coop_hud.md), and slot 12, at
+    `0x13deb5c`, holds `0xd26100`. GCC emits no this-adjusting copy, since the override belongs
+    to the primary base; `0xd26100`'s only reference is that slot.
+  - The 41 bytes of the function alone match twice: `0xea2b60`, another class's draw test with
+    the same shape (its own test `0xea2af0`, a tail jump to `0xea2a40`), which IDA finds no
+    reference to. The signature adds the alignment and the start
+    of the next function (`mov eax, 0x13de1b4`), which makes it one match.
 - **Matches:** 1 in `client.dll` (script byte count). The function's address is stored once in
   the module, at `0x10817370` (REA xrefs list only that reference).
 - **How found:**
@@ -69,7 +87,7 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
   `tests/game/stock_cm_timer.cfg` in a challenge mode attempt of `sp_a1_intro3` logs, after the
   map loads and not before, `stock_cm_timer: the challenge mode timer panel asked to draw and
   was kept hidden` with the row off, `... the challenge mode timer panel draws` once it is switched
-  on, and the hidden line again when it is switched off. Linux: #514.
+  on, and the hidden line again when it is switched off. Linux: see the #514 PR.
 - **Risks:** a game update that changes the function's bytes or adds a second reference to it:
   then the signature or `unique_slot` fails, the row is unavailable, the panel shows as stock and
   `p2sr_status` says why. Another tool that hooks the same slot after us wins ("a later owner

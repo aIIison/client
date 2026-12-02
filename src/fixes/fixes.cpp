@@ -148,7 +148,7 @@ namespace p2sr {
 		// the challenge mode timer panel's draw test (#492, Linux #514).
 		require( m_stock_cm_timer.install( m_modules ), game::portal2_fixes_signatures( ).cm_stats_should_draw
 		                                                    ? "stock_cm_timer: the challenge mode timer panel's draw test wasn't found on this build; the panel shows as the game has it"
-		                                                    : "stock_cm_timer: not ported to this OS yet (#514); the game's challenge mode timer panel shows as the game has it" );
+		                                                    : "stock_cm_timer: not ported to this OS yet; the game's challenge mode timer panel shows as the game has it" );
 		// workshop maps don't download (#193, #382, Linux #364). p2sr_status
 		// names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),

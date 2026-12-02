@@ -171,8 +171,12 @@ namespace p2sr::game {
 			    "A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 "
 			    "10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20";
 
-			// stock_cm_timer (#492): cm_stats_should_draw isn't found in
-			// client.so yet (#514); the panel draws as the game has it.
+			// stock_cm_timer (#492, #514, docs/re/cm_hud.md): slot 12 of the
+			// panel's primary vtable (CHudElement is its primary base, so GCC
+			// emits no second copy), whole, and the alignment and first bytes
+			// after it. Another panel's ShouldDraw has the same bytes; only
+			// the next function's start (mov eax, imm32) tells them apart.
+			signatures.cm_stats_should_draw = "53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 84 C0 75 0B 83 C4 08 31 C0 5B C3 8D 74 26 00 89 5C 24 10 83 C4 08 5B E9 ? ? ? ? 66 90 90 B8";
 
 			// hide_sar_chat (#347): MsgFunc_SayText2's prologue, up to its
 			// loads of the bf_read's next word and end (ebx is the bf_read,
