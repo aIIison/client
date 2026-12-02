@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The portal gun's view model options come over from SourceAutoRecord
+**Decision:** the client gets SourceAutoRecord's three view model options, written anew: no
+weapon sway, no shadows on the portal gun, and the fix for the portal gun disappearing. The first
+two are player choices: Settings rows, off by default, not yet approved for runs. The third is not
+a choice: it is always on, has no row, and is allowed in runs, since all it does is put back the
+gun the stock game should have had.
+**Means:** #546 adds `no_weapon_sway` and `no_viewmodel_shadow` (`pending_approval`, a new
+*Portal gun* section under *Settings > Client*) and `fix_viewmodel` (`allowed`, on, unlisted).
+Linux follows in #552. `docs/guide/settings.md`, `legal-runs.md` and `troubleshooting.md` describe
+them; `docs/re/viewmodel.md` has the notes.
+
 ### 2026-12-02 · maintainer · Game options rows for portal visibility and save screenshots (#549)
 **Decision:** two more game cvars get Video page rows: `r_portal_use_pvs_optimization` and
 `save_screenshot`. The client's own default for both is off (the stock game turns them on), and the

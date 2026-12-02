@@ -189,6 +189,33 @@ namespace p2sr::game {
 			// move to the trampoline.
 			signatures.ugc_download_finished          = "55 8B EC 81 EC 20 02 00 00 80 7D 0C 00 56 57 8B 7D 08 8B F1 0F 85 ? ? ? ? 83 3F 01 0F 85 ? ? ? ? A1 ? ? ? ? 53 33 DB C7 45 0C FF FF FF FF 89 5D EC 89 5D F0 3B C3 74 08 8B 48 28 89 4D FC EB 05 89 5D FC 8B CB 8B 01 8B 40 68";
 			signatures.ugc_download_finished_prologue = 9;
+
+			// no_weapon_sway (#546, docs/re/viewmodel.md): CalcViewModelLag
+			// from its aligned-stack prologue through AngleVectors, the
+			// gpGlobals->frametime test and the first m_vecLastFacing read
+			// (+0xdbc). push ebx; mov ebx, esp becomes ret 0xc.
+			signatures.view_model_lag        = "53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC 83 EC 1C 56 6A 00 6A 00 8D 45 F4 8B F1 8B 4B 0C 50 51 E8 ? ? ? ? 8B 15 ? ? ? ? "
+			                                   "F3 0F 10 42 10 83 C4 10 0F 2E 05 ? ? ? ? 9F F6 C4 44 0F 8B ? ? ? ? F3 0F 10 6D F8 F3 0F 10 75 FC F3 0F 5C AE BC 0D 00 00";
+			signatures.view_model_lag_return = "C2 0C 00";
+
+			// no_viewmodel_shadow (#546): AddShadowToReceiver's prologue and
+			// its shadow lookup (the handle times the 0x114 entry size, plus
+			// the shadow array at +0x2c); push ebp ... push edi, 7 bytes, move
+			// to the trampoline. GetModel is the renderable's slot 8.
+			signatures.shadow_add_to_receiver          = "55 8B EC 51 53 56 57 0F B7 7D 08 69 FF 14 01 00 00 03 79 2C";
+			signatures.shadow_add_to_receiver_prologue = 7;
+			signatures.renderable_get_model_slot       = 8;
+
+			// fix_viewmodel (#546): CreateViewModel up to its "viewmodel"
+			// entity creation; m_hViewModel's offset (0xe04) is the operand at
+			// 13, the entity list's address the one at 24. m_hActiveWeapon is
+			// 0x85c into the player, SetViewModel the weapons' slot 255.
+			signatures.player_create_view_model   = "55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ? 8B C8 81 E1 FF FF 00 00 8D 0C 49 8D 4C CA 04 C1 E8 10 39 41 04 75 ? 83 39 00 75 ? "
+			                                        "56 6A 01 6A FF 68";
+			signatures.xref_player_view_models    = 13;
+			signatures.xref_server_entity_list    = 24;
+			signatures.player_active_weapon       = 0x85c;
+			signatures.weapon_set_view_model_slot = 255;
 			return signatures;
 		}
 

@@ -21,7 +21,7 @@ namespace p2sr::settings {
 		// together: running a chamber or a run first, then what you see
 		// and keep, then the menus. any other section follows in the order
 		// its first setting was added.
-		constexpr const char* section_order[]{ "Timer", "Challenge mode", "Fullgame", "Practice", "Triggers", "HUD", "Demos", "Leaderboards", "Menu", "Console", "Fixes", "Performance" };
+		constexpr const char* section_order[]{ "Timer", "Challenge mode", "Fullgame", "Practice", "Triggers", "HUD", "Portal gun", "Demos", "Leaderboards", "Menu", "Console", "Fixes", "Performance" };
 		// a number steps by the smallest of these that crosses its range in
 		// at most max_steps presses; a whole number by at least 1. a wide
 		// range (a rate up to 1000) also takes a typed value.

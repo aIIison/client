@@ -71,6 +71,7 @@ namespace p2sr::game {
 
 			// docs/re/coop.md.
 			signatures.model_info_get_model_index_slot = 2;
+			signatures.model_info_get_model_name_slot  = 3;
 			signatures.scoreboard_message_type         = 60;
 
 			signatures.entity_class_name      = 0x60;
