@@ -74,6 +74,11 @@ namespace p2sr {
             client.m_run_mode.set_modpacks_mounted( client.m_modpacks.mounted( ) );
 		};
 		modpacks.m_changed_context = this;
+		// a change applied in a map loads the level again (#503): a chamber
+		// the way the Restart key restarts it, any other map with its
+		// restart command.
+		modpacks.m_restart = member_callback< &Client::m_restart, &restart::Restart::request >;
+		modpacks.m_run     = member_callback< &Client::run_command >;
 		require( feature_t::modpacks, m_modpacks.install( modpacks ), "modpacks unavailable: the config refused their setting or no events" );
 
 		// the performance fixes install on the game thread at the first frame

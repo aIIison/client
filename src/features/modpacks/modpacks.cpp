@@ -2,6 +2,7 @@
 
 #include "asset_mounts.h"
 #include "game_state.h"
+#include "level_reload.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -20,14 +21,19 @@ namespace p2sr::modpacks {
 			return ( std::filesystem::u8path( user_data ? user_data : "" ) / name ).generic_u8string( );
 		}
 
-		// one sentence of the state: format takes the count, the noun's
+		// one sentence more of the state.
+		void append_sentence( std::string& text, const char* sentence ) {
+			if( !text.empty( ) )
+				text += ' ';
+			text += sentence;
+		}
+
+		// one sentence with a count: format takes the count, the noun's
 		// plural "s" and the verb's singular "s".
 		void append_sentence( std::string& text, const char* format, std::size_t count ) {
 			char sentence[ 192 ];
 			std::snprintf( sentence, sizeof( sentence ), format, count, count == 1 ? "" : "s", count == 1 ? "s" : "" );
-			if( !text.empty( ) )
-				text += ' ';
-			text += sentence;
+			append_sentence( text, sentence );
 		}
 
 		// what a change did, for the page and p2sr_modpacks: what reloaded in
@@ -342,11 +348,12 @@ namespace p2sr::modpacks {
 			return false;
 		}
 
-		apply( *mounts );
+		if( apply( *mounts ) )
+			reload_level( state );
 		return true;
 	}
 
-	void Modpacks::apply( AssetMounts& mounts ) {
+	bool Modpacks::apply( AssetMounts& mounts ) {
 		const std::size_t           kept         = kept_tail( m_mounted, m_plan );
 		std::vector< std::string >& reload_paths = m_changes.m_materials;
 		bool                        models_live{ };
@@ -387,6 +394,27 @@ namespace p2sr::modpacks {
 			m_state = change_text( m_changes, models_live, sounds_live, !m_mounted.empty( ) );
 		m_changes      = { };
 		m_quiet_reload = false;
+		return !nothing;
+	}
+
+	void Modpacks::reload_level( const game_state_t& state ) {
+		const level_reload_t reload = level_reload( state );
+		bool                 done{ };
+		switch( reload ) {
+		case level_reload_t::none:
+			return;
+		case level_reload_t::guest:
+			append_sentence( m_state, "Every change shows once the host restarts the level." );
+			return;
+		case level_reload_t::chamber:
+			done = m_sources.m_restart && m_sources.m_restart( m_sources.m_context );
+			break;
+		default:
+			done = m_sources.m_run && m_sources.m_run( m_sources.m_context, level_reload_command( reload ) );
+			break;
+		}
+		if( done )
+			append_sentence( m_state, reload == level_reload_t::chamber ? "Restarted the chamber so every change shows." : "Restarted the level so every change shows." );
 	}
 
 	bool Modpacks::try_drop_sounds( const game_state_t& state ) {

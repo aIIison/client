@@ -52,6 +52,13 @@ On Linux, or for LiveSplit One, switch on **Use LiveSplit One** in the mod's set
   and textures that changed, and every model when a model changed. A model's collision changes
   once the game loads the model fresh (after a map without it, or a restart). Sounds change when
   the game loads them again.
+- **The level restarts by itself.** When a change applies while you are in a map (Reload, a change
+  the folder watch applies, or switching a modpack on or off), the level loads again once, so what
+  the game reads only when a map loads shows too. A challenge mode chamber restarts the way the
+  Restart key restarts it, so a run's attempt ends as a reset. Any other map starts again from its
+  start (for both players in coop, when you host; as a guest, the host restarts it), and a
+  fullgame run keeps going, timed as for any level restart. Nothing restarts in the menu, or when
+  nothing changed.
 - The game folder is never changed. A modpack's own VPK comes out when you leave the map.
 - A modpack that has a problem shows its error under its name. The page's notice says why modpacks
   are off, or what the last change did.

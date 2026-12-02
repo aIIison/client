@@ -1,16 +1,23 @@
 #include "tests.h"
 #include "test_support.h"
 
+#include "asset_mounts.h"
+#include "config.h"
+#include "events.h"
 #include "files.h"
 #include "interfaces/filesystem.h"
+#include "modpacks/level_reload.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
 #include "modpacks/modpack_watch.h"
+#include "modpacks/modpacks.h"
 #include "modpacks/page_requests.h"
 #include "modpacks/vpk.h"
 #include "sound_reload.h"
+#include "text.h"
 #include "vmt.h"
 
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <thread>
@@ -320,6 +327,122 @@ namespace p2sr::tests {
 			return burst && early && once && !debounce.active( 11 ) && debounce.active( 12 );
 		}
 
+		// #503: after a change applied in a map, the level restarts the way
+		// the mode offers: a chamber through the Restart key, single player
+		// with restart_level, a coop host for both players; never in the
+		// menu, during a load or a demo, and a coop guest leaves it to the host.
+		bool test_level_reload( ) {
+			game_state_t state{ };
+			const bool   menu = level_reload( state ) == level_reload_t::none;
+			copy_text( state.m_map, "sp_a1_intro3" );
+			const bool level        = level_reload( state ) == level_reload_t::level && text_is( level_reload_command( level_reload( state ) ), "restart_level" );
+			state.m_loading         = true;
+			const bool loading      = level_reload( state ) == level_reload_t::none;
+			state.m_loading         = false;
+			state.m_demo_playback   = true;
+			const bool demo         = level_reload( state ) == level_reload_t::none;
+			state.m_demo_playback   = false;
+			state.m_challenge_mode  = true;
+			const bool chamber      = level_reload( state ) == level_reload_t::chamber && !level_reload_command( level_reload_t::chamber );
+			state.m_coop_role       = coop_role_t::host;
+			const bool coop_chamber = level_reload( state ) == level_reload_t::chamber;
+			state.m_challenge_mode  = false;
+			copy_text( state.m_map, "mp_coop_doors" );
+			const bool coop   = level_reload( state ) == level_reload_t::coop && text_is( level_reload_command( level_reload( state ) ), "mp_restart_level" );
+			state.m_coop_role = coop_role_t::guest;
+			const bool guest  = level_reload( state ) == level_reload_t::guest && !level_reload_command( level_reload_t::guest );
+			return menu && level && loading && demo && chamber && coop_chamber && coop && guest;
+		}
+
+		// #503, the whole path: Modpacks with an engine that mounts nothing,
+		// its scans on the worker, fed frames until it is idle.
+		struct reload_rig_t {
+			Config                     m_config;
+			Events                     m_events;
+			AssetMounts                m_mounts;
+			Modpacks                   m_modpacks;
+			game_state_t               m_state{ };
+			std::vector< std::string > m_commands;
+			std::size_t                m_restarts{ };
+
+			bool install( const char* folder ) {
+				modpacks_sources_t sources{ };
+				sources.m_config    = &m_config;
+				sources.m_events    = &m_events;
+				sources.m_user_data = folder;
+				sources.m_mounts    = []( void* context ) {
+                    return &static_cast< reload_rig_t* >( context )->m_mounts;
+				};
+				sources.m_context = this;
+				sources.m_restart = []( void* context ) {
+					++static_cast< reload_rig_t* >( context )->m_restarts;
+					return true;
+				};
+				sources.m_run = []( void* context, const char* command ) {
+					static_cast< reload_rig_t* >( context )->m_commands.emplace_back( command );
+					return true;
+				};
+				return m_config.load( folder ) && m_modpacks.install( sources );
+			}
+
+			// frames until the scan came back and its change applied.
+			bool settle( ) {
+				for( int frame = 0; frame < 5000; ++frame ) {
+					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+					if( !m_modpacks.busy( ) )
+						return true;
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
+				}
+				return false;
+			}
+
+			std::size_t reloads( ) const noexcept {
+				return m_commands.size( ) + m_restarts;
+			}
+		};
+
+		// one apply that changes several files restarts the level once, in a
+		// map only; an apply that changed nothing restarts nothing.
+		bool test_apply_reloads_level( ) {
+			const TempFolder folder{ "modpacks_reload" };
+			bool             ok = write_in( folder, "modpacks/alpha/materials/a.vmt", "\"UnlitGeneric\" {}" ) && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 100, 'a' ) );
+			reload_rig_t     rig;
+			ok = ok && rig.install( folder.path( ) );
+			if( !ok )
+				return false;
+
+			// switched on in the menu: the list is read, nothing mounted yet.
+			rig.m_modpacks.set_enabled( true );
+			ok = rig.settle( ) && rig.reloads( ) == 0;
+
+			// in a single player map, the modpack goes on: two files, one restart.
+			copy_text( rig.m_state.m_map, "sp_a1_intro3" );
+			ok = ok && rig.m_modpacks.set_pack_enabled( "alpha", true ) && rig.settle( ) && rig.m_modpacks.mounted( ) && rig.m_commands.size( ) == 1 &&
+			     rig.m_commands[ 0 ] == "restart_level" && rig.m_restarts == 0 && rig.m_modpacks.state_text( ).find( "Restarted the level" ) != std::string::npos;
+
+			// Reload with nothing changed: no restart.
+			ok = ok && rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 1;
+
+			// both files changed in a chamber: the Restart key's path, once.
+			rig.m_state.m_challenge_mode = true;
+			ok                           = ok && write_in( folder, "modpacks/alpha/materials/a.vmt", "\"LightmappedGeneric\" {}" ) &&
+			     write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) ) && rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_restarts == 1 &&
+			     rig.m_commands.size( ) == 1;
+
+			// a coop guest: the host restarts it, the state says so.
+			rig.m_state.m_challenge_mode = false;
+			rig.m_state.m_coop_role      = coop_role_t::guest;
+			ok                           = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 300, 'c' ) ) && rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 2 &&
+			     rig.m_modpacks.state_text( ).find( "host restarts the level" ) != std::string::npos;
+
+			// in the menu: a change and switching it off restart nothing.
+			rig.m_state = { };
+			ok          = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 400, 'd' ) ) && rig.m_modpacks.reload( ) && rig.settle( ) &&
+			     rig.m_modpacks.set_pack_enabled( "alpha", false ) && rig.settle( ) && !rig.m_modpacks.mounted( ) && rig.reloads( ) == 2;
+			rig.m_modpacks.remove( );
+			return ok;
+		}
+
 		const test_t tests[]{
 		    { "modpacks sound names", &test_sound_names },
 		    { "modpacks crc32", &test_crc },
@@ -333,6 +456,8 @@ namespace p2sr::tests {
 		    { "modpacks scan and build", &test_scan },
 		    { "modpacks file list", &test_file_list },
 		    { "modpacks watch debounce", &test_watch_debounce },
+		    { "modpacks level reload rule", &test_level_reload },
+		    { "modpacks apply reloads the level once", &test_apply_reloads_level },
 		};
 	}
 
