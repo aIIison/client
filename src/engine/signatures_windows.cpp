@@ -19,6 +19,7 @@ namespace p2sr::game {
 			signatures.vstdlib_module          = "vstdlib.dll";
 			signatures.tier0_module            = "tier0.dll";
 			signatures.file_system_module      = "filesystem_stdio.dll";
+			signatures.steam_api_module        = "steam_api.dll";
 			signatures.con_color_msg_export    = "?ConColorMsg@@YAXABVColor@@PBDZZ";
 			signatures.client_path             = "portal2/bin/client.dll";
 			signatures.dxvk_device             = "53 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE 89 1D ? ? ? ? E8 ? ? ? ? 8B 55 08";

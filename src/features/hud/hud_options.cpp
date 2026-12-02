@@ -1,0 +1,219 @@
+#include "hud_options.h"
+
+#include "text.h"
+
+#include <cstdio>
+#include <cstring>
+
+namespace p2sr::hud {
+	namespace {
+		// in option_size, option_opacity, option_background's order.
+		constexpr option_t common[]{
+		    { "size", "Size", option_type_t::number, 100, 50, 200, 10, nullptr, 0, "%" },
+		    { "opacity", "Opacity", option_type_t::number, 100, 20, 100, 10, nullptr, 0, "%" },
+		    { "background", "Background", option_type_t::toggle, 1, 0, 1, 1, nullptr, 0, nullptr },
+		};
+		static_assert( sizeof( common ) / sizeof( common[ 0 ] ) == common_option_count, "one row per common option" );
+
+		// an option's id: up to 24 bytes, so a saved word stays short.
+		constexpr std::size_t max_option_id{ 24 };
+	}
+
+	const option_t* common_options( ) noexcept {
+		return common;
+	}
+
+	const option_t* option_table_t::at( std::size_t index ) const noexcept {
+		if( index < common_option_count )
+			return &common[ index ];
+
+		index -= common_option_count;
+		return m_options && index < m_count ? &m_options[ index ] : nullptr;
+	}
+
+	std::size_t option_table_t::find( const char* id ) const noexcept {
+		for( std::size_t index = 0; id && index < count( ); ++index ) {
+			const option_t* option = at( index );
+			if( option && std::strcmp( option->m_id, id ) == 0 )
+				return index;
+		}
+
+		return count( );
+	}
+
+	bool valid_value( const option_t& option, std::int32_t value ) noexcept {
+		switch( option.m_type ) {
+		case option_type_t::toggle:
+			return value == 0 || value == 1;
+		case option_type_t::choice:
+			return value >= 0 && static_cast< std::size_t >( value ) < option.m_choice_count;
+		case option_type_t::number:
+			return option.m_step > 0 && value >= option.m_minimum && value <= option.m_maximum && ( value - option.m_minimum ) % option.m_step == 0;
+		}
+
+		return false;
+	}
+
+	bool valid_options( const option_t* options, std::size_t count ) noexcept {
+		if( count > max_element_options || ( !options && count ) )
+			return false;
+
+		const option_table_t table{ options, count };
+		for( std::size_t index = 0; index < count; ++index ) {
+			const option_t& option = options[ index ];
+			if( !valid_identifier( option.m_id, 1, max_option_id ) || !option.m_label || !option.m_label[ 0 ] || table.find( option.m_id ) != common_option_count + index )
+				return false;
+			if( option.m_type == option_type_t::choice && ( !option.m_choices || option.m_choice_count == 0 || option.m_choice_count > max_option_choices ) )
+				return false;
+			if( option.m_type == option_type_t::number && option.m_minimum > option.m_maximum )
+				return false;
+			if( !valid_value( option, option.m_default ) )
+				return false;
+		}
+
+		return true;
+	}
+
+	option_values_t default_values( const option_table_t& table ) noexcept {
+		option_values_t values{ };
+		for( std::size_t index = 0; index < table.count( ) && index < max_options; ++index )
+			values[ index ] = table.at( index )->m_default;
+
+		return values;
+	}
+
+	std::int32_t step_value( const option_t& option, std::int32_t value, std::int32_t direction ) noexcept {
+		if( direction == 0 )
+			return value;
+
+		std::int32_t next = value;
+		switch( option.m_type ) {
+		case option_type_t::toggle:
+			next = value ? 0 : 1;
+			break;
+		case option_type_t::choice:
+			next = value + ( direction < 0 ? -1 : 1 );
+			break;
+		case option_type_t::number:
+			next = value + ( direction < 0 ? -option.m_step : option.m_step );
+			break;
+		}
+
+		return valid_value( option, next ) ? next : value;
+	}
+
+	std::string format_options( const option_table_t& table, const option_values_t& values ) {
+		std::string text;
+		for( std::size_t index = 0; index < table.count( ) && index < max_options; ++index ) {
+			const option_t& option = *table.at( index );
+			if( values[ index ] == option.m_default || !valid_value( option, values[ index ] ) )
+				continue;
+
+			text += std::string{ " " } + option.m_id + "=";
+			if( option.m_type == option_type_t::choice )
+				text += option.m_choices[ values[ index ] ].m_id;
+			else
+				text += std::to_string( values[ index ] );
+		}
+
+		return text;
+	}
+
+	option_values_t parse_options( const option_table_t& table, const char* text ) {
+		option_values_t values = default_values( table );
+		if( !text )
+			return values;
+
+		// words split at spaces, each "id=value".
+		std::string word;
+		for( const char* character = text;; ++character ) {
+			if( *character && *character != ' ' ) {
+				word += *character;
+				continue;
+			}
+
+			const std::size_t equals = word.find( '=' );
+			if( equals != std::string::npos ) {
+				const std::size_t index = table.find( word.substr( 0, equals ).c_str( ) );
+				const std::string value = word.substr( equals + 1 );
+				if( index < table.count( ) && index < max_options ) {
+					const option_t& option = *table.at( index );
+					std::int32_t    parsed{ -1 };
+					if( option.m_type == option_type_t::choice ) {
+						for( std::size_t choice = 0; choice < option.m_choice_count; ++choice ) {
+							if( value == option.m_choices[ choice ].m_id )
+								parsed = static_cast< std::int32_t >( choice );
+						}
+					} else if( !parse_whole( value.c_str( ), parsed ) || value.find( '.' ) != std::string::npos )
+						parsed = -1;
+					if( valid_value( option, parsed ) )
+						values[ index ] = parsed;
+				}
+			}
+			word.clear( );
+			if( !*character )
+				break;
+		}
+
+		return values;
+	}
+
+	std::string format_setting( const placement_t& placement, const option_table_t& table, const option_values_t& values ) {
+		return format_placement( placement ) + format_options( table, values );
+	}
+
+	bool parse_setting( const char* text, const option_table_t& table, placement_t& placement, option_values_t& values ) {
+		if( !text )
+			return false;
+
+		// the placement is the first four words.
+		const char* end = text;
+		for( std::size_t words = 0; *end && words < 4; ++words ) {
+			while( *end == ' ' )
+				++end;
+			while( *end && *end != ' ' )
+				++end;
+		}
+
+		placement_t parsed = placement;
+		if( !parse_placement( std::string{ text, static_cast< std::size_t >( end - text ) }.c_str( ), parsed ) )
+			return false;
+
+		placement = parsed;
+		values    = parse_options( table, end );
+		return true;
+	}
+
+	void format_value( const option_t& option, std::int32_t value, char* buffer, std::size_t size ) noexcept {
+		if( !buffer || size == 0 )
+			return;
+
+		switch( option.m_type ) {
+		case option_type_t::toggle:
+			copy_text( buffer, size, value ? "On" : "Off" );
+			return;
+		case option_type_t::choice:
+			copy_text( buffer, size, valid_value( option, value ) ? option.m_choices[ value ].m_label : "" );
+			return;
+		case option_type_t::number: {
+			// a percent sign hugs its number; any other unit is spaced (docs/style.md, UI).
+			const char* unit  = option.m_unit ? option.m_unit : "";
+			const bool  close = !unit[ 0 ] || std::strcmp( unit, "%" ) == 0;
+			std::snprintf( buffer, size, "%d%s%s", static_cast< int >( value ), close ? "" : " ", unit );
+			return;
+		}
+		}
+	}
+
+	float scale_of( const option_values_t& values ) noexcept {
+		return static_cast< float >( values[ option_size ] ) / 100.0f;
+	}
+
+	float opacity_of( const option_values_t& values ) noexcept {
+		return static_cast< float >( values[ option_opacity ] ) / 100.0f;
+	}
+
+	bool panel_of( const option_values_t& values ) noexcept {
+		return values[ option_background ] != 0;
+	}
+}

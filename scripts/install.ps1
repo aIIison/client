@@ -21,6 +21,9 @@ param(
     # "P2SR Client" folder (on Linux, the applications folder), for tests.
     [string]$DesktopFolder = '',
     [string]$MenuFolder = '',
+    # keep the player's own files in mods/ and triggers/ when updating; always
+    # so on Linux, where the client folder is also the data folder (tests).
+    [switch]$KeepPlayerFiles,
     # remove the shortcuts and the client folder; the user data stays.
     [switch]$Uninstall
 )
@@ -138,11 +141,22 @@ if ($source -ne $target) {
     # the UI documents, styles and fonts, the base trigger sets, the
     # first-party mods (the LiveSplit bridge, #174), the newer DXVK (#383) and
     # the approved run saves (#398) sit next to the core; each replaces the
-    # one an older install left.
+    # one an older install left. On Linux mods/ and triggers/ may hold the
+    # player's own files (the client folder is the data folder there), so only
+    # what the package has is replaced in them, as install.sh does.
     foreach ($name in 'ui', 'triggers', 'mods', 'dxvk', 'saves') {
         $from = Join-Path $source $name
         if (-not (Test-Path -LiteralPath $from)) { continue }
         $to = Join-Path $target $name
+        if (($IsLinux -or $KeepPlayerFiles) -and ($name -eq 'mods' -or $name -eq 'triggers')) {
+            New-Item -ItemType Directory -Force $to | Out-Null
+            foreach ($item in Get-ChildItem -LiteralPath $from -Force) {
+                $old = Join-Path $to $item.Name
+                if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+                Copy-Item -LiteralPath $item.FullName -Destination $old -Recurse -Force
+            }
+            continue
+        }
         if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force }
         Copy-Item -LiteralPath $from -Destination $to -Recurse -Force
     }
