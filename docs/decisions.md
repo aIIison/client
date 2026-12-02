@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The pause menu's chamber selector gets the CM browser's sidebar
+**Decision:** Select chamber in the pause menu shows, next to its chamber list, the same panel the
+challenge mode browser shows for the highlighted chamber: its numbers, attempts, PB history,
+board and toggles. Both screens use one shared implementation of that panel, never a copy.
+**Means:** [#491](https://github.com/aIIison/client/issues/491): the panel's model is
+`cm::ChamberPanel` (`features/cm/chamber_panel.h`) and its markup the `p2sr-chamber-panel`
+template with its style sheet (`ui/screens/challenge_mode/chamber_panel.rml` and `.rcss`);
+`CmScreen` and `PauseScreen` each bind one into their own model and keep only their own buttons.
+
 ### 2026-12-02 · maintainer · The stock challenge mode timer gets a setting, off by default
 **Decision:** the game's own challenge mode timer (the Portals and Time panel) gets a setting to
 show it in game, and it is hidden unless the player turns it on.

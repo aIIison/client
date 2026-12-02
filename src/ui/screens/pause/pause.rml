@@ -2,6 +2,9 @@
 <head>
 	<title>Pause menu</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/dropdown.rml"/>
+	<link type="text/template" href="../challenge_mode/chamber_panel.rml"/>
+	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		The pause menu (task 3.14), over the paused game, bound to the 'pause'
 		data model from features/pause. focus is the highlighted entry: 0
@@ -11,7 +14,8 @@
 		chamber; can_select is false for a coop guest (the host picks) and
 		in a demo, and select_note says so. picking swaps the entries for
 		the chamber list (#425): the session's chapters, the chamber rows
-		the CM browser builds, picked the chosen chamber.
+		the CM browser builds, picked the chosen chamber, and beside them the
+		picked chamber's panel, the CM browser's (chamber_panel.rml, #491).
 	-->
 	<style>
 		/* the paused game behind the menu, blurred and darkened (#246). The
@@ -50,10 +54,16 @@
 		}
 
 		.picker {
-			width: 760dp;
-			padding: 24dp 64dp;
+			padding: 24dp 64dp 0dp 64dp;
+			gap: 32dp;
+			align-items: stretch;
+			min-height: 0dp;
+		}
+
+		.picker-list {
 			gap: 16dp;
 			min-height: 0dp;
+			margin-bottom: 20dp;
 		}
 
 		.chambers {
@@ -62,11 +72,6 @@
 
 		.chambers .table-row {
 			height: 48dp;
-		}
-
-		.picker-actions {
-			gap: 16dp;
-			flex-shrink: 0;
 		}
 
 		.footer {
@@ -123,31 +128,37 @@
 		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop</div>
 	</div>
 
-	<div class="column grow picker swap" data-class-hidden="!picking">
-		<div class="row spread">
-			<div class="column" style="gap: 2dp;">
-				<span class="title-s">Select chamber</span>
-				<span class="body-s text-4">{{ chapter_title }}</span>
+	<div class="row grow picker swap" data-class-hidden="!picking">
+		<div class="column grow picker-list">
+			<div class="row spread">
+				<div class="column" style="gap: 2dp;">
+					<span class="title-s">Select chamber</span>
+					<span class="body-s text-4">{{ chapter_title }}</span>
+				</div>
+				<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
 			</div>
-			<div class="button small" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
-		</div>
-		<div class="chapters">
-			<div class="chapter" data-for="tab : chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
-		</div>
-		<div class="table-head">
-			<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-count">Attempts</span>
-		</div>
-		<div class="table grow chambers">
-			<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
-				<span class="col-num">{{ row.number }}</span>
-				<span class="col-name">{{ row.name }}</span>
-				<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
-				<span class="col-count">{{ row.attempts }}</span>
+			<div class="chapters">
+				<div class="chapter" data-for="tab : chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 			</div>
-		</div>
-		<div class="row picker-actions">
-			<div class="button primary" data-event-click="load()"><img src="../../theme/icons/play.tga"/>Load chamber<span class="kbd on-accent">Enter</span></div>
+			<div class="table-head">
+				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-count">Attempts</span>
+			</div>
+			<div class="table grow chambers">
+				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
+					<span class="col-num">{{ row.number }}</span>
+					<span class="col-name">{{ row.name }}</span>
+					<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
+					<span class="col-count">{{ row.attempts }}</span>
+				</div>
+			</div>
 			<span class="body-s text-4">{{ select_note }}</span>
+		</div>
+
+		<div class="card detail swap" data-class-hidden="picked &lt; 0">
+			<template src="p2sr-chamber-panel"/>
+			<div class="row actions">
+				<div class="button primary" data-event-click="load()"><img src="../../theme/icons/play.tga"/>Load chamber<span class="kbd on-accent">Enter</span></div>
+			</div>
 		</div>
 	</div>
 
@@ -164,6 +175,8 @@
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
 			<span class="hint"><span class="kbd">Enter</span>Load</span>
+			<span class="hint"><span class="kbd">G</span>Toggle ghost</span>
+			<span class="hint" data-if="has_board"><span class="kbd">B</span>Board</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>

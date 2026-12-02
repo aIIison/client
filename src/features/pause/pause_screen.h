@@ -1,6 +1,9 @@
 #pragma once
 
+#include "attempts/attempts.h"
+#include "cm/chamber_panel.h"
 #include "cm/cm_model.h"
+#include "config.h"
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
@@ -14,7 +17,8 @@
 
 // the pause menu (task 3.14): Esc in a level opens it instead of the game's
 // own (frontend/pause_takeover.h), over the paused game. Resume, Restart
-// chamber, Select chamber (#425), the Run/Practice switch with the run
+// chamber, Select chamber (#425; the CM browser's chamber panel sits beside
+// its list, #491), the Run/Practice switch with the run
 // badge, Settings, Exit to menu and Quit to desktop. The game pauses and unpauses the stock way: the
 // GameUI paused it before the menu opened, and Resume is the engine's
 // gameui_hide. What it does to the game goes through pause_actions_t, which
@@ -91,6 +95,12 @@ namespace p2sr::pause {
 			const game_state_t* m_state;   // may be null: an empty header, no Restart
 			pause_actions_t     m_actions;
 			const Store*        m_store;  // the chamber list's PBs; null: no Select chamber
+			// the chamber panel's (cm/chamber_panel.h): the CM browser's
+			// actions, of which the panel uses its own; the config for
+			// Compare against and the session's attempts. any may be null.
+			Config*                       m_config;
+			const attempts::SessionStats* m_attempts;
+			cm::cm_actions_t              m_chamber_actions;
 		};
 
 		PauseScreen( ) = default;
@@ -120,12 +130,14 @@ namespace p2sr::pause {
 		// keyboard: Up/Down move through the entries, Enter activates, Escape
 		// resumes, Tab switches the mode, F1 opens the settings. in the
 		// chamber list Up/Down pick a chamber, Left/Right the chapter, Enter
-		// loads it and Escape goes back to the entries.
+		// loads it, G and B act on the panel as in the CM browser, and Escape
+		// stops a download or goes back to the entries.
 		void key( std::int32_t key );
 		void activate( entry_t entry );
 
 		// the chamber list (Select chamber): the session's chapters, their
-		// chambers as the CM browser builds its rows (cm_model.h).
+		// chambers as the CM browser builds its rows (cm_model.h), and the
+		// picked one's panel, the CM browser's (cm/chamber_panel.h).
 		// show_chapter takes an index into cm_chapters, pick_chamber one into
 		// cm_maps; load_chamber closes the menu and loads the picked one. the
 		// list stays in place while the closing menu fades out.
@@ -147,6 +159,10 @@ namespace p2sr::pause {
 
 		std::size_t chamber_count( ) const noexcept {
 			return m_row_count;
+		}
+
+		cm::ChamberPanel& panel( ) noexcept {
+			return m_panel;
 		}
 
 		std::size_t chapter_tab_count( ) const noexcept {
@@ -200,5 +216,6 @@ namespace p2sr::pause {
 		std::size_t                                        m_tab_count{ };
 		std::array< cm::chamber_row_t, cm::max_rows >      m_rows{ };
 		std::size_t                                        m_row_count{ };
+		cm::ChamberPanel                                   m_panel;  // the picked chamber's
 	};
 }
