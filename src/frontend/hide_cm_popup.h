@@ -98,12 +98,12 @@ namespace p2sr {
 		void problem( const char* why );
 		void dropped( const sdk::CCommand& command );
 
-		sources_t                         m_sources{ };
-		CommandWrap                       m_open;           // leaderboard_open
-		CommandWrap                       m_show;           // +leaderboard
-		Detour                            m_cheat_session;  // the ChallengeModeCheatSession handler
-		std::uint32_t                     m_frames{ };
-		std::atomic_bool                  m_enabled{ true };
+		sources_t        m_sources{ };
+		CommandWrap      m_open;           // leaderboard_open
+		CommandWrap      m_show;           // +leaderboard
+		Detour           m_cheat_session;  // the ChallengeModeCheatSession handler
+		std::uint32_t    m_frames{ };
+		std::atomic_bool m_enabled{ true };
 
 		// static: a handler another tool patched after ours stays detoured
 		// (Detour::remove) and still reaches the game's code.

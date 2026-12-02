@@ -244,10 +244,10 @@ namespace p2sr::tests {
 				return false;
 			std::memcpy( page, code, sizeof( code ) );
 			os::flush_instruction_cache( page, sizeof( code ) );
-			using handler_fn_t   = void( P2SR_CDECL* )( int* );
-			const auto handler   = reinterpret_cast< handler_fn_t >( page );
-			int        calls     = 0;
-			bool       passed    = false;
+			using handler_fn_t  = void( P2SR_CDECL* )( int* );
+			const auto  handler = reinterpret_cast< handler_fn_t >( page );
+			int         calls   = 0;
+			bool        passed  = false;
 			std::string why;
 			const auto  reported = []( void* context, const char* reason ) {
                 *static_cast< std::string* >( context ) = reason;

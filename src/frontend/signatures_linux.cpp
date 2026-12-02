@@ -88,10 +88,8 @@ namespace p2sr::game {
 			signatures.game_console_is_visible_slot  = 6;
 
 			// hide_cm_popup's cheated-run popup (#489): client.so's
-			// ChallengeModeCheatSession handler isn't read yet (no Linux
-			// binaries on the host that found it; port issue in
-			// docs/re/frontend.md). null: that popup stays, and p2sr_status
-			// says so.
+			// ChallengeModeCheatSession handler isn't read yet (#508). null:
+			// that popup stays, and p2sr_status says so.
 			return signatures;
 		}
 
