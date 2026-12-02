@@ -344,6 +344,12 @@ namespace p2sr::os {
 		// so a symbol from another module counts as missing.
 		void* symbol = dlsym( handle, name );
 		dlclose( handle );
+
+		// the dynamic linker's own handle has an empty search scope, so dlsym
+		// on it finds nothing; its exports (__tls_get_addr) are found in the
+		// global scope instead, and still only count when they lie in it.
+		if( !symbol )
+			symbol = dlsym( RTLD_DEFAULT, name );
 		return symbol && module_containing( symbol ) == base ? symbol : nullptr;
 	}
 

@@ -76,7 +76,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `shadow_cache`, `shadow_cull` | runs (#213) | the CClientShadowMgr values below; its vtable has GCC's destructor pair (slots 25 and 18), ClientShadow_t the Windows layout |
 | `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
 | `shadow_depth_reuse`, `shadow_depth_fps` | values found (#215); installs with `shadow_cache` (#213) | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
-| `frame_queue_depth` | not ported, #216 | Windows-only layouts in `material_system.h` and kernel32 TLS functions |
+| `frame_queue_depth` | runs (#216) | GCC's layout (`gcc_layout`) and the ELF TLS slot; see "frame_queue_depth on Linux (#216)" |
 | `partner_view_fps` | runs (#541) | `split_view_player`, its two operands and `view_render_slots` / `view_render_slot_stride` below; the display hooks it needs are handed over on every OS (#511) |
 | `vgui_screen_fps` | unavailable on every OS | needs an in-memory atlas material (same reason on Windows) |
 | `no_focus_sleep` (not a performance row, #563) | not ported, #565 | `sleep_until_input_slot` below: inputsystem.so's slot isn't recorded yet |
@@ -1330,11 +1330,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### materials_end_frame
 
-- **Module:** `bin/materialsystem.dll`; Linux: none yet.
+- **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x4bba0`.
 - **Function:** CMaterialSystem::EndFrame; the ring reads every operand it needs from the body (`fixes/material_system.h` op_*, each checked against its opcode byte) and hooks the live vtable entry that holds this address.
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 83 EC 0C 56 8B F1 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 90 00 02 00 00 8B CE FF D2 84 C0 0F 84`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 2C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match in IDA's byte search; the call and the `cmp eax, imm` are relocated, so wildcards).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1344,11 +1344,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### materials_begin_frame
 
-- **Module:** `bin/materialsystem.dll`; Linux: none yet.
+- **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x45b10`.
 - **Function:** CMaterialSystem::BeginFrame, which flips the render-data stacks (`1 - index`); hooked the same way.
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 83 EC 0C 57 8B F9 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 07 8B 90 00 02 00 00 8B CF FF D2 84 C0 0F 85`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 1C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match; it differs from EndFrame's in its frame size).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1358,11 +1358,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### materials_queued_context_ctor
 
-- **Module:** `bin/materialsystem.dll`; Linux: none yet.
+- **Module:** `bin/materialsystem.dll`; Linux: none: GCC inlines the constructor (into the `CMaterialSystem` constructor `0x490f0` and `CreateRenderContext` `0x47070`).
 - **Function:** CMatQueuedRenderContext's constructor, run on the ring's private third context.
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `56 57 8B F1 E8 ? ? ? ? 8D 8E F0 01 00 00 C7 06 ? ? ? ? C7 46 04 ? ? ? ? E8 ? ? ? ? 0F 57 C0 33 FF F3 0F 11 86 50 02 00 00`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** null (#216): the GCC layout names `IMaterialSystem::CreateRenderContext`'s slot, 118 (`0x1199e0` in the vtable at `0x119808`), which builds, initialises and begins a queued context with the engine's allocator.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1372,11 +1372,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### materials_lock_render_data
 
-- **Module:** `bin/materialsystem.dll`; Linux: none yet.
+- **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x7c7c0`, the render-data allocator (the function that warns "MaterialSystem: Out of memory in render data!").
 - **Function:** CMatRenderContextBase::LockRenderData, which names the render-data stack index and the two static CMemoryStacks.
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 56 8D 34 80 8B 04 F5 ? ? ? ? 89 4D FC 8B 4D 08 8D 34 F5 ? ? ? ? 3B C8 0F 46 C8`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `55 57 56 53 83 EC 0C 8B 35 ? ? ? ? 8B 54 24 24 8B 6C 24 20 89 F0 C1 E0 05 8D 88 ? ? ? ? 8B B8 ? ? ? ? 8B 59 1C` (#216; one match): the stack index is the operand at +9 (`mov esi, [0x188ec4]`), the stacks the one at +0x1c (`lea ecx, [eax + 0x188ee0]`), each stack 0x20 bytes.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1386,11 +1386,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### materials_memory_stack_init
 
-- **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: none yet.
+- **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: `bin/linux32/materialsystem.so` `0xb52c0`.
 - **Function:** CMemoryStack::Init, for the ring's third stack.
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `55 8B EC 8B 45 0C 83 EC 24 53 56 8B F1 8B 4D 18 83 C1 03 57 8B 7D 08 83 E1 FC C6 46 11 00 89 46 18 89 4E 1C`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `55 57 56 53 83 EC 14 8B 74 24 28 8B 5C 24 3C 8B 44 24 30 C6 46 11 00 89 46 18 8D 43 03 83 E0 FC 89 46 1C` (#216; one match; called with the names "CMatRenderContextBase::sm_RenderData[0]" and "[1]" at `0x7d60e` / `0x7d62a`).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1400,11 +1400,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### materials_memory_stack_term
 
-- **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: none yet.
+- **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: `bin/linux32/materialsystem.so` `0xb5180`.
 - **Function:** CMemoryStack::Term, to release it.
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** `53 56 8B F1 8B 4E 0C 33 DB 3B CB 74 ? 3B 4E 04 73 ? 8B 56 1C 4A 8B C2 F7 D0 23 C2 03 C1 3B C1 72 ? 3B 06 77 ? 89 06 38 5E 11`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B 43 04 72 ? 8B 15 ? ? ? ? 83 EC 08 83 E0 FC 8B 0A FF 70 FC 52 FF 51 08 C7 43 0C 00 00 00 00` (#216; one match; the context shutdown `0x6f460` calls it on both render-data stacks once the last context goes).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1414,7 +1414,7 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### materials_force_single_threaded
 
-- **Module:** `bin/materialsystem.dll` (SHA-256 above); Linux: none yet.
+- **Module:** `bin/materialsystem.dll` (SHA-256 above); Linux: `bin/linux32/materialsystem.so` `0x49e40`.
 - **Function:** CMaterialSystem::ForceSingleThreaded (RVA `0xd360`, not a vtable entry), named by its
   `Error( "Can't force single thread from within thread!\n" )` and `Warning( "Forcing queued mode off!\n" )`
   strings. It waits for `m_pActiveAsyncJob` (+0x2bbc) only while the job's status (+0xc) is 1, 2 or 4,
@@ -1426,7 +1426,7 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 - **Signature (Windows):** `57 8B F9 FF 15 ? ? ? ? 84 C0 75 0E 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 8B 07 8B 50 38 8B CF FF D2 85 C0 0F 84 ? ? ? ? 8B 8F BC 2B 00 00`;
   `materials_force_single_threaded_prologue` = 9: `push edi; mov edi, ecx; call [ThreadInMainThread]`,
   three whole instructions with no relative operand, so the detour can move them.
-- **Signature (Linux):** none yet, task 3.9 (the ring itself is Windows-only so far).
+- **Signature (Linux):** `57 56 53 83 EC 10 8B 74 24 20 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 40 38 3D ? ? ? ? 0F 85 ? ? ? ? 8B 86 74 2A 00 00` (#216; one match); the prologue moved is `push edi; push esi; push ebx; sub esp, 10h`, 6 bytes, none relative.
 - **Matches:** exactly one in the module (counted over the whole mapped image of the hash above; the
   prefix without the `8B 8F BC 2B 00 00` tail is unique too). `Module::find` enforces it at runtime.
 - **Callers:** direct calls only, from CMaterialSystem vtable slots 19 (the per-frame config update
@@ -1456,11 +1456,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### thread_module
 
-- **Module:** `kernel32.dll` (Windows); Linux: none yet.
+- **Module:** `kernel32.dll` (Windows); Linux: `ld-linux.so.2` (the dynamic linker, the game's `PT_INTERP`).
 - **Function:** the OS module whose exports the engine uses for its render-context TLS slot and job events; looked up with `os::find_module` (never loaded by the client).
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** n/a, an export name: `kernel32.dll`.
-- **Signature (Linux):** none yet, task 3.9 (the Linux engine's own TLS and wait functions).
+- **Signature (Linux):** `ld-linux.so.2` (#216).
 - **Matches:** n/a (`GetProcAddress` through `os::module_export`).
 - **How found:** p2boost calls these Win32 functions directly; the ring needs the same functions the engine uses for its TLS index and job events, so the client resolves them by name instead of including `<Windows.h>` in fixes/.
 - **Evidence:** public Win32 API; no REA needed.
@@ -1470,11 +1470,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### tls_get_value_export
 
-- **Module:** `kernel32.dll` (Windows); Linux: none yet.
+- **Module:** `kernel32.dll` (Windows); Linux: null, see `tls_address_export`.
 - **Function:** TlsGetValue: reads the TLS slot whose index EndFrame's body holds (op_tls).
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** n/a, an export name: `TlsGetValue`.
-- **Signature (Linux):** none yet, task 3.9 (the Linux engine's own TLS and wait functions).
+- **Signature (Linux):** null (#216): GCC's build uses `tls_address_export`, `__tls_get_addr`.
 - **Matches:** n/a (`GetProcAddress` through `os::module_export`).
 - **How found:** p2boost calls these Win32 functions directly; the ring needs the same functions the engine uses for its TLS index and job events, so the client resolves them by name instead of including `<Windows.h>` in fixes/.
 - **Evidence:** public Win32 API; no REA needed.
@@ -1484,11 +1484,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### tls_set_value_export
 
-- **Module:** `kernel32.dll` (Windows); Linux: none yet.
+- **Module:** `kernel32.dll` (Windows); Linux: null, see `tls_address_export`.
 - **Function:** TlsSetValue: switches the recording context as EndFrame does.
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** n/a, an export name: `TlsSetValue`.
-- **Signature (Linux):** none yet, task 3.9 (the Linux engine's own TLS and wait functions).
+- **Signature (Linux):** null (#216): the slot is written through the address `__tls_get_addr` returns.
 - **Matches:** n/a (`GetProcAddress` through `os::module_export`).
 - **How found:** p2boost calls these Win32 functions directly; the ring needs the same functions the engine uses for its TLS index and job events, so the client resolves them by name instead of including `<Windows.h>` in fixes/.
 - **Evidence:** public Win32 API; no REA needed.
@@ -1498,11 +1498,11 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 
 ### wait_for_object_export
 
-- **Module:** `kernel32.dll` (Windows); Linux: none yet.
+- **Module:** `kernel32.dll` (Windows); Linux: null, see `event_wait_export`.
 - **Function:** WaitForSingleObject: a frame job waits on the previous job's completion event (CJob +0x28).
 - **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install` (#21).
 - **Signature (Windows):** n/a, an export name: `WaitForSingleObject`.
-- **Signature (Linux):** none yet, task 3.9 (the Linux engine's own TLS and wait functions).
+- **Signature (Linux):** null (#216): `event_wait_export`, tier0's `_ZN17CThreadSyncObject4WaitEj`.
 - **Matches:** n/a (`GetProcAddress` through `os::module_export`).
 - **How found:** p2boost calls these Win32 functions directly; the ring needs the same functions the engine uses for its TLS index and job events, so the client resolves them by name instead of including `<Windows.h>` in fixes/.
 - **Evidence:** public Win32 API; no REA needed.
@@ -1510,35 +1510,95 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 - **Status:** `verified` as API names; the use is unverified in game.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### frame_queue_depth on Linux (#216): what a port needs
+### tls_address_export, event_wait_export, mem_alloc_export (Linux)
 
-The row stays unavailable on Linux. A look at `materialsystem.so` (`b3926e4624570bac`, first 16;
-IDA 9, idalib; REA's Ghidra provider reads only PE files on this host) shows that the port is a
-new implementation of the ring's install for GCC's code, not a set of values for the existing one:
+- **Module:** `ld-linux.so.2` (`__tls_get_addr`); `bin/linux32/libtier0.so` (`_ZN17CThreadSyncObject4WaitEj`, `g_pMemAlloc`). Windows: null.
+- **Function:** `__tls_get_addr( tls_index* )` returns the address of the render-context slot on the calling thread, which the ring reads and writes as `EndFrame` does through `___tls_get_addr`; `CThreadSyncObject::Wait( timeout )` waits on a job's `CThreadEvent` (job `+0x28`); `g_pMemAlloc` frees the private context `CreateRenderContext` allocated (`IMemAlloc::Free`, slot 2, as `0x31700` calls it).
+- **Used by:** `src/fixes/queued_frames.cpp: QueuedFrames::install`, `tls_context`, `set_recording_context`, `wait_job_event`, `remove` (#216).
+- **Signature (Windows):** null; Windows uses `tls_get_value_export`, `tls_set_value_export` and `wait_for_object_export`.
+- **Signature (Linux):** export names `__tls_get_addr`, `_ZN17CThreadSyncObject4WaitEj`, `g_pMemAlloc`.
+- **Matches:** n/a (`dlsym` through `os::module_export`, which also checks the symbol lies in the named module).
+- **How found:** `readelf --dyn-syms` on the install's `libtier0.so` lists all three tier0 symbols (`0x16f70`, `0x550bc`); `portal2_linux`'s `PT_INTERP` is `/lib/ld-linux.so.2`, whose cdecl `__tls_get_addr` takes the same `tls_index` as the `eax`-argument `___tls_get_addr` that `EndFrame` calls.
+- **Evidence:** the readelf output above; IDA on `materialsystem.so` (`0x4bc02`, `0x6f460`, `0x31700`).
+- **Confidence:** `observed`.
+- **Status:** `verified` as symbols; the use is checked in the hidden Linux run (#216 PR).
+- **Risks:** a runtime whose dynamic linker isn't named `ld-linux.so.2` leaves the row off, with the reason in `p2sr_status`. glibc's `dlsym` on the dynamic linker's own handle finds nothing, so `os::module_export` falls back to the global scope and keeps the symbol only when it lies in the named module.
 
-- **The thread-local render context is ELF TLS.** `CMaterialSystem::EndFrame` (`0x4bba0`, the one
-  function that uses the VPROF name `CMaterialSystem::EndFrame`, `0x117971`) reads the current
-  render context with `___tls_get_addr` on a GOT-relative TLS index (`lea eax, [ebx-0x30]` at
-  `0x4bbfb`, `call ___tls_get_addr` at `0x4bc02`), falling back to the hardware context at
-  `this+0x22f0`. There is no `TlsGetValue` / `TlsSetValue` pair to resolve by name, so
-  `thread_module` and the `tls_*_export` fields don't apply: the ring would need an `os/`
-  function that calls `___tls_get_addr` (its argument comes in `eax`) with the module's TLS
-  index read from that `lea`, and writes the context through the pointer it returns.
-- **The `CMaterialSystem` layout differs.** Read from the start of the Linux `EndFrame`: the
-  hardware context is `+0x22f0` (Windows `+0x22f4`), the thread mode `+0x2a74` (Windows
-  `+0x2aa8`), the threading flags `+0x2b80` / `+0x2b81` (Windows `+0x2bb4` / `+0x2bb5`) and
-  the in-end-frame flag checked first `+0x2b7f`. Most fields sit `0x34` lower, but not all, so
-  each constant in `fixes/material_system.h` needs its own check and a per-OS value.
-- **`EndFrame` is a different function.** It is `0xc04` bytes long and GCC orders and inlines it
-  differently, so none of the 19 operand offsets (`op_*`) carries over; each has to be found in
-  the Linux body and the install's opcode checks rewritten for GCC's encodings (for example the
-  `ThreadInMainThread` call is a direct `call` to the PLT, not `call [imm]`). Some slots match:
-  the shader API's threading query is `vtable+0x23c` on both (`vmt_shader_threading_ok` 143).
-- **The job wait.** Windows waits on the previous job's event with `WaitForSingleObject`; on
-  Linux the same event is tier0's `CThreadEvent`, so the wait is that type's `Wait`, through
-  `libtier0.so`, not a kernel32-style export.
+### materials_layout
 
-So a port needs, in `fixes/`: per-OS layout constants (a struct the signature files fill, as the
-other areas do), a Linux operand table for `EndFrame`, an `os/` TLS accessor for GCC's model and
-the tier0 event wait, then the `materials_*` signatures in `materialsystem.so`, and an in-game
-run on Linux. That is beyond a signature task; #216 stays open for it.
+- **Module:** n/a; `src/fixes/material_system.h` holds `msvc_layout` (Windows, p2boost's values) and `gcc_layout` (Linux, #216).
+- **Function:** every per-build value the ring uses: `CMaterialSystem` offsets, the job, the render-data stacks, the `EndFrame` operands, and `CreateRenderContext`'s slot where the build inlines the queued context's constructor.
+- **Used by:** `src/fixes/queued_frames.cpp`.
+- **Signature (Windows / Linux):** a pointer to the build's layout, set in `signatures_windows.cpp` / `signatures_linux.cpp`.
+- **How found:** Windows: p2boost, unchanged; Linux: "frame_queue_depth on Linux (#216)" below.
+- **Status:** `material_system::complete` checks both layouts at compile time; `tests/test_fixes.cpp` checks the running OS's table carries a complete layout and its OS functions.
+
+### frame_queue_depth on Linux (#216)
+
+The ring runs on Linux through a second layout, `material_system::gcc_layout`, next to the
+Windows `msvc_layout` (both in `src/fixes/material_system.h`; each OS's signature file points
+`materials_layout` at its own). Every Linux value was read in IDA 9 (idalib) on
+`materialsystem.so` (`b3926e4624570bac`, first 16) and `libtier0.so` from the Linux install.
+REA's Ghidra provider reads only PE files on this host, so the evidence is IDA's, by address.
+
+#### The layout
+
+`CMaterialSystem::EndFrame` (`0x4bba0`, the one function with the VPROF name
+`CMaterialSystem::EndFrame`, `0x117971`) was read end to end. Each value is observed there,
+unless a row names another function.
+
+| Value | Linux | Windows |
+|---|---|---|
+| hardware context | `0x22f0` | `0x22f4` |
+| queued contexts, size | `0x2530`, `0x2a0` (also the constructor `0x490f0`'s loop over two) | `0x2534`, `0x2b8` |
+| current context index, thread mode, default mode | `0x2a70`, `0x2a74`, `0x2a78` | `0x2aa4`, `0x2aa8`, `0x2aac` |
+| in end frame, force single threaded, threading allowed | `0x2b7f`, `0x2b80`, `0x2b81` | `0x2bb3`, `0x2bb4`, `0x2bb5` |
+| active job, pending deletions | `0x2b8c`, `0x2b9c` | `0x2bbc`, `0x2bcc` |
+| vtable slots (frame gate 128, frame hook 19, context end-frame hook 221, call queue 225, shader threading 143, AddJob 14, AddRef 0, Release 1) | the same | the same |
+| job | `0x90` bytes, built in place; status at `+0x0c`, waited on while 1, 2 or 4; event `+0x28`; functor `+0x7c` | `0x44` bytes, `CFunctorJob`'s constructor; flags `+0x1c`; event `+0x28` |
+| render-data stacks | `0x20` bytes each at `0x188ee0`, index `0x188ec4`; the third right after them (`+0x40`, `0x188f20`) | `0x28` bytes each, the third right after them (`+0x50`) |
+| `CMemoryStack` | max size `+0x18`, alignment `+0x1c`; no commit size (Init ignores it) | `+0x18`, `+0x1c`, commit `+0x20` |
+
+The third stack has to lie right after the engine's two: while the ring records into it, the
+engine's index is 2, and `LockRenderData` (`0x7c7c0`) finds the stack at `0x188ee0 + index * 0x20`.
+On Windows those bytes are the game-folder buffer; on Linux they are `0x188f20`, the out-of-memory
+warning count (the stack's next pointer), and `0x188f24`-`0x188f3f`, which nothing references. The
+count only changes when an allocation has already failed, which the caller doesn't survive either
+way. A first try at the game-folder buffer (`0x188f40`, `+0x60`) crashed the hidden run in brush
+rendering (`client.so` `0xb65d30`) on the null allocation from stack 2's real slot.
+
+#### How GCC's EndFrame differs, and what the ring does instead
+
+| Windows calls | GCC's EndFrame | The ring on Linux |
+|---|---|---|
+| `CJob::IsFinished` (`op_job_finished`) | reads the status at `+0x0c` (`0x4bcdc`) | the same read (`layout.job_status`, `job_waiting`) |
+| `CJob::WaitForFinish` (`op_job_wait`) | `g_pThreadPool->YieldWait( &job, 1, true, -1 )`, slot 12 (`0x4c6af`) | the same call; `op_thread_pool` is that `mov eax, [g_pThreadPool]` |
+| `CFunctorJob`'s constructor (`op_job_construct`) | `0x316c0( 0x90 )` (`g_pMemAlloc->Alloc`), then the fields, `CThreadEvent::CThreadEvent( job + 0x28, true )` (`0x4c1d2`), vtables `0x11974c` / `0x119774` (`0x4c1da`, `0x4c1e0`), functor at `+0x7c`, `+0x80` = 0 | the same steps: `op_allocate`, `job_fields`, `op_event_construct`, `op_job_vtable(_secondary)` |
+| AddJob on `g_pThreadPool` | AddJob (slot 14) on the material system's own one-thread "MatQueue" pool, which `0x46d00( this )` creates on first use (`0x4c1fa`) | `op_job_pool`, then slot 14 |
+| end and begin marker functors, priority cvar | none | skipped |
+| kernel32 TLS slot | `___tls_get_addr` on the TLS index at GOT `- 0x30`; the GOT is `mov ebx, 0x4bbf5` (relocated) `+ 0x13440b` (`0x4bbf0`) | the dynamic linker's cdecl `__tls_get_addr` on the same index (`op_tls`, `op_tls_got`, `op_tls_index`); install checks the relocated address is the next instruction's |
+| `WaitForSingleObject` on the event's handle | (the worker's wait is the ring's own) | tier0's `CThreadSyncObject::Wait( job + 0x28, -1 )` |
+| the queued context's constructor and Init | inlined | `CreateRenderContext( MATERIAL_QUEUED_CONTEXT )`, slot 118 (`0x47070`): allocates, builds, Inits and begins the queue from the hardware context; the ring begins it again from the recording context before using it. On remove, the context's Shutdown, then `g_pMemAlloc->Free` (slot 2) |
+
+`materialsystem.so` has text relocations (`DT_TEXTREL`), so each operand read at run time is
+the resolved address, as on Windows: `call ThreadInMainThread` (`0x4bbac`) reaches tier0 directly,
+and `mov eax, [g_VProfCurrentProfile + 0x100c]` (`0x4bbe0`) is the profiler's enabled flag
+itself. Each operand's opcode byte is checked at install, every code target must lie in
+`materialsystem.so` (the event constructor and `ThreadInMainThread` in `libtier0.so`), and
+`material_system::complete` checks at compile time that each layout has every operand its build
+reads. The tier0 exports are `ThreadInMainThread`, `_ZN17CThreadSyncObject4WaitEj`,
+`_ZN12CThreadEventC1Eb` and `g_pMemAlloc` (`readelf --dyn-syms` on `libtier0.so`).
+
+Linux `EndFrame` operand offsets (opcode byte before each): `ThreadInMainThread` `+0x0d` (`e8`),
+VProf `+0x41` (`a1`), TLS `+0x51` (`bb`), `+0x57` (`c3`), `+0x5e` (`1d`), mat_queue_mode `+0x8b`
+(`a1`), shader API `+0x9e` (`a1`), EndQueue `+0x1d0` (`e8`), BeginQueue `+0x56b` (`e8`), the
+replay `0x42380` `+0x5c2` (`10`, the functor's `mov [eax+10h], imm`), allocator `+0x5db` (`e8`),
+event constructor `+0x633` (`e8`), job vtables `+0x63c` (`00`) and `+0x643` (`04`), job pool
+`+0x65b` (`e8`), Shutdown `+0x83a` (`e8`), `g_pThreadPool` `+0xb10` (`a1`).
+
+**Risks:** the job is built field by field as this build's `EndFrame` does. A game update that
+moves `EndFrame`'s code fails the signature or an operand check and leaves the row off, but a
+`CJob` whose fields change while that code keeps its shape would not be caught. A Linux check with a GPU
+is still owed: the hidden WSL copy renders in software at a few frames a second. There, in queued
+mode on `sp_a1_intro3`, the ring ran 331 frames, a save drained it, depth 1 and back to 2 worked
+and the level unloaded without a crash.

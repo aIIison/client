@@ -120,6 +120,7 @@ namespace p2sr::game {
 			signatures.surface_paint_flags                 = 0x102dc;
 			signatures.materials_allocating_render_targets = 0x2bac;
 
+			signatures.materials_layout              = &material_system::msvc_layout;
 			signatures.materials_end_frame           = "55 8B EC 83 EC 0C 56 8B F1 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 90 00 02 00 00 8B CE FF D2 84 C0 0F 84";
 			signatures.materials_begin_frame         = "55 8B EC 83 EC 0C 57 8B F9 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 07 8B 90 00 02 00 00 8B CF FF D2 84 C0 0F 85";
 			signatures.materials_queued_context_ctor = "56 57 8B F1 E8 ? ? ? ? 8D 8E F0 01 00 00 C7 06 ? ? ? ? C7 46 04 ? ? ? ? E8 ? ? ? ? 0F 57 C0 33 FF F3 0F 11 86 50 02 00 00";
