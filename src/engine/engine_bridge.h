@@ -8,6 +8,7 @@
 #include "console_commands.h"
 #include "coop_logic.h"
 #include "demo_player.h"
+#include "demo_recorder_data.h"
 #include "detour.h"
 #include "events.h"
 #include "frame_metrics.h"
@@ -201,6 +202,13 @@ namespace p2sr {
 		// demo_player.h); null before the engine is there, after the hooks
 		// are out, or when it isn't known on this OS (p2sr_status says why).
 		// game thread only.
+		// the recorder's custom data and the variables a demo is recorded
+		// with, for the demo stamps (#583); null before the engine is there,
+		// after the hooks came out, or where the recorder's slot isn't known.
+		DemoRecorderData* demo_recorder_data( ) noexcept {
+			return m_demo_recorder_data.installed( ) && !m_hooks_removed ? &m_demo_recorder_data : nullptr;
+		}
+
 		DemoPlayer* demo_player( ) noexcept {
 			return m_demo_player.installed( ) && !m_hooks_removed ? &m_demo_player : nullptr;
 		}
@@ -577,6 +585,7 @@ namespace p2sr {
 		con_var_t*               m_side_speed{ };
 		void*                    m_demo_recorder{ };
 		DemoPlayer               m_demo_player;
+		DemoRecorderData         m_demo_recorder_data;
 		sdk::IFileSystem*        m_file_system{ };
 		char                     m_demo_folder[ 260 ]{ };       // the search path start_recording added
 		char                     m_savestate_folder[ 260 ]{ };  // the search paths redirect_saves added

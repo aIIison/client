@@ -19,10 +19,6 @@ namespace p2sr::modpacks {
 		std::uint32_t m_offset{ };  // in archive 0, for the writer
 	};
 
-	// the CRC-32 every VPK entry carries (the zlib one); continue a running
-	// one by passing it back as crc.
-	std::uint32_t crc32( const void* data, std::size_t size, std::uint32_t crc = 0 ) noexcept;
-
 	// the files a directory file's bytes list, paths in lowercase with '/'.
 	// false for anything that isn't a version 1 or 2 VPK directory or runs
 	// past its end; files then holds what was read before.

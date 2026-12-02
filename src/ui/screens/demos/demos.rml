@@ -113,6 +113,14 @@
 			gap: 28dp;
 		}
 
+		.verification {
+			gap: 6dp;
+		}
+
+		.verdict {
+			text-align: right;
+		}
+
 		.note {
 			font-size: 13dp;
 			color: #B4B9C1;
@@ -209,6 +217,15 @@
 				<div class="stat small"><div class="stat-label">Time</div><div class="stat-value">{{ time }}</div></div>
 				<div class="stat small"><div class="stat-label">Recorded (UTC)</div><div class="stat-value">{{ date }}</div></div>
 				<div class="stat small"><div class="stat-label">Size</div><div class="stat-value" data-class-behind="missing">{{ file_size }}</div></div>
+			</div>
+
+			<div class="column verification swap" data-class-hidden="missing">
+				<span class="eyebrow">Verification</span>
+				<div class="stat-line"><span>Checksum</span><span class="body-s text verdict" data-class-ahead="stamp_verdict == 2" data-class-behind="stamp_verdict == 3">{{ stamp_checksum }}</span></div>
+				<div class="stat-line"><span>Client</span><span class="body-s text verdict">{{ stamp_client }}</span></div>
+				<div class="stat-line"><span>Settings</span><span class="body-s text verdict">{{ stamp_settings }}</span></div>
+				<div class="stat-line"><span>Game files</span><span class="body-s text verdict">{{ stamp_files }}</span></div>
+				<div class="stat-line"><span>Timer</span><span class="body-s text verdict">{{ stamp_timer }}</span></div>
 			</div>
 
 			<span class="note warning" data-if="missing">The file isn't in the demos folder any more. Delete removes it from this list.</span>

@@ -3,6 +3,7 @@
 #include "console.h"
 #include "screen_input.h"
 #include "shell.h"
+#include "demos/stamp_summary.h"
 #include "text.h"
 #include "ui_backend.h"
 
@@ -10,6 +11,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <string>
 
 namespace p2sr {
@@ -111,6 +113,31 @@ namespace p2sr {
 		client.m_engine.add_command( "p2sr_demos_play", "Play a recorded demo through the Demos screen: p2sr_demos_play <file>.", []( const sdk::CCommand& command ) {
 			const char* file = command.Arg( 1 );
 			console_print( g_client.m_demos_screen.play_file( file ) ? "[p2sr] demos screen: playing %s\n" : "[p2sr] demos screen: %s couldn't play\n", file );
+		} );
+		// p2sr_demo_verify <file>: a demo's verification stamps (#583), for
+		// development and the game tests; players see the summary on the
+		// Demos screen. a path that isn't absolute is in the demos folder.
+		client.m_engine.add_command( "p2sr_demo_verify", "Check a demo's checksum and print its verification data: p2sr_demo_verify <file>.", []( const sdk::CCommand& command ) {
+			const char* file = command.Arg( 1 );
+			if( !file[ 0 ] ) {
+				console_print( "[p2sr] usage: p2sr_demo_verify <file>\n" );
+				return;
+			}
+
+			const std::filesystem::path given = std::filesystem::u8path( file );
+			const std::string           path  = given.is_absolute( ) ? given.u8string( ) : ( std::filesystem::u8path( g_client.m_demo_folder ) / given ).u8string( );
+			demos::stamp::report_t      report;
+			if( !demos::stamp::read_file( path, report ) && !report.m_demo && report.m_checksum == demos::stamp::checksum_t::missing ) {
+				console_print( "[p2sr] demo verify: %s couldn't be read as a demo\n", path.c_str( ) );
+				return;
+			}
+			console_print( "[p2sr] demo verify: %s\n", path.c_str( ) );
+			demos::print_report(
+			    report,
+			    []( void*, const char* line ) {
+				    console_print( "[p2sr]   %s\n", line );
+			    },
+			    nullptr );
 		} );
 		// p2sr_playback <control> [value] and p2sr_cm_watch_latest: the
 		// playback controls and the CM browser's watch flow, for the game

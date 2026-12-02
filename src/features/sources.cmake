@@ -4,10 +4,13 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/attempts/attempts.cpp
   src/features/demos/demo_commands.cpp
   src/features/demos/demo_positions.cpp
+  src/features/demos/demo_stamps.cpp
   src/features/demos/demo_start.cpp
   src/features/demos/demos.cpp
   src/features/demos/engine_demo_player.cpp
   src/features/demos/engine_demo_recorder.cpp
+  src/features/demos/stamp_format.cpp
+  src/features/demos/stamp_summary.cpp
   src/features/demos/watched_run.cpp
   src/features/ghost/ghost.cpp
   src/features/ghost/ghost_format.cpp

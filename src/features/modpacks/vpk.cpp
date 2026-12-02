@@ -2,7 +2,6 @@
 
 #include "text.h"
 
-#include <array>
 #include <cstring>
 #include <map>
 
@@ -16,17 +15,6 @@ namespace p2sr::modpacks {
 		constexpr std::uint16_t entry_terminator{ 0xffff };
 		// a tree part that is empty (no folder, no extension) is a space.
 		constexpr const char* empty_part{ " " };
-
-		std::array< std::uint32_t, 256 > make_crc_table( ) noexcept {
-			std::array< std::uint32_t, 256 > table{ };
-			for( std::uint32_t index = 0; index < 256; ++index ) {
-				std::uint32_t value = index;
-				for( int bit = 0; bit < 8; ++bit )
-					value = ( value & 1 ) ? ( value >> 1 ) ^ 0xedb88320u : value >> 1;
-				table[ index ] = value;
-			}
-			return table;
-		}
 
 		template < typename value_t >
 		bool read_value( const std::string& bytes, std::size_t& at, value_t& value ) noexcept {
@@ -66,16 +54,6 @@ namespace p2sr::modpacks {
 				letter = lowercase( letter );
 			return text;
 		}
-	}
-
-	std::uint32_t crc32( const void* data, std::size_t size, std::uint32_t crc ) noexcept {
-		static const std::array< std::uint32_t, 256 > table = make_crc_table( );
-		const auto*                                   bytes = static_cast< const unsigned char* >( data );
-		crc                                                 = ~crc;
-		for( std::size_t index = 0; index < size; ++index )
-			crc = table[ ( crc ^ bytes[ index ] ) & 0xff ] ^ ( crc >> 8 );
-
-		return ~crc;
 	}
 
 	bool read_vpk_directory( const std::string& bytes, std::vector< vpk_file_t >& files ) {

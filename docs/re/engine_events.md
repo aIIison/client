@@ -262,6 +262,34 @@ minute each. "Verified in game" below means the run printed the event or state d
   the search path the same start failed with the open error above.
 - **Confidence:** observed. **Status:** verified in game (Windows).
 
+### Recorder slot 14 `RecordCustomData` (#583)
+
+- **Module:** `engine.dll`.
+- **Function:** `IEngineClient::RecordDemoCustomData`, `0x1007c080` (RVA `0x7c080`), the one
+  user of the message `"IEngineClient::RecordDemoCustomData(): Not recording a demo.
+"`
+  (`0x10355d50`). It loads the recorder from the global `0x1050031c`, calls its slot 4
+  (`[vt+0x10]`, `IsRecording`) and prints the message when that is false. It then binary-searches
+  the registered callback table (`0x10500cc4`, count at `0x10500cd0`) for the callback's name and
+  calls the recorder's slot 14 (`[vt+0x38]`) as `RecordCustomData( int index, const void* data,
+  int size )`, a `thiscall` with three arguments.
+- **Used by:** `DemoRecorderData` (`engine/demo_recorder_data.*`), the demo verification
+  stamps (#583). The client calls the slot itself with index 0, the callback every Portal 2
+  build registers first (the radial menu's mouse callback), so a stock game reads past it like
+  any other custom data entry. It hooks the slot too, to keep the last 8-byte cursor the game
+  itself recorded: each stamp starts with that cursor, so stock playback of a stamp only
+  repeats the last cursor. The stamps are written only between the full update (sign-on state
+  6, slot 3 above) and `StopRecording`.
+- **Signature (Windows):** n/a, a vtable slot (`demo_recorder_record_custom_data_slot = 14`).
+- **Signature (Linux):** none yet, #587. The other recorder slots match Windows, so 14 is
+  expected, but it was not checked: 0 leaves the stamps off and `p2sr_status` says why.
+- **Matches:** n/a.
+- **How found:** REA on the copy of `engine.dll`: the string search for "RecordDemoCustomData",
+  its one xref, the containing procedure and its assembly (the `IsRecording` call, the table
+  search and the `call [edx+0x38]` with three pushes).
+- **Confidence:** observed (static). **Status:** see "In the game" for the run that recorded
+  and read back a stamped demo.
+
 ## Windows: the server
 
 ### `server_module`, `ServerGameDLL005` slot 4, `PlayerInfoManager002` slot 1

@@ -101,6 +101,13 @@ Content mods are always fine. A native mod turns the badge to "Run · unverified
 verifiers approve it later. A mod that declares itself practice only is off in Run mode. See [Mods
 and modpacks](mods.md).
 
+## Demos carry the proof
+
+Every recorded demo holds verification data: a checksum, the client's version and mode, the run
+badge's status, the settings and their changes, game file checksums and the timer's events. It
+uses SourceAutoRecord's layout, so verifiers check it with the tools they already have. The
+Demos screen shows it for each demo ([Demos](demos.md#verification)).
+
 ## Runs follow the speedrun rules
 
 Run mode allows what the main game's speedrun rules allow, no more:

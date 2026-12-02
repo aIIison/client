@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 // whole-file reads and writes for the client's own files. paths are UTF-8 on
@@ -19,6 +20,14 @@ namespace p2sr {
 	// replaces the file through a temporary and a rename, so a crash mid-write
 	// leaves the old file whole.
 	bool write_file( const std::string& path, const std::string& text );
+
+	// the CRC-32 of zlib, VPK entries and SourceAutoRecord's demo checksums;
+	// continue a running one by passing it back as crc.
+	std::uint32_t crc32( const void* data, std::size_t size, std::uint32_t crc = 0 ) noexcept;
+
+	// the CRC-32 of a file's first size bytes (all of it when size is larger),
+	// read in pieces; false when it can't be opened or read.
+	bool file_crc32( const std::string& path, std::uint32_t& crc, std::uint64_t size = UINT64_MAX );
 
 	// renames a file the client can't use to <path>.corrupt-<unix time>[-n],
 	// so the user keeps it while a fresh one starts. the new path, or empty
