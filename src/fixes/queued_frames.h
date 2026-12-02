@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "detour.h"
 #include "hook.h"
+#include "material_system.h"
 #include "portal2_context.h"
 
 #include <array>
@@ -82,18 +83,27 @@ namespace p2sr {
 		using job_construct_fn_t  = void*(P2SR_THISCALL*)( void*, void*, const char* );
 		using thread_execute_fn_t = void( P2SR_THISCALL* )( void*, void* );
 		using in_main_thread_fn_t = bool( P2SR_CDECL* )( );
+		// GCC's build: tier0's CThreadEvent( manual reset ) and
+		// CThreadSyncObject::Wait( timeout ), and the material system's
+		// getter of its own job pool.
+		using event_construct_fn_t = void( P2SR_THISCALL* )( void*, bool );
+		using event_wait_fn_t      = bool( P2SR_THISCALL* )( void*, std::uint32_t );
+		using job_pool_fn_t        = void*(P2SR_THISCALL*)( void* );
 
 		// the OS's thread-local slot and wait functions the engine itself uses
-		// (fixes_signatures_t::thread_module).
+		// (fixes_signatures_t::thread_module): kernel32's TLS slot by index
+		// and its wait on Windows, the ELF thread-local address on Linux.
 		using tls_get_value_fn_t   = void*(P2SR_STDCALL*)( std::uint32_t );
 		using tls_set_value_fn_t   = int( P2SR_STDCALL* )( std::uint32_t, void* );
 		using wait_for_object_fn_t = std::uint32_t( P2SR_STDCALL* )( void*, std::uint32_t );
+		using tls_address_fn_t     = void**(P2SR_CDECL*)( void* );
 
 		static void P2SR_THISCALL_HOOK EndFrame( void* self P2SR_EDX );
 		static void P2SR_THISCALL_HOOK BeginFrame( void* self P2SR_EDX, float frame_time );
 		static void P2SR_THISCALL_HOOK ForceSingleThreaded( void* self P2SR_EDX );
 
 		bool  fast_path_allowed( void* self ) const noexcept;
+		void* tls_context( ) const noexcept;
 		void* recording_context( void* self ) const noexcept;
 		void  set_recording_context( void* context ) noexcept;
 		bool  ensure_private_context( void* self );
@@ -101,7 +111,12 @@ namespace p2sr {
 		void* render_data_stack( std::size_t index ) const noexcept;
 		void  drain( void* self );
 		void  release_job( void*& job ) noexcept;
-		void* create_job( void* self, void* context, void* previous );
+		void* create_job( void* context, void* previous );
+		void* build_job( void* functor ) noexcept;
+		void  add_job( void* self, void* job );
+		bool  job_finished( void* job ) const noexcept;
+		void  wait_job( void* job ) const;
+		void  wait_job_event( void* job ) const;
 		void  run_ring( void* self );
 
 		static QueuedFrames* m_instance;
@@ -113,14 +128,19 @@ namespace p2sr {
 		VmtHook m_begin_frame;
 		Detour  m_force_single;
 		void*   m_materials{ };
+		// the build's layout (fixes_signatures_t::materials_layout).
+		const material_system::layout_t* m_layout{ };
 
 		// everything below is read from CMaterialSystem::EndFrame's own body.
 		in_main_thread_fn_t  m_in_main_thread{ };
 		tls_get_value_fn_t   m_tls_get_value{ };
 		tls_set_value_fn_t   m_tls_set_value{ };
 		wait_for_object_fn_t m_wait_for_object{ };
-		void**               m_vprof{ };
+		tls_address_fn_t     m_tls_address{ };
+		event_wait_fn_t      m_event_wait{ };
+		const int*           m_vprof_enabled{ };
 		std::uint32_t        m_tls_index{ };
+		void*                m_tls_index_entry{ };
 		void**               m_queue_mode_cvar{ };
 		void**               m_shader_api{ };
 		job_finished_fn_t    m_job_finished{ };
@@ -138,6 +158,12 @@ namespace p2sr {
 		context_init_fn_t    m_context_init{ };
 		context_shut_fn_t    m_context_shutdown{ };
 		context_ctor_fn_t    m_context_construct{ };
+		event_construct_fn_t m_event_construct{ };
+		job_pool_fn_t        m_job_pool{ };
+		void*                m_job_vtable{ };
+		void*                m_job_vtable_secondary{ };
+		// tier0's g_pMemAlloc, which frees GCC's private context.
+		void*** m_mem_alloc{ };
 
 		// the engine double-buffers the render data its queued calls point
 		// into (bone matrices, decals) in two static CMemoryStacks indexed by

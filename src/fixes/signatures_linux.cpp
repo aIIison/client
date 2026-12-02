@@ -136,6 +136,30 @@ namespace p2sr::game {
 			signatures.current_view_id_store  = "0F B6 05 ? ? ? ? C3 8D B4 26 00 00 00 00 90 A1 ? ? ? ? C3";
 			signatures.xref_current_view_id   = 17;
 
+			// queued frames (#216, materialsystem.so): GCC's EndFrame,
+			// BeginFrame and ForceSingleThreaded; the render-data allocator,
+			// which reads the stack index ( mov esi, [index] ) and the stacks
+			// ( lea ecx, [eax + stacks] ); CMemoryStack's Init and Term. GCC
+			// inlines the queued context's constructor, so the layout names
+			// CreateRenderContext's slot instead. relocated operands are
+			// wildcards. ForceSingleThreaded's push edi; push esi; push ebx;
+			// sub esp, 10h are 6 bytes, none relative.
+			signatures.materials_layout                         = &material_system::gcc_layout;
+			signatures.materials_end_frame                      = "55 89 E5 57 56 53 83 EC 2C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0";
+			signatures.materials_begin_frame                    = "55 89 E5 57 56 53 83 EC 1C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0";
+			signatures.materials_lock_render_data               = "55 57 56 53 83 EC 0C 8B 35 ? ? ? ? 8B 54 24 24 8B 6C 24 20 89 F0 C1 E0 05 8D 88 ? ? ? ? 8B B8 ? ? ? ? 8B 59 1C";
+			signatures.materials_memory_stack_init              = "55 57 56 53 83 EC 14 8B 74 24 28 8B 5C 24 3C 8B 44 24 30 C6 46 11 00 89 46 18 8D 43 03 83 E0 FC 89 46 1C";
+			signatures.materials_memory_stack_term              = "53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B 43 04 72 ? 8B 15 ? ? ? ? 83 EC 08 83 E0 FC 8B 0A FF 70 FC 52 FF 51 08 C7 43 0C 00 00 00 00";
+			signatures.materials_force_single_threaded          = "57 56 53 83 EC 10 8B 74 24 20 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 40 38 3D ? ? ? ? 0F 85 ? ? ? ? 8B 86 74 2A 00 00";
+			signatures.materials_force_single_threaded_prologue = 6;
+
+			// the render context's ELF TLS slot through the dynamic linker, and
+			// tier0's event wait and allocator.
+			signatures.thread_module      = "ld-linux.so.2";
+			signatures.tls_address_export = "__tls_get_addr";
+			signatures.event_wait_export  = "_ZN17CThreadSyncObject4WaitEj";
+			signatures.mem_alloc_export   = "g_pMemAlloc";
+
 			// hold_fov (#232, docs/re/fov.md): client.so keeps the layout
 			// update as one function, so there is no second copy. three lazy
 			// ConVarRefs are built in it; the one named "cl_fov" is used. the
@@ -214,8 +238,7 @@ namespace p2sr::game {
 			signatures.xref_split_view_local_mask     = 19;
 			signatures.xref_split_view_remote_players = 28;
 
-			// not ported (docs/re/fixes.md, "Linux"): frame_queue_depth
-			// (#216). shadow_depth_reuse and
+			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache. vgui_screen_fps
 			// is unavailable on every OS for now; xinput_throttle doesn't apply
 			// (no XInput).

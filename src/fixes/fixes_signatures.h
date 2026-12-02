@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game_profile.h"
+#include "material_system.h"
 
 #include <cstddef>
 
@@ -175,15 +176,19 @@ namespace p2sr::game {
 		std::ptrdiff_t materials_allocating_render_targets{ };
 
 		// queued frames: CMaterialSystem's EndFrame and BeginFrame, the queued
-		// render context's constructor, LockRenderData, and CMemoryStack's
-		// Init and Term. the layout constants next to them are in
+		// render context's constructor (null where the build inlines it, and
+		// the layout names CreateRenderContext's slot instead), the function
+		// holding the render-data stack index and stacks (LockRenderData on
+		// Windows, the render-data allocator on Linux), and CMemoryStack's
+		// Init and Term. materials_layout is the build's layout, from
 		// fixes/material_system.h.
-		const char* materials_end_frame{ };
-		const char* materials_begin_frame{ };
-		const char* materials_queued_context_ctor{ };
-		const char* materials_lock_render_data{ };
-		const char* materials_memory_stack_init{ };
-		const char* materials_memory_stack_term{ };
+		const material_system::layout_t* materials_layout{ };
+		const char*                      materials_end_frame{ };
+		const char*                      materials_begin_frame{ };
+		const char*                      materials_queued_context_ctor{ };
+		const char*                      materials_lock_render_data{ };
+		const char*                      materials_memory_stack_init{ };
+		const char*                      materials_memory_stack_term{ };
 
 		// CMaterialSystem::ForceSingleThreaded, which a save, a load or a
 		// config change calls outside EndFrame; queued frames detours it to
@@ -196,10 +201,19 @@ namespace p2sr::game {
 		// the way EndFrame does, and waits on a job's completion event. these
 		// name the OS module and its exports for that, so the fix calls the
 		// same functions the engine does without OS code in fixes/.
+		// Windows: kernel32's TlsGetValue, TlsSetValue and WaitForSingleObject.
+		// Linux: the dynamic linker's __tls_get_addr (tls_address_export),
+		// which gives the slot's address on this thread, and tier0's
+		// CThreadSyncObject::Wait (event_wait_export) and g_pMemAlloc
+		// (mem_alloc_export), which frees the private context
+		// CreateRenderContext allocated.
 		const char* thread_module{ };
 		const char* tls_get_value_export{ };
 		const char* tls_set_value_export{ };
 		const char* wait_for_object_export{ };
+		const char* tls_address_export{ };
+		const char* event_wait_export{ };
+		const char* mem_alloc_export{ };
 
 		// hold_fov (#210, docs/re/fov.md): the client's split-screen layout
 		// update writes the split-screen config's FOV (90 outside split
