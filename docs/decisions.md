@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · Each event takes up to 64 listeners (contract #539 approved)
+**Decision:** the frame event had filled its 32 listener slots, so one more listener silently
+left another out (the game test runner, in #530's first version). The maintainer approved
+doubling the table instead of making each new feature squeeze into an existing listener.
+**Means:** [#539](https://github.com/aIIison/client/issues/539): `Events::max_listeners` in
+`core/events.h` is 64. Dispatch walks only the slots in use, so nothing changes per frame;
+the fixed table grows by a few KB. docs/contracts.md says so.
+
 ### 2026-12-02 · maintainer · A challenge mode demo shows the CM timer like a live run
 **Decision:** watching a challenge mode demo should show the challenge mode HUD as it looked
 during the run: the time, the splits as the demo reaches them, and the chosen comparison with its
