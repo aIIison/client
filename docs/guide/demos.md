@@ -46,6 +46,24 @@ moment, and the playback bar and the timer appear once it's done. Coop demos pla
 Nothing is needed from you: it happens for every demo you watch through the client, and the game's
 own settings are back as they were afterwards.
 
+## Commands in demos
+
+A demo keeps the console commands its recording ran and runs them again as it plays, so someone
+else's demo could load their config, rebind your keys or change your sensitivity. The client stops
+that. In *Settings > Client > Demos*:
+
+- **Block demo commands**: **The list** (the default) blocks the commands on the list below, **All
+  commands** blocks every one, **Off** lets them all run. A demo's movement and other key commands
+  (`+jump`, `-forward`...) and the few commands coop timing needs always run.
+- **Blocked demo commands**: the list, separated by commas. An entry blocks every command whose name
+  starts with it, so `m_` covers every mouse setting. It starts with: `exec`, `bind`, `unbind`,
+  `alias`, `host_writeconfig`, `p2sr_`, `sensitivity`, `m_`, `joy_`, `cl_fov`, `fov_desired`,
+  `volume`, `snd_musicvolume`, `fps_max`, `connect`, `disconnect`, `quit`, `exit`, `toggleconsole`,
+  `showconsole`, `con_enable` and `sv_cheats`. **Reset** brings it back.
+
+This works for every demo, also ones the game plays itself, and only while a demo plays, so it's
+fine during runs. On Linux it isn't there yet: it comes with the aligned start.
+
 ## The timer while you watch
 
 A challenge mode demo shows the challenge mode HUD the way the run looked live: the timer counts
