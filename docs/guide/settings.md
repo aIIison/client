@@ -125,12 +125,14 @@ your gun has gone missing, the client brings it back as the game itself would, e
 | **Check for updates** | Once a day, asks whether a newer P2SR Client is out and says so in a short message and under **About**. Nothing is downloaded or installed. Takes effect at the next start |
 
 ### Fixes
-A fix for the game's server, from SourceAutoRecord. It is off by default and not yet approved for
-runs: while it is on, the run badge says "fixes not verified".
+Both rows are off by default. **Prevent EHM** is a fix for the game's server, from
+SourceAutoRecord, and not yet approved for runs: while it is on, the run badge says "fixes not
+verified". **Don't sleep when unfocused** is allowed in runs.
 
 | Row | What it does |
 |---|---|
 | **Prevent EHM** | Keeps every entity slot's serial off 16384, so entity handle misinterpretation (EHM) can't happen |
+| **Don't sleep when unfocused** | When the game window isn't the one you're using, the game normally pauses a little every frame to save power, which slows it down. With this on it keeps running at full speed in the background. Windows only for now |
 
 Two more server fixes from SourceAutoRecord are always on, allowed in runs, and have no row:
 - When you host coop (you play blue, Atlas), dynamic props, their bone followers and portal bumpers

@@ -115,6 +115,8 @@ namespace p2sr {
 		keep_steam_logon,
 		prevent_ehm,
 		custom_ehm,
+		// no CPU yield while the game window isn't focused (#563, appended row)
+		no_focus_sleep,
 
 		count
 	};
@@ -189,6 +191,7 @@ namespace p2sr {
 	    { "keep_steam_logon", 1, 1, "keep a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon", run_status_t::allowed, feature_group_t::client },
 	    { "prevent_ehm", 0, 1, "never let an entity slot's serial number reach 16384, so entity handle misinterpretation (EHM) can't happen", run_status_t::pending_approval, feature_group_t::client },
 	    { "custom_ehm", 1, 1, "set an entity slot's serial number the next time its entity is removed (the Set slot serial key), to set up entity handle misinterpretation (EHM) on purpose", run_status_t::practice_only, feature_group_t::practice },
+	    { "no_focus_sleep", 0, 1, "keep the game running at full speed while its window isn't focused, instead of pausing a little every frame to save power", run_status_t::allowed, feature_group_t::client },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

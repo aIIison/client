@@ -222,6 +222,9 @@ namespace p2sr::game {
 			//
 			// send_heavy_entities, keep_steam_logon, prevent_ehm and custom_ehm
 			// (#547) wait for #556.
+			//
+			// no_focus_sleep (#563) has no SleepUntilInput slot here yet
+			// (#565); it stays unavailable.
 			return signatures;
 		}
 

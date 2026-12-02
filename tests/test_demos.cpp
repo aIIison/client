@@ -1,10 +1,12 @@
 #include "boards/board_runs.h"
+#include "demos/demo_commands.h"
 #include "demos/demo_positions.h"
 #include "demos/demo_start.h"
 #include "demos/demos.h"
 #include "demos/watched_run.h"
 #include "config.h"
 #include "events.h"
+#include "settings/settings_model.h"
 #include "store.h"
 #include "test_demo_files.h"
 #include "test_support.h"
@@ -824,6 +826,90 @@ namespace p2sr::tests {
 			return aligned && stopped && replaced && pairless && removed;
 		}
 
+		// #548: which of a demo's commands are blocked. names match without
+		// case, an entry matches every name it starts; input commands and
+		// coop timing's always run; off blocks nothing and all everything else.
+		bool test_command_matching( ) {
+			using mode_t                             = demos::command_block_t;
+			const std::vector< std::string > list    = demos::parse_command_list( demos::default_blocked_commands );
+			const auto                       blocked = [ & ]( mode_t mode, const char* statement ) {
+                return demos::command_blocked( mode, list, statement );
+			};
+
+			const bool prefixes = blocked( mode_t::list, "exec autoexec" ) && blocked( mode_t::list, "  BIND mouse1 +attack" ) && blocked( mode_t::list, "bindtoggle x" ) &&
+			                      blocked( mode_t::list, "unbindall" ) && blocked( mode_t::list, "m_yaw 0.022" ) && blocked( mode_t::list, "sensitivity 2" ) &&
+			                      blocked( mode_t::list, "p2sr_feature hud 0" ) && blocked( mode_t::list, "sv_cheats 1" ) && blocked( mode_t::list, "disconnect" ) &&
+			                      !blocked( mode_t::list, "echo hi" ) && !blocked( mode_t::list, "say exec" ) && !blocked( mode_t::list, "mat_fullbright 1" ) &&
+			                      !blocked( mode_t::list, "ex" ) && !blocked( mode_t::list, "" ) && !blocked( mode_t::list, "   " );
+
+			// the default list never blocks input, nor does "all" or a list
+			// that names it.
+			const std::vector< std::string > named = demos::parse_command_list( "+jump, -jump +forward" );
+			bool                             input = named.empty( ) && demos::input_command( "+forward" ) && demos::input_command( " -jump 32" ) && !demos::input_command( "-" ) &&
+			             !demos::input_command( "forward" );
+			for( const char* command : { "+forward", "-forward", "+jump", "-jump", "+attack 107", "-duck", "+use" } )
+				input = input && !blocked( mode_t::list, command ) && !blocked( mode_t::all, command );
+
+			bool kept = true;
+			for( const char* command : demos::kept_commands )
+				kept = kept && !blocked( mode_t::all, command ) && !demos::command_blocked( mode_t::list, { "playvideo", "stop_", "ss_" }, command );
+			kept = kept && blocked( mode_t::all, "playvideo intro" );
+
+			const bool modes = !blocked( mode_t::off, "exec autoexec" ) && blocked( mode_t::all, "echo hi" ) && blocked( mode_t::all, "mat_fullbright 1" ) &&
+			                   !demos::command_blocked( mode_t::list, { }, "exec autoexec" );
+
+			// a line is filtered statement by statement; a ';' in quotes doesn't split it.
+			char       out[ 64 ]{ };
+			const bool lines = demos::filter_command_line( mode_t::list, list, "echo a; exec x;+jump", out, sizeof( out ) ) == 1 && std::strcmp( out, "echo a;+jump" ) == 0 &&
+			                   demos::filter_command_line( mode_t::list, list, "echo \"a; exec x\"", out, sizeof( out ) ) == 0 &&
+			                   demos::filter_command_line( mode_t::list, list, "exec x; bind k y", out, sizeof( out ) ) == 2 && out[ 0 ] == '\0' &&
+			                   demos::filter_command_line( mode_t::off, list, "exec x", out, sizeof( out ) ) == 0 &&
+			                   demos::filter_command_line( mode_t::all, list, "echo a; ss_force_primary_fullscreen 0", out, sizeof( out ) ) == 1 &&
+			                   std::strcmp( out, " ss_force_primary_fullscreen 0" ) == 0 && demos::filter_command_line( mode_t::list, list, "exec x; echo aaaaaaaaaa", out, 8 ) == 2 && out[ 0 ] == '\0';
+
+			if( !( prefixes && input && kept && modes && lines ) )
+				std::printf( "  prefixes=%d input=%d kept=%d modes=%d lines=%d out=%s\n", prefixes, input, kept, modes, lines, out );
+			return prefixes && input && kept && modes && lines;
+		}
+
+		// #548: the Demos section's two settings, on with the default list,
+		// and edits through the settings screen's model that the block follows.
+		bool test_command_settings( ) {
+			Config              config;
+			demos::CommandBlock block;
+			const bool          installed = block.install( config ) && block.mode( ) == demos::command_block_t::list &&
+			                       block.list( ) == demos::parse_command_list( demos::default_blocked_commands ) && !block.list( ).empty( );
+			const setting_id_t      mode = config.find( demos::CommandBlock::mode_setting );
+			const setting_id_t      list = config.find( demos::CommandBlock::list_setting );
+			settings::SettingsModel model( config );
+
+			const char* exec       = "exec autoexec";
+			const bool  default_on = block.filter( exec )[ 0 ] == '\0' && block.filter( "echo hi" ) == std::string_view( "echo hi" );
+
+			// the player edits the list: an entry added, one taken out.
+			const bool edited = model.set_value( list, "Echo, bind  ,+jump" ) && block.list( ) == std::vector< std::string >{ "echo", "bind" } &&
+			                    block.filter( exec ) == exec && block.filter( "echo hi" )[ 0 ] == '\0' && block.filter( "+jump" ) == std::string_view( "+jump" );
+			// a long list shows whole in its row.
+			model.rebuild( );
+			bool shown = false;
+			for( std::size_t row = 0; row < *model.row_count( ); ++row )
+				shown = shown || ( model.rows( )[ row ].m_id == static_cast< std::int32_t >( list ) && std::strcmp( model.rows( )[ row ].m_value, "Echo, bind  ,+jump" ) == 0 );
+			const bool reset = model.reset( list ) && block.list( ) == demos::parse_command_list( demos::default_blocked_commands );
+			const bool modes = model.choose( mode, 2 ) && block.mode( ) == demos::command_block_t::all && block.filter( "echo hi" )[ 0 ] == '\0' && model.choose( mode, 0 ) &&
+			                   block.mode( ) == demos::command_block_t::off && block.filter( exec ) == exec;
+			block.remove( );
+			const bool removed = block.mode( ) == demos::command_block_t::off && block.filter( exec ) == exec;
+
+			// a client started again finds its settings and their values.
+			demos::CommandBlock again;
+			const bool          kept = again.install( config ) && again.mode( ) == demos::command_block_t::off;
+
+			if( !( installed && default_on && edited && shown && reset && modes && removed && kept ) )
+				std::printf( "  installed=%d default_on=%d edited=%d shown=%d reset=%d modes=%d removed=%d kept=%d\n", installed, default_on, edited, shown, reset, modes,
+				             removed, kept );
+			return installed && default_on && edited && shown && reset && modes && removed && kept;
+		}
+
 		constexpr test_t tests[]{
 		    { "demos header", test_header },
 		    { "demos names", test_names },
@@ -842,6 +928,8 @@ namespace p2sr::tests {
 		    { "demos start fix stop", test_start_fix_stop },
 		    { "demos start fix seek", test_start_fix_seek },
 		    { "demos start", test_demo_start },
+		    { "demos command matching", test_command_matching },
+		    { "demos command settings", test_command_settings },
 		};
 	}
 

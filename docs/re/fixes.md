@@ -79,6 +79,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `frame_queue_depth` | not ported, #216 | Windows-only layouts in `material_system.h` and kernel32 TLS functions |
 | `partner_view_fps` | runs (#541) | `split_view_player`, its two operands and `view_render_slots` / `view_render_slot_stride` below; the display hooks it needs are handed over on every OS (#511) |
 | `vgui_screen_fps` | unavailable on every OS | needs an in-memory atlas material (same reason on Windows) |
+| `no_focus_sleep` (not a performance row, #563) | not ported, #565 | `sleep_until_input_slot` below: inputsystem.so's slot isn't recorded yet |
 
 The rows not ported say so in `p2sr_status` with their issue: "not ported to this OS yet (#n)".
 
@@ -584,6 +585,20 @@ for fewer than half the frames, and the rest reuse the last drawn one.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
+
+### input_system_interface, sleep_until_input_slot
+
+- **Module:** `bin/inputsystem.dll` (hash above); Linux: none yet, #565 (`bin/linux32/inputsystem.so` wasn't on this machine).
+- **Function:** `CInputSystem::SleepUntilInput( int max_sleep_ms )`, `0x10001310`: slot 33 of the input system's vtable `0x10018394`, the object `InputSystemVersion001` names.
+- **Used by:** `src/fixes/no_focus_sleep.cpp: NoFocusSleep::install` (#563), which replaces the slot and passes a wait of 0 while the row is on.
+- **Signature (Windows):** no byte signature: the interface `InputSystemVersion001` through inputsystem's `CreateInterface`, then vtable slot `sleep_until_input_slot` = 33. Install checks that the slot and its target are inside inputsystem.dll.
+- **Signature (Linux):** none yet, #565; the row says "not ported to this OS yet (#565)".
+- **Matches:** n/a (a slot, not a scan).
+- **How found:** REA (Ghidra 12.1.2) on the hashed binary. The string `InputSystemVersion001` (`0x1001829c`) has one registration, `0x10016de0`: `push name; push 0x10001300; mov ecx, 0x1002557c; call` (the interface list). The factory `0x10001300` is `mov eax, 0x10021708; ret`, the global object. Its static initializer `0x10016dc0` calls the constructor `0x100036a0`, whose first store is the vtable: `mov dword [esi], 0x10018394`. Entry 33 (`0x10018418`) is `0x10001310`.
+- **Evidence:** REA `ev_75b5bd8e…` (string), `ev_5089a1a2…` (its references), `ev_f2f674c8…` (registration bytes), `ev_06bea92b…` (factory bytes), `ev_668d54c0…` (constructor), `ev_8bab30ce…` (vtable entries 32 to 35), `ev_d75e3092…` (the function), `ev_fda82455…` (its import). The function clamps a negative wait to `INFINITE` and calls `MsgWaitForMultipleObjects( 1, this + 0x3dc8, FALSE, wait, QS_ALLINPUT (0x4bf) )`, then `ret 4`: a thiscall with one int, the wait in milliseconds. SourceAutoRecord's offset table also names slot 33 (read for reference only).
+- **Confidence:** `observed` (static), and confirmed in game: `tests/game/no_focus_sleep.cfg` in a hidden, unfocused game on Windows went from 600 frames in 31.0 s (19 fps) with the row off to 600 frames in 2.0 s (299 fps, the frame cap) with it on.
+- **Status:** `verified on Windows`.
+- **Risks:** a game update that reorders the input system's virtuals moves the slot; the range checks keep a slot outside inputsystem.dll from being replaced, but a different function inside it would be. A changed interface version fails closed and is listed in `p2sr_status`.
 
 ### world_occluder_count
 

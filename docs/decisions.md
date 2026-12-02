@@ -25,6 +25,30 @@ step per frame (the UI's clock too, `set_ui_clock` in `ui_backend.h`), and `--ti
 plays scripted pointer, wheel and key input through the UI's own input path, with a drawn
 cursor (`tools/ui_sandbox/timeline.h`). The showcase repo keeps the timelines and scripts.
 
+### 2026-12-02 · maintainer · An option to keep running at full speed while unfocused
+**Decision:** like SourceAutoRecord's option of the same purpose, the client can stop the game
+from yielding the CPU while its window isn't focused. Players switch it in the menus, and the
+project's own background game runs use it so they aren't slowed down.
+**Means:** #563 adds the `no_focus_sleep` row ("Don't sleep when unfocused", *Settings > Client >
+Fixes*): saved, off by default, `allowed`. `scripts/lib/game_process.ps1` starts every background
+game with the new `-p2sr_no_focus_sleep` launch switch, which turns the row on in that run's own
+data folder. Linux follows in #565. `docs/guide/settings.md`, `legal-runs.md`, `docs/testing.md`
+and `docs/re/fixes.md` describe it.
+
+### 2026-12-02 · maintainer · Demos can't change the player's setup as they play
+**Decision:** commands a demo carries are blocked during playback, the way SourceAutoRecord's demo
+blacklist works (a reference only, never copied). It is on by default with a default list aimed at
+what changes the player's setup or session: configs, binds, aliases, settings such as sensitivity,
+field of view and volume, connecting, quitting, the console and cheats. The default list must never
+block the `+`/`-` input commands a demo carries, nor anything playback needs, and the commands coop
+timing relies on always run. Players pick off, the list or all commands in the Demos settings and
+edit the list there, never through the console. It only affects playback, so it is allowed in run
+mode.
+**Means:** #548 adds `src/features/demos/demo_commands.*`, extends the demo command read patched by
+#545 (`src/engine/demo_player.*`) into one filter, the two rows in *Settings > Client > Demos*, the
+RE note "Blocking a demo's commands" in `docs/re/demo_playback.md` and a section in
+`docs/guide/demos.md`.
+
 ### 2026-12-02 · maintainer · Heavy entities are always sent when hosting coop as blue
 **Decision:** sending heavy entities all the time is not a player choice after all. It is always
 on, but takes effect only in coop and only when the local player is blue (Atlas); in single player

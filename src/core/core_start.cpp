@@ -62,6 +62,15 @@ namespace p2sr {
 		if( !started )
 			return false;
 
+		// a background game the scripts started (scripts/lib/game_process.ps1)
+		// runs at full speed although it never has focus (#563): the row is
+		// on from the start, through its setting, as the fixes only install at
+		// the first frame. such a game's data folder is the run's own.
+		if( options.m_no_focus_sleep ) {
+			Config& config = g_client.config( );
+			config.set_toggle( config.find( "feature_no_focus_sleep" ), true );
+		}
+
 		// a scripted in-game check, run from the frame event. the client's
 		// start-up made the logs folder.
 		if( !options.m_test_script.empty( ) ) {
