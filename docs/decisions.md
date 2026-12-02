@@ -28,6 +28,16 @@ mode.
 RE note "Blocking a demo's commands" in `docs/re/demo_playback.md` and a section in
 `docs/guide/demos.md`.
 
+### 2026-12-02 · maintainer · Game options rows for portal visibility and save screenshots (#549)
+**Decision:** two more game cvars get Video page rows: `r_portal_use_pvs_optimization` and
+`save_screenshot`. The client's own default for both is off (the stock game turns them on), and the
+client keeps them across restarts like the frame cap and field of view.
+**Means:** the rows are "Portal visibility optimization" and "Screenshots with saves", both
+toggles in the Quality section. Unlike the other kept options, the client owns the value: it sets
+it (off when nothing is saved) on the first frame and at every level start, so a load or a config
+can't turn it back on, and the live value is never read back at exit. `docs/guide/settings.md`
+lists the rows.
+
 ### 2026-12-02 · maintainer · Single-player demos start aligned to their tick pairs
 **Decision:** single-player demos must play back smoothly. The client always fixes how a demo's
 start lines up with the game's `sv_alternateticks` tick pairs, the way SourceAutoRecord's
