@@ -418,6 +418,45 @@ Everything is unique in `engine.dll`:
 - The sound system's start: `68 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83 C4
   0C C1 EA 02 52 FF D0 C3`: the `audiosourcecache` pointer at `+0x0c`.
 
+**Linux (#471)**, `engine.so` (`3bdd4bf7…`, the copy in the Binaries table). It has no names for
+these functions, so each one was found by the same strings as on Windows, with IDA (idalib):
+
+- `S_StopAllSounds` (`0x2d75c0`, the one user of `"Stopping All Sounds...\n"`):
+  `55 89 E5 57 56 53 81 EC B8 02 00 00 8B 45 08 68 ? ? ? ? 89 85 50 FD FF FF E8 ? ? ? ? A1 ? ? ? ?
+  83 C4 10 85 C0 74 0D 8B 10 8B 52 08 81 FA ? ? ? ? 75 18 83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 83 C4 10
+  8D 65 F4 5B 5E 5F 5D C3 83 EC 0C 50 FF D2 83 C4 10 84 C0 74 DB C7 05 ? ? ? ? 40 00 00 00 83 EC
+  08 68 ? ? ? ? 6A 01 E8 ? ? ? ? A1 ? ? ? ? 83 C4 10` (one match). The operands:
+  - the mixer's mutex at `+0x10` (`0x9f0a80`, the `push` before `pthread_mutex_lock`);
+  - the active count at `+0x77` (`0x9f0ac0`);
+  - the channel array at `+0x129` (`0x9f0be0`, the `push` before its `0xa600`-byte `memset`);
+  - the active list at `+0x1c6` (`0x9f0ac4`, the `push` before its `memcpy`).
+
+  The last two lie past the signature's bytes in the same function. They are read only after
+  the signature matched once, and each global must lie in `engine.so`. A channel is `0x14c`
+  bytes (`83` dwords), 128 of them, its `CSfxTable*` at `+8`, as on Windows.
+- **The mutex.** `libtier0.so` (`071273d8…`) exports no `CThreadMutex::Lock` or `Unlock`. The
+  engine locks the mixer's `CThreadMutex` inline, `pthread_mutex_lock( &mutex )` on the
+  `pthread_mutex_t` at its start. So on Linux `sound_mutex_module` is `libc.so.6` with
+  `pthread_mutex_lock` and `pthread_mutex_unlock`, which take that same pointer.
+- The purge (`0x2de790`, the user of `"CResourcePreloadSound: Purging: %s\n"`):
+  `55 57 56 53 81 EC 28 01 00 00 A1 ? ? ? ? 8B 10 50 FF 52 50 C7 04 24 ? ? ? ? 83 E0 08 89 C7 E8`
+  (one match): the sound table at `+0x18` (`0x9fbde0`; its nodes pointer `0x9fbde4`, the same
+  `CUtlMap` layout). Per sound it calls the source's `+72` (slot 18, `CacheUnload`), then `+4`
+  (slot 1, GCC's deleting destructor, with `this` only), and nulls `+8`.
+- Its tail: `A1 ? ? ? ? 83 EC 08 8B 10 6A 01 50 FF 52 48 81 C4 2C 01 00 00 5B 5E 5F 5D C3` (one
+  match, `0x2de860`). The pointer to the wave data cache is at `+0x01` (`0x9d13a4`), and the cache's
+  slot 18 (`+72`) is called with 1, as on Windows.
+- The `audiosourcecache` pointer is the global `0x9d13cc`, holding the static object `0xa67400`.
+  Its vtable `0x7436dc` (stored by the static initializer `0x256270`) has `GetInfo` at slot 4
+  (`0x342e20`, the `CAudioSourceCache::GetInfo` VProf scope and `"Forced rebuild of bsp cache
+  sound '%s'"`) and `RebuildCacheEntry` at slot 6 (`0x342fe0`, the other `"sound/%s"` user), the
+  same slots as Windows. It is reached through the sound system's start, which calls the cache's
+  `Init( memory >> 2 )`: `E8 ? ? ? ? 83 C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 ? ? ? ?
+  58 A1 ? ? ? ? 59 8B 0A C1 E8 02 50 52 FF` (one match, `0x2d790a`; the pattern without its first
+  ten bytes matches twice, in both branches), the pointer's address at `+0x1b`.
+- A `CSfxTable`'s name is its slot 0, called by `S_StopAllSounds` with a buffer and 260, as on
+  Windows.
+
 **What crashed in #416's attempt, and why the new path is safe.** Hidden runs of
 `tests/game/modpacks.ps1` with `cdb` attached before the `disconnect` (Windows, 2026-12-01):
 
@@ -470,8 +509,8 @@ adds VPKs at the head applies in the running map. Either way a changed sound rea
 the first time it plays. One already played is dropped once no map has been loaded for a moment
 (#459, above), and the page and `p2sr_modpacks` say so ("N sound files change the first time the
 game plays the sound; one already played reloads once no map is loaded.", then "Reloaded N
-played sound files: the next play reads the new one."). Where the sound reload isn't found (Linux
-until its port), one already played keeps its old version until a restart, and the text says so.
+played sound files: the next play reads the new one."). Where the sound reload isn't found on a
+build, one already played keeps its old version until a restart, and the text says so.
 
 ## Crash safety while a map runs
 
