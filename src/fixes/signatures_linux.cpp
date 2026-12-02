@@ -241,13 +241,40 @@ namespace p2sr::game {
 			signatures.input_system_interface = "InputSystemVersion001";
 			signatures.sleep_until_input_slot = 33;
 
+			// no_weapon_sway (#546, #552, docs/re/viewmodel.md):
+			// CalcViewModelLag from its entry through AngleVectors, the
+			// gpGlobals->frametime test and the first m_vecLastFacing read
+			// (+0xda0). C_PredictedViewModel's override only jumps here, so
+			// this is the one copy. push esi becomes ret.
+			signatures.view_model_lag        = "56 53 83 EC 24 8B 74 24 30 8B 5C 24 34 6A 00 6A 00 8D 44 24 1C 50 FF 74 24 44 E8 ? ? ? ? A1 ? ? ? ? 83 C4 10 66 0F EF C9 "
+			                                   "F3 0F 10 40 10 0F 2E C1 7A ? 0F 2F C1 75 ? 83 C4 24 5B 5E C3 F3 0F 10 64 24 18 F3 0F 10 74 24 14 0F 28 D4 F3 0F 10 AE A0 0D 00 00";
+			signatures.view_model_lag_return = "C3";
+
+			// no_viewmodel_shadow (#546, #552): AddShadowToReceiver's frame
+			// setup, its arguments and its shadow lookup (the handle times the
+			// 0x114 entry size, the shadow array at +0x2c); push ebp ... push
+			// ebx, 6 bytes, move to the trampoline. GetModel is the
+			// renderable's slot 8 here too.
+			signatures.shadow_add_to_receiver          = "55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8 0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00";
+			signatures.shadow_add_to_receiver_prologue = 6;
+			signatures.renderable_get_model_slot       = 8;
+
+			// fix_viewmodel (#546, #552): CreateViewModel's check of the
+			// handle it already has; the entity list's address is the operand
+			// at 3, m_hViewModel's offset (0xe1c) the one at 19. GCC puts the
+			// entity creation in a helper it jumps to. m_hActiveWeapon is
+			// 0x874 into the player, SetViewModel the weapons' slot 256 (one
+			// past Windows: GCC's two destructor slots).
+			signatures.player_create_view_model   = "56 8B 35 ? ? ? ? 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 ? ? ? ? 83 F8 FF 74 ? 0F B7 D0 C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? "
+			                                        "8B 42 04 85 C0 74 ? 5B 5E C3";
+			signatures.xref_player_view_models    = 19;
+			signatures.xref_server_entity_list    = 3;
+			signatures.player_active_weapon       = 0x874;
+			signatures.weapon_set_view_model_slot = 256;
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).
-			//
-			// no_weapon_sway, no_viewmodel_shadow and fix_viewmodel (#546)
-			// aren't found in client.so and server.so yet (#552); they stay
-			// unavailable.
 			//
 			// send_heavy_entities, keep_steam_logon, prevent_ehm and custom_ehm
 			// (#547) wait for #556.

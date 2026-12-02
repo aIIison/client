@@ -9,10 +9,18 @@ the shipped binaries.
 | Windows | `bin/client.dll` (`portal2/bin/client.dll`) | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | copy in `research/rea/bin/viewmodel-546/` |
 | Windows | `portal2/bin/server.dll` | `deb9fc303fdf4b0b0edcf58c4e1b17fbf20276f047728180f7ba7c8bf510f6b6` | copy in `research/rea/bin/viewmodel-546/` |
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | for the model info slot |
-| Linux | `client.so`, `server.so` | n/a | not analysed; port issue #552 |
+| Linux | `bin/linux32/client.so` (`portal2/bin/linux32/client.so`) | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` | #552 |
+| Linux | `portal2/bin/linux32/server.so` | `cf5326a75931256500afc870af767c5a4bf2fc9e41ced337171e1e13cd96b6f0` | #552 |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | the model info slot |
 
 REA evidence is in `research/rea/viewmodel-546.evidence.json` (the bundle also holds other
 agents' records from the shared REA server; the IDs below are this note's).
+
+The Linux values (#552) were found with IDA (idalib) on copies of the Linux binaries, as in
+`docs/re/fixes.md` ("Linux"): the REA host here reads only PE files. The evidence is the addresses
+and bytes given with each entry; each Linux signature matches once in its module (IDA byte scan).
+The three Linux modules are GCC builds: member functions are cdecl with `this` first, and a vtable
+has two destructor slots where MSVC's has one, so a virtual past the destructor sits one slot later.
 
 ### `view_model_lag`, `view_model_lag_return` (`no_weapon_sway`)
 
@@ -28,8 +36,23 @@ agents' records from the shared REA server; the IDs below are this note's).
   `view_model_lag_return = C2 0C 00` is written over the first three bytes (`push ebx; mov ebx,
   esp`, two whole instructions at the entry, which nothing jumps into), so the function returns at
   once with its arguments as they came.
-- **Signature (Linux):** none yet, port issue #552.
-- **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA).
+- **Signature (Linux):** `56 53 83 EC 24 8B 74 24 30 8B 5C 24 34 6A 00 6A 00 8D 44 24 1C 50 FF 74
+  24 44 E8 ? ? ? ? A1 ? ? ? ? 83 C4 10 66 0F EF C9 F3 0F 10 40 10 0F 2E C1 7A ? 0F 2F C1 75 ? 83 C4
+  24 5B 5E C3 F3 0F 10 64 24 18 F3 0F 10 74 24 14 0F 28 D4 F3 0F 10 AE A0 0D 00 00` (#552),
+  `client.so` `0x79aa60`: the entry, the AngleVectors call on the angles (`0xe35ff0`), the
+  `gpGlobals->frametime` test (a return when it is 0) and the first `m_vecLastFacing` read
+  (`+0xda0`..`+0xda8` here). It is cdecl `( this, origin, angles, original_angles )` and doesn't
+  read the last one; `view_model_lag_return = C3` is written over `push esi`, one whole
+  instruction at the entry, so it returns at once with nothing changed.
+- **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA); 1 in `client.so`.
+- **How found (Linux):** `client.so` registers `cl_wpn_sway_interp` and `cl_wpn_sway_scale`
+  (`0x19004a0`, `0x1900440`, in `C_PredictedViewModel`'s static init `0x6d9240`), but nothing else
+  references them: the Linux lag doesn't use them. Instead, `C_BaseViewModel`'s vtable (typeinfo
+  name `15C_BaseViewModel`, vtable `0x11ec41c`) and `C_PredictedViewModel`'s (`0x120c404`) differ in
+  six slots; slot 287 is `0x79aa60` in the base and `0x8c23d0` in the derived class, which is only
+  `jmp 0x79aa60`. Its references are that jump and the base vtable, so it is only called
+  virtually. The only other code reading floats at `+0xda0` and `+0xda4` together (`0xba5add`) is a
+  matrix transform, not a copy of the lag.
 - **How found:** the string search for `wpn_sway` finds the two client variables
   `cl_wpn_sway_interp` and `cl_wpn_sway_scale`; the function that reads both is the lag. Its two
   references are a vtable slot and a data table: it is only called virtually.
@@ -55,8 +78,13 @@ agents' records from the shared REA server; the IDs below are this note's).
   `shadow_add_to_receiver_prologue = 7` (`push ebp; mov ebp, esp; push ecx; push ebx; push esi;
   push edi`), the bytes the detour moves. `renderable_get_model_slot = 8`: the receiver's
   `GetModel` in its `IClientRenderable` vtable.
-- **Signature (Linux):** none yet, port issue #552.
-- **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA).
+- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8
+  0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00` (#552), `client.so` `0x962420`: the frame setup,
+  the arguments, and the same lookup (the 16-bit handle times `0x114`, the array at `+0x2c`).
+  `shadow_add_to_receiver_prologue = 6` (`push ebp; mov ebp, esp; push edi; push esi; push ebx`,
+  whole and position-independent). `renderable_get_model_slot = 8`: the brush-model branch (type
+  0) calls the receiver's `+0x20`. Its one reference is the shadow manager's vtable (`0x121b5b8`).
+- **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA); 1 in `client.so`.
 - **How found:** from the shadow manager's receiver code: the function that indexes the shadow
   array by a 16-bit handle and passes a renderable and a type on; its pseudocode shows the
   `0x114` stride and the type argument.
@@ -80,8 +108,10 @@ agents' records from the shared REA server; the IDs below are this note's).
   slot after `GetModelIndex` forwards to the model loader's name lookup.
 - **Evidence:** `219135f7fdb4` (read_bytes of the vtable), `040e7b562b80` (the slot bodies),
   `9e6f8159863f` (xrefs).
-- **Confidence:** `observed` on Windows; the Linux slot is `inferred` from the index slot's
-  offset by one: `unverified: needs the Linux binaries` (#552 checks it with the rest).
+- **Linux (#552):** `engine.so`'s `CModelInfoClient` vtable (`0x7a46a4`, typeinfo name
+  `16CModelInfoClient`): slot 4 (`0x4bf340`) returns `"?"` for a null model and otherwise forwards
+  to the model loader's virtual at `+0x10`; slot 3 (`0x4bfb70`) is the index lookup.
+- **Confidence:** `observed` on both.
 - **Status:** `verified in game` (Windows), as for the shadow row above.
 - **Risks:** a wrong slot returns another string or crashes; it only runs while the shadow row is
   on.
@@ -101,8 +131,17 @@ agents' records from the shared REA server; the IDs below are this note's).
   [0x107339f8]`, the server's entity list (`CBaseEntityList*`). The handle check after it shows the
   list's layout: a vtable, then 24-byte entries whose first field is the entity and whose second is
   its serial number; a handle is the index in its low 16 bits and the serial above.
-- **Signature (Linux):** none yet, port issue #552.
-- **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA).
+- **Signature (Linux):** `56 8B 35 ? ? ? ? 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 ? ? ? ? 83 F8 FF 74 ?
+  0F B7 D0 C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? 8B 42 04 85 C0 74 ? 5B 5E C3` (#552),
+  `server.so` `0x9262d0`, cdecl `( this, index )`: the whole handle check up to the return when
+  the handle names a live entity; after it GCC jumps to a helper (`0x9260e0`, register arguments)
+  that creates the `viewmodel` entity. `xref_player_view_models = 19`: the `0xe1c` displacement of
+  `mov eax, [ecx + ebx*4 + 0xe1c]`. `xref_server_entity_list = 3`: the address in `mov esi,
+  [0x11b0d9c]`; the entries are read the same way (entity at `+4`, serial at `+8` from the list
+  plus the index times 24).
+- **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA); 1 in `server.so`.
+- **How found (Linux):** the helper pushes `"viewmodel"` (the tail of `"predicted_viewmodel"`,
+  `0xd1bd6b`) and is called from two places; the small one is this function.
 - **How found:** from the `viewmodel` class name it pushes and the player's view model handles at
   `0xe04` it reads and writes; its five references (`8fd21b0bb53d`) are one direct call
   (`0x1035cbbf`) and four data entries.
@@ -134,7 +173,15 @@ agents' records from the shared REA server; the IDs below are this note's).
   animation. `fix_viewmodel` does the same right after `CreateViewModel` made a new one.
 - **Signature (Windows):** n/a: an offset and a slot. The unit test checks the operand bytes they
   sit next to in the recorded `CreateViewModel`.
-- **Signature (Linux):** none yet, port issue #552.
+- **Linux (#552):** `m_hActiveWeapon` is `0x874`: `DT_BaseCombatCharacter`'s table
+  (`0x732800`) registers it with `push 0x874` before the name (`0xd5a677`). Like the view model
+  handles (`0xe04` to `0xe1c`), it sits `0x18` later than on Windows. `SetViewModel()` is
+  `0x450540`, slot 256 of `CBaseCombatWeapon`'s vtable (`0xd05924`, typeinfo name
+  `17CBaseCombatWeapon`) and of `CWeaponPortalgun`'s (`0xde8b08`), which doesn't override it: one
+  past Windows, from the second destructor slot. It does the same steps: the owner, its player
+  test (`+0x158`), `GetViewModel( [this + 0x4cc] )` (`0x92c860`), and the view model's virtual at
+  `0x3ac` with the weapon's view model from its virtual at `0x4f8` (both one slot past Windows).
+  Slot 255 (`0x4504c0`) takes an index and is a different function.
 - **How found:** the crash: the faulting function's callers of the player's `GetViewModel( index
   )` (`0x101eae30`, the function before `CreateViewModel`) were listed; one of them does exactly
   owner, player, view model, weapon's view model name, set. Its slot comes from the vtables above.
@@ -142,7 +189,7 @@ agents' records from the shared REA server; the IDs below are this note's).
   found, so this was done on the copy with a byte scan for call targets, a disassembler on the
   bytes, the RTTI walk and the string references above. `unverified: REA confirmation of
   0x100d81d0, slot 255 and 0x85c` (one `procedure_assembly` of `0x100d81d0` and a `read_bytes`
-  of `0x1069c274 + 0x3fc` would do it).
+  of `0x1069c274 + 0x3fc` would do it). Linux: IDA, see above.
 - **Confidence:** `observed` (the bytes), `inferred` (the names, from the public SDK's
   `CBaseCombatWeapon::SetViewModel`, which does the same steps).
 - **Status:** `verified in game` (Windows): with both, the same load gets a new view model and
