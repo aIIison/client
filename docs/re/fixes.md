@@ -77,7 +77,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
 | `shadow_depth_reuse`, `shadow_depth_fps` | values found (#215); installs with `shadow_cache` (#213) | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
 | `frame_queue_depth` | not ported, #216 | Windows-only layouts in `material_system.h` and kernel32 TLS functions |
-| `partner_view_fps` | not ported, #541 | `split_view_player`, its two operands and `view_render_slots` / `view_render_slot_stride` below; the display hooks it needs are handed over on every OS (#511) |
+| `partner_view_fps` | runs (#541) | `split_view_player`, its two operands and `view_render_slots` / `view_render_slot_stride` below; the display hooks it needs are handed over on every OS (#511) |
 | `vgui_screen_fps` | unavailable on every OS | needs an in-memory atlas material (same reason on Windows) |
 | `no_focus_sleep` (not a performance row, #563) | not ported, #565 | `sleep_until_input_slot` below: inputsystem.so's slot isn't recorded yet |
 
@@ -88,6 +88,11 @@ stopped on this machine): after `p2sr_performance 1` and `map sp_a1_intro3`, `mu
 `occlusion_skip` (416 passes skipped) and `vgui_shadow_skip` (0 draws skipped) are active, and the
 other rows list the reasons above. A Windows run of the same map showed `occlusion_skip` skipping
 and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shadow depth view.
+
+`partner_view_fps` (#541), one hidden WSL run in split-screen `mp_coop_doors`
+(`ss_map`, `partner_view_fps 5`): the row is `active`, and its counters went from 1 rendered,
+0 reused to 91 rendered, 112 reused, then 191 rendered, 214 reused: the partner's view is drawn
+for fewer than half the frames, and the rest reuse the last drawn one.
 
 ## Notes
 
@@ -1101,11 +1106,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### view_render_slots
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: client.so, CViewRender (vtable `0x142c5a0`, #541).
 - **Function:** CViewRender's first CViewSetup, one per split-screen slot.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_render_slots` = 4.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same offset, `view_render_slots` = 4 (#541): GetViewSetup( slot ), slot 12 of CViewRender's vtable (`0x142c5d0` holds `0xd8a5d0`), returns `this + 4 + slot * 0x104` (`imul eax, 0x104; lea eax, [ecx+eax+4]`), the slot coming from `IVEngineClient::GetActiveSplitScreenPlayerSlot` (`+0x1fc`) when it is -1. Slot 5 of the same vtable is `view_render` (`0xd8c570`).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1115,11 +1120,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### view_render_slot_stride
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: client.so, CViewRender (#541).
 - **Function:** the stride between those CViewSetups.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** n/a, a field offset: `view_render_slot_stride` = 0x104.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** the same stride, `view_render_slot_stride` = 0x104 (#541): the `imul` in GetViewSetup above, and some 30 other `imul reg, 0x104` in CViewRender's functions (`0xd8a5e0` to `0xd8cc21`). CViewSetup holds only ints, floats and bools, so GCC lays it out as MSVC does (#215).
 - **Matches:** n/a.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1129,11 +1134,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### split_view_player
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: client.so `0xd7ea70` (#541).
 - **Function:** GetSplitScreenViewPlayer( slot ): the local-slot bitmask test, else the remote (+remote_view) player assigned to the slot.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** `55 8B EC 8B 45 08 8B C8 83 E1 1F BA 01 00 00 00 D3 E2 8B C8 C1 F9 05 85 14 8D ? ? ? ? 74 0B 50 E8 ? ? ? ? 83 C4 04 5D C3 8B 04 85 ? ? ? ? 5D C3`
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `8B 4C 24 04 B8 01 00 00 00 89 CA D3 E0 C1 FA 05 23 04 95 ? ? ? ? 75 0F 8B 04 8D ? ? ? ? C3` (#541), the whole function at `0xd7ea70`: `mov ecx, [esp+4]` (the slot), `1 << cl` tested against `mask[slot >> 5]` (`and eax, [edx*4+0x198fbe4]`); set, it tail-jumps to the local player getter `0x9c4190`, otherwise it returns `remote[slot]` (`mov eax, [ecx*4+0x198fbd8]`). Found from `C_PortalGhostRenderable::GetToolRecordingState` (the VProf string at `0x12d0420`, function `0xb9d8d0`), which calls it with `GetActiveSplitScreenPlayerSlot( )` as the Windows copy (`0x10281d60`) calls `0x101cc8e0`; 16 calls in all. One match in IDA's search and in a byte scan of the whole file.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1143,11 +1148,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_split_view_local_mask
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: client.so (#541).
 - **Function:** the local-slot bitmask's address operand.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** n/a, an offset into `split_view_player`: `xref_split_view_local_mask` = 26.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_split_view_local_mask` = 19 (#541): the `and eax, [edx*4+disp32]` operand, `0x198fbe4` in the analysed file.
 - **Matches:** n/a (read only after `split_view_player` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.
@@ -1157,11 +1162,11 @@ and `vgui_shadow_skip` at 0 too: the map draws no in-world VGUI screen in a shad
 
 ### xref_split_view_remote_players
 
-- **Module:** `portal2/bin/client.dll`; Linux: none yet.
+- **Module:** `portal2/bin/client.dll`; Linux: client.so (#541).
 - **Function:** the remote-player table's address operand.
 - **Used by:** `src/fixes/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** n/a, an offset into `split_view_player`: `xref_split_view_remote_players` = 46.
-- **Signature (Linux):** none yet, task 3.9.
+- **Signature (Linux):** `xref_split_view_remote_players` = 28 (#541): the `mov eax, [ecx*4+disp32]` operand, `0x198fbd8` in the analysed file, 12 bytes before the mask.
 - **Matches:** n/a (read only after `split_view_player` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `docs/technical.md` and code comments; no REA evidence in the client yet.

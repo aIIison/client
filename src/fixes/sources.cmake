@@ -1,9 +1,11 @@
 # fixes/: performance fixes ported from p2boost (task 2.7).
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/fixes/entity_serials.cpp
   src/fixes/fixes.cpp
   src/fixes/flashlight_buckets.cpp
   src/fixes/frame_limiter.cpp
+  src/fixes/heavy_entities.cpp
   src/fixes/hide_coop_score.cpp
   src/fixes/hide_sar_chat.cpp
   src/fixes/hold_fov.cpp
@@ -18,6 +20,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/projected_shadow_cache.cpp
   src/fixes/queued_frames.cpp
   src/fixes/shadow_depth_reuse.cpp
+  src/fixes/steam_logon.cpp
   src/fixes/stock_cm_timer.cpp
   src/fixes/ugc_download_guard.cpp
   src/fixes/vgui_screen_cache.cpp

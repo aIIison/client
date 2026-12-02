@@ -200,8 +200,18 @@ namespace p2sr::game {
 			    "18 51 FF B3 ? ? ? ? FF B3 ? ? ? ? 56 FF 50 68";
 			signatures.ugc_download_finished_prologue = 10;
 
-			// not ported (docs/re/fixes.md, "Linux"): frame_queue_depth (#216)
-			// and partner_view_fps (#541). shadow_depth_reuse and
+			// partner_view_fps (#541, docs/re/fixes.md): CViewRender keeps its
+			// CViewSetup per slot at +4, 0x104 apart (GetViewSetup, slot 12),
+			// and GetSplitScreenViewPlayer is the same test GCC's way: the
+			// local-slot mask's operand at +19, the remote players' at +28.
+			signatures.view_render_slots              = 4;
+			signatures.view_render_slot_stride        = 0x104;
+			signatures.split_view_player              = "8B 4C 24 04 B8 01 00 00 00 89 CA D3 E0 C1 FA 05 23 04 95 ? ? ? ? 75 0F 8B 04 8D ? ? ? ? C3";
+			signatures.xref_split_view_local_mask     = 19;
+			signatures.xref_split_view_remote_players = 28;
+
+			// not ported (docs/re/fixes.md, "Linux"): frame_queue_depth
+			// (#216). shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache. vgui_screen_fps
 			// is unavailable on every OS for now; xinput_throttle doesn't apply
 			// (no XInput).
@@ -209,6 +219,9 @@ namespace p2sr::game {
 			// no_weapon_sway, no_viewmodel_shadow and fix_viewmodel (#546)
 			// aren't found in client.so and server.so yet (#552); they stay
 			// unavailable.
+			//
+			// send_heavy_entities, keep_steam_logon, prevent_ehm and custom_ehm
+			// (#547) wait for #556.
 			//
 			// no_focus_sleep (#563) has no SleepUntilInput slot here yet
 			// (#565); it stays unavailable.

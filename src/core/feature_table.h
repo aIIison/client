@@ -110,6 +110,11 @@ namespace p2sr {
 		no_weapon_sway,
 		no_viewmodel_shadow,
 		fix_viewmodel,
+		// SourceAutoRecord's server fixes (#547, appended rows)
+		send_heavy_entities,
+		keep_steam_logon,
+		prevent_ehm,
+		custom_ehm,
 		// no CPU yield while the game window isn't focused (#563, appended row)
 		no_focus_sleep,
 
@@ -182,6 +187,10 @@ namespace p2sr {
 	    { "no_weapon_sway", 0, 1, "keep the portal gun fixed in view instead of trailing behind as you turn", run_status_t::pending_approval, feature_group_t::client },
 	    { "no_viewmodel_shadow", 0, 1, "the portal gun receives no shadows: projected lights and the shadows of things in front of it no longer fall on it", run_status_t::pending_approval, feature_group_t::client },
 	    { "fix_viewmodel", 1, 1, "bring the portal gun back when a single player level starts without it, as the player's spawn would", run_status_t::allowed, feature_group_t::client },
+	    { "send_heavy_entities", 1, 1, "when hosting coop (as blue), always send large entities that seldom change (dynamic props, their bone followers and portal bumpers) to the partner, not only while they can see them, so they don't all arrive at once and stall the game", run_status_t::allowed, feature_group_t::client },
+	    { "keep_steam_logon", 1, 1, "keep a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon", run_status_t::allowed, feature_group_t::client },
+	    { "prevent_ehm", 0, 1, "never let an entity slot's serial number reach 16384, so entity handle misinterpretation (EHM) can't happen", run_status_t::pending_approval, feature_group_t::client },
+	    { "custom_ehm", 1, 1, "set an entity slot's serial number the next time its entity is removed (the Set slot serial key), to set up entity handle misinterpretation (EHM) on purpose", run_status_t::practice_only, feature_group_t::practice },
 	    { "no_focus_sleep", 0, 1, "keep the game running at full speed while its window isn't focused, instead of pausing a little every frame to save power", run_status_t::allowed, feature_group_t::client },
 	};
 

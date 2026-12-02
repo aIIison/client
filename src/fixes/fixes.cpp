@@ -167,6 +167,18 @@ namespace p2sr {
 		// names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
 		         "ugc_download_guard: neither the game's workshop update nor its download-finished handler was found on this build; workshop maps download and a big one can stop the game" );
+		// SourceAutoRecord's server fixes (#547, Linux #556): the server's
+		// PVS test, the engine's Steam deny handlers and the server's entity
+		// removal.
+		const bool server_ported = ported.network_property_in_pvs != nullptr;
+		require( m_heavy_entities.install( m_modules ), server_ported ? "send_heavy_entities: the server's PVS test wasn't found on this build; heavy entities are sent as the game has it"
+		                                                              : "send_heavy_entities: not ported to this OS yet (#556)" );
+		require( m_steam_logon.install( m_modules ), server_ported ? "keep_steam_logon: the engine's Steam deny handlers weren't found on this build; a failed Steam logon check drops the player as the game has it"
+		                                                           : "keep_steam_logon: not ported to this OS yet (#556)" );
+		const bool serials = m_entity_serials.install( m_modules, m_commands );
+		require( serials, server_ported ? "prevent_ehm: the server's entity removal wasn't found on this build; entity serials count as the game has them"
+		                                : "prevent_ehm: not ported to this OS yet (#556)" );
+		require( serials, server_ported ? "custom_ehm: the server's entity removal wasn't found on this build" : "custom_ehm: not ported to this OS yet (#556)" );
 
 		m_device = find_dxvk_device( m_modules );
 
@@ -242,7 +254,7 @@ namespace p2sr {
 		if( m_partner_view.reuse_available( ) )
 			return nullptr;
 		if( !game::portal2_fixes_signatures( ).split_view_player )
-			return "partner_view_fps: not ported to this OS yet (#541)";
+			return "partner_view_fps: not ported to this OS yet";
 		return display ? "partner_view_fps: optional partner-view hooks unavailable"
 		               : "partner_view_fps: needs the display adjustments, which didn't attach (see their own line)";
 	}
@@ -281,6 +293,9 @@ namespace p2sr {
 		m_viewmodel_restore.remove( );
 		m_no_focus_sleep.remove( );
 		m_ugc_download_guard.remove( );
+		m_heavy_entities.remove( );
+		m_steam_logon.remove( );
+		m_entity_serials.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		release_display( );
 		m_shadow_cache.remove( );
@@ -351,6 +366,13 @@ namespace p2sr {
 			return m_viewmodel_shadow.installed( );
 		case feature_t::fix_viewmodel:
 			return m_viewmodel_restore.installed( );
+		case feature_t::send_heavy_entities:
+			return m_heavy_entities.installed( );
+		case feature_t::keep_steam_logon:
+			return m_steam_logon.installed( );
+		case feature_t::prevent_ehm:
+		case feature_t::custom_ehm:
+			return m_entity_serials.installed( );
 		case feature_t::no_focus_sleep:
 			return m_no_focus_sleep.installed( );
 		default:
@@ -402,6 +424,12 @@ namespace p2sr {
 		m_viewmodel_shadow.set_enabled( on( feature_t::no_viewmodel_shadow ) );
 		if( m_viewmodel_shadow.enabled( ) != shadow_was )
 			m_shadow_cache.invalidate_all( );
+		m_heavy_entities.set_enabled( on( feature_t::send_heavy_entities ) );
+		m_steam_logon.set_enabled( on( feature_t::keep_steam_logon ) );
+		m_entity_serials.set_prevent( on( feature_t::prevent_ehm ) );
+		// custom_ehm is practice_only: run mode gives it 0, which drops
+		// every request.
+		m_entity_serials.set_custom( on( feature_t::custom_ehm ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
@@ -510,6 +538,19 @@ namespace p2sr {
 		case feature_t::ugc_download_guard:
 			ugc_guard_status( m_ugc_download_guard.mode( ), m_ugc_download_guard.dropped_count( ), out, size );
 			break;
+		case feature_t::send_heavy_entities:
+			std::snprintf( out, size, "%s, %llu sent without a PVS test", m_heavy_entities.active( ) ? "hosting coop" : "not hosting coop",
+			               static_cast< unsigned long long >( m_heavy_entities.sent_count( ) ) );
+			break;
+		case feature_t::keep_steam_logon:
+			std::snprintf( out, size, "%u Steam denies ignored", m_steam_logon.kept_count( ) );
+			break;
+		case feature_t::prevent_ehm:
+			std::snprintf( out, size, "%u serials kept off %d", m_entity_serials.prevented_count( ), ehm_serial );
+			break;
+		case feature_t::custom_ehm:
+			std::snprintf( out, size, "%u serials set", m_entity_serials.custom_count( ) );
+			break;
 		default:
 			break;
 		}
@@ -566,6 +607,7 @@ namespace p2sr {
 			return;
 		}
 		fixes->m_state = event.m_state;
+		fixes->m_heavy_entities.set_role( event.m_state->m_coop_role );
 		fixes->m_load_trace.frame( event.m_state->m_tick, event.m_state->m_loading );
 
 		// a load runs from the plaque going up (the load hooks) until the
