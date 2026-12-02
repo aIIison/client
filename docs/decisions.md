@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The stock cheated-run popup never shows
+**Decision:** the game's own dialog for a challenge mode run finished with cheats on must not
+appear; the client's run-finished panel already tells the player that cheats were on.
+**Means:** [#489](https://github.com/aIIison/client/issues/489): `hide_cm_popup` also drops the
+client's `ChallengeModeCheatSession` handler (docs/re/frontend.md, "The cheated-run popup").
+
 ### 2026-12-02 · maintainer · The client starts from its own shortcut, not Portal 2's launch option
 **Decision:** installing the client leaves Portal 2's Steam entry as it is. The installer adds a
 shortcut that starts the client directly (desktop and Start menu on Windows, an applications menu

@@ -122,6 +122,15 @@ namespace p2sr::game {
 		// upload. hooked through its one vtable slot. null: an illegal
 		// finish can't be kept from the boards, and p2sr_status says so.
 		const char* player_local_update_leaderboard{ };
+
+		// hide_cm_popup's cheated-run popup (#489, docs/re/frontend.md,
+		// "The cheated-run popup"): the client's handler of the
+		// ChallengeModeCheatSession user message, a cdecl
+		// void( bf_read& ) that opens the stock "cheated" dialog, detoured
+		// past its first whole instructions. null: that popup stays, and
+		// p2sr_status says so.
+		const char* challenge_mode_cheat_session{ };
+		std::size_t challenge_mode_cheat_session_prologue{ };
 	};
 
 	// Portal 2's values for the running OS.
