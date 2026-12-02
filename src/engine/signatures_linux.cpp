@@ -82,6 +82,17 @@ namespace p2sr::game {
 			signatures.portal_is_secondary    = 0x51c;
 			signatures.portal_placed_position = 0x548;
 
+			// the trigger view's map triggers (#442, docs/re/map_triggers.md):
+			// GetDataDescMap one slot later (two destructors), the entity
+			// fields 8 bytes later, and typedescription_t 4 bytes longer
+			// (inputfunc_t is a member function pointer, 8 bytes on GCC).
+			signatures.base_entity_get_data_desc_map_slot = 12;
+			signatures.entity_abs_angles                  = 0x1e0;
+			signatures.entity_collision_mins              = 0xf0 + 0x8;
+			signatures.entity_collision_maxs              = 0xf0 + 0x14;
+			signatures.type_description_size              = 0x40;
+			signatures.type_description_map               = 0x20;
+
 			// vstdlib's CCvar keeps the command list's head at +0x30 on Linux
 			// too (docs/re/console.md, #287).
 			signatures.cvar_command_list = 0x30;
@@ -94,8 +105,6 @@ namespace p2sr::game {
 			// sound keeps its old version until a restart there (#471).
 			// the DrawViewModels call isn't found on Linux yet, so the world
 			// overlay is drawn whole over the picture there (#446).
-			// the map triggers' entity fields aren't checked on Linux yet: the
-			// trigger view draws split zones only (#442).
 			return signatures;
 		}
 
