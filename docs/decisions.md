@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · IDA evidence accepted for PortalRex's reverse engineering
+**Decision:** reverse engineering done with IDA (including idalib) by contributor PortalRex is
+accepted in place of REA. Their PRs merge on the usual terms: passing Windows and Linux CI, no
+conflicts, and a `docs/re` note that says what was read and how each value was found.
+**Means:** the REA-only rule in AGENTS.md ("Reverse engineering: use REA") still applies to
+every other contributor and agent; this is an exception for PortalRex's notes, which cite IDA
+instead of REA evidence ids. Applied to PRs #469, #473–#480 and #483–#485.
+
 ### 2026-12-02 · maintainer · Modpacks mark a run only while one is loaded
 **Decision:** modpacks affect the run badge only while at least one modpack is actually mounted,
 and then with a reason of their own rather than the performance fixes' wording. The verifier
