@@ -318,6 +318,8 @@ namespace p2sr {
 		m_ghost.remove( );
 		// the coop link follows the timer; the bridge, removed first, no longer calls it.
 		m_coop_link.remove( );
+		// it starts the watched run, and puts sv_alternateticks back.
+		m_demo_start.remove( );
 		// it hands the timer a watched demo's splits.
 		m_watched_run.remove( );
 		m_timer.remove( );
