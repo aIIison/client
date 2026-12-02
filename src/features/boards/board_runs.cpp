@@ -121,6 +121,15 @@ namespace p2sr::boards {
 		return matched;
 	}
 
+	bool has_split_rules( const triggers::trigger_set_t& set ) noexcept {
+		for( const triggers::rule_t& rule : set.m_rules ) {
+			if( split_rule( set, rule ) )
+				return true;
+		}
+
+		return false;
+	}
+
 	run_status_t board_splits( const char* user_data, const char* map, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity,
 	                           std::size_t& split_count ) {
 		split_count = 0;

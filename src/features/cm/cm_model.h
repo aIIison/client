@@ -157,8 +157,9 @@ namespace p2sr::cm {
 	// the board time) comes from. a tie is the same run.
 	pb_source_t pb_source( const chamber_stats_t& stats ) noexcept;
 
-	// a chamber's PB history: the local PBs (newest first, as the store
-	// gives them) and the board's (newest first) merged, newest first, each
+	// a chamber's PB history: the store's PBs (newest first; the rows it
+	// imported from the boards count as board runs, #523) and the board's
+	// (newest first) merged, newest first, each
 	// time once. a board run and a local PB of the same time are one run,
 	// dated when it was first seen. a local PB slower than a board time set
 	// before it never was the PB (#360) and is left out. returns the record

@@ -42,8 +42,12 @@ namespace p2sr {
 		// Settings' HUD section, the pause menu and p2sr_hud_edit open it.
 		if( feature_available( feature_t::hud ) ) {
 			require( m_hud_editor.install( { &m_ui, &m_config, &m_events, &m_hud } ), "the HUD layout editor couldn't start: the UI refused its document or data" );
-			m_settings.set_hud_layout( member_callback< &Client::open_hud_editor >, this );
+			m_settings.set_heading_button( "HUD", "Edit layout", member_callback< &Client::open_hud_editor >, this );
 		}
+
+		// Leaderboards imports the player's own data from the boards again (#523).
+		if( feature_available( feature_t::leaderboards ) )
+			m_settings.set_heading_button( "Leaderboards", "Import my times", member_callback< &Client::m_boards, &boards::Boards::import_again >, this );
 	}
 
 	void Client::install_settings_pages( ) {
