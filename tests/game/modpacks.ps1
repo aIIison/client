@@ -8,7 +8,7 @@
 # out of the game's own pak01, which is only read), a loose sound mounts in the
 # running map at its length, a longer one written over it waits for leaving the
 # map, and the engine keeps the played one's old length (#416, read from
-# `soundlist`: a played sound changes only after a restart), both material files
+# `soundlist`: the played beep reads its new length once the change applies, #459), both material files
 # again when it goes off; and that nothing was written into the game folder. Shows
 # where the step captures are (logs/modpacks_*.bmp). Exit code 0 when every
 # check holds.
@@ -273,17 +273,17 @@ $checks = [ordered]@{
     'sound: the loose sound mounted in the running map' = $sounded -and (Get-StepState 'sound on') -match '1 sound file changes the first time'
 
     'sound: replacing it waits for leaving the map' = $resounded -and (Get-StepState 'sound waiting') -match 'Applies when you leave the map'
-    'sound: applied once the map is left' = (Get-StepState 'sound applied') -match '1 sound file changes the first time'
+    'sound: applied once the map is left, the played one reloaded' = (Get-StepState 'sound applied') -match 'Reloaded 1 played sound file'
     'off: nothing mounted, both files reloaded' = (Get-StepState 'off') -match '0 mounted' -and (Get-StepState 'off') -match 'Reloaded 2 material and texture files'
     'the game test passed' = $passed
 }
 
 # the first play read the modpack's beep (2 bytes a sample); the played one
-# keeps its length after the change (docs/re/modpacks.md "Sounds").
+# reads its new length once the change applied (#459, docs/re/modpacks.md "Sounds").
 $firstBeep = Get-BeepLength 'first'
 $secondBeep = Get-BeepLength 'second'
 Write-Host "soundlist: the beep was $firstBeep, then $secondBeep"
-$checks['sound: the first play reads the modpack''s beep, a played one keeps it'] = $firstBeep -eq 2 * $shortBeep -and $secondBeep -eq $firstBeep
+$checks['sound: the first play reads the modpack''s beep, the played one its new length after the change (#459)'] = $firstBeep -eq 2 * $shortBeep -and $secondBeep -eq 2 * $longBeep
 
 # the prop shows the chamber sign now: most of what the prop covers changed
 # (the edited capture is the same scene before the prop came in).

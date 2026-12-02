@@ -90,6 +90,8 @@ namespace p2sr::game {
 			// Linux yet, so they stay unknown and savestates stay off (#351).
 			// the same goes for the modpack slots: modpacks stay off (#414),
 			// and the model reload's command isn't checked on Linux (#414).
+			// the sound reload's signatures aren't found on Linux yet: a played
+			// sound keeps its old version until a restart there (#471).
 			// the DrawViewModels call isn't found on Linux yet, so the world
 			// overlay is drawn whole over the picture there (#446).
 			// the map triggers' entity fields aren't checked on Linux yet: the
