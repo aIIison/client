@@ -13,6 +13,10 @@ namespace p2sr::boot {
 	// the game's executable; Steam's %command% starts with its full path.
 	inline constexpr const char* game_executable_name = "portal2.exe";
 
+	// what a Linux command runs for Portal 2: the start script, or the game
+	// binary when someone starts it directly.
+	inline constexpr const char* linux_game_programs[]{ "portal2.sh", "portal2_linux" };
+
 	// Portal 2's Steam app id.
 	inline constexpr const char* game_app_id = "620";
 
@@ -74,6 +78,17 @@ namespace p2sr::boot {
 	// the command line the game sees: its own quoted path, then the arguments
 	// with the default switches.
 	std::string game_command_line( const std::string& game_executable, const std::string& arguments );
+
+	// where Portal 2 sits in p2sr's Linux arguments: %command% may start with
+	// Steam's runtime or other tools. command.size( ) when the arguments are
+	// only switches for the game (a direct start from the desktop entry), so
+	// the game is found through Steam and goes in front.
+	std::size_t linux_game_index( const std::vector< std::string >& command );
+
+	// inserts the default switches the game's arguments (those after
+	// game_index) lack right after the game, so the user's own arguments keep
+	// the last word.
+	void add_default_switches( std::vector< std::string >& command, std::size_t game_index );
 
 	// the library folders listed in Steam's libraryfolders.vdf, both the
 	// current format ("path" keys) and the old one (numbered keys).

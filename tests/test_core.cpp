@@ -535,6 +535,49 @@ namespace p2sr::tests {
 			return same_values( boot::split_command_line( boot::game_command_line( executable, "+map \"sp a\"" ) ), { executable, "-novid", "-nomenuvid", "-vulkan", "+map", "sp a" } );
 		}
 
+		// the shortcuts start p2sr.exe without portal2.exe (the safe mode one
+		// with -p2sr_safe): the game is found through Steam and still gets -vulkan.
+		bool test_boot_direct_start( ) {
+			const std::string executable = R"(D:\P 2\portal2.exe)";
+			boot::launch_t    launch     = boot::parse_launch( R"("C:\Users\a\AppData\Local\Programs\P2SR Client\p2sr.exe")" );
+			if( !launch.m_game_executable.empty( ) || !launch.m_game_arguments.empty( ) )
+				return false;
+			if( boot::game_command_line( executable, launch.m_game_arguments ) != R"("D:\P 2\portal2.exe" -novid -nomenuvid -vulkan)" )
+				return false;
+
+			launch = boot::parse_launch( R"("C:\P2SR Client\p2sr.exe" -p2sr_safe)" );
+			if( !launch.m_game_executable.empty( ) || launch.m_game_arguments != "-p2sr_safe" )
+				return false;
+
+			return boot::game_command_line( executable, launch.m_game_arguments ) == R"("D:\P 2\portal2.exe" -novid -nomenuvid -vulkan -p2sr_safe)";
+		}
+
+		// Linux: the desktop entries run p2sr with no game, so the start script
+		// goes in front; %command% keeps its tools, and the switches follow the game.
+		bool test_boot_linux_command( ) {
+			std::vector< std::string > command{ };
+			if( boot::linux_game_index( command ) != 0 )
+				return false;
+			command = { "-p2sr_safe" };
+			if( boot::linux_game_index( command ) != 1 )
+				return false;
+			command.insert( command.begin( ), "/s/Portal 2/portal2.sh" );
+			boot::add_default_switches( command, 0 );
+			if( command != std::vector< std::string >{ "/s/Portal 2/portal2.sh", "-novid", "-nomenuvid", "-vulkan", "-p2sr_safe" } )
+				return false;
+
+			command = { "/steam/runtime/run", "--", "/s/Portal 2/portal2.sh", "-game", "portal2", "-VULKAN" };
+			if( boot::linux_game_index( command ) != 2 )
+				return false;
+			boot::add_default_switches( command, 2 );
+			if( command != std::vector< std::string >{ "/steam/runtime/run", "--", "/s/Portal 2/portal2.sh", "-novid", "-nomenuvid", "-game", "portal2", "-VULKAN" } )
+				return false;
+
+			// a command without the game: the switches go after its last argument.
+			command = { "/tools/wrapper", "x" };
+			return boot::linux_game_index( command ) == 1;
+		}
+
 		// Steam's library list in the current format (path keys) and the old one
 		// (numbered keys), and the game's folder from its app manifest.
 		bool test_boot_steam_files( ) {
@@ -959,6 +1002,8 @@ namespace p2sr::tests {
 		    { "boot_parse_launch", test_boot_parse_launch },
 		    { "boot_launch_options", test_boot_launch_options },
 		    { "boot_game_command_line", test_boot_game_command_line },
+		    { "boot_direct_start", test_boot_direct_start },
+		    { "boot_linux_command", test_boot_linux_command },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },
 		};

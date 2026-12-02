@@ -133,7 +133,10 @@ p2sr.exe                                  p2sr (wrapper)
                                                 before launcher.so loads)
 ```
 
-- **Steam launch options:** `"<path>\p2sr.exe" %command%` on Windows, `<path>/p2sr %command%` on Linux.
+- **Starting it:** the installer's shortcuts (desktop and Start menu on Windows, applications menu
+  entries on Linux) run `p2sr.exe` / `p2sr` directly; it finds the game through Steam's library
+  files and adds `-vulkan`. Portal 2's own Steam entry and launch options are left alone; a player
+  may add the client to Steam as a non-Steam game.
 - **Windows:** our exe repeats what `portal2.exe` does before `LauncherMain`, with our core loaded first.
 - **Linux:** `LD_PRELOAD` from a wrapper is the standard, robust way to load first. It keeps
   Valve's start script and the Steam Runtime environment intact. Task 1.6 confirms this works
@@ -141,14 +144,14 @@ p2sr.exe                                  p2sr (wrapper)
   `dlopen` `launcher.so` and call `LauncherMain`.
 - The core library must **not** be called `client.dll` / `client.so`; those names belong to the game.
 - **The client lives outside the game.** `p2sr` and `p2sr_core` sit in their own folder, not in
-  the Portal 2 install. The boot binary finds the game from the `%command%` Steam passes it, so
-  nothing has to be copied next to `portal2.exe`.
+  the Portal 2 install. The boot binary finds the game through Steam's library files (or the
+  `%command%` Steam passes it, when given one), so nothing has to be copied next to `portal2.exe`.
 
 ### The game install is never modified
 The client never writes, replaces, renames or deletes anything in the Portal 2 install: no
 patched binaries, no swapped DLLs, no edited `.cfg`, `gameinfo.txt` or VPK files, no files of
 ours dropped into the game folders. Everything the client changes, it changes **at runtime, in
-memory**, and it is gone when the game closes. Uninstalling means removing the launch option.
+memory**, and it is gone when the game closes. Uninstalling means removing the client's folder and its shortcuts.
 
 | What | Where |
 |---|---|
