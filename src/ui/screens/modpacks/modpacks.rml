@@ -38,6 +38,17 @@
 			color: #B4B9C1;
 		}
 
+		/* a row grows for the reason a modpack is refused or not mounted. */
+		.setting {
+			height: auto;
+			min-height: 48dp;
+			padding: 6dp 4dp;
+		}
+
+		.setting-text {
+			flex: 1 1 auto;
+		}
+
 		.modpack-error {
 			font-size: 13dp;
 			color: #FF5C5C;
