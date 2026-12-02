@@ -24,6 +24,9 @@ namespace p2sr::game {
 		const char* vstdlib_module{ };
 		const char* tier0_module{ };
 		const char* file_system_module{ };
+		// the Steam API: the signed-in account's id through its flat exports
+		// (docs/re/steam_user.md).
+		const char* steam_api_module{ };
 
 		// tier0's colored console print has C++ linkage, so its export name is
 		// the compiler's mangling of ConColorMsg( const Color&, const char*, ... ).

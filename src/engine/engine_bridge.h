@@ -20,6 +20,7 @@
 #include "portal2_context.h"
 #include "save_redirect.h"
 #include "scene_depth.h"
+#include "steam_user.h"
 
 #include <atomic>
 #include <chrono>
@@ -175,10 +176,19 @@ namespace p2sr {
 		// false before the engine is there. game thread only.
 		bool console_visible( ) const noexcept;
 
-		// the 64-bit Steam ID the game runs as (the local player's account in
-		// player_info_t); 0 before a map is loaded or when it can't be read.
-		// game thread only.
+		// the 64-bit Steam ID the game runs as: the signed-in account from
+		// the Steam API (steam_account_id( )), else the local player's
+		// account in player_info_t once a map is loaded; 0 when neither can
+		// be read. game thread only.
 		std::uint64_t local_steam_id( ) const noexcept;
+
+		// the signed-in account from the Steam API alone (#495,
+		// docs/re/steam_user.md): known from the first frames at the main
+		// menu once the game initialised Steam; 0 before, without the Steam
+		// API's exports, or after the hooks are out. game thread only.
+		std::uint64_t steam_account_id( ) const noexcept {
+			return m_hooks_removed ? 0 : m_steam_user.steam_id( );
+		}
 
 		// plays a demo from anywhere, the user data folder included: playdemo
 		// takes an absolute path (docs/re/engine_events.md). false while a
@@ -545,6 +555,7 @@ namespace p2sr {
 		std::uint32_t            m_scene_views{ };                   // SceneDepth::views( ) at the last frame
 		std::uint32_t            m_scene_quiet{ };                   // frames since a view reached it, up to 2
 		sdk::IVEngineClient*     m_engine_client{ };
+		SteamUser                m_steam_user;
 		sdk::IMaterialSystem*    m_material_system{ };
 		sdk::server_globals_t*   m_server_globals{ };
 		sdk::client_globals_t**  m_client_globals{ };
