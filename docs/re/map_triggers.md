@@ -48,7 +48,11 @@ strings.
 - **Confidence:** `observed`.
 - **Status:** `verified in game` (Windows): the hidden run of `tests/game/map_triggers.cfg` on
   `sp_a1_intro3` read 238 entities, and the outputs led to the triggers of three of the set's
-  entity rules.
+  entity rules. Linux (#442, 2026-12-01: a hidden copy under WSL, a virtual X display,
+  `-ip 127.0.0.1`, `tests/game/map_triggers.cfg` with longer waits) read the same 238 entities
+  and 167 outputs, and tied 3 triggers to rules (36 others with "every trigger" on); the
+  overview capture shows them in blue with their rules' names. One earlier run on the same build
+  printed `0 tied` from the same state command; it didn't repeat.
 - **Risks:** a game update that adds a virtual before it. A wrong slot calls the wrong virtual;
   the walk only reads what comes back through checked counts (`0 < count < 4096`), but a call
   into the wrong function can't be made safe, so the slot is re-checked with every update.
