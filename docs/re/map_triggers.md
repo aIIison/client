@@ -155,6 +155,45 @@ strings.
 - **Status:** `verified` (Windows, static).
 - **Risks:** pitch and roll are ignored; a tilted trigger is drawn upright.
 
+## Chapter setups (#402)
+
+A single player chapter run starts with srconfigs' setups (betsrighter for chapters 2 to 9, the
+crouch fly for chapter 9; SAR's `sar_give_betsrighter` and `sar_give_fly` were read for what
+they change, nothing copied). `EngineBridge::give_chapter_setup` writes them on the server's
+local player (`player_entity( 0 )`), finding both fields by name in its data map
+(`field_offset` in `src/engine/map_entities.cpp`, through `GetDataDescMap` and
+`typedescription_t` above). No offset is compiled in, and a field of another type isn't
+written.
+
+### `m_takedamage` (`FIELD_CHARACTER`) and `m_flGravity` (`FIELD_FLOAT`)
+
+- **Module:** `server.dll` (Windows), `server.so` (Linux), `CBaseEntity`'s own data map.
+- **Function:**
+  - `m_takedamage` is the entity's damage mode: 0 is `DAMAGE_NO` (the public SDK's
+    `shareddefs.h`), so the player takes no damage. That is betsrighter.
+  - `m_flGravity` scales the entity's gravity: the smallest normal float (`FLT_MIN`) is the
+    crouch fly's state.
+- **Used by:** `EngineBridge::give_chapter_setup` (#402), through the fullgame timer when the
+  player spawns on the chapter's first map. That is a tick after the level starts: the spawn
+  sets `m_takedamage` afresh, so a write at the level start is undone (seen in game).
+- **Signature (Windows):** n/a (found by name).
+  - `CBaseEntity`'s data map is built by code at load (`0x100ef130`).
+  - `m_takedamage`'s entry is at `0x10725444`: name `0x105bb608`, offset `0x22a`, type from `ecx`.
+  - `m_flGravity`'s entry is at `0x10725d68`: name `0x105bb398`, offset `0x304`, type from `ebx`.
+  - The same function sets `ebx = 1` at its start (`0x100ef132`) and `ecx = 8` (`0x100ef490`).
+- **Signature (Linux):** n/a (found by name).
+  - `m_takedamage`'s entry is at `0x11a5f20`: type 8, name `0xd5c21d`, offset `0x23e`.
+  - `m_flGravity`'s entry is at `0x11a68e0`: type 1, name `0xd5c415`, offset `0x318`.
+  - Both are in `CBaseEntity`'s field array (`0x11a5720`, `0x40` bytes an entry).
+- **How found:** each name string has one reference, its data-map entry; read with IDA (idalib)
+  on the copies in the table above.
+- **Confidence:** `observed`.
+- **Status:** `verified in game` on Windows (`tests/game/chapter_betsrighter.ps1`): with
+  betsrighter, a hit of 1000 leaves the player alive; without it, the same hit kills and the
+  level reloads.
+- **Risks:** an update that renames a field or changes its type: then nothing is written, and
+  the console says the setups couldn't be given.
+
 ## Limits
 
 - Only entities with an edict are seen. Server-only entities (`logic_relay`, `logic_auto`,

@@ -3,7 +3,9 @@
 #include "callback.h"
 #include "config.h"
 #include "events.h"
+#include "folder_watch.h"
 #include "modpack_scan.h"
+#include "modpack_watch.h"
 
 #include <atomic>
 #include <cstdint>
@@ -31,6 +33,13 @@ namespace p2sr {
 // the one of its loose sounds may hold sounds the game streams, so taking
 // one out waits until no map is loaded. all calls on the game thread; it listens to frames only while a
 // scan runs or a change waits, and costs nothing otherwise.
+//
+// with "modpacks.watch" on (#417), the enabled modpacks' folders are watched
+// (os/folder_watch.h) while modpacks are active, and a change reloads them
+// half a second after the last save, as the Reload button does. while it
+// watches, a frame listener compares the watcher's count with the last one
+// seen: one atomic load and a comparison per frame, and the clock is read
+// only after a change.
 namespace p2sr::modpacks {
 	struct modpacks_sources_t {
 		Config*     m_config;  // the order and switches ("modpacks.order")
@@ -48,6 +57,7 @@ namespace p2sr::modpacks {
 	class Modpacks {
 	public:
 		static constexpr const char* order_setting = "modpacks.order";
+		static constexpr const char* watch_setting = "modpacks.watch";
 		// more changed files than this reload everything at once.
 		static constexpr std::size_t max_live_files{ 4096 };
 
@@ -87,6 +97,15 @@ namespace p2sr::modpacks {
 
 		const std::vector< pack_info_t >& packs( ) const noexcept {
 			return m_packs;
+		}
+
+		// "Apply changes on their own": saved, and the watch follows it.
+		bool watch_enabled( ) const noexcept;
+		void set_watch_enabled( bool on );
+
+		// the folders are watched right now.
+		bool watching( ) const noexcept {
+			return m_watch.watching( );
 		}
 
 		// frames in a row with no map loaded before a played sound that
@@ -129,6 +148,12 @@ namespace p2sr::modpacks {
 		void listen( );
 		void changed( );
 
+		static void on_setting( void* context, setting_id_t setting );
+		static void on_watch_frame( void* context, const frame_event_t& event );
+		// watch the enabled modpacks' folders while the setting is on and
+		// modpacks are active, and nothing otherwise.
+		void update_watch( );
+
 		modpacks_sources_t          m_sources{ };
 		setting_id_t                m_order_setting{ invalid_setting };
 		std::vector< pack_order_t > m_order;
@@ -145,6 +170,18 @@ namespace p2sr::modpacks {
 		bool                        m_listening{ };
 		bool                        m_plan_pending{ };
 		bool                        m_rescan{ };  // asked again while a scan ran
+
+		// the folder watch (#417).
+		setting_id_t               m_watch_setting{ invalid_setting };
+		os::FolderWatch            m_watch;
+		std::vector< std::string > m_watched;  // the folders it watches
+		WatchDebounce              m_debounce;
+		bool                       m_watch_listening{ };
+		// the reload running was the watch's: it says nothing when nothing
+		// changed (Windows reports a write again once the file's metadata
+		// is flushed, which reloads once more with nothing new).
+		bool m_quiet_reload{ };
+		bool m_config_listening{ };
 
 		// the worker: one scan at a time, its result taken on the game thread.
 		std::thread      m_worker;

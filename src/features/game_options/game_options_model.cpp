@@ -110,7 +110,7 @@ namespace p2sr::game_options {
 		    { page_t::binds, option_kind_t::key, special_t::none, "Interaction", "Zoom", "", "+zoom", 0, 0, 0, false, 0, false, nullptr, 0 },
 		    // the client's own actions (#424): console commands bound like any
 		    // other, so the game's input runs them and its config keeps them.
-		    { page_t::binds, option_kind_t::key, special_t::none, "Run", "Restart", "Restart the challenge mode chamber the way the game's own Restart does.", "p2sr_restart", 0, 0, 0, false, 0, false, nullptr, 0 },
+		    { page_t::binds, option_kind_t::key, special_t::none, "Run", "Restart", "Restart the challenge mode chamber the way the game's own Restart does. Out of challenge mode, reset the fullgame or chapter run and start the category again.", "p2sr_restart", 0, 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Save bookmark", "Practice mode: save your position to the bookmark slot set in Settings.", "p2sr_practice save_bookmark", 0, 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Load bookmark", "Practice mode: go back to the bookmark slot set in Settings.", "p2sr_practice load_bookmark", 0, 0, 0, false, 0, false, nullptr, 0 },
 		    { page_t::binds, option_kind_t::key, special_t::none, "Practice", "Save savestate", "Practice mode: save the game to the savestate slot set in Settings.", "p2sr_practice save_savestate", 0, 0, 0, false, 0, false, nullptr, 0 },

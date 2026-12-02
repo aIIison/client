@@ -192,7 +192,7 @@ namespace p2sr {
 		// own problems.
 		const char* problem = nullptr;
 		if( !m_engine.save_redirect_supported( ) )
-			problem = "the file system's slots for them aren't known on this OS yet (#351)";
+			problem = "the file system's slots for them aren't known on this OS";
 		else if( !m_engine.redirect_saves( m_savestate_folder.c_str( ), run_saves_folder( ).c_str( ) ) )
 			problem = "the game's saves couldn't be kept out of its folder (see the engine bridge above)";
 		require( !problem, ( std::string{ "run saves (Vault, Container Ride) unavailable: " } + ( problem ? problem : "" ) ).c_str( ) );

@@ -125,8 +125,9 @@ namespace p2sr::sdk {
 		static constexpr std::size_t override_depth_enable_slot{ 75 };
 		static constexpr std::size_t push_render_target_slot{ 108 };
 		static constexpr std::size_t pop_render_target_slot{ 111 };
-		// CMatQueuedRenderContext returns &m_CallQueueExternal (lea eax,[ecx+X];
-		// ret); the immediate context returns null (xor eax,eax; ret).
+		// CMatQueuedRenderContext returns &m_CallQueueExternal (MSVC: lea eax,
+		// [ecx+X]; ret. GCC: mov eax, [esp+4]; add eax, X; ret); the immediate
+		// context returns null (xor eax,eax; ret, 33 C0 or 31 C0).
 		static constexpr std::size_t get_call_queue_slot{ 142 };
 
 		int Release( ) {
@@ -169,17 +170,22 @@ namespace p2sr::sdk {
 			return call_virtual< ICallQueue* >( this, get_call_queue_slot );
 		}
 
-		// whether get_call_queue_slot is one of the two getters above in
-		// module (the material system), so calling it is safe.
+		// whether get_call_queue_slot is one of the getters above in module
+		// (the material system), so calling it is safe.
 		bool CallQueueKnown( const Module& module ) const noexcept {
 			const Address function = method( get_call_queue_slot );
-			if( !module.contains( function, 7 ) )
+			if( !module.contains( function, 3 ) )
 				return false;
 
 			const auto* bytes     = function.as< const std::uint8_t* >( );
-			const bool  queued    = bytes[ 0 ] == 0x8d && bytes[ 1 ] == 0x81 && bytes[ 6 ] == 0xc3;
-			const bool  immediate = bytes[ 0 ] == 0x33 && bytes[ 1 ] == 0xc0 && bytes[ 2 ] == 0xc3;
-			return queued || immediate;
+			const bool  immediate = ( bytes[ 0 ] == 0x33 || bytes[ 0 ] == 0x31 ) && bytes[ 1 ] == 0xc0 && bytes[ 2 ] == 0xc3;
+			if( immediate )
+				return true;
+
+			const bool queued_msvc = module.contains( function, 7 ) && bytes[ 0 ] == 0x8d && bytes[ 1 ] == 0x81 && bytes[ 6 ] == 0xc3;
+			const bool queued_gcc  = module.contains( function, 10 ) && bytes[ 0 ] == 0x8b && bytes[ 1 ] == 0x44 && bytes[ 2 ] == 0x24 && bytes[ 3 ] == 0x04 &&
+			                        bytes[ 4 ] == 0x05 && bytes[ 9 ] == 0xc3;
+			return queued_msvc || queued_gcc;
 		}
 
 		Address BindAddress( ) const noexcept {

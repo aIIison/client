@@ -5,6 +5,7 @@
 #include "interfaces/filesystem.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
+#include "modpacks/modpack_watch.h"
 #include "modpacks/vpk.h"
 #include "sound_reload.h"
 #include "vmt.h"
@@ -274,6 +275,23 @@ namespace p2sr::tests {
 			return yes && !no && asked.m_name == "materials/b.vtf";
 		}
 
+		// #417: a burst of changes reloads once, half a second after the last;
+		// nothing before reset counts, and a quiet watch never reloads.
+		bool test_watch_debounce( ) {
+			using std::chrono::milliseconds;
+			const watch_clock_t::time_point start{ };
+			WatchDebounce                   debounce;
+			debounce.reset( 7 );
+			if( debounce.active( 7 ) || debounce.update( 7, start + milliseconds{ 5000 } ) )
+				return false;
+
+			// three saves 200 ms apart, then the quiet.
+			const bool burst = !debounce.update( 8, start ) && !debounce.update( 9, start + milliseconds{ 200 } ) && !debounce.update( 11, start + milliseconds{ 400 } );
+			const bool early = !debounce.update( 11, start + milliseconds{ 899 } );
+			const bool once  = debounce.update( 11, start + milliseconds{ 900 } ) && !debounce.update( 11, start + milliseconds{ 2000 } );
+			return burst && early && once && !debounce.active( 11 ) && debounce.active( 12 );
+		}
+
 		const test_t tests[]{
 		    { "modpacks sound names", &test_sound_names },
 		    { "modpacks crc32", &test_crc },
@@ -285,6 +303,7 @@ namespace p2sr::tests {
 		    { "modpacks changed paths", &test_changes },
 		    { "modpacks scan and build", &test_scan },
 		    { "modpacks file list", &test_file_list },
+		    { "modpacks watch debounce", &test_watch_debounce },
 		};
 	}
 

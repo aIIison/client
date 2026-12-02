@@ -162,10 +162,25 @@ namespace p2sr::game {
 			signatures.viewmodel_fov_write_call     = 13;
 			signatures.viewmodel_fov_write_skip     = "90 90 90";
 
+			// ugc_download_guard (#364, docs/re/steam_ugc.md): the workshop
+			// manager's update, the same function as on Windows (the query queue
+			// sits at +0x74 there). the first 8 bytes (push ebx; sub esp, 8;
+			// mov ebx, [esp + 0x10]) move to the trampoline.
+			signatures.ugc_workshop_update          = "53 83 EC 08 8B 5C 24 10 80 BB 44 01 00 00 00 75 12 8D 83 10 01 00 00 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 C3 74 89 5C 24 10 83 C4 08 5B E9";
+			signatures.ugc_workshop_update_prologue = 8;
+
+			// the fallback: the finished handler's frame setup, its checks of
+			// the I/O failure flag and the result code, and the GetUGCDetails
+			// call through ISteamRemoteStorage (+0x68). the first 10 bytes
+			// (push ebp; push edi; push esi; push ebx; sub esp, 0x12c) move.
+			signatures.ugc_download_finished =
+			    "55 57 56 53 81 EC 2C 01 00 00 8B 84 24 44 01 00 00 80 BC 24 48 01 00 00 00 8B 9C 24 40 01 00 00 8B 00 0F 85 ? ? ? ? 83 F8 01 0F 85 ? ? ? ? 8B 35 ? ? ? ? C7 44 "
+			    "24 10 FF FF FF FF C7 44 24 14 00 00 00 00 C7 44 24 18 00 00 00 00 85 F6 74 03 8B 76 28 83 EC 04 8B 06 8D 4C 24 18 51 8D 4C 24 18 51 8D 4C 24 18 51 8D 4C 24 "
+			    "18 51 FF B3 ? ? ? ? FF B3 ? ? ? ? 56 FF 50 68";
+			signatures.ugc_download_finished_prologue = 10;
+
 			// not ported (docs/re/coop_hud.md): hide_coop_score and
 			// hide_sar_chat (#347); no client.so was at hand for #335.
-			// not ported (docs/re/steam_ugc.md): ugc_download_guard (#364);
-			// no client.so was at hand for #193 or #382.
 			// not ported (docs/re/fixes.md, "Linux"): frame_queue_depth (#216).
 			// shadow_depth_reuse and shadow_depth_fps install only with
 			// shadow_cache. partner_view_fps and vgui_screen_fps are

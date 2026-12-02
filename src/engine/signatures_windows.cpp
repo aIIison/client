@@ -125,6 +125,7 @@ namespace p2sr::game {
 			signatures.sound_wave_cache_flush            = "5E 8B 0D ? ? ? ? 8B 01 8B 50 48 6A 01 FF D2 5F 8B E5 5D C3";
 			signatures.xref_sound_wave_cache_flush_cache = 0x03;
 			signatures.wave_cache_flush_slot             = 18;
+			signatures.sound_mutex_module                = "tier0.dll";
 			signatures.thread_mutex_lock_export          = "?Lock@CThreadMutex@@QAEXXZ";
 			signatures.thread_mutex_unlock_export        = "?Unlock@CThreadMutex@@QAEXXZ";
 			signatures.sfx_get_name_slot                 = 0;

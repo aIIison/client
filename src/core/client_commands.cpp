@@ -38,7 +38,7 @@ namespace p2sr {
 		client.install_save_redirect( );
 		// the modpacks' file system and material system slots (#230).
 		if( client.feature_available( feature_t::modpacks ) && !client.m_engine.asset_mounts_supported( ) )
-			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS yet (#414)" );
+			client.feature_failed( feature_t::modpacks, "the file system's slots for them aren't known on this OS" );
 		// without the console the bridge already lists that p2sr_status and
 		// its other commands are missing; these go with them.
 		client.m_engine.add_command( "p2sr_feature", "List features, or read or set one: p2sr_feature [name] [value].", &FeatureCommand );
@@ -182,6 +182,10 @@ namespace p2sr {
 				console_print( "[p2sr] modpacks: %s %s\n", command.Arg( 1 ), on ? "on" : "off" );
 			else
 				console_print( "[p2sr] modpacks: no modpack %s in the list yet (p2sr_modpacks lists them)\n", command.Arg( 1 ) );
+		} );
+		client.m_engine.add_command( "p2sr_modpacks_watch", "Apply changes on their own: p2sr_modpacks_watch <0|1> (#417).", []( const sdk::CCommand& command ) {
+			g_client.m_modpacks.set_watch_enabled( std::strcmp( command.Arg( 1 ), "0" ) != 0 );
+			console_print( "[p2sr] modpacks: apply changes on their own %s\n", g_client.m_modpacks.watch_enabled( ) ? "on" : "off" );
 		} );
 		client.m_engine.add_command( "p2sr_modpacks_move", "Move a modpack up (negative) or down the load order: p2sr_modpacks_move <name> <places>.", []( const sdk::CCommand& command ) {
 			std::int32_t places{ };
