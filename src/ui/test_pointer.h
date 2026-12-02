@@ -1,0 +1,120 @@
+#pragma once
+
+#include "window.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <string>
+#include <vector>
+
+// a scripted pointer and keyboard for the client's screens, fed through the
+// UI's own input path (UiBackend), never the OS's: the game's
+// p2sr_test_pointer (test mode only) drags in a screen the way the mouse
+// does, so a hidden game run can show a zone resized in the trigger editor
+// without anyone's mouse, focus or keyboard. Steps run one after another,
+// each starting when the one before ended, timed by the UI's clock.
+namespace p2sr {
+	// RmlUi's ease-in-out: slow off, fast through the middle, slow in.
+	float ease_in_out( float t ) noexcept;
+
+	// a key by name: a-z, 0-9, f1-f12, up, down, left, right, home, end,
+	// page_up, page_down, insert, delete, backspace, tab, enter, escape,
+	// space, shift, ctrl, alt, grave; key_t::unknown for none.
+	os::key_t key_named( const std::string& name ) noexcept;
+
+	// a modifier word (shift, ctrl, alt) added to modifiers as its
+	// os::modifier_* bit; false for another word.
+	bool add_modifier( const std::string& word, std::uint32_t& modifiers ) noexcept;
+
+	struct test_pointer_step_t {
+		enum class kind_t : std::uint8_t {
+			glide,    // to m_x, m_y over m_seconds, eased (0: a jump)
+			press,    // m_button down
+			release,  // m_button up
+			wait,     // m_seconds
+			key,      // m_key down and up, with m_modifiers held
+			type,     // m_text, a character every type_step seconds
+			hide,     // the drawn cursor goes away
+		};
+
+		kind_t        m_kind{ };
+		float         m_x{ };
+		float         m_y{ };
+		double        m_seconds{ };
+		std::int32_t  m_button{ };  // 0 left, 1 right, 2 middle
+		os::key_t     m_key{ };
+		std::uint32_t m_modifiers{ };  // os::modifier_* bits
+		std::string   m_text;
+
+		// glide to an element instead (m_screen not empty): the centre of
+		// the open screen's m_nth (from 0) element whose click action is
+		// m_text (UiBackend::clickable_centre), found when the glide starts.
+		std::string m_screen;
+		std::size_t m_nth{ };
+	};
+
+	// one step from its words: `glide <x> <y> [ms]` or `glide @<screen>
+	// <action>[#n] [ms]` (n from 1; an action written without its spaces), `press|release [right|
+	// middle]`, `click` (a press and release 0.1 s apart), `wait <ms>`, `key
+	// <name> [shift|ctrl|alt]`, `type <text>`, `hide`. click adds two steps.
+	// false with what's wrong in error.
+	bool parse_test_pointer( const std::vector< std::string >& words, std::vector< test_pointer_step_t >& steps, std::string& error );
+
+	class TestPointer {
+	public:
+		// seconds between two typed characters.
+		static constexpr double type_step{ 0.06 };
+
+		void add( test_pointer_step_t step );
+
+		// an element target's centre in pixels; false when it isn't there.
+		using resolve_fn_t = bool ( * )( void* context, const std::string& screen, const std::string& action, std::size_t nth, float& x, float& y );
+
+		// the events due at now (seconds, the UI's clock), in order, into
+		// events; the steps that ended are done. resolve finds element
+		// targets; a glide to one it can't find stays put and is counted.
+		void advance( double now, std::vector< os::input_event_t >& events, resolve_fn_t resolve = nullptr, void* context = nullptr );
+
+		// glides whose element wasn't there.
+		std::uint32_t misses( ) const noexcept {
+			return m_misses;
+		}
+
+		// no step waiting or under way.
+		bool idle( ) const noexcept {
+			return m_steps.empty( );
+		}
+
+		// the drawn cursor: shown from the first move until a hide.
+		bool shown( ) const noexcept {
+			return m_shown;
+		}
+
+		float x( ) const noexcept {
+			return m_x;
+		}
+
+		float y( ) const noexcept {
+			return m_y;
+		}
+
+		bool down( ) const noexcept {
+			return m_down;
+		}
+
+	private:
+		void move_to( float x, float y, std::vector< os::input_event_t >& events );
+
+		std::deque< test_pointer_step_t > m_steps;
+		double                            m_started{ -1.0 };  // the front step's start; -1 before it starts
+		std::size_t                       m_typed{ };         // type: characters sent
+		std::uint32_t                     m_misses{ };
+		float                             m_from_x{ };
+		float                             m_from_y{ };
+		float                             m_x{ };
+		float                             m_y{ };
+		bool                              m_down{ };
+		bool                              m_shown{ };
+	};
+}

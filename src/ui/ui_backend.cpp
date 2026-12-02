@@ -2,6 +2,7 @@
 
 #include "commit_field.h"
 #include "files.h"
+#include "frame_recorder.h"
 #include "graph_element.h"
 #include "os.h"
 #include "screen_input.h"
@@ -447,6 +448,7 @@ namespace p2sr {
 		const std::lock_guard frame{ m_frame_mutex };
 		if( m_render )
 			m_render->device_lost( );
+		m_recorder.release( );
 	}
 
 	bool UiBackend::visible( ) const noexcept {
@@ -465,6 +467,12 @@ namespace p2sr {
 
 	void UiBackend::frame( std::int32_t width, std::int32_t height ) {
 		const bool covered = draw( width, height );
+		// p2sr_test_record: after everything is drawn.
+		if( m_recorder.busy( ) ) {
+			const std::unique_lock lock{ m_frame_mutex, std::try_to_lock };
+			if( lock.owns_lock( ) && m_render )
+				m_recorder.frame( m_render->device( ) );
+		}
 		if( m_present_trace.armed( ) )
 			m_present_trace.record( steady_us( ), covered, os::current_thread_id( ) );
 	}
@@ -591,6 +599,8 @@ namespace p2sr {
 			if( documents )
 				m_context->Render( );
 			m_render->end_frame( );
+			if( m_test_pointer.shown( ) )
+				m_cursor.draw( m_render->device( ), m_test_pointer.x( ), m_test_pointer.y( ), m_test_pointer.down( ), height );
 			covered = documents && m_present_trace.armed( ) && traced_screen_covers( );
 		}
 
@@ -990,6 +1000,13 @@ namespace p2sr {
 		m_capture_pending.store( true, std::memory_order_release );
 	}
 
+	void UiBackend::queue_test_pointer( std::vector< test_pointer_step_t > steps ) {
+		const std::lock_guard lock{ m_command_mutex };
+		for( test_pointer_step_t& step : steps )
+			m_pointer_steps.push_back( std::move( step ) );
+		m_pointer_pending.store( true, std::memory_order_release );
+	}
+
 	void UiBackend::request_probe( const char* screen, const char* click ) {
 		if( !screen || !screen[ 0 ] )
 			return;
@@ -1012,14 +1029,14 @@ namespace p2sr {
 	}
 
 	namespace {
-		void clickable_elements( Rml::Element* element, std::vector< Rml::Element* >& found ) {
+		void clickable_elements( Rml::Element* element, std::vector< Rml::Element* >& found, const char* attribute = "data-event-click" ) {
 			if( !element->IsVisible( ) )
 				return;
 
-			if( element->HasAttribute( "data-event-click" ) && element->GetBox( ).GetSize( Rml::BoxArea::Border ).x > 0.0f )
+			if( element->HasAttribute( attribute ) && element->GetBox( ).GetSize( Rml::BoxArea::Border ).x > 0.0f )
 				found.push_back( element );
 			for( int index = 0; index < element->GetNumChildren( ); ++index )
-				clickable_elements( element->GetChild( index ), found );
+				clickable_elements( element->GetChild( index ), found, attribute );
 		}
 
 		// an element's centre on screen: the layout's centre moved by the
@@ -1049,17 +1066,22 @@ namespace p2sr {
 			return false;
 
 		m_context->Update( );
-		std::vector< Rml::Element* > clickable;
-		clickable_elements( open->m_document, clickable );
 		// spaces don't count: "step(row.id,1)" is "step(row.id, 1)".
 		const auto without_spaces = []( std::string text ) {
 			text.erase( std::remove( text.begin( ), text.end( ), ' ' ), text.end( ) );
 			return text;
 		};
-		const std::string wanted = without_spaces( action );
-		const bool        prefix = !wanted.empty( ) && wanted.back( ) == '*';
+		std::string wanted = without_spaces( action );
+		// "change:<action>": a text field by its change action instead.
+		const bool  change    = wanted.rfind( "change:", 0 ) == 0;
+		const char* attribute = change ? "data-event-change" : "data-event-click";
+		if( change )
+			wanted.erase( 0, 7 );
+		std::vector< Rml::Element* > clickable;
+		clickable_elements( open->m_document, clickable, attribute );
+		const bool prefix = !wanted.empty( ) && wanted.back( ) == '*';
 		for( Rml::Element* element : clickable ) {
-			const std::string found = without_spaces( element->GetAttribute< Rml::String >( "data-event-click", "" ) );
+			const std::string found = without_spaces( element->GetAttribute< Rml::String >( attribute, "" ) );
 			if( prefix ? found.compare( 0, wanted.size( ) - 1, wanted, 0, wanted.size( ) - 1 ) != 0 : found != wanted )
 				continue;
 			if( nth > 0 ) {
@@ -1386,40 +1408,64 @@ namespace p2sr {
 		}
 
 		while( const os::input_event_t* next = m_input.front( ) ) {
-			const os::input_event_t event     = *next;
-			const int               modifiers = static_cast< int >( event.m_modifiers );
+			const os::input_event_t event = *next;
 			m_input.pop( );
-			// a key capture takes presses before RmlUi can act on them, and
-			// the shortcuts before the screens.
-			if( deliver_capture( event ) || deliver_shortcut( event ) )
-				continue;
+			deliver_input( event );
+		}
 
-			switch( event.m_kind ) {
-			case os::input_kind_t::mouse_move:
-				m_context->ProcessMouseMove( event.m_x, event.m_y, modifiers );
-				break;
-			case os::input_kind_t::mouse_down:
-				m_context->ProcessMouseButtonDown( event.m_button, modifiers );
-				break;
-			case os::input_kind_t::mouse_up:
-				m_context->ProcessMouseButtonUp( event.m_button, modifiers );
-				break;
-			case os::input_kind_t::mouse_wheel:
-				m_context->ProcessMouseWheel( Rml::Vector2f{ 0.0f, -event.m_wheel }, modifiers );
-				break;
-			case os::input_kind_t::key_down:
-				m_context->ProcessKeyDown( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
-				break;
-			case os::input_kind_t::key_up:
-				m_context->ProcessKeyUp( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
-				break;
-			case os::input_kind_t::text:
-				m_context->ProcessTextInput( static_cast< Rml::Character >( event.m_character ) );
-				break;
-			case os::input_kind_t::focus_lost:
-				m_context->ProcessMouseLeave( );
-				break;
+		// p2sr_test_pointer's steps, through the same path as the window's.
+		if( m_pointer_pending.load( std::memory_order_acquire ) ) {
+			const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
+			if( lock.owns_lock( ) ) {
+				for( test_pointer_step_t& step : m_pointer_steps )
+					m_test_pointer.add( std::move( step ) );
+				m_pointer_steps.clear( );
+				m_pointer_pending.store( false, std::memory_order_release );
 			}
+		}
+		if( !m_test_pointer.idle( ) ) {
+			m_pointer_events.clear( );
+			const auto resolve = []( void* context, const std::string& screen, const std::string& action, std::size_t nth, float& x, float& y ) {
+				return static_cast< UiBackend* >( context )->clickable_centre( screen.c_str( ), action.c_str( ), nth, x, y );
+			};
+			m_test_pointer.advance( ui_clock( ), m_pointer_events, resolve, this );
+			for( const os::input_event_t& event : m_pointer_events )
+				deliver_input( event );
+		}
+	}
+
+	void UiBackend::deliver_input( const os::input_event_t& event ) {
+		// a key capture takes presses before RmlUi can act on them, and
+		// the shortcuts before the screens.
+		if( deliver_capture( event ) || deliver_shortcut( event ) )
+			return;
+
+		const int modifiers = static_cast< int >( event.m_modifiers );
+		switch( event.m_kind ) {
+		case os::input_kind_t::mouse_move:
+			m_context->ProcessMouseMove( event.m_x, event.m_y, modifiers );
+			break;
+		case os::input_kind_t::mouse_down:
+			m_context->ProcessMouseButtonDown( event.m_button, modifiers );
+			break;
+		case os::input_kind_t::mouse_up:
+			m_context->ProcessMouseButtonUp( event.m_button, modifiers );
+			break;
+		case os::input_kind_t::mouse_wheel:
+			m_context->ProcessMouseWheel( Rml::Vector2f{ 0.0f, -event.m_wheel }, modifiers );
+			break;
+		case os::input_kind_t::key_down:
+			m_context->ProcessKeyDown( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
+			break;
+		case os::input_kind_t::key_up:
+			m_context->ProcessKeyUp( static_cast< Rml::Input::KeyIdentifier >( rml_key( event.m_key ) ), modifiers );
+			break;
+		case os::input_kind_t::text:
+			m_context->ProcessTextInput( static_cast< Rml::Character >( event.m_character ) );
+			break;
+		case os::input_kind_t::focus_lost:
+			m_context->ProcessMouseLeave( );
+			break;
 		}
 	}
 

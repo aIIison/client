@@ -675,7 +675,8 @@ namespace p2sr::tests {
 				return !parse_test_script( text, steps, error ) && error.find( expected ) != std::string::npos;
 			};
 			return parsed && refused( "p2sr_wait_event no_such_event", "unknown event" ) && refused( "p2sr_wait ten", "frames" ) && refused( "p2sr_waitt 10", "unknown test command" ) &&
-			       refused( "x\np2sr_expect_state health 100", "line 2" ) && refused( "p2sr_wait_event frame -1", "positive" );
+			       refused( "x\np2sr_expect_state health 100", "line 2" ) && refused( "p2sr_wait_event frame -1", "positive" ) && refused( "p2sr_wait_seconds 0", "positive" ) &&
+			       parse_test_script( "p2sr_wait_seconds 1.5", steps, error ) && steps.size( ) == 1 && steps[ 0 ].m_kind == test_step_kind_t::wait_seconds && steps[ 0 ].m_seconds == 1.5f;
 		}
 
 		std::vector< std::string > g_test_commands;

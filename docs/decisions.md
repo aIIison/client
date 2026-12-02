@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · Showcase in-game footage: scripted pointer, capture that doesn't throttle
+**Decision:** everything in the showcase that lives in the game (the HUD and its editor, trigger
+zones and editing them, the performance overlay) is real in-game footage, not ui_sandbox. That
+needs a way to drag in the client's screens from a hidden game's script without OS input or
+anyone's mouse, and the performance overlay must show the game's real frame rate, which the
+per-frame capture had pulled down to its own pace.
+**Means:** two test-mode-only commands (#574, docs/testing.md): `p2sr_test_pointer` drives the
+UI's own scripted pointer through its normal input path with a drawn arrow (the arrow and the
+key names moved from `tools/ui_sandbox` to `src/ui`, shared with `--timeline`), and
+`p2sr_test_record` saves a frame only every 1/fps s of wall time, reading it back a few frames
+later on a worker thread, so the game runs uncapped. Scripts also get `p2sr_wait_seconds`.
+
 ### 2026-12-02 · maintainer · Showcase footage shows the screens in real use
 **Decision:** the showcase's second cut wants the client's screens recorded as they are used
 (the HUD editor, the trigger editor, settings, the browsers) instead of stills with pans, and

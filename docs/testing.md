@@ -80,6 +80,7 @@ engine draws its first frame.
 |---|---|
 | any console command | runs it as if typed into the console (`map sp_a1_intro3`, `sv_cheats 1`) |
 | `p2sr_wait <frames>` | waits that many frames |
+| `p2sr_wait_seconds <seconds>` | waits that long (an uncapped game runs thousands of frames a second, so frames don't keep time) |
 | `p2sr_wait_event <event> [seconds]` | waits for a game event (`map_loaded`, `level_start`, `cm_timer_start`, ... the names in `events.h`); fails if it doesn't come within the limit (default 60 s) |
 | `p2sr_expect_state map <name>` | fails unless the current map is `<name>` |
 | `p2sr_expect_state challenge_mode 0\|1` | fails unless challenge mode is off or on |
@@ -95,6 +96,26 @@ client logs the result and quits the game.
 The client always runs `cl_mouseenable 0` first, so a test copy never takes the mouse, whatever
 the script does. The client's own commands (`p2sr_status`, `p2sr_debug_events`, a feature's
 `p2sr_...` commands) are console commands like any other.
+
+**Dragging in a screen and recording without slowing the game (#574).** Two test-mode-only
+commands help scripts that show the client in use (the showcase's in-game footage):
+- `p2sr_test_pointer <step>` drives the UI's own scripted pointer (`src/ui/test_pointer.h`)
+  through the same input path as the window's events, never the OS's, and draws an arrow
+  where it is, so a capture shows it. Steps queue and run one after another on the UI's clock:
+  `glide <x> <y> [ms]` (eased; back buffer pixels), `glide @<screen> <action>[#n] [ms]` (an
+  element by its click action, as `p2sr_ui_probe` finds it), `glide handle <name> <dx> <dy> [ms]`
+  (the trigger editor's handle of the selected zone: right, left, front, back, top, bottom,
+  centre), `press`, `release`, `click` (`right`/`middle` too), `wait <ms>`, `key <name>
+  [shift|ctrl|alt]`, `type <text>` and `hide`. Wait in the script (`p2sr_wait_seconds`) for the
+  steps to play.
+- `p2sr_test_record <name> [fps] [seconds]` (and `p2sr_test_record stop`) records the game as
+  the player sees it into `logs/<name>_<n>.qoi` without throttling it, unlike
+  `p2sr_test_capture`: a frame is copied only when the next 1/fps s of wall time is due, the
+  copy is mapped a few frames later when the GPU is done with it, and worker threads write it as
+  QOI images, about a quarter of the bytes of a BMP (`src/ui/frame_recorder.h`). n counts 1/fps steps from the start, so the frames play back
+  in real time at fps; a step without a frame is a gap in the numbers. `logs/<name>.txt` then
+  holds the frames saved, dropped (no copy free) and skipped (the game was slower than fps),
+  and the game's own frame rate and longest frame during the recording.
 
 A script with a mistake (an unknown event, a missing number, or a word that starts like a test
 step but isn't one, such as `p2sr_waitt`) fails before the

@@ -1,21 +1,21 @@
 #pragma once
 
-#include <d3d9.h>
+#include "d3d9_api.h"
 
 #include <cstdint>
 
-// ui_sandbox --record with a --timeline that moves the pointer: the window
-// system's cursor isn't in the back buffer, so an arrow is drawn there
-// instead, over the UI, where the timeline's pointer is. Its picture is made
+// a scripted pointer (ui_sandbox --timeline, the game's p2sr_test_pointer):
+// the window system's cursor isn't in the back buffer, so an arrow is drawn
+// there instead, over the UI, where the scripted pointer is. Its picture is made
 // once from the arrow's outline (white, a dark rim and a soft shadow, smooth
 // edges at any size); a press shrinks it a little.
-namespace p2sr::sandbox {
-	class Cursor {
+namespace p2sr {
+	class PointerCursor {
 	public:
-		~Cursor( );
-		Cursor( )                          = default;
-		Cursor( const Cursor& )            = delete;
-		Cursor& operator=( const Cursor& ) = delete;
+		~PointerCursor( );
+		PointerCursor( )                                 = default;
+		PointerCursor( const PointerCursor& )            = delete;
+		PointerCursor& operator=( const PointerCursor& ) = delete;
 
 		// draw it with its tip at x, y on a back buffer height pixels tall.
 		void draw( IDirect3DDevice9* device, float x, float y, bool down, std::int32_t height );

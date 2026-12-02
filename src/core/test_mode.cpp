@@ -69,6 +69,13 @@ namespace p2sr {
 					error = where + "p2sr_wait needs a number of frames";
 					return false;
 				}
+			} else if( word == "p2sr_wait_seconds" ) {
+				step.m_kind    = test_step_kind_t::wait_seconds;
+				step.m_seconds = std::strtof( rest.c_str( ), nullptr );
+				if( !( step.m_seconds > 0.0f ) ) {
+					error = where + "p2sr_wait_seconds needs a positive number of seconds";
+					return false;
+				}
 			} else if( word == "p2sr_wait_event" ) {
 				step.m_kind = test_step_kind_t::wait_event;
 				std::string name, seconds;
@@ -243,6 +250,17 @@ namespace p2sr {
 					m_frames_left = step.m_number;
 				}
 				if( m_frames_left-- > 0 )
+					return;
+				m_waiting = false;
+				++m_next;
+				break;
+
+			case test_step_kind_t::wait_seconds:
+				if( !m_waiting ) {
+					m_waiting      = true;
+					m_step_started = now;
+				}
+				if( std::chrono::duration< float >( now - m_step_started ).count( ) < step.m_seconds )
 					return;
 				m_waiting = false;
 				++m_next;
