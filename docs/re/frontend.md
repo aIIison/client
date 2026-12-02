@@ -104,7 +104,24 @@ inferred and say so below.
   stock main menu, and one run each can't tell the movie's share from noise; the three visible
   vanilla runs each above found no start-up difference from `-nomenuvid`. `hide_stock_menu`
   only hides panels once they exist, so it doesn't change the start-up time.
-- **Linux:** not measured; no Linux game on this machine (#379).
+- **Linux (#379):** the same test, a hidden Linux game (native Portal 2 under WSL, a virtual X
+  display, `-ip 127.0.0.1`, 2026-12-01; the `.cfg` run directly, since that machine has no
+  `pwsh`).
+  - It passed with one map load in the whole run (`Host_NewGame on map sp_a1_intro3`), no
+    `map_background`, `background0`, `Load Background Movie` or `menu_act` line, and
+    `hide_stock_menu 1 active` at both menus. Both captured frames show the client's main
+    menu with no stock window. The stock front end was found as on Windows.
+  - The boot step passes `-nomenuvid -vulkan` in front of the game's own arguments (its
+    `starting:` line in `logs/p2sr.log`).
+  - **Start-up time**, the same span as on Windows (the boot step's first line to the first
+    step after the first frame), one run each:
+    - off (a local build without `-nomenuvid`, `p2sr_feature hide_stock_menu 0` first): 5.7 s
+      (`19:18:58.912` to `19:19:04.655`);
+    - on (as shipped): 5.7 s (`19:15:52.414` to `19:15:58.105`).
+
+    No difference. A hidden Linux game doesn't open the stock front end's first windows the
+    way the Windows one did between `server.dll` and the first frame, so there is nothing for
+    the trims to save there; the movie isn't decoded behind the client's menu either way.
 
 ### `engine_vgui_get_panel_slot`, `gameui_panel_type`
 
