@@ -1095,7 +1095,7 @@ namespace p2sr::tests {
 			bool                      ok      = rows.install( config, sources );
 			const setting_id_t        setting = config.find( "feature_stock_cm_timer" );
 			const setting_info_t*     info    = config.info( setting );
-			ok = ok && info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "Timer" ) == 0 && std::strcmp( info->m_label, "Game's challenge mode timer" ) == 0 &&
+			ok                                = ok && info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "Timer" ) == 0 && std::strcmp( info->m_label, "Game's challenge mode timer" ) == 0 &&
 			     !config.toggle( setting ) && client.value == 0 && client.applied == 1;
 
 			settings::SettingsModel model( config );
