@@ -67,9 +67,6 @@ namespace p2sr::sandbox {
 	// line and what's wrong in error.
 	bool parse_timeline( const std::string& text, std::vector< timeline_step_t >& steps, std::string& error );
 
-	// a key by the name a timeline gives it; key_t::unknown for none.
-	os::key_t timeline_key( const std::string& name ) noexcept;
-
 	// plays a timeline: step( ) once per recorded frame hands over the input
 	// events due then and keeps the pointer's position for the drawn cursor.
 	class Timeline {

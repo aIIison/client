@@ -1,10 +1,10 @@
-#include "cursor.h"
+#include "pointer_cursor.h"
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-namespace p2sr::sandbox {
+namespace p2sr {
 	namespace {
 		struct point_t {
 			float m_x;
@@ -43,12 +43,12 @@ namespace p2sr::sandbox {
 		};
 	}
 
-	Cursor::~Cursor( ) {
+	PointerCursor::~PointerCursor( ) {
 		if( m_texture )
 			m_texture->Release( );
 	}
 
-	bool Cursor::make( IDirect3DDevice9* device, std::int32_t height ) {
+	bool PointerCursor::make( IDirect3DDevice9* device, std::int32_t height ) {
 		if( m_texture )
 			m_texture->Release( );
 		m_texture = nullptr;
@@ -96,7 +96,7 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	void Cursor::draw( IDirect3DDevice9* device, float x, float y, bool down, std::int32_t height ) {
+	void PointerCursor::draw( IDirect3DDevice9* device, float x, float y, bool down, std::int32_t height ) {
 		if( ( device != m_device || height != m_height ) && !make( device, height ) )
 			return;
 		if( !m_texture )

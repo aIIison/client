@@ -149,6 +149,11 @@ namespace p2sr::triggers {
 		void drag( float x, float y );
 		void release( ) noexcept;
 
+		// where the selected zone's handle (right, left, front, back, top,
+		// bottom, centre) is on the screen now, in pixels: p2sr_test_pointer
+		// aims there (#574). false when nothing is edited or it is off screen.
+		bool handle_on_screen( const char* name, float& x, float& y ) const;
+
 		bool open( );
 		void close( );
 
