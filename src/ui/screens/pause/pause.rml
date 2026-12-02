@@ -8,11 +8,13 @@
 	<!--
 		The pause menu (task 3.14), over the paused game, bound to the 'pause'
 		data model from features/pause. focus is the highlighted entry: 0
-		Resume, 1 Restart chamber, 6 Select chamber (shown after Restart),
-		2 Settings, 5 HUD layout (shown after Settings), 3 Exit to menu,
-		4 Quit to desktop. can_restart is false outside a challenge mode
-		chamber; can_select is false for a coop guest (the host picks) and
-		in a demo, and select_note says so. picking swaps the entries for
+		Resume, 1 Restart (the chamber, or Restart run when restart_run: the
+		whole fullgame or chapter run, as the restart key does), 6 Select
+		chamber (shown after Restart), 2 Settings, 5 HUD layout (shown after
+		Settings), 3 Exit to menu, 4 Quit to desktop. can_restart is false
+		where the restart key can't act, and restart_note says what Restart
+		does or why it can't; can_select is false for a coop guest (the host
+		picks) and in a demo, and select_note says so. picking swaps the entries for
 		the chamber list (#425): the session's chapters, the chamber rows
 		the CM browser builds, picked the chosen chamber, and beside them the
 		picked chamber's panel, the CM browser's (chamber_panel.rml, #491).
@@ -105,7 +107,7 @@
 		</div>
 		<div class="menu-item" data-class-selected="focus == 1" data-class-disabled="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
 			<div class="menu-icon"><img src="../../theme/icons/timer.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Restart chamber</div><div class="menu-subtitle" data-if="can_restart">A new attempt, like the restart key</div><div class="menu-subtitle" data-if="!can_restart">Only in a challenge mode chamber</div></div>
+			<div class="menu-text"><div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div><div class="menu-subtitle">{{ restart_note }}</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
 		<div class="menu-item" data-class-selected="focus == 6" data-class-disabled="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">

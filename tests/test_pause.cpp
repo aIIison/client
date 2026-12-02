@@ -50,6 +50,37 @@ namespace p2sr::tests {
 			return ok && text_is( view.m_map, "my_workshop_map" ) && text_is( view.m_detail, "Coop" );
 		}
 
+		// out of challenge mode Restart follows the restart key's plan: a
+		// fullgame or chapter run restarts whole as "Restart run", and when
+		// the key can't act the entry says why; never in a demo.
+		bool test_restart_plan( ) {
+			using restart::reset_kind_t;
+			game_state_t state{ };
+			copy_text( state.m_map, "sp_a2_bts6" );
+			pause::pause_view_t view{ };
+			pause::build_view( state, view );
+			pause::apply_restart_plan( state, { reset_kind_t::load_save, "vault", nullptr }, view );
+			bool ok = view.m_can_restart && view.m_restart_run && text_is( view.m_restart_note, "The whole run again from its start" );
+
+			pause::build_view( state, view );
+			pause::apply_restart_plan( state, { reset_kind_t::start_map, "sp_a1_intro1", nullptr }, view );
+			ok = ok && view.m_can_restart && view.m_restart_run;
+
+			pause::build_view( state, view );
+			pause::apply_restart_plan( state, { reset_kind_t::unavailable, nullptr, "[p2sr] restart: the host resets the run for both of you" }, view );
+			ok = ok && !view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "The host resets the run for both of you" );
+
+			state.m_challenge_mode = true;
+			pause::build_view( state, view );
+			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );
+			ok = ok && view.m_can_restart && !view.m_restart_run && text_is( view.m_restart_note, "A new attempt, like the restart key" );
+
+			state.m_demo_playback = true;
+			pause::build_view( state, view );
+			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );
+			return ok && !view.m_can_restart && text_is( view.m_restart_note, "Not while a demo plays" );
+		}
+
 		// what the menu's actions did, in order, and whether the game's UI is up.
 		struct log_t {
 			std::string m_log;
@@ -434,6 +465,7 @@ namespace p2sr::tests {
 
 		const test_t tests[]{
 		    { "pause view", &test_view },
+		    { "pause restart follows the restart key", &test_restart_plan },
 		    { "pause screen opens and resumes", &test_screen_open },
 		    { "pause screen closes with the game", &test_screen_closes },
 		    { "pause screen entries", &test_screen_entries },

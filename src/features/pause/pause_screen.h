@@ -7,6 +7,7 @@
 #include "events.h"
 #include "feature_table.h"
 #include "game_state.h"
+#include "restart/restart.h"
 #include "ui.h"
 #include "screen_shared.h"
 
@@ -17,7 +18,8 @@
 
 // the pause menu (task 3.14): Esc in a level opens it instead of the game's
 // own (frontend/pause_takeover.h), over the paused game. Resume, Restart
-// chamber, Select chamber (#425; the CM browser's chamber panel sits beside
+// (the chamber, or out of challenge mode the whole fullgame or chapter run,
+// as the restart key does), Select chamber (#425; the CM browser's chamber panel sits beside
 // its list, #491), the Run/Practice switch with the run
 // badge, Settings, Exit to menu and Quit to desktop. The game pauses and unpauses the stock way: the
 // GameUI paused it before the menu opened, and Resume is the engine's
@@ -68,20 +70,29 @@ namespace p2sr::pause {
 		// load the chamber in this session and the current mode (challenge
 		// mode or not); in coop the host's changelevel, which keeps the partner.
 		bool ( *m_load_chamber )( void* context, const char* map );
+		// what Restart would do (restart/restart.h); null: a chamber restart
+		// in challenge mode only.
+		restart::reset_plan_t ( *m_restart_plan )( void* context );
 	};
 
 	// the header: where the player is, and whether Restart and Select
 	// chamber can act.
 	struct pause_view_t {
-		char             m_map[ 64 ];     // the map's display name
-		char             m_detail[ 48 ];  // "Challenge mode", "Coop", "Single player", "Demo"
-		bool             m_can_restart;   // challenge mode, and not a coop guest (restart/restart.h)
+		char             m_map[ 64 ];           // the map's display name
+		char             m_detail[ 48 ];        // "Challenge mode", "Coop", "Single player", "Demo"
+		bool             m_can_restart;         // the restart key's path can act (restart/restart.h)
+		bool             m_restart_run;         // it restarts the whole run: "Restart run"
+		char             m_restart_note[ 64 ];  // its subtitle: what it does, or why it can't
 		chamber_select_t m_select;
 		bool             m_can_select;         // Select chamber can act
 		char             m_select_note[ 64 ];  // its subtitle: what it does, or why it can't
 	};
 
 	void build_view( const game_state_t& state, pause_view_t& view );
+
+	// Restart by the restart key's plan: "Restart run" for a fullgame or
+	// chapter run, and why it can't act when it can't. never in a demo.
+	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view );
 
 	class PauseScreen {
 	public:
