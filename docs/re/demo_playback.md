@@ -231,3 +231,31 @@ goes back to its earlier value. The demo's own console commands are held while t
     goes back at once).
   - A seek during the fix releases `sv_alternateticks` and checks the parity again once playback
     is back.
+
+### Blocking a demo's commands
+
+Issue #548: a demo runs the console commands its recording ran (`dem_consolecmd`, see "Held
+buttons after a demo"), so a demo can exec a config, rebind keys or change settings as it plays.
+The client blocks them the way SourceAutoRecord's `sar_demo_blacklist` does (studied, not copied).
+
+- **Module:** `engine.dll` (SHA-256 `49ac3268…f6df`); `engine.so` with #553.
+- **Function:** the same call as "Starting a demo aligned": `CDemoFile::ReadConsoleCommand`
+  (`0x100ca050`) called from the `dem_consolecmd` case of `CDemoPlayer::ReadPacket` at `0x10080e08`.
+  The case hands the returned text to `Cbuf_AddText`, so the text the patched call returns is what
+  runs. A line can hold several statements separated by `;`; the console splits them later, so the
+  filter splits them the same way (a `;` inside quotes doesn't split) and drops the blocked ones.
+- **Used by:** `src/engine/demo_player.cpp: DemoPlayer::ReadConsoleCommand` returns `""` while the
+  start fix holds the commands, and otherwise passes the text through the filter set with
+  `DemoPlayer::set_command_filter`; `src/features/demos/demo_commands.cpp: CommandBlock::filter`
+  is that filter. No second patch: one call site, one filter.
+- **Signature (Windows / Linux):** none new; it rides on `demo_console_command`.
+- **How found:** no new analysis; the case's pseudocode from "Starting a demo aligned" (evidence
+  `ev_a110d51e582d`, `ev_239fc4da43ff`, `ev_73bbbdca6844`, `ev_335c51140aeb`).
+- **Behaviour in game (Windows):** `tests/game/demo_commands.cfg` records a challenge mode attempt
+  that runs `echo p2sr_demo_commands_allowed` and `sensitivity 7.25`, sets `sensitivity 3` and
+  plays the demo with the default setting. After `Playing demo from …` the log shows the marker
+  again, `[p2sr] demo: blocked its command "sensitivity 7.25"`, and `"sensitivity" = "3"`.
+- **Confidence:** static for the call, observed in game for the block.
+- **Status:** Windows done; Linux with #553 (the filter is ready, the call site isn't known there).
+- **Risks:** a line longer than the client's 1 KiB buffer with a blocked statement in it is
+  dropped whole rather than run in part; the engine's own buffer is 1 KiB, so this can't happen.

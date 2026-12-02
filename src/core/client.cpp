@@ -320,6 +320,8 @@ namespace p2sr {
 		m_coop_link.remove( );
 		// it starts the watched run, and puts sv_alternateticks back.
 		m_demo_start.remove( );
+		DemoPlayer::set_command_filter( nullptr, nullptr );
+		m_demo_commands.remove( );
 		// it hands the timer a watched demo's splits.
 		m_watched_run.remove( );
 		m_timer.remove( );

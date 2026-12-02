@@ -24,6 +24,20 @@ game with the new `-p2sr_no_focus_sleep` launch switch, which turns the row on i
 data folder. Linux follows in #565. `docs/guide/settings.md`, `legal-runs.md`, `docs/testing.md`
 and `docs/re/fixes.md` describe it.
 
+### 2026-12-02 · maintainer · Demos can't change the player's setup as they play
+**Decision:** commands a demo carries are blocked during playback, the way SourceAutoRecord's demo
+blacklist works (a reference only, never copied). It is on by default with a default list aimed at
+what changes the player's setup or session: configs, binds, aliases, settings such as sensitivity,
+field of view and volume, connecting, quitting, the console and cheats. The default list must never
+block the `+`/`-` input commands a demo carries, nor anything playback needs, and the commands coop
+timing relies on always run. Players pick off, the list or all commands in the Demos settings and
+edit the list there, never through the console. It only affects playback, so it is allowed in run
+mode.
+**Means:** #548 adds `src/features/demos/demo_commands.*`, extends the demo command read patched by
+#545 (`src/engine/demo_player.*`) into one filter, the two rows in *Settings > Client > Demos*, the
+RE note "Blocking a demo's commands" in `docs/re/demo_playback.md` and a section in
+`docs/guide/demos.md`.
+
 ### 2026-12-02 · maintainer · Heavy entities are always sent when hosting coop as blue
 **Decision:** sending heavy entities all the time is not a player choice after all. It is always
 on, but takes effect only in coop and only when the local player is blue (Atlas); in single player
