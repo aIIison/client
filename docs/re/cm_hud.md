@@ -87,7 +87,9 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
   `tests/game/stock_cm_timer.cfg` in a challenge mode attempt of `sp_a1_intro3` logs, after the
   map loads and not before, `stock_cm_timer: the challenge mode timer panel asked to draw and
   was kept hidden` with the row off, `... the challenge mode timer panel draws` once it is switched
-  on, and the hidden line again when it is switched off. Linux: see the #514 PR.
+  on, and the hidden line again when it is switched off. Linux (#514, 2026-12-02): the same run
+  on a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound) logs the same
+  three lines in the same order.
 - **Risks:** a game update that changes the function's bytes or adds a second reference to it:
   then the signature or `unique_slot` fails, the row is unavailable, the panel shows as stock and
   `p2sr_status` says why. Another tool that hooks the same slot after us wins ("a later owner
