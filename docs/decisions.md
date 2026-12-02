@@ -28,6 +28,21 @@ fullgame timer) get the common options once the UI can style a document it doesn
 as contract [#512](https://github.com/aIIison/client/issues/512). The player guide's HUD page lists
 the options.
 
+### 2026-12-02 · maintainer · Switching a modpack off never crashes the game
+**Decision:** taking a loaded modpack out (its switch on the Modpacks page) must leave the game
+running, in a map and in the menu, with the stock files back. Where it can't be done safely at
+that moment, it waits until it can.
+**Means:** [#488](https://github.com/aIIison/client/issues/488): the page's clicks run on the
+game thread (`modpacks/page_requests.h`), a change never applies while a load runs
+(`apply_wait`), and `tests/game/modpacks.cfg` switches the modpack off in a running map.
+`docs/re/modpacks.md`, "Switching a modpack off", says what was found.
+
+### 2026-12-02 · maintainer · The stock cheated-run popup never shows
+**Decision:** the game's own dialog for a challenge mode run finished with cheats on must not
+appear; the client's run-finished panel already tells the player that cheats were on.
+**Means:** [#489](https://github.com/aIIison/client/issues/489): `hide_cm_popup` also drops the
+client's `ChallengeModeCheatSession` handler (docs/re/frontend.md, "The cheated-run popup").
+
 ### 2026-12-02 · maintainer · The client starts from its own shortcut, not Portal 2's launch option
 **Decision:** installing the client leaves Portal 2's Steam entry as it is. The installer adds a
 shortcut that starts the client directly (desktop and Start menu on Windows, an applications menu

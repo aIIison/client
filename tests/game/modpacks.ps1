@@ -291,6 +291,8 @@ $checks = [ordered]@{
     'edited: only the repainted texture reloaded' = $edited -and (Get-StepState 'edited') -match 'Reloaded 1 material and texture file\.'
     'model: the swapped model reloaded in the running map, its collision later' = $swapped -and (Get-StepState 'model swapped') -match 'Reloaded every loaded model: 4 model files changed\.' -and
         (Get-StepState 'model swapped') -match '1 collision file \(\.phy\) changes once'
+    'unloaded in the running map: nothing mounted, both files and the model reloaded, the map plays on (#488)' = (Get-StepState 'unloaded') -match '0 mounted' -and
+        (Get-StepState 'unloaded') -match 'Reloaded 2 material and texture files\. Reloaded every loaded model' -and (Get-StepState 'loaded again') -match '1 mounted'
     'sound: the loose sound mounted in the running map' = $sounded -and (Get-StepState 'sound on') -match '1 sound file changes the first time'
 
     'sound: replacing it waits for leaving the map' = $resounded -and (Get-StepState 'sound waiting') -match 'Applies when you leave the map'
@@ -315,6 +317,29 @@ $change = @{ Changed = 0; Footprint = 0 }
 if ((Test-Path -LiteralPath $empty) -and (Test-Path -LiteralPath $desk) -and (Test-Path -LiteralPath $sign)) { $change = Get-PropChange $empty $desk $sign }
 Write-Host ('the prop covers {0:P1} of the patch around it; {1:P1} of that differs between the desk and the sign' -f $change.Footprint, $change.Changed)
 $checks['model: the prop in view changed from the desk to the chamber sign'] = $change.Footprint -gt 0.03 -and $change.Changed -gt 0.5
+
+# switched off in the map (#488): the modpack's green wall is gone again. The
+# share of the frame's pixels that are its green, sampled every 4 pixels.
+function Get-GreenShare([string]$Path) {
+    Add-Type -AssemblyName System.Drawing
+    $image = [Drawing.Bitmap]::new($Path)
+    try {
+        $green = 0; $total = 0
+        for ($y = 0; $y -lt $image.Height; $y += 4) {
+            for ($x = 0; $x -lt $image.Width; $x += 4) {
+                $pixel = $image.GetPixel($x, $y)
+                ++$total
+                if ($pixel.G -gt 180 -and $pixel.R -lt 90 -and $pixel.B -lt 90) { ++$green }
+            }
+        }
+        return $green / [Math]::Max($total, 1)
+    } finally { $image.Dispose() }
+}
+$unloaded = Join-Path $data 'logs/modpacks_unloaded.bmp'
+$greenBefore = if (Test-Path -LiteralPath $empty) { Get-GreenShare $empty } else { 0 }
+$greenAfter = if (Test-Path -LiteralPath $unloaded) { Get-GreenShare $unloaded } else { 1 }
+Write-Host ('the modpack''s green covers {0:P1} of the frame before switching it off, {1:P1} after' -f $greenBefore, $greenAfter)
+$checks['unloaded: the stock wall is back in the running map (#488)'] = $greenBefore -gt 0.005 -and $greenAfter -lt 0.001
 
 # nothing new or changed in the game folder but the game's own files.
 $after = Get-GameFiles

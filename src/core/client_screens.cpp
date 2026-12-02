@@ -101,6 +101,7 @@ namespace p2sr {
 		if( feature_available( feature_t::modpacks ) ) {
 			modpacks::page_sources_t modpacks{ };
 			modpacks.m_ui         = &m_ui;
+			modpacks.m_events     = &m_events;
 			modpacks.m_settings   = &m_settings;
 			modpacks.m_modpacks   = &m_modpacks;
 			modpacks.m_context    = this;
