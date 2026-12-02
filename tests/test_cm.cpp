@@ -347,7 +347,7 @@ namespace p2sr::tests {
 
 			// it opens at Continue's chamber, built once; reopening doesn't rebuild.
 			const bool opened = screen.open( ) && ui.showing( cm::CmScreen::screen_id ) && screen.chapter( ) == 0 && screen.selected( ) == 2 && screen.row_count( ) == 9 &&
-			                    events.listener_count( event_t::frame ) == 1 && !screen.toggle_value( cm::toggle_t::pb_ghost ) && screen.toggle_value( cm::toggle_t::record_demo );
+			                    events.listener_count( event_t::frame ) == 1 && !screen.panel( ).toggle_value( cm::toggle_t::pb_ghost ) && screen.panel( ).toggle_value( cm::toggle_t::record_demo );
 			screen.close( );
 			const bool closed = !ui.showing( cm::CmScreen::screen_id ) && events.listener_count( event_t::frame ) == 0;
 			screen.open( );
@@ -378,10 +378,10 @@ namespace p2sr::tests {
 			screen.key( 72 );
 			const bool remembered = std::strcmp( config.text( last ), "sp_a1_intro2" ) == 0;
 			screen.key( 18 );
-			const bool ghost = screen.toggle_value( cm::toggle_t::pb_ghost );
-			screen.toggle( cm::toggle_t::auto_restart );
-			screen.toggle( cm::toggle_t::record_demo );
-			const bool switches = !screen.toggle_value( cm::toggle_t::auto_restart ) && !screen.toggle_value( cm::toggle_t::record_demo );
+			const bool ghost = screen.panel( ).toggle_value( cm::toggle_t::pb_ghost );
+			screen.panel( ).toggle( cm::toggle_t::auto_restart );
+			screen.panel( ).toggle( cm::toggle_t::record_demo );
+			const bool switches = !screen.panel( ).toggle_value( cm::toggle_t::auto_restart ) && !screen.panel( ).toggle_value( cm::toggle_t::record_demo );
 			screen.select_chamber( 3 );
 			screen.practice( );
 			const bool practiced = std::strcmp( config.text( last ), "sp_a1_intro4" ) == 0 && !screen.watch( );
@@ -523,7 +523,7 @@ namespace p2sr::tests {
 			sources.m_actions = log.actions( );
 			if( !screen.install( sources ) || !screen.open( ) )
 				return false;
-			const bool hidden = screen.comparison_text( )[ 0 ] == '\0' && !screen.choose_comparison( 0 ) && !screen.dropdown( ).open( 0 );
+			const bool hidden = screen.panel( ).comparison_text( )[ 0 ] == '\0' && !screen.panel( ).choose_comparison( 0 ) && !screen.panel( ).dropdown( ).open( 0 );
 			screen.close( );
 
 			timer::Timer           timer;
@@ -534,28 +534,28 @@ namespace p2sr::tests {
 
 			const setting_id_t setting = config.find( timer::compare_setting );
 			const auto         owner   = static_cast< std::int32_t >( setting );
-			const bool         shown   = std::strcmp( screen.comparison_text( ), "Personal best" ) == 0;
+			const bool         shown   = std::strcmp( screen.panel( ).comparison_text( ), "Personal best" ) == 0;
 
 			// the list holds the entries with the current one marked; a pick applies.
-			const bool listed = screen.dropdown( ).open( owner ) && screen.dropdown( ).count( ) == timer::comparison_count &&
-			                    std::strcmp( screen.dropdown( ).label( 1 ), "Best segments" ) == 0 && screen.dropdown( ).highlighted( ) == 0;
-			screen.dropdown( ).pick( 2 );
-			const bool picked = std::strcmp( screen.comparison_text( ), "World record" ) == 0 && std::strcmp( config.text( setting ), "wr" ) == 0 &&
-			                    timer.comparison( ) == timer::comparison_t::world_record && !screen.dropdown( ).showing( );
+			const bool listed = screen.panel( ).dropdown( ).open( owner ) && screen.panel( ).dropdown( ).count( ) == timer::comparison_count &&
+			                    std::strcmp( screen.panel( ).dropdown( ).label( 1 ), "Best segments" ) == 0 && screen.panel( ).dropdown( ).highlighted( ) == 0;
+			screen.panel( ).dropdown( ).pick( 2 );
+			const bool picked = std::strcmp( screen.panel( ).comparison_text( ), "World record" ) == 0 && std::strcmp( config.text( setting ), "wr" ) == 0 &&
+			                    timer.comparison( ) == timer::comparison_t::world_record && !screen.panel( ).dropdown( ).showing( );
 
 			// Right on the closed row steps to the chosen board run, then wraps
 			// to the first entry; Left goes back.
-			screen.dropdown( ).key( owner, ui_key::right );
-			const bool run = timer.comparison( ) == timer::comparison_t::board_run && std::strcmp( screen.comparison_text( ), "Board run" ) == 0;
-			screen.dropdown( ).key( owner, ui_key::right );
-			const bool stepped = run && timer.comparison( ) == timer::comparison_t::personal_best && std::strcmp( screen.comparison_text( ), "Personal best" ) == 0;
-			screen.dropdown( ).key( owner, ui_key::left );
-			const bool back = timer.comparison( ) == timer::comparison_t::board_run && !screen.choose_comparison( timer::comparison_count );
+			screen.panel( ).dropdown( ).key( owner, ui_key::right );
+			const bool run = timer.comparison( ) == timer::comparison_t::board_run && std::strcmp( screen.panel( ).comparison_text( ), "Board run" ) == 0;
+			screen.panel( ).dropdown( ).key( owner, ui_key::right );
+			const bool stepped = run && timer.comparison( ) == timer::comparison_t::personal_best && std::strcmp( screen.panel( ).comparison_text( ), "Personal best" ) == 0;
+			screen.panel( ).dropdown( ).key( owner, ui_key::left );
+			const bool back = timer.comparison( ) == timer::comparison_t::board_run && !screen.panel( ).choose_comparison( timer::comparison_count );
 
 			// a change elsewhere (Settings, p2sr_compare) shows when the browser opens again.
 			screen.close( );
 			timer.set_comparison( timer::comparison_t::best_segments );
-			const bool reopened = screen.open( ) && std::strcmp( screen.comparison_text( ), "Best segments" ) == 0;
+			const bool reopened = screen.open( ) && std::strcmp( screen.panel( ).comparison_text( ), "Best segments" ) == 0;
 			screen.close( );
 			timer.remove( );
 			if( !( hidden && shown && listed && picked && stepped && back && reopened ) )

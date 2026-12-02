@@ -1216,12 +1216,12 @@ namespace p2sr::tests {
 
 			// the table has the WR; the panel's own tab first.
 			const bool table = screen.selected( ) == 0 && std::strcmp( screen.rows( )[ 0 ].m_world_record, "20.00" ) == 0 && std::strcmp( screen.detail( ).m_rank, "#142" ) == 0 &&
-			                   !screen.board_shown( ) && screen.board_panel( ).m_count == 0;
+			                   !screen.panel( ).board_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
 			screen.key( ui_key::b );
-			const boards::board_panel_t& panel = screen.board_panel( );
-			const bool                   shown = screen.board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "#142 of 300" ) == 0;
+			const boards::board_panel_t& panel = screen.panel( ).board_panel( );
+			const bool                   shown = screen.panel( ).board_shown( ) && panel.m_count == boards::max_panel_rows && panel.m_rows[ 12 ].m_you && std::strcmp( panel.m_rank, "#142 of 300" ) == 0;
 
-			const bool actions_ran = screen.watch_run( 12 ) && screen.watch_video( 3 ) && screen.compare_run( 2 ) && !screen.compare_run( -1 ) &&
+			const bool actions_ran = screen.panel( ).watch_run( 12 ) && screen.panel( ).watch_video( 3 ) && screen.panel( ).compare_run( 2 ) && !screen.panel( ).compare_run( -1 ) &&
 			                         log.m_log == "watch:sp_a1_intro1:12;video:sp_a1_intro1:3;compare:sp_a1_intro1:2;compare:sp_a1_intro1:-1;";
 
 			// a newer answer is picked up at the next frame.
@@ -1231,19 +1231,19 @@ namespace p2sr::tests {
 			game_state_t state{ };
 			state.m_loading = true;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			const bool rebuilt = std::strcmp( screen.rows( )[ 0 ].m_world_record, "15.00" ) == 0 && std::strstr( screen.board_panel( ).m_note, "2 h ago" ) != nullptr;
+			const bool rebuilt = std::strcmp( screen.rows( )[ 0 ].m_world_record, "15.00" ) == 0 && std::strstr( screen.panel( ).board_panel( ).m_note, "2 h ago" ) != nullptr;
 
 			screen.key( ui_key::b );
-			const bool back = !screen.board_shown( );
+			const bool back = !screen.panel( ).board_shown( );
 
 			// the PB history tab and the board tab take turns.
-			screen.show_history( true );
-			const bool history = screen.history_shown( ) && !screen.board_shown( );
-			screen.show_board( true );
-			const bool swapped = screen.board_shown( ) && !screen.history_shown( ) && screen.board_panel( ).m_count > 0;
-			screen.show_history( true );
-			screen.show_board( false );
-			const bool runs = !screen.board_shown( ) && !screen.history_shown( ) && screen.board_panel( ).m_count == 0;
+			screen.panel( ).show_history( true );
+			const bool history = screen.panel( ).history_shown( ) && !screen.panel( ).board_shown( );
+			screen.panel( ).show_board( true );
+			const bool swapped = screen.panel( ).board_shown( ) && !screen.panel( ).history_shown( ) && screen.panel( ).board_panel( ).m_count > 0;
+			screen.panel( ).show_history( true );
+			screen.panel( ).show_board( false );
+			const bool runs = !screen.panel( ).board_shown( ) && !screen.panel( ).history_shown( ) && screen.panel( ).board_panel( ).m_count == 0;
 
 			screen.remove( );
 			boards.remove( );

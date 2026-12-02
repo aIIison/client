@@ -1,0 +1,211 @@
+#pragma once
+
+#include "attempts/attempts.h"
+#include "boards/board_panel.h"
+#include "cm_model.h"
+#include "config.h"
+#include "dropdown.h"
+#include "feature_table.h"
+#include "store.h"
+#include "ui.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// the chamber panel beside a chamber list: the challenge mode browser's
+// sidebar, which the pause menu's Select chamber shows too (#491). For the
+// chamber a screen highlights it shows its PB and where it comes from, the
+// boards' numbers, three tabs (the last finished attempts, the PB history
+// and the chamber's board with Watch, Video and Compare on its rows), three
+// feature toggles and the Compare against dropdown. Its markup is the
+// p2sr-chamber-panel template (ui/screens/challenge_mode/chamber_panel.rml),
+// bound into the screen's own data model next to the screen's values. The
+// screen keeps its list and its buttons; the panel is built only when the
+// screen picks a chamber or the boards answer. Everything on the game thread.
+namespace p2sr::cm {
+	// what the challenge mode browser and its panel ask of the client. any
+	// may be null. the pause menu hands the panel the same actions and uses
+	// only the panel's.
+	struct cm_actions_t {
+		// start the chamber in challenge mode, as the menu's Continue does.
+		bool ( *m_play )( void* context, const char* map );
+		// switch to practice mode, then start it the same way.
+		bool ( *m_practice )( void* context, const char* map );
+		// a coop session with a partner runs (coop_partner_ready); null never.
+		// without one, Play and Practice on a coop chamber open the coop
+		// lobby instead (m_coop_lobby), never single player (#168).
+		bool ( *m_partner )( void* context );
+		// play the chamber's PB demo; null hides the button.
+		bool ( *m_watch )( void* context, const char* map );
+		// WR and rank from the boards; null shows "—".
+		bool ( *m_board )( void* context, const char* map, board_entry_t& entry );
+		// a feature row's value and whether it installed; null shows the
+		// toggles off.
+		int ( *m_feature )( void* context, feature_t which, bool& available );
+		// set a row (Client::set_feature); false when it can't be.
+		bool ( *m_set_feature )( void* context, feature_t which, int value );
+		// the chamber's board panel (boards::Boards::panel); null hides the
+		// Board tab.
+		void ( *m_board_panel )( void* context, const char* map, boards::board_panel_t& panel );
+		// Watch and Watch video on a row of that panel, and stopping a
+		// download; false when it can't.
+		bool ( *m_watch_run )( void* context, const char* map, std::int32_t row );
+		bool ( *m_watch_video )( void* context, const char* map, std::int32_t row );
+		void ( *m_cancel_download )( void* context );
+		// Compare against this run on a row of that panel (#304): the
+		// timer's splits compare against that run from now on; false when
+		// it can't. null hides the button.
+		bool ( *m_compare_run )( void* context, const char* map, std::int32_t row );
+		// bumped when the boards' answers changed, so the table and panel
+		// are built again; null never rebuilds for the boards.
+		std::uint32_t ( *m_board_revision )( void* context );
+		// the player's board PBs of a chamber, newest first, for the PB
+		// history (boards::Boards::history); null lists the local ones only.
+		std::size_t ( *m_board_history )( void* context, const char* map, pb_record_t* records, std::size_t capacity );
+		// a coop chamber without a partner: open the coop lobby (#143) on it
+		// to invite one, after switching to practice mode for practice.
+		// false or null: the browser only says a partner is needed.
+		bool ( *m_coop_lobby )( void* context, const char* map, bool practice );
+		void* m_context;
+	};
+
+	// the panel's choice row (a dropdown): what the timer's splits compare
+	// against, the timer's timer_compare setting.
+	struct choice_row_t {
+		std::int32_t m_id;           // the setting
+		char         m_value[ 64 ];  // its current entry's label
+	};
+
+	// the panel's toggles, in the order the template shows them.
+	enum class toggle_t : std::int32_t {
+		pb_ghost,
+		auto_restart,
+		record_demo,
+		count
+	};
+
+	class ChamberPanel {
+	public:
+		struct sources_t {
+			Ui*                           m_ui;
+			const Store*                  m_store;     // may be null: an empty panel
+			Config*                       m_config;    // may be null: no Compare against
+			const attempts::SessionStats* m_attempts;  // may be null: no session line
+			cm_actions_t                  m_actions;
+		};
+
+		ChamberPanel( )                                = default;
+		ChamberPanel( const ChamberPanel& )            = delete;
+		ChamberPanel& operator=( const ChamberPanel& ) = delete;
+
+		// binds the panel's values and events into the screen's model; false
+		// when the UI refused any of it. The model must outlive the binding.
+		bool bind( const sources_t& sources, ui_model_t model );
+		// forgets the sources and the chamber, as the screen's remove does.
+		void unbind( );
+
+		// shows the chamber (into cm_maps; -1 for none): its numbers, the
+		// open tab's rows. the screen publishes.
+		void select( std::int32_t index );
+		// reads the toggles and the comparison again, as on opening.
+		void read_settings( );
+		// which session the attempts line shows; select( ) builds it again.
+		void set_practice( bool practice ) noexcept {
+			m_practice = practice;
+		}
+
+		// builds the panel again when the boards answered since; true when it did.
+		bool          update( );
+		std::uint32_t board_revision( ) const;
+
+		// G toggles the ghost, B switches between the runs and the board,
+		// Escape stops a download; true when the key was the panel's.
+		bool key( std::int32_t key );
+		// closes the dropdown, as the screen closes.
+		void close( );
+
+		void toggle( toggle_t which );
+
+		// the tabs: the chamber's own runs, its PB history, or its board.
+		// showing one hides the other; false for both is the runs.
+		void show_board( bool board );
+		void show_history( bool history );
+		bool watch_run( std::int32_t row );
+		bool watch_video( std::int32_t row );
+		bool compare_run( std::int32_t row );
+
+		// picks the comparison's entry (in the setting's order), as the
+		// dropdown does; false without the setting or for a bad index.
+		bool choose_comparison( std::size_t index );
+
+		std::int32_t selected( ) const noexcept {
+			return m_index;
+		}
+
+		const detail_t& detail( ) const noexcept {
+			return m_detail;
+		}
+
+		bool board_shown( ) const noexcept {
+			return m_board_tab;
+		}
+
+		bool history_shown( ) const noexcept {
+			return m_history_tab;
+		}
+
+		const boards::board_panel_t& board_panel( ) const noexcept {
+			return m_panel;
+		}
+
+		bool toggle_value( toggle_t which ) const noexcept {
+			return m_toggles[ static_cast< std::size_t >( which ) ];
+		}
+
+		// "Compare against": the timer's comparison setting as the dropdown
+		// shows it; "" without the setting (no config, no timer).
+		const char* comparison_text( ) const noexcept {
+			return m_compare_count ? m_compare.m_value : "";
+		}
+
+		// the dropdown; its owner is the setting.
+		Dropdown& dropdown( ) noexcept {
+			return m_dropdown;
+		}
+
+	private:
+		void build( );
+		void build_board( );
+		void read_toggles( );
+		void read_comparison( );
+		void publish( );
+		void notice( const char* text );
+
+		// the comparison setting's info and id; null without it.
+		const setting_info_t* comparison_setting( setting_id_t& setting ) const;
+
+		board_source_t board( ) const noexcept {
+			return { m_sources.m_actions.m_board, m_sources.m_actions.m_context, m_sources.m_actions.m_board_history };
+		}
+
+		sources_t     m_sources{ };
+		ui_model_t    m_model{ invalid_model };
+		std::int32_t  m_index{ -1 };  // into cm_maps
+		bool          m_practice{ };
+		std::uint32_t m_built_board_revision{ };
+
+		// bound values.
+		detail_t                                                          m_detail{ };
+		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles{ };
+		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
+		bool                                                              m_has_board{ };    // the Board tab shows
+		bool                                                              m_can_compare{ };  // its rows have Compare
+		bool                                                              m_board_tab{ };
+		bool                                                              m_history_tab{ };
+		boards::board_panel_t                                             m_panel{ };
+		choice_row_t                                                      m_compare{ };
+		std::size_t                                                       m_compare_count{ };  // 1 while the setting exists
+		Dropdown                                                          m_dropdown;
+	};
+}
