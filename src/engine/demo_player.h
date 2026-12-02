@@ -1,0 +1,75 @@
+#pragma once
+
+#include "abi.h"
+#include "hook.h"
+#include "portal2_context.h"
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+
+namespace p2sr {
+
+	namespace game {
+		struct engine_signatures_t;
+	}
+
+	namespace sdk {
+		class IVEngineClient;
+	}
+
+	// what the demo start fix (#545, features/demos/demo_start.h) needs from
+	// the engine's demo player (docs/re/demo_playback.md, "Starting a demo
+	// aligned"): the playing demo's own tick, whether it is skipping to a
+	// tick (demo_gototick), and a hold on the console commands the demo
+	// carries. the engine bridge owns it; game thread only.
+	class DemoPlayer {
+	public:
+		DemoPlayer( ) = default;
+		~DemoPlayer( );
+		DemoPlayer( const DemoPlayer& )            = delete;
+		DemoPlayer& operator=( const DemoPlayer& ) = delete;
+
+		// finds the demo player and patches the call that reads a demo's
+		// console commands. false, with problem set, when a piece isn't known
+		// on this OS or isn't found; nothing stays patched then.
+		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, sdk::IVEngineClient* engine_client, const char*& problem );
+		void remove( );
+
+		bool installed( ) const noexcept {
+			return m_installed;
+		}
+
+		// the playing demo's tick (IVEngineClient::GetDemoPlaybackTick); only
+		// meaningful while a demo plays and no map loads.
+		std::int32_t playback_tick( ) const;
+
+		// a demo_gototick is skipping ahead (CDemoPlayer::IsSkipping).
+		bool skipping( ) const;
+
+		// while blocked, every console command the playing demo carries
+		// (dem_consolecmd) is read and dropped instead of run.
+		void set_commands_blocked( bool blocked ) noexcept {
+			m_blocked.store( blocked, std::memory_order_relaxed );
+		}
+
+	private:
+		using read_command_fn_t = const char*(P2SR_THISCALL*)( void* self );
+
+		// CDemoFile::ReadConsoleCommand at the demo player's call: the
+		// command, or "" while blocked.
+		static const char* P2SR_THISCALL_HOOK ReadConsoleCommand( void* self P2SR_EDX );
+
+		static DemoPlayer* m_instance;
+		// it outlives remove( ): a later patch on top of ours keeps calling it.
+		static std::atomic< read_command_fn_t > m_original;
+		static std::atomic_bool                 m_blocked;
+
+		sdk::IVEngineClient* m_engine_client{ };
+		void*                m_player{ };
+		std::size_t          m_skipping_slot{ };
+		CallSitePatch        m_read_command;
+		bool                 m_installed{ };
+	};
+
+}

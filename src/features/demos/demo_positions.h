@@ -8,8 +8,9 @@
 #include <vector>
 
 // where the recording player's origin (feet) was on each recorded tick of a Portal 2
-// demo (#256): each packet frame's first command info (its view origin). For
-// working out split times from a downloaded run, nothing else. The frame
+// demo (#256): each packet frame's first command info (its view origin), for
+// working out split times from a downloaded run; and the demo's first packet
+// tick, for starting its playback aligned (#545). The frame
 // layout is Portal 2's demo protocol 4 (docs/re/engine_events.md has the
 // header): a command byte, the tick, the split-screen slot, then per
 // command: packets and sign-on data carry two command infos (76 bytes each,
@@ -28,4 +29,12 @@ namespace p2sr::demos {
 	// the same from a file (UTF-8 path). Reads the whole file: not for the
 	// game thread's frame path.
 	bool read_positions_file( const std::string& path, std::vector< demo_position_t >& positions );
+
+	// the tick of the demo's first packet after its sync tick with a tick
+	// above 0: where its recording's tick pairs start (the demo start fix,
+	// #545, demo_start.h). false, with tick -1, when the file has none or
+	// isn't a Portal 2 demo. The file version reads the whole file: once
+	// per demo played, never per frame.
+	bool first_packet_tick( const std::uint8_t* bytes, std::size_t size, std::int32_t& tick );
+	bool first_packet_tick_file( const std::string& path, std::int32_t& tick );
 }

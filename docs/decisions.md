@@ -25,6 +25,28 @@ on by default.
 game, #310) and `custom_ehm` (practice only, the **Set slot serial** key). Linux follows in #556.
 docs/guide (settings, practice, binds, legal-runs) and docs/re/server_fixes.md were updated.
 
+### 2026-12-02 · maintainer · Game options rows for portal visibility and save screenshots (#549)
+**Decision:** two more game cvars get Video page rows: `r_portal_use_pvs_optimization` and
+`save_screenshot`. The client's own default for both is off (the stock game turns them on), and the
+client keeps them across restarts like the frame cap and field of view.
+**Means:** the rows are "Portal visibility optimization" and "Screenshots with saves", both
+toggles in the Quality section. Unlike the other kept options, the client owns the value: it sets
+it (off when nothing is saved) on the first frame and at every level start, so a load or a config
+can't turn it back on, and the live value is never read back at exit. `docs/guide/settings.md`
+lists the rows.
+
+### 2026-12-02 · maintainer · Single-player demos start aligned to their tick pairs
+**Decision:** single-player demos must play back smoothly. The client always fixes how a demo's
+start lines up with the game's `sv_alternateticks` tick pairs, the way SourceAutoRecord's
+`sar_demo_remove_broken` does it (used as a reference only, never copied). The fix touches only
+demo playback, never live play, and leaves coop demos alone. `sv_alternateticks` always goes back
+to its earlier value when playback ends or stops. The demo's own commands are held while the fix
+runs, and the timer, the CM demo HUD, the playback bar and test captures treat the demo as started
+only once the fix is done.
+**Means:** #545 adds the fix (`src/features/demos/demo_start.*`, `src/engine/demo_player.*`), the
+RE note "Starting a demo aligned" in `docs/re/demo_playback.md`, and a line in
+`docs/guide/demos.md`. The Linux signatures are #553.
+
 ### 2026-12-02 · maintainer · The showcase video lives in its own private repo
 **Decision:** the client gets a showcase video: real gameplay mixed with motion graphics, cut to
 a song the maintainer picked. Its project files never go into this repo, but they are versioned:
