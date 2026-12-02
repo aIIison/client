@@ -195,12 +195,12 @@ namespace p2sr::hud {
 		std::uint32_t numbers( const perf_view_t& view, bool all ) noexcept;
 		std::uint32_t graphs( const perf_view_t& view, bool all ) noexcept;
 
-		frame_ring_t                    m_frames;
-		GraphColumns                    m_columns;
-		double                          m_since_refresh{ };
+		frame_ring_t                                    m_frames;
+		GraphColumns                                    m_columns;
+		double                                          m_since_refresh{ };
 		std::array< readout_axis_t, perf_number_count > m_numbers{ };  // fps, frame time, low, min, max
-		char                            m_frame_graph[ max_graph_columns + 1 ]{ };
-		char                            m_fps_graph[ max_graph_columns + 1 ]{ };
-		std::uint64_t                   m_formats{ };
+		char                                            m_frame_graph[ max_graph_columns + 1 ]{ };
+		char                                            m_fps_graph[ max_graph_columns + 1 ]{ };
+		std::uint64_t                                   m_formats{ };
 	};
 }
