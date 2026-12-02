@@ -238,7 +238,7 @@ namespace p2sr {
 		if( m_partner_view.reuse_available( ) )
 			return nullptr;
 		if( !game::portal2_fixes_signatures( ).split_view_player )
-			return "partner_view_fps: not ported to this OS yet (#541)";
+			return "partner_view_fps: not ported to this OS yet";
 		return display ? "partner_view_fps: optional partner-view hooks unavailable"
 		               : "partner_view_fps: needs the display adjustments, which didn't attach (see their own line)";
 	}
