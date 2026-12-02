@@ -34,7 +34,5 @@
 	<div class="reset-list" data-if="reset_rows.size &gt; 0">
 		<span data-for="row : reset_rows"><span class="text-4">{{ row.name }}</span><span class="mono reset-count">{{ row.count }}</span></span>
 	</div>
-	<div class="hud-divider"/>
-	<div class="hint"><span class="kbd">R</span>Instant restart</div>
 </body>
 </rml>

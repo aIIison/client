@@ -490,6 +490,31 @@
 	background-color: #121418;
 }
 
+/* a small primary button keeps the accent fill. */
+.button.small.primary {
+	border-color: #5B9DFF;
+	background-color: #5B9DFF;
+	color: #0B0C0E;
+	font-weight: 600;
+}
+
+.button.small.primary img {
+	image-color: #0B0C0E;
+}
+
+.button.small.primary:hover,
+.button.small.primary.is-hover {
+	border-color: #78AFFF;
+	background-color: #78AFFF;
+	color: #0B0C0E;
+}
+
+.button.small.primary:active,
+.button.small.primary.is-active {
+	border-color: #4A8AEB;
+	background-color: #4A8AEB;
+}
+
 .button.disabled,
 .button:disabled {
 	opacity: 0.4;
