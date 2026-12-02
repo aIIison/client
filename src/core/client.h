@@ -238,6 +238,12 @@ namespace p2sr {
 		// reached the console: the client's own commands go into its registry.
 		static void connect_console( void* client, const frame_event_t& event );
 
+		// client_engine.cpp: the display adjustments (#497): their console
+		// part on the first frame, their device hooks once the render hook
+		// draws; out at the game's client shutdown, while its modules are loaded.
+		static void attach_display( void* client, const frame_event_t& event );
+		static void remove_display( void* client, const client_shutdown_event_t& event );
+
 		// client_run.cpp: the challenge mode run (timer, guard,
 		// restart, practice tools, triggers, ghost, coop link) and the
 		// fullgame timer; the boards; run mode; the trigger editor.
@@ -310,16 +316,19 @@ namespace p2sr {
 		// while it is open and come back when it closes.
 		bool open_hud_editor( );
 
-		std::string  m_user_data;
-		bool         m_safe_mode{ };
-		bool         m_test_mode{ };
-		bool         m_old_keys_moved{ };  // the old key settings became game binds this session (#424)
-		Events       m_events;
-		Config       m_config;
-		Store        m_store;
-		Ui           m_ui;
-		RenderHook   m_render;
-		EngineBridge m_engine;
+		std::string m_user_data;
+		bool        m_safe_mode{ };
+		bool        m_test_mode{ };
+		bool        m_old_keys_moved{ };  // the old key settings became game binds this session (#424)
+		Events      m_events;
+		Config      m_config;
+		Store       m_store;
+		Ui          m_ui;
+		RenderHook  m_render;
+		// mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan
+		// (#497); its passes run from the render hook's Present.
+		DisplayAdjustments m_display;
+		EngineBridge       m_engine;
 		// world drawing's lines, engine to UI (#91); three frames of lines
 		// are too big for a Client on a test's stack.
 		std::unique_ptr< ScreenLines > m_screen_lines;
@@ -374,8 +383,8 @@ namespace p2sr {
 		// the game's own options (video, audio, controls) as Settings pages;
 		// values, binds and the video mode come from the engine bridge.
 		game_options::GameOptionsScreen m_game_options;
-		// cl_fov, cl_viewmodelfov and fps_max across game restarts (#249,
-		// #424), in game_options::kept_options' order.
+		// cl_fov, cl_viewmodelfov, fps_max, Render scale and Intensity across
+		// game restarts (#249, #424, #497), in game_options::kept_options' order.
 		std::array< game_options::RememberedCvar, game_options::kept_option_count > m_remembered;
 
 		// run and practice mode: the run badge, p2sr_mode and the game's

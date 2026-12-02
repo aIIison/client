@@ -12,6 +12,12 @@ namespace p2sr::game {
 		// -vulkan renderer (docs/re/renderer.md): seeing it loaded instead of
 		// shaderapivk means the UI has nothing to draw on.
 		const char* other_shader_api_module{ };
+
+		// shaderapivk's CommitSetViewports: the two branches that skip a
+		// zero-size viewport (docs/re/display_adjustments.md). the display
+		// adjustments NOP them so a hidden split-screen slot's viewport
+		// reaches the device; null where it isn't found yet.
+		const char* viewport_commit_skip{ };
 	};
 
 	// Portal 2's values for the running OS.

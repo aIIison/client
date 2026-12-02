@@ -14,6 +14,22 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · p2boost's display adjustments come to the client
+**Decision:** the client takes over p2boost's display adjustments so the game's own brightness
+works under the `-vulkan` renderer. The monitor gamma pass runs only in a window, bordered or
+borderless: in exclusive fullscreen the game's own gamma ramp already reaches the screen, and a
+second pass would double it. `mat_viewportscale` gets a Video row, Render scale, shown as a
+percentage, and the picture is always stretched back to fill its slot; players get no switch for
+that stretch. `r_intensity`, p2boost's brightness multiplier, gets a row beside Brightness.
+**Means:** [#497](https://github.com/aIIison/client/issues/497): `platform/display_adjustments.*`
+(the passes run from the render hook's Present; SetViewport is hooked there too), the shader in
+`ui/shaders/monitor_gamma.hlsl`, and the Video rows Render scale, Brightness and Intensity
+(`features/game_options/`), both new values kept across restarts. The Render scale row needs
+`mat_viewportscale` without its cheat flag, which the client removes while it runs; it only
+changes how the picture is drawn. `mat_viewportupscale` is no longer read. The Intensity row
+starts at 0.2, not 0, so the screen can't be made fully black. docs/re/display_adjustments.md;
+the Linux viewport patch is #510, handing the hooks to the fixes is #511.
+
 ### 2026-12-02 · maintainer · The pause menu's chamber selector gets the CM browser's sidebar
 **Decision:** Select chamber in the pause menu shows, next to its chamber list, the same panel the
 challenge mode browser shows for the highlighted chamber: its numbers, attempts, PB history,

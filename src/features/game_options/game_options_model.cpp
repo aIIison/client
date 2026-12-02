@@ -77,7 +77,13 @@ namespace p2sr::game_options {
 		    // video
 		    { page_t::video, option_kind_t::choice, special_t::resolution, "Display", "Resolution", "The game's size in pixels.", "", 0, 0, 0, false, 0, true, nullptr, 0 },
 		    { page_t::video, option_kind_t::choice, special_t::display, "Display", "Display mode", "Fullscreen, a window, or a window without a border.", "", 0, 0, 0, false, 0, true, display_choices, std::size( display_choices ) },
-		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Brightness", "The display gamma: lower is darker.", "mat_monitorgamma", 1.6f, 2.6f, 0.1f, false, 1, false, nullptr, 0 },
+		    // the client draws Render scale's upscale and, in a window, Brightness
+		    // and Intensity itself (platform/display_adjustments.h, #497).
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Render scale", "Draws the 3D view at this share of the resolution and stretches it to fill the screen: lower is faster and blurrier.",
+		      "mat_viewportscale", 0.25f, 1.0f, 0.05f, true, 0, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Brightness", "The display gamma, from 1.6 to 2.6: lower is brighter.", "mat_monitorgamma", 1.6f, 2.6f, 0.1f, false, 1, false, nullptr, 0 },
+		    { page_t::video, option_kind_t::number, special_t::none, "Display", "Intensity", "Multiplies every colour on the screen: 1.0 leaves the picture as it is, higher is brighter.", "r_intensity", 0.2f, 2.0f, 0.1f, false, 1,
+		      false, nullptr, 0 },
 		    { page_t::video, option_kind_t::number, special_t::none, "Display", "FPS cap", "The highest frame rate the game draws at, from 30 to 999; the client keeps it across restarts.", "fps_max", 30.0f, 999.0f, 10.0f, false, 0, false, nullptr, 0 },
 		    { page_t::video, option_kind_t::toggle, special_t::none, "Display", "Vertical sync", "Waits for the display before each frame: no tearing, more input delay.", "mat_vsync", 0, 1, 1, false, 0, true, nullptr, 0 },
 		    { page_t::video, option_kind_t::choice, special_t::none, "Quality", "Anti-aliasing", "Smooths the edges of geometry.", "mat_antialias", 0, 0, 0, false, 0, true, antialias_choices, std::size( antialias_choices ) },

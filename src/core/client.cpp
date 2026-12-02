@@ -320,6 +320,10 @@ namespace p2sr {
 		// screens and HUD elements reference feature data models.
 		m_ui.close_all( );
 
+		// the display adjustments' passes run from the render hook, so they
+		// leave it first (already out when the game's client shutdown ran).
+		m_render.set_display( nullptr );
+		m_display.remove( );
 		// the render hook stops drawing and shuts RmlUi down before the
 		// store goes, and after every feature that owns a screen.
 		m_render.remove( );
