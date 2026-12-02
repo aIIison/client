@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · Showcase footage shows the screens in real use
+**Decision:** the showcase's second cut wants the client's screens recorded as they are used
+(the HUD editor, the trigger editor, settings, the browsers) instead of stills with pans, and
+the UI clips must play smoothly: one continuous run per clip, so sample data, graphs and tweens
+don't restart between frames as the first cut's one-run-per-frame clips did. Gameplay of the
+features in use is recorded in a hidden game and sped up in the edit.
+**Means:** `ui_sandbox --record <folder> --frames N --fps F` renders a clip in one run on a fixed
+step per frame (the UI's clock too, `set_ui_clock` in `ui_backend.h`), and `--timeline <file>`
+plays scripted pointer, wheel and key input through the UI's own input path, with a drawn
+cursor (`tools/ui_sandbox/timeline.h`). The showcase repo keeps the timelines and scripts.
+
 ### 2026-12-02 · maintainer · The showcase video lives in its own private repo
 **Decision:** the client gets a showcase video: real gameplay mixed with motion graphics, cut to
 a song the maintainer picked. Its project files never go into this repo, but they are versioned:

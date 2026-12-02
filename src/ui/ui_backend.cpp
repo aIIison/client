@@ -38,7 +38,7 @@ namespace p2sr {
 			}
 
 			double GetElapsedTime( ) override {
-				return std::chrono::duration< double >( std::chrono::steady_clock::now( ) - m_start ).count( );
+				return ui_clock( ) - m_start;
 			}
 
 			bool LogMessage( Rml::Log::Type type, const Rml::String& message ) override {
@@ -54,8 +54,8 @@ namespace p2sr {
 			}
 
 		private:
-			std::chrono::steady_clock::time_point m_start{ std::chrono::steady_clock::now( ) };
-			std::atomic< std::uint32_t >*         m_warnings;
+			double                        m_start{ ui_clock( ) };
+			std::atomic< std::uint32_t >* m_warnings;
 		};
 
 		// RmlUi's file interface. RmlUi sees paths relative to the UI folder
@@ -229,6 +229,22 @@ namespace p2sr {
 			std::size_t         m_row_size;
 			const std::size_t*  m_row_count;
 		};
+	}
+
+	namespace {
+		double steady_seconds( ) noexcept {
+			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
+		}
+
+		std::atomic< ui_clock_fn_t > g_ui_clock{ &steady_seconds };
+	}
+
+	void set_ui_clock( ui_clock_fn_t clock ) noexcept {
+		g_ui_clock.store( clock ? clock : &steady_seconds, std::memory_order_relaxed );
+	}
+
+	double ui_clock( ) noexcept {
+		return g_ui_clock.load( std::memory_order_relaxed )( );
 	}
 
 	bool save_back_buffer( IDirect3DDevice9* device, const char* path ) {
@@ -707,10 +723,6 @@ namespace p2sr {
 	// opacity of the moment. nothing is restyled or rebuilt while it fades,
 	// and a screen that isn't fading carries no filter and costs nothing.
 	namespace {
-		double fade_clock( ) noexcept {
-			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
-		}
-
 		class FadeFilter final : public Rml::Filter {
 		public:
 			Rml::CompiledFilter CompileFilter( Rml::Element* element ) const override {
@@ -774,7 +786,7 @@ namespace p2sr {
 			return;
 		}
 
-		m_fade_now = fade_clock( );
+		m_fade_now = ui_clock( );
 		screen.m_fade.settle( 1.0f, m_fade_now );
 		if( screen.m_fading )
 			end_fade( screen );
@@ -789,7 +801,7 @@ namespace p2sr {
 	}
 
 	void UiBackend::start_fade( screen_t& screen, float target ) {
-		m_fade_now = fade_clock( );
+		m_fade_now = ui_clock( );
 		screen.m_fade.start( target, m_fade_now );
 		if( screen.m_fading )
 			return;
@@ -813,7 +825,7 @@ namespace p2sr {
 	// once a frame while a screen fades: the time its opacity is read at,
 	// and the fades that are done end.
 	void UiBackend::update_fades( ) {
-		m_fade_now         = fade_clock( );
+		m_fade_now         = ui_clock( );
 		const bool screens = m_fading > 0;
 		for( screen_t& screen : m_screens ) {
 			if( screen.m_fading && screen.m_fade.done( m_fade_now ) )
@@ -859,7 +871,7 @@ namespace p2sr {
 			return;
 
 		element.m_visible = visible;
-		m_fade_now        = fade_clock( );
+		m_fade_now        = ui_clock( );
 		if( visible )
 			element.m_document->Show( Rml::ModalFlag::None, Rml::FocusFlag::None );
 		if( !m_hud_visible.load( std::memory_order_relaxed ) ) {
@@ -890,7 +902,7 @@ namespace p2sr {
 
 		// hud_size( ) reports the scaled size.
 		m_sizes_stale = m_sizes_stale || scale != element.m_scale.m_to;
-		m_fade_now    = fade_clock( );
+		m_fade_now    = ui_clock( );
 		if( !m_hud_visible.load( std::memory_order_relaxed ) || ( !element.m_visible && !element.m_fading ) ) {
 			element.m_scale.settle( scale, m_fade_now );
 			element.m_opacity.settle( opacity, m_fade_now );
@@ -1109,6 +1121,59 @@ namespace p2sr {
 			for( int index = 0; index < element->GetNumChildren( ); ++index )
 				clickable_elements( element->GetChild( index ), found );
 		}
+
+		// an element's centre on screen: the layout's centre moved by the
+		// element's transforms (a panel at translateY(-50%)). Project maps a
+		// screen point into the layout, which for a 2D transform is affine,
+		// so three points give the map to invert.
+		Rml::Vector2f screen_centre( Rml::Element* element ) {
+			const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) + element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
+			Rml::Vector2f       origin{ 0.0f, 0.0f }, right{ 1.0f, 0.0f }, down{ 0.0f, 1.0f };
+			if( !element->Project( origin ) || !element->Project( right ) || !element->Project( down ) )
+				return centre;
+
+			const Rml::Vector2f a = right - origin, b = down - origin, d = centre - origin;
+			const float         determinant = a.x * b.y - b.x * a.y;
+			if( determinant == 0.0f )
+				return centre;
+
+			return { ( d.x * b.y - b.x * d.y ) / determinant, ( a.x * d.y - d.x * a.y ) / determinant };
+		}
+	}
+
+	bool UiBackend::clickable_centre( const char* screen, const char* action, std::size_t nth, float& x, float& y ) {
+		const auto open = std::find_if( m_screens.begin( ), m_screens.end( ), [ & ]( const screen_t& entry ) {
+			return entry.m_id == screen;
+		} );
+		if( !m_context || !action || open == m_screens.end( ) || !open->m_open || !open->m_document )
+			return false;
+
+		m_context->Update( );
+		std::vector< Rml::Element* > clickable;
+		clickable_elements( open->m_document, clickable );
+		// spaces don't count: "step(row.id,1)" is "step(row.id, 1)".
+		const auto without_spaces = []( std::string text ) {
+			text.erase( std::remove( text.begin( ), text.end( ), ' ' ), text.end( ) );
+			return text;
+		};
+		const std::string wanted = without_spaces( action );
+		const bool        prefix = !wanted.empty( ) && wanted.back( ) == '*';
+		for( Rml::Element* element : clickable ) {
+			const std::string found = without_spaces( element->GetAttribute< Rml::String >( "data-event-click", "" ) );
+			if( prefix ? found.compare( 0, wanted.size( ) - 1, wanted, 0, wanted.size( ) - 1 ) != 0 : found != wanted )
+				continue;
+			if( nth > 0 ) {
+				--nth;
+				continue;
+			}
+
+			const Rml::Vector2f centre = screen_centre( element );
+			x                          = centre.x;
+			y                          = centre.y;
+			return true;
+		}
+
+		return false;
 	}
 
 	// a test run's look at what clicks reach: the documents shown, top
@@ -1160,7 +1225,7 @@ namespace p2sr {
 				notches                = static_cast< float >( std::atof( click.c_str( ) + last + 1 ) );
 			}
 			for( Rml::Element* element : clickable ) {
-				const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) + element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
+				const Rml::Vector2f centre = screen_centre( element );
 				Rml::Element*       hit    = m_context->GetElementAtPoint( centre );
 				bool                inside{ };
 				for( const Rml::Element* parent = hit; parent && !inside; parent = parent->GetParentNode( ) )
@@ -1612,7 +1677,7 @@ namespace p2sr {
 			hud_t element{ command.m_name, resolve( command.m_text ), nullptr, true, 0.0f, 0.0f, nullptr };
 			element.m_document = m_context->LoadDocument( element.m_path );
 			element.m_style    = adopt( element.m_document );
-			const double now   = fade_clock( );
+			const double now   = ui_clock( );
 			element.m_fade.settle( 1.0f, now );
 			element.m_scale.settle( 1.0f, now );
 			element.m_opacity.settle( 1.0f, now );

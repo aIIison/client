@@ -66,6 +66,10 @@ namespace p2sr::sandbox {
 		// false for an element, option or value the HUD doesn't have.
 		bool set_options( const std::vector< std::string >& words );
 
+		// --timeline's `@hud <element>`: the centre of the element with that
+		// id in the open layout editor, in pixels; false before it measured it.
+		bool element_centre( const std::string& id, float& x, float& y );
+
 	private:
 		Ui&                    m_ui;
 		Config&                m_config;

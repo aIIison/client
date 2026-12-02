@@ -2,6 +2,7 @@
 
 #include "overlay_shapes.h"
 #include "text.h"
+#include "ui_backend.h"
 
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/FileInterface.h>
@@ -180,10 +181,10 @@ namespace p2sr {
 	}
 
 	void WorldLabels::draw( D3d9RenderInterface& render, const screen_label_t* labels, std::size_t count, std::int32_t height ) {
-		const auto now     = std::chrono::steady_clock::now( );
-		float      elapsed = std::chrono::duration< float >( now - m_last ).count( );
-		elapsed            = elapsed < 0.0f || elapsed > 0.25f ? 1.0f / 60.0f : elapsed;
-		m_last             = now;
+		const double now     = ui_clock( );
+		float        elapsed = static_cast< float >( now - m_last );
+		elapsed              = elapsed < 0.0f || elapsed > 0.25f ? 1.0f / 60.0f : elapsed;
+		m_last               = now;
 		if( !labels || count == 0 ) {
 			m_states.fill( { } );
 			return;

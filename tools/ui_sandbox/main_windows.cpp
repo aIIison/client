@@ -17,6 +17,13 @@
 // --options' first dropdown, adds a toast, or moves the mouse to X Y about
 // 0.05 s before --screenshot, so the picture shows the transition on its
 // way (#331).
+//
+// --record <folder> [--frames N] [--fps F] [--warmup N] [--timeline file]
+// renders N frames (600) in one run, each 1/F s (1/60) on from the last for
+// the samples and the UI's own clock alike, and saves them as
+// <folder>/00000.bmp on, after N warm-up frames (30) that aren't saved;
+// --timeline plays scripted input over them (timeline.h), with a drawn
+// cursor where it moves the pointer.
 
 #include "os.h"
 #include "sandbox_common.h"

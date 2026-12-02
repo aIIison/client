@@ -4,7 +4,6 @@
 #include "loading/loading_screen.h"
 #include "ui.h"
 
-#include <chrono>
 #include <cstdint>
 #include <string>
 
@@ -21,15 +20,14 @@ namespace p2sr::sandbox {
 		// badge: the --badge state the tag shows.
 		bool start( const std::string& badge );
 
-		// moves the load on; called once a frame.
-		void tick( );
+		// moves the load on; called once a frame with the sandbox's clock.
+		void tick( double seconds );
 
 	private:
 		Ui&                    m_ui;
 		Events                 m_events;
 		loading::LoadingScreen m_screen;
 		std::int32_t           m_stage{ };
-
-		std::chrono::steady_clock::time_point m_last_stage;
+		double                 m_last_stage{ -1.0 };  // seconds, -1 before the first tick
 	};
 }
