@@ -1,0 +1,13 @@
+<rml>
+<head>
+	<title>Test HUD element</title>
+	<link type="text/rcss" href="../theme/theme.rcss"/>
+	<link type="text/rcss" href="../theme/components.rcss"/>
+	<link type="text/rcss" href="../screens/hud/hud_element.rcss"/>
+	<!-- a stand-in for a mod's HUD element: ui_sandbox --hud-editor picker
+	     adds a hundred and more of it, under made-up mods' names (#585). -->
+</head>
+<body>
+	<div class="tag hud"><span class="dot"/>Mod element</div>
+</body>
+</rml>

@@ -20,8 +20,8 @@ is *Settings > Client > HUD > HUD*.
 | **Velocity** | Your velocity along X, Y and Z in u/s; the Speed element shows its length |
 | **Performance** | Your frame rate; turn on more to see the frame time, the 1% low, the slowest and fastest frames, and graphs of the frame time and frame rate |
 
-Position, Angles, Velocity and Performance are off at first. To add one, open the HUD editor, turn on **Show
-hidden**, select the element and turn on **Visible**.
+Position, Angles, Velocity and Performance are off at first. To add one, open the HUD editor, click
+**Add element** and turn it on.
 
 [Mods](mods.md) can add elements of their own; they show up in the editor too.
 
@@ -43,7 +43,8 @@ that fits what you are playing, and you can place and set up the elements differ
 Open it from the pause menu with **HUD layout**, or from *Settings > Client > HUD* with the **Edit
 layout** button.
 
-Every element shows a frame with its name. **Drag** an element to move it; it snaps to the screen's
+Every element the layout shows has a frame with its name; hidden elements aren't drawn. **Drag** an
+element to move it; it snaps to the screen's
 edges, the centre lines, a safe margin and to other elements, with guides showing what it lines up
 with. Elements always stay on the screen: one dropped past an edge, or made bigger next to one, moves
 back inside.
@@ -54,16 +55,27 @@ The bar (at the top; it moves to the bottom when an element sits in its way) has
 |---|---|
 | **Challenge mode** / **Fullgame** / **Practice** | Picks the layout to edit. A dot marks the one **In use now** |
 | The selected element's name and position | Shows where it is |
-| **Visible** | Shows or hides the selected element |
 | Arrow keys (**Nudge**) | Move the selected element one pixel, ten with Shift |
 | **Reset** | Puts the selected element back to its default place and options |
-| **Show hidden** | Draws the hidden elements, dimmed, so you can bring them back |
+| **Remove** (**Delete**) | Hides the selected element in this layout. Bring it back with **Add element** |
+| **Add element** | Opens the element picker (see below) |
 | **Reset layout** | Puts every element of this layout back |
 | **H** (**Hide**) | Hides the bar so you can see the layout. **H** again shows it |
 | **Cancel** | Closes and puts every layout back as it was when you opened the editor |
 | **Done** | Saves and closes |
 
 Hold **Alt** while dragging to move freely without snapping. **Tab** selects the next element.
+
+### Adding elements
+
+![The element picker](../images/guide-hud-picker.png)
+
+**Add element** opens a list of every element there is: the client's own under **P2SR Client**,
+then each mod's under its name, with how many of them are on. Type in the search box to find an
+element by its name or its mod's; scroll the list with the mouse wheel. The switch beside an
+element shows or hides it in the layout you are editing: one you turn on appears where it was
+last placed (its default place the first time) and is selected, ready to drag. **Escape** closes
+the picker.
 
 ## Element options
 

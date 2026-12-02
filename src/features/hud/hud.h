@@ -71,6 +71,10 @@ namespace p2sr::hud {
 		// Ui::set_hud_element_style (#512).
 		options_fn_t m_apply{ };
 		void*        m_apply_context{ };
+
+		// who adds it, the group the editor's picker lists it under (#585):
+		// empty for the client's own, else the mod's name.
+		std::string m_source;
 	};
 
 	// an element's default place: its default anchor and offset.
@@ -170,14 +174,9 @@ namespace p2sr::hud {
 		// the element's place, visibility and options in the selected layout back to its defaults.
 		void reset( std::size_t index );
 
-		// shown without saving, while the editor drags an element or shows a
-		// hidden one; apply( ) puts the saved state back.
+		// shown without saving, while the editor drags an element; apply( )
+		// puts the saved state back.
 		void show( std::size_t index, const layout_t& layout, bool visible );
-
-		// the editor shows the elements a layout hides (dimmed) too.
-		void set_reveal( bool reveal ) noexcept {
-			m_reveal = reveal;
-		}
 
 		// an element kept hidden whatever the layout says, while its owner
 		// has nothing to show (the fullgame timer while it is off).
@@ -218,7 +217,6 @@ namespace p2sr::hud {
 		layout_id_t            m_layout{ layout_id_t::challenge_mode };
 		bool                   m_switching{ };
 		double                 m_switch_at{ };
-		bool                   m_reveal{ };
 		std::vector< entry_t > m_elements;
 	};
 
@@ -472,8 +470,8 @@ namespace p2sr::hud {
 		void        show_timer( );
 
 		// a readout's axes from the last game state: the shown axes that read
-		// differently, or every axis with force (the editor's preview, which
-		// shows hidden elements too).
+		// differently, or every axis with force (the editor's preview, where
+		// the picker can turn any element on).
 		void show_readout( std::size_t readout, bool force );
 
 		// the performance overlay: one frame while it shows (every part in

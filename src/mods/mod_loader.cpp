@@ -448,8 +448,11 @@ namespace p2sr::mods {
 			hud::HudRegistry* registry = services( instance ).m_hud;
 			Ui*               ui       = services( instance ).m_ui;
 			// the registry refuses an id longer than its settings allow; such
-			// an element still shows, without settings of its own.
-			if( !registry || !registry->add( { id, document, info->m_label ? info->m_label : id, info->m_x, info->m_y, true } ) ) {
+			// an element still shows, without settings of its own. the HUD
+			// editor's picker lists it under the mod's name.
+			hud::hud_element_t element{ id, document, info->m_label ? info->m_label : id, info->m_x, info->m_y, true };
+			element.m_source = instance->m_manifest.m_name.empty( ) ? instance->m_manifest.m_id : instance->m_manifest.m_name;
+			if( !registry || !registry->add( element ) ) {
 				if( ui && !ui->add_hud_element( id.c_str( ), document.c_str( ) ) )
 					return P2SR_FALSE;
 				if( ui )
