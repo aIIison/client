@@ -9,6 +9,7 @@
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_metrics.h"
+#include "frametime_uncap.h"
 #include "heavy_entities.h"
 #include "hide_coop_score.h"
 #include "hide_sar_chat.h"
@@ -51,7 +52,8 @@ namespace p2sr {
 	// hold_fov (#210), hold_viewmodel_fov (#248), hide_coop_score and
 	// hide_sar_chat (#335), ugc_download_guard (#193, #382),
 	// stock_cm_timer (#492), the viewmodel rows (#546) and
-	// SourceAutoRecord's server fixes (#547) and no_focus_sleep (#563), fixes
+	// SourceAutoRecord's server fixes (#547), no_focus_sleep (#563) and
+	// frametime_uncap (#579), fixes
 	// that aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
@@ -61,7 +63,7 @@ namespace p2sr {
 		       index == static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) || index == static_cast< std::size_t >( feature_t::fix_viewmodel ) ||
 		       index == static_cast< std::size_t >( feature_t::send_heavy_entities ) || index == static_cast< std::size_t >( feature_t::keep_steam_logon ) ||
 		       index == static_cast< std::size_t >( feature_t::prevent_ehm ) || index == static_cast< std::size_t >( feature_t::custom_ehm ) ||
-		       index == static_cast< std::size_t >( feature_t::no_focus_sleep );
+		       index == static_cast< std::size_t >( feature_t::no_focus_sleep ) || index == static_cast< std::size_t >( feature_t::frametime_uncap );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -231,6 +233,9 @@ namespace p2sr {
 
 		// the input system's wait for input while the window isn't focused (#563).
 		NoFocusSleep m_no_focus_sleep;
+
+		// the engine's 1 ms frame time floor, skipped while a level runs (#579).
+		FrametimeUncap m_frametime_uncap;
 
 		// the game's workshop downloads too big to read into memory (#193).
 		UgcDownloadGuard m_ugc_download_guard;

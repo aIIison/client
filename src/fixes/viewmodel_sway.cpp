@@ -2,32 +2,9 @@
 
 #include "console.h"
 #include "fixes_signatures.h"
-#include "pattern.h"
+#include "signature_patch.h"
 
 namespace p2sr {
-
-	bool entry_patch( const char* signature, const char* replacement, std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& patched ) {
-		original.clear( );
-		patched.clear( );
-		if( !signature || !replacement )
-			return false;
-
-		const pattern::bytes_t entry = pattern::parse( signature );
-		const pattern::bytes_t bytes = pattern::parse( replacement );
-		if( bytes.empty( ) || bytes.size( ) > entry.size( ) )
-			return false;
-
-		for( std::size_t index = 0; index < bytes.size( ); ++index ) {
-			if( entry[ index ].m_wildcard || bytes[ index ].m_wildcard ) {
-				original.clear( );
-				patched.clear( );
-				return false;
-			}
-			original.push_back( entry[ index ].m_value );
-			patched.push_back( bytes[ index ].m_value );
-		}
-		return true;
-	}
 
 	ViewmodelSway::~ViewmodelSway( ) {
 		remove( );
@@ -41,7 +18,7 @@ namespace p2sr {
 
 		// the replacement is whole instructions at the entry: nothing jumps
 		// into the bytes it covers (docs/re/viewmodel.md).
-		if( !entry_patch( game->view_model_lag, game->view_model_lag_return, m_original, m_return ) )
+		if( !signature_patch( game->view_model_lag, 0, game->view_model_lag_return, m_original, m_return ) )
 			return false;
 
 		m_function = modules.m_client.find( game->view_model_lag );

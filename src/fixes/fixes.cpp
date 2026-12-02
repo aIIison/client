@@ -163,6 +163,10 @@ namespace p2sr {
 		require( m_no_focus_sleep.install( m_modules ), ported.sleep_until_input_slot
 		                                                    ? "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an unfocused game still slows down"
 		                                                    : "no_focus_sleep: not ported to this OS yet (#565); an unfocused game still slows down" );
+		// the frame time floor above 1000 fps (#579, Linux #581).
+		require( m_frametime_uncap.install( m_modules ), ported.frametime_floor
+		                                                     ? "frametime_uncap: Host_AccumulateTime's frame time floor wasn't found on this build; above 1000 fps game time runs ahead of real time"
+		                                                     : "frametime_uncap: not ported to this OS yet (#581); above 1000 fps game time runs ahead of real time" );
 		// workshop maps don't download (#193, #382, Linux #364). p2sr_status
 		// names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
@@ -292,6 +296,7 @@ namespace p2sr {
 		m_viewmodel_shadow.remove( );
 		m_viewmodel_restore.remove( );
 		m_no_focus_sleep.remove( );
+		m_frametime_uncap.remove( );
 		m_ugc_download_guard.remove( );
 		m_heavy_entities.remove( );
 		m_steam_logon.remove( );
@@ -375,6 +380,8 @@ namespace p2sr {
 			return m_entity_serials.installed( );
 		case feature_t::no_focus_sleep:
 			return m_no_focus_sleep.installed( );
+		case feature_t::frametime_uncap:
+			return m_frametime_uncap.installed( );
 		default:
 			return false;
 		}
@@ -418,6 +425,7 @@ namespace p2sr {
 		m_viewmodel_sway.set_enabled( on( feature_t::no_weapon_sway ) );
 		m_viewmodel_restore.set_enabled( on( feature_t::fix_viewmodel ) );
 		m_no_focus_sleep.set_enabled( on( feature_t::no_focus_sleep ) );
+		m_frametime_uncap.set_enabled( on( feature_t::frametime_uncap ) );
 		// shadows already on the portal gun come off at the next rebuild,
 		// which the cache would skip while nothing else changed.
 		const bool shadow_was = m_viewmodel_shadow.enabled( );
@@ -612,8 +620,10 @@ namespace p2sr {
 
 		// a load runs from the plaque going up (the load hooks) until the
 		// player is in the level or back at the menu.
-		const LoadHooks* hooks = fixes->m_host.m_load_hooks;
-		fixes->m_load_uncap.frame( event.m_state->m_loading || ( hooks && hooks->loading( ) ), event.m_state->m_demo_playback );
+		const LoadHooks* hooks   = fixes->m_host.m_load_hooks;
+		const bool       loading = event.m_state->m_loading || ( hooks && hooks->loading( ) );
+		fixes->m_load_uncap.frame( loading, event.m_state->m_demo_playback );
+		fixes->m_frametime_uncap.frame( loading );
 
 		// Mel's logic_auto re-forces mat_queue_mode 0 after map spawn;
 		// re-assert multicore every frame so the override never sticks.

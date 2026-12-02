@@ -14,6 +14,7 @@
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_target.h"
+#include "frametime_uncap.h"
 #include "heavy_entities.h"
 #include "hide_sar_chat.h"
 #include "hold_fov.h"
@@ -30,6 +31,7 @@
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
 #include "shadow_depth_reuse.h"
+#include "signature_patch.h"
 #include "steam_logon.h"
 #include "stock_cm_timer.h"
 #include "ugc_download_guard.h"
@@ -1331,7 +1333,7 @@ namespace p2sr::tests {
 				       game.player_active_weapon == 0 && game.weapon_set_view_model_slot == 0;
 
 			std::vector< std::uint8_t > original, patched;
-			if( !matches_recorded( game.view_model_lag, lag, sizeof( lag ) ) || !entry_patch( game.view_model_lag, game.view_model_lag_return, original, patched ) ||
+			if( !matches_recorded( game.view_model_lag, lag, sizeof( lag ) ) || !signature_patch( game.view_model_lag, 0, game.view_model_lag_return, original, patched ) ||
 			    original != std::vector< std::uint8_t >{ 0x53, 0x8b, 0xdc } || patched != std::vector< std::uint8_t >{ 0xc2, 0x0c, 0x00 } )
 				return false;
 
@@ -1356,9 +1358,9 @@ namespace p2sr::tests {
 		// listed. All three are served by Fixes.
 		bool test_viewmodel_options( ) {
 			std::vector< std::uint8_t > original, patched;
-			if( entry_patch( nullptr, "C3", original, patched ) || entry_patch( "55 8B", "", original, patched ) || entry_patch( "55", "C2 0C 00", original, patched ) ||
-			    entry_patch( "55 ? EC", "C2 0C 00", original, patched ) || !original.empty( ) || !patched.empty( ) ||
-			    !entry_patch( "55 8B EC", "C3", original, patched ) || original != std::vector< std::uint8_t >{ 0x55 } || patched != std::vector< std::uint8_t >{ 0xc3 } )
+			if( signature_patch( nullptr, 0, "C3", original, patched ) || signature_patch( "55 8B", 0, "", original, patched ) || signature_patch( "55", 0, "C2 0C 00", original, patched ) ||
+			    signature_patch( "55 ? EC", 0, "C2 0C 00", original, patched ) || !original.empty( ) || !patched.empty( ) ||
+			    !signature_patch( "55 8B EC", 0, "C3", original, patched ) || original != std::vector< std::uint8_t >{ 0x55 } || patched != std::vector< std::uint8_t >{ 0xc3 } )
 				return false;
 
 			if( !skips_shadow_receiver( game::shadow_receiver_studio_model, "models/weapons/v_portalgun.mdl" ) || skips_shadow_receiver( 0, "models/weapons/v_portalgun.mdl" ) ||
@@ -1481,6 +1483,56 @@ namespace p2sr::tests {
 
 			rows.remove( );
 			return ok;
+		}
+
+		// #579: Host_AccumulateTime's clamp in build 23973718's engine.dll
+		// (0x10195ad1), the skip over its floor, when the floor is skipped,
+		// and the row: on, allowed, with no Settings row.
+		bool test_frametime_uncap( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			// movss host_frametime_unbounded; the ceiling; fld 0.001 (at
+			// 0x1034a8e0) and the floor; fst host_frametime; fstp; call.
+			static constexpr std::uint8_t clamp[]{ 0xf3, 0x0f, 0x11, 0x05, 0x9c, 0xb5, 0x68, 0x10, 0xdb, 0xf1, 0x76, 0x04, 0xdd, 0xd8, 0xeb, 0x02, 0xdd, 0xd9,
+			                                       0xdd, 0x05, 0xe0, 0xa8, 0x34, 0x10, 0xd9, 0xc9, 0xdb, 0xf1, 0x76, 0x04, 0xdd, 0xd9, 0xeb, 0x02, 0xdd, 0xd8,
+			                                       0xd9, 0x15, 0x98, 0xb5, 0x68, 0x10, 0xd9, 0x1d, 0xa4, 0xb5, 0x68, 0x10, 0xe8, 0xea, 0x8f, 0xf0, 0xff };
+
+			if( uncaps_frametime( false, false ) || !uncaps_frametime( true, false ) || uncaps_frametime( true, true ) || uncaps_frametime( false, true ) )
+				return false;
+
+			// the shared patch helper at an offset: inside, past the end, on a wildcard.
+			std::vector< std::uint8_t > original, patched;
+			if( !signature_patch( "55 8B EC 90", 2, "EB 00", original, patched ) || original != std::vector< std::uint8_t >{ 0xec, 0x90 } ||
+			    patched != std::vector< std::uint8_t >{ 0xeb, 0x00 } || signature_patch( "55 8B EC", 2, "EB 00", original, patched ) ||
+			    signature_patch( "55 8B EC", 4, "C3", original, patched ) || signature_patch( "55 ? EC", 1, "C3", original, patched ) || !original.empty( ) || !patched.empty( ) )
+				return false;
+
+			// nothing to patch outside the game: install refuses, frames change nothing.
+			FrametimeUncap fix;
+			fix.set_enabled( true );
+			fix.frame( false );
+			if( fix.install( portal2_modules_t{ } ) || fix.installed( ) || fix.uncapped( ) )
+				return false;
+
+			const auto& row = feature_info( feature_t::frametime_uncap );
+			if( row.m_default != 1 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client ||
+			    !fixes_row( static_cast< std::size_t >( feature_t::frametime_uncap ) ) || performance_row( static_cast< std::size_t >( feature_t::frametime_uncap ) ) ||
+			    settings::FeatureSettings::listed( feature_t::frametime_uncap ) || default_features( )[ static_cast< std::size_t >( feature_t::frametime_uncap ) ] != 1 )
+				return false;
+
+			// Linux until #581: nothing at all.
+			if( !game.frametime_floor )
+				return game.frametime_floor_load == 0 && game.xref_frametime_floor == 0 && game.frametime_floor_skip == nullptr;
+
+			// the skip replaces fld's first two bytes with jmp short; it lands
+			// on fst host_frametime, past the floor.
+			const std::size_t load = game.frametime_floor_load;
+			if( !matches_recorded( game.frametime_floor, clamp, sizeof( clamp ) ) || !signature_patch( game.frametime_floor, load, game.frametime_floor_skip, original, patched ) ||
+			    original != std::vector< std::uint8_t >{ 0xdd, 0x05 } || patched.size( ) != 2 || patched[ 0 ] != 0xeb )
+				return false;
+
+			const std::size_t target = load + 2 + patched[ 1 ];
+			return target + 1 < sizeof( clamp ) && clamp[ target ] == 0xd9 && clamp[ target + 1 ] == 0x15 &&
+			       Address( clamp ).at< std::uint32_t >( game.xref_frametime_floor ) == 0x1034a8e0u && game.xref_frametime_floor == static_cast< std::ptrdiff_t >( load ) + 2;
 		}
 
 		// a marked load, an unmarked one (an elevator), the CM timer landing
@@ -1800,6 +1852,7 @@ namespace p2sr::tests {
 		    { "fixes_steam_logon_kept", test_steam_logon_kept },
 		    { "fixes_server_fix_rows", test_server_fix_rows },
 		    { "fixes_no_focus_sleep", test_no_focus_sleep },
+		    { "fixes_frametime_uncap", test_frametime_uncap },
 		};
 	}
 

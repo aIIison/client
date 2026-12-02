@@ -60,6 +60,11 @@ can't confirm their logon. **Don't sleep when unfocused** (*Settings > Client > 
 too: it only keeps the game at full speed while its window isn't focused. None of these change
 gameplay.
 
+Above 1000 fps the stock game counts every frame as at least a millisecond, so game time and
+physics run ahead of real time. The client takes that floor out while a level runs, so game time
+follows real time at any frame rate; below 1000 fps nothing changes. It is always on, has no
+setting, and is allowed in runs (#579).
+
 ### Not yet approved: allowed in a run, but the badge says so
 
 - Every row under *Settings > Client > Performance*: the shadow, flashlight, occlusion, frame

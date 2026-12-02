@@ -255,6 +255,18 @@ namespace p2sr::game {
 			signatures.steam_client_deny_callback    = "C7 00 ? ? ? ? 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A 71";
 			signatures.xref_steam_client_deny_vtable = 2;
 			signatures.steam_callback_run_slot       = 1;
+
+			// frametime_uncap (#579): Host_AccumulateTime's clamp at 1x
+			// timescale, from the store of the unclamped frame time: the
+			// ceiling (fld 0.1, fcomi, keep the smaller) then the floor (fld
+			// 0.001 at 18, operand at 20; fxch, fcomi, keep the larger), then
+			// fst host_frametime at 36. the floor's 6-byte fld becomes jmp
+			// short +0x10, from 20 to that fst, so the frame time on the x87
+			// stack is stored as the ceiling left it.
+			signatures.frametime_floor      = "F3 0F 11 05 ? ? ? ? DB F1 76 04 DD D8 EB 02 DD D9 DD 05 ? ? ? ? D9 C9 DB F1 76 04 DD D9 EB 02 DD D8 D9 15 ? ? ? ? D9 1D ? ? ? ? E8";
+			signatures.frametime_floor_load = 18;
+			signatures.xref_frametime_floor = 20;
+			signatures.frametime_floor_skip = "EB 10";
 			return signatures;
 		}
 

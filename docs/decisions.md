@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · No frame time floor above 1000 fps, always on
+**Decision:** the client removes the engine's 1 ms minimum frame time, the clamp that makes game
+time and physics run faster than real time above 1000 fps, as SourceAutoRecord's frame time
+uncap option does (a reference only). It is not a player choice: always on, no Settings row, and
+allowed in runs, the same treatment as the portal gun fix.
+**Means:** #579 adds the `frametime_uncap` row (`allowed`, on, unlisted) and
+`src/fixes/frametime_uncap.*`, which skips the floor in Host_AccumulateTime while a level runs
+and keeps it during loads. The PR asks the maintainer to confirm `allowed`. Linux follows in
+#581. `docs/guide/legal-runs.md` and `docs/re/frametime.md` describe it.
+
 ### 2026-12-02 · maintainer · Showcase in-game footage: scripted pointer, capture that doesn't throttle
 **Decision:** everything in the showcase that lives in the game (the HUD and its editor, trigger
 zones and editing them, the performance overlay) is real in-game footage, not ui_sandbox. That
