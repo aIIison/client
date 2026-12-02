@@ -18,8 +18,9 @@ is *Settings > Client > HUD > HUD*.
 | **Position** | Where you are: X, Y and Z in world units |
 | **Angles** | Where you look: pitch and yaw (roll too, if you turn it on) in degrees |
 | **Velocity** | Your velocity along X, Y and Z in u/s; the Speed element shows its length |
+| **Performance** | Your frame rate; turn on more to see the frame time, the 1% low, the slowest and fastest frames, and graphs of the frame time and frame rate |
 
-Position, Angles and Velocity are off at first. To add one, open the HUD editor, turn on **Show
+Position, Angles, Velocity and Performance are off at first. To add one, open the HUD editor, turn on **Show
 hidden**, select the element and turn on **Visible**.
 
 [Mods](mods.md) can add elements of their own; they show up in the editor too.
@@ -91,3 +92,9 @@ And each one has its own:
 | **Attempt** | **Attempt number**, **Session best**, **Finished**, **Resets**, **Reset segments** |
 | **Position**, **Velocity** | **X**, **Y**, **Z**, **Decimal places** (0 to 3, 2 by default), **Title**, **Axis labels**, **Layout** (**Column** or **Row**, all on one line) |
 | **Angles** | **Pitch**, **Yaw**, **Roll** (off by default), and the same **Decimal places**, **Title**, **Axis labels** and **Layout** |
+| **Performance** | **FPS** (on by default), **Frame time**, **1% low**, **Min / max**, **Frame time graph**, **FPS graph**, **Graph length** (2 to 10 s, 5 by default), **Frame time graph top** (20 ms by default), **FPS graph top** (300 by default), **Title**, **Labels**, **Layout** |
+
+The Performance element's FPS and frame time average the last half second, and its 1% low (the
+rate of your slowest 1% of frames) and min / max cover the last five seconds. The numbers change
+four times a second. The frame time graph shows the slowest frame of each 1/30 s, so a stutter
+stands out; anything past a graph's top is drawn at the top.

@@ -87,15 +87,35 @@ namespace p2sr::hud {
 		constexpr option_t angles_options[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ), readout_decimals, readout_title, readout_labels, readout_layout };
 		constexpr option_t velocity_options[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals, readout_title, readout_labels, readout_layout };
 
+		// the performance overlay (#502): the frame rate alone by default; the
+		// other numbers and the graphs, then the graphs' length and tops, then
+		// how it shows. its layout is the readouts' (a column or one line).
+		constexpr option_t performance_options[]{
+		    on( "fps", "FPS" ),
+		    off( "frame_time", "Frame time" ),
+		    off( "low", "1% low" ),
+		    off( "min_max", "Min / max" ),
+		    off( "frame_graph", "Frame time graph" ),
+		    off( "fps_graph", "FPS graph" ),
+		    { "graph_length", "Graph length", option_type_t::number, 5, min_graph_seconds, max_graph_seconds, 1, nullptr, 0, "s" },
+		    { "graph_ms", "Frame time graph top", option_type_t::number, 20, 5, 100, 5, nullptr, 0, "ms" },
+		    { "graph_fps", "FPS graph top", option_type_t::number, 300, 30, 1000, 10, nullptr, 0, "FPS" },
+		    off( "title", "Title" ),
+		    on( "labels", "Labels" ),
+		    readout_layout,
+		};
+
 		template < std::size_t count >
 		constexpr std::size_t size_of( const option_t ( & )[ count ] ) noexcept {
 			return count;
 		}
 
-		// in built_in's order; the readouts last, in Hud::readout_count's order.
+		// in built_in's order: the readouts in Hud::readout_count's order,
+		// then the performance overlay.
 		constexpr std::size_t timer_element{ 0 };
 		constexpr std::size_t speed_element{ 3 };
 		constexpr std::size_t first_readout{ 5 };
+		constexpr std::size_t performance_element{ first_readout + Hud::readout_count };
 
 		// the values' indexes of the options the HUD itself reads.
 		constexpr std::size_t timer_splits{ common_option_count + 3 };
@@ -103,6 +123,18 @@ namespace p2sr::hud {
 		constexpr std::size_t speed_meter_full{ common_option_count + 3 };
 		constexpr std::size_t readout_axis_option{ common_option_count };  // the first axis; the others follow
 		constexpr std::size_t readout_decimals_option{ common_option_count + readout_axes };
+
+		// the performance overlay's values in the "hud" model, in perf_value_t's order.
+		constexpr const char* performance_names[]{ "perf_fps", "perf_frame_time", "perf_low", "perf_min", "perf_max", "perf_frame_graph", "perf_fps_graph" };
+		static_assert( sizeof( performance_names ) / sizeof( performance_names[ 0 ] ) == static_cast< std::size_t >( perf_value_t::count ), "one name per value" );
+
+		// the overlay's options as Performance reads them.
+		perf_view_t performance_view( const option_values_t& values ) noexcept {
+			const auto option = [ & ]( std::size_t index ) {
+				return values[ common_option_count + index ];
+			};
+			return { option( 0 ) != 0, option( 1 ) != 0, option( 2 ) != 0, option( 3 ) != 0, option( 4 ) != 0, option( 5 ) != 0, option( 6 ), option( 7 ), option( 8 ) };
+		}
 
 		// each readout's axes in the "hud" model, x, y, z or pitch, yaw, roll.
 		constexpr const char* readout_names[ Hud::readout_count ][ readout_axes ]{
@@ -126,9 +158,11 @@ namespace p2sr::hud {
 		    { { "position", "screens/hud/position.rml", "Position", -margin_x, -0.165f, false, anchor_t::right, 0, position_options, size_of( position_options ) } },
 		    { { "angles", "screens/hud/angles.rml", "Angles", -margin_x, 0.0f, false, anchor_t::right, 0, angles_options, size_of( angles_options ) } },
 		    { { "velocity", "screens/hud/velocity.rml", "Velocity", -margin_x, 0.165f, false, anchor_t::right, 0, velocity_options, size_of( velocity_options ) } },
+		    // off until the player turns it on, at the top edge's middle, clear of the corners.
+		    { { "performance", "screens/hud/performance.rml", "Performance", 0.0f, margin_y, false, anchor_t::top, 0, performance_options, size_of( performance_options ) } },
 		};
 		static_assert( sizeof( built_in ) / sizeof( built_in[ 0 ] ) == Hud::element_count, "one view per element" );
-		static_assert( first_readout + Hud::readout_count == Hud::element_count, "the readouts come last" );
+		static_assert( performance_element + 1 == Hud::element_count, "the readouts, then the performance overlay, come last" );
 
 		// the inputs element's keys: their names in the "hud" model and the
 		// game's buttons they show.
@@ -684,15 +718,26 @@ namespace p2sr::hud {
 			}
 		}
 
+		// the performance overlay's numbers and graphs, worked out while it shows.
+		m_performance.clear( );
+		m_performance_live = false;
+		for( std::size_t value = 0; value < static_cast< std::size_t >( perf_value_t::count ); ++value ) {
+			const auto shown = static_cast< perf_value_t >( value );
+			bound            = bound && ui.bind_text( m_model, performance_names[ value ], m_performance.buffer( shown ), m_performance.capacity( shown ) );
+		}
+
 		m_registry.install( ui, sources.m_config );
 		m_readout_index.fill( static_cast< std::size_t >( -1 ) );
+		m_performance_index = static_cast< std::size_t >( -1 );
 		for( std::size_t element = 0; element < element_count; ++element ) {
 			hud_element_t shown   = built_in[ element ].m_element;
 			shown.m_apply         = &on_options;
 			shown.m_apply_context = this;
 			const bool added      = m_registry.add( shown, &built_in[ element ].m_old );
-			if( added && element >= first_readout )
+			if( added && element >= first_readout && element < performance_element )
 				m_readout_index[ element - first_readout ] = m_registry.count( ) - 1;
+			if( added && element == performance_element )
+				m_performance_index = m_registry.count( ) - 1;
 			bound = added && bound;
 		}
 
@@ -940,6 +985,13 @@ namespace p2sr::hud {
 			hud->push( "fill" );
 		}
 
+		// the performance overlay: a part turned on, or a graph's length or
+		// top changed, shows at once; the editor's preview shows every part.
+		if( element == performance_element ) {
+			hud->push_performance( hud->m_performance.refresh( performance_view( view ), hud->m_preview ) );
+			return;
+		}
+
 		// a readout: its axes again at its decimal places, at the next frame
 		// it shows; at once in the editor's preview, where no frame does.
 		if( element >= first_readout ) {
@@ -951,6 +1003,23 @@ namespace p2sr::hud {
 			if( hud->m_preview )
 				hud->show_readout( readout, true );
 		}
+	}
+
+	void Hud::push_performance( std::uint32_t changed ) {
+		for( std::size_t value = 0; changed && value < static_cast< std::size_t >( perf_value_t::count ); ++value ) {
+			if( changed & perf_bit( static_cast< perf_value_t >( value ) ) )
+				push( performance_names[ value ] );
+		}
+	}
+
+	void Hud::update_performance( float frame_time ) {
+		const perf_view_t view = performance_view( m_views[ performance_element ] );
+		if( !m_performance_live ) {
+			m_performance.clear( );
+			m_performance_live = true;
+			push_performance( m_performance.refresh( view, m_preview ) );
+		}
+		push_performance( m_performance.frame( frame_time, view, m_preview ) );
 	}
 
 	void Hud::show_readout( std::size_t readout, bool force ) {
@@ -1108,9 +1177,11 @@ namespace p2sr::hud {
 				m_reset_rows[ 1 ] = { "Button", 1 };
 				m_reset_row_count = 2;
 			}
-			// the readouts, hidden ones too: the editor can show them.
+			// the readouts and the performance overlay's parts, hidden ones
+			// too: the editor can show them.
 			for( std::size_t readout = 0; readout < readout_count; ++readout )
 				show_readout( readout, true );
+			push_performance( m_performance.refresh( performance_view( m_views[ performance_element ] ), true ) );
 			m_sources.m_ui->set_hud_visible( true );
 			m_sources.m_ui->dirty_all( m_model );
 			return;
@@ -1149,8 +1220,12 @@ namespace p2sr::hud {
 			push( "challenge_mode" );
 			pick_layout( );
 		}
-		if( m_preview )
+		// the editor's preview: only the performance overlay goes on, each
+		// part of it, since the editor can show it hidden or not.
+		if( m_preview ) {
+			update_performance( frame_time );
 			return;
+		}
 
 		// hidden in menus, while loading and while switched off.
 		const bool visible = m_enabled.load( std::memory_order_relaxed ) && state.m_map[ 0 ] != '\0' && !state.m_loading;
@@ -1159,9 +1234,17 @@ namespace p2sr::hud {
 			m_sources.m_ui->set_hud_visible( visible );
 		}
 		if( !visible ) {
-			m_first = false;
+			m_first            = false;
+			m_performance_live = false;
 			return;
 		}
+
+		// the performance overlay: nothing at all while it is off; its
+		// frames start afresh each time it comes on or the HUD shows again.
+		if( m_registry.visible( m_performance_index ) )
+			update_performance( frame_time );
+		else
+			m_performance_live = false;
 
 		if( m_sources.m_timer )
 			update_timer( );

@@ -6,6 +6,7 @@
 #include "game_state.h"
 #include "hud_layout.h"
 #include "hud_options.h"
+#include "hud_performance.h"
 #include "hud_readouts.h"
 #include "store.h"
 #include "timer/timer.h"
@@ -22,9 +23,10 @@
 // the in-run HUD (docs/mockups/hud.png): a registry of HUD elements whose
 // visibility, position and options (#500) live in the config, one layout
 // per mode picked automatically (#336), and the client's own
-// elements (timer with splits, speed, inputs, attempt, status chips, and
-// the position, angles and velocity readouts) fed from the game state, the
-// timer and the session's attempt stats.
+// elements (timer with splits, speed, inputs, attempt, status chips, the
+// position, angles and velocity readouts and the performance overlay) fed
+// from the game state, the frame times, the timer and the session's
+// attempt stats.
 // Everything on the game thread; the frame path allocates nothing and
 // pushes only values that changed.
 namespace p2sr::coop {
@@ -439,8 +441,8 @@ namespace p2sr::hud {
 		const option_values_t* view( const char* id ) const noexcept;
 
 		// the client's elements, in the order they are added: the readouts
-		// (position, angles, velocity) last.
-		static constexpr std::size_t element_count{ 8 };
+		// (position, angles, velocity), then the performance overlay, last.
+		static constexpr std::size_t element_count{ 9 };
 		static constexpr std::size_t readout_count{ 3 };
 
 		// a readout's axis as shown: x, y, z or pitch, yaw, roll of the
@@ -449,6 +451,11 @@ namespace p2sr::hud {
 		// the element's decimal places; "" before it first showed.
 		const char* readout_text( std::size_t readout, std::size_t axis ) const noexcept {
 			return readout < readout_count && axis < readout_axes ? m_readouts[ readout ][ axis ].m_text : "";
+		}
+
+		// the performance overlay's numbers and graphs as shown.
+		const Performance& performance( ) const noexcept {
+			return m_performance;
 		}
 
 	private:
@@ -468,6 +475,11 @@ namespace p2sr::hud {
 		// differently, or every axis with force (the editor's preview, which
 		// shows hidden elements too).
 		void show_readout( std::size_t readout, bool force );
+
+		// the performance overlay: one frame while it shows (every part in
+		// the editor's preview), and the values Performance says changed.
+		void update_performance( float frame_time );
+		void push_performance( std::uint32_t changed );
 
 		// an element's options from the registry: pushes the bound values
 		// that changed, and works out again what they change.
@@ -565,6 +577,12 @@ namespace p2sr::hud {
 		std::array< vector_t, readout_count >    m_readings{ };
 		bool                                     m_reading_known{ };
 		std::array< std::size_t, readout_count > m_readout_index{ };
+
+		// the performance overlay, its index in the registry, and whether it
+		// took the last frame (else the next starts it afresh).
+		Performance m_performance;
+		std::size_t m_performance_index{ static_cast< std::size_t >( -1 ) };
+		bool        m_performance_live{ };
 
 		// status
 		char m_status[ 32 ]{ "Run" };

@@ -210,7 +210,12 @@ namespace p2sr::sandbox {
 		}
 		if( m_fullgame_run )
 			++m_state.m_tick;
-		m_events.dispatch( frame_event_t{ m_frame, 1.0f / 60.0f, &m_state } );
+		// frames around 60 FPS with some jitter and a hitch every two seconds,
+		// for the performance overlay's numbers and graphs (#502).
+		const double frame      = static_cast< double >( m_frame );
+		const float  jitter     = static_cast< float >( std::sin( frame * 0.9 ) * 0.0008 + std::sin( frame * 0.11 ) * 0.0025 );
+		const float  frame_time = 1.0f / 60.0f + jitter + ( m_frame % 120 == 60 ? 0.018f : 0.0f );
+		m_events.dispatch( frame_event_t{ m_frame, frame_time, &m_state } );
 
 		// the editor opens once the HUD shows the run's values.
 		if( m_edit && m_frame == 5 )

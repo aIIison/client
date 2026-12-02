@@ -14,6 +14,20 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · A performance overlay that scales from one number to full stats
+**Decision:** the HUD offers a performance overlay that the player can keep as small as a frame
+rate counter or open up to frame time statistics with graphs, every part of it chosen in its
+options. It starts switched off, and while off it costs nothing.
+**Means:** [#502](https://github.com/aIIison/client/issues/502): a `performance` element
+(`screens/hud/performance.rml`, on the readouts' `readout.rcss`), hidden in every layout by
+default, showing the FPS (on), frame time, 1% low and min / max, and a frame time graph and an
+FPS graph with their length (2 to 10 s) and tops as options, plus the title, labels and layout.
+`features/hud/hud_performance.h` keeps the frame times in fixed rings (no allocation per frame),
+works the numbers out four times a second and formats only those shown that read differently;
+the graphs come from a new `<graph>` element (`ui/graph_element.h`) in the theme's colours whose
+geometry is built again only when its points change, at most 30 times a second while shown. The
+player guide's HUD page lists it.
+
 ### 2026-12-02 · maintainer · The HUD gets SAR's basic readouts, each one fully customizable
 **Decision:** the HUD offers the plain readouts runners know from SourceAutoRecord (the player's
 position, view angles and velocity) as client elements of their own, and the player can tune every

@@ -2,6 +2,7 @@
 
 #include "commit_field.h"
 #include "files.h"
+#include "graph_element.h"
 #include "os.h"
 #include "screen_input.h"
 #include "text_hit.h"
@@ -454,6 +455,7 @@ namespace p2sr {
 			if( !g_events )
 				g_events = new TextHitEvents{ };
 			Rml::Factory::RegisterEventInstancer( g_events );
+			register_graph_element( );
 
 			m_context = Rml::CreateContext( "p2sr", { 1280, 720 } );
 			if( !m_context ) {
