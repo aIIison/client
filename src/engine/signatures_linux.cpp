@@ -98,8 +98,17 @@ namespace p2sr::game {
 			                                   "18 83 C4 0C 83 E0 01 50 53 FF 75 08 E8 ? ? ? ? 59 FF 75 08 E8";
 			signatures.xref_view_models_call = 68;
 
-			// the savestate redirect's file system slots aren't checked on
-			// Linux yet, so they stay unknown and savestates stay off (#351).
+			// the savestate redirect (#351, docs/re/practice.md): the primary
+			// table's slots are Windows' numbers; in the IBaseFileSystem table
+			// (at +4, as on Windows) GCC puts Size( handle ) at 6 and
+			// Size( name, path id ) at 7, the other way round.
+			signatures.file_system_open_ex_slot          = 71;
+			signatures.file_system_remove_file_slot      = 18;
+			signatures.file_system_rename_file_slot      = 19;
+			signatures.file_system_async_write_slot      = 79;
+			signatures.file_system_base_offset           = 4;
+			signatures.base_file_system_size_slot        = 7;
+			signatures.base_file_system_file_exists_slot = 10;
 
 			// modpacks (#414, docs/re/modpacks.md): the same slots and the same
 			// argument-less r_flushlod as on Windows, named on Linux from the

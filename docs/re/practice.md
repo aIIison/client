@@ -14,7 +14,7 @@ data, not in the game folder ([Savestates: the redirect](#savestates-the-redirec
 |---|---|---|---|
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | the save directory, the save and load, the save-restore file system; image base `0x10000000` |
 | Windows | `bin/filesystem_stdio.dll` | `96150e5d9e605a651a0e1ebc0068fb5f8bb761d6fbe74d57a989ae849621ef5e` | `VFileSystem017` and its slots; image base `0x10000000`; added for #208 |
-| Linux | `bin/engine.so`, `bin/filesystem_stdio.so` | not checked | no Linux copy was available for #208; port issue #351 |
+| Linux | `bin/linux32/filesystem_stdio.so` | `44a6ccc76805199cc2b17db3050df42e2b98888b38fa8f05e70364f861144dcd` | #351: `CFileSystem_Stdio` vtable at `0x99288` (primary entries from `0x99290`, the `IBaseFileSystem` part from `0x99520`); no method names; read with IDA (idalib) on a copy out of a WSL Linux install |
 
 The copies in `research/rea/bin/` were read with REA (Ghidra provider). The game folder was only
 read. Evidence bundles: `research/rea/savestates-208-engine.json` and
@@ -170,11 +170,14 @@ names, sizes and times) was the same before and after.
 - **Signature (Windows):** n/a, interface slots. `file_system_open_ex_slot = 71`,
   `file_system_remove_file_slot = 18`, `file_system_rename_file_slot = 19`,
   `file_system_async_write_slot = 79` (`src/engine/signatures_windows.cpp`).
-- **Signature (Linux):** unverified: needs the Linux binaries (#351). The fields stay 0, so the
-  row is unavailable on Linux. GCC's vtables don't group overloads in reverse and carry two
-  destructor slots, so the Windows numbers can't be reused. To check: `filesystem_stdio.so`'s
-  `CBaseFileSystem` vtable symbols for `OpenEx`, `RemoveFile`, `RenameFile` and `AsyncWrite`,
-  and that `engine.so`'s save-restore file system calls the same slots.
+- **Signature (Linux):** the same numbers (#351). They were read in the primary vtable
+  (`0x99290 + 4 * slot`), not assumed:
+  - 71: `0x391c0`, the "CBaseFileSystem::Open" VProf scope (`0x96a10`). `IBaseFileSystem::Open`
+    (base slot 2, `0x31260`) forwards to primary `+284`, slot 71, with flags 0, as on Windows.
+  - 18: `0x33e90`, "Unable to remove %s! (errno %x)" (`0x9706c`).
+  - 19: `0x33fa0`, "Unable to rename %s to %s!" (`0x967d8`).
+  - 79: `0x46cf0`, the asynchronous write. It builds the write job (`CFileAsyncWriteJob`) and
+    copies the name with `g_pMemAlloc` (`strlen`, then `strcpy`), as on Windows.
 - **Matches:** n/a. `SaveRedirect::install` checks that every slot and its target lie inside
   `filesystem_stdio` and refuses otherwise.
 - **How found:** from the save and load strings above to `g_pSaveRestoreFileSystem`. Then each
@@ -218,8 +221,16 @@ names, sizes and times) was the same before and after.
 - **Used by:** as above.
 - **Signature (Windows):** n/a. `file_system_base_offset = 4`, `base_file_system_size_slot = 6`,
   `base_file_system_file_exists_slot = 10`.
-- **Signature (Linux):** unverified: needs the Linux binaries (#351). The offset of the second
-  base under GCC needs checking too.
+- **Signature (Linux):** `file_system_base_offset = 4`, `base_file_system_size_slot = 7`,
+  `base_file_system_file_exists_slot = 10` (#351). The `IBaseFileSystem` part of
+  `CFileSystem_Stdio`'s vtable has offset-to-top −4 and the class's own typeinfo (`0x99240`),
+  so it sits at `+4` as on Windows. Its entries are thunks that subtract 4 and call the real
+  function. GCC keeps the overloads in declaration order, so the two `Size` overloads swap:
+  - 6: `0x33b50` → `0x33a00`, `Size( handle )`, "FS:  Tried to Size NULL file handle!";
+  - 7: `0x39bb0` → `0x39890`, `Size( name, path id )`, "FS:  Tried to Size NULL filename!",
+    opens the name `"rb"`;
+  - 10: `0x3a400` → `0x3a230`, `FileExists( name, path id )`, the
+    "CBaseFileSystem::FileExists" scope.
 - **Matches:** n/a, as above.
 - **How found, evidence, confidence, risks:** as above. Save-restore slots 6 and 8 call base
   `+0x18` and `+0x28`.
@@ -248,6 +259,14 @@ The save's screenshot (`p2sr_savestate_N.tga`) takes the savestate's name, so it
 
 ### Linux
 
-Unavailable until #351. The slot fields are 0 in `src/engine/signatures_linux.cpp`, so
-`EngineBridge::save_redirect_supported` is false; the `savestates` row says so in `p2sr_status`,
-and so does a line for the run saves, which then stay off too.
+The slots above (#351), with the file system module `filesystem_stdio.so` (#414). Verified in
+game (2026-12-01, a hidden Linux copy under WSL, a virtual X display, `-ip 127.0.0.1`,
+`tests/game/savestates.cfg` run directly):
+- `p2sr_status` shows `savestates 1 active practice_only`;
+- run mode refuses, and "savestate 9 isn't saved";
+- `p2sr_savestate save 1` and, with `save_async 0`, `save 2` wrote `p2sr_savestate_1.sav`,
+  `_1.tga`, `_2.sav` and `_2.tga` into `<user data>/savestates`, and nothing into the test
+  profile's `SAVE` folder;
+- `p2sr_savestate load 1` loaded `sp_a1_intro3` again and put the player back at the saved spot
+  (`getpos` before the save and after the load: `-1344 3760 -53.53`);
+- the test passed.

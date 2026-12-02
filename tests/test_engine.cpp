@@ -1317,7 +1317,7 @@ namespace p2sr::tests {
 		}
 
 		// the redirect's slots: known on Windows (docs/re/practice.md), and
-		// all of them or none on an OS (Linux until #351).
+		// all of them or none on an OS.
 		bool test_save_redirect_slots( ) {
 			const game::engine_signatures_t& engine = *game::portal2( ).engine;
 			if( !engine.file_system_open_ex_slot )
