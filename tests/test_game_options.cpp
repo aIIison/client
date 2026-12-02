@@ -99,6 +99,8 @@ namespace p2sr::tests {
 			fake_game_t game;
 			game.m_variables = {
 			    { "mat_monitorgamma", 2.2f },
+			    { "mat_viewportscale", 1.0f },
+			    { "r_intensity", 1.0f },
 			    { "fps_max", 300.0f },
 			    { "mat_vsync", 0.0f },
 			    { "mat_antialias", 4.0f },

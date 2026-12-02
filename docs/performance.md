@@ -747,8 +747,9 @@ save 1–2%.
 - `src/fixes/` helpers p2boost kept elsewhere: engine layouts
   (`client_shadow.h`, `client_view.h`, `material_buckets.h`,
   `material_system.h`, `surface_drawing.h`, `view_render.h`), timing and math
-  (`math_types.h`, `projected_frustum.*`), D3D9 helpers
-  (`d3d9_util.h`) and `display_hooks.h`. Only the fixes use them.
+  (`math_types.h`, `projected_frustum.*`). Only the fixes use them. The D3D9
+  helpers (`d3d9_util.h`) and `display_hooks.h` are in `src/platform/`, which
+  shares them with the display adjustments (#497).
 - `src/core/client.cpp` and `client_status.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
 - `src/boot/bundled_dxvk.*`, `Client::install_bundled_dxvk` (`client_engine.cpp`) and
   `scripts/lib/dxvk.ps1`: `newer_dxvk`.
