@@ -12,7 +12,7 @@ namespace p2sr::sandbox {
 	}
 
 	SamplePause::SamplePause( Ui& ui )
-	    : m_ui( ui ) {
+	    : m_ui( ui ), m_chambers( ui ) {
 	}
 
 	SamplePause::~SamplePause( ) {
@@ -24,6 +24,9 @@ namespace p2sr::sandbox {
 	}
 
 	bool SamplePause::start( const std::string& badge ) {
+		if( !m_chambers.start( m_events ) )
+			return false;
+
 		copy_text( m_state.m_map, "sp_a1_intro2" );
 		m_state.m_challenge_mode = true;
 		m_badge                  = badge;
@@ -63,7 +66,15 @@ namespace p2sr::sandbox {
 			say( context, text );
 			return true;
 		};
-		if( !m_screen.install( { &m_ui, &m_events, &m_state, actions, &m_store } ) )
+		pause::PauseScreen::sources_t sources{ };
+		sources.m_ui              = &m_ui;
+		sources.m_events          = &m_events;
+		sources.m_state           = &m_state;
+		sources.m_actions         = actions;
+		sources.m_store           = &m_chambers.store( );
+		sources.m_config          = &m_chambers.config( );
+		sources.m_chamber_actions = m_chambers.actions( );
+		if( !m_screen.install( sources ) )
 			return false;
 
 		if( m_mode == run_mode_t::practice )

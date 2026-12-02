@@ -172,7 +172,17 @@ namespace p2sr {
 				auto& client = *static_cast< Client* >( context );
 				return client.resume_game( ) && client.start_map( map, client.m_game_state.m_challenge_mode );
 			};
-			if( !client.m_pause.install( { &client.m_ui, &client.m_events, &client.m_game_state, actions, &client.m_store } ) )
+			// Select chamber's panel is the CM browser's, with its actions (#491).
+			pause::PauseScreen::sources_t sources{ };
+			sources.m_ui              = &client.m_ui;
+			sources.m_events          = &client.m_events;
+			sources.m_state           = &client.m_game_state;
+			sources.m_actions         = actions;
+			sources.m_store           = &client.m_store;
+			sources.m_config          = &client.m_config;
+			sources.m_attempts        = &client.m_attempts;
+			sources.m_chamber_actions = client.m_cm.actions( );
+			if( !client.m_pause.install( sources ) )
 				return false;
 
 			PauseTakeover::sources_t takeover{ };

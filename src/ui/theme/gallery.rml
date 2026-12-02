@@ -430,8 +430,6 @@
 			<div class="hud-panel compact" style="right: 40dp; bottom: 40dp; min-width: 240dp; font-size: 14dp;">
 				<div class="row spread" style="gap: 24dp;"><span class="text-3">Attempt</span><span class="mono strong">212</span></div>
 				<div class="row spread" style="gap: 24dp;"><span class="text-3">Session best</span><span class="mono strong">9.51</span></div>
-				<div class="hud-divider"/>
-				<div class="hint"><span class="kbd">R</span>Instant restart</div>
 			</div>
 		</div>
 	</div>

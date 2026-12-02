@@ -86,12 +86,11 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	SampleCm::SampleCm( Ui& ui )
+	SampleChambers::SampleChambers( Ui& ui )
 	    : m_ui( ui ) {
 	}
 
-	SampleCm::~SampleCm( ) {
-		m_screen.remove( );
+	SampleChambers::~SampleChambers( ) {
 		m_boards.remove( );
 		m_store.close( );
 		if( !m_folder.empty( ) ) {
@@ -100,7 +99,7 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleCm::start( const std::string& badge ) {
+	bool SampleChambers::start( Events& events ) {
 		std::error_code error;
 		const auto      stamp = std::chrono::steady_clock::now( ).time_since_epoch( ).count( );
 		const auto      path  = std::filesystem::temp_directory_path( error ) / ( "p2sr_ui_sandbox_cm_" + std::to_string( stamp ) );
@@ -133,10 +132,7 @@ namespace p2sr::sandbox {
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 		std::printf( "sample store: %u attempts\n", static_cast< unsigned >( total ) );
 
-		// the mockup selects Portal Carousel: it is the chamber Continue offers.
-		const setting_id_t chamber = m_config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
-		m_config.set_text( chamber, "sp_a1_intro2" );
-		timer::timer_sources_t timer_sources{ &m_events, &m_store, nullptr };
+		timer::timer_sources_t timer_sources{ &events, &m_store, nullptr };
 		timer_sources.m_config = &m_config;
 		if( !m_timer.install( timer_sources ) )
 			return false;
@@ -152,12 +148,39 @@ namespace p2sr::sandbox {
 		m_boards.set_steam_id( std::strtoull( sample_profile, nullptr, 10 ) );
 		fill_boards( );
 
+		return true;
+	}
+
+	cm::cm_actions_t SampleChambers::actions( ) {
+		return { nullptr, nullptr, nullptr, nullptr, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, this };
+	}
+
+	SampleCm::SampleCm( Ui& ui )
+	    : m_ui( ui ), m_chambers( ui ) {
+	}
+
+	SampleCm::~SampleCm( ) {
+		m_screen.remove( );
+	}
+
+	bool SampleCm::start( const std::string& badge ) {
+		if( !m_chambers.start( m_events ) )
+			return false;
+
+		// the mockup selects Portal Carousel: it is the chamber Continue offers.
+		Config&            config  = m_chambers.config( );
+		const setting_id_t chamber = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu", "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+		config.set_text( chamber, "sp_a1_intro2" );
+
 		cm::CmScreen::sources_t sources{ };
-		sources.m_ui      = &m_ui;
-		sources.m_store   = &m_store;
-		sources.m_config  = &m_config;
-		sources.m_events  = &m_events;
-		sources.m_actions = { &play, &practice, nullptr, &watch, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, this };
+		sources.m_ui                 = &m_ui;
+		sources.m_store              = &m_chambers.store( );
+		sources.m_config             = &config;
+		sources.m_events             = &m_events;
+		sources.m_actions            = m_chambers.actions( );
+		sources.m_actions.m_play     = &play;
+		sources.m_actions.m_practice = &practice;
+		sources.m_actions.m_watch    = &watch;
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -190,13 +213,13 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleCm::board( void* context, const char* map, cm::board_entry_t& entry ) {
-		return static_cast< SampleCm* >( context )->m_boards.lookup( map, entry );
+	bool SampleChambers::board( void* context, const char* map, cm::board_entry_t& entry ) {
+		return static_cast< SampleChambers* >( context )->m_boards.lookup( map, entry );
 	}
 
 	// each chamber's board: the mockup's WR first, made-up runners a few
 	// hundredths apart, and the player at the mockup's rank with their PB.
-	void SampleCm::fill_boards( ) {
+	void SampleChambers::fill_boards( ) {
 		for( const sample_chamber_t& chamber : chambers ) {
 			const std::int32_t                        places  = chamber.m_rank > 0 ? chamber.m_rank + 40 : 120;
 			const double                              slowest = chamber.m_pb > 0.0 ? chamber.m_pb : chamber.m_world_record * 1.2;
@@ -256,19 +279,19 @@ namespace p2sr::sandbox {
 		m_boards.set_changes( "sp_a1_intro2", changes );
 	}
 
-	std::size_t SampleCm::history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity ) {
-		return static_cast< SampleCm* >( context )->m_boards.history( map, records, capacity );
+	std::size_t SampleChambers::history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity ) {
+		return static_cast< SampleChambers* >( context )->m_boards.history( map, records, capacity );
 	}
 
-	void SampleCm::panel( void* context, const char* map, boards::board_panel_t& panel ) {
-		auto* sample = static_cast< SampleCm* >( context );
+	void SampleChambers::panel( void* context, const char* map, boards::board_panel_t& panel ) {
+		auto* sample = static_cast< SampleChambers* >( context );
 		sample->m_boards.panel( map, panel, sample->m_timer.comparison( ) );
 	}
 
 	// as in the client: the run becomes what the splits compare against.
 	// without a network the sandbox shows the final-time-only note.
-	bool SampleCm::compare_run( void* context, const char* map, std::int32_t row ) {
-		auto* sample = static_cast< SampleCm* >( context );
+	bool SampleChambers::compare_run( void* context, const char* map, std::int32_t row ) {
+		auto* sample = static_cast< SampleChambers* >( context );
 		if( !sample->m_boards.compare( map, row ) )
 			return false;
 
@@ -276,8 +299,8 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleCm::watch_run( void* context, const char* map, std::int32_t row ) {
-		auto*                 sample = static_cast< SampleCm* >( context );
+	bool SampleChambers::watch_run( void* context, const char* map, std::int32_t row ) {
+		auto*                 sample = static_cast< SampleChambers* >( context );
 		boards::board_panel_t panel{ };
 		sample->m_boards.panel( map, panel );
 		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_can_watch )
@@ -289,8 +312,8 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleCm::watch_video( void* context, const char* map, std::int32_t row ) {
-		auto*                 sample = static_cast< SampleCm* >( context );
+	bool SampleChambers::watch_video( void* context, const char* map, std::int32_t row ) {
+		auto*                 sample = static_cast< SampleChambers* >( context );
 		boards::board_panel_t panel{ };
 		sample->m_boards.panel( map, panel );
 		if( row < 0 || static_cast< std::size_t >( row ) >= panel.m_count || !panel.m_rows[ static_cast< std::size_t >( row ) ].m_has_video )
@@ -302,17 +325,17 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	std::uint32_t SampleCm::revision( void* context ) {
-		return static_cast< SampleCm* >( context )->m_boards.revision( );
+	std::uint32_t SampleChambers::revision( void* context ) {
+		return static_cast< SampleChambers* >( context )->m_boards.revision( );
 	}
 
-	int SampleCm::feature( void* context, feature_t which, bool& available ) {
+	int SampleChambers::feature( void* context, feature_t which, bool& available ) {
 		available = true;
-		return static_cast< SampleCm* >( context )->m_values[ static_cast< std::size_t >( which ) ];
+		return static_cast< SampleChambers* >( context )->m_values[ static_cast< std::size_t >( which ) ];
 	}
 
-	bool SampleCm::set_feature( void* context, feature_t which, int value ) {
-		static_cast< SampleCm* >( context )->m_values[ static_cast< std::size_t >( which ) ] = value;
+	bool SampleChambers::set_feature( void* context, feature_t which, int value ) {
+		static_cast< SampleChambers* >( context )->m_values[ static_cast< std::size_t >( which ) ] = value;
 		return true;
 	}
 }

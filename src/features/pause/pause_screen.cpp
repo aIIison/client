@@ -118,6 +118,15 @@ namespace p2sr::pause {
 		             ui.bind_list( m_model, "chapters", tab_fields, sizeof( tab_fields ) / sizeof( tab_fields[ 0 ] ), m_tabs.data( ), sizeof( cm::chapter_tab_t ), &m_tab_count ) &&
 		             ui.bind_list( m_model, "chambers", row_fields, sizeof( row_fields ) / sizeof( row_fields[ 0 ] ), m_rows.data( ), sizeof( cm::chamber_row_t ), &m_row_count );
 
+		// the picked chamber's panel, the CM browser's (#491).
+		cm::ChamberPanel::sources_t panel{ };
+		panel.m_ui       = &ui;
+		panel.m_store    = m_sources.m_store;
+		panel.m_config   = m_sources.m_config;
+		panel.m_attempts = m_sources.m_attempts;
+		panel.m_actions  = m_sources.m_chamber_actions;
+		bound            = bound && m_panel.bind( panel, m_model );
+
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
@@ -173,6 +182,7 @@ namespace p2sr::pause {
 			m_sources.m_ui->close( screen_id );
 			m_sources.m_ui->destroy_model( m_model );
 		}
+		m_panel.unbind( );
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
@@ -205,6 +215,7 @@ namespace p2sr::pause {
 	}
 
 	void PauseScreen::close( ) {
+		m_panel.close( );
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id, &on_frame, this );
 		m_open = false;
 	}
@@ -260,6 +271,7 @@ namespace p2sr::pause {
 		const bool  in  = chamber_fits( m_view.m_select, map );
 		m_picked        = in ? cm::map_index( map ) : -1;
 		m_picking       = true;
+		m_panel.read_settings( );
 		show_chapter( in ? static_cast< std::int32_t >( cm::chapter_of( map ) ) : m_tabs[ 0 ].m_index );
 	}
 
@@ -267,6 +279,7 @@ namespace p2sr::pause {
 		if( !m_picking )
 			return;
 
+		m_panel.close( );
 		m_picking = false;
 		m_focus   = static_cast< std::int32_t >( entry_t::select_chamber );
 		publish( );
@@ -290,6 +303,7 @@ namespace p2sr::pause {
 			kept = kept || m_rows[ row ].m_index == m_picked;
 		if( !kept )
 			m_picked = m_row_count ? m_rows[ 0 ].m_index : -1;
+		m_panel.select( m_picked );
 		publish( );
 
 		return true;
@@ -299,6 +313,7 @@ namespace p2sr::pause {
 		for( std::size_t row = 0; picking( ) && row < m_row_count; ++row ) {
 			if( m_rows[ row ].m_index == index ) {
 				m_picked = index;
+				m_panel.select( index );
 				publish( );
 				return true;
 			}
@@ -368,7 +383,12 @@ namespace p2sr::pause {
 				load_chamber( );
 				break;
 			case ui_key::escape:
-				close_picker( );
+				if( !m_panel.key( key ) )
+					close_picker( );
+				break;
+			case ui_key::b:
+			case ui_key::g:
+				m_panel.key( key );
 				break;
 			default:
 				break;
@@ -454,6 +474,9 @@ namespace p2sr::pause {
 	void PauseScreen::on_mode_changed( void* context, const mode_changed_event_t& event ) {
 		auto* screen   = static_cast< PauseScreen* >( context );
 		screen->m_mode = event.m_mode == run_mode_t::run ? 0 : 1;
+		screen->m_panel.set_practice( event.m_mode == run_mode_t::practice );
+		if( screen->picking( ) )
+			screen->m_panel.select( screen->m_picked );
 		screen->publish( );
 	}
 
@@ -465,7 +488,13 @@ namespace p2sr::pause {
 		const pause_actions_t& actions = screen->m_sources.m_actions;
 		const bool             in_map  = event.m_state && event.m_state->m_map[ 0 ] != '\0' && !event.m_state->m_loading;
 		const bool             paused  = !actions.m_paused || actions.m_paused( actions.m_context );
-		if( !screen->m_enabled.load( std::memory_order_relaxed ) || !in_map || !paused )
+		if( !screen->m_enabled.load( std::memory_order_relaxed ) || !in_map || !paused ) {
 			screen->close( );
+			return;
+		}
+
+		// the boards answering fill the picked chamber's panel.
+		if( screen->picking( ) && screen->m_panel.update( ) )
+			screen->publish( );
 	}
 }

@@ -1,0 +1,281 @@
+/* The chamber panel (chamber_panel.rml, #491): the card beside the challenge
+   mode browser's table and the pause menu's chamber list. A screen places the
+   card (.detail) and puts its own buttons (.actions) under the panel. */
+
+.detail {
+	width: 540dp;
+	flex-shrink: 0;
+	gap: 22dp;
+	margin-bottom: 20dp;
+}
+
+/* everything between the title and the buttons scrolls when it doesn't
+   fit, so the buttons always stay inside the card. */
+.detail-body {
+	display: flex;
+	flex-direction: column;
+	gap: 22dp;
+	flex: 1 1 auto;
+	min-height: 0dp;
+	overflow-y: auto;
+	/* the scrollbar sits in the card's right padding, clear of the content. */
+	margin-right: -18dp;
+	padding-right: 18dp;
+}
+
+/* the body grows, so the buttons sit at the card's foot. */
+.detail .actions {
+	flex-shrink: 0;
+	gap: 10dp;
+}
+
+.detail .actions .primary {
+	flex: 1 1 0dp;
+}
+
+.detail-name {
+	font-size: 28dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+.history {
+	display: flex;
+	flex-direction: column;
+	gap: 10dp;
+	padding-top: 18dp;
+	border-top: 1dp #FFFFFF12;
+}
+
+.bars {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-end;
+	height: 96dp;
+	gap: 6dp;
+}
+
+.bar {
+	flex: 1 1 0dp;
+	border-radius: 4dp;
+	background-color: #2C3038;
+}
+
+.bar.pb {
+	background-color: #5B9DFF;
+}
+
+.no-history {
+	height: 96dp;
+	line-height: 96dp;
+	text-align: center;
+	box-sizing: border-box;
+	border-radius: 10dp;
+	border: 1dp #FFFFFF1F;
+	font-size: 14dp;
+	color: #868C96;
+}
+
+.session-line {
+	font-size: 13dp;
+	color: #B4B9C1;
+}
+
+.reset-list {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 4dp 14dp;
+	font-size: 13dp;
+}
+
+.reset-count {
+	margin-left: 5dp;
+}
+
+.pb-history {
+	display: flex;
+	flex-direction: column;
+	gap: 4dp;
+	padding-top: 18dp;
+	border-top: 1dp #FFFFFF12;
+}
+
+.pb-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 28dp;
+	gap: 12dp;
+	font-size: 14dp;
+	color: #B4B9C1;
+}
+
+.pb-time {
+	width: 72dp;
+	color: #ECEDEF;
+}
+
+.pb-date {
+	flex: 1 1 0dp;
+}
+
+.pb-source {
+	color: #868C96;
+}
+
+/* the Compare against dropdown, narrower than in Settings to fit the panel. */
+.compare-choice {
+	flex-shrink: 0;
+}
+
+.compare-choice .dropdown {
+	width: 168dp;
+}
+
+.panel-tabs {
+	align-self: flex-start;
+}
+
+.panel-tabs .segment {
+	height: 32dp;
+	line-height: 32dp;
+	padding: 0dp 14dp;
+	font-size: 13dp;
+}
+
+.board {
+	display: flex;
+	flex-direction: column;
+	gap: 2dp;
+	flex-shrink: 0;
+	padding-top: 14dp;
+	border-top: 1dp #FFFFFF12;
+}
+
+/* Compare against this run (#304): the compared row and its button take
+   the accent, fading in and out rather than switching. */
+.board-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 30dp;
+	padding: 0dp 10dp;
+	gap: 10dp;
+	border-radius: 8dp;
+	border-width: 1dp;
+	border-color: #FFFFFF00;
+	font-size: 14dp;
+	color: #B4B9C1;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.board-row.you {
+	background-color: #5B9DFF1F;
+	color: #ECEDEF;
+}
+
+.board-row.compared {
+	border-color: #5B9DFF59;
+}
+
+.board-gap {
+	height: 14dp;
+	line-height: 10dp;
+	padding-left: 10dp;
+	font-size: 13dp;
+	color: #5E646E;
+}
+
+.board-rank {
+	width: 40dp;
+	color: #868C96;
+}
+
+.board-name {
+	flex: 1 1 0dp;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+.board-time {
+	width: 72dp;
+	text-align: right;
+	color: #ECEDEF;
+}
+
+.board-row .button.small {
+	height: 26dp;
+	line-height: 26dp;
+	padding: 0dp 10dp;
+}
+
+.board-link {
+	width: 64dp;
+}
+
+.board-compare {
+	width: 84dp;
+}
+
+.board-row .button.small.compare {
+	transition: background-color border-color color 0.12s quadratic-out;
+}
+
+.board-row .button.small.compare.on {
+	background-color: #5B9DFF1F;
+	border-color: #5B9DFF59;
+	color: #ECEDEF;
+}
+
+.compare-run {
+	display: flex;
+	flex-direction: column;
+	gap: 2dp;
+	padding: 8dp 10dp;
+	border-radius: 8dp;
+	background-color: #FFFFFF00;
+	transition: background-color 0.2s quadratic-out;
+}
+
+.compare-run.comparing {
+	background-color: #5B9DFF14;
+}
+
+.compare-run .board-line {
+	color: #ECEDEF;
+}
+
+.compare-run .caption {
+	opacity: 0.6;
+	transition: opacity 0.2s quadratic-out;
+}
+
+.compare-run.comparing .caption {
+	opacity: 1;
+}
+
+.board-line {
+	font-size: 13dp;
+	color: #9BA1AB;
+}
+
+.download {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+}
+
+.download-bar {
+	flex: 1 1 0dp;
+	height: 6dp;
+	border-radius: 3dp;
+	background-color: #2C3038;
+}
+
+.download-fill {
+	height: 6dp;
+	border-radius: 3dp;
+	background-color: #5B9DFF;
+}

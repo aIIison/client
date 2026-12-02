@@ -23,6 +23,32 @@ game thread (`modpacks/page_requests.h`), a change never applies while a load ru
 (`apply_wait`), and `tests/game/modpacks.cfg` switches the modpack off in a running map.
 `docs/re/modpacks.md`, "Switching a modpack off", says what was found.
 
+### 2026-12-02 · maintainer · The pause menu's chamber selector gets the CM browser's sidebar
+**Decision:** Select chamber in the pause menu shows, next to its chamber list, the same panel the
+challenge mode browser shows for the highlighted chamber: its numbers, attempts, PB history,
+board and toggles. Both screens use one shared implementation of that panel, never a copy.
+**Means:** [#491](https://github.com/aIIison/client/issues/491): the panel's model is
+`cm::ChamberPanel` (`features/cm/chamber_panel.h`) and its markup the `p2sr-chamber-panel`
+template with its style sheet (`ui/screens/challenge_mode/chamber_panel.rml` and `.rcss`);
+`CmScreen` and `PauseScreen` each bind one into their own model and keep only their own buttons.
+
+### 2026-12-02 · maintainer · The stock challenge mode timer gets a setting, off by default
+**Decision:** the game's own challenge mode timer (the Portals and Time panel) gets a setting to
+show it in game, and it is hidden unless the player turns it on.
+**Means:** issue #492 adds the setting and hides the stock panel by default; the client's own
+timer stays the one players see.
+
+### 2026-12-02 · maintainer · No restart key hint on the attempt widget
+**Decision:** the attempt widget no longer shows a key hint for the instant restart; it gave no
+useful information.
+**Means:** the hint and the divider above it are removed from the attempt HUD element and from the
+theme gallery's copy of it.
+
+### 2026-12-02 · maintainer · The demo viewer's Space key cap was unreadable
+**Decision:** the Pause button's Space key cap in the demo viewer must be readable.
+**Means:** small primary buttons (the demo viewer's Play/Pause, the trigger editor's Save and test)
+get the accent fill that their dark key cap and text were made for.
+
 ### 2026-12-02 · maintainer · Performance fixes and Newer DXVK stay on by default
 **Decision:** the performance fixes and Newer DXVK remain on by default, even though, until
 verifiers approve them, a stock setup's run badge reads "Run · fixes not verified" instead of

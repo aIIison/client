@@ -10,28 +10,35 @@
 
 #include <string>
 
-// ui_sandbox --cm: the challenge mode browser over a throwaway store (in a
-// temp folder, deleted on exit) filled with the mockup's chapter 1, and fake
-// boards with the mockup's WRs and ranks: made-up runners above and below
-// the player's place, which the Board tab (B) shows, and the player's own
-// board times and PB history. Play, Practice, Watch
-// and Video say what the game would do; the toggles switch made-up feature
-// rows.
+// the sample chambers the chamber panel shows in --cm and --pause (#491):
+// a throwaway store (in a temp folder, deleted on exit) filled with the
+// mockup's chapter 1, and fake boards with the mockup's WRs and ranks:
+// made-up runners above and below the player's place, which the Board tab
+// (B) shows, and the player's own board times and PB history. Watch and
+// Video say what the game would do; the toggles switch made-up feature rows.
 namespace p2sr::sandbox {
-	class SampleCm {
+	class SampleChambers {
 	public:
-		explicit SampleCm( Ui& ui );
-		~SampleCm( );
-		SampleCm( const SampleCm& )            = delete;
-		SampleCm& operator=( const SampleCm& ) = delete;
+		explicit SampleChambers( Ui& ui );
+		~SampleChambers( );
+		SampleChambers( const SampleChambers& )            = delete;
+		SampleChambers& operator=( const SampleChambers& ) = delete;
 
-		// badge: the --badge state the tag shows.
-		bool start( const std::string& badge );
+		// fills the store and the boards; the timer listens on events.
+		bool start( Events& events );
+
+		// the panel's actions; the browser adds Play, Practice and Watch.
+		cm::cm_actions_t actions( );
+
+		Store& store( ) noexcept {
+			return m_store;
+		}
+
+		Config& config( ) noexcept {
+			return m_config;
+		}
 
 	private:
-		static bool          play( void* context, const char* map );
-		static bool          practice( void* context, const char* map );
-		static bool          watch( void* context, const char* map );
 		static bool          board( void* context, const char* map, cm::board_entry_t& entry );
 		static int           feature( void* context, feature_t which, bool& available );
 		static bool          set_feature( void* context, feature_t which, int value );
@@ -48,11 +55,32 @@ namespace p2sr::sandbox {
 		Ui&              m_ui;
 		Config           m_config;
 		Store            m_store;
-		Events           m_events;
 		boards::Boards   m_boards;
-		cm::CmScreen     m_screen;
 		timer::Timer     m_timer;  // adds the Compare against setting the panel's dropdown shows
 		feature_values_t m_values{ };
 		std::string      m_folder;
+	};
+
+	// ui_sandbox --cm: the challenge mode browser over the sample chambers.
+	// Play, Practice and Watch PB demo say what the game would do.
+	class SampleCm {
+	public:
+		explicit SampleCm( Ui& ui );
+		~SampleCm( );
+		SampleCm( const SampleCm& )            = delete;
+		SampleCm& operator=( const SampleCm& ) = delete;
+
+		// badge: the --badge state the tag shows.
+		bool start( const std::string& badge );
+
+	private:
+		static bool play( void* context, const char* map );
+		static bool practice( void* context, const char* map );
+		static bool watch( void* context, const char* map );
+
+		Ui&            m_ui;
+		Events         m_events;
+		SampleChambers m_chambers;
+		cm::CmScreen   m_screen;
 	};
 }

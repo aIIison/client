@@ -279,6 +279,15 @@ namespace p2sr::fullgame {
 	// how a run of the category begins with this start choice.
 	start_plan_t start_plan( const category_t& category, const start_choice_t& choice ) noexcept;
 
+	// the console line that loads a save out of challenge mode (#490):
+	// "sv_bonus_challenge 0; load <save>". `load` keeps sv_bonus_challenge
+	// as it is, and a challenge mode chamber leaves it on at the menu, so
+	// the save would load as a chamber: the game's CM timer starts, the HUD
+	// shows challenge mode and the Restart key restarts a chamber. false
+	// when it doesn't fit in size, or the name could end the command early
+	// (a ';', a quote or a line break).
+	bool load_line( const char* save, char* out, std::size_t size ) noexcept;
+
 	// the store key: "fullgame:<id>", then "_bets" and "_fly" for a chapter
 	// run's setups, so each board variable keeps its own PBs (#402).
 	void store_category( const category_t& category, char* out, std::size_t size, const chapter_setup_t& setup = { } ) noexcept;

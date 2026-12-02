@@ -55,6 +55,9 @@ namespace p2sr::tests {
 			std::string m_log;
 			bool        m_paused{ true };
 			bool        m_settings{ true };
+			// the chamber panel's side (#491): its board's answers and the ghost row.
+			std::uint32_t m_board_revision{ };
+			int           m_ghost{ };
 		};
 
 		bool log_action( void* context, const char* name ) {
@@ -100,7 +103,42 @@ namespace p2sr::tests {
 				actions.m_load_chamber = []( void* context, const char* map ) {
 					return log_action( context, ( std::string( "load " ) + map ).c_str( ) );
 				};
-				return m_screen.install( { &m_ui, &m_events, &m_state, actions, &m_store } );
+				pause::PauseScreen::sources_t sources{ };
+				sources.m_ui              = &m_ui;
+				sources.m_events          = &m_events;
+				sources.m_state           = &m_state;
+				sources.m_actions         = actions;
+				sources.m_store           = &m_store;
+				sources.m_chamber_actions = chamber_actions( );
+				return m_screen.install( sources );
+			}
+
+			// the CM browser's actions the panel uses: a one-row board that
+			// names the chamber it was asked for, and the ghost row.
+			cm::cm_actions_t chamber_actions( ) {
+				cm::cm_actions_t chamber{ };
+				chamber.m_context     = &m_log;
+				chamber.m_board_panel = []( void* context, const char* map, boards::board_panel_t& panel ) {
+					panel                   = { };
+					panel.m_count           = 1;
+					panel.m_rows[ 0 ].m_row = static_cast< std::int32_t >( static_cast< const log_t* >( context )->m_board_revision );
+					copy_text( panel.m_rows[ 0 ].m_name, map );
+				};
+				chamber.m_board_revision = []( void* context ) {
+					return static_cast< const log_t* >( context )->m_board_revision;
+				};
+				chamber.m_feature = []( void* context, feature_t which, bool& available ) {
+					available = which == feature_t::pb_ghost;
+					return available ? static_cast< const log_t* >( context )->m_ghost : 0;
+				};
+				chamber.m_set_feature = []( void* context, feature_t which, int value ) {
+					if( which != feature_t::pb_ghost )
+						return false;
+
+					static_cast< log_t* >( context )->m_ghost = value;
+					return log_action( context, value ? "ghost on" : "ghost off" );
+				};
+				return chamber;
 			}
 
 			void frame( ) {
@@ -329,6 +367,47 @@ namespace p2sr::tests {
 			return host && picked && loaded && guest && nothing;
 		}
 
+		// the picked chamber's panel is the CM browser's (#491): it follows
+		// the pick and the chapter, B shows its board, G its ghost toggle,
+		// the boards answering rebuild it at the next frame, and Escape
+		// still goes back to the entries.
+		bool test_screen_select_panel( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen&     screen = rig.m_screen;
+			const cm::ChamberPanel& panel  = screen.panel( );
+			screen.open( );
+			const bool closed = panel.selected( ) < 0;
+			screen.activate( pause::entry_t::select_chamber );
+			const bool opened = panel.selected( ) == cm::map_index( "sp_a1_intro2" ) && text_is( panel.detail( ).m_name, "Portal Carousel" ) &&
+			                    text_is( panel.detail( ).m_eyebrow, "Chamber 02 \xC2\xB7 Chapter 1" ) && !panel.toggle_value( cm::toggle_t::pb_ghost );
+
+			screen.key( ui_key::down );
+			const bool stepped = panel.selected( ) == cm::map_index( "sp_a1_intro3" ) && text_is( panel.detail( ).m_name, "Portal Gun" );
+			screen.key( ui_key::right );
+			const bool chapter = panel.selected( ) == cm::map_index( "sp_a2_laser_intro" ) && panel.selected( ) == screen.picked( );
+
+			screen.key( ui_key::b );
+			const bool board = panel.board_shown( ) && panel.board_panel( ).m_count == 1 && text_is( panel.board_panel( ).m_rows[ 0 ].m_name, "sp_a2_laser_intro" );
+			screen.key( ui_key::g );
+			const bool ghost = panel.toggle_value( cm::toggle_t::pb_ghost ) && rig.m_log.m_log == "ghost on;";
+
+			// a frame without news builds nothing; the boards answering rebuild it.
+			rig.frame( );
+			const bool quiet           = panel.board_panel( ).m_rows[ 0 ].m_row == 0;
+			rig.m_log.m_board_revision = 4;
+			rig.frame( );
+			const bool rebuilt = panel.board_panel( ).m_rows[ 0 ].m_row == 4 && panel.board_shown( );
+
+			screen.key( ui_key::escape );
+			const bool back = screen.showing( ) && !screen.picking( );
+
+			screen.remove( );
+			return closed && opened && stepped && chapter && board && ghost && quiet && rebuilt && back;
+		}
+
 		// the takeover waits for the client module (never loaded in a test)
 		// and hooks nothing until then; without the signature it doesn't install.
 		bool test_takeover( ) {
@@ -361,6 +440,7 @@ namespace p2sr::tests {
 		    { "pause select chamber per session", &test_chamber_select },
 		    { "pause select chamber in single player", &test_screen_select_single_player },
 		    { "pause select chamber in coop", &test_screen_select_coop },
+		    { "pause select chamber panel", &test_screen_select_panel },
 		    { "pause takeover waits for the client", &test_takeover },
 		};
 	}

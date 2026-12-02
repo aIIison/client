@@ -19,8 +19,8 @@
 // three groups (Full game, Chapters, Courses), the selected one's PB, sum
 // of best and attempts, single player's start choice (a new game or one of
 // the client's run saves), Play, Practice and Continue (the game's newest
-// save). Play starts a timed run of the category in the current mode;
-// Practice switches to practice mode first. A coop category needs a
+// save). Play starts a timed run of the category in the current mode,
+// ending a run going as a reset; Practice switches to practice mode first. A coop category needs a
 // partner, so it goes to the coop lobby for a campaign run instead of
 // starting the map. What it does to the game goes through
 // fullgame_actions_t, which the client provides. Built when it opens; while
@@ -139,6 +139,9 @@ namespace p2sr::fullgame {
 			const char*        m_saves;      // the game's save folder; null or empty: no Continue
 			const char*        m_run_saves;  // the bundled run saves' folder (#393, #398); null or empty: no save starts
 			fullgame_actions_t m_actions;
+			// the fullgame timer: Play and Practice end the run going as a
+			// reset, since the category starts again (#490). null: they don't.
+			Timer* m_timer{ };
 		};
 
 		FullgameScreen( ) = default;
