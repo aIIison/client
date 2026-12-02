@@ -90,6 +90,14 @@ namespace p2sr::game {
 			// too (docs/re/console.md, #287).
 			signatures.cvar_command_list = 0x30;
 
+			// docs/re/world_overlay.md (#446): the virtual call at +0x94 (with
+			// its inlined default), the screen-space effects, then the
+			// DrawViewModels call at 68 (this, the view and flags & 1 on the
+			// stack), then the post-processing.
+			signatures.view_models_call      = "8B 45 08 83 C4 10 8B 00 8B 80 94 00 00 00 3D ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 EC 08 53 FF 75 08 E8 ? ? ? ? 8B 45 "
+			                                   "18 83 C4 0C 83 E0 01 50 53 FF 75 08 E8 ? ? ? ? 59 FF 75 08 E8";
+			signatures.xref_view_models_call = 68;
+
 			// the savestate redirect (#351, docs/re/practice.md): the primary
 			// table's slots are Windows' numbers; in the IBaseFileSystem table
 			// (at +4, as on Windows) GCC puts Size( handle ) at 6 and
@@ -111,10 +119,41 @@ namespace p2sr::game {
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.material_system_reload_files_slot = 131;
 			signatures.model_reload_command              = "r_flushlod";
-			// the DrawViewModels call isn't found on Linux yet, so the world
-			// overlay is drawn whole over the picture there (#446).
 			// the map triggers' entity fields aren't checked on Linux yet: the
 			// trigger view draws split zones only (#442).
+
+			// the sound reload (#471, docs/re/modpacks.md "Sounds"): engine.so
+			// keeps Windows' layouts (the channels, the sound table, the
+			// CSfxTable), but locks the mixer's mutex inline with
+			// pthread_mutex_lock on the pthread_mutex_t at its start, so the
+			// lock comes from libc. a source's CacheUnload is slot 18 and its
+			// deleting destructor slot 1 (GCC's destructor pair).
+			signatures.sound_stop_all =
+			    "55 89 E5 57 56 53 81 EC B8 02 00 00 8B 45 08 68 ? ? ? ? 89 85 50 FD FF FF E8 ? ? ? ? A1 ? ? ? ? 83 C4 10 85 C0 74 0D 8B 10 8B 52 08 81 FA ? ? ? ? 75 18 83 EC "
+			    "0C 68 ? ? ? ? E8 ? ? ? ? 83 C4 10 8D 65 F4 5B 5E 5F 5D C3 83 EC 0C 50 FF D2 83 C4 10 84 C0 74 DB C7 05 ? ? ? ? 40 00 00 00 83 EC 08 68 ? ? ? ? 6A 01 E8 ? ? ? "
+			    "? A1 ? ? ? ? 83 C4 10";
+			signatures.xref_sound_stop_all_mutex         = 0x10;
+			signatures.xref_sound_stop_all_active_count  = 0x77;
+			signatures.xref_sound_stop_all_active_list   = 0x1c6;
+			signatures.xref_sound_stop_all_channels      = 0x129;
+			signatures.sound_channel_size                = 0x14c;
+			signatures.sound_channel_sfx                 = 0x8;
+			signatures.sound_max_channels                = 128;
+			signatures.sound_purge                       = "55 57 56 53 81 EC 28 01 00 00 A1 ? ? ? ? 8B 10 50 FF 52 50 C7 04 24 ? ? ? ? 83 E0 08 89 C7 E8";
+			signatures.xref_sound_purge_sfx_table        = 0x18;
+			signatures.sound_cache_init                  = "E8 ? ? ? ? 83 C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 ? ? ? ? 58 A1 ? ? ? ? 59 8B 0A C1 E8 02 50 52 FF";
+			signatures.xref_sound_cache_init_cache       = 0x1b;
+			signatures.sound_wave_cache_flush            = "A1 ? ? ? ? 83 EC 08 8B 10 6A 01 50 FF 52 48 81 C4 2C 01 00 00 5B 5E 5F 5D C3";
+			signatures.xref_sound_wave_cache_flush_cache = 0x01;
+			signatures.wave_cache_flush_slot             = 18;
+			signatures.sound_mutex_module                = "libc.so.6";
+			signatures.thread_mutex_lock_export          = "pthread_mutex_lock";
+			signatures.thread_mutex_unlock_export        = "pthread_mutex_unlock";
+			signatures.sfx_get_name_slot                 = 0;
+			signatures.sfx_source                        = 0x8;
+			signatures.audio_source_cache_unload_slot    = 18;
+			signatures.audio_source_delete_slot          = 1;
+			signatures.audio_source_cache_rebuild_slot   = 6;
 			return signatures;
 		}
 

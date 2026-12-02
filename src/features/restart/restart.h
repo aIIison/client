@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "config.h"
 #include "events.h"
+#include "fullgame/fullgame.h"
 #include "game_state.h"
 #include "timer/timer.h"
 
@@ -13,9 +14,13 @@
 // restart (task 3.3): p2sr_restart, which the Restart bind on the Binds
 // page runs (#424), restarts the challenge mode chamber the way the game's
 // own Restart does (restart_level, or mp_restart_level for a coop host;
-// docs/re/restart.md), so the attempt ends as a normal reset. Auto-restart
-// (row auto_restart) does the same once the attempt falls further behind PB
-// pace than a margin.
+// docs/re/restart.md), so the attempt ends as a normal reset. Out of
+// challenge mode it resets the fullgame category's run (#400): the run ends
+// as a reset and the category starts again as the Fullgame screen's Play
+// starts it (a run save loads, or the first map starts; a coop host resets
+// both players' progress first, #399). Auto-restart (row auto_restart)
+// restarts the chamber once the attempt falls further behind PB pace than a
+// margin; it never resets a fullgame run.
 namespace p2sr::restart {
 	inline constexpr const char* margin_setting{ "auto_restart_margin" };
 	inline constexpr float       default_margin_seconds{ 0.5f };
@@ -31,7 +36,39 @@ namespace p2sr::restart {
 	// a margin in seconds as whole ticks (rounded to nearest), never negative.
 	std::int32_t margin_ticks( float seconds, float interval_per_tick ) noexcept;
 
+	// what the Restart key does in this state (#400).
+	enum class reset_kind_t : std::uint8_t {
+		chamber,      // restart the challenge mode chamber: m_target is the command
+		load_save,    // end the fullgame run as a reset, load the run save m_target
+		start_map,    // end it, start the category's first map m_target
+		coop_map,     // a coop host: end it, reset both players' progress, start m_target for both
+		unavailable,  // nothing: m_why says why
+	};
+
+	struct reset_plan_t {
+		reset_kind_t m_kind;
+		const char*  m_target;  // the command, save or map; null when unavailable
+		const char*  m_why;     // why nothing happens; null otherwise
+	};
+
+	// in a challenge mode chamber the chamber restarts (a coop guest's
+	// doesn't: the host restarts both); anywhere else the fullgame
+	// category's run starts again from its start (start_plan), a coop
+	// category's only by the host of a coop game, and a Solo Co-op one not
+	// yet (#401). Without a fullgame timer (null category) only chambers
+	// restart.
+	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category, const fullgame::start_choice_t* choice ) noexcept;
+
 	// ---- the feature --------------------------------------------------------------
+
+	// how a fullgame run starts again, as the Fullgame screen's Play does
+	// it (#400); the client's own, kept out of the run mode (a reset in
+	// practice stays in practice).
+	struct reset_actions_t {
+		bool ( *m_load )( void* context, const char* save );  // false when the save isn't there
+		bool ( *m_start )( void* context, const char* map );
+		void* m_context;
+	};
 
 	struct restart_sources_t {
 		Events*             m_events;
@@ -42,6 +79,9 @@ namespace p2sr::restart {
 		void*               m_run_context;
 		print_fn_t          m_print;  // null prints nothing
 		void*               m_print_context;
+		// the fullgame reset (#400); with a null timer only chambers restart.
+		fullgame::Timer* m_fullgame{ };
+		reset_actions_t  m_reset{ };
 	};
 
 	class Restart {
@@ -60,8 +100,9 @@ namespace p2sr::restart {
 			m_auto.store( enabled, std::memory_order_relaxed );
 		}
 
-		// p2sr_restart: restart the chamber now. false, with one
-		// line saying why, outside challenge mode or on a coop guest.
+		// p2sr_restart, the Restart key: restart the chamber, or the
+		// fullgame run out of challenge mode (plan_reset). false, with one
+		// line saying why, when it can't.
 		bool request( );
 
 		std::uint32_t auto_restarts( ) const noexcept {
@@ -74,6 +115,8 @@ namespace p2sr::restart {
 
 		void say_once( const char* why );
 		void arm( );
+		bool restart_chamber( const char* command );
+		bool reset_run( const reset_plan_t& plan );
 
 		restart_sources_t m_sources{ };
 		setting_id_t      m_margin_setting{ invalid_setting };

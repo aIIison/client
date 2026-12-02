@@ -104,7 +104,24 @@ inferred and say so below.
   stock main menu, and one run each can't tell the movie's share from noise; the three visible
   vanilla runs each above found no start-up difference from `-nomenuvid`. `hide_stock_menu`
   only hides panels once they exist, so it doesn't change the start-up time.
-- **Linux:** not measured; no Linux game on this machine (#379).
+- **Linux (#379):** the same test, a hidden Linux game (native Portal 2 under WSL, a virtual X
+  display, `-ip 127.0.0.1`, 2026-12-01; the `.cfg` run directly, since that machine has no
+  `pwsh`).
+  - It passed with one map load in the whole run (`Host_NewGame on map sp_a1_intro3`), no
+    `map_background`, `background0`, `Load Background Movie` or `menu_act` line, and
+    `hide_stock_menu 1 active` at both menus. Both captured frames show the client's main
+    menu with no stock window. The stock front end was found as on Windows.
+  - The boot step passes `-nomenuvid -vulkan` in front of the game's own arguments (its
+    `starting:` line in `logs/p2sr.log`).
+  - **Start-up time**, the same span as on Windows (the boot step's first line to the first
+    step after the first frame), one run each:
+    - off (a local build without `-nomenuvid`, `p2sr_feature hide_stock_menu 0` first): 5.7 s
+      (`19:18:58.912` to `19:19:04.655`);
+    - on (as shipped): 5.7 s (`19:15:52.414` to `19:15:58.105`).
+
+    No difference. A hidden Linux game doesn't open the stock front end's first windows the
+    way the Windows one did between `server.dll` and the first frame, so there is nothing for
+    the trims to save there; the movie isn't decoded behind the client's menu either way.
 
 ### `engine_vgui_get_panel_slot`, `gameui_panel_type`
 
@@ -632,8 +649,16 @@ the PR).
   `PlayerLocal`'s vtable, so `Module::unique_slot` finds the slot and `VmtHook` swaps it.
   The hook is `thiscall` with one argument; it either returns without calling the original
   or calls it unchanged.
-- **Linux:** null. The guard then stays off, `p2sr_status` says the upload can't be blocked,
-  and the run-finished panel says an illegal finish may still be submitted.
+- **`player_local_update_leaderboard` (Linux, #342).** `matchmaking.so`
+  (`portal2/bin/linux32/matchmaking.so`, SHA-256
+  `7d3ada29db7fc7e4493d42fae7281ba94ca3a7c27b4378fd06ce329a19b0b3a9`, read with IDA): the log line's one reference is in `0x49500`. Like the Windows function, it names the
+  player through its vtable `+8` (slot 2, `0x4cf20`, devirtualized when it is that one), logs the
+  line, walks the leaderboard keys and logs "... finished". Signature
+  `55 89 E5 57 56 53 83 EC 1C 8B 4D 08 8B 5D 0C 8B 01 89 4D DC 8B 40 08 3D ? ? ? ? 0F 85 ? ? ? ? 8D 41 14 83 EC 08 50 68 ? ? ? ? E8 ? ? ? ? 89 1C 24 E8`
+  (one match): the prologue, the name getter's check, the string push and the log call. The
+  function's address is stored once, at `0x895c0`: slot 8 of the vtable whose typeinfo is
+  `0x89420` (entries from `0x895a0`), the same slot as on Windows. GCC's `thiscall` is cdecl with
+  `this` first, which `P2SR_THISCALL_HOOK` is on Linux.
 - **Fail closed.** The guard waits for `matchmaking.dll` on frames, then hooks once. When
   the signature or the slot isn't found, the client lists it in `p2sr_status` and the panel
   says so; nothing else changes. When the hook runs and nobody answers whether the finish
@@ -663,7 +688,7 @@ the PR).
   running map first and starts the chamber there (#343; see "Starting a chamber from inside
   one" below). Before that, a chamber started inside another loaded with `NO GAME SESSION`
   and its finish asked for no upload at all.
-- **Status:** Windows verified; Linux open.
+- **Status:** Windows verified; Linux verified in game (#342, see the PR).
 
 ### Starting a chamber from inside one (#343)
 

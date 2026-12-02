@@ -207,15 +207,19 @@ namespace p2sr::tests {
 			                view.m_attempts == 3 && text_is( view.m_categories[ 0 ].m_pb, row_pb ) && text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) &&
 			                !view.m_has_continue && text_is( view.m_continue, "No save yet" );
 
-			// Chapter 3: its own run only, under fullgame:sp_ch3.
+			// Chapter 3 with betsrighter (#402): no run under fullgame:sp_ch3_bets.
 			fullgame::build_menu_view( store.m_store, *category( "sp_ch3" ), false, fullgame::start_choices[ 0 ], found, save, view );
+			const bool variant = !view.m_has_pb && text_is( view.m_categories[ 2 ].m_pb, "No PB yet" );
+
+			// without it: its own run only, under fullgame:sp_ch3.
+			fullgame::build_menu_view( store.m_store, *category( "sp_ch3" ), false, fullgame::start_choices[ 0 ], found, save, view, false, false );
 			char chapter_pb[ 16 ]{ };
 			timer::format_time( 3000, chapter_pb, sizeof( chapter_pb ) );
 			char chapter_row[ 24 ]{ };
 			std::snprintf( chapter_row, sizeof( chapter_row ), "PB %s", chapter_pb );
 			const bool chapter = text_is( view.m_name, "Chapter 3: The Return" ) && view.m_has_pb && text_is( view.m_pb, chapter_pb ) && view.m_has_sum_of_best &&
 			                     text_is( view.m_sum_of_best, chapter_pb ) && view.m_attempts == 1 && text_is( view.m_categories[ 2 ].m_pb, chapter_row ) &&
-			                     text_is( view.m_categories[ 1 ].m_pb, "No PB yet" );
+			                     text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && variant;
 
 			// a coop category has no runs.
 			fullgame::build_menu_view( store.m_store, *category( "coop_all" ), true, fullgame::start_choices[ 0 ], found, save, view );

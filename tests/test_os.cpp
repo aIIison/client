@@ -2,6 +2,8 @@
 
 #include "abi.h"
 #include "display.h"
+#include "files.h"
+#include "folder_watch.h"
 #include "hook.h"
 #include "os.h"
 #include "shell.h"
@@ -12,9 +14,12 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 namespace p2sr::tests {
 
@@ -301,6 +306,41 @@ namespace p2sr::tests {
 			return count <= os::max_display_sizes && os::display_sizes( nullptr, 4 ) == 0 && os::display_sizes( sizes, 0 ) == 0;
 		}
 
+		// #417: waits up to two seconds for the watch to count past since.
+		bool counted_past( const os::FolderWatch& watch, std::uint64_t since ) {
+			for( int tries = 0; tries < 200; ++tries ) {
+				if( watch.changes( ) > since )
+					return true;
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+			}
+			return false;
+		}
+
+		// a file written in a watched folder, and one in a folder made after
+		// the watch started, count; nothing counts once it stopped, and a
+		// folder that isn't there isn't watched.
+		bool test_folder_watch( ) {
+			const TempFolder folder{ "folder_watch" };
+			os::FolderWatch  watch;
+			if( watch.start( { folder.file( "missing" ) } ) || watch.watching( ) || !watch.start( { folder.path( ), folder.file( "missing" ) } ) )
+				return false;
+
+			if( !write_file( folder.file( "texture.vtf" ), "one" ) || !counted_past( watch, 0 ) )
+				return false;
+
+			// the OS may report the folder made below; what counts is that a
+			// file written in it is seen too.
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( folder.file( "materials" ) ), error );
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 100 } );
+			const std::uint64_t before = watch.changes( );
+			if( error || !write_file( folder.file( "materials/wall.vmt" ), "two" ) || !counted_past( watch, before ) )
+				return false;
+
+			watch.stop( );
+			return !watch.watching( ) && watch.changes( ) == 0 && write_file( folder.file( "texture.vtf" ), "three" );
+		}
+
 		constexpr test_t tests[]{
 		    { "protection_flags", test_protection_flags },
 		    { "query", test_query },
@@ -315,6 +355,7 @@ namespace p2sr::tests {
 		    { "window_passes_releases", test_window_passes_releases },
 		    { "display_size_list", test_display_size_list },
 		    { "display_sizes", test_display_sizes },
+		    { "folder_watch", test_folder_watch },
 		};
 	}
 

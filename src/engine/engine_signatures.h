@@ -187,6 +187,53 @@ namespace p2sr::game {
 		// model shows when the game loads it again.
 		const char* model_reload_command{ };
 
+		// modpack sounds (#416, #459, docs/re/modpacks.md "Sounds"): what the
+		// map load's sound purge does to one sound, so a changed sound file
+		// is read again when it next plays. sound_stop_all is S_StopAllSounds:
+		// the operands at its xrefs are the mixer's CThreadMutex, the active
+		// channel count (int) and list (int16 indices), and the channel
+		// array, sound_channel_size bytes a channel, its CSfxTable* at
+		// sound_channel_sfx, sound_max_channels of them. sound_purge is
+		// CResourcePreloadSound's purge: the operand at its xref is the
+		// table of every sound the engine knows (a CUtlMap by file name
+		// handle, CSfxTable* values). sound_cache_init is where the engine
+		// starts audiosourcecache: the operand at its xref is the pointer
+		// to it. sound_mutex_module exports the mutex's lock and unlock (tier0's
+		// CThreadMutex::Lock and Unlock on Windows; on Linux the engine locks
+		// the pthread_mutex_t at the mutex's start itself, so libc's). a
+		// CSfxTable's name is slot sfx_get_name_slot, its CAudioSource* at
+		// sfx_source; a source's CacheUnload and deleting destructor, the
+		// cache's RebuildCacheEntry are slots too. null: not known on this
+		// OS, and a changed sound that was loaded keeps its old data until a
+		// restart.
+		const char*    sound_stop_all{ };
+		std::ptrdiff_t xref_sound_stop_all_mutex{ };
+		std::ptrdiff_t xref_sound_stop_all_active_count{ };
+		std::ptrdiff_t xref_sound_stop_all_active_list{ };
+		std::ptrdiff_t xref_sound_stop_all_channels{ };
+		std::size_t    sound_channel_size{ };
+		std::ptrdiff_t sound_channel_sfx{ };
+		std::size_t    sound_max_channels{ };
+		const char*    sound_purge{ };
+		std::ptrdiff_t xref_sound_purge_sfx_table{ };
+		const char*    sound_cache_init{ };
+		std::ptrdiff_t xref_sound_cache_init_cache{ };
+		// the purge's last step (#459): the async wave data cache's flush of
+		// every unlocked entry, slot wave_cache_flush_slot with 1, after the
+		// sources are gone. the operand at the xref is the pointer to the
+		// cache.
+		const char*    sound_wave_cache_flush{ };
+		std::ptrdiff_t xref_sound_wave_cache_flush_cache{ };
+		std::size_t    wave_cache_flush_slot{ };
+		const char*    sound_mutex_module{ };
+		const char*    thread_mutex_lock_export{ };
+		const char*    thread_mutex_unlock_export{ };
+		std::size_t    sfx_get_name_slot{ };
+		std::ptrdiff_t sfx_source{ };
+		std::size_t    audio_source_cache_unload_slot{ };
+		std::size_t    audio_source_delete_slot{ };
+		std::size_t    audio_source_cache_rebuild_slot{ };
+
 		// the world overlay against the scene's depth (#408,
 		// docs/re/world_overlay.md): CViewRender::RenderView's direct call of
 		// DrawViewModels (client), right after the world and its entities are
