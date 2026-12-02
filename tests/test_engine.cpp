@@ -1365,7 +1365,7 @@ namespace p2sr::tests {
 
 			const char* const keys[]{ "moveleft", "moveright", "forward", "back", "jump", "duck", "use", "attack", "attack2", "speed", "walk", "zoom" };
 			const char* const ui[]{ "leaderboard", "mouse_menu", "mouse_menu_playtest", "mouse_menu_taunt", "score", "showscores", "graph", "quick_ping", "showportals",
-				                    "posedebug", "camin", "camout", "camdistance", "cammousemove", "demoui2", "showbudget", "showvprof", "vgui_drawtree", "mat_texture_list", "voicerecord" };
+			                        "posedebug", "camin", "camout", "camdistance", "cammousemove", "demoui2", "showbudget", "showvprof", "vgui_drawtree", "mat_texture_list", "voicerecord" };
 			return std::all_of( std::begin( keys ), std::end( keys ), held ) && std::none_of( std::begin( ui ), std::end( ui ), held );
 		}
 
