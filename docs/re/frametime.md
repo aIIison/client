@@ -74,8 +74,13 @@ floor under `host_frametime`; the fix leaves it alone.
 - **Confidence:** `observed` for the instructions, constants and match; `inferred` for the
   names `host_frametime` (`0x1068b598`) and `host_frametime_unbounded` (`0x1068b59c`), from how
   the function uses them.
-- **Status:** `verified` on Windows; the effect is `verified in game` by the #579 run (game time
-  against wall time at `fps_max 0`, fix off and on; see the PR).
+- **Status:** `verified in game` on Windows (#579, hidden runs of `tests/game/frametime_uncap.cfg`
+  in `sp_a1_intro3`, about 1700 to 1900 fps at `fps_max 0`). Off: 20003 frames took 10.71 s of
+  wall time and 1208 ticks (20.13 s) of game time, 1.88 times real time. On: 20003 frames took
+  10.97 s and 658 to 660 ticks (10.97 to 11.00 s), with `cl_clock_correction` 0 and 1. At
+  `fps_max 300` off and on both match wall time (602 and 604 ticks in 10.04 and 10.06 s). An on
+  stretch measured right after the off stretch ran about 6% slow at first (674 ticks in 11.91 s),
+  most likely the client's clock correction taking back the time the floor had run ahead.
 - **Risks:** a game update that moves or rewrites the clamp fails the scan or the 0.001 check;
   the row then stays unavailable and `p2sr_status` says why. The patch goes in and out only
   between engine frames, from the frame event on the game thread that runs

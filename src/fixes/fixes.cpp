@@ -559,9 +559,6 @@ namespace p2sr {
 		case feature_t::custom_ehm:
 			std::snprintf( out, size, "%u serials set", m_entity_serials.custom_count( ) );
 			break;
-		case feature_t::frametime_uncap:
-			std::snprintf( out, size, "%s", m_frametime_uncap.uncapped( ) ? "no frame time floor now" : "the engine's 1 ms floor now" );
-			break;
 		default:
 			break;
 		}
