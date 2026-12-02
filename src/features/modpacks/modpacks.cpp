@@ -81,8 +81,16 @@ namespace p2sr::modpacks {
 		if( m_order_setting == invalid_setting )
 			return false;
 
-		m_order     = parse_order( config.text( m_order_setting ) );
-		m_installed = true;
+		m_watch_setting = config.find( watch_setting );
+		if( m_watch_setting == invalid_setting )
+			m_watch_setting = config.add( { watch_setting, "client", "Modpacks", "Apply changes on their own",
+			                                "Reload a modpack on its own a moment after a file in its folder changes.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+		if( m_watch_setting == invalid_setting )
+			return false;
+
+		m_order            = parse_order( config.text( m_order_setting ) );
+		m_config_listening = config.add_listener( &on_setting, this );
+		m_installed        = true;
 		return true;
 	}
 
@@ -96,6 +104,14 @@ namespace p2sr::modpacks {
 		if( m_listening )
 			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
 		m_listening = false;
+		if( m_watch_listening )
+			m_sources.m_events->remove_listener< frame_event_t >( &on_watch_frame, this );
+		m_watch_listening = false;
+		m_watch.stop( );
+		m_watched.clear( );
+		if( m_config_listening )
+			m_sources.m_config->remove_listener( &on_setting, this );
+		m_config_listening = false;
 
 		// the engine bridge takes the VPKs out itself while the file system
 		// is still loaded (remove_hooks); at process exit it may not be.
@@ -116,6 +132,7 @@ namespace p2sr::modpacks {
 			return;
 
 		m_enabled = active;
+		update_watch( );
 		if( active ) {
 			reload( );
 			return;
@@ -133,6 +150,7 @@ namespace p2sr::modpacks {
 		if( !m_installed )
 			return false;
 
+		m_quiet_reload = false;
 		if( m_scanning )
 			m_rescan = true;
 		else
@@ -152,6 +170,7 @@ namespace p2sr::modpacks {
 		for( pack_info_t& info : m_packs )
 			info.m_enabled = info.m_name == name ? on : info.m_enabled;
 		save_order( );
+		update_watch( );
 		reload( );
 		return true;
 	}
@@ -188,7 +207,8 @@ namespace p2sr::modpacks {
 
 	void Modpacks::print( print_fn_t print, void* context ) const {
 		char line[ 512 ];
-		std::snprintf( line, sizeof( line ), "modpacks: %s, %zu mounted, folder %s", m_enabled ? "on" : "off", m_mounted.size( ), folder( ).c_str( ) );
+		std::snprintf( line, sizeof( line ), "modpacks: %s, %zu mounted, %s, folder %s", m_enabled ? "on" : "off", m_mounted.size( ),
+		               m_watch.watching( ) ? "watching their folders" : "not watching", folder( ).c_str( ) );
 		print( context, line );
 		if( !m_state.empty( ) )
 			print( context, m_state.c_str( ) );
@@ -235,8 +255,9 @@ namespace p2sr::modpacks {
             m_result = scan( m_job );
             m_scan_done.store( true, std::memory_order_release );
         } };
-		// a list-only read changes nothing the player waits for.
-		if( m_enabled )
+		// a list-only read changes nothing the player waits for, nor does the
+		// watch's until it finds something.
+		if( m_enabled && !m_quiet_reload )
 			m_state = "Reading the modpacks...";
 		listen( );
 		changed( );
@@ -270,6 +291,7 @@ namespace p2sr::modpacks {
 		m_packs      = std::move( result.m_packs );
 		m_generation = std::max( m_generation, result.m_generation );
 		save_order( );
+		update_watch( );
 
 		if( m_rescan || ( m_enabled && m_job.m_list_only ) ) {
 			// asked again while it ran, or switched on: read them again.
@@ -356,11 +378,15 @@ namespace p2sr::modpacks {
 			m_sounds_pending.erase( std::unique( m_sounds_pending.begin( ), m_sounds_pending.end( ) ), m_sounds_pending.end( ) );
 			m_menu_frames = 0;
 		}
+		const bool nothing = kept == m_mounted.size( ) && kept == m_plan.size( ) && m_changes.m_materials.empty( ) && m_changes.m_models == 0 &&
+		                     m_changes.m_collision == 0 && m_changes.m_sounds.empty( ) && m_changes.m_later == 0;
 		m_mounted      = std::move( m_plan );
 		m_plan         = { };
 		m_plan_pending = false;
-		m_state        = change_text( m_changes, models_live, sounds_live, !m_mounted.empty( ) );
+		if( !( nothing && m_quiet_reload ) )
+			m_state = change_text( m_changes, models_live, sounds_live, !m_mounted.empty( ) );
 		m_changes      = { };
+		m_quiet_reload = false;
 	}
 
 	bool Modpacks::try_drop_sounds( const game_state_t& state ) {
@@ -406,5 +432,67 @@ namespace p2sr::modpacks {
 	void Modpacks::changed( ) {
 		if( m_sources.m_changed )
 			m_sources.m_changed( m_sources.m_changed_context );
+	}
+
+	bool Modpacks::watch_enabled( ) const noexcept {
+		return m_installed && m_sources.m_config->toggle( m_watch_setting );
+	}
+
+	void Modpacks::set_watch_enabled( bool on ) {
+		Config& config = *m_sources.m_config;
+		if( m_installed && config.toggle( m_watch_setting ) != on && config.set_toggle( m_watch_setting, on ) )
+			config.save( );
+	}
+
+	void Modpacks::on_setting( void* context, setting_id_t setting ) {
+		auto& modpacks = *static_cast< Modpacks* >( context );
+		if( setting == modpacks.m_watch_setting ) {
+			modpacks.update_watch( );
+			modpacks.changed( );
+		}
+	}
+
+	void Modpacks::update_watch( ) {
+		std::vector< std::string > folders;
+		if( m_installed && m_enabled && watch_enabled( ) ) {
+			const std::string root = folder( );
+			for( const pack_info_t& pack : m_packs )
+				if( pack.m_enabled )
+					folders.push_back( user_folder( root.c_str( ), pack.m_name.c_str( ) ) );
+		}
+		if( folders == m_watched && m_watch.watching( ) == !folders.empty( ) )
+			return;
+
+		m_watched           = folders;
+		const bool watching = !folders.empty( ) && m_watch.start( folders );
+		if( !watching )
+			m_watch.stop( );
+		m_debounce.reset( m_watch.changes( ) );
+
+		if( watching && !m_watch_listening )
+			m_watch_listening = m_sources.m_events->add_listener< frame_event_t >( &on_watch_frame, this );
+		else if( !watching && m_watch_listening ) {
+			m_sources.m_events->remove_listener< frame_event_t >( &on_watch_frame, this );
+			m_watch_listening = false;
+		}
+	}
+
+	void Modpacks::on_watch_frame( void* context, const frame_event_t& ) {
+		auto&               modpacks = *static_cast< Modpacks* >( context );
+		const std::uint64_t changes  = modpacks.m_watch.changes( );
+		if( !modpacks.m_debounce.active( changes ) )
+			return;
+
+		if( !modpacks.m_debounce.update( changes, watch_clock_t::now( ) ) )
+			return;
+
+		// a scan already running reads the folders again when it ends, and
+		// says what it found as any reload does.
+		if( modpacks.m_scanning ) {
+			modpacks.m_rescan = true;
+			return;
+		}
+		modpacks.m_quiet_reload = true;
+		modpacks.start_scan( );
 	}
 }

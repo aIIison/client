@@ -9,7 +9,8 @@
 		folders in their order, first wins, each with its switch and Up and
 		Down (sub-section 0), and how they load (1). Reload reads the folders
 		again and reloads what changed in the running game; busy is true
-		while it reads or waits to apply. The
+		while it reads or waits to apply. watch is the "Apply changes on
+		their own" switch above the list (#417): watch() turns it over. The
 		notice says why modpacks are off, or what the last change did. The
 		navigation is Settings' own (SettingsScreen::bind_navigation), bound
 		into this model.
@@ -86,6 +87,13 @@
 			<div class="modpacks-notice">{{ notice }}</div>
 
 			<div class="settings-list swap" data-class-hidden="subsection != 0">
+				<div class="setting">
+					<div class="setting-text">
+						<span class="setting-label">Apply changes on their own</span>
+						<span class="setting-description">Reloads a modpack a moment after a file in its folder changes, as Reload does: save a texture and see it in the running map.</span>
+					</div>
+					<div class="toggle" data-class-on="watch" data-event-click="watch()"><div class="toggle-knob"/></div>
+				</div>
 				<div class="empty-state swap" data-class-hidden="modpacks.size != 0">No modpacks yet. To add one, put its folder in {{ folder }}: loose files in the game's layout (materials/..., models/...) or VPKs.</div>
 				<div data-for="pack : modpacks">
 					<div class="setting appear">
@@ -120,7 +128,7 @@
 				<div class="setting">
 					<div class="setting-text">
 						<span class="setting-label">What Reload does</span>
-						<span class="setting-description">Reload reads the folders again and reloads, in the running map, the materials and textures that changed, and every model when a model changed. A model's collision (.phy) changes once the game loads the model fresh: after a map without it, or a restart. A changed sound plays its new file the first time the game plays it; one already played reloads once no map is loaded (on Linux it keeps its old version until a restart for now). While a map is loaded, a change that replaces sounds applies when you leave the map.</span>
+						<span class="setting-description">Reload, or a change in a watched folder with Apply changes on their own switched on, reads the folders again and reloads, in the running map, the materials and textures that changed, and every model when a model changed. A model's collision (.phy) changes once the game loads the model fresh: after a map without it, or a restart. A changed sound plays its new file the first time the game plays it; one already played reloads once no map is loaded (on Linux it keeps its old version until a restart for now). While a map is loaded, a change that replaces sounds applies when you leave the map.</span>
 					</div>
 				</div>
 				<div class="setting">

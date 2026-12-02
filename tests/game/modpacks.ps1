@@ -13,10 +13,15 @@
 # where the step captures are (logs/modpacks_*.bmp). Exit code 0 when every
 # check holds.
 #
-#   pwsh tests/game/modpacks.ps1
+# -Watch (#417) runs the same steps with "Apply changes on their own" on and
+# every p2sr_modpacks_reload left out of the cfg: each change reloads by
+# itself once the files were written.
+#
+#   pwsh tests/game/modpacks.ps1 [-Watch]
 param(
     [string]$Build = '',
-    [string]$Game = ''
+    [string]$Game = '',
+    [switch]$Watch
 )
 
 $ErrorActionPreference = 'Stop'
@@ -167,9 +172,18 @@ $models = Join-Path $data 'modpacks/p2sr_test/models/p2sr_test'
 New-Item -ItemType Directory -Force -Path $models | Out-Null
 Write-SwapModel 'props/lab_desk01/lab_desk01'
 
+$script = Join-Path $PSScriptRoot 'modpacks.cfg'
+if ($Watch) {
+    # the watch on before anything is written, and no Reload anywhere.
+    $script = Join-Path $data 'modpacks_watch.cfg'
+    $text = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'modpacks.cfg') | Where-Object { $_.Trim() -ne 'p2sr_modpacks_reload' }) -join "`n"
+    $text = $text -replace '(?m)^p2sr_feature modpacks$', "p2sr_feature modpacks`np2sr_modpacks_watch 1"
+    Set-Content -LiteralPath $script -Encoding ascii -Value $text
+}
+
 $before = Get-GameFiles
 $started = Get-Date
-$arguments = @{ Script = (Join-Path $PSScriptRoot 'modpacks.cfg'); DataFolder = $data; TimeoutSeconds = 600 }
+$arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 600 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
 $run = Start-Job -ScriptBlock { param($script, $arguments) & $script @arguments 6>&1 | ForEach-Object { "$_" } } -ArgumentList (Join-Path $repo 'scripts/game_test.ps1'), $arguments
@@ -259,10 +273,17 @@ function Get-BeepLength([string]$step) {
     }
     return 0
 }
+# p2sr_modpacks' lines after a step's marker. the game's own lines (a disconnect's,
+# say) may come between, so they start at the first "modpacks:" line after it.
 function Get-StepState([string]$step) {
     $at = [array]::IndexOf($lines, "[modpacks] $step")
     if ($at -lt 0) { return '' }
-    return ($lines[($at + 1)..([Math]::Min($at + 4, $lines.Count - 1))] -join ' | ')
+    $from = $at + 1
+    for ($index = $at + 1; $index -lt [Math]::Min($at + 40, $lines.Count); ++$index) {
+        if ($lines[$index] -like '[[]modpacks]*') { break }
+        if ($lines[$index] -like 'modpacks: *') { $from = $index; break }
+    }
+    return ($lines[$from..([Math]::Min($from + 3, $lines.Count - 1))] -join ' | ')
 }
 $checks = [ordered]@{
     'a material was found under the crosshair' = $material -and $material -ne 'unknown'
