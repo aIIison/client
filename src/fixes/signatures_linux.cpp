@@ -171,6 +171,9 @@ namespace p2sr::game {
 			    "A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 "
 			    "10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20";
 
+			// stock_cm_timer (#492): cm_stats_should_draw isn't found in
+			// client.so yet (#514); the panel draws as the game has it.
+
 			// hide_sar_chat (#347): MsgFunc_SayText2's prologue, up to its
 			// loads of the bf_read's next word and end (ebx is the bf_read,
 			// the second stack argument). the bf_read fields are Windows'.
