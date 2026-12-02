@@ -17,6 +17,7 @@ namespace p2sr::cm {
 		    "a server plugin was loaded",
 		    "an unverified mod was loaded",
 		    "performance fixes aren't verified yet",
+		    "modpacks aren't verified yet",
 		};
 		static_assert( sizeof( reason_phrases ) / sizeof( reason_phrases[ 0 ] ) == static_cast< std::size_t >( run_mode::reason_t::count ), "every reason needs a phrase" );
 

@@ -14,6 +14,18 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · Modpacks mark a run only while one is loaded
+**Decision:** modpacks affect the run badge only while at least one modpack is actually mounted,
+and then with a reason of their own rather than the performance fixes' wording. The verifier
+status of the performance fixes and Newer DXVK stays as it is; which of them keep a stock setup
+from reading legal is reported, not changed.
+**Means:** [#464](https://github.com/aIIison/client/issues/464): `run_mode` has a `modpacks`
+reason ("Modpack loaded: not verified", badge "Run · modpacks not verified") fed by
+`Modpacks::mounted( )`, and `Client::run_status( )` counts the `modpacks` row only while one is
+mounted. The row itself stays `pending_approval` in `core/feature_table.h`. This replaces the
+last sentence of the 2026-12-01 "Modpacks load in runs too" entry. `docs/guide/legal-runs.md`,
+`mods.md`, `troubleshooting.md` and `docs/re/modpacks.md` say so.
+
 ### 2026-12-02 · maintainer · The client says when a newer release is out
 **Decision:** the update check runs on the network worker the client already has, with the
 client's existing HTTP code, at most once a day, and sends nothing about the player beyond a

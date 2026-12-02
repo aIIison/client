@@ -16,11 +16,20 @@ namespace p2sr::run_mode {
 		    "Unverified plugins loaded: a server plugin such as SAR runs in the game",
 		    "Unverified mods loaded",
 		    "Performance fixes: not verified",
+		    "Modpack loaded: not verified",
 		};
 		static_assert( sizeof( reason_texts ) / sizeof( reason_texts[ 0 ] ) == static_cast< std::size_t >( reason_t::count ), "every reason needs a text" );
 
 		constexpr std::uint32_t bit( reason_t reason ) noexcept {
 			return 1u << static_cast< std::uint32_t >( reason );
+		}
+
+		// the feature values with the modpacks row left out: whether modpacks
+		// count depends on what is mounted, not on the row (#464).
+		feature_values_t without_modpacks( const feature_values_t& values ) noexcept {
+			feature_values_t others                                     = values;
+			others[ static_cast< std::size_t >( feature_t::modpacks ) ] = 0;
+			return others;
 		}
 
 	}
@@ -29,13 +38,14 @@ namespace p2sr::run_mode {
 		return left.m_level == right.m_level && left.m_text == right.m_text && left.m_reasons == right.m_reasons;
 	}
 
-	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool unverified_mods, const game_setup_t& game ) noexcept {
+	badge_t make_badge( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool unverified_mods, bool modpacks_mounted, const game_setup_t& game ) noexcept {
 		// practice_only rows are never active in run mode, so in a run the
 		// strictest status is at most pending_approval.
-		const bool    pending = strictest_run_status( values, available, mode ) == run_status_t::pending_approval;
+		const bool    pending = strictest_run_status( without_modpacks( values ), available, mode ) == run_status_t::pending_approval;
 		std::uint32_t reasons = ( mode == run_mode_t::practice ? bit( reason_t::practice ) : 0u ) | ( game.m_cheats ? bit( reason_t::cheats ) : 0u ) |
 		                        ( game.m_timescale ? bit( reason_t::timescale ) : 0u ) | ( game.m_unknown ? bit( reason_t::game_unknown ) : 0u ) |
-		                        ( game.m_plugins ? bit( reason_t::plugins ) : 0u ) | ( unverified_mods ? bit( reason_t::mods ) : 0u ) | ( pending ? bit( reason_t::fixes ) : 0u );
+		                        ( game.m_plugins ? bit( reason_t::plugins ) : 0u ) | ( unverified_mods ? bit( reason_t::mods ) : 0u ) | ( pending ? bit( reason_t::fixes ) : 0u ) |
+		                        ( modpacks_mounted ? bit( reason_t::modpacks ) : 0u );
 
 		badge_t badge{ badge_level_t::legal, "Run \xC2\xB7 legal", reasons };
 		if( mode == run_mode_t::practice ) {
@@ -47,13 +57,19 @@ namespace p2sr::run_mode {
 		} else if( reasons ) {
 			// one reason is named; several share the general word.
 			badge.m_level = badge_level_t::unverified;
-			badge.m_text  = reasons == bit( reason_t::fixes )     ? "Run \xC2\xB7 fixes not verified"
-			                : reasons == bit( reason_t::mods )    ? "Run \xC2\xB7 unverified mods"
-			                : reasons == bit( reason_t::plugins ) ? "Run \xC2\xB7 unverified plugins"
-			                                                      : "Run \xC2\xB7 unverified";
+			badge.m_text  = reasons == bit( reason_t::fixes )      ? "Run \xC2\xB7 fixes not verified"
+			                : reasons == bit( reason_t::modpacks ) ? "Run \xC2\xB7 modpacks not verified"
+			                : reasons == bit( reason_t::mods )     ? "Run \xC2\xB7 unverified mods"
+			                : reasons == bit( reason_t::plugins )  ? "Run \xC2\xB7 unverified plugins"
+			                                                       : "Run \xC2\xB7 unverified";
 		}
 
 		return badge;
+	}
+
+	run_status_t setup_run_status( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available, bool modpacks_mounted ) noexcept {
+		const run_status_t status = strictest_run_status( without_modpacks( values ), available, mode );
+		return modpacks_mounted && status < run_status_t::pending_approval ? run_status_t::pending_approval : status;
 	}
 
 	const char* reason_text( reason_t reason ) noexcept {
@@ -120,6 +136,7 @@ namespace p2sr::run_mode {
 		m_frames    = 0;
 		m_cheats    = nullptr;
 		m_timescale = nullptr;
+		m_modpacks  = false;
 		m_game      = { };
 		m_badge     = { };
 	}
@@ -155,11 +172,19 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
+	void RunMode::set_modpacks_mounted( bool mounted ) {
+		if( mounted == m_modpacks )
+			return;
+
+		m_modpacks = mounted;
+		refresh( );
+	}
+
 	// the badge only goes out when it changed, so neither the HUD nor the
 	// menu formats or pushes anything for an unchanged setup.
 	void RunMode::refresh( ) {
 		const bool    mods  = m_unverified_mods && m_unverified_mods( m_mods_context );
-		const badge_t badge = make_badge( m_mode, m_values, m_available, mods, m_game );
+		const badge_t badge = make_badge( m_mode, m_values, m_available, mods, m_modpacks, m_game );
 		if( same_badge( badge, m_badge ) )
 			return;
 

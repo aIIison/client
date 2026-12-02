@@ -97,7 +97,7 @@ namespace p2sr::sandbox {
 	options_t parse( int count, char** arguments );
 
 	// --badge: the run badge in this mode from made-up inputs, one per state:
-	// legal (also for an empty or unknown state), fixes, mods, both, plugins
+	// legal (also for an empty or unknown state), fixes, modpacks, mods, both, plugins
 	// and cheats. practice is the clean setup, and the samples start in
 	// practice mode for it.
 	run_mode::badge_t sample_badge( const std::string& state, run_mode_t mode );

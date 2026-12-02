@@ -69,6 +69,13 @@ namespace p2sr::modpacks {
 			return m_enabled;
 		}
 
+		// at least one modpack is in the game's file system right now, even
+		// while switched off and waiting to take it out; what the run badge
+		// follows (#464).
+		bool mounted( ) const noexcept {
+			return !m_mounted.empty( );
+		}
+
 		// reads the folders again; while on, mounts what changed and reloads
 		// it (the Reload button). false while off: the list is read again only.
 		bool reload( );
