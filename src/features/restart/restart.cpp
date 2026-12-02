@@ -102,9 +102,15 @@ namespace p2sr::restart {
 			m_sources.m_print( m_sources.m_print_context, why );
 	}
 
-	bool Restart::request( ) {
+	reset_plan_t Restart::plan( ) const noexcept {
+		if( !m_installed )
+			return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: not available" };
 		const fullgame::Timer* fullgame = m_sources.m_fullgame;
-		const reset_plan_t     plan     = plan_reset( *m_sources.m_state, fullgame ? &fullgame->category( ) : nullptr, fullgame ? &fullgame->start_choice( ) : nullptr );
+		return plan_reset( *m_sources.m_state, fullgame ? &fullgame->category( ) : nullptr, fullgame ? &fullgame->start_choice( ) : nullptr );
+	}
+
+	bool Restart::request( ) {
+		const reset_plan_t plan = this->plan( );
 		switch( plan.m_kind ) {
 		case reset_kind_t::chamber:
 			return restart_chamber( plan.m_target );

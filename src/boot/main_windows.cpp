@@ -194,8 +194,9 @@ namespace p2sr::boot {
 			if( client_folder.empty( ) )
 				return fail( "p2sr.exe couldn't find its own folder." );
 
-			// the game folder: from %command% when Steam passed it, else from
-			// Steam's libraries.
+			// the game folder: from the command line when it names portal2.exe,
+			// else (the shortcut, or a non-Steam game in Steam) from Steam's
+			// libraries.
 			const launch_t launch = parse_launch( own_command_line );
 			std::string    root;
 			if( !launch.m_game_executable.empty( ) ) {
@@ -209,7 +210,7 @@ namespace p2sr::boot {
 			} else {
 				root = find_game_in_steam( );
 				if( root.empty( ) )
-					return fail( "Portal 2 wasn't found.\n\nStart P2SR Client from Steam. Set this as Portal 2's launch option (Properties, General, Launch Options):\n\n\"" + own_path + "\" %command%" );
+					return fail( "Portal 2 wasn't found.\n\nInstall Portal 2 in Steam, then start P2SR Client again." );
 				write_log( "[p2sr] game folder from Steam's libraries: %s", root.c_str( ) );
 			}
 

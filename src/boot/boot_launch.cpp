@@ -296,6 +296,33 @@ namespace p2sr::boot {
 		return result;
 	}
 
+	std::size_t linux_game_index( const std::vector< std::string >& command ) {
+		for( std::size_t index = 0; index < command.size( ); ++index )
+			for( const char* program : linux_game_programs )
+				if( base_name( command[ index ] ) == program )
+					return index;
+
+		// only switches: start the game from Steam's libraries.
+		if( command.empty( ) || command[ 0 ][ 0 ] == '-' || command[ 0 ][ 0 ] == '+' )
+			return command.size( );
+
+		// a command without the game: the switches go at its end.
+		return command.size( ) - 1;
+	}
+
+	void add_default_switches( std::vector< std::string >& command, std::size_t game_index ) {
+		std::vector< std::string > missing;
+		for( const char* name : default_switches ) {
+			bool present = false;
+			for( std::size_t index = game_index + 1; index < command.size( ) && !present; ++index )
+				present = equal_without_case( command[ index ], name );
+			if( !present )
+				missing.emplace_back( name );
+		}
+
+		command.insert( command.begin( ) + static_cast< std::ptrdiff_t >( game_index + 1 ), missing.begin( ), missing.end( ) );
+	}
+
 	std::vector< std::string > steam_library_folders( const std::string& library_folders ) {
 		std::vector< std::string > folders;
 		walk_vdf( library_folders, []( void* context, int depth, const std::string& key, const std::string& value ) {

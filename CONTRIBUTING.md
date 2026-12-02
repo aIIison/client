@@ -26,8 +26,9 @@ pwsh scripts/format.ps1 -Check
 pwsh scripts/install.ps1
 ```
 
-`install.ps1` copies the client into its own folder (never into the game) and prints the Steam
-launch option to set.
+`install.ps1` copies the client into its own folder (never into the game) and adds the desktop and
+Start menu shortcuts (applications menu entries on Linux) that start it. `-NoShortcuts` skips
+them; `-Uninstall` removes the shortcuts and the client folder.
 
 ## Writing mods instead
 If what you want isn't something every speedrunner needs, it probably belongs in a mod, not in

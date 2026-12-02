@@ -69,6 +69,13 @@ namespace p2sr::game {
 			// "PlayerLocal::UpdateLeaderboardData for %s ..." and starts the
 			// Steam leaderboard writes.
 			signatures.player_local_update_leaderboard = "55 8B EC 83 EC 08 53 8B D9 8B 03 8B 50 08 89 5D F8 FF D2 50 68 ? ? ? ? FF 15 ? ? ? ? 8B 4D 08 83 C4 08 E8";
+
+			// hide_cm_popup's cheated-run popup (#489, docs/re/frontend.md):
+			// client.dll's ChallengeModeCheatSession handler, which opens the
+			// leaderboard window types 0x3b and 0xc before the dialog. The
+			// moved bytes: push ebp; mov ebp, esp; sub esp, 0x38.
+			signatures.challenge_mode_cheat_session          = "55 8B EC 83 EC 38 56 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 6A 00 8D 45 FC 6A 01 50 C7 45 FC 3B 00 00 00 C7 45 F8 0C 00 00 00";
+			signatures.challenge_mode_cheat_session_prologue = 6;
 			return signatures;
 		}
 

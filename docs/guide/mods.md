@@ -62,5 +62,6 @@ the badge is unaffected.
 
 ## Safe mode
 
-If a mod stops the game starting, add `-p2sr_safe` to the Steam launch option after `-vulkan`. The
-game then starts with every mod off (their switches stay as they are), and the Mods page says so.
+If a mod stops the game starting, start it with **P2SR Client (safe mode)**: in the Start menu's
+**P2SR Client** folder on Windows, in the applications menu on Linux. The game then starts with
+every mod off (their switches stay as they are), and the Mods page says so.
