@@ -32,6 +32,14 @@ button through one call (`SettingsScreen::set_heading_button`), which HUD's "Edi
 too. `ui_sandbox --cm imported` shows the browser filled only by an import. docs/contracts.md and
 the guide's challenge mode, settings and timer pages say so.
 
+### 2026-12-02 · maintainer · The desktop icon gets a background; the menu logo doesn't change
+**Decision:** the client's desktop icon must read on light desktops too, so it gets a background,
+while the logo shown in the client's own menus stays as it is.
+**Means:** the desktop and taskbar icons (`res/p2sr.ico`, `res/p2sr.png` for the Linux menu entry,
+the game window's icon in `src/os/app_icon.h`) are the mark on a rounded dark tile, built by
+`scripts/make_icons.py` from the bare mark (`res/p2sr_mark.png`). The menus keep
+`src/ui/theme/icons/p2sr.tga`.
+
 ### 2026-12-02 · maintainer · The boards know the player from the main menu on
 **Decision:** the client reads the player's Steam ID from the Steam API when the game starts,
 instead of waiting for the first map, so the boards' profile is set in the main menu. The local

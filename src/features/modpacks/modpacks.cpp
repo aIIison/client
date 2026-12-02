@@ -2,6 +2,7 @@
 
 #include "asset_mounts.h"
 #include "game_state.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -32,13 +33,17 @@ namespace p2sr::modpacks {
 
 		// what a change did, for the page and p2sr_modpacks: what reloaded in
 		// the running map, and when the rest changes.
-		std::string change_text( const changes_t& changes, bool models_live, bool sounds_live, bool mounted ) {
+		// textures_kept: loaded textures that changed but stay as they are,
+		// where textures can't reload in place (AssetMounts::textures_reload).
+		std::string change_text( const changes_t& changes, std::size_t textures_kept, bool models_live, bool sounds_live, bool mounted ) {
 			std::string       text;
 			const std::size_t materials = changes.m_materials.size( );
 			if( materials > Modpacks::max_live_files )
 				append_sentence( text, "Reloaded every material: %zu file%s changed.", materials );
-			else if( materials > 0 )
-				append_sentence( text, "Reloaded %zu material and texture file%s.", materials );
+			else if( materials > textures_kept )
+				append_sentence( text, "Reloaded %zu material and texture file%s.", materials - textures_kept );
+			if( textures_kept > 0 )
+				append_sentence( text, "%zu texture file%s the game had loaded change%s after a restart.", textures_kept );
 			if( changes.m_models > 0 )
 				append_sentence( text, models_live ? "Reloaded every loaded model: %zu model file%s changed." : "%zu model file%s change%s when the game loads the model again.",
 				                 changes.m_models );
@@ -349,6 +354,7 @@ namespace p2sr::modpacks {
 	void Modpacks::apply( AssetMounts& mounts ) {
 		const std::size_t           kept         = kept_tail( m_mounted, m_plan );
 		std::vector< std::string >& reload_paths = m_changes.m_materials;
+		std::size_t                 textures_kept{ };
 		bool                        models_live{ };
 		if( kept < m_mounted.size( ) || kept < m_plan.size( ) ) {
 			// as the file system does before it changes a search path.
@@ -359,10 +365,17 @@ namespace p2sr::modpacks {
 			for( std::size_t index = m_plan.size( ) - kept; index-- > 0; )
 				mounts.mount( m_plan[ index ].m_base.c_str( ) );
 
-			if( reload_paths.size( ) > max_live_files )
+			// a changed texture reloads in place only where the client can
+			// make the materials let go of its old handles (#519); else it
+			// stays as it is: never a crash.
+			if( reload_paths.size( ) > max_live_files ) {
 				mounts.reload_all( );
-			else if( !reload_paths.empty( ) )
-				mounts.reload_files( &changed_file, &reload_paths );
+				if( !mounts.textures_reload( ) )
+					textures_kept = static_cast< std::size_t >(
+					    std::count_if( reload_paths.begin( ), reload_paths.end( ), []( const std::string& path ) { return ends_with( path, ".vtf" ); } ) );
+			} else if( !reload_paths.empty( ) ) {
+				textures_kept = mounts.reload_files( &changed_file, &reload_paths );
+			}
 			// every loaded model, read again from the mounts as they are now,
 			// before anything draws or streams one from the old ones.
 			if( m_changes.m_models > 0 )
@@ -384,7 +397,7 @@ namespace p2sr::modpacks {
 		m_plan         = { };
 		m_plan_pending = false;
 		if( !( nothing && m_quiet_reload ) )
-			m_state = change_text( m_changes, models_live, sounds_live, !m_mounted.empty( ) );
+			m_state = change_text( m_changes, textures_kept, models_live, sounds_live, !m_mounted.empty( ) );
 		m_changes      = { };
 		m_quiet_reload = false;
 	}

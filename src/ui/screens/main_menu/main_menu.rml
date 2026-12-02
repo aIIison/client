@@ -11,7 +11,7 @@
 		name in the bottom right corner (backdrop, #228).
 	-->
 	<style>
-		/* the client's icon (res/p2sr.png). */
+		/* the client's mark (res/p2sr_mark.png), without the desktop icon's tile. */
 		.logo {
 			width: 32dp;
 			height: 32dp;
