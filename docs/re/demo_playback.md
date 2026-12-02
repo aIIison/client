@@ -245,7 +245,21 @@ goes back to its earlier value. The demo's own console commands are held while t
   - `sv_alternateticks` reads 1 before and after.
   - The skip back shows as a second `Playing demo from …` (a reload, as in "Seeking back").
 - **Confidence:** static (REA) for the functions, observed in game for the effect.
-- **Status:** Windows done; Linux: signatures read (#553), in game see the #553 PR.
+- **Behaviour in game (Linux, #553):** hidden runs under WSL (virtual X display,
+  `-ip 127.0.0.1`, no sound) of a challenge mode attempt of `sp_a1_intro3` recorded in the same
+  run, then played through the Demos screen.
+  - Every run logged `aligning the start of sp_a1_intro3 (first packet tick 14)` and skipped back
+    at tick 17 to 22. The skip back shows as a second `Playing demo from …`, as on Windows.
+  - Four of six runs logged `started aligned at tick N` (19, 19, 39, 75): two on the other parity
+    at once, one after one held frame (20, then 39).
+  - Two stopped before the start was aligned, the same way: held at tick 20 with
+    `sv_alternateticks 0`, then the tick stayed even on every frame until the demo ended. The copy
+    played back at about 7 fps there (about 7 ticks a frame); why the hold didn't shift the pairs
+    in those runs is not known.
+  - `sv_alternateticks` read 1 before and after in every run, and `p2sr_status` had no
+    `demo start:` line.
+- **Status:** Windows done; Linux: signatures read and the aligned start seen in game (#553); the
+  held case above is open.
 - **Risks:**
   - A demo paused (`demo_pause`) before its third tick is skipped back after `start_still_frames`
     frames by `demo_resume; demo_gototick 1`, so it plays on from tick 1.
