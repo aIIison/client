@@ -204,7 +204,8 @@ namespace p2sr::game {
 			// and partner_view_fps (#541). shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache. vgui_screen_fps
 			// is unavailable on every OS for now; xinput_throttle doesn't apply
-			// (no XInput).
+			// (no XInput). send_heavy_entities, keep_steam_logon, prevent_ehm
+			// and custom_ehm (#547) wait for #556.
 			return signatures;
 		}
 

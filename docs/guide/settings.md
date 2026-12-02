@@ -58,11 +58,14 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | **Noclip** | Fly through walls |
 | **Timescale** | Slow the game down or speed it up |
 | **Segment loops** | Replay one segment of a chamber in a loop |
+| **Custom EHM** | Lets the **Set slot serial** key give an entity slot the serial you choose, to set up entity handle misinterpretation (EHM) on purpose |
 | **Bookmark slot** | The bookmark, 1 to 9, that **Save bookmark** and **Load bookmark** use |
 | **Savestate slot** | The savestate, 1 to 9, that **Save savestate** and **Load savestate** use |
 | **Practice timescale** | The game's speed while the **Timescale** bind is on (0.1 to 10, 0.5 by default) |
 | **Loop start split** | The split zone **Loop between splits** starts in |
 | **Loop end split** | The split zone that ends a pass of **Loop between splits** |
+| **EHM entity slot** | The entity slot, 0 to 8191, that **Set slot serial** changes (0 by default) |
+| **EHM serial** | The serial, 0 to 32767, that **Set slot serial** gives the slot (16384 by default, the one that causes EHM) |
 
 ### Triggers
 | Row | What it does |
@@ -108,6 +111,19 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | Row | What it does |
 |---|---|
 | **Check for updates** | Once a day, asks whether a newer P2SR Client is out and says so in a short message and under **About**. Nothing is downloaded or installed. Takes effect at the next start |
+
+### Fixes
+Fixes for the game's server, from SourceAutoRecord. Both are off by default and not yet approved
+for runs: while one is on, the run badge says "fixes not verified".
+
+| Row | What it does |
+|---|---|
+| **Always send heavy entities** | Sends dynamic props, their bone followers and portal bumpers to a coop partner all the time, not only while they can see them, so they don't all arrive at once and stall the game. Takes effect on the host |
+| **Prevent EHM** | Keeps every entity slot's serial off 16384, so entity handle misinterpretation (EHM) can't happen |
+
+The client also keeps a coop partner connected when Steam can't confirm their logon or answers
+too late, instead of dropping them with "No Steam logon". It is always on, allowed in runs, and
+has no row.
 
 ### Performance
 Fixes the client applies to make the game run faster on the Vulkan renderer. They are not yet

@@ -266,6 +266,36 @@ namespace p2sr::game {
 		std::size_t ugc_workshop_update_prologue{ };
 		const char* ugc_download_finished{ };
 		std::size_t ugc_download_finished_prologue{ };
+
+		// send_heavy_entities (#547, docs/re/server_fixes.md): the server's
+		// CServerNetworkProperty::IsInPVS, detoured at its prologue, and the
+		// offset in that property of its edict (m_pPev). null on Linux until
+		// #556.
+		const char*    network_property_in_pvs{ };
+		std::size_t    network_property_in_pvs_prologue{ };
+		std::ptrdiff_t network_property_edict{ };
+
+		// prevent_ehm and custom_ehm (#547, docs/re/server_fixes.md): the
+		// server's CGlobalEntityList::OnRemoveEntity, in exactly one vtable
+		// slot, which the fix replaces; the list's CEntInfo array (its offset
+		// in the list), the size of one entry and the serial number's offset
+		// in it. null on Linux until #556.
+		const char*    entity_list_on_remove{ };
+		std::ptrdiff_t entity_list_infos{ };
+		std::ptrdiff_t entity_info_size{ };
+		std::ptrdiff_t entity_info_serial{ };
+
+		// keep_steam_logon (#547, docs/re/server_fixes.md): the engine's
+		// CSteam3Server helper that drops a client Steam denied or kicked
+		// (detoured at its prologue), and the code that sets up
+		// CSteam3Client's ClientGameServerDeny_t callback, whose vtable
+		// operand is at xref_steam_client_deny_vtable; its Run( param ) slot
+		// is steam_callback_run_slot. null on Linux until #556.
+		const char*    steam_server_deny{ };
+		std::size_t    steam_server_deny_prologue{ };
+		const char*    steam_client_deny_callback{ };
+		std::ptrdiff_t xref_steam_client_deny_vtable{ };
+		std::size_t    steam_callback_run_slot{ };
 	};
 
 	// CClientShadow entry size. compile-time because the shadow cache stores

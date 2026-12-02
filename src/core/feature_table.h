@@ -106,6 +106,11 @@ namespace p2sr {
 		modpacks,
 		// the game's own challenge mode timer panel, shown on request (#492, appended row)
 		stock_cm_timer,
+		// SourceAutoRecord's server fixes (#547, appended rows)
+		send_heavy_entities,
+		keep_steam_logon,
+		prevent_ehm,
+		custom_ehm,
 
 		count
 	};
@@ -173,6 +178,10 @@ namespace p2sr {
 	    { "newer_dxvk", 1, 1, "render through DXVK 3.0.2, p2boost's tested build that comes with the client, instead of the game's older DXVK, from the next start; the game's own file stays as it is", run_status_t::pending_approval, feature_group_t::client },
 	    { "modpacks", 1, 1, "mount the modpacks in your user data's modpacks folder over the game's files and reload what changed without a restart; in runs too, not yet approved by verifiers", run_status_t::pending_approval, feature_group_t::client },
 	    { "stock_cm_timer", 0, 1, "show the game's own challenge mode timer (its Portals and Time panel) in challenge mode chambers, next to the client's", run_status_t::allowed, feature_group_t::client },
+	    { "send_heavy_entities", 0, 1, "always send large entities that seldom change (dynamic props, their bone followers and portal bumpers) to a coop partner, not only while they can see them, so they don't all arrive at once and stall the game", run_status_t::pending_approval, feature_group_t::client },
+	    { "keep_steam_logon", 1, 1, "keep a coop partner connected when Steam fails to confirm their logon or answers too late, instead of dropping them with No Steam logon", run_status_t::allowed, feature_group_t::client },
+	    { "prevent_ehm", 0, 1, "never let an entity slot's serial number reach 16384, so entity handle misinterpretation (EHM) can't happen", run_status_t::pending_approval, feature_group_t::client },
+	    { "custom_ehm", 1, 1, "set an entity slot's serial number the next time its entity is removed (the Set slot serial key), to set up entity handle misinterpretation (EHM) on purpose", run_status_t::practice_only, feature_group_t::practice },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

@@ -32,6 +32,9 @@ namespace p2sr::practice {
 	// #309: a loop between two of the map's split zones, picked in Settings.
 	inline constexpr const char* split_loop_start_setting{ "split_loop_start" };
 	inline constexpr const char* split_loop_end_setting{ "split_loop_end" };
+	// #547: custom EHM, the entity slot and the serial Set slot serial asks for.
+	inline constexpr const char* ehm_slot_setting{ "ehm_slot" };
+	inline constexpr const char* ehm_serial_setting{ "ehm_serial" };
 
 	struct practice_sources_t {
 		Events*             m_events;
@@ -83,8 +86,9 @@ namespace p2sr::practice {
 		// load the bookmark or savestate slot from Settings, noclip, switch
 		// to and from the practice timescale, restart the segment, or start
 		// and stop a loop between bookmarks 1 and 2 or the split zones from
-		// Settings. what it did is printed and toasted. false for an
-		// unknown action.
+		// Settings, or (#547) ask for the entity slot's serial from Settings
+		// at its next removal (custom EHM, through p2sr_slot_serial). what it
+		// did is printed and toasted. false for an unknown action.
 		bool action( const char* name );
 
 		bool looping( ) const noexcept {
@@ -107,6 +111,7 @@ namespace p2sr::practice {
 		static void timescale_action( void* context );
 		static void loop_bookmarks_action( void* context );
 		static void loop_splits_action( void* context );
+		static void slot_serial_action( void* context );
 		// an action's message: the console, and a toast the player sees.
 		static void action_say( void* context, const char* line );
 
@@ -146,5 +151,7 @@ namespace p2sr::practice {
 		SplitZones         m_zones;
 		setting_id_t       m_loop_start_setting{ invalid_setting };
 		setting_id_t       m_loop_end_setting{ invalid_setting };
+		setting_id_t       m_ehm_slot_setting{ invalid_setting };
+		setting_id_t       m_ehm_serial_setting{ invalid_setting };
 	};
 }

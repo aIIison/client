@@ -14,6 +14,17 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · SourceAutoRecord's server fixes come to the client
+**Decision:** the client gets its own versions of three of SAR's server fixes: always sending
+heavy entities to a coop partner, keeping a partner connected through a failed Steam logon check,
+and control over entity slot serials. Keeping slots off the EHM serial is acceptable in runs, but
+setting a serial to cause EHM on purpose is a practice tool only. The Steam logon fix is switched
+on by default.
+**Means:** #547 adds `send_heavy_entities` and `prevent_ehm` (pending approval, off, rows under
+*Settings > Client > Fixes*), `keep_steam_logon` (allowed, on, no row as it only corrects the
+game, #310) and `custom_ehm` (practice only, the **Set slot serial** key). Linux follows in #556.
+docs/guide (settings, practice, binds, legal-runs) and docs/re/server_fixes.md were updated.
+
 ### 2026-12-02 · maintainer · The showcase video lives in its own private repo
 **Decision:** the client gets a showcase video: real gameplay mixed with motion graphics, cut to
 a song the maintainer picked. Its project files never go into this repo, but they are versioned:

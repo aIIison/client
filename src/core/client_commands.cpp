@@ -210,7 +210,7 @@ namespace p2sr {
 		} );
 		// p2sr_practice: the practice actions the Binds page binds to keys
 		// (#424), each with its slot from Settings and a toast.
-		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits.",
+		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits|slot_serial.",
 		                             []( const sdk::CCommand& command ) {
 			                             if( !g_client.m_practice_tools.action( command.Arg( 1 ) ) )
 				                             console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );

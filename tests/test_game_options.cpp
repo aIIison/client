@@ -755,6 +755,7 @@ namespace p2sr::tests {
 			                            "p2sr_practice restart_segment",
 			                            "p2sr_practice loop_bookmarks",
 			                            "p2sr_practice loop_splits",
+			                            "p2sr_practice slot_serial",
 			                            "p2sr_trigger edit",
 			                            "p2sr_trigger zone",
 			                            "toggleconsole" };
