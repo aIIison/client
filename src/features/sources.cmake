@@ -49,6 +49,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/game_options/remembered_cvar.cpp
   src/features/chamber_backdrop.cpp
   src/features/display_format.cpp
+  src/features/boards/board_import.cpp
   src/features/boards/board_panel.cpp
   src/features/boards/board_runs.cpp
   src/features/boards/boards.cpp

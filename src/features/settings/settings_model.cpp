@@ -136,6 +136,35 @@ namespace p2sr::settings {
 		row.m_id   = -1;
 		row.m_kind = static_cast< std::int32_t >( kind );
 		copy_text( row.m_label, label );
+		for( const heading_button_t& button : m_buttons ) {
+			if( button.m_label[ 0 ] && std::strcmp( button.m_section, label ) == 0 )
+				copy_text( row.m_button, button.m_label );
+		}
+	}
+
+	bool SettingsModel::set_heading_button( const char* section, const char* label ) {
+		if( !section || !section[ 0 ] )
+			return false;
+
+		heading_button_t* free{ };
+		for( heading_button_t& button : m_buttons ) {
+			if( button.m_label[ 0 ] && std::strcmp( button.m_section, section ) == 0 ) {
+				copy_text( button.m_label, label ? label : "" );
+				rebuild( );
+				return true;
+			}
+			if( !button.m_label[ 0 ] && !free )
+				free = &button;
+		}
+		if( !label || !label[ 0 ] )
+			return true;
+		if( !free )
+			return false;
+
+		copy_text( free->m_section, section );
+		copy_text( free->m_label, label );
+		rebuild( );
+		return true;
 	}
 
 	void SettingsModel::add_setting( setting_id_t setting, const setting_info_t& info ) {

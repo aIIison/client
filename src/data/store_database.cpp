@@ -36,6 +36,14 @@ namespace p2sr {
 		    "create index demos_by_map on demos( map, recorded_at );"
 		    "create table board_cache ( key text primary key, body blob not null, fetched_at integer not null );"
 		    "create table mod_values ( mod_id text not null, key text not null, value text not null, primary key ( mod_id, key ) ) without rowid;",
+		    // 3: the player's own data imported from the boards (#523). source
+		    // says where a PB history row or a gold came from: 0 a run played
+		    // here, 1 the boards. board_pbs holds the imported board PB per
+		    // chamber, which has no attempt behind it.
+		    "alter table pb_history add column source integer not null default 0;"
+		    "alter table golds add column source integer not null default 0;"
+		    "create table board_pbs ( map text not null, category text not null, ticks integer not null, set_at integer not null,"
+		    " primary key ( map, category ) ) without rowid;",
 		};
 		static_assert( sizeof( migrations ) / sizeof( migrations[ 0 ] ) == store_schema_version, "one migration per schema version" );
 

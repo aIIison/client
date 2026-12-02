@@ -76,6 +76,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_mods{ };
 		bool                                                 m_fullgame{ };
 		bool                                                 m_cm{ };
+		bool                                                 m_cm_imported{ };  // --cm imported: the store holds only the first start's import (#523)
 		bool                                                 m_fullgame_menu{ };
 		bool                                                 m_practice{ };
 		bool                                                 m_demos{ };

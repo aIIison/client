@@ -3,6 +3,21 @@
 Challenge mode is the client's main feature: a chamber browser, a timer that counts the game's own
 ticks, instant restart, automatic demos and a ghost of your PB.
 
+## Your times from the boards
+
+The first time the client starts with your Steam account, it reads what the boards already know of
+you, so nothing starts empty: your personal best on every challenge mode chamber, each chamber's PB
+history and, from your board runs that have splits, your best segments (golds). A short message
+says when it starts and what came in. It runs in the background, a little at a time, and only reads
+from the boards: nothing is ever sent to them. If the boards can't be reached, nothing is changed
+and the next start tries again.
+
+Imported times are marked as from the boards: the chamber browser says **From the boards** under
+such a PB, and the PB history lists them with your local ones. A run you play that is faster still
+becomes your PB and your gold, as always. To read your data from the boards again, for example
+after a new PB on another computer, use **Import my times** in *Settings > Client > Leaderboards*.
+Switching **Leaderboards** off stops an import that is running.
+
 ## The chamber browser
 
 ![The challenge mode browser](../images/guide-challenge-mode.png)

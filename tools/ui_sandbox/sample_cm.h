@@ -25,7 +25,10 @@ namespace p2sr::sandbox {
 		SampleChambers& operator=( const SampleChambers& ) = delete;
 
 		// fills the store and the boards; the timer listens on events.
-		bool start( Events& events );
+		// imported: a player new to the client (#523), whose store holds
+		// only what the first start's import brought from the boards: the
+		// chambers' board PBs and Portal Carousel's PB history, no attempts.
+		bool start( Events& events, bool imported = false );
 
 		// the panel's actions; the browser adds Play, Practice and Watch.
 		cm::cm_actions_t actions( );
@@ -49,8 +52,13 @@ namespace p2sr::sandbox {
 		static std::uint32_t revision( void* context );
 		static std::size_t   history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity );
 
-		// the fake boards of the chambers above.
-		void fill_boards( );
+		// the fake boards of the chambers above; own_times also gives the
+		// boards the player's times and Portal Carousel's changelog.
+		void fill_boards( bool own_times );
+
+		// the player's board times and changelog through the import's own
+		// conversions into the store, as the import writes them.
+		void import_times( );
 
 		Ui&              m_ui;
 		Config           m_config;
@@ -70,8 +78,9 @@ namespace p2sr::sandbox {
 		SampleCm( const SampleCm& )            = delete;
 		SampleCm& operator=( const SampleCm& ) = delete;
 
-		// badge: the --badge state the tag shows.
-		bool start( const std::string& badge );
+		// badge: the --badge state the tag shows; imported: the store holds
+		// only what the first start imported from the boards (--cm imported).
+		bool start( const std::string& badge, bool imported );
 
 	private:
 		static bool play( void* context, const char* map );

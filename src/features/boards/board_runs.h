@@ -90,6 +90,10 @@ namespace p2sr::boards {
 	// order. returns the split count in run order; 0 when nothing matches.
 	std::size_t match_segments( const triggers::trigger_set_t& set, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity );
 
+	// whether a set has a rule that splits (its own action, or the set's
+	// default for one that inherits): only then do segments match anything.
+	bool has_split_rules( const triggers::trigger_set_t& set ) noexcept;
+
 	// the same with the map's set (user file, else base, as
 	// triggers::load_for_map). reads files: never on the game thread.
 	run_status_t board_splits( const char* user_data, const char* map, const leaderboard::segment_t* segments, std::size_t count, split_t* splits, std::size_t capacity,

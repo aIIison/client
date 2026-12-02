@@ -169,17 +169,25 @@ namespace p2sr::cm {
 		};
 		// a local PB was a PB only when it beat the player's board run of the
 		// time (#360): one slower than a board time set before it is left out.
-		const auto beaten = [ board, board_count ]( const pb_t& pb ) {
+		// the store's rows imported from the boards (#523) are board runs.
+		const auto beaten = [ & ]( const pb_t& pb ) {
 			for( std::size_t index = 0; board && index < board_count && index < max_history_sources; ++index ) {
 				if( board[ index ].m_set_at <= pb.m_set_at && timer::board_pb_wins( pb.m_ticks, board[ index ].m_ticks ) )
+					return true;
+			}
+			for( std::size_t index = 0; local && index < local_count && index < max_history_sources; ++index ) {
+				if( local[ index ].m_board && local[ index ].m_set_at <= pb.m_set_at && timer::board_pb_wins( pb.m_ticks, local[ index ].m_ticks ) )
 					return true;
 			}
 
 			return false;
 		};
 		for( std::size_t index = 0; local && index < local_count && index < max_history_sources; ++index ) {
-			if( !beaten( local[ index ] ) )
-				add( { local[ index ].m_ticks, local[ index ].m_set_at, false, true } );
+			const pb_t& pb = local[ index ];
+			if( pb.m_board )
+				add( { pb.m_ticks, pb.m_set_at, true, false } );
+			else if( !beaten( pb ) )
+				add( { pb.m_ticks, pb.m_set_at, false, true } );
 		}
 		for( std::size_t index = 0; board && index < board_count && index < max_history_sources; ++index )
 			add( { board[ index ].m_ticks, board[ index ].m_set_at, true, false } );

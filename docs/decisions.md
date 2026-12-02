@@ -25,6 +25,35 @@ a title, axis labels and a column or one-line layout as options; the numbers com
 `features/hud/hud_readouts.h`, which formats an axis only while its element shows and only when
 the value reads differently at the shown precision. The player guide's HUD page lists them.
 
+### 2026-12-02 · maintainer · The first start brings the player's own data from the boards
+**Decision:** a player who already has board times shouldn't find an empty client. Once the game
+reports the Steam ID, the client reads, once and in the background, everything the boards know of
+that player that the client can use: the PB of every challenge mode chamber, each chamber's PB
+history, and golds from the segments of their board runs. Nothing is made up and nothing is ever
+sent to the boards. Imported rows stay marked as coming from the boards, a faster local run still
+wins, the reads are spaced out and can be stopped, a small toast reports progress, and Settings
+has a button to import again. Nothing runs per frame while no import does.
+**Means:** [#523](https://github.com/aIIison/client/issues/523): `features/boards/board_import.*`
+(one request at a time, 250 ms apart, written in one store write when every answer is in, so a
+failed or cancelled import changes nothing); store schema 3 adds a `source` column to `pb_history`
+and `golds` and a `board_pbs` table, and `Store::import_board` is appended to `data/store.h` (append
+only; the maintainer approved this contract change on the PR, 2026-12-02).
+The hidden `leaderboards.imported` setting remembers whose data came in. Settings headings take a
+button through one call (`SettingsScreen::set_heading_button`), which HUD's "Edit layout" now uses
+too. `ui_sandbox --cm imported` shows the browser filled only by an import. docs/contracts.md and
+the guide's challenge mode, settings and timer pages say so.
+
+### 2026-12-02 · maintainer · A modpack change applied in a map restarts the level
+**Decision:** some modpack changes only fully show once the map loads again, so whenever a change
+applies while a map is loaded (Reload, the folder watch, switching a modpack on or off), the client
+restarts the level itself, once per change. A challenge mode chamber restarts through the Restart
+key's path, so a run's attempt ends as a reset; other maps use the restart the game itself offers.
+Nothing restarts in the menu.
+**Means:** [#503](https://github.com/aIIison/client/issues/503): `modpacks/level_reload.h` picks
+the restart per mode (the Restart key in a chamber, `restart_level` in single player,
+`mp_restart_level` for a coop host, none for a coop guest), the Modpacks page's "What Reload does"
+and the guide's modpacks section say so, and `tests/game/modpacks.ps1` checks the restart.
+
 ### 2026-12-02 · maintainer · The UI styles any HUD element (contract #512 approved)
 **Decision:** the maintainer approved adding `set_hud_element_style` to `ui/ui.h`, appended next to
 the anchor call. The UI scales an element about its anchor point, multiplies its opacity into the
