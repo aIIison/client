@@ -15,6 +15,7 @@ in the files named in each section.
 | SQLite | 3.54.1 | `third_party/sqlite/` | Public domain |
 | DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
 | DXVK (binary, Windows) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/` | zlib |
+| DXVK-native (binary, Linux) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/`, its SONAME altered | zlib |
 | Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | portal2-mtriggers (data) | commit `a3c5992` | `src/features/triggers/base/` | Unlicense (public domain) |
@@ -153,6 +154,29 @@ when `scripts/install.ps1` or `scripts/package.ps1` runs.
   `third_party/dxvk_native_headers/LICENSE` (SHA-256
   `a5cb1a6ded7d2d7e92d550ba28edd21be2d1d4044662b399887351023e30ce64`). The zlib license is
   compatible with GPL-3.0 and only asks that the notice stay with the binary.
+
+## DXVK-native 3.0.2 (binary, Linux)
+
+The same *Newer DXVK* setting on Linux (#389): the same release's DXVK-native build, loaded by
+the client from its own folder instead of the game's `bin/linux32/libdxvk_d3d9.so`, which is
+never replaced. Like the Windows DLL it isn't in the repository: `scripts/lib/dxvk.ps1`
+downloads it when `scripts/install.ps1` or `scripts/package.ps1` runs on Linux.
+
+- **Source:** https://github.com/doitsujin/dxvk/releases/download/v3.0.2/dxvk-native-3.0.2-steamrt-sniper.tar.gz,
+  the official release asset built by DXVK's project from the `v3.0.2` tag for the Steam Runtime
+  (sniper)
+- **SHA-256 of the archive:** `4a11ccf93b2d325f44d710ae86eb630721d3c232a3c333e76581adc4913112d3`
+- **SHA-256 of `usr/lib32/libdxvk_d3d9.so.0.30002`:** `1d6e2ad75e8af66a4292d04555e9dba8ae3bc3b50b78f564c1ff42b617e0ab8d`
+- **Verified:** GitHub publishes the release asset's digest, and it is the archive hash above.
+  The script refuses an archive or library whose hash differs from the two above.
+- **Shipped:** the archive's `usr/lib32/libdxvk_d3d9.so.0.30002` as `dxvk/libdxvk_d3d9.so`,
+  with DXVK's license as `dxvk/LICENSE.txt`. Nothing else from the archive.
+- **Altered:** one string. The library's SONAME, `libdxvk_d3d9.so.0` in its dynamic string
+  table, is rewritten in place to `libdxvk_d3d9.so` and padded with NULs, so that the dynamic
+  loader gives the game's `shaderapivk.so` this copy (docs/re/renderer.md, "The bundled
+  DXVK-native"). Nothing else changes. The zlib license allows altered copies when they are
+  marked as such, which this entry does.
+- **License:** zlib/libpng license, the same `LICENSE` as the Windows build above.
 
 ## Inter 4.1 (font)
 

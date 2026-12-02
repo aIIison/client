@@ -176,7 +176,34 @@ the core loads the copy while `p2sr.exe` starts it, before `launcher.dll`.
   With it off, the only one is `bin\DXVK_D3D9.DLL`, loaded by the engine. The 202 files in `bin\`
   hashed the same before and after. (On that machine `bin\dxvk_d3d9.dll` was already p2boost's
   3.0.2, see the table above, so the paths and not the version tell the runs apart.)
-- **Confidence:** observed. **Status:** verified (Windows, in the game). Linux: #389.
+- **Confidence:** observed. **Status:** verified (Windows, in the game). Linux: below.
+
+### The bundled DXVK-native (Linux, #389)
+
+The same idea on Linux. `shaderapivk.so` names `libdxvk_d3d9.so` in `DT_NEEDED`, and glibc's
+loader gives a needed name an object that is already loaded when the name is that object's
+SONAME. The core loads `<client>/dxvk/libdxvk_d3d9.so` by full path while the boot binary starts
+the game, before `launcher.so`, so `bin/linux32/libdxvk_d3d9.so` is never loaded.
+
+- **The SONAME.** The game's own library's SONAME is `libdxvk_d3d9.so` (`readelf -d`). The
+  release's 3.0.2 build says `libdxvk_d3d9.so.0`, which the loader wouldn't match: the game would
+  load its own beside ours. `scripts/lib/dxvk.ps1` rewrites the one `\0libdxvk_d3d9.so.0\0` in
+  the dynamic string table to `\0libdxvk_d3d9.so\0\0\0`, so nothing moves
+  (THIRD_PARTY_NOTICES.md lists it as altered).
+- **The window system.** The game's 2.0 build needs `libSDL2-2.0.so.0` and uses SDL2 by itself
+  (its log says `SDL2 WSI`). 3.0.2 needs no SDL and picks a window system at run time from
+  `DXVK_WSI_DRIVER`: without it the library threw `dxvk::DxvkError`, uncaught, right after
+  `DXVK: v3.0.2`, and the game ended. The core sets `DXVK_WSI_DRIVER=SDL2` before it loads the
+  copy, unless whoever started the game set it (`os::dxvk_environment_name`, through
+  `os::set_environment_default`); the log then says `Platform WSI` and the game renders.
+- **Evidence:** a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound,
+  2026-12-02), loading `sp_a1_intro1`.
+  - With `dxvk/libdxvk_d3d9.so` in the client folder, the game's output says `DXVK: v3.0.2`,
+    and `p2sr_status` shows `newer_dxvk 1 active`.
+  - Without it, the output says `DXVK: v2.0` and `SDL2 WSI` (the game's own), and `p2sr_status`
+    shows the row off with "`dxvk/libdxvk_d3d9.so` is missing from the client folder".
+  - The files in `bin/linux32` hashed the same before and after both runs.
+- **Confidence:** observed. **Status:** verified (Linux, in the game, software-rendered).
 
 ---
 

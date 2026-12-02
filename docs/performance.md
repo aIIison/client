@@ -160,8 +160,15 @@ refuses it, the game loads its own DXVK as usual and `p2sr_status` says why
 under `issues:`. A game that doesn't end up on the `-vulkan` renderer (the boot
 step always adds `-vulkan`, but `-noshaderapi` or gamepad UI mode with `-dx9`
 win) never loads shaderapivk, so neither DXVK runs, and the render hook's own
-line in `p2sr_status` says so. Windows only for now; Linux needs a DXVK-native
-build (#389).
+line in `p2sr_status` says so.
+
+On Linux (#389) the same release's DXVK-native `libdxvk_d3d9.so` ships as
+`dxvk/libdxvk_d3d9.so`, with its SONAME set to the game's `libdxvk_d3d9.so` so
+the dynamic loader gives `shaderapivk.so` the copy already loaded, and the core
+sets `DXVK_WSI_DRIVER=SDL2` for it unless the player set it
+([re/renderer.md](re/renderer.md#the-bundled-dxvk-native-linux-389)). p2boost
+measured the Windows build only; the Linux one is checked to render, not
+measured.
 
 **Result (p2boost's measurement).** Split-screen lobby: 2.03x frame rate
 (3.94 → 1.94 ms mean) with GPU busy time unchanged, so the whole saving is CPU
