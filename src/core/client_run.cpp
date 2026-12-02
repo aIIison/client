@@ -249,6 +249,11 @@ namespace p2sr {
 		                                 this };
 		boards_sources.m_store       = &m_store;
 		boards_sources.m_user_data   = m_user_data.c_str( );
+		// the first start imports the player's data once the game told their
+		// Steam ID (#523), with a toast when it starts and ends.
+		boards_sources.m_toast         = member_callback< &Client::m_ui, &Ui::toast >;
+		boards_sources.m_toast_context = this;
+		boards_sources.m_first_import  = true;
 		require( feature_t::leaderboards, m_leaderboard.install( m_config, m_store, m_user_data.c_str( ) ) && m_boards.install( boards_sources ),
 		         "leaderboards unavailable: the board worker couldn't start or no room for its frame listener" );
 		// "you" on the boards is the Steam ID the game runs as: the signed-in

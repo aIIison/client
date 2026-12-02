@@ -68,10 +68,13 @@ namespace p2sr::settings {
 		void         set_subsection( ui_model_t model, std::int32_t subsection );
 		std::int32_t subsection( ui_model_t model ) noexcept;
 
-		// the "Edit layout" button on the HUD section's heading: open runs the
-		// HUD layout editor (#189). null takes the button away.
+		// a button on the heading of the section with this label: "Edit
+		// layout" on HUD opens the HUD layout editor (#189), "Import my
+		// times" on Leaderboards imports the player's data from the boards
+		// again (#523). null open takes the button away. false for a full
+		// table.
 		using open_fn_t = bool ( * )( void* context );
-		void set_hud_layout( open_fn_t open, void* context );
+		bool set_heading_button( const char* section, const char* label, open_fn_t open, void* context );
 
 		// show the section with this label in the list; false when none has it.
 		bool select_section( const char* label );
@@ -119,10 +122,14 @@ namespace p2sr::settings {
 		std::int32_t m_section{ };
 		bool         m_capturing{ };
 		char         m_query[ 64 ]{ };
-		bool         m_has_hud_layout{ };
 
-		open_fn_t m_hud_layout{ };
-		void*     m_hud_layout_context{ };
+		// what each heading's button runs, by the section's label.
+		struct heading_action_t {
+			char      m_section[ 48 ];
+			open_fn_t m_open;
+			void*     m_context;
+		};
+		std::array< heading_action_t, SettingsModel::max_heading_buttons > m_heading_actions{ };
 
 		// one model showing the navigation, with the sub-section it shows. a
 		// slot keeps its place while bound, since the UI holds pointers to its

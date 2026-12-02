@@ -6,6 +6,7 @@
 #include "ticks.h"
 #include "timer/timer.h"
 
+#include <chrono>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -61,6 +62,19 @@ namespace p2sr::boards {
 			}
 			if( m_steam_id_setting != invalid_setting && profile_text( config->text( m_steam_id_setting ) ) )
 				copy_text( m_profile, config->text( m_steam_id_setting ) );
+
+			m_imported_setting = config->find( imported_setting );
+			if( m_imported_setting == invalid_setting ) {
+				setting_info_t info{ };
+				info.m_name         = imported_setting;
+				info.m_owner        = "client";
+				info.m_section      = "Leaderboards";
+				info.m_label        = "Imported Steam ID";
+				info.m_description  = "The account whose times, golds and PB history were imported from the boards.";
+				info.m_type         = setting_type_t::text;
+				info.m_default_text = "";
+				m_imported_setting  = config->add( info );
+			}
 		}
 
 		// board runs' demos are read on a worker that starts with the first.
@@ -81,6 +95,7 @@ namespace p2sr::boards {
 	void Boards::remove( ) {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+		cancel_import( );
 		cancel_download( );
 		if( Leaderboard* source = m_sources.m_leaderboard ) {
 			for( const map_board_t& board : m_boards ) {
@@ -103,6 +118,7 @@ namespace p2sr::boards {
 		m_pending          = 0;
 		m_installed        = false;
 		m_steam_id_setting = invalid_setting;
+		m_imported_setting = invalid_setting;
 		m_profile[ 0 ]     = '\0';
 		m_sources          = { };
 	}
@@ -113,6 +129,7 @@ namespace p2sr::boards {
 
 		m_enabled = enabled;
 		if( !enabled ) {
+			cancel_import( );
 			cancel_download( );
 			// board runs' splits and demos too; they are asked for again when wanted.
 			cancel_runs( );
@@ -123,19 +140,100 @@ namespace p2sr::boards {
 	}
 
 	void Boards::set_steam_id( std::uint64_t steam_id ) {
-		char text[ leaderboard::max_profile ];
-		std::snprintf( text, sizeof( text ), "%" PRIu64, steam_id );
-		if( steam_id == 0 || std::strcmp( text, m_profile ) == 0 )
+		if( steam_id == 0 )
 			return;
 
-		copy_text( m_profile, text );
-		forget_player( );
-		ask_scores( );
-		++m_revision;
-		if( Config* config = m_sources.m_config ) {
-			if( m_steam_id_setting != invalid_setting && config->set_text( m_steam_id_setting, text ) )
-				config->save( );
+		char text[ leaderboard::max_profile ];
+		std::snprintf( text, sizeof( text ), "%" PRIu64, steam_id );
+		if( std::strcmp( text, m_profile ) != 0 ) {
+			// another player's import stops; theirs starts below.
+			cancel_import( );
+			copy_text( m_profile, text );
+			forget_player( );
+			ask_scores( );
+			++m_revision;
+			if( Config* config = m_sources.m_config ) {
+				if( m_steam_id_setting != invalid_setting && config->set_text( m_steam_id_setting, text ) )
+					config->save( );
+			}
 		}
+
+		first_import( );
+	}
+
+	// once the game told who the player is (#495), their data is imported
+	// unless it was for this Steam ID already, or one runs.
+	void Boards::first_import( ) {
+		Config* config = m_sources.m_config;
+		if( !m_sources.m_first_import || m_import.running( ) || !config || m_imported_setting == invalid_setting || std::strcmp( config->text( m_imported_setting ), m_profile ) == 0 )
+			return;
+
+		start_import( );
+	}
+
+	bool Boards::start_import( ) {
+		Store* store = m_sources.m_store;
+		if( !m_installed || !m_enabled || !m_sources.m_leaderboard || !store || !store->opened( ) || !m_profile[ 0 ] )
+			return false;
+
+		cancel_import( );
+		m_import.start( m_profile, m_sources.m_user_data, m_sources.m_import_interval_ms > 0 ? m_sources.m_import_interval_ms : BoardImport::request_interval_ms );
+		toast( "Importing your times from the boards", toast_t::info );
+		++m_revision;
+		return true;
+	}
+
+	bool Boards::import_again( ) {
+		if( m_import.running( ) ) {
+			char text[ 96 ];
+			if( m_import.chamber_count( ) > 0 )
+				std::snprintf( text, sizeof( text ), "Importing your times from the boards: %u / %u chambers", static_cast< unsigned >( m_import.chambers_done( ) ),
+				               static_cast< unsigned >( m_import.chamber_count( ) ) );
+			else
+				copy_text( text, "Importing your times from the boards" );
+			toast( text, toast_t::info );
+			return true;
+		}
+
+		if( start_import( ) )
+			return true;
+
+		if( !m_enabled || !m_installed || !m_sources.m_leaderboard )
+			toast( "Switch the leaderboards on to import your times", toast_t::warning );
+		else if( !m_profile[ 0 ] )
+			toast( "Your times can be imported once the game knows your Steam ID", toast_t::warning );
+		else
+			toast( "Your times can't be imported: the run history isn't available", toast_t::warning );
+		return false;
+	}
+
+	void Boards::cancel_import( ) {
+		if( m_import.running( ) )
+			++m_revision;
+		m_import.cancel( m_sources.m_leaderboard );
+	}
+
+	// done: remembered for this Steam ID, so the next start doesn't import
+	// again. failed: nothing was written, and the next start tries again.
+	void Boards::finish_import( import_state_t state ) {
+		++m_revision;
+		if( state == import_state_t::failed ) {
+			toast( "Your times couldn't be imported: the boards can't be reached. The next start tries again", toast_t::warning );
+			return;
+		}
+
+		Config* config = m_sources.m_config;
+		if( config && m_imported_setting != invalid_setting && config->set_text( m_imported_setting, m_import.profile( ) ) )
+			config->save( );
+
+		char text[ 128 ];
+		format_import_summary( m_import.pb_count( ), m_import.gold_count( ), m_import.history_count( ), text, sizeof( text ) );
+		toast( text, toast_t::success );
+	}
+
+	void Boards::toast( const char* text, toast_t kind ) const {
+		if( m_sources.m_toast )
+			m_sources.m_toast( m_sources.m_toast_context, text, kind );
 	}
 
 	Boards::map_board_t* Boards::find_board( const char* map ) noexcept {
@@ -473,7 +571,7 @@ namespace p2sr::boards {
 	void Boards::poll( ) {
 		Leaderboard* source   = m_sources.m_leaderboard;
 		const bool   runs_out = m_compare_fetch.m_request != invalid_board_request || m_own_fetch.m_request != invalid_board_request || m_ghost_demo != invalid_board_request;
-		if( !source || ( m_pending == 0 && !downloading( ) && !runs_out && m_reader.pending( ) == 0 ) )
+		if( !source || ( m_pending == 0 && !downloading( ) && !runs_out && m_reader.pending( ) == 0 && !m_import.running( ) ) )
 			return;
 
 		// a board run's splits the worker worked out.
@@ -483,6 +581,10 @@ namespace p2sr::boards {
 
 		board_result_t result;
 		while( source->take_result( result ) ) {
+			if( m_import.owns( result.m_id ) ) {
+				m_import.take( result );
+				continue;
+			}
 			if( result.m_request == board_request_t::demo ) {
 				if( result.m_id == m_download )
 					finish_download( result );
@@ -511,6 +613,14 @@ namespace p2sr::boards {
 				continue;
 			}
 			take( result );
+		}
+
+		// the import's next request, once its interval passed; its end.
+		if( m_import.running( ) && m_sources.m_store ) {
+			const std::int64_t   now_ms = std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
+			const import_state_t state  = m_import.step( *source, *m_sources.m_store, now_ms );
+			if( state != import_state_t::running )
+				finish_import( state );
 		}
 
 		// the bar moves in whole percents.

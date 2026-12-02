@@ -36,6 +36,7 @@ namespace p2sr::settings {
 		char         m_description[ 192 ];
 		char         m_value[ 64 ];  // the value as text (text, key, numbers; a choice's label)
 		char         m_note[ 160 ];  // conflict, range or row state note
+		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
 	};
 
 	// one entry under the settings list's page in the navigation: a section
@@ -50,6 +51,7 @@ namespace p2sr::settings {
 		// generous: every client setting plus a few mods' worth.
 		static constexpr std::size_t max_rows{ 256 };
 		static constexpr std::size_t max_sections{ 32 };
+		static constexpr std::size_t max_heading_buttons{ 4 };
 
 		explicit SettingsModel( Config& config );
 
@@ -136,6 +138,11 @@ namespace p2sr::settings {
 		// whether the row state locks a setting.
 		bool locked( setting_id_t setting ) const;
 
+		// a button on the heading of the section with this label, which
+		// carries it as m_button; setting a section again replaces its
+		// label, an empty one takes the button away. false for a full table.
+		bool set_heading_button( const char* section, const char* label );
+
 		// a dotted name ("mods.<id>") belongs to a Settings page, which shows
 		// it itself (SettingsScreen::add_page), or to a tool such as the HUD
 		// layout editor (hud.<layout>.<id>); the list leaves it out, and a
@@ -171,5 +178,12 @@ namespace p2sr::settings {
 		setting_id_t                              m_capturing{ invalid_setting };
 		row_state_fn_t                            m_row_state{ };
 		void*                                     m_row_state_context{ };
+
+		// a section's label and its heading's button.
+		struct heading_button_t {
+			char m_section[ 48 ];
+			char m_label[ 32 ];
+		};
+		std::array< heading_button_t, max_heading_buttons > m_buttons{ };
 	};
 }
