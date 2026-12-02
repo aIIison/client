@@ -77,6 +77,7 @@ namespace p2sr::game {
 			// Windows, after GCC's destructor pair.
 			signatures.scoreboard_message_type         = 60;
 			signatures.model_info_get_model_index_slot = 3;
+			signatures.model_info_get_model_name_slot  = 4;
 
 			signatures.entity_class_name      = 0x68;
 			signatures.entity_flags           = 0xd4;
