@@ -219,8 +219,17 @@ to the worker never allocates. Times are game ticks; timestamps are UTC unix sec
   ignores them. `chamber( )` then gives the local PB (`m_local_pb_ticks`, the best finished
   run-mode attempt), the board PB (`m_board_pb_ticks`) and, in `m_pb_ticks`, the better of the
   two; it is true for a chamber with only a board time. A change bumps `revision( )`.
-  `pb_splits( )`, `gold_splits( )`, `recent_pbs( )` and `pb_history( )` stay local-only: the
-  boards have no splits.
+  `pb_splits( )` stays local-only: an imported board PB has no attempt behind it.
+- The player's own data imported from the boards (#523, appended):
+  `import_board( category, pbs, pb_count, history, history_count, golds, gold_count )` writes the
+  player's board PBs (`board_pb_t`), their PB history (`pb_t`, with the appended `m_board` set) and
+  the best segments of their board runs (`board_gold_t`: map and `split_t`) to disk, marked as from
+  the boards (schema 3: a `source` column on `pb_history` and `golds`, and a `board_pbs` table). It
+  replaces an earlier import's rows, so importing again never doubles one; a local gold as good or
+  better stays, and a later local run that beats an imported time wins as usual. The imported PB
+  counts in `chamber( )`'s `m_board_pb_ticks` like `set_board_pbs`' times; `pb_history( )` and
+  `recent_pbs( )` return the imported rows with `m_board` set, newest first by when they were set;
+  `gold_splits( )` includes the imported golds.
 - Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.

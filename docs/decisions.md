@@ -14,6 +14,24 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The first start brings the player's own data from the boards
+**Decision:** a player who already has board times shouldn't find an empty client. Once the game
+reports the Steam ID, the client reads, once and in the background, everything the boards know of
+that player that the client can use: the PB of every challenge mode chamber, each chamber's PB
+history, and golds from the segments of their board runs. Nothing is made up and nothing is ever
+sent to the boards. Imported rows stay marked as coming from the boards, a faster local run still
+wins, the reads are spaced out and can be stopped, a small toast reports progress, and Settings
+has a button to import again. Nothing runs per frame while no import does.
+**Means:** [#523](https://github.com/aIIison/client/issues/523): `features/boards/board_import.*`
+(one request at a time, 250 ms apart, written in one store write when every answer is in, so a
+failed or cancelled import changes nothing); store schema 3 adds a `source` column to `pb_history`
+and `golds` and a `board_pbs` table, and `Store::import_board` is appended to `data/store.h` (the
+maintainer's issue scoped the store's import path, standing in for a `contract` issue; append only).
+The hidden `leaderboards.imported` setting remembers whose data came in. Settings headings take a
+button through one call (`SettingsScreen::set_heading_button`), which HUD's "Edit layout" now uses
+too. `ui_sandbox --cm imported` shows the browser filled only by an import. docs/contracts.md and
+the guide's challenge mode, settings and timer pages say so.
+
 ### 2026-12-02 · maintainer · The boards know the player from the main menu on
 **Decision:** the client reads the player's Steam ID from the Steam API when the game starts,
 instead of waiting for the first map, so the boards' profile is set in the main menu. The local

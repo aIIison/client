@@ -649,7 +649,7 @@ namespace p2sr::tests {
 			import_data_t data{ };
 			data.m_pbs[ 0 ] = { "sp_a2_column_blocker", 500, 3000 };
 			data.m_pbs[ 1 ] = { "sp_a1_intro1", 800, 2500 };
-			const char* const maps[]{ "sp_a2_column_blocker", "sp_a2_column_blocker", "sp_a1_intro1" };
+			const char* const  maps[]{ "sp_a2_column_blocker", "sp_a2_column_blocker", "sp_a1_intro1" };
 			const std::int32_t ticks[]{ 500, 520, 800 };
 			const std::int32_t previous[]{ 520, no_time, no_time };
 			const std::int64_t set_at[]{ 3000, 2000, 2500 };

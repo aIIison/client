@@ -1319,12 +1319,12 @@ namespace p2sr::tests {
 		}
 
 		struct import_rig_t {
-			TempFolder                                        m_folder{ "board_import" };
-			Store                                             m_store;
-			Config                                            m_config;
-			import_network_t                                  m_network;
-			Leaderboard                                       m_leaderboard;
-			boards::Boards                                    m_boards;
+			TempFolder                                       m_folder{ "board_import" };
+			Store                                            m_store;
+			Config                                           m_config;
+			import_network_t                                 m_network;
+			Leaderboard                                      m_leaderboard;
+			boards::Boards                                   m_boards;
 			std::vector< std::pair< std::string, toast_t > > m_toasts;
 
 			~import_rig_t( ) {
@@ -1349,12 +1349,12 @@ namespace p2sr::tests {
 					return false;
 
 				boards::boards_sources_t sources{ };
-				sources.m_leaderboard        = &m_leaderboard;
-				sources.m_config             = &m_config;
-				sources.m_clock              = &board_clock_plain;
-				sources.m_store              = &m_store;
-				sources.m_user_data          = m_folder.path( );
-				sources.m_toast              = []( void* context, const char* text, toast_t kind ) {
+				sources.m_leaderboard = &m_leaderboard;
+				sources.m_config      = &m_config;
+				sources.m_clock       = &board_clock_plain;
+				sources.m_store       = &m_store;
+				sources.m_user_data   = m_folder.path( );
+				sources.m_toast       = []( void* context, const char* text, toast_t kind ) {
                     static_cast< import_rig_t* >( context )->m_toasts.emplace_back( text, kind );
 				};
 				sources.m_toast_context      = this;
@@ -1392,7 +1392,7 @@ namespace p2sr::tests {
 
 		// the changelog runs the boards count, as the import reads them.
 		std::size_t recorded_runs( const char* name ) {
-			const std::string                     body = fixture( name );
+			const std::string                    body = fixture( name );
 			std::vector< leaderboard::change_t > changes;
 			leaderboard::parse_changelog( body.data( ), body.size( ), changes );
 			return changes.size( );
@@ -1426,8 +1426,8 @@ namespace p2sr::tests {
 			const std::size_t turret_runs = recorded_runs( "changelog_sp_47756.json" );
 			const std::size_t coop_runs   = recorded_runs( "changelog_coop_52740.json" );
 			pb_t              history[ max_store_history ]{ };
-			const std::size_t turret      = rig.m_store.pb_history( "sp_a2_turret_intro", "cm", history, max_store_history );
-			const bool        histories   = turret_runs > 1 && turret == turret_runs && history[ 0 ].m_board && history[ 0 ].m_ticks == ticks_from_centiseconds( 1475, default_interval_per_tick ) &&
+			const std::size_t turret    = rig.m_store.pb_history( "sp_a2_turret_intro", "cm", history, max_store_history );
+			const bool        histories = turret_runs > 1 && turret == turret_runs && history[ 0 ].m_board && history[ 0 ].m_ticks == ticks_from_centiseconds( 1475, default_interval_per_tick ) &&
 			                       history[ 0 ].m_previous_ticks == history[ 1 ].m_ticks && history[ turret - 1 ].m_previous_ticks == no_time &&
 			                       rig.m_store.pb_history( "sp_a2_ricochet", "cm", history, max_store_history ) == 2 && history[ 1 ].m_ticks == ticks_from_centiseconds( 1702, default_interval_per_tick );
 

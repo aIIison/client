@@ -92,6 +92,7 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | **Leaderboards** | Shows the challenge mode boards and downloads runs to watch |
 | **Use the old boards when offline** | When the boards can't be reached, reads single player times and demos from board.portal2.sr instead |
 | **Demo cache size (MB)** | How much disk downloaded board demos may use (32 to 65536, 1024 by default). The least recently watched go first |
+| **Import my times** (button) | Reads your PBs, PB history and golds from the boards again, as the first start does (see [Challenge mode](challenge-mode.md#your-times-from-the-boards)). While an import runs, it says how far it got |
 
 ### Menu
 | Row | What it does |

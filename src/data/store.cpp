@@ -76,11 +76,11 @@ namespace p2sr {
 			attempt_t                               m_attempt;
 			std::array< split_t, max_store_splits > m_splits;
 			std::size_t                             m_split_count;
-			demo_t                                  m_demo;   // forget_demo uses m_file only
-			std::string                             m_owner;  // board key, mod id, or the imported category
-			std::string                             m_key;    // mod key
-			std::string                             m_value;  // board body, or mod value
-			bool                                    m_erase;  // mod value removed
+			demo_t                                  m_demo;    // forget_demo uses m_file only
+			std::string                             m_owner;   // board key, mod id, or the imported category
+			std::string                             m_key;     // mod key
+			std::string                             m_value;   // board body, or mod value
+			bool                                    m_erase;   // mod value removed
 			std::unique_ptr< import_t >             m_import;  // board_import only
 		};
 
@@ -92,8 +92,8 @@ namespace p2sr {
 			chamber_stats_t             m_stats;
 			std::vector< std::int32_t > m_history;  // finished run-mode times, oldest first
 			std::vector< split_t >      m_pb_splits;
-			std::vector< split_t >      m_golds;  // best segments, in split order
-			std::vector< pb_t >         m_pbs;    // this chamber's PBs, newest first
+			std::vector< split_t >      m_golds;                      // best segments, in split order
+			std::vector< pb_t >         m_pbs;                        // this chamber's PBs, newest first
 			std::int32_t                m_board_pb_ticks{ no_time };  // the imported board PB (#523)
 		};
 
