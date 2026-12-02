@@ -1,0 +1,47 @@
+# Checks that updating the client with scripts/install.ps1 keeps a player's own
+# mods and triggers (#509): installs a fake package over a folder that holds
+# them and looks for them afterwards, and that the client's own entries were
+# replaced. Everything happens in a temp folder; nothing real is touched.
+# Works in Windows PowerShell 5.1 and PowerShell 7.
+$ErrorActionPreference = 'Stop'
+$installer = Join-Path $PSScriptRoot 'install.ps1'
+$linux = [bool](Get-Variable IsLinux -ValueOnly -ErrorAction SilentlyContinue)
+$boot = if ($linux) { 'p2sr' } else { 'p2sr.exe' }
+$core = if ($linux) { 'p2sr_core.so' } else { 'p2sr_core.dll' }
+
+$root = Join-Path ([IO.Path]::GetTempPath()) ("p2sr_install_test_" + [guid]::NewGuid().ToString('N'))
+try {
+    # a package: the binaries, ui/, and one client mod and trigger set.
+    $package = Join-Path $root 'package'
+    foreach ($dir in 'ui', 'dxvk', 'saves', 'mods/client_mod', 'triggers') { New-Item -ItemType Directory -Force (Join-Path $package $dir) | Out-Null }
+    foreach ($file in $boot, $core, 'ui/page.html', 'dxvk/d.txt', 'saves/s.txt', 'mods/client_mod/mod.txt', 'triggers/client_set.txt') {
+        Set-Content -LiteralPath (Join-Path $package $file) -Value 'new'
+    }
+
+    # an older install with the player's own mod and trigger file next to the
+    # client's, a setting, and a client file the package replaces.
+    $client = Join-Path $root 'client'
+    foreach ($dir in 'ui', 'mods/player_mod', 'mods/client_mod', 'triggers') { New-Item -ItemType Directory -Force (Join-Path $client $dir) | Out-Null }
+    Set-Content -LiteralPath (Join-Path $client 'mods/player_mod/mod.txt') -Value 'mine'
+    Set-Content -LiteralPath (Join-Path $client 'mods/client_mod/old.txt') -Value 'old'
+    Set-Content -LiteralPath (Join-Path $client 'triggers/player_set.txt') -Value 'mine'
+    Set-Content -LiteralPath (Join-Path $client 'settings.cfg') -Value 'mine'
+    Set-Content -LiteralPath (Join-Path $client 'ui/stale.html') -Value 'old'
+
+    & $installer -Destination $client -BuildDirectory $package -NoShortcuts -KeepPlayerFiles | Out-Null
+
+    $failures = @()
+    foreach ($file in 'mods/player_mod/mod.txt', 'triggers/player_set.txt', 'settings.cfg') {
+        if (-not (Test-Path -LiteralPath (Join-Path $client $file))) { $failures += "the player's $file was removed" }
+    }
+    foreach ($file in 'mods/client_mod/mod.txt', 'triggers/client_set.txt', 'ui/page.html', $boot) {
+        if (-not (Test-Path -LiteralPath (Join-Path $client $file))) { $failures += "$file was not installed" }
+    }
+    foreach ($file in 'mods/client_mod/old.txt', 'ui/stale.html') {
+        if (Test-Path -LiteralPath (Join-Path $client $file)) { $failures += "the old $file was left behind" }
+    }
+    if ($failures) { throw ($failures -join "`n") }
+    Write-Host 'install keeps the player''s mods, triggers and settings: ok'
+} finally {
+    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+}
