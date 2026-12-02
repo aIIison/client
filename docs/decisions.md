@@ -27,6 +27,15 @@ included, and the client's documents stop binding those three themselves. The mo
 longer scale it themselves, and `screens/hud/*.rml` keep only their own options. The player
 guide's HUD page no longer says the fullgame timer and mods' elements lack the options.
 
+### 2026-12-02 · maintainer · The boards know the player from the main menu on
+**Decision:** the client reads the player's Steam ID from the Steam API when the game starts,
+instead of waiting for the first map, so the boards' profile is set in the main menu. The local
+player's info stays the fallback, and a missing Steam API never crashes the game.
+**Means:** [#495](https://github.com/aIIison/client/issues/495): `src/engine/steam_user.*` calls
+steam_api's flat exports `SteamAPI_SteamUser_v021` and `SteamAPI_ISteamUser_GetSteamID` (the
+shipped `steam_api.dll` has no plain `SteamUser` export; the flat getter also sidesteps the
+compilers' different `CSteamID` return conventions). `docs/re/steam_user.md` has the evidence.
+
 ### 2026-12-02 · maintainer · Every HUD element is customizable in the HUD editor
 **Decision:** the HUD editor sets more than where an element sits and whether it shows. Every
 element has a size, an opacity and a background switch, and each element declares a short list of

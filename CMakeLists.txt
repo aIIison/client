@@ -216,6 +216,13 @@ if(MSVC)
 endif()
 add_test(NAME p2sr_tests COMMAND p2sr_tests)
 
+# updating with scripts/install.ps1 keeps a player's own mods and triggers (#509).
+find_program(P2SR_POWERSHELL NAMES pwsh powershell)
+if(P2SR_POWERSHELL)
+  add_test(NAME install_script
+    COMMAND ${P2SR_POWERSHELL} -NoProfile -File ${CMAKE_SOURCE_DIR}/scripts/test_install.ps1)
+endif()
+
 # the native mod the mod loader's tests load (examples/mods/test_mod, task 2.9).
 add_library(test_mod MODULE examples/mods/test_mod/test_mod.c)
 set_target_properties(test_mod PROPERTIES PREFIX "" C_STANDARD 99 C_STANDARD_REQUIRED ON)

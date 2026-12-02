@@ -18,6 +18,7 @@
 #include "map_entities.h"
 #include "mod_console.h"
 #include "save_redirect.h"
+#include "steam_user.h"
 #include "text.h"
 #include "world_draw.h"
 #include "world_view.h"
@@ -683,6 +684,104 @@ namespace p2sr::tests {
 
 			os::free_pages( page, size );
 			return passed;
+		}
+
+		// GetSteamID's CSteamID as the boards know it (#495): an individual
+		// account in the public universe gives the same id as the local
+		// player's info; anything else is 0.
+		bool test_steam_id_conversion( ) {
+			const std::uint32_t account = 12345678;
+			std::uint8_t        info[ player_info_size ]{ };
+			std::memcpy( info + player_info_friends_id, &account, sizeof( account ) );
+			// universe 1, individual (type 1), desktop instance 1.
+			const std::uint64_t desktop = 0x0110000100000000ull | account;
+			if( individual_steam_id( desktop ) != 76561197972611406ull || individual_steam_id( desktop ) != steam_id_from_player_info( info ) )
+				return false;
+			// another instance is the same account.
+			if( individual_steam_id( 0x0110000000000000ull | account ) != 76561197972611406ull )
+				return false;
+			const std::uint64_t anonymous_server = 0x0140000000000000ull | account;  // type 4
+			const std::uint64_t beta_universe    = 0x0210000100000000ull | account;  // universe 2
+			return individual_steam_id( 0 ) == 0 && individual_steam_id( 0x0110000100000000ull ) == 0 && individual_steam_id( anonymous_server ) == 0 &&
+			       individual_steam_id( beta_universe ) == 0;
+		}
+
+		// the Steam API first, the local player's info only when Steam has no
+		// answer: before Steam is initialised, without the exports, or for an
+		// id that isn't an individual account. nothing is called through a
+		// null pointer on the way.
+		namespace steam_fakes {
+			int           users_given{ };
+			int           ids_asked{ };
+			int           fallbacks{ };
+			void*         user{ };
+			std::uint64_t raw_id{ };
+
+			void* P2SR_CDECL steam_user( ) {
+				++users_given;
+				return user;
+			}
+
+			std::uint64_t P2SR_CDECL steam_id( void* asked ) {
+				++ids_asked;
+				return asked == user ? raw_id : 0;
+			}
+
+			std::uint64_t player_info( const void* context ) {
+				++fallbacks;
+				return *static_cast< const std::uint64_t* >( context );
+			}
+
+			void reset( void* new_user, std::uint64_t new_raw_id ) {
+				users_given = ids_asked = fallbacks = 0;
+				user                                = new_user;
+				raw_id                              = new_raw_id;
+			}
+		}
+
+		bool test_steam_id_fallback( ) {
+			namespace fake                      = steam_fakes;
+			const std::uint64_t from_map        = 76561197960265729ull;
+			const std::uint64_t signed_in       = 0x0110000100000000ull | 12345678u;
+			const std::uint64_t from_steam      = 76561197972611406ull;
+			int                 steam_interface = 0;
+
+			// no exports (the module isn't there): the player's info, and Steam is never called.
+			SteamUser missing;
+			fake::reset( &steam_interface, signed_in );
+			if( missing.connect( "p2sr_no_such_steam_api.dll" ) || missing.connected( ) || missing.steam_id_or( &fake::player_info, &from_map ) != from_map ||
+			    fake::users_given != 0 || fake::fallbacks != 1 )
+				return false;
+			// no fallback either: 0.
+			if( missing.steam_id_or( nullptr, nullptr ) != 0 )
+				return false;
+
+			// before the game initialised Steam: no interface yet, the player's info answers.
+			SteamUser user;
+			user.connect( &fake::steam_user, &fake::steam_id );
+			fake::reset( nullptr, signed_in );
+			if( user.steam_id( ) != 0 || user.steam_id_or( &fake::player_info, &from_map ) != from_map || fake::ids_asked != 0 || fake::fallbacks != 1 )
+				return false;
+
+			// Steam is up: its account wins and the player's info isn't asked.
+			fake::reset( &steam_interface, signed_in );
+			if( user.steam_id_or( &fake::player_info, &from_map ) != from_steam || fake::fallbacks != 0 || fake::ids_asked != 1 )
+				return false;
+			// remembered: Steam isn't asked again.
+			if( user.steam_id( ) != from_steam || fake::users_given != 1 || fake::ids_asked != 1 )
+				return false;
+
+			// an id that isn't an individual account counts as no answer.
+			SteamUser odd;
+			odd.connect( &fake::steam_user, &fake::steam_id );
+			fake::reset( &steam_interface, 0x0140000000000000ull | 12345678u );
+			if( odd.steam_id_or( &fake::player_info, &from_map ) != from_map || fake::fallbacks != 1 )
+				return false;
+
+			// disconnected: back to the fallback alone.
+			user.disconnect( );
+			fake::reset( &steam_interface, signed_in );
+			return !user.connected( ) && user.steam_id_or( &fake::player_info, &from_map ) == from_map && fake::users_given == 0;
 		}
 
 		// the Steam ID from player_info_t's account id, and the playdemo line
@@ -1514,6 +1613,8 @@ namespace p2sr::tests {
 		    { "challenge_start", test_challenge_start },
 		    { "detour", test_detour },
 		    { "player_info_and_demos", test_player_info_and_demos },
+		    { "steam_id_conversion", test_steam_id_conversion },
+		    { "steam_id_fallback", test_steam_id_fallback },
 		    { "mod_console", test_mod_console },
 		    { "command_wrap_missing", test_command_wrap_missing },
 		    { "world_view", test_world_view },
