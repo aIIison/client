@@ -18,11 +18,13 @@ namespace p2sr {
 		class IVEngineClient;
 	}
 
-	// what the demo start fix (#545, features/demos/demo_start.h) needs from
-	// the engine's demo player (docs/re/demo_playback.md, "Starting a demo
-	// aligned"): the playing demo's own tick, whether it is skipping to a
-	// tick (demo_gototick), and a hold on the console commands the demo
-	// carries. the engine bridge owns it; game thread only.
+	// what the demo start fix (#545, features/demos/demo_start.h) and the
+	// demo command block (#548, features/demos/demo_commands.h) need from the
+	// engine's demo player (docs/re/demo_playback.md, "Starting a demo
+	// aligned" and "Blocking a demo's commands"): the playing demo's own
+	// tick, whether it is skipping to a tick (demo_gototick), and a filter on
+	// the console commands the demo carries. the engine bridge owns it; game
+	// thread only.
 	class DemoPlayer {
 	public:
 		DemoPlayer( ) = default;
@@ -53,17 +55,28 @@ namespace p2sr {
 			m_blocked.store( blocked, std::memory_order_relaxed );
 		}
 
+		// the line to run in place of each console command the demo carries
+		// while none are held: the line itself, "" or a line of the filter's
+		// own that lives until its next call. null for none.
+		using command_filter_fn_t = const char* (*)( void* context, const char* line ) noexcept;
+		static void set_command_filter( command_filter_fn_t filter, void* context ) noexcept {
+			m_filter         = filter;
+			m_filter_context = context;
+		}
+
 	private:
 		using read_command_fn_t = const char*(P2SR_THISCALL*)( void* self );
 
-		// CDemoFile::ReadConsoleCommand at the demo player's call: the
-		// command, or "" while blocked.
+		// CDemoFile::ReadConsoleCommand at the demo player's call: "" while
+		// held, else the command as the filter leaves it.
 		static const char* P2SR_THISCALL_HOOK ReadConsoleCommand( void* self P2SR_EDX );
 
 		static DemoPlayer* m_instance;
 		// it outlives remove( ): a later patch on top of ours keeps calling it.
 		static std::atomic< read_command_fn_t > m_original;
 		static std::atomic_bool                 m_blocked;
+		static command_filter_fn_t              m_filter;
+		static void*                            m_filter_context;
 
 		sdk::IVEngineClient* m_engine_client{ };
 		void*                m_player{ };

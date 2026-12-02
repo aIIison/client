@@ -135,6 +135,12 @@ namespace p2sr {
 		demo_sources.m_context  = this;
 		demo_sources.m_counts   = member_callback< &Client::m_timer, &timer::Timer::counts >;
 		require( feature_t::auto_demos, m_demos.install( demo_sources ), "automatic demos unavailable: no demos folder" );
+		// the commands any demo carries pass the block (#548) on their way
+		// from the demo player to the console.
+		if( m_demo_commands.install( m_config ) )
+			DemoPlayer::set_command_filter( &demos::CommandBlock::filter_command, &m_demo_commands );
+		else
+			m_errors.emplace_back( "demo command block unavailable: the config refused its settings" );
 		// front-end trims; on an OS without their values the rows just stay
 		// unavailable in p2sr_status.
 		if( HideStockMenu::supported( ) )

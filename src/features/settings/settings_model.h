@@ -34,7 +34,7 @@ namespace p2sr::settings {
 		float        m_step;  // one press of - or +
 		char         m_label[ 64 ];
 		char         m_description[ 192 ];
-		char         m_value[ 64 ];   // the value as text (text, key, numbers; a choice's label)
+		char         m_value[ 512 ];  // the value as text (text, key, numbers; a choice's label); room for a list (#548)
 		char         m_note[ 160 ];   // conflict, range or row state note
 		char         m_button[ 32 ];  // a heading's button (set_heading_button); empty for none
 	};
