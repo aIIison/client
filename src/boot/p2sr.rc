@@ -1,3 +1,4 @@
 // the client's icon for p2sr.exe (Explorer, the taskbar before the game
-// window sets its own). res/p2sr.ico holds 16 to 256 px.
+// window sets its own). res/p2sr.ico holds 16 to 256 px
+// (scripts/make_icons.py).
 1 ICON "../../res/p2sr.ico"
