@@ -26,6 +26,9 @@
 #include "ugc_download_guard.h"
 #include "vgui_screen_cache.h"
 #include "vgui_screen_shadow_skip.h"
+#include "viewmodel_restore.h"
+#include "viewmodel_shadow.h"
+#include "viewmodel_sway.h"
 #include "xinput_throttle.h"
 
 #include <cstddef>
@@ -42,14 +45,15 @@ namespace p2sr {
 
 	// a row Fixes owns and Fixes::apply reads: every performance row, and
 	// hold_fov (#210), hold_viewmodel_fov (#248), hide_coop_score and
-	// hide_sar_chat (#335), ugc_download_guard (#193, #382) and
-	// stock_cm_timer (#492), fixes that aren't about performance, so
-	// p2sr_performance leaves them alone.
+	// hide_sar_chat (#335), ugc_download_guard (#193, #382),
+	// stock_cm_timer (#492) and the viewmodel rows (#546), fixes that
+	// aren't about performance, so p2sr_performance leaves them alone.
 	inline bool fixes_row( std::size_t index ) noexcept {
 		return performance_row( index ) || index == static_cast< std::size_t >( feature_t::hold_fov ) ||
 		       index == static_cast< std::size_t >( feature_t::hold_viewmodel_fov ) || index == static_cast< std::size_t >( feature_t::hide_coop_score ) ||
 		       index == static_cast< std::size_t >( feature_t::hide_sar_chat ) || index == static_cast< std::size_t >( feature_t::ugc_download_guard ) ||
-		       index == static_cast< std::size_t >( feature_t::stock_cm_timer );
+		       index == static_cast< std::size_t >( feature_t::stock_cm_timer ) || index == static_cast< std::size_t >( feature_t::no_weapon_sway ) ||
+		       index == static_cast< std::size_t >( feature_t::no_viewmodel_shadow ) || index == static_cast< std::size_t >( feature_t::fix_viewmodel );
 	}
 
 	// p2boost's performance fixes, owned together the way p2boost's Plugin
@@ -211,6 +215,11 @@ namespace p2sr {
 
 		// the game's challenge mode timer panel, hidden unless its row is on (#492).
 		StockCmTimer m_stock_cm_timer;
+
+		// the portal gun's sway, its shadows and its missing view model (#546).
+		ViewmodelSway    m_viewmodel_sway;
+		ViewmodelShadow  m_viewmodel_shadow;
+		ViewmodelRestore m_viewmodel_restore;
 
 		// the game's workshop downloads too big to read into memory (#193).
 		UgcDownloadGuard m_ugc_download_guard;

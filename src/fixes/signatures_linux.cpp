@@ -205,6 +205,10 @@ namespace p2sr::game {
 			// shadow_depth_fps install only with shadow_cache. vgui_screen_fps
 			// is unavailable on every OS for now; xinput_throttle doesn't apply
 			// (no XInput).
+			//
+			// no_weapon_sway, no_viewmodel_shadow and fix_viewmodel (#546)
+			// aren't found in client.so and server.so yet (#552); they stay
+			// unavailable.
 			return signatures;
 		}
 

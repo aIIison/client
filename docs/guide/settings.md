@@ -80,6 +80,18 @@ These work in Practice mode only. See [Practice mode](practice.md).
 | **Inputs: shortest press shown** | The least time, in milliseconds (0 to 1000, 100 by default), a press stays lit on the Inputs element |
 | **Edit layout** (button) | Opens the [HUD editor](hud.md) |
 
+### Portal gun
+Both rows are off by default. They only change how the gun looks to you, but verifiers haven't
+approved them yet, so while either is on the run badge says "fixes not verified".
+
+| Row | What it does |
+|---|---|
+| **No weapon sway** | The portal gun stays fixed in view instead of trailing behind as you turn |
+| **No shadows on the portal gun** | Projected lights and the shadows of things in front of you no longer fall on the gun |
+
+A missing portal gun needs no row: when a single player level starts (a map or a save loads) and
+your gun has gone missing, the client brings it back as the game itself would, every time.
+
 ### Demos
 | Row | What it does |
 |---|---|
