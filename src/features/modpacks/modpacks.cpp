@@ -125,8 +125,9 @@ namespace p2sr::modpacks {
 		m_plan.clear( );
 		m_changes = { };
 		m_sounds_pending.clear( );
-		m_plan_pending = false;
-		m_installed    = false;
+		m_plan_pending         = false;
+		m_level_reload_pending = false;
+		m_installed            = false;
 	}
 
 	std::string Modpacks::folder( ) const {
@@ -236,6 +237,8 @@ namespace p2sr::modpacks {
 		if( modpacks.m_plan_pending && !modpacks.m_scanning && modpacks.try_apply( *event.m_state ) )
 			modpacks.changed( );
 		if( !modpacks.m_sounds_pending.empty( ) && modpacks.try_drop_sounds( *event.m_state ) )
+			modpacks.changed( );
+		if( modpacks.m_level_reload_pending && modpacks.try_reload_level( *event.m_state ) )
 			modpacks.changed( );
 
 		if( !modpacks.busy( ) ) {
@@ -348,8 +351,10 @@ namespace p2sr::modpacks {
 			return false;
 		}
 
-		if( apply( *mounts ) )
-			reload_level( state );
+		if( apply( *mounts ) && level_reload( state ) != level_reload_t::none ) {
+			m_level_reload_pending = true;
+			m_level_reload_frames  = 0;
+		}
 		return true;
 	}
 
@@ -395,6 +400,20 @@ namespace p2sr::modpacks {
 		m_changes      = { };
 		m_quiet_reload = false;
 		return !nothing;
+	}
+
+	bool Modpacks::try_reload_level( const game_state_t& state ) {
+		// the map was left, or a load runs: nothing left to restart.
+		if( level_reload( state ) == level_reload_t::none ) {
+			m_level_reload_pending = false;
+			return false;
+		}
+		if( ++m_level_reload_frames < level_reload_frames )
+			return false;
+
+		m_level_reload_pending = false;
+		reload_level( state );
+		return true;
 	}
 
 	void Modpacks::reload_level( const game_state_t& state ) {
