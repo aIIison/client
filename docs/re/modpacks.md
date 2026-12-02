@@ -20,7 +20,13 @@ reload live, and what keeps a running map safe.
 | Windows | `bin/engine.dll` | `49ac3268cf27b7e8c7c5f00dea7a45d8e2fa113c913012f5144ef81db754f6df` | the model reload (`r_flushlod`, `CModelLoader`), the map load's model purge; how the sound system keeps a sound (#416); image base `0x10000000` |
 | Windows | `bin/datacache.dll` | `83b003117f814dc8d5c0b931be966c72c0eb18b3ae6b4445511cbacc3a6a3fc6` | `MDLCache004`: the model cache's flush flags; image base `0x10000000` |
 | Windows | `portal2/pak01_dir.vpk`, `portal2_dlc1/pak01_dir.vpk`, `portal2_dlc2/pak01_dir.vpk` | not pinned | read for their header only: VPK version 1 |
-| Linux | `bin/filesystem_stdio.so`, `bin/materialsystem.so` | not checked | no Linux copy was available; port issue #414 |
+| Linux | `bin/linux32/filesystem_stdio.so` | `44a6ccc76805199cc2b17db3050df42e2b98888b38fa8f05e70364f861144dcd` | #414: `VFileSystem017`, `CFileSystem_Stdio` vtable at `0x99288` (slot 0 at `0x99290`); no method symbols |
+| Linux | `bin/linux32/materialsystem.so` | `b3926e4624570baccb87e6cf8eae2971c030a666f965a32bf4e3fec086a18458` | #414: `CMaterialSystem` vtable at `0x119800` (slot 0 at `0x119808`) |
+| Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | #414: `r_flushlod` |
+
+The Linux copies (#414) were taken from a native Linux install (Steam under WSL) and read with
+IDA (idalib). The vtables were read as raw words and each slot was named from its function's
+body, since these modules export no method names.
 
 The copies were read with REA (Ghidra provider, its CLI with a snapshot per call, because the
 shared MCP session was switching targets under another agent). Vtables and data were read with
@@ -72,9 +78,15 @@ Evidence: `OpenEx` `ev_afd0722926eb`, read open `ev_ae1d0b23b301`, iterator
 - **Used by:** `src/engine/asset_mounts.cpp` (`AssetMounts::mount`, `unmount`, `remove`), #230.
 - **Signature (Windows):** n/a, interface slots. `file_system_add_vpk_file_slot = 110`,
   `file_system_remove_vpk_file_slot = 111` (`src/engine/signatures_windows.cpp`).
-- **Signature (Linux):** none yet; the fields stay 0 and the `modpacks` row is unavailable
-  (port issue #414). GCC's vtables order overloads differently and
-  carry two destructor slots, so the Windows numbers can't be reused.
+- **Signature (Linux):** the same numbers, `110` and `111` (#414). They were read in the
+  `CFileSystem_Stdio` vtable (`0x99290 + 4 * slot`), not assumed: this vtable has no destructor
+  slots before them, and the overloads keep Windows' order here.
+  - Slot 110 (`0x38cf0`) builds the `"<path>"` VPK object (10948 bytes) unless the list at
+    `this+488` (count `this+500`) already has one of that name. It opens it and inserts it at
+    the tail for add type 1, else at the head.
+  - Slot 111 (`0x2fe50`) finds the entry by name, frees it and closes the gap.
+  - `AddSearchPath` (slot 10, `0x3f790`) adds each `pakNN` through `+440`, slot 110, with 1,
+    which ties the add down independently.
 - **Matches:** n/a. The slots were read in the vtable at `0x10047424 + 4 * slot` and each
   target named from its body (the `"%s_dir.vpk"` constructor, the list insert and erase).
 - **How found:** the string `"_dir.vpk"` leads to the `CPackedStore` constructor; its only
@@ -117,7 +129,10 @@ dropped). Evidence: `AddSearchPath` `ev_7f63995d8f9a`, internal add `ev_20e43ce3
   the critical section at `this+0x28`, edits don't take it).
 - **Used by:** `AssetMounts::finish_reads` and `settle`, before every mount change, the way the
   file system does it itself.
-- **Signature (Windows):** `file_system_async_finish_all_slot = 44`. **Linux:** none yet (#414).
+- **Signature (Windows):** `file_system_async_finish_all_slot = 44`. **Linux:** `44` (#414):
+  `0x46680` takes the job queue at `this+204` and runs its finish-all (its slot 17) with the
+  priority mapped as on Windows. `RemoveSearchPath` (slot 11, `0x387f0`) calls `+176`, slot 44,
+  with `0x80000000` first, as the Windows one does.
 - **How found:** the indirect call at the start of `AddSearchPath` and `RemoveSearchPath`;
   slot 44 of the vtable is `0x10011020`, which loops on the job queue's count.
 - **Evidence:** `ev_d620b8985182`, and the two callers above.
@@ -147,7 +162,12 @@ takes in its own `AddSearchPath`; the client never changes mounts while a load r
 - **Used by:** `AssetMounts::reload_files` with `sdk::FileList`
   (`src/engine/interfaces/filesystem.h`), whose `IsFileInList` asks the modpacks' sorted list of
   changed paths.
-- **Signature (Windows):** `material_system_reload_files_slot = 131`. **Linux:** none yet (#414).
+- **Signature (Windows):** `material_system_reload_files_slot = 131`. **Linux:** `131` (#414):
+  `0x473e0` walks the material dictionary at `this+460` and calls each material's `+384` (slot
+  96) with the list, then `+388` (slot 97), then the texture manager's `+148` (slot 37) with the
+  list: Windows' structure exactly. The list's own vtable keeps `IsFileInList` at slot 0 and the
+  `Release` that frees it at slot 1 on Linux (filesystem_stdio's `CFileSystemReloadFileList`,
+  vtable `0x98054`, two entries), so `sdk::FileList` fits both.
 - **How found:** the strings of `mat_reloadmaterial`, `mat_reloadallmaterials` and
   `mat_reloadtextures` lead to `ReloadMaterials` (slot 80, `0x10012740`) and
   `ReloadTextures` (slot 79, `0x1000d920`); next to them in the vtable, slot 131 takes one
@@ -238,8 +258,12 @@ again, so the client runs it once per change that touched a model's file, and on
   constructor `0x102781a0` leaves them (`and byte [esi+0x20], 0xf9`), and the callback is in
   executable memory. It calls it directly, so the reload runs in the frame the mounts changed,
   not at the next command buffer run.
-- **Signature (Linux):** none yet; the field stays null, models change only when the game loads
-  them again (port issue #414; modpacks are off on Linux until then).
+- **Signature (Linux):** the same, `model_reload_command = "r_flushlod"` (#414). `engine.so`
+  registers it at `0x260178` with the callback `0x4a7130`, flags 0 and no completion, through
+  the constructor `0x5b54a0`. That constructor stores the callback at `+0x18` and clears bits
+  `0x02` and `0x04` of the flag byte at `+0x20`, the argument-less form `ModelReload::install`
+  accepts. The callback runs the model loader's slot 19 (`+76`) with 1 unless the text-mode byte
+  is set, as on Windows.
 - **Matches:** one command of that name; the callback is one function.
 - **How found:** the string `r_flushlod` (`0x1036fc78`) has one reference, the command's static
   registration at `0x103305d0`: `push 0` (flags), `push 0`, the help text, the callback

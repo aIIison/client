@@ -233,7 +233,10 @@ minute each. "Verified in game" below means the run printed the event or state d
   and `demo_stop` fire as for any recording.
 - **Signature (Windows):** n/a, vtable slots: `IBaseClientDLL` 50 and 51 (`interfaces/client.h`),
   and the recorder slots above.
-- **Signature (Linux):** none yet, #61.
+- **Signature (Linux):** the recorder slots: none yet, #61. The file system part is in place
+  since #414: `filesystem_stdio.so` exports the same `VFileSystem017`, and its slot 10
+  (`0x3f790`) is `AddSearchPath` and slot 11 (`0x387f0`) `RemoveSearchPath` with the same
+  matching (docs/re/modpacks.md). On Linux it doesn't lowercase.
 - **Matches:** n/a.
 - **How found:** IDA (idalib) on a copy of `engine.dll`: the disassembly of `DemoRecord`, the
   decompiled path check and extension helper, the bytes of the three refused strings, and the
