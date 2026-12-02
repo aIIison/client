@@ -77,6 +77,9 @@ namespace p2sr {
 		playback_sources.m_hud     = feature_available( feature_t::hud ) ? &m_hud.registry( ) : nullptr;
 		playback_sources.m_context = this;
 		playback_sources.m_command = member_callback< &Client::run_command >;
+		// they wait for a demo's start to be aligned (#545), and open at its tick.
+		playback_sources.m_starting  = member_callback< &Client::m_demo_start, &demos::DemoStart::starting >;
+		playback_sources.m_demo_tick = member_callback< &Client::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
 		require( m_playback.install( playback_sources ), "the playback controls couldn't start: the UI refused their document or data" );
 
 		cm::cm_actions_t cm_actions{ };
@@ -309,12 +312,13 @@ namespace p2sr {
 	}
 
 	// the controls learn the demo's title and length before it plays, and
-	// the timer a challenge mode demo's run (#530).
+	// the timer a challenge mode demo's run (#530) once its start is
+	// aligned (#545).
 	bool Client::play_demo( const char* path, const char* title ) {
 		m_playback.set_demo( path, title );
 		const bool played = m_engine.play_demo( path );
 		if( played )
-			m_watched_run.watch( path );
+			m_demo_start.play( path );
 
 		return played;
 	}

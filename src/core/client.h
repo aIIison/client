@@ -7,6 +7,8 @@
 #include "console/console.h"
 #include "console_takeover.h"
 #include "demos/demos.h"
+#include "demos/demo_start.h"
+#include "demos/engine_demo_player.h"
 #include "demos/engine_demo_recorder.h"
 #include "demos/watched_run.h"
 #include "demos_screen/demos_screen.h"
@@ -361,11 +363,15 @@ namespace p2sr {
 
 		// the challenge mode run (timer, split triggers, HUD), the main menu
 		// and the settings screen it opens.
-		std::string              m_ui_folder;
-		std::string              m_saves_folder;  // the game's save folder, which the Fullgame screen reads
-		timer::Timer             m_timer;
-		demos::WatchedRun        m_watched_run;  // a challenge mode demo the client plays shows its run on the timer
-		restart::Restart         m_restart;      // p2sr_restart and auto-restart
+		std::string       m_ui_folder;
+		std::string       m_saves_folder;  // the game's save folder, which the Fullgame screen reads
+		timer::Timer      m_timer;
+		demos::WatchedRun m_watched_run;  // a challenge mode demo the client plays shows its run on the timer
+		// single-player demos the client plays start aligned to their tick
+		// pairs (#545); the watched run and the playback controls wait for it.
+		demos::EngineStartFix    m_demo_start_engine;
+		demos::DemoStart         m_demo_start;
+		restart::Restart         m_restart;  // p2sr_restart and auto-restart
 		triggers::Matcher        m_triggers;
 		triggers::BaseInstaller  m_base_triggers;  // the shipped sets into user data
 		ghost::Ghost             m_ghost;          // the ghost of the compared run; reads the timer

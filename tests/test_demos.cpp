@@ -1,5 +1,6 @@
 #include "boards/board_runs.h"
 #include "demos/demo_positions.h"
+#include "demos/demo_start.h"
 #include "demos/demos.h"
 #include "demos/watched_run.h"
 #include "config.h"
@@ -547,6 +548,282 @@ namespace p2sr::tests {
 			return names && kinds && times && other && armed && started && door && done && untouched;
 		}
 
+		// #545: the first packet after the sync tick whose tick is above 0;
+		// sign-on frames, packets before the sync and tick 0 don't count.
+		bool test_first_packet_tick( ) {
+			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 30 );
+			add_packet( bytes, 1, 0, { }, 8 );  // sign-on
+			add_packet( bytes, 2, 4, { }, 0 );  // before the sync tick
+			add_frame( bytes, 3, 0 );           // sync tick
+			add_packet( bytes, 2, 0, { }, 0 );
+			add_frame( bytes, 4, 1 );  // console command
+			add_int( bytes, 4 );
+			bytes.insert( bytes.end( ), { 'j', 'u', 'm', 0 } );
+			add_packet( bytes, 2, 3, { }, 0 );
+			add_packet( bytes, 2, 5, { }, 0 );
+
+			std::int32_t tick{ };
+			const bool   found = demos::first_packet_tick( bytes.data( ), bytes.size( ), tick ) && tick == 3;
+
+			std::vector< std::uint8_t > none = demo_bytes( "sp_a1_intro3", 30 );
+			add_frame( none, 3, 0 );
+			add_packet( none, 2, 0, { }, 0 );
+			const bool missing = !demos::first_packet_tick( none.data( ), none.size( ), tick ) && tick == -1 && !demos::first_packet_tick( nullptr, 0, tick );
+
+			return found && missing;
+		}
+
+		// one frame of the fix: playing (with the tick), or not.
+		demos::start_action_t fix_frame( demos::start_fix_t& fix, bool playing, std::int32_t tick, bool skipping = false, bool loading = false ) {
+			return demos::start_fix_step( fix, { playing, loading, skipping, tick } );
+		}
+
+		// the demo loads, plays its first ticks, asks for the skip back at
+		// first + 3, and reloads: the fix's way to its parity check.
+		bool fix_to_check( demos::start_fix_t& fix, std::int32_t first ) {
+			using action_t = demos::start_action_t;
+			demos::begin_start_fix( fix, first );
+			bool ok = fix_frame( fix, false, 0, false, true ) == action_t::none && fix_frame( fix, false, 0 ) == action_t::none;
+			for( std::int32_t tick = 0; tick < first + 3; ++tick )
+				ok = ok && fix_frame( fix, true, tick ) == action_t::none;
+			ok = ok && fix_frame( fix, true, first + 3 ) == action_t::skip && fix.m_phase == demos::start_phase_t::skipping;
+			// the command runs next frame; then the reload.
+			ok = ok && fix_frame( fix, true, first + 4 ) == action_t::none && fix_frame( fix, false, 0 ) == action_t::none &&
+			     fix_frame( fix, false, 0, false, true ) == action_t::none && fix.m_phase == demos::start_phase_t::settling;
+			// skipping to tick 1 holds the check.
+			return ok && fix_frame( fix, true, 0, true ) == action_t::none && fix.m_phase == demos::start_phase_t::settling;
+		}
+
+		// #545: a start on the first packet's parity holds sv_alternateticks
+		// for one tick; one on the other parity is aligned already. even and
+		// odd first ticks alike.
+		bool test_start_fix_parity( ) {
+			using action_t = demos::start_action_t;
+			demos::start_fix_t fix{ };
+			const bool         off = fix_frame( fix, true, 5 ) == action_t::none;
+
+			bool held = fix_to_check( fix, 2 ) && fix_frame( fix, true, 2 ) == action_t::hold && fix.m_phase == demos::start_phase_t::aligning;
+			// two ticks a frame keep the parity; the held tick flips it.
+			held = held && fix_frame( fix, true, 2 ) == action_t::none && fix_frame( fix, true, 4 ) == action_t::none && fix_frame( fix, true, 5 ) == action_t::finish &&
+			       fix.m_phase == demos::start_phase_t::off && fix_frame( fix, true, 6 ) == action_t::none;
+
+			const bool aligned = fix_to_check( fix, 2 ) && fix_frame( fix, true, 3 ) == action_t::finish;
+			const bool odd     = fix_to_check( fix, 7 ) && fix_frame( fix, true, 1 ) == action_t::hold && fix_frame( fix, true, 2 ) == action_t::finish;
+			const bool odd_ok  = fix_to_check( fix, 7 ) && fix_frame( fix, true, 4 ) == action_t::finish;
+
+			// a demo paused before its third tick still gets its skip back;
+			// one paused while held is left as it is.
+			demos::begin_start_fix( fix, 1 );
+			bool paused = true;
+			for( std::uint32_t frame = 0; frame < demos::start_still_frames; ++frame )
+				paused = paused && fix_frame( fix, true, 1 ) == action_t::none;
+			paused     = paused && fix_frame( fix, true, 1 ) == action_t::skip;
+			bool still = fix_to_check( fix, 1 ) && fix_frame( fix, true, 1 ) == action_t::hold;
+			for( std::uint32_t frame = 1; frame < demos::start_still_frames; ++frame )
+				still = still && fix_frame( fix, true, 1 ) == action_t::none;
+			still = still && fix_frame( fix, true, 1 ) == action_t::finish;
+
+			if( !( off && held && aligned && odd && odd_ok && paused && still ) )
+				std::printf( "  off=%d held=%d aligned=%d odd=%d odd_ok=%d paused=%d still=%d\n", off, held, aligned, odd, odd_ok, paused, still );
+			return off && held && aligned && odd && odd_ok && paused && still;
+		}
+
+		// #545: a demo stopped during the fix: held, sv_alternateticks goes
+		// back at once and the fix ends after the gap; a demo that never
+		// plays ends it after the longer wait; loading frames don't count.
+		bool test_start_fix_stop( ) {
+			using action_t = demos::start_action_t;
+			demos::start_fix_t fix{ };
+			bool               held = fix_to_check( fix, 2 ) && fix_frame( fix, true, 2 ) == action_t::hold && fix_frame( fix, false, 0 ) == action_t::release;
+			for( std::uint32_t frame = 1; frame < demos::start_gap_frames; ++frame )
+				held = held && fix_frame( fix, false, 0 ) == action_t::none && fix_frame( fix, false, 0, false, true ) == action_t::none;
+			held = held && fix_frame( fix, false, 0 ) == action_t::abandon && fix.m_phase == demos::start_phase_t::off;
+
+			demos::begin_start_fix( fix, 2 );
+			bool never = true;
+			for( std::uint32_t frame = 0; frame < demos::start_wait_frames; ++frame )
+				never = never && fix_frame( fix, false, 0 ) == action_t::none;
+			never = never && fix_frame( fix, false, 0 ) == action_t::abandon;
+
+			// stopped while waiting for its third tick.
+			demos::begin_start_fix( fix, 2 );
+			bool early = fix_frame( fix, true, 1 ) == action_t::none;
+			for( std::uint32_t frame = 0; frame < demos::start_gap_frames; ++frame )
+				early = early && fix_frame( fix, false, 0 ) == action_t::none;
+			early = early && fix_frame( fix, false, 0 ) == action_t::abandon;
+
+			if( !( held && never && early ) )
+				std::printf( "  held=%d never=%d early=%d\n", held, never, early );
+			return held && never && early;
+		}
+
+		// #545: a seek before the skip back takes its place (a seek ahead
+		// skips, one back reloads); a seek while held releases, and the
+		// parity is checked again where it lands.
+		bool test_start_fix_seek( ) {
+			using action_t = demos::start_action_t;
+			demos::start_fix_t fix{ };
+			demos::begin_start_fix( fix, 2 );
+			const bool ahead = fix_frame( fix, true, 1 ) == action_t::none && fix_frame( fix, true, 1, true ) == action_t::none && fix.m_phase == demos::start_phase_t::settling &&
+			                   fix_frame( fix, true, 400, true ) == action_t::none && fix_frame( fix, true, 401 ) == action_t::finish;
+
+			demos::begin_start_fix( fix, 2 );
+			const bool back = fix_frame( fix, true, 1 ) == action_t::none && fix_frame( fix, false, 0, false, true ) == action_t::none &&
+			                  fix.m_phase == demos::start_phase_t::settling && fix_frame( fix, true, 0, true ) == action_t::none && fix_frame( fix, true, 0 ) == action_t::hold;
+
+			bool held = fix_to_check( fix, 2 ) && fix_frame( fix, true, 2 ) == action_t::hold && fix_frame( fix, true, 2, true ) == action_t::release &&
+			            fix.m_phase == demos::start_phase_t::settling && fix_frame( fix, true, 600, true ) == action_t::none && fix_frame( fix, true, 600 ) == action_t::hold &&
+			            fix_frame( fix, true, 601 ) == action_t::finish;
+			// a seek back while held: the reload releases.
+			held = held && fix_to_check( fix, 2 ) && fix_frame( fix, true, 4 ) == action_t::hold && fix_frame( fix, false, 0, false, true ) == action_t::release &&
+			       fix_frame( fix, true, 10 ) == action_t::hold;
+
+			if( !( ahead && back && held ) )
+				std::printf( "  ahead=%d back=%d held=%d\n", ahead, back, held );
+			return ahead && back && held;
+		}
+
+		// the engine side of the fix, as the tests drive it.
+		class FakeStartEngine final : public demos::StartFixEngine {
+		public:
+			bool ready( ) override {
+				return true;
+			}
+
+			std::int32_t playback_tick( ) override {
+				return m_tick;
+			}
+
+			bool skipping( ) override {
+				return m_skipping;
+			}
+
+			void block_commands( bool held ) override {
+				m_blocked = held;
+			}
+
+			std::string alternate_ticks( ) override {
+				return m_alternate;
+			}
+
+			bool run( const char* command_line ) override {
+				m_commands.emplace_back( command_line );
+				if( std::strncmp( command_line, "sv_alternateticks ", 18 ) == 0 )
+					m_alternate = command_line + 18;
+				return true;
+			}
+
+			std::int32_t               m_tick{ };
+			bool                       m_skipping{ };
+			bool                       m_blocked{ };
+			std::string                m_alternate{ "1" };
+			std::vector< std::string > m_commands;
+		};
+
+		struct started_demo_t {
+			std::string  m_path;
+			std::int32_t m_tick{ -1 };
+		};
+
+		// #545: the fix driven through frames: the demo's commands held, the
+		// skip back, sv_alternateticks 0 for a tick and back to its value,
+		// and the demo started once aligned (at its tick then). stopped
+		// mid-fix, sv_alternateticks goes back and nothing starts; a coop
+		// demo, or a game without tick pairs, starts at once untouched.
+		bool test_demo_start( ) {
+			const TempFolder folder{ "demo_start" };
+			const auto       write_demo = [ & ]( const char* map ) {
+                std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
+                add_frame( bytes, 3, 0 );
+                for( std::int32_t tick = 2; tick < 30; ++tick )
+                    add_packet( bytes, 2, tick, { }, 0 );
+                const std::string path = std::string( folder.path( ) ) + "/" + map + ".dem";
+                return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string( );
+			};
+			const std::string single = write_demo( "sp_a1_intro3" );
+			const std::string coop   = write_demo( "mp_coop_doors" );
+			if( single.empty( ) || coop.empty( ) )
+				return false;
+
+			started_demo_t                    started;
+			Events                            events;
+			FakeStartEngine                   engine;
+			demos::DemoStart                  start;
+			const demos::demo_start_sources_t sources{ &events, &engine,
+			                                           []( void* context, const char* path, std::int32_t tick ) {
+				                                           auto* into   = static_cast< started_demo_t* >( context );
+				                                           into->m_path = path;
+				                                           into->m_tick = tick;
+			                                           },
+			                                           &started };
+			if( !start.install( sources ) )
+				return false;
+
+			game_state_t  state{ };
+			std::uint64_t frame = 0;
+			const auto    play  = [ & ]( bool playing, std::int32_t tick, bool loading = false ) {
+                state.m_demo_playback = playing;
+                state.m_loading       = loading;
+                engine.m_tick         = tick;
+                events.dispatch( frame_event_t{ ++frame, 0.016f, &state } );
+			};
+
+			start.play( single.c_str( ) );
+			bool aligned = start.starting( ) && engine.m_blocked && engine.m_commands.empty( ) && started.m_tick == -1;
+			play( false, 0, true );
+			play( true, 3 );
+			play( true, 5 );
+			aligned = aligned && engine.m_commands.size( ) == 1 && engine.m_commands[ 0 ] == "demo_resume; demo_gototick 1";
+			play( true, 7 );
+			play( false, 0, true );
+			engine.m_skipping = true;
+			play( true, 0 );
+			engine.m_skipping = false;
+			play( true, 2 );
+			aligned = aligned && engine.m_commands.size( ) == 2 && engine.m_commands[ 1 ] == "sv_alternateticks 0" && engine.m_blocked && start.starting( );
+			play( true, 3 );
+			aligned = aligned && engine.m_commands.size( ) == 3 && engine.m_commands[ 2 ] == "sv_alternateticks 1" && !engine.m_blocked && !start.starting( ) &&
+			          started.m_path == single && started.m_tick == 3;
+
+			// stopped while held: back to the value it had.
+			started            = { };
+			engine.m_alternate = "2";
+			start.play( single.c_str( ) );
+			play( true, 9 );
+			play( false, 0, true );
+			play( true, 2 );
+			bool stopped = engine.m_alternate == "0";
+			for( std::uint32_t index = 0; index <= demos::start_gap_frames; ++index )
+				play( false, 0 );
+			stopped = stopped && engine.m_alternate == "2" && !engine.m_blocked && !start.starting( ) && started.m_tick == -1;
+
+			// another demo while held: the first one's fix ends first.
+			start.play( single.c_str( ) );
+			play( true, 9 );
+			play( false, 0, true );
+			play( true, 4 );
+			bool replaced = engine.m_alternate == "0";
+			start.play( coop.c_str( ) );
+			replaced = replaced && engine.m_alternate == "2" && !engine.m_blocked && !start.starting( ) && started.m_path == coop && started.m_tick == 0;
+
+			// no tick pairs: started at once. a removed fix lets go too.
+			engine.m_alternate = "0";
+			start.play( single.c_str( ) );
+			const bool pairless = !start.starting( ) && started.m_path == single && started.m_tick == 0;
+			engine.m_alternate  = "1";
+			start.play( single.c_str( ) );
+			play( true, 9 );
+			play( false, 0, true );
+			play( true, 2 );
+			start.remove( );
+			const bool removed = engine.m_alternate == "1" && !engine.m_blocked;
+
+			if( !( aligned && stopped && replaced && pairless && removed ) )
+				std::printf( "  aligned=%d stopped=%d replaced=%d pairless=%d removed=%d commands=%u\n", aligned, stopped, replaced, pairless, removed,
+				             static_cast< unsigned >( engine.m_commands.size( ) ) );
+			return aligned && stopped && replaced && pairless && removed;
+		}
+
 		constexpr test_t tests[]{
 		    { "demos header", test_header },
 		    { "demos names", test_names },
@@ -560,6 +837,11 @@ namespace p2sr::tests {
 		    { "demos chapter run", test_chapter_run },
 		    { "demos keep setting", test_keep_setting },
 		    { "demos watched run", test_watched_run },
+		    { "demos first packet tick", test_first_packet_tick },
+		    { "demos start fix parity", test_start_fix_parity },
+		    { "demos start fix stop", test_start_fix_stop },
+		    { "demos start fix seek", test_start_fix_seek },
+		    { "demos start", test_demo_start },
 		};
 	}
 

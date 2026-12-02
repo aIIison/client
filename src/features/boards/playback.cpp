@@ -6,6 +6,7 @@
 #include "text.h"
 #include "timer/timer.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -284,7 +285,7 @@ namespace p2sr::boards {
 		m_showing     = true;
 		m_paused      = false;
 		m_speed       = normal_speed;
-		m_base_tick   = state.m_tick;
+		m_base_tick   = state.m_tick - ( m_sources.m_demo_tick ? std::max( m_sources.m_demo_tick( m_sources.m_context ), 0 ) : 0 );
 		m_last_tick   = state.m_tick;
 		m_seek_target = -1;
 		m_seek_frames = 0;
@@ -348,7 +349,8 @@ namespace p2sr::boards {
 		auto*               controls = static_cast< PlaybackControls* >( context );
 		const game_state_t& state    = *event.m_state;
 		const bool          enabled  = controls->m_enabled.load( std::memory_order_relaxed );
-		const bool          playing  = state.m_demo_playback && !state.m_loading && enabled;
+		const bool          starting = controls->m_sources.m_starting && controls->m_sources.m_starting( controls->m_sources.m_context );
+		const bool          playing  = state.m_demo_playback && !state.m_loading && enabled && !starting;
 		// shortly after a seek, playback stopping and the map loading are
 		// the demo going back (seeking( )): the controls stay as they are.
 		if( controls->m_seek_frames > 0 ) {

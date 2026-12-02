@@ -68,6 +68,13 @@ namespace p2sr::boards {
 			// a console command line (EngineBridge::run_command).
 			bool ( *m_command )( void* context, const char* command );
 			void* m_context;
+			// the demo doesn't count as started yet (demos::DemoStart, #545):
+			// the controls wait for it. null: a demo counts from its first frame.
+			bool ( *m_starting )( void* context ){ };
+			// the playing demo's own tick, so the position the controls open at
+			// is the demo's (a demo started aligned is a few ticks in). null:
+			// they open at 0.
+			std::int32_t ( *m_demo_tick )( void* context ){ };
 		};
 
 		// one step of the seek bar, as RML binds it.
