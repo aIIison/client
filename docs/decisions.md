@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · The desktop icon gets a background; the menu logo doesn't change
+**Decision:** the client's desktop icon must read on light desktops too, so it gets a background,
+while the logo shown in the client's own menus stays as it is.
+**Means:** the desktop and taskbar icons (`res/p2sr.ico`, `res/p2sr.png` for the Linux menu entry,
+the game window's icon in `src/os/app_icon.h`) are the mark on a rounded dark tile, built by
+`scripts/make_icons.py` from the bare mark (`res/p2sr_mark.png`). The menus keep
+`src/ui/theme/icons/p2sr.tga`.
+
 ### 2026-12-02 · maintainer · Every HUD element is customizable in the HUD editor
 **Decision:** the HUD editor sets more than where an element sits and whether it shows. Every
 element has a size, an opacity and a background switch, and each element declares a short list of
