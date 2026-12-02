@@ -630,10 +630,22 @@ namespace p2sr::tests {
 			                                  !signature_holds( game.viewmodel_fov_write, game.xref_viewmodel_fov_write_ref ) ) )
 				return false;
 
-			// the queued-frames OS functions come as one set.
-			const bool thread_functions = game.thread_module && game.tls_get_value_export && game.tls_set_value_export && game.wait_for_object_export;
-			if( game.materials_end_frame && !thread_functions )
-				return false;
+			// the queued frames come with a complete layout, the constructor
+			// signature where the build doesn't create its contexts through
+			// CreateRenderContext, and the OS functions as one set: kernel32's
+			// for MSVC's build, the ELF TLS address, tier0's event wait and
+			// allocator for GCC's.
+			if( game.materials_end_frame ) {
+				const material_system::layout_t* layout = game.materials_layout;
+				if( !layout || !material_system::complete( *layout ) || !game.thread_module )
+					return false;
+				if( !layout->vmt_materials_create_context && !game.materials_queued_context_ctor )
+					return false;
+				const bool msvc_functions = game.tls_get_value_export && game.tls_set_value_export && game.wait_for_object_export;
+				const bool gcc_functions  = game.tls_address_export && game.event_wait_export && game.mem_alloc_export;
+				if( layout->build == material_system::build_t::gcc ? !gcc_functions : !msvc_functions )
+					return false;
+			}
 
 			// the ring needs the ForceSingleThreaded detour, whose moved bytes
 			// fit the detour and lie inside the signature (#201).
