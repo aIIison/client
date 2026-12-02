@@ -123,22 +123,32 @@ function Write-SwapModel([string]$Model) {
     }
 }
 
-# how much of the middle of two captures differs: the share of pixels, 0 to 1.
-function Get-CaptureDifference([string]$First, [string]$Second) {
+# how much of the prop's footprint two captures differ in, looking only at the
+# patch of the frame where the prop spawns (under the crosshair: x 42-58%, y
+# 35-60%), so the console text, HUD and timer around it can't count. The prop's
+# footprint is every pixel of the patch where either capture differs from Empty, a
+# capture of the same scene without the prop; the answer is the share of that
+# footprint that differs between the two captures, 0 to 1, and the footprint's
+# share of the patch. This doesn't depend on how big the prop is on screen.
+function Get-PropChange([string]$Empty, [string]$First, [string]$Second) {
     Add-Type -AssemblyName System.Drawing
+    $base = [Drawing.Bitmap]::new($Empty)
     $left = [Drawing.Bitmap]::new($First)
     $right = [Drawing.Bitmap]::new($Second)
+    function Test-Far($p, $q) { return [Math]::Abs($p.R - $q.R) + [Math]::Abs($p.G - $q.G) + [Math]::Abs($p.B - $q.B) -gt 60 }
     try {
-        $changed = 0; $total = 0
-        for ($y = [int]($left.Height * 0.2); $y -lt [int]($left.Height * 0.8); $y += 2) {
-            for ($x = [int]($left.Width * 0.25); $x -lt [int]($left.Width * 0.75); $x += 2) {
-                $a = $left.GetPixel($x, $y); $b = $right.GetPixel($x, $y)
-                if ([Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B) -gt 60) { ++$changed }
+        $footprint = 0; $changed = 0; $total = 0
+        for ($y = [int]($left.Height * 0.35); $y -lt [int]($left.Height * 0.6); $y += 2) {
+            for ($x = [int]($left.Width * 0.42); $x -lt [int]($left.Width * 0.58); $x += 2) {
+                $e = $base.GetPixel($x, $y); $a = $left.GetPixel($x, $y); $b = $right.GetPixel($x, $y)
                 ++$total
+                if (-not ((Test-Far $e $a) -or (Test-Far $e $b))) { continue }
+                ++$footprint
+                if (Test-Far $a $b) { ++$changed }
             }
         }
-        return $changed / [Math]::Max($total, 1)
-    } finally { $left.Dispose(); $right.Dispose() }
+        return @{ Changed = $changed / [Math]::Max($footprint, 1); Footprint = $footprint / [Math]::Max($total, 1) }
+    } finally { $base.Dispose(); $left.Dispose(); $right.Dispose() }
 }
 
 # the game folder's files and their write times, to show nothing was written there.
@@ -275,12 +285,15 @@ $secondBeep = Get-BeepLength 'second'
 Write-Host "soundlist: the beep was $firstBeep, then $secondBeep"
 $checks['sound: the first play reads the modpack''s beep, a played one keeps it'] = $firstBeep -eq 2 * $shortBeep -and $secondBeep -eq $firstBeep
 
-# the prop shows the chamber sign now: the middle of the frame changed.
+# the prop shows the chamber sign now: most of what the prop covers changed
+# (the edited capture is the same scene before the prop came in).
+$empty = Join-Path $data 'logs/modpacks_edited.bmp'
 $desk = Join-Path $data 'logs/modpacks_model_desk.bmp'
 $sign = Join-Path $data 'logs/modpacks_model_sign.bmp'
-$difference = if ((Test-Path -LiteralPath $desk) -and (Test-Path -LiteralPath $sign)) { Get-CaptureDifference $desk $sign } else { 0 }
-Write-Host ('model captures differ in {0:P1} of the middle' -f $difference)
-$checks['model: the prop in view changed from the desk to the chamber sign'] = $difference -gt 0.02
+$change = @{ Changed = 0; Footprint = 0 }
+if ((Test-Path -LiteralPath $empty) -and (Test-Path -LiteralPath $desk) -and (Test-Path -LiteralPath $sign)) { $change = Get-PropChange $empty $desk $sign }
+Write-Host ('the prop covers {0:P1} of the patch around it; {1:P1} of that differs between the desk and the sign' -f $change.Footprint, $change.Changed)
+$checks['model: the prop in view changed from the desk to the chamber sign'] = $change.Footprint -gt 0.03 -and $change.Changed -gt 0.5
 
 # nothing new or changed in the game folder but the game's own files.
 $after = Get-GameFiles
