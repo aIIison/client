@@ -53,8 +53,6 @@ namespace p2sr::modpacks {
 			if( changes.m_models > 0 )
 				append_sentence( text, models_live ? "Reloaded every loaded model: %zu model file%s changed." : "%zu model file%s change%s when the game loads the model again.",
 				                 changes.m_models );
-			if( changes.m_collision > 0 )
-				append_sentence( text, "%zu collision file%s (.phy) change%s once the game loads the model fresh: after a map without it, or a restart.", changes.m_collision );
 			// the engine keeps a sound it has played, header and data; the
 			// client drops a changed one once no map is loaded (#459,
 			// docs/re/modpacks.md "Sounds"), where the sound reload was found.
@@ -225,7 +223,8 @@ namespace p2sr::modpacks {
 			print( context, m_state.c_str( ) );
 		for( const pack_info_t& pack : m_packs ) {
 			std::snprintf( line, sizeof( line ), "  %s: %s, %zu materials, %zu models, %zu sounds, %zu VPKs, %zu other files%s%s", pack.m_name.c_str( ), pack.m_enabled ? "on" : "off",
-			               pack.m_materials, pack.m_models, pack.m_sounds, pack.m_vpks, pack.m_unused, pack.m_error.empty( ) ? "" : ", ", pack.m_error.c_str( ) );
+			               pack.m_materials, pack.m_models, pack.m_sounds, pack.m_vpks, pack.m_unused, pack.m_error.empty( ) && pack.m_refusal.empty( ) ? "" : ", ",
+			               pack.m_refusal.empty( ) ? pack.m_error.c_str( ) : pack.m_refusal.c_str( ) );
 			print( context, line );
 		}
 		for( const mount_t& mount : m_mounted ) {
@@ -399,7 +398,7 @@ namespace p2sr::modpacks {
 			m_menu_frames = 0;
 		}
 		const bool nothing = kept == m_mounted.size( ) && kept == m_plan.size( ) && m_changes.m_materials.empty( ) && m_changes.m_models == 0 &&
-		                     m_changes.m_collision == 0 && m_changes.m_sounds.empty( ) && m_changes.m_later == 0;
+		                     m_changes.m_sounds.empty( ) && m_changes.m_later == 0;
 		m_mounted      = std::move( m_plan );
 		m_plan         = { };
 		m_plan_pending = false;

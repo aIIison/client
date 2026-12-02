@@ -14,6 +14,16 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · Modpacks may never change collision
+**Decision:** a collision file (`.phy`) changes a model's physics shape and so gameplay, so no
+modpack may carry one. A modpack that holds a `.phy` anywhere in it, loose in its folder or inside
+one of its VPKs, is refused whole: never mounted, in a run or in practice. The Modpacks page shows
+it as refused with the reason and the file found.
+**Means:** [#517](https://github.com/aIIison/client/issues/517): `scan` refuses such a pack and a
+mounted one that gains a `.phy` comes out at the next apply; the collision reload kind, its
+counter and its page text are gone, `.phy` is no longer a model file the client packs, and the
+guide's modpacks section and `docs/re/modpacks.md` say so.
+
 ### 2026-12-02 · maintainer · The first start brings the player's own data from the boards
 **Decision:** a player who already has board times shouldn't find an empty client. Once the game
 reports the Steam ID, the client reads, once and in the background, everything the boards know of

@@ -123,7 +123,7 @@ function Read-GameVpkFiles([string[]]$Paths) {
 }
 
 # a game model's files written into the modpack as models/p2sr_test/swap.*.
-$modelExtensions = @('mdl', 'vvd', 'dx90.vtx', 'vtx', 'phy')
+$modelExtensions = @('mdl', 'vvd', 'dx90.vtx', 'vtx')
 function Write-SwapModel([string]$Model) {
     $files = Read-GameVpkFiles @($modelExtensions | ForEach-Object { "models/$Model.$_" })
     foreach ($extension in $modelExtensions) {
@@ -326,8 +326,7 @@ $checks = [ordered]@{
     'edited twice in the map loaded with the modpack: only the repainted texture reloaded each time (#519)' = $edited -and $editedAgain -and
         (Get-StepState 'reloaded map') -match '1 mounted' -and (Get-StepState 'edited') -match 'Reloaded 1 material and texture file\.' -and
         (Get-StepState 'edited again') -match 'Reloaded 1 material and texture file\.'
-    'model: the swapped model reloaded in the running map, its collision later' = $swapped -and (Get-StepState 'model swapped') -match 'Reloaded every loaded model: 4 model files changed\.' -and
-        (Get-StepState 'model swapped') -match '1 collision file \(\.phy\) changes once'
+    'model: the swapped model reloaded in the running map' = $swapped -and (Get-StepState 'model swapped') -match 'Reloaded every loaded model: 4 model files changed\.'
     'unloaded in the running map: nothing mounted, both files and the model reloaded, the map plays on (#488)' = (Get-StepState 'unloaded') -match '0 mounted' -and
         (Get-StepState 'unloaded') -match 'Reloaded 2 material and texture files\. Reloaded every loaded model' -and (Get-StepState 'loaded again') -match '1 mounted'
     'sound: the loose sound mounted in the running map' = $sounded -and (Get-StepState 'sound on') -match '1 sound file changes the first time'

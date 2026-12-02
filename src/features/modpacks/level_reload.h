@@ -5,7 +5,7 @@
 #include <cstdint>
 
 // after a modpack change applied in a map, the level loads again so every
-// change shows (#503): a changed collision file, a sound already played or
+// change shows (#503): a sound already played or
 // any other file the game read at the map's load only shows after it.
 // once per apply, never in the menu.
 namespace p2sr::modpacks {

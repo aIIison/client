@@ -38,6 +38,17 @@
 			color: #B4B9C1;
 		}
 
+		/* a row grows for the reason a modpack is refused or not mounted. */
+		.setting {
+			height: auto;
+			min-height: 48dp;
+			padding: 6dp 4dp;
+		}
+
+		.setting-text {
+			flex: 1 1 auto;
+		}
+
 		.modpack-error {
 			font-size: 13dp;
 			color: #FF5C5C;
@@ -128,7 +139,7 @@
 				<div class="setting">
 					<div class="setting-text">
 						<span class="setting-label">What Reload does</span>
-						<span class="setting-description">Reload, or a change in a watched folder with Apply changes on their own switched on, reads the folders again and reloads, in the running map, the materials and textures that changed, and every model when a model changed. A model's collision (.phy) changes once the game loads the model fresh: after a map without it, or a restart. A changed sound plays its new file the first time the game plays it; one already played reloads once no map is loaded. While a map is loaded, a change that replaces sounds applies when you leave the map. A change that applies in a map restarts the level once, so what the game reads only when a map loads shows too: a challenge mode chamber restarts as the Restart key restarts it, any other map starts again from its start. Nothing restarts in the menu.</span>
+						<span class="setting-description">Reload, or a change in a watched folder with Apply changes on their own switched on, reads the folders again and reloads, in the running map, the materials and textures that changed, and every model when a model changed. A changed sound plays its new file the first time the game plays it; one already played reloads once no map is loaded. While a map is loaded, a change that replaces sounds applies when you leave the map. A change that applies in a map restarts the level once, so what the game reads only when a map loads shows too: a challenge mode chamber restarts as the Restart key restarts it, any other map starts again from its start. Nothing restarts in the menu.</span>
 					</div>
 				</div>
 				<div class="setting">

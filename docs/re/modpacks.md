@@ -298,13 +298,13 @@ while their buffers are built again.
 |---|---|---|
 | Materials (`.vmt`) and textures (`.vtf`) | yes | `ReloadFilesInList`, above: only the changed ones, then every material marked changed after a texture ([A texture's handles](#a-textures-handles-519)). Linux: a loaded texture not yet (#527) |
 | Models (`.mdl`, `.vvd`, `.vtx`, `.ani`) | yes | the engine's reload of every loaded model, [Models](#models-415) |
-| Collision (`.phy`) | no | never flushed by that reload; read when the model loads fresh, after a map without it or a restart |
+| Collision (`.phy`) | refused | a modpack that holds one is never mounted (decisions log, 2026-12-02), so none reaches the game; [Collision is refused](#collision-is-refused-517) |
 | Sounds (`.wav`, `.mp3`) | the first play only | a sound the game hasn't played yet reads the winner's file when it first plays; one it has played keeps its header and data until a restart, [Sounds](#sounds-416). A change that takes out a VPK a sound may stream from waits until no map is loaded |
 
 So materials, textures (#230) and models (#415) reload live; sounds (#416) are mounted live
 within the rule of what may come out of a loaded map, and a changed sound reaches the game the
 first time it plays. A modpack's loose model files (`.mdl`, `.vvd`, `.vtx`
-of any LOD or renderer, `.ani`, `.phy` under `models/`) are packed into the VPK the client
+of any LOD or renderer, `.ani` under `models/`) are packed into the VPK the client
 builds for it, with its materials; anything else under `models/` isn't. Its loose sounds
 (`.wav`, `.mp3` under `sound/`) go into a second VPK of their own, which may stream and so
 follows the rule of a modpack's own VPK; keeping them apart lets an edited texture reload in a
@@ -400,11 +400,9 @@ changed, in a map or in the menu. Evidence: trace `ev_4d071475976c`, pseudocode 
   with fewer bones or sequences than the one it replaces can read past the new arrays. That is a
   content rule for modpack authors: change a model's look freely, keep its skeleton, or reload
   the map.
-- **Ragdolls and physics.** Collision is never flushed by the reload (flag `0x4` is left out):
-  physics objects keep the collision data they were made from. A changed `.phy` is read only when
-  the model loads fresh, after a map that doesn't use it (the purge above) or a restart; the page
-  and `p2sr_modpacks` say so. A ragdoll's bone mapping comes from the model it was made from, the
-  same skeleton rule.
+- **Ragdolls and physics.** Collision is never flushed by the reload (flag `0x4` is left out),
+  and no modpack can change it: a `.phy` refuses the pack ([Collision is refused](#collision-is-refused-517)).
+  A ragdoll's bone mapping comes from the model it was made from, the same skeleton rule.
 - **The model cache's asynchronous loads.** The model cache reads parts of a model when it needs
   them (`mod_load_mesh_async`, `mod_load_anims_async`, `mod_load_vcollide_async`; animation
   blocks by offset into the `.ani` file, "MDLCache: Begin load Anim Block %s (block %i, bytes
@@ -680,6 +678,17 @@ mounted modpacks leave it alone. `run_mode::counting_reasons` leaves that reason
 still count, as with the performance fixes. Whether verifiers accept them, or only
 purely cosmetic content, is still their question.
 
+### Collision is refused (#517)
+
+A `.phy` changes a model's physics shape, so it changes gameplay: modpacks may never change
+collision (decisions log, 2026-12-02). `scan` refuses a modpack that holds a `.phy` anywhere,
+loose (any folder, any case) or in one of its own VPKs (the directory is read for a pack that is
+off too, so the page shows the refusal before the pack is switched on). A refused pack builds
+and mounts nothing, in any mode; its row on the page and `p2sr_modpacks` carry the reason and the
+first `.phy` in path order. Turning it on changes nothing. A mounted pack that gains a `.phy`
+(the folder watch, or Reload) is left out of the next scan's mounts, so the same apply that takes
+any mount out unmounts it. Nothing of this needs the game: it is unit tested.
+
 ## The VPK format
 
 The game's VPKs (`portal2/pak01_dir.vpk` and both DLC folders) are version 1: signature
@@ -712,8 +721,9 @@ Windows 11, `tests/game/modpacks.ps1` (one hidden run of `tests/game/modpacks.cf
   repainted blue then green, each Reload said "Reloaded 1 material and texture file.", the
   walls showed blue, then green, and the map played on through the rest of the run.
 - Models (#415): the modpack also held `models/p2sr_test/swap.*` (`.mdl`, `.vvd`, `.dx90.vtx`,
-  `.vtx`, `.phy`), the game's `props/lab_desk01` copied out of its own `pak01` (read only).
-  Switching the modpack on reported 4 model files and 1 collision file along with the materials.
+  `.vtx`; a `.phy` was part of this run before #517 refused them), the game's `props/lab_desk01`
+  copied out of its own `pak01` (read only). Switching the modpack on reported 4 model files
+  (and a collision file, then) along with the materials.
   `prop_dynamic_create p2sr_test/swap` put the desk in view (a model with `prop_data`, such as
   the cube, is refused by `prop_dynamic`). The wrapper then wrote `props/testchambersign`'s files
   over it, and Reload ran `r_flushlod`'s callback in the running map: "Reloaded every loaded
@@ -735,6 +745,6 @@ Windows 11, `tests/game/modpacks.ps1` (one hidden run of `tests/game/modpacks.cf
   decisions log, 2026-11-28).
 
 Not checked in game: a modpack's own VPK (unit tested), the
-fallback to a full reload, a changed `.phy` after the model loads fresh, a model with more bones
+fallback to a full reload, a model with more bones
 or other animations than the one it replaces, a model in use by a ragdoll or a physics
 object, an `.mp3`, and a sound VPK coming out while a sound of it streams in the menu.
