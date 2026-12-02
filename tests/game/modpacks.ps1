@@ -318,6 +318,29 @@ if ((Test-Path -LiteralPath $empty) -and (Test-Path -LiteralPath $desk) -and (Te
 Write-Host ('the prop covers {0:P1} of the patch around it; {1:P1} of that differs between the desk and the sign' -f $change.Footprint, $change.Changed)
 $checks['model: the prop in view changed from the desk to the chamber sign'] = $change.Footprint -gt 0.03 -and $change.Changed -gt 0.5
 
+# switched off in the map (#488): the modpack's green wall is gone again. The
+# share of the frame's pixels that are its green, sampled every 4 pixels.
+function Get-GreenShare([string]$Path) {
+    Add-Type -AssemblyName System.Drawing
+    $image = [Drawing.Bitmap]::new($Path)
+    try {
+        $green = 0; $total = 0
+        for ($y = 0; $y -lt $image.Height; $y += 4) {
+            for ($x = 0; $x -lt $image.Width; $x += 4) {
+                $pixel = $image.GetPixel($x, $y)
+                ++$total
+                if ($pixel.G -gt 180 -and $pixel.R -lt 90 -and $pixel.B -lt 90) { ++$green }
+            }
+        }
+        return $green / [Math]::Max($total, 1)
+    } finally { $image.Dispose() }
+}
+$unloaded = Join-Path $data 'logs/modpacks_unloaded.bmp'
+$greenBefore = if (Test-Path -LiteralPath $empty) { Get-GreenShare $empty } else { 0 }
+$greenAfter = if (Test-Path -LiteralPath $unloaded) { Get-GreenShare $unloaded } else { 1 }
+Write-Host ('the modpack''s green covers {0:P1} of the frame before switching it off, {1:P1} after' -f $greenBefore, $greenAfter)
+$checks['unloaded: the stock wall is back in the running map (#488)'] = $greenBefore -gt 0.005 -and $greenAfter -lt 0.001
+
 # nothing new or changed in the game folder but the game's own files.
 $after = Get-GameFiles
 $written = @($after.Keys | Where-Object { -not $before.ContainsKey($_) -or $before[$_] -ne $after[$_] })

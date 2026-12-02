@@ -14,6 +14,15 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · Switching a modpack off never crashes the game
+**Decision:** taking a loaded modpack out (its switch on the Modpacks page) must leave the game
+running, in a map and in the menu, with the stock files back. Where it can't be done safely at
+that moment, it waits until it can.
+**Means:** [#488](https://github.com/aIIison/client/issues/488): the page's clicks run on the
+game thread (`modpacks/page_requests.h`), a change never applies while a load runs
+(`apply_wait`), and `tests/game/modpacks.cfg` switches the modpack off in a running map.
+`docs/re/modpacks.md`, "Switching a modpack off", says what was found.
+
 ### 2026-12-02 · maintainer · Performance fixes and Newer DXVK stay on by default
 **Decision:** the performance fixes and Newer DXVK remain on by default, even though, until
 verifiers approve them, a stock setup's run badge reads "Run · fixes not verified" instead of
