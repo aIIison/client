@@ -9,12 +9,6 @@
 
 namespace p2sr {
 
-	// the entry no_weapon_sway rewrites, from the signatures' text: original
-	// is the function's first bytes as the signature fixes them, patched the
-	// replacement, as many bytes. false, leaving both empty, when the
-	// replacement is empty, longer than the signature or meets a wildcard.
-	bool entry_patch( const char* signature, const char* replacement, std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& patched );
-
 	// no_weapon_sway (#546): the portal gun no longer lags behind the view
 	// as the player turns. The client's view model calls CalcViewModelLag
 	// each frame to move itself back along the last facing; while the row is
