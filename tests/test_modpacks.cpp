@@ -6,12 +6,14 @@
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
 #include "modpacks/modpack_watch.h"
+#include "modpacks/page_requests.h"
 #include "modpacks/vpk.h"
 #include "sound_reload.h"
 #include "vmt.h"
 
 #include <cstring>
 #include <filesystem>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -131,19 +133,45 @@ namespace p2sr::tests {
 			model.m_models = 1;
 
 			// a material edit in front of a streaming VPK that stays.
-			const bool edit = apply_wait( { materials, sounds }, { edited, sounds }, some, true, false ) == wait_t::none;
+			const bool edit = apply_wait( { materials, sounds }, { edited, sounds }, some, false, true, false ) == wait_t::none;
 			// the edited sounds: their VPK comes out.
-			const bool sound = apply_wait( { materials, sounds }, { materials, new_sound }, some, true, false ) == wait_t::streaming &&
-			                   apply_wait( { materials, sounds }, { materials, new_sound }, some, false, false ) == wait_t::none;
+			const bool sound = apply_wait( { materials, sounds }, { materials, new_sound }, some, false, true, false ) == wait_t::streaming &&
+			                   apply_wait( { materials, sounds }, { materials, new_sound }, some, false, false, false ) == wait_t::none;
 			// a modpack's own VPK switched on in front: only added; off: out.
-			const bool added = apply_wait( { materials }, { own, materials }, some, true, false ) == wait_t::none &&
-			                   apply_wait( { own, materials }, { materials }, some, true, false ) == wait_t::streaming;
+			const bool added = apply_wait( { materials }, { own, materials }, some, false, true, false ) == wait_t::none &&
+			                   apply_wait( { own, materials }, { materials }, some, false, true, false ) == wait_t::streaming;
 			// a streaming VPK behind a changed one that must come out first.
-			const bool behind = apply_wait( { sounds, materials }, { sounds, edited }, some, true, false ) == wait_t::streaming;
+			const bool behind = apply_wait( { sounds, materials }, { sounds, edited }, some, false, true, false ) == wait_t::streaming;
 			// models: with the reload or without a map.
-			const bool models = apply_wait( { materials }, { edited }, model, true, false ) == wait_t::models &&
-			                    apply_wait( { materials }, { edited }, model, true, true ) == wait_t::none && apply_wait( { materials }, { edited }, model, false, false ) == wait_t::none;
-			return edit && sound && added && behind && models;
+			const bool models = apply_wait( { materials }, { edited }, model, false, true, false ) == wait_t::models &&
+			                    apply_wait( { materials }, { edited }, model, false, true, true ) == wait_t::none && apply_wait( { materials }, { edited }, model, false, false, false ) == wait_t::none;
+			// #488: nothing changes while a load runs, in a map or not, even
+			// what would apply at once otherwise; it waits for the load.
+			const bool loading = apply_wait( { materials }, { }, some, true, false, true ) == wait_t::loading &&
+			                     apply_wait( { own, materials }, { }, some, true, true, true ) == wait_t::loading &&
+			                     apply_wait( { materials }, { }, some, false, false, true ) == wait_t::none;
+			return edit && sound && added && behind && models && loading;
+		}
+
+		// #488: the Modpacks page's clicks arrive on the thread that
+		// presents. switching a modpack off from there only queues the
+		// request; the game thread takes it at its next frame, in the order
+		// the clicks came, and nothing is left for the frame after.
+		bool test_page_requests( ) {
+			PageRequests requests;
+			const bool   idle = !requests.pending( ) && requests.take( ).empty( );
+
+			std::thread presenting{ [ &requests ] {
+				requests.push( { page_action_t::toggle, 0, 0 } );
+				requests.push( { page_action_t::move, 2, -1 } );
+			} };
+			presenting.join( );
+
+			const bool                          queued   = requests.pending( );
+			const std::vector< page_request_t > taken    = requests.take( );
+			const bool                          in_order = taken.size( ) == 2 && taken[ 0 ].m_action == page_action_t::toggle && taken[ 0 ].m_index == 0 && taken[ 1 ].m_action == page_action_t::move &&
+			                      taken[ 1 ].m_index == 2 && taken[ 1 ].m_places == -1;
+			return idle && queued && in_order && !requests.pending( ) && requests.take( ).empty( );
 		}
 
 		// the saved order keeps what parses, once; the folders found decide
@@ -299,6 +327,7 @@ namespace p2sr::tests {
 		    { "modpacks names and paths", &test_names_and_paths },
 		    { "modpacks file kinds", &test_classify },
 		    { "modpacks apply rule", &test_apply_wait },
+		    { "modpacks page requests", &test_page_requests },
 		    { "modpacks order", &test_order },
 		    { "modpacks changed paths", &test_changes },
 		    { "modpacks scan and build", &test_scan },

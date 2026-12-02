@@ -531,6 +531,45 @@ build, one already played keeps its old version until a restart, and the text sa
   user data folder with letters outside ASCII is a known limit (the file system's `char*` paths
   are the ANSI code page on Windows).
 
+## Switching a modpack off (#488)
+
+The maintainer's report: turning a loaded modpack off on the Modpacks page crashed the game.
+Hidden runs of `tests/game/modpacks.cfg` and of throwaway packs (Windows, 2026-12-02), each
+driven by `p2sr_modpacks_enable`, all switched a modpack off without a crash:
+
+- in `sp_a1_intro4` with its material on the walls and its model on a prop in view: the wall
+  came back, the prop showed the error model ("Failed to load models/p2sr_test/swap.mdl!"), and
+  the map played on (the step is now part of the game test);
+- with the player model replaced (`player/chell/player` by the egg bot's files, 77 bones then
+  119, another include model), on and off in `sp_a1_intro4`;
+- with the ball bot replaced by a one-bone prop (122 bones, then 1, then 122) in a splitscreen
+  coop map (`ss_map mp_coop_doors`).
+
+So neither the mount change nor the model reload is what crashed, as far as these runs reach.
+What differs on the page is the thread. A temporary probe that printed thread ids showed the
+page's `toggle` running on a thread other than the game thread (game `15132`, the clicks
+`2392` and `34704`): RmlUi runs a screen's bound events where it processes input, in the frame
+drawn from the Present hook, and with `mat_queue_mode 2` that is the material system's render
+thread ([renderer.md](renderer.md): "Present likely runs on the material system's render
+thread"). Everything a switch did from there was game thread work: it saved the order through
+the config and its listeners, started the scan worker and wrote the scan's state, added the
+frame listener (`Events` tables, which take no lock), stopped or restarted the folder watch
+(#417) while the game thread's frame read its count, and refreshed the page and the run badge.
+Any of those can race the game thread's frame, which runs `Modpacks::on_frame` and applies the
+change; how it ends depends on timing, which fits a crash the scripted runs (which switch from
+the console, on the game thread) never hit.
+
+The client now queues each click of the page (`modpacks/page_requests.h`: a mutex the clicks
+take, an atomic flag the frame reads) and runs it in the page's frame listener, on the game
+thread, at the next frame. One atomic load a frame while no click waits. Every other step of a
+switch already ran on the game thread, between frames, after `settle( )`, and never while a load
+runs (`apply_wait` returns `wait_t::loading`; the change stays queued and applies after the
+load, with nothing said meanwhile).
+
+Not checked in game: the crash itself was not reproduced (the maintainer's own modpack was not
+used), so that the thread is what crashed is inferred, not observed. The same holds for every
+other screen whose events reach game state: that is [#504](https://github.com/aIIison/client/issues/504).
+
 ## Run mode
 
 Modpacks change what the game shows, which can change what a runner sees (a see-through wall

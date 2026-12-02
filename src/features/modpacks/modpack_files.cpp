@@ -100,7 +100,10 @@ namespace p2sr::modpacks {
 		return changes;
 	}
 
-	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool map_loaded, bool models_reload ) noexcept {
+	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool loading, bool map_loaded,
+	                   bool models_reload ) noexcept {
+		if( loading )
+			return wait_t::loading;
 		if( !map_loaded )
 			return wait_t::none;
 

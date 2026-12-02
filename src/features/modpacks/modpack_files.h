@@ -76,18 +76,21 @@ namespace p2sr::modpacks {
 
 	changes_t sort_changes( const std::vector< std::string >& paths );
 
-	// why a change of mounts can't be applied now, while a map is loaded.
+	// why a change of mounts can't be applied now.
 	enum class wait_t {
 		none,       // apply it now
-		streaming,  // a VPK a sound may stream from would come out
+		loading,    // a load runs: the engine reads files and the model cache fills
+		streaming,  // a map is loaded, and a VPK a sound may stream from would come out
 		models,     // a model's files change, and the engine's model reload wasn't found
 	};
 
 	// the rule a change of mounts from mounted to plan (first wins) follows
-	// (docs/re/modpacks.md, "Crash safety while a map runs"): with no map
-	// loaded anything goes; in a map nothing that may stream comes out, and
-	// models change only with the engine's model reload.
-	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool map_loaded, bool models_reload ) noexcept;
+	// (docs/re/modpacks.md, "Crash safety while a map runs"): nothing while a
+	// load runs; with no map loaded anything goes; in a map nothing that may
+	// stream comes out, and models change only with the engine's model
+	// reload. a change that has to wait stays queued until it can apply.
+	wait_t apply_wait( const std::vector< mount_t >& mounted, const std::vector< mount_t >& plan, const changes_t& changes, bool loading, bool map_loaded,
+	                   bool models_reload ) noexcept;
 
 	// a model's file under models/: .mdl, .vvd, .vtx (any LOD's or
 	// renderer's, e.g. .dx90.vtx), .ani or .phy.

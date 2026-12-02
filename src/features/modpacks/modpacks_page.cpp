@@ -63,7 +63,7 @@ namespace p2sr::modpacks {
 	bool ModpacksPage::install( const page_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
-		if( !sources.m_ui || !sources.m_modpacks || !sources.m_off_reason )
+		if( !sources.m_ui || !sources.m_events || !sources.m_modpacks || !sources.m_off_reason )
 			return false;
 
 		m_sources = sources;
@@ -83,28 +83,28 @@ namespace p2sr::modpacks {
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
 		};
+		// RmlUi runs these on the thread that presents: each only queues its
+		// request for the game thread (page_requests.h, #488).
 		event( "toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
-				static_cast< ModpacksPage* >( context )->toggle( index );
+				static_cast< ModpacksPage* >( context )->request( { page_action_t::toggle, index, 0 } );
 		} );
 		event( "up", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
-				static_cast< ModpacksPage* >( context )->move( index, -1 );
+				static_cast< ModpacksPage* >( context )->request( { page_action_t::move, index, -1 } );
 		} );
 		event( "down", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::size_t index{ };
 			if( row_event( arguments, count, index ) )
-				static_cast< ModpacksPage* >( context )->move( index, 1 );
+				static_cast< ModpacksPage* >( context )->request( { page_action_t::move, index, 1 } );
 		} );
 		event( "watch", []( void* context, const char* const*, std::size_t ) {
-			static_cast< ModpacksPage* >( context )->toggle_watch( );
+			static_cast< ModpacksPage* >( context )->request( { page_action_t::watch, 0, 0 } );
 		} );
 		event( "reload", []( void* context, const char* const*, std::size_t ) {
-			auto& page = *static_cast< ModpacksPage* >( context );
-			page.m_sources.m_modpacks->reload( );
-			page.refresh( );
+			static_cast< ModpacksPage* >( context )->request( { page_action_t::reload, 0, 0 } );
 		} );
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t key{ };
@@ -119,7 +119,9 @@ namespace p2sr::modpacks {
 		if( settings::SettingsScreen* settings = sources.m_settings )
 			bound = bound && settings->bind_navigation( m_model ) && settings->add_page( page_id, "Modpacks", screen_id );
 
-		bound = bound && ui.add_screen( screen_id, document );
+		bound       = bound && ui.add_screen( screen_id, document );
+		m_listening = bound && sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+		bound       = bound && m_listening;
 		// the list is there when the page first opens.
 		sources.m_modpacks->reload( );
 		refresh( );
@@ -128,6 +130,11 @@ namespace p2sr::modpacks {
 	}
 
 	void ModpacksPage::remove( ) {
+		if( m_listening )
+			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+		m_listening = false;
+		// a click still queued has nothing left to act on.
+		m_requests.take( );
 		if( m_model != invalid_model ) {
 			if( m_sources.m_settings )
 				m_sources.m_settings->unbind_navigation( m_model );
@@ -199,6 +206,30 @@ namespace p2sr::modpacks {
 		const bool done = m_sources.m_modpacks->move_pack( m_names[ index ], places );
 		refresh( );
 		return done;
+	}
+
+	void ModpacksPage::on_frame( void* context, const frame_event_t& ) {
+		auto& page = *static_cast< ModpacksPage* >( context );
+		if( !page.m_requests.pending( ) )
+			return;
+
+		for( const page_request_t& request : page.m_requests.take( ) ) {
+			switch( request.m_action ) {
+			case page_action_t::toggle:
+				page.toggle( request.m_index );
+				break;
+			case page_action_t::move:
+				page.move( request.m_index, request.m_places );
+				break;
+			case page_action_t::watch:
+				page.toggle_watch( );
+				break;
+			case page_action_t::reload:
+				page.m_sources.m_modpacks->reload( );
+				page.refresh( );
+				break;
+			}
+		}
 	}
 
 	void ModpacksPage::close( ) {
