@@ -9,10 +9,14 @@ namespace p2sr::game {
 		// docs/re/engine_events.md ("Linux") or docs/re/renderer.md.
 		engine_signatures_t portal2_linux( ) noexcept {
 			engine_signatures_t signatures{ };
-			signatures.engine_module           = "engine.so";
-			signatures.input_system_module     = "inputsystem.so";
-			signatures.client_module           = "client.so";
-			signatures.material_system_module  = "materialsystem.so";
+			signatures.engine_module          = "engine.so";
+			signatures.input_system_module    = "inputsystem.so";
+			signatures.client_module          = "client.so";
+			signatures.material_system_module = "materialsystem.so";
+			// VFileSystem017 keeps Windows' slot numbers on Linux: 10, 11 and
+			// 16 for the search paths, 44, 110 and 111 for the modpacks
+			// (docs/re/modpacks.md, #414).
+			signatures.file_system_module      = "filesystem_stdio.so";
 			signatures.surface_module          = "vguimatsurface.so";
 			signatures.vgui_module             = "vgui2.so";
 			signatures.shader_api_module       = "shaderapivk.so";
@@ -96,8 +100,16 @@ namespace p2sr::game {
 
 			// the savestate redirect's file system slots aren't checked on
 			// Linux yet, so they stay unknown and savestates stay off (#351).
-			// the same goes for the modpack slots: modpacks stay off (#414),
-			// and the model reload's command isn't checked on Linux (#414).
+
+			// modpacks (#414, docs/re/modpacks.md): the same slots and the same
+			// argument-less r_flushlod as on Windows, named on Linux from the
+			// functions' bodies (filesystem_stdio.so and materialsystem.so
+			// have no method symbols).
+			signatures.file_system_add_vpk_file_slot     = 110;
+			signatures.file_system_remove_vpk_file_slot  = 111;
+			signatures.file_system_async_finish_all_slot = 44;
+			signatures.material_system_reload_files_slot = 131;
+			signatures.model_reload_command              = "r_flushlod";
 			// the sound reload's signatures aren't found on Linux yet: a played
 			// sound keeps its old version until a restart there (#471).
 			// the map triggers' entity fields aren't checked on Linux yet: the
