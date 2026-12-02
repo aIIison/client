@@ -70,6 +70,10 @@ The boards need an internet connection. Check *Settings > Client > Leaderboards*
 is on, and **Use the old boards when offline** can fall back to board.portal2.sr for single
 player times.
 
+**The portal gun is gone, but you can still shoot portals.**
+The game sometimes loses the gun's view model in single player. The client
+puts it back each time a level starts: load a save or restart the map.
+
 **Workshop maps don't download.**
 The client pauses the game's background workshop downloads while it runs, on purpose.
 

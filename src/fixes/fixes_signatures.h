@@ -266,7 +266,78 @@ namespace p2sr::game {
 		std::size_t ugc_workshop_update_prologue{ };
 		const char* ugc_download_finished{ };
 		std::size_t ugc_download_finished_prologue{ };
+
+		// no_weapon_sway (#546, docs/re/viewmodel.md): the client's
+		// C_BaseViewModel::CalcViewModelLag, which moves the view model
+		// behind the view as it turns. view_model_lag_return replaces the
+		// function's first bytes while the row is on: a return that pops
+		// what the caller pushed (ret 0xc on MSVC's thiscall). null on Linux
+		// until #552.
+		const char* view_model_lag{ };
+		const char* view_model_lag_return{ };
+
+		// no_viewmodel_shadow (#546): CClientShadowMgr::AddShadowToReceiver
+		// ( handle, renderable, receiver type ), detoured at its prologue
+		// while the row is on, and IClientRenderable::GetModel's slot. null
+		// on Linux until #552.
+		const char* shadow_add_to_receiver{ };
+		std::size_t shadow_add_to_receiver_prologue{ };
+		std::size_t renderable_get_model_slot{ };
+
+		// fix_viewmodel (#546): the server's CBasePlayer::CreateViewModel(
+		// index ), which makes the player's view model in that slot unless
+		// the player already has one; the operand at
+		// xref_player_view_models is the offset of the player's view model
+		// handles, the one at xref_server_entity_list the server's entity
+		// list it looks them up in. A new view model has no model until the
+		// held weapon's CBaseCombatWeapon::SetViewModel (virtual
+		// weapon_set_view_model_slot) gives it one; the weapon's handle is
+		// m_hActiveWeapon, player_active_weapon into the player. null and 0
+		// on Linux until #552.
+		const char*    player_create_view_model{ };
+		std::ptrdiff_t xref_player_view_models{ };
+		std::ptrdiff_t xref_server_entity_list{ };
+		std::ptrdiff_t player_active_weapon{ };
+		std::size_t    weapon_set_view_model_slot{ };
+
+		// send_heavy_entities (#547, docs/re/server_fixes.md): the server's
+		// CServerNetworkProperty::IsInPVS, detoured at its prologue, and the
+		// offset in that property of its edict (m_pPev). null on Linux until
+		// #556.
+		const char*    network_property_in_pvs{ };
+		std::size_t    network_property_in_pvs_prologue{ };
+		std::ptrdiff_t network_property_edict{ };
+
+		// prevent_ehm and custom_ehm (#547, docs/re/server_fixes.md): the
+		// server's CGlobalEntityList::OnRemoveEntity, in exactly one vtable
+		// slot, which the fix replaces; the list's CEntInfo array (its offset
+		// in the list), the size of one entry and the serial number's offset
+		// in it. null on Linux until #556.
+		const char*    entity_list_on_remove{ };
+		std::ptrdiff_t entity_list_infos{ };
+		std::ptrdiff_t entity_info_size{ };
+		std::ptrdiff_t entity_info_serial{ };
+
+		// keep_steam_logon (#547, docs/re/server_fixes.md): the engine's
+		// CSteam3Server helper that drops a client Steam denied or kicked
+		// (detoured at its prologue), and the code that sets up
+		// CSteam3Client's ClientGameServerDeny_t callback, whose vtable
+		// operand is at xref_steam_client_deny_vtable; its Run( param ) slot
+		// is steam_callback_run_slot. null on Linux until #556.
+		const char*    steam_server_deny{ };
+		std::size_t    steam_server_deny_prologue{ };
+		const char*    steam_client_deny_callback{ };
+		std::ptrdiff_t xref_steam_client_deny_vtable{ };
+		std::size_t    steam_callback_run_slot{ };
 	};
+
+	// ShadowReceiver_t SHADOW_RECEIVER_STUDIO_MODEL (the public SDK's
+	// clientshadowmgr.cpp): the receiver type of every studio model, the
+	// portal gun's view model among them.
+	inline constexpr int shadow_receiver_studio_model{ 2 };
+
+	// the portal gun's view model, as the engine names the model.
+	inline constexpr const char* portal_gun_view_model{ "models/weapons/v_portalgun.mdl" };
 
 	// CClientShadow entry size. compile-time because the shadow cache stores
 	// one whole entry; verified through the 69 FF 14 01 00 00 imul inside

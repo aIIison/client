@@ -6,12 +6,15 @@
 #include "config.h"
 #include "detour.h"
 #include "display_handover.h"
+#include "engine_signatures.h"
+#include "entity_serials.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "fixes_signatures.h"
 #include "flashlight_buckets.h"
 #include "frame_limiter.h"
 #include "frame_target.h"
+#include "heavy_entities.h"
 #include "hide_sar_chat.h"
 #include "hold_fov.h"
 #include "load_progress.h"
@@ -26,8 +29,12 @@
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
 #include "shadow_depth_reuse.h"
+#include "steam_logon.h"
 #include "stock_cm_timer.h"
 #include "ugc_download_guard.h"
+#include "viewmodel_restore.h"
+#include "viewmodel_shadow.h"
+#include "viewmodel_sway.h"
 #include "xinput_throttle.h"
 
 #include <algorithm>
@@ -580,6 +587,7 @@ namespace p2sr::tests {
 			    !signature_holds( game.occluded_renderables, 0 ) || !signature_holds( game.vgui_screen_draw_model, 0 ) ||
 			    !signature_holds( game.current_view_id_store, game.xref_current_view_id ) || !signature_holds( game.view_render, 0 ) ||
 			    !signature_holds( game.globals_frame, game.xref_globals_pointer ) ||
+			    !signature_holds( game.split_view_player, game.xref_split_view_local_mask ) ||
 			    !signature_holds( game.split_view_player, game.xref_split_view_remote_players ) ||
 			    !signature_holds( game.surface_draw_panel_in_3d, 0 ) || !signature_holds( game.surface_start_drawing_3d, 0 ) ||
 			    !signature_holds( game.surface_paint_traverse, 0 ) || !signature_holds( game.surface_start_drawing, 0 ) ||
@@ -1279,6 +1287,131 @@ namespace p2sr::tests {
 			return text[ 0 ] == '\0';
 		}
 
+		// #546: the three signatures against client.dll and server.dll build
+		// 23973718 (docs/re/viewmodel.md; Linux has none yet, #552).
+		bool test_viewmodel_signatures( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			// C_BaseViewModel::CalcViewModelLag, 0x100512d0, up to its first
+			// m_vecLastFacing read.
+			static constexpr std::uint8_t lag[]{ 0x53, 0x8b, 0xdc, 0x83, 0xec, 0x08, 0x83, 0xe4, 0xf0, 0x83, 0xc4, 0x04, 0x55, 0x8b, 0x6b, 0x04, 0x89, 0x6c, 0x24,
+			                                     0x04, 0x8b, 0xec, 0x83, 0xec, 0x1c, 0x56, 0x6a, 0x00, 0x6a, 0x00, 0x8d, 0x45, 0xf4, 0x8b, 0xf1, 0x8b, 0x4b, 0x0c,
+			                                     0x50, 0x51, 0xe8, 0x53, 0x50, 0x53, 0x00, 0x8b, 0x15, 0x7c, 0xa3, 0x92, 0x10, 0xf3, 0x0f, 0x10, 0x42, 0x10, 0x83,
+			                                     0xc4, 0x10, 0x0f, 0x2e, 0x05, 0xa0, 0x90, 0x73, 0x10, 0x9f, 0xf6, 0xc4, 0x44, 0x0f, 0x8b, 0x83, 0x01, 0x00, 0x00,
+			                                     0xf3, 0x0f, 0x10, 0x6d, 0xf8, 0xf3, 0x0f, 0x10, 0x75, 0xfc, 0xf3, 0x0f, 0x5c, 0xae, 0xbc, 0x0d, 0x00, 0x00 };
+			// CClientShadowMgr::AddShadowToReceiver, 0x100f1230.
+			static constexpr std::uint8_t receiver[]{ 0x55, 0x8b, 0xec, 0x51, 0x53, 0x56, 0x57, 0x0f, 0xb7, 0x7d,
+			                                          0x08, 0x69, 0xff, 0x14, 0x01, 0x00, 0x00, 0x03, 0x79, 0x2c };
+			// CBasePlayer::CreateViewModel, 0x101eae70 in server.dll, up to
+			// the "viewmodel" push.
+			static constexpr std::uint8_t create[]{ 0x55, 0x8b, 0xec, 0x53, 0x8b, 0x5d, 0x08, 0x57, 0x8b, 0xf9, 0x8b, 0x84, 0x9f, 0x04, 0x0e, 0x00,
+			                                        0x00, 0x83, 0xf8, 0xff, 0x74, 0x22, 0x8b, 0x15, 0xf8, 0x39, 0x73, 0x10, 0x8b, 0xc8, 0x81, 0xe1,
+			                                        0xff, 0xff, 0x00, 0x00, 0x8d, 0x0c, 0x49, 0x8d, 0x4c, 0xca, 0x04, 0xc1, 0xe8, 0x10, 0x39, 0x41,
+			                                        0x04, 0x75, 0x05, 0x83, 0x39, 0x00, 0x75, 0x7e, 0x56, 0x6a, 0x01, 0x6a, 0xff, 0x68, 0xcc };
+
+			// each one is there on Windows and missing on Linux, all together.
+			const bool any = game.view_model_lag || game.shadow_add_to_receiver || game.player_create_view_model;
+			const bool all = game.view_model_lag && game.shadow_add_to_receiver && game.player_create_view_model;
+			if( any != all )
+				return false;
+			if( !all )
+				return game.view_model_lag_return == nullptr && game.renderable_get_model_slot == 0 && game.xref_player_view_models == 0 && game.xref_server_entity_list == 0 &&
+				       game.player_active_weapon == 0 && game.weapon_set_view_model_slot == 0;
+
+			std::vector< std::uint8_t > original, patched;
+			if( !matches_recorded( game.view_model_lag, lag, sizeof( lag ) ) || !entry_patch( game.view_model_lag, game.view_model_lag_return, original, patched ) ||
+			    original != std::vector< std::uint8_t >{ 0x53, 0x8b, 0xdc } || patched != std::vector< std::uint8_t >{ 0xc2, 0x0c, 0x00 } )
+				return false;
+
+			// push ebp; mov ebp, esp; push ecx; push ebx; push esi; push edi.
+			if( !matches_recorded( game.shadow_add_to_receiver, receiver, sizeof( receiver ) ) || game.shadow_add_to_receiver_prologue != 7 ||
+			    game.shadow_add_to_receiver_prologue < Detour::min_prologue || game.renderable_get_model_slot != 8 )
+				return false;
+
+			const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
+			if( engine.model_info_get_model_name_slot != engine.model_info_get_model_index_slot + 1 )
+				return false;
+
+			// mov eax, [edi + ebx*4 + 0xe04] at 10; mov edx, [0x107339f8] at 22.
+			return matches_recorded( game.player_create_view_model, create, sizeof( create ) ) && Address( create ).at< std::int32_t >( game.xref_player_view_models ) == 0xe04 &&
+			       create[ game.xref_server_entity_list - 2 ] == 0x8b && create[ game.xref_server_entity_list - 1 ] == 0x15 &&
+			       Address( create ).at< std::uint32_t >( game.xref_server_entity_list ) == 0x107339f8u && game.player_active_weapon == 0x85c && game.weapon_set_view_model_slot == 255;
+		}
+
+		// #546: the entry patch's edges, the shadow and restore decisions, and
+		// the rows: the two options off by default, pending approval and in
+		// the Portal gun section of the settings; the fix on, allowed and not
+		// listed. All three are served by Fixes.
+		bool test_viewmodel_options( ) {
+			std::vector< std::uint8_t > original, patched;
+			if( entry_patch( nullptr, "C3", original, patched ) || entry_patch( "55 8B", "", original, patched ) || entry_patch( "55", "C2 0C 00", original, patched ) ||
+			    entry_patch( "55 ? EC", "C2 0C 00", original, patched ) || !original.empty( ) || !patched.empty( ) ||
+			    !entry_patch( "55 8B EC", "C3", original, patched ) || original != std::vector< std::uint8_t >{ 0x55 } || patched != std::vector< std::uint8_t >{ 0xc3 } )
+				return false;
+
+			if( !skips_shadow_receiver( game::shadow_receiver_studio_model, "models/weapons/v_portalgun.mdl" ) || skips_shadow_receiver( 0, "models/weapons/v_portalgun.mdl" ) ||
+			    skips_shadow_receiver( 1, "models/weapons/v_portalgun.mdl" ) || skips_shadow_receiver( game::shadow_receiver_studio_model, "models/props/metal_box.mdl" ) ||
+			    skips_shadow_receiver( game::shadow_receiver_studio_model, "?" ) || skips_shadow_receiver( game::shadow_receiver_studio_model, nullptr ) )
+				return false;
+
+			if( !restores_view_model( true, 1, false ) || restores_view_model( false, 1, false ) || restores_view_model( true, 2, false ) || restores_view_model( true, 1, true ) )
+				return false;
+
+			for( const feature_t which : { feature_t::no_weapon_sway, feature_t::no_viewmodel_shadow } ) {
+				const auto& row = feature_info( which );
+				if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::pending_approval || row.m_group != feature_group_t::client ||
+				    !fixes_row( static_cast< std::size_t >( which ) ) || !settings::FeatureSettings::listed( which ) )
+					return false;
+			}
+			const auto& fix = feature_info( feature_t::fix_viewmodel );
+			if( fix.m_default != 1 || fix.m_maximum != 1 || fix.m_run_status != run_status_t::allowed || fix.m_group != feature_group_t::client ||
+			    !fixes_row( static_cast< std::size_t >( feature_t::fix_viewmodel ) ) || settings::FeatureSettings::listed( feature_t::fix_viewmodel ) )
+				return false;
+
+			// the settings rows: off at first, each switch goes to the client,
+			// and the row says it isn't approved for runs yet.
+			struct client_t {
+				int sway{ -1 };
+				int shadow{ -1 };
+			} client;
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context = &client;
+			sources.m_apply   = []( void* context, feature_t which, int value ) {
+                auto& self = *static_cast< client_t* >( context );
+                if( which == feature_t::no_weapon_sway )
+                    self.sway = value;
+                else if( which == feature_t::no_viewmodel_shadow )
+                    self.shadow = value;
+			};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+			sources.m_mode = []( void* ) {
+				return run_mode_t::run;
+			};
+
+			Config                    config;
+			settings::FeatureSettings rows;
+			bool                      ok     = rows.install( config, sources );
+			const setting_id_t        sway   = config.find( "feature_no_weapon_sway" );
+			const setting_id_t        shadow = config.find( "feature_no_viewmodel_shadow" );
+			const setting_info_t*     first  = config.info( sway );
+			const setting_info_t*     second = config.info( shadow );
+			ok                               = ok && first && second && std::strcmp( first->m_section, "Portal gun" ) == 0 && std::strcmp( first->m_label, "No weapon sway" ) == 0 &&
+			     std::strcmp( second->m_section, "Portal gun" ) == 0 && std::strcmp( second->m_label, "No shadows on the portal gun" ) == 0 && !config.toggle( sway ) &&
+			     !config.toggle( shadow ) && client.sway == 0 && client.shadow == 0 && config.find( "feature_fix_viewmodel" ) == invalid_setting;
+
+			char note[ 128 ]{ };
+			ok = ok && !settings::FeatureSettings::row_state( &rows, sway, note, sizeof( note ) ) && std::strncmp( note, "Not approved for runs yet", 25 ) == 0;
+
+			settings::SettingsModel model( config );
+			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+			ok = ok && model.toggle( sway ) && client.sway == 1 && model.toggle( shadow ) && client.shadow == 1 && model.toggle( sway ) && client.sway == 0;
+
+			rows.remove( );
+			return ok;
+		}
+
 		// a marked load, an unmarked one (an elevator), the CM timer landing
 		// after level_start, and the ring keeping only the newest records.
 		bool test_load_trace( ) {
@@ -1393,6 +1526,176 @@ namespace p2sr::tests {
 			return !value.lift( "this text is far too long to be an fps_max value", 1.0f ) && !value.lifted( );
 		}
 
+		// #547: the four signatures against server.dll and engine.dll build
+		// 23973718 (docs/re/server_fixes.md); Linux has none yet (#556).
+		bool test_server_fix_signatures( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			if( !game.network_property_in_pvs )
+				return !game.entity_list_on_remove && !game.steam_server_deny && !game.steam_client_deny_callback;
+
+			// CServerNetworkProperty::IsInPVS, 0x102453f0.
+			static constexpr std::uint8_t in_pvs[]{ 0x55, 0x8b, 0xec, 0x51, 0x53, 0x8b, 0x5d, 0x08, 0x56, 0x57, 0x33, 0xff, 0x89, 0x4d, 0xfc,
+			                                        0x66, 0x39, 0x79, 0x1a, 0x75, 0x57, 0x3b, 0xbb, 0x10, 0x20, 0x00, 0x00, 0x0f, 0x8d };
+			// CGlobalEntityList::OnRemoveEntity, 0x1013c1b0.
+			static constexpr std::uint8_t on_remove[]{ 0x55, 0x8b, 0xec, 0x56, 0x8b, 0xf1, 0x8b, 0x4d, 0x08, 0x8b, 0x01, 0x8b, 0x50, 0x14, 0xff, 0xd2, 0x83,
+			                                           0x78, 0x1c, 0x00, 0x74, 0x14, 0x83, 0xc8, 0xff, 0x01, 0x86, 0x1c, 0x00, 0x03, 0x00, 0x01, 0x86 };
+			// the engine's Steam deny helper, 0x1013c7e0.
+			static constexpr std::uint8_t server_deny[]{ 0x55, 0x8b, 0xec, 0x83, 0xec, 0x08, 0x53, 0x56, 0x57, 0x8b, 0xf1, 0xe8, 0x40, 0xd3, 0x05, 0x00,
+			                                             0x8b, 0x7d, 0x10, 0x83, 0xf8, 0x02, 0x0f, 0x94, 0xc3, 0x84, 0xdb, 0x74, 0x0f, 0x57, 0x68 };
+			// the client deny callback's constructor storing its vtable, 0x1009fc22.
+			static constexpr std::uint8_t client_deny[]{ 0xc7, 0x00, 0x94, 0x31, 0x36, 0x10, 0x89, 0x58, 0x0c, 0x89, 0x58, 0x10, 0x3b, 0xf3,
+			                                             0x74, 0x1b, 0xb9, 0x90, 0xf7, 0x09, 0x10, 0x85, 0xc9, 0x74, 0x12, 0x6a, 0x71 };
+			return matches_recorded( game.network_property_in_pvs, in_pvs, sizeof( in_pvs ) ) && game.network_property_in_pvs_prologue == 5 &&
+			       game.network_property_edict == 0xc && matches_recorded( game.entity_list_on_remove, on_remove, sizeof( on_remove ) ) &&
+			       game.entity_list_infos == 4 && game.entity_info_size == 0x18 && game.entity_info_serial == 4 &&
+			       matches_recorded( game.steam_server_deny, server_deny, sizeof( server_deny ) ) && game.steam_server_deny_prologue == 6 &&
+			       matches_recorded( game.steam_client_deny_callback, client_deny, sizeof( client_deny ) ) && game.xref_steam_client_deny_vtable == 2 &&
+			       game.steam_callback_run_slot == 1;
+		}
+
+		// #547: only a fully networked prop_dynamic, bone follower or portal
+		// bumper skips the PVS test, and only while this game hosts coop
+		// (blue): never in single player or as orange, the guest.
+		bool test_heavy_entities( ) {
+			if( !heavy_entities_active( true, coop_role_t::host ) || heavy_entities_active( true, coop_role_t::none ) ||
+			    heavy_entities_active( true, coop_role_t::guest ) || heavy_entities_active( false, coop_role_t::host ) )
+				return false;
+
+			// the object follows the frame's role, starting in single player.
+			HeavyEntities heavy;
+			heavy.set_enabled( true );
+			if( heavy.active( ) || heavy.installed( ) )
+				return false;
+			heavy.set_role( coop_role_t::host );
+			if( !heavy.active( ) )
+				return false;
+			heavy.set_role( coop_role_t::guest );
+			if( heavy.active( ) )
+				return false;
+
+			for( const char* name : heavy_entity_classes ) {
+				if( !heavy_entity( edict_full_flag, name ) || !heavy_entity( edict_full_flag | 0x20u, name ) || heavy_entity( 0x20u, name ) )
+					return false;
+			}
+
+			return !heavy_entity( edict_full_flag, "prop_physics" ) && !heavy_entity( edict_full_flag, "prop_dynamic_override" ) &&
+			       !heavy_entity( edict_full_flag, "player" ) && !heavy_entity( edict_full_flag, "" ) && !heavy_entity( edict_full_flag, nullptr );
+		}
+
+		// #547: the serial a slot keeps before the game's removal adds one.
+		// prevent skips 16384, a custom serial is what the slot ends with,
+		// and every other serial stays.
+		bool test_entity_serials( ) {
+			if( serial_before_removal( 0x3fff, true, false, 0 ) != 0x4000 || serial_before_removal( 0x3fff, false, false, 0 ) != 0x3fff ||
+			    serial_before_removal( 0x3ffe, true, false, 0 ) != 0x3ffe || serial_before_removal( 0x4000, true, false, 0 ) != 0x4000 ||
+			    serial_before_removal( 0x7fff, true, false, 0 ) != 0x7fff || serial_before_removal( 12, true, false, 0 ) != 12 )
+				return false;
+
+			// the game adds one, so the custom serial is stored less one; 0
+			// wraps to 32767, and custom wins over prevent.
+			if( serial_before_removal( 7, false, true, ehm_serial ) != 0x3fff || serial_before_removal( 0x3fff, true, true, ehm_serial ) != 0x3fff ||
+			    serial_before_removal( 7, false, true, 0 ) != 0x7fff || serial_before_removal( 7, true, true, 300 ) != 299 )
+				return false;
+
+			std::int32_t value{ -1 };
+			if( !parse_bounded( "0", 0, 8191, value ) || value != 0 || !parse_bounded( "8191", 0, 8191, value ) || value != 8191 ||
+			    !parse_bounded( "16384", 0, 32767, value ) || value != 16384 )
+				return false;
+			for( const char* bad : { "8192", "-1", "", "12a", " 1", "1.5", "9999999999" } ) {
+				if( parse_bounded( bad, 0, 8191, value ) )
+					return false;
+			}
+			if( parse_bounded( nullptr, 0, 8191, value ) || value != 16384 )
+				return false;
+
+			// requests wait only while custom_ehm is on; one per slot, the
+			// latest wins, and the queue holds a fixed number.
+			EntitySerials serials;
+			if( serials.request( 100, ehm_serial ) )
+				return false;
+			serials.set_custom( true );
+			if( !serials.request( 100, ehm_serial ) || !serials.request( 100, 5 ) )
+				return false;
+			for( std::int32_t slot = 1; slot < static_cast< std::int32_t >( EntitySerials::max_requests ); ++slot ) {
+				if( !serials.request( slot, 1 ) )
+					return false;
+			}
+			if( serials.request( 2000, 1 ) || !serials.request( 100, 6 ) )
+				return false;
+
+			// switching it off drops them all.
+			serials.set_custom( false );
+			serials.set_custom( true );
+			return serials.request( 2000, 1 ) && !serials.installed( ) && serials.custom_count( ) == 0 && serials.prevented_count( ) == 0;
+		}
+
+		// #547: only Steam failing to confirm a logon keeps the player:
+		// not logged on, connection lost or failed, or the answer timing out.
+		bool test_steam_logon_kept( ) {
+			for( const std::int32_t reason : { 3, 11, 12, 13 } ) {
+				if( !steam_logon_kept( reason ) )
+					return false;
+			}
+			for( const std::int32_t reason : { 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 14, 15, -1 } ) {
+				if( steam_logon_kept( reason ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// #547: the four rows. prevent EHM waits for the verifiers and is
+		// off; heavy entities and the Steam logon fix are allowed and always
+		// on, with no Settings row, as they only correct the game (#310);
+		// custom EHM is a practice tool. Fixes serves them all.
+		bool test_server_fix_rows( ) {
+			struct row_t {
+				feature_t       which;
+				int             default_value;
+				run_status_t    status;
+				feature_group_t group;
+				const char*     section;
+				const char*     label;
+			};
+			static constexpr row_t rows[]{
+			    { feature_t::send_heavy_entities, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
+			    { feature_t::keep_steam_logon, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
+			    { feature_t::prevent_ehm, 0, run_status_t::pending_approval, feature_group_t::client, "Fixes", "Prevent EHM" },
+			    { feature_t::custom_ehm, 1, run_status_t::practice_only, feature_group_t::practice, "Practice", "Custom EHM" },
+			};
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_apply     = []( void*, feature_t, int ) {};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+			sources.m_mode = []( void* ) {
+				return run_mode_t::practice;
+			};
+			Config                    config;
+			settings::FeatureSettings settings;
+			bool                      ok = settings.install( config, sources );
+			for( const row_t& expected : rows ) {
+				const auto  index = static_cast< std::size_t >( expected.which );
+				const auto& row   = feature_info( expected.which );
+				ok                = ok && row.m_default == expected.default_value && row.m_maximum == 1 && row.m_run_status == expected.status &&
+				     row.m_group == expected.group && fixes_row( index ) && !performance_row( index ) && default_features( )[ index ] == expected.default_value;
+
+				char name[ 64 ];
+				std::snprintf( name, sizeof( name ), "feature_%s", row.m_name );
+				const setting_info_t* info = config.info( config.find( name ) );
+				if( !expected.section ) {
+					ok = ok && !settings::FeatureSettings::listed( expected.which ) && !info;
+					continue;
+				}
+				ok = ok && settings::FeatureSettings::listed( expected.which ) && info && info->m_type == setting_type_t::toggle &&
+				     std::strcmp( info->m_section, expected.section ) == 0 && std::strcmp( info->m_label, expected.label ) == 0;
+			}
+
+			settings.remove( );
+			return ok;
+		}
+
 		constexpr test_t tests[]{
 		    { "fixes_load_trace", test_load_trace },
 		    { "fixes_load_uncap", test_load_uncap },
@@ -1418,6 +1721,13 @@ namespace p2sr::tests {
 		    { "fixes_stock_cm_timer", test_stock_cm_timer },
 		    { "fixes_ugc_download_signatures", test_ugc_download_signatures },
 		    { "fixes_ugc_download_guard", test_ugc_download_guard },
+		    { "fixes_viewmodel_signatures", test_viewmodel_signatures },
+		    { "fixes_viewmodel_options", test_viewmodel_options },
+		    { "fixes_server_fix_signatures", test_server_fix_signatures },
+		    { "fixes_heavy_entities", test_heavy_entities },
+		    { "fixes_entity_serials", test_entity_serials },
+		    { "fixes_steam_logon_kept", test_steam_logon_kept },
+		    { "fixes_server_fix_rows", test_server_fix_rows },
 		};
 	}
 

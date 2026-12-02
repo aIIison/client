@@ -29,6 +29,7 @@ namespace p2sr::sdk {
 		static constexpr std::size_t get_level_name_short_slot{ 53 };
 		static constexpr std::size_t is_playing_demo_slot{ 78 };
 		static constexpr std::size_t is_recording_demo_slot{ 79 };
+		static constexpr std::size_t get_demo_playback_tick_slot{ 82 };
 		static constexpr std::size_t is_paused_slot{ 86 };
 		static constexpr std::size_t execute_client_cmd_slot{ 104 };
 		static constexpr std::size_t client_cmd_unrestricted_slot{ 108 };
@@ -82,6 +83,13 @@ namespace p2sr::sdk {
 
 		bool IsPlayingDemo( ) {
 			return call_virtual< bool >( this, is_playing_demo_slot );
+		}
+
+		// the playing demo's tick, counted as its file counts them: the
+		// engine's tick since playback started (docs/re/demo_playback.md,
+		// "Starting a demo aligned").
+		int GetDemoPlaybackTick( ) {
+			return call_virtual< int >( this, get_demo_playback_tick_slot );
 		}
 
 		bool IsPaused( ) {

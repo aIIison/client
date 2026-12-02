@@ -149,10 +149,32 @@ namespace p2sr {
 		require( m_stock_cm_timer.install( m_modules ), game::portal2_fixes_signatures( ).cm_stats_should_draw
 		                                                    ? "stock_cm_timer: the challenge mode timer panel's draw test wasn't found on this build; the panel shows as the game has it"
 		                                                    : "stock_cm_timer: not ported to this OS yet; the game's challenge mode timer panel shows as the game has it" );
+		// the portal gun's three (#546, Linux #552).
+		const game::fixes_signatures_t& ported = game::portal2_fixes_signatures( );
+		require( m_viewmodel_sway.install( m_modules ), ported.view_model_lag ? "no_weapon_sway: the view model's lag function wasn't found on this build; the portal gun sways as the game has it"
+		                                                                      : "no_weapon_sway: not ported to this OS yet (#552); the portal gun sways as the game has it" );
+		require( m_viewmodel_shadow.install( m_modules, m_interfaces ), ported.shadow_add_to_receiver
+		                                                                    ? "no_viewmodel_shadow: the shadow manager's AddShadowToReceiver or the model names weren't found on this build; the portal gun takes shadows as the game has it"
+		                                                                    : "no_viewmodel_shadow: not ported to this OS yet (#552); the portal gun takes shadows as the game has it" );
+		require( m_viewmodel_restore.install( m_modules ), ported.player_create_view_model
+		                                                       ? "fix_viewmodel: the server's CreateViewModel or its globals weren't found on this build; a missing portal gun stays missing"
+		                                                       : "fix_viewmodel: not ported to this OS yet (#552); a missing portal gun stays missing" );
 		// workshop maps don't download (#193, #382, Linux #364). p2sr_status
 		// names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
 		         "ugc_download_guard: neither the game's workshop update nor its download-finished handler was found on this build; workshop maps download and a big one can stop the game" );
+		// SourceAutoRecord's server fixes (#547, Linux #556): the server's
+		// PVS test, the engine's Steam deny handlers and the server's entity
+		// removal.
+		const bool server_ported = ported.network_property_in_pvs != nullptr;
+		require( m_heavy_entities.install( m_modules ), server_ported ? "send_heavy_entities: the server's PVS test wasn't found on this build; heavy entities are sent as the game has it"
+		                                                              : "send_heavy_entities: not ported to this OS yet (#556)" );
+		require( m_steam_logon.install( m_modules ), server_ported ? "keep_steam_logon: the engine's Steam deny handlers weren't found on this build; a failed Steam logon check drops the player as the game has it"
+		                                                           : "keep_steam_logon: not ported to this OS yet (#556)" );
+		const bool serials = m_entity_serials.install( m_modules, m_commands );
+		require( serials, server_ported ? "prevent_ehm: the server's entity removal wasn't found on this build; entity serials count as the game has them"
+		                                : "prevent_ehm: not ported to this OS yet (#556)" );
+		require( serials, server_ported ? "custom_ehm: the server's entity removal wasn't found on this build" : "custom_ehm: not ported to this OS yet (#556)" );
 
 		m_device = find_dxvk_device( m_modules );
 
@@ -228,7 +250,7 @@ namespace p2sr {
 		if( m_partner_view.reuse_available( ) )
 			return nullptr;
 		if( !game::portal2_fixes_signatures( ).split_view_player )
-			return "partner_view_fps: not ported to this OS yet (#541)";
+			return "partner_view_fps: not ported to this OS yet";
 		return display ? "partner_view_fps: optional partner-view hooks unavailable"
 		               : "partner_view_fps: needs the display adjustments, which didn't attach (see their own line)";
 	}
@@ -262,7 +284,13 @@ namespace p2sr {
 		m_hide_coop_score.remove( );
 		m_hide_sar_chat.remove( );
 		m_stock_cm_timer.remove( );
+		m_viewmodel_sway.remove( );
+		m_viewmodel_shadow.remove( );
+		m_viewmodel_restore.remove( );
 		m_ugc_download_guard.remove( );
+		m_heavy_entities.remove( );
+		m_steam_logon.remove( );
+		m_entity_serials.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
 		release_display( );
 		m_shadow_cache.remove( );
@@ -327,6 +355,19 @@ namespace p2sr {
 			return m_stock_cm_timer.installed( );
 		case feature_t::ugc_download_guard:
 			return m_ugc_download_guard.installed( );
+		case feature_t::no_weapon_sway:
+			return m_viewmodel_sway.installed( );
+		case feature_t::no_viewmodel_shadow:
+			return m_viewmodel_shadow.installed( );
+		case feature_t::fix_viewmodel:
+			return m_viewmodel_restore.installed( );
+		case feature_t::send_heavy_entities:
+			return m_heavy_entities.installed( );
+		case feature_t::keep_steam_logon:
+			return m_steam_logon.installed( );
+		case feature_t::prevent_ehm:
+		case feature_t::custom_ehm:
+			return m_entity_serials.installed( );
 		default:
 			return false;
 		}
@@ -367,6 +408,20 @@ namespace p2sr {
 		m_hide_sar_chat.set_enabled( on( feature_t::hide_sar_chat ) );
 		m_stock_cm_timer.set_enabled( on( feature_t::stock_cm_timer ) );
 		m_ugc_download_guard.set_enabled( on( feature_t::ugc_download_guard ) );
+		m_viewmodel_sway.set_enabled( on( feature_t::no_weapon_sway ) );
+		m_viewmodel_restore.set_enabled( on( feature_t::fix_viewmodel ) );
+		// shadows already on the portal gun come off at the next rebuild,
+		// which the cache would skip while nothing else changed.
+		const bool shadow_was = m_viewmodel_shadow.enabled( );
+		m_viewmodel_shadow.set_enabled( on( feature_t::no_viewmodel_shadow ) );
+		if( m_viewmodel_shadow.enabled( ) != shadow_was )
+			m_shadow_cache.invalidate_all( );
+		m_heavy_entities.set_enabled( on( feature_t::send_heavy_entities ) );
+		m_steam_logon.set_enabled( on( feature_t::keep_steam_logon ) );
+		m_entity_serials.set_prevent( on( feature_t::prevent_ehm ) );
+		// custom_ehm is practice_only: run mode gives it 0, which drops
+		// every request.
+		m_entity_serials.set_custom( on( feature_t::custom_ehm ) );
 	}
 
 	// caches whose contents a new map, or a display transition (DXVK can
@@ -472,6 +527,19 @@ namespace p2sr {
 		case feature_t::ugc_download_guard:
 			ugc_guard_status( m_ugc_download_guard.mode( ), m_ugc_download_guard.dropped_count( ), out, size );
 			break;
+		case feature_t::send_heavy_entities:
+			std::snprintf( out, size, "%s, %llu sent without a PVS test", m_heavy_entities.active( ) ? "hosting coop" : "not hosting coop",
+			               static_cast< unsigned long long >( m_heavy_entities.sent_count( ) ) );
+			break;
+		case feature_t::keep_steam_logon:
+			std::snprintf( out, size, "%u Steam denies ignored", m_steam_logon.kept_count( ) );
+			break;
+		case feature_t::prevent_ehm:
+			std::snprintf( out, size, "%u serials kept off %d", m_entity_serials.prevented_count( ), ehm_serial );
+			break;
+		case feature_t::custom_ehm:
+			std::snprintf( out, size, "%u serials set", m_entity_serials.custom_count( ) );
+			break;
 		default:
 			break;
 		}
@@ -528,6 +596,7 @@ namespace p2sr {
 			return;
 		}
 		fixes->m_state = event.m_state;
+		fixes->m_heavy_entities.set_role( event.m_state->m_coop_role );
 		fixes->m_load_trace.frame( event.m_state->m_tick, event.m_state->m_loading );
 
 		// a load runs from the plaque going up (the load hooks) until the
@@ -602,8 +671,11 @@ namespace p2sr {
 	// the player has control: the load is over.
 	void Fixes::on_level_start( void* context, const level_start_event_t& event ) {
 		auto* fixes = static_cast< Fixes* >( context );
-		if( fixes->m_installed && !fixes->m_hooks_removed )
-			fixes->m_load_trace.level_start( load_clock_ms( ), event.m_tick );
+		if( !fixes->m_installed || fixes->m_hooks_removed )
+			return;
+
+		fixes->m_load_trace.level_start( load_clock_ms( ), event.m_tick );
+		fixes->m_viewmodel_restore.level_start( fixes->m_state );
 	}
 
 	void Fixes::on_cm_timer_start( void* context, const cm_timer_start_event_t& event ) {

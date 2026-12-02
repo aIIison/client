@@ -56,11 +56,13 @@ namespace p2sr::demos {
 		bool install( const watched_run_sources_t& sources );
 		void remove( );
 
-		// the demo at path is about to play: the timer watches it when it is
-		// a challenge mode run's demo, and its splits follow once read.
-		// false for any other demo, or one whose header can't be read; a
-		// watch still running then ends.
-		bool watch( const char* path );
+		// the demo at path counts as started (demo_start.h): the timer
+		// watches it when it is a challenge mode run's demo, and its splits
+		// follow once read. start_tick is the demo's playback tick on the
+		// frame the timer starts following it (0: its first), as a start
+		// aligned by DemoStart is a few ticks in. false for any other demo, or
+		// one whose header can't be read; a watch still running then ends.
+		bool watch( const char* path, std::int32_t start_tick = 0 );
 
 		// waits until the splits are read (tests); the timer takes them at
 		// its next frame.
@@ -82,7 +84,8 @@ namespace p2sr::demos {
 		bool                                    m_reading{ };
 		std::string                             m_path;
 		std::string                             m_map;
-		timer::watched_run_t                    m_run{ };
+		timer::watched_run_t                    m_run{ };    // the timer's: its offset counts from start_tick
+		std::int32_t                            m_shift{ };  // watch( )'s start_tick
 		std::array< split_t, max_store_splits > m_splits{ };
 	};
 }

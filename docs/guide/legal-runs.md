@@ -52,8 +52,11 @@ The timer, splits and comparisons, the fullgame timer, autosplitter and load rem
 triggers, auto demos, the HUD, the ghost and auto-restart, the coop link and lobby, the
 leaderboards, the client's own menus, loading screen and console, and keeping your field of view
 through loads. The game's own challenge mode popups are hidden, the game's coop score panel is
-hidden, the game's own challenge mode timer panel is hidden unless you turn it on, SourceAutoRecord's sync chat lines are kept out of the chat, and the game's background
-workshop downloads are paused while the client runs. None of these change gameplay.
+hidden, the game's own challenge mode timer panel is hidden unless you turn it on, SourceAutoRecord's sync chat lines are kept out of the chat, the game's background
+workshop downloads are paused while the client runs, a portal gun that went missing in single
+player comes back when the level starts, a coop host (blue) sends heavy props to the partner all
+the time so they don't arrive in one stalling burst, and a coop partner stays connected when Steam
+can't confirm their logon. None of these change gameplay.
 
 ### Not yet approved: allowed in a run, but the badge says so
 
@@ -62,6 +65,11 @@ workshop downloads are paused while the client runs. None of these change gamepl
   performance fixes** switch turns them all off at once; do that before a run that has to be
   verified.
 - **Newer DXVK** (same section): renders through a newer build of the game's graphics layer.
+- **No weapon sway** and **No shadows on the portal gun** (*Settings > Client > Portal gun*): they
+  only change how the gun looks to you. Both are off by default.
+- **Prevent EHM** (*Settings > Client > Fixes*, off by default): SourceAutoRecord's fix that keeps
+  entity slot serials off 16384. Preventing EHM is fine for runs once approved; setting up EHM on
+  purpose is not (below).
 - **Render scale** below 100% and **Intensity** other than 1.0 (*Settings > Video*). At 100% and
   1.0 they don't touch the badge. **Brightness** is the game's own setting and never does.
 - **Modpacks**: files mounted over the game's (see [Mods and modpacks](mods.md#modpacks)). Verifiers
@@ -76,8 +84,8 @@ modpack.
 
 ### Practice only: off in Run mode
 
-Savestates, bookmarks and teleports, noclip, timescale, segment loops, the trigger view and the
-trigger editor. In Run mode their Settings rows are locked ("Practice mode only") and their keys
+Savestates, bookmarks and teleports, noclip, timescale, segment loops, custom EHM (the **Set slot
+serial** key), the trigger view and the trigger editor. In Run mode their Settings rows are locked ("Practice mode only") and their keys
 do nothing.
 
 ### Mods

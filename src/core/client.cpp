@@ -318,6 +318,10 @@ namespace p2sr {
 		m_ghost.remove( );
 		// the coop link follows the timer; the bridge, removed first, no longer calls it.
 		m_coop_link.remove( );
+		// it starts the watched run, and puts sv_alternateticks back.
+		m_demo_start.remove( );
+		DemoPlayer::set_command_filter( nullptr, nullptr );
+		m_demo_commands.remove( );
 		// it hands the timer a watched demo's splits.
 		m_watched_run.remove( );
 		m_timer.remove( );
@@ -472,7 +476,7 @@ namespace p2sr {
 		// the options of the last session come back (#249, #424), now that
 		// hold_fov and hold_viewmodel_fov are known to be active. this is the
 		// first frame, once: the game's own startup config has run.
-		restore_options( );
+		restore_options( false );
 	}
 
 	// p2sr_performance (Fixes): every performance row at once, so the fixes

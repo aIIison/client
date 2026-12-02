@@ -107,8 +107,8 @@ namespace p2sr::tests {
 				++rows;
 			}
 
-			// modpacks left these rows for runs (#415).
-			return rows == 7 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
+			// modpacks left these rows for runs (#415); custom EHM joined them (#547).
+			return rows == 8 && strictest_run_status( values, available, run_mode_t::run ) == run_status_t::allowed &&
 			       shows( make_badge( run_mode_t::run, values, available, false, false, false, { } ), badge_level_t::legal, "Run \xC2\xB7 legal" );
 		}
 

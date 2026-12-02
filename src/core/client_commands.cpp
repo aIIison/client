@@ -68,7 +68,13 @@ namespace p2sr {
 		if( client.m_test_mode )
 			client.m_engine.add_command( "p2sr_test_capture", "Save the next frame to logs/<name>.bmp (test mode only): p2sr_test_capture <name>.", []( const sdk::CCommand& command ) {
 				const char* name = command.Arg( 1 );
-				bool        ok   = name[ 0 ] != '\0' && std::strlen( name ) < 64;
+				// a demo whose start is still being aligned (#545) hasn't
+				// started yet: its frames aren't the run's.
+				if( g_client.m_demo_start.starting( ) ) {
+					console_print( "[p2sr] test capture: %s not saved, the demo's start is still being aligned\n", name );
+					return;
+				}
+				bool ok = name[ 0 ] != '\0' && std::strlen( name ) < 64;
 				for( const char* at = name; ok && *at; ++at )
 					ok = std::isalnum( static_cast< unsigned char >( *at ) ) || *at == '-' || *at == '_';
 				if( ok )
@@ -210,7 +216,7 @@ namespace p2sr {
 		} );
 		// p2sr_practice: the practice actions the Binds page binds to keys
 		// (#424), each with its slot from Settings and a toast.
-		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits.",
+		client.m_engine.add_command( "p2sr_practice", "Practice: a bindable action: p2sr_practice save_bookmark|load_bookmark|save_savestate|load_savestate|noclip|timescale|restart_segment|loop_bookmarks|loop_splits|slot_serial.",
 		                             []( const sdk::CCommand& command ) {
 			                             if( !g_client.m_practice_tools.action( command.Arg( 1 ) ) )
 				                             console_print( "[p2sr] p2sr_practice: no action %s\n", command.Arg( 1 ) );

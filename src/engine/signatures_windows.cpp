@@ -36,6 +36,12 @@ namespace p2sr::game {
 			signatures.demo_recorder_is_recording_slot            = 4;
 			signatures.demo_recorder_stop_recording_slot          = 7;
 
+			// docs/re/demo_playback.md, "Starting a demo aligned" (#545).
+			signatures.xref_client_state_disconnect_demo_player = 74;
+			signatures.demo_player_is_skipping_slot             = 9;
+			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D";
+			signatures.xref_demo_console_command                = 21;
+
 			signatures.client_hud_update              = "55 8B EC 83 EC 24 A1 ? ? ? ? F3 0F 10 40 10 53 56";
 			signatures.xref_client_hud_update_globals = 7;
 
@@ -65,6 +71,7 @@ namespace p2sr::game {
 
 			// docs/re/coop.md.
 			signatures.model_info_get_model_index_slot = 2;
+			signatures.model_info_get_model_name_slot  = 3;
 			signatures.scoreboard_message_type         = 60;
 
 			signatures.entity_class_name      = 0x60;
