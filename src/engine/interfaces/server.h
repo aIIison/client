@@ -54,6 +54,20 @@ namespace p2sr::sdk {
 	// IServerUnknown::GetBaseEntity's slot differs between compilers, so it
 	// is in engine_signatures_t (server_unknown_get_base_entity_slot).
 
+	// the entity in one edict: null for an index out of range, a free edict
+	// or one without an entity. only while the server runs.
+	inline void* edict_entity( const server_globals_t& globals, std::int32_t index, std::size_t get_base_entity_slot ) noexcept {
+		if( !globals.m_edicts || index < 0 || index >= globals.m_max_entities || !get_base_entity_slot )
+			return nullptr;
+
+		const Address edict{ globals.m_edicts + static_cast< std::size_t >( index ) * edict_size };
+		if( edict.at< std::uint32_t >( 0 ) & edict_free_flag )
+			return nullptr;
+
+		void* unknown = edict.at< void* >( edict_unknown_offset );
+		return unknown ? call_virtual< void* >( unknown, get_base_entity_slot ) : nullptr;
+	}
+
 	// CUserCmd, the public SDK's layout (usercmd.h): a vtable, then
 	// command_number, tick_count, viewangles, forwardmove, sidemove, upmove
 	// and buttons. Portal 2's CPlayerInfo::GetLastUserCommand copies these

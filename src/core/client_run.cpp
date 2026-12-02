@@ -18,6 +18,13 @@
 namespace p2sr {
 
 	void Client::install_run( ) {
+		// a demo the client plays counts as started once its start is
+		// aligned (#545). its frame listener goes before the timer's, so the
+		// watched run's timer bases on the frame the alignment ends.
+		m_demo_start_engine.connect( &m_engine );
+		demos::demo_start_sources_t start_sources{ &m_events, &m_demo_start_engine, member_callback< &Client::m_watched_run, &demos::WatchedRun::watch >, this };
+		require( m_demo_start.install( start_sources ), "demos start without alignment: no room for their event listener" );
+
 		// this session's attempt stats count the timer's attempts as they
 		// end; they listen before the timer so they still see each one.
 		require( m_attempts.install( { &m_events, &m_timer } ), "session attempt stats unavailable: no room for their event listeners" );
@@ -435,6 +442,7 @@ namespace p2sr {
 
 	void Client::level_started( const char* map ) {
 		remember_options( );
+		restore_options( true );
 		// the client's keys from before the Binds page become game binds
 		// once (#424). not on the first frame: the game runs its config,
 		// which starts with unbindall, a little later (a game run saw a
@@ -471,7 +479,7 @@ namespace p2sr {
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			game_options::RememberedCvar& option = m_remembered[ index ];
 			float                         value{ };
-			if( keeps( game_options::kept_options[ index ] ) && option.cvar( ) && variable_value( option.cvar( ), value ) )
+			if( !option.owned( ) && keeps( game_options::kept_options[ index ] ) && option.cvar( ) && variable_value( option.cvar( ), value ) )
 				option.remember( value );
 		}
 	}
@@ -485,11 +493,12 @@ namespace p2sr {
 	}
 
 	// the game started at its defaults (90, 50, 300): the last session's
-	// values come back.
-	void Client::restore_options( ) {
+	// values come back. owned_only: a level start, which sets again only the
+	// options the client owns (#549), so a load or a config can't change them.
+	void Client::restore_options( bool owned_only ) {
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
 			char line[ 48 ]{ };
-			if( keeps( game_options::kept_options[ index ] ) && m_remembered[ index ].restore_command( line, sizeof( line ) ) )
+			if( ( !owned_only || m_remembered[ index ].owned( ) ) && keeps( game_options::kept_options[ index ] ) && m_remembered[ index ].restore_command( line, sizeof( line ) ) )
 				m_engine.run_command( line );
 		}
 	}

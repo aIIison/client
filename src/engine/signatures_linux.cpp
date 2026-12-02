@@ -40,6 +40,8 @@ namespace p2sr::game {
 			signatures.demo_recorder_set_signon_state_slot        = 3;
 			signatures.demo_recorder_is_recording_slot            = 4;
 			signatures.demo_recorder_stop_recording_slot          = 7;
+			// the demo player for the demo start alignment (#545) isn't
+			// found on Linux yet (#553): demos start as they are there.
 
 			signatures.client_hud_update              = "55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10";
 			signatures.xref_client_hud_update_globals = 10;
@@ -75,6 +77,7 @@ namespace p2sr::game {
 			// Windows, after GCC's destructor pair.
 			signatures.scoreboard_message_type         = 60;
 			signatures.model_info_get_model_index_slot = 3;
+			signatures.model_info_get_model_name_slot  = 4;
 
 			signatures.entity_class_name      = 0x68;
 			signatures.entity_flags           = 0xd4;

@@ -87,9 +87,13 @@ namespace p2sr::game {
 			signatures.game_console_hide_slot        = 4;
 			signatures.game_console_is_visible_slot  = 6;
 
-			// hide_cm_popup's cheated-run popup (#489): client.so's
-			// ChallengeModeCheatSession handler isn't read yet (#508). null:
-			// that popup stays, and p2sr_status says so.
+			// hide_cm_popup's cheated-run popup (#489, #508,
+			// docs/re/frontend.md): client.so's ChallengeModeCheatSession
+			// handler, cdecl as on Windows, which opens the leaderboard
+			// window types 0x3b and 0xc before the dialog. The moved bytes:
+			// push esi; push ebx; sub esp, 0x44.
+			signatures.challenge_mode_cheat_session          = "56 53 83 EC 44 E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 89 C3 E8 ? ? ? ? C7 44 24 0C 3B 00 00 00 83 EC 08 8D 54 24 14 52 50 E8 ? ? ? ? C7 44 24 20 0C 00 00 00";
+			signatures.challenge_mode_cheat_session_prologue = 5;
 			return signatures;
 		}
 

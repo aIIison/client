@@ -583,8 +583,8 @@ for it opens the stock "cheated run" dialog over the in-game UI, with one OK but
 `hide_cm_popup` detours that handler and returns at once while the row is on.
 
 Binaries: Windows `portal2/bin/client.dll` `1b22a500…` and `portal2/bin/server.dll`
-`deb9fc30…` (as in "Challenge mode popups" above), copies read with REA (Ghidra 12.1.2). No
-Linux `client.so` or `server.so` is on this host, so the Linux value is null (see Linux below).
+`deb9fc30…` (as in "Challenge mode popups" above), copies read with REA (Ghidra 12.1.2).
+Linux (#508): `bin/linux32/client.so` `9dd3792c…`, a copy read with IDA 9 (see Linux below).
 
 - **Who sends it (server).** The stats controller's level-end helper `0x103d6770` (see "The
   challenge mode leaderboard upload" below) checks the match session's `game/sv_cheats`. When
@@ -626,11 +626,26 @@ Linux `client.so` or `server.so` is on this host, so the Linux value is null (se
   signature is null or doesn't match, or the bytes can't be patched, the commands above are
   still wrapped, the row stays on for them, and `p2sr_status` lists `hide_cm_popup: the
   client's ChallengeModeCheatSession handler wasn't found; the stock cheated-run popup stays`.
-- **Linux.** Not read: this host has no `client.so`. The handler is the same shared code and
-  the message has the same name, so the port is a byte signature in `client.so` found from the
-  `ChallengeModeCheatSession` string's static-initializer reference (as for the commands in
-  [coop.md](coop.md), "`playvideo_end_level_transition`"); until then the Linux value is null
-  and the popup still shows there. Port issue: #508.
+- **Linux (#508).** The same handler, found the same way.
+  - `ChallengeModeCheatSession` (`0x1205231`) has two references: the user message
+    registration list (`0x891f36`, in `0x891a30`) and the static initializer `0x6f5680`, which
+    at `0x6f5724` pushes the handler `0xcdf7f0`, the name and the registration object
+    `0x198a350` and calls the registration constructor `0xa59a90`. The neighbours match
+    Windows: `ScoreboardTempUpdate` (`0xcdf140`) is registered before it and
+    `ChallengeModeCloseAllUI` (`0xcdf720`) after.
+  - The handler `0xcdf7f0` is cdecl and never reads its argument. It calls the UI singleton
+    (`0xc13c80`) and readies the in-game UI (`0xc14010`), opens window types `0x3b`
+    (`0xc391c0`) and `0xc` (`0xc40450`), fills the confirmation with
+    `#PORTAL2_ChallengeMode_Cheat_Header`, `#PORTAL2_ChallengeMode_Cheat_Explanation`, one
+    `#L4D360UI_Ok` button and its callback `0xcdfb40`, shows it (`0xca65a0`) and runs the
+    `gameui_activate` helper (`0xc13fb0`). Those two strings have no other reference besides
+    `ChallengeModeCloseAllUI` and one other screen's use of the header (`0xd25d70`).
+  - **`challenge_mode_cheat_session` (Linux).**
+    `56 53 83 EC 44 E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 89 C3 E8 ? ? ? ? C7 44 24 0C 3B 00 00 00 83 EC 08 8D 54 24 14 52 50 E8 ? ? ? ? C7 44 24 20 0C 00 00 00`:
+    the prologue, the calls (wildcarded) and the stores of the two window types. One match in
+    IDA's search and one in a byte scan of the whole file (offset `0xcdf7f0`).
+    `challenge_mode_cheat_session_prologue = 5`: `push esi; push ebx; sub esp, 0x44`, whole
+    instructions that don't depend on where they run; the next one is a `call rel32`.
 - **Evidence (REA, Ghidra 12.1.2):**
   - client strings `ev_14b32875faa9`; references to `ChallengeModeCheatSession`
     `ev_be3bbfa8f03b`, to the cheat explanation `ev_1dc12b31827a` and to the handler
@@ -641,7 +656,14 @@ Linux `client.so` or `server.so` is on this host, so the Linux value is null (se
     `ev_d07a44988d7f`;
   - server: references to `ChallengeModeCheatSession` `ev_6359ac8d4e90` and their function
     `ev_4755483169d3`.
-- **Confidence:** observed (static) on Windows; in game, see the PR.
+- **Confidence:** observed (static) on both OSes.
+- **Status:** verified in game on Linux (#508, 2026-12-02): a hidden Linux copy under WSL
+  (virtual X display, `-ip 127.0.0.1`, no sound) ran `tests/game/cm_cheated_popup.cfg` to
+  `PASS`. Its console shows `hide_cm_popup: kept the stock popup closed
+  (ChallengeModeCheatSession)` after the cheated finish, the run-finished panel (`run finished:
+  ... Not saved · cheats were on`), the game paused behind it (`game paused, game ui up`), and
+  Restart starting a new attempt (`cm_timer_start`). `p2sr_status` lists `hide_cm_popup 1
+  active` with no problem line.
 
 ### How the stock scoreboard pauses the game (#350)
 

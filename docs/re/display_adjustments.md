@@ -42,16 +42,45 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   8B 08              mov  ecx, [eax]
   8B 91 BC 00 00 00  mov  edx, [ecx+0xbc]      ; IDirect3DDevice9::SetViewport, slot 47
   ```
-- **Signature (Linux):** none yet, port issue #510. Without it the display adjustments run on
-  Linux without the patch, and `p2sr_status` says so.
+- **Signature (Linux):** `shaderapivk.so` (`3c498c16a452e834`, first 16; #510)
+  `8B 53 08 85 D2 74 ?? 8B 43 0C 85 C0 74 ?? A1 ?? ?? ?? ?? 83 EC 08 8B 10 53 50 FF 92 BC 00 00 00`,
+  no offset. GCC tests the two sizes with `test` instead of `cmp`, so the branches sit at bytes
+  5-6 and 12-13 (`74 3E` and `74 37`) and the patch differs from Windows'. At `0x37ba7`, in the
+  function `0x37b80`:
+  ```
+  8B 53 08           mov  edx, [ebx+8]         ; width
+  85 D2              test edx, edx
+  74 3E              je   0x37bec              ; skip the device call
+  8B 43 0C           mov  eax, [ebx+0xc]       ; height
+  85 C0              test eax, eax
+  74 37              je   0x37bec
+  A1 F8 AF 11 00     mov  eax, [0x11aff8]      ; the device global
+  83 EC 08           sub  esp, 8
+  8B 10              mov  edx, [eax]
+  53 50              push ebx; push eax
+  FF 92 BC 00 00 00  call [edx+0xbc]           ; IDirect3DDevice9::SetViewport, slot 47
+  ```
+  The function is the same commit: cdecl ( state, new viewport `ebx`, current viewport `esi`,
+  force ); unless forced it `memcmp`s the two 0x18-byte viewports and returns when they are
+  equal, then the tests above, then the call and the copy of the new viewport over the current
+  one. It is passed by address (two references, `0x4b5d8` and `0x4db75`) as on Windows.
+  `IDirect3DDevice9` has no virtual destructor, so SetViewport stays slot 47 (`+0xbc`).
+- **The patch, both OSes.** `viewport_commit_patch` takes the branches from the signature:
+  every `74 ??` in it is one of them. It rewrites the bytes from the match to the end of the
+  second branch, as the running code has them, with both branches NOP'd; a signature with
+  other than two branches gives no patch.
 - **Matches:** exactly 1 in the analysed `shaderapivk.dll` (byte scan of the copy, then the hit
-  opened in REA; the same count as renderer.md's scan).
+  opened in REA; the same count as renderer.md's scan). Linux: exactly 1 in `shaderapivk.so`
+  (IDA 9's search and a byte scan of the whole file).
 - **How found:** carried over from p2boost (`game_profile.h`, `viewport_commit_skip`); the hit
   was opened in REA, its containing function resolved and its assembly read.
 - **Evidence:** `resolve_containing_procedure` `ev_77effeca0b62`, `procedure_assembly`
   `ev_bb52269d7cfb` and `ev_e498a5bdf649`.
 - **Confidence:** observed. **Status:** verified (static, Windows); in the game the patch
-  installs (see "Seen in the game" below).
+  installs (see "Seen in the game" below). Linux (#510): verified static, and installs in the game:
+  a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound, 2026-12-02) in
+  split-screen `mp_coop_doors` at Render scale 50% counted 234 viewport passes, and `p2sr_status`
+  listed no viewport skip line, which it does when the patch isn't installed.
 - **Risks:** a shaderapivk update moves or reshapes the branches; then the signature or the
   exact expected bytes don't match, the patch stays out, and `p2sr_status` lists it. Only a
   hidden split-screen slot at Render scale below 100% is affected.

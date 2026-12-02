@@ -7,6 +7,7 @@
 #include "console_capture.h"
 #include "console_commands.h"
 #include "coop_logic.h"
+#include "demo_player.h"
 #include "detour.h"
 #include "events.h"
 #include "frame_metrics.h"
@@ -195,6 +196,14 @@ namespace p2sr {
 		// demo records, before the engine is there, or for a path that isn't
 		// a .dem the console line can carry. game thread only.
 		bool play_demo( const char* path );
+
+		// the demo player as the demo start fix needs it (#545,
+		// demo_player.h); null before the engine is there, after the hooks
+		// are out, or when it isn't known on this OS (p2sr_status says why).
+		// game thread only.
+		DemoPlayer* demo_player( ) noexcept {
+			return m_demo_player.installed( ) && !m_hooks_removed ? &m_demo_player : nullptr;
+		}
 
 		// the command bound to an engine key code (ButtonCode_t), as
 		// IVEngineClient::Key_BindingForKey answers it: the engine's own
@@ -567,6 +576,7 @@ namespace p2sr {
 		con_var_t*               m_forward_speed{ };
 		con_var_t*               m_side_speed{ };
 		void*                    m_demo_recorder{ };
+		DemoPlayer               m_demo_player;
 		sdk::IFileSystem*        m_file_system{ };
 		char                     m_demo_folder[ 260 ]{ };       // the search path start_recording added
 		char                     m_savestate_folder[ 260 ]{ };  // the search paths redirect_saves added

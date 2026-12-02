@@ -4,6 +4,7 @@
 #include "d3d9_util.h"
 #include "game_profile.h"
 #include "monitor_gamma_shader.h"
+#include "pattern.h"
 #include "platform_signatures.h"
 #include "vmt.h"
 
@@ -38,6 +39,32 @@ namespace p2sr {
 			clamped.Height = 1;
 		}
 		return clamped;
+	}
+
+	bool viewport_commit_patch( const std::uint8_t* code, const char* signature, std::vector< std::uint8_t >& expected, std::vector< std::uint8_t >& patched ) {
+		if( !code || !signature )
+			return false;
+
+		const pattern::bytes_t bytes = pattern::parse( signature );
+		std::size_t            branches[ 2 ]{ };
+		std::size_t            count = 0;
+		for( std::size_t i = 0; i + 1 < bytes.size( ); ++i ) {
+			if( bytes[ i ].m_wildcard || bytes[ i ].m_value != 0x74 || !bytes[ i + 1 ].m_wildcard )
+				continue;
+			if( count == 2 )
+				return false;
+			branches[ count++ ] = i;
+		}
+		if( count != 2 )
+			return false;
+
+		expected.assign( code, code + branches[ 1 ] + 2 );
+		patched = expected;
+		for( const std::size_t branch : branches ) {
+			patched[ branch ]     = 0x90;
+			patched[ branch + 1 ] = 0x90;
+		}
+		return true;
 	}
 
 	float monitor_gamma_curve( float monitor_gamma ) noexcept {
@@ -148,20 +175,21 @@ namespace p2sr {
 	}
 
 	void DisplayAdjustments::install_viewport_commit_patch( const portal2_modules_t& modules ) {
-		// CommitSetViewports guards both dimensions with conditional branches:
-		//   83 7E 08 00 74 33   cmp [esi+8],0 ; je skip    (width)
-		//   83 7E 0C 00 74 2D   cmp [esi+0xc],0 ; je skip  (height)
-		// the D3D9 device therefore never sees the hidden slot's 0-size viewport
-		// and keeps the fullscreen boundary viewport active. neutralising both
-		// branches (NOP) falls through to the device dispatch so the degenerate
-		// rect reaches the device, where SetViewport clamps it to one pixel.
-		const Address commit = modules.m_shader_api.find( game::portal2_platform_signatures( ).viewport_commit_skip );
+		// CommitSetViewports guards both dimensions with a je each (Windows:
+		// cmp [esi+8],0 / cmp [esi+0xc],0; Linux: test edx,edx / test
+		// eax,eax), so the D3D9 device never sees the hidden slot's 0-size
+		// viewport and keeps the fullscreen boundary viewport active. NOPing
+		// both falls through to the device dispatch so the degenerate rect
+		// reaches the device, where SetViewport clamps it to one pixel.
+		const char*   signature = game::portal2_platform_signatures( ).viewport_commit_skip;
+		const Address commit    = modules.m_shader_api.find( signature );
 		if( !commit )
 			return;
 
-		const std::vector< std::uint8_t > expected{ 0x83, 0x7e, 0x08, 0x00, 0x74, 0x33, 0x83, 0x7e, 0x0c, 0x00, 0x74, 0x2d };
-		const std::vector< std::uint8_t > patched{ 0x83, 0x7e, 0x08, 0x00, 0x90, 0x90, 0x83, 0x7e, 0x0c, 0x00, 0x90, 0x90 };
-		m_viewport_commit.install( commit.as< void* >( ), expected, patched );
+		std::vector< std::uint8_t > expected;
+		std::vector< std::uint8_t > patched;
+		if( viewport_commit_patch( commit.as< const std::uint8_t* >( ), signature, expected, patched ) )
+			m_viewport_commit.install( commit.as< void* >( ), expected, patched );
 	}
 
 	void DisplayAdjustments::remove( ) {

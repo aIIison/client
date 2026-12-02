@@ -1,0 +1,238 @@
+#include "demo_start.h"
+
+#include "console.h"
+#include "demo_positions.h"
+#include "demos.h"
+
+#include <cstring>
+
+namespace p2sr::demos {
+	namespace {
+		bool odd( std::int32_t tick ) noexcept {
+			return ( static_cast< std::uint32_t >( tick ) & 1u ) != 0;
+		}
+
+		// a coop map: two players, one tick a frame, nothing to align.
+		bool coop_map( const char* map ) noexcept {
+			return std::strncmp( map, "mp_coop", 7 ) == 0;
+		}
+	}
+
+	void begin_start_fix( start_fix_t& fix, std::int32_t first_tick ) noexcept {
+		fix              = { };
+		fix.m_phase      = start_phase_t::waiting;
+		fix.m_first_tick = first_tick;
+	}
+
+	start_action_t start_fix_step( start_fix_t& fix, const start_frame_t& frame ) noexcept {
+		if( fix.m_phase == start_phase_t::off )
+			return start_action_t::none;
+
+		// no playback: a load (the demo's own, a reload after a skip back,
+		// someone's seek back), or the demo stopped.
+		if( !frame.m_playing ) {
+			if( !frame.m_loading && ++fix.m_idle > ( fix.m_seen ? start_gap_frames : start_wait_frames ) ) {
+				fix.m_phase = start_phase_t::off;
+				return start_action_t::abandon;
+			}
+			fix.m_last_tick = -1;
+			fix.m_still     = 0;
+			if( fix.m_phase == start_phase_t::aligning ) {
+				fix.m_phase = start_phase_t::settling;
+				return start_action_t::release;
+			}
+			// the skip back's reload, or someone's seek back that takes its place.
+			if( fix.m_phase == start_phase_t::skipping || ( fix.m_phase == start_phase_t::waiting && fix.m_seen ) )
+				fix.m_phase = start_phase_t::settling;
+			return start_action_t::none;
+		}
+
+		fix.m_idle      = 0;
+		fix.m_seen      = true;
+		fix.m_still     = frame.m_tick == fix.m_last_tick ? fix.m_still + 1 : 0;
+		fix.m_last_tick = frame.m_tick;
+
+		switch( fix.m_phase ) {
+		case start_phase_t::waiting:
+			// someone's seek ahead takes the skip back's place.
+			if( frame.m_skipping ) {
+				fix.m_phase = start_phase_t::settling;
+				return start_action_t::none;
+			}
+			// a couple of ticks in, or a demo paused before them.
+			if( frame.m_tick > fix.m_first_tick + start_skip_after || fix.m_still >= start_still_frames ) {
+				fix.m_phase  = start_phase_t::skipping;
+				fix.m_frames = 0;
+				return start_action_t::skip;
+			}
+			return start_action_t::none;
+
+		case start_phase_t::skipping:
+			// the skip shows as a skip, or (more often) as a reload; one that
+			// shows neither is done too.
+			if( frame.m_skipping || ++fix.m_frames > start_reload_frames )
+				fix.m_phase = start_phase_t::settling;
+			return start_action_t::none;
+
+		case start_phase_t::settling:
+			if( frame.m_skipping )
+				return start_action_t::none;
+			// on the first packet's parity the pairs are the wrong way round:
+			// one tick on its own shifts them.
+			if( odd( frame.m_tick ) == odd( fix.m_first_tick ) ) {
+				fix.m_phase = start_phase_t::aligning;
+				fix.m_still = 0;
+				return start_action_t::hold;
+			}
+			fix.m_phase = start_phase_t::off;
+			return start_action_t::finish;
+
+		case start_phase_t::aligning:
+			// a seek while held: back to normal ticks, then check again.
+			if( frame.m_skipping ) {
+				fix.m_phase = start_phase_t::settling;
+				return start_action_t::release;
+			}
+			// the parity flipped (aligned), or the demo is paused (left as it is).
+			if( odd( frame.m_tick ) != odd( fix.m_first_tick ) || fix.m_still >= start_still_frames ) {
+				fix.m_phase = start_phase_t::off;
+				return start_action_t::finish;
+			}
+			return start_action_t::none;
+
+		default:
+			return start_action_t::none;
+		}
+	}
+
+	DemoStart::~DemoStart( ) {
+		remove( );
+	}
+
+	bool DemoStart::install( const demo_start_sources_t& sources ) {
+		remove( );
+		// the game's shutdown takes the bridge's hooks out right after
+		// client_shutdown, so a fix still running ends there, while its
+		// console still runs the command that puts sv_alternateticks back.
+		if( !sources.m_events || !sources.m_events->add_listener< frame_event_t >( &on_frame, this ) )
+			return false;
+		if( !sources.m_events->add_listener< client_shutdown_event_t >( &on_shutdown, this ) ) {
+			sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+			return false;
+		}
+
+		m_sources = sources;
+		return true;
+	}
+
+	void DemoStart::remove( ) {
+		end( );
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listeners( this );
+		m_sources = { };
+	}
+
+	void DemoStart::play( const char* path ) {
+		// the demo before this one is gone.
+		end( );
+		if( !path || !m_sources.m_events )
+			return;
+
+		// only a single-player demo whose game runs its ticks in pairs gets aligned.
+		demo_header_t     header{ };
+		std::int32_t      first_tick = -1;
+		StartFixEngine*   engine     = m_sources.m_engine;
+		const std::string prior      = engine && engine->ready( ) ? engine->alternate_ticks( ) : std::string( );
+		const bool        pairs      = !prior.empty( ) && prior != "0";
+		if( !pairs || !read_header( path, header ) || coop_map( header.m_map ) || !first_packet_tick_file( path, first_tick ) ) {
+			if( m_sources.m_started )
+				m_sources.m_started( m_sources.m_context, path, 0 );
+			return;
+		}
+
+		m_path  = path;
+		m_prior = prior;
+		begin_start_fix( m_fix, first_tick );
+		m_blocked = true;
+		engine->block_commands( true );
+		console_print( "[p2sr] demo: aligning the start of %s (first packet tick %d)\n", header.m_map, static_cast< int >( first_tick ) );
+	}
+
+	void DemoStart::end( ) {
+		// the step already turned the phase off for a finish or an abandon,
+		// so what's left to undo is tracked on its own.
+		m_fix.m_phase = start_phase_t::off;
+		release( );
+		if( !m_blocked )
+			return;
+
+		m_blocked = false;
+		if( m_sources.m_engine )
+			m_sources.m_engine->block_commands( false );
+	}
+
+	void DemoStart::release( ) {
+		if( !m_held )
+			return;
+
+		m_held = false;
+		if( m_sources.m_engine ) {
+			const std::string line = "sv_alternateticks " + m_prior;
+			m_sources.m_engine->run( line.c_str( ) );
+		}
+	}
+
+	void DemoStart::act( start_action_t action, std::int32_t tick ) {
+		StartFixEngine* engine = m_sources.m_engine;
+		switch( action ) {
+		case start_action_t::skip:
+			engine->run( "demo_resume; demo_gototick 1" );
+			break;
+		case start_action_t::hold:
+			m_held = true;
+			engine->run( "sv_alternateticks 0" );
+			break;
+		case start_action_t::release:
+			release( );
+			break;
+		case start_action_t::finish:
+			end( );
+			console_print( "[p2sr] demo: started aligned at tick %d\n", static_cast< int >( tick ) );
+			if( m_sources.m_started )
+				m_sources.m_started( m_sources.m_context, m_path.c_str( ), tick );
+			break;
+		case start_action_t::abandon:
+			end( );
+			console_print( "[p2sr] demo: stopped before its start was aligned\n" );
+			break;
+		default:
+			break;
+		}
+	}
+
+	void DemoStart::on_frame( void* context, const frame_event_t& event ) {
+		auto* start = static_cast< DemoStart* >( context );
+		if( start->m_fix.m_phase == start_phase_t::off )
+			return;
+
+		StartFixEngine*     engine  = start->m_sources.m_engine;
+		const game_state_t& state   = *event.m_state;
+		const bool          playing = state.m_demo_playback && !state.m_loading && engine->ready( );
+		const std::int32_t  tick    = playing ? engine->playback_tick( ) : 0;
+
+		// a coop demo the header didn't give away: left as it is.
+		if( playing && state.m_coop_role != coop_role_t::none ) {
+			start->end( );
+			if( start->m_sources.m_started )
+				start->m_sources.m_started( start->m_sources.m_context, start->m_path.c_str( ), tick );
+			return;
+		}
+
+		const start_frame_t frame{ playing, state.m_loading, playing && engine->skipping( ), tick };
+		start->act( start_fix_step( start->m_fix, frame ), tick );
+	}
+
+	void DemoStart::on_shutdown( void* context, const client_shutdown_event_t& ) {
+		static_cast< DemoStart* >( context )->end( );
+	}
+}

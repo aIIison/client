@@ -19,7 +19,7 @@ namespace p2sr::game_options {
 			info.m_owner       = "client";
 			info.m_section     = "Video";
 			info.m_label       = option.m_label;
-			info.m_description = "The value the client sets again when the game starts; 0 for none.";
+			info.m_description = "The value the client sets again when the game starts; 0 for none, or off.";
 			info.m_type        = setting_type_t::decimal;
 			info.m_default     = 0.0;
 			info.m_minimum     = 0.0;
@@ -51,7 +51,7 @@ namespace p2sr::game_options {
 
 	bool RememberedCvar::restore_command( char* line, std::size_t size ) const {
 		const float value = remembered( );
-		if( value == 0.0f || !line || size == 0 )
+		if( ( value == 0.0f && !owned( ) ) || !line || size == 0 )
 			return false;
 
 		const int written = std::snprintf( line, size, "%s %g", m_option->m_cvar, value );

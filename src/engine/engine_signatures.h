@@ -59,6 +59,18 @@ namespace p2sr::game {
 		std::size_t demo_recorder_is_recording_slot{ };
 		std::size_t demo_recorder_stop_recording_slot{ };
 
+		// the demo player (#545, docs/re/demo_playback.md, "Starting a demo
+		// aligned"): CClientState::Disconnect stops it too, so the operand at
+		// xref_client_state_disconnect_demo_player is the address of its
+		// pointer; IsSkipping is a slot of its own. demo_console_command is
+		// its packet reader's dem_consolecmd case: the call of
+		// CDemoFile::ReadConsoleCommand is at xref_demo_console_command. 0 or
+		// null: not known on this OS, and demos start as they are.
+		std::ptrdiff_t xref_client_state_disconnect_demo_player{ };
+		std::size_t    demo_player_is_skipping_slot{ };
+		const char*    demo_console_command{ };
+		std::ptrdiff_t xref_demo_console_command{ };
+
 		// the client's HudUpdate, which reads the client's global variables;
 		// the operand at xref_client_hud_update_globals is the address of
 		// the pointer to them.
@@ -121,6 +133,11 @@ namespace p2sr::game {
 		// GetModelIndex, a slot later on GCC for the destructor pair; 0:
 		// unavailable, and the guest's cm_flags stays off.
 		std::size_t model_info_get_model_index_slot{ };
+		// IVModelInfoClient::GetModelName( model ), the slot after
+		// GetModelIndex; "?" for a null model. no_viewmodel_shadow (#546,
+		// docs/re/viewmodel.md) names a shadow receiver's model with it. 0:
+		// unknown, and the row stays off.
+		std::size_t model_info_get_model_name_slot{ };
 		// ScoreboardTempUpdate's user message type: its place in the game's
 		// RegisterUserMessages, which server and client share. -1: unknown,
 		// and coop finishes aren't seen.
