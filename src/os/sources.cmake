@@ -15,4 +15,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/shell_linux.cpp
   src/os/display_windows.cpp
   src/os/display_linux.cpp
+  src/os/folder_watch_windows.cpp
+  src/os/folder_watch_linux.cpp
 )

@@ -77,7 +77,7 @@ namespace p2sr {
 
 	bool SoundReload::supported( const game::engine_signatures_t& signatures ) noexcept {
 		return signatures.sound_stop_all && signatures.sound_purge && signatures.sound_cache_init && signatures.sound_wave_cache_flush && signatures.wave_cache_flush_slot &&
-		       signatures.tier0_module && signatures.thread_mutex_lock_export &&
+		       signatures.sound_mutex_module && signatures.thread_mutex_lock_export &&
 		       signatures.thread_mutex_unlock_export && signatures.sound_channel_size && signatures.sound_max_channels && signatures.audio_source_cache_unload_slot &&
 		       signatures.audio_source_cache_rebuild_slot;
 	}
@@ -88,7 +88,7 @@ namespace p2sr {
 		if( !engine || !supported( signatures ) )
 			return false;
 
-		const Module tier0{ signatures.tier0_module };
+		const Module tier0{ signatures.sound_mutex_module };
 		if( !tier0 )
 			return false;
 

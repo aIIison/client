@@ -1,6 +1,7 @@
 #include "fullgame.h"
 
 #include "clock.h"
+#include "console.h"
 #include "cm_maps.h"
 #include "game_maps.h"
 #include "text.h"
@@ -79,9 +80,23 @@ namespace p2sr::fullgame {
 		return { save ? nullptr : category.m_first_map, save, category.m_session };
 	}
 
-	void store_category( const category_t& category, char* out, std::size_t size ) noexcept {
+	void store_category( const category_t& category, char* out, std::size_t size, const chapter_setup_t& setup ) noexcept {
 		if( out && size > 0 )
-			std::snprintf( out, size, "fullgame:%s", category.m_id );
+			std::snprintf( out, size, "fullgame:%s%s%s", category.m_id, setup.m_betsrighter ? "_bets" : "", setup.m_fly ? "_fly" : "" );
+	}
+
+	chapter_setup_t Timer::setup( ) const noexcept {
+		const Config* config = m_sources.m_config;
+		const bool    bets   = !config || m_betsrighter_setting == invalid_setting || config->toggle( m_betsrighter_setting );
+		const bool    fly    = !config || m_fly_setting == invalid_setting || config->toggle( m_fly_setting );
+		return chapter_setup( *m_category, bets, fly );
+	}
+
+	chapter_setup_t chapter_setup( const category_t& category, bool betsrighter, bool fly ) noexcept {
+		// a chapter category starts on its chapter's first map; a full game
+		// starts in chapter 1, and coop has neither.
+		const std::uint8_t chapter = category.m_coop ? 0 : map_chapter( category.m_first_map );
+		return { betsrighter && chapter >= 2 && chapter <= 9, fly && chapter == 9 };
 	}
 
 	std::uint8_t map_chapter( const char* map ) noexcept {
@@ -193,6 +208,11 @@ namespace p2sr::fullgame {
 			                       static_cast< Timer* >( context )->on_level_start( event.m_tick );
 		                       },
 		                       this ) &&
+		                   events.add_listener< player_spawn_event_t >(
+		                       []( void* context, const player_spawn_event_t& event ) {
+			                       static_cast< Timer* >( context )->on_player_spawn( event.m_player );
+		                       },
+		                       this ) &&
 		                   events.add_listener< level_end_event_t >(
 		                       []( void* context, const level_end_event_t& event ) {
 			                       static_cast< Timer* >( context )->on_level_end( event.m_tick );
@@ -245,7 +265,14 @@ namespace p2sr::fullgame {
 			m_start_setting        = setting( { start_setting, "client", "Fullgame", "Single player start",
 			                                    "How Single Player and chapter 1 runs start: a new game, or the Container Ride or Vault save with the time the rules give it.",
 			                                    setting_type_t::choice, 0.0, 0.0, 0.0, default_start, start_choice_items.data( ), start_choice_items.size( ) } );
-			m_listening            = config->add_listener( &on_setting, this );
+			// on by default, as srconfigs has them (#402).
+			m_betsrighter_setting = setting( { betsrighter_setting, "client", "Fullgame", "Chapter runs start with betsrighter",
+			                                   "Chapters 2 to 9 start as a full game run carries on: the player takes no damage. A board variable on speedrun.com.",
+			                                   setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			m_fly_setting         = setting( { fly_setting, "client", "Fullgame", "Chapter 9 starts with crouch fly",
+			                                   "Chapter 9 starts with the funnel crouch fly carried over from Repulsion Polarity. A board variable on speedrun.com.",
+			                                   setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
+			m_listening           = config->add_listener( &on_setting, this );
 		}
 		read_settings( );
 
@@ -273,7 +300,8 @@ namespace p2sr::fullgame {
 
 	void Timer::on_setting( void* context, setting_id_t setting ) {
 		auto* timer = static_cast< Timer* >( context );
-		if( setting == timer->m_category_setting || setting == timer->m_chapters_setting || setting == timer->m_experimental_setting || setting == timer->m_start_setting )
+		if( setting == timer->m_category_setting || setting == timer->m_chapters_setting || setting == timer->m_experimental_setting || setting == timer->m_start_setting ||
+		    setting == timer->m_betsrighter_setting || setting == timer->m_fly_setting )
 			timer->read_settings( );
 	}
 
@@ -300,6 +328,14 @@ namespace p2sr::fullgame {
 			m_start_choice = choice;
 			apply_rules( );
 		}
+		return true;
+	}
+
+	bool Timer::reset_run( ) {
+		if( m_state != timer::timer_state_t::running || m_following )
+			return false;
+
+		end( attempt_result_t::reset, m_ticks );
 		return true;
 	}
 
@@ -355,6 +391,10 @@ namespace p2sr::fullgame {
 		copy_text( m_map, map );
 		apply_rules( );
 
+		// a chapter's first map with no run going: the run that starts here
+		// gets its setups once the player spawns in it (#402). never mid-run.
+		m_setup_pending = m_state != timer::timer_state_t::running && !m_following && m_map[ 0 ] && std::strcmp( m_map, m_category->m_first_map ) == 0 && setup( ).any( );
+
 		// the map an end rule waited on ended with a change to another map.
 		const bool ended = m_end_pending && changed && m_map[ 0 ];
 		m_end_pending    = false;
@@ -390,7 +430,18 @@ namespace p2sr::fullgame {
 		copy_text( m_segment_map, m_map );
 	}
 
+	// the player's spawn comes a tick after the level starts and sets its
+	// damage mode afresh, so the setups go after it (#402).
+	void Timer::on_player_spawn( std::int32_t player ) {
+		if( !m_setup_pending || player != 0 )
+			return;
+
+		m_setup_pending = false;
+		give_setup( );
+	}
+
 	void Timer::on_level_start( std::int32_t tick ) {
+
 		// a followed run counts from the host's count for this level when it
 		// came during the load, else from here on the guest's own until it does.
 		if( m_following && m_state == timer::timer_state_t::running ) {
@@ -596,8 +647,10 @@ namespace p2sr::fullgame {
 		m_counting    = false;
 		m_end_pending = false;
 
-		// the rules time a save start, and chapter 6, from a fixed time.
+		// the rules time a save start, and chapter 6, from a fixed time. the
+		// setups chosen now are the run's variant (#402).
 		const std::int32_t at = start_ticks( *m_category, *m_start_choice );
+		m_run_setup           = setup( );
 		m_state               = timer::timer_state_t::running;
 		m_ticks               = at;
 		m_level_ticks         = at;
@@ -619,7 +672,7 @@ namespace p2sr::fullgame {
 		m_gold_count     = 0;
 		if( Store* store = m_sources.m_store ) {
 			char key[ max_store_category ];
-			store_category( *m_category, key, sizeof( key ) );
+			store_category( *m_category, key, sizeof( key ), m_run_setup );
 			chamber_stats_t stats{ };
 			if( store->chamber( m_category->m_first_map, key, stats ) )
 				m_pb_ticks = stats.m_pb_ticks;
@@ -629,9 +682,16 @@ namespace p2sr::fullgame {
 
 		if( m_sources.m_events ) {
 			char key[ max_store_category ];
-			store_category( *m_category, key, sizeof( key ) );
+			store_category( *m_category, key, sizeof( key ), m_run_setup );
 			m_sources.m_events->dispatch( timer_start_event_t{ timer_kind_t::fullgame, m_category->m_first_map, key, tick } );
 		}
+	}
+
+	void Timer::give_setup( ) {
+		const chapter_setup_t wanted = setup( );
+		const char*           why    = "the client can't change the player on this build";
+		if( !m_sources.m_give_setup || !m_sources.m_give_setup( m_sources.m_give_context, wanted, why ) )
+			console_print( "[p2sr] fullgame: the chapter's setups couldn't be given: %s\n", why );
 	}
 
 	void Timer::end_rule( std::size_t index, std::int32_t tick ) {
@@ -775,7 +835,7 @@ namespace p2sr::fullgame {
 		if( Store* store = m_sources.m_store ) {
 			attempt_t attempt{ };
 			copy_text( attempt.m_map, m_category->m_first_map );
-			store_category( *m_category, attempt.m_category, sizeof( attempt.m_category ) );
+			store_category( *m_category, attempt.m_category, sizeof( attempt.m_category ), m_run_setup );
 			attempt.m_result     = result;
 			attempt.m_ticks      = ticks;
 			attempt.m_started_at = m_started_at;
@@ -814,9 +874,13 @@ namespace p2sr::fullgame {
 			std::snprintf( last, sizeof( last ), ", last %s at %s (%d ticks)", split.m_split.m_name, at, static_cast< int >( split.m_split.m_ticks ) );
 		}
 
-		char starts[ 48 ]{ };
+		char starts[ 80 ]{ };
 		if( m_category->m_start_choice )
 			std::snprintf( starts, sizeof( starts ), ", start %s", m_start_choice->m_name );
+		// a chapter run's setups (#402): the run's while one goes, else the next one's.
+		const chapter_setup_t shown = m_state == timer::timer_state_t::running ? m_run_setup : setup( );
+		if( shown.any( ) )
+			std::snprintf( starts, sizeof( starts ), ", setups%s%s", shown.m_betsrighter ? " betsrighter" : "", shown.m_fly ? " crouch fly" : "" );
 
 		char line[ 448 ];
 		std::snprintf( line, sizeof( line ), "[p2sr]   fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s", m_category->m_name, m_category->m_id, starts,

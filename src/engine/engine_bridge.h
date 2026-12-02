@@ -236,6 +236,15 @@ namespace p2sr {
 		// only.
 		bool map_entities( map_entities_t& entities, const char*& reason ) const;
 
+		// a chapter run's setups on the server's local player (#402),
+		// as srconfigs gives them through SAR: betsrighter sets
+		// m_takedamage to 0 (no damage), the crouch fly sets m_flGravity to
+		// the smallest normal float. both are found by name in the player's
+		// data map (docs/re/map_triggers.md, "Chapter setups"). false, with
+		// why, when the server doesn't run here or a field isn't found.
+		// game thread only.
+		bool give_chapter_setup( bool betsrighter, bool fly, const char*& why );
+
 		// starts a challenge mode run of the chamber the way the game's own
 		// challenge mode menu does: an offline match session with
 		// options/play challenge, which loads the map and turns challenge

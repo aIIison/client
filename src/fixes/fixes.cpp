@@ -145,11 +145,10 @@ namespace p2sr {
 		// the coop HUD's two hooks (#335, Linux #347).
 		require( m_hide_coop_score.install( m_modules ), "hide_coop_score: the coop score panel's draw test wasn't found on this build; the panel shows in coop" );
 		require( m_hide_sar_chat.install( m_modules ), "hide_sar_chat: the chat HUD's SayText2 handler wasn't found on this build; SAR's sync lines show in chat" );
-		// workshop maps don't download (#193, #382); no Linux signatures yet
-		// (#364). p2sr_status names the mode that installed.
+		// workshop maps don't download (#193, #382, Linux #364). p2sr_status
+		// names the mode that installed.
 		require( m_ugc_download_guard.install( m_modules ),
-		         game::portal2_fixes_signatures( ).ugc_workshop_update ? "ugc_download_guard: neither the game's workshop update nor its download-finished handler was found on this build; workshop maps download and a big one can stop the game"
-		                                                               : "ugc_download_guard: not ported to this OS yet (#364); workshop maps download and a big one can stop the game" );
+		         "ugc_download_guard: neither the game's workshop update nor its download-finished handler was found on this build; workshop maps download and a big one can stop the game" );
 
 		m_device = find_dxvk_device( m_modules );
 

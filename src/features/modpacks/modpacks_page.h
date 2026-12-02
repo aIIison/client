@@ -64,6 +64,8 @@ namespace p2sr::modpacks {
 
 		bool toggle( std::size_t index );
 		bool move( std::size_t index, int places );
+		// the "Apply changes on their own" switch (#417).
+		void toggle_watch( );
 
 		void close( );
 
@@ -87,5 +89,6 @@ namespace p2sr::modpacks {
 		char                       m_notice[ 256 ]{ };
 		char                       m_folder[ 260 ]{ };
 		bool                       m_busy{ };
+		bool                       m_watch{ };  // "Apply changes on their own" (#417)
 	};
 }

@@ -1,6 +1,9 @@
 #include "restart/restart.h"
 
+#include "coop_lobby/progress_reset.h"
+
 #include <cmath>
+#include <cstdio>
 
 namespace p2sr::restart {
 	bool behind_pace( std::int32_t ticks, std::int32_t pb_ticks, const timer::live_split_t* splits, std::size_t split_count, std::int32_t margin_ticks ) noexcept {
@@ -21,6 +24,33 @@ namespace p2sr::restart {
 		if( !std::isfinite( seconds ) || seconds <= 0.0f || !std::isfinite( interval_per_tick ) || interval_per_tick <= 0.0f )
 			return 0;
 		return static_cast< std::int32_t >( std::lround( seconds / interval_per_tick ) );
+	}
+
+	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category, const fullgame::start_choice_t* choice ) noexcept {
+		const bool guest = state.m_coop_role == coop_role_t::guest;
+		if( ( state.m_map[ 0 ] && state.m_challenge_mode ) || !category || !choice ) {
+			if( !state.m_map[ 0 ] || !state.m_challenge_mode )
+				return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: only in challenge mode" };
+			// the host's restart restarts both players, as the stock one does.
+			if( guest )
+				return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: in coop only the host can restart" };
+			return { reset_kind_t::chamber, state.m_coop_role == coop_role_t::host ? "mp_restart_level" : "restart_level", nullptr };
+		}
+
+		if( guest )
+			return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: the host resets the run for both of you" };
+		if( category->m_session == fullgame::session_t::splitscreen )
+			return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: Solo Co-op runs can't start from the client yet" };
+
+		const fullgame::start_plan_t plan = fullgame::start_plan( *category, *choice );
+		if( plan.m_save )
+			return { reset_kind_t::load_save, plan.m_save, nullptr };
+		if( plan.m_session == fullgame::session_t::coop ) {
+			if( state.m_coop_role != coop_role_t::host )
+				return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: a coop run restarts as the host, with your partner in the map" };
+			return { reset_kind_t::coop_map, plan.m_map, nullptr };
+		}
+		return { reset_kind_t::start_map, plan.m_map, nullptr };
 	}
 
 	Restart::~Restart( ) {
@@ -73,20 +103,53 @@ namespace p2sr::restart {
 	}
 
 	bool Restart::request( ) {
-		const game_state_t& state = *m_sources.m_state;
-		if( !state.m_map[ 0 ] || !state.m_challenge_mode ) {
-			say_once( "[p2sr] restart: only in challenge mode" );
+		const fullgame::Timer* fullgame = m_sources.m_fullgame;
+		const reset_plan_t     plan     = plan_reset( *m_sources.m_state, fullgame ? &fullgame->category( ) : nullptr, fullgame ? &fullgame->start_choice( ) : nullptr );
+		switch( plan.m_kind ) {
+		case reset_kind_t::chamber:
+			return restart_chamber( plan.m_target );
+		case reset_kind_t::unavailable:
+			say_once( plan.m_why );
 			return false;
+		default:
+			return reset_run( plan );
 		}
-		// the host's restart restarts both players, as the stock one does.
-		if( state.m_coop_role == coop_role_t::guest ) {
-			say_once( "[p2sr] restart: in coop only the host can restart" );
+	}
+
+	bool Restart::restart_chamber( const char* command ) {
+		m_said  = nullptr;
+		m_armed = false;
+		return m_sources.m_run( m_sources.m_run_context, command );
+	}
+
+	// the run ends as a reset first (its demos are filed as one, #394), then
+	// the category starts again; its start rule begins the next run.
+	bool Restart::reset_run( const reset_plan_t& plan ) {
+		const reset_actions_t& actions = m_sources.m_reset;
+		m_said                         = nullptr;
+		m_sources.m_fullgame->reset_run( );
+
+		if( plan.m_kind == reset_kind_t::load_save ) {
+			if( actions.m_load && actions.m_load( actions.m_context, plan.m_target ) )
+				return true;
+			say_once( "[p2sr] restart: the run save isn't in the client's folder" );
 			return false;
 		}
 
-		m_said  = nullptr;
-		m_armed = false;
-		return m_sources.m_run( m_sources.m_run_context, state.m_coop_role == coop_role_t::host ? "mp_restart_level" : "restart_level" );
+		// the host's server resets every player in it, as the coop lobby's
+		// reset does in a map (#399), then the course starts for both.
+		if( plan.m_kind == reset_kind_t::coop_map ) {
+			for( const char* command : coop_lobby::reset_progress_commands ) {
+				if( !m_sources.m_run( m_sources.m_run_context, command ) ) {
+					say_once( "[p2sr] restart: the game refused the progress reset" );
+					return false;
+				}
+			}
+		}
+		if( actions.m_start && actions.m_start( actions.m_context, plan.m_target ) )
+			return true;
+		say_once( "[p2sr] restart: the run's first map couldn't start" );
+		return false;
 	}
 
 	// an attempt starts: the comparison is read once, here.
@@ -126,9 +189,11 @@ namespace p2sr::restart {
 		if( !behind )
 			return;
 
-		// at most once per attempt; the next start arms it again.
-		restart->m_armed = false;
-		if( restart->request( ) )
+		// at most once per attempt; the next start arms it again. only ever
+		// the chamber, never a fullgame reset.
+		restart->m_armed        = false;
+		const reset_plan_t plan = plan_reset( *restart->m_sources.m_state, nullptr, nullptr );
+		if( plan.m_kind == reset_kind_t::chamber && restart->restart_chamber( plan.m_target ) )
 			++restart->m_auto_restarts;
 	}
 }
