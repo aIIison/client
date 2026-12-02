@@ -705,6 +705,12 @@ Windows 11, `tests/game/modpacks.ps1` (one hidden run of `tests/game/modpacks.cf
 - The modpack switched off: nothing mounted, 2 files reloaded, the map's own wall back. The
   material system then prints `"materials/p2sr_test/solid.vtf": can't be found on disk` once:
   the modpack's own texture, which nothing uses any more, is reloaded too and is gone.
+- A texture edited in a map loaded with the modpack (#519): the modpack switched on, then
+  `map sp_a1_intro4` again, so the map's materials were built with the modpack's texture. On
+  `main` the first repaint (blue) crashed the next draw in `shaderapivk` (`0x100199c3`, the
+  sampler bind on a deleted texture). With every material marked after the reload, the VTF
+  repainted blue then green, each Reload said "Reloaded 1 material and texture file.", the
+  walls showed blue, then green, and the map played on through the rest of the run.
 - Models (#415): the modpack also held `models/p2sr_test/swap.*` (`.mdl`, `.vvd`, `.dx90.vtx`,
   `.vtx`, `.phy`), the game's `props/lab_desk01` copied out of its own `pak01` (read only).
   Switching the modpack on reported 4 model files and 1 collision file along with the materials.
