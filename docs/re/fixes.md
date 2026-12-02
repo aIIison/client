@@ -32,7 +32,7 @@ don't.
 | Windows | `bin/vguimatsurface.dll` | `74f8f5633094a01da9321de29f1b53286147cf1e9547fbd71c4556230045bab0` | hashed from the local install; p2boost doesn't record it |
 | Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e7795dc0ad12128ad7549852b5f15053e9d54a164df74a199` | stripped; #100 |
 | Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` | stripped (RTTI names kept); #100 |
-| Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | the D3D9 device the partner view would use (docs/re/renderer.md) |
+| Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | the D3D9 device the partner view uses (docs/re/renderer.md) |
 
 ## Layouts and constants kept in code
 
@@ -77,7 +77,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
 | `shadow_depth_reuse`, `shadow_depth_fps` | values found (#215); installs with `shadow_cache` (#213) | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
 | `frame_queue_depth` | not ported, #216 | Windows-only layouts in `material_system.h` and kernel32 TLS functions |
-| `partner_view_fps` | unavailable on every OS | needs display hooks not ported yet (same reason on Windows) |
+| `partner_view_fps` | not ported, #541 | `split_view_player`, its two operands and `view_render_slots` / `view_render_slot_stride` below; the display hooks it needs are handed over on every OS (#511) |
 | `vgui_screen_fps` | unavailable on every OS | needs an in-memory atlas material (same reason on Windows) |
 
 The rows not ported say so in `p2sr_status` with their issue: "not ported to this OS yet (#n)".

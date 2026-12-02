@@ -188,28 +188,64 @@ namespace p2sr {
 		require( m_vgui_screen_cache.install( m_modules, m_interfaces, m_vgui_screen_shadow_skip.draw_model_slot( ) ),
 		         "vgui_screen_fps: needs an in-memory atlas material (p2boost writes a .vmt into the game folder, which the client never does)" );
 
-		// p2boost hands the partner view its DisplayAdjustments; the client
-		// has no display hooks yet (display_hooks.h), so picture reuse, the
-		// whole of partner_view_fps, stays off. a RenderView hook that can
-		// never cap anything is taken back out, so it costs nothing.
-		m_partner_view.install( m_modules, m_interfaces, m_commands, m_device, nullptr );
-		if( m_partner_view.available( ) && !m_partner_view.reuse_available( ) )
-			m_partner_view.remove( );
-		require( m_partner_view.reuse_available( ), "partner_view_fps: picture reuse needs display hooks (device reset, scaled view) not ported yet" );
+		// the partner view and the depth reuse's Reset wait for the display
+		// adjustments, which usually attach a few frames from now
+		// (attach_display).
+		if( m_display.fixes_installed( ) ) {
+			const char* problem = hand_over_display( );
+			require( !problem, problem );
+		}
 
 		// multicore needs only the cvar and the engine's command path.
 		m_queue_mode = m_commands.find_variable( "mat_queue_mode" );
 		require( m_queue_mode && m_interfaces.engine_client( ), "multicore: mat_queue_mode or the engine client wasn't found" );
 
-		// p2boost also invalidates the depth reuse on a device Reset through
-		// its display hooks; without them a Reset leaves at most one refresh
-		// interval (1 / shadow_depth_fps) of stale depth before it re-renders,
-		// and every map change still starts clean (on_map_loaded).
-
 		// depth reuse needs to know whose view each depth map renders for.
 		if( m_shadow_depth_reuse.installed( ) && m_shadow_cache.installed( ) )
 			m_shadow_cache.set_view_listener( []( void* context, const void* view ) { static_cast< ShadowDepthReuse* >( context )->begin_view( view ); },
 			                                  &m_shadow_depth_reuse );
+	}
+
+	// p2boost's Plugin hands the partner view and the depth reuse its
+	// DisplayAdjustments at install. returns why partner_view_fps stays off,
+	// or null when it installed.
+	const char* Fixes::hand_over_display( ) {
+		DisplayHooks* display = m_display.display( );
+		// the first frame can come before the device does.
+		if( !m_device )
+			m_device = find_dxvk_device( m_modules );
+
+		// picture reuse is the whole of partner_view_fps; a RenderView hook
+		// that can never cap anything is taken back out, so it costs nothing.
+		m_partner_view.install( m_modules, m_interfaces, m_commands, m_device, display );
+		if( m_partner_view.available( ) && !m_partner_view.reuse_available( ) )
+			m_partner_view.remove( );
+
+		// a device Reset leaves every depth texture's contents undefined.
+		if( display && m_shadow_depth_reuse.installed( ) )
+			m_shadow_depth_reuse.attach_display( *display );
+
+		if( m_partner_view.reuse_available( ) )
+			return nullptr;
+		if( !game::portal2_fixes_signatures( ).split_view_player )
+			return "partner_view_fps: not ported to this OS yet (#541)";
+		return display ? "partner_view_fps: optional partner-view hooks unavailable"
+		               : "partner_view_fps: needs the display adjustments, which didn't attach (see their own line)";
+	}
+
+	void Fixes::attach_display( DisplayHooks* display ) {
+		if( !m_display.display_known( display ) )
+			return;
+
+		const char* problem = hand_over_display( );
+		if( m_host.m_client && m_host.m_display_handed )
+			m_host.m_display_handed( *m_host.m_client, problem );
+	}
+
+	void Fixes::release_display( ) {
+		m_shadow_depth_reuse.detach_display( );
+		m_partner_view.remove( );
+		m_display.reset( );
 	}
 
 	// the order is p2boost's Plugin::Unload: the forced queue mode first,
@@ -228,7 +264,7 @@ namespace p2sr {
 		m_stock_cm_timer.remove( );
 		m_ugc_download_guard.remove( );
 		m_shadow_cache.set_view_listener( nullptr, nullptr );
-		m_partner_view.remove( );
+		release_display( );
 		m_shadow_cache.remove( );
 		m_flashlight_buckets.remove( );
 		m_xinput_throttle.remove( );

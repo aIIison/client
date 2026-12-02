@@ -21,8 +21,6 @@ performance row reports unavailable.
 - [How the client applies the fixes](#how-the-client-applies-the-fixes)
 - [Measuring performance](#measuring-performance)
 - [Performance changes](#performance-changes)
-- [Differences from p2boost](#differences-from-p2boost)
-- [Why Vulkan only](#why-vulkan-only)
 - [Loads](#loads)
 - [Investigated and rejected](#investigated-and-rejected)
 - [Known remaining costs](#known-remaining-costs)
@@ -403,9 +401,14 @@ scaled rect and redrew that, which left the rest of the slot to whatever
 the back buffer still held: correct on DXVK, which keeps the previous
 frame there, but undefined in D3D9.
 
-**In the client** this row is unavailable for now: the picture copy needs
-display hooks that aren't ported (see
-[Differences from p2boost](#differences-from-p2boost)).
+**In the client** the copy needs the display adjustments' hooks (#497), as
+in p2boost: their device `Reset` drops the copy, and their scaled-view finish
+expands a pending `mat_viewportscale` picture before it. The fixes install on
+the first frame and the display adjustments attach once the render hook
+draws, usually a few frames later, so the row becomes available then
+(`DisplayHandover`, `src/fixes/display_handover.h`; #511). If they never
+attach, the row stays unavailable and `p2sr_status` says why. Windows only
+for now: the Linux signatures are #541.
 
 **Visual effect.** The partner's picture updates at N FPS instead of your
 frame rate. Set *Partner view rate* (Settings → Performance) to 0 to render it
@@ -426,9 +429,9 @@ whose light `CViewSetup` key is unchanged is also reused across frames until
 it is older than 1/N s. A light whose position, angles, FOV, or projection
 changes still re-renders immediately, because its key changes; only the
 shadows of moving casters under a stationary light can lag, by under 1/N s.
-In p2boost `LevelInit`, focus changes, and device `Reset` drop the cache,
-since those can leave a depth texture's contents undefined; the client drops
-it on `map_loaded` only (see [Differences from p2boost](#differences-from-p2boost)).
+`map_loaded` and device `Reset` drop the cache, since those can leave a depth
+texture's contents undefined; the `Reset` listener is the display
+adjustments' (#497), handed over once they attach (#511), as in p2boost.
 `p2sr_feature shadow_depth_fps` prints how many maps were rendered and reused.
 
 The earlier cross-frame experiment (see the rejected list) never matched
@@ -733,7 +736,8 @@ save 1–2%.
 - `src/fixes/fixes.{h,cpp}`: the owner, `Fixes`: install on the game thread,
   the event mapping, `available( )` per row, `apply( )` from the feature
   values, cache invalidation and `p2sr_performance`. `p2sr_trace` is the engine
-  bridge's command; `Client::trace` writes the file.
+  bridge's command; `Client::trace` writes the file. `display_handover.h`:
+  when the display adjustments' hooks reach the fixes (#511).
 - `src/fixes/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*` and
   `load_progress.*`: the load rows (#146); `load_uncap.*`: `load_uncap` (#355).
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
