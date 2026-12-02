@@ -340,7 +340,7 @@ namespace p2sr::sandbox {
 			}
 		}
 
-		// six made-up mods with twenty elements each; two shown, at the left edge's middle.
+		// six made-up mods with twenty elements each; two shown, in the middle of the screen.
 		if( state == "picker" || state == "search" ) {
 			const char* const mods[]{ "Route notes", "Speed tools", "Coop helpers", "Input display", "Practice aids", "Stream overlay" };
 			const char* const stems[]{ "Route marker", "Speed graph", "Partner panel", "Key overlay", "Practice note", "Stream label" };
@@ -349,7 +349,7 @@ namespace p2sr::sandbox {
 					char label[ 48 ];
 					std::snprintf( label, sizeof( label ), "%s %02u", stems[ mod ], static_cast< unsigned >( number ) );
 					const bool         shown = mod == 1 && number <= 2;
-					hud::hud_element_t element{ "mod" + std::to_string( mod ) + "_element_" + std::to_string( number ), "test/hud_element.rml", label, 0.025f + 0.06f * static_cast< float >( number - 1 ), 0.62f, shown };
+					hud::hud_element_t element{ "mod" + std::to_string( mod ) + "_element_" + std::to_string( number ), "test/hud_element.rml", label, 0.45f + 0.12f * static_cast< float >( number - 1 ), 0.45f, shown };
 					element.m_source = mods[ mod ];
 					if( !m_hud.registry( ).add( element ) )
 						return false;

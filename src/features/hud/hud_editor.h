@@ -344,10 +344,12 @@ namespace p2sr::hud {
 			float         m_measured_height;
 		};
 
-		std::array< frame_size_t, max_items > m_sizes{ };
+		// m_sizes and m_items hold max_items from install( ) on, so the list
+		// the document binds never moves and nothing grows while it is open.
+		std::vector< frame_size_t > m_sizes;
 
 		// bound values.
-		std::array< editor_item_t, max_items >     m_items{ };
+		std::vector< editor_item_t >               m_items;
 		std::size_t                                m_item_count{ };
 		std::array< editor_guide_t, max_guides >   m_guides{ };
 		std::size_t                                m_guide_count{ };

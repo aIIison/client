@@ -77,8 +77,10 @@ namespace p2sr::hud {
 
 		remove( );
 		m_sources = sources;
-		Ui& ui    = *sources.m_ui;
-		m_model   = ui.create_model( model_name );
+		m_items.assign( max_items, editor_item_t{ } );
+		m_sizes.assign( max_items, frame_size_t{ } );
+		Ui& ui  = *sources.m_ui;
+		m_model = ui.create_model( model_name );
 		if( m_model == invalid_model )
 			return false;
 
