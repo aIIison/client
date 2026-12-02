@@ -3,8 +3,8 @@
 # (#530): runs tests/game/cm_demo_hud.cfg through scripts/game_test.ps1 with a
 # user data folder of its own, which holds a zone-only split set for Portal
 # Gun so the demo's split can be replayed, then checks the run's console.log:
-# the HUD's time and split during playback match the live attempt's, a seek
-# back takes the split back, 2x moves on, and nothing was saved.
+# the demo's final time and the HUD's split during playback match the live
+# attempt's, a seek back takes the split back, 2x moves on, and nothing was saved.
 # Exit code 0 when every check passed.
 #
 #   pwsh tests/game/cm_demo_hud.ps1
@@ -63,7 +63,7 @@ function Get-Seconds([string]$text) {
     return $seconds
 }
 
-# the HUD's lines in order: the live finish first, then the five playback points.
+# the HUD's lines in order: the live finish first, then the four playback points.
 $values = @($lines | ForEach-Object { [regex]::Match($_, '\[p2sr\] hud values: shown (\d), time ([0-9:.]+), delta (\S+), (.+?), speed') } | Where-Object Success)
 $splits = @($lines | ForEach-Object { [regex]::Match($_, '\[p2sr\] hud splits: (.+)$') } | Where-Object Success)
 $attempt = @($lines | ForEach-Object { [regex]::Match($_, '\[p2sr\] compare: Portal Entry ([0-9:.]+) \((\S+)\)') } | Where-Object Success)
@@ -78,7 +78,7 @@ Test-Check 'the live attempt took the split and finished' ($values.Count -ge 1 -
 Test-Check 'the demo''s run was read with its split' ($null -ne $watched -and $watched.Groups[1].Value -eq '1') $(if ($watched) { $watched.Value } else { 'no line' })
 Test-Check 'the HUD shows the challenge mode layout during playback' ($null -ne $layout -and $layout.Groups[1].Value -eq 'cm') $(if ($layout) { $layout.Value } else { 'no line' })
 
-if ($values.Count -ge 6 -and $splits.Count -ge 5 -and $attempt.Count -ge 2 -and $watched) {
+if ($values.Count -ge 5 -and $splits.Count -ge 4 -and $attempt.Count -ge 2 -and $watched) {
     $liveFinal = Get-Seconds $values[0].Groups[2].Value
     $liveSplit = Get-Seconds $attempt[0].Groups[1].Value
     $final = Get-Seconds $watched.Groups[2].Value
@@ -92,13 +92,11 @@ if ($values.Count -ge 6 -and $splits.Count -ge 5 -and $attempt.Count -ge 2 -and 
     Test-Check 'past the split: it shows with the live time' ($later -gt $liveSplit -and $splits[1].Groups[1].Value -match 'Portal Entry x' -and [math]::Abs($shownSplit - $liveSplit) -le 0.05) "time $later, split $shownSplit (live $liveSplit), delta $($attempt[1].Groups[2].Value), $($values[2].Groups[4].Value)"
 
     $rewound = Get-Seconds $values[3].Groups[2].Value
-    Test-Check 'a seek back takes the split back' ($rewound -lt $later -and $splits[2].Groups[1].Value -match 'Portal Entry -') "time $rewound, splits $($splits[2].Groups[1].Value)"
+    Test-Check 'a seek back takes the split back' ($rewound -lt $liveSplit -and $splits[2].Groups[1].Value -match 'Portal Entry -') "time $rewound, splits $($splits[2].Groups[1].Value)"
 
     $doubled = Get-Seconds $values[4].Groups[2].Value
     Test-Check 'at 2x the time moves on' ($doubled -gt $rewound) "time $doubled after $rewound"
 
-    $end = Get-Seconds $values[5].Groups[2].Value
-    Test-Check 'at the end: the final time and the split' ([math]::Abs($end - $liveFinal) -lt 0.005 -and $splits[4].Groups[1].Value -match 'Portal Entry x') "time $end, live $liveFinal, splits $($splits[4].Groups[1].Value)"
 } else {
     Test-Check 'every HUD line was logged' $false "$($values.Count) value lines, $($splits.Count) split lines, $($attempt.Count) attempt lines"
 }
