@@ -14,6 +14,33 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer (review of #513) · Render scale and Intensity aren't approved for runs
+**Decision:** verifiers haven't approved Render scale or Intensity, and Render scale only works
+because the client lifts `mat_viewportscale`'s cheat flag. Render scale below 100% and Intensity
+other than 1.0 therefore count like the performance fixes: the badge reads "fixes not verified"
+while either is on, and times still count. At 100% and 1.0 they leave the badge alone.
+Brightness is the game's own setting and stays legal.
+**Means:** [#497](https://github.com/aIIison/client/issues/497): `display_unverified( )` in
+`platform/display_adjustments.h`; the run badge reads it every frame with `sv_cheats`
+(`run_mode::RunMode::set_display_source`), and `make_badge`/`setup_run_status` take it. The two
+rows' descriptions, docs/guide/settings.md, legal-runs.md and troubleshooting.md say so.
+
+### 2026-12-02 · maintainer · p2boost's display adjustments come to the client
+**Decision:** the client takes over p2boost's display adjustments so the game's own brightness
+works under the `-vulkan` renderer. The monitor gamma pass runs only in a window, bordered or
+borderless: in exclusive fullscreen the game's own gamma ramp already reaches the screen, and a
+second pass would double it. `mat_viewportscale` gets a Video row, Render scale, shown as a
+percentage, and the picture is always stretched back to fill its slot; players get no switch for
+that stretch. `r_intensity`, p2boost's brightness multiplier, gets a row beside Brightness.
+**Means:** [#497](https://github.com/aIIison/client/issues/497): `platform/display_adjustments.*`
+(the passes run from the render hook's Present; SetViewport is hooked there too), the shader in
+`ui/shaders/monitor_gamma.hlsl`, and the Video rows Render scale, Brightness and Intensity
+(`features/game_options/`), both new values kept across restarts. The Render scale row needs
+`mat_viewportscale` without its cheat flag, which the client removes while it runs; it only
+changes how the picture is drawn. `mat_viewportupscale` is no longer read. The Intensity row
+starts at 0.2, not 0, so the screen can't be made fully black. docs/re/display_adjustments.md;
+the Linux viewport patch is #510, handing the hooks to the fixes is #511.
+
 ### 2026-12-02 · maintainer · Switching a modpack off never crashes the game
 **Decision:** taking a loaded modpack out (its switch on the Modpacks page) must leave the game
 running, in a map and in the menu, with the stock files back. Where it can't be done safely at

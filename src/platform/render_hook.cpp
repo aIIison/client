@@ -225,9 +225,15 @@ namespace p2sr {
 	}
 
 	HRESULT P2SR_STDCALL RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination, HWND window, const RGNDATA* dirty ) {
-		RenderHook* instance = m_instance;
+		RenderHook*         instance = m_instance;
+		DisplayAdjustments* display  = nullptr;
+		bool                adjusted = false;
 		if( instance && device == instance->m_device.load( std::memory_order_acquire ) ) {
 			UiBackend& backend = UiBackend::instance( );
+			// a scaled view still pending is expanded under the UI.
+			display = instance->m_display.load( std::memory_order_acquire );
+			if( display )
+				display->begin_present( device );
 
 			// RmlUi starts on the presenting thread, the one that draws.
 			if( !instance->m_attached.load( std::memory_order_relaxed ) && !instance->m_attach_failed.load( std::memory_order_relaxed ) ) {
@@ -237,13 +243,29 @@ namespace p2sr {
 					instance->m_attach_failed.store( true, std::memory_order_relaxed );
 			}
 			if( instance->m_attached.load( std::memory_order_relaxed ) )
-				backend.frame( instance->m_width.load( std::memory_order_relaxed ), instance->m_height.load( std::memory_order_relaxed ) );
+				instance->draw_ui( display );
 			if( instance->m_load_presents.load( std::memory_order_relaxed ) )
 				instance->m_last_present_us.store( steady_us( ), std::memory_order_relaxed );
+			// monitor gamma and r_intensity, over the UI too.
+			adjusted = display && display->draw_final_pass( device );
 		}
 
 		// a device we don't draw on, or after remove: straight through.
-		return m_original_present.load( std::memory_order_acquire )( device, source, destination, window, dirty );
+		const HRESULT result = m_original_present.load( std::memory_order_acquire )( device, source, destination, window, dirty );
+		if( adjusted )
+			display->end_present( device, adjusted );
+
+		return result;
+	}
+
+	// the UI's own viewports are never a game view the display adjustments
+	// would scale.
+	void RenderHook::draw_ui( DisplayAdjustments* display ) {
+		if( display )
+			display->set_ui_drawing( true );
+		UiBackend::instance( ).frame( m_width.load( std::memory_order_relaxed ), m_height.load( std::memory_order_relaxed ) );
+		if( display )
+			display->set_ui_drawing( false );
 	}
 
 	void RenderHook::set_load_presents( bool enabled ) noexcept {
@@ -269,9 +291,15 @@ namespace p2sr {
 		if( now - m_last_present_us.load( std::memory_order_relaxed ) < min_interval_us )
 			return false;
 
-		UiBackend::instance( ).frame( m_width.load( std::memory_order_relaxed ), m_height.load( std::memory_order_relaxed ) );
-		const HRESULT      result = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
-		const std::int64_t after  = steady_us( );
+		DisplayAdjustments* display = m_display.load( std::memory_order_acquire );
+		if( display )
+			display->begin_present( device );
+		draw_ui( display );
+		const bool         adjusted = display && display->draw_final_pass( device );
+		const HRESULT      result   = m_original_present.load( std::memory_order_acquire )( device, nullptr, nullptr, nullptr, nullptr );
+		const std::int64_t after    = steady_us( );
+		if( adjusted )
+			display->end_present( device, adjusted );
 		m_last_present_us.store( after, std::memory_order_relaxed );
 		++m_ui_presents;
 		m_ui_present_us += after - now;
@@ -289,8 +317,11 @@ namespace p2sr {
 	HRESULT P2SR_STDCALL RenderHook::Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
 		RenderHook* instance = m_instance;
 		const bool  ours     = instance && device == instance->m_device.load( std::memory_order_acquire );
-		if( ours )
+		if( ours ) {
 			UiBackend::instance( ).device_lost( );
+			if( DisplayAdjustments* display = instance->m_display.load( std::memory_order_acquire ) )
+				display->before_reset( parameters );
+		}
 
 		const HRESULT result = m_original_reset.load( std::memory_order_acquire )( device, parameters );
 		if( ours ) {

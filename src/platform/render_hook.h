@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "d3d9_api.h"
+#include "display_adjustments.h"
 #include "hook.h"
 
 #include <atomic>
@@ -57,6 +58,19 @@ namespace p2sr {
 		// the state as p2sr_status prints it; null while nothing is wrong.
 		const char* problem( ) const noexcept;
 
+		// the device Present and Reset are hooked on; null until drawing( ).
+		IDirect3DDevice9* device( ) const noexcept {
+			return m_device.load( std::memory_order_acquire );
+		}
+
+		// the display adjustments' passes run from this hook's Present and
+		// Reset (#497): their scaled-view expansion before the UI, the gamma
+		// pass after it. null takes them out; the object outlives the hook's
+		// use of it until it is set to null.
+		void set_display( DisplayAdjustments* display ) noexcept {
+			m_display.store( display, std::memory_order_release );
+		}
+
 		// --- presents during a load (#312) ---
 		// while a load runs the engine presents only when its progress bar
 		// moves, sometimes a second apart. between set_load_presents( true )
@@ -96,30 +110,32 @@ namespace p2sr {
 		void watch( );
 		bool hook_device( IDirect3DDevice9* device );
 		void read_back_buffer( IDirect3DDevice9* device ) noexcept;
+		void draw_ui( DisplayAdjustments* display );
 		void set_state( render_state_t state );
 
 		// appends a printf-style line to the log file, if there is one.
 		void log( const char* format, ... );
 
-		VmtHook                          m_present;
-		VmtHook                          m_reset;
-		std::thread                      m_watcher;
-		std::atomic_bool                 m_stop{ };
-		std::atomic< render_state_t >    m_state{ render_state_t::off };
-		std::atomic< std::int32_t >      m_width{ };
-		std::atomic< std::int32_t >      m_height{ };
-		std::atomic< IDirect3DDevice9* > m_device{ };
-		std::atomic_bool                 m_attached{ };
-		std::atomic_bool                 m_attach_failed{ };
-		std::atomic_bool                 m_load_presents{ };    // a load runs; Present stamps its time
-		std::atomic< std::int64_t >      m_last_present_us{ };  // only while m_load_presents
-		bool                             m_present_failed{ };   // present_ui's thread only
-		std::uint32_t                    m_ui_presents{ };      // present_ui's thread only
-		std::int64_t                     m_ui_present_us{ };    // present_ui's thread only
-		void*                            m_window{ };
-		std::string                      m_ui_folder;
-		std::string                      m_log_file;
-		std::mutex                       m_log_mutex;
-		bool                             m_installed{ };
+		VmtHook                            m_present;
+		VmtHook                            m_reset;
+		std::thread                        m_watcher;
+		std::atomic_bool                   m_stop{ };
+		std::atomic< render_state_t >      m_state{ render_state_t::off };
+		std::atomic< std::int32_t >        m_width{ };
+		std::atomic< std::int32_t >        m_height{ };
+		std::atomic< IDirect3DDevice9* >   m_device{ };
+		std::atomic< DisplayAdjustments* > m_display{ };
+		std::atomic_bool                   m_attached{ };
+		std::atomic_bool                   m_attach_failed{ };
+		std::atomic_bool                   m_load_presents{ };    // a load runs; Present stamps its time
+		std::atomic< std::int64_t >        m_last_present_us{ };  // only while m_load_presents
+		bool                               m_present_failed{ };   // present_ui's thread only
+		std::uint32_t                      m_ui_presents{ };      // present_ui's thread only
+		std::int64_t                       m_ui_present_us{ };    // present_ui's thread only
+		void*                              m_window{ };
+		std::string                        m_ui_folder;
+		std::string                        m_log_file;
+		std::mutex                         m_log_mutex;
+		bool                               m_installed{ };
 	};
 }

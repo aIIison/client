@@ -9,6 +9,10 @@
 #include "menu/menu_model.h"
 #include "menu/menu_screen.h"
 #include "render_hook.h"
+#include "display_adjustments.h"
+#include "game_profile.h"
+#include "pattern.h"
+#include "platform_signatures.h"
 #include "config.h"
 #include "store.h"
 #include "settings/about_page.h"
@@ -1803,6 +1807,139 @@ namespace p2sr::tests {
 			return hook.state( ) == render_state_t::off && hook.problem( ) == nullptr && !hook.install( nullptr, nullptr ) && !hook.installed( );
 		}
 
+		// p2boost's display adjustment tests (#497).
+		bool test_monitor_gamma_curve( ) {
+			// 2.2 is a zero-cost identity; lower values brighten and upper values darken.
+			const float neutral = monitor_gamma_curve( 2.2f );
+			const float bright  = monitor_gamma_curve( 1.6f );
+			const float dark    = monitor_gamma_curve( 2.6f );
+			return std::fabs( neutral - 1.0f ) < 0.0001f && bright < neutral && dark > neutral;
+		}
+
+		bool test_r_intensity_clamp( ) {
+			// r_intensity is clamped to Quake Live's 0.0..2.0 range and 1.0 is neutral.
+			DisplayAdjustments adjustments;
+			adjustments.set_intensity( 1.25f );
+			if( std::fabs( adjustments.intensity( ) - 1.25f ) > 0.0001f )
+				return false;
+			adjustments.set_intensity( 3.0f );
+			if( std::fabs( adjustments.intensity( ) - max_intensity ) > 0.0001f )
+				return false;
+			adjustments.set_intensity( -1.0f );
+			if( std::fabs( adjustments.intensity( ) - min_intensity ) > 0.0001f )
+				return false;
+
+			// without the console or a device nothing installs, and nothing crashes.
+			portal2_modules_t modules{ };
+			return !adjustments.install( nullptr ) && !adjustments.installed( ) && !adjustments.attach( nullptr, modules ) && !adjustments.available( ) &&
+			       adjustments.gamma_passes( ) == 0;
+		}
+
+		bool test_final_pass_display_mode( ) {
+			final_pass_t pass{ };
+			// every value neutral: no pass in any mode, so nothing runs.
+			if( final_pass( true, 2.2f, 1.0f, pass ) || final_pass( false, 2.2f, 1.0f, pass ) )
+				return false;
+
+			// Brightness in a window (borderless too: both are a windowed swap
+			// chain) is our curve.
+			if( !final_pass( true, 1.8f, 1.0f, pass ) || std::fabs( pass.m_curve - monitor_gamma_curve( 1.8f ) ) > 0.0001f || pass.m_intensity != 1.0f )
+				return false;
+
+			// in exclusive fullscreen DXVK applies the game's own ramp: no pass,
+			// or the picture would get it twice.
+			if( final_pass( false, 1.8f, 1.0f, pass ) )
+				return false;
+
+			// r_intensity is the client's alone, so it still runs there, on a
+			// neutral curve.
+			if( !final_pass( false, 1.8f, 1.5f, pass ) || pass.m_curve != 1.0f || std::fabs( pass.m_intensity - 1.5f ) > 0.0001f )
+				return false;
+
+			// switching back to a window picks the curve up again.
+			return final_pass( true, 1.8f, 1.5f, pass ) && std::fabs( pass.m_curve - monitor_gamma_curve( 1.8f ) ) < 0.0001f;
+		}
+
+		bool test_viewport_scale_rects( ) {
+			D3DSURFACE_DESC target{ };
+			target.Format = D3DFMT_A8R8G8B8;
+			target.Width  = 2560;
+			target.Height = 1440;
+			viewport_scale_t result{ };
+
+			// Portal 2 keeps player one's origin at zero and scales its slot size.
+			const D3DVIEWPORT9 player_one{ 0, 0, 640, 720, 0.0f, 1.0f };
+			if( !scaled_viewport_rect( player_one, target, 0.5f, result ) || result.m_source.left != 0 || result.m_source.right != 640 || result.m_destination.left != 0 ||
+			    result.m_destination.right != 1280 || result.m_destination.bottom != 1440 )
+				return false;
+
+			// Player two retains the native half-screen origin instead of moving into
+			// a globally scaled coordinate space.
+			const D3DVIEWPORT9 player_two{ 1280, 0, 640, 720, 0.0f, 1.0f };
+			if( !scaled_viewport_rect( player_two, target, 0.5f, result ) || result.m_source.left != 1280 || result.m_source.right != 1920 ||
+			    result.m_destination.left != 1280 || result.m_destination.right != 2560 )
+				return false;
+
+			// Full-screen views use the same calculation and still fill the target.
+			const D3DVIEWPORT9 full_view{ 0, 0, 1280, 720, 0.0f, 1.0f };
+			if( !scaled_viewport_rect( full_view, target, 0.5f, result ) || result.m_destination.right != 2560 || result.m_destination.bottom != 1440 )
+				return false;
+
+			// a non-even scale leaves the lround destination a pixel short of the
+			// target edge; it must snap to the exact edge so no stale strip shows.
+			const D3DVIEWPORT9 odd_view{ 0, 0, 844, 475, 0.0f, 1.0f };
+			if( !scaled_viewport_rect( odd_view, target, 0.33f, result ) || result.m_destination.right != 2560 || result.m_destination.bottom != 1440 )
+				return false;
+
+			// Tiny engine borders and rectangles that would leave the render target
+			// must never be mistaken for scaled gameplay views, and 100% scales nothing.
+			const D3DVIEWPORT9 border{ 0, 0, 1, 1440, 0.0f, 1.0f };
+			const D3DVIEWPORT9 outside{ 1920, 0, 640, 720, 0.0f, 1.0f };
+			return !scaled_viewport_rect( border, target, 0.5f, result ) && !scaled_viewport_rect( outside, target, 0.5f, result ) &&
+			       !scaled_viewport_rect( full_view, target, 1.0f, result );
+		}
+
+		bool test_degenerate_viewport_clamp( ) {
+			// ss_force_primary_fullscreen gives the hidden slot a 1x1 corner that
+			// scales to 0x0; D3D9 would keep the previous fullscreen viewport and
+			// paint the hidden 3D scene stretched across the screen. The clamp must
+			// restore a minimal one-pixel rect while leaving real viewports alone.
+			const D3DVIEWPORT9 hidden_corner{ 2560, 1440, 0, 0, 0.0f, 1.0f };
+			const auto         clamped = clamp_degenerate_viewport( hidden_corner );
+			if( clamped.Width != 1 || clamped.Height != 1 || clamped.X != 2560 || clamped.Y != 1440 )
+				return false;
+
+			const D3DVIEWPORT9 missing_width{ 2560, 1440, 0, 720, 0.0f, 1.0f };
+			if( clamp_degenerate_viewport( missing_width ).Width != 1 )
+				return false;
+
+			const D3DVIEWPORT9 missing_height{ 2560, 1440, 640, 0, 0.0f, 1.0f };
+			if( clamp_degenerate_viewport( missing_height ).Height != 1 )
+				return false;
+
+			const D3DVIEWPORT9 real_split{ 0, 0, 640, 720, 0.0f, 1.0f };
+			const auto         unchanged = clamp_degenerate_viewport( real_split );
+			return unchanged.Width == 640 && unchanged.Height == 720 && unchanged.X == 0 && unchanged.Y == 0;
+		}
+
+		bool test_viewport_commit_signature( ) {
+			// null where it isn't ported (Linux, docs/re/display_adjustments.md).
+			const char* text = game::portal2_platform_signatures( ).viewport_commit_skip;
+			if( !text )
+				return true;
+
+			// the exact CommitSetViewports prologue in shaderapivk.dll at
+			// 0x100127b7. two conditional branches guard the D3D9 SetViewport
+			// dispatch and swallow zero-size viewports.
+			constexpr std::uint8_t commit_bytes[]{ 0x83, 0x7e, 0x08, 0x00, 0x74, 0x33, 0x83, 0x7e, 0x0c, 0x00, 0x74, 0x2d, 0xa1,
+			                                       0xd8, 0xa5, 0x0d, 0x10, 0x8b, 0x08, 0x8b, 0x91, 0xbc, 0x00, 0x00, 0x00 };
+			const auto             signature = pattern::parse( text );
+			const Address          match     = pattern::find( Address( commit_bytes ), sizeof( commit_bytes ), signature );
+
+			// the signature's two branches land exactly on the JZ bytes the patch NOPs.
+			return match && match.as< const std::uint8_t* >( ) == commit_bytes && commit_bytes[ 4 ] == 0x74 && commit_bytes[ 10 ] == 0x74;
+		}
+
 		constexpr test_t tests[]{
 		    { "ui tga uncompressed", test_tga_uncompressed },
 		    { "ui tga rle", test_tga_rle },
@@ -1855,6 +1992,12 @@ namespace p2sr::tests {
 		    { "menu view", test_menu_view },
 		    { "menu screen", test_menu_screen },
 		    { "ui render states", test_render_states },
+		    { "display gamma curve", test_monitor_gamma_curve },
+		    { "display intensity", test_r_intensity_clamp },
+		    { "display final pass mode", test_final_pass_display_mode },
+		    { "display viewport scale", test_viewport_scale_rects },
+		    { "display degenerate viewport", test_degenerate_viewport_clamp },
+		    { "display commit patch", test_viewport_commit_signature },
 		};
 	}
 
