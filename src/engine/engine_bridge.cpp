@@ -748,7 +748,7 @@ namespace p2sr {
 
 		// the trigger view's map triggers read entity fields; none are scanned.
 		if( m_signatures->base_entity_get_data_desc_map_slot == 0 )
-			add_problem( "engine bridge: the server's entity fields aren't known on this OS yet (#442); the trigger view draws split zones but not the map's triggers" );
+			add_problem( "engine bridge: the server's entity fields aren't known on this build; the trigger view draws split zones but not the map's triggers" );
 	}
 
 	void EngineBridge::remove_hooks( ) {
@@ -850,7 +850,7 @@ namespace p2sr {
 		reason                                 = "";
 		const game::engine_signatures_t* names = m_signatures;
 		if( !names || names->base_entity_get_data_desc_map_slot == 0 || names->type_description_size == 0 ) {
-			reason = "the server's entity fields aren't known on this OS yet (#442)";
+			reason = "the server's entity fields aren't known on this build";
 			return false;
 		}
 

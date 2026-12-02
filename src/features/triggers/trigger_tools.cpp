@@ -833,8 +833,8 @@ namespace p2sr::triggers {
 			std::size_t          tied = 0;
 			for( const map_pick_t& pick : m_picks )
 				tied += pick.m_rule >= 0 ? 1 : 0;
-			std::snprintf( line, sizeof( line ), "[p2sr] map triggers: %s, %zu entities, %zu tied to rules, %zu others, every trigger %s%s%s", m_entities_read ? "read" : "not read",
-			               m_entities.m_entities.size( ), tied, m_picks.size( ) - tied, m_every ? "on" : "off", m_entities_reason[ 0 ] ? ": " : "", m_entities_reason );
+			std::snprintf( line, sizeof( line ), "[p2sr] map triggers: %s, %zu entities, %zu outputs, %zu tied to rules, %zu others, every trigger %s%s%s",
+			               m_entities_read ? "read" : "not read", m_entities.m_entities.size( ), m_entities.m_outputs.size( ), tied, m_picks.size( ) - tied, m_every ? "on" : "off", m_entities_reason[ 0 ] ? ": " : "", m_entities_reason );
 			print( context, line );
 			for( const map_pick_t& pick : m_picks ) {
 				if( pick.m_rule < 0 || static_cast< std::size_t >( pick.m_rule ) >= set.m_rules.size( ) )
