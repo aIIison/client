@@ -649,8 +649,16 @@ the PR).
   `PlayerLocal`'s vtable, so `Module::unique_slot` finds the slot and `VmtHook` swaps it.
   The hook is `thiscall` with one argument; it either returns without calling the original
   or calls it unchanged.
-- **Linux:** null. The guard then stays off, `p2sr_status` says the upload can't be blocked,
-  and the run-finished panel says an illegal finish may still be submitted.
+- **`player_local_update_leaderboard` (Linux, #342).** `matchmaking.so`
+  (`portal2/bin/linux32/matchmaking.so`, SHA-256
+  `7d3ada29db7fc7e4493d42fae7281ba94ca3a7c27b4378fd06ce329a19b0b3a9`, read with IDA): the log line's one reference is in `0x49500`. Like the Windows function, it names the
+  player through its vtable `+8` (slot 2, `0x4cf20`, devirtualized when it is that one), logs the
+  line, walks the leaderboard keys and logs "... finished". Signature
+  `55 89 E5 57 56 53 83 EC 1C 8B 4D 08 8B 5D 0C 8B 01 89 4D DC 8B 40 08 3D ? ? ? ? 0F 85 ? ? ? ? 8D 41 14 83 EC 08 50 68 ? ? ? ? E8 ? ? ? ? 89 1C 24 E8`
+  (one match): the prologue, the name getter's check, the string push and the log call. The
+  function's address is stored once, at `0x895c0`: slot 8 of the vtable whose typeinfo is
+  `0x89420` (entries from `0x895a0`), the same slot as on Windows. GCC's `thiscall` is cdecl with
+  `this` first, which `P2SR_THISCALL_HOOK` is on Linux.
 - **Fail closed.** The guard waits for `matchmaking.dll` on frames, then hooks once. When
   the signature or the slot isn't found, the client lists it in `p2sr_status` and the panel
   says so; nothing else changes. When the hook runs and nobody answers whether the finish
@@ -680,7 +688,7 @@ the PR).
   running map first and starts the chamber there (#343; see "Starting a chamber from inside
   one" below). Before that, a chamber started inside another loaded with `NO GAME SESSION`
   and its finish asked for no upload at all.
-- **Status:** Windows verified; Linux open.
+- **Status:** Windows verified; Linux verified in game (#342, see the PR).
 
 ### Starting a chamber from inside one (#343)
 

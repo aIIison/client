@@ -108,8 +108,9 @@ namespace p2sr::fullgame {
 	// group's categories (experimental ones only with experimental), the
 	// current one's PB, sum of best and attempts, the start choice with the
 	// saves the client has (found), and the save Continue loads.
+	// a chapter's PB is its setups' variant's (#402): bets and fly say which.
 	void build_menu_view( const Store& store, const category_t& current, bool experimental, const start_choice_t& start, const saves_found_t& found, const save_t& save,
-	                      menu_view_t& view );
+	                      menu_view_t& view, bool bets = true, bool fly = true );
 
 	// what the screen asks of the client. any may be null.
 	struct fullgame_actions_t {
