@@ -125,17 +125,19 @@ your gun has gone missing, the client brings it back as the game itself would, e
 | **Check for updates** | Once a day, asks whether a newer P2SR Client is out and says so in a short message and under **About**. Nothing is downloaded or installed. Takes effect at the next start |
 
 ### Fixes
-Fixes for the game's server, from SourceAutoRecord. Both are off by default and not yet approved
-for runs: while one is on, the run badge says "fixes not verified".
+A fix for the game's server, from SourceAutoRecord. It is off by default and not yet approved for
+runs: while it is on, the run badge says "fixes not verified".
 
 | Row | What it does |
 |---|---|
-| **Always send heavy entities** | Sends dynamic props, their bone followers and portal bumpers to a coop partner all the time, not only while they can see them, so they don't all arrive at once and stall the game. Takes effect on the host |
 | **Prevent EHM** | Keeps every entity slot's serial off 16384, so entity handle misinterpretation (EHM) can't happen |
 
-The client also keeps a coop partner connected when Steam can't confirm their logon or answers
-too late, instead of dropping them with "No Steam logon". It is always on, allowed in runs, and
-has no row.
+Two more server fixes from SourceAutoRecord are always on, allowed in runs, and have no row:
+- When you host coop (you play blue, Atlas), dynamic props, their bone followers and portal bumpers
+  are sent to your partner all the time, not only while they can see them, so they don't all
+  arrive at once and stall the game. Single player and playing as orange are left as they are.
+- A coop partner stays connected when Steam can't confirm their logon or answers too late,
+  instead of being dropped with "No Steam logon".
 
 ### Performance
 Fixes the client applies to make the game run faster on the Vulkan renderer. They are not yet

@@ -28,9 +28,10 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **send_heavy_entities.** Each tick, the server asks every networked entity whether a client
   can see it (`CServerNetworkProperty::IsInPVS`) and only sends the ones that answer yes. A
   coop partner who turns around then receives every dynamic prop, its bone followers and the
-  portal bumpers at once, and the game stalls. With the row on, a fully networked entity of
-  those three classes answers yes without the test, so it is always sent. Every other entity
-  takes the game's test.
+  portal bumpers at once, and the game stalls. While this game hosts coop (its player is blue,
+  Atlas), a fully networked entity of those three classes answers yes without the test, so it is
+  always sent. Every other entity takes the game's test, and single player is left alone. The
+  row is always on (allowed, no Settings row); the coop role comes from the frame's game state.
 - **keep_steam_logon.** When Steam reports that it couldn't confirm a player's logon (not
   logged on, connection lost or failed) the host drops the player with "No Steam logon", and
   the guest's own game disconnects on the same reasons. With the row on, both answers are
@@ -160,7 +161,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 ### The game test
 
 `tests/game/server_fixes.cfg` (one hidden run, Windows): `p2sr_status` lists none of the four
-rows as unavailable; with `send_heavy_entities` on, `sp_a1_intro3` logs a heavy entity sent
-without a PVS test; the Set slot serial action (slot 0, serial 16384) and `p2sr_slot_serial 1
+rows as unavailable; `sp_a1_intro3` (single player) sends no heavy entity without a PVS test; the Set slot serial action (slot 0, serial 16384) and `p2sr_slot_serial 1
 16383` each log their custom serial at the restart's removal; then with `prevent_ehm` on, the
-next restart logs slot 1 skipping 16384.
+next restart logs slot 1 skipping 16384; then splitscreen coop on `mp_coop_doors` (this game
+hosts, so blue is local) logs a heavy entity sent without a PVS test.

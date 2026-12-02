@@ -2,6 +2,7 @@
 
 #include "abi.h"
 #include "detour.h"
+#include "game_state.h"
 #include "portal2_context.h"
 
 #include <atomic>
@@ -26,15 +27,22 @@ namespace p2sr {
 	// holds FL_EDICT_FULL) of one of heavy_entity_classes. Pure, for the tests.
 	bool heavy_entity( std::uint32_t edict_flags, const char* class_name ) noexcept;
 
+	// whether heavy entities skip the PVS test: the row is on and this game
+	// hosts coop, so its player is blue (Atlas; the coop host always is). off
+	// in single player and as orange, the guest, whose game runs no server.
+	// Pure, for the tests.
+	bool heavy_entities_active( bool enabled, coop_role_t role ) noexcept;
+
 	// send_heavy_entities (#547, docs/re/server_fixes.md): the server sends a
 	// heavy entity to every client all the time, instead of only while it is
 	// in the client's PVS. otherwise a coop partner who turns a corner gets
 	// many of them at once, and the burst is the lag spike SourceAutoRecord's
-	// sar_always_transmit_heavy_ents fixes. the server's PVS test is
-	// detoured: while the row is on it answers yes for a heavy entity, and
-	// asks the game for every other. off, the detour only forwards. only the
-	// host's server changes, and only what it sends, never what happens.
-	// everything on the server's thread (the game thread).
+	// sar_always_transmit_heavy_ents fixes. not a choice: always on, but only
+	// while this game hosts coop as blue (heavy_entities_active). the
+	// server's PVS test is detoured: while active it answers yes for a heavy
+	// entity, and asks the game for every other; otherwise it only forwards.
+	// only the host's server changes, and only what it sends, never what
+	// happens. everything on the server's thread (the game thread).
 	class HeavyEntities {
 	public:
 		HeavyEntities( ) = default;
@@ -50,6 +58,15 @@ namespace p2sr {
 
 		void set_enabled( bool enabled ) noexcept {
 			m_enabled.store( enabled, std::memory_order_relaxed );
+		}
+
+		// our side of the session, each frame.
+		void set_role( coop_role_t role ) noexcept {
+			m_role.store( role, std::memory_order_relaxed );
+		}
+
+		bool active( ) const noexcept {
+			return heavy_entities_active( m_enabled.load( std::memory_order_relaxed ), m_role.load( std::memory_order_relaxed ) );
 		}
 
 		bool installed( ) const noexcept {
@@ -77,6 +94,7 @@ namespace p2sr {
 
 		Detour                       m_in_pvs;
 		std::atomic_bool             m_enabled{ };
+		std::atomic< coop_role_t >   m_role{ coop_role_t::none };
 		std::atomic< std::uint64_t > m_sent{ };
 		std::ptrdiff_t               m_edict_offset{ };
 		std::ptrdiff_t               m_class_name_offset{ };

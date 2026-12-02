@@ -528,7 +528,8 @@ namespace p2sr {
 			ugc_guard_status( m_ugc_download_guard.mode( ), m_ugc_download_guard.dropped_count( ), out, size );
 			break;
 		case feature_t::send_heavy_entities:
-			std::snprintf( out, size, "%llu sent without a PVS test", static_cast< unsigned long long >( m_heavy_entities.sent_count( ) ) );
+			std::snprintf( out, size, "%s, %llu sent without a PVS test", m_heavy_entities.active( ) ? "hosting coop" : "not hosting coop",
+			               static_cast< unsigned long long >( m_heavy_entities.sent_count( ) ) );
 			break;
 		case feature_t::keep_steam_logon:
 			std::snprintf( out, size, "%u Steam denies ignored", m_steam_logon.kept_count( ) );
@@ -595,6 +596,7 @@ namespace p2sr {
 			return;
 		}
 		fixes->m_state = event.m_state;
+		fixes->m_heavy_entities.set_role( event.m_state->m_coop_role );
 		fixes->m_load_trace.frame( event.m_state->m_tick, event.m_state->m_loading );
 
 		// a load runs from the plaque going up (the load hooks) until the

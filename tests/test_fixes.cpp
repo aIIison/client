@@ -1549,8 +1549,25 @@ namespace p2sr::tests {
 		}
 
 		// #547: only a fully networked prop_dynamic, bone follower or portal
-		// bumper skips the PVS test.
+		// bumper skips the PVS test, and only while this game hosts coop
+		// (blue): never in single player or as orange, the guest.
 		bool test_heavy_entities( ) {
+			if( !heavy_entities_active( true, coop_role_t::host ) || heavy_entities_active( true, coop_role_t::none ) ||
+			    heavy_entities_active( true, coop_role_t::guest ) || heavy_entities_active( false, coop_role_t::host ) )
+				return false;
+
+			// the object follows the frame's role, starting in single player.
+			HeavyEntities heavy;
+			heavy.set_enabled( true );
+			if( heavy.active( ) || heavy.installed( ) )
+				return false;
+			heavy.set_role( coop_role_t::host );
+			if( !heavy.active( ) )
+				return false;
+			heavy.set_role( coop_role_t::guest );
+			if( heavy.active( ) )
+				return false;
+
 			for( const char* name : heavy_entity_classes ) {
 				if( !heavy_entity( edict_full_flag, name ) || !heavy_entity( edict_full_flag | 0x20u, name ) || heavy_entity( 0x20u, name ) )
 					return false;
@@ -1622,11 +1639,10 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// #547: the four rows. heavy entities and prevent EHM wait for the
-		// verifiers and are off; the Steam logon fix is allowed and on;
-		// custom EHM is a practice tool. Fixes serves them all, and Settings
-		// lists all but the Steam logon fix, which only corrects the game
-		// (#310).
+		// #547: the four rows. prevent EHM waits for the verifiers and is
+		// off; heavy entities and the Steam logon fix are allowed and always
+		// on, with no Settings row, as they only correct the game (#310);
+		// custom EHM is a practice tool. Fixes serves them all.
 		bool test_server_fix_rows( ) {
 			struct row_t {
 				feature_t       which;
@@ -1637,7 +1653,7 @@ namespace p2sr::tests {
 				const char*     label;
 			};
 			static constexpr row_t rows[]{
-			    { feature_t::send_heavy_entities, 0, run_status_t::pending_approval, feature_group_t::client, "Fixes", "Always send heavy entities" },
+			    { feature_t::send_heavy_entities, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			    { feature_t::keep_steam_logon, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			    { feature_t::prevent_ehm, 0, run_status_t::pending_approval, feature_group_t::client, "Fixes", "Prevent EHM" },
 			    { feature_t::custom_ehm, 1, run_status_t::practice_only, feature_group_t::practice, "Practice", "Custom EHM" },

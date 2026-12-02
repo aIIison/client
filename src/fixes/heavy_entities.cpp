@@ -25,6 +25,10 @@ namespace p2sr {
 		return false;
 	}
 
+	bool heavy_entities_active( bool enabled, coop_role_t role ) noexcept {
+		return enabled && role == coop_role_t::host;
+	}
+
 	HeavyEntities::~HeavyEntities( ) {
 		remove( );
 	}
@@ -79,7 +83,7 @@ namespace p2sr {
 	bool P2SR_THISCALL_HOOK HeavyEntities::IsInPVS( void* property P2SR_EDX, const void* info ) {
 		const in_pvs_fn_t original = m_original.load( std::memory_order_acquire );
 		HeavyEntities*    self     = m_instance;
-		if( self && self->m_enabled.load( std::memory_order_relaxed ) && self->heavy( property ) ) {
+		if( self && self->active( ) && self->heavy( property ) ) {
 			// one line for the game's whole session, the first time; the
 			// game tests read it.
 			if( self->m_sent.fetch_add( 1, std::memory_order_relaxed ) == 0 )

@@ -14,14 +14,23 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-02 · maintainer · Heavy entities are always sent when hosting coop as blue
+**Decision:** sending heavy entities all the time is not a player choice after all. It is always
+on, but takes effect only in coop and only when the local player is blue (Atlas); in single player
+and as orange it does nothing. Being a fix with no option, it is allowed in runs, like the portal
+gun fix. This replaces the earlier wording that made it a pending, off-by-default Settings row.
+**Means:** #547's `send_heavy_entities` row is allowed and on, with no Settings row (#310), and
+works only while this game hosts coop (the host always plays Atlas). `docs/guide/settings.md`,
+`legal-runs.md` and `docs/re/server_fixes.md` say so.
+
 ### 2026-12-02 · maintainer · SourceAutoRecord's server fixes come to the client
 **Decision:** the client gets its own versions of three of SAR's server fixes: always sending
 heavy entities to a coop partner, keeping a partner connected through a failed Steam logon check,
 and control over entity slot serials. Keeping slots off the EHM serial is acceptable in runs, but
 setting a serial to cause EHM on purpose is a practice tool only. The Steam logon fix is switched
 on by default.
-**Means:** #547 adds `send_heavy_entities` and `prevent_ehm` (pending approval, off, rows under
-*Settings > Client > Fixes*), `keep_steam_logon` (allowed, on, no row as it only corrects the
+**Means:** #547 adds `send_heavy_entities` (changed later the same day, see above) and
+`prevent_ehm` (pending approval, off, rows under *Settings > Client > Fixes*), `keep_steam_logon` (allowed, on, no row as it only corrects the
 game, #310) and `custom_ehm` (practice only, the **Set slot serial** key). Linux follows in #556.
 docs/guide (settings, practice, binds, legal-runs) and docs/re/server_fixes.md were updated.
 

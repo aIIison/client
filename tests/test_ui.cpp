@@ -1220,7 +1220,7 @@ namespace p2sr::tests {
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 			ok                       = ok && ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting && config.find( "feature_settings_screen" ) == invalid_setting &&
-			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 16;
+			     config.find( "feature_pause_menu" ) == invalid_setting && client.applied == static_cast< int >( listed ) && listed == feature_count - 17;
 			const setting_info_t* rate_info = config.info( rate );
 			ok                              = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 && std::strcmp( rate_info->m_section, "Performance" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Race the run your splits compare against." ) == 0;
@@ -1231,7 +1231,7 @@ namespace p2sr::tests {
 			     config.find( "feature_hold_fov" ) == invalid_setting && config.find( "feature_hold_viewmodel_fov" ) == invalid_setting && config.find( "feature_hide_coop_score" ) == invalid_setting && config.find( "feature_hide_sar_chat" ) == invalid_setting && config.find( "feature_ugc_download_guard" ) == invalid_setting && config.find( "feature_modpacks" ) == invalid_setting && config.find( "feature_console" ) == invalid_setting && config.find( "feature_hide_stock_menu" ) == invalid_setting &&
 			     config.find( "feature_loading_screen" ) == invalid_setting && config.find( "feature_hide_cm_popup" ) == invalid_setting &&
 			     config.find( "feature_coop_lobby" ) == invalid_setting && config.find( "feature_fix_viewmodel" ) == invalid_setting &&
-			     config.find( "feature_keep_steam_logon" ) == invalid_setting;
+			     config.find( "feature_keep_steam_logon" ) == invalid_setting && config.find( "feature_send_heavy_entities" ) == invalid_setting;
 
 			// the player's edit, through the settings list.
 			settings::SettingsModel model( config );

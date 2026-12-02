@@ -54,8 +54,9 @@ leaderboards, the client's own menus, loading screen and console, and keeping yo
 through loads. The game's own challenge mode popups are hidden, the game's coop score panel is
 hidden, the game's own challenge mode timer panel is hidden unless you turn it on, SourceAutoRecord's sync chat lines are kept out of the chat, the game's background
 workshop downloads are paused while the client runs, a portal gun that went missing in single
-player comes back when the level starts, and a coop partner stays connected when Steam can't
-confirm their logon. None of these change gameplay.
+player comes back when the level starts, a coop host (blue) sends heavy props to the partner all
+the time so they don't arrive in one stalling burst, and a coop partner stays connected when Steam
+can't confirm their logon. None of these change gameplay.
 
 ### Not yet approved: allowed in a run, but the badge says so
 
@@ -66,9 +67,9 @@ confirm their logon. None of these change gameplay.
 - **Newer DXVK** (same section): renders through a newer build of the game's graphics layer.
 - **No weapon sway** and **No shadows on the portal gun** (*Settings > Client > Portal gun*): they
   only change how the gun looks to you. Both are off by default.
-- **Always send heavy entities** and **Prevent EHM** (*Settings > Client > Fixes*, off by
-  default): SourceAutoRecord's server fixes. Preventing EHM is fine for runs once approved; setting
-  up EHM on purpose is not (below).
+- **Prevent EHM** (*Settings > Client > Fixes*, off by default): SourceAutoRecord's fix that keeps
+  entity slot serials off 16384. Preventing EHM is fine for runs once approved; setting up EHM on
+  purpose is not (below).
 - **Render scale** below 100% and **Intensity** other than 1.0 (*Settings > Video*). At 100% and
   1.0 they don't touch the badge. **Brightness** is the game's own setting and never does.
 - **Modpacks**: files mounted over the game's (see [Mods and modpacks](mods.md#modpacks)). Verifiers

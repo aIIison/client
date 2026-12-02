@@ -14,7 +14,8 @@ namespace p2sr::settings {
 		// one; the rest are left out (FeatureSettings::listed), and so are
 		// fixes and menu takeovers that only correct the game, with nothing
 		// to lose by having them on (#310): they stay on, and p2sr_status
-		// lists them (fix_viewmodel, #546, among them). modpacks (#230) too:
+		// lists them (fix_viewmodel, #546, keep_steam_logon and
+		// send_heavy_entities, #547, among them). modpacks (#230) too:
 		// the Modpacks page switches each modpack, so the row has nothing to
 		// add.
 		struct row_label_t {
@@ -45,7 +46,6 @@ namespace p2sr::settings {
 		    { feature_t::no_viewmodel_shadow, "Portal gun", "No shadows on the portal gun" },
 		    { feature_t::auto_demos, "Demos", "Auto demos" },
 		    { feature_t::leaderboards, "Leaderboards", "Leaderboards" },
-		    { feature_t::send_heavy_entities, "Fixes", "Always send heavy entities" },
 		    { feature_t::prevent_ehm, "Fixes", "Prevent EHM" },
 
 		    { feature_t::frame_limiter, "Performance", "Steadier frame limiter" },
