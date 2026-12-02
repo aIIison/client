@@ -24,6 +24,7 @@ namespace p2sr::settings {
 
 		constexpr row_label_t row_labels[]{
 		    { feature_t::cm_timer, "Timer", "Challenge mode timer" },
+		    { feature_t::stock_cm_timer, "Timer", "Game's challenge mode timer" },
 		    { feature_t::auto_restart, "Challenge mode", "Restart behind PB pace" },
 		    { feature_t::pb_ghost, "Challenge mode", "Ghost" },
 		    { feature_t::coop_link, "Challenge mode", "Coop link" },

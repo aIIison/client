@@ -3,6 +3,7 @@
 
 #include "address.h"
 #include "client_view.h"
+#include "config.h"
 #include "detour.h"
 #include "feature_table.h"
 #include "fixes.h"
@@ -21,6 +22,9 @@
 #include "pattern.h"
 #include "projected_frustum.h"
 #include "qpc.h"
+#include "settings/feature_settings.h"
+#include "settings/settings_model.h"
+#include "stock_cm_timer.h"
 #include "ugc_download_guard.h"
 #include "xinput_throttle.h"
 
@@ -1041,6 +1045,68 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// #492: the signature against client.dll build 23973718
+		// (docs/re/cm_hud.md; Linux has none yet, #514). The row is off by
+		// default, allowed in runs, served by Fixes and listed under Timer;
+		// switching it in the settings reaches the client, and the hooked
+		// test keeps the game's yes only while it is on.
+		bool test_stock_cm_timer( ) {
+			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
+			// CHUDChallengeStats::ShouldDraw, 0x103b1b40, whole.
+			static constexpr std::uint8_t should_draw[]{ 0x56, 0x8b, 0xf1, 0xe8, 0x68, 0xfe, 0xff, 0xff, 0x84, 0xc0, 0x74, 0x08,
+			                                             0x8b, 0xce, 0x5e, 0xe9, 0x5c, 0xea, 0xd7, 0xff, 0x32, 0xc0, 0x5e, 0xc3 };
+			if( game.cm_stats_should_draw && !matches_recorded( game.cm_stats_should_draw, should_draw, sizeof( should_draw ) ) )
+				return false;
+
+			const auto  index = static_cast< std::size_t >( feature_t::stock_cm_timer );
+			const auto& row   = feature_info( feature_t::stock_cm_timer );
+			if( row.m_default != 0 || row.m_maximum != 1 || row.m_run_status != run_status_t::allowed || row.m_group != feature_group_t::client || !fixes_row( index ) ||
+			    default_features( )[ index ] != 0 )
+				return false;
+
+			if( StockCmTimer::draws( false, true ) || !StockCmTimer::draws( true, true ) || StockCmTimer::draws( true, false ) || StockCmTimer::draws( false, false ) )
+				return false;
+
+			// the settings row: off at first, and each switch goes to the client.
+			struct client_t {
+				int value{ -1 };
+				int applied{ };
+			} client;
+
+			settings::FeatureSettings::sources_t sources{ };
+			sources.m_context = &client;
+			sources.m_apply   = []( void* context, feature_t which, int value ) {
+                if( which != feature_t::stock_cm_timer )
+                    return;
+
+                auto& self = *static_cast< client_t* >( context );
+                self.value = value;
+                ++self.applied;
+			};
+			sources.m_available = []( void*, feature_t ) {
+				return true;
+			};
+			sources.m_mode = []( void* ) {
+				return run_mode_t::run;
+			};
+
+			Config                    config;
+			settings::FeatureSettings rows;
+			bool                      ok      = rows.install( config, sources );
+			const setting_id_t        setting = config.find( "feature_stock_cm_timer" );
+			const setting_info_t*     info    = config.info( setting );
+			ok = ok && info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "Timer" ) == 0 && std::strcmp( info->m_label, "Game's challenge mode timer" ) == 0 &&
+			     !config.toggle( setting ) && client.value == 0 && client.applied == 1;
+
+			settings::SettingsModel model( config );
+			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+			ok = ok && model.toggle( setting ) && config.toggle( setting ) && client.value == 1 && model.toggle( setting ) && !config.toggle( setting ) && client.value == 0 &&
+			     client.applied == 3;
+
+			rows.remove( );
+			return ok;
+		}
+
 		// #193, #382, #364: the two signatures against client.dll build
 		// 23973718 and the Linux client.so (docs/re/steam_ugc.md); the row
 		// is on by default, allowed in runs and served by Fixes.
@@ -1237,6 +1303,7 @@ namespace p2sr::tests {
 		    { "fixes_sar_chat_filter", test_sar_chat_filter },
 		    { "fixes_say_text2_text", test_say_text2_text },
 		    { "fixes_coop_hud", test_coop_hud },
+		    { "fixes_stock_cm_timer", test_stock_cm_timer },
 		    { "fixes_ugc_download_signatures", test_ugc_download_signatures },
 		    { "fixes_ugc_download_guard", test_ugc_download_guard },
 		};

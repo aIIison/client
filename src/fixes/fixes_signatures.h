@@ -238,6 +238,12 @@ namespace p2sr::game {
 		// replaces.
 		const char* coop_score_should_draw{ };
 
+		// stock_cm_timer (#492, docs/re/cm_hud.md): the challenge mode timer
+		// panel's draw test, CHUDChallengeStats::ShouldDraw. it is in exactly
+		// one vtable slot (its primary vtable, CHudElement's), which the row
+		// replaces. null on Linux until #514.
+		const char* cm_stats_should_draw{ };
+
 		// hide_sar_chat (#335, docs/re/coop_hud.md): CHudChat's handler of
 		// the SayText2 user message, a player's chat line. it is in exactly
 		// one vtable slot (CHudChat's), which the fix replaces. the

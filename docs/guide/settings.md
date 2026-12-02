@@ -27,6 +27,7 @@ it. Pick one to show it.
 | Row | What it does |
 |---|---|
 | **Challenge mode timer** | Times challenge mode runs from the game's ticks, with splits and comparisons |
+| **Game's challenge mode timer** | Shows the game's own Portals and Time panel in challenge mode chambers, next to the client's timer. Off by default |
 | **Compare against** | What the splits and final time are measured against: **Personal best**, **Best segments**, **World record** or **Board run** ([details](timer-and-ghost.md#comparisons)) |
 
 ### Challenge mode

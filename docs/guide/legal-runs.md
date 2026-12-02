@@ -52,7 +52,7 @@ The timer, splits and comparisons, the fullgame timer, autosplitter and load rem
 triggers, auto demos, the HUD, the ghost and auto-restart, the coop link and lobby, the
 leaderboards, the client's own menus, loading screen and console, and keeping your field of view
 through loads. The game's own challenge mode popups are hidden, the game's coop score panel is
-hidden, SourceAutoRecord's sync chat lines are kept out of the chat, and the game's background
+hidden, the game's own challenge mode timer panel is hidden unless you turn it on, SourceAutoRecord's sync chat lines are kept out of the chat, and the game's background
 workshop downloads are paused while the client runs. None of these change gameplay.
 
 ### Not yet approved: allowed in a run, but the badge says so
