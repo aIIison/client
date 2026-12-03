@@ -964,6 +964,42 @@ namespace p2sr::tests {
 			return refused && empty && shown && keys && history && unknown && unbound;
 		}
 
+		// the Stats tab (#614): read when it opens and when the chamber
+		// changes, one tab of four; another tab hides it.
+		bool test_cm_stats_tab( ) {
+			cm_store_t store;
+			if( !store.fill( ) )
+				return false;
+
+			Ui                      ui;
+			Events                  events;
+			cm_actions_log_t        log;
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store.m_store;
+			sources.m_events  = &events;
+			sources.m_actions = log.actions( );
+			if( !screen.install( sources ) || !screen.open( ) )
+				return false;
+
+			screen.select_chamber( 1 );
+			cm::ChamberPanel& panel  = screen.panel( );
+			const bool        closed = !panel.stats_shown( ) && panel.stats( ).m_attempts[ 0 ] == '\0';
+			panel.show_stats( true );
+			const bool shown = panel.stats_shown( ) && !panel.history_shown( ) && !panel.board_shown( ) && text_is( panel.stats( ).m_attempts, "3" ) &&
+			                   text_is( panel.stats( ).m_finished, "2 / 3" ) && !panel.stats( ).m_has_reset_map;
+			screen.select_chamber( 0 );
+			const bool follows = text_is( panel.stats( ).m_attempts, "1" ) && text_is( panel.stats( ).m_rate, "100%" );
+			panel.show_history( true );
+			panel.show_stats( false );
+			const bool other = panel.history_shown( ) && !panel.stats_shown( );
+			panel.show_stats( true );
+			panel.show_stats( false );
+
+			return closed && shown && follows && other && !panel.stats_shown( ) && !panel.history_shown( ) && !panel.board_shown( );
+		}
+
 		constexpr test_t tests[]{
 		    { "chamber panel", test_chamber_panel },
 		    { "cm finish gate", test_cm_finish_gate },
@@ -979,6 +1015,7 @@ namespace p2sr::tests {
 		    { "cm board pbs", test_cm_board_pbs },
 		    { "cm screen", test_cm_screen },
 		    { "cm compare", test_cm_compare },
+		    { "cm stats tab", test_cm_stats_tab },
 		};
 	}
 

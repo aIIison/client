@@ -2,7 +2,9 @@
 <head>
 	<title>Fullgame</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../attempt_stats/attempt_stats.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
+	<link type="text/rcss" href="../attempt_stats/attempt_stats.rcss"/>
 	<!--
 		The Fullgame screen (task 3.2, #397), bound to the 'fullgame_menu' data
 		model from features/fullgame_screen. group is the selected category's
@@ -10,7 +12,9 @@
 		list; category is the selected category's index (categories[].index);
 		start is the chosen start (starts[].index), shown for single player's
 		full game and chapter 1. The picture of the selected category's chapter
-		sits behind it all (backdrop, #243).
+		sits behind it all (backdrop, #243). Stats shows the selected
+		category's attempt stats (the p2sr-attempt-stats template, #614) in
+		place of both cards while stats_shown.
 	-->
 	<style>
 		body {
@@ -46,6 +50,22 @@
 
 		.side {
 			gap: 24dp;
+			min-height: 0dp;
+		}
+
+		/* the stats card fills the column and its stats scroll, so a long
+		   reset map stays inside the screen. */
+		.stats-card {
+			flex: 1 1 0dp;
+			min-height: 0dp;
+		}
+
+		.stats-body {
+			flex: 1 1 0dp;
+			min-height: 0dp;
+			overflow-y: auto;
+			margin-right: -18dp;
+			padding-right: 18dp;
 		}
 
 		.stats {
@@ -116,7 +136,7 @@
 		</div>
 
 		<div class="column grow side">
-			<div class="card">
+			<div class="card swap" data-class-hidden="stats_shown">
 				<div class="card-head">
 					<span class="eyebrow">Selected category</span>
 					<span class="card-title">{{ name }}</span>
@@ -136,10 +156,22 @@
 				<div class="row actions">
 					<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
 					<div class="button" data-event-click="practice()">Practice<span class="kbd">P</span></div>
+					<div class="button" data-event-click="stats()">Stats</div>
 				</div>
 			</div>
 
-			<div class="card">
+			<div class="card stats-card swap" data-class-hidden="!stats_shown">
+				<div class="row spread" style="align-items: flex-start;">
+					<div class="card-head">
+						<span class="eyebrow">Attempt stats</span>
+						<span class="card-title">{{ name }}</span>
+					</div>
+					<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
+				</div>
+				<div class="stats-body"><template src="p2sr-attempt-stats"/></div>
+			</div>
+
+			<div class="card swap" data-class-hidden="stats_shown">
 				<div class="card-head">
 					<span class="eyebrow">Continue</span>
 					<span class="body-s text-4">Loads the game's newest save in the current mode</span>

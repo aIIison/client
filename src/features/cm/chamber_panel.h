@@ -1,5 +1,6 @@
 #pragma once
 
+#include "attempts/attempt_stats.h"
 #include "attempts/attempts.h"
 #include "boards/board_panel.h"
 #include "cm_model.h"
@@ -16,8 +17,9 @@
 // the chamber panel beside a chamber list: the challenge mode browser's
 // sidebar, which the pause menu's Select chamber shows too (#491). For the
 // chamber a screen highlights it shows its PB and where it comes from, the
-// boards' numbers, three tabs (the last finished attempts, the PB history
-// and the chamber's board with Watch, Video and Compare on its rows), three
+// boards' numbers, four tabs (the last finished attempts, the PB history,
+// the attempt stats (#614) and the chamber's board with Watch, Video and
+// Compare on its rows), three
 // feature toggles and the Compare against dropdown. Its markup is the
 // p2sr-chamber-panel template (ui/screens/challenge_mode/chamber_panel.rml),
 // bound into the screen's own data model next to the screen's values. The
@@ -85,6 +87,14 @@ namespace p2sr::cm {
 		count
 	};
 
+	// the panel's tabs, bound as one number (panel_tab) to spare the model's variables.
+	enum class panel_tab_t : std::int32_t {
+		runs,
+		history,
+		stats,
+		board,
+	};
+
 	class ChamberPanel {
 	public:
 		struct sources_t {
@@ -93,6 +103,7 @@ namespace p2sr::cm {
 			Config*                       m_config;    // may be null: no Compare against
 			const attempts::SessionStats* m_attempts;  // may be null: no session line
 			cm_actions_t                  m_actions;
+			attempts::reset_source_t      m_resets{ };  // the Stats tab's reset map; null: none
 		};
 
 		ChamberPanel( )                                = default;
@@ -127,10 +138,11 @@ namespace p2sr::cm {
 
 		void toggle( toggle_t which );
 
-		// the tabs: the chamber's own runs, its PB history, or its board.
-		// showing one hides the other; false for both is the runs.
+		// the tabs: the chamber's own runs, its PB history, its stats or its
+		// board. showing one hides the others; false for all is the runs.
 		void show_board( bool board );
 		void show_history( bool history );
+		void show_stats( bool stats );
 		bool watch_run( std::int32_t row );
 		bool watch_video( std::int32_t row );
 		bool compare_run( std::int32_t row );
@@ -148,11 +160,19 @@ namespace p2sr::cm {
 		}
 
 		bool board_shown( ) const noexcept {
-			return m_board_tab;
+			return m_tab == static_cast< std::int32_t >( panel_tab_t::board );
 		}
 
 		bool history_shown( ) const noexcept {
-			return m_history_tab;
+			return m_tab == static_cast< std::int32_t >( panel_tab_t::history );
+		}
+
+		bool stats_shown( ) const noexcept {
+			return m_tab == static_cast< std::int32_t >( panel_tab_t::stats );
+		}
+
+		const attempts::stats_view_t& stats( ) const noexcept {
+			return m_stats.view( );
 		}
 
 		const boards::board_panel_t& board_panel( ) const noexcept {
@@ -177,6 +197,8 @@ namespace p2sr::cm {
 	private:
 		void build( );
 		void build_board( );
+		void build_stats( );
+		void show_tab( panel_tab_t tab );
 		void read_toggles( );
 		void read_comparison( );
 		void publish( );
@@ -201,8 +223,8 @@ namespace p2sr::cm {
 		std::array< bool, static_cast< std::size_t >( toggle_t::count ) > m_toggles_available{ };
 		bool                                                              m_has_board{ };    // the Board tab shows
 		bool                                                              m_can_compare{ };  // its rows have Compare
-		bool                                                              m_board_tab{ };
-		bool                                                              m_history_tab{ };
+		std::int32_t                                                      m_tab{ };          // a panel_tab_t
+		attempts::StatsView                                               m_stats;           // built only while its tab shows
 		boards::board_panel_t                                             m_panel{ };
 		choice_row_t                                                      m_compare{ };
 		std::size_t                                                       m_compare_count{ };  // 1 while the setting exists

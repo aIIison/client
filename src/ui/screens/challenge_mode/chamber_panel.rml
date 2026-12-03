@@ -6,32 +6,38 @@
 	and its scrolling body. The screen's own row of buttons with the actions
 	class follows it. The document links this file and the theme's
 	dropdown.rml as templates and chamber_panel.rcss as a style sheet, and
-	binds a ChamberPanel (features/cm/chamber_panel.h) into its model. board_tab switches it to the chamber's board (task 3.11):
+	binds a ChamberPanel (features/cm/chamber_panel.h) into its model. panel_tab is
+	the open tab (cm::panel_tab_t: 0 the runs, 1 the PB history, 2 the stats,
+	3 the board). The board is the chamber's (task 3.11):
 	board_rows are its top places and the ones around the player's, each
 	with Watch (the run's demo) and Video (its page in the browser). The PB
 	is the better of the player's board time and their local PB; pb_note
-	says which. history_tab shows pb_history, the board's and the local PBs
+	says which. The PB history shows pb_history, the board's and the local PBs
 	merged (#166). compare_rows is the one choice row, the timer's Compare
 	against setting, with the theme's dropdown (#250). On the board,
 	compare_run(row) makes a run what the splits compare against (#304);
 	compare_line and compare_note say which run and how far its splits got,
-	and entry.compared marks its row. Keep markup out of this comment: RmlUi
-	finds the template's head and body by searching for their tags.
+	and entry.compared marks its row. The stats are the chamber's attempt
+	stats (#614), the p2sr-attempt-stats template; this template's head
+	links it and its style sheet, so the documents need nothing more. Keep
+	markup out of this comment: RmlUi finds the template's head and body by
+	searching for their tags.
 -->
 <template name="p2sr-chamber-panel">
 <head>
+	<link type="text/template" href="../attempt_stats/attempt_stats.rml"/>
+	<link type="text/rcss" href="../attempt_stats/attempt_stats.rcss"/>
 </head>
 <body>
-	<div class="row spread" style="align-items: flex-start;">
-		<div class="column" style="gap: 4dp; flex: 1 1 0dp; min-width: 0dp;">
-			<span class="eyebrow">{{ eyebrow }}</span>
-			<span class="detail-name">{{ name }}</span>
-		</div>
-		<div class="segmented panel-tabs">
-			<div class="segment" data-class-selected="!board_tab &amp;&amp; !history_tab" data-event-click="board_tab(0)">Your runs</div>
-			<div class="segment" data-class-selected="history_tab" data-event-click="history_tab(1)">PB history</div>
-			<div class="segment" data-if="has_board" data-class-selected="board_tab" data-event-click="board_tab(1)">Board</div>
-		</div>
+	<div class="column" style="gap: 4dp; min-width: 0dp;">
+		<span class="eyebrow">{{ eyebrow }}</span>
+		<span class="detail-name">{{ name }}</span>
+	</div>
+	<div class="segmented panel-tabs">
+		<div class="segment" data-class-selected="panel_tab == 0" data-event-click="board_tab(0)">Your runs</div>
+		<div class="segment" data-class-selected="panel_tab == 1" data-event-click="history_tab(1)">PB history</div>
+		<div class="segment" data-class-selected="panel_tab == 2" data-event-click="stats_tab(1)">Stats</div>
+		<div class="segment" data-if="has_board" data-class-selected="panel_tab == 3" data-event-click="board_tab(1)">Board</div>
 	</div>
 
 	<div class="detail-body">
@@ -44,7 +50,7 @@
 			</div>
 		</div>
 
-		<div class="board swap" data-class-hidden="!board_tab">
+		<div class="board swap" data-class-hidden="panel_tab != 3">
 			<div class="row spread" style="align-items: baseline;">
 				<span class="session-line">Your place: {{ board_rank }}</span>
 				<span class="caption text-5">{{ board_note }}</span>
@@ -72,7 +78,7 @@
 			<span class="board-line" data-if="!downloading &amp;&amp; download != ''">{{ download }}</span>
 		</div>
 
-		<div class="history swap" data-class-hidden="board_tab || history_tab">
+		<div class="history swap" data-class-hidden="panel_tab != 0">
 			<div class="row spread" style="align-items: baseline;">
 				<span class="session-line">Last 16 finished attempts</span>
 				<span class="caption text-5">{{ median }}</span>
@@ -87,7 +93,7 @@
 			</div>
 		</div>
 
-		<div class="pb-history swap" data-class-hidden="!history_tab">
+		<div class="pb-history swap" data-class-hidden="panel_tab != 1">
 			<div class="row spread" style="align-items: baseline;">
 				<span class="session-line">Your PBs, newest first</span>
 				<span class="caption text-5">From the boards and this client</span>
@@ -100,7 +106,11 @@
 			<div class="no-history swap" data-class-hidden="pb_history.size != 0">No PB yet.</div>
 		</div>
 
-		<div class="column" style="gap: 4dp;" data-if="!board_tab">
+		<div class="panel-stats swap" data-class-hidden="panel_tab != 2">
+			<template src="p2sr-attempt-stats"/>
+		</div>
+
+		<div class="column" style="gap: 4dp;" data-if="panel_tab &lt; 2">
 			<div class="setting" data-class-disabled="!ghost_available" data-event-click="toggle(0)">
 				<div class="setting-text"><span class="setting-label">Ghost</span><span class="setting-description">Race the run your splits compare against</span></div>
 				<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div>
