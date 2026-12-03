@@ -154,12 +154,12 @@ numbers above include it: game time = wall time within the noise and identical j
 | `newer_dxvk` | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/newer_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | pending |
 | `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1` | badge says "modpacks not verified" | pending |
 | `stock_cm_timer` | R-time | none | `tests/game/stock_cm_timer.cfg` | the game's own panel | allowed |
-| `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | pending; could be allowed (see below) |
+| `no_weapon_sway` | R-cmd (`sar_disable_weapon_sway`, allowed) | none; the gun model only | `tests/game/viewmodel.cfg` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | pending |
 | `fix_viewmodel` | R-misc | a gun the level didn't give | `tests/game/viewmodel.cfg` | restores the gun the spawn gives, only when it is missing at level start | allowed |
 | `send_heavy_entities` | R-coop | network advantage | `tests/game/server_fixes.cfg` | sends the same entities sooner; no loss or lag added | allowed |
 | `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected | allowed |
-| `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_fixes.cpp` | as SAR | pending; could be allowed (see below) |
+| `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_fixes.cpp` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed |
 | `frametime_uncap` | R-misc (tickrate) | none; undoes the stock 1 ms floor above 1000 fps | `tests/game/frametime_uncap.cfg` (#579): off 1.88 × real time, on 658 to 660 ticks in 10.97 s | game time = wall time | allowed |
 
@@ -211,9 +211,6 @@ numbers above include it: game time = wall time within the noise and identical j
 
 ## Open questions for the maintainer and verifiers
 
-- **Rows with a SAR equivalent.** `no_weapon_sway` (`sar_disable_weapon_sway`) and `prevent_ehm`
-  (`sar_prevent_ehm`, which the rules recommend) do what an allowed SAR command does. Whether they
-  can be **allowed** is the verifiers' call.
 - **`vgui_shadow_skip` in the stamps.** The stamp says "1 active" on every map, but the fix acts
   only on the two hub maps. The demo header names the map, so a verifier can tell. Showing it as
   idle off the hub would need a per-map state in the feature table.

@@ -14,6 +14,14 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · No weapon sway and Prevent EHM count as allowed in runs
+**Decision:** the two rows that do exactly what an allowed SourceAutoRecord command does
+(`sar_disable_weapon_sway`, and `sar_prevent_ehm`, which the rules recommend) are allowed in runs
+instead of waiting on the verifiers.
+**Means:** `no_weapon_sway` and `prevent_ehm` are `allowed` in `core/feature_table.h`, so they no
+longer set "fixes not verified"; `docs/verification.md` and the guide's settings and legal-runs
+pages say so. `no_viewmodel_shadow` stays pending.
+
 ### 2026-12-03 · maintainer · The coop stats popup timing isn't a concern
 **Decision:** how `hide_cm_popup` behaves in coop Challenge Mode doesn't matter for verification,
 and coop timing is about to change anyway, so there is nothing to measure or match to SAR's
