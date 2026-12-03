@@ -42,13 +42,6 @@ namespace p2sr {
 			return m_enabled.load( std::memory_order_relaxed );
 		}
 
-		// exact depth culling tests only the main camera, but stencil portal,
-		// monitor, and reflection views reuse the main view's depth maps without
-		// a selection of their own. it therefore stays opt-in.
-		void set_exact_cull( bool enabled ) noexcept {
-			m_exact_cull.store( enabled, std::memory_order_relaxed );
-		}
-
 		// hand selected lights to ComputeShadowDepthTextures in handle order
 		// when that cannot change which lights receive depth slots.
 		void set_stable_depth_order( bool enabled ) noexcept {
@@ -70,10 +63,6 @@ namespace p2sr {
 
 		unsigned int hit_count( ) const noexcept {
 			return m_hits.load( std::memory_order_relaxed );
-		}
-
-		unsigned int culled_count( ) const noexcept {
-			return m_depth_culls.load( std::memory_order_relaxed );
 		}
 
 	private:
@@ -100,7 +89,6 @@ namespace p2sr {
 		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
 		static bool P2SR_THISCALL_HOOK ChangeInstance( void* self P2SR_EDX, unsigned short handle, void* renderable );
 		state_iterator_t               find_state( std::uint16_t handle ) noexcept;
-		int                            cull_depth_list( void* self, const void* view, int selected, std::uint16_t* output, int* high_priority_count );
 
 		static ProjectedShadowCache* m_instance;
 
@@ -119,13 +107,11 @@ namespace p2sr {
 		build_active_depth_fn_t           m_original_build_active_depth{ };
 		sdk::IShadowMgr**                 m_shadow_manager_parent{ };
 		std::atomic_bool                  m_enabled{ };
-		std::atomic_bool                  m_exact_cull{ };
 		std::atomic_bool                  m_stable_depth_order{ };
 		std::atomic< view_listener_fn_t > m_view_listener{ };
 		void*                             m_view_context{ };
 		std::ptrdiff_t                    m_depth_capacity_offset{ };
 		std::atomic_uint                  m_hits{ };
-		std::atomic_uint                  m_depth_culls{ };
 	};
 
 }

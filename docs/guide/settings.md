@@ -158,10 +158,8 @@ run that has to be verified.
 | **Skip empty occlusion pass** | Skips the occlusion pass on maps without occluders |
 | **No shadows from in-world screens** | Keeps in-world screens out of shadow maps in the coop hub (the only map it acts on) |
 | **Reuse shadow depth maps** | Reuses depth maps another view drew this frame |
-| **Skip unseen shadow depth maps** | Skips depth maps whose light misses the view |
 | **Partner view rate** | How many times a second the coop partner's view renders (120 by default, 0 is every frame) |
 | **Shadow depth refresh rate** | Reuses shadow depth maps across frames, refreshed this often (120 by default, 0 is off). Runs allow 0 or 30 and up: in Run mode 1 to 29 count as off |
-| **In-world screen rate** | Opt-in: in-world screens (lobby boards, signs) repaint at most this often (off by default); glowing or translucent screen art looks different |
 | **Render queue depth** | How many frames the render thread may run behind the game (1 is the engine's own) |
 | **Skip loading screen delays** | Skips the loading screen's fade-in and minimum time on map changes and restarts |
 | **Loading screen repaint rate** | How often the loading screen repaints during a load (4 a second by default; 0 is the stock rate) |

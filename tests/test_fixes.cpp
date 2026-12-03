@@ -194,20 +194,6 @@ namespace p2sr::tests {
 			if( frustum::frusta_intersect( camera, distant ) )
 				return false;
 
-			// a projected volume is the inverse of its world-to-volume matrix:
-			// the identity maps the unit cube onto itself.
-			matrix4x4_t identity{ };
-			for( int axis = 0; axis < 4; ++axis )
-				identity.m_values[ axis ][ axis ] = 1.0f;
-			frustum::frustum_t unit{ };
-			if( !frustum::projected_frustum( identity, unit ) || unit[ 0 ].x != 0.0f || unit[ 7 ].x != 1.0f || unit[ 7 ].y != 1.0f ||
-			    unit[ 7 ].z != 1.0f )
-				return false;
-
-			// a singular matrix is never culled: it yields no volume.
-			if( frustum::projected_frustum( matrix4x4_t{ }, unit ) )
-				return false;
-
 			// the camera looks down +x: a box ahead is inside, one behind or far to
 			// the side is not.
 			const auto box = []( float x0, float y0, float x1, float y1 ) {
@@ -641,9 +627,7 @@ namespace p2sr::tests {
 			    !signature_holds( game.globals_frame, game.xref_globals_pointer ) ||
 			    !signature_holds( game.split_view_player, game.xref_split_view_local_mask ) ||
 			    !signature_holds( game.split_view_player, game.xref_split_view_remote_players ) ||
-			    !signature_holds( game.surface_draw_panel_in_3d, 0 ) || !signature_holds( game.surface_start_drawing_3d, 0 ) ||
-			    !signature_holds( game.surface_paint_traverse, 0 ) || !signature_holds( game.surface_start_drawing, 0 ) ||
-			    !signature_holds( game.surface_finish_drawing, 0 ) || !signature_holds( game.materials_end_frame, 0 ) ||
+			    !signature_holds( game.materials_end_frame, 0 ) ||
 			    !signature_holds( game.materials_begin_frame, 0 ) || !signature_holds( game.materials_queued_context_ctor, 0 ) ||
 			    !signature_holds( game.materials_lock_render_data, 0 ) || !signature_holds( game.materials_memory_stack_init, 0 ) ||
 			    !signature_holds( game.materials_memory_stack_term, 0 ) || !signature_holds( game.materials_force_single_threaded, 0 ) ||
@@ -838,13 +822,14 @@ namespace p2sr::tests {
 			return !fixes.installed( ) && fixes.problem_count( ) == 0 && detail[ 0 ] == '\0';
 		}
 
-		// the thirteen performance rows p2boost's fix table had, in its order,
-		// then the load rows appended after them (#146, #355),
+		// the eleven of p2boost's thirteen performance rows the client keeps, in
+		// its order (shadow_cull and vgui_screen_fps were removed, #580), then the
+		// load rows appended after them (#146, #355),
 		// all pending approval and in the performance group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{ feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore, feature_t::flashlight_flush,
 			                        feature_t::xinput_throttle, feature_t::occlusion_skip, feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse,
-			                        feature_t::shadow_cull, feature_t::partner_view_fps, feature_t::shadow_depth_fps, feature_t::vgui_screen_fps,
+			                        feature_t::partner_view_fps, feature_t::shadow_depth_fps,
 			                        feature_t::frame_queue_depth, feature_t::load_screen_delays, feature_t::load_progress_fps,
 			                        feature_t::load_uncap };
 			std::size_t     count = 0;
@@ -857,7 +842,7 @@ namespace p2sr::tests {
 					return false;
 			}
 
-			return count == std::size( rows ) && static_cast< std::size_t >( feature_t::frame_queue_depth ) - static_cast< std::size_t >( feature_t::frame_limiter ) == 12;
+			return count == std::size( rows ) && static_cast< std::size_t >( feature_t::frame_queue_depth ) - static_cast< std::size_t >( feature_t::frame_limiter ) == 10;
 		}
 
 		// one copy of the layout update as build 23973718 has it (docs/re/fov.md):

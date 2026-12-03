@@ -109,9 +109,6 @@ namespace p2sr::game {
 			signatures.depth_slot_capacity               = "8B 83 ? ? 00 00 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? 8B 93 ? ? 00 00";
 			signatures.xref_depth_slot_capacity          = 2;
 			signatures.shadow_entries                    = 0x2c;
-			signatures.shadow_engine_handle              = 0x04;
-			signatures.shadow_world_to_shadow            = 0x0c;
-			signatures.shadow_high_priority              = 0x94;
 			signatures.shadow_target_entity              = 0xa0;
 
 			// occlusion skip: RecomputeOccluderEdgeList's load of
@@ -245,9 +242,8 @@ namespace p2sr::game {
 			signatures.sleep_until_input_slot = 33;
 
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
-			// shadow_depth_fps install only with shadow_cache. vgui_screen_fps
-			// is unavailable on every OS for now; xinput_throttle doesn't apply
-			// (no XInput).
+			// shadow_depth_fps install only with shadow_cache; xinput_throttle
+			// doesn't apply (no XInput).
 			//
 			// no_weapon_sway, no_viewmodel_shadow and fix_viewmodel (#546)
 			// aren't found in client.so and server.so yet (#552); they stay

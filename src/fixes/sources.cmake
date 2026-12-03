@@ -25,7 +25,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/fixes/steam_logon.cpp
   src/fixes/stock_cm_timer.cpp
   src/fixes/ugc_download_guard.cpp
-  src/fixes/vgui_screen_cache.cpp
   src/fixes/vgui_screen_shadow_skip.cpp
   src/fixes/viewmodel_restore.cpp
   src/fixes/viewmodel_shadow.cpp
