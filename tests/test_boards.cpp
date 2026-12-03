@@ -1141,6 +1141,115 @@ namespace p2sr::tests {
 			return idle && shown && moved && keys && segment && rebased && capped && back && kept && rewound && console && hidden && speed_line && events.listener_count( event_t::frame ) == 0;
 		}
 
+		// a chamber's first answer counts as out until it is in, or too late;
+		// while a screen holds its times, answers wait (#643).
+		bool test_boards_hold( ) {
+			boards_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			const char*       map = "sp_a1_intro3";
+			cm::board_entry_t entry{ };
+			const bool        quiet = !rig.m_boards.pending( map );
+			rig.m_boards.lookup( map, entry );
+			const bool out = rig.m_boards.pending( map ) && wait_until( rig.m_boards, [ & ] { return !rig.m_boards.pending( map ); } ) && rig.m_boards.lookup( map, entry );
+
+			// another chamber's answer waits for the release.
+			const char* next = "sp_a1_intro4";
+			rig.m_boards.hold( true );
+			rig.m_boards.lookup( next, entry );
+			const bool held = wait_until( rig.m_boards, [ & ] { return !rig.m_boards.pending( next ); } ) && !rig.m_boards.lookup( next, entry );
+			rig.m_boards.hold( false );
+			const bool let_in = rig.m_boards.lookup( next, entry );
+
+			// one that takes too long isn't waited for, and the screens hear it.
+			const char* late = "sp_a1_intro5";
+			rig.m_boards.lookup( late, entry );
+			const bool          waits    = rig.m_boards.pending( late );
+			const std::uint32_t revision = rig.m_boards.revision( );
+			g_board_now += boards::Boards::first_answer_limit;
+			const bool gave_up = !rig.m_boards.pending( late );
+			rig.m_boards.poll( );
+			return quiet && out && held && let_in && waits && gave_up && rig.m_boards.revision( ) != revision;
+		}
+
+		// the browser lists a chapter's times once all of them are in, and none
+		// changes after that; the chapters beside it are asked for then.
+		bool test_cm_waits( ) {
+			Ui         ui;
+			Events     events;
+			TempFolder folder{ "cm_waits" };
+			Store      store;
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			struct board_t {
+				std::int32_t  m_record{ no_time };
+				bool          m_pending{ true };
+				bool          m_hold{ };
+				std::uint32_t m_revision{ 1 };
+				std::string   m_asked;
+			} board;
+			cm::cm_actions_t actions{ };
+			actions.m_context = &board;
+			actions.m_board   = []( void* context, const char* map, cm::board_entry_t& entry ) {
+                auto& from = *static_cast< board_t* >( context );
+                from.m_asked += std::string{ map } + ";";
+                entry = { from.m_record, 0 };
+                return from.m_record != no_time;
+			};
+			actions.m_board_pending = []( void* context, const char* map, bool ) {
+				// the chapter's last chamber answers last.
+				return static_cast< board_t* >( context )->m_pending && std::strcmp( map, "sp_a1_intro7" ) == 0;
+			};
+			actions.m_board_hold = []( void* context, bool hold ) {
+				static_cast< board_t* >( context )->m_hold = hold;
+			};
+			actions.m_board_revision = []( void* context ) {
+				return static_cast< board_t* >( context )->m_revision;
+			};
+
+			cm::CmScreen            screen;
+			cm::CmScreen::sources_t sources{ };
+			sources.m_ui      = &ui;
+			sources.m_store   = &store;
+			sources.m_events  = &events;
+			sources.m_actions = actions;
+			if( !screen.install( sources ) || !screen.open( ) )
+				return false;
+
+			const bool waiting = screen.waiting( ) && !board.m_hold && board.m_asked.find( "sp_a2_laser_intro;" ) == std::string::npos;
+
+			game_state_t state{ };
+			state.m_loading  = true;
+			const auto frame = [ & ] {
+				events.dispatch( frame_event_t{ 0, 0.0f, &state } );
+			};
+			board.m_record = 600;
+			++board.m_revision;
+			frame( );
+			const bool still = screen.waiting( );
+			board.m_pending  = false;
+			++board.m_revision;
+			frame( );
+			const bool shown = !screen.waiting( ) && board.m_hold && std::strcmp( screen.rows( )[ 0 ].m_world_record, "10.00" ) == 0 && board.m_asked.find( "sp_a2_laser_intro;" ) != std::string::npos;
+
+			// nothing is asked or built while nothing changes.
+			const std::uint32_t builds = screen.builds( );
+			board.m_asked.clear( );
+			frame( );
+			const bool idle = screen.builds( ) == builds && board.m_asked.empty( );
+
+			// a known chapter shows at once; closing lets everything in.
+			screen.select_chapter( 1 );
+			const bool known = !screen.waiting( ) && board.m_hold;
+			screen.close( );
+			const bool closed = !board.m_hold;
+			screen.remove( );
+			store.close( );
+			return waiting && still && shown && idle && known && closed;
+		}
+
 		// the browser's Board tab: the boards' panel for the selected chamber,
 		// rebuilt when their answers change; Watch and Video go to the boards.
 		bool test_cm_board_tab( ) {
@@ -1571,6 +1680,8 @@ namespace p2sr::tests {
 		    { "boards demo watch opens above the menu", test_demo_watch_above_menu },
 		    { "boards playback controls", test_playback_controls },
 		    { "boards cm board tab", test_cm_board_tab },
+		    { "boards first answers and hold", test_boards_hold },
+		    { "cm browser waits for its times", test_cm_waits },
 		    { "boards import on the first start", test_boards_import },
 		    { "boards import: a local better time wins", test_boards_import_local_wins },
 		    { "boards import fails closed", test_boards_import_failed },

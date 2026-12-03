@@ -51,6 +51,9 @@ namespace p2sr {
 				return true;
 			};
 			actions.m_board_revision = member_callback< &Client::m_boards, &boards::Boards::revision >;
+			actions.m_board_pending  = []( void* context, const char* map ) {
+                return static_cast< Client* >( context )->m_boards.pending( map );
+			};
 
 			menu::MenuScreen::sources_t sources{ };
 			sources.m_ui      = &client.m_ui;
@@ -150,6 +153,8 @@ namespace p2sr {
 		cm_actions.m_cancel_download = member_callback< &Client::m_boards, &boards::Boards::cancel_download >;
 		cm_actions.m_board_revision  = member_callback< &Client::m_boards, &boards::Boards::revision >;
 		cm_actions.m_board_history   = member_callback< &Client::m_boards, &boards::Boards::history >;
+		cm_actions.m_board_pending   = member_callback< &Client::m_boards, &boards::Boards::pending >;
+		cm_actions.m_board_hold      = member_callback< &Client::m_boards, &boards::Boards::hold >;
 		// without the boards the browser keeps its own panel only.
 		if( !feature_available( feature_t::leaderboards ) ) {
 			cm_actions.m_board_panel = nullptr;

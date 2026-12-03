@@ -129,7 +129,7 @@
 			<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter &amp;&amp; search == ''" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 		</div>
 		<div class="row summary" style="gap: 28dp;">
-			<span>Sum of PBs<span class="mono strong summary-value">{{ sum }}</span></span>
+			<span data-class-waiting="waiting">Sum of PBs<span class="mono strong summary-value late">{{ sum }}</span></span>
 			<span>Completed<span class="mono strong summary-value">{{ completed }}</span></span>
 		</div>
 	</div>
@@ -139,13 +139,13 @@
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count">Gap</span><span class="col-count">Attempts</span>
 			</div>
-			<div class="table grow chambers" data-class-dense="rows.size &gt; 9">
+			<div class="table grow chambers" data-class-waiting="waiting" data-class-dense="rows.size &gt; 9">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
-					<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
-					<span class="col-time">{{ row.world_record }}</span>
-					<span class="col-count" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap">{{ row.gap }}</span>
+					<span class="col-time lead late" data-class-empty="!row.has_pb">{{ row.pb }}</span>
+					<span class="col-time late">{{ row.world_record }}</span>
+					<span class="col-count late" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap">{{ row.gap }}</span>
 					<span class="col-count">{{ row.attempts }}</span>
 				</div>
 				<div class="empty-state swap" data-class-hidden="rows.size != 0">No chamber matches the search.</div>

@@ -114,6 +114,8 @@ namespace p2sr::boards {
 		for( map_board_t& board : m_boards )
 			board = { };
 		m_scores_request = invalid_board_request;
+		m_hold           = false;
+		m_held.clear( );
 		forget_player( );
 		m_pending          = 0;
 		m_installed        = false;
@@ -246,26 +248,67 @@ namespace p2sr::boards {
 	}
 
 	// one request per chamber at a time; the network at most once per
-	// board_ttl (the leaderboard also answers from its cache within it).
+	// board_ttl (the leaderboard also answers from its cache within it). the
+	// first time the cache is read before, whatever its age, so there is
+	// something to show when the network is slow or away.
 	void Boards::ask( std::size_t index, bool cache_only ) {
 		map_board_t& board  = m_boards[ index ];
 		Leaderboard* source = m_sources.m_leaderboard;
-		if( !m_installed || !m_enabled || !source || board.m_request != invalid_board_request )
+		if( !m_installed || !m_enabled || !source )
 			return;
 		if( cache_only ? board.m_cache_read || board.m_known : board.m_asked_at != 0 && now( ) - board.m_asked_at < Leaderboard::board_ttl )
 			return;
 
-		const char* id  = board_map_id( cm_maps[ index ].m_file );
-		board.m_request = cache_only ? source->request_cached_board( id, coop_map( index ) ) : coop_map( index ) ? source->request_coop_board( id )
-		                                                                                                         : source->request_sp_board( id );
-		if( board.m_request == invalid_board_request )
+		if( !board.m_known && board.m_first_ask == 0 )
+			board.m_first_ask = m_last_first_ask = now( );
+		board.m_wanted = board.m_wanted || !cache_only;
+		if( board.m_request != invalid_board_request )
 			return;
 
+		const char* id         = board_map_id( cm_maps[ index ].m_file );
+		const bool  read_cache = !board.m_known && !board.m_cache_read;
+		board.m_request        = read_cache ? source->request_cached_board( id, coop_map( index ) ) : coop_map( index ) ? source->request_coop_board( id )
+		                                                                                                                : source->request_sp_board( id );
+		if( board.m_request == invalid_board_request ) {
+			board.m_wanted    = false;
+			board.m_first_ask = 0;
+			return;
+		}
+
 		++m_pending;
-		if( cache_only )
+		if( read_cache ) {
 			board.m_cache_read = true;
-		else
+		} else {
 			board.m_asked_at = now( );
+			board.m_wanted   = false;
+		}
+	}
+
+	// the worker answers one request after another, so a chapter takes as long
+	// as it takes; a board that can't be reached holds nothing up for long.
+	bool Boards::waiting_since( std::int64_t first_ask ) const {
+		return first_ask != 0 && now( ) - ( first_ask > m_last_answer ? first_ask : m_last_answer ) < first_answer_limit;
+	}
+
+	bool Boards::pending( const char* map, bool changes ) const {
+		const std::size_t index = map_slot( map );
+		if( !m_enabled || index >= cm_map_count )
+			return false;
+
+		const map_board_t& board = m_boards[ index ];
+		return waiting_since( board.m_first_ask ) || waiting_since( m_scores_first_ask ) ||
+		       ( changes && board.m_changes_request != invalid_board_request && waiting_since( board.m_changes_asked_at ) );
+	}
+
+	void Boards::hold( bool hold ) {
+		m_hold = hold;
+		if( hold || m_held.empty( ) )
+			return;
+
+		std::vector< board_result_t > held;
+		held.swap( m_held );
+		for( board_result_t& result : held )
+			answer( result );
 	}
 
 	// the player's times on every map, the same way: once per profile_ttl,
@@ -286,6 +329,8 @@ namespace p2sr::boards {
 
 		++m_pending;
 		m_scores_asked_at = now( );
+		if( !m_scores_known )
+			m_scores_first_ask = m_last_first_ask = m_scores_asked_at;
 	}
 
 	void Boards::ask_changes( std::size_t index ) {
@@ -301,13 +346,15 @@ namespace p2sr::boards {
 			return;
 
 		++m_pending;
-		board.m_changes_asked_at = now( );
+		board.m_changes_asked_at = m_last_first_ask = now( );
 	}
 
 	// another player (or none): the last one's times and changelogs go, and
 	// answers still out for them are dropped when they arrive.
 	void Boards::forget_player( ) {
-		m_scores_asked_at = 0;
+		m_scores_asked_at  = 0;
+		m_scores_first_ask = 0;
+		m_scores_known     = false;
 		for( map_board_t& board : m_boards ) {
 			board.m_changes.clear( );
 			board.m_changes_asked_at = 0;
@@ -490,23 +537,66 @@ namespace p2sr::boards {
 		++m_revision;
 	}
 
+	// a board's answer arrived: the cache's is followed by the network's, and
+	// while a screen holds the times it shows, it waits.
 	void Boards::take( board_result_t& result ) {
-		for( map_board_t& board : m_boards ) {
+		for( std::size_t index = 0; index < cm_map_count; ++index ) {
+			map_board_t& board = m_boards[ index ];
 			if( board.m_request != result.m_id )
 				continue;
 
 			board.m_request = invalid_board_request;
 			if( m_pending > 0 )
 				--m_pending;
-			if( result.m_status == board_status_t::cancelled )
+			m_last_answer = now( );
+			if( result.m_status == board_status_t::cancelled ) {
+				board.m_wanted    = false;
+				board.m_first_ask = 0;
+				return;
+			}
+
+			const bool from_cache = board.m_asked_at == 0;
+			const bool places     = result.m_status == board_status_t::ok || result.m_status == board_status_t::stale;
+			if( board.m_wanted ) {
+				ask( index, false );
+				// the network follows, and says if it can't be reached.
+				if( places && board.m_request != invalid_board_request )
+					result.m_status = board_status_t::ok;
+			}
+			// the first answer is in: what waited for it hears it, held or not.
+			if( board.m_first_ask != 0 && ( places || board.m_request == invalid_board_request ) ) {
+				board.m_first_ask = 0;
+				++m_revision;
+			}
+			// a cache that had nothing changes nothing.
+			if( from_cache && !places )
 				return;
 
-			// a failure keeps an earlier answer's places and says so; a
-			// cache-only read that found nothing changes nothing.
+			if( m_hold ) {
+				m_held.push_back( std::move( result ) );
+			} else {
+				answer( result );
+			}
+			return;
+		}
+	}
+
+	void Boards::answer( board_result_t& result ) {
+		if( result.m_request == board_request_t::scores ) {
+			if( result.m_key == m_profile )
+				set_scores( result.m_scores );
+			return;
+		}
+
+		for( map_board_t& board : m_boards ) {
+			const char* id = board_map_id( cm_maps[ static_cast< std::size_t >( &board - m_boards.data( ) ) ].m_file );
+			if( !id || result.m_key != id )
+				continue;
+
+			// a failure keeps an earlier answer's places and says so.
 			const bool have_places = result.m_status == board_status_t::ok || result.m_status == board_status_t::stale;
-			if( !have_places && ( board.m_known || board.m_asked_at == 0 ) ) {
-				if( board.m_known )
-					board.m_status = board.m_status == board_status_t::ok ? board_status_t::stale : board.m_status;
+			if( !have_places && board.m_known ) {
+				board.m_status = board.m_status == board_status_t::ok ? board_status_t::stale : board.m_status;
 				++m_revision;
 				return;
 			}
@@ -529,10 +619,18 @@ namespace p2sr::boards {
 	// the player's times, cached or fresh. a failure keeps what is known;
 	// so does an answer for a player who is no longer "you".
 	void Boards::take_scores( board_result_t& result ) {
+		m_last_answer    = now( );
 		m_scores_request = invalid_board_request;
 		if( m_pending > 0 )
 			--m_pending;
-		if( result.m_key == m_profile && ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) )
+		m_scores_first_ask = 0;
+		++m_revision;
+		if( result.m_key != m_profile || ( result.m_status != board_status_t::ok && result.m_status != board_status_t::stale ) )
+			return;
+
+		if( m_hold )
+			m_held.push_back( std::move( result ) );
+		else
 			set_scores( result.m_scores );
 	}
 
@@ -549,6 +647,8 @@ namespace p2sr::boards {
 			const std::string key = std::string{ m_profile } + "/" + board_map_id( map );
 			if( result.m_key == key && ( result.m_status == board_status_t::ok || result.m_status == board_status_t::stale ) )
 				set_changes( map, result.m_changes );
+			else
+				++m_revision;
 			return;
 		}
 	}
@@ -578,6 +678,12 @@ namespace p2sr::boards {
 		run_key_t finished{ };
 		while( m_reader.take( m_runs, finished ) )
 			finish_run_job( finished );
+
+		// a first answer that is too late: what waits for it stops waiting.
+		if( m_last_first_ask != 0 && !waiting_since( m_last_first_ask ) ) {
+			m_last_first_ask = 0;
+			++m_revision;
+		}
 
 		board_result_t result;
 		while( source->take_result( result ) ) {
@@ -649,6 +755,7 @@ namespace p2sr::boards {
 		board->m_fetched_at = fetched_at;
 		board->m_asked_at   = now( );
 		board->m_known      = true;
+		board->m_first_ask  = 0;
 		++m_revision;
 		++m_runs_revision;
 	}
@@ -667,7 +774,9 @@ namespace p2sr::boards {
 			board.m_pb_ticks   = ticks_from_centiseconds( score.m_score, default_interval_per_tick );
 			board.m_pb_set_at  = leaderboard::timestamp_seconds( score.m_timestamp );
 		}
-		m_scores_asked_at = now( );
+		m_scores_asked_at  = now( );
+		m_scores_first_ask = 0;
+		m_scores_known     = true;
 		push_pbs( );
 		++m_revision;
 	}

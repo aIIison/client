@@ -70,7 +70,7 @@ namespace p2sr::sandbox {
 		sources.m_store   = &m_store;
 		sources.m_config  = &m_config;
 		sources.m_events  = &m_events;
-		sources.m_actions = { &resume, &open, &set_mode, &quit, nullptr, nullptr, this };
+		sources.m_actions = { &resume, &open, &set_mode, &quit, nullptr, nullptr, nullptr, this };
 		if( !m_menu.install( sources ) )
 			return false;
 

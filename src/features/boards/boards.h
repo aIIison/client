@@ -124,6 +124,18 @@ namespace p2sr::boards {
 		// is known, else the chamber's board from the cache (once).
 		bool peek( const char* map, cm::board_entry_t& entry );
 
+		// whether a chamber's first answer is still out (#643): its board's,
+		// or the player's times; with changes, the player's changelog on it
+		// too. screens hold back the numbers it fills until it isn't. an older
+		// answer from the cache is one, and once the boards answer nothing for
+		// first_answer_limit nothing is waited for: the revision moves then.
+		static constexpr std::int64_t first_answer_limit{ 2 };  // seconds
+		bool                          pending( const char* map, bool changes = false ) const;
+
+		// while a screen lists times, answers that come later wait, so no row
+		// changes under the player; false lets them in.
+		void hold( bool hold );
+
 		// the board panel of a chamber; asks like lookup. while comparison
 		// is the WR or a chosen board run, the panel says which run the
 		// timer compares against and how far its splits got.
@@ -212,7 +224,9 @@ namespace p2sr::boards {
 			std::int64_t                              m_asked_at{ };  // when the network was last asked; 0 never
 			board_request_id_t                        m_request{ invalid_board_request };
 			bool                                      m_known{ };       // an answer arrived
-			bool                                      m_cache_read{ };  // peek read the cache
+			bool                                      m_cache_read{ };  // the cache was read
+			bool                                      m_wanted{ };      // the network is next, once the cache answered
+			std::int64_t                              m_first_ask{ };   // when the first answer was asked for; 0 once it is in
 
 			// the player's changelog on this chamber, as PB records.
 			std::vector< cm::pb_record_t > m_changes;
@@ -239,6 +253,8 @@ namespace p2sr::boards {
 		void         ask_changes( std::size_t index );
 		void         forget_player( );
 		void         push_pbs( );
+		bool         waiting_since( std::int64_t first_ask ) const;
+		void         answer( board_result_t& result );
 		void         take( board_result_t& result );
 		void         take_scores( board_result_t& result );
 		void         take_changes( board_result_t& result );
@@ -285,7 +301,13 @@ namespace p2sr::boards {
 		BoardImport      m_import;
 		char             m_profile[ leaderboard::max_profile ]{ };
 		std::uint32_t    m_revision{ 1 };
-		std::size_t      m_pending{ };  // board requests out
+		std::size_t      m_pending{ };         // board requests out
+		std::int64_t     m_last_first_ask{ };  // the newest m_first_ask, until its limit
+		std::int64_t     m_last_answer{ };
+
+		// hold( ): answers that wait, oldest first.
+		bool                          m_hold{ };
+		std::vector< board_result_t > m_held;
 
 		std::array< map_board_t, cm_map_count > m_boards;
 
@@ -293,6 +315,8 @@ namespace p2sr::boards {
 		// request out.
 		std::int64_t       m_scores_asked_at{ };
 		board_request_id_t m_scores_request{ invalid_board_request };
+		std::int64_t       m_scores_first_ask{ };
+		bool               m_scores_known{ };
 
 		// the one demo download: its request, the map and the run's title,
 		// what it last reported, and why the last one failed.

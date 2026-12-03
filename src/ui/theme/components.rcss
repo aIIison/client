@@ -39,6 +39,9 @@
              content in place (tabs, sub-sections, empty states), so
              the two never take space together.
    .appear   fades in when created: rows of a list that come and go.
+   .late     inside a .waiting element: keeps its place unseen, then fades
+             in. numbers that are still on their way, so all of them show
+             at once.
    .page-turn  a page whose rows change with its sub-section: fades in
              again each time its turned class changes.
    A hidden .reveal ignores the mouse and key captures while it fades out.
@@ -90,6 +93,15 @@
 	display: none;
 	opacity: 0;
 	pointer-events: none;
+}
+
+.late {
+	transition: opacity 0.15s quadratic-out;
+}
+
+.waiting .late {
+	opacity: 0;
+	transition: none;
 }
 
 .appear {

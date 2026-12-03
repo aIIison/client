@@ -163,7 +163,7 @@ namespace p2sr::sandbox {
 	}
 
 	cm::cm_actions_t SampleChambers::actions( ) {
-		return { nullptr, nullptr, nullptr, nullptr, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, this };
+		return { nullptr, nullptr, nullptr, nullptr, &board, &feature, &set_feature, &panel, &watch_run, &watch_video, nullptr, &compare_run, &revision, &history, nullptr, &pending, nullptr, this };
 	}
 
 	SampleCm::SampleCm( Ui& ui )
@@ -174,7 +174,7 @@ namespace p2sr::sandbox {
 		m_screen.remove( );
 	}
 
-	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times ) {
+	bool SampleCm::start( const std::string& badge, bool imported, const std::string& stats, bool long_times, bool loading ) {
 		if( !m_chambers.start( m_events, imported, long_times ) )
 			return false;
 
@@ -199,12 +199,18 @@ namespace p2sr::sandbox {
 		const run_mode::badge_t shown = sample_badge( badge, mode );
 		m_events.dispatch( mode_changed_event_t{ mode, run_mode_t::run } );
 		m_screen.set_badge( shown.m_text, shown.m_level == run_mode::badge_level_t::legal );
+		m_chambers.answer_after( loading ? 60 : 0 );
 		if( !m_screen.open( ) )
 			return false;
 
 		if( !stats.empty( ) )
 			m_screen.panel( ).show_stats( true );
 		return true;
+	}
+
+	void SampleCm::frame( ) {
+		// at the menu.
+		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 	}
 
 	bool SampleCm::play( void* context, const char* map ) {
@@ -332,6 +338,10 @@ namespace p2sr::sandbox {
 		m_store.import_board( timer::cm_category, pbs.data( ), pbs.size( ), history.data( ), history.size( ), nullptr, 0 );
 	}
 
+	bool SampleChambers::pending( void* context, const char*, bool ) {
+		return static_cast< SampleChambers* >( context )->m_frames_left > 0;
+	}
+
 	std::size_t SampleChambers::history( void* context, const char* map, cm::pb_record_t* records, std::size_t capacity ) {
 		return static_cast< SampleChambers* >( context )->m_boards.history( map, records, capacity );
 	}
@@ -379,7 +389,11 @@ namespace p2sr::sandbox {
 	}
 
 	std::uint32_t SampleChambers::revision( void* context ) {
-		return static_cast< SampleChambers* >( context )->m_boards.revision( );
+		// the browser reads it once a frame, so it counts the frames too.
+		auto& self = *static_cast< SampleChambers* >( context );
+		if( self.m_frames_left > 0 )
+			--self.m_frames_left;
+		return self.m_boards.revision( ) + ( self.m_frames_left > 0 ? 0 : 1 );
 	}
 
 	int SampleChambers::feature( void* context, feature_t which, bool& available ) {
