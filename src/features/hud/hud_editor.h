@@ -286,6 +286,10 @@ namespace p2sr::hud {
 		void describe_options( );
 		void describe_picker( );
 		void sync_picker( );
+
+		// the picker's list for the layout edited: every element but the
+		// practice-only ones outside the practice layout (#615).
+		void list_elements( );
 		void show_element( std::size_t index );
 		void commit( std::size_t index, const box_t& box );
 		void resize( std::size_t index, float scale_before );

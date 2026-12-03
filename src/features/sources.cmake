@@ -17,6 +17,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/hud/hud.cpp
   src/features/hud/hud_editor.cpp
   src/features/hud/hud_layout.cpp
+  src/features/hud/hud_movement.cpp
   src/features/hud/hud_options.cpp
   src/features/hud/hud_picker.cpp
   src/features/hud/hud_performance.cpp
