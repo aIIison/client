@@ -36,7 +36,6 @@ namespace p2sr::cm {
 			Events*                       m_events;    // may be null: no mode changes, and it never closes by itself
 			const attempts::SessionStats* m_attempts;  // may be null: no session line
 			cm_actions_t                  m_actions;
-			attempts::reset_source_t      m_resets{ };  // the panel's Stats tab reset map; null: none
 		};
 
 		CmScreen( ) = default;

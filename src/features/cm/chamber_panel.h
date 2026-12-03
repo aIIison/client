@@ -103,7 +103,6 @@ namespace p2sr::cm {
 			Config*                       m_config;    // may be null: no Compare against
 			const attempts::SessionStats* m_attempts;  // may be null: no session line
 			cm_actions_t                  m_actions;
-			attempts::reset_source_t      m_resets{ };  // the Stats tab's reset map; null: none
 		};
 
 		ChamberPanel( )                                = default;

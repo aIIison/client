@@ -87,14 +87,15 @@ namespace p2sr {
 		// m_stats.m_pb_ticks is the local PB here; chamber( ) folds the
 		// board's in and fills the two fields it came from.
 		struct chamber_t {
-			std::string                 m_map;
-			std::string                 m_category;
-			chamber_stats_t             m_stats;
-			std::vector< std::int32_t > m_history;  // finished run-mode times, oldest first
-			std::vector< split_t >      m_pb_splits;
-			std::vector< split_t >      m_golds;                      // best segments, in split order
-			std::vector< pb_t >         m_pbs;                        // this chamber's PBs, newest first
-			std::int32_t                m_board_pb_ticks{ no_time };  // the imported board PB (#523)
+			std::string                  m_map;
+			std::string                  m_category;
+			chamber_stats_t              m_stats;
+			std::vector< std::int32_t >  m_history;  // finished run-mode times, oldest first
+			std::vector< split_t >       m_pb_splits;
+			std::vector< split_t >       m_golds;                      // best segments, in split order
+			std::vector< pb_t >          m_pbs;                        // this chamber's PBs, newest first
+			std::vector< std::uint32_t > m_resets;                     // reset attempts by splits reached; at most max_store_splits + 1
+			std::int32_t                 m_board_pb_ticks{ no_time };  // the imported board PB (#523)
 		};
 
 		struct cache_t {
@@ -386,6 +387,16 @@ namespace p2sr {
 			}
 
 			if( result == SQLITE_OK ) {
+				Statement resets{ m_database, "select map, category, reached, count( * ) from ( select a.map, a.category, ( select count( * ) from attempt_splits s "
+				                              "where s.attempt_id = a.id ) as reached from attempts a where a.result = ? ) group by map, category, reached" };
+				resets.bind( 1, static_cast< std::int64_t >( attempt_result_t::reset ) );
+				result = each_row( resets, [ & ]( const Statement& row ) {
+					count_reset( add_chamber( cache, row.text( 0 ), row.text( 1 ) ), static_cast< std::size_t >( row.integer( 2 ) ),
+					             static_cast< std::uint32_t >( row.integer( 3 ) ) );
+				} );
+			}
+
+			if( result == SQLITE_OK ) {
 				Statement golds{ m_database, "select map, category, name, ticks from golds order by map, category, position" };
 				result = each_row( golds, [ & ]( const Statement& row ) {
 					chamber_t& chamber = add_chamber( cache, row.text( 0 ), row.text( 1 ) );
@@ -671,10 +682,21 @@ namespace p2sr {
 					++m_cache.m_session.m_pbs;
 			}
 
+			if( !finished )
+				count_reset( entry, job.m_split_count, 1 );
+
 			if( golds_changed )
 				entry.m_golds = std::move( golds );
 
 			return true;
+		}
+
+		// a reset attempt that reached max_store_splits or more counts in the last entry.
+		static void count_reset( chamber_t& chamber, std::size_t reached, std::uint32_t count ) {
+			const std::size_t segment = std::min( reached, max_store_splits );
+			if( chamber.m_resets.size( ) <= segment )
+				chamber.m_resets.resize( segment + 1 );
+			chamber.m_resets[ segment ] += count;
 		}
 
 		bool write_pb( const std::string& map, const std::string& category, std::int64_t attempt_id, std::int32_t ticks, std::int32_t previous, std::int64_t set_at ) {
@@ -1056,6 +1078,24 @@ namespace p2sr {
 		// the newest capacity times, still oldest first.
 		const std::size_t count = std::min( capacity, chamber->m_history.size( ) );
 		std::copy( chamber->m_history.end( ) - static_cast< std::ptrdiff_t >( count ), chamber->m_history.end( ), ticks );
+		return count;
+	}
+
+	std::size_t Store::reset_segments( const char* map, const char* category, std::uint32_t* counts, std::size_t capacity ) const {
+		if( !map || !category || !counts || !capacity )
+			return 0;
+
+		const std::lock_guard    lock{ m_impl->m_cache_mutex };
+		const impl_t::chamber_t* chamber = m_impl->find_chamber( map, category );
+		if( !chamber )
+			return 0;
+
+		// segments past capacity fold into the last one.
+		const std::vector< std::uint32_t >& resets = chamber->m_resets;
+		const std::size_t                   count  = std::min( capacity, resets.size( ) );
+		std::fill( counts, counts + count, 0u );
+		for( std::size_t segment = 0; segment < resets.size( ); ++segment )
+			counts[ std::min( segment, count - 1 ) ] += resets[ segment ];
 		return count;
 	}
 

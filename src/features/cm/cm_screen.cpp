@@ -79,7 +79,6 @@ namespace p2sr::cm {
 		panel.m_config   = m_sources.m_config;
 		panel.m_attempts = m_sources.m_attempts;
 		panel.m_actions  = m_sources.m_actions;
-		panel.m_resets   = m_sources.m_resets;
 		bound            = bound && m_panel.bind( panel, m_model ) && ui.bind_toggle( m_model, "needs_partner", &m_needs_partner ) && ui.bind_toggle( m_model, "can_watch", &m_can_watch );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {

@@ -231,7 +231,7 @@ namespace p2sr::fullgame {
 		             list( "categories", category_fields, sizeof( category_fields ) / sizeof( category_fields[ 0 ] ), view.m_categories.data( ), sizeof( category_row_t ),
 		                   &view.m_category_count ) &&
 		             list( "starts", start_fields, sizeof( start_fields ) / sizeof( start_fields[ 0 ] ), view.m_starts.data( ), sizeof( start_row_t ), &view.m_start_count ) &&
-		             ui.bind_toggle( m_model, "stats_shown", &m_stats_shown ) && m_stats.bind( { m_sources.m_ui, m_sources.m_store, m_sources.m_resets }, m_model );
+		             ui.bind_toggle( m_model, "stats_shown", &m_stats_shown ) && m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model );
 
 		const auto event = [ & ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );

@@ -189,7 +189,6 @@ namespace p2sr::sandbox {
 		sources.m_actions.m_play     = &play;
 		sources.m_actions.m_practice = &practice;
 		sources.m_actions.m_watch    = &watch;
-		sources.m_resets             = m_chambers.resets( );
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -372,20 +371,6 @@ namespace p2sr::sandbox {
 		std::snprintf( text, sizeof( text ), "The browser would open %s's video now", panel.m_rows[ static_cast< std::size_t >( row ) ].m_name );
 		sample->m_ui.toast( text, toast_t::success );
 		return true;
-	}
-
-	// the sample's resets reached no split: they all ended in the one segment.
-	std::size_t SampleChambers::reset_segments( void*, const char* map, const char*, std::uint32_t* counts, std::size_t capacity ) {
-		for( const sample_chamber_t& chamber : chambers ) {
-			if( std::strcmp( chamber.m_map, map ) != 0 || capacity == 0 )
-				continue;
-
-			const std::int32_t resets = chamber.m_attempts - std::min( chamber.m_attempts, static_cast< std::int32_t >( finished_count ) );
-			counts[ 0 ]               = static_cast< std::uint32_t >( resets );
-			return resets > 0 ? 1 : 0;
-		}
-
-		return 0;
 	}
 
 	std::uint32_t SampleChambers::revision( void* context ) {
