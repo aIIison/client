@@ -14,9 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · Agents may merge PRs; this session may not
+**Decision:** an agent may squash-merge its own PR once it is reviewed and every check passes, when the maintainer permits it. The agent in the current session is the exception: the maintainer is running it on a lower-tier model and asked it not to merge anything. It opens PRs, reports them and leaves merging to a stronger agent or the maintainer.
+**Means:** replaces the entry below. `AGENTS.md`'s loop and hard rule now say "merge only when allowed", not "never"; the review and merge request sent to PortalRex's agent stands.
+
 ### 2026-12-03 · maintainer · Agents open PRs but never merge them
 **Decision:** the maintainer merges every pull request. An agent may open a PR, mark it ready when its build, tests and format check pass, and report it, but it never merges, enables auto-merge or pushes directly to `main`. A merge-ready PR waits for the maintainer's review.
-**Means:** a new hard rule in `AGENTS.md` and the loop's step 6; `gh pr merge` and auto-merge are out of bounds for agents.
+**Means:** a new hard rule in `AGENTS.md` and the loop's step 6; `gh pr merge` and auto-merge are out of bounds for agents. Replaced by the entry above.
 
 ### 2026-12-03 · maintainer · UI, trigger editor, split and practice feedback
 **Decision:** after trying the client, the maintainer asked for these fixes and features:

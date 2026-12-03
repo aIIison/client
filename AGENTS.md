@@ -42,9 +42,10 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    per PR, kept small. **Spend CI sparingly:** CI runs only on non-draft PRs that touch code or
    build files, so pushing to a draft costs nothing. Mark it ready (`gh pr ready`) once the
    local build, tests and format check pass. Don't re-run passing jobs or poll CI in a loop; the
-   Linux job is the only thing local Windows checks can't cover, so wait for it once. **Never
-   merge the PR yourself:** only the maintainer merges. Report that it is ready and leave it for
-   review.
+   Linux job is the only thing local Windows checks can't cover, so wait for it once. **Merge only
+   when allowed:** an agent may squash-merge its own reviewed, green PR when the maintainer permits
+   it. If the maintainer has told your session not to merge, or review or checks are still open,
+   leave it and report it as ready. Direct pushes to `main` are never for agents.
 7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one,
    on which OS. If something needs the game and you couldn't run it, say so plainly. Never claim
    untested behavior.
@@ -100,8 +101,9 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   shared formatters and theme components (docs/style.md, UI). Nothing in the UI pops: anything that
   appears, disappears, moves or changes size fades or tweens, and costs nothing per frame when
   still.
-- **Never merge a PR.** Only the maintainer merges. An agent opens the PR, gets it ready and leaves
-  it; `gh pr merge`, auto-merge and direct pushes to `main` are not for agents.
+- **Merge only when allowed.** An agent may squash-merge its own PR once it is reviewed and every
+  check passes, when the maintainer permits it. A session the maintainer has restricted does not
+  merge. Direct pushes to `main` are never for agents.
 - **Run mode is sacred.** Anything that changes gameplay (savestates, noclip, teleports,
   timescale, trigger edits) is `practice_only` in the feature table. Anything not yet approved
   by verifiers (e.g. Newer DXVK or modpacks) is `pending_approval`.
