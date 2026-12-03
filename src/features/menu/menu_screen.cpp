@@ -168,6 +168,8 @@ namespace p2sr::menu {
 		if( m_backdrop.start_slideshow( m_view.m_has_continue ? m_view.m_continue_map : "", static_cast< std::uint32_t >( m_sources.m_unix_time( ) ), cycle ) )
 			publish( );
 		m_open = m_sources.m_ui->open( screen_id ) || m_sources.m_ui->showing( screen_id );
+		if( m_open )
+			m_child[ 0 ] = '\0';
 		return m_open;
 	}
 
@@ -258,6 +260,10 @@ namespace p2sr::menu {
 			return;
 
 		const target_t& target = targets[ static_cast< std::size_t >( entry ) ];
+		// the child screen replaces the menu, so coming back fades the menu
+		// in instead of cutting to it (#644).
+		copy_text( m_child, sizeof( m_child ), target.m_screen );
+		close( );
 		if( !actions.m_open || !actions.m_open( actions.m_context, target.m_screen ) ) {
 			char text[ 64 ];
 			std::snprintf( text, sizeof( text ), "%s isn't available yet", target.m_name );
@@ -284,7 +290,10 @@ namespace p2sr::menu {
 	void MenuScreen::on_frame( void* context, const frame_event_t& event ) {
 		auto*      screen  = static_cast< MenuScreen* >( context );
 		const bool at_menu = screen->m_enabled.load( std::memory_order_relaxed ) && event.m_state->m_map[ 0 ] == '\0' && !event.m_state->m_loading;
-		if( at_menu && !screen->m_open )
+		// a child screen the menu opened keeps it closed; once that screen
+		// goes, the menu comes back with its fade.
+		const bool child = screen->m_child[ 0 ] && screen->m_sources.m_ui && screen->m_sources.m_ui->showing( screen->m_child );
+		if( at_menu && !screen->m_open && !child )
 			screen->open( );
 		else if( !at_menu && screen->m_open )
 			screen->close( );

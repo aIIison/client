@@ -143,6 +143,9 @@ namespace p2sr::menu {
 		setting_id_t m_cycle_pictures{ invalid_setting };
 		bool         m_open{ };
 		bool         m_installed{ };
+		// the screen the menu opened and stays behind: it comes back with its
+		// fade when that screen closes (#644).
+		char m_child[ 48 ]{ };
 
 		// bound values.
 		menu_view_t                            m_view{ };

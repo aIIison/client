@@ -2332,6 +2332,7 @@ namespace p2sr::tests {
 			std::string m_log;
 			run_mode_t  m_mode{ run_mode_t::run };
 			Events*     m_events{ };
+			Ui*         m_ui{ };
 
 			menu::menu_actions_t actions( ) {
 				menu::menu_actions_t out{ };
@@ -2341,8 +2342,12 @@ namespace p2sr::tests {
                     return true;
 				};
 				out.m_open = []( void* context, const char* screen ) {
-					static_cast< menu_actions_log_t* >( context )->m_log += std::string( "open:" ) + screen + " ";
-					return std::strcmp( screen, "settings" ) == 0;
+					auto* log = static_cast< menu_actions_log_t* >( context );
+					log->m_log += std::string( "open:" ) + screen + " ";
+					if( std::strcmp( screen, "settings" ) != 0 )
+						return true;
+
+					return log->m_ui && log->m_ui->open( screen );
 				};
 				out.m_set_mode = []( void* context, run_mode_t mode ) {
 					auto* log = static_cast< menu_actions_log_t* >( context );
@@ -2370,6 +2375,7 @@ namespace p2sr::tests {
 			Events             events;
 			menu_actions_log_t log;
 			log.m_events = &events;
+			log.m_ui     = &ui;
 			menu::MenuScreen            screen;
 			menu::MenuScreen::sources_t sources{ };
 			sources.m_ui      = &ui;
@@ -2402,6 +2408,19 @@ namespace p2sr::tests {
 			const bool still = cycle != invalid_setting && screen.showing( ) && !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
 			                   std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0;
 
+			// opening Settings closes the menu; it stays closed while the child
+			// shows, then comes back (fading in) once the child closes (#644).
+			screen.activate( menu::entry_t::settings );
+			const bool replaced = !screen.showing( ) && ui.showing( "settings" );
+			events.dispatch( frame_event_t{ 4, 0.0f, &state } );
+			const bool waiting = !screen.showing( );
+			ui.close( "settings" );
+			events.dispatch( frame_event_t{ 5, 0.0f, &state } );
+			const bool returned = screen.showing( ) && ui.showing( menu::MenuScreen::screen_id );
+			log.m_log.clear( );
+			for( int press = 0; press < 8; ++press )
+				screen.key( 91 );
+
 			// Up stops at the top, Down walks to Quit and stops, Right and Left
 			// reach the Continue card and come back.
 			screen.key( 91 );
@@ -2428,8 +2447,8 @@ namespace p2sr::tests {
 				std::printf( "  got: %s\n", log.m_log.c_str( ) );
 
 			screen.remove( );
-			return shown && pictures && hidden && still && top && bottom && card && stays && back && practice && log.m_log == expected && screen.mode( ) == run_mode_t::run &&
-			       events.listener_count( event_t::frame ) == 0;
+			return shown && pictures && hidden && still && replaced && waiting && returned && top && bottom && card && stays && back && practice && log.m_log == expected &&
+			       screen.mode( ) == run_mode_t::run && events.listener_count( event_t::frame ) == 0;
 		}
 
 		bool test_render_states( ) {
