@@ -16,6 +16,8 @@
 		(sections, each row's section), and one shows at a time (subsection),
 		as on the settings list. A search (query) lists the page's matches from
 		every sub-section under their headings, matches of them in all.
+		highlight is the row Settings' search opened (#610), until the page
+		shows something else.
 	-->
 	<style>
 		.option {
@@ -115,7 +117,7 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" class="text-field search" placeholder="Search settings" data-attr-value="query" data-event-change="search(ev.value)"/>
+				<input type="text" class="text-field search" placeholder="Search this page" data-attr-value="query" data-event-change="search(ev.value)"/>
 				<div class="button small" data-event-click="close()">Close</div>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to add it. Esc cancels.</span>
@@ -128,7 +130,7 @@
 				<div data-for="row : rows">
 					<div class="owner-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; query == '' &amp;&amp; row.section == subsection">{{ row.label }}</div>
 					<div class="eyebrow section-heading" data-if="row.page == page &amp;&amp; row.heading &amp;&amp; query != ''">{{ row.label }}</div>
-					<div class="setting option" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; (query != '' || row.section == subsection)">
+					<div class="setting option" data-if="row.page == page &amp;&amp; !row.heading &amp;&amp; (query != '' || row.section == subsection)" data-class-highlighted="row.id == highlight">
 						<div class="option-text">
 							<div class="setting-label">{{ row.label }}</div>
 							<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>

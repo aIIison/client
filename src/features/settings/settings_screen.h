@@ -4,6 +4,7 @@
 #include "dropdown.h"
 #include "row_menu.h"
 #include "settings_model.h"
+#include "settings_search.h"
 #include "ui.h"
 
 #include <array>
@@ -80,6 +81,37 @@ namespace p2sr::settings {
 		// show the section with this label in the list; false when none has it.
 		bool select_section( const char* label );
 
+		// the search (#610): the bar's field on the list searches every
+		// page's rows and lists the matches by page. a page offers its rows
+		// with a source (by its add_page id, after add_page); a page without
+		// one is found by its name. false for an unknown page.
+		bool add_search_source( const char* id, const search_source_t& source );
+
+		// runs a search (the field's text); an empty one shows the list again.
+		void set_query( const char* query );
+
+		// opens a match (its result index): its page at its sub-section with
+		// its row highlighted, ending the search. false for no match there.
+		bool open_result( std::size_t index );
+
+		// a key on the screen (ui_key): Escape cancels a key capture, else
+		// clears a search, else leaves. a capture or an open list takes
+		// their keys before they get here.
+		void key( std::int32_t key );
+
+		// a key in the search field: Enter opens the first match.
+		void search_key( std::int32_t key );
+
+		const SettingsSearch& search( ) const noexcept {
+			return m_search;
+		}
+
+		// the list's highlighted row (a setting id), opened from the search;
+		// -1 for none. it stays until the list shows something else.
+		std::int32_t highlight( ) const noexcept {
+			return m_highlight;
+		}
+
 		// rows whose state the config doesn't hold (FeatureSettings): see
 		// SettingsModel::set_row_state.
 		void set_row_state( SettingsModel::row_state_fn_t row_state, void* context ) noexcept {
@@ -141,7 +173,14 @@ namespace p2sr::settings {
 		// bound scalars.
 		std::int32_t m_section{ };
 		bool         m_capturing{ };
-		char         m_query[ 64 ]{ };
+		char         m_query[ SettingsSearch::max_query ]{ };
+		bool         m_searching{ };
+		bool         m_truncated{ };
+		std::int32_t m_highlight{ -1 };
+
+		// the search, and each page's source by its place in m_pages.
+		SettingsSearch                                 m_search;
+		std::array< search_source_t, max_pages >       m_search_sources{ };
 
 		// what each heading's button runs, by the section's label.
 		struct heading_action_t {

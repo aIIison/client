@@ -682,6 +682,44 @@ namespace p2sr::tests {
 			return pages && console && removed;
 		}
 
+		// Settings' search (#610) finds every page's rows, before any page
+		// was opened: a match opens its page at its sub-section with the row
+		// highlighted, and picking a sub-section ends the highlight.
+		bool test_settings_search( ) {
+			Ui                       ui;
+			Config                   config;
+			settings::SettingsScreen settings( config, ui );
+			fake_game_t              game = sample_game( );
+			GameOptionsScreen        screen;
+			if( !settings.install( ) || !screen.install( game.sources( ), ui, settings ) || !settings.open( ) )
+				return false;
+
+			settings.set_query( "anti-aliasing" );
+			const settings::SettingsSearch&  search = settings.search( );
+			const settings::search_result_t* match  = search.first_match( );
+			const bool found = match && match->m_page == 0 && std::strcmp( match->m_label, "Anti-aliasing" ) == 0 && std::strcmp( search.results( )[ 0 ].m_label, "Video" ) == 0 &&
+			                   std::strcmp( search.results( )[ 1 ].m_label, "Quality" ) == 0;
+
+			const std::size_t  antialias = screen.model( ).find( "mat_antialias" );
+			const std::int32_t quality   = screen.model( ).find_section( page_t::video, "Quality" );
+			const bool         opened    = match && settings.open_result( static_cast< std::size_t >( match->m_index ) ) && ui.showing( GameOptionsScreen::screen_ids[ 0 ] ) &&
+			                    !ui.showing( settings::SettingsScreen::screen_id ) && screen.highlight( ) == static_cast< std::int32_t >( antialias ) && quality > 0;
+
+			// another page's rows, by their help text; the binds' too.
+			settings.show( -1 );
+			settings.set_query( "music" );
+			const settings::search_result_t* music = settings.search( ).first_match( );
+			const bool audio = music && music->m_page == 1 && screen.highlight( ) == static_cast< std::int32_t >( antialias );
+			settings.set_query( "jump" );
+			const settings::search_result_t* jump = settings.search( ).first_match( );
+			const bool binds = jump && jump->m_page == 3 && jump->m_item == static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
+
+			screen.select_section( 0 );
+			const bool ended = screen.highlight( ) == -1;
+			screen.remove( );
+			return found && opened && audio && binds && ended;
+		}
+
 		// #249: the FOVs kept in the client's own config, off the Settings
 		// screen: nothing to restore at first, the range is the Video row's,
 		// an unchanged value isn't written again, and it is there after the
@@ -917,6 +955,7 @@ namespace p2sr::tests {
 		    { "game options choose", test_choose },
 		    { "game options dropdown", test_screen_dropdown },
 		    { "game options screen", test_screen },
+		    { "game options in settings search", test_settings_search },
 		    { "game options remembered fov and fps cap", test_remembered_options },
 		    { "game options owned portal visibility and save screenshot", test_owned_options },
 		};

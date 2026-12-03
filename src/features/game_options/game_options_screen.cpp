@@ -106,6 +106,7 @@ namespace p2sr::game_options {
 		             ui.bind_integer( m_handle, "page", &m_page ) && ui.bind_text( m_handle, "page_id", m_page_id, sizeof( m_page_id ) ) &&
 		             ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
 		             ui.bind_integer( m_handle, "matches", &m_matches ) && ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
+		             ui.bind_integer( m_handle, "highlight", &m_highlight ) &&
 		             m_dropdown.bind( ui, m_handle, dropdown );
 
 		// each event edits the model, then the page shows the result.
@@ -198,6 +199,22 @@ namespace p2sr::game_options {
 		bound = bound && settings.bind_navigation( m_handle );
 		for( std::size_t page = 0; page < page_count; ++page )
 			bound = bound && ui.add_screen( screen_ids[ page ], document ) && settings.add_page( page_ids[ page ], titles[ page ], screen_ids[ page ] );
+
+		// every page's rows in Settings' search (#610).
+		settings::search_source_t search{ };
+		search.m_entries = []( void* context, settings::search_add_fn_t add, void* sink ) {
+			const search_page_t& page = *static_cast< search_page_t* >( context );
+			page.m_screen->search_entries( page.m_page, add, sink );
+		};
+		search.m_show = []( void* context, std::int32_t section, std::int32_t option ) {
+			const search_page_t& page = *static_cast< search_page_t* >( context );
+			return page.m_screen->reveal( page.m_page, section, option );
+		};
+		for( std::size_t page = 0; page < page_count; ++page ) {
+			m_search_pages[ page ] = { this, static_cast< page_t >( page ) };
+			search.m_context       = &m_search_pages[ page ];
+			bound                  = bound && settings.add_search_source( page_ids[ page ], search );
+		}
 		publish( );
 
 		return bound;
@@ -231,9 +248,39 @@ namespace p2sr::game_options {
 			return false;
 
 		m_model.set_query( "" );
+		m_highlight = -1;
 		m_settings->set_subsection( m_handle, section );
 		publish( );
 		return true;
+	}
+
+	bool GameOptionsScreen::reveal( page_t page, std::int32_t section, std::int32_t option ) {
+		if( !open( page ) || !select_section( section ) )
+			return false;
+
+		m_highlight = option;
+		publish( );
+		return true;
+	}
+
+	void GameOptionsScreen::search_entries( page_t page, settings::search_add_fn_t add, void* sink ) {
+		if( m_model.query( )[ 0 ] )
+			m_model.set_query( "" );
+		if( *m_model.row_count( ) == 0 )
+			m_model.refresh( );
+
+		const option_row_t* rows = m_model.rows( );
+		const char*         section{ };
+		for( std::size_t index = 0; index < *m_model.row_count( ); ++index ) {
+			const option_row_t& row = rows[ index ];
+			if( row.m_page != static_cast< std::int32_t >( page ) )
+				continue;
+
+			if( row.m_heading )
+				section = row.m_label;
+			else
+				add( sink, { row.m_label, row.m_description, section, nullptr, row.m_section, row.m_id } );
+		}
 	}
 
 	void GameOptionsScreen::opened( ) {
