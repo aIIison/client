@@ -338,11 +338,12 @@ namespace p2sr::game {
 		// frametime_uncap (#579, docs/re/frametime.md): the engine's
 		// Host_AccumulateTime, where it keeps the unclamped frame time and
 		// then holds the frame time between 1 ms and 100 ms. the floor's load
-		// is frametime_floor_load bytes into the match, and its operand (the
-		// address of the double 0.001) is at xref_frametime_floor.
+		// is frametime_floor_load bytes into the match, and the floor's
+		// operand (the address of the double 0.001: the load's on Windows,
+		// the comparison's on Linux) is at xref_frametime_floor.
 		// frametime_floor_skip goes over that load: a short jump past the
 		// floor to the frame time's store, so the clamp keeps its ceiling
-		// only. null on Linux until #581.
+		// only.
 		const char*    frametime_floor{ };
 		std::size_t    frametime_floor_load{ };
 		std::ptrdiff_t xref_frametime_floor{ };

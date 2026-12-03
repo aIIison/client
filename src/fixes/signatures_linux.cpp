@@ -309,12 +309,22 @@ namespace p2sr::game {
 			signatures.xref_steam_client_deny_vtable = 3;
 			signatures.steam_callback_run_slot       = 0;
 
+			// frametime_uncap (#579, #581, docs/re/frametime.md):
+			// Host_AccumulateTime's 1x clamp, from the -tools branch's 2.0
+			// ceiling through the floor's comparison (comisd against the double
+			// 0.001, operand at 37) and the floor's load (movss of the float
+			// 0.001) to the store of the frame time. both branches' floors jump
+			// to that one load; jmp short over it lands on the store with the
+			// frame time still in xmm0.
+			signatures.frametime_floor      = "F3 0F 10 0D ? ? ? ? F3 0F 11 05 ? ? ? ? 0F 2F C8 0F 86 ? ? ? ? 66 0F EF C9 F3 0F 5A C8 66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? "
+			                                  "F3 0F 11 05 ? ? ? ? E9";
+			signatures.frametime_floor_load = 43;
+			signatures.xref_frametime_floor = 37;
+			signatures.frametime_floor_skip = "EB 06";
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).
-			//
-			// frametime_uncap (#579) waits for #581: engine.so's
-			// Host_AccumulateTime clamp isn't checked yet.
 			//
 			// coop_spawn_fix (#624) waits for #630: server.so's player slots
 			// and fields, engine.so's pause, net channel and client state, and

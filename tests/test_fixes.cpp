@@ -1551,8 +1551,8 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// #579: Host_AccumulateTime's clamp in build 23973718's engine.dll
-		// (0x10195ad1), the skip over its floor, when the floor is skipped,
+		// #579, #581: Host_AccumulateTime's clamp in build 23973718's
+		// engine.dll (0x10195ad1) and the Linux engine.so, the skip over its floor, when the floor is skipped,
 		// and the row: on, allowed, with no Settings row.
 		bool test_frametime_uncap( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
@@ -1561,6 +1561,13 @@ namespace p2sr::tests {
 			static constexpr std::uint8_t clamp[]{ 0xf3, 0x0f, 0x11, 0x05, 0x9c, 0xb5, 0x68, 0x10, 0xdb, 0xf1, 0x76, 0x04, 0xdd, 0xd8, 0xeb, 0x02, 0xdd, 0xd9,
 			                                       0xdd, 0x05, 0xe0, 0xa8, 0x34, 0x10, 0xd9, 0xc9, 0xdb, 0xf1, 0x76, 0x04, 0xdd, 0xd9, 0xeb, 0x02, 0xdd, 0xd8,
 			                                       0xd9, 0x15, 0x98, 0xb5, 0x68, 0x10, 0xd9, 0x1d, 0xa4, 0xb5, 0x68, 0x10, 0xe8, 0xea, 0x8f, 0xf0, 0xff };
+			// #581, engine.so's 0x47f0f1: movss the 2.0 ceiling; movss
+			// host_frametime_unbounded; the ceiling; comisd 0.001 and ja; movss
+			// the float 0.001 (the floor); movss host_frametime; jmp.
+			static constexpr std::uint8_t linux_clamp[]{ 0xf3, 0x0f, 0x10, 0x0d, 0x48, 0xff, 0x73, 0x00, 0xf3, 0x0f, 0x11, 0x05, 0x10, 0x3c, 0xbb, 0x00,
+			                                             0x0f, 0x2f, 0xc8, 0x0f, 0x86, 0x66, 0x03, 0x00, 0x00, 0x66, 0x0f, 0xef, 0xc9, 0xf3, 0x0f, 0x5a,
+			                                             0xc8, 0x66, 0x0f, 0x2f, 0x0d, 0x80, 0x3e, 0x73, 0x00, 0x77, 0x08, 0xf3, 0x0f, 0x10, 0x05, 0xc8,
+			                                             0x3e, 0x73, 0x00, 0xf3, 0x0f, 0x11, 0x05, 0x14, 0x3c, 0xbb, 0x00, 0xe9, 0xb4, 0x00, 0x00, 0x00 };
 
 			if( uncaps_frametime( false, false ) || !uncaps_frametime( true, false ) || uncaps_frametime( true, true ) || uncaps_frametime( false, true ) )
 				return false;
@@ -1585,13 +1592,24 @@ namespace p2sr::tests {
 			    settings::FeatureSettings::listed( feature_t::frametime_uncap ) || default_features( )[ static_cast< std::size_t >( feature_t::frametime_uncap ) ] != 1 )
 				return false;
 
-			// Linux until #581: nothing at all.
-			if( !game.frametime_floor )
-				return game.frametime_floor_load == 0 && game.xref_frametime_floor == 0 && game.frametime_floor_skip == nullptr;
+			const std::size_t load = game.frametime_floor_load;
+			if( matches_recorded( game.frametime_floor, linux_clamp, sizeof( linux_clamp ) ) ) {
+				// #581: the skip replaces movss's first two bytes with jmp short;
+				// it lands on movss host_frametime, past the floor. the checked
+				// operand is the comparison's double 0.001 (at 0x733e80).
+				if( !signature_patch( game.frametime_floor, load, game.frametime_floor_skip, original, patched ) || original != std::vector< std::uint8_t >{ 0xf3, 0x0f } ||
+				    patched.size( ) != 2 || patched[ 0 ] != 0xeb )
+					return false;
+
+				const std::size_t landing = load + 2 + patched[ 1 ];
+				return landing + 3 < sizeof( linux_clamp ) && linux_clamp[ landing ] == 0xf3 && linux_clamp[ landing + 1 ] == 0x0f && linux_clamp[ landing + 2 ] == 0x11 &&
+				       linux_clamp[ landing + 3 ] == 0x05 && Address( linux_clamp ).at< std::uint32_t >( landing + 4 ) == 0xbb3c14u &&
+				       Address( linux_clamp ).at< std::uint32_t >( game.xref_frametime_floor ) == 0x733e80u && linux_clamp[ game.xref_frametime_floor - 1 ] == 0x0d &&
+				       linux_clamp[ game.xref_frametime_floor - 2 ] == 0x2f;
+			}
 
 			// the skip replaces fld's first two bytes with jmp short; it lands
 			// on fst host_frametime, past the floor.
-			const std::size_t load = game.frametime_floor_load;
 			if( !matches_recorded( game.frametime_floor, clamp, sizeof( clamp ) ) || !signature_patch( game.frametime_floor, load, game.frametime_floor_skip, original, patched ) ||
 			    original != std::vector< std::uint8_t >{ 0xdd, 0x05 } || patched.size( ) != 2 || patched[ 0 ] != 0xeb )
 				return false;
