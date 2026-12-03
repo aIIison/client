@@ -265,6 +265,12 @@ namespace p2sr {
 			if( !g_client.m_settings.toggle( command.Arg( 1 ) ) )
 				console_print( "[p2sr] %s: %s isn't an on/off row that can change now\n", settings::toggle_command, command.Arg( 1 ) );
 		} );
+		// a number's two values (#662): a Settings row, or a game option.
+		client.m_engine.add_command( settings::switch_command, "Switch a number between two values: p2sr_setting_switch <setting> <a> <b>.", []( const sdk::CCommand& command ) {
+			settings::value_pair_t pair;
+			if( !settings::parse_value_pair( std::string{ command.Arg( 1 ) } + " " + command.Arg( 2 ) + " " + command.Arg( 3 ), pair ) || ( !g_client.m_settings.switch_value( pair ) && !g_client.m_game_options.switch_value( pair ) ) )
+				console_print( "[p2sr] %s: %s isn't a number that can change now\n", settings::switch_command, command.Arg( 1 ) );
+		} );
 		// +p2sr_setting_on/off holds a row while its key is down; the engine
 		// runs the '-' command with the same setting when the key goes up. a
 		// release that names no row lets go of every hold, so a release typed

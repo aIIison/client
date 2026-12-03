@@ -16,6 +16,15 @@ namespace p2sr::settings {
 		    { "label", ui_value_t::text, offsetof( row_menu_item_t, m_label ), sizeof( row_menu_item_t::m_label ) },
 		};
 
+		constexpr bind_kind_t kinds[]{ bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off, bind_kind_t::values };
+		static_assert( sizeof( kinds ) / sizeof( kinds[ 0 ] ) == bind_kind_count );
+
+		// the offer a row needs for a bind of kind.
+		std::uint32_t offer_of( bind_kind_t kind ) noexcept {
+			return kind == bind_kind_t::toggle ? row_offer::toggle_bind : kind == bind_kind_t::values ? row_offer::value_bind
+			                                                                                          : row_offer::hold_binds;
+		}
+
 		RowMenu& menu_of( void* context ) {
 			return *static_cast< RowMenu* >( context );
 		}
@@ -101,19 +110,18 @@ namespace p2sr::settings {
 			for( const condition_name_t& name : condition_names )
 				add( action_t::condition, name.m_label, name.m_bit );
 		}
-		if( offers & ( row_offer::toggle_bind | row_offer::hold_binds ) ) {
+		if( offers & ( row_offer::toggle_bind | row_offer::hold_binds | row_offer::value_bind ) ) {
 			// each kind names the keys it is on, and can be taken off them
 			// here as well as on the Binds page (#655).
-			constexpr bind_kind_t kinds[]{ bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off };
-			char                  keys[ bind_kind_count ][ 32 ]{ };
-			bool                  bound[ bind_kind_count ]{ };
-			std::size_t           bound_count{ };
-			char                  label[ sizeof( row_menu_item_t::m_label ) ];
+			char        keys[ bind_kind_count ][ 32 ]{ };
+			bool        bound[ bind_kind_count ]{ };
+			std::size_t bound_count{ };
+			char        label[ sizeof( row_menu_item_t::m_label ) ];
 
 			add( action_t::heading, "Bind" );
 			for( std::size_t index = 0; index < bind_kind_count; ++index ) {
 				const bind_kind_t kind = kinds[ index ];
-				if( !( offers & ( kind == bind_kind_t::toggle ? row_offer::toggle_bind : row_offer::hold_binds ) ) )
+				if( !( offers & offer_of( kind ) ) )
 					continue;
 
 				bound[ index ] = m_source.m_bound && m_source.m_bound( m_source.m_context, setting, kind, keys[ index ], sizeof( keys[ index ] ) );
@@ -266,7 +274,7 @@ namespace p2sr::settings {
 		case action_t::unbind:
 		case action_t::unbind_all: {
 			const bool all = entry.m_action == action_t::unbind_all;
-			for( const bind_kind_t kind : { bind_kind_t::toggle, bind_kind_t::hold_on, bind_kind_t::hold_off } ) {
+			for( const bind_kind_t kind : kinds ) {
 				if( m_source.m_unbind && ( all || kind == entry.m_kind ) )
 					m_source.m_unbind( m_source.m_context, setting, kind );
 			}

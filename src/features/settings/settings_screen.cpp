@@ -130,6 +130,8 @@ namespace p2sr::settings {
 		if( m_model.capturing( ) ) {
 			m_model.cancel_capture( );
 			publish( );
+		} else if( m_values.showing( ) ) {
+			m_values.close( );
 		} else if( m_search.searching( ) ) {
 			set_query( "" );
 		} else {
@@ -344,7 +346,7 @@ namespace p2sr::settings {
 		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
 		             m_ui.bind_toggle( m_handle, "searching", &m_searching ) && m_ui.bind_toggle( m_handle, "truncated", &m_truncated ) &&
 		             m_ui.bind_integer( m_handle, "highlight", &m_highlight ) && m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle );
+		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle ) && m_values.bind( m_ui, m_handle );
 
 		// each event edits the model, then the screen shows the result.
 		const auto event = [ this, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -486,7 +488,23 @@ namespace p2sr::settings {
 		m_model.cancel_capture( );
 		m_dropdown.close( );
 		m_menu.close( );
+		m_values.close( );
 		m_ui.close( screen_id );
+	}
+
+	void SettingsScreen::edit_values( setting_id_t setting ) {
+		const setting_info_t* info = m_config.info( setting );
+		if( info && ( m_model.offers( setting ) & row_offer::value_bind ) )
+			m_values.open( { info->m_name, info->m_label, info->m_minimum, info->m_maximum, m_config.saved( setting ), info->m_type == setting_type_t::integer } );
+	}
+
+	bool SettingsScreen::switch_value( const value_pair_t& pair ) {
+		const setting_id_t id   = m_config.find( pair.m_name.c_str( ) );
+		const bool         done = id != invalid_setting && ( m_model.offers( id ) & row_offer::value_bind ) &&
+		                  m_model.set_value( id, value_text( other_value( pair, m_config.saved( id ) ) ).c_str( ) );
+		if( done && m_handle != invalid_model )
+			publish( );
+		return done;
 	}
 
 	bool SettingsScreen::toggle( const char* setting ) {

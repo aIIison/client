@@ -406,7 +406,7 @@ namespace p2sr::settings {
 				return 0;
 
 			const bool toggle = feature_info( which ).m_maximum <= 1;
-			return row_offer::conditions | ( toggle ? row_offer::toggle_bind | row_offer::hold_binds : 0u );
+			return row_offer::conditions | ( toggle ? row_offer::toggle_bind | row_offer::hold_binds : row_offer::value_bind );
 		}
 
 		// the switch for all performance rows has no value of its own to limit.
@@ -415,8 +415,10 @@ namespace p2sr::settings {
 		if( !plain_row( setting ) )
 			return 0;
 
-		const bool toggle = m_config->info( setting )->m_type == setting_type_t::toggle;
-		return row_offer::conditions | ( toggle ? row_offer::toggle_bind | row_offer::hold_binds : 0u );
+		const setting_type_t type   = m_config->info( setting )->m_type;
+		const bool           number = type == setting_type_t::integer || type == setting_type_t::decimal;
+		return row_offer::conditions | ( type == setting_type_t::toggle ? row_offer::toggle_bind | row_offer::hold_binds : number ? row_offer::value_bind
+		                                                                                                                          : 0u );
 	}
 
 	std::uint32_t FeatureSettings::row_menu( void* context, setting_id_t setting, char* tag, std::size_t size ) {

@@ -6,6 +6,7 @@
 #include "settings/row_conditions.h"
 #include "settings/row_menu.h"
 #include "settings/setting_binds.h"
+#include "settings/value_bind.h"
 #include "settings/settings_model.h"
 #include "test_support.h"
 #include "tests.h"
@@ -275,7 +276,7 @@ namespace p2sr::tests {
 			ok = ok && ( model.offers( ghost ) & row_offer::toggle_bind ) && model.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 1 && model.toggle( ghost ) &&
 			     client.value( feature_t::pb_ghost ) == 0;
 			ok = ok && !model.toggle( noclip ) && config.toggle( noclip );
-			ok = ok && model.offers( rate ) == row_offer::conditions && model.offers( plain ) == ( row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds ) && model.toggle( plain ) && config.toggle( plain ) &&
+			ok = ok && model.offers( rate ) == ( row_offer::conditions | row_offer::value_bind ) && model.offers( plain ) == ( row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds ) && model.toggle( plain ) && config.toggle( plain ) &&
 			     model.offers( config.find( "feature_newer_dxvk" ) ) == 0 && model.offers( config.find( FeatureSettings::conditions_setting ) ) == 0;
 
 			// the row shows its menu and where it acts.
@@ -496,6 +497,49 @@ namespace p2sr::tests {
 			return made && parsed && std::strcmp( bind_kind_label( bind_kind_t::hold_on ), "On while held" ) == 0;
 		}
 
+		// a key's two values (#662): the command and back, the switch between
+		// them, and the bar that takes them.
+		bool test_value_binds( ) {
+			bind_kind_t  kind{ };
+			std::string  setting;
+			value_pair_t pair{ };
+			bool         ok = setting_bind( bind_kind_t::values, value_pair( { "cl_fov", 90.0, 110.5 } ).c_str( ) ) == "p2sr_setting_switch cl_fov 90 110.5" &&
+			          parse_setting_bind( "p2sr_setting_switch  cl_fov 90  110.5 ", kind, setting ) && kind == bind_kind_t::values && setting == "cl_fov 90 110.5" &&
+			          parse_value_pair( setting, pair ) && pair.m_name == "cl_fov" && pair.m_first == 90.0 && pair.m_second == 110.5 &&
+			          !parse_setting_bind( "p2sr_setting_switch cl_fov 90", kind, setting ) && !parse_setting_bind( "p2sr_setting_switch cl_fov 90 x", kind, setting ) &&
+			          !parse_setting_bind( "p2sr_setting_switch cl_fov 90 100 110", kind, setting );
+
+			// from one to the other and back; from anywhere else, to the further.
+			ok = ok && other_value( pair, 90.0 ) == 110.5 && other_value( pair, 110.5 ) == 90.0 && other_value( pair, 60.0 ) == 110.5;
+
+			std::string taken;
+			ValueBind   bar;
+			bar.set_capture( []( void* context, const char* command ) {
+				*static_cast< std::string* >( context ) = command;
+				return true;
+			},
+			                 &taken );
+
+			// one value isn't enough, and neither is one out of the range.
+			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true } );
+			bar.choose_key( );
+			ok = ok && bar.showing( ) && taken.empty( );
+			bar.set( 1, "200" );
+			bar.choose_key( );
+			ok = ok && bar.showing( ) && taken.empty( );
+			bar.set( 1, "110" );
+			bar.choose_key( );
+			ok = ok && !bar.showing( ) && taken == "p2sr_setting_switch cl_fov 90 110";
+
+			// closed, it takes nothing.
+			taken.clear( );
+			bar.open( { "cl_fov", "Field of view", 45.0, 140.0, 90.0, true } );
+			bar.close( );
+			bar.set( 1, "110" );
+			bar.choose_key( );
+			return ok && taken.empty( );
+		}
+
 		constexpr test_t tests[]{
 		    { "settings row condition kinds", test_condition_kinds },
 		    { "settings row condition text", test_condition_text },
@@ -508,6 +552,7 @@ namespace p2sr::tests {
 		    { "settings row conditions saved", test_conditions_saved },
 		    { "settings row menu", test_row_menu },
 		    { "settings row bind commands", test_bind_commands },
+		    { "settings row value binds", test_value_binds },
 		};
 	}
 
