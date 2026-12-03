@@ -114,7 +114,7 @@
 		</div>
 		<div class="row" style="gap: 14dp;">
 			<div class="search-box">
-				<input type="text" class="text-field search-field" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
+				<input type="text" find-field="" class="text-field search-field" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
 				<img class="search-icon" src="../../theme/icons/search.tga"/>
 			</div>
 			<div class="tag large action" data-event-click="check()"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}<img class="tag-chevron" src="../../theme/icons/chevron-right.tga"/></div>

@@ -130,7 +130,7 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value)" data-event-keydown="search_key(ev.key_identifier)"/>
 				<div class="button small" data-event-click="close()">Close</div>
 				<div id="key-capture" class="key-capture reveal" data-class-hidden="!capturing" data-event-keycapture="captured(ev.key_identifier, ev.button, ev.wheel)">
 					<span class="key-capture-text">Press a key, a mouse button or the wheel to bind it. Esc cancels.</span>

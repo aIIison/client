@@ -18,6 +18,7 @@ it. Pick one to show it.
 - Click a match, or move to it with Tab or the arrow keys and press Enter, to open its page at its
   section. The row stays highlighted until you pick another section or page. Enter in the search
   box opens the first match. **Esc** clears the search; with no search, it goes back.
+- **Ctrl+F** jumps to the search box, here and on every other screen that has one.
 - The search box on **Video**, **Audio**, **Controls** and **Binds** (**Search this page**) only
   filters that page.
 - A switch toggles with a click. A number has **-** and **+** buttons and can also be typed:
