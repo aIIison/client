@@ -180,6 +180,42 @@ namespace p2sr::tests {
 			       gold_count == 3 && timer::find_split( golds, gold_count, "Container Ride" )->m_ticks == 50;
 		}
 
+		// a practice run (#656), however fast, leaves the category's golds and
+		// PB as they were.
+		bool test_fullgame_practice_golds( ) {
+			TempFolder folder{ "fullgame" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			// Container Ride in length ticks, then the moon shot.
+			const auto run = [ & ]( std::int32_t length ) {
+				rig.load( "sp_a1_intro1", 0 );
+				rig.input( "camera_intro", "TeleportToView", "", 10 );
+				rig.level_end( 10 + length );
+				rig.load( "sp_a4_finale4", 0 );
+				rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+				return rig.m_timer.state( ) == timer::timer_state_t::finished && rig.flush( folder.path( ) );
+			};
+			const auto stored = [ & ]( std::int32_t pb, std::int32_t ride ) {
+				chamber_stats_t   stats{ };
+				split_t           golds[ max_store_splits ]{ };
+				const std::size_t count = rig.m_store.gold_splits( "sp_a1_intro1", "fullgame:sp", golds, max_store_splits );
+				const split_t*    gold  = timer::find_split( golds, count, "Container Ride" );
+				return rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_pb_ticks == pb && gold && gold->m_ticks == ride;
+			};
+
+			const bool first = run( 200 ) && stored( 290, 200 );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			const bool practiced = run( 50 ) && stored( 290, 200 );
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			const bool counted = run( 100 ) && stored( 190, 100 );
+			if( !( first && practiced && counted ) )
+				std::printf( "  first=%d practiced=%d counted=%d\n", first, practiced, counted );
+
+			return first && practiced && counted;
+		}
+
 		// the fullgame HUD element's sum of best, the last split's possible
 		// time save and its gold highlight (#613), from a first run with no
 		// history and a second that sets a gold; the editor has an option
@@ -1131,6 +1167,7 @@ namespace p2sr::tests {
 		    { "fullgame chapter setup timer", test_chapter_setup_timer },
 		    { "fullgame names", test_fullgame_names },
 		    { "fullgame hud gold", test_fullgame_hud_gold },
+		    { "fullgame practice golds", test_fullgame_practice_golds },
 		    { "fullgame coop rules", test_fullgame_coop_rules },
 		    { "fullgame coop course start", test_fullgame_coop_course_start },
 		    { "fullgame coop fallback", test_fullgame_coop_fallback },
