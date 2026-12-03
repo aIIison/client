@@ -12,14 +12,29 @@
 // watching frames.
 namespace p2sr {
 
+	// what a click on any screen's run badge opens: the pre-run check
+	// (#611). the client sets it at startup and clears it at shutdown; null
+	// does nothing.
+	struct badge_click_t {
+		bool ( *m_open )( void* context );
+		void* m_context;
+	};
+
+	inline badge_click_t g_badge_click{ };
+
 	// the tag in a screen's corner: the run badge's text and whether it says
-	// legal, bound to the model's "badge" and "legal".
+	// legal, bound to the model's "badge" and "legal", and the model's
+	// "check" event, which opens g_badge_click.
 	struct screen_badge_t {
 		char m_text[ 40 ]{ };
 		bool m_legal{ true };
 
 		bool bind( Ui& ui, ui_model_t model ) {
-			return ui.bind_text( model, "badge", m_text, sizeof( m_text ) ) && ui.bind_toggle( model, "legal", &m_legal );
+			const ui_event_fn_t check = []( void*, const char* const*, std::size_t ) {
+				if( g_badge_click.m_open )
+					g_badge_click.m_open( g_badge_click.m_context );
+			};
+			return ui.bind_text( model, "badge", m_text, sizeof( m_text ) ) && ui.bind_toggle( model, "legal", &m_legal ) && ui.bind_event( model, "check", check, nullptr );
 		}
 
 		// true when the badge changed and the model needs publishing.

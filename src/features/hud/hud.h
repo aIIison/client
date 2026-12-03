@@ -237,7 +237,19 @@ namespace p2sr::hud {
 		bool m_partner;
 		bool m_partner_ahead;
 		bool m_partner_behind;
+
+		// the possible time save (#613, timer::time_save): this attempt's
+		// segment against the gold before it, for a split ahead the PB's;
+		// "—" without a gold. m_flash lights the row up for a moment after
+		// its segment set a gold (gold_flash_seconds).
+		char m_save[ 16 ];
+		bool m_flash;
 	};
+
+	// how long a split that just set a gold keeps its highlight: the
+	// gold-flash animation's length (components.rcss), after which the
+	// class goes so the next gold plays it again.
+	inline constexpr double gold_flash_seconds{ 1.2 };
 
 	// the speed the element shows: horizontal and vertical in units per
 	// second, rounded, and the meter's fill in percent of full (the speed
@@ -372,6 +384,12 @@ namespace p2sr::hud {
 		// "vs PB 17.02", "vs AngerySnek (WR) 16.31", "vs Rex (#2) 16.33".
 		const char* comparison_text( ) const noexcept {
 			return m_comparison;
+		}
+
+		// the chamber's sum of best with this attempt's golds (#613,
+		// Timer::chamber_sum_of_best); "—" without a gold for every split.
+		const char* sum_of_best_text( ) const noexcept {
+			return m_sum_of_best;
 		}
 
 		std::int32_t speed( ) const noexcept {
@@ -529,6 +547,8 @@ namespace p2sr::hud {
 		bool          m_partner_ahead{ };
 		bool          m_partner_behind{ };
 		char          m_comparison[ 128 ]{ };
+		char          m_sum_of_best_full[ 16 ]{ "\xE2\x80\x94" };
+		char          m_sum_of_best[ 16 ]{ "\xE2\x80\x94" };
 		std::int32_t  m_last_ticks{ -1 };
 		std::int32_t  m_last_pace{ no_time };        // Timer::pace( ) m_delta last showed
 		std::int32_t  m_last_partner_pb{ no_time };  // the link's partner PB the splits were worked out with
@@ -539,6 +559,12 @@ namespace p2sr::hud {
 		// a level started with no attempt running: the last attempt's splits
 		// aren't marked as reached until the next one starts.
 		bool m_hits_stale{ };
+
+		// a split that just set a gold lights its row up (split_row_t::m_flash)
+		// until m_flash_until on the HUD's clock: the timer's split by index.
+		bool        m_flashing{ };
+		std::size_t m_flash_split{ };
+		double      m_flash_until{ };
 
 		// every row as worked out (m_rows), and those shown (m_splits).
 		std::array< split_row_t, max_splits > m_rows{ };

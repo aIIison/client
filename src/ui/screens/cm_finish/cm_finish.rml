@@ -9,7 +9,9 @@
 		Restart, 1 Next chamber, 2 Back to chamber list, 3 Watch demo. It
 		fades in with the screen fade; what it shows is set before it opens.
 		The new PB badge and the boards line still fade rather than appear,
-		so a panel opened again over itself never jumps.
+		so a panel opened again over itself never jumps. Each split shows
+		its time and possible time save (#613); one that set a gold lights
+		up once as the panel opens.
 	-->
 	<style>
 		/* the finished chamber stays in view behind it, darkened. */
@@ -66,6 +68,14 @@
 		.hints-row {
 			margin-top: 20dp;
 		}
+
+		/* the splits' columns line up under their heads. */
+		.finish-splits .split-time,
+		.finish-splits .split-save,
+		.finish-splits .column-head {
+			width: 88dp;
+			text-align: right;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="cm_finish" data-event-keydown="key(ev.key_identifier)">
@@ -94,6 +104,11 @@
 			<div class="stat small" style="align-items: flex-start; flex: 1 1 0dp;"><div class="stat-label">Sum of best</div><div class="stat-value">{{ sum_of_best }}</div></div>
 			<div class="stat small"><div class="stat-label">World record</div><div class="stat-value">{{ world_record }}</div></div>
 			<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value">{{ rank }}</div></div>
+		</div>
+
+		<div class="column finish-splits swap" style="gap: 8dp;" data-class-hidden="splits.size == 0">
+			<div class="split"><span class="split-name eyebrow">Split</span><span class="column-head eyebrow">Time</span><span class="column-head eyebrow">Time save</span></div>
+			<div class="split" data-for="split : splits" data-class-gold-flash="split.gold"><span class="split-name">{{ split.name }}</span><span class="split-time">{{ split.time }}</span><span class="split-save" data-class-gold="split.gold">{{ split.save }}</span></div>
 		</div>
 
 		<div class="column" style="gap: 10dp;">

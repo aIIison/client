@@ -991,6 +991,70 @@ namespace p2sr::tests {
 			return best && idle && world && finished && personal;
 		}
 
+		// the sum of best, each split's possible time save and the gold
+		// highlight (#613): a gold lights its row up for gold_flash_seconds,
+		// a still HUD pushes nothing while it does or after, and the editor
+		// has an option for each part.
+		bool test_hud_gold( ) {
+			hud_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			// golds from the PB: Entry 1.96, Button 3.05, Exit 4.40.
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 1000 } );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
+			rig.m_state.m_tick = 1000;
+			rig.frame( );
+			const hud::split_row_t* rows  = rig.m_hud.splits( );
+			const bool              ahead = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 1 ].m_save, "0.00" ) == 0 && std::strcmp( rig.m_hud.sum_of_best_text( ), "9.41" ) == 0 && !rows[ 0 ].m_flash;
+
+			// Entry in 1.91: a gold, lit up; the sum of best takes its 0.05.
+			rig.m_timer.split( "Entry", 1115 );
+			rig.frame( );
+			const bool gold = rows[ 0 ].m_gold && rows[ 0 ].m_flash && std::strcmp( rows[ 0 ].m_save, "0.00" ) == 0 && std::strcmp( rig.m_hud.sum_of_best_text( ), "9.36" ) == 0;
+
+			// Button 22 ticks slower than its gold: 0.36 to save as shown, no light.
+			rig.m_timer.split( "Button", 1320 );
+			rig.frame( );
+			const bool slower = !rows[ 1 ].m_gold && !rows[ 1 ].m_flash && std::strcmp( rows[ 1 ].m_save, "0.36" ) == 0 && rows[ 0 ].m_flash;
+
+			// still: nothing pushed while lit, once when the light goes, then nothing.
+			const std::uint64_t lit = rig.m_hud.pushes( );
+			rig.frame( );
+			const bool    still_lit = rig.m_hud.pushes( ) == lit;
+			std::uint32_t frames{ };
+			while( rows[ 0 ].m_flash && ++frames < 200 )
+				rig.frame( );
+			// lit for gold_flash_seconds of 0.016 s frames: 75 from the gold, 2 of them above.
+			const bool          faded = !rows[ 0 ].m_flash && rows[ 0 ].m_gold && frames >= 72 && frames <= 74;
+			const std::uint64_t after = rig.m_hud.pushes( );
+			rig.frame( );
+			const bool still = rig.m_hud.pushes( ) == after;
+
+			// each part has its own option in the editor, on by default.
+			const hud::option_table_t   table   = rig.m_hud.registry( ).options( 0 );
+			const hud::option_values_t* view    = rig.m_hud.view( "timer" );
+			bool                        options = view != nullptr;
+			for( const char* id : { "sum_of_best", "time_save", "gold_flash" } )
+				options = options && table.find( id ) < table.count( ) && ( *view )[ table.find( id ) ] == 1;
+
+			// the highlight off: the next gold isn't lit.
+			const bool off = rig.m_hud.registry( ).set_value( 0, table.find( "gold_flash" ), 0 );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 1400, 400, false } );
+			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
+			rig.frame( );
+			rig.m_timer.split( "Entry", 2100 );
+			rig.frame( );
+			const bool unlit = off && rows[ 0 ].m_gold && !rows[ 0 ].m_flash;
+			if( !( ahead && gold && slower && still_lit && faded && still && options && unlit ) )
+				std::printf( "  ahead=%d gold=%d slower=%d still_lit=%d faded=%d still=%d options=%d unlit=%d save=%s/%s sum=%s frames=%u\n", ahead, gold, slower, still_lit, faded, still, options,
+				             unlit, rows[ 0 ].m_save, rows[ 1 ].m_save, rig.m_hud.sum_of_best_text( ), frames );
+
+			return ahead && gold && slower && still_lit && faded && still && options && unlit;
+		}
+
 		// segment names from the PB's splits, and the finished line.
 		bool test_hud_reset_rows( ) {
 			attempts::attempt_counts_t counts{ };
@@ -2446,6 +2510,7 @@ namespace p2sr::tests {
 		    { "hud registry", test_hud_registry },
 		    { "hud updates", test_hud_updates },
 		    { "hud comparison", test_hud_comparison },
+		    { "hud gold", test_hud_gold },
 		    { "hud reset rows", test_hud_reset_rows },
 		    { "hud session", test_hud_session },
 		    { "hud cost", test_hud_cost },

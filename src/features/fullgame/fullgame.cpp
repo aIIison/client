@@ -836,6 +836,10 @@ namespace p2sr::fullgame {
 			m_sources.m_events->dispatch( timer_split_event_t{ timer_kind_t::fullgame, live.m_split.m_name, static_cast< std::int32_t >( m_split_count - 1 ), ticks, live.m_segment, false } );
 	}
 
+	std::int32_t Timer::sum_of_best( ) const noexcept {
+		return timer::sum_of_best( m_golds.data( ), m_gold_count, m_splits.data( ), m_practice ? 0 : m_split_count );
+	}
+
 	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
 		m_ticks = ticks;
 		m_state = result == attempt_result_t::finished ? timer::timer_state_t::finished : timer::timer_state_t::idle;

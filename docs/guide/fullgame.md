@@ -67,7 +67,8 @@ screen says "Solo Co-op runs can't start from the client yet."
 - Chapter runs time from the chapter's first map to its last map's end. Coop levels are timed
   from the moment the players get their screens back to the transition.
 - The **Fullgame timer** element of the [HUD](hud.md) shows the category, time and last split
-  against your PB.
+  against your PB, its possible time save (gold and lit up for a moment when it beats your best
+  segment), and the category's sum of best.
 
 ## LiveSplit
 

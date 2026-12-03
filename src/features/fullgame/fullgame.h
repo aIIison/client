@@ -421,6 +421,11 @@ namespace p2sr::fullgame {
 			return m_split_count;
 		}
 
+		// the category's sum of best (#613): its golds, loaded with the PB
+		// when a run starts, with this run's new golds unless it is practice,
+		// which never sets one. no_time without them.
+		std::int32_t sum_of_best( ) const noexcept;
+
 		float interval_per_tick( ) const noexcept {
 			return m_interval;
 		}

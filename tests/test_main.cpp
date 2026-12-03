@@ -36,6 +36,7 @@ int main( ) {
 	    frontend_tests,
 	    livesplit_tests,
 	    pause_tests,
+	    preflight_tests,
 	    loading_tests,
 	    coop_lobby_tests,
 	    console_tests,

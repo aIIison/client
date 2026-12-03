@@ -92,7 +92,7 @@ Type: Inter (400, 500, 600, 700) for text, JetBrains Mono (500, 600) for times a
 | Chapter pill | `.chapters`, `.chapter` |
 | Kbd hint | `.kbd` (`.on-accent`), `.hint`, `.hints` |
 | Badge | `.badge` (`.accent`, `.behind`), `.tag` (`.large`, `.hud`), `.dot` (`.off`, `.recording`), `.status` |
-| HUD panel | `.hud-panel` (`.compact`, `.tight`, `.row`; under a `.hud-bare` body, which the UI sets for Background off, #512, no panel and shadowed text), `.hud-title`, `.hud-time`, `.hud-delta`, `.hud-divider`, `.split` (`.current`), `.key` (`.down`, `.short`, `.mouse`), `.meter`, `.meter-fill` |
+| HUD panel | `.hud-panel` (`.compact`, `.tight`, `.row`; under a `.hud-bare` body, which the UI sets for Background off, #512, no panel and shadowed text), `.hud-title`, `.hud-time`, `.hud-delta`, `.hud-divider`, `.split` (`.current`, `.gold-flash`; `.split-delta` and `.split-save`, each `.gold`), `.key` (`.down`, `.short`, `.mouse`), `.meter`, `.meter-fill` |
 | Toast | `.toasts`, `.toast` (`.success`, `.warning`, `.error`, `.leaving`), `.toast-mark`, `.toast-text` |
 | Text field | `.text-field` (`.number`) |
 | Empty state | `.empty-state` |

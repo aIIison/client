@@ -87,6 +87,8 @@ The client's own run-finished panel replaces the game's scoreboard. It shows:
 - your **Final time**, with a **New PB** tag when you beat your best, and your **vs PB** gap
   and **Previous PB**,
 - **Sum of best**, the **World record** and your **Board rank**,
+- each split with its time and possible time save; one where you beat your best segment (a gold)
+  lights up as the panel opens,
 - **Golds**, the splits where you beat your best segment,
 - whether the run was **Saved**, or **Not saved** with the reason (for example you were in
   Practice mode, see [What counts as a legal run](legal-runs.md)),
