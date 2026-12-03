@@ -356,7 +356,7 @@ namespace p2sr::game {
 		// m_nNextThinkTick, m_nTickBase, m_bGamePaused right after it, and
 		// m_CommandContext (a CUtlVector of command contexts, each
 		// command_context_size bytes with its commands' m_Size, numcmds and
-		// dropped packets at the offsets named). null on Linux until #630.
+		// dropped packets at the offsets named).
 		const char*    portal_player_constructor{ };
 		std::ptrdiff_t xref_portal_player_vtable{ };
 		std::size_t    player_physics_simulate_slot{ };

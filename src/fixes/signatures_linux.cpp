@@ -322,13 +322,48 @@ namespace p2sr::game {
 			signatures.xref_frametime_floor = 37;
 			signatures.frametime_floor_skip = "EB 06";
 
+			// coop_spawn_fix (#624, #630, docs/re/coop_spawn.md): CPortal_Player's
+			// constructor where it stores its vtable (operand at 8) and the
+			// next three vtables of its bases; GCC inlines the base
+			// constructors, so the match is in the middle. the vtable's slots
+			// are one past Windows (GCC's two destructor slots); the player's
+			// fields are 0x18 further and m_nNextThinkTick 8 (GCC's member
+			// function pointers are 8 bytes). a command context is laid out as
+			// on Windows.
+			signatures.portal_player_constructor    = "8B 45 08 83 EC 0C C7 00 ? ? ? ? 05 DC 13 00 00 C7 80 5C FE FF FF ? ? ? ? C7 80 84 FE FF FF ? ? ? ? C7 80 8C FE FF FF ? ? ? ? C7 40 94";
+			signatures.xref_portal_player_vtable    = 8;
+			signatures.player_physics_simulate_slot = 109;
+			signatures.player_run_command_slot      = 454;
+			signatures.entity_think_slot            = 52;
+			signatures.entity_next_think            = 0xac;
+			signatures.player_tick_base             = 0xee8;
+			signatures.player_game_paused           = 0xeec;
+			signatures.player_command_contexts      = 0xc58;
+			signatures.command_context_size         = 0x24;
+			signatures.command_context_commands     = 0x0c;
+			signatures.command_context_count        = 0x14;
+			signatures.command_context_dropped      = 0x1c;
+			// IVEngineServer has no destructor slots, so its slots are
+			// Windows'; the net channel's handler is one past.
+			signatures.engine_server_net_info_slot = 21;
+			signatures.engine_server_paused_slot   = 81;
+			signatures.engine_server_pause_slot    = 121;
+			signatures.net_channel_latency_slot    = 10;
+			signatures.net_channel_handler_slot    = 51;
+			signatures.client_force_wait_tick      = 0x204;
+			// CPrediction::PreEntityPacketReceived, and CL_PreprocessEntities
+			// from its second GetBaseLocalClient call: mov of command_ack
+			// (+7), sub of last_command_ack (+18), mov of m_nServerTick (+29),
+			// up to the prediction's slot.
+			signatures.prediction_packet_slot             = 5;
+			signatures.client_state_acks                  = "E8 ? ? ? ? 8B 98 ? ? ? ? E8 ? ? ? ? 2B 98 ? ? ? ? E8 ? ? ? ? 8B B0 ? ? ? ? E8 ? ? ? ? 8B 3D ? ? ? ? 2B B0 ? ? ? ? 8B 07 8B 68 14";
+			signatures.xref_client_state_command_ack      = 7;
+			signatures.xref_client_state_last_command_ack = 18;
+			signatures.xref_client_state_server_tick      = 29;
+
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and
 			// shadow_depth_fps install only with shadow_cache; xinput_throttle
 			// doesn't apply (no XInput).
-			//
-			// coop_spawn_fix (#624) waits for #630: server.so's player slots
-			// and fields, engine.so's pause, net channel and client state, and
-			// client.so's prediction slot aren't checked yet.
 			return signatures;
 		}
 
