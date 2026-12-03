@@ -227,3 +227,7 @@ numbers above include it: game time = wall time within the noise and identical j
 
 Nothing above ran on Linux. The frame limiter's host call has no Linux signature yet, so the row
 stays unavailable there (#594). The other rows' Linux state is unchanged by this pass.
+
+No Linux run on a real GPU is planned (maintainer, 2026-12-03). The Linux rows share the
+Windows code paths and rest on the measurements above, plus hidden Linux runs with software
+Vulkan that show each port active (`docs/re/fixes.md`).
