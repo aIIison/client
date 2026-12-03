@@ -15,7 +15,9 @@
 // and a row that can't be used says why instead of hiding. The console's
 // p2sr_feature is for development only. A row may also be limited to where
 // it acts ("only in…") and held on or off by a bind (#609): the client gets
-// the row's effective value, and Run mode applies after that.
+// the row's effective value, and Run mode applies after that. Any other on/off
+// or number row gets the same (#620), as the value the config returns in place
+// of the saved one.
 namespace p2sr::settings {
 	// a hold bind on a row: none, or the row on or off while its key is down.
 	enum class hold_t : std::uint8_t {
@@ -83,6 +85,10 @@ namespace p2sr::settings {
 		// loads, level starts and ends, and mode changes; never per frame.
 		void set_context( condition_t possible );
 
+		// the features and mods added their settings: their rows' saved
+		// conditions count from here.
+		void rows_added( );
+
 		condition_t context( ) const noexcept {
 			return m_possible;
 		}
@@ -101,8 +107,8 @@ namespace p2sr::settings {
 
 		// what a settings row's menu offers (row_offer bits in
 		// settings_model.h) and the row's tag; context is this
-		// (SettingsModel::set_row_menu). conditions and hold binds on the
-		// feature rows, a toggle bind on every listed on/off row.
+		// (SettingsModel::set_row_menu). conditions on the on/off and number
+		// rows, toggle and hold binds on the on/off ones.
 		static std::uint32_t row_menu( void* context, setting_id_t setting, char* tag, std::size_t size );
 		std::uint32_t        offers( setting_id_t setting ) const;
 
@@ -115,6 +121,11 @@ namespace p2sr::settings {
 		static bool listed( feature_t which ) noexcept;
 
 	private:
+		struct plain_hold_t {
+			setting_id_t m_setting;
+			hold_t       m_hold;
+		};
+
 		static void on_change( void* context, setting_id_t setting );
 		feature_t   feature_of( setting_id_t setting ) const noexcept;
 		int         value( std::size_t index ) const noexcept;
@@ -122,7 +133,11 @@ namespace p2sr::settings {
 		void        apply( std::size_t index, bool chosen );  // the effective value to the client
 		void        reapply( std::size_t index );             // the same, only when it changed
 		void        read_conditions( );                       // from the hidden setting
-		bool        follow_performance( );                    // the switch for all of them follows the rows; true when it changed
+		bool        plain_row( setting_id_t setting ) const;  // a row that isn't a feature's and can be limited
+		hold_t      plain_hold( setting_id_t setting ) const noexcept;
+		void        apply_plain( setting_id_t setting );  // its stand-in value to the config, or none
+		void        apply_plain_rows( );
+		bool        follow_performance( );  // the switch for all of them follows the rows; true when it changed
 
 		Config*                                   m_config{ };
 		sources_t                                 m_sources{ };
@@ -130,6 +145,7 @@ namespace p2sr::settings {
 		std::array< condition_t, feature_count >  m_conditions{ };
 		std::array< hold_t, feature_count >       m_holds{ };
 		std::array< int, feature_count >          m_applied{ };  // what the client was given last
+		std::vector< plain_hold_t >               m_plain_holds;
 		condition_t                               m_possible{ only_in::every };
 		setting_id_t                              m_performance{ invalid_setting };
 		setting_id_t                              m_conditions_id{ invalid_setting };

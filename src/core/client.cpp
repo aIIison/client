@@ -202,6 +202,7 @@ namespace p2sr {
 		install_preflight( );
 		install_trigger_tools( );
 		install_about_page( );
+		m_feature_settings.rows_added( );
 	}
 
 	// a mod that fails is listed in p2sr_status and on the Mods page and

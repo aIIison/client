@@ -274,7 +274,7 @@ namespace p2sr::tests {
 			ok = ok && ( model.offers( ghost ) & row_offer::toggle_bind ) && model.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 1 && model.toggle( ghost ) &&
 			     client.value( feature_t::pb_ghost ) == 0;
 			ok = ok && !model.toggle( noclip ) && config.toggle( noclip );
-			ok = ok && model.offers( rate ) == row_offer::conditions && model.offers( plain ) == row_offer::toggle_bind && model.toggle( plain ) && config.toggle( plain ) &&
+			ok = ok && model.offers( rate ) == row_offer::conditions && model.offers( plain ) == ( row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds ) && model.toggle( plain ) && config.toggle( plain ) &&
 			     model.offers( config.find( "feature_newer_dxvk" ) ) == 0 && model.offers( config.find( FeatureSettings::conditions_setting ) ) == 0;
 
 			// the row shows its menu and where it acts.
@@ -287,6 +287,50 @@ namespace p2sr::tests {
 			}
 			rows.remove( );
 			return ok && tagged;
+		}
+
+		// a row that isn't a feature's (#620): its condition and holds change
+		// what the config returns, never the saved value the screen shows.
+		bool test_plain_rows( ) {
+			TempFolder folder{ "plain_rows" };
+			write_file( folder.file( "config.ini" ), "version = 2\nsettings.only_in = \"plain_switch=coop\"\nplain_switch = 1\n" );
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			SettingsModel   model( config );
+			model.set_row_state( &FeatureSettings::row_state, &rows );
+			model.set_row_menu( &FeatureSettings::row_menu, &rows );
+			rows.set_context( in_level( false, false, false, false, false ) );
+
+			// added after the context was known, as the features' settings are.
+			const auto plain = config.add( { "plain_switch", "client", "Interface", "A switch", "A setting that isn't a feature row.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+			const auto rate  = config.add( { "plain_rate", "client", "Interface", "A number", "A number that isn't a feature row.", setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } );
+			const auto keep  = config.add( { "demos_keep", "client", "Demos", "Demos to keep", "How many demos are kept.", setting_type_t::integer, 100.0, 0.0, 1000.0, nullptr } );
+			ok               = ok && config.toggle( plain );
+			rows.rows_added( );
+			char note[ 160 ]{ };
+			ok = ok && !config.toggle( plain ) && config.saved( plain ) == 1.0 && !FeatureSettings::row_state( &rows, plain, note, sizeof( note ) ) &&
+			     text_is( note, "Off here: it acts only in Coop" );
+
+			// a click there changes the saved value only.
+			ok = ok && model.toggle( plain ) && config.saved( plain ) == 0.0 && model.toggle( plain ) && config.saved( plain ) == 1.0 && !config.toggle( plain );
+
+			// a number is at its default where it doesn't act, and steps from its saved value.
+			ok = ok && config.set_integer( rate, 8 ) && rows.set_condition( rate, only_in::challenge_mode ) && config.integer( rate ) == 5 && model.step( rate, 1 ) &&
+			     config.saved( rate ) == 9.0 && config.integer( rate ) == 5 && !rows.hold( rate, hold_t::on );
+
+			// a hold wins over the condition until it is let go.
+			ok = ok && rows.hold( plain, hold_t::on ) && config.toggle( plain ) && rows.hold( plain, hold_t::none ) && !config.toggle( plain );
+			rows.set_context( in_level( true, true, false, true, false ) );
+			ok = ok && config.toggle( plain ) && config.integer( rate ) == 9 && rows.hold( plain, hold_t::off ) && !config.toggle( plain );
+			rows.release_holds( );
+			ok = ok && config.toggle( plain ) && !config.overridden( plain );
+
+			// the number of demos kept never reads as another: it would delete demos.
+			ok = ok && model.offers( keep ) == 0 && !rows.set_condition( keep, only_in::coop );
+			rows.remove( );
+			return ok;
 		}
 
 		// conditions are saved with the settings and come back at the next start.
@@ -428,6 +472,7 @@ namespace p2sr::tests {
 		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
 		    { "settings row hold binds", test_hold_binds },
 		    { "settings row toggle bind", test_toggle_bind },
+		    { "settings row plain rows", test_plain_rows },
 		    { "settings row conditions saved", test_conditions_saved },
 		    { "settings row menu", test_row_menu },
 		    { "settings row bind commands", test_bind_commands },
