@@ -191,6 +191,10 @@ them without hand-written rows.
   `key` / `text`, typed setters that reject a wrong type or an out-of-range value instead of
   clamping, `reset( id )`, and `add_listener` / `remove_listener` (function pointer plus
   context, called after a value changes).
+- A stand-in value (#620): `set_override( id, value )` makes a toggle, integer or decimal setting
+  read as another value until `clear_override( id )`, without changing the saved one, which
+  `saved( id )` reads and the setters, `reset` and `save` keep working on. `overridden( id )` says
+  whether there is one. Listeners are called when the value read changes.
 
 Every setting has one value, the same in every game mode; there are no setting profiles (#337).
 What differs by mode is the HUD, through per-mode HUD layouts (#336). A config file written

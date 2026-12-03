@@ -14,6 +14,12 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · Config can return a stand-in value
+**Decision:** the contract change in #620 is approved: `Config` gets `set_override`,
+`clear_override`, `overridden` and `saved` as proposed, append only.
+**Means:** `core/config.h` and its section of docs/contracts.md gain them, so a Settings row's
+condition or hold bind can act on any row without changing the saved value.
+
 ### 2026-12-03 · maintainer · UI, trigger editor, split and practice feedback
 **Decision:** after trying the client, the maintainer asked for these fixes and features:
 - **Triggers:** a split rule tied to a map trigger stays in the editor when that map entity is gone; crouch-fly splits need a live event and an editor control; switching Practice to Run always clears the overlay; clicking a trigger in the world selects its rule; the editor's spacing is tidied and the fired-input list moves into its own window.
