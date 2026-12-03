@@ -4,6 +4,7 @@
 #include "run_mode/run_mode.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace p2sr::cm {
@@ -107,6 +108,18 @@ namespace p2sr::cm {
 		else
 			std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds, golds == 1 ? "" : "s", input.m_split_count, plural );
 		display::format_time( input.m_sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
+
+		// each split with its possible time save; a gold one only marked as
+		// such when the attempt counts, as only then is it kept.
+		view.m_split_count = input.m_splits ? std::min( input.m_split_count, max_finish_splits ) : 0;
+		for( std::size_t index = 0; index < view.m_split_count; ++index ) {
+			const timer::live_split_t& live = input.m_splits[ index ];
+			finish_split_t&            row  = view.m_splits[ index ];
+			copy_text( row.m_name, live.m_split.m_name );
+			timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
+			display::format_time( timer::time_save( live.m_segment, live.m_gold ), row.m_save, sizeof( row.m_save ) );
+			row.m_gold = live.m_new_gold && counts && input.m_saved;
+		}
 
 		// what the boards know: their WR and the player's place before this run.
 		const board_entry_t board = input.m_board_known ? input.m_board : board_entry_t{ no_time, 0 };

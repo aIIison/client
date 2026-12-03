@@ -72,6 +72,23 @@ namespace p2sr::timer {
 	std::int32_t sum_of_best( const std::int32_t* best, std::size_t count ) noexcept;
 	std::int32_t sum_of_best( const split_t* golds, std::size_t count ) noexcept;
 
+	// LiveSplit's possible time save (#613): how much faster a segment could
+	// have been, its time minus the gold for it, never below 0 (a segment
+	// that sets a new gold has nothing left to save). no_time when either is
+	// missing.
+	inline std::int32_t time_save( std::int32_t segment, std::int32_t gold ) noexcept {
+		if( segment == no_time || segment < 0 || gold == no_time )
+			return no_time;
+
+		return segment > gold ? segment - gold : 0;
+	}
+
+	// the possible time save of a run's split named name (its splits
+	// cumulative, in route order) against the golds: the PB's for a split
+	// the attempt hasn't reached yet. no_time when the run or the golds
+	// don't have it.
+	std::int32_t time_save( const split_t* splits, std::size_t count, const split_t* golds, std::size_t gold_count, const char* name ) noexcept;
+
 	// ---- the PB --------------------------------------------------------------
 
 	// whether the player's board time is their PB rather than the client's
@@ -235,6 +252,12 @@ namespace p2sr::timer {
 		bool         m_new_gold;  // this segment beat it
 	};
 
+	// the sum of best with an attempt's new golds in it: the golds (best
+	// segments by split name), each one the attempt beat at its segment and
+	// a split without one added. an attempt that doesn't count never sets a
+	// gold, so pass none of its splits. no_time as sum_of_best.
+	std::int32_t sum_of_best( const split_t* golds, std::size_t gold_count, const live_split_t* splits, std::size_t split_count ) noexcept;
+
 	// the label of a compared board run: "AngerySnek (WR)", "Rex (#2)".
 	inline constexpr std::size_t max_compare_label{ 96 };
 
@@ -377,6 +400,16 @@ namespace p2sr::timer {
 		// sum of best for the current chamber, golds updated by this attempt
 		// while it counts.
 		std::int32_t chamber_sum_of_best( ) const noexcept;
+
+		// the chamber's golds (best segments by split name, route order) as
+		// they were before this attempt; its new golds are in splits( ).
+		const split_t* golds( ) const noexcept {
+			return m_golds.data( );
+		}
+
+		std::size_t gold_count( ) const noexcept {
+			return m_gold_count;
+		}
 
 		// what the splits are measured against (build_comparison): loaded
 		// at the start of each attempt and when the setting changes, never

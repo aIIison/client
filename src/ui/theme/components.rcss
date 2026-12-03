@@ -1116,6 +1116,42 @@
 	color: #F2C14E;
 }
 
+/* the possible time save (#613): how much the segment could still lose to
+   its gold. a value, so it changes at once like the delta. */
+.split-save {
+	width: 44dp;
+	text-align: right;
+	font-family: "JetBrains Mono";
+	font-weight: 500;
+	font-size: 12dp;
+	color: #868C96;
+}
+
+.split-save.gold {
+	color: #F2C14E;
+}
+
+/* a split that just set a gold (#613): the row lights up gold for a moment
+   and fades back, once, when the class comes; a still row costs nothing.
+   The model drops the class after the animation, so the next gold plays it
+   again. */
+@keyframes gold-flash {
+	0% {
+		background-color: #F2C14E00;
+	}
+	10% {
+		background-color: #F2C14E38;
+	}
+	100% {
+		background-color: #F2C14E00;
+	}
+}
+
+.split.gold-flash {
+	border-radius: 6dp;
+	animation: 1.2s quadratic-out gold-flash;
+}
+
 .split.current .split-name {
 	color: #ECEDEF;
 	font-weight: 600;

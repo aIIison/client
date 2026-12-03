@@ -75,6 +75,29 @@ namespace p2sr::tests {
 			       timer::sum_of_best( chapter, 3 ) == 2760 && timer::sum_of_best( missing, 2 ) == no_time && timer::sum_of_best( golds, 0 ) == no_time;
 		}
 
+		// the possible time save and the sum of best with an attempt's new
+		// golds (#613), with and without history.
+		bool test_time_save( ) {
+			const split_t pb[]{ { "a", 300 }, { "b", 650 }, { "c", no_time } };
+			const split_t golds[]{ { "a", 280 }, { "b", 300 } };
+			const bool    single = timer::time_save( 350, 300 ) == 50 && timer::time_save( 250, 300 ) == 0 && timer::time_save( 300, 300 ) == 0 && timer::time_save( no_time, 300 ) == no_time &&
+			                    timer::time_save( 300, no_time ) == no_time && timer::time_save( -5, 300 ) == no_time;
+			const bool route = timer::time_save( pb, 3, golds, 2, "a" ) == 20 && timer::time_save( pb, 3, golds, 2, "b" ) == 50 && timer::time_save( pb, 3, golds, 2, "c" ) == no_time &&
+			                   timer::time_save( pb, 3, golds, 2, "z" ) == no_time && timer::time_save( pb, 3, nullptr, 0, "a" ) == no_time && timer::time_save( nullptr, 0, golds, 2, "a" ) == no_time;
+
+			// an attempt: a 290 (not a gold), b 290 (a gold), c 400 (no gold yet).
+			timer::live_split_t live[ 3 ]{ { { "a", 290 }, 290, no_time, 280, false }, { { "b", 580 }, 290, no_time, 300, true }, { { "c", 980 }, 400, no_time, no_time, true } };
+			const bool          folded = timer::sum_of_best( golds, 2, live, 0 ) == 580 && timer::sum_of_best( golds, 2, live, 2 ) == 570 && timer::sum_of_best( golds, 2, live, 3 ) == 970;
+
+			// no history: the first attempt's segments are the sum of best, and
+			// nothing is there to save yet.
+			timer::live_split_t first[ 2 ]{ { { "a", 300 }, 300, no_time, no_time, true }, { { "b", 650 }, 350, no_time, no_time, true } };
+			const bool          fresh = timer::sum_of_best( nullptr, 0, first, 2 ) == 650 && timer::sum_of_best( nullptr, 0, first, 0 ) == no_time &&
+			                   timer::sum_of_best( nullptr, 0, nullptr, 0 ) == no_time && timer::time_save( first[ 0 ].m_segment, first[ 0 ].m_gold ) == no_time;
+
+			return single && route && folded && fresh;
+		}
+
 		// drives a Timer with synthetic engine events the way the engine bridge will.
 		struct rig_t {
 			Events        m_events;
@@ -169,6 +192,58 @@ namespace p2sr::tests {
 			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a2_column_blocker", timer::cm_category, golds, max_store_splits );
 			return rig.m_store.chamber( "sp_a2_column_blocker", timer::cm_category, stats ) && stats.m_attempts == 2 && stats.m_finished == 1 && stats.m_pb_ticks == 900 &&
 			       gold_count == 2 && timer::find_split( golds, gold_count, "a" )->m_ticks == 250 && timer::sum_of_best( golds, gold_count ) == 550;
+		}
+
+		// the chamber's sum of best and each split's time save live (#613):
+		// a first attempt with no history, one that doesn't count (its golds
+		// never are), and one that sets a gold, which is stored.
+		bool test_timer_sum_of_best( ) {
+			TempFolder folder{ "timer" };
+			rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+			rig.load( "sp_a1_intro3" );
+
+			// no history: no sum of best until a split, then the splits are it.
+			rig.start( 1000 );
+			const bool empty = rig.m_timer.chamber_sum_of_best( ) == no_time && rig.m_timer.gold_count( ) == 0;
+			rig.m_timer.split( "a", 1300 );
+			rig.m_timer.split( "b", 1650 );
+			const timer::live_split_t* splits = rig.m_timer.splits( );
+			const bool                 first  = rig.m_timer.chamber_sum_of_best( ) == 650 && splits[ 1 ].m_new_gold && timer::time_save( splits[ 1 ].m_segment, splits[ 1 ].m_gold ) == no_time;
+			rig.stop( 1900, 900, true );
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			// cheats on: a faster a is marked, but sets no gold.
+			rig.m_not_legal = 1;
+			rig.start( 3000 );
+			rig.m_timer.split( "a", 3200 );
+			const bool cheated = rig.m_timer.gold_count( ) == 2 && splits[ 0 ].m_new_gold && rig.m_timer.chamber_sum_of_best( ) == 650;
+			rig.stop( 3900, 900, true );
+			rig.m_not_legal = 0;
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			// a counts again at 2.50 (a gold, nothing to save), b 4.00 against
+			// its 3.50: 0.50 to save, and the sum of best is 6.00.
+			rig.start( 5000 );
+			rig.m_timer.split( "a", 5250 );
+			rig.m_timer.split( "b", 5650 );
+			const bool second = splits[ 0 ].m_new_gold && timer::time_save( splits[ 0 ].m_segment, splits[ 0 ].m_gold ) == 0 && !splits[ 1 ].m_new_gold &&
+			                    timer::time_save( splits[ 1 ].m_segment, splits[ 1 ].m_gold ) == 50 && rig.m_timer.chamber_sum_of_best( ) == 600 &&
+			                    timer::time_save( rig.m_timer.pb_splits( ), rig.m_timer.pb_split_count( ), rig.m_timer.golds( ), rig.m_timer.gold_count( ), "b" ) == 0;
+			rig.stop( 5900, 900, true );
+			if( !rig.flush( folder.path( ) ) )
+				return false;
+
+			split_t           golds[ max_store_splits ]{ };
+			const std::size_t gold_count = rig.m_store.gold_splits( "sp_a1_intro3", timer::cm_category, golds, max_store_splits );
+			const bool        stored     = gold_count == 2 && golds[ 0 ].m_ticks == 250 && golds[ 1 ].m_ticks == 350 && timer::sum_of_best( golds, gold_count ) == 600;
+			if( !( empty && first && cheated && second && stored ) )
+				std::printf( "  empty=%d first=%d cheated=%d second=%d stored=%d\n", empty, first, cheated, second, stored );
+
+			return empty && first && cheated && second && stored;
 		}
 
 		// unfinished stops, a start without a stop, leaving the level, and
@@ -937,6 +1012,8 @@ namespace p2sr::tests {
 		    { "timer format", test_format },
 		    { "ticks to centiseconds", test_ticks_to_centiseconds },
 		    { "timer comparisons", test_comparisons },
+		    { "timer time save", test_time_save },
+		    { "timer sum of best", test_timer_sum_of_best },
 		    { "timer run", test_timer_run },
 		    { "timer endings", test_timer_endings },
 		    { "timer legality", test_timer_legality },
