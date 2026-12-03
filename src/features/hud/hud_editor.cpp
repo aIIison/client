@@ -139,7 +139,8 @@ namespace p2sr::hud {
 		             ui.bind_text( m_model, "selected_label", m_selected_label, sizeof( m_selected_label ) ) &&
 		             ui.bind_text( m_model, "selected_detail", m_selected_detail, sizeof( m_selected_detail ) ) &&
 		             ui.bind_list( m_model, "picker_rows", picker_fields, sizeof( picker_fields ) / sizeof( picker_fields[ 0 ] ), m_picker.rows( ), sizeof( picker_row_t ), m_picker.row_count( ) ) &&
-		             ui.bind_toggle( m_model, "picker_shown", &m_picker_shown ) && ui.bind_toggle( m_model, "picker_scrolls", &m_picker_scrolls ) &&
+		             ui.bind_toggle( m_model, "picker_shown", &m_picker_shown ) && ui.bind_toggle( m_model, "picker_all", &m_picker_all ) &&
+		             ui.bind_toggle( m_model, "picker_scrolls", &m_picker_scrolls ) &&
 		             ui.bind_toggle( m_model, "picker_empty", &m_picker_empty ) && ui.bind_decimal( m_model, "picker_thumb_top", &m_picker_thumb_top ) &&
 		             ui.bind_decimal( m_model, "picker_thumb_size", &m_picker_thumb_size ) && ui.bind_text( m_model, "picker_query", m_picker_query, sizeof( m_picker_query ) ) &&
 		             ui.bind_text( m_model, "picker_total", m_picker_total, sizeof( m_picker_total ) );
@@ -184,12 +185,22 @@ namespace p2sr::hud {
 		event( "picker_search", []( void* context, const char* const* arguments, std::size_t count ) {
 			static_cast< HudEditor* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
 		} );
-		// picker_toggle(element): an element row's switch.
+		// picker_toggle(element): an element row's switch, in the edited
+		// layout or, with "All layouts" on, in every layout.
 		event( "picker_toggle", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto*        editor = static_cast< HudEditor* >( context );
 			std::int32_t element{ };
-			if( argument_number( arguments, count, element ) && element >= 0 )
-				editor->set_shown( static_cast< std::size_t >( element ), !editor->registry( ).visible( static_cast< std::size_t >( element ) ) );
+			if( argument_number( arguments, count, element ) && element >= 0 ) {
+				const auto index = static_cast< std::size_t >( element );
+				const bool shown = !editor->registry( ).visible( index );
+				if( editor->m_picker_all )
+					editor->set_shown_all( index, shown );
+				else
+					editor->set_shown( index, shown );
+			}
+		} );
+		event( "picker_all_toggle", []( void* context, const char* const*, std::size_t ) {
+			static_cast< HudEditor* >( context )->picker_all_toggle( );
 		} );
 		// picker_scroll(wheel): the wheel's notches, down positive; two rows each.
 		event( "picker_scroll", []( void* context, const char* const* arguments, std::size_t count ) {
@@ -201,6 +212,9 @@ namespace p2sr::hud {
 		} );
 		event( "reset", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->reset_selected( );
+		} );
+		event( "apply_all", []( void* context, const char* const*, std::size_t ) {
+			static_cast< HudEditor* >( context )->apply_all( );
 		} );
 		event( "reset_all", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->reset_all( );
@@ -647,6 +661,70 @@ namespace p2sr::hud {
 	void HudEditor::remove_selected( ) {
 		if( m_selected >= 0 )
 			set_shown( static_cast< std::size_t >( m_selected ), false );
+	}
+
+	bool HudEditor::apply_all( ) {
+		if( !m_open || m_dragging || m_selected < 0 || static_cast< std::size_t >( m_selected ) >= registry( ).count( ) )
+			return false;
+
+		HudRegistry&          elements      = registry( );
+		const auto            index         = static_cast< std::size_t >( m_selected );
+		const layout_id_t     from          = layout( );
+		const placement_t     place         = elements.placement( index, from );
+		const option_values_t values        = elements.values( index, from );
+		const bool            practice_only = elements.element( index )->m_practice_only;
+		for( std::size_t layout = 0; layout < layout_count; ++layout ) {
+			if( layout == static_cast< std::size_t >( from ) )
+				continue;
+
+			placement_t target = place;
+			if( practice_only && layout != static_cast< std::size_t >( layout_id_t::practice ) )
+				target.m_visible = false;
+			elements.set_placement( index, static_cast< layout_id_t >( layout ), target );
+			elements.set_values( index, static_cast< layout_id_t >( layout ), values );
+		}
+
+		show_element( index );
+		sync_picker( );
+		refresh( );
+		describe( );
+		publish( );
+		if( m_sources.m_ui )
+			m_sources.m_ui->toast( "Applied to all three layouts", toast_t::success );
+		return true;
+	}
+
+	bool HudEditor::set_shown_all( std::size_t index, bool shown ) {
+		if( !m_open || m_dragging || index >= registry( ).count( ) )
+			return false;
+
+		HudRegistry&          elements      = registry( );
+		const layout_id_t     from          = layout( );
+		const placement_t     source        = elements.placement( index, from );
+		const option_values_t values        = elements.values( index, from );
+		const bool            practice_only = elements.element( index )->m_practice_only;
+		for( std::size_t layout = 0; layout < layout_count; ++layout ) {
+			placement_t target = elements.placement( index, static_cast< layout_id_t >( layout ) );
+			if( shown ) {
+				target           = source;
+				target.m_visible = !practice_only || layout == static_cast< std::size_t >( layout_id_t::practice );
+				elements.set_values( index, static_cast< layout_id_t >( layout ), values );
+			} else
+				target.m_visible = false;
+			elements.set_placement( index, static_cast< layout_id_t >( layout ), target );
+		}
+
+		show_element( index );
+		m_picker.set_on( index, shown );
+		describe_picker( );
+		refresh( );
+		if( shown )
+			select( static_cast< std::int32_t >( index ) );
+		else if( m_selected == static_cast< std::int32_t >( index ) )
+			select( -1 );
+		describe( );
+		publish( );
+		return true;
 	}
 
 	void HudEditor::describe_options( ) {

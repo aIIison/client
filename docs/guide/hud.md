@@ -78,6 +78,7 @@ The bar (at the top; it moves to the bottom when an element sits in its way) has
 | The selected element's name and position | Shows where it is |
 | Arrow keys (**Nudge**) | Move the selected element one pixel, ten with Shift |
 | **Reset** | Puts the selected element back to its default place and options |
+| **All layouts** | Copies the selected element's place, visibility and options into the other two layouts |
 | **Remove** (**Delete**) | Hides the selected element in this layout. Bring it back with **Add element** |
 | **Add element** | Opens the element picker (see below) |
 | **Reset layout** | Puts every element of this layout back |
@@ -96,8 +97,8 @@ Hold **Alt** while dragging to move freely without snapping. **Tab** selects the
 then each mod's under its name, with how many of them are on. Type in the search box to find an
 element by its name or its mod's; scroll the list with the mouse wheel. The switch beside an
 element shows or hides it in the layout you are editing: one you turn on appears where it was
-last placed (its default place the first time) and is selected, ready to drag. **Escape** closes
-the picker.
+last placed (its default place the first time) and is selected, ready to drag. The picker's **All
+layouts** switch makes every row apply to all three layouts instead. **Escape** closes the picker.
 
 ### Sharing a layout
 
