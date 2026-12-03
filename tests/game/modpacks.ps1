@@ -26,7 +26,9 @@
 param(
     [string]$Build = '',
     [string]$Game = '',
-    [switch]$Watch
+    [switch]$Watch,
+    [switch]$Players,
+    [switch]$Vpk
 )
 
 $ErrorActionPreference = 'Stop'
@@ -166,6 +168,184 @@ function Get-GameFiles {
     $files = @{}
     Get-ChildItem -LiteralPath $Game -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object { $files[$_.FullName] = $_.LastWriteTimeUtc.Ticks }
     return $files
+}
+
+# one hidden run of a cfg written into the run's own data folder; OnLines gets
+# the game's console lines while it runs (the wrapper's writes). The console
+# log the run kept, and whether it passed.
+function Invoke-CaseRun([string]$Data, [string]$Name, [string]$Cfg, [scriptblock]$OnLines = $null) {
+    $script = Join-Path $Data "$Name.cfg"
+    Set-Content -LiteralPath $script -Encoding ascii -Value $Cfg
+    $since = Get-Date
+    $arguments = @{ Script = $script; DataFolder = $Data; TimeoutSeconds = 600 }
+    if ($Build) { $arguments.Build = $Build }
+    if ($Game) { $arguments.Game = $Game }
+    $job = Start-Job -ScriptBlock { param($script, $arguments) & $script @arguments 6>&1 | ForEach-Object { "$_" } } -ArgumentList (Join-Path $repo 'scripts/game_test.ps1'), $arguments
+    try {
+        while ($OnLines -and $job.State -eq 'Running') {
+            $console = Get-ChildItem -Path (Join-Path ([IO.Path]::GetTempPath()) 'p2sr-test/*/portal2/console.log') -ErrorAction SilentlyContinue |
+                Where-Object { $_.LastWriteTime -ge $since } | Sort-Object LastWriteTime | Select-Object -Last 1
+            if ($console) { try { & $OnLines @([IO.File]::ReadAllLines($console.FullName) | ForEach-Object { $_.Trim() }) } catch { } }
+            Start-Sleep -Milliseconds 100
+        }
+    } finally { Wait-Job $job | Out-Null }
+    $output = Receive-Job $job
+    $output | ForEach-Object { Write-Host $_ }
+    $log = Join-Path $Data 'logs/console.log'
+    $lines = if (Test-Path -LiteralPath $log) { @(Get-Content -LiteralPath $log | ForEach-Object { $_.Trim() }) } else { @() }
+    return @{ Passed = ($output | Select-Object -Last 1) -eq 'PASS'; Lines = $lines }
+}
+
+# p2sr_modpacks' state lines after a marker, and the level loads between two.
+function Get-MarkerState([string[]]$Lines, [string]$Marker) {
+    $at = [array]::IndexOf($Lines, $Marker)
+    if ($at -lt 0) { return '' }
+    # the engine's own errors (a model's checksum while the models reload) may come first
+    $state = $Lines[($at + 1)..([Math]::Min($at + 40, $Lines.Count - 1))] | Where-Object { $_ -notmatch '^(Error |CModelRenderSystem::)' }
+    return (@($state)[0..2] -join ' | ')
+}
+function Get-MarkerLoads([string[]]$Lines, [string]$From, [string]$To) {
+    $start = [array]::IndexOf($Lines, $From)
+    $end = [array]::IndexOf($Lines, $To)
+    if ($start -lt 0 -or $end -le $start) { return -1 }
+    return @($Lines[$start..$end] | Where-Object { $_ -match '^\[p2sr\] event map_loaded ' }).Count
+}
+# the mean colour distance of two captures in the patch where a prop spawns
+# (under the crosshair, as Get-PropChange looks).
+function Get-MiddleDifference([string]$First, [string]$Second) {
+    Add-Type -AssemblyName System.Drawing
+    $left = [Drawing.Bitmap]::new($First)
+    $right = [Drawing.Bitmap]::new($Second)
+    try {
+        $sum = 0; $count = 0
+        for ($y = [int]($left.Height * 0.35); $y -lt [int]($left.Height * 0.6); $y += 2) {
+            for ($x = [int]($left.Width * 0.42); $x -lt [int]($left.Width * 0.58); $x += 2) {
+                $a = $left.GetPixel($x, $y); $b = $right.GetPixel($x, $y)
+                $sum += [Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B); ++$count
+            }
+        }
+        return $sum / [Math]::Max($count, 1)
+    } finally { $left.Dispose(); $right.Dispose() }
+}
+function Write-Checks($Checks) {
+    $failed = $false
+    foreach ($check in $Checks.GetEnumerator()) {
+        Write-Host ('{0}: {1}' -f ($(if ($check.Value) { 'ok' } else { 'FAIL' })), $check.Key)
+        $failed = $failed -or -not $check.Value
+    }
+    return -not $failed
+}
+
+# -Players (#606): a modpack that replaces the player models (Chell by the
+# ball bot, the bots by each other: other bones, other sequences) goes on and
+# off in a running single player map, with a prop of the ball bot in view, and in the coop
+# hub. Each model change applies as the level shuts down for the restart, so
+# nothing draws with what an entity took from the old model; the game runs on
+# and shows the stock models again.
+if ($Players) {
+    $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-modpacks-players-' + [guid]::NewGuid().ToString('N'))
+    $pack = Join-Path $data 'modpacks/players'
+    $parts = @('mdl', 'vvd', 'vtx', 'dx90.vtx')
+    $wanted = @($parts | ForEach-Object { "models/player/ballbot/ballbot.$_"; "models/player/eggbot/eggbot.$_" }) + @('materials/models/player/coop_bots/eggbot_shell.vmt')
+    $stock = Read-GameVpkFiles $wanted
+    $replace = @{ 'chell/player' = 'ballbot/ballbot'; 'ballbot/ballbot' = 'eggbot/eggbot'; 'eggbot/eggbot' = 'ballbot/ballbot' }
+    foreach ($model in $replace.Keys) {
+        foreach ($part in $parts) {
+            $target = Join-Path $pack "models/player/$model.$part"
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            [IO.File]::WriteAllBytes($target, $stock["models/player/$($replace[$model]).$part"])
+        }
+    }
+    $vmt = Join-Path $pack 'materials/models/player/coop_bots/ballbot_shell.vmt'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $vmt) | Out-Null
+    [IO.File]::WriteAllBytes($vmt, $stock['materials/models/player/coop_bots/eggbot_shell.vmt'])
+
+    $cfg = @"
+p2sr_wait 60
+developer 1
+p2sr_debug_events 1
+p2sr_mode practice
+p2sr_feature modpacks
+map sp_a1_intro4
+p2sr_wait_event map_loaded 120
+p2sr_wait_event level_start 60
+sv_cheats 1
+p2sr_wait 120
+prop_dynamic_create player/ballbot/ballbot
+p2sr_wait 60
+p2sr_test_capture players_stock
+p2sr_wait 30
+echo [players] sp on
+p2sr_modpacks_enable players 1
+p2sr_wait_event level_start 120
+sv_cheats 1
+p2sr_wait 120
+prop_dynamic_create player/ballbot/ballbot
+p2sr_wait 60
+echo [players] sp on done
+p2sr_modpacks
+p2sr_test_capture players_on
+p2sr_wait 30
+echo [players] sp off
+p2sr_modpacks_page
+p2sr_wait 30
+p2sr_ui_probe modpacks "toggle(pack.index)"
+p2sr_wait_event level_start 120
+p2sr_ui_probe modpacks "close()"
+sv_cheats 1
+p2sr_wait 120
+prop_dynamic_create player/ballbot/ballbot
+p2sr_wait 60
+echo [players] sp off done
+p2sr_modpacks
+p2sr_test_capture players_off
+p2sr_wait 30
+disconnect
+p2sr_wait 120
+ss_map mp_coop_lobby_3
+p2sr_wait_event map_loaded 120
+p2sr_wait_event level_start 60
+p2sr_wait 180
+echo [players] hub on
+p2sr_modpacks_enable players 1
+p2sr_wait_event level_start 120
+p2sr_wait 180
+echo [players] hub on done
+p2sr_modpacks
+p2sr_test_capture players_hub_on
+echo [players] hub off
+p2sr_modpacks_enable players 0
+p2sr_wait_event level_start 120
+p2sr_wait 180
+echo [players] hub off done
+p2sr_modpacks
+p2sr_test_capture players_hub_off
+p2sr_wait 30
+p2sr_pass
+"@
+    $run = Invoke-CaseRun $data 'modpacks_players' $cfg
+    $lines = $run.Lines
+    $checks = [ordered]@{}
+    foreach ($step in 'sp on', 'sp off', 'hub on', 'hub off') {
+        $state = Get-MarkerState $lines "[players] $step done"
+        Write-Host "$step`: $state"
+        $mounted = if ($step -like '*on') { '1 mounted' } else { '0 mounted' }
+        $checks["$step`: the models changed as the level shut down for its one restart"] = $state -match $mounted -and $state -match 'Reloaded every loaded model: 12 model files changed\.' -and
+            $state -match 'Restarted the level so every change shows\.' -and (Get-MarkerLoads $lines "[players] $step" "[players] $step done") -eq 1
+        # the models changed between the level's end and the next map's load.
+        $from = [array]::IndexOf($lines, "[players] $step")
+        $end = @($lines[$from..($lines.Count - 1)] | Select-String -Pattern '^\[p2sr\] event level_end ' | Select-Object -First 1)
+        $checks["$step`: the level ended before the next load"] = $end.Count -eq 1
+    }
+    $captures = Join-Path $data 'logs'
+    $onDifference = Get-MiddleDifference (Join-Path $captures 'players_stock.bmp') (Join-Path $captures 'players_on.bmp')
+    $offDifference = Get-MiddleDifference (Join-Path $captures 'players_stock.bmp') (Join-Path $captures 'players_off.bmp')
+    Write-Host ('the ball bot prop against the stock one: {0:N1} with the modpack, {1:N1} after it went off' -f $onDifference, $offDifference)
+    $checks['sp: the ball bot is the stock one again after the modpack went off'] = $offDifference -lt $onDifference / 2
+    $checks['the game ran on to the end (no crash)'] = $run.Passed
+    Write-Host "captures in $captures (players_stock, _on, _off, _hub_on, _hub_off .bmp)"
+    if (Write-Checks $checks) { exit 0 }
+    exit 1
 }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-modpacks-' + [guid]::NewGuid().ToString('N'))
