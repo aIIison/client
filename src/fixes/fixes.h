@@ -29,7 +29,6 @@
 #include "steam_logon.h"
 #include "stock_cm_timer.h"
 #include "ugc_download_guard.h"
-#include "vgui_screen_cache.h"
 #include "vgui_screen_shadow_skip.h"
 #include "viewmodel_restore.h"
 #include "viewmodel_shadow.h"
@@ -206,7 +205,6 @@ namespace p2sr {
 		XInputThrottle       m_xinput_throttle;
 		OcclusionSkip        m_occlusion_skip;
 		VguiScreenShadowSkip m_vgui_screen_shadow_skip;
-		VguiScreenCache      m_vgui_screen_cache;
 		QueuedFrames         m_queued_frames;
 		ShadowDepthReuse     m_shadow_depth_reuse;
 		PartnerView          m_partner_view;

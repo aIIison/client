@@ -1259,7 +1259,7 @@ namespace p2sr::tests {
 			                                         "performance fixes: no signatures for this OS yet" };
 			const char*                      fov         = settings::feature_reason( feature_t::hold_fov, errors );
 			const char*                      hud         = settings::feature_reason( feature_t::hud, errors );
-			const char*                      performance = settings::feature_reason( feature_t::shadow_cull, errors );
+			const char*                      performance = settings::feature_reason( feature_t::shadow_cache, errors );
 			return fov && std::strcmp( fov, "the reset wasn't found" ) == 0 && hud && std::strcmp( hud, "the UI can't draw" ) == 0 && performance &&
 			       std::strcmp( performance, "no signatures for this OS yet" ) == 0 && !settings::feature_reason( feature_t::pb_ghost, errors ) &&
 			       !settings::feature_reason( feature_t::count, errors );
@@ -1361,9 +1361,9 @@ namespace p2sr::tests {
 			ok     = ok && noclip && !noclip->m_locked && !noclip->m_note[ 0 ] && model.toggle( config.find( "feature_noclip" ) );
 
 			// a fix not approved for runs yet: a note, not locked.
-			model.set_query( "Skip unseen shadow depth maps" );
-			const settings::row_t* cull = settings_row( model, "Skip unseen shadow depth maps" );
-			ok                          = ok && cull && !cull->m_locked && std::strncmp( cull->m_note, "Not approved for runs", 21 ) == 0;
+			model.set_query( "Shadow receiver cache" );
+			const settings::row_t* cache = settings_row( model, "Shadow receiver cache" );
+			ok                           = ok && cache && !cache->m_locked && std::strncmp( cache->m_note, "Not approved for runs", 21 ) == 0;
 
 			// a locked row can't be reset either.
 			ok = ok && !model.reset( config.find( "feature_auto_demos" ) );
@@ -1375,8 +1375,8 @@ namespace p2sr::tests {
 			model.set_query( "All performance fixes" );
 			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
 			ok                             = ok && all != invalid_setting && all_row && !all_row->m_locked && config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
-			     client.values[ rate_at ] == 0 && config.integer( rate ) == 0 && !config.toggle( config.find( "feature_shadow_cull" ) );
-			ok = ok && rows.set( feature_t::shadow_cull, 1 ) && config.toggle( all ) && rows.set( feature_t::shadow_cull, 0 ) && !config.toggle( all ) && model.toggle( all ) && config.toggle( all ) &&
+			     client.values[ rate_at ] == 0 && config.integer( rate ) == 0 && !config.toggle( config.find( "feature_shadow_cache" ) );
+			ok = ok && rows.set( feature_t::shadow_cache, 1 ) && config.toggle( all ) && rows.set( feature_t::shadow_cache, 0 ) && !config.toggle( all ) && model.toggle( all ) && config.toggle( all ) &&
 			     client.values[ rate_at ] == 120 && config.integer( rate ) == 120;
 
 			// a rate up to 1000 steps by 50 on a grid and takes a typed value.

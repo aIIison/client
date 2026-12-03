@@ -383,28 +383,6 @@ showed up as flicker in co-op:
 **Result.** Split-screen lobby: 430 → 470 FPS. Single-view online co-op does
 not render a second view, so it gains only with `+remote_view` held.
 
-### Exact shadow-depth culling (`shadow_cull`)
-
-**Problem.** Portal 2 selects the shadow-depth lights for a view by
-comparing the axis-aligned box around each light's frustum with the camera
-frustum. A long rotated light can pass that test without its volume touching
-the view, which costs a complete extra depth render.
-
-**Change.** After the stock selection, the hook in the depth-list builder
-(client `0x100f1650`) runs a separating-axis test between the light's finite
-frustum and the view frustum. It drops a light only when the separation is
-more than 0.25 units, keeps singular and uncertain cases, and clears a culled
-light's depth slot exactly as the stock selector does.
-
-**Caveat.** Only the main view of each player builds a depth list. Portal,
-monitor, and reflection views reuse those maps, so a light visible only
-through a portal can lose its shadow while this is on.
-
-**Result.** In the lobby it culled no light and measured +0.6% (within noise).
-It is on by default so every optimization is active; switch off *Skip unseen
-shadow depth maps* (Settings → Performance) if a shadow seen through a portal
-ever disappears.
-
 ### Partner view cap (`partner_view_fps`)
 
 **Problem.** Holding `+remote_view` in co-op makes `CViewRender::Render`
@@ -479,43 +457,6 @@ accept 0 or 30 to 1000, so in Run mode a value from 1 to 29 counts as 0: the
 row is off, the depth maps render every frame, and the badge and the demo's
 stamp say off (`m_run_minimum` in `core/feature_table.h`). Practice mode
 allows every value.
-
-### Cached in-world screens (`vgui_screen_fps`, opt-in)
-
-**Problem.** Every in-world VGUI screen (`C_VGuiScreen`: the lobby's score
-boards and the chamber signs) is painted every frame, for every view, through
-`CMatSystemSurface::DrawPanelIn3DSpace`: the panel tree is laid out and
-painted straight into the world through a 3D transform (`StartDrawing3D`;
-`Begin3DPaint` is a no-op while that mode's flag is set). Not drawing the
-screens at all measured +13% in the split-screen lobby (both views), most of
-it the panel paint and its font-glyph cache lookups.
-
-**Change.** `DrawPanelIn3DSpace` is replaced for the calls that come from
-`C_VGuiScreen::DrawModel`. Each screen gets a rectangle in a private
-2048 × 2048 render target (`_rt_p2boost_vgui` in p2boost, allocated at load with
-the material system's allocation flag raised for that one call, downloaded
-at once, and without a depth buffer, because the engine's shared one is
-smaller than the atlas) and is repainted there at most N times per second:
-push the rectangle as the target, clear it, `Repaint` and `PaintTraverse`
-the panel, pop. Every frame the quad is drawn with a material over the
-atlas (p2boost writes `materials/p2boost/vgui_atlas.vmt` into the game folder; the client never does, see below), sampling
-the screen's rectangle with a half-texel inset, inside the same
-render-context sequence the engine uses (solve traverse, depth override).
-A rectangle stays with its panel while the panel's pixel size is unchanged;
-stale rectangles are evicted after a second when the atlas fills, and a
-level change forgets all of them.
-
-**Visual effect.** A screen's content updates at N FPS instead of your frame
-rate. Opaque screens (signs, text boards) are pixel-identical. Screen art
-that the panel draws additively or translucently is composited onto a black
-atlas and then drawn opaque, so it no longer blends with the wall behind:
-the lobby boards' glowing player figures come out yellow and cyan instead of
-orange and blue. A translucent atlas does not help, because the panel paint
-leaves no usable alpha behind. Until the blend states are captured too, the
-fix is opt-in: `p2sr_feature vgui_screen_fps 60` (unavailable in the client for now, see below).
-
-**Result.** Split-screen lobby, 4 × 8 s alternating: 0 = 740–770, 60 =
-800–825 FPS.
 
 ### Two frames in flight on the render thread (`frame_queue_depth`)
 
@@ -726,6 +667,27 @@ p2boost's `research/report.md`.
   (three uninitialized bytes after the bool at `CViewSetup+0x34`); with a
   one-byte compare the lights are stable and the cap gains about 8%. It is
   on by default at 120; moving casters' shadows lag by up to 1/N s.
+- **Exact shadow-depth culling** (p2boost's `shadow_cull`, removed in
+  #580). After the stock selection of shadow-depth lights, a separating-axis
+  test between each light's frustum and the view frustum dropped lights whose
+  volume missed the view. Only each player's main view builds a depth list;
+  portal, monitor and reflection views reuse those maps, so a light seen only
+  through a portal could lose its shadow. p2boost measured +0.6% in the lobby,
+  within noise; the client's hidden test culled no light at all in the
+  split-screen hub or in `sp_a1_intro3` (docs/verification.md). The
+  verifiers would have allowed it only in practice, and the client keeps no
+  practice-only performance fix, so it was removed.
+- **Cached in-world screens** (p2boost's `vgui_screen_fps`, removed in #580).
+  Each in-world VGUI screen (`C_VGuiScreen`: the lobby boards, chamber signs)
+  was painted into a private render-target atlas at most N times a second and
+  drawn from it in between: +8% in the split-screen lobby at 60 (740–770 to
+  800–825 FPS). It changes what is drawn: screen content updates at N FPS,
+  and art the panel draws additively or translucently loses its blend, so the
+  lobby boards' orange and blue figures came out yellow and cyan. It also
+  needs an atlas material that p2boost writes into the game folder, which the
+  client never does, so it was never available in the client. The verifiers
+  asked for it to be practice only; the client keeps no practice-only
+  performance fix, so it was removed with its surface signatures.
 - **Main-thread kernel time** in ETW profiles (~6–8%) is largely ETW's own
   user-stack walking (`RtlpWalkFrameChain`, `RtlpLookupFunctionEntryForStackWalks`)
   plus GPU-driver work, not something the game does.
@@ -777,7 +739,7 @@ save 1–2%.
   `load_progress.*`: the load rows (#146); `load_uncap.*`: `load_uncap` (#355).
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
-  `projected_shadow_cache` `shadow_cache` and `shadow_cull`,
+  `projected_shadow_cache` `shadow_cache`,
   `shadow_depth_reuse` `shadow_depth_reuse` and `shadow_depth_fps`).
 - `src/core/frame_metrics.*`, `qpc.h`: the frame trace and the clock; `src/fixes/frame_target.h`: the frame
   target.
@@ -785,7 +747,7 @@ save 1–2%.
   `signatures_linux.cpp`: every signature, offset and slot.
 - `src/fixes/` helpers p2boost kept elsewhere: engine layouts
   (`client_shadow.h`, `client_view.h`, `material_buckets.h`,
-  `material_system.h`, `surface_drawing.h`, `view_render.h`), timing and math
+  `material_system.h`, `view_render.h`), timing and math
   (`math_types.h`, `projected_frustum.*`). Only the fixes use them. The D3D9
   helpers (`d3d9_util.h`) and `display_hooks.h` are in `src/platform/`, which
   shares them with the display adjustments (#497).

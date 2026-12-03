@@ -40,14 +40,7 @@ namespace p2sr {
 		}
 	};
 
-	// preserve the row-major 4x4 matrix copied from Portal 2's shadow entry.
-	struct matrix4x4_t {
-		float m_values[ 4 ][ 4 ]{ };
-	};
-
 	static_assert( sizeof( vec3_t ) == sizeof( float ) * 3 );
-	static_assert( sizeof( matrix4x4_t ) == sizeof( float ) * 16 );
 	static_assert( std::is_trivially_copyable_v< vec3_t > );
-	static_assert( std::is_trivially_copyable_v< matrix4x4_t > );
 
 }

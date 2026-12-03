@@ -2,9 +2,7 @@
 
 #include "address.h"
 #include "client_shadow.h"
-#include "client_view.h"
 #include "frame_metrics.h"
-#include "projected_frustum.h"
 #include "qpc.h"
 
 #include <algorithm>
@@ -71,7 +69,7 @@ namespace p2sr {
 
 		// hook only the verified call from ComputeShadowDepthTextures. calling the
 		// engine selector first preserves every stock visibility, split-screen,
-		// priority, and maximum-shadow rule before applying exact frustum culling.
+		// priority, and maximum-shadow rule; the hook only reorders its result.
 		const Address active_call_xref = modules.m_client.find( game->active_shadow_depth_call );
 		const Address active_call      = active_call_xref.add( game->xref_active_shadow_depth_call );
 		const Address expected_target  = modules.m_client.find( game->active_shadow_depth_list );
@@ -139,7 +137,6 @@ namespace p2sr {
 		m_shadow_manager_parent         = nullptr;
 		m_enabled.store( false, std::memory_order_relaxed );
 		m_hits.store( 0, std::memory_order_relaxed );
-		m_depth_culls.store( 0, std::memory_order_relaxed );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -218,14 +215,10 @@ namespace p2sr {
 		if( const auto listener = cache->m_view_listener.load( std::memory_order_acquire ) )
 			listener( cache->m_view_context, view );
 
-		// preserve Portal 2's complete stock selection before removing only
-		// projected volumes proven disjoint from this exact rendered view.
+		// Portal 2's complete stock selection; the cache only reorders it.
 		int selected = cache->m_original_build_active_depth( self, view, maximum, output, high_priority_count );
 		if( !cache->m_enabled.load( std::memory_order_relaxed ) || selected <= 0 || !output || !high_priority_count )
 			return selected;
-
-		if( cache->m_exact_cull.load( std::memory_order_relaxed ) )
-			selected = cache->cull_depth_list( self, view, selected, output, high_priority_count );
 
 		// ComputeShadowDepthTextures hands each light the first free depth slot
 		// in list order, and the stock list is sorted by facing, which differs
@@ -239,58 +232,6 @@ namespace p2sr {
 			std::sort( output, output + selected );
 
 		return selected;
-	}
-
-	int ProjectedShadowCache::cull_depth_list(
-	    void* self, const void* view, int selected, std::uint16_t* output, int* high_priority_count ) {
-		ProjectedShadowCache* cache = this;
-		const client_view_t   client_view{ view };
-		if( !client_view )
-			return selected;
-
-		const frustum::camera_view_t camera_view{
-		    client_view.origin( ), client_view.angles( ), client_view.near_z( ), client_view.far_z( ), client_view.fov( ), client_view.aspect_ratio( ) };
-		frustum::frustum_t camera{ };
-		if( !frustum::camera_frustum( camera_view, camera ) )
-			return selected;
-
-		const client_shadow_manager_view_t manager{ self };
-		sdk::IShadowMgr*                   shadow_manager = cache->m_shadow_manager_parent ? *cache->m_shadow_manager_parent : nullptr;
-		if( !shadow_manager )
-			return selected;
-
-		int retained               = 0;
-		int retained_high_priority = *high_priority_count;
-		for( int index = 0; index < selected; ++index ) {
-			const std::uint16_t              handle = output[ index ];
-			const client_shadow_entry_view_t entry  = manager.entry( handle );
-
-			// the list may already be partly compacted, so an unreadable entry is
-			// retained in place rather than abandoning the pass.
-			frustum::frustum_t projected{ };
-			if( entry && frustum::projected_frustum( entry.world_to_shadow( ), projected ) &&
-			    !frustum::frusta_intersect( camera, projected ) ) {
-				// removed high-priority lights must also release the cache slot that
-				// Portal 2 reserved for them before this exact visibility test.
-				const auto* state = static_cast< const std::uint8_t* >(
-				    shadow_manager->GetFlashlightState( entry.engine_handle( ) ) );
-				if( state && state[ game::fixes( )->shadow_high_priority ] != 0 && retained_high_priority > 0 )
-					--retained_high_priority;
-
-				// match the stock selector's own cull: without this the light keeps
-				// last frame's depth slot, which this frame may hand to another light.
-				shadow_manager->SetFlashlightDepthTexture( entry.engine_handle( ), nullptr, 0 );
-				cache->m_depth_culls.fetch_add( 1, std::memory_order_relaxed );
-				continue;
-			}
-
-			output[ retained++ ] = handle;
-		}
-
-		// Portal 2 reserves depth-cache slots for high-priority lights. Recounting
-		// after compaction prevents a culled light from consuming that capacity.
-		*high_priority_count = retained_high_priority;
-		return retained;
 	}
 
 	ProjectedShadowCache::state_iterator_t ProjectedShadowCache::find_state( std::uint16_t handle ) noexcept {

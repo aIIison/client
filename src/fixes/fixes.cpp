@@ -215,8 +215,6 @@ namespace p2sr {
 		require( m_queued_frames.install( m_modules, m_interfaces ),
 		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable", "frame_queue_depth: not ported to this OS yet (#216)" ) );
 		require( m_load_progress.install( m_host.m_load_hooks ), "load_progress_fps: needs the load hooks, which aren't installed (see their own status line)" );
-		require( m_vgui_screen_cache.install( m_modules, m_interfaces, m_vgui_screen_shadow_skip.draw_model_slot( ) ),
-		         "vgui_screen_fps: needs an in-memory atlas material (p2boost writes a .vmt into the game folder, which the client never does)" );
 
 		// the partner view and the depth reuse's Reset wait for the display
 		// adjustments, which usually attach a few frames from now
@@ -307,7 +305,6 @@ namespace p2sr {
 		m_flashlight_buckets.remove( );
 		m_xinput_throttle.remove( );
 		m_occlusion_skip.remove( );
-		m_vgui_screen_cache.remove( );
 		m_queued_frames.remove( );
 		m_vgui_screen_shadow_skip.remove( );
 		m_shadow_depth_reuse.remove( );
@@ -326,7 +323,6 @@ namespace p2sr {
 		case feature_t::frame_limiter:
 			return m_frame_limiter.installed( );
 		case feature_t::shadow_cache:
-		case feature_t::shadow_cull:
 			return m_shadow_cache.installed( );
 		case feature_t::multicore:
 			return m_queue_mode && m_interfaces.engine_client( );
@@ -343,8 +339,6 @@ namespace p2sr {
 			return m_shadow_depth_reuse.installed( );
 		case feature_t::partner_view_fps:
 			return m_partner_view.reuse_available( );
-		case feature_t::vgui_screen_fps:
-			return m_vgui_screen_cache.installed( );
 		case feature_t::frame_queue_depth:
 			return m_queued_frames.installed( );
 		case feature_t::load_screen_delays:
@@ -396,7 +390,6 @@ namespace p2sr {
 
 		m_frame_limiter.set_enabled( on( feature_t::frame_limiter ) );
 		m_shadow_cache.set_enabled( on( feature_t::shadow_cache ) );
-		m_shadow_cache.set_exact_cull( on( feature_t::shadow_cull ) );
 		if( m_partner_view.reuse_available( ) )
 			m_partner_view.set_max_fps( value( values, feature_t::partner_view_fps ) );
 		m_multicore = on( feature_t::multicore );
@@ -410,7 +403,6 @@ namespace p2sr {
 		m_vgui_screen_shadow_skip.set_enabled( on( feature_t::vgui_shadow_skip ) );
 		m_shadow_depth_reuse.set_enabled( on( feature_t::shadow_depth_reuse ) );
 		m_shadow_depth_reuse.set_max_fps( on( feature_t::shadow_depth_reuse ) ? value( values, feature_t::shadow_depth_fps ) : 0 );
-		m_vgui_screen_cache.set_max_fps( value( values, feature_t::vgui_screen_fps ) );
 		m_queued_frames.set_depth( on( feature_t::frame_queue_depth ) ? value( values, feature_t::frame_queue_depth ) : 1 );
 		m_shadow_cache.set_stable_depth_order( on( feature_t::shadow_depth_reuse ) && m_shadow_depth_reuse.installed( ) );
 		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
@@ -445,7 +437,6 @@ namespace p2sr {
 	void Fixes::invalidate_render_caches( ) noexcept {
 		m_shadow_cache.invalidate_all( );
 		m_shadow_depth_reuse.invalidate( );
-		m_vgui_screen_cache.invalidate( );
 		m_partner_view.invalidate( );
 	}
 
@@ -500,9 +491,6 @@ namespace p2sr {
 		case feature_t::shadow_cache:
 			std::snprintf( out, size, "%u hits", m_shadow_cache.hit_count( ) );
 			break;
-		case feature_t::shadow_cull:
-			std::snprintf( out, size, "%u culled", m_shadow_cache.culled_count( ) );
-			break;
 		case feature_t::multicore:
 			if( m_queue_mode )
 				std::snprintf( out, size, "mat_queue_mode %d", m_queue_mode->value_integer( ) );
@@ -528,10 +516,6 @@ namespace p2sr {
 		case feature_t::partner_view_fps:
 			std::snprintf( out, size, "%llu rendered, %llu reused", static_cast< unsigned long long >( m_partner_view.rendered_count( ) ),
 			               static_cast< unsigned long long >( m_partner_view.reused_count( ) ) );
-			break;
-		case feature_t::vgui_screen_fps:
-			std::snprintf( out, size, "%llu painted, %llu reused", static_cast< unsigned long long >( m_vgui_screen_cache.painted_count( ) ),
-			               static_cast< unsigned long long >( m_vgui_screen_cache.reused_count( ) ) );
 			break;
 		case feature_t::load_progress_fps:
 			std::snprintf( out, size, "%llu repainted, %llu skipped", static_cast< unsigned long long >( m_load_progress.painted_count( ) ),

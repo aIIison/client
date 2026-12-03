@@ -52,11 +52,6 @@ namespace p2sr {
 			return m_skipped.load( std::memory_order_relaxed );
 		}
 
-		// the hooked C_VGuiScreen::DrawModel slot, for a feature chained after it.
-		void** draw_model_slot( ) const noexcept {
-			return m_draw_model_slot;
-		}
-
 	private:
 		using draw_model_fn_t = int( P2SR_THISCALL* )( void*, int, const void* );
 
@@ -65,7 +60,6 @@ namespace p2sr {
 		static VguiScreenShadowSkip* m_instance;
 
 		VmtHook                      m_draw_model;
-		void**                       m_draw_model_slot{ };
 		const int*                   m_current_view_id{ };
 		std::atomic_bool             m_enabled{ };
 		std::atomic_bool             m_map_allowed{ };

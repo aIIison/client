@@ -41,11 +41,8 @@ namespace p2sr::game {
 			signatures.depth_slot_capacity      = "23 75 D8 8B 81 ? ? 00 00 3B F0 7D 21 8B 91 ? ? 00 00 80 3C 32 00 75 10 8B 91 ? ? 00 00";
 			signatures.xref_depth_slot_capacity = 5;
 
-			signatures.shadow_entries         = 0x2c;
-			signatures.shadow_engine_handle   = 0x04;
-			signatures.shadow_world_to_shadow = 0x0c;
-			signatures.shadow_high_priority   = 0x94;
-			signatures.shadow_target_entity   = 0xa0;
+			signatures.shadow_entries       = 0x2c;
+			signatures.shadow_target_entity = 0xa0;
 
 			signatures.flashlight_bucket_flush             = "53 8B D9 80 BB B8 41 01 00 00 75 59 0F B7 83 9C 41 01 00 B9 FF FF 00 00 66 3B C1 74 48 8B 8B 90 41 01 00 56 57 0F B7 C0 8D 34 40 C1 E6 08 FF 84 31 8C 02 00 00 8D BC 31 40 02 00 00 8D 4F 30 E8 ? ? ? ? 8B CF E8 ? ? ? ? 8B 8B 90 41 01 00 0F B7 84 31 F2 02 00 00 BA FF FF 00 00 66 3B C2 75 C2 5F 5E 5B C3";
 			signatures.xref_flashlight_elements_remove_all = 64;
@@ -110,18 +107,6 @@ namespace p2sr::game {
 			signatures.split_view_player              = "55 8B EC 8B 45 08 8B C8 83 E1 1F BA 01 00 00 00 D3 E2 8B C8 C1 F9 05 85 14 8D ? ? ? ? 74 0B 50 E8 ? ? ? ? 83 C4 04 5D C3 8B 04 85 ? ? ? ? 5D C3";
 			signatures.xref_split_view_local_mask     = 26;
 			signatures.xref_split_view_remote_players = 46;
-
-			signatures.surface_draw_panel_in_3d            = "55 8B EC 53 8B 5D 08 56 57 8B F9 8B 07 8B 90 64 01 00 00 6A 00 53 FF D2 8B 0D ? ? ? ? 8B 01 8B 90 C4 01 00 00 FF D2";
-			signatures.surface_start_drawing_3d            = "55 8B EC F3 0F 10 05 ? ? ? ? 8B 45 0C F3 0F 10 4D 18 81 EC 80 00 00 00 53 56 57 8B F9 8B 4D 10";
-			signatures.surface_paint_traverse              = "55 8B EC 8B 55 08 83 EC 2C 56 8B F1";
-			signatures.surface_start_drawing               = "55 8B EC 83 EC 10 80 3D ? ? ? ? 00 56 57 8B F9";
-			signatures.surface_finish_drawing              = "56 6A 00 E8 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 90 C4 01 00 00";
-			signatures.surface_start_drawing_operand       = 127;
-			signatures.surface_finish_drawing_operand      = 603;
-			signatures.surface_draw_color                  = 0x2c;
-			signatures.surface_extents                     = 0x1c;
-			signatures.surface_paint_flags                 = 0x102dc;
-			signatures.materials_allocating_render_targets = 0x2bac;
 
 			signatures.materials_layout              = &material_system::msvc_layout;
 			signatures.materials_end_frame           = "55 8B EC 83 EC 0C 56 8B F1 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 90 00 02 00 00 8B CE FF D2 84 C0 0F 84";
