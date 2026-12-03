@@ -1251,7 +1251,7 @@ namespace p2sr::tests {
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value ) {
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
                 if( which != feature_t::stock_cm_timer )
                     return;
 
@@ -1437,7 +1437,7 @@ namespace p2sr::tests {
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value ) {
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
                 auto& self = *static_cast< client_t* >( context );
                 if( which == feature_t::no_weapon_sway )
                     self.sway = value;
@@ -1506,7 +1506,7 @@ namespace p2sr::tests {
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value ) {
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
                 if( which == feature_t::no_focus_sleep )
                     static_cast< client_t* >( context )->value = value;
 			};
@@ -1836,7 +1836,7 @@ namespace p2sr::tests {
 			};
 
 			settings::FeatureSettings::sources_t sources{ };
-			sources.m_apply     = []( void*, feature_t, int ) {};
+			sources.m_apply     = []( void*, feature_t, int, bool ) {};
 			sources.m_available = []( void*, feature_t ) {
 				return true;
 			};

@@ -13,7 +13,9 @@
 		A number is typed, applied on Enter or on leaving the field (a commit
 		field, ui/commit_field.h), or stepped with - and + (row.step). A locked row
 		(row.locked: unavailable, or practice only in Run mode) is greyed, says
-		why in its note and has no Reset.
+		why in its note and has no Reset. A row with a menu (row.menu, #609:
+		where it acts and its binds, features/settings/row_menu.h) opens it on a
+		right-click or its More button; row.tag is where it acts, when limited.
 		The navigation lists this page ("Client") with its sections under it,
 		section being the one shown (-1 while searching), then the other pages
 		(SettingsScreen::add_page), each of which lists its own sub-sections
@@ -55,6 +57,56 @@
 		.setting.disabled .reset {
 			visibility: hidden;
 		}
+
+		.row-tag {
+			margin-left: 8dp;
+			vertical-align: middle;
+		}
+
+		/* a row's menu (#609): the theme's dropdown list under its More
+		   button, right-aligned with it. */
+		.row-menu {
+			position: relative;
+		}
+
+		/* a row without a menu keeps the place, so the buttons line up. */
+		.row-menu.none {
+			visibility: hidden;
+		}
+
+		.row-menu-button img {
+			width: 16dp;
+			height: 16dp;
+			image-color: #9BA1AB;
+		}
+
+		.row-menu-button.open {
+			border-color: #5B9DFF;
+		}
+
+		.row-menu-list {
+			left: auto;
+			right: 0dp;
+			width: 220dp;
+		}
+
+		.row-menu-heading {
+			display: block;
+			padding: 8dp 10dp 4dp 10dp;
+		}
+
+		.row-menu-item img {
+			width: 14dp;
+			height: 14dp;
+			margin-right: 8dp;
+			vertical-align: middle;
+			opacity: 0;
+			transition: opacity 0.12s quadratic-out;
+		}
+
+		.row-menu-item img.checked {
+			opacity: 1;
+		}
 	</style>
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="settings" data-event-keydown="key(ev.key_identifier)">
@@ -94,9 +146,9 @@
 						<span class="eyebrow">{{ row.label }}</span>
 						<div class="button small" data-event-click="heading_button(row.label)">{{ row.button }}</div>
 					</div>
-					<div class="setting" data-if="row.kind == 2" data-class-disabled="row.locked">
+					<div class="setting" data-if="row.kind == 2" data-class-disabled="row.locked" data-event-mousedown="menu_press(row.id, ev.button)">
 						<div class="setting-text">
-							<div class="setting-label">{{ row.label }}</div>
+							<div class="setting-label">{{ row.label }}<span class="badge accent row-tag" data-if="row.tag != ''">{{ row.tag }}</span></div>
 							<div class="setting-description">{{ row.description }}</div>
 							<div class="setting-note" data-if="row.note != ''" data-class-behind="row.conflict || row.locked">{{ row.note }}</div>
 						</div>
@@ -110,6 +162,15 @@
 							<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 							<div class="button small" data-if="row.type == 4" data-event-click="clear(row.id)">Clear</div>
 							<div class="button small reset" data-class-disabled="row.locked" data-event-click="reset(row.id)">Reset</div>
+							<div class="row-menu" data-class-none="!row.menu">
+								<div class="button small row-menu-button" data-class-open="menu_owner == row.id" data-event-click="menu_open(row.id)"><img src="../../theme/icons/chevron-down.tga"/></div>
+								<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
+									<div data-for="item : menu_items">
+										<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
+										<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="../../theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
+									</div>
+								</div>
+							</div>
 						</div>
 					</div>
 				</div>

@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "dropdown.h"
+#include "row_menu.h"
 #include "settings_model.h"
 #include "ui.h"
 
@@ -85,6 +86,19 @@ namespace p2sr::settings {
 			m_model.set_row_state( row_state, context );
 		}
 
+		// the rows' menus (#609): each row's offers and tag
+		// (SettingsModel::set_row_menu, FeatureSettings), and what the menu
+		// changes.
+		void set_row_menu( SettingsModel::row_menu_fn_t row_menu, void* context, const RowMenu::source_t& source ) noexcept {
+			m_model.set_row_menu( row_menu, context );
+			m_menu.set_source( source );
+		}
+
+		// a toggle bind's press (#609): the row's switch, as a click on it
+		// (refused while the row is locked). false for an unknown or locked
+		// on/off setting, or one that isn't one.
+		bool toggle( const char* setting );
+
 		std::size_t page_count( ) const noexcept {
 			return m_page_count;
 		}
@@ -102,6 +116,11 @@ namespace p2sr::settings {
 			return m_dropdown;
 		}
 
+		// the rows' menu; its owner is the setting.
+		RowMenu& menu( ) noexcept {
+			return m_menu;
+		}
+
 	private:
 		// pushes everything the document shows after the model changed.
 		void publish( );
@@ -115,6 +134,7 @@ namespace p2sr::settings {
 		Ui&           m_ui;
 		SettingsModel m_model;
 		Dropdown      m_dropdown;
+		RowMenu       m_menu;
 		ui_model_t    m_handle{ invalid_model };
 		bool          m_listening{ };
 

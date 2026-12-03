@@ -40,6 +40,11 @@ namespace p2sr::game_options {
 		// closes whichever page shows.
 		void close( );
 
+		// a Settings row's bind picked from its menu (#609): the Binds page
+		// opens at Setting binds with the bind's row waiting for a key.
+		// false for a command that isn't a setting bind, or no page.
+		bool capture_setting_bind( const char* command );
+
 		// shows one sub-section of the page (its index on the page, as the
 		// navigation's section( index ) does) and ends a search.
 		bool select_section( std::int32_t section );
@@ -88,5 +93,8 @@ namespace p2sr::game_options {
 		char         m_query[ 64 ]{ };
 		std::int32_t m_matches{ };
 		bool         m_capturing{ };
+
+		// capture_setting_bind's bind, until the Binds page shows.
+		char m_pending_bind[ 96 ]{ };
 	};
 }

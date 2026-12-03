@@ -28,6 +28,11 @@ namespace p2sr::sandbox {
 		// (Resolution on Video).
 		void open_dropdown( );
 
+		// a Settings row's bind from its menu (#609), as the client hands it over.
+		bool capture_setting_bind( const char* command ) {
+			return m_screen.capture_setting_bind( command );
+		}
+
 	private:
 		static bool        variable( void* context, const char* name, float& value );
 		static bool        command( void* context, const char* command );

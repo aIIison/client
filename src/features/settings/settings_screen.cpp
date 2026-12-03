@@ -18,6 +18,7 @@ namespace p2sr::settings {
 		    { "capturing", ui_value_t::toggle, offsetof( row_t, m_capturing ), 0 },
 		    { "conflict", ui_value_t::toggle, offsetof( row_t, m_conflict ), 0 },
 		    { "locked", ui_value_t::toggle, offsetof( row_t, m_locked ), 0 },
+		    { "menu", ui_value_t::toggle, offsetof( row_t, m_menu ), 0 },
 		    { "number", ui_value_t::decimal, offsetof( row_t, m_number ), 0 },
 		    { "minimum", ui_value_t::decimal, offsetof( row_t, m_minimum ), 0 },
 		    { "maximum", ui_value_t::decimal, offsetof( row_t, m_maximum ), 0 },
@@ -27,6 +28,7 @@ namespace p2sr::settings {
 		    { "value", ui_value_t::text, offsetof( row_t, m_value ), sizeof( row_t::m_value ) },
 		    { "note", ui_value_t::text, offsetof( row_t, m_note ), sizeof( row_t::m_note ) },
 		    { "button", ui_value_t::text, offsetof( row_t, m_button ), sizeof( row_t::m_button ) },
+		    { "tag", ui_value_t::text, offsetof( row_t, m_tag ), sizeof( row_t::m_tag ) },
 		};
 
 		const ui_field_t page_fields[]{
@@ -231,7 +233,7 @@ namespace p2sr::settings {
 		                             m_model.section_count( ) ) &&
 		             m_ui.bind_integer( m_handle, "section", &m_section ) && m_ui.bind_text( m_handle, "query", m_query, sizeof( m_query ) ) &&
 		             m_ui.bind_toggle( m_handle, "capturing", &m_capturing ) &&
-		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown );
+		             bind_navigation( m_handle ) && m_dropdown.bind( m_ui, m_handle, dropdown ) && m_menu.bind( m_ui, m_handle );
 
 		// each event edits the model, then the screen shows the result.
 		const auto event = [ this, &bound ]( const char* name, ui_event_fn_t callback ) {
@@ -365,6 +367,15 @@ namespace p2sr::settings {
 	void SettingsScreen::close( ) {
 		m_model.cancel_capture( );
 		m_dropdown.close( );
+		m_menu.close( );
 		m_ui.close( screen_id );
+	}
+
+	bool SettingsScreen::toggle( const char* setting ) {
+		const setting_id_t id   = setting ? m_config.find( setting ) : invalid_setting;
+		const bool         done = id != invalid_setting && ( m_model.offers( id ) & row_offer::toggle_bind ) && m_model.toggle( id );
+		if( done && m_handle != invalid_model )
+			publish( );
+		return done;
 	}
 }

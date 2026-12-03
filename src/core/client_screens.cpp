@@ -110,6 +110,16 @@ namespace p2sr {
 		};
 		options.m_binding = member_callback< &Client::m_engine, &EngineBridge::key_binding >;
 		options.m_changed = member_callback< &Client::option_changed >;
+		// a Settings row's binds show its label and description (#609).
+		options.m_setting_text = []( void* context, const char* setting, const char*& label, const char*& description ) {
+			const Config&         config = static_cast< Client* >( context )->m_config;
+			const setting_info_t* info   = config.info( config.find( setting ) );
+			if( !info )
+				return false;
+			label       = info->m_label;
+			description = info->m_description;
+			return true;
+		};
 		options.m_context = this;
 		require( m_game_options.install( options, m_ui, m_settings ), "the game options pages couldn't start: the UI refused their document or data" );
 

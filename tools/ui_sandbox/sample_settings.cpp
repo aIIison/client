@@ -56,7 +56,7 @@ namespace p2sr::sandbox {
 
 	void add_sample_feature_settings( Config& config, settings::FeatureSettings& rows ) {
 		settings::FeatureSettings::sources_t sources{ };
-		sources.m_apply     = []( void*, feature_t, int ) {};
+		sources.m_apply     = []( void*, feature_t, int, bool ) {};
 		sources.m_available = []( void*, feature_t which ) {
 			return which != feature_t::auto_demos && which != feature_t::shadow_depth_reuse;
 		};

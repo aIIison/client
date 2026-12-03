@@ -4,6 +4,7 @@
 #include "screen_input.h"
 #include "shell.h"
 #include "demos/stamp_summary.h"
+#include "settings/setting_binds.h"
 #include "text.h"
 #include "ui_backend.h"
 
@@ -258,6 +259,45 @@ namespace p2sr {
 		// game test (tests/game/options.cfg).
 		client.m_engine.add_command( "p2sr_options", "Check or change the game options pages: p2sr_options refresh|check|set|bind|clear|keys.", []( const sdk::CCommand& command ) {
 			g_client.m_game_options.command( command.ArgC( ), arguments_of< 4 >( command ).data( ), &console_print_line, nullptr );
+		} );
+		// a Settings row's binds (#609): what the binds its menu adds run.
+		client.m_engine.add_command( settings::toggle_command, "Switch a Settings row on or off, as clicking it does: p2sr_setting_toggle <setting>.", []( const sdk::CCommand& command ) {
+			if( !g_client.m_settings.toggle( command.Arg( 1 ) ) )
+				console_print( "[p2sr] %s: %s isn't an on/off row that can change now\n", settings::toggle_command, command.Arg( 1 ) );
+		} );
+		// +p2sr_setting_on/off holds a row while its key is down; the engine
+		// runs the '-' command with the same setting when the key goes up. a
+		// release that names no row lets go of every hold, so a release typed
+		// in the console still ends one.
+		constexpr auto hold_setting = []( const sdk::CCommand& command ) {
+			const char*        name    = command.Arg( 0 );
+			const bool         pressed = name[ 0 ] == '+';
+			const auto         kind    = std::strcmp( name + 1, settings::hold_on_command + 1 ) == 0 ? settings::hold_t::on : settings::hold_t::off;
+			const setting_id_t setting = g_client.m_config.find( command.Arg( 1 ) );
+			if( !pressed && setting == invalid_setting ) {
+				g_client.m_feature_settings.release_holds( );
+				console_print( "[p2sr] %s: every held row let go\n", name );
+			} else if( !g_client.m_feature_settings.hold( setting, pressed ? kind : settings::hold_t::none ) )
+				console_print( "[p2sr] %s: %s isn't an on/off row that can be held\n", name, command.Arg( 1 ) );
+			else
+				console_print( "[p2sr] %s: %s %s\n", name, command.Arg( 1 ), pressed ? ( kind == settings::hold_t::on ? "held on" : "held off" ) : "let go" );
+		};
+		client.m_engine.add_command( settings::hold_on_command, "Hold a Settings row on while the key is down: +p2sr_setting_on <setting>.", hold_setting );
+		client.m_engine.add_command( settings::hold_on_release, "Let go of +p2sr_setting_on.", hold_setting );
+		client.m_engine.add_command( settings::hold_off_command, "Hold a Settings row off while the key is down: +p2sr_setting_off <setting>.", hold_setting );
+		client.m_engine.add_command( settings::hold_off_release, "Let go of +p2sr_setting_off.", hold_setting );
+		// p2sr_only_in: where a row acts, as its menu's "Only in" sets it, for
+		// game tests (tests/game/setting_conditions.cfg).
+		client.m_engine.add_command( "p2sr_only_in", "Read or set where a Settings row acts: p2sr_only_in <setting> [anywhere|single_player|coop|blue|orange|cm|fullgame|practice, '+' between them].", []( const sdk::CCommand& command ) {
+			const setting_id_t setting = g_client.m_config.find( command.Arg( 1 ) );
+			if( setting == invalid_setting || ( command.ArgC( ) >= 3 && !g_client.m_feature_settings.set_condition( setting, settings::parse_condition( command.Arg( 2 ) ) ) ) ) {
+				console_print( "[p2sr] p2sr_only_in: %s can't be limited to where it acts\n", command.Arg( 1 ) );
+				return;
+			}
+			char tag[ 96 ];
+			settings::condition_tag( g_client.m_feature_settings.condition( setting ), tag, sizeof( tag ) );
+			console_print( "[p2sr] p2sr_only_in: %s acts %s%s (%s here)\n", command.Arg( 1 ), tag[ 0 ] ? "only in " : "anywhere", tag,
+			               settings::condition_holds( g_client.m_feature_settings.condition( setting ), g_client.m_feature_settings.context( ) ) ? "acting" : "not acting" );
 		} );
 		// the practice tools' commands (3.6); each says why when it can't act.
 		client.m_engine.add_command( "p2sr_bookmark", "Practice: save or load a bookmark: p2sr_bookmark save|load [1-9].", []( const sdk::CCommand& command ) {

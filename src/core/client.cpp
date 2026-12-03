@@ -16,6 +16,23 @@ namespace p2sr {
 
 	Client g_client;
 
+	namespace {
+		// where the player is, for the Settings rows' "only in…" conditions
+		// (#609): the map that loaded or started (none at the menu), the
+		// game state, and the mode. who plays which colour is known once
+		// the level started; until then either may.
+		settings::play_t play_of( const game_state_t& state, const char* map, bool started, run_mode_t mode ) noexcept {
+			settings::play_t play{ };
+			play.m_in_level       = map && map[ 0 ];
+			play.m_coop           = play.m_in_level && ( cm::coop_map( map ) || state.m_coop_role != coop_role_t::none );
+			play.m_blue           = !started || state.m_coop_role == coop_role_t::host;
+			play.m_orange         = !started || state.m_coop_role == coop_role_t::guest || state.m_splitscreen;
+			play.m_challenge_mode = state.m_challenge_mode;
+			play.m_practice       = mode == run_mode_t::practice;
+			return play;
+		}
+	}
+
 	Client::~Client( ) {
 		shutdown( );
 	}
@@ -75,14 +92,16 @@ namespace p2sr {
 		// settings screen shows each row with why it can't be used.
 		settings::FeatureSettings::sources_t feature_sources{ };
 		feature_sources.m_context = this;
-		feature_sources.m_apply   = []( void* context, feature_t which, int value ) {
+		feature_sources.m_apply   = []( void* context, feature_t which, int value, bool chosen ) {
             auto& client = *static_cast< Client* >( context );
             // newer_dxvk's row is what this run loaded; its setting waits for the next start.
             if( which == feature_t::newer_dxvk && client.m_started )
                 return;
+            // the row's effective value (#609): a condition or a hold bind
+            // may stand in for the player's, and Run mode applies after it.
             client.m_features[ static_cast< std::size_t >( which ) ] = value;
             // a performance row set by hand ends what switching them all off remembered.
-            if( performance_row( static_cast< std::size_t >( which ) ) )
+            if( chosen && performance_row( static_cast< std::size_t >( which ) ) )
                 client.m_fixes.forget_saved_performance( );
             // during start-up, startup( ) applies them all at the end.
             if( client.m_started )
@@ -100,6 +119,52 @@ namespace p2sr {
 		};
 		require( m_feature_settings.install( m_config, feature_sources ), "feature settings: the config refused a feature row's setting" );
 		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+		// each row's menu (#609): its "only in…" conditions, and a bind that
+		// opens the Binds page for its key.
+		settings::RowMenu::source_t row_menu{ };
+		row_menu.m_context       = this;
+		row_menu.m_offers        = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::offers >;
+		row_menu.m_condition     = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::condition >;
+		row_menu.m_set_condition = member_callback< &Client::m_feature_settings, &settings::FeatureSettings::set_condition >;
+		row_menu.m_bind          = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+            auto&                 client = *static_cast< Client* >( context );
+            const setting_info_t* info   = client.m_config.info( setting );
+            if( info )
+                client.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
+		};
+		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+		// the rows' conditions follow where the player is, at the events that
+		// change it, never per frame; their listeners come first, so every
+		// feature already acts on the row's value when its own listener runs.
+		m_feature_settings.set_context( settings::possible_conditions( play_of( m_game_state, "", false, m_mode ) ) );
+		require( m_events.add_listener< map_loaded_event_t >(
+		             []( void* context, const map_loaded_event_t& event ) {
+			             auto& client = *static_cast< Client* >( context );
+			             client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, event.m_map, false, client.m_mode ) ) );
+		             },
+		             this ) &&
+		             m_events.add_listener< level_start_event_t >(
+		                 []( void* context, const level_start_event_t& event ) {
+			                 auto& client = *static_cast< Client* >( context );
+			                 client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, event.m_map, true, client.m_mode ) ) );
+		                 },
+		                 this ) &&
+		             m_events.add_listener< level_end_event_t >(
+		                 []( void* context, const level_end_event_t& ) {
+			                 // a hold whose key comes up after the level is let go of here.
+			                 auto& client = *static_cast< Client* >( context );
+			                 client.m_feature_settings.release_holds( );
+			                 client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, "", false, client.m_mode ) ) );
+		                 },
+		                 this ) &&
+		             m_events.add_listener< mode_changed_event_t >(
+		                 []( void* context, const mode_changed_event_t& ) {
+			                 auto&       client = *static_cast< Client* >( context );
+			                 const char* map    = client.m_game_state.m_loading ? "" : client.m_game_state.m_map;
+			                 client.m_feature_settings.set_context( settings::possible_conditions( play_of( client.m_game_state, map, map[ 0 ] != '\0', client.m_mode ) ) );
+		                 },
+		                 this ),
+		         "settings rows: no room for the listeners their conditions follow" );
 		// the bundled DXVK reads its saved row, and loads before the engine.
 		install_bundled_dxvk( );
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );

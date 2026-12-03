@@ -1346,7 +1346,7 @@ namespace p2sr::tests {
 
 			settings::FeatureSettings::sources_t sources{ };
 			sources.m_context = &client;
-			sources.m_apply   = []( void* context, feature_t which, int value ) {
+			sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
                 auto& self                                         = *static_cast< client_t* >( context );
                 self.values[ static_cast< std::size_t >( which ) ] = value;
                 ++self.applied;

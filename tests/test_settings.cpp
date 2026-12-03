@@ -1,0 +1,440 @@
+#include "config.h"
+#include "demos/demo_stamps.h"
+#include "feature_table.h"
+#include "screen_input.h"
+#include "settings/feature_settings.h"
+#include "settings/row_conditions.h"
+#include "settings/row_menu.h"
+#include "settings/setting_binds.h"
+#include "settings/settings_model.h"
+#include "test_support.h"
+#include "tests.h"
+
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+// a Settings row's menu (#609): where a row acts ("only in…"), its binds, and
+// that Run mode and the run stamp stay what the client really runs.
+namespace p2sr::tests {
+	namespace {
+		using namespace settings;
+
+		bool text_is( const char* text, const char* expected ) {
+			if( std::strcmp( text, expected ) == 0 )
+				return true;
+
+			std::printf( "\n  got '%s', expected '%s'\n", text, expected );
+			return false;
+		}
+
+		// where the player is, in a level.
+		condition_t in_level( bool coop, bool blue, bool orange, bool challenge_mode, bool practice ) {
+			return possible_conditions( { true, coop, blue, orange, challenge_mode, practice } );
+		}
+
+		// every condition kind, in every place it can hold or not.
+		bool test_condition_kinds( ) {
+			const condition_t single   = in_level( false, false, false, false, false );
+			const condition_t host_cm  = in_level( true, true, false, true, false );
+			const condition_t guest    = in_level( true, false, true, false, false );
+			const condition_t split    = in_level( true, true, true, false, false );
+			const condition_t practice = in_level( false, false, false, true, true );
+			const condition_t menu     = possible_conditions( { false, false, false, false, false, false } );
+			const condition_t menu_p   = possible_conditions( { false, false, false, false, false, true } );
+
+			// single player has no colour; Practice mode is practice wherever it is played.
+			const bool places = single == ( only_in::single_player | only_in::fullgame ) && host_cm == ( only_in::coop | only_in::blue | only_in::challenge_mode ) &&
+			                    guest == ( only_in::coop | only_in::orange | only_in::fullgame ) && split == ( only_in::coop | only_in::blue | only_in::orange | only_in::fullgame ) &&
+			                    practice == ( only_in::single_player | only_in::practice ) &&
+			                    menu == ( only_in::players | only_in::colours | only_in::challenge_mode | only_in::fullgame ) &&
+			                    menu_p == ( only_in::players | only_in::colours | only_in::practice );
+
+			// each kind alone.
+			const bool kinds = condition_holds( only_in::single_player, single ) && !condition_holds( only_in::single_player, host_cm ) &&
+			                   condition_holds( only_in::coop, guest ) && !condition_holds( only_in::coop, single ) &&
+			                   condition_holds( only_in::blue, host_cm ) && !condition_holds( only_in::blue, guest ) && !condition_holds( only_in::blue, single ) &&
+			                   condition_holds( only_in::orange, guest ) && !condition_holds( only_in::orange, host_cm ) &&
+			                   condition_holds( only_in::blue, split ) && condition_holds( only_in::orange, split ) &&
+			                   condition_holds( only_in::challenge_mode, host_cm ) && !condition_holds( only_in::challenge_mode, guest ) && !condition_holds( only_in::challenge_mode, practice ) &&
+			                   condition_holds( only_in::fullgame, single ) && !condition_holds( only_in::fullgame, host_cm ) &&
+			                   condition_holds( only_in::practice, practice ) && !condition_holds( only_in::practice, single );
+
+			// alternatives inside a group, every group that has one, and anywhere.
+			const bool groups = condition_holds( only_in::challenge_mode | only_in::practice, practice ) && condition_holds( only_in::coop | only_in::orange, guest ) &&
+			                    !condition_holds( only_in::coop | only_in::orange, host_cm ) && !condition_holds( only_in::coop | only_in::fullgame, host_cm ) &&
+			                    condition_holds( only_in::anywhere, single ) && condition_holds( only_in::anywhere, practice );
+
+			// at the menu only the mode is known.
+			const bool at_menu = condition_holds( only_in::coop | only_in::orange, menu ) && condition_holds( only_in::single_player, menu ) &&
+			                     condition_holds( only_in::challenge_mode, menu ) && !condition_holds( only_in::practice, menu ) && condition_holds( only_in::practice, menu_p ) &&
+			                     !condition_holds( only_in::fullgame, menu_p );
+
+			return places && kinds && groups && at_menu;
+		}
+
+		// the tag and the stored words, and the one text that keeps them all.
+		bool test_condition_text( ) {
+			char tag[ 96 ];
+			condition_tag( only_in::coop | only_in::orange, tag, sizeof( tag ) );
+			bool ok = text_is( tag, "Coop \xC2\xB7 Orange" );
+			condition_tag( only_in::challenge_mode | only_in::practice, tag, sizeof( tag ) );
+			ok = ok && text_is( tag, "Challenge mode or practice" );
+			condition_tag( only_in::anywhere, tag, sizeof( tag ) );
+			ok = ok && text_is( tag, "" );
+
+			// every combination comes back from its words.
+			for( condition_t condition = 0; condition <= only_in::every; ++condition )
+				ok = ok && parse_condition( condition_words( condition ).c_str( ) ) == condition;
+			ok = ok && condition_words( only_in::coop | only_in::challenge_mode ) == "coop+cm" && parse_condition( "coop+nowhere+orange" ) == ( only_in::coop | only_in::orange ) &&
+			     parse_condition( "anywhere" ) == only_in::anywhere && parse_condition( nullptr ) == only_in::anywhere;
+
+			// a row's entry is replaced, added and taken out; a longer name
+			// that starts the same is another row.
+			std::string list = with_condition( "", "feature_hud", only_in::coop );
+			ok               = ok && list == "feature_hud=coop";
+			list             = with_condition( list.c_str( ), "feature_hud_x", only_in::practice );
+			list             = with_condition( list.c_str( ), "feature_hud", only_in::blue | only_in::single_player );
+			ok               = ok && list == "feature_hud_x=practice;feature_hud=single_player+blue" && find_condition( list.c_str( ), "feature_hud" ) == ( only_in::single_player | only_in::blue ) &&
+			     find_condition( list.c_str( ), "feature_hud_x" ) == only_in::practice && find_condition( list.c_str( ), "feature_pb_ghost" ) == only_in::anywhere;
+			list = with_condition( list.c_str( ), "feature_hud_x", only_in::anywhere );
+			return ok && list == "feature_hud=single_player+blue";
+		}
+
+		// a hold beats the condition; off where it doesn't hold, a number row
+		// at its default; Run mode applies after all of it.
+		bool test_effective_values( ) {
+			const condition_t single = in_level( false, false, false, false, false );
+			const condition_t coop   = in_level( true, true, false, true, false );
+			const bool        toggle = effective_value( feature_t::pb_ghost, 1, only_in::coop, single, hold_t::none ) == 0 &&
+			                    effective_value( feature_t::pb_ghost, 1, only_in::coop, coop, hold_t::none ) == 1 &&
+			                    effective_value( feature_t::pb_ghost, 0, only_in::coop, coop, hold_t::none ) == 0;
+			const bool number = effective_value( feature_t::partner_view_fps, 500, only_in::fullgame, coop, hold_t::none ) == feature_info( feature_t::partner_view_fps ).m_default &&
+			                    effective_value( feature_t::partner_view_fps, 500, only_in::challenge_mode, coop, hold_t::none ) == 500;
+			const bool held = effective_value( feature_t::pb_ghost, 0, only_in::coop, single, hold_t::on ) == 1 && effective_value( feature_t::pb_ghost, 1, only_in::anywhere, coop, hold_t::off ) == 0;
+
+			// held on, a practice-only row is still off in Run mode.
+			const int  noclip = effective_value( feature_t::noclip, 0, only_in::anywhere, single, hold_t::on );
+			const bool run    = noclip == 1 && !feature_active( feature_t::noclip, noclip, true, run_mode_t::run ) && feature_active( feature_t::noclip, noclip, true, run_mode_t::practice );
+			return toggle && number && held && run;
+		}
+
+		// the client FeatureSettings feeds: each row's value, and its state as
+		// the run stamp records it (client_engine.cpp's stamp state).
+		struct fake_client_t {
+			std::array< int, feature_count > m_values{ };
+			run_mode_t                       m_mode{ run_mode_t::run };
+			int                              m_applied{ };
+
+			FeatureSettings::sources_t sources( ) {
+				FeatureSettings::sources_t sources{ };
+				sources.m_context = this;
+				sources.m_apply   = []( void* context, feature_t which, int value, bool ) {
+                    auto& client                                           = *static_cast< fake_client_t* >( context );
+                    client.m_values[ static_cast< std::size_t >( which ) ] = value;
+                    ++client.m_applied;
+				};
+				sources.m_available = []( void*, feature_t ) {
+					return true;
+				};
+				sources.m_mode = []( void* context ) {
+					return static_cast< fake_client_t* >( context )->m_mode;
+				};
+				return sources;
+			}
+
+			int value( feature_t which ) const {
+				return m_values[ static_cast< std::size_t >( which ) ];
+			}
+
+			// "<value> <active|off> <run status>", as the stamp writes the row.
+			std::string stamp( feature_t which ) const {
+				const demos::stamp_feature_t row{ value( which ), true, feature_active( which, value( which ), true, m_mode ) };
+				char                         text[ 64 ];
+				demos::feature_text( text, sizeof( text ), which, row );
+				return text;
+			}
+		};
+
+		bool stamp_is( const fake_client_t& client, feature_t which, const char* expected ) {
+			return text_is( client.stamp( which ).c_str( ), expected );
+		}
+
+		// a row's condition follows where the player is, says so on the row,
+		// and the stamp records what the client runs.
+		bool test_row_conditions( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok    = rows.install( config, client.sources( ) );
+			const auto      ghost = config.find( "feature_pb_ghost" );
+			const auto      rate  = config.find( "feature_partner_view_fps" );
+			ok                    = ok && config.set_toggle( ghost, true ) && config.set_integer( rate, 500 ) && client.value( feature_t::pb_ghost ) == 1;
+
+			// coop only: off in single player, on in coop, and back.
+			ok = ok && rows.set_condition( ghost, only_in::coop ) && rows.condition( ghost ) == only_in::coop &&
+			     std::strcmp( config.text( config.find( FeatureSettings::conditions_setting ) ), "feature_pb_ghost=coop" ) == 0;
+			rows.set_context( in_level( false, false, false, false, false ) );
+			char note[ 160 ]{ };
+			ok = ok && client.value( feature_t::pb_ghost ) == 0 && config.toggle( ghost ) && stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) &&
+			     !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) && text_is( note, "Off here: it acts only in Coop" );
+			const int applied = client.m_applied;
+			rows.set_context( in_level( false, false, false, false, false ) );
+			ok = ok && client.m_applied == applied;
+			rows.set_context( in_level( true, false, true, false, false ) );
+			ok = ok && client.value( feature_t::pb_ghost ) == 1 && stamp_is( client, feature_t::pb_ghost, "1 active allowed" );
+
+			// a number row is at its default where it doesn't act.
+			ok        = ok && rows.set_condition( rate, only_in::challenge_mode ) && client.value( feature_t::partner_view_fps ) == feature_info( feature_t::partner_view_fps ).m_default;
+			note[ 0 ] = '\0';
+			FeatureSettings::row_state( &rows, rate, note, sizeof( note ) );
+			ok = ok && text_is( note, "At its default here: it acts only in Challenge mode" );
+			rows.set_context( in_level( true, true, false, true, false ) );
+			ok = ok && client.value( feature_t::partner_view_fps ) == 500;
+
+			// set elsewhere (p2sr_feature): the row is saved, the condition still counts.
+			rows.set_context( in_level( false, false, false, false, false ) );
+			client.m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] = 1;
+			ok                                                                   = ok && rows.set( feature_t::pb_ghost, 1 ) && client.value( feature_t::pb_ghost ) == 0;
+
+			// anywhere again: the entry goes and the row acts.
+			ok = ok && rows.set_condition( ghost, only_in::anywhere ) && client.value( feature_t::pb_ghost ) == 1 &&
+			     std::strcmp( config.text( config.find( FeatureSettings::conditions_setting ) ), "feature_partner_view_fps=cm" ) == 0;
+
+			// a row that can't have one: newer_dxvk and settings that aren't rows.
+			ok = ok && !rows.set_condition( config.find( "feature_newer_dxvk" ), only_in::coop ) && !rows.set_condition( invalid_setting, only_in::coop );
+			rows.remove( );
+			return ok;
+		}
+
+		// Run mode wins over a hold, and the stamp says what really ran.
+		bool test_run_mode_precedence( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok     = rows.install( config, client.sources( ) );
+			const auto      noclip = config.find( "feature_noclip" );
+			ok                     = ok && config.set_toggle( noclip, false ) && rows.hold( noclip, hold_t::on ) && client.value( feature_t::noclip ) == 1 &&
+			     stamp_is( client, feature_t::noclip, "1 off practice_only" );
+			client.m_mode = run_mode_t::practice;
+			ok            = ok && stamp_is( client, feature_t::noclip, "1 active practice_only" );
+
+			// a condition doesn't turn it on in Run mode either.
+			client.m_mode = run_mode_t::run;
+			ok            = ok && rows.hold( noclip, hold_t::none ) && config.set_toggle( noclip, true ) && rows.set_condition( noclip, only_in::practice );
+			rows.set_context( in_level( false, false, false, false, true ) );
+			ok = ok && client.value( feature_t::noclip ) == 1 && stamp_is( client, feature_t::noclip, "1 off practice_only" );
+			rows.remove( );
+			return ok;
+		}
+
+		// hold on, hold off and their release; a level's end lets go of all.
+		bool test_hold_binds( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok    = rows.install( config, client.sources( ) );
+			const auto      ghost = config.find( "feature_pb_ghost" );
+			const auto      hud   = config.find( "feature_hud" );
+			ok                    = ok && !config.toggle( ghost ) && config.toggle( hud );
+
+			ok = ok && rows.hold( ghost, hold_t::on ) && client.value( feature_t::pb_ghost ) == 1 && !config.toggle( ghost ) && rows.hold( ghost, hold_t::none ) &&
+			     client.value( feature_t::pb_ghost ) == 0;
+			ok = ok && rows.hold( hud, hold_t::off ) && client.value( feature_t::hud ) == 0 && config.toggle( hud ) && rows.hold( hud, hold_t::none ) && client.value( feature_t::hud ) == 1;
+
+			// held on where its condition doesn't hold: the hold wins.
+			ok = ok && config.set_toggle( ghost, true ) && rows.set_condition( ghost, only_in::coop );
+			rows.set_context( in_level( false, false, false, false, false ) );
+			ok = ok && client.value( feature_t::pb_ghost ) == 0 && rows.hold( ghost, hold_t::on ) && client.value( feature_t::pb_ghost ) == 1 && rows.hold( hud, hold_t::off );
+			rows.release_holds( );
+			ok = ok && client.value( feature_t::pb_ghost ) == 0 && client.value( feature_t::hud ) == 1;
+
+			// a number row has no hold.
+			ok = ok && !rows.hold( config.find( "feature_partner_view_fps" ), hold_t::on ) && !rows.hold( invalid_setting, hold_t::on );
+			rows.remove( );
+			return ok;
+		}
+
+		// a toggle bind switches the row as a click does, and is refused
+		// where a click is (a practice-only row in Run mode).
+		bool test_toggle_bind( ) {
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok = rows.install( config, client.sources( ) );
+			SettingsModel   model( config );
+			model.set_row_state( &FeatureSettings::row_state, &rows );
+			model.set_row_menu( &FeatureSettings::row_menu, &rows );
+			const auto ghost  = config.find( "feature_pb_ghost" );
+			const auto noclip = config.find( "feature_noclip" );
+			const auto rate   = config.find( "feature_partner_view_fps" );
+			const auto plain  = config.add( { "plain_switch", "client", "Interface", "A switch", "A setting that isn't a feature row.", setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
+
+			ok = ok && ( model.offers( ghost ) & row_offer::toggle_bind ) && model.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 1 && model.toggle( ghost ) &&
+			     client.value( feature_t::pb_ghost ) == 0;
+			ok = ok && !model.toggle( noclip ) && config.toggle( noclip );
+			ok = ok && model.offers( rate ) == row_offer::conditions && model.offers( plain ) == row_offer::toggle_bind && model.toggle( plain ) && config.toggle( plain ) &&
+			     model.offers( config.find( "feature_newer_dxvk" ) ) == 0 && model.offers( config.find( FeatureSettings::conditions_setting ) ) == 0;
+
+			// the row shows its menu and where it acts.
+			ok = ok && rows.set_condition( ghost, only_in::coop | only_in::orange );
+			model.set_query( "Ghost" );
+			bool tagged{ };
+			for( std::size_t index = 0; index < *model.row_count( ); ++index ) {
+				const row_t& row = model.rows( )[ index ];
+				tagged           = tagged || ( row.m_id == static_cast< std::int32_t >( ghost ) && row.m_menu && std::strcmp( row.m_tag, "Coop \xC2\xB7 Orange" ) == 0 );
+			}
+			rows.remove( );
+			return ok && tagged;
+		}
+
+		// conditions are saved with the settings and come back at the next start.
+		bool test_conditions_saved( ) {
+			TempFolder folder{ "row_conditions" };
+			{
+				fake_client_t   client;
+				Config          config;
+				FeatureSettings rows;
+				if( !config.load( folder.path( ) ) || !rows.install( config, client.sources( ) ) || !config.set_toggle( config.find( "feature_pb_ghost" ), true ) ||
+				    !rows.set_condition( config.find( "feature_pb_ghost" ), only_in::challenge_mode | only_in::practice ) || !config.save( ) )
+					return false;
+				rows.remove( );
+			}
+
+			// the next start: at the menu a chamber may come, so the row acts;
+			// in fullgame it doesn't.
+			fake_client_t   client;
+			Config          config;
+			FeatureSettings rows;
+			bool            ok    = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			const auto      ghost = config.find( "feature_pb_ghost" );
+			ok                    = ok && rows.condition( ghost ) == ( only_in::challenge_mode | only_in::practice ) && client.value( feature_t::pb_ghost ) == 1;
+			rows.set_context( in_level( false, false, false, false, false ) );
+			ok = ok && client.value( feature_t::pb_ghost ) == 0;
+			rows.remove( );
+			return ok;
+		}
+
+		// the menu: its entries, the keys, a condition picked and a bind.
+		bool test_row_menu( ) {
+			struct row_source_t {
+				std::uint32_t m_offers{ row_offer::conditions | row_offer::toggle_bind | row_offer::hold_binds };
+				condition_t   m_condition{ only_in::anywhere };
+				setting_id_t  m_bound_setting{ invalid_setting };
+				bind_kind_t   m_bound{ bind_kind_t::toggle };
+				int           m_binds{ };
+			} row;
+
+			RowMenu::source_t source{ };
+			source.m_offers = []( void* context, setting_id_t setting ) {
+				return setting == 7 ? static_cast< row_source_t* >( context )->m_offers : setting == 8 ? row_offer::toggle_bind
+				                                                                                       : 0u;
+			};
+			source.m_condition = []( void* context, setting_id_t ) {
+				return static_cast< row_source_t* >( context )->m_condition;
+			};
+			source.m_set_condition = []( void* context, setting_id_t, condition_t condition ) {
+				static_cast< row_source_t* >( context )->m_condition = condition;
+				return true;
+			};
+			source.m_bind = []( void* context, setting_id_t setting, bind_kind_t kind ) {
+				auto& self           = *static_cast< row_source_t* >( context );
+				self.m_bound_setting = setting;
+				self.m_bound         = kind;
+				++self.m_binds;
+			};
+			source.m_context = &row;
+
+			RowMenu menu;
+			menu.set_source( source );
+			const auto label_is = [ & ]( std::size_t index, const char* label ) {
+				return index < menu.count( ) && std::strcmp( menu.items( )[ index ].m_label, label ) == 0;
+			};
+
+			// a left press opens nothing; a right press opens: two headings,
+			// Anywhere, seven places and three binds; Anywhere ticked and first.
+			menu.press( 7, 0 );
+			bool ok = !menu.showing( );
+			menu.press( 7, 1 );
+			ok = ok && menu.showing( ) && menu.owner( ) == 7 && menu.count( ) == 13 && label_is( 0, "Only in" ) && menu.items( )[ 0 ].m_heading && label_is( 1, "Anywhere" ) &&
+			     menu.items( )[ 1 ].m_checked && menu.highlighted( ) == 1 && label_is( 3, "Coop" ) && label_is( 9, "Bind" ) && label_is( 10, "Toggle" ) &&
+			     label_is( 12, "Off while held" ) && menu.items( )[ 1 ].m_highlighted;
+
+			// Coop then Orange: both ticked, Anywhere not, the menu stays.
+			menu.pick( 3 );
+			menu.pick( 5 );
+			ok = ok && menu.showing( ) && row.m_condition == ( only_in::coop | only_in::orange ) && menu.items( )[ 3 ].m_checked && menu.items( )[ 5 ].m_checked &&
+			     !menu.items( )[ 1 ].m_checked && menu.highlighted( ) == 5;
+			menu.pick( 3 );
+			ok = ok && row.m_condition == only_in::orange;
+			menu.pick( 1 );
+			ok = ok && row.m_condition == only_in::anywhere && menu.items( )[ 1 ].m_checked;
+
+			// the keys: Up stops at the first entry, Down skips the heading,
+			// End goes to the last; a heading can't be hovered or picked.
+			menu.captured( ui_key::home, -1, 0 );
+			menu.captured( ui_key::up, -1, 0 );
+			ok = ok && menu.highlighted( ) == 1;
+			menu.hover( 8 );
+			menu.captured( ui_key::down, -1, 0 );
+			ok = ok && menu.highlighted( ) == 10;
+			menu.hover( 9 );
+			menu.pick( 9 );
+			ok = ok && menu.highlighted( ) == 10 && menu.showing( );
+			menu.captured( ui_key::end, -1, 0 );
+			ok = ok && menu.highlighted( ) == 12;
+
+			// Enter picks the bind: the menu closes and the bind's page opens.
+			menu.captured( ui_key::enter, -1, 0 );
+			ok = ok && !menu.showing( ) && row.m_binds == 1 && row.m_bound_setting == 7 && row.m_bound == bind_kind_t::hold_off;
+
+			// a press outside or Escape closes; the wheel does nothing.
+			ok = ok && menu.open( 7 );
+			menu.captured( 0, -1, 1 );
+			ok = ok && menu.showing( );
+			menu.captured( 0, 0, 0 );
+			ok = ok && !menu.showing( ) && menu.open( 7 );
+			menu.captured( ui_key::escape, -1, 0 );
+			ok = ok && !menu.showing( );
+
+			// a plain row has only its toggle bind; a row without offers no menu.
+			ok = ok && menu.open( 8 ) && menu.count( ) == 2 && label_is( 0, "Bind" ) && label_is( 1, "Toggle" ) && menu.highlighted( ) == 1;
+			menu.captured( ui_key::space, -1, 0 );
+			ok = ok && row.m_binds == 2 && row.m_bound_setting == 8 && row.m_bound == bind_kind_t::toggle && !menu.open( 9 ) && !menu.showing( );
+			return ok;
+		}
+
+		// the binds' commands, and telling them from other binds.
+		bool test_bind_commands( ) {
+			bind_kind_t kind{ };
+			std::string setting;
+			const bool  made = setting_bind( bind_kind_t::toggle, "feature_hud" ) == "p2sr_setting_toggle feature_hud" &&
+			                  setting_bind( bind_kind_t::hold_on, "feature_pb_ghost" ) == "+p2sr_setting_on feature_pb_ghost" &&
+			                  setting_bind( bind_kind_t::hold_off, "ghost.opacity" ) == "+p2sr_setting_off ghost.opacity";
+			const bool parsed = parse_setting_bind( " +p2sr_setting_off  feature_hud ", kind, setting ) && kind == bind_kind_t::hold_off && setting == "feature_hud" &&
+			                    parse_setting_bind( "p2sr_setting_toggle a.b_c", kind, setting ) && kind == bind_kind_t::toggle && setting == "a.b_c" &&
+			                    !parse_setting_bind( "-p2sr_setting_on feature_hud", kind, setting ) && !parse_setting_bind( "+p2sr_setting_on", kind, setting ) &&
+			                    !parse_setting_bind( "+p2sr_setting_on a b", kind, setting ) && !parse_setting_bind( "+p2sr_setting_onx a", kind, setting ) &&
+			                    !parse_setting_bind( "+jump", kind, setting );
+			return made && parsed && std::strcmp( bind_kind_label( bind_kind_t::hold_on ), "On while held" ) == 0;
+		}
+
+		constexpr test_t tests[]{
+		    { "settings row condition kinds", test_condition_kinds },
+		    { "settings row condition text", test_condition_text },
+		    { "settings row effective values", test_effective_values },
+		    { "settings row conditions follow the context", test_row_conditions },
+		    { "settings row run mode precedence and stamp", test_run_mode_precedence },
+		    { "settings row hold binds", test_hold_binds },
+		    { "settings row toggle bind", test_toggle_bind },
+		    { "settings row conditions saved", test_conditions_saved },
+		    { "settings row menu", test_row_menu },
+		    { "settings row bind commands", test_bind_commands },
+		};
+	}
+
+	test_table_t settings_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

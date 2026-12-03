@@ -299,6 +299,27 @@ namespace p2sr::sandbox {
 			add_sample_feature_settings( m_config, m_feature_settings );
 			add_sample_settings( m_config );
 			m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
+			// the rows' menus (#609), with one row limited to where it acts; a
+			// bind opens the sample Binds page with its key waiting.
+			settings::RowMenu::source_t row_menu{ };
+			row_menu.m_context = this;
+			row_menu.m_offers  = []( void* context, setting_id_t setting ) {
+                return static_cast< Sandbox* >( context )->m_feature_settings.offers( setting );
+			};
+			row_menu.m_condition = []( void* context, setting_id_t setting ) {
+				return static_cast< Sandbox* >( context )->m_feature_settings.condition( setting );
+			};
+			row_menu.m_set_condition = []( void* context, setting_id_t setting, settings::condition_t condition ) {
+				return static_cast< Sandbox* >( context )->m_feature_settings.set_condition( setting, condition );
+			};
+			row_menu.m_bind = []( void* context, setting_id_t setting, settings::bind_kind_t kind ) {
+				auto&                 sandbox = *static_cast< Sandbox* >( context );
+				const setting_info_t* info    = sandbox.m_config.info( setting );
+				if( info )
+					sandbox.m_game_options.capture_setting_bind( settings::setting_bind( kind, info->m_name ).c_str( ) );
+			};
+			m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+			m_feature_settings.set_condition( m_config.find( "feature_pb_ghost" ), settings::only_in::coop | settings::only_in::orange );
 			// the headings' buttons the client adds (#189, #523); here they only say what they'd do.
 			m_settings.set_heading_button( "HUD", "Edit layout", []( void* context ) {
 				static_cast< Sandbox* >( context )->m_ui.toast( "The game would open the HUD layout editor now", toast_t::success );
