@@ -714,7 +714,12 @@ namespace p2sr {
 	}
 
 	void UiBackend::hide_screen( screen_t& screen ) {
+		// RmlUi gives the focus to the screen behind and pulls that one to the
+		// front, over the screen that has yet to fade out (#644).
+		const Rml::Element* focused = m_context->GetFocusElement( );
 		screen.m_document->Hide( );
+		if( m_context->GetFocusElement( ) != focused )
+			screen.m_document->PullToFront( );
 		screen.m_open = false;
 		m_sounds.request( ui_sound_t::close, ui_clock( ) );
 		screen.m_document->SetProperty( Rml::PropertyId::PointerEvents, Rml::Property( Rml::Style::PointerEvents::None ) );
