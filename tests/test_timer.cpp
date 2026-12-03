@@ -65,7 +65,6 @@ namespace p2sr::tests {
 
 		bool test_comparisons( ) {
 			const split_t splits[]{ { "a", 300 }, { "b", 600 }, { "c", no_time } };
-			const split_t golds[]{ { "a", 280 }, { "b", 290 } };
 
 			return timer::segment_ticks( splits, 3, 0 ) == 300 && timer::segment_ticks( splits, 3, 1 ) == 300 && timer::segment_ticks( splits, 3, 2 ) == no_time &&
 			       timer::segment_ticks( splits, 3, 3 ) == no_time && timer::find_split( splits, 3, "b" ) == &splits[ 1 ] && timer::find_split( splits, 3, "z" ) == nullptr &&
