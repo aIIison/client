@@ -689,6 +689,8 @@ namespace p2sr::hud {
 		refresh( );
 		describe( );
 		publish( );
+		if( m_sources.m_ui )
+			m_sources.m_ui->toast( "Applied to all three layouts", toast_t::success );
 		return true;
 	}
 
