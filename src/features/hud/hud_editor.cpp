@@ -535,18 +535,26 @@ namespace p2sr::hud {
 		describe_picker( );
 	}
 
-	void HudEditor::open_picker( ) {
-		if( !m_open || m_dragging )
-			return;
-
+	void HudEditor::list_elements( ) {
 		const HudRegistry&            elements = registry( );
+		const bool                    practice = elements.selected( ) == layout_id_t::practice;
 		std::vector< picker_entry_t > entries;
 		entries.reserve( elements.count( ) );
 		for( std::size_t index = 0; index < elements.count( ); ++index ) {
 			const hud_element_t* element = elements.element( index );
+			if( element->m_practice_only && !practice )
+				continue;
+
 			entries.push_back( { element->m_source.empty( ) ? client_source : element->m_source, element->m_label, index, elements.visible( index ) } );
 		}
 		m_picker.set_entries( std::move( entries ) );
+	}
+
+	void HudEditor::open_picker( ) {
+		if( !m_open || m_dragging )
+			return;
+
+		list_elements( );
 		m_picker.set_query( "" );
 		m_picker_open = true;
 		describe_picker( );
@@ -858,6 +866,8 @@ namespace p2sr::hud {
 
 		m_layout = static_cast< std::int32_t >( layout );
 		registry( ).select( layout, m_sources.m_hud->clock( ), true );
+		// the practice layout lists the practice-only elements too.
+		list_elements( );
 		sync_picker( );
 		refresh( );
 		describe( );

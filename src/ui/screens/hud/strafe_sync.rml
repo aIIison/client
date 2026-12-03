@@ -1,0 +1,21 @@
+<rml>
+<head>
+	<title>Strafe sync</title>
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<link type="text/rcss" href="hud_element.rcss"/>
+	<link type="text/rcss" href="readout.rcss"/>
+	<!-- the strafe sync (#615, practice only): of the ticks in the air of
+	     the current jump (the last one's once landed) where a strafe key was
+	     held or the view turned, the share where the view turned the way the
+	     key pushed. its option (#500) shows or hides the title. -->
+</head>
+<body data-model="hud">
+	<div id="hud-content" class="hud-panel" data-for="view : strafe_sync_view">
+		<span class="hud-title swap" data-class-hidden="!view.title">Strafe sync</span>
+		<div class="readout-axes" data-for="move : movement">
+			<div class="readout-axis"><span class="readout-label text-3">Sync</span><span class="readout-value mono strong">{{ move.sync }}</span></div>
+		</div>
+	</div>
+</body>
+</rml>

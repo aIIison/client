@@ -28,6 +28,7 @@
 #include <initializer_list>
 #include <limits>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace p2sr::tests {
@@ -647,8 +648,8 @@ namespace p2sr::tests {
 			const bool          opened = rig.open( ) && rig.m_editor.showing( ) && rig.m_ui.showing( hud::HudEditor::screen_id ) && rig.m_hud.preview( ) && rig.m_hud.split_count( ) == 3;
 			const std::uint32_t before = rig.m_measured.m_calls;
 			rig.frame( );
-			// a frame for each element shown (the readouts and the performance overlay are off).
-			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == rig.shown_count( ) && rig.shown_count( ) == hud::Hud::element_count + 1 - 4;
+			// a frame for each element shown (the readouts, the performance overlay and the movement stats are off).
+			const bool measuring = rig.m_measured.m_calls > before && rig.m_editor.item_count( ) == rig.shown_count( ) && rig.shown_count( ) == hud::Hud::element_count + 1 - 6;
 
 			rig.m_editor.done( );
 			const std::uint32_t after = rig.m_measured.m_calls;
@@ -907,12 +908,14 @@ namespace p2sr::tests {
 			rig.frame( );
 
 			const std::size_t elements = registry.count( );
-			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 1 - 4 + 3 && editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
+			const bool        framed   = rig.shown_count( ) == hud::Hud::element_count + 1 - 6 + 3 && editor.item_count( ) == rig.shown_count( ) && !editor.item( rig.find( "fake_50" ) );
 
-			// every element listed, the shown ones on; closed, nothing of it bound.
+			// every element listed but the two practice-only ones, the shown
+			// ones on; closed, nothing of it bound.
 			editor.open_picker( );
-			const hud::ElementPicker& picker = editor.picker( );
-			const bool                listed = editor.picker_open( ) && picker.count( ) == elements && picker.on_count( ) == rig.shown_count( ) && picker.line_count( ) == elements + 3 && picker.scrolls( );
+			const hud::ElementPicker& picker   = editor.picker( );
+			const std::size_t         listable = elements - 2;
+			const bool                listed   = editor.picker_open( ) && picker.count( ) == listable && picker.on_count( ) == rig.shown_count( ) && picker.line_count( ) == listable + 3 && picker.scrolls( );
 
 			// found and turned on: a frame, selected, saved in the CM layout only.
 			editor.search( "fake 50" );
@@ -2257,7 +2260,175 @@ namespace p2sr::tests {
 			return opened && parts;
 		}
 
+		// one recorded tick of the player for the movement stats (#615).
+		struct recorded_tick_t {
+			std::int32_t m_tick;
+			bool         m_grounded;
+			vector_t     m_position;
+			vector_t     m_velocity;
+			float        m_yaw;
+			float        m_side_move;
+		};
+
+		player_state_t player_at( const recorded_tick_t& tick ) {
+			player_state_t player{ };
+			player.m_known     = true;
+			player.m_grounded  = tick.m_grounded;
+			player.m_position  = tick.m_position;
+			player.m_velocity  = tick.m_velocity;
+			player.m_angles    = { 0.0f, tick.m_yaw, 0.0f };
+			player.m_side_move = tick.m_side_move;
+			return player;
+		}
+
+		// a jump recorded tick by tick: off the ground at 300 u/s, two ticks
+		// turning right with the right key, one turning right with the left
+		// key, one with neither, then down 50 units away. the stats are its
+		// gain in the air, distance, height, and a sync of 2 of 3 ticks.
+		constexpr recorded_tick_t recorded_jump[]{
+		    { 100, true, { 0.0f, 0.0f, 0.0f }, { 290.0f, 0.0f, 0.0f }, 0.0f, 0.0f },
+		    { 101, false, { 5.0f, 0.0f, 3.6f }, { 300.0f, 0.0f, 200.0f }, -1.0f, 1.0f },
+		    { 102, false, { 10.0f, 0.0f, 6.0f }, { 306.0f, 0.0f, 190.0f }, -2.0f, 1.0f },
+		    { 103, false, { 15.0f, 0.0f, 8.0f }, { 310.0f, 0.0f, 20.0f }, -3.0f, -1.0f },
+		    { 104, false, { 20.0f, 0.0f, 7.5f }, { 312.0f, 0.0f, -30.0f }, -3.0f, 0.0f },
+		    { 105, true, { 30.0f, 40.0f, 0.0f }, { 280.0f, 0.0f, 0.0f }, -3.0f, 0.0f },
+		};
+
+		// the tracker follows a recorded jump: nothing before it lands, the
+		// sync live in the air, the stats once down. a frame seeing a tick
+		// again changes nothing; walking off a ledge is no jump; a tick back
+		// in time or an unknown player drops a jump in the air.
+		bool test_jump_tracker( ) {
+			static_assert( std::is_trivially_copyable_v< hud::JumpTracker >, "the tracker is plain data: following a tick never allocates" );
+
+			hud::JumpTracker tracker;
+			bool             changed[ 6 ]{ };
+			std::int32_t     live[ 6 ]{ };
+			for( std::size_t at = 0; at < 6; ++at ) {
+				changed[ at ] = tracker.sample( player_at( recorded_jump[ at ] ), recorded_jump[ at ].m_tick );
+				live[ at ]    = hud::sync_percent( tracker.sync( ) );
+			}
+			const bool again = !tracker.sample( player_at( recorded_jump[ 5 ] ), 105 );
+
+			const hud::jump_t& jump  = tracker.last( );
+			const bool         ticks = !changed[ 0 ] && changed[ 1 ] && !changed[ 2 ] && changed[ 3 ] && !changed[ 4 ] && changed[ 5 ] && live[ 0 ] == -1 && live[ 2 ] == 100 &&
+			                   live[ 3 ] == 67 && live[ 5 ] == 67;
+			const bool stats = tracker.landed( ) && !tracker.jumping( ) && near( jump.m_takeoff_speed, 300.0f ) && near( jump.m_gain, 12.0f ) && near( jump.m_distance, 50.0f ) &&
+			                   near( jump.m_height, 8.0f ) && tracker.sync( ).m_synced == 2 && tracker.sync( ).m_counted == 3;
+
+			// the yaw turns the short way round.
+			const bool wrap = near( hud::yaw_turn( 179.0f, -179.0f ), 2.0f ) && near( hud::yaw_turn( -179.0f, 179.0f ), -2.0f ) && near( hud::yaw_turn( 10.0f, 10.0f ), 0.0f );
+
+			// off a ledge going down: no jump, the last one's stats stay.
+			hud::JumpTracker ledge;
+			ledge.sample( player_at( { 1, true, { }, { 200.0f, 0.0f, 0.0f }, 0.0f, 0.0f } ), 1 );
+			ledge.sample( player_at( { 2, false, { 3.0f, 0.0f, -1.0f }, { 200.0f, 0.0f, -10.0f }, 0.0f, 0.0f } ), 2 );
+			const bool walked = !ledge.jumping( ) && !ledge.sample( player_at( { 3, true, { 6.0f, 0.0f, -2.0f }, { 200.0f, 0.0f, 0.0f }, 0.0f, 0.0f } ), 3 ) && !ledge.landed( );
+
+			// time going back mid-jump, and an unknown player: the jump is dropped.
+			hud::JumpTracker dropped;
+			for( std::size_t at = 0; at < 3; ++at )
+				dropped.sample( player_at( recorded_jump[ at ] ), recorded_jump[ at ].m_tick );
+			const bool back = dropped.jumping( ) && dropped.sample( player_at( recorded_jump[ 1 ] ), 50 ) && !dropped.jumping( ) && !dropped.landed( );
+			for( std::size_t at = 0; at < 3; ++at )
+				dropped.sample( player_at( recorded_jump[ at ] ), 200 + recorded_jump[ at ].m_tick );
+			const bool unknown = dropped.jumping( ) && dropped.sample( player_state_t{ }, 303 ) && !dropped.jumping( ) && hud::sync_percent( dropped.sync( ) ) == -1;
+
+			if( !( again && ticks && stats && wrap && walked && back && unknown ) )
+				std::printf( "again=%d ticks=%d (%d %d %d %d %d %d) stats=%d (%.2f %.2f %.2f %.2f) wrap=%d walked=%d back=%d unknown=%d\n", again, ticks, live[ 0 ], live[ 1 ], live[ 2 ],
+				             live[ 3 ], live[ 4 ], live[ 5 ], stats, jump.m_takeoff_speed, jump.m_gain, jump.m_distance, jump.m_height, wrap, walked, back, unknown );
+			return again && ticks && stats && wrap && walked && back && unknown;
+		}
+
+		// a gain reads with its sign, a sync in percent, a missing value as
+		// the em dash; the same number shown again formats nothing.
+		bool test_movement_format( ) {
+			hud::readout_axis_t gain{ };
+			const bool          up   = hud::read_gain( gain, 17.6f, true, false ) && std::strcmp( gain.m_text, "+18" ) == 0 && !hud::read_gain( gain, 18.2f, true, false );
+			const bool          down = hud::read_gain( gain, -7.0f, true, false ) && std::strcmp( gain.m_text, "-7" ) == 0;
+			const bool          zero = hud::read_gain( gain, 0.2f, true, false ) && std::strcmp( gain.m_text, "0" ) == 0;
+			const bool          none = hud::read_gain( gain, 5.0f, false, false ) && std::strcmp( gain.m_text, "\xE2\x80\x94" ) == 0;
+
+			hud::readout_axis_t sync{ };
+			const bool          percent = hud::read_percent( sync, 82, false ) && std::strcmp( sync.m_text, "82%" ) == 0 && !hud::read_percent( sync, 82, false ) &&
+			                     hud::read_percent( sync, 82, true ) && std::strcmp( sync.m_text, "82%" ) == 0;
+			const bool missing = hud::read_percent( sync, -1, false ) && std::strcmp( sync.m_text, "\xE2\x80\x94" ) == 0;
+			const bool counted = hud::sync_percent( { 2, 3 } ) == 67 && hud::sync_percent( { 0, 0 } ) == -1 && hud::sync_percent( { 5, 5 } ) == 100;
+
+			if( !( up && down && zero && none && percent && missing && counted ) )
+				std::printf( "up=%d down=%d zero=%d none=%d percent=%d missing=%d counted=%d (%s %s)\n", up, down, zero, none, percent, missing, counted, gain.m_text, sync.m_text );
+			return up && down && zero && none && percent && missing && counted;
+		}
+
+		// the movement stats are practice only: the run layouts read them as
+		// hidden and refuse to show them, the editor's picker lists them only
+		// in the practice layout, and the HUD follows jumps only in Practice
+		// while one shows, pushing nothing for a frame that saw no new tick.
+		bool test_movement_practice_only( ) {
+			using hud::layout_id_t;
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::Hud&         hud      = rig.m_hud;
+			const std::size_t jump     = rig.find( "jump_stats" );
+			const std::size_t sync     = rig.find( "strafe_sync" );
+			const bool        refused  = jump < registry.count( ) && sync < registry.count( ) && !registry.set_visible( jump, true ) && !registry.visible( jump ) &&
+			                     !registry.set_placement( sync, layout_id_t::fullgame, { { }, true } ) && !registry.placement( sync, layout_id_t::fullgame ).m_visible;
+
+			// the picker: not in the challenge mode layout, listed in the practice one.
+			const bool opened = rig.open( );
+			rig.m_editor.open_picker( );
+			const std::size_t run_listed = rig.m_editor.picker( ).count( );
+			rig.m_editor.pick_layout( layout_id_t::practice );
+			const bool listed = opened && run_listed + 2 == rig.m_editor.picker( ).count( ) && rig.m_editor.set_shown( jump, true ) && rig.m_editor.set_shown( sync, true ) &&
+			                    std::strcmp( hud.jump_text( 0 ), "+18" ) == 0 && std::strcmp( hud.sync_text( ), "82%" ) == 0;
+			rig.m_editor.done( );
+
+			// in Practice, a level running: the recorded jump.
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro2" );
+			rig.m_state.m_challenge_mode = false;
+			const auto play              = [ & ]( const recorded_tick_t& tick ) {
+                rig.m_state.m_tick   = tick.m_tick;
+                rig.m_state.m_player = player_at( tick );
+                rig.frame( );
+			};
+			play( recorded_jump[ 0 ] );
+			const bool fresh = hud.layout( ) == layout_id_t::practice && registry.visible( jump ) && std::strcmp( hud.jump_text( 0 ), "\xE2\x80\x94" ) == 0 &&
+			                   std::strcmp( hud.sync_text( ), "\xE2\x80\x94" ) == 0;
+			for( const recorded_tick_t& tick : recorded_jump )
+				play( tick );
+			const bool stats = std::strcmp( hud.jump_text( 0 ), "+12" ) == 0 && std::strcmp( hud.jump_text( 1 ), "300" ) == 0 && std::strcmp( hud.jump_text( 2 ), "50.0" ) == 0 &&
+			                   std::strcmp( hud.jump_text( 3 ), "8.0" ) == 0 && std::strcmp( hud.sync_text( ), "67%" ) == 0;
+			std::uint64_t before = hud.pushes( );
+			play( recorded_jump[ 5 ] );
+			const bool quiet = hud.pushes( ) == before;
+
+			// Run mode: the challenge mode layout, where they never show; a
+			// longer jump there is not followed.
+			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
+			rig.m_state.m_challenge_mode = true;
+			rig.settle( );
+			for( const recorded_tick_t& tick : recorded_jump ) {
+				recorded_tick_t later = tick;
+				later.m_tick += 100;
+				later.m_position.m_y *= 2.0f;
+				play( later );
+			}
+			const bool run = hud.layout( ) == layout_id_t::challenge_mode && !registry.visible( jump ) && !registry.visible( sync ) && std::strcmp( hud.jump_text( 2 ), "50.0" ) == 0;
+
+			if( !( refused && listed && fresh && stats && quiet && run ) )
+				std::printf( "refused=%d listed=%d fresh=%d stats=%d (%s %s %s %s %s) quiet=%d run=%d\n", refused, listed, fresh, stats, hud.jump_text( 0 ), hud.jump_text( 1 ),
+				             hud.jump_text( 2 ), hud.jump_text( 3 ), hud.sync_text( ), quiet, run );
+			return refused && listed && fresh && stats && quiet && run;
+		}
+
 		constexpr test_t tests[]{
+		    { "jump_tracker", test_jump_tracker },
+		    { "movement_format", test_movement_format },
+		    { "movement_practice_only", test_movement_practice_only },
 		    { "watched_demo", test_watched_demo },
 		    { "readout_format", test_readout_format },
 		    { "readout_options", test_readout_options },

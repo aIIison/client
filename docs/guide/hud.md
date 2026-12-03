@@ -19,9 +19,30 @@ is *Settings > Client > HUD > HUD*.
 | **Angles** | Where you look: pitch and yaw (roll too, if you turn it on) in degrees |
 | **Velocity** | Your velocity along X, Y and Z in u/s; the Speed element shows its length |
 | **Performance** | Your frame rate; turn on more to see the frame time, the 1% low, the slowest and fastest frames, and graphs of the frame time and frame rate |
+| **Jump stats** | Practice only. Your last jump: the speed you gained or lost in the air, your takeoff speed, and how far and how high it went |
+| **Strafe sync** | Practice only. How well your mouse turns matched your strafe keys during the jump, in percent |
 
-Position, Angles, Velocity and Performance are off at first. To add one, open the HUD editor, click
-**Add element** and turn it on.
+Position, Angles, Velocity, Performance, Jump stats and Strafe sync are off at first. To add one,
+open the HUD editor, click **Add element** and turn it on.
+
+### Jump stats and strafe sync
+
+These two help you learn movement, so they only exist in the **Practice** layout: the editor's
+picker lists them only while you edit that layout, and they never show in a run.
+
+A jump starts when you leave the ground going up (walking off a ledge isn't one) and ends when
+you land. **Gain** is your horizontal speed on your last tick in the air minus your **Takeoff**
+speed on your first, in u/s: positive (blue) when air strafing sped you up, negative (orange)
+when you lost speed. **Distance** is how far you landed from where you left the ground,
+measured flat, and **Height** how far above that point you got, both in units. They show once
+you land and stay until the next jump lands.
+
+**Sync** counts every tick in the air where you held a strafe key or turned your view, and
+shows the share of them where you did both the same way: turning left while holding the left
+strafe key, or right with the right one. 100% means every turn had its key and every key its
+turn. It updates live during a jump and keeps the last jump's number after you land.
+
+Both read the game a tick at a time, so they need a frame rate of at least 60 to see every tick.
 
 [Mods](mods.md) can add elements of their own; they show up in the editor too.
 
@@ -106,6 +127,8 @@ And each one has its own:
 | **Position**, **Velocity** | **X**, **Y**, **Z**, **Decimal places** (0 to 3, 2 by default; Run mode shows at most 2, as the speedrun rules allow), **Title**, **Axis labels**, **Layout** (**Column** or **Row**, all on one line) |
 | **Angles** | **Pitch**, **Yaw**, **Roll** (off by default), and the same **Decimal places**, **Title**, **Axis labels** and **Layout** |
 | **Performance** | **FPS** (on by default), **Frame time**, **1% low**, **Min / max**, **Frame time graph**, **FPS graph**, **Graph length** (2 to 10 s, 5 by default), **Frame time graph top** (20 ms by default), **FPS graph top** (300 by default), **Title**, **Labels**, **Layout** |
+| **Jump stats** | **Speed gain**, **Takeoff speed**, **Distance**, **Height**, **Title**, **Labels**, **Layout** |
+| **Strafe sync** | **Title** |
 
 The Performance element's FPS and frame time average the last half second, and its 1% low (the
 rate of your slowest 1% of frames) and min / max cover the last five seconds. The numbers change
