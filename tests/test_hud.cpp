@@ -1463,7 +1463,10 @@ namespace p2sr::tests {
 
 			const option_t& count = sample_options[ 1 ];
 			const option_t& style = sample_options[ 2 ];
-			const bool      steps = hud::step_value( count, 4, 1 ) == 6 && hud::step_value( count, 8, 1 ) == 8 && hud::step_value( count, 0, -1 ) == 0 &&
+			std::int32_t    typed{ };
+			const bool      number = hud::parse_number( count, "5.9 lines", typed ) && typed == 6 && hud::parse_number( count, "99", typed ) && typed == 8 && !hud::parse_number( count, "", typed ) &&
+			                    typed == 8 && hud::step_value( count, 2, 10 ) == 8 && hud::step_value( count, 2, 0.1 ) == 4;
+			const bool steps = number && hud::step_value( count, 4, 1 ) == 6 && hud::step_value( count, 8, 1 ) == 8 && hud::step_value( count, 0, -1 ) == 0 &&
 			                   hud::step_value( style, 0, 1 ) == 1 && hud::step_value( style, 1, 1 ) == 1 && hud::step_value( sample_options[ 0 ], 1, 1 ) == 0 &&
 			                   hud::valid_value( count, 6 ) && !hud::valid_value( count, 5 ) && !hud::valid_value( count, 10 ) && !hud::valid_value( style, 2 );
 

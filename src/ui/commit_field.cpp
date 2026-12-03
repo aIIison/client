@@ -1,5 +1,7 @@
 #include "commit_field.h"
 
+#include "screen_input.h"
+
 #include <RmlUi/Core.h>
 
 #include <cstdlib>
@@ -16,6 +18,49 @@ namespace p2sr {
 			return element->HasAttribute( "data-event-commit" );
 		}
 
+		// keys typed into a field are its own: a screen's shortcuts (the HUD
+		// editor's Delete, its arrows) don't see them. on the field itself, after
+		// its own handling.
+		class FieldKeys final : public Rml::EventListener {
+		public:
+			void ProcessEvent( Rml::Event& event ) override {
+				if( field_key( event.GetParameter< int >( "key_identifier", 0 ), false ).m_key == field_key_t::typing )
+					event.StopPropagation( );
+			}
+		};
+
+		void focus_text( Rml::Element* field ) {
+			field->Focus( true );
+			field->GetContext( )->ProcessKeyDown( Rml::Input::KI_A, Rml::Input::KM_CTRL );
+		}
+
+		Rml::Element* field_in( Rml::Element* element ) {
+			if( !element->IsVisible( ) )
+				return nullptr;
+			if( commit_field( element ) )
+				return element;
+
+			for( int index = 0; index < element->GetNumChildren( ); ++index ) {
+				if( Rml::Element* found = field_in( element->GetChild( index ) ) )
+					return found;
+			}
+
+			return nullptr;
+		}
+
+		// the number field of the row a click landed on; null when it was on a
+		// control, or the row has none.
+		Rml::Element* clicked_field( Rml::Element* element ) {
+			for( ; element; element = element->GetParentNode( ) ) {
+				if( element->GetTagName( ) == "input" || element->HasAttribute( "data-event-click" ) || element->HasAttribute( "data-event-keycapture" ) )
+					return nullptr;
+				if( element->HasAttribute( "number-row" ) )
+					return field_in( element );
+			}
+
+			return nullptr;
+		}
+
 		// one listener for every document, in the capture phase, that sees
 		// each field's changes and blurs and sends its commit when one ends
 		// an edit. RmlUi's change events can't be held back (they aren't
@@ -24,8 +69,23 @@ namespace p2sr {
 		public:
 			void ProcessEvent( Rml::Event& event ) override {
 				Rml::Element* field = event.GetTargetElement( );
+				if( event.GetId( ) == Rml::EventId::Click ) {
+					if( Rml::Element* clicked = clicked_field( field ) )
+						focus_text( clicked );
+					return;
+				}
 				if( !field || !commit_field( field ) )
 					return;
+				if( event.GetId( ) == Rml::EventId::Focus ) {
+					static FieldKeys keys;
+					field->RemoveEventListener( Rml::EventId::Keydown, &keys );
+					field->AddEventListener( Rml::EventId::Keydown, &keys );
+					return;
+				}
+				if( event.GetId( ) == Rml::EventId::Keydown ) {
+					key( *field, event );
+					return;
+				}
 
 				const bool          change = event.GetId( ) == Rml::EventId::Change;
 				const field_event_t what   = !change                                            ? field_event_t::left
@@ -39,7 +99,36 @@ namespace p2sr {
 					field->RemoveAttribute( edited_attribute );
 
 				if( commit )
-					field->DispatchEvent( "commit", { { "value", Rml::Variant( field->GetAttribute< Rml::String >( "value", "" ) ) } } );
+					send( *field, field->GetAttribute< Rml::String >( "value", "" ) );
+			}
+
+		private:
+			static void send( Rml::Element& field, const Rml::String& value ) {
+				field.DispatchEvent( "commit", { { "value", Rml::Variant( value ) } } );
+			}
+
+			static void key( Rml::Element& field, Rml::Event& event ) {
+				const field_action_t action = field_key( event.GetParameter< int >( "key_identifier", 0 ), field.HasAttribute( "data-event-step" ) );
+				const bool           edited = field.HasAttribute( edited_attribute );
+				if( action.m_key != field_key_t::cancel && action.m_key != field_key_t::stepped )
+					return;
+
+				event.StopPropagation( );
+				field.RemoveAttribute( edited_attribute );
+				if( action.m_key == field_key_t::cancel ) {
+					// nothing to set: the row shows its value again.
+					if( edited )
+						send( field, "" );
+					field.Blur( );
+					return;
+				}
+
+				if( edited )
+					send( field, field.GetAttribute< Rml::String >( "value", "" ) );
+				const bool shift = action.m_large || event.GetParameter< bool >( "shift_key", false );
+				field.DispatchEvent( "step", { { "direction", Rml::Variant( static_cast< int >( action.m_direction ) ) },
+				                               { "shift_key", Rml::Variant( shift ) },
+				                               { "alt_key", Rml::Variant( event.GetParameter< bool >( "alt_key", false ) ) } } );
 			}
 		};
 	}
@@ -53,6 +142,23 @@ namespace p2sr {
 				found.push_back( element );
 			for( int index = 0; index < element->GetNumChildren( ); ++index )
 				text_fields( element->GetChild( index ), found );
+		}
+	}
+
+	field_action_t field_key( std::int32_t key, bool steps ) noexcept {
+		switch( key ) {
+		case ui_key::escape:
+			return { field_key_t::cancel, 0, false };
+		case ui_key::up:
+		case ui_key::page_up:
+			return { steps ? field_key_t::stepped : field_key_t::typing, 1, key == ui_key::page_up };
+		case ui_key::down:
+		case ui_key::page_down:
+			return { steps ? field_key_t::stepped : field_key_t::typing, -1, key == ui_key::page_down };
+		case ui_key::tab:
+			return { field_key_t::passed, 0, false };
+		default:
+			return { key >= ui_key::f1 ? field_key_t::passed : field_key_t::typing, 0, false };
 		}
 	}
 
@@ -109,5 +215,8 @@ namespace p2sr {
 
 		document->AddEventListener( Rml::EventId::Change, &listener, true );
 		document->AddEventListener( Rml::EventId::Blur, &listener, true );
+		document->AddEventListener( Rml::EventId::Focus, &listener, true );
+		document->AddEventListener( Rml::EventId::Keydown, &listener, true );
+		document->AddEventListener( Rml::EventId::Click, &listener, true );
 	}
 }

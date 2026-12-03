@@ -1,6 +1,7 @@
 #include "game_options_screen.h"
 
 #include "display.h"
+#include "number_steps.h"
 #include "screen_input.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
@@ -135,9 +136,7 @@ namespace p2sr::game_options {
 		} );
 		event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
 			GameOptionsScreen& screen = screen_of( context );
-			std::int32_t       direction{ };
-			if( argument_number( arguments, count, direction, 1 ) )
-				screen.m_model.step( argument_option( arguments, count ), direction );
+			screen.m_model.step( argument_option( arguments, count ), argument_steps( arguments, count, 1 ) );
 			screen.publish( );
 		} );
 		event( "set", []( void* context, const char* const* arguments, std::size_t count ) {

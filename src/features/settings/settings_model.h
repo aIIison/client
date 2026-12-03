@@ -105,7 +105,7 @@ namespace p2sr::settings {
 
 		// one step down (direction < 0) or up for a number, kept in range;
 		// the previous or next entry for a choice, wrapping around.
-		bool step( setting_id_t setting, std::int32_t direction );
+		bool step( setting_id_t setting, double steps );
 		bool reset( setting_id_t setting );
 
 		// a choice setting's list, for its dropdown: the entries offered now

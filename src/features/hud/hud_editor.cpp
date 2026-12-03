@@ -2,6 +2,7 @@
 
 #include "display_format.h"
 #include "hud_share.h"
+#include "number_steps.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -219,11 +220,17 @@ namespace p2sr::hud {
 		event( "reset_all", []( void* context, const char* const*, std::size_t ) {
 			static_cast< HudEditor* >( context )->reset_all( );
 		} );
-		// option_step(index, direction) and option_pick(index, choice).
+		// option_step(index, direction, shift, alt), option_set(index, text)
+		// and option_pick(index, choice).
 		event( "option_step", []( void* context, const char* const* arguments, std::size_t count ) {
-			std::int32_t option{ }, direction{ };
-			if( argument_number( arguments, count, option ) && argument_number( arguments, count, direction, 1 ) && option >= 0 )
-				static_cast< HudEditor* >( context )->step_option( static_cast< std::size_t >( option ), direction );
+			std::int32_t option{ };
+			if( argument_number( arguments, count, option ) && option >= 0 )
+				static_cast< HudEditor* >( context )->step_option( static_cast< std::size_t >( option ), argument_steps( arguments, count, 1 ) );
+		} );
+		event( "option_set", []( void* context, const char* const* arguments, std::size_t count ) {
+			std::int32_t option{ };
+			if( argument_number( arguments, count, option ) && option >= 0 && count > 1 )
+				static_cast< HudEditor* >( context )->type_option( static_cast< std::size_t >( option ), arguments[ 1 ] );
 		} );
 		event( "option_pick", []( void* context, const char* const* arguments, std::size_t count ) {
 			std::int32_t option{ }, choice{ };
@@ -763,14 +770,29 @@ namespace p2sr::hud {
 		}
 	}
 
-	void HudEditor::step_option( std::size_t option, std::int32_t direction ) {
+	void HudEditor::step_option( std::size_t option, double steps ) {
 		const auto      index = static_cast< std::size_t >( m_selected );
 		const option_t* info  = m_selected >= 0 ? registry( ).options( index ).at( option ) : nullptr;
-		if( !info || m_dragging )
+		if( info )
+			set_option( option, step_value( *info, registry( ).values( index )[ option ], steps ) );
+	}
+
+	void HudEditor::type_option( std::size_t option, const char* text ) {
+		const option_t* info = m_selected >= 0 ? registry( ).options( static_cast< std::size_t >( m_selected ) ).at( option ) : nullptr;
+		std::int32_t    value{ };
+		if( info && parse_number( *info, text, value ) )
+			set_option( option, value );
+		else
+			m_sources.m_ui->dirty( m_model, "options" );  // the field shows the value again
+	}
+
+	void HudEditor::set_option( std::size_t option, std::int32_t value ) {
+		if( m_selected < 0 || m_dragging )
 			return;
 
+		const auto  index = static_cast< std::size_t >( m_selected );
 		const float scale = scale_of( registry( ).values( index ) );
-		registry( ).set_value( index, option, step_value( *info, registry( ).values( index )[ option ], direction ) );
+		registry( ).set_value( index, option, value );
 		resize( index, scale );
 		refresh( );
 		describe( );

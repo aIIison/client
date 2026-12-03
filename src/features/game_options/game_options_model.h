@@ -189,7 +189,7 @@ namespace p2sr::game_options {
 		// option, a wrong kind or a value the option can't take. a typed
 		// number past an end of its range is moved to that end.
 		bool toggle( std::size_t option );
-		bool step( std::size_t option, std::int32_t direction );
+		bool step( std::size_t option, double steps );
 		bool set_value( std::size_t option, const char* text );
 
 		// a choice row's list, for its dropdown: how many entries it has (0

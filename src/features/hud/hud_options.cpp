@@ -2,6 +2,8 @@
 
 #include "text.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -82,8 +84,26 @@ namespace p2sr::hud {
 		return values;
 	}
 
-	std::int32_t step_value( const option_t& option, std::int32_t value, std::int32_t direction ) noexcept {
-		if( direction == 0 )
+	std::int32_t nearest_value( const option_t& option, double value ) noexcept {
+		const double offset = std::clamp( value, static_cast< double >( option.m_minimum ), static_cast< double >( option.m_maximum ) ) - option.m_minimum;
+		const auto   steps  = static_cast< std::int32_t >( std::lround( offset / option.m_step ) );
+
+		return option.m_minimum + std::min( steps, ( option.m_maximum - option.m_minimum ) / option.m_step ) * option.m_step;
+	}
+
+	bool parse_number( const option_t& option, const char* text, std::int32_t& value ) noexcept {
+		std::string number = trim( text ? text : "" );
+		number.erase( std::min( number.find_first_not_of( "+-.0123456789" ), number.size( ) ) );
+		double typed{ };
+		if( option.m_type != option_type_t::number || !parse_decimal( number.c_str( ), typed ) )
+			return false;
+
+		value = nearest_value( option, typed );
+		return true;
+	}
+
+	std::int32_t step_value( const option_t& option, std::int32_t value, double steps ) noexcept {
+		if( steps == 0.0 )
 			return value;
 
 		std::int32_t next = value;
@@ -92,11 +112,11 @@ namespace p2sr::hud {
 			next = value ? 0 : 1;
 			break;
 		case option_type_t::choice:
-			next = value + ( direction < 0 ? -1 : 1 );
+			next = value + ( steps < 0.0 ? -1 : 1 );
 			break;
 		case option_type_t::number:
-			next = value + ( direction < 0 ? -option.m_step : option.m_step );
-			break;
+			// its values are whole steps apart, so a fine step is a whole one.
+			return nearest_value( option, value + option.m_step * ( steps < 0.0 ? std::min( -1.0, steps ) : std::max( 1.0, steps ) ) );
 		}
 
 		return valid_value( option, next ) ? next : value;

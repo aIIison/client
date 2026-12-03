@@ -322,10 +322,9 @@
 		}
 
 		.option-value {
-			min-width: 64dp;
-			text-align: center;
-			font-size: 13dp;
-			color: #ECEDEF;
+			width: 76dp;
+			height: 28dp;
+			padding: 4dp 6dp;
 		}
 
 		.option .segmented.compact .segment {
@@ -482,7 +481,7 @@
 			<span class="options-title">{{ selected_label }}</span>
 			<div data-for="option : options">
 				<span class="eyebrow options-heading" data-if="option.heading != ''">{{ option.heading }}</span>
-				<div class="option">
+				<div class="option" number-row="">
 					<span class="option-label">{{ option.label }}</span>
 					<div class="toggle" data-if="option.type == 0" data-class-on="option.on" data-event-click="option_step(option.index, 1)"><div class="toggle-knob"/></div>
 					<div class="segmented compact" data-if="option.type == 1">
@@ -492,9 +491,9 @@
 						<div class="segment" data-if="option.choice_count &gt; 3" data-class-selected="option.choice == 3" data-event-click="option_pick(option.index, 3)">{{ option.choice_3 }}</div>
 					</div>
 					<div class="option-number" data-if="option.type == 2">
-						<div class="button small compact" data-class-disabled="option.lowest" data-event-click="option_step(option.index, -1)">-</div>
-						<span class="mono option-value">{{ option.value }}</span>
-						<div class="button small compact" data-class-disabled="option.highest" data-event-click="option_step(option.index, 1)">+</div>
+						<div class="button small compact" data-class-disabled="option.lowest" data-event-click="option_step(option.index, -1, ev.shift_key, ev.alt_key)">-</div>
+						<input type="text" class="text-field number option-value" data-attr-value="option.value" data-event-commit="option_set(option.index, ev.value)" data-event-step="option_step(option.index, ev.direction, ev.shift_key, ev.alt_key)"/>
+						<div class="button small compact" data-class-disabled="option.highest" data-event-click="option_step(option.index, 1, ev.shift_key, ev.alt_key)">+</div>
 					</div>
 				</div>
 			</div>

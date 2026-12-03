@@ -1,5 +1,6 @@
 #include "settings_screen.h"
 
+#include "number_steps.h"
 #include "screen_input.h"
 #include "settings_keys.h"
 #include "text.h"
@@ -386,10 +387,8 @@ namespace p2sr::settings {
 			screen->publish( );
 		} );
 		event( "step", []( void* context, const char* const* arguments, std::size_t count ) {
-			auto*        screen = static_cast< SettingsScreen* >( context );
-			std::int32_t direction{ };
-			if( argument_number( arguments, count, direction, 1 ) )
-				screen->m_model.step( argument_setting( arguments, count ), direction );
+			auto* screen = static_cast< SettingsScreen* >( context );
+			screen->m_model.step( argument_setting( arguments, count ), argument_steps( arguments, count, 1 ) );
 			screen->publish( );
 		} );
 		event( "reset", []( void* context, const char* const* arguments, std::size_t count ) {

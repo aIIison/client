@@ -1,5 +1,6 @@
 #include "game_options_model.h"
 
+#include "number_steps.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 #include "text.h"
@@ -670,18 +671,15 @@ namespace p2sr::game_options {
 		return apply( index, same( value, 0.0f ) ? 1.0f : 0.0f );
 	}
 
-	bool GameOptionsModel::step( std::size_t index, std::int32_t direction ) {
-		if( !valid( index ) || !m_values[ index ].m_present || direction == 0 )
+	bool GameOptionsModel::step( std::size_t index, double steps ) {
+		if( !valid( index ) || !m_values[ index ].m_present || steps == 0.0 )
 			return false;
 
 		const option_t& option = options[ index ];
 		const float     value  = m_values[ index ].m_value;
 		if( option.m_kind == option_kind_t::number ) {
-			// to the next whole step, so a typed 0.42 steps to 0.45, not 0.47.
-			const float steps = direction > 0 ? std::floor( value / option.m_step + 0.001f ) + 1.0f : std::ceil( value / option.m_step - 0.001f ) - 1.0f;
-			float       next  = steps * option.m_step;
-			next              = next < option.m_minimum ? option.m_minimum : next > option.m_maximum ? option.m_maximum
-			                                                                                         : next;
+			const double finest = option.m_percent ? 0.01 : std::pow( 10.0, -option.m_decimals );
+			const float  next   = std::clamp( static_cast< float >( stepped( value, steps, 0.0, option.m_step, finest ) ), option.m_minimum, option.m_maximum );
 			// a step that rounds to the same float stays.
 			return !same( next, value ) && apply( index, next );
 		}
@@ -695,8 +693,8 @@ namespace p2sr::game_options {
 			return false;
 
 		const std::size_t current = current_choice( index );
-		const std::size_t next    = current >= count ? ( direction > 0 ? 0 : count - 1 ) : direction > 0 ? ( current + 1 ) % count
-		                                                                                                 : ( current + count - 1 ) % count;
+		const std::size_t next    = current >= count ? ( steps > 0.0 ? 0 : count - 1 ) : steps > 0.0 ? ( current + 1 ) % count
+		                                                                                             : ( current + count - 1 ) % count;
 		return choose( index, next );
 	}
 
