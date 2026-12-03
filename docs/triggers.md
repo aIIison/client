@@ -99,8 +99,9 @@ settings, `game_options/old_keys.h`).
   (the small boxes on each face and at its centre) and drag: a face moves along its axis while
   the opposite face stays, the centre moves the zone across the floor. Clicking another zone's
   centre selects it. *Turn left* and *Turn right* rotate the zone by 15 degrees.
-- *Inputs that just fired* lists the newest distinct entity inputs since the edit started;
-  clicking one adds an `entity` rule for it (by target name, or by class when the entity has
+- *Inputs* opens a panel of its own beside the editor's, with the newest distinct entity inputs
+  since the edit started (the button counts them while it is closed, and it stays open or closed
+  for the session; Esc closes it first). Clicking one adds an `entity` rule for it (by target name, or by class when the entity has
   no name; with its parameter). As a coop guest of a stock host entity inputs only run on the
   host's server ([docs/re/coop.md](re/coop.md)), so the list says so and stays empty; zones
   still work.

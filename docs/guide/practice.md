@@ -49,8 +49,8 @@ game shows through the left side; the panel on the right has:
   The **Drop a split zone** key (F8 by default) also drops a zone where you stand.
 - **SELECTED**: the chosen rule's kind (**Start**, **Split** or **Stop**) and **Turn left** and
   **Turn right**. Drag a face's handle in the world to resize a zone, or its centre to move it.
-- **INPUTS THAT JUST FIRED**: play the map and the entity inputs that fire show here; click one
-  to split on it.
+- **Inputs**: opens a panel beside the editor. Play the map and the entity inputs that fire show
+  there; click one to split on it.
 - **Save and test**, **Hide** (the zones stay drawn), **Stop editing** and **Share**. An
   **Unsaved** tag shows while you have changes.
 

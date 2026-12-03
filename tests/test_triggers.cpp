@@ -1660,6 +1660,13 @@ namespace p2sr::tests {
 			fixture->m_state.m_player.m_position = { 1.0f, 2.0f, 3.0f };
 			ok                                   = ok && tools.drop_zone( ) && tools.editor( ).set( ).m_rules.size( ) == 1;
 
+			// #661: the fired inputs fill their own panel's rows only while it is open.
+			fixture->m_events.set_available( event_t::entity_input, true );
+			fixture->m_events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 5 } );
+			ok = ok && tools.inputs( ).count( ) == 1 && tools.input_rows( ) == 0;
+			tools.show_inputs( true );
+			ok = ok && tools.input_rows( ) == 1;
+
 			// export: named after the set (a new set is named after its map).
 			g_clipboard.clear( );
 			ok = ok && panel.act( "toggle" ) && panel.mode( ) == share::panel_mode_t::exporting && std::strcmp( panel.name( ), "sp_test" ) == 0;

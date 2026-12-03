@@ -139,7 +139,8 @@ namespace p2sr::triggers {
 		             ui.bind_text( m_model, "selected_kind", m_selected_kind, sizeof( m_selected_kind ) ) && ui.bind_text( m_model, "zone_text", m_zone_text, sizeof( m_zone_text ) ) &&
 		             ui.bind_integer( m_model, "selected_action", &m_selected_action ) && ui.bind_toggle( m_model, "dirty", &m_dirty ) &&
 		             ui.bind_toggle( m_model, "has_selection", &m_has_selection ) && ui.bind_toggle( m_model, "selected_zone", &m_selected_zone ) &&
-		             ui.bind_toggle( m_model, "can_pick", &m_can_pick );
+		             ui.bind_toggle( m_model, "can_pick", &m_can_pick ) &&
+		             ui.bind_integer( m_model, "input_total", &m_input_total ) && ui.bind_toggle( m_model, "inputs_open", &m_inputs_open );
 
 		const auto event = [ this, &ui, &bound ]( const char* name, ui_event_fn_t callback ) {
 			bound = bound && ui.bind_event( m_model, name, callback, this );
@@ -183,6 +184,10 @@ namespace p2sr::triggers {
 			if( argument_number( arguments, count, index ) && index >= 0 )
 				static_cast< TriggerTools* >( context )->pick_input( static_cast< std::size_t >( index ) );
 		} );
+		event( "inputs", []( void* context, const char* const*, std::size_t ) {
+			auto& tools = *static_cast< TriggerTools* >( context );
+			tools.show_inputs( !tools.m_inputs_open );
+		} );
 		event( "save", []( void* context, const char* const*, std::size_t ) {
 			static_cast< TriggerTools* >( context )->save( );
 		} );
@@ -207,8 +212,9 @@ namespace p2sr::triggers {
 		event( "release", []( void* context, const char* const*, std::size_t ) {
 			static_cast< TriggerTools* >( context )->release( );
 		} );
-		// Escape or a key bound to p2sr_trigger edit closes the panel; one
-		// bound to p2sr_trigger zone works in it too.
+		// Escape closes the inputs' panel first, then the editor's; a key bound
+		// to p2sr_trigger edit closes the editor's, and one bound to
+		// p2sr_trigger zone works in it too.
 		event( "key", []( void* context, const char* const* arguments, std::size_t count ) {
 			auto&        tools = *static_cast< TriggerTools* >( context );
 			std::int32_t key{ };
@@ -220,7 +226,9 @@ namespace p2sr::triggers {
 			// the Share panel's name field takes the keys; Escape closes it.
 			if( tools.m_share.key( key ) )
 				return;
-			if( key == ui_key::escape || settings::bind_has( binding, "p2sr_trigger edit" ) )
+			if( key == ui_key::escape && tools.m_inputs_open )
+				tools.show_inputs( false );
+			else if( key == ui_key::escape || settings::bind_has( binding, "p2sr_trigger edit" ) )
 				tools.close( );
 			else if( settings::bind_has( binding, "p2sr_trigger zone" ) )
 				tools.drop_zone( );
@@ -787,19 +795,7 @@ namespace p2sr::triggers {
 			}
 		}
 
-		const char* reason{ };
-		m_can_pick = inputs_available( reason );
-		copy_text( m_inputs_reason, reason );
-		m_input_count = 0;
-		for( std::size_t index = 0; index < m_inputs.count( ) && index < m_input_rows.size( ); ++index ) {
-			const logged_input_t& input = m_inputs.newest( index );
-			editor_input_row_t&   row   = m_input_rows[ index ];
-			row.m_index                 = static_cast< std::int32_t >( index );
-			std::snprintf( row.m_name, sizeof( row.m_name ), "%s %s", input.m_target_name[ 0 ] ? input.m_target_name : input.m_class_name, input.m_input_name );
-			std::snprintf( row.m_detail, sizeof( row.m_detail ), "%s%s%s", input.m_class_name, input.m_parameter[ 0 ] ? "  \xC2\xB7  " : "", input.m_parameter );
-			++m_input_count;
-		}
-
+		publish_inputs( );
 		if( m_editor.editing( ) )
 			std::snprintf( m_title, sizeof( m_title ), "%s  \xC2\xB7  %s", set.m_name.c_str( ), m_editor.map( ).c_str( ) );
 		else
@@ -816,6 +812,33 @@ namespace p2sr::triggers {
 			break;
 		}
 		publish_selection( );
+		if( m_model != invalid_model )
+			m_sources.m_ui->dirty_all( m_model );
+	}
+
+	void TriggerTools::publish_inputs( ) {
+		const char* reason{ };
+		m_can_pick = inputs_available( reason );
+		copy_text( m_inputs_reason, reason );
+		m_input_total = static_cast< std::int32_t >( m_inputs.count( ) );
+		// closed, the rows stay as they are while the panel fades.
+		if( !m_inputs_open )
+			return;
+
+		m_input_count = 0;
+		for( std::size_t index = 0; index < m_inputs.count( ) && index < m_input_rows.size( ); ++index ) {
+			const logged_input_t& input = m_inputs.newest( index );
+			editor_input_row_t&   row   = m_input_rows[ index ];
+			row.m_index                 = static_cast< std::int32_t >( index );
+			std::snprintf( row.m_name, sizeof( row.m_name ), "%s %s", input.m_target_name[ 0 ] ? input.m_target_name : input.m_class_name, input.m_input_name );
+			std::snprintf( row.m_detail, sizeof( row.m_detail ), "%s%s%s", input.m_class_name, input.m_parameter[ 0 ] ? "  \xC2\xB7  " : "", input.m_parameter );
+			++m_input_count;
+		}
+	}
+
+	void TriggerTools::show_inputs( bool open ) {
+		m_inputs_open = open;
+		publish_inputs( );
 		if( m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}
@@ -892,11 +915,14 @@ namespace p2sr::triggers {
 	void TriggerTools::on_entity_input( void* context, const entity_input_event_t& event ) {
 		auto& tools = *static_cast< TriggerTools* >( context );
 		tools.m_inputs.add( event );
-		// the list shows the newest only while the panel is open.
+		// the panel follows only while it shows, and the rows with theirs.
 		if( tools.m_model == invalid_model || !tools.m_sources.m_ui->showing( screen_id ) )
 			return;
 
-		tools.publish( );
+		tools.publish_inputs( );
+		tools.m_sources.m_ui->dirty( tools.m_model, "input_total" );
+		if( tools.m_inputs_open )
+			tools.m_sources.m_ui->dirty( tools.m_model, "inputs" );
 	}
 
 	// ---- p2sr_trigger ---------------------------------------------------------------
