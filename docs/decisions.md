@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · HUD readouts show at most 2 decimals in Run mode
+**Decision:** the speedrun rules allow position, angle and velocity HUDs at most 2 decimal places
+(`sar_hud_precision` and `sar_hud_velocity_precision`, 0 to 2), so in Run mode the client's
+readouts show no more than 2, whatever the saved layout asks for. Practice mode keeps up to 3.
+**Means:** #596 adds `hud::shown_decimals` (`features/hud/hud_readouts.h`); the HUD editor's row
+reads "Decimal places (up to 2 in runs)", and `docs/guide/hud.md` and `docs/verification.md` say so.
+
 ### 2026-12-03 · maintainer · Every feature is checked against the speedrun rules, with measurements
 **Decision:** before the client goes to the verifiers, every row of the feature table gets a
 verdict against the Portal 2 speedrun rules (rules.portal2.sr and what speedrun.com links), and

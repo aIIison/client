@@ -1,5 +1,6 @@
 #pragma once
 
+#include "feature_table.h"
 #include "game_state.h"
 
 #include <array>
@@ -14,6 +15,14 @@
 namespace p2sr::hud {
 	inline constexpr std::size_t readout_axes{ 3 };
 	inline constexpr std::size_t max_readout_decimals{ 3 };
+
+	// the speedrun rules allow a position, angles or velocity HUD at most 2
+	// decimal places (sar_hud_precision 0 to 2, #596): Run mode shows at most
+	// that many, whatever the layout says; Practice up to max_readout_decimals.
+	inline constexpr std::size_t run_readout_decimals{ 2 };
+
+	// the decimal places a readout set to decimals shows in mode.
+	std::size_t shown_decimals( std::size_t decimals, run_mode_t mode ) noexcept;
 
 	// a value the HUD has nothing for (no player yet), shown as an em dash.
 	inline constexpr std::int64_t no_reading{ INT64_MIN };
