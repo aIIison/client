@@ -949,6 +949,30 @@
 	line-height: 44dp;
 }
 
+/* a tag that opens something: the run badge opens the pre-run check
+   (#611). a chevron after the text says so, and it lights up under the
+   pointer. */
+.tag.action {
+	transition: background-color 0.12s quadratic-out;
+}
+
+.tag.action:hover,
+.tag.action.is-hover {
+	background-color: #5B9DFF33;
+}
+
+.tag.action:active,
+.tag.action.is-active {
+	background-color: #5B9DFF47;
+}
+
+.tag .tag-chevron {
+	width: 14dp;
+	height: 14dp;
+	margin-right: 0dp;
+	margin-left: 6dp;
+}
+
 /* the HUD's version: a dark chip with a hairline. */
 .tag.hud {
 	height: 36dp;

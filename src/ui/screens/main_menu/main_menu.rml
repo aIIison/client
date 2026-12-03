@@ -62,7 +62,7 @@
 			<div class="row" style="gap: 10dp; align-items: baseline;"><span style="font-size: 18dp; font-weight: 700;">P2SR</span><span class="body-s text-4">Speedrun client</span></div>
 		</div>
 		<div class="row" style="gap: 16dp;">
-			<div class="tag"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}</div>
+			<div class="tag action" data-event-click="check()"><img src="../../theme/icons/check.tga" data-if="legal"/>{{ badge }}<img class="tag-chevron" src="../../theme/icons/chevron-right.tga"/></div>
 			<div class="segmented">
 				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
 				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>

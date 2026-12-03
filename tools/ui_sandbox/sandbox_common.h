@@ -87,6 +87,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_triggers{ };
 		std::string                                          m_triggers_screen;  // --triggers [page|editor]
 		bool                                                 m_pause{ };
+		bool                                                 m_preflight{ };  // --preflight: the pause menu with the pre-run check over it (#611)
 		bool                                                 m_hud_editor{ };
 		std::string                                          m_hud_editor_state;  // --hud-editor [drag|top|hidden|nobar|options|picker|search]
 		bool                                                 m_dropdown{ };       // --dropdown: --options and --settings open their first choice row's dropdown
