@@ -366,6 +366,7 @@
 			flex-direction: row;
 			align-items: center;
 			justify-content: space-between;
+			gap: 8dp;
 			margin-bottom: 10dp;
 		}
 
@@ -444,6 +445,7 @@
 			<span class="mono body-s text-3" data-if="has_selection">{{ selected_detail }}</span>
 			<span class="hint" data-if="has_selection"><span class="kbd">←↑↓→</span>Nudge</span>
 			<div class="button small compact" data-if="has_selection" data-event-click="reset()">Reset</div>
+			<div class="button small compact" data-if="has_selection" data-event-click="apply_all()">All layouts</div>
 			<div class="button small compact swap" data-class-hidden="!has_selection" data-event-click="remove()"><span class="kbd">Del</span>Remove</div>
 			<div class="bar-gap"/>
 			<div class="button small compact" data-class-selected="picker_shown" data-event-click="picker()">Add element</div>
@@ -461,6 +463,7 @@
 			<div class="picker-head">
 				<span class="options-title">Add element</span>
 				<span class="mono caption text-4">{{ picker_total }} on</span>
+				<div class="button small compact" data-class-selected="picker_all" data-event-click="picker_all_toggle()">All layouts</div>
 			</div>
 			<input type="text" class="text-field" placeholder="Search elements" data-attr-value="picker_query" data-event-change="picker_search(ev.value)"/>
 			<div class="picker-list">
