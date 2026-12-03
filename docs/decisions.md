@@ -14,6 +14,13 @@ Don't delete old entries. If a decision is reversed, add a new entry that says s
 
 ---
 
+### 2026-12-03 · maintainer · No in-game check on a Linux GPU
+**Decision:** nobody will run the Linux fixes on a machine with a real GPU, so that check is no
+longer owed. A Linux port is done once it installs, its values are noted in `docs/re/` and a
+hidden Linux run (software Vulkan) shows it active.
+**Means:** #215 closes without a depth map seen rendering on Linux; `docs/verification.md`'s Linux
+section says the Linux rows rest on the Windows measurements and those hidden runs.
+
 ### 2026-12-03 · maintainer · HUD readouts show at most 2 decimals in Run mode
 **Decision:** the speedrun rules allow position, angle and velocity HUDs at most 2 decimal places
 (`sar_hud_precision` and `sar_hud_velocity_precision`, 0 to 2), so in Run mode the client's
