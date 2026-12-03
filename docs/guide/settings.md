@@ -61,9 +61,9 @@ are listed there with every other key, so you can change or clear them later. A 
 the row's limit. It never wins over Run mode: a practice-only row stays off in Run mode whatever
 you hold, and a run's demo records what was really on.
 
-**Newer DXVK** has no menu, because it applies at the next start. Some rows are settings rather
-than the client's features. For now, an on/off row of that kind offers only **Toggle**, and a
-number or text row of that kind has no menu.
+Some rows have a smaller menu or none. **Newer DXVK** has none, because it applies at the next
+start. **Demos to keep** and **Demo cache size (MB)** have none, because a limit could delete
+demos. Choice and text rows have none either. **All performance fixes** offers only **Toggle**.
 
 ## Client
 

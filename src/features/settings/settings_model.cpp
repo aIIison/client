@@ -171,14 +171,14 @@ namespace p2sr::settings {
 
 		switch( info.m_type ) {
 		case setting_type_t::toggle:
-			row.m_on = m_config.toggle( setting );
+			row.m_on = m_config.saved( setting ) != 0.0;
 			copy_text( row.m_value, row.m_on ? "On" : "Off" );
 			break;
 
 		case setting_type_t::integer:
 		case setting_type_t::decimal: {
 			const bool whole = info.m_type == setting_type_t::integer;
-			row.m_number     = whole ? static_cast< float >( m_config.integer( setting ) ) : m_config.decimal( setting );
+			row.m_number     = static_cast< float >( m_config.saved( setting ) );
 			row.m_minimum    = static_cast< float >( info.m_minimum );
 			row.m_maximum    = static_cast< float >( info.m_maximum );
 			row.m_step       = static_cast< float >( number_step( info.m_minimum, info.m_maximum, whole ) );
@@ -390,7 +390,7 @@ namespace p2sr::settings {
 		if( !info || info->m_type != setting_type_t::toggle || locked( setting ) )
 			return false;
 
-		return changed( m_config.set_toggle( setting, !m_config.toggle( setting ) ) );
+		return changed( m_config.set_toggle( setting, m_config.saved( setting ) == 0.0 ) );
 	}
 
 	bool SettingsModel::set_value( setting_id_t setting, const char* text ) {
@@ -463,7 +463,7 @@ namespace p2sr::settings {
 		// to the next point of the step grid from the minimum, so presses
 		// never leave 0.30000001 and a typed 120 goes to 150 or 100.
 		const double size   = number_step( info->m_minimum, info->m_maximum, whole );
-		const double offset = ( ( whole ? static_cast< double >( m_config.integer( setting ) ) : m_config.decimal( setting ) ) - info->m_minimum ) / size;
+		const double offset = ( m_config.saved( setting ) - info->m_minimum ) / size;
 		const double steps  = direction < 0 ? std::ceil( offset - 1e-4 ) - 1.0 : std::floor( offset + 1e-4 ) + 1.0;
 		const double next   = std::clamp( info->m_minimum + steps * size, info->m_minimum, info->m_maximum );
 		if( whole )
